@@ -592,6 +592,8 @@ function sheetReveal(el) {
   const top = H * (sheetTall ? 0.08 : 0.5), y = sy(el.y);
   if (y > top - 24) V().cy -= (y - top * 0.5) / V().scale;      // (the bench's y is up the screen)
 }
+/* (a part put somewhere after it was selected, a drop: shown above the sheet where it now is) */
+export const sheetShows = el => sheetReveal(el);
 export function setPanelClosed(v) { return (panelClosed = v); }
 export function renderPanel() {
   pins = pins.filter(pinOk);

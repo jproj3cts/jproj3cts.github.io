@@ -32711,6 +32711,8 @@ function sheetReveal(el) {
   const top = H * (sheetTall ? 0.08 : 0.5), y = sy(el.y);
   if (y > top - 24) V().cy -= (y - top * 0.5) / V().scale;      // (the bench's y is up the screen)
 }
+/* (a part put somewhere after it was selected, a drop: shown above the sheet where it now is) */
+const sheetShows = el => sheetReveal(el);
 function setPanelClosed(v) { return (panelClosed = v); }
 function renderPanel() {
   pins = pins.filter(pinOk);
@@ -59307,12 +59309,15 @@ function importStl(file, at, el) {
   fr.readAsArrayBuffer(file);
 }
 function addPart(key, at) {
+  // where it was dropped, in the bench, read before the part is made: making it selects it, and on a phone that opens
+  // its sheet and may move the view to show it, after which the same point on the page is somewhere else on the bench
+  // (a part dropped at 540 px landed about 50 mm from the pointer). The view is put back as it was for the placing, and
+  // moved once, for where the part really is, if the sheet would cover it there.
+  const r = at ? canvas.getBoundingClientRect() : null, q = !at ? null : V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)];
+  const v0 = Object.assign({}, V());
   addElement(key); track('part', key);
   const el = selected();
-  if (el && at) {
-    const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)];
-    if (q) { el.x = snapVal(q[0]); el.y = snapVal(q[1]); changed(true); }
-  }
+  if (el && q) { Object.assign(V(), v0); el.x = snapVal(q[0]); el.y = snapVal(q[1]); sheetShows(el); changed(true); }
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }
@@ -66605,7 +66610,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     shownDiffraction(name) { const el = this.byName(name), c = el && popScreenCache.get(el.id); return c ? c.D : null; },
     shownCavity() { const [k, v] = [...cavSolved.entries()].pop() || []; return v && v.res ? { k, P: v.res.at(v.delta).P, Plock: v.res.Plock, delta: v.delta, dLock: v.res.dLock, others: (v.others || []).length, current: v.trace === lastTrace } : null; },
     // select an element by name, and optionally which tab of a screen's panel to show
-    select(name, tab) { const el = this.byName(name); if (!el) return false; if (tab) vs(el).screenTab = tab; traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
+    // (nothing named, select(null) or select(): the selection cleared, as Escape clears it)
+    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) vs(el).screenTab = tab; traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
     // vapour cells: a line's transitions, and what a cell does at a frequency (Hz), with pumps { nu, I W/m^2 }
     atomLines: (atom, line) => atomLines(atom, line).map(a => ({ iso: a.iso, Fg: a.Fg, Fe: a.Fe, nu: a.nu, S: a.S, share: a.share, Isat: a.Isat, A: a.A })),
     cellAt(name, nu, pumps, q) { return cellResponse(this.byName(name), nu, pumps || null, q); },

@@ -1479,6 +1479,14 @@ function traceSceneAsPosed() {
               qShare *= out;
             }
           }
+          // The beam's power past the stop: the share of its Gaussian that lands where the stop is open (its opening, and
+          // past its plate), as a lens's rim takes its share. Its field has the stop as a mask and loses the same there;
+          // without this the beam carried all its power on, and a photodiode behind an iris narrower than the beam read
+          // the whole of it while the rays drawn stopped at the blades.
+          if (isQ && !pls && !(hole > 0)) {
+            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
+            qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
+          }
           evt = Object.assign(passEv(), { mask: { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2,
             ext: stopExtent(m), slits: stopSlitLike(m) } });
           pts.length -= 2; last = s; continue;

@@ -11,7 +11,11 @@ export const PRISM = {
     // a polygon's corners kept: 3 to 16 finite x, y pairs, else a small triangle
     const polyCorners = v => {
       const P = Array.isArray(v) ? v.filter(p => Array.isArray(p) && p.length >= 2 && isFinite(p[0]) && isFinite(p[1])).slice(0, 16).map(p => [+p[0], +p[1]]) : [];
-      return P.length >= 3 ? P : [[-10, -10], [10, -10], [0, 10]];
+      if (P.length < 3) return [[-10, -10], [10, -10], [0, 10]];
+      // counter-clockwise, as every prism's faces are taken: corners given clockwise (the glass on the other side of
+      // each face, so it drew right and traced inside out) are turned round, from the same first corner
+      let A = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a[0] * b[1] - b[0] * a[1]; }
+      return A < 0 ? [P[0], ...P.slice(1).reverse()] : P;
     };
     return Object.assign(base, {
       shape: PRISM_SHAPES[e.shape] ? e.shape : 'right',

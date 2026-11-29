@@ -211,15 +211,20 @@ export function modReadoutResults(el) {
 
 /* ---------- the background workers get the results they need, each once ---------- */
 export function modDelta(w) {
-  if (!MODS.packs.size || !w) return undefined;
+  // (with no pack in use there is still the count to tell: a bench's mod parts are kept under it, in use or not)
+  if (!w || (!MODS.packs.size && !MODS.rev)) return undefined;
   let seen = MODS.sent.get(w);
   if (!seen) { seen = new Set(); MODS.sent.set(w, seen); }
   const packs = [...MODS.packs.values()].map(pk => ({ id: pk.id, hash: pk.hash, defs: pk.defs }));
   const pkKey = JSON.stringify(packs.map(p => p.hash));
   const res = [];
   for (const [k, v] of MODS.results) if (!seen.has(k)) { seen.add(k); res.push([k, v]); }
-  if (!res.length && seen.has(pkKey)) return undefined;
-  seen.add(pkKey);
+  // (the count of results taken is in what a field is kept under, so a worker is told it has moved on even when there
+  // is no new result to send: one that failed, or one it holds already)
+  const revKey = 'rev:' + MODS.rev;
+  if (!res.length && seen.has(pkKey) && seen.has(revKey)) return undefined;
+  for (const k of seen) if (typeof k === 'string' && k.startsWith('rev:')) seen.delete(k);
+  seen.add(pkKey); seen.add(revKey);
   return { packs, res, rev: MODS.rev };
 }
 

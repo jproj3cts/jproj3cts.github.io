@@ -419,7 +419,7 @@ export let BAB_N = 1024;                       // samples for the light a disc t
 export function setBAB_N(v) { return (BAB_N = v); }
 /* Behind a phase mask the pilot is refitted where the light's M^2 is this many times the pilot's own */
 export const SPREAD_M2 = 1.2;
-const POP_N_MAX = 1024;                    // the most radial points a steep surface refines a field to
+export const POP_N_MAX = 1024;                    // the most radial points a steep surface refines a field to
 export function popSurface(F, q, ev) {
   // Behind an obscuring disc the light is the free beam less what a round opening of the
   // disc's size would pass (Babinet). Its grid, sized to hold the whole beam, cannot also hold

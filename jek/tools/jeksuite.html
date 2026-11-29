@@ -545,6 +545,10 @@
   .rt-pt-sec:first-child { padding-top: 0.1rem; }
   .rt-panel .rt-pt-row > input { box-sizing: border-box; width: 100%; min-width: 0; height: 1.5rem; padding: 0 0.3rem; text-align: right; background: transparent; border: 1px solid transparent; border-radius: 2px; color: var(--jek-ink); font-family: var(--jek-mono); font-size: 0.875rem; font-weight: 600; }
   .rt-panel .rt-pt-row > input:hover { border-color: var(--jek-line-2); }
+  /* a figure longer than its column (a swept value's many digits): its leading digits and an ellipsis, not a digit cut in half */
+  .rt-panel .rt-pt-row > input:not(:focus) { text-overflow: ellipsis; }
+  .rt-sweep-range input { text-overflow: ellipsis; }
+  .rt-sweep-range input::placeholder { font-size: 0.85em; letter-spacing: -0.01em; }
   .rt-panel .rt-pt-row > input:focus { background: var(--jek-well); border-color: var(--jek-line-2); text-align: left; }
   .rt-panel .rt-pt-row > input:disabled { color: var(--jek-ink-soft); font-style: italic; }
   .rt-pt-row.dflt > input { font-weight: 400; color: var(--jek-ink-soft); }
@@ -770,7 +774,7 @@
     cursor: pointer;
   }
   .rt-play:hover { background: var(--jek-cyan-dark); }
-  .rt-play[aria-pressed="true"] { background: var(--jek-ink); }
+  .rt-play[aria-pressed="true"] { background: var(--jek-ink); color: var(--rt-surface); }   /* (on the dark theme the ink is pale: its words take the surface's colour) */
   .rt-play:focus-visible { outline: none; box-shadow: var(--jek-focus); }
 
   .rt-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }

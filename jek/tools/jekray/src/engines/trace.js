@@ -472,7 +472,7 @@ export const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() +
 /* the bench's key without the particles' answers' count: what a kept trace is filed under (traceStore), whose particles'
    answers are looked up again when it is taken */
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
-const traceKeyRest = () => project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
+const traceKeyRest = () => project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
   JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.steerKey();   // (and where the steering mirrors' drives put them)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
@@ -1478,6 +1478,14 @@ function traceSceneAsPosed() {
               if (out * qShare <= SPLIT_MIN) { pts.length -= 2; break; }
               qShare *= out;
             }
+          }
+          // The beam's power past the stop: the share of its Gaussian that lands where the stop is open (its opening, and
+          // past its plate), as a lens's rim takes its share. Its field has the stop as a mask and loses the same there;
+          // without this the beam carried all its power on, and a photodiode behind an iris narrower than the beam read
+          // the whole of it while the rays drawn stopped at the blades.
+          if (isQ && !pls && !(hole > 0)) {
+            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
+            qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
           }
           evt = Object.assign(passEv(), { mask: { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2,
             ext: stopExtent(m), slits: stopSlitLike(m) } });

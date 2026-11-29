@@ -7,7 +7,7 @@ import { STL_UNITS, meshCache, meshEncode, meshHullCache, parseSTL } from '../co
 import { DPR, H, W, asOnBench, benchBg, canvas, ctx, draw, halfSize, requestRender, setCtx, setDPR, setH, setW, wx, wy } from './render.js';
 import { snapVal } from './pointer.js';
 import { V3D } from './view3d.js';
-import { renderPanel } from './panel.js';
+import { renderPanel, sheetShows } from './panel.js';
 import { h } from './dom.js';
 import { addElement, changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -165,12 +165,15 @@ export function importStl(file, at, el) {
   fr.readAsArrayBuffer(file);
 }
 export function addPart(key, at) {
+  // where it was dropped, in the bench, read before the part is made: making it selects it, and on a phone that opens
+  // its sheet and may move the view to show it, after which the same point on the page is somewhere else on the bench
+  // (a part dropped at 540 px landed about 50 mm from the pointer). The view is put back as it was for the placing, and
+  // moved once, for where the part really is, if the sheet would cover it there.
+  const r = at ? canvas.getBoundingClientRect() : null, q = !at ? null : V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)];
+  const v0 = Object.assign({}, V());
   addElement(key); track('part', key);
   const el = selected();
-  if (el && at) {
-    const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)];
-    if (q) { el.x = snapVal(q[0]); el.y = snapVal(q[1]); changed(true); }
-  }
+  if (el && q) { Object.assign(V(), v0); el.x = snapVal(q[0]); el.y = snapVal(q[1]); sheetShows(el); changed(true); }
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }

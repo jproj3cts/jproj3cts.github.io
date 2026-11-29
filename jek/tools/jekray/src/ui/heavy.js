@@ -119,7 +119,8 @@ export function schedulePop() {
   popState.timer = setTimeout(function step() {
     const srcs = popSources();
     const key = popKeyOf(lastTrace.beams, srcs);
-    if (!popState.job || popState.job.key !== key) {
+    // (a job the worker was asked for and gave up on has nothing to run here: started afresh on the page)
+    if (!popState.job || !popState.job.gen || popState.job.key !== key) {
       if (key === popState.key) { popState.timer = null; popState.job = null; return; }
       if (!srcs.length) { popState.result = null; popState.key = key; popState.timer = null; heavyHide(); requestRender(); return; }
       // on the page a heavy field would hold everything up: it waits to be asked for

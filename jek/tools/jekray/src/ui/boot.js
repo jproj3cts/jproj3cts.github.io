@@ -1,3 +1,4 @@
+import { scheduleSave } from '../io/autosave.js';
 import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, STORE_KEY, TEST_MODE } from '../core/constants.js';
 import { installHooks } from '../core/hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
@@ -55,7 +56,7 @@ import { cavEventABCD, cavModes, cavRunCache, cavSolved, findCavities, laserStat
 import { vfPupil } from '../engines/vector-focus.js';
 import { popScreen } from '../engines/phase-screen.js';
 import { interp2, popGaussian2, popLeg2, popStats2, popSurface2 } from '../engines/field2d.js';
-import { popGroupCut, popGroups, popKeyOf, popRun, popSources, popStepCache, segW } from '../engines/beam-tree.js';
+import { popGroupCut, popGroups, popKeyOf, popRun, popSources, popStepCache, segW, popState } from '../engines/beam-tree.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
 import { HEAVY_MS, fieldCost, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
@@ -229,7 +230,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     kiosk(on, opts) { kioskSet(on, opts); return !!on; },
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
-    load(data) { loadProject(data); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); requestRender(); },
+    load(data) { loadProject(data); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
     // what keeping a part as one of My parts would send, in bytes (-1: too big even simplified)
     partSize(name) { const c = partContent([this.byName(name)]); return c ? c.length : -1; },
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
@@ -362,10 +363,27 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     phosphor(name) { return phosphorRead(this.byName(name)); },
     // the bench drawn again on the next frame, as after any change made on the page
     redraw() { requestRender(); },
+    /* a promise of the page having caught up with the bench: the trace is the bench's own, nothing is being worked out
+       behind it (the rays, the field, a cavity, a particle's scattering) and the bench and the readouts have been drawn
+       since. true once so; false if ms (30 s unless given) go by first. For whoever drives the page and then reads or
+       photographs it: after a change, `await J.settled()` */
+    async settled(ms) {
+      const t0 = performance.now(), limit = ms > 0 ? +ms : 30000, frame = () => new Promise(r => requestAnimationFrame(() => r()));
+      const waiting = () => { const P = lastTrace.scat && lastTrace.scat.parts; return !!P && Object.values(P).some(q => q && (q.state === 'stale' || q.state === 'wait')); };
+      // (calm for a third of a second, not a frame or two: the field picture, the finer rays and a cavity's solve are each
+      // asked for a moment after the trace they follow, on timers of their own)
+      for (let since = 0; performance.now() - t0 < limit;) {
+        requestRender(); await frame(); await new Promise(r => setTimeout(r, 0));
+        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !FW.busy && !FW.queue.length && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
+        if (!calm) since = 0; else if (!since) since = performance.now(); else if (performance.now() - since >= 320) return true;
+      }
+      return false;
+    },
     shownDiffraction(name) { const el = this.byName(name), c = el && popScreenCache.get(el.id); return c ? c.D : null; },
     shownCavity() { const [k, v] = [...cavSolved.entries()].pop() || []; return v && v.res ? { k, P: v.res.at(v.delta).P, Plock: v.res.Plock, delta: v.delta, dLock: v.res.dLock, others: (v.others || []).length, current: v.trace === lastTrace } : null; },
     // select an element by name, and optionally which tab of a screen's panel to show
-    select(name, tab) { const el = this.byName(name); if (!el) return false; if (tab) vs(el).screenTab = tab; traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
+    // (nothing named, select(null) or select(): the selection cleared, as Escape clears it)
+    select(name, tab) { if (name === null || name === undefined) { selectOne(null); renderPanel(); requestRender(); return true; } const el = this.byName(name); if (!el) return false; if (tab) vs(el).screenTab = tab; traceScene(); selectOne(el.id); renderPanel(); requestRender(); return true; },
     // vapour cells: a line's transitions, and what a cell does at a frequency (Hz), with pumps { nu, I W/m^2 }
     atomLines: (atom, line) => atomLines(atom, line).map(a => ({ iso: a.iso, Fg: a.Fg, Fe: a.Fe, nu: a.nu, S: a.S, share: a.share, Isat: a.Isat, A: a.A })),
     cellAt(name, nu, pumps, q) { return cellResponse(this.byName(name), nu, pumps || null, q); },

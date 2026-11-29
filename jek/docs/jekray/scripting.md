@@ -122,7 +122,8 @@ The page exposes `window.JEKray` (the old name `JEKray2D` still works). Its func
 | `JEKray.load(data)` | Opens a bench from its data (the object a `.jekray` file holds). |
 | `JEKray.serialize()` | The bench as a `.jekray` object. |
 | `JEKray.trace()` | Traces it now (loading and changing a part trace on their own; this forces one). |
-| `JEKray.select(name)` | Selects a part, so its panel is open. |
+| `JEKray.select(name)` | Selects a part, so its panel is open; `select(null)` clears the selection. |
+| `await JEKray.settled(ms)` | Waits until the page has caught up with the bench: the trace is current, nothing is being worked out in the background (the field, a cavity, a particle's scattering) and the bench and the readouts have been drawn since. `true` when so, `false` if `ms` (30 s unless given) pass first. Use it after a change and before reading a readout or taking a picture. |
 | `JEKray.stats(name)` | A screen's spot: count, centroid, rms, full width, power (see below: not mW). |
 | `JEKray.detector(name)` | A photodetector's or receiving horn's reading: mW, volts, SNR. |
 | `JEKray.spectrometer(name)` | A spectrometer's reading: the peak and its width (nm), the resolution, the power through its entrance, counts, saturation, SNR and the lines that get in. |

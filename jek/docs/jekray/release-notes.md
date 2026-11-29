@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 297 changes</p>
+<p class="note">12 October 2026, 298 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.</li>
 <li>The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.</li>
 <li>Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.</li>
 <li>Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.</li>

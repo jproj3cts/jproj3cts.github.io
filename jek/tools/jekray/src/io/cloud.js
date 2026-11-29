@@ -149,6 +149,20 @@ export function cloudChanged() {
   cloudTimer = setTimeout(() => cloudPush(), CLOUD_EVERY);
 }
 const cloudContent = () => JSON.stringify(serialize());
+/* Two copies of a bench are the same bench when all that differs is when each was saved and where each was being looked
+   at from (the view of each tab, the tab on show): panning is not a change to quarrel over */
+function sameBench(x, y) {
+  const strip = t => { const a = JSON.parse(typeof t === 'string' ? t : JSON.stringify(t)); delete a.saved; delete a.view; delete a.tab; if (Array.isArray(a.benches)) a.benches = a.benches.map(b => ({ id: b.id, name: b.name })); return JSON.stringify(a); };
+  try { return strip(x) === strip(y); } catch (err) { return x === y; }
+}
+/* What this browser last sent for a bench, noted before it goes: a save made as the page closes arrives, but its answer
+   (the new version's number) comes to a page no longer there. The page opened next finds the cloud a version ahead of
+   what it remembers, and knows by this note that the newer version is its own. */
+const SENT_KEY = appStoreKey('jek-cloud-sent');
+const textMark = t => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 + c, 0x5bd1e995) ^ (h2 >>> 13); } return t.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); };
+function sentNote(id, content) { if (TEST_MODE || EMBED) return; try { localStorage.setItem(SENT_KEY, JSON.stringify({ id, mark: textMark(content), t: Date.now() })); } catch (err) { /* not noted: asked instead */ } }
+const sentRead = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)); } catch (err) { return null; } };
+const sentWas = (v, id, content) => !!v && v.id === id && v.mark === textMark(content);
 export async function cloudPush(opts = {}) {
   if (!cloud || !cloudOn()) return false;
   if (lease.editing && !lease.held && !opts.over) { cloudSay('Not saved: ' + lease.editing.name + ' is editing'); return false; }
@@ -157,6 +171,8 @@ export async function cloudPush(opts = {}) {
   cloudBusy = true; cloudAgain = false;
   const link = cloud, content = cloudContent();
   if (!opts.keepalive) cloudSay('Saving to the cloud…');
+  const sentBefore = sentRead();          // (what was sent last, before this: a closing save's, if its answer never came)
+  sentNote(link.id, content);
   try {
     const out = await api('/v1/benches/' + link.id, {
       method: 'PUT', keepalive: !!opts.keepalive && content.length < 60000,
@@ -173,12 +189,35 @@ export async function cloudPush(opts = {}) {
   } catch (err) {
     if (cloud !== link) return false;
     if (err.code === 'conflict') {
-      // the same bench as here (say, saved as the page closed, before its new version was noted):
-      // no clash, just a newer number
-      try {
-        const head = await api('/v1/benches/' + link.id), same = (x, y) => { const a = JSON.parse(x), b = JSON.parse(y); delete a.saved; delete b.saved; return JSON.stringify(a) === JSON.stringify(b); };
-        if (cloud === link && same(head.content, cloudContent())) { link.version = head.version; link.dirty = false; cloudKeep(); cloudSay('Saved to the cloud'); return true; }
-      } catch (e2) { /* fall through to asking */ }
+      // Whose is the newer version? Asked only when it is someone else's.
+      let head = null;
+      try { head = await api('/v1/benches/' + link.id); } catch (e2) { /* not reached: asked, below */ }
+      if (cloud !== link) return false;
+      const mine = cloudContent(), me = account && account.user && account.user.id, by = err.updated_by;
+      if (head) {
+        // the same bench as here (saved as the page closed, before its new version was noted; or only looked at from
+        // somewhere else on it): no clash, just a newer number
+        if (sameBench(head.content, mine)) { link.version = head.version; link.dirty = false; markUnsaved(false); cloudKeep(); cloudSay('Saved to the cloud'); return true; }
+        // this browser's own last save, whose answer never came (the page was closing): what is here now goes on top of it
+        if (sentWas(sentBefore, link.id, head.content)) { link.version = head.version; cloudKeep(); cloudBusy = false; return cloudPush({ quiet: true }); }
+        // this person's own save, from another tab or another computer: nobody to ask
+        if (!by || (me && by.id === me)) {
+          let base = null;
+          try { base = link.version ? await versionContent(link.id, link.version) : null; } catch (e3) { base = null; }
+          if (cloud !== link) return false;
+          // nothing changed here since it was opened: the newer one is simply opened
+          if (base !== null && sameBench(base, mine)) {
+            try { await cloudOpen(link.id); toast('Opened the newer version of \u201c' + link.name + '\u201d, saved from another tab or device'); return 'said'; } catch (e4) { /* asked, below */ }
+          } else {
+            // changes here too: these are kept, on top; the other is in the history, one click away
+            const theirs = head.version;
+            cloudBusy = false;
+            const ok = await cloudPush({ over: theirs, checkpoint: true, quiet: true });
+            if (ok) { toast('Saved over a version from another tab or device (it is in this bench\u2019s history)', false, { label: 'Open that version', fn: () => { keepSnapshot('Before opening the other tab\u2019s version', true); cloudOpen(link.id, theirs).catch(e5 => toast(e5.message, true)); } }); return 'said'; }
+            return false;
+          }
+        }
+      }
       if (cloud !== link) return false;
       cloudSay('Not saved: changed somewhere else'); cloudConflict(err.version, err.updated_by, err.updated_at);
     }
@@ -203,7 +242,7 @@ export const personalWs = () => account && (account.workspaces.find(w => w.kind 
 // Save to cloud: a new cloud bench, or a kept version of the linked one.
 async function cloudSave() {
   if (!cloudOn()) return;
-  if (cloud) { if (await cloudPush({ checkpoint: true })) toast('Saved to the cloud, and kept in its history'); return; }
+  if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }   // ('said': saved, and what happened already said)
   // not in the cloud yet: asked where it goes (My benches or a team) and its name
   newCloudBench(cloudPlace.ws || personalWs().id, cloudPlace.folder, true);
 }

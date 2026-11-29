@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 298 changes</p>
+<p class="note">12 October 2026, 299 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li><b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.</li>
 <li>A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.</li>
 <li>The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.</li>
 <li>Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.</li>

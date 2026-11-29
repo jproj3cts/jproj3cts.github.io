@@ -326,6 +326,14 @@ function mtfView(body, A, M) {
   body.append(legend([['tangential', WAVE_COLOURS[0]], ['sagittal', WAVE_COLOURS[1], true], ['diffraction limit', '#666']]));
   const at = f => { const k = Math.min(v.length - 1, Math.round(f / v[v.length - 1] * (v.length - 1))); return anFmt(M.tan[k], 3) + ' / ' + anFmt(M.sag[k], 3); };
   body.append(h('p', { class: 'rt-lsub' }, 'The diffraction MTF over the wavelengths, weighted, from the pupil’s autocorrelation; cutoff ' + anFmt(M.cutoff, 4) + ' cycles/mm at the primary wavelength. Tangential / sagittal at 10, 30 and 50 cycles/mm: ' + at(10) + ', ' + at(30) + ', ' + at(50) + '.'));
+  // an object at infinity: the same curve read as detail on the sky, a cycle of so many arcseconds (206265 / (ν f))
+  const f = A && !A.finite && A.Sp && isFinite(A.Sp.par.efl) ? Math.abs(A.Sp.par.efl) : 0;
+  if (f > 0) {
+    const sky = nu => 206265 / (nu * f), top = v[v.length - 1], finest = sky(M.cutoff);
+    const pick = [10, 5, 3, 2, 1.5, 1, 0.5, 0.25, 0.1].filter(a => 206265 / (a * f) <= top && a > finest).slice(0, 3);
+    body.append(h('p', { class: 'rt-lsub' }, 'On the sky (focal length ' + anFmt(f, 4) + ' mm, ' + anFmt(206265 / f, 4) + '″ to a millimetre at the focus): the finest detail any contrast is left in is ' + anFmt(finest, 3) + '″ a cycle' +
+      (pick.length ? '; tangential / sagittal at ' + pick.map(a => a + '″').join(', ').replace(/, ([^,]*)$/, ' and $1') + ' a cycle: ' + pick.map(a => at(206265 / (a * f))).join(', ') + '.' : '.')));
+  }
 }
 function riView(body, A, I) {
   const g = I.degs, top = Math.max(...g) || 1, k = g.length - 1;

@@ -164,5 +164,6 @@ export function designOneRow(el) {
 export function makeAssemblyRow(list) {
   const C = asmCheck(list, { sources: sources() });
   if (C.ok) return h('button', { class: 'rt-btn', type: 'button', title: 'Lenses and stops on one axis, designed as one; nothing on the bench changes', onclick: () => makeAssembly(list) }, 'Make an assembly');
-  return list.some(e => e.type === 'lens') ? h('p', { class: 'note' }, 'Not an assembly: ' + C.why) : null;
+  // (said whenever the parts chosen are the kind an assembly is made of: lenses, mirrors, stops, windows)
+  return list.some(e => e.type === 'lens' || e.type === 'mirror') && list.every(e => asmKind(e)) ? h('p', { class: 'note' }, 'Not an assembly: ' + C.why) : null;
 }

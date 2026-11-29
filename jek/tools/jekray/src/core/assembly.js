@@ -312,15 +312,24 @@ const angFrom = (d, a) => Math.atan2(d[0] * a[1] - d[1] * a[0], dot2(d, a)) / de
 /* the part's axis as the light meets it: a lens either way round, a mirror's surface normal through it */
 const partAxis = e => v2(e.angle);
 /* walk from point q along d through the parts not yet used: each the nearest ahead within its half-width of the line */
-function walkAxis(q, d, pool) {
-  const out = [];
+/* (sense: +1 walking with the light, -1 against it. A mirror the light meets from behind there is not on the light's
+   path at that place: it is passed, and noted (passed: { e, n: how many parts this walk had met before it }), and stays
+   in the pool for where the folded axis comes round to its face: a telescope's secondary, in the beam on its way to
+   the primary.) */
+function walkAxis(q, d, pool, sense, passed) {
+  const out = [], gone = new Set();
   for (let guard = 0; guard < 400 && pool.size; guard++) {
     let best = null, bt = Infinity;
     for (const e of pool) {
+      if (gone.has(e)) continue;
       const r = [e.x - q[0], e.y - q[1]], t = dot2(r, d), off = Math.abs(dot2(r, lperp(d)));
       if (t > -1e-6 && off <= Math.max(1e-3, halfW(e)) + 1e-9 && t < bt) { bt = t; best = e; }
     }
     if (!best) break;
+    if (sense && asmKind(best) === 'mirror' && !(best.offset && best.R) && dot2(v2(best.angle), [sense * d[0], sense * d[1]]) > 1e-9) {
+      gone.add(best); if (passed) passed.push({ e: best, n: out.length }); continue;
+    }
+    gone.clear();
     pool.delete(best);
     out.push({ e: best, q, d });
     if (asmKind(best) === 'mirror') {
@@ -362,6 +371,13 @@ export function asmCheck(els, opts) {
   const zMid = zOf(els.find(e => asmKind(e) !== 'stop') || els[0]);
   for (const e of els) if (Math.abs(zOf(e) - zMid) >= halfOf(e)) return { ok: false, why: name(e) + ' is at another height from ' + name(els[0]) + ', by more than its own half-width.' };
   const refl = lenses.filter(e => asmKind(e) !== 'mirror');
+  // mirrors alone, and none said to be the reference: the light's way is read off a mirror's own facing, which is right
+  // for one the light meets square on (a primary) and not for a fold, so each is tried, the curved ones first
+  if (!refl.length && !opts.ref && lenses.length > 1) {
+    let first = null;
+    for (const m of lenses.slice().sort((a, b) => (a.R ? 0 : 1) - (b.R ? 0 : 1))) { const r = asmCheck(els, Object.assign({}, opts, { ref: m.id })); if (r.ok) return r; first = first || r; }
+    return first;
+  }
   const ref = opts.ref ? els.find(e => e.id === opts.ref) || refl[0] || lenses[0] : refl[0] || lenses[0];
   // which way the light runs along the reference's axis: away from a source on it, else the way most lenses face
   const a0 = ref.angle, d0 = asmKind(ref) === 'mirror' ? v2(a0 + 180) : v2(a0);
@@ -375,8 +391,13 @@ export function asmCheck(els, opts) {
   const D = rev ? [-d0[0], -d0[1]] : d0;
   // the chain: back against the light from the reference, then on from it
   const pool = new Set(els.filter(e => e !== ref));
-  const back = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool).reverse().map(c => ({ e: c.e, d: [-c.d[0], -c.d[1]] }));
-  const fwd = walkAxis([ref.x, ref.y], D, pool);
+  const passB = [], passF = [];
+  const back = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool, -1, passB).reverse().map(c => ({ e: c.e, d: [-c.d[0], -c.d[1]] }));
+  // on from the reference: a mirror sends the axis off its face
+  const refN = asmKind(ref) === 'mirror' ? (ref.offset && ref.R ? mirrorSection(ref, D, 1).n : v2(ref.angle)) : null;
+  const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF);
+  // (a mirror passed from behind that the axis never came round to: it faces the wrong way)
+  { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return { ok: false, why: name(lost) + ' faces away from the light along the axis: it must face the light it reflects.' }; }
   if (pool.size) { const e = [...pool][0]; return { ok: false, why: name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.' }; }
   // the light's direction at each part: for those met going back, the direction the light runs there
   const chain = [...back.map(c => ({ e: c.e, d: c.d })), { e: ref, d: D }, ...fwd.map(c => ({ e: c.e, d: c.d }))];
@@ -392,7 +413,12 @@ export function asmCheck(els, opts) {
   }
   // (parts may overlap along the axis: a negative gap in the design puts one behind the one before)
   const folded = chain.some(c => asmKind(c.e) === 'mirror' || lensFolds(c.e, c.d));
-  return { ok: true, ref: ref.id, rev, order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded };
+  // the parts passed from behind, each with the part the light meets next after passing it (before: its id). Walking
+  // against the light, that is the one met just before in the walk (the reference, if none); with it, the one met next
+  const passes = [];
+  for (const q of passB) passes.push({ id: q.e.id, before: (q.n ? back[back.length - q.n] : { e: ref }).e.id });
+  for (const q of passF) if (fwd[q.n]) passes.push({ id: q.e.id, before: fwd[q.n].e.id });
+  return { ok: true, ref: ref.id, rev, order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded, ...(passes.length ? { passes } : {}) };
 }
 
 /* ---------- The prescription: the parts as one sequence of surfaces ----------
@@ -554,6 +580,7 @@ export function asmPrescription(asm, els) {
       if (sec) secN = sec.n;
       tilt = hand * angFrom(d, thr);
       S2 = [{ R: e.R === null ? null : -e.R, k: e.k || 0, a2: 0, A: (e.A || []).map(v => -v), odd: null, F: ffTurn(e.F, FF_SY_MIRROR, -1), semi: e.length / 2, mirror: true, from: { id: e.id, i: 0 },
+        ...(e.hole > 0 ? { hole: e.hole / 2, obs: e.hole / 2 } : {}),          // (a hole through it: its diameter on the part, a radius here; no light is reflected inside it)
         ...(sec ? { sec: sec.sec, dtilt: [wrap180(hand * angFrom(d, v2(e.angle + 180)) - tilt) * deg, 0] } : {}) }]; G2 = []; M2 = [];
     } else {
       const a = partAxis(e);
@@ -623,6 +650,13 @@ export function asmPrescription(asm, els) {
     const g = [sb, st * cb, ct * cb];
     const tv = t - (T / 2) * g[2], ov = off - (T / 2) * g[1], ox = xc - (T / 2) * g[0];
     if (idx) { gaps.push(along + tv - lastAx); materials.push({ glass: 'AIR' }); }     // negative where a part sits behind the one before
+    // a mirror the light passes from behind on its way to this part (asmCheck's passes): it stands in the light as the
+    // opaque disc it is, so far before this part's first surface and turned so from square to the axis
+    for (const ps of C.passes || []) if (ps.before === e.id) {
+      const m = byId.get(ps.id); if (!m) continue;
+      const tm = dot2([m.x - q[0], m.y - q[1]], d);
+      (S2[0].shade || (S2[0].shade = [])).push({ id: m.id, back: tv - tm, phi: hand * angFrom(d, v2(m.angle)) * deg, r: m.length / 2 });
+    }
     let cum = 0;
     const faceZ = [0]; if (pathed) for (const g of (flip ? e.gaps.slice().reverse() : e.gaps)) faceZ.push(faceZ[faceZ.length - 1] + g);
     S2.forEach((s, k) => {
@@ -760,6 +794,10 @@ export function asmApply(asm, P, els) {
       const mA = (S[0].A || []).map(v => -v); while (mA.length && !mA[mA.length - 1]) mA.pop();
       if (mA.length) e.A = mA; else delete e.A;
       const mF = ffTurn(S[0].F, FF_SY_MIRROR, -1); if (mF && Object.keys(mF).length) e.F = mF; else delete e.F;
+      // its width, from its clear radius (a section keeps its own)
+      if (!S[0].sec && isFinite(S[0].semi) && S[0].semi > 0 && Math.abs(e.length - 2 * S[0].semi) > 1e-9) e.length = 2 * S[0].semi;
+      // a hole through it, typed in the design as a radius: the part's as a diameter
+      { const hh = S[0].hole > 0 ? S[0].hole : S[0].obs > 0 && !S[0].own ? S[0].obs : 0; if (hh > 0) e.hole = 2 * hh; else delete e.hole; }
       // its facing: the face's own axis back (a section's turned from the fold by its dtilt)
       const fa = S[0].dtilt && S[0].dtilt[0] ? rot2(d, hand * (tilt + S[0].dtilt[0] / deg)) : ax;
       const want = ang(Math.atan2(-fa[1], -fa[0]) / deg);

@@ -11,7 +11,7 @@ import { stackOrder } from '../core/sag.js';
 import { ghostPath, ghostsTraceable } from '../engines/lens-ghost.js';
 import { FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf, nearestGlass, optApply, optProblem, optRun, optValues, optVars, sameDesign, substIndices, withGlass } from '../engines/lens-opt.js';
 import { cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue } from '../engines/lens-design.js';
-import { ELEMENT_KINDS, SURFACE_KINDS, commitDesign, condFromBench, condFromRays, designFigures, designOf, designPrescription, editable, gapMayBeNegative, getV, insertSinglet,
+import { ELEMENT_KINDS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays, designFigures, designOf, designPrescription, editable, gapMayBeNegative, getV, insertMirror, insertSinglet,
   imageHeld, insertSurface, keyAt, posOf, primaryNm, removeSurface, setV, stackSurface, surfSag, surfaceParts, trackOf } from '../engines/lens-design.js';
 import { helpLine, stopButton, throttle } from './panel.js';
 import { h } from './dom.js';
@@ -273,7 +273,7 @@ function conditionsCard(asm, F) {
     wsNumInput(f.deg, v => condEdit(cc => { cc.fields[i].deg = v; }), { label: 'Field ' + (i + 1) + (fin ? ' height' : ' angle') }),
     wsNumInput(f.w, v => condEdit(cc => { cc.fields[i].w = v; }), { label: 'Field ' + (i + 1) + ' weight' }),
     c.fields.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove field ' + (i + 1), onclick: () => condEdit(cc => { cc.fields.splice(i, 1); }) }, '×') : h('span', { class: 'rt-lx' }))));
-  if (c.fields.length < ASM_FIELDS_MAX) card.append(h('button', { class: 'rt-link', type: 'button', onclick: () => condEdit(cc => { const m = Math.max(...cc.fields.map(f => f.deg)), st = fin ? Math.max(0.5, +(0.05 * cc.object.d).toPrecision(1)) : 5; cc.fields.push({ deg: +(m + st).toFixed(3), w: 1 }); }) }, 'Add a field'));
+  if (c.fields.length < ASM_FIELDS_MAX) card.append(h('button', { class: 'rt-link', type: 'button', onclick: () => condEdit(cc => { const m = Math.max(...cc.fields.map(f => f.deg)), st = fin ? Math.max(0.5, +(0.05 * cc.object.d).toPrecision(1)) : m > 0 ? +(0.5 * m).toPrecision(2) : 1;   /* from infinity: half as far again as the widest field (a telescope's fraction of a degree, a camera's tens); 1° from the axis alone */ cc.fields.push({ deg: +(m + st).toFixed(3), w: 1 }); }) }, 'Add a field'));
   // the wavelengths
   card.append(h('h3', null, 'Wavelengths (nm, weight)'));
   c.waves.forEach((w, i) => {
@@ -655,6 +655,11 @@ function dataCard(asm, P) {
       // where the stack cuts it to less than its own, the ring it is met over
       if (s.own && (Math.abs(s.semi - ownC) > 1e-9 || Math.abs((s.obs || 0) - ownH) > 1e-9)) ctd.title = 'Met from ' + wsFmt(s.obs || 0, 4) + ' to ' + wsFmt(s.semi, 4) + ' mm: the rest of it is under another surface stacked on the face';
     } else if (sp.kind === 'lens') ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
+    else if (sp.kind === 'mirror' && s.from && !s.sec) {
+      // a mirror: half its width, and a hole through it (a Cassegrain's primary); a secondary's width is its shadow's too
+      ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
+      htd.append(wsNumInput(s.hole || 0, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v >= PP.surfaces[i].semi) return 'The hole reaches the edge: less than ' + wsFmt(PP.surfaces[i].semi, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), { label: 'Hole radius of surface ' + (i + 1) }));
+    }
     else ctd.append(h('span', { class: 'mono ro', title: sp.kind === 'stop' ? 'Set by the aperture in the design conditions' : sp.kind === 'mirror' ? 'Half the mirror’s length' : 'The window’s own size' }, wsFmt(s.semi, 5)));
     tr.append(ctd, htd);
     tr.append(valueCell(P, D, 'k', i));
@@ -678,6 +683,13 @@ function dataCard(asm, P) {
     const pb = h('tbody');
     for (let i = 0; i < N; i++) {
       const s = P.surfaces[i], last = i === N - 1;
+      // a part the light passes from behind on its way here (a secondary, in the beam before the primary): where, and how much it shades
+      for (const q of s.shade || []) {
+        const el = getEl(q.id), k = P.surfaces.findIndex(u => u.from && u.from.id === q.id), r = k >= 0 ? P.surfaces[k].semi : q.r, across = r * Math.abs(Math.cos(q.phi || 0));
+        pb.append(h('tr', { class: 'shade' }, h('td', { class: 'n' }, ''), h('td', { class: 'nm' }, 'the back of ' + (el ? el.name : 'a mirror')), h('td', null, 'is passed'),
+          h('td', { class: 'mono ro' }, wsFmt(q.back, 6) + ' before ' + surfaceName(P, sps, i)), h('td', { class: 'mono ro' }, '—'),
+          h('td', { class: 'mono ro', title: 'The part stands in the light as the disc it is: ' + wsFmt(r, 4) + ' mm out of the plane of the fields, ' + wsFmt(across, 4) + ' mm in it, as seen along the axis. It follows the part’s clear radius.' }, Math.abs(across - r) < 1e-6 ? wsFmt(r, 4) : wsFmt(across, 4) + ' × ' + wsFmt(r, 4))));
+      }
       const tr = h('tr', { class: i === WS.sel ? 'sel' : '' });
       tr.addEventListener('click', () => { WS.sel = WS.sel === i ? -1 : i; renderWs(); });
       tr.append(h('td', { class: 'n' }, String(i + 1)), h('td', { class: 'nm' }, surfaceName(P, sps, i) + (s.link ? ' again' : '')),
@@ -709,6 +721,10 @@ function dataCard(asm, P) {
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
       ELEMENT_KINDS, kind => {
         checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+      }),
+    dropUp('Insert a mirror', 'A mirror after the part selected (at the end with nothing selected): the axis folds at it',
+      MIRROR_KINDS_NEW, kind => {
+        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
       }),
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
       checkpoint(); const r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();

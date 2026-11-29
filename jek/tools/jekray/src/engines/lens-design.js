@@ -562,6 +562,40 @@ export function insertSinglet(asm, P, i, kind = 'singlet') {
   });
   return ok ? el : 'Nothing was inserted.';
 }
+/* the kinds of mirror the element data can insert: a flat one turned 45° to fold the axis through a right angle (a
+   Newtonian's diagonal, a star diagonal), or one square to the axis that sends the light back (flat until given a radius) */
+export const MIRROR_KINDS_NEW = [
+  ['fold', 'Fold mirror, 45\u00b0', 'A flat mirror turned 45\u00b0 to the axis: the light leaves at a right angle, in the plane of the fields. Its tilt and clear radius are typed in the table'],
+  ['back', 'Mirror, facing the light', 'A mirror square to the axis, sending the light back the way it came: flat until given a radius and a conic'],
+];
+/* a new mirror after the part surface i is on (after the last surface with none chosen): three quarters of the way along
+   the gap after it, or to the image. The axis folds at it, and what came after it goes round with the fold */
+export function insertMirror(asm, P, i, kind = 'fold') {
+  if (!MIRROR_KINDS_NEW.some(k => k[0] === kind)) return 'No such kind of mirror.';
+  const sps = surfaceParts(P);
+  i = i === undefined || i < 0 ? P.surfaces.length - 1 : i;
+  const sp = sps[i], after = i + (sp.n - 1 - sp.j);
+  let el = null;
+  const ok = reKey(asm, P, () => {
+    const z = zsOf(P), wasLast = after === P.surfaces.length - 1, room = wasLast ? P.image : P.gaps[after];
+    if (!(room > 2)) return null;
+    const lead = 0.75 * room, tilt = kind === 'fold' ? Math.PI / 4 : 0;
+    // as wide as the light there needs, from the surfaces either side (a fold's own width is root 2 times what it shows the axis)
+    const near = P.surfaces[after].semi, semi = Math.max(2, (isFinite(near) ? near : 10) * (kind === 'fold' ? 0.45 : 0.5));
+    const ref = project.elements.find(e => e.id === asm.ref) || asmMembers(asm)[0];
+    el = normElement({ type: 'mirror', id: uid(), name: nextName(kind === 'fold' ? 'Fold mirror' : 'Mirror'), x: ref.x, y: ref.y, ...(ref.z !== undefined ? { z: ref.z } : {}), angle: 0, length: 2 * semi, group: asm.id, bench: asm.bench });
+    project.elements.push(el);
+    const za = z[after] + lead;
+    z.splice(after + 1, 0, za);
+    P.surfaces.splice(after + 1, 0, { R: null, k: 0, a2: 0, A: [], odd: null, semi, mirror: true, from: { id: el.id, i: 0 }, ...(tilt ? { tilt: [tilt, 0], fold: tilt } : {}) });
+    P.materials.splice(after, 0, { glass: 'AIR' });
+    gapsFrom(P, z);
+    if (wasLast) P.image = Math.max(1, P.image - lead);
+    P.parts.splice(sp.pi + 1, 0, { id: el.id, kind: 'mirror', flip: false, n: 1 });
+    return j => j <= after ? j : j + 1;
+  });
+  return ok ? el : 'There is no room for a mirror there.';
+}
 /* the new part on the bench, at the assembly's reference and along its axis: a flat singlet as wide as asked,
    or a lens preset as the bench makes it (its own size) */
 function newPart(asm, P, semi, kind) {

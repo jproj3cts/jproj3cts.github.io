@@ -7,7 +7,7 @@ import { allSources, getEl, lightOf } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import { hooks } from '../core/hooks.js';
-import { getCss, inkA, requestRender, selection } from './render.js';
+import { getCss, inkA, requestRender, selection, setSelection } from './render.js';
 import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
 import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, syncPanel } from './panel.js';
@@ -303,7 +303,8 @@ export function renderOverview() {
           // suppressed: struck through, its menu's Unsuppress bringing it back (the bench's menu for the rest)
           list.append(h('li', { class: 'rt-plrow' + (chosen.has(el.id) ? ' on' : '') + (el.hide3d ? ' hid' : '') + (el.suppressed ? ' sup' : ''),
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },
-            h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : ''), onclick: () => selectEl(el) },
+            h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
+              onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else selectEl(el); } },
               h('span', { class: 'swatch', style: 'background:' + (col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour)) }),
               h('span', { class: 'nm' }, el.name), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
         }

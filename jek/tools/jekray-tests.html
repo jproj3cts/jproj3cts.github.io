@@ -14389,6 +14389,27 @@ const TESTS = [
       return tick && choose && text && three && two ? 1 : 0;
     },
   },
+  { group: 'A telescope’s secondary' },
+  {
+    name: 'A Newtonian’s two mirrors, picked in the parts list, can be made an assembly; mirrors that cannot say why',
+    why: 'a paraboloid and a flat at 45° in front of it, in the light on its way in. The primary is clicked in the parts list and the diagonal Shift-clicked (both are then chosen, as on the bench), and their panel offers Make an assembly: the light passes the diagonal’s back before it meets the primary, which used to be refused without a word. Made, the design has the primary then the diagonal, the diagonal’s back 1030 mm before the primary, and its focus 170 mm from the diagonal. With the primary turned its back to the star the panel offers nothing and says “Not an assembly: … faces away from the light” (a selection of mirrors alone used to be given no reason). 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), bench = ang => J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Star', x: 0, y: 0, angle: 0, wavelength: 550, width: 140, rays: 11, gauss: false },
+        { type: 'mirror', id: 'P', name: 'Primary', x: 1300, y: 0, angle: ang, length: 150, R: 2400, k: -1 }, { type: 'mirror', id: 'D', name: 'Diagonal', x: 270, y: 0, angle: 45, length: 42.4 }] });
+      const pick = () => { J.select(null); const row = n => [...doc.querySelectorAll('.rt-plname')].find(b => b.title.startsWith(n + ' (')); row('Primary').click(); row('Diagonal').dispatchEvent(new MouseEvent('click', { bubbles: true, shiftKey: true })); };
+      bench(180); pick();
+      const both = J.sel().slice().sort().join() === 'Diagonal,Primary';
+      const make = [...doc.querySelectorAll('#panel button')].find(b => b.textContent.trim() === 'Make an assembly');
+      if (!both || !make) return 0;
+      make.click();
+      const A = J.assemblies(), P = A.length === 1 ? J.asmPrescription(A[0].name) : null;
+      const ok = !!P && P.surfaces.length === 2 && P.surfaces[0].shade && Math.abs(P.surfaces[0].shade[0].back - 1030) < 1e-6 && Math.abs(P.gaps[0] - 1030) < 1e-6;
+      bench(0); pick();
+      const note = [...doc.querySelectorAll('#panel p.note')].map(x => x.textContent).join(' '), none = ![...doc.querySelectorAll('#panel button')].some(b => b.textContent.trim() === 'Make an assembly');
+      return ok && none && /Not an assembly: .*faces away from the light/.test(note) ? 1 : 0;
+    },
+  },
   { group: 'Bugs the reels found' },
   {
     name: 'An imported body’s triangles are kept once, not in every undo step',

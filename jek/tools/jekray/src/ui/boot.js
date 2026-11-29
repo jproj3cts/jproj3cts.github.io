@@ -527,6 +527,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     makeAssembly(names) { const a = makeAssembly(names.map(n => this.byName(n))); traceScene(); return a && a.id; },
     splitAssembly(name) { const a = (project.assemblies || []).find(x => x.name === name); if (a) splitAssembly(a); traceScene(); return !!a; },
     assemblies() { return assemblies().map(a => JSON.parse(JSON.stringify(a))); },
+    // (tests) an assembly's surfaces and gaps as the design has them
+    asmPrescription(name) { const a = assemblies().find(x => x.name === name), P = a && asmPrescription(a); return P ? JSON.parse(JSON.stringify({ surfaces: P.surfaces, gaps: P.gaps })) : null; },
     importZmxAssembly(text, fileName) {
       const Z = parseZmx(text, fileName), el = zmxPart(Z, fileName, 'auto'), A = zmxAssembly(Z, el);
       if (!A) return null;

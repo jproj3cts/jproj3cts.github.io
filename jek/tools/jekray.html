@@ -9433,15 +9433,24 @@ const angFrom = (d, a) => Math.atan2(d[0] * a[1] - d[1] * a[0], dot2(d, a)) / de
 /* the part's axis as the light meets it: a lens either way round, a mirror's surface normal through it */
 const partAxis = e => v2(e.angle);
 /* walk from point q along d through the parts not yet used: each the nearest ahead within its half-width of the line */
-function walkAxis(q, d, pool) {
-  const out = [];
+/* (sense: +1 walking with the light, -1 against it. A mirror the light meets from behind there is not on the light's
+   path at that place: it is passed, and noted (passed: { e, n: how many parts this walk had met before it }), and stays
+   in the pool for where the folded axis comes round to its face: a telescope's secondary, in the beam on its way to
+   the primary.) */
+function walkAxis(q, d, pool, sense, passed) {
+  const out = [], gone = new Set();
   for (let guard = 0; guard < 400 && pool.size; guard++) {
     let best = null, bt = Infinity;
     for (const e of pool) {
+      if (gone.has(e)) continue;
       const r = [e.x - q[0], e.y - q[1]], t = dot2(r, d), off = Math.abs(dot2(r, lperp(d)));
       if (t > -1e-6 && off <= Math.max(1e-3, halfW(e)) + 1e-9 && t < bt) { bt = t; best = e; }
     }
     if (!best) break;
+    if (sense && asmKind(best) === 'mirror' && !(best.offset && best.R) && dot2(v2(best.angle), [sense * d[0], sense * d[1]]) > 1e-9) {
+      gone.add(best); if (passed) passed.push({ e: best, n: out.length }); continue;
+    }
+    gone.clear();
     pool.delete(best);
     out.push({ e: best, q, d });
     if (asmKind(best) === 'mirror') {
@@ -9483,6 +9492,13 @@ function asmCheck(els, opts) {
   const zMid = zOf(els.find(e => asmKind(e) !== 'stop') || els[0]);
   for (const e of els) if (Math.abs(zOf(e) - zMid) >= halfOf(e)) return { ok: false, why: name(e) + ' is at another height from ' + name(els[0]) + ', by more than its own half-width.' };
   const refl = lenses.filter(e => asmKind(e) !== 'mirror');
+  // mirrors alone, and none said to be the reference: the light's way is read off a mirror's own facing, which is right
+  // for one the light meets square on (a primary) and not for a fold, so each is tried, the curved ones first
+  if (!refl.length && !opts.ref && lenses.length > 1) {
+    let first = null;
+    for (const m of lenses.slice().sort((a, b) => (a.R ? 0 : 1) - (b.R ? 0 : 1))) { const r = asmCheck(els, Object.assign({}, opts, { ref: m.id })); if (r.ok) return r; first = first || r; }
+    return first;
+  }
   const ref = opts.ref ? els.find(e => e.id === opts.ref) || refl[0] || lenses[0] : refl[0] || lenses[0];
   // which way the light runs along the reference's axis: away from a source on it, else the way most lenses face
   const a0 = ref.angle, d0 = asmKind(ref) === 'mirror' ? v2(a0 + 180) : v2(a0);
@@ -9496,8 +9512,13 @@ function asmCheck(els, opts) {
   const D = rev ? [-d0[0], -d0[1]] : d0;
   // the chain: back against the light from the reference, then on from it
   const pool = new Set(els.filter(e => e !== ref));
-  const back = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool).reverse().map(c => ({ e: c.e, d: [-c.d[0], -c.d[1]] }));
-  const fwd = walkAxis([ref.x, ref.y], D, pool);
+  const passB = [], passF = [];
+  const back = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool, -1, passB).reverse().map(c => ({ e: c.e, d: [-c.d[0], -c.d[1]] }));
+  // on from the reference: a mirror sends the axis off its face
+  const refN = asmKind(ref) === 'mirror' ? (ref.offset && ref.R ? mirrorSection(ref, D, 1).n : v2(ref.angle)) : null;
+  const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF);
+  // (a mirror passed from behind that the axis never came round to: it faces the wrong way)
+  { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return { ok: false, why: name(lost) + ' faces away from the light along the axis: it must face the light it reflects.' }; }
   if (pool.size) { const e = [...pool][0]; return { ok: false, why: name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.' }; }
   // the light's direction at each part: for those met going back, the direction the light runs there
   const chain = [...back.map(c => ({ e: c.e, d: c.d })), { e: ref, d: D }, ...fwd.map(c => ({ e: c.e, d: c.d }))];
@@ -9513,7 +9534,12 @@ function asmCheck(els, opts) {
   }
   // (parts may overlap along the axis: a negative gap in the design puts one behind the one before)
   const folded = chain.some(c => asmKind(c.e) === 'mirror' || lensFolds(c.e, c.d));
-  return { ok: true, ref: ref.id, rev, order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded };
+  // the parts passed from behind, each with the part the light meets next after passing it (before: its id). Walking
+  // against the light, that is the one met just before in the walk (the reference, if none); with it, the one met next
+  const passes = [];
+  for (const q of passB) passes.push({ id: q.e.id, before: (q.n ? back[back.length - q.n] : { e: ref }).e.id });
+  for (const q of passF) if (fwd[q.n]) passes.push({ id: q.e.id, before: fwd[q.n].e.id });
+  return { ok: true, ref: ref.id, rev, order: chain.map(c => c.e.id), dirs: chain.map(c => c.d), folded, ...(passes.length ? { passes } : {}) };
 }
 
 /* ---------- The prescription: the parts as one sequence of surfaces ----------
@@ -9675,6 +9701,7 @@ function asmPrescription(asm, els) {
       if (sec) secN = sec.n;
       tilt = hand * angFrom(d, thr);
       S2 = [{ R: e.R === null ? null : -e.R, k: e.k || 0, a2: 0, A: (e.A || []).map(v => -v), odd: null, F: ffTurn(e.F, FF_SY_MIRROR, -1), semi: e.length / 2, mirror: true, from: { id: e.id, i: 0 },
+        ...(e.hole > 0 ? { hole: e.hole / 2, obs: e.hole / 2 } : {}),          // (a hole through it: its diameter on the part, a radius here; no light is reflected inside it)
         ...(sec ? { sec: sec.sec, dtilt: [wrap180(hand * angFrom(d, v2(e.angle + 180)) - tilt) * deg, 0] } : {}) }]; G2 = []; M2 = [];
     } else {
       const a = partAxis(e);
@@ -9744,6 +9771,13 @@ function asmPrescription(asm, els) {
     const g = [sb, st * cb, ct * cb];
     const tv = t - (T / 2) * g[2], ov = off - (T / 2) * g[1], ox = xc - (T / 2) * g[0];
     if (idx) { gaps.push(along + tv - lastAx); materials.push({ glass: 'AIR' }); }     // negative where a part sits behind the one before
+    // a mirror the light passes from behind on its way to this part (asmCheck's passes): it stands in the light as the
+    // opaque disc it is, so far before this part's first surface and turned so from square to the axis
+    for (const ps of C.passes || []) if (ps.before === e.id) {
+      const m = byId.get(ps.id); if (!m) continue;
+      const tm = dot2([m.x - q[0], m.y - q[1]], d);
+      (S2[0].shade || (S2[0].shade = [])).push({ id: m.id, back: tv - tm, phi: hand * angFrom(d, v2(m.angle)) * deg, r: m.length / 2 });
+    }
     let cum = 0;
     const faceZ = [0]; if (pathed) for (const g of (flip ? e.gaps.slice().reverse() : e.gaps)) faceZ.push(faceZ[faceZ.length - 1] + g);
     S2.forEach((s, k) => {
@@ -9881,6 +9915,10 @@ function asmApply(asm, P, els) {
       const mA = (S[0].A || []).map(v => -v); while (mA.length && !mA[mA.length - 1]) mA.pop();
       if (mA.length) e.A = mA; else delete e.A;
       const mF = ffTurn(S[0].F, FF_SY_MIRROR, -1); if (mF && Object.keys(mF).length) e.F = mF; else delete e.F;
+      // its width, from its clear radius (a section keeps its own)
+      if (!S[0].sec && isFinite(S[0].semi) && S[0].semi > 0 && Math.abs(e.length - 2 * S[0].semi) > 1e-9) e.length = 2 * S[0].semi;
+      // a hole through it, typed in the design as a radius: the part's as a diameter
+      { const hh = S[0].hole > 0 ? S[0].hole : S[0].obs > 0 && !S[0].own ? S[0].obs : 0; if (hh > 0) e.hole = 2 * hh; else delete e.hole; }
       // its facing: the face's own axis back (a section's turned from the fold by its dtilt)
       const fa = S[0].dtilt && S[0].dtilt[0] ? rot2(d, hand * (tilt + S[0].dtilt[0] / deg)) : ax;
       const want = ang(Math.atan2(-fa[1], -fa[0]) / deg);
@@ -34600,7 +34638,8 @@ function designOneRow(el) {
 function makeAssemblyRow(list) {
   const C = asmCheck(list, { sources: sources() });
   if (C.ok) return h('button', { class: 'rt-btn', type: 'button', title: 'Lenses and stops on one axis, designed as one; nothing on the bench changes', onclick: () => makeAssembly(list) }, 'Make an assembly');
-  return list.some(e => e.type === 'lens') ? h('p', { class: 'note' }, 'Not an assembly: ' + C.why) : null;
+  // (said whenever the parts chosen are the kind an assembly is made of: lenses, mirrors, stops, windows)
+  return list.some(e => e.type === 'lens' || e.type === 'mirror') && list.every(e => asmKind(e)) ? h('p', { class: 'note' }, 'Not an assembly: ' + C.why) : null;
 }
 /* ==========================================================================
    The workspace's Analyses: each view of the design, chosen by a row of chips, with the field
@@ -34912,6 +34951,14 @@ function mtfView(body, A, M) {
   body.append(legend([['tangential', WAVE_COLOURS[0]], ['sagittal', WAVE_COLOURS[1], true], ['diffraction limit', '#666']]));
   const at = f => { const k = Math.min(v.length - 1, Math.round(f / v[v.length - 1] * (v.length - 1))); return anFmt(M.tan[k], 3) + ' / ' + anFmt(M.sag[k], 3); };
   body.append(h('p', { class: 'rt-lsub' }, 'The diffraction MTF over the wavelengths, weighted, from the pupil’s autocorrelation; cutoff ' + anFmt(M.cutoff, 4) + ' cycles/mm at the primary wavelength. Tangential / sagittal at 10, 30 and 50 cycles/mm: ' + at(10) + ', ' + at(30) + ', ' + at(50) + '.'));
+  // an object at infinity: the same curve read as detail on the sky, a cycle of so many arcseconds (206265 / (ν f))
+  const f = A && !A.finite && A.Sp && isFinite(A.Sp.par.efl) ? Math.abs(A.Sp.par.efl) : 0;
+  if (f > 0) {
+    const sky = nu => 206265 / (nu * f), top = v[v.length - 1], finest = sky(M.cutoff);
+    const pick = [10, 5, 3, 2, 1.5, 1, 0.5, 0.25, 0.1].filter(a => 206265 / (a * f) <= top && a > finest).slice(0, 3);
+    body.append(h('p', { class: 'rt-lsub' }, 'On the sky (focal length ' + anFmt(f, 4) + ' mm, ' + anFmt(206265 / f, 4) + '″ to a millimetre at the focus): the finest detail any contrast is left in is ' + anFmt(finest, 3) + '″ a cycle' +
+      (pick.length ? '; tangential / sagittal at ' + pick.map(a => a + '″').join(', ').replace(/, ([^,]*)$/, ' and $1') + ' a cycle: ' + pick.map(a => at(206265 / (a * f))).join(', ') + '.' : '.')));
+  }
 }
 function riView(body, A, I) {
   const g = I.degs, top = Math.max(...g) || 1, k = g.length - 1;
@@ -38450,7 +38497,7 @@ function conditionsCard(asm, F) {
     wsNumInput(f.deg, v => condEdit(cc => { cc.fields[i].deg = v; }), { label: 'Field ' + (i + 1) + (fin ? ' height' : ' angle') }),
     wsNumInput(f.w, v => condEdit(cc => { cc.fields[i].w = v; }), { label: 'Field ' + (i + 1) + ' weight' }),
     c.fields.length > 1 ? h('button', { class: 'rt-lx', type: 'button', 'aria-label': 'Remove field ' + (i + 1), onclick: () => condEdit(cc => { cc.fields.splice(i, 1); }) }, '×') : h('span', { class: 'rt-lx' }))));
-  if (c.fields.length < ASM_FIELDS_MAX) card.append(h('button', { class: 'rt-link', type: 'button', onclick: () => condEdit(cc => { const m = Math.max(...cc.fields.map(f => f.deg)), st = fin ? Math.max(0.5, +(0.05 * cc.object.d).toPrecision(1)) : 5; cc.fields.push({ deg: +(m + st).toFixed(3), w: 1 }); }) }, 'Add a field'));
+  if (c.fields.length < ASM_FIELDS_MAX) card.append(h('button', { class: 'rt-link', type: 'button', onclick: () => condEdit(cc => { const m = Math.max(...cc.fields.map(f => f.deg)), st = fin ? Math.max(0.5, +(0.05 * cc.object.d).toPrecision(1)) : m > 0 ? +(0.5 * m).toPrecision(2) : 1;   /* from infinity: half as far again as the widest field (a telescope's fraction of a degree, a camera's tens); 1° from the axis alone */ cc.fields.push({ deg: +(m + st).toFixed(3), w: 1 }); }) }, 'Add a field'));
   // the wavelengths
   card.append(h('h3', null, 'Wavelengths (nm, weight)'));
   c.waves.forEach((w, i) => {
@@ -38832,6 +38879,11 @@ function dataCard(asm, P) {
       // where the stack cuts it to less than its own, the ring it is met over
       if (s.own && (Math.abs(s.semi - ownC) > 1e-9 || Math.abs((s.obs || 0) - ownH) > 1e-9)) ctd.title = 'Met from ' + wsFmt(s.obs || 0, 4) + ' to ' + wsFmt(s.semi, 4) + ' mm: the rest of it is under another surface stacked on the face';
     } else if (sp.kind === 'lens') ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; const e = getEl(sp.id); if (e && 2 * v > e.diameter) e.diameter = 2 * v; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
+    else if (sp.kind === 'mirror' && s.from && !s.sec) {
+      // a mirror: half its width, and a hole through it (a Cassegrain's primary); a secondary's width is its shadow's too
+      ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
+      htd.append(wsNumInput(s.hole || 0, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v >= PP.surfaces[i].semi) return 'The hole reaches the edge: less than ' + wsFmt(PP.surfaces[i].semi, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), { label: 'Hole radius of surface ' + (i + 1) }));
+    }
     else ctd.append(h('span', { class: 'mono ro', title: sp.kind === 'stop' ? 'Set by the aperture in the design conditions' : sp.kind === 'mirror' ? 'Half the mirror’s length' : 'The window’s own size' }, wsFmt(s.semi, 5)));
     tr.append(ctd, htd);
     tr.append(valueCell(P, D, 'k', i));
@@ -38855,6 +38907,13 @@ function dataCard(asm, P) {
     const pb = h('tbody');
     for (let i = 0; i < N; i++) {
       const s = P.surfaces[i], last = i === N - 1;
+      // a part the light passes from behind on its way here (a secondary, in the beam before the primary): where, and how much it shades
+      for (const q of s.shade || []) {
+        const el = getEl(q.id), k = P.surfaces.findIndex(u => u.from && u.from.id === q.id), r = k >= 0 ? P.surfaces[k].semi : q.r, across = r * Math.abs(Math.cos(q.phi || 0));
+        pb.append(h('tr', { class: 'shade' }, h('td', { class: 'n' }, ''), h('td', { class: 'nm' }, 'the back of ' + (el ? el.name : 'a mirror')), h('td', null, 'is passed'),
+          h('td', { class: 'mono ro' }, wsFmt(q.back, 6) + ' before ' + surfaceName(P, sps, i)), h('td', { class: 'mono ro' }, '—'),
+          h('td', { class: 'mono ro', title: 'The part stands in the light as the disc it is: ' + wsFmt(r, 4) + ' mm out of the plane of the fields, ' + wsFmt(across, 4) + ' mm in it, as seen along the axis. It follows the part’s clear radius.' }, Math.abs(across - r) < 1e-6 ? wsFmt(r, 4) : wsFmt(across, 4) + ' × ' + wsFmt(r, 4))));
+      }
       const tr = h('tr', { class: i === WS.sel ? 'sel' : '' });
       tr.addEventListener('click', () => { WS.sel = WS.sel === i ? -1 : i; renderWs(); });
       tr.append(h('td', { class: 'n' }, String(i + 1)), h('td', { class: 'nm' }, surfaceName(P, sps, i) + (s.link ? ' again' : '')),
@@ -38886,6 +38945,10 @@ function dataCard(asm, P) {
     dropUp('Insert an element', 'An element of the kind chosen, after the part selected (in front of the first surface with the object selected; at the end with nothing selected)',
       ELEMENT_KINDS, kind => {
         checkpoint(); const r = insertSinglet(asm, designPrescription(asm), WS.sel === -2 ? 'front' : sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
+      }),
+    dropUp('Insert a mirror', 'A mirror after the part selected (at the end with nothing selected): the axis folds at it',
+      MIRROR_KINDS_NEW, kind => {
+        checkpoint(); const r = insertMirror(asm, designPrescription(asm), sel, kind); if (typeof r === 'string') { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
       }),
     h('button', { class: 'rt-btn', type: 'button', disabled: sel < 0 ? '' : null, title: 'Take out the surface selected; a lens of two surfaces goes whole', onclick: () => {
       checkpoint(); const r = removeSurface(asm, designPrescription(asm), sel); if (r !== true) { toast(r, true); return; } WS.sel = -1; changed(true); renderWs();
@@ -41110,7 +41173,8 @@ function renderOverview() {
           // suppressed: struck through, its menu's Unsuppress bringing it back (the bench's menu for the rest)
           list.append(h('li', { class: 'rt-plrow' + (chosen.has(el.id) ? ' on' : '') + (el.hide3d ? ' hid' : '') + (el.suppressed ? ' sup' : ''),
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },
-            h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : ''), onclick: () => selectEl(el) },
+            h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
+              onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else selectEl(el); } },
               h('span', { class: 'swatch', style: 'background:' + (col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour)) }),
               h('span', { class: 'nm' }, el.name), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
         }
@@ -50049,9 +50113,21 @@ const lrefl3 = (v, m) => { const k = 2 * dot3(v, m); return [v[0] - k * m[0], v[
 function geometry(S, P) {
   let p = [0, 0, 0], e1 = [1, 0, 0], e2 = [0, 1, 0], d = [0, 0, 1];
   S.fr = []; S.ax = [];
+  S.shade = null;
   for (let i = 0; i < S.N; i++) {
     if (i) p = ladd3(p, d, P.gaps[i - 1]);
     const s = P.surfaces[i], t = s.tilt || [0, 0], dt = s.dtilt || [0, 0], dc = s.dec || [0, 0, 0];
+    // an opaque part standing in the light's way to this surface (the back of a telescope's secondary, passed on the way
+    // to the primary): a disc `back` mm before the surface along the axis, turned phi from square to it in the plane of
+    // the fields, as wide as the part's own surface is where the light later meets it (so a smaller secondary shades less)
+    if (s.shade && s.shade.length) {
+      if (!S.shade) S.shade = new Array(S.N).fill(null);
+      S.shade[i] = s.shade.map(q => {
+        const k = P.surfaces.findIndex(u => u.from && u.from.id === q.id && !u.shadeOnly), r = k >= 0 && isFinite(P.surfaces[k].semi) ? P.surfaces[k].semi : q.r || 0;
+        const c = Math.cos(q.phi || 0), sn = Math.sin(q.phi || 0);
+        return { C: ladd3(p, d, -q.back), n: [e2[0] * sn + d[0] * c, e2[1] * sn + d[1] * c, e2[2] * sn + d[2] * c], r2: r * r, r, id: q.id };
+      });
+    }
     const toG = v => [e1[0] * v[0] + e2[0] * v[1] + d[0] * v[2], e1[1] * v[0] + e2[1] * v[1] + d[1] * v[2], e1[2] * v[0] + e2[2] * v[1] + d[2] * v[2]];
     // the local axes in the axis's own: Rx(tx) Ry(ty), Rx taking z toward +y
     const axes = (ta, tb) => {
@@ -50219,6 +50295,14 @@ function traceRay(S, R, i0, i1, noClip, rec) {
         [x, y, z] = X; const pl = Math.hypot(Pv[0], Pv[1], Pv[2]); L = Pv[0] / pl; M = Pv[1] / pl; Nn = Pv[2] / pl;
       }
       nHere = nAt([x, y, z]);
+    }
+    // an opaque part in the way to this surface (S.shade, set in geometry): the ray that meets its disc goes no further
+    if (!noClip && S.shade && S.shade[i]) for (const q of S.shade[i]) {
+      const den = L * q.n[0] + M * q.n[1] + Nn * q.n[2];
+      if (Math.abs(den) < 1e-12) continue;
+      const tq = ((q.C[0] - x) * q.n[0] + (q.C[1] - y) * q.n[1] + (q.C[2] - z) * q.n[2]) / den;
+      const ax = x + L * tq - q.C[0], ay = y + M * tq - q.C[1], az = z + Nn * tq - q.C[2];
+      if (ax * ax + ay * ay + az * az < q.r2 * (1 - 1e-12)) { F = null; return stop(1 + i); }
     }
     F = S.fr ? S.fr[i] : null;
     if (F) local();
@@ -51073,6 +51157,40 @@ function insertSinglet(asm, P, i, kind = 'singlet') {
     return j => j <= after ? j : j + n;
   });
   return ok ? el : 'Nothing was inserted.';
+}
+/* the kinds of mirror the element data can insert: a flat one turned 45° to fold the axis through a right angle (a
+   Newtonian's diagonal, a star diagonal), or one square to the axis that sends the light back (flat until given a radius) */
+const MIRROR_KINDS_NEW = [
+  ['fold', 'Fold mirror, 45\u00b0', 'A flat mirror turned 45\u00b0 to the axis: the light leaves at a right angle, in the plane of the fields. Its tilt and clear radius are typed in the table'],
+  ['back', 'Mirror, facing the light', 'A mirror square to the axis, sending the light back the way it came: flat until given a radius and a conic'],
+];
+/* a new mirror after the part surface i is on (after the last surface with none chosen): three quarters of the way along
+   the gap after it, or to the image. The axis folds at it, and what came after it goes round with the fold */
+function insertMirror(asm, P, i, kind = 'fold') {
+  if (!MIRROR_KINDS_NEW.some(k => k[0] === kind)) return 'No such kind of mirror.';
+  const sps = surfaceParts(P);
+  i = i === undefined || i < 0 ? P.surfaces.length - 1 : i;
+  const sp = sps[i], after = i + (sp.n - 1 - sp.j);
+  let el = null;
+  const ok = reKey(asm, P, () => {
+    const z = zsOf(P), wasLast = after === P.surfaces.length - 1, room = wasLast ? P.image : P.gaps[after];
+    if (!(room > 2)) return null;
+    const lead = 0.75 * room, tilt = kind === 'fold' ? Math.PI / 4 : 0;
+    // as wide as the light there needs, from the surfaces either side (a fold's own width is root 2 times what it shows the axis)
+    const near = P.surfaces[after].semi, semi = Math.max(2, (isFinite(near) ? near : 10) * (kind === 'fold' ? 0.45 : 0.5));
+    const ref = project.elements.find(e => e.id === asm.ref) || asmMembers(asm)[0];
+    el = normElement({ type: 'mirror', id: uid(), name: nextName(kind === 'fold' ? 'Fold mirror' : 'Mirror'), x: ref.x, y: ref.y, ...(ref.z !== undefined ? { z: ref.z } : {}), angle: 0, length: 2 * semi, group: asm.id, bench: asm.bench });
+    project.elements.push(el);
+    const za = z[after] + lead;
+    z.splice(after + 1, 0, za);
+    P.surfaces.splice(after + 1, 0, { R: null, k: 0, a2: 0, A: [], odd: null, semi, mirror: true, from: { id: el.id, i: 0 }, ...(tilt ? { tilt: [tilt, 0], fold: tilt } : {}) });
+    P.materials.splice(after, 0, { glass: 'AIR' });
+    gapsFrom(P, z);
+    if (wasLast) P.image = Math.max(1, P.image - lead);
+    P.parts.splice(sp.pi + 1, 0, { id: el.id, kind: 'mirror', flip: false, n: 1 });
+    return j => j <= after ? j : j + 1;
+  });
+  return ok ? el : 'There is no room for a mirror there.';
 }
 /* the new part on the bench, at the assembly's reference and along its axis: a flat singlet as wide as asked,
    or a lens preset as the bench makes it (its own size) */
@@ -63148,7 +63266,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.","The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike.","The <b>Mirrors</b> group of the parts list has the kinds most often wanted, each the mirror begun with its settings: <b>Spherical</b>, <b>Parabolic</b> and <b>Chirped mirror</b>; a <b>Dichroic mirror</b> (a filter that reflects what it blocks) is listed there too.","A <b>Retroreflector</b>: a hollow corner cube, in the Mirrors group, traced as the three mirrors it is. Light reflects off all three and goes back the way it came, at any angle in or out of the bench plane, from the point opposite across its middle, with the path of a plane mirror at its corner; the polarisation, the beam and the diffracted field follow the three reflections.","A <b>Steering mirror</b>: a mirror can be steered by signals, as a galvo or a piezo mirror is. Its <b>turn</b> and <b>tip</b> inputs take wires from the circuits and move it by its <b>Turn</b> (° per V), in the bench plane and out of it. The bench shows it where its drive puts it: a DC level moves the beam, a drive of 5 Hz or slower is played as it moves, and a quicker one leaves the mirror at its mean while the photodetectors follow the scan.","The parts list, tidier: the <b>Lamp</b> and the Circular lamp are one part, a lamp whose <b>Shines</b> setting is every way (3D) or round the bench plane only (2D, fast); the AOM, the EOM and the optical chopper have a group of their own, <b>Modulators</b>; and the fibre tip and collimator are listed under <b>Tabs</b>, with the link plane.","JEKfilm is now JEKray’s <b>Coating designer</b>, listed under JEKray beside the Optics designer. Its coatings save as <b>.coat</b> files, and a .jekfilm saved before still opens. Faces offer designed coatings as before, marked (Coating designer).","<b>JEKrf</b>, for RF and millimetre waves, is an app of its own, built on JEKray: its benches are <b>.jekrf</b> files with the RF and circuits parts, and its <b>RF designer</b> opens in its own tab, each design a <b>.rfd</b> used on JEKrf’s benches as the Optics designer’s are on JEKray’s. JEKray no longer offers the RF parts or the RF designer; a bench with RF parts still opens here. JEKrf is experimental while it is checked.","<b>Experimental features</b> are switched on and off in one place for every app: <b>Experimental features…</b> in JEKsuite’s account menu (Help › Experimental features in JEKray opens it). The apps not yet validated, JEKrf and JEKion, are among them, and JEKsuite and the site list them only while they are on.","The <b>Optics designer</b> is a program of its own, in its own tab, and each design is a file of its own, a <b>.optic</b>: saved, opened and kept in the cloud beside your benches, and listed under JEKray in JEKsuite. <b>Design…</b> on an assembly opens it there; what you change comes back to the bench as you go, as a step of Undo. <b>Use on a bench</b> puts a design on JEKray’s bench with light for it, and a bench whose design has moved on in the cloud offers the newer version.","Changing a sweep’s <b>Steps</b> (or pressing Play) on a bench that is slow to trace no longer holds the page while every step is traced first: on one bench that was 48 seconds for 30 steps, and read as a crash. The steps are seen to in the background, and a field shared by every step is worked out once, not once a step.","A sweep that leaves the beams as they are (a particle turned, a part moved off the beam) now works out every step: it was judged too large for memory by its one shared field and rendered one step in three, the rest showing a stale picture of the particle’s light. Ticking a particle’s <b>Draw an estimate of its scattered field</b> or <b>Draw its radiation pattern in 3D</b> off while a sweep plays no longer traces every step again. A paused sweep keeps what was worked out, and its slider goes to the sweep’s own steps, so pulling it shows each at once. A rod tilted by half a turn more is the same rod, so its scattering is solved once for both: a sweep right round solves half as many.","The <b>electrical feedthrough</b> has one connector, as a node has: a signal wired into it goes on from it on the same tab and from its partner on the other. It had an in and an out, and its out gave only what went into its partner, so a generator into a feedthrough and on to a scope on one tab read nothing. Benches saved with the old two connectors open as they were.","A photodiode’s oscilloscope in <b>Roll</b> follows a sweep: while any sweep plays it plots the reading against the sweeps’ own time, a point a step over the last cycle, the level and each beat’s swing as lines of their own (it stood still before, three beat periods wide). <b>Draw light by its power</b> is now <b>Fade weak rays and beams</b>, under Show the rays. <b>View › True colour field in 3D</b> draws the diffracted field in the light’s own colours, so white light through a prism fans out from red to blue. In 3D the wheel zooms towards the point the view is being turned about while the turn is held, and for a moment after. <b>How the rays look…</b> is with the experimental features for now."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],298],
+  ["1.1","12 October 2026",["<b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.","A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.","The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike.","The <b>Mirrors</b> group of the parts list has the kinds most often wanted, each the mirror begun with its settings: <b>Spherical</b>, <b>Parabolic</b> and <b>Chirped mirror</b>; a <b>Dichroic mirror</b> (a filter that reflects what it blocks) is listed there too.","A <b>Retroreflector</b>: a hollow corner cube, in the Mirrors group, traced as the three mirrors it is. Light reflects off all three and goes back the way it came, at any angle in or out of the bench plane, from the point opposite across its middle, with the path of a plane mirror at its corner; the polarisation, the beam and the diffracted field follow the three reflections.","A <b>Steering mirror</b>: a mirror can be steered by signals, as a galvo or a piezo mirror is. Its <b>turn</b> and <b>tip</b> inputs take wires from the circuits and move it by its <b>Turn</b> (° per V), in the bench plane and out of it. The bench shows it where its drive puts it: a DC level moves the beam, a drive of 5 Hz or slower is played as it moves, and a quicker one leaves the mirror at its mean while the photodetectors follow the scan.","The parts list, tidier: the <b>Lamp</b> and the Circular lamp are one part, a lamp whose <b>Shines</b> setting is every way (3D) or round the bench plane only (2D, fast); the AOM, the EOM and the optical chopper have a group of their own, <b>Modulators</b>; and the fibre tip and collimator are listed under <b>Tabs</b>, with the link plane.","JEKfilm is now JEKray’s <b>Coating designer</b>, listed under JEKray beside the Optics designer. Its coatings save as <b>.coat</b> files, and a .jekfilm saved before still opens. Faces offer designed coatings as before, marked (Coating designer).","<b>JEKrf</b>, for RF and millimetre waves, is an app of its own, built on JEKray: its benches are <b>.jekrf</b> files with the RF and circuits parts, and its <b>RF designer</b> opens in its own tab, each design a <b>.rfd</b> used on JEKrf’s benches as the Optics designer’s are on JEKray’s. JEKray no longer offers the RF parts or the RF designer; a bench with RF parts still opens here. JEKrf is experimental while it is checked.","<b>Experimental features</b> are switched on and off in one place for every app: <b>Experimental features…</b> in JEKsuite’s account menu (Help › Experimental features in JEKray opens it). The apps not yet validated, JEKrf and JEKion, are among them, and JEKsuite and the site list them only while they are on.","The <b>Optics designer</b> is a program of its own, in its own tab, and each design is a file of its own, a <b>.optic</b>: saved, opened and kept in the cloud beside your benches, and listed under JEKray in JEKsuite. <b>Design…</b> on an assembly opens it there; what you change comes back to the bench as you go, as a step of Undo. <b>Use on a bench</b> puts a design on JEKray’s bench with light for it, and a bench whose design has moved on in the cloud offers the newer version.","Changing a sweep’s <b>Steps</b> (or pressing Play) on a bench that is slow to trace no longer holds the page while every step is traced first: on one bench that was 48 seconds for 30 steps, and read as a crash. The steps are seen to in the background, and a field shared by every step is worked out once, not once a step.","A sweep that leaves the beams as they are (a particle turned, a part moved off the beam) now works out every step: it was judged too large for memory by its one shared field and rendered one step in three, the rest showing a stale picture of the particle’s light. Ticking a particle’s <b>Draw an estimate of its scattered field</b> or <b>Draw its radiation pattern in 3D</b> off while a sweep plays no longer traces every step again. A paused sweep keeps what was worked out, and its slider goes to the sweep’s own steps, so pulling it shows each at once. A rod tilted by half a turn more is the same rod, so its scattering is solved once for both: a sweep right round solves half as many.","The <b>electrical feedthrough</b> has one connector, as a node has: a signal wired into it goes on from it on the same tab and from its partner on the other. It had an in and an out, and its out gave only what went into its partner, so a generator into a feedthrough and on to a scope on one tab read nothing. Benches saved with the old two connectors open as they were."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],299],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -66953,6 +67071,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     makeAssembly(names) { const a = makeAssembly(names.map(n => this.byName(n))); traceScene(); return a && a.id; },
     splitAssembly(name) { const a = (project.assemblies || []).find(x => x.name === name); if (a) splitAssembly(a); traceScene(); return !!a; },
     assemblies() { return assemblies().map(a => JSON.parse(JSON.stringify(a))); },
+    // (tests) an assembly's surfaces and gaps as the design has them
+    asmPrescription(name) { const a = assemblies().find(x => x.name === name), P = a && asmPrescription(a); return P ? JSON.parse(JSON.stringify({ surfaces: P.surfaces, gaps: P.gaps })) : null; },
     importZmxAssembly(text, fileName) {
       const Z = parseZmx(text, fileName), el = zmxPart(Z, fileName, 'auto'), A = zmxAssembly(Z, el);
       if (!A) return null;

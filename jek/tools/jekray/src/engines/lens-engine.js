@@ -107,9 +107,21 @@ const lrefl3 = (v, m) => { const k = 2 * dot3(v, m); return [v[0] - k * m[0], v[
 function geometry(S, P) {
   let p = [0, 0, 0], e1 = [1, 0, 0], e2 = [0, 1, 0], d = [0, 0, 1];
   S.fr = []; S.ax = [];
+  S.shade = null;
   for (let i = 0; i < S.N; i++) {
     if (i) p = ladd3(p, d, P.gaps[i - 1]);
     const s = P.surfaces[i], t = s.tilt || [0, 0], dt = s.dtilt || [0, 0], dc = s.dec || [0, 0, 0];
+    // an opaque part standing in the light's way to this surface (the back of a telescope's secondary, passed on the way
+    // to the primary): a disc `back` mm before the surface along the axis, turned phi from square to it in the plane of
+    // the fields, as wide as the part's own surface is where the light later meets it (so a smaller secondary shades less)
+    if (s.shade && s.shade.length) {
+      if (!S.shade) S.shade = new Array(S.N).fill(null);
+      S.shade[i] = s.shade.map(q => {
+        const k = P.surfaces.findIndex(u => u.from && u.from.id === q.id && !u.shadeOnly), r = k >= 0 && isFinite(P.surfaces[k].semi) ? P.surfaces[k].semi : q.r || 0;
+        const c = Math.cos(q.phi || 0), sn = Math.sin(q.phi || 0);
+        return { C: ladd3(p, d, -q.back), n: [e2[0] * sn + d[0] * c, e2[1] * sn + d[1] * c, e2[2] * sn + d[2] * c], r2: r * r, r, id: q.id };
+      });
+    }
     const toG = v => [e1[0] * v[0] + e2[0] * v[1] + d[0] * v[2], e1[1] * v[0] + e2[1] * v[1] + d[1] * v[2], e1[2] * v[0] + e2[2] * v[1] + d[2] * v[2]];
     // the local axes in the axis's own: Rx(tx) Ry(ty), Rx taking z toward +y
     const axes = (ta, tb) => {
@@ -277,6 +289,14 @@ export function traceRay(S, R, i0, i1, noClip, rec) {
         [x, y, z] = X; const pl = Math.hypot(Pv[0], Pv[1], Pv[2]); L = Pv[0] / pl; M = Pv[1] / pl; Nn = Pv[2] / pl;
       }
       nHere = nAt([x, y, z]);
+    }
+    // an opaque part in the way to this surface (S.shade, set in geometry): the ray that meets its disc goes no further
+    if (!noClip && S.shade && S.shade[i]) for (const q of S.shade[i]) {
+      const den = L * q.n[0] + M * q.n[1] + Nn * q.n[2];
+      if (Math.abs(den) < 1e-12) continue;
+      const tq = ((q.C[0] - x) * q.n[0] + (q.C[1] - y) * q.n[1] + (q.C[2] - z) * q.n[2]) / den;
+      const ax = x + L * tq - q.C[0], ay = y + M * tq - q.C[1], az = z + Nn * tq - q.C[2];
+      if (ax * ax + ay * ay + az * az < q.r2 * (1 - 1e-12)) { F = null; return stop(1 + i); }
     }
     F = S.fr ? S.fr[i] : null;
     if (F) local();

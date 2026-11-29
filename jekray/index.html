@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JEKray | JEK Systems</title>
+<meta name="robots" content="noindex">
+<link rel="canonical" href="https://jeksys.net/jek/tools/jekray.html">
+<!-- jeksys.net/jekray, the short link (the Instagram bio's): straight on to the app, tagged ?src=ig-bio for the usage
+     counts unless the link carries a src of its own, with any other query and the # part passed on. location.replace,
+     so the short link is not a step on Back. A page of our own: jekyll-redirect-from drops the query. -->
+<script>
+function jekTarget(search, hash) {
+  var q = (search || '').replace(/^\?/, '');
+  var own = /(^|&)src=[^&]+/.test(q);
+  // an empty src= is no tag of its own: dropped, and ig-bio put first
+  if (!own) q = 'src=ig-bio' + q.split('&').filter(function (p) { return p && !/^src=?$/.test(p); }).map(function (p) { return '&' + p; }).join('');
+  return '/jek/tools/jekray.html?' + q + (hash || '');
+}
+location.replace(jekTarget(location.search, location.hash));
+</script>
+<noscript><meta http-equiv="refresh" content="0; url=/jek/tools/jekray.html?src=ig-bio"></noscript>
+</head>
+<body>
+<p><a href="/jek/tools/jekray.html?src=ig-bio">Open JEKray</a></p>
+</body>
+</html>

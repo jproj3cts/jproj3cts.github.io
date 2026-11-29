@@ -37,6 +37,17 @@ describe('people with accounts (ops)', () => {
     expect(r.weeks.at(-1).joined).toBeGreaterThanOrEqual(2);
   });
 
+  it('reads last active from a session made when sessions were shorter as no earlier than its sign-in', async () => {
+    // a session from before sessions lasted a year (30 days, say), signed in 20 days ago and not used since
+    const old = await signedIn('Old Session Person');
+    const day = 86400000, made = Date.now() - 20 * day;
+    await env.DB.prepare('UPDATE sessions SET created_at = ?, expires_at = ? WHERE user_id = ?').bind(made, made + 30 * day, old.user.id).run();
+    await env.DB.prepare('UPDATE users SET created_at = ? WHERE id = ?').bind(made, old.user.id).run();
+    const u = (await list()).users.find((x) => x.id === old.user.id);
+    expect(u.last_active).toBeGreaterThanOrEqual(made);         // not ~11 months before it (expiry less a year)
+    expect(u.last_active).toBeLessThanOrEqual(Date.now());
+  });
+
   it('leaves out deleted accounts', async () => {
     const gone = await signedIn('Gone Person');
     await env.DB.prepare('UPDATE users SET deleted_at = ? WHERE id = ?').bind(Date.now(), gone.user.id).run();

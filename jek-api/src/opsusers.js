@@ -51,8 +51,10 @@ export async function opsUsers(req, env) {
     const best = active.sort((a, b) => PLAN_ORDER.indexOf(a.plan) - PLAN_ORDER.indexOf(b.plan))[0];
     const plan = best ? (best.plan === 'team' && best.role !== 'owner' ? 'team member' : best.plan)
       : L.has(u.id) ? 'university licence' : u.academic_until > t ? 'academic (unpaid)' : 'free';
-    // a session's expiry moves on with use (a day at a time), so it says when it was last used, to the day
-    const seen = s && s.expires ? Math.min(t, s.expires - SESSION_MS) : null;
+    // a session's expiry moves on with use (a day at a time), so it says when it was last used, to the day; but
+    // only for a session given SESSION_MS when it was made or renewed. One made when sessions lasted less, and not
+    // used since, would read as months before it was even made: so never earlier than the newest sign-in
+    const seen = s && s.expires ? Math.min(t, Math.max(s.signed_in || 0, s.expires - SESSION_MS)) : null;
     const last = Math.max(seen || 0, Sv.get(u.id)?.at || 0, Ex.get(u.id)?.at || 0) || null;
     return {
       id: u.id, name: u.name, email: u.email, joined: u.created_at,

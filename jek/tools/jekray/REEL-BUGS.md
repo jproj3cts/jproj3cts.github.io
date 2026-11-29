@@ -169,3 +169,11 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - What happens: after setting a value and redrawing, a screenshot taken straight away can show the previous value's
   readout (about 1 s late on cavity benches; one trace on others).
 - Expected: `J.trace()` + `J.redraw()` leave readouts current, or a promise/flag says when they are.
+
+## RB-19: JEKcad's top bar at phone width: "Lens" overlaps the Save button
+- Status: open. Confirmed 29 Nov 2026 (vid/rcadbuild.cjs in jek-insta).
+- Area: JEKcad (jek/tools/jekcad), the bar at narrow widths.
+- What happens: at a 540x960 css viewport, a "Lens" label with a small dot is drawn over the left of the Save button
+  in the top bar ("L●ens Save"), so neither reads cleanly.
+- Expected: the bar's items don't overlap at phone width (wrap, shorten or move one into the menu).
+- Reproduce: open jek/tools/jekcad.html at 540x960, any document; look at the right of the top bar.

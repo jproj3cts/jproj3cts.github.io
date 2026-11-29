@@ -24,14 +24,14 @@ import { phosphorKick } from './phosphor.js';
 import { ELEC_UI } from './elec.js';
 import { PART_UI } from './parts/registry.js';
 import { updateReadouts } from './readouts.js';
-import { renderPanel } from './panel.js';
+import { renderPanel, sheetShows } from './panel.js';
 import { h } from './dom.js';
 import { partAssumptions } from './plots.js';
 import { popSources } from '../engines/beam-tree.js';
 import { closeupOn, setCloseupOn } from '../engines/closeup.js';
 import { drawPop } from './heavy.js';
 import { drawCloseup } from './closeup.js';
-import { changed, drawMeasures, drawMinimap } from './actions.js';
+import { changed, drawMeasures, drawMinimap, fitView } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { cssColour } from '../io/pdf.js';
 import { scheduleSave } from '../io/autosave.js';
@@ -63,9 +63,20 @@ export function resize() {
   let v = null; try { v = V(); } catch (err) { /* no bench yet */ }
   if (W > 0 && r.width > 0 && v && v === benchMidView && mid !== benchMid && v.scale > 0) v.cx += (mid - benchMid) / v.scale;
   benchMid = mid; benchMidView = v;
+  const was = W;
   W = r.width; H = r.height;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   resizedSinceDraw = true;
+  // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
+  // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
+  if (was > 0 && W > 0 && W < was && v) {
+    const els = project.elements.filter(onTab);
+    if (els.length && !els.some(e => { const x = sx(e.x), y = sy(e.y); return x >= 0 && x <= W && y >= 0 && y <= H; })) {
+      fitView(true);
+      const one = selected();
+      if (one) sheetShows(one);
+    }
+  }
   requestRender();
 }
 /* the tool is the whole window; the page itself does not scroll */

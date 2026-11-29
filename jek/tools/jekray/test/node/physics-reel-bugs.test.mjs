@@ -46,3 +46,21 @@ test('RB-10: a particle’s scattered power and trap depth follow the laser’s 
   assert.ok(a.P > 0 && Math.abs(b.P / a.P - 2) < 1e-6, `twice the light scatters twice as much: ${a.P} then ${b.P}`);
   if (a.U) assert.ok(Math.abs(b.U / a.U - 2) < 1e-3, `and the trap is twice as deep: ${a.U} then ${b.U}`);
 });
+
+test('a worker is told the mods’ count has moved on even when no pack is in use', async () => {
+  // (a bench's mod parts are kept under that count, in use or not: a worker left at 0 made a field no key of the page's
+  // matched, and after five of those the page took every field back from it: the stress run's mod-vortex case)
+  const { modDelta } = await import('../../src/engines/mods.js');
+  const { MODS } = await import('../../src/core/modulators.js');
+  const packs0 = MODS.packs, rev0 = MODS.rev, w = {};
+  try {
+    MODS.packs = new Map(); MODS.rev = 0;
+    assert.equal(modDelta(w), undefined, 'nothing to tell at the start');
+    MODS.rev = 1;
+    const d = modDelta(w);
+    assert.ok(d && d.rev === 1 && d.packs.length === 0, 'the count is sent with no pack');
+    assert.equal(modDelta(w), undefined, 'and once only');
+    MODS.rev = 2;
+    assert.equal(modDelta(w).rev, 2, 'again when it moves');
+  } finally { MODS.packs = packs0; MODS.rev = rev0; }
+});

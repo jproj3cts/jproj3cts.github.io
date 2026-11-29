@@ -82,6 +82,8 @@ export function lensSystem(P, nm, opts) {
   S.mir = Uint8Array.from(P.surfaces, s => s.mirror ? 1 : 0);
   // a central obscuration at a meeting of a mirrored face (the spot the light goes round, the hole it later passes through)
   S.obs = P.surfaces.some(s => s.obs > 0) ? Float64Array.from(P.surfaces, s => s.obs > 0 ? s.obs : 0) : null;
+  // an elliptical outline: a surface's half-height out of the plane of the fields, where it is not its clear radius
+  S.semiX = P.surfaces.some(s => s.semiX > 0) ? Float64Array.from(P.surfaces, s => s.semiX > 0 ? s.semiX : 0) : null;
   // a surface's first-order power given apart from its vertex (an offset reflector's, about the beam's centre on the section)
   S.PC = P.surfaces.some(s => s.pc !== undefined) ? P.surfaces.map(s => s.pc) : null;
   if (P.surfaces.some(s => s.mirror || s.tilt || s.dtilt || s.dec)) geometry(S, P, opts);
@@ -119,7 +121,8 @@ function geometry(S, P) {
       S.shade[i] = s.shade.map(q => {
         const k = P.surfaces.findIndex(u => u.from && u.from.id === q.id && !u.shadeOnly), r = k >= 0 && isFinite(P.surfaces[k].semi) ? P.surfaces[k].semi : q.r || 0;
         const c = Math.cos(q.phi || 0), sn = Math.sin(q.phi || 0);
-        return { C: ladd3(p, d, -q.back), n: [e2[0] * sn + d[0] * c, e2[1] * sn + d[1] * c, e2[2] * sn + d[2] * c], r2: r * r, r, id: q.id };
+        const rx = k >= 0 && P.surfaces[k].semiX > 0 ? P.surfaces[k].semiX : r;      // (an elliptical one: its half-height, out of the plane)
+        return { C: ladd3(p, d, -q.back), n: [e2[0] * sn + d[0] * c, e2[1] * sn + d[1] * c, e2[2] * sn + d[2] * c], up: e1.slice(), r2: r * r, rx2: rx * rx, r, rx, id: q.id };
       });
     }
     const toG = v => [e1[0] * v[0] + e2[0] * v[1] + d[0] * v[2], e1[1] * v[0] + e2[1] * v[1] + d[1] * v[2], e1[2] * v[0] + e2[2] * v[1] + d[2] * v[2]];
@@ -296,7 +299,9 @@ export function traceRay(S, R, i0, i1, noClip, rec) {
       if (Math.abs(den) < 1e-12) continue;
       const tq = ((q.C[0] - x) * q.n[0] + (q.C[1] - y) * q.n[1] + (q.C[2] - z) * q.n[2]) / den;
       const ax = x + L * tq - q.C[0], ay = y + M * tq - q.C[1], az = z + Nn * tq - q.C[2];
-      if (ax * ax + ay * ay + az * az < q.r2 * (1 - 1e-12)) { F = null; return stop(1 + i); }
+      // (in the disc's own plane: up out of the plane of the fields, and across)
+      const up = ax * q.up[0] + ay * q.up[1] + az * q.up[2], ac2 = ax * ax + ay * ay + az * az - up * up;
+      if (up * up / q.rx2 + ac2 / q.r2 < 1 - 1e-12) { F = null; return stop(1 + i); }
     }
     F = S.fr ? S.fr[i] : null;
     if (F) local();
@@ -318,7 +323,7 @@ export function traceRay(S, R, i0, i1, noClip, rec) {
     if (!ok) return stop(-(1 + i));
     x += L * t; y += M * t; z += Nn * t; opl += (GM ? nHere : ni) * t;
     const r2 = x * x + y * y;
-    if (!noClip && r2 > S.semi[i] * S.semi[i] * (1 + 1e-12)) return stop(1 + i);
+    if (!noClip && (S.semiX && S.semiX[i] ? x * x / (S.semiX[i] * S.semiX[i]) + y * y / (S.semi[i] * S.semi[i]) > 1 + 1e-12 : r2 > S.semi[i] * S.semi[i] * (1 + 1e-12))) return stop(1 + i);
     if (!noClip && S.obs && S.obs[i] && r2 < S.obs[i] * S.obs[i] * (1 - 1e-12)) return stop(1 + i);
     // the surface's normal, along +z: (-s' x / rho, -s' y / rho, 1), and Snell's law
     const cl = S.cyl ? S.cyl[i] : 0, rs = cl === 1 ? y * y : cl === 2 ? x * x : r2;

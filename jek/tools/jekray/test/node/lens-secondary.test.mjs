@@ -119,3 +119,20 @@ test('a mirror inserted in the design: a primary alone given a fold is a Newtoni
   // and it is in the light on the way in: the design knows its shadow
   assert.ok(P2.surfaces[0].shade && P2.surfaces[0].shade[0].id === el.id && Math.abs(P2.surfaces[0].shade[0].back - 900) < 1e-6, JSON.stringify(P2.surfaces[0].shade));
 });
+
+test('an elliptical diagonal, root 2 times as wide as it is high, shades a round disc of the light', () => {
+  const { mirrors } = bench(newt({ D: { height: 30 } }));            // 42.4 wide across the bench, 30 high
+  const { P, asm } = design(mirrors);
+  assert.ok(Math.abs(P.surfaces[1].semiX - 15) < 1e-9, 'its half-height in the design');
+  const surf = x => ({ R: null, k: 0, a2: 0, A: [], odd: null, ...x });
+  const round = { surfaces: [surf({ R: -2400, k: -1, semi: 75, mirror: true, stop: true, obs: 15 }), surf({ semi: 21.2, mirror: true, tilt: [-Math.PI / 4, 0] })], gaps: [1030], materials: [{ glass: 'AIR' }], stopIndex: 0 };
+  for (const as of [3, 2, 1.5]) for (const dir of ['T', 'S']) assert.ok(Math.abs(mtf(P, 0, as, dir) - mtf(round, 0, as, dir)) < 2e-3, as + '" ' + dir + ': ' + mtf(P, 0, as, dir) + ' against a round 30 mm shadow’s ' + mtf(round, 0, as, dir));
+  // and it still takes the whole cone (10.6 mm across at the diagonal): the image is the paraboloid's
+  const S = E.lensSystem(P, 550, { epd: 150 }), sp = E.spotOf(S, 0, E.pupilGrid(21));
+  assert.ok(sp.rms < 1e-9);
+  // written back, the part keeps its height; made as high as wide in the design, it is a round disc again
+  A.asmApply(asm, P, mirrors);
+  assert.equal(mirrors.find(e => e.id === 'D').height, 30);
+  const P2 = JSON.parse(JSON.stringify(P)); P2.surfaces[1].semiX = P2.surfaces[1].semi; A.asmApply(asm, P2, mirrors);
+  assert.equal(mirrors.find(e => e.id === 'D').height, undefined);
+});

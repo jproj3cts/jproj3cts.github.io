@@ -686,6 +686,7 @@ function zInside(s, yy, h) {
   const el = s.el;
   if (!el || !s.semi) return true;
   if (zSquare(el)) return Math.abs(h) <= zHalf(el, s.semi) + 1e-9;
+  if (s.zr > 0) return (yy * yy) / (s.semi * s.semi) + (h * h) / (s.zr * s.zr) <= 1 + 1e-12;      // an ellipse: semi across, zr up
   return yy * yy + h * h <= s.semi * s.semi * (1 + 1e-12) + 1e-12;
 }
 /* Out of the plane the trace is as exact as in it. A ray carries its in-plane direction (unit),
@@ -817,6 +818,7 @@ function intersectTip(s, px, py, h0, dx, dy, u, tmin) {
   // leaving is not met again there
   if (s.clip) return (t > 1e-4 || H.gx < 0) && s.clip(y, z) ? t : null;
   if (s.el && zSquare(s.el)) return Math.abs(y) <= s.semi + 1e-9 && Math.abs(z) <= zHalf(s.el, s.semi) + 1e-9 ? t : null;
+  if (s.zr > 0) return (y * y) / (s.semi * s.semi) + (z * z) / (s.zr * s.zr) <= 1 + 1e-12 ? t : null;
   return y * y + z * z <= s.semi * s.semi * (1 + 1e-12) + 1e-12 ? t : null;
 }
 // its unit normal where a ray at (px, py) in the part's frame, h up, meets it: in the frame of

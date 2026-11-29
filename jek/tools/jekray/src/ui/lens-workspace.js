@@ -685,7 +685,7 @@ function dataCard(asm, P) {
       const s = P.surfaces[i], last = i === N - 1;
       // a part the light passes from behind on its way here (a secondary, in the beam before the primary): where, and how much it shades
       for (const q of s.shade || []) {
-        const el = getEl(q.id), k = P.surfaces.findIndex(u => u.from && u.from.id === q.id), r = k >= 0 ? P.surfaces[k].semi : q.r, across = r * Math.abs(Math.cos(q.phi || 0));
+        const el = getEl(q.id), k = P.surfaces.findIndex(u => u.from && u.from.id === q.id), rIn = k >= 0 ? P.surfaces[k].semi : q.r, r = k >= 0 && P.surfaces[k].semiX > 0 ? P.surfaces[k].semiX : rIn, across = rIn * Math.abs(Math.cos(q.phi || 0));
         pb.append(h('tr', { class: 'shade' }, h('td', { class: 'n' }, ''), h('td', { class: 'nm' }, 'the back of ' + (el ? el.name : 'a mirror')), h('td', null, 'is passed'),
           h('td', { class: 'mono ro' }, wsFmt(q.back, 6) + ' before ' + surfaceName(P, sps, i)), h('td', { class: 'mono ro' }, '—'),
           h('td', { class: 'mono ro', title: 'The part stands in the light as the disc it is: ' + wsFmt(r, 4) + ' mm out of the plane of the fields, ' + wsFmt(across, 4) + ' mm in it, as seen along the axis. It follows the part’s clear radius.' }, Math.abs(across - r) < 1e-6 ? wsFmt(r, 4) : wsFmt(across, 4) + ' × ' + wsFmt(r, 4))));

@@ -82,6 +82,7 @@ export function popRoundEv(ev) {
   const s = ev.surf;
   if (s && s.y0) return false;
   if (s && s.cyl) return false;                 // a cylinder focuses one way only
+  if (s && s.zr) return false;                  // an elliptical rim: the beam it cuts is not round
   if (s && !s.flat && ev.mode !== 'P' && Math.abs(ev.cth - 1) > 1e-9) return false;
   return true;
 }

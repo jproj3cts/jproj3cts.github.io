@@ -25,6 +25,8 @@ over $$\vert y\vert $$ up to half its length. $$y_0$$ is the off-axis offset: th
 
 A mirror can have a **hole through it**: a round hole of that diameter at its middle (up to 95 % of its length), as a scraper or a pick-off mirror has. Light through the hole goes on as if the mirror were not there; the rest is reflected. The hole shows in the bench, the 3D view and the CAD export.
 
+**Its outline.** A mirror is a round disc as wide as its **Width**, unless it is given a **Height**: its outline is then an ellipse, the Width across the bench and the Height out of it. A Newtonian's diagonal is the usual case, √2 times as wide as it is high, so that turned 45° it looks round along the beam. The rays, the Gaussian beam's power and the diffracted field are all cut at the ellipse, and in the [Optics designer](/jek/docs/jekray/lens-design/) it is the mirror's clear aperture and, for a secondary, its shadow. A corner cube takes no height. The CAD and mesh exports still write the plate round.
+
 ### Reflection
 
 Rays and beams reflect by the law of reflection, $$\hat d_r = \hat d - 2(\hat d\cdot\hat n)\hat n$$, at the exact point and normal on the surface. A mirror reflects a share $$R_m$$ of the power (the *reflectance*, %) in amplitude $$\pm\sqrt{R_m}$$, both polarisations alike.

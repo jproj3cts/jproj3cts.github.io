@@ -581,6 +581,7 @@ export function asmPrescription(asm, els) {
       tilt = hand * angFrom(d, thr);
       S2 = [{ R: e.R === null ? null : -e.R, k: e.k || 0, a2: 0, A: (e.A || []).map(v => -v), odd: null, F: ffTurn(e.F, FF_SY_MIRROR, -1), semi: e.length / 2, mirror: true, from: { id: e.id, i: 0 },
         ...(e.hole > 0 ? { hole: e.hole / 2, obs: e.hole / 2 } : {}),          // (a hole through it: its diameter on the part, a radius here; no light is reflected inside it)
+        ...(e.height > 0 && Math.abs(e.height - e.length) > 1e-9 ? { semiX: e.height / 2 } : {}),   // (an elliptical outline: its half-height out of the plane of the fields)
         ...(sec ? { sec: sec.sec, dtilt: [wrap180(hand * angFrom(d, v2(e.angle + 180)) - tilt) * deg, 0] } : {}) }]; G2 = []; M2 = [];
     } else {
       const a = partAxis(e);
@@ -796,6 +797,8 @@ export function asmApply(asm, P, els) {
       const mF = ffTurn(S[0].F, FF_SY_MIRROR, -1); if (mF && Object.keys(mF).length) e.F = mF; else delete e.F;
       // its width, from its clear radius (a section keeps its own)
       if (!S[0].sec && isFinite(S[0].semi) && S[0].semi > 0 && Math.abs(e.length - 2 * S[0].semi) > 1e-9) e.length = 2 * S[0].semi;
+      // an elliptical one keeps its height (its half-height, semiX)
+      if (S[0].semiX > 0 && Math.abs(2 * S[0].semiX - e.length) > 1e-9) e.height = 2 * S[0].semiX; else delete e.height;
       // a hole through it, typed in the design as a radius: the part's as a diameter
       { const hh = S[0].hole > 0 ? S[0].hole : S[0].obs > 0 && !S[0].own ? S[0].obs : 0; if (hh > 0) e.hole = 2 * hh; else delete e.hole; }
       // its facing: the face's own axis back (a section's turned from the fold by its dtilt)

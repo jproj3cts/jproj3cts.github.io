@@ -43,6 +43,9 @@ export const MIRROR = {
       ...(e.retro === true ? { retro: true, transmit: 0 } : {}),   // (what a face does not reflect is lost, not passed)
       // steered by a signal (a galvo, a piezo mount): a tilt input for the electronics, turning it steerK degrees a volt
       ...(e.steer === true ? { steer: true, steerK: num(e.steerK, 1) } : {}),
+      // its height out of the bench plane, where that is not its width: its outline an ellipse (a Newtonian's diagonal, a
+      // flat seen at an angle); left out, as high as it is wide, a round disc
+      ...(num(e.height, 0) > 0 && e.retro !== true ? { height: clamp(num(e.height, 0), 0.01, 1e5) } : {}),
       // a hole through its middle (mm across): light inside it goes on through, as into a cavity or a multipass cell
       ...(num(e.hole, 0) > 0 ? { hole: clamp(num(e.hole, 0), 0, 0.95 * Math.max(0.1, num(e.length, 25))) } : {}),
       // a metal mirror (RF): its conductor, for its loss; a film beam splitter: a dielectric sheet, index and thickness (mm)
@@ -57,7 +60,7 @@ export const MIRROR = {
   guide: {
     what: 'A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if reflect < 100.',
     angle: 'the direction its reflecting face points (its normal, towards the light it reflects).',
-    fields: { length: 'mm: the mirror’s width across the bench.', reflect: '% reflected, 0 to 100 (the rest is transmitted, unless transmit says otherwise).', transmit: '% passed through, 0 to 100 − reflect; what is neither reflected nor passed is absorbed (a black wall: reflect 10, transmit 0). Left out: all that is not reflected passes.', hole: 'mm across: a hole through its middle that light passes through (0 or left out: none).',
+    fields: { length: 'mm: the mirror’s width across the bench.', reflect: '% reflected, 0 to 100 (the rest is transmitted, unless transmit says otherwise).', transmit: '% passed through, 0 to 100 − reflect; what is neither reflected nor passed is absorbed (a black wall: reflect 10, transmit 0). Left out: all that is not reflected passes.', height: 'mm: its height out of the bench plane, where not its width: the outline is then an ellipse, length across the bench and height up (left out: a round disc as wide as length). Not for a retroreflector.', hole: 'mm across: a hole through its middle that light passes through (0 or left out: none).',
     R: 'mm radius of curvature, null for flat. Positive: concave towards the light it faces (focuses, f = R/2); negative: convex.',
     k: 'conic constant (0 sphere, −1 paraboloid).', A: 'optional: even aspheric terms [A4, A6, …] (mm to the power 1 − n), added to the conic’s sag with the radius’s sign.', F: 'optional: freeform terms {"mn": c_mn}, c_mn x^m y^n added to the sag (x up out of the bench plane, y across the mirror; m even).', offset: 'mm: an off-axis segment of the parent surface, this far from its vertex.',
     gdd: 'fs² added to each reflection (a chirped mirror; negative compresses a pulse); 0 for an ordinary mirror.',

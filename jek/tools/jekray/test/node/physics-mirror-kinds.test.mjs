@@ -168,3 +168,21 @@ test('a slow drive moves the mirror on the bench at the page’s clock; a quick 
   const S = E.ELEC.detSignalFull(byId('D'));
   assert.ok(S.tones.some(t => Math.abs(t.f - 1000) < 1e-6 && Math.hypot(t.re, t.im) > 0.01 * S.dc), 'a 1 kHz tone on the diode');
 });
+
+test('an elliptical mirror (a height that is not its width) reflects what lands inside its ellipse, rays and beam alike', () => {
+  // a uniform 40 mm disc of light on a mirror 30 wide: the share reflected is the ellipse's area over the beam's
+  const rays = (mir) => { const T = load([src({ width: 40, rays: 91, pattern: 'hex' }), Object.assign({ type: 'mirror', id: 'M', name: 'M', x: 100, y: 0, angle: 180, length: 30 }, mir)]);
+    return T.rays.filter(r => r.pts.length >= 6).length / T.rays.length; };
+  const round = rays({}), flat = rays({ height: 12 }), tall = rays({ length: 12, height: 30 });
+  assert.ok(Math.abs(round - 0.5625) < 0.03, 'a round 30 mm mirror: ' + round);
+  assert.ok(Math.abs(flat - 0.225) < 0.015 && Math.abs(tall - 0.225) < 0.015, '30 by 12 either way up: ' + flat + ', ' + tall);
+  assert.ok(Math.abs(rays({ height: 30 }) - round) < 1e-12, 'as high as wide: the round mirror');
+  // a Gaussian beam of 10 mm radius: the share inside the ellipse, against the sum over it
+  const gs = (a, b, w) => { let s = 0, t = 0; const n = 500, L = 4 * w; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = -L + 2 * L * (i + 0.5) / n, y = -L + 2 * L * (j + 0.5) / n, I = Math.exp(-2 * (x * x + y * y) / (w * w)); t += I; if ((x / a) ** 2 + (y / b) ** 2 <= 1) s += I; } return s / t; };
+  const beam = mir => { const T = load([src({ gauss: true, w0: 10, width: 20, rays: 5, pol: 's' }), Object.assign({ type: 'mirror', id: 'M', name: 'M', x: 100, y: 0, angle: 180, length: 30 }, mir)]);
+    const back = T.beams.filter(b => b.dx < 0).reduce((a, b) => a + (b.w === undefined ? 1 : b.w), 0), all = T.beams.filter(b => b.parent === -1 || b.parent === undefined).reduce((a, b) => a + (b.w === undefined ? 1 : b.w), 0); return back / all; };
+  assert.ok(Math.abs(beam({}) - gs(15, 15, 10)) < 2e-3, 'round: ' + beam({}) + ' against ' + gs(15, 15, 10));
+  assert.ok(Math.abs(beam({ height: 12 }) - gs(15, 6, 10)) < 4e-3, '30 by 12: ' + beam({ height: 12 }) + ' against ' + gs(15, 6, 10));
+  // a corner cube takes no height
+  assert.equal(byId('M').height, 12); load([src(), Object.assign(kind('retro'), { height: 9 })]); assert.equal(byId('M').height, undefined);
+});

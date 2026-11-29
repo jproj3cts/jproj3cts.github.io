@@ -387,8 +387,9 @@ export const V3D = (() => {
   const shapeOf = path => { const s = new T.Shape(); s.curves = path.curves; s.currentPoint = path.currentPoint; return s; };
   /* a surface of revolution's face, x = sag(y, z) over a disc (or a square) of half-size a, closed
      by a flat back at x = back: three meshes, so the face stays smooth and the rim sharp */
-  function sagSolid(sag, a, back, square, mFace, mRest) {
-    const nr = 14, nt = 64, at = (r, th) => { let c = Math.cos(th), s = Math.sin(th); if (square) { const m = Math.max(Math.abs(c), Math.abs(s)); c /= m; s /= m; } return [r * a * c, r * a * s]; };
+  // (up: an elliptical outline's half-height over its half-width, where it has one)
+  function sagSolid(sag, a, back, square, mFace, mRest, up = 1) {
+    const nr = 14, nt = 64, at = (r, th) => { let c = Math.cos(th), s = Math.sin(th); if (square) { const m = Math.max(Math.abs(c), Math.abs(s)); c /= m; s /= m; } return [r * a * c, r * a * s * up]; };
     const geo = (pos, idx) => { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
     const fp = [sag(0, 0), 0, 0], fi = [], F = (i, j) => i === 0 ? 0 : 1 + (i - 1) * nt + (j % nt);
     for (let i = 1; i <= nr; i++) for (let j = 0; j < nt; j++) { const [y, z] = at(i / nr, 2 * Math.PI * j / nt); fp.push(sag(y, z), y, z); }
@@ -601,8 +602,9 @@ export const V3D = (() => {
         const t = Math.max(2, Math.min(10, L * 0.25)), R0 = el.reflect >= 100;
         // an RF metal mirror is the colour of its metal, through and through; an optical one a coated glass
         const MC = { Al: 0xd9dde2, Cu: 0xc87b4a, Au: 0xd8a650, brass: 0xc9a54a, steel: 0xaeb4b9, ideal: 0xe6eaee };
-        if (el.metal && RF_METALS[el.metal]) { const mm = mat.metal(MC[el.metal] || 0xd9dde2, el.metal === 'steel' ? 0.3 : 0.18); add(...sagSolid(sg, s.semi, lo - t, false, mm, mm)); return g; }
-        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? mat.metal() : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.glass(0xa9d8e6, 0.45)));
+        const up = s.zr > 0 ? s.zr / s.semi : 1;            // an elliptical one: as high as it is
+        if (el.metal && RF_METALS[el.metal]) { const mm = mat.metal(MC[el.metal] || 0xd9dde2, el.metal === 'steel' ? 0.3 : 0.18); add(...sagSolid(sg, s.semi, lo - t, false, mm, mm, up)); return g; }
+        add(...sagSolid(sg, s.semi, lo - t, false, R0 ? mat.metal() : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.glass(0xa9d8e6, 0.45), up));
         return g;
       }
       case 'particle': add(particle3(el)); return g;          // the sign alone: it has no body

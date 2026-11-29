@@ -314,7 +314,11 @@ export function elementSurfaces(el) {
   if (el.type === 'mirror') {
     if (el.retro) return retroSurfaces(el);
     const c = el.R ? 1 / el.R : 0;
-    return [makeSurf(el, 0, c, el.k || 0, 0, el.A ? el.A.slice() : [], el.length / 2, { kind: 'mirror', y0: el.offset || 0, FL: ffList(el.F), ...(el.hole > 0 ? { hole: el.hole / 2 } : {}) })];
+    // an elliptical outline (its height not its width): zr its half-height out of the plane, and its rim as the beam and
+    // the field meet it (maskMargin: how far inside the edge a point is, along the line from the middle)
+    const a = el.length / 2, zr = el.height > 0 && Math.abs(el.height - el.length) > 1e-9 ? el.height / 2 : 0;
+    const rim = zr ? (u, v) => { const r = Math.hypot(u, v); if (r < 1e-12) return Math.min(a, zr); const q = Math.hypot(u / a, v / zr); return r / q - r; } : null;
+    return [makeSurf(el, 0, c, el.k || 0, 0, el.A ? el.A.slice() : [], a, { kind: 'mirror', y0: el.offset || 0, FL: ffList(el.F), ...(el.hole > 0 ? { hole: el.hole / 2 } : {}), ...(zr ? { zr, maskMargin: rim } : {}) })];
   }
   if (el.type === 'screen') {
     const c = el.R ? 1 / el.R : 0;      // a curved screen: a retina, a film plane on a curve

@@ -4,6 +4,7 @@ import { defaultRegionPts, regionAt } from '../core/sketch-tools.js';
 import { evalExpr, exprIsFormula, fmtNum } from '../core/units.js';
 import { h } from '../../../jekray/src/ui/dom.js';
 import { chooseFile, newerCloudFile, readCloudFile } from '../../../jekray/src/io/my-files.js';
+import { importData } from '../io/files.js';
 import { app, changed, checkpoint, editGate, emit, on, regenNow, regenSoon, toast } from './app.js';
 import { regionsCached, regionsShown, splitDefaultPts, splitPts, startSketch } from './sketcher.js';
 import { kernelAsk } from '../page/kernel.js';
@@ -289,13 +290,13 @@ const partName = id => { const ps = app.result ? app.result.parts : [], i = ps.f
 /* an Import feature's file: chosen from this computer or the cloud folders; one from the folders says so, with the
    newer upload when there is one, to take in (never taken in unasked) */
 function fileRow(f, label) {
-  const take = async (fl, src) => { f.file = fl.name; f.data = await fl.text(); f.name = 'Import ' + fl.name.replace(/\.(step|stp)$/i, ''); if (src) f.src = src; else delete f.src; showDialog(); regenSoon(0); };
+  const take = async (fl, src) => { const d = await importData(fl); f.file = fl.name; f.data = d.data; f.format = d.format; f.name = 'Import ' + fl.name.replace(/\.(step|stp|stl)$/i, ''); if (src) f.src = src; else delete f.src; showDialog(); regenSoon(0); };
   const from = f.src ? h('p', { class: 'rt-subsmall' }, 'From “' + f.src.name + '” in your files, version ' + f.src.v + '.') : null;
   if (from) newerCloudFile(f.src).then(v => { if (!v || !from.isConnected) return; from.append(' ', h('button', { type: 'button', class: 'rt-link', onclick: async () => {
     try { const got = await readCloudFile(f.src.id); await take(new File([got.bytes], f.src.name), Object.assign({}, f.src, { v: got.version || v })); } catch (err) { toast('Could not read “' + f.src.name + '”: ' + err.message, true); }
   } }, 'Version ' + v + ' is there now: take it in')); });
   return h('div', { class: 'cad-frow' }, h('label', null, label), h('div', null, f.file || 'No file', ' ',
-    h('button', { type: 'button', class: 'rt-btn', onclick: () => chooseFile({ kinds: ['step'], title: 'A STEP file to import' }).then(got => { if (got) take(got.file, got.src); }) }, 'Choose…'), from));
+    h('button', { type: 'button', class: 'rt-btn', onclick: () => chooseFile({ kinds: ['step', 'stl'], title: 'A STEP or STL file to import' }).then(got => { if (got) take(got.file, got.src); }) }, 'Choose…'), from));
 }
 export function showDialog() {
   const E = app.editing, box = document.getElementById('featureDialog');

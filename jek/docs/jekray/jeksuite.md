@@ -44,7 +44,7 @@ A folder holds files as well as benches: the files the apps read in. They are ke
 
 | Kind | Read in by |
 |---|---|
-| .stl, .step, .stp | JEKray, as an object on the bench; JEKcad, a STEP file as an Import feature |
+| .stl, .step, .stp | JEKray, as an object on the bench; JEKcad, as an Import feature |
 | .zmx, .zar | JEKray and the Optics designer, as a lens, mirror or prism |
 | .dxf | JEKcad, into a sketch |
 | .png, .jpg, .webp | JEKcad, a picture in a sketch to draw over |

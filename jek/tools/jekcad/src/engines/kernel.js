@@ -35,6 +35,8 @@ export function frameOfNormal(o, n) {
 export const toWorld = (F, p) => [F.o[0] + F.x[0] * p[0] + F.y[0] * p[1], F.o[1] + F.x[1] * p[0] + F.y[1] * p[1], F.o[2] + F.x[2] * p[0] + F.y[2] * p[1]];
 export const toPlane = (F, q) => { const d = v3.sub(q, F.o); return [v3.dot(d, F.x), v3.dot(d, F.y)]; };
 
+/* the most triangles an STL file brought in may have: more makes a part too slow to work on (40 000 take ~13 s to sew) */
+export const STL_MAX = 20000;
 export function makeKernel(oc) {
   const TA = oc.TopAbs_ShapeEnum;
   let tmp = [];
@@ -910,6 +912,7 @@ export function makeKernel(oc) {
     },
     import(S, f) {
       if (!f.data) throw new Error('the file is empty');
+      if (f.format === 'stl') return importStl(S, f);
       const path = '/import-' + f.id + '.step';
       oc.FS.writeFile(path, f.data);
       const rd = T(new oc.STEPControl_Reader());
@@ -924,6 +927,34 @@ export function makeKernel(oc) {
       return { made, solids: sols.length };
     },
   };
+  /* an STL mesh as solids: its triangles sewn together, each closed shell a solid, and the triangles that lie in one
+     plane merged into one face (a mount's flat faces come in as faces; a curve stays its triangles). The file carries
+     no units: its numbers are taken as millimetres. Kept as base64 in the feature (f.data), as the file was. */
+  function importStl(S, f) {
+    let bytes;
+    try { bytes = Uint8Array.from(atob(f.data), c => c.charCodeAt(0)); } catch (err) { throw new Error('that is not an STL file JEKcad can read'); }
+    const path = '/import-' + f.id + '.stl';
+    oc.FS.writeFile(path, bytes);
+    const mesh = T(new oc.TopoDS_Shape()), ok = T(new oc.StlAPI_Reader()).Read(mesh, path);
+    try { oc.FS.unlink(path); } catch (err) { /* gone */ }
+    const tris = ok ? subShapes(mesh, TA.TopAbs_FACE).length : 0;
+    if (!tris) throw new Error('that is not an STL file JEKcad can read');
+    if (tris > STL_MAX) throw new Error('the mesh has ' + tris + ' triangles: JEKcad takes up to ' + STL_MAX + '. Bring in the part as a STEP file, or a coarser mesh');
+    const sew = T(new oc.BRepBuilderAPI_Sewing(1e-6, true, true, true, false));
+    sew.Add(mesh); sew.Perform(prog());
+    const shells = subShapes(sew.SewedShape(), TA.TopAbs_SHELL), made = [];
+    let open = 0;
+    shells.forEach(sh => {
+      if (!oc.BRep_Tool.IsClosed(sh)) { open++; return; }
+      const fx = T(new oc.ShapeFix_Solid(T(new oc.BRepBuilderAPI_MakeSolid(oc.TopoDS.Shell(sh))).Solid()));
+      fx.Perform(prog());
+      const un = T(new oc.ShapeUpgrade_UnifySameDomain(fx.Solid(), true, true, false));
+      un.Build();
+      for (const s of solidsOf(un.Shape())) { const id = made.length ? f.id + '.' + made.length : f.id; S.parts.push(fresh(id, s, (fc, i) => id + '.g' + i)); made.push(id); }
+    });
+    if (!made.length) throw new Error(open ? 'the mesh is not closed, so it has no inside to make a solid of' : 'the mesh has no solids in it');
+    return { made, solids: made.length, triangles: tris, open };
+  }
   function uptoTrim(S, b, ref, n, fid) {
     if (!ref) throw new Error('choose the face to extrude up to');
     const { b: tb, i } = findFace(S, ref), face = tb.faces[i];

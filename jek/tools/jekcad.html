@@ -2277,7 +2277,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnShare" data-icon="link" data-need="account" data-what="share a link" title="A link that opens this Part Studio as it is now: it travels in the link itself">Share a link…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnImportStep" data-icon="import" title="Each solid of a STEP file becomes a part, from an Import feature in the list">Import STEP…</button>
+            <button type="button" role="menuitem" id="btnImportStep" data-icon="import" title="Each solid of a STEP file, or each closed mesh of an STL file, becomes a part, from an Import feature in the list">Import STEP or STL…</button>
             <button type="button" role="menuitem" id="btnExportStep" data-icon="export" data-need="account" data-what="export STEP files">Export all parts as STEP</button>
             <button type="button" role="menuitem" id="btnExportStl" data-icon="export" data-need="account" data-what="export STL files">Export all parts as STL</button>
             <div class="sep"></div>
@@ -5336,6 +5336,8 @@ function frameOfNormal(o, n) {
 const toWorld = (F, p) => [F.o[0] + F.x[0] * p[0] + F.y[0] * p[1], F.o[1] + F.x[1] * p[0] + F.y[1] * p[1], F.o[2] + F.x[2] * p[0] + F.y[2] * p[1]];
 const toPlane = (F, q) => { const d = v3.sub(q, F.o); return [v3.dot(d, F.x), v3.dot(d, F.y)]; };
 
+/* the most triangles an STL file brought in may have: more makes a part too slow to work on (40 000 take ~13 s to sew) */
+const STL_MAX = 20000;
 function makeKernel(oc) {
   const TA = oc.TopAbs_ShapeEnum;
   let tmp = [];
@@ -6211,6 +6213,7 @@ function makeKernel(oc) {
     },
     import(S, f) {
       if (!f.data) throw new Error('the file is empty');
+      if (f.format === 'stl') return importStl(S, f);
       const path = '/import-' + f.id + '.step';
       oc.FS.writeFile(path, f.data);
       const rd = T(new oc.STEPControl_Reader());
@@ -6225,6 +6228,34 @@ function makeKernel(oc) {
       return { made, solids: sols.length };
     },
   };
+  /* an STL mesh as solids: its triangles sewn together, each closed shell a solid, and the triangles that lie in one
+     plane merged into one face (a mount's flat faces come in as faces; a curve stays its triangles). The file carries
+     no units: its numbers are taken as millimetres. Kept as base64 in the feature (f.data), as the file was. */
+  function importStl(S, f) {
+    let bytes;
+    try { bytes = Uint8Array.from(atob(f.data), c => c.charCodeAt(0)); } catch (err) { throw new Error('that is not an STL file JEKcad can read'); }
+    const path = '/import-' + f.id + '.stl';
+    oc.FS.writeFile(path, bytes);
+    const mesh = T(new oc.TopoDS_Shape()), ok = T(new oc.StlAPI_Reader()).Read(mesh, path);
+    try { oc.FS.unlink(path); } catch (err) { /* gone */ }
+    const tris = ok ? subShapes(mesh, TA.TopAbs_FACE).length : 0;
+    if (!tris) throw new Error('that is not an STL file JEKcad can read');
+    if (tris > STL_MAX) throw new Error('the mesh has ' + tris + ' triangles: JEKcad takes up to ' + STL_MAX + '. Bring in the part as a STEP file, or a coarser mesh');
+    const sew = T(new oc.BRepBuilderAPI_Sewing(1e-6, true, true, true, false));
+    sew.Add(mesh); sew.Perform(prog());
+    const shells = subShapes(sew.SewedShape(), TA.TopAbs_SHELL), made = [];
+    let open = 0;
+    shells.forEach(sh => {
+      if (!oc.BRep_Tool.IsClosed(sh)) { open++; return; }
+      const fx = T(new oc.ShapeFix_Solid(T(new oc.BRepBuilderAPI_MakeSolid(oc.TopoDS.Shell(sh))).Solid()));
+      fx.Perform(prog());
+      const un = T(new oc.ShapeUpgrade_UnifySameDomain(fx.Solid(), true, true, false));
+      un.Build();
+      for (const s of solidsOf(un.Shape())) { const id = made.length ? f.id + '.' + made.length : f.id; S.parts.push(fresh(id, s, (fc, i) => id + '.g' + i)); made.push(id); }
+    });
+    if (!made.length) throw new Error(open ? 'the mesh is not closed, so it has no inside to make a solid of' : 'the mesh has no solids in it');
+    return { made, solids: made.length, triangles: tris, open };
+  }
   function uptoTrim(S, b, ref, n, fid) {
     if (!ref) throw new Error('choose the face to extrude up to');
     const { b: tb, i } = findFace(S, ref), face = tb.faces[i];
@@ -9874,13 +9905,13 @@ const partName = id => { const ps = app.result ? app.result.parts : [], i = ps.f
 /* an Import feature's file: chosen from this computer or the cloud folders; one from the folders says so, with the
    newer upload when there is one, to take in (never taken in unasked) */
 function fileRow(f, label) {
-  const take = async (fl, src) => { f.file = fl.name; f.data = await fl.text(); f.name = 'Import ' + fl.name.replace(/\.(step|stp)$/i, ''); if (src) f.src = src; else delete f.src; showDialog(); regenSoon(0); };
+  const take = async (fl, src) => { const d = await importData(fl); f.file = fl.name; f.data = d.data; f.format = d.format; f.name = 'Import ' + fl.name.replace(/\.(step|stp|stl)$/i, ''); if (src) f.src = src; else delete f.src; showDialog(); regenSoon(0); };
   const from = f.src ? h('p', { class: 'rt-subsmall' }, 'From “' + f.src.name + '” in your files, version ' + f.src.v + '.') : null;
   if (from) newerCloudFile(f.src).then(v => { if (!v || !from.isConnected) return; from.append(' ', h('button', { type: 'button', class: 'rt-link', onclick: async () => {
     try { const got = await readCloudFile(f.src.id); await take(new File([got.bytes], f.src.name), Object.assign({}, f.src, { v: got.version || v })); } catch (err) { toast('Could not read “' + f.src.name + '”: ' + err.message, true); }
   } }, 'Version ' + v + ' is there now: take it in')); });
   return h('div', { class: 'cad-frow' }, h('label', null, label), h('div', null, f.file || 'No file', ' ',
-    h('button', { type: 'button', class: 'rt-btn', onclick: () => chooseFile({ kinds: ['step'], title: 'A STEP file to import' }).then(got => { if (got) take(got.file, got.src); }) }, 'Choose…'), from));
+    h('button', { type: 'button', class: 'rt-btn', onclick: () => chooseFile({ kinds: ['step', 'stl'], title: 'A STEP or STL file to import' }).then(got => { if (got) take(got.file, got.src); }) }, 'Choose…'), from));
 }
 function showDialog() {
   const E = app.editing, box = document.getElementById('featureDialog');
@@ -11516,7 +11547,8 @@ async function normalToSel() {
 const APP_VERSION = '0.12.0';
 const NEWS = [
   { v: '0.12.0', date: '23 Nov 2026', items: [
-    '<b>Files in your cloud folders</b>: Import STEP, and a sketch’s DXF and Picture, open your folders when you are signed in, beside the file from your computer. An Import feature says which file and version it came from, and offers the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now its Part Studio, a document of its own in a My parts folder.',
+    '<b>STL import</b>: File › Import STEP or STL brings in an .stl as solid parts, its flat triangles merged into faces (up to 20,000 triangles, taken as millimetres).',
+    '<b>Files in your cloud folders</b>: Import STEP or STL, and a sketch’s DXF and Picture, open your folders when you are signed in, beside the file from your computer. An Import feature says which file and version it came from, and offers the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now its Part Studio, a document of its own in a My parts folder.',
     '<b>Sub-assemblies</b>: Insert puts another Assembly in as one piece. It moves as one, and a mate can join any part inside it.',
     '<b>Bill of materials</b> in an assembly’s panel, counted through its sub-assemblies, with materials and masses, and Export CSV.',
     'Drawings gain <b>sheets</b>, <b>tolerances</b> on dimensions, <b>notes</b> on leaders, and <b>balloons</b> with the bill of materials above the title block. The PDF has a page for each sheet.',
@@ -11673,33 +11705,41 @@ function saveFile() {
   track('save', 'cad-file');
 }
 function openFile() {
-  const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp' });
+  const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
   inp.addEventListener('change', () => { if (inp.files[0]) openAnyFile(inp.files[0]); });
   inp.click();
 }
 async function openAnyFile(file) {
-  if (/\.(step|stp)$/i.test(file.name)) return importStep(file);
+  if (/\.(step|stp|stl)$/i.test(file.name)) return importStep(file);
   let d;
   try { d = JSON.parse(await file.text()); } catch (err) { toast('That file is not a .jekcad (it is not JSON)', true); return false; }
   return openDocData(d, '“' + file.name + '”');
 }
-/* a STEP file as an Import feature at the rollback bar: each solid in it a part
+/* what an Import feature keeps of its file: a STEP file's text, or an STL file's bytes as base64 (it may be binary) */
+async function importData(file) {
+  if (!/\.stl$/i.test(file.name)) return { data: await file.text(), format: 'step' };
+  const b = new Uint8Array(await file.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return { data: btoa(bin), format: 'stl' };
+}
+/* a STEP or STL file as an Import feature at the rollback bar: each solid in it a part
    (from this computer, or, signed in, from the cloud folders too: then the feature keeps where it came from, src) */
 async function importStep(file, src) {
   if (!editGate()) return false;
-  if (!file) { chooseFile({ kinds: ['step'], title: 'Import a STEP file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
-  const data = await file.text();
-  if (data.length > 1.8e6) toast('That STEP file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 2 MB', true);
+  if (!file) { chooseFile({ kinds: ['step', 'stl'], title: 'Import a STEP or STL file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
+  const { data, format } = await importData(file);
+  if (data.length > 1.8e6) toast('That file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 2 MB', true);
   checkpoint();
-  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, name: 'Import ' + file.name.replace(/\.(step|stp)$/i, '') }, src ? { src } : {}));
+  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + file.name.replace(/\.(step|stp|stl)$/i, '') }, src ? { src } : {}));
   app.doc.features.splice(at, 0, f);
   if (app.doc.rollback !== null) app.doc.rollback++;
   changed();
   const out = await regenNow();
   const rep = out && out.features.find(r => r.id === f.id);
-  if (rep && rep.ok) { toast('Imported ' + file.name + ': ' + rep.info.solids + ' solid' + (rep.info.solids === 1 ? '' : 's')); fit(); }
+  if (rep && rep.ok) { toast('Imported ' + file.name + ': ' + rep.info.solids + ' solid' + (rep.info.solids === 1 ? '' : 's') + (format === 'stl' ? ' from ' + rep.info.triangles + ' triangles, taken as millimetres' + (rep.info.open ? ' (' + rep.info.open + ' open surface' + (rep.info.open === 1 ? '' : 's') + ' left out)' : '') : '')); fit(); }
   else if (rep) toast('Could not import ' + file.name + ': ' + rep.error, true);
-  track('import', 'cad-step');
+  track('import', format === 'stl' ? 'cad-stl' : 'cad-step');
   return true;
 }
 /* ---------- exports: STEP and STL, of every part or one ---------- */

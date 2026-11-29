@@ -54,33 +54,41 @@ export function saveFile() {
   track('save', 'cad-file');
 }
 export function openFile() {
-  const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp' });
+  const inp = h('input', { type: 'file', accept: '.jekcad,.json,.step,.stp,.stl' });
   inp.addEventListener('change', () => { if (inp.files[0]) openAnyFile(inp.files[0]); });
   inp.click();
 }
 export async function openAnyFile(file) {
-  if (/\.(step|stp)$/i.test(file.name)) return importStep(file);
+  if (/\.(step|stp|stl)$/i.test(file.name)) return importStep(file);
   let d;
   try { d = JSON.parse(await file.text()); } catch (err) { toast('That file is not a .jekcad (it is not JSON)', true); return false; }
   return openDocData(d, '“' + file.name + '”');
 }
-/* a STEP file as an Import feature at the rollback bar: each solid in it a part
+/* what an Import feature keeps of its file: a STEP file's text, or an STL file's bytes as base64 (it may be binary) */
+export async function importData(file) {
+  if (!/\.stl$/i.test(file.name)) return { data: await file.text(), format: 'step' };
+  const b = new Uint8Array(await file.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+  return { data: btoa(bin), format: 'stl' };
+}
+/* a STEP or STL file as an Import feature at the rollback bar: each solid in it a part
    (from this computer, or, signed in, from the cloud folders too: then the feature keeps where it came from, src) */
 export async function importStep(file, src) {
   if (!editGate()) return false;
-  if (!file) { chooseFile({ kinds: ['step'], title: 'Import a STEP file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
-  const data = await file.text();
-  if (data.length > 1.8e6) toast('That STEP file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 2 MB', true);
+  if (!file) { chooseFile({ kinds: ['step', 'stl'], title: 'Import a STEP or STL file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
+  const { data, format } = await importData(file);
+  if (data.length > 1.8e6) toast('That file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 2 MB', true);
   checkpoint();
-  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, name: 'Import ' + file.name.replace(/\.(step|stp)$/i, '') }, src ? { src } : {}));
+  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + file.name.replace(/\.(step|stp|stl)$/i, '') }, src ? { src } : {}));
   app.doc.features.splice(at, 0, f);
   if (app.doc.rollback !== null) app.doc.rollback++;
   changed();
   const out = await regenNow();
   const rep = out && out.features.find(r => r.id === f.id);
-  if (rep && rep.ok) { toast('Imported ' + file.name + ': ' + rep.info.solids + ' solid' + (rep.info.solids === 1 ? '' : 's')); fit(); }
+  if (rep && rep.ok) { toast('Imported ' + file.name + ': ' + rep.info.solids + ' solid' + (rep.info.solids === 1 ? '' : 's') + (format === 'stl' ? ' from ' + rep.info.triangles + ' triangles, taken as millimetres' + (rep.info.open ? ' (' + rep.info.open + ' open surface' + (rep.info.open === 1 ? '' : 's') + ' left out)' : '') : '')); fit(); }
   else if (rep) toast('Could not import ' + file.name + ': ' + rep.error, true);
-  track('import', 'cad-step');
+  track('import', format === 'stl' ? 'cad-stl' : 'cad-step');
   return true;
 }
 /* ---------- exports: STEP and STL, of every part or one ---------- */

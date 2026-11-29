@@ -30,11 +30,13 @@ Signed in with JEKrayPro, or as a member of a team with a plan, **File › Save 
 
 A part studio in the cloud can be at most 2 MB. An imported STEP file is kept inside the part studio, so a large one can take it over that limit. Keep those as .jekcad files.
 
-## STEP import
+## STEP and STL import
 
 **File › Import STEP**, or dropping a .step file on the view, adds an **Import** feature at the rollback bar. Each solid in the file becomes a part. You can fillet, cut and pattern it like any other part. Its faces are named by their order in the file.
 
-Signed in, **Import STEP** opens your cloud folders, so a STEP file kept there can be used; **From this computer…** takes one from your computer instead. The same goes for a sketch's **DXF** and **Picture** tools. An Import feature from the folders says which file and version it came from; when the file has been uploaded again since, its dialog offers the new version (**Version 3 is there now: take it in**). Nothing changes until you take it in.
+**File › Import STEP or STL** takes an .stl file the same way. Its triangles are sewn together and each closed mesh becomes a solid part; triangles that lie flat in one plane are merged into one face, so a mount's flat faces come in as faces you can sketch on, while a curved surface stays its triangles. An STL file has no units: its numbers are taken as millimetres. A mesh of more than 20,000 triangles is refused (it would be too slow to work on); bring the part in as a STEP file, or a coarser mesh. A mesh that is not closed has no inside to make a solid of, so it is left out.
+
+Signed in, **Import STEP or STL** opens your cloud folders, so a STEP file kept there can be used; **From this computer…** takes one from your computer instead. The same goes for a sketch's **DXF** and **Picture** tools. An Import feature from the folders says which file and version it came from; when the file has been uploaded again since, its dialog offers the new version (**Version 3 is there now: take it in**). Nothing changes until you take it in.
 
 ## Exports
 

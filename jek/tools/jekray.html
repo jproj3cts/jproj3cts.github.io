@@ -25513,8 +25513,8 @@ const V3D = (() => {
     const draw = project.elements.some(e => e.bench === project.tab && e.type === 'draw') ? ' · Drawings show in 2D only' : '';
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     D.touch = touch;
-    const parts = 'Click a part: arrows to move it (orange x, green y, blue up) · Click it again: rings to turn it (blue: facing, green: tip, orange: roll; Alt: fine, Shift: 15°) · Drag a part: move it on the table · Shift-click: add a part · ';
-    if (touch) { D.hint.textContent = 'Tap a part: arrows to move it · Tap again: rings to turn it · One finger: turn the view · Two: pan and zoom' + draw; return; }
+    const parts = 'Click a part: arrows to move it (orange x, green y, blue up) · Click it again: rings to turn it (blue: facing, green: tip, orange: roll; Alt: fine, Shift: 15°) · Again: neither · Drag a part: move it on the table · Shift-click: add a part · ';
+    if (touch) { D.hint.textContent = 'Tap a part: arrows to move it · Tap again: rings to turn it · Again: neither · One finger: turn the view · Two: pan and zoom' + draw; return; }
     D.hint.textContent = parts + (ctrl === 'default'
       ? 'Drag across empty space: select a boxful · Right-drag: turn the view · Middle-drag: pan · Scroll: zoom · Right-click: menu · F: fit'
       : 'Alt-drag: select a boxful · Drag elsewhere: turn the view · Shift-drag: pan · Pinch: zoom · Right-click: menu · F: fit') + draw;
@@ -25681,7 +25681,7 @@ const V3D = (() => {
     if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
     if (R.camTab !== project.tab) { if (tool && tool.off && R.camTab !== null) tool.off(); R.camTab = project.tab; if (s.cam) setCam(s.cam.p, s.cam.t); else fit('iso', false); }
     // (and where the selected parts are and how they are turned, so their handles follow them, through an undo too)
-    const sk = gz.mode + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
+    const sk = gz.mode + '|' + gzView() + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
     if (sk !== R.selKey) { R.selKey = sk; highlight(); }
     need();
   }
@@ -26642,7 +26642,10 @@ const V3D = (() => {
       const { pl, ext } = volPlanes(s);
       for (let j = 0; j < 64; j++) { ts[j] = s.ts[Math.min(j, nc - 1)]; rm[j] = s.rmax[Math.min(j, nc - 1)]; }
       const za = s.ta - ext[0] * Rm, zb = s.tb + ext[1] * Rm, geo = new T.BoxGeometry(2 * Rm, 2 * Rm, zb - za); geo.translate(0, 0, (za + zb) / 2);
-      const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide,
+      // (a beam ends on the face of the part it meets, so its box's end lies in that face: seen from the other side of
+      // the part the two were at one depth, and the light behind the face showed through it in patches. The box's
+      // faces are set a hair further off, so the part's face is the nearer.)
+      const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
         blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor,
         uniforms: { uTex: { value: tex }, uMap: { value: magmaTex }, uTs: { value: ts }, uRm: { value: rm }, uNc: { value: nc }, uM: { value: M }, uTwo: { value: s.two ? 1 : 0 },
           uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() } } });
@@ -26996,6 +26999,23 @@ const V3D = (() => {
     R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));
   }
   /* the selected parts outlined, as a CAD program does */
+  /* The handles are a fixed size on the screen, so the key they are rebuilt by holds how far the part is (in steps of a
+     twelfth of e), for the rings which way they are seen from (their arcs face the eye), and the handle being dragged
+     (only that one is drawn meanwhile) */
+  function gzView() {
+    const S = selection();
+    if (!S.length || gz.mode === 'none' || !R) return '';
+    const e = S[0], cam = R.camera, w = cam.getWorldDirection(new T.Vector3()), d = new T.Vector3(e.x, e.y, zOf(e)).sub(cam.position), l = d.length() || 1;
+    const dg = dragNow(), act = dg && dg.started && /^(axis|lift|rot)$/.test(dg.mode) ? dg.key : '';
+    return Math.round(Math.log(Math.max(1e-6, d.dot(w))) * 12) + ':' + act + (gz.mode === 'rotate' ? ':' + Math.round(Math.atan2(d.y, d.x) * 18 / Math.PI) + ':' + Math.round(Math.asin(Math.max(-1, Math.min(1, d.z / l))) * 18 / Math.PI) : '');
+  }
+  /* how strongly each handle is drawn: all of them faint until the pointer is near one, then that one full and the rest
+     fainter still */
+  let gzHot = null, dragNow = () => null;       // (dragNow: the drag in hand, as the pointer's wiring has it)
+  function gzPaint() {
+    if (!R) return;
+    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
+  }
   function highlight() {
     disposeAll(R.groups.sel);
     R.ring = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
@@ -27014,66 +27034,81 @@ const V3D = (() => {
     const gid = one ? one.id : many.length > 1 ? 'm:' + many.map(e => e.id).join() : null;
     if (gz.id !== gid) gz = { id: gid, mode: 'move' };
     const multi = !one && many.length > 1 && many.some(e => !e.locked);
-    if ((P && !one.locked) || multi) {
+    if (((P && !one.locked) || multi) && gz.mode !== 'none') {       // (clicked a third time: no handles, the part left clear)
       const b = new T.Box3();
       if (P) b.setFromObject(P); else for (const q of R.groups.parts.children) if (many.some(e => e.id === q.userData.id)) b.expandByObject(q);
       const rr = Math.max(10, Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y) / 2 + 6);
       const c = P ? new T.Vector3(one.x, one.y, z3(one) + (NET_3D.has(one.type) ? netBox(one).h / 2 : 0)) : b.getCenter(new T.Vector3());
       const a = P ? one.angle * deg : 0, ca = Math.cos(a), sa = Math.sin(a), els = P ? [one] : many;
       const ORANGE = 0xf47742, GREEN = 0x3a9d5d, BLUE = 0x0092b2;
+      // px: the millimetres a pixel covers where the part is, so a handle is the same size on the screen near or far
+      const cam = R.camera, px = 2 * Math.tan(cam.fov * deg / 2) * Math.max(1, c.clone().sub(cam.position).dot(cam.getWorldDirection(new T.Vector3()))) / Math.max(1, R.h);
+      // (while one is dragged, it alone is drawn, with a line along the way it moves)
+      const dg = dragNow(), act = dg && dg.started && /^(axis|lift|rot)$/.test(dg.mode) ? dg.key : null;
       // drawn over the parts, so a handle behind a part still shows and can be taken hold of
       const mat = (color, op) => new T.MeshBasicMaterial({ color, transparent: true, opacity: op || 1, depthTest: false, depthWrite: false });
       const put = o => { o.renderOrder = 10; R.groups.sel.add(o); return o; };
       const unseen = () => new T.MeshBasicMaterial({ visible: false });
       if (gz.mode === 'move') {
         // each axis an arrow out of either side of the part, from just clear of it
-        const arrow = (dir, color) => {
+        const arrow = (dir, color, key) => {
+          if (act && act !== key) return null;
           const m = mat(color), hit = [], ends = [];
           for (const sg of [1, -1]) {
             const d = dir.clone().multiplyScalar(sg), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d);
             // how far the part reaches that way from its centre
             const reach = Math.max(0, ...[b.min, b.max].flatMap(u => [b.min, b.max].flatMap(v => [b.min, b.max].map(w => new T.Vector3(u.x, v.y, w.z).sub(c).dot(d)))));
-            const s0 = reach + 2, len = 12;
-            const stem = put(new T.Mesh(new T.CylinderGeometry(0.6, 0.6, len, 10), m)); stem.quaternion.copy(q); stem.position.copy(c).addScaledVector(d, s0 + len / 2);
-            const cone = put(new T.Mesh(new T.ConeGeometry(2.2, 5, 16), m)); cone.quaternion.copy(q); cone.position.copy(c).addScaledVector(d, s0 + len + 2.5);
-            const h = new T.Mesh(new T.CylinderGeometry(3.5, 3.5, len + 5, 8), unseen()); h.quaternion.copy(q); h.position.copy(c).addScaledVector(d, s0 + (len + 5) / 2);
-            R.groups.sel.add(h); hit.push(cone, h); ends.push(c.clone().addScaledVector(d, s0 + len + 2.5));
+            // a thin stem 44 pixels long with a small head, from 6 pixels clear of the part; taken hold of 8 pixels either side
+            const s0 = reach + 6 * px, len = 44 * px, head = 11 * px;
+            const stem = put(new T.Mesh(new T.CylinderGeometry(1.1 * px, 1.1 * px, len, 8), m)); stem.quaternion.copy(q); stem.position.copy(c).addScaledVector(d, s0 + len / 2);
+            const cone = put(new T.Mesh(new T.ConeGeometry(4.5 * px, head, 16), m)); cone.quaternion.copy(q); cone.position.copy(c).addScaledVector(d, s0 + len + head / 2);
+            const h = new T.Mesh(new T.CylinderGeometry(8 * px, 8 * px, len + head, 8), unseen()); h.quaternion.copy(q); h.position.copy(c).addScaledVector(d, s0 + (len + head) / 2);
+            R.groups.sel.add(h); hit.push(cone, h); ends.push(c.clone().addScaledVector(d, s0 + len + head / 2));
           }
-          return { el: one, els, multi: !P, o: c.clone(), dir, hit, end: ends[0] };
+          if (act) { const g = new T.BufferGeometry().setFromPoints([c.clone().addScaledVector(dir, -4000 * px), c.clone().addScaledVector(dir, 4000 * px)]); put(new T.Line(g, new T.LineBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false }))); }
+          return { el: one, els, multi: !P, o: c.clone(), dir, hit, end: ends[0], mat: m };
         };
-        R.moveX = arrow(new T.Vector3(1, 0, 0), ORANGE);
-        R.moveY = arrow(new T.Vector3(0, 1, 0), GREEN);
-        R.lift = els.some(e => NET_3D.has(e.type)) ? null : arrow(new T.Vector3(0, 0, 1), BLUE);                // (a network's part stays on the table)
+        R.moveX = arrow(new T.Vector3(1, 0, 0), ORANGE, 'x');
+        R.moveY = arrow(new T.Vector3(0, 1, 0), GREEN, 'y');
+        R.lift = els.some(e => NET_3D.has(e.type)) ? null : arrow(new T.Vector3(0, 0, 1), BLUE, 'lift');                // (a network's part stays on the table)
       } else {
         // the rings: one size, square to each other, so they cross where the axes meet the sphere
-        const ring = (n, u, v, color, ang, off) => {
-          const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), n);
-          const tor = put(new T.Mesh(new T.TorusGeometry(rr, 0.9, 10, 128), mat(color, 0.95))); tor.quaternion.copy(q); tor.position.copy(c);
-          const grip = new T.Mesh(new T.TorusGeometry(rr, 3.5, 8, 96), unseen()); grip.quaternion.copy(q); grip.position.copy(c); R.groups.sel.add(grip);
-          const at = t => c.clone().addScaledVector(u, rr * Math.cos(t)).addScaledVector(v, rr * Math.sin(t));
-          // a dot to take hold of it by: an eighth of a turn from where the part is turned to (on for
-          // two rings, back for the third, so no two dots meet), clear of where the rings cross; it
-          // moves round as the part turns
-          const grab = at(ang + off);
-          const knob = put(new T.Mesh(new T.SphereGeometry(2.6, 16, 12), mat(color))); knob.position.copy(grab);
-          const kh = new T.Mesh(new T.SphereGeometry(4, 10, 8), unseen()); kh.position.copy(grab); R.groups.sel.add(kh);
-          return { el: one, els, multi: !P, grip, knob, hit: [grip, knob, kh], dot: [knob, kh], n, u, v, c, at, grab };
+        // each a thin arc 64 pixels from the part's middle, the part of its circle that faces the eye (150 degrees of it;
+        // all of it for a ring seen face on), with a dot to take hold of it by
+        const rad = 64 * px, eye = cam.position.clone().sub(c).normalize();
+        const ring = (n, u, v, color, ang, off, key) => {
+          if (act && act !== key) return null;
+          const face = Math.abs(eye.dot(n)) > 0.9, t0 = Math.atan2(eye.dot(v), eye.dot(u)), half = face ? Math.PI : 75 * deg, N = face ? 96 : 40;
+          const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
+          const pts = []; for (let i = 0; i < (face ? N : N + 1); i++) pts.push(at(t0 - half + 2 * half * i / N));
+          const curve = new T.CatmullRomCurve3(pts, face), m = mat(color);
+          put(new T.Mesh(new T.TubeGeometry(curve, 2 * N, 1.1 * px, 6, face), m));
+          const grip = new T.Mesh(new T.TubeGeometry(curve, N, 8 * px, 6, face), unseen()); R.groups.sel.add(grip);
+          // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
+          // two dots meet), kept on the arc that is drawn; it moves round as the part turns
+          let tk = ang + off;
+          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); tk = t0 + Math.max(-half + 0.2, Math.min(half - 0.2, dl)); }
+          const grab = at(tk);
+          const knob = put(new T.Mesh(new T.SphereGeometry(4.5 * px, 16, 12), m)); knob.position.copy(grab);
+          const kh = new T.Mesh(new T.SphereGeometry(9 * px, 10, 8), unseen()); kh.position.copy(grab); R.groups.sel.add(kh);
+          return { el: one, els, multi: !P, grip, knob, hit: [grip, knob, kh], dot: [knob, kh], n, u, v, c, at, grab, mat: m };
         };
         const Z = new T.Vector3(0, 0, 1), fw = new T.Vector3(ca, sa, 0), ac = new T.Vector3(-sa, ca, 0);
         if (P) {
-          R.ring = ring(Z, new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), BLUE, a, Math.PI / 4);
+          R.ring = ring(Z, new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), BLUE, a, Math.PI / 4, 'ring');
           if (tippable(one)) {
             const tp = (one.tip || 0) * deg, f = new T.Vector3(Math.cos(tp) * ca, Math.cos(tp) * sa, Math.sin(tp));
-            R.tip = ring(ac, fw, Z, GREEN, tp, Math.PI / 4);
-            R.roll = ring(f, ac, f.clone().cross(ac), ORANGE, (one.roll || 0) * deg, -Math.PI / 4);
+            R.tip = ring(ac, fw, Z, GREEN, tp, Math.PI / 4, 'tip');
+            R.roll = ring(f, ac, f.clone().cross(ac), ORANGE, (one.roll || 0) * deg, -Math.PI / 4, 'roll');
           }
         } else {
           // (each ring's u to v turns the right way about its axis: an angle round it is a turn about it)
           const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0);
-          R.ring = ring(Z, X, Y, BLUE, 0, Math.PI / 4);
-          if (els.every(e => tippable(e) && !NET_3D.has(e.type))) { R.tip = ring(Y, Z, X, GREEN, 0, Math.PI / 4); R.roll = ring(X, Y, Z, ORANGE, 0, -Math.PI / 4); }
+          R.ring = ring(Z, X, Y, BLUE, 0, Math.PI / 4, 'ring');
+          if (els.every(e => tippable(e) && !NET_3D.has(e.type))) { R.tip = ring(Y, Z, X, GREEN, 0, Math.PI / 4, 'tip'); R.roll = ring(X, Y, Z, ORANGE, 0, -Math.PI / 4, 'roll'); }
         }
       }
+      gzPaint();
       R.groups.sel.updateMatrixWorld(true);              // placed now, so a press can find it before the next frame
     }
     const m = new T.LineBasicMaterial({ color: 0xff8c42, depthTest: false, transparent: true, opacity: 0.95 });
@@ -27127,6 +27162,8 @@ const V3D = (() => {
     };
     step();
   }
+  // (a click on the part chosen goes from its arrows to its rings, to neither, and round again)
+  const gzNext = m => (m === 'move' ? 'rotate' : m === 'rotate' ? 'none' : 'move');
   let rc0 = null, gz = { id: null, mode: 'move' };      // gz: the selected part's handles, its arrows (move) or its rings (rotate)
   const ray = { get: () => rc0 || (rc0 = new T.Raycaster()) };
   /* the point on the beam's plane under a canvas point (normalised device coordinates), [x, y] */
@@ -27280,6 +27317,7 @@ const V3D = (() => {
   function events() {
     const cv = D.cv, P = new Map();
     let drag = null, hoverQ = false;
+    dragNow = () => drag;
     // what an arrow or a ring moves: the part (or the several) with whatever is mated to it, as one body
     const dragBody = d => {
       const body = mateSpread(d.el ? [d.el] : d.els).filter(x => x.bench === project.tab), locked = body.find(x => x.locked);
@@ -27342,14 +27380,14 @@ const V3D = (() => {
       if (e.button === 1) e.preventDefault();
       drag = { mode, moved: 0, pivot, button: e.button, x0: e.clientX, y0: e.clientY };
     });
-    cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); });
+    cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
     cv.addEventListener('pointermove', e => {
       if (!R) return;
       if (!drag || !P.has(e.pointerId)) {
         // over a part, or the ring: say what a drag would do
         if (hoverQ || e.pointerType === 'touch') return;
         hoverQ = true;
-        requestAnimationFrame(() => { hoverQ = false; if (drag || !R) return; readVol(e); const cr = cubeRegion(e); cubeHover(cr); if (cr) { cv.style.cursor = 'pointer'; return; } { if (noParts()) { cv.style.cursor = ''; return; } const k = handleAt(e); cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : ''; } });
+        requestAnimationFrame(() => { hoverQ = false; if (drag || !R) return; readVol(e); const cr = cubeRegion(e); cubeHover(cr); if (cr) { cv.style.cursor = 'pointer'; return; } { if (noParts()) { cv.style.cursor = ''; return; } const k = handleAt(e); if (k !== gzHot) { gzHot = k; gzPaint(); requestRender(); } cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : ''; } });
         return;
       }
       const last = P.get(e.pointerId), dx = e.clientX - last.x, dy = e.clientY - last.y;
@@ -27473,7 +27511,7 @@ const V3D = (() => {
       if (d.mode === 'lift' || d.mode === 'axis' || d.mode === 'rot') {
         // a handle pressed and let go without a drag, over the part: a click on it, so its handles change over
         const el = d.moved < 5 && partAt(e);
-        if (el && (d.multi ? d.els.includes(el) : el.id === d.el.id)) { gz = { id: gz.id, mode: gz.mode === 'rotate' ? 'move' : 'rotate' }; requestRender(); }
+        if (el && (d.multi ? d.els.includes(el) : el.id === d.el.id)) { gz = { id: gz.id, mode: gzNext(gz.mode) }; requestRender(); }
         return;
       }
       if (d.mode !== 'grab' && d.mode !== 'rot') keepCam();
@@ -27491,7 +27529,7 @@ const V3D = (() => {
       // the one part selected (or the group) clicked again: from its arrows to its rings, and back
       const S0 = selection(), G0 = el ? groupOf(el) : [];
       if (el && !(e.shiftKey || e.ctrlKey || e.metaKey) && S0.length === G0.length && G0.every(x => S0.includes(x))) {
-        gz = { id: gz.id, mode: gz.mode === 'rotate' ? 'move' : 'rotate' };
+        gz = { id: gz.id, mode: gzNext(gz.mode) };
         requestRender(); return;
       }
       if (el && (e.shiftKey || e.ctrlKey || e.metaKey) && e.pointerType !== 'touch') setSelection(selection().some(x => x.id === el.id) ? selection().filter(x => x.id !== el.id) : selection().concat([el]));
@@ -63045,7 +63083,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike.","The <b>Mirrors</b> group of the parts list has the kinds most often wanted, each the mirror begun with its settings: <b>Spherical</b>, <b>Parabolic</b> and <b>Chirped mirror</b>; a <b>Dichroic mirror</b> (a filter that reflects what it blocks) is listed there too.","A <b>Retroreflector</b>: a hollow corner cube, in the Mirrors group, traced as the three mirrors it is. Light reflects off all three and goes back the way it came, at any angle in or out of the bench plane, from the point opposite across its middle, with the path of a plane mirror at its corner; the polarisation, the beam and the diffracted field follow the three reflections.","A <b>Steering mirror</b>: a mirror can be steered by signals, as a galvo or a piezo mirror is. Its <b>turn</b> and <b>tip</b> inputs take wires from the circuits and move it by its <b>Turn</b> (° per V), in the bench plane and out of it. The bench shows it where its drive puts it: a DC level moves the beam, a drive of 5 Hz or slower is played as it moves, and a quicker one leaves the mirror at its mean while the photodetectors follow the scan.","The parts list, tidier: the <b>Lamp</b> and the Circular lamp are one part, a lamp whose <b>Shines</b> setting is every way (3D) or round the bench plane only (2D, fast); the AOM, the EOM and the optical chopper have a group of their own, <b>Modulators</b>; and the fibre tip and collimator are listed under <b>Tabs</b>, with the link plane.","JEKfilm is now JEKray’s <b>Coating designer</b>, listed under JEKray beside the Optics designer. Its coatings save as <b>.coat</b> files, and a .jekfilm saved before still opens. Faces offer designed coatings as before, marked (Coating designer).","<b>JEKrf</b>, for RF and millimetre waves, is an app of its own, built on JEKray: its benches are <b>.jekrf</b> files with the RF and circuits parts, and its <b>RF designer</b> opens in its own tab, each design a <b>.rfd</b> used on JEKrf’s benches as the Optics designer’s are on JEKray’s. JEKray no longer offers the RF parts or the RF designer; a bench with RF parts still opens here. JEKrf is experimental while it is checked.","<b>Experimental features</b> are switched on and off in one place for every app: <b>Experimental features…</b> in JEKsuite’s account menu (Help › Experimental features in JEKray opens it). The apps not yet validated, JEKrf and JEKion, are among them, and JEKsuite and the site list them only while they are on.","The <b>Optics designer</b> is a program of its own, in its own tab, and each design is a file of its own, a <b>.optic</b>: saved, opened and kept in the cloud beside your benches, and listed under JEKray in JEKsuite. <b>Design…</b> on an assembly opens it there; what you change comes back to the bench as you go, as a step of Undo. <b>Use on a bench</b> puts a design on JEKray’s bench with light for it, and a bench whose design has moved on in the cloud offers the newer version.","Changing a sweep’s <b>Steps</b> (or pressing Play) on a bench that is slow to trace no longer holds the page while every step is traced first: on one bench that was 48 seconds for 30 steps, and read as a crash. The steps are seen to in the background, and a field shared by every step is worked out once, not once a step.","A sweep that leaves the beams as they are (a particle turned, a part moved off the beam) now works out every step: it was judged too large for memory by its one shared field and rendered one step in three, the rest showing a stale picture of the particle’s light. Ticking a particle’s <b>Draw an estimate of its scattered field</b> or <b>Draw its radiation pattern in 3D</b> off while a sweep plays no longer traces every step again. A paused sweep keeps what was worked out, and its slider goes to the sweep’s own steps, so pulling it shows each at once. A rod tilted by half a turn more is the same rod, so its scattering is solved once for both: a sweep right round solves half as many.","The <b>electrical feedthrough</b> has one connector, as a node has: a signal wired into it goes on from it on the same tab and from its partner on the other. It had an in and an out, and its out gave only what went into its partner, so a generator into a feedthrough and on to a scope on one tab read nothing. Benches saved with the old two connectors open as they were.","A photodiode’s oscilloscope in <b>Roll</b> follows a sweep: while any sweep plays it plots the reading against the sweeps’ own time, a point a step over the last cycle, the level and each beat’s swing as lines of their own (it stood still before, three beat periods wide). <b>Draw light by its power</b> is now <b>Fade weak rays and beams</b>, under Show the rays. <b>View › True colour field in 3D</b> draws the diffracted field in the light’s own colours, so white light through a prism fans out from red to blue. In 3D the wheel zooms towards the point the view is being turned about while the turn is held, and for a moment after. <b>How the rays look…</b> is with the experimental features for now.","Sweeps, steadier: a sweep’s <b>Steps</b>, <b>From</b> and <b>To</b> are taken when you press Enter or leave the box, not at each digit (every digit used to start its render again). A sine or triangle sweep works each position out once, not once on the way up and again on the way down, so its field renders in about half the time. After a change of Steps a field too large for memory keeps to the steps that fit. A rod’s <b>Axis tilt up</b> swept past 180° comes round (0 to 360° turns it right round). Ticking a screen’s <b>Show the diffraction pattern on its face</b> while a sweep plays no longer makes it stutter, and turning 3D on while the field is still arriving no longer leaves every later field to be worked out on the page.","A sweep with Steps blank no longer takes a new value at every frame: it plays on an automatic fixed set of steps, about 30 a second at its rate (from 48 up to 600 a cycle, shown in the Steps box as <i>auto</i>), the same points its field is rendered at. Each cycle comes back to the same values, so every step is traced, lit and its Particle solved once and then reused, its scattered light added all at once like the field, and the rays always match the field. Steps typed in now go up to 600.","A sweep follows the bench: the <b>Render the diffracted field</b> tick is gone. With the diffracted field shown (Light), Play starts the sweep at once with the parts, rays, beams’ outlines and readings, works the field out for its steps in the background under its bar, and adds it to every step at once when it is ready; a Particle’s scattered light comes the same way, each when it is ready, so no step shows a layer another lacks. With the field off, none is worked out. The 30-second hold, the bench frozen while a long render went on, is gone where the sweep can play beside it. A bench saved with the tick opens with its own Light setting deciding.","A bench opens in <b>2D</b> again; the 2D / 3D switch at the bench’s bottom right turns 3D on, and a tab keeps the view chosen for the visit."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],294],
+  ["1.1","12 October 2026",["The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike.","The <b>Mirrors</b> group of the parts list has the kinds most often wanted, each the mirror begun with its settings: <b>Spherical</b>, <b>Parabolic</b> and <b>Chirped mirror</b>; a <b>Dichroic mirror</b> (a filter that reflects what it blocks) is listed there too.","A <b>Retroreflector</b>: a hollow corner cube, in the Mirrors group, traced as the three mirrors it is. Light reflects off all three and goes back the way it came, at any angle in or out of the bench plane, from the point opposite across its middle, with the path of a plane mirror at its corner; the polarisation, the beam and the diffracted field follow the three reflections.","A <b>Steering mirror</b>: a mirror can be steered by signals, as a galvo or a piezo mirror is. Its <b>turn</b> and <b>tip</b> inputs take wires from the circuits and move it by its <b>Turn</b> (° per V), in the bench plane and out of it. The bench shows it where its drive puts it: a DC level moves the beam, a drive of 5 Hz or slower is played as it moves, and a quicker one leaves the mirror at its mean while the photodetectors follow the scan.","The parts list, tidier: the <b>Lamp</b> and the Circular lamp are one part, a lamp whose <b>Shines</b> setting is every way (3D) or round the bench plane only (2D, fast); the AOM, the EOM and the optical chopper have a group of their own, <b>Modulators</b>; and the fibre tip and collimator are listed under <b>Tabs</b>, with the link plane.","JEKfilm is now JEKray’s <b>Coating designer</b>, listed under JEKray beside the Optics designer. Its coatings save as <b>.coat</b> files, and a .jekfilm saved before still opens. Faces offer designed coatings as before, marked (Coating designer).","<b>JEKrf</b>, for RF and millimetre waves, is an app of its own, built on JEKray: its benches are <b>.jekrf</b> files with the RF and circuits parts, and its <b>RF designer</b> opens in its own tab, each design a <b>.rfd</b> used on JEKrf’s benches as the Optics designer’s are on JEKray’s. JEKray no longer offers the RF parts or the RF designer; a bench with RF parts still opens here. JEKrf is experimental while it is checked.","<b>Experimental features</b> are switched on and off in one place for every app: <b>Experimental features…</b> in JEKsuite’s account menu (Help › Experimental features in JEKray opens it). The apps not yet validated, JEKrf and JEKion, are among them, and JEKsuite and the site list them only while they are on.","The <b>Optics designer</b> is a program of its own, in its own tab, and each design is a file of its own, a <b>.optic</b>: saved, opened and kept in the cloud beside your benches, and listed under JEKray in JEKsuite. <b>Design…</b> on an assembly opens it there; what you change comes back to the bench as you go, as a step of Undo. <b>Use on a bench</b> puts a design on JEKray’s bench with light for it, and a bench whose design has moved on in the cloud offers the newer version.","Changing a sweep’s <b>Steps</b> (or pressing Play) on a bench that is slow to trace no longer holds the page while every step is traced first: on one bench that was 48 seconds for 30 steps, and read as a crash. The steps are seen to in the background, and a field shared by every step is worked out once, not once a step.","A sweep that leaves the beams as they are (a particle turned, a part moved off the beam) now works out every step: it was judged too large for memory by its one shared field and rendered one step in three, the rest showing a stale picture of the particle’s light. Ticking a particle’s <b>Draw an estimate of its scattered field</b> or <b>Draw its radiation pattern in 3D</b> off while a sweep plays no longer traces every step again. A paused sweep keeps what was worked out, and its slider goes to the sweep’s own steps, so pulling it shows each at once. A rod tilted by half a turn more is the same rod, so its scattering is solved once for both: a sweep right round solves half as many.","The <b>electrical feedthrough</b> has one connector, as a node has: a signal wired into it goes on from it on the same tab and from its partner on the other. It had an in and an out, and its out gave only what went into its partner, so a generator into a feedthrough and on to a scope on one tab read nothing. Benches saved with the old two connectors open as they were.","A photodiode’s oscilloscope in <b>Roll</b> follows a sweep: while any sweep plays it plots the reading against the sweeps’ own time, a point a step over the last cycle, the level and each beat’s swing as lines of their own (it stood still before, three beat periods wide). <b>Draw light by its power</b> is now <b>Fade weak rays and beams</b>, under Show the rays. <b>View › True colour field in 3D</b> draws the diffracted field in the light’s own colours, so white light through a prism fans out from red to blue. In 3D the wheel zooms towards the point the view is being turned about while the turn is held, and for a moment after. <b>How the rays look…</b> is with the experimental features for now.","Sweeps, steadier: a sweep’s <b>Steps</b>, <b>From</b> and <b>To</b> are taken when you press Enter or leave the box, not at each digit (every digit used to start its render again). A sine or triangle sweep works each position out once, not once on the way up and again on the way down, so its field renders in about half the time. After a change of Steps a field too large for memory keeps to the steps that fit. A rod’s <b>Axis tilt up</b> swept past 180° comes round (0 to 360° turns it right round). Ticking a screen’s <b>Show the diffraction pattern on its face</b> while a sweep plays no longer makes it stutter, and turning 3D on while the field is still arriving no longer leaves every later field to be worked out on the page.","A sweep with Steps blank no longer takes a new value at every frame: it plays on an automatic fixed set of steps, about 30 a second at its rate (from 48 up to 600 a cycle, shown in the Steps box as <i>auto</i>), the same points its field is rendered at. Each cycle comes back to the same values, so every step is traced, lit and its Particle solved once and then reused, its scattered light added all at once like the field, and the rays always match the field. Steps typed in now go up to 600."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],296],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

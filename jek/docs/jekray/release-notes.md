@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 294 changes</p>
+<p class="note">12 October 2026, 296 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,8 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.</li>
+<li>Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.</li>
 <li>Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.</li>
 <li>Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.</li>
 <li>Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.</li>

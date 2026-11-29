@@ -52,7 +52,7 @@ A bench opens in **2D**, the bench from above; the **2D / 3D** switch at the ben
 | Right-drag: turn | Drag: turn |
 | Middle-drag, or Ctrl+right-drag: pan | Shift-drag, right-drag or two-finger scroll: pan |
 | Scroll: zoom about the pointer | Pinch, or Ctrl+scroll: zoom |
-| Click: select (Shift adds); again: its rings | Click: select (Shift adds); again: its rings |
+| Click: select (Shift adds); again: its rings; again: no handles | Click: select (Shift adds); again: its rings; again: no handles |
 | Drag a part: move it | Drag a part: move it |
 | Drag an arrow or a ring: move or turn it | Drag an arrow or a ring: move or turn it |
 | Right-click: the bench's menu | Right-click: the bench's menu |
@@ -63,7 +63,7 @@ Choose between them with the mouse icon in the bar (in 3D), pressed for a trackp
 
 **Moving a part along x, y and up.** Click a part and three double-ended arrows appear: orange along the bench's x, green along its y, blue straight up. Drag an arrow to move the part along it alone, snapped to the grid (up in 0.5 mm steps, Shift for 0.1 mm), or type **X**, **Y** and **z** in its panel, each sweepable. The light follows a part's height: a part above or below the beam is missed, and a lens or curved mirror met off its centre turns the beam up or down (see [Heights](/jek/docs/jekray/free-space/#heights)). On the 2D bench a part not at beam height shows by how much under its name.
 
-**Turning a part about its three axes.** Click the part again for three rings, each the colour of the axis it turns about:
+**Turning a part about its three axes.** Click the part again for three rings, each the colour of the axis it turns about (each is drawn as the arc of its circle that faces you, with a dot to take hold of; a third click puts the handles away, so nothing lies over the part, and a fourth brings the arrows back):
 
 - the blue ring, flat round the part, turns it to face another way (its **Angle**);
 - the green ring tips it up or down about its own across axis, as a kinematic mount's vertical knob does (**Tip**);

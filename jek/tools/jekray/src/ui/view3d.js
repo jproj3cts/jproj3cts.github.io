@@ -150,8 +150,8 @@ export const V3D = (() => {
     const draw = project.elements.some(e => e.bench === project.tab && e.type === 'draw') ? ' · Drawings show in 2D only' : '';
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     D.touch = touch;
-    const parts = 'Click a part: arrows to move it (orange x, green y, blue up) · Click it again: rings to turn it (blue: facing, green: tip, orange: roll; Alt: fine, Shift: 15°) · Drag a part: move it on the table · Shift-click: add a part · ';
-    if (touch) { D.hint.textContent = 'Tap a part: arrows to move it · Tap again: rings to turn it · One finger: turn the view · Two: pan and zoom' + draw; return; }
+    const parts = 'Click a part: arrows to move it (orange x, green y, blue up) · Click it again: rings to turn it (blue: facing, green: tip, orange: roll; Alt: fine, Shift: 15°) · Again: neither · Drag a part: move it on the table · Shift-click: add a part · ';
+    if (touch) { D.hint.textContent = 'Tap a part: arrows to move it · Tap again: rings to turn it · Again: neither · One finger: turn the view · Two: pan and zoom' + draw; return; }
     D.hint.textContent = parts + (ctrl === 'default'
       ? 'Drag across empty space: select a boxful · Right-drag: turn the view · Middle-drag: pan · Scroll: zoom · Right-click: menu · F: fit'
       : 'Alt-drag: select a boxful · Drag elsewhere: turn the view · Shift-drag: pan · Pinch: zoom · Right-click: menu · F: fit') + draw;
@@ -318,7 +318,7 @@ export const V3D = (() => {
     if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
     if (R.camTab !== project.tab) { if (tool && tool.off && R.camTab !== null) tool.off(); R.camTab = project.tab; if (s.cam) setCam(s.cam.p, s.cam.t); else fit('iso', false); }
     // (and where the selected parts are and how they are turned, so their handles follow them, through an undo too)
-    const sk = gz.mode + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
+    const sk = gz.mode + '|' + gzView() + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
     if (sk !== R.selKey) { R.selKey = sk; highlight(); }
     need();
   }
@@ -1279,7 +1279,10 @@ export const V3D = (() => {
       const { pl, ext } = volPlanes(s);
       for (let j = 0; j < 64; j++) { ts[j] = s.ts[Math.min(j, nc - 1)]; rm[j] = s.rmax[Math.min(j, nc - 1)]; }
       const za = s.ta - ext[0] * Rm, zb = s.tb + ext[1] * Rm, geo = new T.BoxGeometry(2 * Rm, 2 * Rm, zb - za); geo.translate(0, 0, (za + zb) / 2);
-      const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide,
+      // (a beam ends on the face of the part it meets, so its box's end lies in that face: seen from the other side of
+      // the part the two were at one depth, and the light behind the face showed through it in patches. The box's
+      // faces are set a hair further off, so the part's face is the nearer.)
+      const m3 = new T.ShaderMaterial({ vertexShader: VOL_VS, fragmentShader: VOL_FS, transparent: true, depthWrite: false, side: T.BackSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 4,
         blending: T.CustomBlending, blendEquation: T.AddEquation, blendSrc: T.OneFactor, blendDst: T.OneFactor,
         uniforms: { uTex: { value: tex }, uMap: { value: magmaTex }, uTs: { value: ts }, uRm: { value: rm }, uNc: { value: nc }, uM: { value: M }, uTwo: { value: s.two ? 1 : 0 },
           uCol: { value: trueCol() ? new T.Vector3(...(s.rgb || [1, 1, 1])) : new T.Vector3(1, 0, 0) }, uK: { value: K }, uTa: { value: s.ta }, uTb: { value: s.tb }, uZa: { value: za }, uZb: { value: zb }, uP0: { value: pl[0] }, uP1: { value: pl[1] }, uR: { value: Rm }, uCam: { value: new T.Vector3() } } });
@@ -1633,6 +1636,23 @@ export const V3D = (() => {
     R.boardBox = new T.Box3(new T.Vector3(x0, y0, -BOARD_T), new T.Vector3(x1, y1, 0));
   }
   /* the selected parts outlined, as a CAD program does */
+  /* The handles are a fixed size on the screen, so the key they are rebuilt by holds how far the part is (in steps of a
+     twelfth of e), for the rings which way they are seen from (their arcs face the eye), and the handle being dragged
+     (only that one is drawn meanwhile) */
+  function gzView() {
+    const S = selection();
+    if (!S.length || gz.mode === 'none' || !R) return '';
+    const e = S[0], cam = R.camera, w = cam.getWorldDirection(new T.Vector3()), d = new T.Vector3(e.x, e.y, zOf(e)).sub(cam.position), l = d.length() || 1;
+    const dg = dragNow(), act = dg && dg.started && /^(axis|lift|rot)$/.test(dg.mode) ? dg.key : '';
+    return Math.round(Math.log(Math.max(1e-6, d.dot(w))) * 12) + ':' + act + (gz.mode === 'rotate' ? ':' + Math.round(Math.atan2(d.y, d.x) * 18 / Math.PI) + ':' + Math.round(Math.asin(Math.max(-1, Math.min(1, d.z / l))) * 18 / Math.PI) : '');
+  }
+  /* how strongly each handle is drawn: all of them faint until the pointer is near one, then that one full and the rest
+     fainter still */
+  let gzHot = null, dragNow = () => null;       // (dragNow: the drag in hand, as the pointer's wiring has it)
+  function gzPaint() {
+    if (!R) return;
+    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
+  }
   function highlight() {
     disposeAll(R.groups.sel);
     R.ring = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
@@ -1651,66 +1671,81 @@ export const V3D = (() => {
     const gid = one ? one.id : many.length > 1 ? 'm:' + many.map(e => e.id).join() : null;
     if (gz.id !== gid) gz = { id: gid, mode: 'move' };
     const multi = !one && many.length > 1 && many.some(e => !e.locked);
-    if ((P && !one.locked) || multi) {
+    if (((P && !one.locked) || multi) && gz.mode !== 'none') {       // (clicked a third time: no handles, the part left clear)
       const b = new T.Box3();
       if (P) b.setFromObject(P); else for (const q of R.groups.parts.children) if (many.some(e => e.id === q.userData.id)) b.expandByObject(q);
       const rr = Math.max(10, Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y) / 2 + 6);
       const c = P ? new T.Vector3(one.x, one.y, z3(one) + (NET_3D.has(one.type) ? netBox(one).h / 2 : 0)) : b.getCenter(new T.Vector3());
       const a = P ? one.angle * deg : 0, ca = Math.cos(a), sa = Math.sin(a), els = P ? [one] : many;
       const ORANGE = 0xf47742, GREEN = 0x3a9d5d, BLUE = 0x0092b2;
+      // px: the millimetres a pixel covers where the part is, so a handle is the same size on the screen near or far
+      const cam = R.camera, px = 2 * Math.tan(cam.fov * deg / 2) * Math.max(1, c.clone().sub(cam.position).dot(cam.getWorldDirection(new T.Vector3()))) / Math.max(1, R.h);
+      // (while one is dragged, it alone is drawn, with a line along the way it moves)
+      const dg = dragNow(), act = dg && dg.started && /^(axis|lift|rot)$/.test(dg.mode) ? dg.key : null;
       // drawn over the parts, so a handle behind a part still shows and can be taken hold of
       const mat = (color, op) => new T.MeshBasicMaterial({ color, transparent: true, opacity: op || 1, depthTest: false, depthWrite: false });
       const put = o => { o.renderOrder = 10; R.groups.sel.add(o); return o; };
       const unseen = () => new T.MeshBasicMaterial({ visible: false });
       if (gz.mode === 'move') {
         // each axis an arrow out of either side of the part, from just clear of it
-        const arrow = (dir, color) => {
+        const arrow = (dir, color, key) => {
+          if (act && act !== key) return null;
           const m = mat(color), hit = [], ends = [];
           for (const sg of [1, -1]) {
             const d = dir.clone().multiplyScalar(sg), q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d);
             // how far the part reaches that way from its centre
             const reach = Math.max(0, ...[b.min, b.max].flatMap(u => [b.min, b.max].flatMap(v => [b.min, b.max].map(w => new T.Vector3(u.x, v.y, w.z).sub(c).dot(d)))));
-            const s0 = reach + 2, len = 12;
-            const stem = put(new T.Mesh(new T.CylinderGeometry(0.6, 0.6, len, 10), m)); stem.quaternion.copy(q); stem.position.copy(c).addScaledVector(d, s0 + len / 2);
-            const cone = put(new T.Mesh(new T.ConeGeometry(2.2, 5, 16), m)); cone.quaternion.copy(q); cone.position.copy(c).addScaledVector(d, s0 + len + 2.5);
-            const h = new T.Mesh(new T.CylinderGeometry(3.5, 3.5, len + 5, 8), unseen()); h.quaternion.copy(q); h.position.copy(c).addScaledVector(d, s0 + (len + 5) / 2);
-            R.groups.sel.add(h); hit.push(cone, h); ends.push(c.clone().addScaledVector(d, s0 + len + 2.5));
+            // a thin stem 44 pixels long with a small head, from 6 pixels clear of the part; taken hold of 8 pixels either side
+            const s0 = reach + 6 * px, len = 44 * px, head = 11 * px;
+            const stem = put(new T.Mesh(new T.CylinderGeometry(1.1 * px, 1.1 * px, len, 8), m)); stem.quaternion.copy(q); stem.position.copy(c).addScaledVector(d, s0 + len / 2);
+            const cone = put(new T.Mesh(new T.ConeGeometry(4.5 * px, head, 16), m)); cone.quaternion.copy(q); cone.position.copy(c).addScaledVector(d, s0 + len + head / 2);
+            const h = new T.Mesh(new T.CylinderGeometry(8 * px, 8 * px, len + head, 8), unseen()); h.quaternion.copy(q); h.position.copy(c).addScaledVector(d, s0 + (len + head) / 2);
+            R.groups.sel.add(h); hit.push(cone, h); ends.push(c.clone().addScaledVector(d, s0 + len + head / 2));
           }
-          return { el: one, els, multi: !P, o: c.clone(), dir, hit, end: ends[0] };
+          if (act) { const g = new T.BufferGeometry().setFromPoints([c.clone().addScaledVector(dir, -4000 * px), c.clone().addScaledVector(dir, 4000 * px)]); put(new T.Line(g, new T.LineBasicMaterial({ color, transparent: true, opacity: 0.45, depthTest: false }))); }
+          return { el: one, els, multi: !P, o: c.clone(), dir, hit, end: ends[0], mat: m };
         };
-        R.moveX = arrow(new T.Vector3(1, 0, 0), ORANGE);
-        R.moveY = arrow(new T.Vector3(0, 1, 0), GREEN);
-        R.lift = els.some(e => NET_3D.has(e.type)) ? null : arrow(new T.Vector3(0, 0, 1), BLUE);                // (a network's part stays on the table)
+        R.moveX = arrow(new T.Vector3(1, 0, 0), ORANGE, 'x');
+        R.moveY = arrow(new T.Vector3(0, 1, 0), GREEN, 'y');
+        R.lift = els.some(e => NET_3D.has(e.type)) ? null : arrow(new T.Vector3(0, 0, 1), BLUE, 'lift');                // (a network's part stays on the table)
       } else {
         // the rings: one size, square to each other, so they cross where the axes meet the sphere
-        const ring = (n, u, v, color, ang, off) => {
-          const q = new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 0, 1), n);
-          const tor = put(new T.Mesh(new T.TorusGeometry(rr, 0.9, 10, 128), mat(color, 0.95))); tor.quaternion.copy(q); tor.position.copy(c);
-          const grip = new T.Mesh(new T.TorusGeometry(rr, 3.5, 8, 96), unseen()); grip.quaternion.copy(q); grip.position.copy(c); R.groups.sel.add(grip);
-          const at = t => c.clone().addScaledVector(u, rr * Math.cos(t)).addScaledVector(v, rr * Math.sin(t));
-          // a dot to take hold of it by: an eighth of a turn from where the part is turned to (on for
-          // two rings, back for the third, so no two dots meet), clear of where the rings cross; it
-          // moves round as the part turns
-          const grab = at(ang + off);
-          const knob = put(new T.Mesh(new T.SphereGeometry(2.6, 16, 12), mat(color))); knob.position.copy(grab);
-          const kh = new T.Mesh(new T.SphereGeometry(4, 10, 8), unseen()); kh.position.copy(grab); R.groups.sel.add(kh);
-          return { el: one, els, multi: !P, grip, knob, hit: [grip, knob, kh], dot: [knob, kh], n, u, v, c, at, grab };
+        // each a thin arc 64 pixels from the part's middle, the part of its circle that faces the eye (150 degrees of it;
+        // all of it for a ring seen face on), with a dot to take hold of it by
+        const rad = 64 * px, eye = cam.position.clone().sub(c).normalize();
+        const ring = (n, u, v, color, ang, off, key) => {
+          if (act && act !== key) return null;
+          const face = Math.abs(eye.dot(n)) > 0.9, t0 = Math.atan2(eye.dot(v), eye.dot(u)), half = face ? Math.PI : 75 * deg, N = face ? 96 : 40;
+          const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
+          const pts = []; for (let i = 0; i < (face ? N : N + 1); i++) pts.push(at(t0 - half + 2 * half * i / N));
+          const curve = new T.CatmullRomCurve3(pts, face), m = mat(color);
+          put(new T.Mesh(new T.TubeGeometry(curve, 2 * N, 1.1 * px, 6, face), m));
+          const grip = new T.Mesh(new T.TubeGeometry(curve, N, 8 * px, 6, face), unseen()); R.groups.sel.add(grip);
+          // the dot: an eighth of a turn from where the part is turned to (on for two rings, back for the third, so no
+          // two dots meet), kept on the arc that is drawn; it moves round as the part turns
+          let tk = ang + off;
+          if (!face) { let dl = tk - t0; dl -= 2 * Math.PI * Math.round(dl / (2 * Math.PI)); tk = t0 + Math.max(-half + 0.2, Math.min(half - 0.2, dl)); }
+          const grab = at(tk);
+          const knob = put(new T.Mesh(new T.SphereGeometry(4.5 * px, 16, 12), m)); knob.position.copy(grab);
+          const kh = new T.Mesh(new T.SphereGeometry(9 * px, 10, 8), unseen()); kh.position.copy(grab); R.groups.sel.add(kh);
+          return { el: one, els, multi: !P, grip, knob, hit: [grip, knob, kh], dot: [knob, kh], n, u, v, c, at, grab, mat: m };
         };
         const Z = new T.Vector3(0, 0, 1), fw = new T.Vector3(ca, sa, 0), ac = new T.Vector3(-sa, ca, 0);
         if (P) {
-          R.ring = ring(Z, new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), BLUE, a, Math.PI / 4);
+          R.ring = ring(Z, new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), BLUE, a, Math.PI / 4, 'ring');
           if (tippable(one)) {
             const tp = (one.tip || 0) * deg, f = new T.Vector3(Math.cos(tp) * ca, Math.cos(tp) * sa, Math.sin(tp));
-            R.tip = ring(ac, fw, Z, GREEN, tp, Math.PI / 4);
-            R.roll = ring(f, ac, f.clone().cross(ac), ORANGE, (one.roll || 0) * deg, -Math.PI / 4);
+            R.tip = ring(ac, fw, Z, GREEN, tp, Math.PI / 4, 'tip');
+            R.roll = ring(f, ac, f.clone().cross(ac), ORANGE, (one.roll || 0) * deg, -Math.PI / 4, 'roll');
           }
         } else {
           // (each ring's u to v turns the right way about its axis: an angle round it is a turn about it)
           const X = new T.Vector3(1, 0, 0), Y = new T.Vector3(0, 1, 0);
-          R.ring = ring(Z, X, Y, BLUE, 0, Math.PI / 4);
-          if (els.every(e => tippable(e) && !NET_3D.has(e.type))) { R.tip = ring(Y, Z, X, GREEN, 0, Math.PI / 4); R.roll = ring(X, Y, Z, ORANGE, 0, -Math.PI / 4); }
+          R.ring = ring(Z, X, Y, BLUE, 0, Math.PI / 4, 'ring');
+          if (els.every(e => tippable(e) && !NET_3D.has(e.type))) { R.tip = ring(Y, Z, X, GREEN, 0, Math.PI / 4, 'tip'); R.roll = ring(X, Y, Z, ORANGE, 0, -Math.PI / 4, 'roll'); }
         }
       }
+      gzPaint();
       R.groups.sel.updateMatrixWorld(true);              // placed now, so a press can find it before the next frame
     }
     const m = new T.LineBasicMaterial({ color: 0xff8c42, depthTest: false, transparent: true, opacity: 0.95 });
@@ -1764,6 +1799,8 @@ export const V3D = (() => {
     };
     step();
   }
+  // (a click on the part chosen goes from its arrows to its rings, to neither, and round again)
+  const gzNext = m => (m === 'move' ? 'rotate' : m === 'rotate' ? 'none' : 'move');
   let rc0 = null, gz = { id: null, mode: 'move' };      // gz: the selected part's handles, its arrows (move) or its rings (rotate)
   const ray = { get: () => rc0 || (rc0 = new T.Raycaster()) };
   /* the point on the beam's plane under a canvas point (normalised device coordinates), [x, y] */
@@ -1917,6 +1954,7 @@ export const V3D = (() => {
   function events() {
     const cv = D.cv, P = new Map();
     let drag = null, hoverQ = false;
+    dragNow = () => drag;
     // what an arrow or a ring moves: the part (or the several) with whatever is mated to it, as one body
     const dragBody = d => {
       const body = mateSpread(d.el ? [d.el] : d.els).filter(x => x.bench === project.tab), locked = body.find(x => x.locked);
@@ -1979,14 +2017,14 @@ export const V3D = (() => {
       if (e.button === 1) e.preventDefault();
       drag = { mode, moved: 0, pivot, button: e.button, x0: e.clientX, y0: e.clientY };
     });
-    cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); });
+    cv.addEventListener('pointerleave', () => { if (R) cubeHover(null); if (gzHot) { gzHot = null; gzPaint(); requestRender(); } });
     cv.addEventListener('pointermove', e => {
       if (!R) return;
       if (!drag || !P.has(e.pointerId)) {
         // over a part, or the ring: say what a drag would do
         if (hoverQ || e.pointerType === 'touch') return;
         hoverQ = true;
-        requestAnimationFrame(() => { hoverQ = false; if (drag || !R) return; readVol(e); const cr = cubeRegion(e); cubeHover(cr); if (cr) { cv.style.cursor = 'pointer'; return; } { if (noParts()) { cv.style.cursor = ''; return; } const k = handleAt(e); cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : ''; } });
+        requestAnimationFrame(() => { hoverQ = false; if (drag || !R) return; readVol(e); const cr = cubeRegion(e); cubeHover(cr); if (cr) { cv.style.cursor = 'pointer'; return; } { if (noParts()) { cv.style.cursor = ''; return; } const k = handleAt(e); if (k !== gzHot) { gzHot = k; gzPaint(); requestRender(); } cv.style.cursor = k === 'lift' ? 'ns-resize' : k === 'x' || k === 'y' ? 'move' : k ? 'grab' : partAt(e) || fibreAt(e) ? 'pointer' : ''; } });
         return;
       }
       const last = P.get(e.pointerId), dx = e.clientX - last.x, dy = e.clientY - last.y;
@@ -2110,7 +2148,7 @@ export const V3D = (() => {
       if (d.mode === 'lift' || d.mode === 'axis' || d.mode === 'rot') {
         // a handle pressed and let go without a drag, over the part: a click on it, so its handles change over
         const el = d.moved < 5 && partAt(e);
-        if (el && (d.multi ? d.els.includes(el) : el.id === d.el.id)) { gz = { id: gz.id, mode: gz.mode === 'rotate' ? 'move' : 'rotate' }; requestRender(); }
+        if (el && (d.multi ? d.els.includes(el) : el.id === d.el.id)) { gz = { id: gz.id, mode: gzNext(gz.mode) }; requestRender(); }
         return;
       }
       if (d.mode !== 'grab' && d.mode !== 'rot') keepCam();
@@ -2128,7 +2166,7 @@ export const V3D = (() => {
       // the one part selected (or the group) clicked again: from its arrows to its rings, and back
       const S0 = selection(), G0 = el ? groupOf(el) : [];
       if (el && !(e.shiftKey || e.ctrlKey || e.metaKey) && S0.length === G0.length && G0.every(x => S0.includes(x))) {
-        gz = { id: gz.id, mode: gz.mode === 'rotate' ? 'move' : 'rotate' };
+        gz = { id: gz.id, mode: gzNext(gz.mode) };
         requestRender(); return;
       }
       if (el && (e.shiftKey || e.ctrlKey || e.metaKey) && e.pointerType !== 'touch') setSelection(selection().some(x => x.id === el.id) ? selection().filter(x => x.id !== el.id) : selection().concat([el]));

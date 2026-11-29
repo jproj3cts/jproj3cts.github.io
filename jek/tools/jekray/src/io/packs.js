@@ -11,7 +11,7 @@ import { h } from '../ui/dom.js';
 import { clipOf, downloadFile, pasteClip, saveFile, toast } from '../ui/actions.js';
 import { PART_DRAG, exp } from '../ui/experimental.js';
 import { fillPicker, picker } from '../ui/picker.js';
-import { clipIcon, palOf } from '../ui/myparts.js';
+import { clipIcon, palOf } from '../ui/part-icon.js';
 import { startTour } from '../ui/tours.js';
 import { modConfirmText, modPrepare, modsSync } from './mods.js';
 import { track } from './usage.js';

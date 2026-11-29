@@ -26,7 +26,8 @@ import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
 import { openJekray, openProjectData } from '../io/open.js';
 import { IMPORT_AS } from '../io/zmx-import.js';
-import { exportZmx, importZmx, setZmxToMine } from '../io/zmx-export.js';
+import { exportZmx, importZmx } from '../io/zmx-export.js';
+import { importObjectFromCloud, zmxFromCloud } from '../io/cloud-files.js';
 import { assignPalette, expMenuShown, importStl, palette } from './experimental.js';
 import { importStep } from '../io/step.js';
 import { layoutPalette } from './rail.js';
@@ -180,15 +181,8 @@ export function updateEmpty() {
       h('button', { class: 'rt-btn primary', type: 'button', onclick: () => startTour('focus') }, 'Take the 2-minute tour'),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples'))));
 }
-// the same dialog, onto the bench (File > Import an element) or into My parts (its tab's button)
-export function openZmx(toMine) {
-  setZmxToMine(toMine);
-  document.getElementById('zmxTitle').textContent = toMine ? 'Import element files (.zmx) into My parts' : 'Import an element file (.zmx)';
-  document.getElementById('zmxWhere').textContent = toMine
-    ? 'Choose one file or several: each is kept in My parts, named by its part number, ready to add to any bench. Light travels left to right through it, as in the file.'
-    : 'The part is placed at the centre of the view with light travelling left to right, as in the file.';
-  document.getElementById('zmxChoose').textContent = toMine ? 'Choose .zmx files' : 'Choose .zmx file';
-  document.getElementById('zmxDesignRow').hidden = !!toMine;              // into My parts, nothing opens
+// the dialog: a lens, mirror or prism file onto the bench (File > Import an element)
+export function openZmx() {
   document.getElementById('zmxDesign').checked = false;
   document.getElementById('zmxError').hidden = true;
   document.getElementById('zmxDialog').showModal();
@@ -263,7 +257,7 @@ export function wireTours() {
 
   document.getElementById('fileJekray').addEventListener('change', e => { const f = e.target.files[0]; if (f) openJekray(f); e.target.value = ''; });
 
-  document.getElementById('btnImport').addEventListener('click', () => openZmx(false));
+  document.getElementById('btnImport').addEventListener('click', () => openZmx());
   document.getElementById('btnNewLens').addEventListener('click', () => newOpticDesign());
   document.getElementById('btnNewRf').addEventListener('click', () => newRfdDesign());
   // the selection as a design: its assembly if it is one, else the parts made one (lenses and stops on one axis); an RF
@@ -292,6 +286,7 @@ export function wireTours() {
   document.getElementById('btnSideTab').addEventListener('click', () => { sideTab(); requestRender(); });
 
   document.getElementById('btnImportStl').addEventListener('click', () => document.getElementById('fileStl').click());
+  document.getElementById('btnImportCloud').addEventListener('click', () => importObjectFromCloud());
 
   document.getElementById('fileStl').addEventListener('change', e => { const f = e.target.files[0]; if (f) (/\.(step|stp)$/i.test(f.name) ? importStep(f) : importStl(f)); e.target.value = ''; });
 
@@ -303,10 +298,10 @@ export function wireTours() {
   document.getElementById('zmxCancel').addEventListener('click', () => document.getElementById('zmxDialog').close());
 
   document.getElementById('zmxChoose').addEventListener('click', () => document.getElementById('fileZmx').click());
+  document.getElementById('zmxCloud').addEventListener('click', () => zmxFromCloud(fs => importZmx(fs)));
 
   document.getElementById('fileZmx').addEventListener('change', e => { const fs = [...e.target.files]; if (fs.length) importZmx(fs); e.target.value = ''; });
 
-  document.getElementById('zmxDialog').addEventListener('close', () => { setZmxToMine(false); });
 
   {
     const dlg = document.getElementById('matDialog');

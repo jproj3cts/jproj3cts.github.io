@@ -4,15 +4,12 @@ import { benchNms, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { paraxial } from '../engines/trace.js';
 import { selection, setSelection } from '../ui/render.js';
-import { changed, clipOf, downloadFile, safeFileName, toast } from '../ui/actions.js';
+import { changed, downloadFile, safeFileName, toast } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
 import { asmOfSelection, asmPrescription, normCond } from '../core/assembly.js';
 import { designFigures, designPrescription, objectOf } from '../engines/lens-design.js';
 import { lensSystem } from '../engines/lens-engine.js';
 import { parseZmx, readZmxFile, zmxToElement } from './zmx-import.js';
-import { MINE, clipIcon, mineChanged } from '../ui/myparts.js';
-import { api, showSubscribe } from './account.js';
-import { personalWs } from './cloud.js';
 import { designOne } from '../ui/assembly.js';
 import { accountGate, designPro } from '../ui/pro.js';
 import { openDesign } from './designs.js';
@@ -305,9 +302,7 @@ function zmxElement(file, mode) {
     r.readAsArrayBuffer(file);
   });
 }
-// onto the bench (the first file), or, from My parts, each file into My parts
-export let zmxToMine = false;
-export function setZmxToMine(v) { return (zmxToMine = v); }
+// onto the bench (the first file)
 /* A lens file of several lenses (air between them) or with a stop of its own, made into the parts it
    is, on one axis, as an assembly with the file's design conditions; null for a single lens. el: the
    lens the file reads as (all its surfaces, air gaps as AIR), Z: the parsed file. */
@@ -350,8 +345,7 @@ export async function importZmx(files) {
   const mode = dlg.open ? document.getElementById('zmxAs').value : 'auto';
   files = files instanceof File ? [files] : [...files];
   // the dialog's tick: the file opened in the lens design workspace, as an assembly to design
-  const asDesign = dlg.open && !zmxToMine && document.getElementById('zmxDesign').checked;
-  if (zmxToMine) { await zmxIntoMine(files, mode); return; }
+  const asDesign = dlg.open && document.getElementById('zmxDesign').checked;
   try {
     const { Z, el } = await zmxElement(files[0], mode);
     checkpoint();
@@ -380,28 +374,5 @@ export async function importZmx(files) {
     if (dlg.open) { errBox.textContent = err.message; errBox.hidden = false; }
     else toast(err.message, true);
   }
-}
-// each file kept in My parts, named as the file names it (its part number), with its picture
-async function zmxIntoMine(files, mode) {
-  const errBox = document.getElementById('zmxError'), dlg = document.getElementById('zmxDialog');
-  const done = [], bad = [];
-  errBox.hidden = true;
-  for (const f of files) {
-    try {
-      const { Z, el } = await zmxElement(f, mode);
-      el.x = 0; el.y = 0; el.bench = project.tab;
-      const p = await api('/v1/workspaces/' + personalWs().id + '/parts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: el.name, summary: typeLabel(el), palette: 'free', content: JSON.stringify(clipOf([el])), icon: clipIcon([el]) || clipIcon([el], 40) }) });
-      if (MINE.list) MINE.list.push(p);
-      done.push(p.name + (Z.warnings.length ? ' (' + Z.warnings.join('; ') + ')' : ''));
-    } catch (err) {
-      if (err.status === 402) { dlg.close(); showSubscribe(); return; }
-      bad.push(f.name + ': ' + err.message);
-    }
-  }
-  mineChanged();
-  if (bad.length) { errBox.textContent = (done.length ? 'Kept ' + done.length + '. ' : '') + 'Not kept: ' + bad.join('; '); errBox.hidden = false; return; }
-  dlg.close();
-  toast(done.length === 1 ? 'Kept ' + done[0] + ' in My parts' : 'Kept ' + done.length + ' parts in My parts');
 }
 

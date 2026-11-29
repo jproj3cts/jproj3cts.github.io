@@ -140,7 +140,9 @@ export function stlElement(T, name, x, y, units, o) {
   const mesh = meshEncode(T, o.file || name, o.budget), u = units || 'mm', sc = STL_UNITS[u] || 1;
   return normElement(Object.assign({ type: 'stl', name: name.replace(/\.(stl|step|stp)$/i, '').slice(0, 60) || 'STL object', x, y, angle: 0, z: Math.max(0, o.z !== undefined ? o.z : mesh.size[2] * sc / 2), mesh, units: u }, o.colour ? { colour: o.colour } : {}));
 }
-export function importStl(file, at, el) {
+/* an .stl brought in: a new object (where it was dropped, or the view's middle), or a new shape for one (el). src: where
+   it came from in the cloud folders (io/my-files.js), kept on the object; a file from this computer has none */
+export function importStl(file, at, el, src) {
   const fr = new FileReader();
   fr.onload = () => {
     let T;
@@ -148,11 +150,13 @@ export function importStl(file, at, el) {
     checkpoint();
     if (el) {
       el.mesh = meshEncode(T, file.name); meshCache.delete(el.id); meshHullCache.delete(el.id);
+      if (src) el.src = src; else delete el.src;
       toast('Replaced ' + el.name + '\u2019s shape: ' + el.mesh.n + ' triangles' + (el.mesh.orig ? ' (simplified from ' + el.mesh.orig + ')' : ''));
     } else {
       let x = V().cx, y = V().cy;
       if (at) { const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)]; if (q) [x, y] = q; }
       el = stlElement(T, file.name, snapVal(x), snapVal(y));
+      if (src) el.src = src;
       el.bench = project.tab;
       project.elements.push(el);
       selectOne(el.id);

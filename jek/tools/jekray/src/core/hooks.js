@@ -20,8 +20,6 @@ export const hooks = {
   frames: () => null,                   // the sweep's rendered frames: { bench, screens, closeup } Maps
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
-  // the account's parts library, when the page has one: keep a selection as a part (ui/myparts.js saveToMine)
-  saveParts: null,
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent

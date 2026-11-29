@@ -34,7 +34,11 @@ The choice you make is kept as the default for the next file. A file of one soli
 
 The triangles are kept with the bench, so a saved bench, a cloud bench or a share link carries the object. They are kept compactly: corners shared by triangles once, and each coordinate as one of 65 536 steps across the object (1.5 µm on a 100 mm part). A mesh of more than 40 000 triangles is simplified as it comes in, by merging the corners that fall in each cell of a grid just coarse enough, so that a bench with a CAD part in it still fits the cloud's 2 MB. The panel says when it was, and to what detail; since the object only stops light, its outline is what matters.
 
-**★ Save to My parts** in its panel keeps it in your parts library (with JEKrayPro), to add to any bench from **+ Add part**. A part can be at most 256 KB, so a large mesh is simplified further for the part, if it must; the object on the bench keeps its detail.
+## From your cloud files
+
+An .stl or .step file kept in your cloud folders comes in the same way: **File › Import an object from my files…**, or **From my files…** in the object's panel for a new shape. The dialog opens on the bench's own folder; **From this computer…** in it takes a file from your computer instead, and keeps a copy in the folder too while **Keep it in this folder too** is ticked (that needs JEKrayPro).
+
+The bench keeps its own copy of the shape, as always. The panel also says which file it came from and which version. When the file has been uploaded again since, the panel offers the new version (**Version 3 is there now: update its shape**); the bench never changes by itself. A STEP file's object is made again as it came in: the whole file as one object, or the same one of its parts.
 
 ## The model
 

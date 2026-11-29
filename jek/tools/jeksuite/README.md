@@ -15,7 +15,8 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
 - `src/ui/dom.js`: elements, icons, menus, the theme (JEKray's `jekray-theme`), and `APPS`, the apps it lists and
   opens, each in its own named tab (`jekray`, `jekion`).
   `src/ui/home.js`: the benches, from what was JEKray's My benches page (folders, history, compare, merge, fork,
-  copy, move, rename, bin, My parts, My links), New (what can be started: a JEKray or JEKion bench, or one of JEKray's designers), the
+  copy, move, rename, bin, My links; files beside the benches: tagged by kind, downloaded, uploaded from the bar or
+  dropped in, uploaded again over, through JEKray's shared `io/my-files.js`), New (what can be started: a JEKray or JEKion bench, or one of JEKray's designers), the
   apps under the sign-in panel when signed out, and each app's launch page (`#app=<id>`, `showApp`: the app's
   description and starts, its benches alone through the same `fillHome` path, the bench picked shown in `#appPreview`).
   The file system: the rail has the workspace's folders as a tree (open folders kept in `jek-home-view`), a list has
@@ -34,7 +35,7 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   The apps' colours (`--app`, `--app-on`, `--app-ink` in `style.css`) are JEKsuite's alone.
 - What it sends the apps: `#cloud=<id>` (and `@<version>` for a copy of one; `:lens`, `:rf`, `:coat` into one of
   JEKray's designers), `#new` (and `#new=lens|rf|coat`) when there is nowhere in the cloud to make the bench, and
-  JEKray's `#s=<id>` for a share link. The apps' My benches open this page in the tab named `jeksuite`; JEKray's
-  Manage My parts opens it at `#parts`.
+  JEKray's `#s=<id>` for a share link. The apps' My benches open this page in the tab named `jeksuite`; an older page's
+  Manage My parts opens it at `#parts` (now the top, where the My parts folder is).
 - Tests: `node test/run.mjs` (the build and lint, `test/node/`, then `test/browser.mjs` in Playwright against the
   stand-in API in `test/fake-api.mjs`); `--shots <folder>` keeps pictures of the page signed in.

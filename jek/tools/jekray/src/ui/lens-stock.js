@@ -7,6 +7,8 @@ import { zmxPart } from '../io/zmx-export.js';
 import { helpLine } from './panel.js';
 import { h } from './dom.js';
 import { fmtSig } from '../core/format.js';
+import { zmxFromCloud } from '../io/cloud-files.js';
+import { acctMark } from './pro.js';
 
 /* ---------- Stock lenses: the user's own lens files, matched to the lenses of a design ----------
    The lens files are the user's: chosen here, read in the browser, kept in this browser only (its local storage),
@@ -51,6 +53,7 @@ export function stockCard({ asm, P, redraw, edit, toast }) {
     helpLine('Stock lenses that could stand in for this design’s, from lens files you add (kept in this browser only).', ['Match the lenses of this design against stock lenses: lens files you have, such as the ones lens makers publish for their parts. Add them here; they are read and kept in this browser only, and never sent anywhere. ' +
       'For each lens of the design, the stock lenses with as many faces, a focal length within 30% and room for the beam are ranked, and the best tried in the design either way round, the air either side and the image distance optimised for the design’s merit. The lenses are taken as made: the merit here leaves out the limits on glass thickness and edges, and keeps only the air between lenses from closing.'], 'rt-lsub'),
     h('div', { class: 'rt-lchips' }, h('button', { type: 'button', class: 'rt-btn', onclick: () => file.click() }, 'Add lens files…'), file,
+      acctMark(h('button', { type: 'button', class: 'rt-btn', onclick: () => zmxFromCloud(async fs => { const r = await stockAdd(fs); toast(r.added.length ? 'Added ' + r.added[0] : 'Not added: ' + r.skipped.join('; '), !r.added.length); RUN = null; redraw(); }) }, 'From my files…'), 'use the files in your cloud folders'),
       h('span', { class: 'rt-lsub' }, L.length + ' stock lens' + (L.length === 1 ? '' : 'es') + ' kept'),
       ...(L.length ? [h('button', { type: 'button', class: 'rt-link', onclick: () => { stockClear(); RUN = null; redraw(); } }, 'Remove them all')] : [])));
   if (!L.length) { card.append(h('p', { class: 'rt-lsub' }, 'No stock lenses yet. Add .zmx or .zar lens files to match against.')); return card; }

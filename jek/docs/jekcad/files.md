@@ -34,6 +34,8 @@ A part studio in the cloud can be at most 2 MB. An imported STEP file is kept in
 
 **File › Import STEP**, or dropping a .step file on the view, adds an **Import** feature at the rollback bar. Each solid in the file becomes a part. You can fillet, cut and pattern it like any other part. Its faces are named by their order in the file.
 
+Signed in, **Import STEP** opens your cloud folders, so a STEP file kept there can be used; **From this computer…** takes one from your computer instead. The same goes for a sketch's **DXF** and **Picture** tools. An Import feature from the folders says which file and version it came from; when the file has been uploaded again since, its dialog offers the new version (**Version 3 is there now: take it in**). Nothing changes until you take it in.
+
 ## Exports
 
 | Export | What it holds |

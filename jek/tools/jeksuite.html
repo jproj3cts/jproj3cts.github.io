@@ -2068,6 +2068,23 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 @media (max-width: 1500px) { .rt-toolbar .rt-btn.rt-acctneed::after, .rt-toolbar .rt-btn.rt-proneed::after { content: none; } }
 /* (narrower still, Get Pro leaves the bar: the plans are in the account menu) */
 @media (max-width: 1340px) { .rt-toolbar #btnGetPro { display: none; } }
+
+/* the cloud folders' file picker (io/my-files.js): where, then the folder's folders and files as a list */
+.rt-dialog.rt-filepick { width: min(40rem, calc(100vw - 2rem)); }
+.rt-fpwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
+.rt-fpwhere select { margin-right: 0.4rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.875rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; cursor: pointer; }
+.rt-fpwhere select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+/* the way here as a path in the page's own ink, the folder shown bold */
+.rt-fpwhere .rt-link { color: var(--jek-ink-soft); text-decoration: none; }
+.rt-fpwhere .rt-link:hover, .rt-fpwhere .rt-link:focus-visible { color: var(--jek-ink); text-decoration: underline; }
+.rt-fplist { display: flex; flex-direction: column; max-height: 50vh; min-height: 8rem; overflow: auto; border: 1px solid var(--rt-line, rgba(127,127,127,0.35)); border-radius: 3px; }
+.rt-fprow { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--rt-line, rgba(127,127,127,0.2)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rt-fprow:hover, .rt-fprow:focus-visible { background: var(--rt-surface); outline: none; }
+.rt-fprow small { margin-left: auto; opacity: 0.7; white-space: nowrap; }
+.rt-fpico { flex: none; width: 1.05rem; height: 1.05rem; align-self: center; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: 0.8; }
+.rt-fplist > p { margin: 0.75rem; }
+.rt-filepick .rt-actions { align-items: center; }
+.rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
 /* JEKsuite: on top of JEKray's style.css (its tokens, buttons, dialogs and the My benches page it grew from) */
 html, body { margin: 0; background: var(--jek-well); }
 .space-home { position: fixed; inset: 0; }
@@ -2491,8 +2508,6 @@ const hooks = {
   frames: () => null,                   // the sweep's rendered frames: { bench, screens, closeup } Maps
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
-  // the account's parts library, when the page has one: keep a selection as a part (ui/myparts.js saveToMine)
-  saveParts: null,
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
@@ -3938,6 +3953,13 @@ async function newerCloudFile(src) {
   try { const m = await api('/v1/benches/' + src.id); return m && m.version > (src.v || 0) ? m.version : null; } catch (err) { return null; }
 }
 
+/* a folder's mark in the list (the folder icon JEKsuite and the apps' menus draw) */
+function folderIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'rt-fpico');
+  p.setAttribute('d', 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z'); svg.append(p);
+  return svg;
+}
 /* ---------- the dialog ----------
    pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
    { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
@@ -3952,7 +3974,7 @@ function pickCloudFile(opts = {}) {
   return new Promise(done => {
     const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
     const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
-    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
+    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
     let finished = false;
     const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
     dlg.addEventListener('close', () => finish(null));
@@ -3991,11 +4013,13 @@ function pickCloudFile(opts = {}) {
         ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
       const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
       const files = got.files.filter(b => kinds.includes(fileKind(b.name))).sort((a, b) => a.name.localeCompare(b.name));
-      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, '\u{1F4C1} ', f.name)),
+      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
         ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
           h('small', null, ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
         ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
       keep.disabled = !can; keep.checked = can;
+      // the keyboard starts on the list (the first folder or file), not on the tick box
+      const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
       keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
     };
     const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
@@ -4005,6 +4029,17 @@ function pickCloudFile(opts = {}) {
     document.body.append(dlg);
     dlg.showModal();
     fill();
+  });
+}
+
+/* a file to read in, wherever it is: signed in, the dialog above (the folders, or this computer); signed out, this
+   computer's own file dialog. → { file, src } as pickCloudFile gives (src null for a file from this computer) */
+function chooseFile(opts = {}) {
+  if (account && account.workspaces && account.workspaces.some(w => w.kind !== 'institution')) return pickCloudFile(opts);
+  return new Promise(done => {
+    const inp = h('input', { type: 'file', accept: opts.accept || acceptOf(opts.kinds || Object.keys(FILE_KINDS)) });
+    inp.addEventListener('change', () => { if (inp.files[0]) done({ file: inp.files[0], src: null }); });
+    inp.click();
   });
 }
 /* ==========================================================================

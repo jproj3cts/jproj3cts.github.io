@@ -2068,6 +2068,23 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 @media (max-width: 1500px) { .rt-toolbar .rt-btn.rt-acctneed::after, .rt-toolbar .rt-btn.rt-proneed::after { content: none; } }
 /* (narrower still, Get Pro leaves the bar: the plans are in the account menu) */
 @media (max-width: 1340px) { .rt-toolbar #btnGetPro { display: none; } }
+
+/* the cloud folders' file picker (io/my-files.js): where, then the folder's folders and files as a list */
+.rt-dialog.rt-filepick { width: min(40rem, calc(100vw - 2rem)); }
+.rt-fpwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
+.rt-fpwhere select { margin-right: 0.4rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.875rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; cursor: pointer; }
+.rt-fpwhere select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+/* the way here as a path in the page's own ink, the folder shown bold */
+.rt-fpwhere .rt-link { color: var(--jek-ink-soft); text-decoration: none; }
+.rt-fpwhere .rt-link:hover, .rt-fpwhere .rt-link:focus-visible { color: var(--jek-ink); text-decoration: underline; }
+.rt-fplist { display: flex; flex-direction: column; max-height: 50vh; min-height: 8rem; overflow: auto; border: 1px solid var(--rt-line, rgba(127,127,127,0.35)); border-radius: 3px; }
+.rt-fprow { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--rt-line, rgba(127,127,127,0.2)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rt-fprow:hover, .rt-fprow:focus-visible { background: var(--rt-surface); outline: none; }
+.rt-fprow small { margin-left: auto; opacity: 0.7; white-space: nowrap; }
+.rt-fpico { flex: none; width: 1.05rem; height: 1.05rem; align-self: center; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: 0.8; }
+.rt-fplist > p { margin: 0.75rem; }
+.rt-filepick .rt-actions { align-items: center; }
+.rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
   /* JEKcad: what it adds to JEKray's style (which it shares, loaded before this) */
   .cad-app .rt-wrap { max-width: none; }
   .cad-space { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; margin: 0 0.8rem 0 0.1rem; padding: 0.2rem 0.45rem 0.2rem 0.3rem; border-radius: 4px; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; color: var(--jek-ink); text-decoration: none; }
@@ -2595,8 +2612,6 @@ const hooks = {
   frames: () => null,                   // the sweep's rendered frames: { bench, screens, closeup } Maps
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
-  // the account's parts library, when the page has one: keep a selection as a part (ui/myparts.js saveToMine)
-  saveParts: null,
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
@@ -5163,6 +5178,8 @@ function normFeature(f, i) {
   }
   if (f.type === 'sketch') { o.cons = normCons(f.cons, o.ents); o.dims = normDims(f.dims, o.ents); }
   if (f.type === 'axis' && o.axis === undefined) o.axis = null;
+  // an imported file from the person's cloud folders: which file, and the version taken (jekray io/my-files.js)
+  if (f.type === 'import' && f.src && isStr(f.src.id, 40) && /^[0-9a-f]{32}$/.test(f.src.id)) o.src = { id: f.src.id, v: Math.max(1, Math.floor(Number(f.src.v) || 1)), name: isStr(f.src.name, 200) ? f.src.name : '' };
   return o;
 }
 /* the whole document, checked: anything not understood is left out, anything missing given its default */
@@ -8514,15 +8531,13 @@ function splineCommit(closed) {
 }
 /* a DXF drawing's shapes brought into the sketch, where the file puts them */
 function dxfOpen() {
-  const inp = h('input', { type: 'file', accept: '.dxf' });
-  inp.addEventListener('change', async () => {
-    const fl = inp.files[0]; if (!fl || !S()) return;
+  chooseFile({ kinds: ['dxf'], title: 'A DXF drawing for the sketch' }).then(async got => {
+    const fl = got && got.file; if (!fl || !S()) return;
     let es; try { es = dxfEnts(await fl.text()); } catch (err) { toast('That DXF could not be read: ' + err.message, true); return; }
     if (!es.length) { toast('No lines, circles, arcs, splines, polylines or text found in ' + fl.name + ' (dimensions and pictures in it are not read)', true); return; }
     keep(); S().f.ents.push(...es.slice(0, 3000)); SK.sel = es.slice(0, 3000).map(e => ({ t: 'ent', id: e.id })); resolve();
     toast('Brought in ' + Math.min(es.length, 3000) + ' shape' + (es.length === 1 ? '' : 's') + ' from ' + fl.name + ', selected: drag them, or Transform them, into place');
   });
-  inp.click();
   SK.tool = 'select'; sketchBar();
 }
 /* where a part cuts the sketch's plane, brought in as fixed shapes */
@@ -9244,9 +9259,8 @@ function drawPicture(c, e, P) {
 }
 /* a picture file, put in the sketch to draw over: 100 mm wide to begin with, its bottom left at the origin */
 function imageOpen() {
-  const inp = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
-  inp.addEventListener('change', () => {
-    const fl = inp.files[0]; if (!fl || !S()) return;
+  chooseFile({ kinds: ['png', 'jpg', 'webp'], accept: 'image/png,image/jpeg,image/webp,image/gif', title: 'A picture to draw over' }).then(got => {
+    const fl = got && got.file; if (!fl || !S()) return;
     if (fl.size > 2e6) { toast('That picture is ' + (fl.size / 1e6).toFixed(1) + ' MB: one under 2 MB can be put in a sketch', true); return; }
     const rd = new FileReader();
     rd.onload = () => {
@@ -9262,7 +9276,6 @@ function imageOpen() {
     };
     rd.readAsDataURL(fl);
   });
-  inp.click();
   SK.tool = 'select'; sketchBar();
 }
 /* a small panel for what a text, a picture or a conic is, beyond where it is: its words and height, its width, its
@@ -9858,6 +9871,17 @@ function selField(E, fd) {
 }
 const sketchName = id => { const f = app.doc.features.find(x => x.id === id) || (app.editing && app.editing.f.id === id ? app.editing.f : null); return f ? f.name : '—'; };
 const partName = id => { const ps = app.result ? app.result.parts : [], i = ps.findIndex(p => p.id === id); return i >= 0 ? partLook(app.doc, id, i).name : id; };
+/* an Import feature's file: chosen from this computer or the cloud folders; one from the folders says so, with the
+   newer upload when there is one, to take in (never taken in unasked) */
+function fileRow(f, label) {
+  const take = async (fl, src) => { f.file = fl.name; f.data = await fl.text(); f.name = 'Import ' + fl.name.replace(/\.(step|stp)$/i, ''); if (src) f.src = src; else delete f.src; showDialog(); regenSoon(0); };
+  const from = f.src ? h('p', { class: 'rt-subsmall' }, 'From “' + f.src.name + '” in your files, version ' + f.src.v + '.') : null;
+  if (from) newerCloudFile(f.src).then(v => { if (!v || !from.isConnected) return; from.append(' ', h('button', { type: 'button', class: 'rt-link', onclick: async () => {
+    try { const got = await readCloudFile(f.src.id); await take(new File([got.bytes], f.src.name), Object.assign({}, f.src, { v: got.version || v })); } catch (err) { toast('Could not read “' + f.src.name + '”: ' + err.message, true); }
+  } }, 'Version ' + v + ' is there now: take it in')); });
+  return h('div', { class: 'cad-frow' }, h('label', null, label), h('div', null, f.file || 'No file', ' ',
+    h('button', { type: 'button', class: 'rt-btn', onclick: () => chooseFile({ kinds: ['step'], title: 'A STEP file to import' }).then(got => { if (got) take(got.file, got.src); }) }, 'Choose…'), from));
+}
 function showDialog() {
   const E = app.editing, box = document.getElementById('featureDialog');
   if (!E) { hideDialog(); return; }
@@ -9872,7 +9896,7 @@ function showDialog() {
     else if (kind === 'check') rows.push(h('label', { class: 'cad-frow check' }, h('input', { type: 'checkbox', 'data-key': key, id: 'fd-' + key, checked: f[key] ? true : null, onchange: e => { f[key] = e.target.checked; showDialog(); regenSoon(0); } }), label));
     else if (kind === 'select') { const s = h('select', { 'data-key': key, id: 'fd-' + key, onchange: e => { f[key] = e.target.value; if (f.type === 'hole' && (key === 'size' || key === 'kind')) holeSizeDefaults(f); showDialog(); regenSoon(0); } }, ...more.options.map(([v, t]) => h('option', { value: v, selected: f[key] === v ? true : null }, t))); rows.push(h('div', { class: 'cad-frow' }, h('label', { for: 'fd-' + key }, label), s)); }
     else if (kind === 'seg') rows.push(h('div', { class: 'cad-seg', role: 'radiogroup', 'aria-label': featureLabel(f.type) + ' kind' }, ...more.options.map(([v, t]) => h('button', { type: 'button', role: 'radio', 'data-key': key, 'data-val': v, 'aria-checked': String(f[key] === v), class: f[key] === v ? 'on' : null, onclick: () => { f[key] = v; if (key === 'of') f.items = []; if (key === 'op' && E.auto) { const sk = app.doc.features.find(x => x.id === f.sketch); if (sk) f.regions = f.split ? splitDefaultPts(sk, f.type === 'extrude' && v === 'remove') : defaultRegionPts(sk.ents, v === 'remove'); } if (E.field) activate(E.field.key); else showDialog(); regenSoon(0); } }, t))));
-    else if (kind === 'file') rows.push(h('div', { class: 'cad-frow' }, h('label', null, label), h('div', null, f.file || 'No file', ' ', h('button', { type: 'button', class: 'rt-btn', onclick: () => { const inp = h('input', { type: 'file', accept: '.step,.stp' }); inp.addEventListener('change', async () => { const fl = inp.files[0]; if (!fl) return; f.file = fl.name; f.data = await fl.text(); f.name = 'Import ' + fl.name.replace(/\.(step|stp)$/i, ''); showDialog(); regenSoon(0); }); inp.click(); } }, 'Choose…'))));
+    else if (kind === 'file') rows.push(fileRow(f, label));
   }
   const rep = app.result && app.result.preview && app.result.preview.rep;
   const status = E.sketchPlane ? null : h('p', { class: 'cad-fstatus' + (rep && !rep.ok ? ' bad' : ''), id: 'featureStatus', role: 'status' }, !rep ? 'Working…' : rep.ok ? (rep.info && rep.info.made && rep.info.made.length ? 'Makes ' + rep.info.made.length + ' part' + (rep.info.made.length === 1 ? '' : 's') : 'Ready') : rep.error);
@@ -10136,7 +10160,7 @@ function renderParts() {
     const li = h('li', { class: 'cad-part' + (sel ? ' sel' : '') + (look.hidden ? ' hid' : ''), 'data-part': p.id },
       colour, name,
       h('button', { type: 'button', class: 'cad-more', title: look.hidden ? 'Show' : 'Hide', 'aria-label': (look.hidden ? 'Show ' : 'Hide ') + look.name, onclick: e => { e.stopPropagation(); setPartLook(p.id, 'hidden', look.hidden ? null : true); } }, look.hidden ? '◌' : '●'),
-      h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + look.name, onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); rowMenu(r.left, r.bottom + 2, [['Export as STEP…', () => emit('exportPart', { id: p.id, fmt: 'step' })], ['Export as STL…', () => emit('exportPart', { id: p.id, fmt: 'stl' })], ['Save to My parts…', () => emit('keepPart', { id: p.id, name: look.name })], 'sep', ['Delete part', () => deletePart(p.id, look.name)]]); } }, '⋯'),
+      h('button', { type: 'button', class: 'cad-more', 'aria-label': 'More for ' + look.name, onclick: e => { e.stopPropagation(); const r = e.target.getBoundingClientRect(); rowMenu(r.left, r.bottom + 2, [['Export as STEP…', () => emit('exportPart', { id: p.id, fmt: 'step' })], ['Export as STL…', () => emit('exportPart', { id: p.id, fmt: 'stl' })], 'sep', ['Delete part', () => deletePart(p.id, look.name)]]); } }, '⋯'),
       h('div', { class: 'cad-partmat' }, mat));
     // (not from its colour, its material list or its buttons: choosing the part redraws the row, which would shut the list)
     li.addEventListener('click', e => { if (e.target.closest('select, input, button')) return; const pk = { part: p.id, kind: 'part' }; if (fieldWants() === 'parts') { fieldPick(pk); return; } if (e.ctrlKey || e.shiftKey || e.metaKey) { const k = app.sel.findIndex(s => s.kind === 'part' && s.part === p.id); if (k >= 0) app.sel.splice(k, 1); else app.sel.push(pk); } else app.sel = [pk]; emit('sel'); });
@@ -10518,8 +10542,6 @@ async function openInsert() {
         h('span', { class: 'ic2', 'data-icon': 'assembly' }), t.name, h('span', { class: 'rt-subsmall' }, ' ' + n + (n === 1 ? ' part' : ' parts') + (no ? ', holds this one' : ''))));
     }
   }
-  // and the parts kept in My parts (io/cad-parts.js), each brought in with its Part Studio
-  if (hooks.cadMineRows) { try { rows.push(...await hooks.cadMineRows()); } catch (err) { /* My parts not there: the studios' parts alone */ } }
   AS.insertBusy = false;
   box.replaceChildren(...rows);
 }
@@ -11494,6 +11516,7 @@ async function normalToSel() {
 const APP_VERSION = '0.12.0';
 const NEWS = [
   { v: '0.12.0', date: '23 Nov 2026', items: [
+    '<b>Files in your cloud folders</b>: Import STEP, and a sketch’s DXF and Picture, open your folders when you are signed in, beside the file from your computer. An Import feature says which file and version it came from, and offers the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now its Part Studio, a document of its own in a My parts folder.',
     '<b>Sub-assemblies</b>: Insert puts another Assembly in as one piece. It moves as one, and a mate can join any part inside it.',
     '<b>Bill of materials</b> in an assembly’s panel, counted through its sub-assemblies, with materials and masses, and Export CSV.',
     'Drawings gain <b>sheets</b>, <b>tolerances</b> on dimensions, <b>notes</b> on leaders, and <b>balloons</b> with the bill of materials above the title block. The PDF has a page for each sheet.',
@@ -11660,14 +11683,15 @@ async function openAnyFile(file) {
   try { d = JSON.parse(await file.text()); } catch (err) { toast('That file is not a .jekcad (it is not JSON)', true); return false; }
   return openDocData(d, '“' + file.name + '”');
 }
-/* a STEP file as an Import feature at the rollback bar: each solid in it a part */
-async function importStep(file) {
+/* a STEP file as an Import feature at the rollback bar: each solid in it a part
+   (from this computer, or, signed in, from the cloud folders too: then the feature keeps where it came from, src) */
+async function importStep(file, src) {
   if (!editGate()) return false;
-  if (!file) { const inp = h('input', { type: 'file', accept: '.step,.stp' }); inp.addEventListener('change', () => { if (inp.files[0]) importStep(inp.files[0]); }); inp.click(); return false; }
+  if (!file) { chooseFile({ kinds: ['step'], title: 'Import a STEP file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
   const data = await file.text();
   if (data.length > 1.8e6) toast('That STEP file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 2 MB', true);
   checkpoint();
-  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', { file: file.name, data, name: 'Import ' + file.name.replace(/\.(step|stp)$/i, '') });
+  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, name: 'Import ' + file.name.replace(/\.(step|stp)$/i, '') }, src ? { src } : {}));
   app.doc.features.splice(at, 0, f);
   if (app.doc.rollback !== null) app.doc.rollback++;
   changed();
@@ -12644,6 +12668,146 @@ function authOutcome() {
   if (billing === 'success' && accountsOn()) setTimeout(() => awaitPlan(), 300);
 }
 /* ==========================================================================
+   Files in the cloud folders, for every app (JEKray, JEKcad, JEKsuite)
+   A cloud folder holds projects and, beside them, files an app reads in: an .stl or .step for an object or a part,
+   a .zmx or .zar lens, a .dxf to sketch on, a picture. The API keeps the latest upload of each and counts its uploads
+   (its version: jek-api/src/files.js). An app that takes a file in keeps its own copy, as it always has, and where it
+   came from: src { id, v, name }, so it can say when the file has been uploaded again since (never changing the copy
+   unasked). pickCloudFile is the one dialog every import offers, beside its file from this computer.
+   ========================================================================== */
+const FILE_KINDS = {
+  stl: { label: 'STL mesh', exts: ['stl'] }, step: { label: 'STEP model', exts: ['step', 'stp'] },
+  zmx: { label: 'Zemax lens file', exts: ['zmx'] }, zar: { label: 'Zemax archive', exts: ['zar'] },
+  dxf: { label: 'DXF drawing', exts: ['dxf'] },
+  png: { label: 'PNG picture', exts: ['png'] }, jpg: { label: 'JPEG picture', exts: ['jpg', 'jpeg'] }, webp: { label: 'WebP picture', exts: ['webp'] },
+};
+/* a file's kind from its name (null for one the folders do not keep) */
+function fileKind(name) {
+  const m = /\.([A-Za-z0-9]+)$/.exec(name || '');
+  if (!m) return null;
+  const e = m[1].toLowerCase();
+  return Object.keys(FILE_KINDS).find(k => FILE_KINDS[k].exts.includes(e)) || null;
+}
+const acceptOf = kinds => kinds.flatMap(k => FILE_KINDS[k].exts.flatMap(e => ['.' + e, '.' + e.toUpperCase()])).join(',');
+const MAX_CLOUD_FILE = 50 * 1024 * 1024;
+
+/* a file from this computer kept in a folder ('' or null: the top) */
+const uploadFile = (ws, folder, file) =>
+  api('/v1/workspaces/' + ws + '/files?' + new URLSearchParams(Object.assign({ name: file.name }, folder ? { folder } : {})), { method: 'POST', body: file });
+/* a file uploaded again over one kept (the same kind), from the version seen */
+const replaceFile = (id, file, version) =>
+  api('/v1/files/' + id, { method: 'PUT', body: file, headers: Object.assign({ Accept: 'application/json' }, version ? { 'If-Match': '"' + version + '"' } : {}) });
+/* a kept file's bytes, and the version they are */
+async function readCloudFile(id) {
+  const res = await fetch(API_BASE + '/v1/files/' + id, { credentials: 'include' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null), e = new Error((body && body.error && body.error.message) || 'The file could not be read.');
+    e.status = res.status; throw e;
+  }
+  return { bytes: await res.arrayBuffer(), version: Number((res.headers.get('ETag') || '').replace(/\D/g, '')) || null };
+}
+/* the kept files' listing: a folder's files of these kinds, and its folders */
+async function listHere(ws, folder) {
+  const [{ folders }, { benches, role, active }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
+    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool: 'file', folder: folder || '' }))]);
+  return { folders, files: benches, can: active && ['owner', 'admin', 'editor'].includes(role) };
+}
+/* has a file taken in from the cloud been uploaded again since? (the newer version, or null) */
+async function newerCloudFile(src) {
+  if (!src || !src.id || !account) return null;
+  try { const m = await api('/v1/benches/' + src.id); return m && m.version > (src.v || 0) ? m.version : null; } catch (err) { return null; }
+}
+
+/* a folder's mark in the list (the folder icon JEKsuite and the apps' menus draw) */
+function folderIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'rt-fpico');
+  p.setAttribute('d', 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z'); svg.append(p);
+  return svg;
+}
+/* ---------- the dialog ----------
+   pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
+   { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
+   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one). */
+const PICK = { ws: null, folder: null };
+function pickCloudFile(opts = {}) {
+  const kinds = opts.kinds || Object.keys(FILE_KINDS);
+  const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
+  if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
+  const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
+  if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
+  return new Promise(done => {
+    const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
+    const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
+    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
+    let finished = false;
+    const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
+    dlg.addEventListener('close', () => finish(null));
+    const local = h('input', { type: 'file', accept: acceptOf(kinds), hidden: true });
+    const keep = h('input', { type: 'checkbox', id: 'filePickKeep' });
+    let can = false;
+    local.addEventListener('change', async () => {
+      const f = local.files && local.files[0]; local.value = '';
+      if (!f) return;
+      if (!keep.checked || !can) { finish({ file: f, src: null }); return; }
+      try {
+        const m = await uploadFile(at.ws, at.folder, f);
+        finish({ file: f, src: { id: m.id, v: m.version, name: m.name } });
+      } catch (err) { hooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
+    });
+    const take = async (b, btn) => {
+      btn.disabled = true;
+      try {
+        const { bytes, version } = await readCloudFile(b.id);
+        finish({ file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } });
+      } catch (err) { btn.disabled = false; hooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
+    };
+    const fill = async () => {
+      list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
+      let got;
+      try { got = await listHere(at.ws, at.folder); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
+      can = got.can;
+      const byId = new Map(got.folders.map(f => [f.id, f])), path = [];
+      for (let f = byId.get(at.folder); f && path.length < 50; f = byId.get(f.parent_id)) path.unshift(f);
+      if (at.folder && !byId.has(at.folder)) { at.folder = null; fill(); return; }
+      const go = id => () => { at.folder = id; fill(); };
+      const wsSel = places.length > 1 ? h('select', { 'aria-label': 'Workspace', onchange: e => { at.ws = e.target.value; at.folder = null; fill(); } },
+        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My benches' : w.name); o.selected = w.id === at.ws; return o; })) : null;
+      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My benches' : (places.find(w => w.id === at.ws) || {}).name;
+      where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
+        ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
+      const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
+      const files = got.files.filter(b => kinds.includes(fileKind(b.name))).sort((a, b) => a.name.localeCompare(b.name));
+      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
+        ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
+          h('small', null, ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
+        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
+      keep.disabled = !can; keep.checked = can;
+      // the keyboard starts on the list (the first folder or file), not on the tick box
+      const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
+      keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
+    };
+    const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
+    foot.append(keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…'),
+      h('button', { type: 'button', class: 'rt-btn', onclick: () => finish(null) }, 'Cancel'));
+    dlg.append(h('h2', { id: 'filePickTitle' }, opts.title || 'Choose a file'), where, list, note, local, foot);
+    document.body.append(dlg);
+    dlg.showModal();
+    fill();
+  });
+}
+
+/* a file to read in, wherever it is: signed in, the dialog above (the folders, or this computer); signed out, this
+   computer's own file dialog. → { file, src } as pickCloudFile gives (src null for a file from this computer) */
+function chooseFile(opts = {}) {
+  if (account && account.workspaces && account.workspaces.some(w => w.kind !== 'institution')) return pickCloudFile(opts);
+  return new Promise(done => {
+    const inp = h('input', { type: 'file', accept: opts.accept || acceptOf(opts.kinds || Object.keys(FILE_KINDS)) });
+    inp.addEventListener('change', () => { if (inp.files[0]) done({ file: inp.files[0], src: null }); });
+    inp.click();
+  });
+}
+/* ==========================================================================
    JEKcad's part in the account. The account itself is JEKray's, shared as it is (jekray/src/io/account.js: the same
    API and the same cookie, so signing in here signs in to every app; sign-in, the plans, billing, teams): here are
    its hooks for JEKcad (the bench kept before the page leaves, the menu in the bar, what the cloud does once the
@@ -13019,109 +13183,6 @@ function wireCloud() {
   if (cloud) cloudSay(cloud.dirty ? 'Not yet saved to the cloud' : 'Saved to the cloud');
 }
 /* ==========================================================================
-   JEKcad's parts in My parts: the library JEKray keeps its parts in (the API's /v1/workspaces/:w/parts), each
-   marked 'cad' so JEKray leaves it off its benches. A part is kept with the whole Part Studio it is made in
-   ({ format: 'jekcad-part', part, studio }), from the part's ⋯ menu in the Part Studio (Save to My parts…: JEKrayPro,
-   as JEKray's). An Assembly's Insert lists them under My parts: inserting one brings its Part Studio into the
-   document as a tab of its own (named after the part, a copy to change as any other), once for each version kept,
-   and puts the part in the assembly.
-   ========================================================================== */
-const MINE_MAX = 250 * 1024;
-const MINE_SEEN = new Map();   // a part's id → its content, as last fetched (by its updated_at)
-const cadMineWs = () => (cloudOn() && personalWs() ? personalWs().id : null);
-/* a small square picture of the view, for the library's card (a PNG of at most 24 KB, or none) */
-function cadMineIcon() {
-  try {
-    const cv = document.getElementById('view');
-    if (!cv || !cv.width || !cv.height) return null;
-    for (const N of [64, 48]) {
-      const o = document.createElement('canvas'); o.width = o.height = N;
-      const s = Math.min(cv.width, cv.height);
-      o.getContext('2d').drawImage(cv, (cv.width - s) / 2, (cv.height - s) / 2, s, s, 0, 0, N, N);
-      const url = o.toDataURL('image/png');
-      if (url.length <= 24000) return url;
-    }
-  } catch (err) { /* no picture */ }
-  return null;
-}
-/* the part as kept: its Part Studio whole (as the document holds it), and which of its parts it is */
-function cadMineContent(tab, part) {
-  const { id, kind, mine, ...studio } = tab; void id; void kind; void mine;
-  const text = JSON.stringify({ format: 'jekcad-part', version: 1, part, studio });
-  return text.length <= MINE_MAX ? text : null;
-}
-/* Save to My parts… on a part of the Part Studio open */
-async function keepCadPart(part, name) {
-  const tab = app.file.tabs.find(t => t.id === app.file.active);
-  if (!tab || tab.kind !== 'studio') return null;
-  if (!designPro('keep parts in My parts')) return null;
-  const ws = cadMineWs();
-  if (!ws) return null;
-  const nm = prompt('Name it, to find it again in My parts', name || 'Part');
-  if (nm === null) return null;
-  const content = cadMineContent(tab, part);
-  if (!content) { toast('Too big to keep as a part (a part can be at most 256 KB).', true); return null; }
-  try {
-    const p = await api('/v1/workspaces/' + ws + '/parts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: nm.trim() || name || 'Part', summary: 'Part of ' + tab.name, palette: 'cad', content, icon: cadMineIcon() }) });
-    toast('Kept “' + p.name + '” in My parts: an Assembly’s Insert lists it');
-    return p;
-  } catch (err) {
-    toast(err.status === 402 ? 'My parts comes with JEKrayPro: subscribe from the account menu' : 'Could not keep it: ' + err.message, true);
-    return null;
-  }
-}
-/* the JEKcad parts in My parts (none when signed out, or the API cannot be reached) */
-async function cadMineList() {
-  const ws = cadMineWs();
-  if (!ws) return null;
-  const r = await api('/v1/workspaces/' + ws + '/parts');
-  return (r.parts || []).filter(p => p.palette === 'cad');
-}
-/* a part from My parts put in the open Assembly: its Part Studio a tab of the document (the one brought in before,
-   if it is of the same version), the part an instance of it */
-async function insertCadPart(p) {
-  if (!app.asm || !editGate()) return null;
-  let c = MINE_SEEN.get(p.id);
-  if (!c || c.at !== p.updated_at) {
-    const got = await api('/v1/parts/' + p.id);
-    let d = null; try { d = JSON.parse(got.content); } catch (err) { d = null; }
-    if (!d || d.format !== 'jekcad-part' || !d.studio) { toast('“' + p.name + '” is not a JEKcad part', true); return null; }
-    c = { at: got.updated_at || p.updated_at, d };
-    MINE_SEEN.set(p.id, c);
-  }
-  if (!app.asm) return null;
-  let tab = app.file.tabs.find(t => t.kind === 'studio' && t.mine && t.mine.id === p.id && t.mine.at === c.at);
-  if (!tab) {
-    checkpoint();
-    const n = app.file.tabs.filter(t => t.kind === 'studio' && t.name === p.name).length;
-    tab = Object.assign(normDoc(c.d.studio), { id: sketchId('t'), kind: 'studio', name: p.name + (n ? ' ' + (n + 1) : ''), mine: { id: p.id, at: c.at } });
-    app.file.tabs.push(tab);
-    changed(); renderTabs();
-  }
-  const parts = await studioParts(tab);
-  if (!parts || !parts.length) { toast('The Part Studio of “' + p.name + '” has no parts now', true); return null; }
-  const part = parts.some(x => x.id === c.d.part) ? c.d.part : parts[0].id;
-  const id = addInstance(tab.id, part);
-  if (id) toast('Put in ' + partLook(tab, part, parts.findIndex(x => x.id === part)).name + ', from My parts: its Part Studio is the tab “' + tab.name + '”');
-  return id;
-}
-/* the Insert dialog's My parts rows */
-async function cadMineRows() {
-  const head = h('h3', { class: 'cad-shead' }, 'My parts');
-  if (!account || !cloudOn()) return [head, h('p', { class: 'rt-subsmall' }, 'Sign in to insert parts kept in My parts.')];
-  let list;
-  try { list = await cadMineList(); } catch (err) { return [head, h('p', { class: 'rt-subsmall' }, 'My parts could not be reached: ' + err.message)]; }
-  if (!list || !list.length) return [head, h('p', { class: 'rt-subsmall' }, 'None kept yet: in a Part Studio, a part’s ⋯ menu has Save to My parts.')];
-  return [head, ...list.map(p => h('button', { type: 'button', class: 'rt-btn cad-insrow', 'data-mine': p.id, title: p.summary || '',
-    onclick: async e => { const b = e.currentTarget; b.disabled = true; try { await insertCadPart(p); } catch (err) { toast('Could not insert it: ' + err.message, true); } finally { b.disabled = false; } } },
-    p.icon ? h('img', { class: 'cad-insicon', src: p.icon, alt: '' }) : h('span', { class: 'cad-swatch' }), p.name, h('span', { class: 'rt-subsmall' }, ' ' + (p.summary || '')))) ];
-}
-function wireCadParts() {
-  hooks.cadMineRows = cadMineRows;
-  on('keepPart', x => { keepCadPart(x.id, x.name); });
-}
-/* ==========================================================================
    The page put together: the hooks, every module's wiring, the Part Studio restored (or a new one), the hashes the
    hub sends (#cloud=<id>, #new), and window.JEKcad for the tests and the console.
    ========================================================================== */
@@ -13133,7 +13194,7 @@ const saved = restoreSaved();
 setFile(saved || {});
 on('icons', el => cadIcons(el));
 hooks.cadCloseDialog = () => closeDialog();
-wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireCadParts(); wireUsage();
+wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage();
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });
@@ -13229,7 +13290,7 @@ window.JEKcad = {
   pickAt, pickHere, overlayPick, selectPick, project, toScreen, fit, viewFrom, setMode, png: viewPng, sketchOn: () => !!app.sketch,
   share: cadShare, shareHash: cadShareHash, readShare: cadReadShare, openShare: cadOpenShare,
   dr: DR, addOverall, deleteDim, drwPdf, drwDxf, fitSheet, removeView, setDrwTool, exportPdf, exportDxf, addSheet, setSheet, deleteSheet, setTol, editNote, exportBom,
-  as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateEdit, checkClash, triadPoints, keepCadPart, insertCadPart, cadMineContent,
+  as: AS, addTab, switchTab, renameTab, deleteTab, addInstance, addSubAssembly, poseInstance, mateOpen, matePick, mateApply, mateEdit, checkClash, triadPoints,
   flyStart, flyStop, flyTurn, cubePart, turnStep, deletePart, modelGeom, modelDimEdit, sketchRight, toggleFeatureShown, setDimsShown,
 };
 })();

@@ -1989,17 +1989,6 @@ const TESTS = [
     },
   },
   {
-    name: 'A kept part comes onto the bench under the name it was renamed to',
-    why: 'a part kept in My parts as “Old name”, then renamed “My collimator”: added to the bench, it is called My collimator',
-    want: 1, tol: 0, unit: '',
-    run: async J => {
-      J.load(bench('mine', []));
-      const content = JSON.stringify({ format: 'jekray-clip', elements: [bk7Lens({ id: 'q1', name: 'Old name' })], fibres: [] });
-      await J.minePlace({ id: 'p1', updated_at: 't1', name: 'My collimator' }, content);
-      return J.byName('My collimator') && !J.byName('Old name') ? 1 : 0;
-    },
-  },
-  {
     name: 'A band coating works inside its band',
     why: '0.5% per face means 99.0025% through two of them',
     want: 99.0025, tol: 0.02, unit: '%',
@@ -7869,8 +7858,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A big STL mesh is kept compactly, so it saves with the bench and as a part',
-    why: 'a 30 mm sphere of 60 000 triangles brought in: simplified to at most 40 000, the bench well under the cloud\u2019s 2 MB, the same after a save and load, still stopping a ray through its middle, and small enough for My parts (256 KB; 1 when all hold)',
+    name: 'A big STL mesh is kept compactly, so it saves with the bench',
+    why: 'a 30 mm sphere of 60 000 triangles brought in: simplified to at most 40 000, the bench well under the cloud\u2019s 2 MB, the same after a save and load, still stopping a ray through its middle (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       J.load({ format: 'jekray', version: 1, elements: [
@@ -7880,9 +7869,9 @@ const TESTS = [
       J.setParam(n, 'z', 75);                                 // up at the beam
       const bench = J.serialize(), kb = JSON.stringify(bench).length / 1024;
       J.load(JSON.parse(JSON.stringify(bench))); J.trace();
-      const M2 = J.byName(n).mesh, blocked = !(J.lastTrace().screens.Sc || []).length, part = J.partSize(n);
-      const ok = M.orig === 60000 && M.n <= 40000 && M.n > 20000 && kb < 1024 && M2.n === M.n && M2.data === M.data && blocked && part > 0 && part <= 250 * 1024;
-      if (!ok) throw new Error(JSON.stringify({ orig: M.orig, n: M.n, kb: Math.round(kb), n2: M2.n, same: M2.data === M.data, blocked, part }));
+      const M2 = J.byName(n).mesh, blocked = !(J.lastTrace().screens.Sc || []).length;
+      const ok = M.orig === 60000 && M.n <= 40000 && M.n > 20000 && kb < 1024 && M2.n === M.n && M2.data === M.data && blocked;
+      if (!ok) throw new Error(JSON.stringify({ orig: M.orig, n: M.n, kb: Math.round(kb), n2: M2.n, same: M2.data === M.data, blocked }));
       return 1;
     },
   },

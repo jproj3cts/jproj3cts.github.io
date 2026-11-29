@@ -53,6 +53,13 @@ export async function newerCloudFile(src) {
   try { const m = await api('/v1/benches/' + src.id); return m && m.version > (src.v || 0) ? m.version : null; } catch (err) { return null; }
 }
 
+/* a folder's mark in the list (the folder icon JEKsuite and the apps' menus draw) */
+function folderIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'rt-fpico');
+  p.setAttribute('d', 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z'); svg.append(p);
+  return svg;
+}
 /* ---------- the dialog ----------
    pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
    { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
@@ -67,7 +74,7 @@ export function pickCloudFile(opts = {}) {
   return new Promise(done => {
     const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
     const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
-    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
+    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
     let finished = false;
     const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
     dlg.addEventListener('close', () => finish(null));
@@ -106,11 +113,13 @@ export function pickCloudFile(opts = {}) {
         ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
       const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
       const files = got.files.filter(b => kinds.includes(fileKind(b.name))).sort((a, b) => a.name.localeCompare(b.name));
-      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, '\u{1F4C1} ', f.name)),
+      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
         ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
           h('small', null, ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
         ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
       keep.disabled = !can; keep.checked = can;
+      // the keyboard starts on the list (the first folder or file), not on the tick box
+      const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
       keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
     };
     const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
@@ -120,5 +129,16 @@ export function pickCloudFile(opts = {}) {
     document.body.append(dlg);
     dlg.showModal();
     fill();
+  });
+}
+
+/* a file to read in, wherever it is: signed in, the dialog above (the folders, or this computer); signed out, this
+   computer's own file dialog. → { file, src } as pickCloudFile gives (src null for a file from this computer) */
+export function chooseFile(opts = {}) {
+  if (account && account.workspaces && account.workspaces.some(w => w.kind !== 'institution')) return pickCloudFile(opts);
+  return new Promise(done => {
+    const inp = h('input', { type: 'file', accept: opts.accept || acceptOf(opts.kinds || Object.keys(FILE_KINDS)) });
+    inp.addEventListener('change', () => { if (inp.files[0]) done({ file: inp.files[0], src: null }); });
+    inp.click();
   });
 }

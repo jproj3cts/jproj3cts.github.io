@@ -8,6 +8,7 @@ import { app, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenN
 import { V, fit, normalTo, pickAt, project, pxToMm, rayAt, rayPlane, redraw } from './view3d.js';
 import { kernelAsk } from '../page/kernel.js';
 import { h } from '../../../jekray/src/ui/dom.js';
+import { chooseFile } from '../../../jekray/src/io/my-files.js';
 
 /* ==========================================================================
    The sketcher, and the overlay it shares with the model view: the standard and datum planes, every visible
@@ -454,15 +455,13 @@ function splineCommit(closed) {
 }
 /* a DXF drawing's shapes brought into the sketch, where the file puts them */
 function dxfOpen() {
-  const inp = h('input', { type: 'file', accept: '.dxf' });
-  inp.addEventListener('change', async () => {
-    const fl = inp.files[0]; if (!fl || !S()) return;
+  chooseFile({ kinds: ['dxf'], title: 'A DXF drawing for the sketch' }).then(async got => {
+    const fl = got && got.file; if (!fl || !S()) return;
     let es; try { es = dxfEnts(await fl.text()); } catch (err) { toast('That DXF could not be read: ' + err.message, true); return; }
     if (!es.length) { toast('No lines, circles, arcs, splines, polylines or text found in ' + fl.name + ' (dimensions and pictures in it are not read)', true); return; }
     keep(); S().f.ents.push(...es.slice(0, 3000)); SK.sel = es.slice(0, 3000).map(e => ({ t: 'ent', id: e.id })); resolve();
     toast('Brought in ' + Math.min(es.length, 3000) + ' shape' + (es.length === 1 ? '' : 's') + ' from ' + fl.name + ', selected: drag them, or Transform them, into place');
   });
-  inp.click();
   SK.tool = 'select'; sketchBar();
 }
 /* where a part cuts the sketch's plane, brought in as fixed shapes */
@@ -1184,9 +1183,8 @@ function drawPicture(c, e, P) {
 }
 /* a picture file, put in the sketch to draw over: 100 mm wide to begin with, its bottom left at the origin */
 function imageOpen() {
-  const inp = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif' });
-  inp.addEventListener('change', () => {
-    const fl = inp.files[0]; if (!fl || !S()) return;
+  chooseFile({ kinds: ['png', 'jpg', 'webp'], accept: 'image/png,image/jpeg,image/webp,image/gif', title: 'A picture to draw over' }).then(got => {
+    const fl = got && got.file; if (!fl || !S()) return;
     if (fl.size > 2e6) { toast('That picture is ' + (fl.size / 1e6).toFixed(1) + ' MB: one under 2 MB can be put in a sketch', true); return; }
     const rd = new FileReader();
     rd.onload = () => {
@@ -1202,7 +1200,6 @@ function imageOpen() {
     };
     rd.readAsDataURL(fl);
   });
-  inp.click();
   SK.tool = 'select'; sketchBar();
 }
 /* a small panel for what a text, a picture or a conic is, beyond where it is: its words and height, its width, its

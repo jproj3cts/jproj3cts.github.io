@@ -2068,6 +2068,23 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 @media (max-width: 1500px) { .rt-toolbar .rt-btn.rt-acctneed::after, .rt-toolbar .rt-btn.rt-proneed::after { content: none; } }
 /* (narrower still, Get Pro leaves the bar: the plans are in the account menu) */
 @media (max-width: 1340px) { .rt-toolbar #btnGetPro { display: none; } }
+
+/* the cloud folders' file picker (io/my-files.js): where, then the folder's folders and files as a list */
+.rt-dialog.rt-filepick { width: min(40rem, calc(100vw - 2rem)); }
+.rt-fpwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
+.rt-fpwhere select { margin-right: 0.4rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.875rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; cursor: pointer; }
+.rt-fpwhere select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+/* the way here as a path in the page's own ink, the folder shown bold */
+.rt-fpwhere .rt-link { color: var(--jek-ink-soft); text-decoration: none; }
+.rt-fpwhere .rt-link:hover, .rt-fpwhere .rt-link:focus-visible { color: var(--jek-ink); text-decoration: underline; }
+.rt-fplist { display: flex; flex-direction: column; max-height: 50vh; min-height: 8rem; overflow: auto; border: 1px solid var(--rt-line, rgba(127,127,127,0.35)); border-radius: 3px; }
+.rt-fprow { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--rt-line, rgba(127,127,127,0.2)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rt-fprow:hover, .rt-fprow:focus-visible { background: var(--rt-surface); outline: none; }
+.rt-fprow small { margin-left: auto; opacity: 0.7; white-space: nowrap; }
+.rt-fpico { flex: none; width: 1.05rem; height: 1.05rem; align-self: center; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: 0.8; }
+.rt-fplist > p { margin: 0.75rem; }
+.rt-filepick .rt-actions { align-items: center; }
+.rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
 /* JEKfilm: on top of JEKray's style.css (its tokens, buttons, menus, dialogs, and the designer's cards it grew from) */
 html, body { margin: 0; background: var(--jek-well); }
 .film-ws { z-index: 1; }
@@ -2414,8 +2431,6 @@ const hooks = {
   frames: () => null,                   // the sweep's rendered frames: { bench, screens, closeup } Maps
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
-  // the account's parts library, when the page has one: keep a selection as a part (ui/myparts.js saveToMine)
-  saveParts: null,
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent

@@ -25,7 +25,6 @@ import { opticShow, useOnBench } from '../io/designs.js';
 import { checkpoint, redo, undo } from './tabs.js';
 import { barPiece, openLensDesign, shareBar } from './lens-workspace.js';
 import { fmtWs } from '../core/format.js';
-import { hooks } from '../core/hooks.js';
 import { saveRfReport } from './rf-report.js';
 import { designPro, keepSign, proMark } from './pro.js';
 import { track } from '../io/usage.js';
@@ -193,7 +192,6 @@ function rwDraw() {
     h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Undo (Ctrl+Z)', 'aria-label': 'Undo', onclick: () => { undo(); rwAfterUndo(); } }, '↶'),
     h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Redo (Ctrl+Y)', 'aria-label': 'Redo', onclick: () => { redo(); rwAfterUndo(); } }, '↷'),
     RFD || P.parts.some(p => p.kind === 'grin') ? null : h('button', { class: 'rt-btn quiet', type: 'button', title: 'The same parts in the Optics designer: every surface, ray traces and its analyses', onclick: () => { closeRfDesign(); openLensDesign(asm, { optical: true }); } }, 'Optics designer'),
-    hooks.saveParts ? proMark(h('button', { class: 'rt-btn quiet' + (hooks.proWhy() ? ' rt-off rt-proneed' : ''), type: 'button', id: 'rfKeep', 'aria-disabled': hooks.proWhy() ? 'true' : null, title: 'Keep the whole system (its lenses, with their conditions and design) as a part, in My parts or a team’s parts, to add to any bench', onclick: () => { const why = hooks.proWhy(); if (why) { if (!/^Sign in/.test(why)) toast(why, true); hooks.proFix('keep a design in My parts'); } else hooks.saveParts(asmMembers(asm)); } }, 'Keep as a part…'), 'keep a design in My parts') : null,
     proMark(h('button', { class: 'rt-btn', type: 'button', id: 'rfReport', title: 'The design as a PDF: its conditions and figures, the layout, where the power goes, Element data and merit, its analyses, tolerances, what can be made and each lens’s drawing', onclick: () => { if (designPro('save a design report')) saveRfReport(asm, { mc: RW_MC && RW_MC.asm === asm && !RW_MC.running ? RW_MC : null }); } }, 'Report (PDF)'), 'save a design report'),
     ...(RFD ? [barPiece('btnSave'),
       h('button', { class: 'rt-btn primary', type: 'button', id: 'rfUse', title: 'Put this design on the bench in JEKrf, with its feed horn, and its receiver or a load at its goal; it follows the design as you change it here', onclick: useOnBench }, 'Use on a bench'),

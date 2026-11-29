@@ -2099,6 +2099,23 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 @media (max-width: 1500px) { .rt-toolbar .rt-btn.rt-acctneed::after, .rt-toolbar .rt-btn.rt-proneed::after { content: none; } }
 /* (narrower still, Get Pro leaves the bar: the plans are in the account menu) */
 @media (max-width: 1340px) { .rt-toolbar #btnGetPro { display: none; } }
+
+/* the cloud folders' file picker (io/my-files.js): where, then the folder's folders and files as a list */
+.rt-dialog.rt-filepick { width: min(40rem, calc(100vw - 2rem)); }
+.rt-fpwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
+.rt-fpwhere select { margin-right: 0.4rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.875rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; cursor: pointer; }
+.rt-fpwhere select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+/* the way here as a path in the page's own ink, the folder shown bold */
+.rt-fpwhere .rt-link { color: var(--jek-ink-soft); text-decoration: none; }
+.rt-fpwhere .rt-link:hover, .rt-fpwhere .rt-link:focus-visible { color: var(--jek-ink); text-decoration: underline; }
+.rt-fplist { display: flex; flex-direction: column; max-height: 50vh; min-height: 8rem; overflow: auto; border: 1px solid var(--rt-line, rgba(127,127,127,0.35)); border-radius: 3px; }
+.rt-fprow { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--rt-line, rgba(127,127,127,0.2)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rt-fprow:hover, .rt-fprow:focus-visible { background: var(--rt-surface); outline: none; }
+.rt-fprow small { margin-left: auto; opacity: 0.7; white-space: nowrap; }
+.rt-fpico { flex: none; width: 1.05rem; height: 1.05rem; align-self: center; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: 0.8; }
+.rt-fplist > p { margin: 0.75rem; }
+.rt-filepick .rt-actions { align-items: center; }
+.rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
 </style>
 </head>
 <body>
@@ -2133,6 +2150,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnImport" data-icon="import">Import an element (.zmx)…</button>
             <button type="button" role="menuitem" id="btnImportStl" data-icon="cube">Import an object (.stl, .step)…</button>
+            <button type="button" role="menuitem" id="btnImportCloud" data-icon="cloud" data-need="account" data-what="use the files in your cloud folders">Import an object from my files…</button>
             <button type="button" role="menuitem" id="btnPacks" data-icon="parts" title="Sets of parts and glasses made by others, and modules (parts with code): a maker's catalogue, a course's kit">Part packs and modules…</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="export" data-need="account" data-what="export the layout">Export layout
@@ -2624,6 +2642,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     <p class="rt-error" id="zmxError" hidden></p>
     <div class="rt-actions">
       <button class="rt-btn" id="zmxCancel">Cancel</button>
+      <button class="rt-btn" id="zmxCloud" data-need="account" data-what="use the files in your cloud folders">From my files…</button>
       <button class="rt-btn primary" id="zmxChoose">Choose .zmx file</button>
     </div>
   </dialog>
@@ -2748,8 +2767,6 @@ const hooks = {
   frames: () => null,                   // the sweep's rendered frames: { bench, screens, closeup } Maps
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
-  // the account's parts library, when the page has one: keep a selection as a part (ui/myparts.js saveToMine)
-  saveParts: null,
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
   proWhy: () => '', proFix(what, kind) {},
   // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
@@ -10432,6 +10449,9 @@ function normDraw(e, base) {
 /* a text's lines and its box, in mm, in its own frame */
 const DRAW_FONTS = { sans: ['Sans', '--jek-sans'], serif: ['Serif', 'Georgia, "Times New Roman", serif'], mono: ['Mono', '--jek-mono'] };
 /* STL object: An STL object: an opaque shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), every ray that meets it stopped where it lands, as a beam block. Its triangles ("mesh") are written by JEKray when the person imports the file; you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open ▾ → Import an object (.stl, .step), or drop the file on the bench. */
+const stlSrc = s => (s && typeof s === 'object' && typeof s.id === 'string' && /^[0-9a-f]{32}$/.test(s.id)
+  ? Object.assign({ id: s.id, v: Math.max(1, Math.floor(num(Number(s.v), 1))), name: String(s.name || '').slice(0, 200) }, s.as === 'parts' || s.as === 'one' ? { as: s.as, part: Math.max(0, Math.floor(num(Number(s.part), 0))) } : {})
+  : undefined);
 const STL = {
   type: 'stl', label: 'STL object',
   norm(e, base) {
@@ -10445,12 +10465,15 @@ const STL = {
       mesh,
       units, scale: units === 'other' ? clamp(num(e.scale, 1), 1e-6, 1e6) : STL_UNITS[units],
       colour: /^#[0-9a-fA-F]{6}$/.test(e.colour) ? e.colour : '#8a8f96',
+      // where its shape came from in the person's cloud folders (io/my-files.js): the file, the version taken, and for
+      // a STEP file whether it came in as one object or as its parts, and which part
+      src: stlSrc(e.src),
     });
   },
   guide: {
     what: 'An STL object: an opaque shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), every ray that meets it stopped where it lands, as a beam block. Its triangles ("mesh") are written by JEKray when the person imports the file (a STEP file\u2019s solids are tessellated by OpenCascade, as one object or one for each part, grouped); you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open \u25be \u2192 Import an object (.stl, .step), or drop the file on the bench.',
     angle: 'the way the object\u2019s own +x (as in its file) points; its tip and roll turn it as any part\u2019s.',
-    fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.' },
+    fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.', src: 'where its shape came from in the person\u2019s cloud files, written by JEKray when one is imported from there: leave it out.' },
   },
 };
 /* Source: A light source: a fan of rays and a Gaussian beam (or even illumination across the fan) whose diffracted field can be shown. */
@@ -30678,7 +30701,9 @@ function stlPanel(el) {
   const fi = h('input', { type: 'file', accept: '.stl,.STL', hidden: true });
   fi.addEventListener('change', () => { const f = fi.files[0]; if (f) importStl(f, null, el); fi.value = ''; });
   panel.append(fi, h('div', { class: 'rt-actions', style: 'margin-top:0.5rem' }, h('button', { type: 'button', class: 'rt-btn', onclick: () => fi.click() }, 'Replace its shape from a .stl file\u2026'),
-    proMark(h('button', { type: 'button', class: 'rt-btn', title: 'Keep it in My parts (JEKrayPro), to add to any bench from + Add part', onclick: () => saveToMine([el]) }, '\u2605 Save to My parts\u2026'), 'keep parts in My parts')));
+    acctMark(h('button', { type: 'button', class: 'rt-btn', onclick: () => replaceShapeFromCloud(el) }, 'From my files\u2026'), 'use the files in your cloud folders')));
+  const from = shapeSourceLine(el);
+  if (from) panel.append(from);
   const M = el.mesh;
   if (M) panel.append(h('p', { class: 'note', style: 'margin-top:0.5rem' }, M.n + ' triangles' + (M.orig ? ', simplified from the file\u2019s ' + M.orig + ' (to detail of ' + M.cell + ' file units) so it saves with the bench' : '') +
     ', ' + Math.max(1, Math.round(M.data.length / 1024)) + ' KB with the bench' + (M.file ? ', from ' + M.file : '') + '.'));
@@ -36484,6 +36509,7 @@ function stockCard({ asm, P, redraw, edit, toast }) {
     helpLine('Stock lenses that could stand in for this design’s, from lens files you add (kept in this browser only).', ['Match the lenses of this design against stock lenses: lens files you have, such as the ones lens makers publish for their parts. Add them here; they are read and kept in this browser only, and never sent anywhere. ' +
       'For each lens of the design, the stock lenses with as many faces, a focal length within 30% and room for the beam are ranked, and the best tried in the design either way round, the air either side and the image distance optimised for the design’s merit. The lenses are taken as made: the merit here leaves out the limits on glass thickness and edges, and keeps only the air between lenses from closing.'], 'rt-lsub'),
     h('div', { class: 'rt-lchips' }, h('button', { type: 'button', class: 'rt-btn', onclick: () => file.click() }, 'Add lens files…'), file,
+      acctMark(h('button', { type: 'button', class: 'rt-btn', onclick: () => zmxFromCloud(async fs => { const r = await stockAdd(fs); toast(r.added.length ? 'Added ' + r.added[0] : 'Not added: ' + r.skipped.join('; '), !r.added.length); RUN = null; redraw(); }) }, 'From my files…'), 'use the files in your cloud folders'),
       h('span', { class: 'rt-lsub' }, L.length + ' stock lens' + (L.length === 1 ? '' : 'es') + ' kept'),
       ...(L.length ? [h('button', { type: 'button', class: 'rt-link', onclick: () => { stockClear(); RUN = null; redraw(); } }, 'Remove them all')] : [])));
   if (!L.length) { card.append(h('p', { class: 'rt-lsub' }, 'No stock lenses yet. Add .zmx or .zar lens files to match against.')); return card; }
@@ -36820,7 +36846,6 @@ function rwDraw() {
     h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Undo (Ctrl+Z)', 'aria-label': 'Undo', onclick: () => { undo(); rwAfterUndo(); } }, '↶'),
     h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Redo (Ctrl+Y)', 'aria-label': 'Redo', onclick: () => { redo(); rwAfterUndo(); } }, '↷'),
     RFD || P.parts.some(p => p.kind === 'grin') ? null : h('button', { class: 'rt-btn quiet', type: 'button', title: 'The same parts in the Optics designer: every surface, ray traces and its analyses', onclick: () => { closeRfDesign(); openLensDesign(asm, { optical: true }); } }, 'Optics designer'),
-    hooks.saveParts ? proMark(h('button', { class: 'rt-btn quiet' + (hooks.proWhy() ? ' rt-off rt-proneed' : ''), type: 'button', id: 'rfKeep', 'aria-disabled': hooks.proWhy() ? 'true' : null, title: 'Keep the whole system (its lenses, with their conditions and design) as a part, in My parts or a team’s parts, to add to any bench', onclick: () => { const why = hooks.proWhy(); if (why) { if (!/^Sign in/.test(why)) toast(why, true); hooks.proFix('keep a design in My parts'); } else hooks.saveParts(asmMembers(asm)); } }, 'Keep as a part…'), 'keep a design in My parts') : null,
     proMark(h('button', { class: 'rt-btn', type: 'button', id: 'rfReport', title: 'The design as a PDF: its conditions and figures, the layout, where the power goes, Element data and merit, its analyses, tolerances, what can be made and each lens’s drawing', onclick: () => { if (designPro('save a design report')) saveRfReport(asm, { mc: RW_MC && RW_MC.asm === asm && !RW_MC.running ? RW_MC : null }); } }, 'Report (PDF)'), 'save a design report'),
     ...(RFD ? [barPiece('btnSave'),
       h('button', { class: 'rt-btn primary', type: 'button', id: 'rfUse', title: 'Put this design on the bench in JEKrf, with its feed horn, and its receiver or a load at its goal; it follows the design as you change it here', onclick: useOnBench }, 'Use on a bench'),
@@ -38263,7 +38288,6 @@ function drawWs() {
     h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Undo (Ctrl+Z)', 'aria-label': 'Undo', onclick: () => { undo(); afterUndo(); } }, '↶'),
     h('button', { class: 'rt-btn rt-icon quiet', type: 'button', title: 'Redo (Ctrl+Y)', 'aria-label': 'Redo', onclick: () => { redo(); afterUndo(); } }, '↷'),
     ...(isRfAsm(asm) ? [h('button', { class: 'rt-btn quiet', type: 'button', title: 'The same parts in the RF designer: the feed horn’s beam through them to its goal', onclick: () => { closeLensDesign(); openRfDesign(asm); } }, 'RF designer')] : []),
-    hooks.saveParts ? proMark(h('button', { class: 'rt-btn quiet' + (hooks.proWhy() ? ' rt-off rt-proneed' : ''), type: 'button', id: 'lensKeep', 'aria-disabled': hooks.proWhy() ? 'true' : null, title: 'Keep the whole design (its parts, with their conditions and design) as a part, in My parts or a team’s parts, to add to any bench', onclick: () => { const why = hooks.proWhy(); if (why) { if (!/^Sign in/.test(why)) toast(why, true); hooks.proFix('keep a design in My parts'); } else hooks.saveParts(asmMembers(asm)); } }, 'Keep as a part…'), 'keep a design in My parts') : null,
     proMark(h('button', { class: 'rt-btn', type: 'button', title: 'The design as a PDF: its conditions, first order, layout, prescription, Seidel sums, analyses, tolerances and each lens’s drawing', onclick: () => { if (designPro('save a design report')) saveReport(asm); } }, 'Report (PDF)'), 'save a design report'),
     ...(OPTIC ? [moved('btnSave'),
       h('button', { class: 'rt-btn primary', type: 'button', id: 'lensUse', title: 'Put this design on the bench in JEKray, with a source for each field and a screen at its image; it follows the design as you change it here', onclick: useOnBench }, 'Use on a bench'),
@@ -55809,7 +55833,6 @@ function benchMenu(X, Y, hit, at, in3d) {
     { label: 'Cut', key: 'Ctrl+X', fn: () => { clipMem = clipOf(list); try { navigator.clipboard.writeText(JSON.stringify(clipMem)); } catch (err) { /* kept here */ } removeEls(list); } },
     paste,
     { label: 'Delete', key: 'Del', fn: () => removeEls(list) }, '-',
-    ...(accountsOn() ? [{ label: n > 1 ? '★ Save ' + n + ' to My parts…' : '★ Save to My parts…', off: !!hooks.proWhy(), why: hooks.proWhy(), fn: () => saveToMine(list) }, '-'] : []),
     { label: 'Rotate 90\u00b0 anticlockwise', key: 'R', fn: () => rotateEls(list, 90) },
     { label: 'Rotate 90\u00b0 clockwise', key: 'Shift+R', fn: () => rotateEls(list, -90) },
     { label: 'Turn round (180\u00b0)', fn: () => rotateEls(list, 180) },
@@ -58730,9 +58753,7 @@ function zmxElement(file, mode) {
     r.readAsArrayBuffer(file);
   });
 }
-// onto the bench (the first file), or, from My parts, each file into My parts
-let zmxToMine = false;
-function setZmxToMine(v) { return (zmxToMine = v); }
+// onto the bench (the first file)
 /* A lens file of several lenses (air between them) or with a stop of its own, made into the parts it
    is, on one axis, as an assembly with the file's design conditions; null for a single lens. el: the
    lens the file reads as (all its surfaces, air gaps as AIR), Z: the parsed file. */
@@ -58775,8 +58796,7 @@ async function importZmx(files) {
   const mode = dlg.open ? document.getElementById('zmxAs').value : 'auto';
   files = files instanceof File ? [files] : [...files];
   // the dialog's tick: the file opened in the lens design workspace, as an assembly to design
-  const asDesign = dlg.open && !zmxToMine && document.getElementById('zmxDesign').checked;
-  if (zmxToMine) { await zmxIntoMine(files, mode); return; }
+  const asDesign = dlg.open && document.getElementById('zmxDesign').checked;
   try {
     const { Z, el } = await zmxElement(files[0], mode);
     checkpoint();
@@ -58805,29 +58825,6 @@ async function importZmx(files) {
     if (dlg.open) { errBox.textContent = err.message; errBox.hidden = false; }
     else toast(err.message, true);
   }
-}
-// each file kept in My parts, named as the file names it (its part number), with its picture
-async function zmxIntoMine(files, mode) {
-  const errBox = document.getElementById('zmxError'), dlg = document.getElementById('zmxDialog');
-  const done = [], bad = [];
-  errBox.hidden = true;
-  for (const f of files) {
-    try {
-      const { Z, el } = await zmxElement(f, mode);
-      el.x = 0; el.y = 0; el.bench = project.tab;
-      const p = await api('/v1/workspaces/' + personalWs().id + '/parts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: el.name, summary: typeLabel(el), palette: 'free', content: JSON.stringify(clipOf([el])), icon: clipIcon([el]) || clipIcon([el], 40) }) });
-      if (MINE.list) MINE.list.push(p);
-      done.push(p.name + (Z.warnings.length ? ' (' + Z.warnings.join('; ') + ')' : ''));
-    } catch (err) {
-      if (err.status === 402) { dlg.close(); showSubscribe(); return; }
-      bad.push(f.name + ': ' + err.message);
-    }
-  }
-  mineChanged();
-  if (bad.length) { errBox.textContent = (done.length ? 'Kept ' + done.length + '. ' : '') + 'Not kept: ' + bad.join('; '); errBox.hidden = false; return; }
-  dlg.close();
-  toast(done.length === 1 ? 'Kept ' + done[0] + ' in My parts' : 'Kept ' + done.length + ' parts in My parts');
 }
 
 /* ==========================================================================
@@ -59327,7 +59324,9 @@ function stlElement(T, name, x, y, units, o) {
   const mesh = meshEncode(T, o.file || name, o.budget), u = units || 'mm', sc = STL_UNITS[u] || 1;
   return normElement(Object.assign({ type: 'stl', name: name.replace(/\.(stl|step|stp)$/i, '').slice(0, 60) || 'STL object', x, y, angle: 0, z: Math.max(0, o.z !== undefined ? o.z : mesh.size[2] * sc / 2), mesh, units: u }, o.colour ? { colour: o.colour } : {}));
 }
-function importStl(file, at, el) {
+/* an .stl brought in: a new object (where it was dropped, or the view's middle), or a new shape for one (el). src: where
+   it came from in the cloud folders (io/my-files.js), kept on the object; a file from this computer has none */
+function importStl(file, at, el, src) {
   const fr = new FileReader();
   fr.onload = () => {
     let T;
@@ -59335,11 +59334,13 @@ function importStl(file, at, el) {
     checkpoint();
     if (el) {
       el.mesh = meshEncode(T, file.name); meshCache.delete(el.id); meshHullCache.delete(el.id);
+      if (src) el.src = src; else delete el.src;
       toast('Replaced ' + el.name + '\u2019s shape: ' + el.mesh.n + ' triangles' + (el.mesh.orig ? ' (simplified from ' + el.mesh.orig + ')' : ''));
     } else {
       let x = V().cx, y = V().cy;
       if (at) { const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)]; if (q) [x, y] = q; }
       el = stlElement(T, file.name, snapVal(x), snapVal(y));
+      if (src) el.src = src;
       el.bench = project.tab;
       project.elements.push(el);
       selectOne(el.id);
@@ -59507,7 +59508,7 @@ function wireStep() {
 }
 
 /* A STEP file from the file picker or dropped on the bench (at: the screen point it was dropped at) */
-async function importStep(file, at) {
+async function importStep(file, at, src) {
   let res;
   try {
     toast('Reading ' + file.name + '…');
@@ -59520,6 +59521,8 @@ async function importStep(file, at) {
   if (at) { const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)]; if (q) [x, y] = q; }
   checkpoint();
   const els = stepElements(res, file.name, snapVal(x), snapVal(y), as);
+  // from the cloud folders: each object knows the file, how it came in, and which of its parts it is
+  if (src) els.forEach((e, i) => { e.src = Object.assign({}, src, { as: els.length > 1 ? 'parts' : 'one', part: i }); });
   project.elements.push(...els);
   selectOne(els[0].id); for (const e of els.slice(1)) extraSel.add(e.id);
   const kept = els.reduce((a, e) => a + e.mesh.n, 0), simpl = els.some(e => e.mesh.orig);
@@ -59540,8 +59543,7 @@ function pickerShown(on) {
   const tip = document.getElementById('emptyHint');
   if (tip) tip.hidden = !!on;
   if (!on) { picker.hidden = true; addBtn.setAttribute('aria-expanded', 'false'); return; }
-  if (!palettesOn().includes(pickTab) && !(pickTab === 'mine' && mineOn()) && !(pickTab === 'recent' && recentTiles().length)) pickTab = palettesOn()[0];
-  if (mineOn()) loadMine().then(() => { if (!picker.hidden && pickTab === 'mine') mineChanged(); });
+  if (!palettesOn().includes(pickTab) && !(pickTab === 'recent' && recentTiles().length)) pickTab = palettesOn()[0];
   // beside the rail's Add part, level with it (or, the rail hidden, at the bench's top left), kept on the screen
   // (under it, the rail being across the top of the bench)
   const r = addBtn.isConnected && addBtn.getClientRects().length ? addBtn.getBoundingClientRect() : (() => { const s = document.getElementById('stage').getBoundingClientRect(); return { bottom: s.top, left: s.left + 8 }; })();
@@ -59565,16 +59567,10 @@ function fillPicker(q) {
       const words = t.split(/\s+/), named = p => words.every(w => (p.short + ' ' + p.long + ' ' + PALETTE_NAMES[p.pal]).toLowerCase().includes(w));
       // by name first, then by what a part is for (“focus”, “split”, “measure power”)
       const all = palettesOn().flatMap(pal => partsOf(pal)), hits = [...all.filter(named), ...all.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
-      const mine = mineOn() && MINE.list ? MINE.list.filter(p => words.every(w => (p.name + ' ' + p.summary).toLowerCase().includes(w))) : [];
-      if (mine.length) body.append(h('h4', null, 'My parts'), h('div', { class: 'rt-pgrid' }, ...mine.map(p => mineTile(p, e => { if (!e.shiftKey) pickerShown(false); }))), hits.length ? h('h4', null, 'Parts') : null);
       const ph = packHits(words);
       if (ph.length) body.append(h('h4', null, 'From packs'), h('div', { class: 'rt-pgrid' }, ...ph.map(({ pk, i }) => packTile(pk, i, e => { if (!e.shiftKey) pickerShown(false); }))), hits.length ? h('h4', null, 'Parts') : null);
       if (hits.length) body.append(h('div', { class: 'rt-pgrid' }, ...hits.map(p => partTile(p, add, true))));
-      else if (!mine.length && !ph.length) body.append(h('p', { class: 'rt-pnone' }, 'No part matches “' + search.value.trim() + '”.'));
-      return;
-    }
-    if (pickTab === 'mine') {
-      body.append(...mineBody(e => { if (!e.shiftKey) pickerShown(false); }));
+      else if (!ph.length) body.append(h('p', { class: 'rt-pnone' }, 'No part matches “' + search.value.trim() + '”.'));
       return;
     }
     if (pickTab === 'packs') {
@@ -59587,7 +59583,7 @@ function fillPicker(q) {
   };
   search.addEventListener('input', show);
   search.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { const b = body.querySelector('[data-add], [data-mine]'); if (b && b.dataset.mine) { const p = MINE.list.find(q => q.id === b.dataset.mine); if (p) { placeMine(p); if (!e.shiftKey) pickerShown(false); } } else if (b) add(b.dataset.add, e); }
+    if (e.key === 'Enter') { const b = body.querySelector('[data-add]'); if (b) add(b.dataset.add, e); }
     if (e.key === 'Escape') { pickerShown(false); if (addBtn.isConnected) addBtn.focus(); }
     e.stopPropagation();
   });
@@ -59597,8 +59593,6 @@ function fillPicker(q) {
     return b;
   }), recentTiles().length ? h('button', { type: 'button', role: 'tab', class: 'rt-ptab recent' + (pickTab === 'recent' ? ' on' : ''), 'aria-selected': pickTab === 'recent' ? 'true' : 'false',
     onclick: e => { e.stopPropagation(); pickTab = 'recent'; search.value = ''; fillPicker(''); } }, 'Recent') : null,
-  mineOn() ? h('button', { type: 'button', role: 'tab', class: 'rt-ptab mine' + (pickTab === 'mine' ? ' on' : ''), 'aria-selected': pickTab === 'mine' ? 'true' : 'false',
-    onclick: e => { e.stopPropagation(); pickTab = 'mine'; search.value = ''; fillPicker(''); } }, '★ My parts') : null,
     PACKS.list.length ? h('button', { type: 'button', role: 'tab', class: 'rt-ptab packs' + (pickTab === 'packs' ? ' on' : ''), 'aria-selected': pickTab === 'packs' ? 'true' : 'false',
       onclick: e => { e.stopPropagation(); pickTab = 'packs'; search.value = ''; fillPicker(''); } }, 'Packs') : null);
   picker.replaceChildren(h('div', { class: 'rt-phead' }, search, h('button', { type: 'button', class: 'rt-pclose', 'aria-label': 'Close', onclick: () => pickerShown(false) }, '×')), tabs, body,
@@ -59639,8 +59633,7 @@ function flyShown(btn, g) {
   if (!btn || flyFor === btn) { flyout.hidden = true; flyFor = null; rail.querySelectorAll('.on').forEach(b => b.classList.remove('on')); return; }
   flyFor = btn;
   rail.querySelectorAll('.rt-rgroup').forEach(b => b.classList.toggle('on', b === btn));
-  if (g.mine) flyout.replaceChildren(h('h4', null, 'My parts'), ...mineBody(e => { if (!e.shiftKey) flyShown(null); }));
-  else flyout.replaceChildren(h('h4', null, g.name), h('div', { class: 'rt-pgrid' }, ...g.parts.map(p => partTile(p, (key, e) => { addPart(key); if (!e.shiftKey) flyShown(null); }))));
+  flyout.replaceChildren(h('h4', null, g.name), h('div', { class: 'rt-pgrid' }, ...g.parts.map(p => partTile(p, (key, e) => { addPart(key); if (!e.shiftKey) flyShown(null); }))));
   const sr = stage.getBoundingClientRect(), br = btn.getBoundingClientRect();
   flyout.hidden = false;
   // under its button, the rail being across the top; kept on the bench
@@ -59710,7 +59703,6 @@ function fillRail() {
       b.addEventListener('click', e => { e.stopPropagation(); if (palette !== pal) { assignPalette(pal); lastParts = pal; try { localStorage.setItem(appStoreKey('jek-raytracer-palette'), pal); } catch (err) { /* fine */ } } flyShown(b, g); });
       return b;
     })]).filter(Boolean);
-  // (My parts are a tab of + Add's, not a button of the bar's)
   rail.replaceChildren(addBtn, pals, ...groups);
   drawToolsShown();
   railHeight();
@@ -59782,38 +59774,16 @@ function wireRail() {
     const k = e.dataTransfer.getData(PART_DRAG);
     if (!k || LOCKED) return;
     e.preventDefault(); e.stopImmediatePropagation(); stage.classList.remove('drop'); pickerShown(false); flyShown(null);
-    if (k.startsWith('mine:')) { const p = (MINE.list || []).find(q => 'mine:' + q.id === k); if (p) placeMine(p, [e.clientX, e.clientY]); }
-    else if (k.startsWith('pack:')) { const m = /^pack:(.+):(\d+)$/.exec(k), pk = m && PACKS.list.find(p => p.id === m[1]); if (pk) placePackPart(pk, +m[2], [e.clientX, e.clientY]); }
+    if (k.startsWith('pack:')) { const m = /^pack:(.+):(\d+)$/.exec(k), pk = m && PACKS.list.find(p => p.id === m[1]); if (pk) placePackPart(pk, +m[2], [e.clientX, e.clientY]); }
     else addPart(k, [e.clientX, e.clientY]);
   }, true);
 
   document.querySelector('.rt-toolbar').addEventListener('click', e => { const b = e.target.closest('[data-add]'); if (b) addElement(b.dataset.add); });
 
 }
-/* ---------- My parts (JEKrayPro) ----------
-   Parts and assemblies kept in the account, to use on any bench and any computer: one element
-   or several, with the fibres between them, as copy and paste carries them. Kept from the
-   right-click menu (Save to My parts) or the picker's My parts tab, and offered there, in the
-   picker's search, and behind the rail's star; clicked to add, or dragged onto the bench. */
-const MINE = { list: null, ws: null, active: false, busy: null, content: new Map() };
-function mineOn() { try { return cloudOn(); } catch (err) { return false; } }   // a declaration: the rail asks before the account code below has run
-function loadMine(force) {
-  if (!mineOn()) { MINE.list = null; return Promise.resolve(null); }
-  const ws = personalWs().id;
-  if (MINE.list && MINE.ws === ws && !force) return Promise.resolve(MINE.list);
-  if (MINE.busy && !force) return MINE.busy;
-  MINE.busy = api('/v1/workspaces/' + ws + '/parts')
-    // (JEKcad's parts are kept in the same library: they go into a JEKcad assembly, not on a bench)
-    .then(r => { const list = r.parts.filter(p => p.palette !== 'cad'); Object.assign(MINE, { list, ws, active: !!r.active }); return list; })
-    .catch(() => MINE.list || [])
-    .finally(() => { MINE.busy = null; });
-  return MINE.busy;
-}
-function mineChanged() {
-  if (MINE.list) MINE.list.sort((a, b) => a.name.localeCompare(b.name));
-  if (!picker.hidden) fillPicker(picker.querySelector('.rt-psearch') ? picker.querySelector('.rt-psearch').value : '');
-  fillRail();
-}
+/* ---------- a part's palette and picture ----------
+   (what My parts kept, before its parts became projects in a My parts folder: a part pack's and a module's parts
+   still use both) */
 const palOf = el => el.type === 'fcomp' ? 'fibre' : el.type === 'elec' ? 'elec' : el.type === 'pic' ? 'pic' : el.mmw ? 'rf' : 'free';
 // a picture of the elements together, as the bench draws them, for the library
 function clipIcon(list, N = 64) {
@@ -59834,146 +59804,6 @@ function clipIcon(list, N = 64) {
     return url.length <= 24000 ? url : null;
   } catch (err) { return null; }
   finally { setCtx(keep.ctx); setW(keep.W); setH(keep.H); setDPR(keep.DPR); project.view = keep.view; setSelectedId(keep.sel); setExtraSel(keep.extra); setExporting(keep.exporting); requestRender(); }
-}
-/* what a part keeps: the parts as copied, an STL object's mesh simplified further if need be
-   to fit a part's 256 KB (the copy only: the one on the bench keeps its detail); null if it cannot */
-const PART_MAX = 250 * 1024;
-function partContent(list) {
-  const C = clipOf(list);
-  let txt = JSON.stringify(C), budget = STL_KEEP;
-  const meshes = (C.elements || []).filter(e => e.type === 'stl' && e.mesh);
-  while (txt.length > PART_MAX && meshes.length && budget > 200) {
-    budget = Math.floor(budget * Math.min(0.8, Math.sqrt(PART_MAX / txt.length)));
-    for (const e of meshes) { const T = meshTris(e.mesh); if (T.length / 9 > budget) e.mesh = meshEncode(T, e.mesh.file, budget); }
-    txt = JSON.stringify(C);
-  }
-  return txt.length <= PART_MAX ? txt : null;
-}
-/* where a part can be kept: My parts, or a team's parts (a team with a plan, in which the person can edit) */
-const placeLabel = w => (w.kind === 'personal' ? 'My parts' : w.name + ' › Team parts');
-/* keep a selection (or a whole assembly, with its design) as a part: named, and in My parts or a team's parts.
-   With one place to choose from it asks the name alone; with a team to choose, a small dialog asks both.
-   opts: { ws: the workspace to keep it in, chosen already; name: its name, given already } */
-async function saveToMine(list, opts) {
-  if (!list.length) return;
-  if (!mineOn()) { hooks.proFix('keep parts in My parts'); return; }
-  const places = newPlaces(), mine = account.workspaces.find(w => w.id === personalWs().id);
-  if (!(mine && mine.active) && places.length < 2) { showSubscribe(); toast('My parts comes with JEKrayPro'); return; }
-  const one = list.length === 1, asm = asmOfSelection(list);
-  const suggested = asm ? asm.name : one ? list[0].name : list.length + ' parts: ' + list.slice(0, 3).map(e => e.name).join(', ') + (list.length > 3 ? '…' : '');
-  let ws = opts && opts.ws, name = opts && opts.name;
-  if (!ws || name === undefined) {
-    if (places.length < 2) { ws = personalWs().id; name = prompt('Name it, to find it again in My parts', suggested); if (name === null) return; }
-    else { const r = await askPlace(suggested, places, ws); if (!r) return; ({ ws, name } = r); }
-  }
-  const w = places.find(x => x.id === ws) || mine;
-  if (w.kind === 'personal' && !w.active) { showSubscribe(); toast('My parts comes with JEKrayPro'); return; }
-  const icon = clipIcon(list) || clipIcon(list, 40);
-  try {
-    const content = partContent(list);
-    if (!content) { toast('Too big to keep as a part (a part can be at most 256 KB).', true); return; }
-    const p = await api('/v1/workspaces/' + w.id + '/parts', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: (name || '').trim() || undefined, summary: asm ? (asm.kind === 'rf' ? 'RF design, ' : 'Optical design, ') + list.length + (one ? ' part' : ' parts') : one ? typeLabel(list[0]) : list.length + ' parts', palette: palOf(list[0]), content, icon }) });
-    if (w.kind === 'personal') { if (MINE.list) MINE.list.push(p); mineChanged(); }
-    toast(w.kind === 'personal' ? 'Kept “' + p.name + '” in My parts: find it under + Add part' : 'Kept “' + p.name + '” in ' + w.name + '’s parts: find it on JEKsuite (My benches), under ' + w.name + ' › Team parts');
-    return p;
-  } catch (err) {
-    if (err.status === 402) { showSubscribe(); return; }
-    toast('Could not keep it: ' + err.message, true);
-  }
-}
-/* the dialog asking a part's name and where it goes */
-function askPlace(suggested, places, ws) {
-  return new Promise(resolve => {
-    let dlg = document.getElementById('partKeepDialog');
-    if (dlg) dlg.remove();
-    const name = h('input', { type: 'text', id: 'partKeepName', value: suggested, spellcheck: 'false', maxlength: '120' });
-    const where = h('select', { id: 'partKeepWhere' }, ...places.map(w => h('option', { value: w.id }, placeLabel(w))));
-    where.value = places.some(w => w.id === ws) ? ws : places[0].id;
-    const note = h('p', { class: 'rt-subsmall' });
-    const say = () => { const w = places.find(x => x.id === where.value); note.textContent = w.kind === 'personal' ? 'Yours alone: on every bench under + Add part › ★ My parts, and on My benches.' : 'Shared with everyone in ' + w.name + ': on My benches under ' + w.name + ' › Team parts, to add to any bench.'; };
-    where.addEventListener('change', say); say();
-    let done = false;
-    const finish = v => { if (done) return; done = true; dlg.close(); dlg.remove(); resolve(v); };
-    const go = h('button', { class: 'rt-btn primary', type: 'button', id: 'partKeepGo', onclick: () => finish({ ws: where.value, name: name.value }) }, 'Keep');
-    dlg = h('dialog', { class: 'rt-dialog', id: 'partKeepDialog', 'aria-labelledby': 'partKeepTitle' },
-      h('h2', { id: 'partKeepTitle' }, 'Keep as a part'),
-      h('div', { class: 'rt-rows' },
-        h('div', { class: 'rt-f wide' }, h('label', { for: 'partKeepName' }, 'Name'), name),
-        h('div', { class: 'rt-f wide' }, h('label', { for: 'partKeepWhere' }, 'In'), where)),
-      note,
-      h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => finish(null) }, 'Cancel'), go));
-    dlg.addEventListener('close', () => finish(null));
-    name.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go.click(); } });
-    document.body.append(dlg);
-    dlg.showModal();
-    name.select();
-  });
-}
-async function placeMine(p, at) {
-  try {
-    const k = p.id + '@' + p.updated_at;
-    let c = MINE.content.get(k);
-    if (!c) { c = (await api('/v1/parts/' + p.id)).content; MINE.content.set(k, c); }
-    const clip = JSON.parse(c);
-    // a part of one element takes the name it is kept under, which a rename changes
-    if (Array.isArray(clip.elements) && clip.elements.length === 1 && p.name) clip.elements[0].name = p.name;
-    clip.from = null;                                   // not where it was copied from: never nudged
-    let pt = [V().cx, V().cy];
-    if (at) { const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)]; if (q) pt = [snapVal(q[0]), snapVal(q[1])]; }
-    if (!pasteClip(clip, pt)) throw new Error('it is empty');
-  } catch (err) { toast('Could not add “' + p.name + '”: ' + err.message, true); }
-}
-function manageMine(p, x, y) {
-  const json = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-  showCtxMenu(x, y, [
-    { label: 'Add to the bench', fn: () => placeMine(p) },
-    { label: 'Rename…', off: !MINE.active, fn: async () => {
-      const name = (prompt('Rename the part', p.name) || '').trim();
-      if (!name || name === p.name) return;
-      try { Object.assign(p, await api('/v1/parts/' + p.id, Object.assign({ method: 'PATCH' }, json({ name })))); mineChanged(); }
-      catch (err) { toast(err.status === 402 ? 'Renaming needs JEKrayPro.' : err.message, true); }
-    } },
-    { label: 'Delete…', fn: async () => {
-      if (!confirm('Delete “' + p.name + '” from My parts? Benches it was added to keep their copies.')) return;
-      try { await api('/v1/parts/' + p.id, { method: 'DELETE' }); MINE.list = MINE.list.filter(q => q.id !== p.id); mineChanged(); toast('Deleted “' + p.name + '”'); }
-      catch (err) { toast(err.message, true); }
-    } }]);
-}
-// a kept part's tile: its picture and name; clicked to add, dragged onto the bench, ⋯ or right-click for more
-function mineTile(p, after) {
-  const img = h('img', { alt: '', src: p.icon || '', width: '48', height: '48' });
-  const more = h('span', { class: 'rt-pmore', role: 'button', tabindex: '-1', 'aria-label': 'More for ' + p.name, title: 'Rename or delete' }, '⋯');
-  const b = h('button', { type: 'button', class: 'rt-ptile mine ' + p.palette, 'data-mine': p.id, title: p.name + ' (' + p.summary + ')', draggable: 'true' },
-    img, h('span', null, p.name, h('small', null, p.summary)), more);
-  b.addEventListener('click', e => {
-    e.stopPropagation();
-    if (e.target === more) { const r = more.getBoundingClientRect(); manageMine(p, r.left, r.bottom + 2); return; }
-    placeMine(p); if (after) after(e);
-  });
-  b.addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); manageMine(p, e.clientX, e.clientY); });
-  b.addEventListener('dragstart', e => { e.dataTransfer.setData(PART_DRAG, 'mine:' + p.id); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setDragImage(img, 24, 24); });
-  return b;
-}
-// the My parts tab of the picker, or the rail's flyout
-function mineBody(after) {
-  if (MINE.list === null) { loadMine().then(() => mineChanged()); return [h('p', { class: 'rt-pnone' }, 'Loading your parts…')]; }
-  const sel = selection();
-  const keep = proMark(h('button', { type: 'button', class: 'rt-btn rt-pkeep', disabled: sel.length ? null : '', onclick: e => { e.stopPropagation(); saveToMine(selection()); } },
-    sel.length ? 'Keep the selection (' + sel.length + ') in My parts' : 'Select parts on the bench to keep them here'), 'keep parts in My parts');
-  const zmx = proMark(h('button', { type: 'button', class: 'rt-btn rt-pzmx', title: 'Optics makers publish their lenses, mirrors and beam splitters as .zmx files',
-    onclick: e => { e.stopPropagation(); if (!MINE.active) { showSubscribe(); return; } pickerShown(false); flyShown(null); openZmx(true); } }, 'Import .zmx files…'), 'keep parts in My parts');
-  const manage = h('button', { type: 'button', class: 'rt-link rt-pmanage', onclick: e => { e.stopPropagation(); pickerShown(false); flyShown(null); openSpace('parts'); } }, 'Manage My parts ›');
-  const out = [h('div', { class: 'rt-pkeeprow' }, keep, zmx, manage, MINE.active ? null : h('span', null, 'Keeping new parts needs JEKrayPro.'))];
-  if (!MINE.list.length) {
-    out.push(helpLine('Nothing kept yet: right-click a part and choose Save to My parts.', ['Nothing kept yet. Set up a part as you want it (a lens of your own, an imported maker’s part, a tuned laser) or a whole assembly, select it, then right-click and choose Save to My parts. It is then here on every bench, on any computer.'], 'rt-pnone'));
-    return out;
-  }
-  for (const pal of ['free', 'fibre', 'elec', 'rf', 'pic']) {
-    const ps = MINE.list.filter(p => p.palette === pal);
-    if (ps.length) out.push(h('h4', null, PALETTE_NAMES[pal]), h('div', { class: 'rt-pgrid' }, ...ps.map(p => mineTile(p, after))));
-  }
-  return out;
 }
 /* ==========================================================================
    Part packs: sets of parts and glasses made by others (a maker's catalogue, a course's kit),
@@ -61553,6 +61383,146 @@ function authOutcome() {
   if (billing === 'cancelled') setTimeout(() => acctSay('Payment cancelled: nothing was charged'), 600);
   if (billing === 'success' && accountsOn()) setTimeout(() => awaitPlan(), 300);
 }
+/* ==========================================================================
+   Files in the cloud folders, for every app (JEKray, JEKcad, JEKsuite)
+   A cloud folder holds projects and, beside them, files an app reads in: an .stl or .step for an object or a part,
+   a .zmx or .zar lens, a .dxf to sketch on, a picture. The API keeps the latest upload of each and counts its uploads
+   (its version: jek-api/src/files.js). An app that takes a file in keeps its own copy, as it always has, and where it
+   came from: src { id, v, name }, so it can say when the file has been uploaded again since (never changing the copy
+   unasked). pickCloudFile is the one dialog every import offers, beside its file from this computer.
+   ========================================================================== */
+const FILE_KINDS = {
+  stl: { label: 'STL mesh', exts: ['stl'] }, step: { label: 'STEP model', exts: ['step', 'stp'] },
+  zmx: { label: 'Zemax lens file', exts: ['zmx'] }, zar: { label: 'Zemax archive', exts: ['zar'] },
+  dxf: { label: 'DXF drawing', exts: ['dxf'] },
+  png: { label: 'PNG picture', exts: ['png'] }, jpg: { label: 'JPEG picture', exts: ['jpg', 'jpeg'] }, webp: { label: 'WebP picture', exts: ['webp'] },
+};
+/* a file's kind from its name (null for one the folders do not keep) */
+function fileKind(name) {
+  const m = /\.([A-Za-z0-9]+)$/.exec(name || '');
+  if (!m) return null;
+  const e = m[1].toLowerCase();
+  return Object.keys(FILE_KINDS).find(k => FILE_KINDS[k].exts.includes(e)) || null;
+}
+const acceptOf = kinds => kinds.flatMap(k => FILE_KINDS[k].exts.flatMap(e => ['.' + e, '.' + e.toUpperCase()])).join(',');
+const MAX_CLOUD_FILE = 50 * 1024 * 1024;
+
+/* a file from this computer kept in a folder ('' or null: the top) */
+const uploadFile = (ws, folder, file) =>
+  api('/v1/workspaces/' + ws + '/files?' + new URLSearchParams(Object.assign({ name: file.name }, folder ? { folder } : {})), { method: 'POST', body: file });
+/* a file uploaded again over one kept (the same kind), from the version seen */
+const replaceFile = (id, file, version) =>
+  api('/v1/files/' + id, { method: 'PUT', body: file, headers: Object.assign({ Accept: 'application/json' }, version ? { 'If-Match': '"' + version + '"' } : {}) });
+/* a kept file's bytes, and the version they are */
+async function readCloudFile(id) {
+  const res = await fetch(API_BASE + '/v1/files/' + id, { credentials: 'include' });
+  if (!res.ok) {
+    const body = await res.json().catch(() => null), e = new Error((body && body.error && body.error.message) || 'The file could not be read.');
+    e.status = res.status; throw e;
+  }
+  return { bytes: await res.arrayBuffer(), version: Number((res.headers.get('ETag') || '').replace(/\D/g, '')) || null };
+}
+/* the kept files' listing: a folder's files of these kinds, and its folders */
+async function listHere(ws, folder) {
+  const [{ folders }, { benches, role, active }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
+    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool: 'file', folder: folder || '' }))]);
+  return { folders, files: benches, can: active && ['owner', 'admin', 'editor'].includes(role) };
+}
+/* has a file taken in from the cloud been uploaded again since? (the newer version, or null) */
+async function newerCloudFile(src) {
+  if (!src || !src.id || !account) return null;
+  try { const m = await api('/v1/benches/' + src.id); return m && m.version > (src.v || 0) ? m.version : null; } catch (err) { return null; }
+}
+
+/* a folder's mark in the list (the folder icon JEKsuite and the apps' menus draw) */
+function folderIcon() {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'), p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('aria-hidden', 'true'); svg.setAttribute('class', 'rt-fpico');
+  p.setAttribute('d', 'M1.5 3.5H6L7.5 5H14.5V13H1.5Z'); svg.append(p);
+  return svg;
+}
+/* ---------- the dialog ----------
+   pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
+   { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
+   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one). */
+const PICK = { ws: null, folder: null };
+function pickCloudFile(opts = {}) {
+  const kinds = opts.kinds || Object.keys(FILE_KINDS);
+  const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
+  if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
+  const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
+  if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
+  return new Promise(done => {
+    const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
+    const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
+    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
+    let finished = false;
+    const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
+    dlg.addEventListener('close', () => finish(null));
+    const local = h('input', { type: 'file', accept: acceptOf(kinds), hidden: true });
+    const keep = h('input', { type: 'checkbox', id: 'filePickKeep' });
+    let can = false;
+    local.addEventListener('change', async () => {
+      const f = local.files && local.files[0]; local.value = '';
+      if (!f) return;
+      if (!keep.checked || !can) { finish({ file: f, src: null }); return; }
+      try {
+        const m = await uploadFile(at.ws, at.folder, f);
+        finish({ file: f, src: { id: m.id, v: m.version, name: m.name } });
+      } catch (err) { hooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
+    });
+    const take = async (b, btn) => {
+      btn.disabled = true;
+      try {
+        const { bytes, version } = await readCloudFile(b.id);
+        finish({ file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } });
+      } catch (err) { btn.disabled = false; hooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
+    };
+    const fill = async () => {
+      list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
+      let got;
+      try { got = await listHere(at.ws, at.folder); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
+      can = got.can;
+      const byId = new Map(got.folders.map(f => [f.id, f])), path = [];
+      for (let f = byId.get(at.folder); f && path.length < 50; f = byId.get(f.parent_id)) path.unshift(f);
+      if (at.folder && !byId.has(at.folder)) { at.folder = null; fill(); return; }
+      const go = id => () => { at.folder = id; fill(); };
+      const wsSel = places.length > 1 ? h('select', { 'aria-label': 'Workspace', onchange: e => { at.ws = e.target.value; at.folder = null; fill(); } },
+        ...places.map(w => { const o = h('option', { value: w.id }, w.kind === 'personal' ? 'My benches' : w.name); o.selected = w.id === at.ws; return o; })) : null;
+      const top = (places.find(w => w.id === at.ws) || {}).kind === 'personal' ? 'My benches' : (places.find(w => w.id === at.ws) || {}).name;
+      where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
+        ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
+      const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
+      const files = got.files.filter(b => kinds.includes(fileKind(b.name))).sort((a, b) => a.name.localeCompare(b.name));
+      list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
+        ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
+          h('small', null, ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
+        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
+      keep.disabled = !can; keep.checked = can;
+      // the keyboard starts on the list (the first folder or file), not on the tick box
+      const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
+      keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
+    };
+    const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
+    foot.append(keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…'),
+      h('button', { type: 'button', class: 'rt-btn', onclick: () => finish(null) }, 'Cancel'));
+    dlg.append(h('h2', { id: 'filePickTitle' }, opts.title || 'Choose a file'), where, list, note, local, foot);
+    document.body.append(dlg);
+    dlg.showModal();
+    fill();
+  });
+}
+
+/* a file to read in, wherever it is: signed in, the dialog above (the folders, or this computer); signed out, this
+   computer's own file dialog. → { file, src } as pickCloudFile gives (src null for a file from this computer) */
+function chooseFile(opts = {}) {
+  if (account && account.workspaces && account.workspaces.some(w => w.kind !== 'institution')) return pickCloudFile(opts);
+  return new Promise(done => {
+    const inp = h('input', { type: 'file', accept: opts.accept || acceptOf(opts.kinds || Object.keys(FILE_KINDS)) });
+    inp.addEventListener('change', () => { if (inp.files[0]) done({ file: inp.files[0], src: null }); });
+    inp.click();
+  });
+}
 /* ---------- Usage counts ----------
    How the tool is used, so it can be made better: which parts are added, which designers and analyses are
    opened, what is exported, and the tool's own errors. Only counts leave the page: an event from a fixed list
@@ -62193,7 +62163,6 @@ function cloudGates() {
 }
 function cloudMenuShown() {
   const on = cloudOn();
-  if (!on || (MINE.ws && personalWs() && MINE.ws !== personalWs().id)) { MINE.list = null; MINE.ws = null; }
   fillRail();
   cloudGates();
   if (!TEST_MODE && !on && cloud) cloudSay('Linked to the cloud: sign in to keep saving there');
@@ -62450,6 +62419,63 @@ function wireFilmCoats() {
     if (known) { Object.assign(known, { version: m.version, name: m.name || known.name }); filmUpdates(); }
     else if (cloud && m.ws && m.ws === filmFolder.ws && (m.folder || null) === filmFolder.folder) loadFilmFolder();
   });
+}
+/* ==========================================================================
+   JEKray's imports from the cloud folders (the files themselves: io/my-files.js)
+   An object's shape (.stl, .step) and a lens file (.zmx, .zar) can come from the person's folders as well as from this
+   computer. The bench keeps its own copy, as always; an object also keeps where its shape came from (el.src), so its
+   panel says so, and offers the newer upload when the file has been uploaded again (never changing it unasked).
+   ========================================================================== */
+/* the picker opens on the bench's own folder, when the bench is in the cloud */
+const here = () => (filmFolder.ws ? { ws: filmFolder.ws, folder: filmFolder.folder } : {});
+/* File › Import an object from my files…: an .stl or a .step, as from this computer */
+async function importObjectFromCloud(at) {
+  const got = await pickCloudFile(Object.assign({ kinds: ['stl', 'step'], title: 'Import an object from my files' }, here()));
+  if (!got) return;
+  track('import', got.src ? 'cloud-object' : 'object');
+  if (/\.(step|stp)$/i.test(got.file.name)) await importStep(got.file, at, got.src || undefined);
+  else importStl(got.file, at, null, got.src || undefined);
+}
+/* an object's panel: Replace its shape from my files… */
+async function replaceShapeFromCloud(el) {
+  const got = await pickCloudFile(Object.assign({ kinds: ['stl'], title: 'A new shape for ' + el.name }, here()));
+  if (got) importStl(got.file, null, el, got.src || undefined);
+}
+/* its shape from the file again, as uploaded now: an .stl read again; a STEP file's object made again as it came in
+   (the whole file as one object, or the same one of its parts) */
+async function updateShapeFromCloud(el) {
+  const s = el.src;
+  if (!s) return;
+  let got;
+  try { got = await readCloudFile(s.id); } catch (err) { toast('Could not read “' + s.name + '”: ' + err.message, true); return; }
+  const src = Object.assign({}, s, { v: got.version || s.v });
+  if (!/\.(step|stp)$/i.test(s.name)) { importStl(new File([got.bytes], s.name), null, el, src); return; }
+  try {
+    toast('Reading ' + s.name + '…');
+    const res = await stepImportBytes(new Uint8Array(got.bytes), s.name, msg => toast(msg));
+    const made = stepElements(res, s.name, el.x, el.y, s.as === 'parts' ? 'parts' : 'one'), one = made[Math.min(s.part || 0, made.length - 1)];
+    checkpoint();
+    el.mesh = one.mesh; el.units = one.units; el.scale = one.scale; el.src = src;
+    meshCache.delete(el.id); meshHullCache.delete(el.id);
+    changed(true);
+    toast('Updated ' + el.name + '’s shape from version ' + src.v + ' of ' + s.name);
+  } catch (err) { toast('Could not read ' + s.name + ': ' + err.message, true); }
+}
+/* the line in an object's panel: where its shape came from, and the newer upload when there is one */
+function shapeSourceLine(el) {
+  const s = el.src;
+  if (!s) return null;
+  const line = h('p', { class: 'note', style: 'margin-top:0.5rem' }, 'Its shape is from “' + s.name + '” in your files, version ' + s.v + (s.as === 'parts' ? ', part ' + (s.part + 1) : '') + '.');
+  newerCloudFile(s).then(v => {
+    if (!v || el.src !== s) return;
+    line.append(' ', h('button', { type: 'button', class: 'rt-link', onclick: () => updateShapeFromCloud(el) }, 'Version ' + v + ' is there now: update its shape'));
+  });
+  return line;
+}
+/* a lens file from my files, into the .zmx dialog (as if chosen from this computer) */
+async function zmxFromCloud(take) {
+  const got = await pickCloudFile(Object.assign({ kinds: ['zmx', 'zar'], title: 'A lens file from my files' }, here()));
+  if (got) { track('import', got.src ? 'cloud-zmx' : 'zmx'); take([got.file]); }
 }
 /* ==========================================================================
    The designers, and the benches that use their designs
@@ -62739,7 +62765,7 @@ function opticPageSetup() {
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
   const nc = document.getElementById('newConfirm'); if (nc) nc.textContent = 'Start a new design';
   // the bench's own: examples, packs, objects, the layout's and the bench's exports, share links (a design's are to come)
-  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
+  hide(['#fileMenu [data-click="btnExamples"]', '#fileMenu [data-click="btnShare"]', '#btnImport', '#btnImportStl', '#btnImportCloud', '#btnPacks', '#btnExportFigure', '#btnExportZmx', '#btnExportData', '#fileMenu .rt-sub[data-what="export the layout"]']);
 }
 
 /* ---------- The hash, the channels ---------- */
@@ -63004,7 +63030,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike.","The <b>Mirrors</b> group of the parts list has the kinds most often wanted, each the mirror begun with its settings: <b>Spherical</b>, <b>Parabolic</b> and <b>Chirped mirror</b>; a <b>Dichroic mirror</b> (a filter that reflects what it blocks) is listed there too.","A <b>Retroreflector</b>: a hollow corner cube, in the Mirrors group, traced as the three mirrors it is. Light reflects off all three and goes back the way it came, at any angle in or out of the bench plane, from the point opposite across its middle, with the path of a plane mirror at its corner; the polarisation, the beam and the diffracted field follow the three reflections.","A <b>Steering mirror</b>: a mirror can be steered by signals, as a galvo or a piezo mirror is. Its <b>turn</b> and <b>tip</b> inputs take wires from the circuits and move it by its <b>Turn</b> (° per V), in the bench plane and out of it. The bench shows it where its drive puts it: a DC level moves the beam, a drive of 5 Hz or slower is played as it moves, and a quicker one leaves the mirror at its mean while the photodetectors follow the scan.","The parts list, tidier: the <b>Lamp</b> and the Circular lamp are one part, a lamp whose <b>Shines</b> setting is every way (3D) or round the bench plane only (2D, fast); the AOM, the EOM and the optical chopper have a group of their own, <b>Modulators</b>; and the fibre tip and collimator are listed under <b>Tabs</b>, with the link plane.","JEKfilm is now JEKray’s <b>Coating designer</b>, listed under JEKray beside the Optics designer. Its coatings save as <b>.coat</b> files, and a .jekfilm saved before still opens. Faces offer designed coatings as before, marked (Coating designer).","<b>JEKrf</b>, for RF and millimetre waves, is an app of its own, built on JEKray: its benches are <b>.jekrf</b> files with the RF and circuits parts, and its <b>RF designer</b> opens in its own tab, each design a <b>.rfd</b> used on JEKrf’s benches as the Optics designer’s are on JEKray’s. JEKray no longer offers the RF parts or the RF designer; a bench with RF parts still opens here. JEKrf is experimental while it is checked.","<b>Experimental features</b> are switched on and off in one place for every app: <b>Experimental features…</b> in JEKsuite’s account menu (Help › Experimental features in JEKray opens it). The apps not yet validated, JEKrf and JEKion, are among them, and JEKsuite and the site list them only while they are on.","The <b>Optics designer</b> is a program of its own, in its own tab, and each design is a file of its own, a <b>.optic</b>: saved, opened and kept in the cloud beside your benches, and listed under JEKray in JEKsuite. <b>Design…</b> on an assembly opens it there; what you change comes back to the bench as you go, as a step of Undo. <b>Use on a bench</b> puts a design on JEKray’s bench with light for it, and a bench whose design has moved on in the cloud offers the newer version.","Changing a sweep’s <b>Steps</b> (or pressing Play) on a bench that is slow to trace no longer holds the page while every step is traced first: on one bench that was 48 seconds for 30 steps, and read as a crash. The steps are seen to in the background, and a field shared by every step is worked out once, not once a step.","A sweep that leaves the beams as they are (a particle turned, a part moved off the beam) now works out every step: it was judged too large for memory by its one shared field and rendered one step in three, the rest showing a stale picture of the particle’s light. Ticking a particle’s <b>Draw an estimate of its scattered field</b> or <b>Draw its radiation pattern in 3D</b> off while a sweep plays no longer traces every step again. A paused sweep keeps what was worked out, and its slider goes to the sweep’s own steps, so pulling it shows each at once. A rod tilted by half a turn more is the same rod, so its scattering is solved once for both: a sweep right round solves half as many.","The <b>electrical feedthrough</b> has one connector, as a node has: a signal wired into it goes on from it on the same tab and from its partner on the other. It had an in and an out, and its out gave only what went into its partner, so a generator into a feedthrough and on to a scope on one tab read nothing. Benches saved with the old two connectors open as they were.","A photodiode’s oscilloscope in <b>Roll</b> follows a sweep: while any sweep plays it plots the reading against the sweeps’ own time, a point a step over the last cycle, the level and each beat’s swing as lines of their own (it stood still before, three beat periods wide). <b>Draw light by its power</b> is now <b>Fade weak rays and beams</b>, under Show the rays. <b>View › True colour field in 3D</b> draws the diffracted field in the light’s own colours, so white light through a prism fans out from red to blue. In 3D the wheel zooms towards the point the view is being turned about while the turn is held, and for a moment after. <b>How the rays look…</b> is with the experimental features for now.","Sweeps, steadier: a sweep’s <b>Steps</b>, <b>From</b> and <b>To</b> are taken when you press Enter or leave the box, not at each digit (every digit used to start its render again). A sine or triangle sweep works each position out once, not once on the way up and again on the way down, so its field renders in about half the time. After a change of Steps a field too large for memory keeps to the steps that fit. A rod’s <b>Axis tilt up</b> swept past 180° comes round (0 to 360° turns it right round). Ticking a screen’s <b>Show the diffraction pattern on its face</b> while a sweep plays no longer makes it stutter, and turning 3D on while the field is still arriving no longer leaves every later field to be worked out on the page.","A sweep with Steps blank no longer takes a new value at every frame: it plays on an automatic fixed set of steps, about 30 a second at its rate (from 48 up to 600 a cycle, shown in the Steps box as <i>auto</i>), the same points its field is rendered at. Each cycle comes back to the same values, so every step is traced, lit and its Particle solved once and then reused, its scattered light added all at once like the field, and the rays always match the field. Steps typed in now go up to 600.","A sweep follows the bench: the <b>Render the diffracted field</b> tick is gone. With the diffracted field shown (Light), Play starts the sweep at once with the parts, rays, beams’ outlines and readings, works the field out for its steps in the background under its bar, and adds it to every step at once when it is ready; a Particle’s scattered light comes the same way, each when it is ready, so no step shows a layer another lacks. With the field off, none is worked out. The 30-second hold, the bench frozen while a long render went on, is gone where the sweep can play beside it. A bench saved with the tick opens with its own Light setting deciding.","A bench opens in <b>2D</b> again; the 2D / 3D switch at the bench’s bottom right turns 3D on, and a tab keeps the view chosen for the visit.","Turning the 3D view while a sweep plays its rendered field no longer stutters at each step. A sweep that comes back to a value (a triangle sweep of a rod’s tilt, on its way up and down) had its light, the particle’s scattered glow among it, built again at every step of every cycle; now each step’s light is built once and then shown as it is. A cavity on the bench with no light to settle in is no longer solved again at every step, and the scattered light past the parts is built faster."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],293],
+  ["1.1","12 October 2026",["<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike.","The <b>Mirrors</b> group of the parts list has the kinds most often wanted, each the mirror begun with its settings: <b>Spherical</b>, <b>Parabolic</b> and <b>Chirped mirror</b>; a <b>Dichroic mirror</b> (a filter that reflects what it blocks) is listed there too.","A <b>Retroreflector</b>: a hollow corner cube, in the Mirrors group, traced as the three mirrors it is. Light reflects off all three and goes back the way it came, at any angle in or out of the bench plane, from the point opposite across its middle, with the path of a plane mirror at its corner; the polarisation, the beam and the diffracted field follow the three reflections.","A <b>Steering mirror</b>: a mirror can be steered by signals, as a galvo or a piezo mirror is. Its <b>turn</b> and <b>tip</b> inputs take wires from the circuits and move it by its <b>Turn</b> (° per V), in the bench plane and out of it. The bench shows it where its drive puts it: a DC level moves the beam, a drive of 5 Hz or slower is played as it moves, and a quicker one leaves the mirror at its mean while the photodetectors follow the scan.","The parts list, tidier: the <b>Lamp</b> and the Circular lamp are one part, a lamp whose <b>Shines</b> setting is every way (3D) or round the bench plane only (2D, fast); the AOM, the EOM and the optical chopper have a group of their own, <b>Modulators</b>; and the fibre tip and collimator are listed under <b>Tabs</b>, with the link plane.","JEKfilm is now JEKray’s <b>Coating designer</b>, listed under JEKray beside the Optics designer. Its coatings save as <b>.coat</b> files, and a .jekfilm saved before still opens. Faces offer designed coatings as before, marked (Coating designer).","<b>JEKrf</b>, for RF and millimetre waves, is an app of its own, built on JEKray: its benches are <b>.jekrf</b> files with the RF and circuits parts, and its <b>RF designer</b> opens in its own tab, each design a <b>.rfd</b> used on JEKrf’s benches as the Optics designer’s are on JEKray’s. JEKray no longer offers the RF parts or the RF designer; a bench with RF parts still opens here. JEKrf is experimental while it is checked.","<b>Experimental features</b> are switched on and off in one place for every app: <b>Experimental features…</b> in JEKsuite’s account menu (Help › Experimental features in JEKray opens it). The apps not yet validated, JEKrf and JEKion, are among them, and JEKsuite and the site list them only while they are on.","The <b>Optics designer</b> is a program of its own, in its own tab, and each design is a file of its own, a <b>.optic</b>: saved, opened and kept in the cloud beside your benches, and listed under JEKray in JEKsuite. <b>Design…</b> on an assembly opens it there; what you change comes back to the bench as you go, as a step of Undo. <b>Use on a bench</b> puts a design on JEKray’s bench with light for it, and a bench whose design has moved on in the cloud offers the newer version.","Changing a sweep’s <b>Steps</b> (or pressing Play) on a bench that is slow to trace no longer holds the page while every step is traced first: on one bench that was 48 seconds for 30 steps, and read as a crash. The steps are seen to in the background, and a field shared by every step is worked out once, not once a step.","A sweep that leaves the beams as they are (a particle turned, a part moved off the beam) now works out every step: it was judged too large for memory by its one shared field and rendered one step in three, the rest showing a stale picture of the particle’s light. Ticking a particle’s <b>Draw an estimate of its scattered field</b> or <b>Draw its radiation pattern in 3D</b> off while a sweep plays no longer traces every step again. A paused sweep keeps what was worked out, and its slider goes to the sweep’s own steps, so pulling it shows each at once. A rod tilted by half a turn more is the same rod, so its scattering is solved once for both: a sweep right round solves half as many.","The <b>electrical feedthrough</b> has one connector, as a node has: a signal wired into it goes on from it on the same tab and from its partner on the other. It had an in and an out, and its out gave only what went into its partner, so a generator into a feedthrough and on to a scope on one tab read nothing. Benches saved with the old two connectors open as they were.","A photodiode’s oscilloscope in <b>Roll</b> follows a sweep: while any sweep plays it plots the reading against the sweeps’ own time, a point a step over the last cycle, the level and each beat’s swing as lines of their own (it stood still before, three beat periods wide). <b>Draw light by its power</b> is now <b>Fade weak rays and beams</b>, under Show the rays. <b>View › True colour field in 3D</b> draws the diffracted field in the light’s own colours, so white light through a prism fans out from red to blue. In 3D the wheel zooms towards the point the view is being turned about while the turn is held, and for a moment after. <b>How the rays look…</b> is with the experimental features for now.","Sweeps, steadier: a sweep’s <b>Steps</b>, <b>From</b> and <b>To</b> are taken when you press Enter or leave the box, not at each digit (every digit used to start its render again). A sine or triangle sweep works each position out once, not once on the way up and again on the way down, so its field renders in about half the time. After a change of Steps a field too large for memory keeps to the steps that fit. A rod’s <b>Axis tilt up</b> swept past 180° comes round (0 to 360° turns it right round). Ticking a screen’s <b>Show the diffraction pattern on its face</b> while a sweep plays no longer makes it stutter, and turning 3D on while the field is still arriving no longer leaves every later field to be worked out on the page.","A sweep with Steps blank no longer takes a new value at every frame: it plays on an automatic fixed set of steps, about 30 a second at its rate (from 48 up to 600 a cycle, shown in the Steps box as <i>auto</i>), the same points its field is rendered at. Each cycle comes back to the same values, so every step is traced, lit and its Particle solved once and then reused, its scattered light added all at once like the field, and the rays always match the field. Steps typed in now go up to 600.","A sweep follows the bench: the <b>Render the diffracted field</b> tick is gone. With the diffracted field shown (Light), Play starts the sweep at once with the parts, rays, beams’ outlines and readings, works the field out for its steps in the background under its bar, and adds it to every step at once when it is ready; a Particle’s scattered light comes the same way, each when it is ready, so no step shows a layer another lacks. With the field off, none is worked out. The 30-second hold, the bench frozen while a long render went on, is gone where the sweep can play beside it. A bench saved with the tick opens with its own Light setting deciding.","A bench opens in <b>2D</b> again; the 2D / 3D switch at the bench’s bottom right turns 3D on, and a tab keeps the view chosen for the visit."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],294],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -64364,15 +64390,8 @@ function updateEmpty() {
       h('button', { class: 'rt-btn primary', type: 'button', onclick: () => startTour('focus') }, 'Take the 2-minute tour'),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples'))));
 }
-// the same dialog, onto the bench (File > Import an element) or into My parts (its tab's button)
-function openZmx(toMine) {
-  setZmxToMine(toMine);
-  document.getElementById('zmxTitle').textContent = toMine ? 'Import element files (.zmx) into My parts' : 'Import an element file (.zmx)';
-  document.getElementById('zmxWhere').textContent = toMine
-    ? 'Choose one file or several: each is kept in My parts, named by its part number, ready to add to any bench. Light travels left to right through it, as in the file.'
-    : 'The part is placed at the centre of the view with light travelling left to right, as in the file.';
-  document.getElementById('zmxChoose').textContent = toMine ? 'Choose .zmx files' : 'Choose .zmx file';
-  document.getElementById('zmxDesignRow').hidden = !!toMine;              // into My parts, nothing opens
+// the dialog: a lens, mirror or prism file onto the bench (File > Import an element)
+function openZmx() {
   document.getElementById('zmxDesign').checked = false;
   document.getElementById('zmxError').hidden = true;
   document.getElementById('zmxDialog').showModal();
@@ -64447,7 +64466,7 @@ function wireTours() {
 
   document.getElementById('fileJekray').addEventListener('change', e => { const f = e.target.files[0]; if (f) openJekray(f); e.target.value = ''; });
 
-  document.getElementById('btnImport').addEventListener('click', () => openZmx(false));
+  document.getElementById('btnImport').addEventListener('click', () => openZmx());
   document.getElementById('btnNewLens').addEventListener('click', () => newOpticDesign());
   document.getElementById('btnNewRf').addEventListener('click', () => newRfdDesign());
   // the selection as a design: its assembly if it is one, else the parts made one (lenses and stops on one axis); an RF
@@ -64476,6 +64495,7 @@ function wireTours() {
   document.getElementById('btnSideTab').addEventListener('click', () => { sideTab(); requestRender(); });
 
   document.getElementById('btnImportStl').addEventListener('click', () => document.getElementById('fileStl').click());
+  document.getElementById('btnImportCloud').addEventListener('click', () => importObjectFromCloud());
 
   document.getElementById('fileStl').addEventListener('change', e => { const f = e.target.files[0]; if (f) (/\.(step|stp)$/i.test(f.name) ? importStep(f) : importStl(f)); e.target.value = ''; });
 
@@ -64487,10 +64507,10 @@ function wireTours() {
   document.getElementById('zmxCancel').addEventListener('click', () => document.getElementById('zmxDialog').close());
 
   document.getElementById('zmxChoose').addEventListener('click', () => document.getElementById('fileZmx').click());
+  document.getElementById('zmxCloud').addEventListener('click', () => zmxFromCloud(fs => importZmx(fs)));
 
   document.getElementById('fileZmx').addEventListener('change', e => { const fs = [...e.target.files]; if (fs.length) importZmx(fs); e.target.value = ''; });
 
-  document.getElementById('zmxDialog').addEventListener('close', () => { setZmxToMine(false); });
 
   {
     const dlg = document.getElementById('matDialog');
@@ -66435,7 +66455,6 @@ installHooks({
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
   fieldWorker, fwRequest, fwMismatch, modAsk,
-  saveParts: accountsOn() ? saveToMine : null,
 });
 wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent();
 
@@ -66518,8 +66537,6 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // one frame at a size of its own: { width, height, view: { cx, cy, scale }, labels }: a PNG data URL (a Promise)
     renderPNG(o) { return renderFrame(o); },
     load(data) { loadProject(data); nameInput.value = project.name; selectOne(null); setHistory([]); setFuture([]); renderBenchTabs(); renderPanel(); traceScene(); updateSweepButtons(); scheduleSave(); requestRender(); },   // (as a bench opened by hand: the Sweeps menu knows its sweeps, and it is kept for a reload)
-    // what keeping a part as one of My parts would send, in bytes (-1: too big even simplified)
-    partSize(name) { const c = partContent([this.byName(name)]); return c ? c.length : -1; },
     // sweeps: play one (resolving once any rendering of its field is done), pause them all, and
     // how many of the rendered steps, at the rates the sweeps have now, find their field ready
     sweepPlay(name, path) { play(this.byName(name), path); return new Promise(r => { const w = () => sweepJob ? setTimeout(w, 20) : r(playing.size); w(); }); },
@@ -66814,8 +66831,6 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     assumedOn() { return project.elements.filter(e => onTab(e) && partAssumptions(e).length).map(e => e.name); },
     // a .zmx onto the bench as File › Import does it (selected, its assumptions kept)
     importZmxBench(text, fileName, mode) { const el = zmxPart(parseZmx(text, fileName), fileName, mode || 'auto'); el.bench = project.tab; project.elements.push(el); selectOne(el.id); changed(true); traceScene(); return el.name; },
-    // a part kept in My parts placed on the bench, its content given (as fetched)
-    minePlace(p, content) { MINE.content.set(p.id + '@' + p.updated_at, content); return placeMine(p); },
     // assemblies: made from parts named, split, read as a prescription; a lens file onto the bench as an assembly
     makeAssembly(names) { const a = makeAssembly(names.map(n => this.byName(n))); traceScene(); return a && a.id; },
     splitAssembly(name) { const a = (project.assemblies || []).find(x => x.name === name); if (a) splitAssembly(a); traceScene(); return !!a; },

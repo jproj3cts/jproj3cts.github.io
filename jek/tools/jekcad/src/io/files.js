@@ -8,6 +8,7 @@ import { editGate } from '../ui/app.js';
 import { track } from '../../../jekray/src/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../jekray/src/ui/dom.js';
+import { chooseFile } from '../../../jekray/src/io/my-files.js';
 import { app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
 import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
@@ -63,14 +64,15 @@ export async function openAnyFile(file) {
   try { d = JSON.parse(await file.text()); } catch (err) { toast('That file is not a .jekcad (it is not JSON)', true); return false; }
   return openDocData(d, '“' + file.name + '”');
 }
-/* a STEP file as an Import feature at the rollback bar: each solid in it a part */
-export async function importStep(file) {
+/* a STEP file as an Import feature at the rollback bar: each solid in it a part
+   (from this computer, or, signed in, from the cloud folders too: then the feature keeps where it came from, src) */
+export async function importStep(file, src) {
   if (!editGate()) return false;
-  if (!file) { const inp = h('input', { type: 'file', accept: '.step,.stp' }); inp.addEventListener('change', () => { if (inp.files[0]) importStep(inp.files[0]); }); inp.click(); return false; }
+  if (!file) { chooseFile({ kinds: ['step'], title: 'Import a STEP file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
   const data = await file.text();
   if (data.length > 1.8e6) toast('That STEP file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 2 MB', true);
   checkpoint();
-  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', { file: file.name, data, name: 'Import ' + file.name.replace(/\.(step|stp)$/i, '') });
+  const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, name: 'Import ' + file.name.replace(/\.(step|stp)$/i, '') }, src ? { src } : {}));
   app.doc.features.splice(at, 0, f);
   if (app.doc.rollback !== null) app.doc.rollback++;
   changed();

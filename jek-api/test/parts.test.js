@@ -2,117 +2,81 @@ import { env } from 'cloudflare:workers';
 import { describe, expect, it } from 'vitest';
 import { call, send, signedIn, withPlan } from './helpers.js';
 
+// My parts became projects (migration 0023): each kept part a project of its own in a "My parts" folder ("Team
+// parts" in a team). The old rows stay readable for a release; nothing new can be kept there.
+
 const json = async (res) => ({ status: res.status, body: await res.json() });
-const clip = (n = 1, extra = {}) => JSON.stringify({ format: 'jekray-clip', version: 1, from: 'b1',
-  elements: Array.from({ length: n }, (_, i) => ({ id: 'e' + i, type: 'lens', name: 'Lens ' + i, x: i * 10, y: 0 })), fibres: [], ...extra });
-const ICON = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-async function pro(name) {
-  const s = await signedIn(name);
-  await withPlan(s.workspaceId);
-  return s;
+const clip = (n = 1) => JSON.stringify({ format: 'jekray-clip', version: 1, from: 'b1',
+  elements: Array.from({ length: n }, (_, i) => ({ id: 'e' + i, type: 'lens', name: 'Lens ' + i, x: i * 10, y: 0 })), fibres: [],
+  assemblies: [{ id: 'a1', name: 'Pair' }] });
+const cad = JSON.stringify({ format: 'jekcad-part', version: 1, part: 'fext1', studio: { name: 'Part Studio 1', units: 'mm', variables: [], features: [{ id: 'fext1', type: 'extrude' }] } });
+
+let k = 0;
+async function keepOld(s, name, content, palette = 'free') {
+  const id = 'part' + (++k).toString().padStart(4, '0');
+  await env.DB.prepare(`INSERT INTO parts (id, workspace_id, name, summary, palette, content, size_bytes, icon, created_at, created_by, updated_at)
+                        VALUES (?, ?, ?, 'Part', ?, ?, ?, NULL, 1000, ?, 2000)`)
+    .bind(id, s.workspaceId, name, palette, content, content.length, s.user.id).run();
+  return id;
 }
-const save = async (s, body) => json(await send(`/v1/workspaces/${s.workspaceId}/parts`, 'POST', s.token, body));
-const lib = async (s) => (await json(await call(`/v1/workspaces/${s.workspaceId}/parts`, { token: s.token }))).body;
+// migration 0023 run again, as it runs on the live database once the parts are there
+async function migrate() {
+  const m = env.TEST_MIGRATIONS.find((x) => x.name.startsWith('0023'));
+  await env.DB.batch(m.queries.filter((q) => !/^\s*ALTER/i.test(q)).map((q) => env.DB.prepare(q)));
+}
+const benches = async (s, folder) => (await json(await call(`/v1/workspaces/${s.workspaceId}/benches${folder !== undefined ? '?folder=' + folder : ''}`, { token: s.token }))).body;
 
-describe('My parts', () => {
-  it('keeps a part, lists it with its picture but not its content, and gives it back whole', async () => {
-    const s = await pro('Ada');
-    const r = await save(s, { name: 'f = 75 mm, AR coated', summary: 'Lens', palette: 'free', content: clip(), icon: ICON });
-    expect(r.status).toBe(201);
-    expect(r.body).toMatchObject({ name: 'f = 75 mm, AR coated', summary: 'Lens', palette: 'free', icon: ICON });
-    const l = await lib(s);
-    expect(l.parts).toHaveLength(1);
-    expect(l.parts[0].content).toBeUndefined();
-    const got = (await json(await call(`/v1/parts/${r.body.id}`, { token: s.token }))).body;
-    expect(got.content).toBe(clip());
+describe('My parts, moved to projects', () => {
+  it('turns each part into a project in a My parts folder, JEKray parts as .jekray, JEKcad parts as their Part Studio', async () => {
+    const s = await signedIn('Ada');
+    const a = await keepOld(s, 'Lens pair', clip(2));
+    const b = await keepOld(s, 'Bracket', cad, 'cad');
+    await migrate();
+    const folders = (await json(await call(`/v1/workspaces/${s.workspaceId}/folders`, { token: s.token }))).body.folders;
+    expect(folders.map((f) => [f.name, f.parent_id])).toEqual([['My parts', null]]);
+    const list = (await benches(s, folders[0].id)).benches;
+    expect(list.map((x) => [x.id, x.name, x.tool]).sort()).toEqual([[a, 'Lens pair', 'jekray'], [b, 'Bracket', 'jekcad']].sort());
+    const ray = JSON.parse((await json(await call(`/v1/benches/${a}`, { token: s.token }))).body.content);
+    expect(ray).toMatchObject({ format: 'jekray', version: 1, name: 'Lens pair', fibres: [], assemblies: [{ id: 'a1', name: 'Pair' }] });
+    expect(ray.elements.map((e) => e.name)).toEqual(['Lens 0', 'Lens 1']);
+    expect(ray.from).toBeUndefined();
+    const st = JSON.parse((await json(await call(`/v1/benches/${b}`, { token: s.token }))).body.content);
+    expect(st).toMatchObject({ format: 'jekcad', version: 1, name: 'Bracket', units: 'mm', features: [{ id: 'fext1', type: 'extrude' }] });
+    // their dates and maker kept; nothing counted twice
+    const row = await env.DB.prepare('SELECT created_at, updated_at, created_by FROM benches WHERE id = ?').bind(a).first();
+    expect(row).toEqual({ created_at: 1000, updated_at: 2000, created_by: s.user.id });
+    expect((await benches(s)).usage.bytes).toBe(list.reduce((n, x) => n + x.size_bytes, 0));
   });
 
-  it('counts parts against the storage quota', async () => {
-    const s = await pro('Ada');
-    await save(s, { name: 'P', content: clip(3) });
-    const u = (await json(await call(`/v1/workspaces/${s.workspaceId}/benches`, { token: s.token }))).body.usage.bytes;
-    expect(u).toBe(new TextEncoder().encode(clip(3)).length);
-    expect((await lib(s)).usage).toEqual({ bytes: u, quota: 1024 ** 3 });
+  it('is safe to run again, uses a My parts folder already there, and names a team’s Team parts', async () => {
+    const s = await signedIn('Ada');
+    await withPlan(s.workspaceId);
+    const mine = (await json(await send(`/v1/workspaces/${s.workspaceId}/folders`, 'POST', s.token, { name: 'My parts' }))).body;
+    await keepOld(s, 'Lens', clip());
+    await migrate();
+    await migrate();
+    const folders = (await json(await call(`/v1/workspaces/${s.workspaceId}/folders`, { token: s.token }))).body.folders;
+    expect(folders.map((f) => f.id)).toEqual([mine.id]);
+    expect((await benches(s, mine.id)).benches).toHaveLength(1);
+    const tw = 'teamws1';
+    await env.DB.prepare("INSERT INTO workspaces (id, kind, name, owner_id, created_at) VALUES (?, 'team', 'Lab', ?, 1)").bind(tw, s.user.id).run();
+    await env.DB.prepare(`INSERT INTO parts (id, workspace_id, name, summary, palette, content, size_bytes, created_at, created_by, updated_at)
+                          VALUES ('teampart1', ?, 'Shared lens', 'Part', 'free', ?, 10, 1, ?, 1)`).bind(tw, clip(), s.user.id).run();
+    await migrate();
+    const tf = await env.DB.prepare('SELECT name FROM folders WHERE workspace_id = ?').bind(tw).all();
+    expect(tf.results.map((f) => f.name)).toEqual(['Team parts']);
   });
 
-  it('refuses what is not a part, a picture that is not a small PNG, and anything over 256 KB', async () => {
-    const s = await pro('Ada');
-    for (const content of ['nope', JSON.stringify({ format: 'jek-raytracer', elements: [] }), JSON.stringify({ format: 'jekray-clip', elements: [] }),
-      JSON.stringify({ format: 'jekray-clip', elements: [1] }), 42]) {
-      expect((await save(s, { name: 'x', content })).status).toBe(400);
-    }
-    expect((await save(s, { name: 'x', content: clip(), icon: 'data:image/svg+xml;base64,PHN2Zz4=' })).body.error.code).toBe('bad_icon');
-    expect((await save(s, { name: 'x', content: clip(), icon: 'javascript:alert(1)' })).body.error.code).toBe('bad_icon');
-    expect((await save(s, { name: 'x', content: clip(), icon: 'data:image/png;base64,' + 'A'.repeat(30000) })).body.error.code).toBe('bad_icon');
-    expect((await save(s, { name: 'x', content: clip(1, { pad: 'x'.repeat(270000) }) })).status).toBe(413);
-    expect((await lib(s)).parts).toEqual([]);
-  });
-
-  it('keeps a JEKcad part, with its Part Studio, marked cad whatever palette is sent', async () => {
-    const s = await pro('Ada');
-    const cad = JSON.stringify({ format: 'jekcad-part', version: 1, part: 'fext1', studio: { format: 'jekcad', version: 1, features: [] } });
-    const r = await save(s, { name: 'Bracket', summary: 'JEKcad part', palette: 'free', content: cad });
-    expect([r.status, r.body.palette]).toEqual([201, 'cad']);
-    expect((await json(await call(`/v1/parts/${r.body.id}`, { token: s.token }))).body.content).toBe(cad);
-    // a JEKray part cannot be marked cad, and a JEKcad part needs its part and its studio's features
-    expect((await save(s, { name: 'Lens', palette: 'cad', content: clip() })).body.palette).toBe('free');
-    for (const bad of [{ part: '', studio: { features: [] } }, { part: 'f', studio: {} }, { part: 'f', studio: [] }, { part: 'f' }]) {
-      expect((await save(s, { name: 'x', content: JSON.stringify({ format: 'jekcad-part', ...bad }) })).status).toBe(400);
-    }
-  });
-
-  it('keeping needs a plan; listing, using and deleting do not', async () => {
-    const s = await pro('Ada');
-    const p = (await save(s, { name: 'Kept', content: clip() })).body;
-    await env.DB.prepare("UPDATE subscriptions SET status = 'canceled', period_end = 0 WHERE workspace_id = ?").bind(s.workspaceId).run();
-    expect((await save(s, { name: 'New', content: clip() })).status).toBe(402);
-    expect((await json(await send(`/v1/parts/${p.id}`, 'PATCH', s.token, { name: 'Renamed' }))).status).toBe(402);
-    const l = await lib(s);
-    expect([l.parts.length, l.active]).toEqual([1, false]);
-    expect((await call(`/v1/parts/${p.id}`, { token: s.token })).status).toBe(200);
-    expect((await call(`/v1/parts/${p.id}`, { method: 'DELETE', token: s.token })).status).toBe(200);
-    expect((await lib(s)).parts).toEqual([]);
-  });
-
-  it('renames, cleaning the name', async () => {
-    const s = await pro('Ada');
-    const p = (await save(s, { name: 'A', content: clip() })).body;
-    const r = await json(await send(`/v1/parts/${p.id}`, 'PATCH', s.token, { name: '  Telescope\u0007 ×3 ' }));
-    expect(r.body.name).toBe('Telescope ×3');
-    expect((await json(await send(`/v1/parts/${p.id}`, 'PATCH', s.token, { name: '' }))).status).toBe(400);
-  });
-
-  it('holds at most 500', async () => {
-    const s = await pro('Ada');
-    const stmt = env.DB.prepare("INSERT INTO parts (id, workspace_id, name, summary, palette, content, size_bytes, created_at, created_by, updated_at) VALUES (?, ?, 'p', 'Part', 'free', '{}', 2, 0, ?, 0)");
-    await env.DB.batch(Array.from({ length: 500 }, (_, i) => stmt.bind(s.workspaceId.slice(0, 26) + String(i).padStart(6, '0'), s.workspaceId, s.user.id)));
-    expect((await save(s, { name: 'One more', content: clip() })).body.error.code).toBe('too_many');
-  });
-
-  it('are nobody else’s to see, use, rename or delete', async () => {
-    const a = await pro('Ada'), e = await pro('Eve');
-    const p = (await save(a, { name: 'Secret part', content: clip() })).body;
-    expect((await call(`/v1/workspaces/${a.workspaceId}/parts`, { token: e.token })).status).toBe(404);
-    expect((await save({ ...e, workspaceId: a.workspaceId }, { name: 'x', content: clip() })).status).toBe(404);
-    for (const [m, body] of [['GET'], ['PATCH', { name: 'x' }], ['DELETE']]) {
-      const r = await call(`/v1/parts/${p.id}`, { method: m, token: e.token, body: body && JSON.stringify(body), headers: body ? { 'Content-Type': 'application/json' } : {} });
-      expect([m, r.status]).toEqual([m, 404]);
-      expect(await r.text()).not.toContain('Secret');
-    }
-    // signed out, and from another website
-    expect((await call(`/v1/parts/${p.id}`)).status).toBe(401);
-    expect((await call(`/v1/parts/${p.id}`, { method: 'DELETE', token: a.token, origin: 'https://evil.example' })).status).toBe(403);
-    expect((await lib(a)).parts.map((x) => x.name)).toEqual(['Secret part']);
-  });
-
-  it('go with the account’s export, and with the account', async () => {
-    const s = await pro('Ada');
-    await save(s, { name: 'Telescope', summary: '2 parts', content: clip(2) });
-    const zip = new Uint8Array(await (await call('/v1/me/export', { token: s.token })).arrayBuffer());
-    const text = new TextDecoder('latin1').decode(zip);
-    expect(text).toContain('My benches/My parts/Telescope.jekpart');
-    expect(text).toContain('"summary":"2 parts"');
-    await env.DB.prepare('DELETE FROM workspaces WHERE id = ?').bind(s.workspaceId).run();
-    expect((await env.DB.prepare('SELECT COUNT(*) AS n FROM parts WHERE workspace_id = ?').bind(s.workspaceId).first()).n).toBe(0);
+  it('keeps the old list readable, and says where parts are now when one is kept or renamed', async () => {
+    const s = await signedIn('Ada');
+    await withPlan(s.workspaceId);
+    const id = await keepOld(s, 'Lens', clip());
+    const l = (await json(await call(`/v1/workspaces/${s.workspaceId}/parts`, { token: s.token }))).body;
+    expect(l.parts.map((p) => p.id)).toEqual([id]);
+    expect((await json(await call(`/v1/parts/${id}`, { token: s.token }))).body.content).toBe(clip());
+    const kept = await json(await send(`/v1/workspaces/${s.workspaceId}/parts`, 'POST', s.token, { name: 'P', content: clip() }));
+    expect([kept.status, kept.body.error.code]).toEqual([410, 'moved']);
+    expect((await json(await send(`/v1/parts/${id}`, 'PATCH', s.token, { name: 'Q' }))).status).toBe(410);
+    expect((await call(`/v1/parts/${id}`, { method: 'DELETE', token: s.token })).status).toBe(200);
   });
 });

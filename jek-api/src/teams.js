@@ -19,6 +19,7 @@
 // Everything that changes a team goes in its activity record (the audit
 // table), which its owner and admins can read.
 
+import { deleteKeys, fileKeys } from './files.js';
 import { MIN_SEATS, mirror, paidMembers, stripe } from './billing.js';
 import { readJson, workspaceAccess } from './benches.js';
 import { mailOn, sendEmail } from './mail.js';
@@ -163,6 +164,7 @@ export async function remove(env, user, id) {
   for (let i = 0; i < vs.length; i += 1000) await env.BENCHES.delete(vs.slice(i, i + 1000).map((v) => v.r2_key));
   const { results: ts } = await env.DB.prepare('SELECT thumb_key FROM benches WHERE workspace_id = ? AND thumb_key IS NOT NULL').bind(id).all();
   for (let i = 0; i < ts.length; i += 1000) await env.BENCHES.delete(ts.slice(i, i + 1000).map((x) => x.thumb_key));
+  await deleteKeys(env, await fileKeys(env, id));   // files' contents
   await env.DB.batch([
     env.DB.prepare('DELETE FROM benches WHERE workspace_id = ?').bind(id),
     env.DB.prepare('DELETE FROM folders WHERE workspace_id = ?').bind(id),

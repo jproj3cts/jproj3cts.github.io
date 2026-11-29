@@ -11,6 +11,7 @@ import { passwordSignIn, removePassword, setPassword } from './passwords.js';
 import * as B from './benches.js';
 import { exportAll } from './export.js';
 import * as I from './institutions.js';
+import * as F from './files.js';
 import * as P from './parts.js';
 import * as L from './links.js';
 import * as K from './packs.js';
@@ -113,11 +114,15 @@ const router = new Router()
   .on('POST', '/v1/benches/:b/versions/:v/restore', async (req, env, ctx, { b, v }) =>
     json(await B.restore(env, await requireUser(req, env, ctx), b, v)),
   )
-  // My parts
+  // files in the folders (src/files.js): uploaded, uploaded again over, read
+  .on('POST', '/v1/workspaces/:w/files', async (req, env, ctx, { w }) => json(await F.upload(req, env, await requireUser(req, env, ctx), w), 201))
+  .on('PUT', '/v1/files/:f', async (req, env, ctx, { f }) => json(await F.replace(req, env, await requireUser(req, env, ctx), f)))
+  .on('GET', '/v1/files/:f', async (req, env, ctx, { f }) => F.download(env, await requireUser(req, env, ctx), f))
+  // My parts, read only for a release: each part is a project in a "My parts" folder now (migration 0023)
   .on('GET', '/v1/workspaces/:w/parts', async (req, env, ctx, { w }) => json(await P.list(env, await requireUser(req, env, ctx), w)))
-  .on('POST', '/v1/workspaces/:w/parts', async (req, env, ctx, { w }) => json(await P.create(req, env, await requireUser(req, env, ctx), w), 201))
+  .on('POST', '/v1/workspaces/:w/parts', async () => { throw P.moved(); })
   .on('GET', '/v1/parts/:p', async (req, env, ctx, { p }) => json(await P.get(env, await requireUser(req, env, ctx), p)))
-  .on('PATCH', '/v1/parts/:p', async (req, env, ctx, { p }) => json(await P.patch(req, env, await requireUser(req, env, ctx), p)))
+  .on('PATCH', '/v1/parts/:p', async () => { throw P.moved(); })
   .on('DELETE', '/v1/parts/:p', async (req, env, ctx, { p }) => {
     await P.remove(env, await requireUser(req, env, ctx), p);
     return json({ ok: true });

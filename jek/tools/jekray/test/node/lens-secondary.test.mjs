@@ -136,3 +136,36 @@ test('an elliptical diagonal, root 2 times as wide as it is high, shades a round
   const P2 = JSON.parse(JSON.stringify(P)); P2.surfaces[1].semiX = P2.surfaces[1].semi; A.asmApply(asm, P2, mirrors);
   assert.equal(mirrors.find(e => e.id === 'D').height, undefined);
 });
+
+test('an eyepiece lens put close beside the diagonal, within the incoming beam’s width of the tube’s axis, is on the folded run, not the tube’s', () => {
+  const { mirrors, srcs } = bench([...newt({ D: { height: 30 } }), { type: 'lens', id: 'E', name: 'Eyepiece', x: 270, y: 6, angle: 90, diameter: 30, surfaces: [{ R: 40 }, { R: -40 }], gaps: [2], materials: [{ glass: 'N-BK7' }] }]);
+  const all = ST.project.elements.filter(e => e.type !== 'source');
+  const C = A.asmCheck(all, { sources: srcs, ref: 'P' });
+  assert.ok(C.ok, C.why);
+  assert.deepEqual(C.order, ['P', 'D', 'E']);
+  // turned to face along the tube it is on no run at all, and is refused as facing another way
+  all.find(e => e.id === 'E').angle = 0; all.find(e => e.id === 'E').y = 40;
+  const C2 = A.asmCheck(all, { sources: srcs, ref: 'P' });
+  assert.ok(!C2.ok, JSON.stringify(C2));
+});
+
+test('image simulation takes a design folded by a flat mirror: a Newtonian’s picture is the unfolded telescope’s', async () => {
+  const IM = await import('../../src/engines/lens-imsim.js');
+  const surf = x => ({ R: null, k: 0, a2: 0, A: [], odd: null, ...x }), prim = x => surf({ R: -2400, k: -1, semi: 75, mirror: true, stop: true, ...x });
+  const cond = A.normCond({ aperture: { kind: 'epd', v: 150 }, fields: [{ deg: 0 }, { deg: 0.25 }], waves: [{ nm: 550 }] });
+  const flat = surf({ semi: 21.2, semiX: 15, mirror: true, tilt: [-Math.PI / 4, 0], fold: -Math.PI / 4, from: { id: 'D', i: 0 } });
+  const newtP = { surfaces: [prim({ shade: [{ id: 'D', back: 1030, phi: Math.PI / 4, r: 21.2 }] }), flat], gaps: [1030], materials: [{ glass: 'AIR' }], stopIndex: 0, image: 170 };
+  const unfP = { surfaces: [prim({ obs: 15 })], gaps: [], materials: [], stopIndex: 0, image: 1200 };
+  assert.ok(IM.imsimTraceable(newtP) && IM.imsimTraceable(unfP));
+  // a fold with an error added to it, a curved mirror tilted, a lens decentred: not round about the axis
+  assert.ok(!IM.imsimTraceable({ surfaces: [prim({}), Object.assign({}, flat, { dtilt: [0.001, 0] })] }));
+  assert.ok(!IM.imsimTraceable({ surfaces: [prim({ tilt: [0.01, 0] })] }));
+  assert.ok(!IM.imsimTraceable({ surfaces: [surf({ R: 50, semi: 10, dec: [0, 0.2, 0] })] }));
+  // a disc with two bands across it, not the same top and bottom, through each
+  const W = 48, ch = [0, 1, 2].map(() => new Float32Array(W * W));
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const x = (i - 23.5) / 20, y = (j - 23.5) / 20, v = x * x + y * y < 1 ? (Math.abs(y - 0.2) < 0.08 || Math.abs(y + 0.3) < 0.08 ? 0.5 : 1) : 0; for (const c of ch) c[j * W + i] = v; }
+  const run = P => { const pl = IM.imsimPlan(LA.anaSystems({ cond }, P), { w: W, h: W, ch }, { mode: 'whole' }); for (let n = 0; n < 1e6 && !pl.next(); n++); return pl.result().ch[1]; };
+  const a = run(unfP), b = run(newtP);
+  let d = 0, top = 0; for (let i = 0; i < a.length; i++) { d = Math.max(d, Math.abs(a[i] - b[i])); top = Math.max(top, a[i]); }
+  assert.ok(top > 0.9 && d < 0.03, 'the two pictures differ by up to ' + d);
+});

@@ -316,7 +316,7 @@ const partAxis = e => v2(e.angle);
    path at that place: it is passed, and noted (passed: { e, n: how many parts this walk had met before it }), and stays
    in the pool for where the folded axis comes round to its face: a telescope's secondary, in the beam on its way to
    the primary.) */
-function walkAxis(q, d, pool, sense, passed) {
+function walkAxis(q, d, pool, sense, passed, turned) {
   const out = [], gone = new Set();
   for (let guard = 0; guard < 400 && pool.size; guard++) {
     let best = null, bt = Infinity;
@@ -329,6 +329,10 @@ function walkAxis(q, d, pool, sense, passed) {
     if (sense && asmKind(best) === 'mirror' && !(best.offset && best.R) && dot2(v2(best.angle), [sense * d[0], sense * d[1]]) > 1e-9) {
       gone.add(best); if (passed) passed.push({ e: best, n: out.length }); continue;
     }
+    // a lens, window or stop lying across this run of the axis (turned from it by more than a part of the design may be):
+    // it belongs to another run, after a fold (an eyepiece close beside a Newtonian's diagonal, within the incoming beam's
+    // width of the tube's axis), and is left for the walk to come round to
+    if (sense && asmKind(best) !== 'mirror') { const t = Math.abs(angFrom(d, partAxis(best))), tl = Math.min(t, 180 - t); if (tl > TILT_MAX + 1e-9) { gone.add(best); if (turned) turned.push({ e: best, tilt: tl }); continue; } }
     gone.clear();
     pool.delete(best);
     out.push({ e: best, q, d });
@@ -391,13 +395,15 @@ export function asmCheck(els, opts) {
   const D = rev ? [-d0[0], -d0[1]] : d0;
   // the chain: back against the light from the reference, then on from it
   const pool = new Set(els.filter(e => e !== ref));
-  const passB = [], passF = [];
-  const back = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool, -1, passB).reverse().map(c => ({ e: c.e, d: [-c.d[0], -c.d[1]] }));
+  const passB = [], passF = [], turned = [];
+  const back = walkAxis([ref.x, ref.y], [-D[0], -D[1]], pool, -1, passB, turned).reverse().map(c => ({ e: c.e, d: [-c.d[0], -c.d[1]] }));
   // on from the reference: a mirror sends the axis off its face
   const refN = asmKind(ref) === 'mirror' ? (ref.offset && ref.R ? mirrorSection(ref, D, 1).n : v2(ref.angle)) : null;
-  const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF);
+  const fwd = walkAxis([ref.x, ref.y], refN ? refl2(D, refN) : D, pool, 1, passF, turned);
   // (a mirror passed from behind that the axis never came round to: it faces the wrong way)
   { const lost = [...passB, ...passF].map(q => q.e).find(e => pool.has(e)); if (lost) return { ok: false, why: name(lost) + ' faces away from the light along the axis: it must face the light it reflects.' }; }
+  // (a lens lying across the axis that no fold brought the axis round to)
+  { const t = turned.find(q => pool.has(q.e)); if (t) return { ok: false, why: name(t.e) + ' faces another way from the axis (by ' + (+t.tilt.toPrecision(3)) + '°): an assembly’s parts face along its axis, within ' + TILT_MAX + '°.' }; }
   if (pool.size) { const e = [...pool][0]; return { ok: false, why: name(e) + ' is off the axis of the assembly (more than its half-width from it, or behind a mirror the light leaves). Line it up first.' }; }
   // the light's direction at each part: for those met going back, the direction the light runs there
   const chain = [...back.map(c => ({ e: c.e, d: c.d })), { e: ref, d: D }, ...fwd.map(c => ({ e: c.e, d: c.d }))];

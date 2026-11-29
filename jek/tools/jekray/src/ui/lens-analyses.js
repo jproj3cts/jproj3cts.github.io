@@ -603,7 +603,7 @@ function imPending(body, key, start, redraw, label) {
 }
 function imsimView(body, A, P, st, key, redraw) {
   const c = A.c, chip = (on, label, fn, attrs) => h('button', Object.assign({ type: 'button', class: 'rt-lchip', 'aria-pressed': String(on), onclick: fn }, attrs || {}), label);
-  if (!imsimTraceable(P)) { body.append(h('p', { class: 'rt-lsub' }, 'Image simulation takes a design round about its axis; this one has tilts, decentres, cylinders or freeforms.')); return; }
+  if (!imsimTraceable(P)) { body.append(h('p', { class: 'rt-lsub' }, 'Image simulation takes a design round about its axis (a flat mirror may fold it); this one has tilts, decentres, cylinders or freeforms.')); return; }
   const own = st.imPic === 'own' && !!imOwn;
   // where the picture goes: the whole field, or a patch about one of the design's fields. A design with only its axis for a
   // field has no field to fill (the whole of it is a point): a patch about the axis then, its pixels sized to the spot

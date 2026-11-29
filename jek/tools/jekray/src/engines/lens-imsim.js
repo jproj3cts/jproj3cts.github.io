@@ -17,8 +17,12 @@ import { chiefRay } from './lens-engine.js';
 const IM_D2R = Math.PI / 180;
 const TARGETS = [640, 550, 460];
 
-/* a design the simulation can take: round about its axis (no tilts or decentres, cylinders or freeforms) */
-export const imsimTraceable = P => !P.surfaces.some(s => s.tilt || s.dtilt || s.dec || s.cyl || (s.F && s.F.length));
+/* a design the simulation can take: round about its axis (no tilts or decentres, cylinders or freeforms). A flat mirror
+   that folds the axis leaves it round about the folded axis (a Newtonian's diagonal, a star diagonal), so it is taken:
+   its tilt is the fold alone, with no error added to it and nothing moved off the axis */
+const imFold = s => !!s.mirror && (s.R === null || s.R === undefined || !isFinite(s.R) || s.R === 0) && !s.k && !(s.A || []).some(v => v) && !s.dtilt && !s.sec
+  && (!s.dec || s.dec.every(v => Math.abs(v) < 1e-9)) && (!s.tilt || Math.abs(s.tilt[1] || 0) < 1e-12);
+export const imsimTraceable = P => !P.surfaces.some(s => s.cyl || (s.F && s.F.length) || ((s.tilt || s.dtilt || s.dec) && !imFold(s)));
 
 /* the work, a step at a time: next() does one and says when all are done; result() then gives the image.
    src: { w, h, ch: [R, G, B] Float32Arrays of linear light, 0 to 1, row 0 at the top }.

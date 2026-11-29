@@ -10787,7 +10787,11 @@ const PRISM = {
     // a polygon's corners kept: 3 to 16 finite x, y pairs, else a small triangle
     const polyCorners = v => {
       const P = Array.isArray(v) ? v.filter(p => Array.isArray(p) && p.length >= 2 && isFinite(p[0]) && isFinite(p[1])).slice(0, 16).map(p => [+p[0], +p[1]]) : [];
-      return P.length >= 3 ? P : [[-10, -10], [10, -10], [0, 10]];
+      if (P.length < 3) return [[-10, -10], [10, -10], [0, 10]];
+      // counter-clockwise, as every prism's faces are taken: corners given clockwise (the glass on the other side of
+      // each face, so it drew right and traced inside out) are turned round, from the same first corner
+      let A = 0; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length]; A += a[0] * b[1] - b[0] * a[1]; }
+      return A < 0 ? [P[0], ...P.slice(1).reverse()] : P;
     };
     return Object.assign(base, {
       shape: PRISM_SHAPES[e.shape] ? e.shape : 'right',
@@ -15876,6 +15880,14 @@ function traceSceneAsPosed() {
               if (out * qShare <= SPLIT_MIN) { pts.length -= 2; break; }
               qShare *= out;
             }
+          }
+          // The beam's power past the stop: the share of its Gaussian that lands where the stop is open (its opening, and
+          // past its plate), as a lens's rim takes its share. Its field has the stop as a mask and loses the same there;
+          // without this the beam carried all its power on, and a photodiode behind an iris narrower than the beam read
+          // the whole of it while the rays drawn stopped at the blades.
+          if (isQ && !pls && !(hole > 0)) {
+            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
+            qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
           }
           evt = Object.assign(passEv(), { mask: { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2,
             ext: stopExtent(m), slits: stopSlitLike(m) } });
@@ -46254,7 +46266,7 @@ function popScreenPrep(el) {
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
-  const key = el.id + '|' + [el.z, el.tip, el.roll] + '|' + popKeyOf(kept, srcs) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {}) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) : '');
+  const key = el.id + '|' + [el.z, el.tip, el.roll] + '|' + popKeyOf(kept, srcs) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {}) + (el.trap && el.trap !== 'none' ? '|trap' + JSON.stringify([el.trap, el.trapF, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]) + '|mw' + kept.map(b => b.lmw || 0) : '');   // (a trap's depth is by the light's power)
   return { keep, srcs, key };
 }
 
@@ -48015,7 +48027,8 @@ function particlePrep(el) {
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
   const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
-    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen]);
+    + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen])
+    + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
   return { keep, srcs, key };
 }
 /* the strongest of them in a field run: { dom: { sg }, len, x, dz } */

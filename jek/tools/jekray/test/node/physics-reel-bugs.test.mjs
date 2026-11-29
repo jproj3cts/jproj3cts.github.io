@@ -34,3 +34,15 @@ test('RB-12: a Gaussian beam through an iris arrives with the share the opening 
   const share = ap => 1 - Math.exp(-2 * (ap / 2) ** 2);            // of a beam of 1 mm waist radius, through a hole ap wide
   for (const ap of [20, 2, 0.5]) { const mw = read(ap); assert.ok(Math.abs(mw - share(ap)) < 0.02 * share(ap) + 1e-4, `${ap} mm iris: ${mw.toFixed(4)} mW vs ${share(ap).toFixed(4)}`); }
 });
+
+test('RB-10: a particle’s scattered power and trap depth follow the laser’s power', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { scatterCached, scatterNow, particleTrapNow } = await import('../../src/engines/scatter.js');
+  const d = JSON.parse(readFileSync(new URL('../../../demos/levitated-nanoparticle.jekray', import.meta.url), 'utf8'));
+  loadProject(d);
+  const part = ST.project.elements.find(e => e.type === 'particle'), laser = ST.project.elements.find(e => e.type === 'source');
+  const read = () => { TRACE.setLastTraceKey(null); TRACE.traceScene(); const S = scatterCached(part) || scatterNow(part), T = S.trapRaw || particleTrapNow(part); return { P: S.Psca, U: T.depth ?? T.U0 ?? T.U }; };
+  const a = read(); laser.power *= 2; const b = read();
+  assert.ok(a.P > 0 && Math.abs(b.P / a.P - 2) < 1e-6, `twice the light scatters twice as much: ${a.P} then ${b.P}`);
+  if (a.U) assert.ok(Math.abs(b.U / a.U - 2) < 1e-3, `and the trap is twice as deep: ${a.U} then ${b.U}`);
+});

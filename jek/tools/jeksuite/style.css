@@ -3,8 +3,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .space-home { position: fixed; inset: 0; }
 .space-mark { color: inherit; text-decoration: none; }
 .space-mark:hover { text-decoration: none; }
-.rt-hhead #homeNew { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
-.rt-hhead #homeNew:hover { background: var(--rt-strong-hover); border-color: var(--rt-strong-hover); }
+.space-home #homeNew { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
+.space-home #homeNew:hover { background: var(--rt-strong-hover); border-color: var(--rt-strong-hover); }
 .rt-hhead .rt-acct { flex: none; }
 .rt-hhead .rt-getpro { flex: none; }
 .rt-hhead .rt-btn.rt-acct.in { color: var(--rt-on-strong); background: var(--rt-strong); border-color: var(--rt-strong); font-weight: 700; font-size: 0.78rem; }

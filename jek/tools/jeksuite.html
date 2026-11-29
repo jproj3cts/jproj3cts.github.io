@@ -2090,8 +2090,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .space-home { position: fixed; inset: 0; }
 .space-mark { color: inherit; text-decoration: none; }
 .space-mark:hover { text-decoration: none; }
-.rt-hhead #homeNew { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
-.rt-hhead #homeNew:hover { background: var(--rt-strong-hover); border-color: var(--rt-strong-hover); }
+.space-home #homeNew { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
+.space-home #homeNew:hover { background: var(--rt-strong-hover); border-color: var(--rt-strong-hover); }
 .rt-hhead .rt-acct { flex: none; }
 .rt-hhead .rt-getpro { flex: none; }
 .rt-hhead .rt-btn.rt-acct.in { color: var(--rt-on-strong); background: var(--rt-strong); border-color: var(--rt-strong); font-weight: 700; font-size: 0.78rem; }
@@ -2325,7 +2325,6 @@ html, body { margin: 0; background: var(--jek-well); }
       <h1 id="homeTitle"><a class="rt-hmark space-mark" href="/jek/tools/jeksuite.html" title="JEKsuite: your apps and benches">JEK<b>suite</b></a> <span id="homeWhere">Your apps and benches</span></h1>
       <input type="search" id="homeSearch" placeholder="Search by name" aria-label="Search benches">
       <button class="rt-btn rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
-      <button class="rt-btn primary" id="homeNew" type="button" aria-haspopup="menu" aria-expanded="false" title="Open one of the apps, or start a new bench in one">New ▾</button>
       <button class="rt-btn quiet rt-htheme" id="homeTheme" type="button" title="Dark or light" aria-label="Dark or light"></button>
       <button class="rt-btn rt-acct quiet" id="btnAcct" type="button" aria-haspopup="menu" aria-expanded="false">Sign in</button>
     </header>
@@ -2335,6 +2334,8 @@ html, body { margin: 0; background: var(--jek-well); }
         <div class="rt-hbar">
           <p class="rt-hcrumbs" id="homeCrumbs"></p>
           <span class="rt-htools" id="homeTools"></span>
+          <!-- New, at the end of the list's tools (home.js puts it there each time they are drawn) -->
+          <button class="rt-btn primary" id="homeNew" type="button" aria-haspopup="menu" aria-expanded="false" title="Open one of the apps, or start a new bench in one" hidden>New ▾</button>
         </div>
         <p class="rt-cloudnote" id="homeNote" hidden></p>
         <div id="homeList" class="rt-hlist"><p class="rt-hempty">Loading…</p></div>
@@ -4548,7 +4549,8 @@ async function fillHome() {
       onclick: () => { homeView.rows = !homeView.rows; keepView(); fillHome(); } }, homeIcon(homeView.rows ? 'grid' : 'list')) : null,
     P.view === 'folder' && !P.q && can ? h('button', { type: 'button', class: 'rt-btn', id: 'homeNewFolder', onclick: newFolder }, homeIcon('folder'), ' New folder') : null,
     P.view === 'folder' && !P.q && can && !appPage ? h('button', { type: 'button', class: 'rt-btn', id: 'homeUpload', title: 'Keep files the apps read in here: .stl, .step, .zmx, .zar, .dxf and pictures',
-      onclick: () => { const inp = h('input', { type: 'file', multiple: true, accept: acceptOf(Object.keys(FILE_KINDS)) }); inp.addEventListener('change', () => homeUpload(ws, P.folder, inp.files)); inp.click(); } }, homeIcon('upload'), ' Upload files') : null].filter(Boolean));
+      onclick: () => { const inp = h('input', { type: 'file', multiple: true, accept: acceptOf(Object.keys(FILE_KINDS)) }); inp.addEventListener('change', () => homeUpload(ws, P.folder, inp.files)); inp.click(); } }, homeIcon('upload'), ' Upload files') : null,
+    newButton()].filter(Boolean));
   for (const b of tools.querySelectorAll('.rt-btn')) b.style.cssText = 'display:inline-flex;align-items:center;gap:0.3rem';
   box.classList.toggle('rows', homeView.rows && P.view === 'links');
   box.classList.toggle('tbl', tbl);
@@ -4942,6 +4944,8 @@ function appLinks() {
     ...appsShown(!!account).filter(a => a.about).map(a => h('a', { href: a.about, target: '_blank', rel: 'noopener', class: 'rt-link' }, 'About ' + a.name)));
 }
 /* New's menu: what can be started, a bench in each app first (opening an app is on its page, from the rail) */
+/* New: at the end of the list's tools, in the same row as Sort, New folder and Upload files */
+const newButton = () => { const b = document.getElementById('homeNew'); b.hidden = false; return b; };
 function newMenuItems() {
   const shown = new Set(appsShown(!!account).map(a => a.id));
   return NEW_KINDS.filter(k => shown.has(k.app)).map(k => [k.label, k.icon, () => startNew(k.app, k.into), k.sub ? 'rt-hsub' : null]);
@@ -5013,7 +5017,7 @@ function startNew(app, into) {
 function signedOutView() {
   const rail = document.getElementById('homeRail'), box = document.getElementById('homeList');
   document.getElementById('homeCrumbs').replaceChildren('JEKsuite');
-  document.getElementById('homeTools').replaceChildren();
+  document.getElementById('homeTools').replaceChildren(newButton());
   document.getElementById('homeNote').hidden = true;
   document.getElementById('homeWhere').textContent = 'Your apps and benches';
   const P = cloudPlace, appPage = P.app ? appOf(P.app) : null;

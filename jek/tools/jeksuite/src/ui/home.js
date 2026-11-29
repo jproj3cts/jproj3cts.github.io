@@ -447,7 +447,8 @@ export async function fillHome() {
       onclick: () => { homeView.rows = !homeView.rows; keepView(); fillHome(); } }, homeIcon(homeView.rows ? 'grid' : 'list')) : null,
     P.view === 'folder' && !P.q && can ? h('button', { type: 'button', class: 'rt-btn', id: 'homeNewFolder', onclick: newFolder }, homeIcon('folder'), ' New folder') : null,
     P.view === 'folder' && !P.q && can && !appPage ? h('button', { type: 'button', class: 'rt-btn', id: 'homeUpload', title: 'Keep files the apps read in here: .stl, .step, .zmx, .zar, .dxf and pictures',
-      onclick: () => { const inp = h('input', { type: 'file', multiple: true, accept: acceptOf(Object.keys(FILE_KINDS)) }); inp.addEventListener('change', () => homeUpload(ws, P.folder, inp.files)); inp.click(); } }, homeIcon('upload'), ' Upload files') : null].filter(Boolean));
+      onclick: () => { const inp = h('input', { type: 'file', multiple: true, accept: acceptOf(Object.keys(FILE_KINDS)) }); inp.addEventListener('change', () => homeUpload(ws, P.folder, inp.files)); inp.click(); } }, homeIcon('upload'), ' Upload files') : null,
+    newButton()].filter(Boolean));
   for (const b of tools.querySelectorAll('.rt-btn')) b.style.cssText = 'display:inline-flex;align-items:center;gap:0.3rem';
   box.classList.toggle('rows', homeView.rows && P.view === 'links');
   box.classList.toggle('tbl', tbl);
@@ -841,6 +842,8 @@ export function appLinks() {
     ...appsShown(!!account).filter(a => a.about).map(a => h('a', { href: a.about, target: '_blank', rel: 'noopener', class: 'rt-link' }, 'About ' + a.name)));
 }
 /* New's menu: what can be started, a bench in each app first (opening an app is on its page, from the rail) */
+/* New: at the end of the list's tools, in the same row as Sort, New folder and Upload files */
+const newButton = () => { const b = document.getElementById('homeNew'); b.hidden = false; return b; };
 export function newMenuItems() {
   const shown = new Set(appsShown(!!account).map(a => a.id));
   return NEW_KINDS.filter(k => shown.has(k.app)).map(k => [k.label, k.icon, () => startNew(k.app, k.into), k.sub ? 'rt-hsub' : null]);
@@ -912,7 +915,7 @@ export function startNew(app, into) {
 export function signedOutView() {
   const rail = document.getElementById('homeRail'), box = document.getElementById('homeList');
   document.getElementById('homeCrumbs').replaceChildren('JEKsuite');
-  document.getElementById('homeTools').replaceChildren();
+  document.getElementById('homeTools').replaceChildren(newButton());
   document.getElementById('homeNote').hidden = true;
   document.getElementById('homeWhere').textContent = 'Your apps and benches';
   const P = cloudPlace, appPage = P.app ? appOf(P.app) : null;

@@ -94,7 +94,11 @@ export function tolCard(ctx) {
   const tbl = h('table', { class: 'rt-ltable rt-ltolset' });
   tbl.append(h('thead', null, h('tr', null, ...['', 'Tolerance', '±', '', 'What it moves'].map(t => h('th', { scope: 'col' }, t)))));
   const tb = h('tbody');
-  for (const [k, label, u, what] of KIND_ROWS) {
+  // (a design with mirrors: the same tolerances move them too, and the rows say so)
+  const mirrors = !!(P && P.parts && P.parts.some(q => q.kind === 'mirror')), lensesToo = !!(P && P.parts && P.parts.some(q => q.kind === 'lens' || q.kind === 'window'));
+  const worded = t => !mirrors ? t : lensesToo ? t.replace(/^Lens /, 'Lens and mirror ').replace(/Each lens surface/g, 'Each lens or mirror surface').replace(/Each lens /g, 'Each lens or mirror ') : t.replace(/^Lens (\w)/, (m, c) => 'Mirror ' + c).replace(/Each lens surface/g, 'Each mirror surface').replace(/Each lens /g, 'Each mirror ').replace(/Every lens’s thickness and every gap/, 'Every gap');
+  for (const [k, label0, u, what0] of KIND_ROWS) {
+    const label = worded(label0), what = worded(what0);
     const cb = h('input', { type: 'checkbox', 'aria-label': 'Apply the ' + label.toLowerCase() + ' tolerance' }); cb.checked = T[k].on;
     cb.addEventListener('change', () => set(t => { t[k].on = cb.checked; }));
     const v = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-lnum', value: tolFmt(T[k].v, 6), 'aria-label': label + ' tolerance (' + u + ')' });

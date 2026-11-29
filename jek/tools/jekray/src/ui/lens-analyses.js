@@ -46,7 +46,8 @@ export function analysesPanel(asm, P, F, st, redraw) {
   st.view = st.view || 'spot';
   const c = asm.cond, fin = !!(c.object && c.object.kind === 'finite');
   FU = fin ? ' mm' : '°'; FU_WORD = fin ? 'object height, mm' : 'degrees'; FU_CSV = fin ? 'mm' : 'deg';
-  if (!(st.field >= 0 && st.field < c.fields.length)) st.field = c.fields.length - 1;
+  // (the field first shown: the one nearest the axis, where a design is judged first; the others a click away)
+  if (!(st.field >= 0 && st.field < c.fields.length)) st.field = c.fields.reduce((b, f, i) => (Math.abs(f.deg) < Math.abs(c.fields[b].deg) ? i : b), 0);
   const huy = st.view === 'psf' && st.psfm === 'huy';
   if (!(st.wave >= 0 && st.wave < c.waves.length) && !(huy && st.wave === -1)) st.wave = c.primary;
   const card = h('div', { class: 'rt-lcard rt-lana', role: 'tabpanel' });

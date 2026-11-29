@@ -548,7 +548,8 @@ export function insertSinglet(asm, P, i, kind = 'singlet') {
     }
     const wasLast = after === P.surfaces.length - 1;
     const room = !wasLast ? P.gaps[after] : P.image;
-    const lead = !wasLast ? Math.max(1, (room - T) / 2) : Math.max(1, Math.min(5, room / 4));
+    // (after the last surface: a little way on; after a fold mirror half way to the image, clear of the beam the mirror stands in)
+    const lead = !wasLast ? Math.max(1, (room - T) / 2) : P.surfaces[after].mirror && P.surfaces[after].tilt ? Math.max(1, (room - T) / 2) : Math.max(1, Math.min(5, room / 4));
     const push = !wasLast ? Math.max(0, lead + T + 1 - room) : 0;
     for (let j = after + 1; j < z.length; j++) z[j] += push;
     const za = z[after] + lead;

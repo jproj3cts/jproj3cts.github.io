@@ -25518,7 +25518,7 @@ const V3D = (() => {
   /* ---------- the renderer, its scene, camera and view cube ---------- */
   function renderer() {
     if (R) return R;
-    const gl = new T.WebGLRenderer({ canvas: D.cv, antialias: true });   // (a picture of it is taken straight after drawing it: see png)
+    const gl = new T.WebGLRenderer({ canvas: D.cv, antialias: true, stencil: true });   // (a picture of it is taken straight after drawing it: see png)
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns
@@ -26363,9 +26363,18 @@ const V3D = (() => {
       }
     }
     R.nRays = 0;
+    /* On the dark bench light adds, one colour on another (red on green is yellow). A colour's own rays do not add to
+       themselves: where they overlap they are drawn once, as the brightest of them, or forty green rays would fill
+       the green channel and go on filling the red, and a green beam would be drawn yellow. The stencil holds the
+       colour that drew each pixel last, and a colour's lines are drawn together, the brightest first. */
+    const hues = new Map();
     for (const g of groups.values()) {
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(g.pos, 3));
-      const ls = new T.LineSegments(geo, new T.LineBasicMaterial({ color: col(g.colour), transparent: true, opacity: g.alpha, blending: blend, depthWrite: false }));
+      if (!hues.has(g.colour)) hues.set(g.colour, hues.size);
+      const hue = hues.get(g.colour);
+      const ls = new T.LineSegments(geo, new T.LineBasicMaterial(Object.assign({ color: col(g.colour), transparent: true, opacity: g.alpha, blending: blend, depthWrite: false },
+        add ? { stencilWrite: true, stencilFunc: T.NotEqualStencilFunc, stencilRef: 1 + hue % 255, stencilZPass: T.ReplaceStencilOp } : null)));
+      if (add) ls.renderOrder = 1e-3 * (hue + 1 - Math.min(1, g.alpha));
       ls.userData.kind = g.kind; G.add(ls);
       R.nRays += g.pos.length / 6;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
@@ -66620,6 +66629,20 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     phosphor(name) { return phosphorRead(this.byName(name)); },
     // the bench drawn again on the next frame, as after any change made on the page
     redraw() { requestRender(); },
+    /* a promise of the page having caught up with the bench: the trace is the bench's own, nothing is being worked out
+       behind it (the rays, the field, a cavity, a particle's scattering) and the bench and the readouts have been drawn
+       since. true once so; false if ms (30 s unless given) go by first. For whoever drives the page and then reads or
+       photographs it: after a change, `await J.settled()` */
+    async settled(ms) {
+      const t0 = performance.now(), limit = ms > 0 ? +ms : 30000, frame = () => new Promise(r => requestAnimationFrame(() => r()));
+      const waiting = () => { const P = lastTrace.scat && lastTrace.scat.parts; return !!P && Object.values(P).some(q => q && (q.state === 'stale' || q.state === 'wait')); };
+      for (let calm = 0; performance.now() - t0 < limit;) {
+        requestRender(); await frame(); await new Promise(r => setTimeout(r, 0));
+        calm = lastTraceKey === traceKeyNow() && !activityNow() && !FW.busy && !TW.full && !scatWork.job && !waiting() ? calm + 1 : 0;
+        if (calm >= 3) return true;
+      }
+      return false;
+    },
     shownDiffraction(name) { const el = this.byName(name), c = el && popScreenCache.get(el.id); return c ? c.D : null; },
     shownCavity() { const [k, v] = [...cavSolved.entries()].pop() || []; return v && v.res ? { k, P: v.res.at(v.delta).P, Plock: v.res.Plock, delta: v.delta, dLock: v.res.dLock, others: (v.others || []).length, current: v.trace === lastTrace } : null; },
     // select an element by name, and optionally which tab of a screen's panel to show

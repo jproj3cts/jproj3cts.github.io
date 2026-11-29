@@ -362,6 +362,20 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     phosphor(name) { return phosphorRead(this.byName(name)); },
     // the bench drawn again on the next frame, as after any change made on the page
     redraw() { requestRender(); },
+    /* a promise of the page having caught up with the bench: the trace is the bench's own, nothing is being worked out
+       behind it (the rays, the field, a cavity, a particle's scattering) and the bench and the readouts have been drawn
+       since. true once so; false if ms (30 s unless given) go by first. For whoever drives the page and then reads or
+       photographs it: after a change, `await J.settled()` */
+    async settled(ms) {
+      const t0 = performance.now(), limit = ms > 0 ? +ms : 30000, frame = () => new Promise(r => requestAnimationFrame(() => r()));
+      const waiting = () => { const P = lastTrace.scat && lastTrace.scat.parts; return !!P && Object.values(P).some(q => q && (q.state === 'stale' || q.state === 'wait')); };
+      for (let calm = 0; performance.now() - t0 < limit;) {
+        requestRender(); await frame(); await new Promise(r => setTimeout(r, 0));
+        calm = lastTraceKey === traceKeyNow() && !activityNow() && !FW.busy && !TW.full && !scatWork.job && !waiting() ? calm + 1 : 0;
+        if (calm >= 3) return true;
+      }
+      return false;
+    },
     shownDiffraction(name) { const el = this.byName(name), c = el && popScreenCache.get(el.id); return c ? c.D : null; },
     shownCavity() { const [k, v] = [...cavSolved.entries()].pop() || []; return v && v.res ? { k, P: v.res.at(v.delta).P, Plock: v.res.Plock, delta: v.delta, dLock: v.res.dLock, others: (v.others || []).length, current: v.trace === lastTrace } : null; },
     // select an element by name, and optionally which tab of a screen's panel to show

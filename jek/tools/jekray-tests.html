@@ -14401,6 +14401,18 @@ const TESTS = [
   },
   { group: 'Bugs the reels found' },
   {
+    name: 'RB-18: settled() resolves once the readouts show the bench as it is',
+    why: 'whoever drives the page (a recording, a script on the page) changes a setting and then reads or photographs it; settled() is a promise that the trace is the bench’s own, nothing is being worked out behind it, and the bench and the readouts have been drawn since. A source’s power is doubled and settled() awaited: it answers true, and the photodiode’s readout in the panel shows the new power, 2.00 mW. 1 when both hold.',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0, width: 2, rays: 5, power: 1 }, { type: 'detector', id: 'D', name: 'D', x: 60, y: 0, angle: 180, length: 10 }] });
+      J.select('D'); await J.settled();
+      J.byName('S').power = 2; J.trace();
+      const ok = await J.settled(), shown = [...rigDoc().querySelectorAll('#panel .rt-readout dd')].map(d => d.textContent).join(' | ');
+      return ok === true && /\b2(\.0+)? mW/.test(shown) ? 1 : 0;
+    },
+  },
+  {
     name: 'RB-1: select(null) clears the selection',
     why: 'the scripting call select(name) selects a part; with nothing named, select(null) or select(), it clears the selection as Escape does and answers true (it used to answer false and leave the part selected). A name no part has still answers false and changes nothing. 1 when all hold.',
     want: 1, tol: 0, unit: '',

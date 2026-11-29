@@ -202,7 +202,7 @@ export const V3D = (() => {
   /* ---------- the renderer, its scene, camera and view cube ---------- */
   function renderer() {
     if (R) return R;
-    const gl = new T.WebGLRenderer({ canvas: D.cv, antialias: true });   // (a picture of it is taken straight after drawing it: see png)
+    const gl = new T.WebGLRenderer({ canvas: D.cv, antialias: true, stencil: true });   // (a picture of it is taken straight after drawing it: see png)
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns
@@ -1047,9 +1047,18 @@ export const V3D = (() => {
       }
     }
     R.nRays = 0;
+    /* On the dark bench light adds, one colour on another (red on green is yellow). A colour's own rays do not add to
+       themselves: where they overlap they are drawn once, as the brightest of them, or forty green rays would fill
+       the green channel and go on filling the red, and a green beam would be drawn yellow. The stencil holds the
+       colour that drew each pixel last, and a colour's lines are drawn together, the brightest first. */
+    const hues = new Map();
     for (const g of groups.values()) {
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(g.pos, 3));
-      const ls = new T.LineSegments(geo, new T.LineBasicMaterial({ color: col(g.colour), transparent: true, opacity: g.alpha, blending: blend, depthWrite: false }));
+      if (!hues.has(g.colour)) hues.set(g.colour, hues.size);
+      const hue = hues.get(g.colour);
+      const ls = new T.LineSegments(geo, new T.LineBasicMaterial(Object.assign({ color: col(g.colour), transparent: true, opacity: g.alpha, blending: blend, depthWrite: false },
+        add ? { stencilWrite: true, stencilFunc: T.NotEqualStencilFunc, stencilRef: 1 + hue % 255, stencilZPass: T.ReplaceStencilOp } : null)));
+      if (add) ls.renderOrder = 1e-3 * (hue + 1 - Math.min(1, g.alpha));
       ls.userData.kind = g.kind; G.add(ls);
       R.nRays += g.pos.length / 6;
       geo.computeBoundingBox(); box.union(geo.boundingBox);

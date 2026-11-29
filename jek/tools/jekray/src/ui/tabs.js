@@ -1,3 +1,4 @@
+import { meshMark } from '../core/stl.js';
 import { hooks } from '../core/hooks.js';
 import { LOCKED, clamp } from '../core/constants.js';
 import { allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId, setFuture } from '../state/project.js';
@@ -132,10 +133,19 @@ export function renderBenchTabs() {
 }
 
 /* History */
-export const snapshot = () => JSON.stringify({ e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [] });
+/* An imported body's triangles are a megabyte of text, the same at every step: a step keeps their mark (core/stl.js
+   meshMark) and the text is held once, here, for as long as there are steps to go back to. (150 steps of a bench with
+   four housings were 200 MB, and of a machine's twenty, a gigabyte: the page ran out of memory.) */
+const MESH_POOL = new Map(), MESH_REF = '\u0001';
+const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string' || v.data.length < 512) return v; const mark = meshMark(v); MESH_POOL.set(mark, v.data); return Object.assign({}, v, { data: MESH_REF + mark }); };
+export const snapshot = () => {
+  if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
+  return JSON.stringify({ e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [] }, meshOut);
+};
 
 function restore(str) {
   const S = JSON.parse(str), views = new Map(project.benches.map(b => [b.id, b.view]));
+  for (const e of S.e) if (e.mesh && typeof e.mesh.data === 'string' && e.mesh.data[0] === MESH_REF) { const d = MESH_POOL.get(e.mesh.data.slice(1)); if (d !== undefined) e.mesh.data = d; }
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)

@@ -203,6 +203,9 @@ export const V3D = (() => {
   function renderer() {
     if (R) return R;
     const gl = new T.WebGLRenderer({ canvas: D.cv, antialias: true, stencil: true });   // (a picture of it is taken straight after drawing it: see png)
+    // the browser can take the graphics context away (memory short, the graphics driver restarted) and give it back:
+    // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
+    D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns

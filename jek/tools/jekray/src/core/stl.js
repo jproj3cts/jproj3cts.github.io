@@ -98,6 +98,20 @@ export function stlMeshNorm(M) {
   try { const T = meshTris(base); if (T.length >= 9) return meshEncode(T, base.file); } catch (err) { /* kept as it was */ }
   return base;
 }
+/* A mesh's mark: a short text that stands for its triangles wherever only "the same mesh or another" is asked (the key a
+   trace is kept under, an undo step), so a housing's megabyte of text is not copied each time. Worked out once for a mesh
+   as it stands: its length and two hashes of all of it. */
+const MESH_MARKS = new WeakMap();
+export function meshMark(M) {
+  if (!M || typeof M.data !== 'string') return '';
+  const c = MESH_MARKS.get(M);
+  if (c && c.data === M.data) return c.mark;
+  const d = M.data; let h1 = 0x811c9dc5, h2 = 0x1b873593;
+  for (let i = 0; i < d.length; i++) { const ch = d.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 0x01000193); h2 = Math.imul(h2 + ch, 0x5bd1e995) ^ (h2 >>> 13); }
+  const mark = 'mesh:' + d.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + ':' + (M.enc || '') + ':' + (M.n || 0);
+  MESH_MARKS.set(M, { data: d, mark });
+  return mark;
+}
 /* the triangles of a mesh as kept, 9 numbers each, centred */
 export function meshTris(M) {
   const u8 = bytesOfB64(M.data);

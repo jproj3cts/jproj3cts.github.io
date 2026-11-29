@@ -13,7 +13,7 @@ import { beamAt, lgComps } from '../core/beams-hom.js';
 import { lensAntenna } from '../core/antenna.js';
 import { grinDesign, normGrin } from '../core/grin.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { V, allParts, project, selectOne, setFuture, setHistory, setProject, uid } from '../state/project.js';
+import { V, allParts, project, selectOne, setFuture, setHistory, setProject, uid, history } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { stackAmp } from '../core/coatings.js';
 import { VSRC, allSources, demoProject, getEl, loadProject, opticUid, selected, serialize, lightOf } from '../state/elements.js';
@@ -67,7 +67,7 @@ import {
   addElement, alignEls, changed, clipOf, fitView, measureOpl, measureSnap, pasteClip, rotateEls,
   setStatus, toast, updateUndoButtons, wireActions
 } from './actions.js';
-import { addBench, renderBenchTabs, switchTab, undo, redo } from './tabs.js';
+import { addBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
 import { AI_ANGLE, AI_FIELDS, AI_WHAT, aiFieldsOf, aiGuideText, docsParams } from '../io/guide.js';
 import { b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, uiState, unb64u, wireShare } from '../io/share.js';
@@ -542,6 +542,9 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       return A.asm.name;
     },
     undo() { undo(); traceScene(); }, redo() { redo(); traceScene(); },
+    // (tests) the undo steps kept: how many, and the text they hold in all
+    checkpoint() { checkpoint(); },
+    historyInfo() { return { steps: history.length, chars: history.reduce((n, x) => n + x.length, 0) }; },
     // (tests) the bench's Light settings as they stand
     light() { return Object.assign({}, lightOf()); },
     // the lens engine on an assembly: rays [x, y, z, L, M, N] in its own frame (z along its axis from the first

@@ -14401,6 +14401,26 @@ const TESTS = [
   },
   { group: 'Bugs the reels found' },
   {
+    name: 'An imported body’s triangles are kept once, not in every undo step',
+    why: 'a body brought in from a STEP or STL file carries its triangles in the bench as text, a few hundred kilobytes each. Every undo step used to hold a copy (150 steps of a bench with four housings were 200 MB, of a machine’s twenty a gigabyte, and the page ran out of memory); a step now holds each body’s short mark, and the text once. A bench with a body of 20,000 triangles: the body is moved 12 times, the steps’ text stays under 60 kB in all (it was 3 MB), and Undo right back, with a Redo and an Undo on the way, leaves the body where it began with its triangles exactly as loaded. 1 when all hold.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const n = 100, tris = [];
+      for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const z = (a, c) => 3 * Math.sin(a * 0.3) * Math.cos(c * 0.2), P = (a, c) => [a * 0.5, c * 0.5, z(a, c)]; for (const t of [[P(i, j), P(i + 1, j), P(i, j + 1)], [P(i + 1, j), P(i + 1, j + 1), P(i, j + 1)]]) for (const v of t) tris.push(v[0], v[1], v[2]); }
+      const f32 = new Float32Array(tris), u8 = new Uint8Array(f32.buffer); let bin = ''; for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0 }, { type: 'stl', id: 'B', name: 'Body', x: 60, y: 30, angle: 0, mesh: { data: btoa(bin), n: tris.length / 9 } }] });
+      const data0 = J.byName('Body').mesh.data, x0 = J.byName('Body').x;
+      if (!(data0.length > 100000)) return 0;
+      for (let i = 1; i <= 12; i++) { J.checkpoint(); J.set('Body', { x: x0 + i }); }
+      const H = J.historyInfo();
+      J.undo(); J.undo(); J.redo(); J.undo();
+      const mid = J.byName('Body').mesh.data === data0 && J.byName('Body').x === x0 + 10;
+      for (let i = 0; i < 10; i++) J.undo();
+      const back = J.byName('Body'), ok = back.x === x0 && back.mesh.data === data0 && J.traceInfo().rays > 0;
+      return H.steps === 12 && H.chars < 60000 && mid && ok ? 1 : 0;
+    },
+  },
+  {
     name: 'RB-18: settled() resolves once the readouts show the bench as it is',
     why: 'whoever drives the page (a recording, a script on the page) changes a setting and then reads or photographs it; settled() is a promise that the trace is the bench’s own, nothing is being worked out behind it, and the bench and the readouts have been drawn since. A source’s power is doubled and settled() awaited: it answers true, and the photodiode’s readout in the panel shows the new power, 2.00 mW. 1 when both hold.',
     want: 1, tol: 0, unit: '',

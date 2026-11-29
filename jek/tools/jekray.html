@@ -14439,7 +14439,19 @@ function stepRunBegin(list, n, valueAt, shape, heldAt) {
   const gen = ++stepStore.gen;
   stepStore.run = { shape: sh, n, list: list.map(q => [q[0], q[1]]), keys, as };
   for (const map of Object.values(stepMaps)) for (const x of map.values()) { const m = stepMeta.get(x); if (m && m.step !== null && keys.has(m.step)) { m.gen = gen; m.carried = true; } }
+  stepLooseDown(stepStore.budget * STEP_LOOSE);
   return gen;
+}
+/* What a run before this one left that this one has no step for (a sweep's range or Steps changed and played again:
+   every frame of the old steps): kept loose, the newest of it, up to a share of the budget, so an Undo back still finds
+   its picture; the rest let go now. (Left until the whole budget was full, twenty changes to a playing sweep's range
+   held 1.5 GB of frames no step would show again, and a page that large is closed by the browser.) */
+const STEP_LOOSE = 1 / 8;
+function stepLooseDown(limit) {
+  const loose = []; let bytes = 0;
+  for (const [name, map] of Object.entries(stepMaps)) for (const [key, x] of map) { const m = stepMeta.get(x); if (!m || !m.bytes || stepOfRun(m)) continue; loose.push({ name, key, age: m.age, bytes: m.bytes }); bytes += m.bytes; }
+  loose.sort((a, b) => a.age - b.age);
+  for (const q of loose) { if (bytes <= limit) break; stepLeave(q.name, q.key); bytes -= q.bytes; }
 }
 /* The one way kept things are let go:
    'run'      the steps are no longer those (range, Steps, waveform, phase, which sweeps): no run until the next begins;
@@ -27848,7 +27860,9 @@ function volLater(bb) {
       const run = popState.key === pk && popState.result ? Promise.resolve(popState.result.segs)
         : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams).segs : null);
       run.then(segs => {
-        if (!segs) return [null];
+        // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
+        // and the volume is asked for again from where the bench is now)
+        if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
         const shares = volShare(segs, tab, n, bb), mates = volPartners(segs, tab);
         const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh });
         return Promise.all(shares.map((share, part) => {

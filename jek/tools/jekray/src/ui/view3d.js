@@ -2497,7 +2497,9 @@ function volLater(bb) {
       const run = popState.key === pk && popState.result ? Promise.resolve(popState.result.segs)
         : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams).segs : null);
       run.then(segs => {
-        if (!segs) return [null];
+        // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
+        // and the volume is asked for again from where the bench is now)
+        if (!segs || lastTrace.beams !== beams || segs.some(sg => !sg.src)) return [null];
         const shares = volShare(segs, tab, n, bb), mates = volPartners(segs, tab);
         const pack = sg => ({ i: sg.i, eng: sg.eng, F0: sg.F0, src: sg.src.id, root: sg.root, boost: sg.boost, coh: sg.coh });
         return Promise.all(shares.map((share, part) => {

@@ -171,7 +171,19 @@ export function stepRunBegin(list, n, valueAt, shape, heldAt) {
   const gen = ++stepStore.gen;
   stepStore.run = { shape: sh, n, list: list.map(q => [q[0], q[1]]), keys, as };
   for (const map of Object.values(stepMaps)) for (const x of map.values()) { const m = stepMeta.get(x); if (m && m.step !== null && keys.has(m.step)) { m.gen = gen; m.carried = true; } }
+  stepLooseDown(stepStore.budget * STEP_LOOSE);
   return gen;
+}
+/* What a run before this one left that this one has no step for (a sweep's range or Steps changed and played again:
+   every frame of the old steps): kept loose, the newest of it, up to a share of the budget, so an Undo back still finds
+   its picture; the rest let go now. (Left until the whole budget was full, twenty changes to a playing sweep's range
+   held 1.5 GB of frames no step would show again, and a page that large is closed by the browser.) */
+export const STEP_LOOSE = 1 / 8;
+function stepLooseDown(limit) {
+  const loose = []; let bytes = 0;
+  for (const [name, map] of Object.entries(stepMaps)) for (const [key, x] of map) { const m = stepMeta.get(x); if (!m || !m.bytes || stepOfRun(m)) continue; loose.push({ name, key, age: m.age, bytes: m.bytes }); bytes += m.bytes; }
+  loose.sort((a, b) => a.age - b.age);
+  for (const q of loose) { if (bytes <= limit) break; stepLeave(q.name, q.key); bytes -= q.bytes; }
 }
 /* The one way kept things are let go:
    'run'      the steps are no longer those (range, Steps, waveform, phase, which sweeps): no run until the next begins;

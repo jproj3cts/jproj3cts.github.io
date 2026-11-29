@@ -11,6 +11,7 @@
 // workspace. Those rows point at their user row, so the row itself stays,
 // emptied of everything personal ("Deleted user"), and can never sign in.
 
+import { deleteKeys, fileKeys } from './files.js';
 import { stripe } from './billing.js';
 import { removeAll as removeLinks } from './links.js';
 import { syncSeats } from './teams.js';
@@ -65,6 +66,7 @@ export async function deleteAccount(req, env, user) {
       .bind(ws)
       .all();
     for (let i = 0; i < ts.length; i += 1000) await env.BENCHES.delete(ts.slice(i, i + 1000).map((x) => x.thumb_key));
+    await deleteKeys(env, await fileKeys(env, ws));   // files' contents
   }
   // their share links stop working: the benches in them are gone with the rows
   await removeLinks(env, user.id);

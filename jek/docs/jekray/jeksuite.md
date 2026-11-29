@@ -16,7 +16,7 @@ description: "JEKsuite, the JEK hub: the apps (JEKray with its Optics and Coatin
 
 The button beside your initials in the bar turns the page dark or light; **System**, which follows your computer, is in the account menu.
 
-Down the left: the apps, each with its mark in its colour (JEKray yellow, its Optics and Coating designers indented under it in shades of the same yellow, JEKrf orange with its RF designer under it, JEKion light blue, JEKcad red); your workspaces (your own, and each team you are in), the one shown with its folders under it as a tree; then **Recent**, **My parts** (or a team's parts), **My links** and the **Bin**. Each folder in the tree says how many benches it holds, the folders inside it counted too, and a folder with folders in it opens with the ▸ beside it. The folders of the place shown are also in the page, each with a dot for every app that has benches in it, and in the path along the top.
+Down the left: the apps, each with its mark in its colour (JEKray yellow, its Optics and Coating designers indented under it in shades of the same yellow, JEKrf orange with its RF designer under it, JEKion light blue, JEKcad red); your workspaces (your own, and each team you are in), the one shown with its folders under it as a tree; then **Recent**, **My links** and the **Bin**. Each folder in the tree says how many benches it holds, the folders inside it counted too, and a folder with folders in it opens with the ▸ beside it. The folders of the place shown are also in the page, each with a dot for every app that has benches in it, and in the path along the top.
 
 Each bench is a card with its picture and a label for its app; one with no picture yet shows its app's mark. Click a card to open the bench in its app. Where benches of several apps are shown, a row of chips above them shows one app's alone; the chip you pressed is kept for your next visit. In **Recent** and in a search, each bench says which folder it is in, and the folder's name goes there.
 
@@ -35,8 +35,27 @@ A bench's **⋯** menu gives:
 - **History**: its versions, newest first, with the forks made from it drawn as branches. Open a copy of any version, **Compare** two versions item by item, **Fork from here**, or **Restore** one. A fork's history has **Merge this fork into it** and **Bring its changes in**: the merge is worked out item by item, any clash chosen by hand, and saved as a new version of the bench it goes into, the version before kept to come back to.
 - **Fork**, **Copy to** another workspace, **Rename**, **Move to** a folder, and **Delete** (to the Bin for 30 days, where **Restore** brings it back).
 
-**My parts** lists the parts and assemblies you kept from JEKray, to rename or delete; they are added to a bench from JEKray's **+ Add part › ★ My parts**. **My links** lists the short share links you made, how often each was opened, and lets you copy or delete one.
+**My links** lists the short share links you made, how often each was opened, and lets you copy or delete one.
 
+
+## Files
+
+A folder holds files as well as benches: the files the apps read in. They are kept beside the benches that use them, and listed, moved, renamed and deleted the same way.
+
+| Kind | Read in by |
+|---|---|
+| .stl, .step, .stp | JEKray, as an object on the bench; JEKcad, as an Import feature |
+| .zmx, .zar | JEKray and the Optics designer, as a lens, mirror or prism |
+| .dxf | JEKcad, into a sketch |
+| .png, .jpg, .webp | JEKcad, a picture in a sketch to draw over |
+
+**Upload files** in the bar keeps files from your computer in the folder shown; you can also drop them on the list, or on a folder's card. A file is at most 50 MB, and counts toward your storage. Each file's tag is its kind (STL, ZMX…). Click a file to download it. Its **⋯** menu has **Download**, **Upload a new version…** (a file of the same kind, in its place), **Rename**, **Move to** and **Delete**. Only the latest upload is kept.
+
+In an app, wherever it reads a file in, **From my files…** opens the folders (the bench's own folder first). The app keeps its own copy of what it read, so the bench opens and shares without the file, and says which file and version it came from. When the file has been uploaded again since, the app offers the new version; it never changes by itself.
+
+Keeping files needs JEKrayPro, as saving benches does. Reading them needs only an account, so files you uploaded stay yours to read and download if a plan ends.
+
+**My parts** became a folder. Each part kept there before is a bench of its own in the **My parts** folder (**Team parts** in a team): open it, select the part and copy it (Ctrl+C), then paste it on any bench (Ctrl+V). A JEKcad part is its Part Studio, as a JEKcad document.
 
 ## An app's page
 

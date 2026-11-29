@@ -78,6 +78,7 @@
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnImport" data-icon="import">Import an element (.zmx)…</button>
             <button type="button" role="menuitem" id="btnImportStl" data-icon="cube">Import an object (.stl, .step)…</button>
+            <button type="button" role="menuitem" id="btnImportCloud" data-icon="cloud" data-need="account" data-what="use the files in your cloud folders">Import an object from my files…</button>
             <button type="button" role="menuitem" id="btnPacks" data-icon="parts" title="Sets of parts and glasses made by others, and modules (parts with code): a maker's catalogue, a course's kit">Part packs and modules…</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="export" data-need="account" data-what="export the layout">Export layout
@@ -569,6 +570,7 @@
     <p class="rt-error" id="zmxError" hidden></p>
     <div class="rt-actions">
       <button class="rt-btn" id="zmxCancel">Cancel</button>
+      <button class="rt-btn" id="zmxCloud" data-need="account" data-what="use the files in your cloud folders">From my files…</button>
       <button class="rt-btn primary" id="zmxChoose">Choose .zmx file</button>
     </div>
   </dialog>

@@ -86,6 +86,14 @@ through `core/hooks.js`.
   `ui/rf-workspace.js`, RF matching-layer workspace `ui/coat-workspace.js` (optical faces go to JEKfilm: `designInFilm` in `io/film-coats.js`), instruments `ui/instruments.js`, tours `ui/tours.js`,
   news/version `ui/news.js` (`APP_VERSION`; the notes themselves in `news.mjs`, see the checklist), experimental flags `ui/experimental.js`.
   Toolbar/menus/dialogs markup: `page.html`; wiring in each module's `wire…()`, called from `ui/boot.js`.
+- **Files in the cloud folders** (an .stl, .step, .zmx/.zar, .dxf or picture an app reads in, kept beside the projects: a
+  `benches` row with tool `file`, bytes in R2, the latest upload only; API `jek-api/src/files.js`, migration 0023, which
+  also made each old My parts row a project in a "My parts" folder — My parts itself is gone): shared by every app,
+  `io/my-files.js` (`pickCloudFile`, the one dialog, opening on the project's folder, with From this computer and Keep it
+  in this folder too; `chooseFile` for apps that offer one button; `readCloudFile`, `newerCloudFile`). What took a file
+  in keeps its own copy and `src { id, v, name }`, and offers a newer upload, never forced: JEKray's STL/STEP objects
+  (`io/cloud-files.js`, `parts/stl.js` `src`), the .zmx dialog and stock lenses; JEKcad's Import feature, DXF and
+  Picture. JEKsuite lists them (`FILE_APP`), uploads (bar or drop) and downloads them.
 - **Files and sharing**: `io/open.js`, `io/autosave.js`, `io/share.js`, `.zmx/.zar` `io/zmx-import.js` /
   `io/zmx-export.js`, packs `io/packs.js`, mods `io/mods.js` + `engines/mods.js`, cloud `io/cloud.js`, JEKfilm coatings on faces `io/film-coats.js` (the cloud
   folder's `.jekfilm` coatings in a face's Coating list as ◆, a .jekfilm file; the face keeps a copy, `coat.src` `{ id, v }`
@@ -131,7 +139,7 @@ through `core/hooks.js`.
   `scriptsWhy`); the output's Save as… goes through it too. Node `headless.mjs`, `cli.mjs`; documented in
   `jek/docs/jekray/scripting.md`.
 - **JEKrayPro gating**: `ui/pro.js` (`designPro`, `proMark`), reasons in `io/cloud.js` (`proWhy`). JEKrayPro is only
-  what lives on the server: cloud save, history, forks, folders, My parts, teams, and more share links than a free
+  what lives on the server: cloud save, history, forks, folders and the files kept in them, teams, and more share links than a free
   account's three (`FREE_LINKS` in `jek-api/src/links.js`). Everything done in the browser needs only a free account
   (`freeWork` in `ui/pro.js`, in every app: the optimiser, tolerancing, reports, drawings, design export, scripts,
   every data format, JEKfilm's file, optimiser and specification): it still goes through `designPro(what)` /

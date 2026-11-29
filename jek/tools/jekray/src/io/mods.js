@@ -11,7 +11,7 @@ import { helpLine, panel, param, selectField } from '../ui/panel.js';
 import { h } from '../ui/dom.js';
 import { toast } from '../ui/actions.js';
 import { exp } from '../ui/experimental.js';
-import { palOf } from '../ui/myparts.js';
+import { palOf } from '../ui/part-icon.js';
 import { PACK_FORMAT, packInstallRaw } from './packs.js';
 
 /* ==========================================================================

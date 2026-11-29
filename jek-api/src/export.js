@@ -45,28 +45,24 @@ export async function exportAll(env, user) {
       return parts.join('/');
     };
     const { results: benches } = await env.DB.prepare(
-      'SELECT folder_id, name, head_json, tool FROM benches WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY name',
+      'SELECT folder_id, name, head_json, tool, file_key FROM benches WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY name',
     )
       .bind(w.id)
       .all();
     const taken = new Set();
-    // My parts, each as a .jekpart file (a part as the app copies it, with its name)
-    const { results: parts } = await env.DB.prepare('SELECT name, summary, content FROM parts WHERE workspace_id = ? ORDER BY name')
-      .bind(w.id)
-      .all();
-    for (const p of parts) {
-      let name = `${top}/My parts/${safe(p.name)}.jekpart`;
-      for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${top}/My parts/${safe(p.name)} (${i}).jekpart`;
-      taken.add(name.toLowerCase());
-      files.push({ name, data: JSON.stringify({ ...JSON.parse(p.content), name: p.name, summary: p.summary }) });
-    }
     for (const b of benches) {
       const dir = [top, path(b.folder_id)].filter(Boolean).join('/');
-      const ext = (TOOLS[b.tool] || TOOLS.jekray).ext;
-      let name = `${dir}/${safe(b.name)}.${ext}`;
-      for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${dir}/${safe(b.name)} (${i}).${ext}`;
+      // a file (src/files.js) as it was uploaded, under its own name; a project as its app's file
+      const file = b.tool === 'file', dot = b.name.lastIndexOf('.');
+      const ext = file ? b.name.slice(dot + 1) : (TOOLS[b.tool] || TOOLS.jekray).ext, stem = file ? b.name.slice(0, dot) : b.name;
+      let name = `${dir}/${safe(stem)}.${ext}`;
+      for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${dir}/${safe(stem)} (${i}).${ext}`;
       taken.add(name.toLowerCase());
-      files.push({ name, data: b.head_json });
+      if (!file) files.push({ name, data: b.head_json });
+      else {
+        const obj = b.file_key && (await env.BENCHES.get(b.file_key));
+        if (obj) files.push({ name, data: new Uint8Array(await obj.arrayBuffer()) });
+      }
     }
   }
   // share links: each link's bench as its app's file, and the links themselves listed

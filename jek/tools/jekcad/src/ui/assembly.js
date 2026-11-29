@@ -345,8 +345,6 @@ async function openInsert() {
         h('span', { class: 'ic2', 'data-icon': 'assembly' }), t.name, h('span', { class: 'rt-subsmall' }, ' ' + n + (n === 1 ? ' part' : ' parts') + (no ? ', holds this one' : ''))));
     }
   }
-  // and the parts kept in My parts (io/cad-parts.js), each brought in with its Part Studio
-  if (hooks.cadMineRows) { try { rows.push(...await hooks.cadMineRows()); } catch (err) { /* My parts not there: the studios' parts alone */ } }
   AS.insertBusy = false;
   box.replaceChildren(...rows);
 }

@@ -49,16 +49,11 @@ The panel lists the assembly's parts under **Bill of materials**: each part once
 
 A drawing of the assembly can show the list above its title block, with balloons on the parts (see Drawings).
 
-## Parts from My parts
+## Parts from another document
 
-A part made in another document can be kept in My parts and put in any assembly.
+An assembly takes the parts of its own document's Part Studios. To use a part made in another document, export it from there (**⋯** on the part's row, **Export as STEP…**) and import the file into a Part Studio here (**File › Import STEP…**). With the file kept in your cloud folders, the Import feature says which file and version it came from, and offers the new version when the file is uploaded again.
 
-1. In the Part Studio, click **⋯** on the part's row and choose **Save to My parts…**. Give it a name. The whole Part Studio is kept with it.
-2. In an Assembly, click **Insert**. Your kept parts are listed under My parts, below the document's own Part Studios. Click one to put it in.
-
-The first time a kept part is inserted, its Part Studio comes into the document as a tab of its own, named after the part. Inserting it again uses the same tab. The tab is a copy: change it here and the part in My parts stays as it was. Keep the part again and the next insert brings in the new version as another tab.
-
-Keeping parts needs JEKrayPro, as My parts does in JEKray. Inserting them needs only to be signed in. JEKsuite's My parts lists JEKcad's parts beside JEKray's; each app shows only its own.
+A part kept in My parts before is now a document of its own in your **My parts** folder: its whole Part Studio, as it was kept.
 
 ## Mates
 

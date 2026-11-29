@@ -13,7 +13,6 @@ import { KIND_WORD, diffProject, merge3, resolve, showValue } from './merge.js';
 import { setExpGate } from '../ui/experimental.js';
 import { needsShown } from '../ui/pro.js';
 import { fillRail } from '../ui/rail.js';
-import { MINE } from '../ui/myparts.js';
 import { API_BASE, AUTH_OUTCOMES, account, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
 import { gateSignIn } from './nudges.js';
 import { keepSnapshot, scheduleSave } from './autosave.js';
@@ -483,7 +482,6 @@ function cloudGates() {
 }
 export function cloudMenuShown() {
   const on = cloudOn();
-  if (!on || (MINE.ws && personalWs() && MINE.ws !== personalWs().id)) { MINE.list = null; MINE.ws = null; }
   fillRail();
   cloudGates();
   if (!TEST_MODE && !on && cloud) cloudSay('Linked to the cloud: sign in to keep saving there');

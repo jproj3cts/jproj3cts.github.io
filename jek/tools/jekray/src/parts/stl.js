@@ -3,6 +3,9 @@ import { num } from '../state/project.js';
 import { STL_UNITS, stlMeshNorm } from '../core/stl.js';
 
 /* STL object: An STL object: an opaque shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), every ray that meets it stopped where it lands, as a beam block. Its triangles ("mesh") are written by JEKray when the person imports the file; you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open ▾ → Import an object (.stl, .step), or drop the file on the bench. */
+const stlSrc = s => (s && typeof s === 'object' && typeof s.id === 'string' && /^[0-9a-f]{32}$/.test(s.id)
+  ? Object.assign({ id: s.id, v: Math.max(1, Math.floor(num(Number(s.v), 1))), name: String(s.name || '').slice(0, 200) }, s.as === 'parts' || s.as === 'one' ? { as: s.as, part: Math.max(0, Math.floor(num(Number(s.part), 0))) } : {})
+  : undefined);
 export const STL = {
   type: 'stl', label: 'STL object',
   norm(e, base) {
@@ -16,11 +19,14 @@ export const STL = {
       mesh,
       units, scale: units === 'other' ? clamp(num(e.scale, 1), 1e-6, 1e6) : STL_UNITS[units],
       colour: /^#[0-9a-fA-F]{6}$/.test(e.colour) ? e.colour : '#8a8f96',
+      // where its shape came from in the person's cloud folders (io/my-files.js): the file, the version taken, and for
+      // a STEP file whether it came in as one object or as its parts, and which part
+      src: stlSrc(e.src),
     });
   },
   guide: {
     what: 'An STL object: an opaque shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), every ray that meets it stopped where it lands, as a beam block. Its triangles ("mesh") are written by JEKray when the person imports the file (a STEP file\u2019s solids are tessellated by OpenCascade, as one object or one for each part, grouped); you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open \u25be \u2192 Import an object (.stl, .step), or drop the file on the bench.',
     angle: 'the way the object\u2019s own +x (as in its file) points; its tip and roll turn it as any part\u2019s.',
-    fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.' },
+    fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.', src: 'where its shape came from in the person\u2019s cloud files, written by JEKray when one is imported from there: leave it out.' },
   },
 };

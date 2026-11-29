@@ -14,7 +14,6 @@ import {
   partGroups, partIcon, partTile
 } from './experimental.js';
 import { addBtn, fillPicker, picker, pickerShown } from './picker.js';
-import { MINE, mineBody, placeMine } from './myparts.js';
 import { placePackPart } from '../io/packs.js';
 import { scheduleSave } from '../io/autosave.js';
 
@@ -28,8 +27,7 @@ export function flyShown(btn, g) {
   if (!btn || flyFor === btn) { flyout.hidden = true; flyFor = null; rail.querySelectorAll('.on').forEach(b => b.classList.remove('on')); return; }
   flyFor = btn;
   rail.querySelectorAll('.rt-rgroup').forEach(b => b.classList.toggle('on', b === btn));
-  if (g.mine) flyout.replaceChildren(h('h4', null, 'My parts'), ...mineBody(e => { if (!e.shiftKey) flyShown(null); }));
-  else flyout.replaceChildren(h('h4', null, g.name), h('div', { class: 'rt-pgrid' }, ...g.parts.map(p => partTile(p, (key, e) => { addPart(key); if (!e.shiftKey) flyShown(null); }))));
+  flyout.replaceChildren(h('h4', null, g.name), h('div', { class: 'rt-pgrid' }, ...g.parts.map(p => partTile(p, (key, e) => { addPart(key); if (!e.shiftKey) flyShown(null); }))));
   const sr = stage.getBoundingClientRect(), br = btn.getBoundingClientRect();
   flyout.hidden = false;
   // under its button, the rail being across the top; kept on the bench
@@ -99,7 +97,6 @@ export function fillRail() {
       b.addEventListener('click', e => { e.stopPropagation(); if (palette !== pal) { assignPalette(pal); lastParts = pal; try { localStorage.setItem(appStoreKey('jek-raytracer-palette'), pal); } catch (err) { /* fine */ } } flyShown(b, g); });
       return b;
     })]).filter(Boolean);
-  // (My parts are a tab of + Add's, not a button of the bar's)
   rail.replaceChildren(addBtn, pals, ...groups);
   drawToolsShown();
   railHeight();
@@ -171,8 +168,7 @@ export function wireRail() {
     const k = e.dataTransfer.getData(PART_DRAG);
     if (!k || LOCKED) return;
     e.preventDefault(); e.stopImmediatePropagation(); stage.classList.remove('drop'); pickerShown(false); flyShown(null);
-    if (k.startsWith('mine:')) { const p = (MINE.list || []).find(q => 'mine:' + q.id === k); if (p) placeMine(p, [e.clientX, e.clientY]); }
-    else if (k.startsWith('pack:')) { const m = /^pack:(.+):(\d+)$/.exec(k), pk = m && PACKS.list.find(p => p.id === m[1]); if (pk) placePackPart(pk, +m[2], [e.clientX, e.clientY]); }
+    if (k.startsWith('pack:')) { const m = /^pack:(.+):(\d+)$/.exec(k), pk = m && PACKS.list.find(p => p.id === m[1]); if (pk) placePackPart(pk, +m[2], [e.clientX, e.clientY]); }
     else addPart(k, [e.clientX, e.clientY]);
   }, true);
 

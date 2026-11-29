@@ -12,6 +12,7 @@
 
 import { licenceFor } from './institutions.js';
 import { planActive, teamSeatActive } from './users.js';
+import { kindOfName } from './files.js';
 import { ApiError, newId, now } from './util.js';
 
 export const MAX_BENCH = 2 * 1024 * 1024;
@@ -56,7 +57,7 @@ export async function workspaceAccess(env, user, wsId) {
   return { ws: row.id, kind: row.kind, role: row.role, active: await activeFor(env, user, row) };
 }
 
-async function benchAccess(env, user, benchId, { bin = false } = {}) {
+export async function benchAccess(env, user, benchId, { bin = false } = {}) {
   const row = await env.DB.prepare(
     `SELECT b.id, b.workspace_id, b.folder_id, b.name, b.head_version, b.size_bytes, b.created_at,
             b.updated_at, b.deleted_at, u.name AS updated_by_name, u.avatar_key AS updated_by_avatar, b.updated_by, b.thumb_key,
@@ -124,7 +125,9 @@ export async function readJson(req) {
 // 'jekoptic', a .jekrf (a JEKrf bench) 'jekrf' and a .rfd (a design in JEKrf's RF designer) 'jekrfd'; anything else
 // is JEKray's.
 export const TOOLS = { jekray: { name: 'JEKray', ext: 'jekray' }, jekion: { name: 'JEKion', ext: 'jekion' }, jekfilm: { name: 'Coating designer', ext: 'coat', thing: 'coating', label: 'a coating' }, jekcad: { name: 'JEKcad', ext: 'jekcad', thing: 'part studio' },
-  jekoptic: { name: 'Optics designer', ext: 'optic', thing: 'design', label: 'an Optics designer design' }, jekrf: { name: 'JEKrf', ext: 'jekrf' }, jekrfd: { name: 'RF designer', ext: 'rfd', thing: 'design', label: 'an RF designer design' } };
+  jekoptic: { name: 'Optics designer', ext: 'optic', thing: 'design', label: 'an Optics designer design' }, jekrf: { name: 'JEKrf', ext: 'jekrf' }, jekrfd: { name: 'RF designer', ext: 'rfd', thing: 'design', label: 'an RF designer design' },
+  // a file an app reads in (src/files.js): its name carries its own extension
+  file: { name: 'File', ext: null, thing: 'file', label: 'a file' } };
 export function toolOf(content) {
   try {
     const f = JSON.parse(content).format;
@@ -148,6 +151,8 @@ function benchContent(body) {
   if (!data || typeof data !== 'object' || Array.isArray(data) || data.format === undefined) {
     throw new ApiError(400, 'bad_bench', 'That is not a .jekray bench.');
   }
+  // a file's description is written by the API alone, when the file is uploaded (src/files.js)
+  if (data.format === 'jekfile') throw new ApiError(400, 'bad_bench', 'A file is kept by uploading it.');
   return c;
 }
 
@@ -158,7 +163,7 @@ export function cleanName(v, fallback) {
   throw new ApiError(400, 'bad_request', 'A name is needed.');
 }
 
-async function folderIn(env, ws, folderId) {
+export async function folderIn(env, ws, folderId) {
   if (folderId === null || folderId === undefined || folderId === '') return null;
   const f = await env.DB.prepare('SELECT id FROM folders WHERE id = ? AND workspace_id = ?').bind(folderId, ws).first();
   if (!f) throw new ApiError(400, 'bad_folder', 'No such folder in this workspace.');
@@ -170,8 +175,7 @@ async function folderIn(env, ws, folderId) {
 export async function usage(env, ws) {
   const r = await env.DB.prepare(
     `SELECT (SELECT COALESCE(SUM(size_bytes), 0) FROM benches WHERE workspace_id = ?1)
-          + (SELECT COALESCE(SUM(v.size_bytes), 0) FROM bench_versions v JOIN benches b ON b.id = v.bench_id WHERE b.workspace_id = ?1)
-          + (SELECT COALESCE(SUM(size_bytes), 0) FROM parts WHERE workspace_id = ?1) AS n`,
+          + (SELECT COALESCE(SUM(v.size_bytes), 0) FROM bench_versions v JOIN benches b ON b.id = v.bench_id WHERE b.workspace_id = ?1) AS n`,
   )
     .bind(ws)
     .first();
@@ -301,6 +305,12 @@ export async function create(req, env, user, wsId) {
   return meta(bench);
 }
 
+// a bench's (or a file's) description as the list gives it
+export async function metaOf(env, user, id) {
+  const { bench } = await benchAccess(env, user, id);
+  return meta(bench);
+}
+
 // GET /v1/benches/:b
 export async function get(env, user, benchId) {
   const { bench } = await benchAccess(env, user, benchId, { bin: true });
@@ -318,6 +328,7 @@ export async function save(req, env, user, benchId) {
   if (!Number.isInteger(match) || match < 1) {
     throw new ApiError(428, 'version_needed', 'Say which version this save is based on (If-Match).');
   }
+  if (a.bench.tool === 'file') throw new ApiError(400, 'not_a_project', 'A file is changed by uploading it again.');
   const body = await readJson(req);
   const content = benchContent(body);
   const b = a.bench;
@@ -363,8 +374,11 @@ export async function patch(req, env, user, benchId) {
   const sets = [];
   const args = [];
   if (body.name !== undefined) {
+    // a file keeps its kind: a new name without its extension takes the old one on
+    let name = cleanName(body.name);
+    if (a.bench.tool === 'file' && kindOfName(name) !== kindOfName(a.bench.name)) name = cleanName(name + a.bench.name.slice(a.bench.name.lastIndexOf('.')));
     sets.push('name = ?');
-    args.push(cleanName(body.name));
+    args.push(name);
   }
   // To another workspace: the bench goes whole, its history and forks with it (what is stored is found by the
   // bench, not by the workspace). Out of a team only its owner and admins may take one, since the rest of the team
@@ -490,6 +504,7 @@ export async function restore(env, user, benchId, v) {
 // POST /v1/benches/:b/fork  {version?, name?, workspace_id?, folder_id?}
 export async function fork(req, env, user, benchId) {
   const src = (await benchAccess(env, user, benchId)).bench;
+  if (src.tool === 'file') throw new ApiError(400, 'not_a_project', 'A file cannot be forked: download it and upload a copy.');
   const body = await readJson(req);
   const ws = body.workspace_id || src.workspace_id;
   const a = await workspaceAccess(env, user, ws);
@@ -719,11 +734,12 @@ export async function deleteFolder(env, user, wsId, folderId) {
 // ---------- the bin, emptied daily ----------
 
 export async function purgeBin(env, t = now()) {
-  const { results } = await env.DB.prepare('SELECT id, thumb_key FROM benches WHERE deleted_at IS NOT NULL AND deleted_at < ?')
+  const { results } = await env.DB.prepare('SELECT id, thumb_key, file_key FROM benches WHERE deleted_at IS NOT NULL AND deleted_at < ?')
     .bind(t - BIN_MS)
     .all();
-  for (const { id, thumb_key } of results) {
+  for (const { id, thumb_key, file_key } of results) {
     if (thumb_key) await env.BENCHES.delete(thumb_key);
+    if (file_key) await env.BENCHES.delete(file_key);
     const { results: vs } = await env.DB.prepare('SELECT r2_key FROM bench_versions WHERE bench_id = ?').bind(id).all();
     for (let i = 0; i < vs.length; i += 1000) await env.BENCHES.delete(vs.slice(i, i + 1000).map((v) => v.r2_key));
     await env.DB.prepare('DELETE FROM benches WHERE id = ?').bind(id).run(); // versions go with it

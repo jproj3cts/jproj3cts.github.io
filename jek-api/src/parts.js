@@ -1,4 +1,6 @@
-// My parts: parts and assemblies kept to use on any bench (see migration 0007).
+// My parts: parts and assemblies kept to use on any bench (see migration 0007). Since migration 0023 each is a
+// project of its own in a "My parts" folder; what is here only reads the old rows, for a page opened before, and
+// goes in the next release.
 //
 // A part is what the app copies: in JEKray one or more elements and the fibres
 // between them (the app reads it as it reads a pasted clip); in JEKcad a part of
@@ -124,3 +126,6 @@ export async function remove(env, user, partId) {
   canWrite(a, { plan: false });
   await env.DB.prepare('DELETE FROM parts WHERE id = ?').bind(part.id).run();
 }
+
+// keeping or renaming a part: they are projects now, in the My parts folder
+export const moved = () => new ApiError(410, 'moved', 'My parts are projects in your My parts folder now: open one and copy its parts, or save a project there.');

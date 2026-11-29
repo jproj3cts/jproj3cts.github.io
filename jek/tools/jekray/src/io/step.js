@@ -54,7 +54,7 @@ export function wireStep() {
 }
 
 /* A STEP file from the file picker or dropped on the bench (at: the screen point it was dropped at) */
-export async function importStep(file, at) {
+export async function importStep(file, at, src) {
   let res;
   try {
     toast('Reading ' + file.name + '…');
@@ -67,6 +67,8 @@ export async function importStep(file, at) {
   if (at) { const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)]; if (q) [x, y] = q; }
   checkpoint();
   const els = stepElements(res, file.name, snapVal(x), snapVal(y), as);
+  // from the cloud folders: each object knows the file, how it came in, and which of its parts it is
+  if (src) els.forEach((e, i) => { e.src = Object.assign({}, src, { as: els.length > 1 ? 'parts' : 'one', part: i }); });
   project.elements.push(...els);
   selectOne(els[0].id); for (const e of els.slice(1)) extraSel.add(e.id);
   const kept = els.reduce((a, e) => a + e.mesh.n, 0), simpl = els.some(e => e.mesh.orig);

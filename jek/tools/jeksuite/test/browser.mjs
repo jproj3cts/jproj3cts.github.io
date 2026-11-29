@@ -49,7 +49,7 @@ export async function check(pw, base, shots) {
       const rail = await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].map(x => x.textContent));
       const tree = await p.evaluate(() => [...document.querySelectorAll('#homeRail .rt-htnode .rt-htgo')].map(x => x.textContent));
       const chips0 = await p.evaluate(() => [...document.querySelectorAll('#homeChips .rt-hchip')].map(x => x.textContent));
-      ok('My benches: the workspace’s folders as a tree in the rail, each with what it holds, and a chip for each app with benches here', tree.join() === 'Absorption3,Levisense3' && rail.includes('My benches') && rail.includes('Bin') && !rail.includes('All benches') && chips0.join() === 'All2,JEKray1,JEKion1', JSON.stringify([rail, tree, chips0]));
+      ok('My benches: the workspace’s folders as a tree in the rail, each with what it holds, and a chip for each app with benches here', tree.join() === 'Absorption4,Levisense3' && rail.includes('My benches') && rail.includes('Bin') && !rail.includes('All benches') && chips0.join() === 'All2,JEKray1,JEKion1', JSON.stringify([rail, tree, chips0]));
       // the rail's JEKion: its launch page here (not a new tab), its benches alone, the last changed picked, Open in JEKion
       const n0 = await p.evaluate(() => window.__opened.length);
       await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'JEKion').click());
@@ -262,7 +262,7 @@ export async function check(pw, base, shots) {
       // a folder's card says what it holds; a bench with no picture has its app's mark
       const cards = await p.evaluate(() => ({ counts: [...document.querySelectorAll('.rt-hcard.folder')].map(c => c.querySelector('.rt-hcount').textContent + ':' + [...c.querySelectorAll('.rt-hdots i')].map(i => i.className).join('+')),
         pics: [...document.querySelectorAll('.rt-hcard[data-bench] .rt-happpic')].map(x => x.className.split(' ').pop() + (x.querySelector('svg') ? '' : '?')) }));
-      ok('A folder’s card: how many benches are in it and which apps’; a bench with no picture: its app’s mark', cards.counts.join() === '3 benches:jekray+jekfilm+jekcad,3 benches:jekray+jekoptic+jekcad' && cards.pics.join() === 'jekray,jekion', JSON.stringify(cards));
+      ok('A folder’s card: how many benches are in it and which apps’; a bench with no picture: its app’s mark', cards.counts.join() === '3 benches, 1 file:jekray+jekfilm+jekcad+file,3 benches:jekray+jekoptic+jekcad' && cards.pics.join() === 'jekray,jekion', JSON.stringify(cards));
       // a chip: that app's benches alone, and again for all
       await p.click('#homeChips .rt-hchip.jekion'); await p.waitForSelector('#homeChips .rt-hchip.jekion[aria-pressed=true]', { timeout: 5000 }).catch(() => {});
       const one = await benchesNow();
@@ -272,7 +272,27 @@ export async function check(pw, base, shots) {
       await p.click('#homeRail .rt-htnode[data-tree=f2] .rt-htwist'); await p.waitForSelector('#homeRail .rt-htnode[data-tree=f3]', { timeout: 5000 }).catch(() => {});
       await p.click('#homeRail .rt-htnode[data-tree=f3] .rt-htgo'); await p.waitForSelector('.rt-hcard[data-bench=b7]', { timeout: 5000 }).catch(() => {});
       const deep = await p.evaluate(() => ({ crumbs: document.getElementById('homeCrumbs').textContent, cur: [...document.querySelectorAll('#homeRail [aria-current=true]')].map(x => x.textContent) }));
-      ok('The tree opens a folder’s folders and goes to one', (await benchesNow()).join() === 'b7' && deep.crumbs === 'My benches › Absorption › Old runs' && deep.cur.join() === 'Old runs1', JSON.stringify(deep));
+      ok('The tree opens a folder’s folders and goes to one', (await benchesNow()).join() === 'b7,b10' && deep.crumbs === 'My benches › Absorption › Old runs' && deep.cur.join() === 'Old runs2', JSON.stringify(deep));
+      // a file kept in the folder (an STL): tagged with its kind, its picture a file's mark; downloaded on a click; its menu
+      // without History or Fork; files from this computer uploaded into the folder shown; no My parts in the rail
+      const fileCard = await p.evaluate(() => { const c = document.querySelector('.rt-hcard[data-bench=b10]'); return c && { tag: c.querySelector('.rt-htool').textContent, pic: c.querySelector('.rt-happpic.file small').textContent }; });
+      const dl = p.waitForEvent('download', { timeout: 5000 }).catch(() => null);
+      await p.click('.rt-hcard[data-bench=b10] .rt-hopen');
+      const got = await dl;
+      await p.click('.rt-hcard[data-bench=b10] .rt-hmore');
+      const fileMenu = await p.evaluate(() => [...document.querySelectorAll('.rt-hmenu [role=menuitem]')].map(x => x.textContent));
+      await p.keyboard.press('Escape');
+      const upBtn = await p.$('#homeUpload');
+      const chooser = p.waitForEvent('filechooser', { timeout: 5000 }).catch(() => null);
+      if (upBtn) await upBtn.click();
+      const fc = await chooser;
+      const stl = Buffer.alloc(184); stl.writeUInt32LE(2, 80);
+      if (fc) await fc.setFiles([{ name: 'Mirror mount.stl', mimeType: 'model/stl', buffer: stl }, { name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hi') }]);
+      await p.waitForSelector('.rt-hcard[data-bench=bup]', { timeout: 5000 }).catch(() => {});
+      const upped = sent(/^POST \/v1\/workspaces\/w_me\/files/);
+      const railNow = await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].map(x => x.textContent));
+      ok('A file in a folder: its kind as its tag, downloaded on a click, its own menu; files from this computer uploaded into the folder shown (only kinds the apps read); no My parts', fileCard && fileCard.tag === 'STL' && fileCard.pic === 'STL' && got && got.suggestedFilename() === 'Cage plate.stl'
+        && fileMenu.join() === 'Download,Upload a new version…,Rename,Move to…,Delete' && upped.length === 1 && /name=Mirror\+mount\.stl&folder=f3/.test(upped[0]) && !railNow.some(x => /parts/i.test(x)), JSON.stringify([fileCard, got && got.suggestedFilename(), fileMenu, upped, railNow]));
       // Recent as cards: where each bench is, as a link there
       await railGo('Recent'); await p.waitForSelector('.rt-hcard[data-bench=b7]', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(200);
       const where = await p.evaluate(() => (document.querySelector('.rt-hcard[data-bench=b7] .rt-hwhere') || {}).textContent);
@@ -283,7 +303,7 @@ export async function check(pw, base, shots) {
       const all = await p.evaluate(() => document.querySelectorAll('.rt-hcard.picked').length);
       await p.keyboard.press('Escape');
       const none = await p.evaluate(() => [document.querySelectorAll('.rt-hcard.picked').length, document.getElementById('homePicked').hidden]);
-      ok('Recent: a bench’s folder in full, as a link; a tick and a Shift-click pick a run (nothing opens), Ctrl+A all, Escape none', where === 'in Absorption › Old runs' && run.picked.join() === 'b1,b5,b6' && run.bar === '3 benches picked' && run.opened === 0 && all === 8 && none[0] === 0 && none[1], JSON.stringify([where, run, all, none]));
+      ok('Recent: a bench’s folder in full, as a link; a tick and a Shift-click pick a run (nothing opens), Ctrl+A all, Escape none', where === 'in Absorption › Old runs' && run.picked.join() === 'b1,b5,b6' && run.bar === '3 benches picked' && run.opened === 0 && all === 10 && none[0] === 0 && none[1], JSON.stringify([where, run, all, none]));
       // the list: a table, sorted by a heading, turned round by pressing it again
       await p.click('#homeTools .rt-btn'); await p.waitForSelector('.rt-htable', { timeout: 5000 }).catch(() => {});
       const heads = await p.evaluate(() => [...document.querySelectorAll('.rt-hth .rt-hsort')].map(x => x.textContent.trim()));
@@ -293,8 +313,8 @@ export async function check(pw, base, shots) {
       const za = await benchesNow();
       await p.evaluate(() => [...document.querySelectorAll('.rt-hth .rt-hsort')].find(x => x.textContent.startsWith('App')).click()); await p.waitForTimeout(300);
       const byApp = await p.evaluate(() => [...document.querySelectorAll('.rt-hcard[data-bench] .rt-htool')].map(t => t.textContent));
-      ok('The list is a table: Name, App, Folder, Changed and Size, each heading sorting by its column and turning it round', heads.join() === 'Name,App,Folder,Changed ▾,Size' && az.join() === 'b9,b8,b5,b7,b6,b3,b2,b1' && za.join() === az.slice().reverse().join()
-        && byApp.join() === 'JEKray,JEKray,JEKray,Optics,Coating,JEKion,JEKcad,JEKcad', JSON.stringify([heads, az, za, byApp]));
+      ok('The list is a table: Name, App, Folder, Changed and Size, each heading sorting by its column and turning it round', heads.join() === 'Name,App,Folder,Changed ▾,Size' && az.join() === 'b9,b8,b5,b10,b7,b6,b3,bup,b2,b1' && za.join() === az.slice().reverse().join()
+        && byApp.join() === 'JEKray,JEKray,JEKray,Optics,Coating,JEKion,JEKcad,JEKcad,STL,STL', JSON.stringify([heads, az, za, byApp]));
       // picked benches moved with the bar, then binned with Delete
       await p.click('.rt-hcard[data-bench=b1] .rt-hpick'); await p.click('.rt-hcard[data-bench=b2] .rt-hpick');
       await p.evaluate(() => [...document.querySelectorAll('#homePicked .rt-btn')].find(x => /Move to/.test(x.textContent)).click());

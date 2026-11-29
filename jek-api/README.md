@@ -175,6 +175,15 @@ A free account gets a few uses a month of the Pro work that runs in the browser:
 (migration 0016) and reset each calendar month (UTC). Change the numbers there; the app reads them from
 `GET /v1/tasters`. Turning them on: `npm run migrate:remote`, then `npm run deploy`.
 
+## Files in the folders, and My parts moved (migration 0023)
+
+A folder holds files the apps read in (.stl, .step, .zmx, .zar, .dxf, pictures) beside the benches: rows of
+`benches` with tool `file`, their bytes in R2 (`file_key`, the latest upload only), up to 50 MB each, checked by
+name and first bytes (`src/files.js`: `POST /v1/workspaces/:w/files?name=&folder=`, `PUT /v1/files/:f`,
+`GET /v1/files/:f`). The same migration makes each My parts row a bench of its own in a "My parts" folder ("Team
+parts" in a team); the parts routes only read for a release (keeping or renaming one answers 410). Turning it on:
+`npm run migrate:remote` (0023), then `npm run deploy`, then the pages. No new secret.
+
 ## Working on it
 
 ```sh

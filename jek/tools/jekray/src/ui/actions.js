@@ -21,8 +21,6 @@ import { h } from './dom.js';
 import { accountGate } from './pro.js';
 import { checkpoint, redoWords, switchTab, undoWords } from './tabs.js';
 import { openProjectData, parseProjectText } from '../io/open.js';
-import { saveToMine } from './myparts.js';
-import { accountsOn } from '../io/account.js';
 import { saveNudge } from '../io/nudges.js';
 import { goal } from '../io/usage.js';
 import { hooks } from '../core/hooks.js';
@@ -255,7 +253,6 @@ export function benchMenu(X, Y, hit, at, in3d) {
     { label: 'Cut', key: 'Ctrl+X', fn: () => { clipMem = clipOf(list); try { navigator.clipboard.writeText(JSON.stringify(clipMem)); } catch (err) { /* kept here */ } removeEls(list); } },
     paste,
     { label: 'Delete', key: 'Del', fn: () => removeEls(list) }, '-',
-    ...(accountsOn() ? [{ label: n > 1 ? '★ Save ' + n + ' to My parts…' : '★ Save to My parts…', off: !!hooks.proWhy(), why: hooks.proWhy(), fn: () => saveToMine(list) }, '-'] : []),
     { label: 'Rotate 90\u00b0 anticlockwise', key: 'R', fn: () => rotateEls(list, 90) },
     { label: 'Rotate 90\u00b0 clockwise', key: 'Shift+R', fn: () => rotateEls(list, -90) },
     { label: 'Turn round (180\u00b0)', fn: () => rotateEls(list, 180) },

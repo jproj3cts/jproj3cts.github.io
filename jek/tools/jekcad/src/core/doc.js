@@ -86,6 +86,8 @@ export function normFeature(f, i) {
   }
   if (f.type === 'sketch') { o.cons = normCons(f.cons, o.ents); o.dims = normDims(f.dims, o.ents); }
   if (f.type === 'axis' && o.axis === undefined) o.axis = null;
+  // an imported file from the person's cloud folders: which file, and the version taken (jekray io/my-files.js)
+  if (f.type === 'import' && f.src && isStr(f.src.id, 40) && /^[0-9a-f]{32}$/.test(f.src.id)) o.src = { id: f.src.id, v: Math.max(1, Math.floor(Number(f.src.v) || 1)), name: isStr(f.src.name, 200) ? f.src.name : '' };
   return o;
 }
 /* the whole document, checked: anything not understood is left out, anything missing given its default */

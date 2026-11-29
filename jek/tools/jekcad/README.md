@@ -39,9 +39,11 @@ behind JEKray's shim (`page/kernel.js`), or on the dev page the modules as a mod
   `carryRegions` in `core/sketch-tools.js`). Dimensions drawn on the model, and typed there, are `modelDims` and
   `modelDimEdit`; fly mode is `flyStart` in `view3d.js` (a perspective camera of its own).
 - `src/io/`: files and autosave, STEP import, exports (`files.js`); the account's hooks (`cad-account.js`: the
-  account itself is JEKray's `io/account.js`, shared); cloud part studios (`cloud.js`, as JEKion's); My parts (`cad-parts.js`:
-  a part kept with its whole Part Studio, `{ format: 'jekcad-part', part, studio }`, palette `cad` in the API's parts
-  library, which JEKray's My parts leaves out; an Assembly's Insert brings its Part Studio in as a tab marked `mine`).
+  account itself is JEKray's `io/account.js`, shared); cloud part studios (`cloud.js`, as JEKion's). Import STEP and a sketch's DXF and
+  Picture take a file through JEKray's `io/my-files.js` `chooseFile` (signed in: the cloud folders or this computer); an
+  Import feature from the folders keeps `src { id, v, name }` and its dialog offers a newer upload (`fileRow` in
+  `ui/dialog.js`). My parts is gone (migration 0023 made each kept part its Part Studio, a document in a My parts
+  folder); a tab marked `mine` from before still opens.
 
 Shared from JEKray: `core/constants.js`, `core/hooks.js`, `core/src-tag.js`, `worker/shim.js`, `ui/pro.js`,
 `ui/dom.js`, `io/usage.js`, `io/account.js`.

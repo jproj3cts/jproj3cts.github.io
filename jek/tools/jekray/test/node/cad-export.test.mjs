@@ -87,3 +87,37 @@ test('STL: each solid closed, and of its profile’s volume', () => {
     assert.ok(fine.length > 0);
   }
 });
+
+test('an elliptical mirror: the mesh a closed elliptical plate of its volume; STEP an elliptical plate for a flat one, said so for a curved one', async () => {
+  const mk = extra => { loadProject({ format: 'jekray', version: 1, elements: [lens('L', 0, 0, 0, [{ R: 60 }, { R: -60 }], [4], [{ glass: 'N-BK7' }], 20),
+    Object.assign({ type: 'mirror', id: 'M', name: 'Diagonal', x: 40, y: 0, angle: 135, length: 28, height: 12, group: 'g' }, extra)],
+    assemblies: [{ id: 'g', name: 'Oval', ref: 'L', cond: { aperture: { kind: 'epd', v: 8 }, fields: [{ deg: 0 }], waves: [{ nm: 587.56 }] } }] }); return ST.project.assemblies[0]; };
+  let asm = mk({});
+  const sol = CAD.cadSolids(asm).solids.find(q => q.name === 'Diagonal');
+  assert.ok(sol.oval && Math.abs(sol.oval.a - 14) < 1e-9 && Math.abs(sol.oval.b - 6) < 1e-9, JSON.stringify(sol.oval));
+  // the mesh: closed, and its volume the ellipse's area times its thickness
+  const T = CAD.cadTriangles(sol, 48, 192), key = p => p.map(v => v.toFixed(7)).join(','), edges = new Map();
+  for (const t of T) for (let k = 0; k < 3; k++) { const a = key(t[k]), b = key(t[(k + 1) % 3]); edges.set(a + '>' + b, (edges.get(a + '>' + b) || 0) + 1); }
+  let open = 0; for (const [k, n] of edges) { const [a, b] = k.split('>'); if (n !== 1 || edges.get(b + '>' + a) !== 1) open++; }
+  assert.equal(open, 0, open + ' edges not closed');
+  let vol = 0; for (const [a, b, c] of T) vol += (a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0]) + a[2] * (b[0] * c[1] - b[1] * c[0])) / 6;
+  const want = Math.PI * 14 * 6 * (sol.oval.z1 - sol.oval.z0);
+  assert.ok(Math.abs(Math.abs(vol) - want) < 2e-3 * want, 'volume ' + vol + ' against ' + want);
+  // STEP: two ellipses of its half-axes, the surface between them the ellipse drawn along the axis, every reference resolved
+  const out = CAD.cadSTEP(asm, { date: '2026-01-01T00:00:00' }), ent = new Map();
+  for (const line of out.text.split('\n')) { const m = line.match(/^#(\d+)=(.*);$/); if (m) ent.set(+m[1], m[2]); }
+  assert.ok([...out.text.matchAll(/#(\d+)/g)].every(m => ent.has(+m[1])), 'a reference to nothing');
+  const ells = [...ent.values()].filter(v => v.startsWith('ELLIPSE'));
+  assert.equal(ells.length, 2);
+  assert.ok(ells.every(v => /,14\.0*,6\.0*\)$/.test(v)), ells.join(' | '));
+  assert.equal([...ent.values()].filter(v => v.startsWith('SURFACE_OF_LINEAR_EXTRUSION')).length, 1);
+  assert.equal(out.warnings.size, 0);
+  // read back by OpenCascade (the reader the app imports STEP with), where it is there to run: one body for the mirror, as wide and as high
+  // a curved one: the mesh still elliptical, STEP round and saying so
+  asm = mk({ R: 400 });
+  const C2 = CAD.cadSolids(asm), s2 = C2.solids.find(q => q.name === 'Diagonal');
+  assert.ok(!s2.oval && Math.abs(s2.up - 12 / 28) < 1e-9 && [...C2.warnings].some(w => /Diagonal is elliptical and curved/.test(w)), JSON.stringify([...C2.warnings]));
+  const T2 = CAD.cadTriangles(s2, 24, 96); let xmax = 0, ymax = 0;
+  for (const t of T2) for (const p of t) { const d = [0, 1, 2].map(q => p[q] - s2.frame.o[q]); xmax = Math.max(xmax, Math.abs(d[0] * s2.frame.X[0] + d[1] * s2.frame.X[1] + d[2] * s2.frame.X[2])); ymax = Math.max(ymax, Math.abs(d[0] * s2.frame.Y[0] + d[1] * s2.frame.Y[1] + d[2] * s2.frame.Y[2])); }
+  assert.ok(Math.abs(xmax - 6) < 1e-6 && Math.abs(ymax - 14) < 1e-6, xmax + ' high, ' + ymax + ' wide');
+});

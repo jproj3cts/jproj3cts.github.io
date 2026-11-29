@@ -67,7 +67,11 @@ export function cadSolids(asm) {
       const prof = [{ face: 'cap', sg, r0: 0, r1: rs, out: -1, s }];
       if (rs < R - 1e-9) prof.push({ face: 'ann', z: ze, r0: rs, r1: R, out: -1 });
       prof.push({ face: 'cyl', r: R, z0: ze, z1: zb, out: 1 }, { face: 'flat', z: zb, r1: R, out: 1 });
-      out.push({ name, kind: 'mirror', frame: cadFrameOf(S, first), profile: prof });
+      // an elliptical outline (its height not its width): up, its half-height over its half-width, along the frame's X
+      // (out of the plane of the fields). The mesh has it for any mirror; STEP for a flat one, an elliptical plate
+      const up = e.height > 0 && Math.abs(e.height - 2 * R) > 1e-9 ? e.height / (2 * R) : 0;
+      if (up && !sg.flat) warn.add(name + ' is elliptical and curved: STEP has its plate round (the mesh, .stl, has its outline)');
+      out.push({ name, kind: 'mirror', frame: cadFrameOf(S, first), profile: prof, ...(up ? { up, ...(sg.flat ? { oval: { a: R, b: up * R, z0: ze, z1: zb } } : {}) } : {}) });
       continue;
     }
     // a lens or a window: a solid for each glass between two of its faces
@@ -98,9 +102,9 @@ function cadPolygonOf(sol, n) {
   if (sol.washer) { const w = sol.washer; return [[w.ri, w.z0], [w.ro, w.z0], [w.ro, w.z1], [w.ri, w.z1]]; }
   const pts = [], seg = sol.profile;
   for (const s of seg) {
-    if (s.face === 'cap' && s.out < 0) for (let j = 0; j <= n; j++) { const r = s.r1 * j / n; pts.push([r, s.sg.f(r) + (s.dz || 0)]); }
+    if (s.face === 'cap' && s.out < 0) for (let j = 0; j <= n; j++) { const r = s.r1 * j / n; pts.push([r, s.sg.f(r) + (s.dz || 0), rr => s.sg.f(rr) + (s.dz || 0)]); }
     else if (s.face === 'ann') pts.push(s.out < 0 ? [s.r1, s.z] : [s.r0, s.z]);
-    else if (s.face === 'cap' && s.out > 0) for (let j = n; j >= 0; j--) { const r = s.r1 * j / n; pts.push([r, s.sg.f(r) + (s.dz || 0)]); }
+    else if (s.face === 'cap' && s.out > 0) for (let j = n; j >= 0; j--) { const r = s.r1 * j / n; pts.push([r, s.sg.f(r) + (s.dz || 0), rr => s.sg.f(rr) + (s.dz || 0)]); }
     else if (s.face === 'flat') pts.push([s.r1, s.z], [0, s.z]);
     else if (s.face === 'cyl') pts.push([s.r, s.z0], [s.r, s.z1]);
   }
@@ -111,13 +115,15 @@ function cadPolygonOf(sol, n) {
 export function cadTriangles(sol, n, m) {
   n = n || 48; m = m || 96;
   const poly = cadPolygonOf(sol, n), F = sol.frame, T = [];
-  const at = (r, z, th) => { const c = Math.cos(th), s = Math.sin(th); return [0, 1, 2].map(q => F.o[q] + r * (c * F.X[q] + s * F.Y[q]) + z * F.Z[q]); };
+  // (an elliptical plate: squeezed along X by sol.up, a curved face's height taken where the point then is)
+  const up = sol.up || 1;
+  const at = (r, z, th, sag) => { const x = r * Math.cos(th) * up, y = r * Math.sin(th), zz = sag && up !== 1 ? sag(Math.hypot(x, y)) : z; return [0, 1, 2].map(q => F.o[q] + x * F.X[q] + y * F.Y[q] + zz * F.Z[q]); };
   const L = poly.length, closed = !!sol.washer;
   for (let j = 0; j < (closed ? L : L - 1); j++) {
-    const [ra, za] = poly[j], [rb, zb] = poly[(j + 1) % L];
+    const [ra, za, sa] = poly[j], [rb, zb, sb] = poly[(j + 1) % L];
     for (let q = 0; q < m; q++) {
       const t0 = 2 * Math.PI * q / m, t1 = q + 1 === m ? 0 : 2 * Math.PI * (q + 1) / m;      // the seam's points the same both sides
-      const A0 = at(ra, za, t0), A1 = at(ra, za, t1), B0 = at(rb, zb, t0), B1 = at(rb, zb, t1);
+      const A0 = at(ra, za, t0, sa), A1 = at(ra, za, t1, sa), B0 = at(rb, zb, t0, sb), B1 = at(rb, zb, t1, sb);
       // the profile runs so that the solid lies to its left in the (r, z) plane: these turn outward
       if (ra > 1e-12) T.push([A0, A1, B1]);
       if (rb > 1e-12) T.push([A0, B1, B0]);
@@ -179,7 +185,16 @@ export function cadSTEP(asm, opts) {
       return { surf: add('SURFACE_OF_REVOLUTION(\'\',' + curve + ',' + add('AXIS1_PLACEMENT(\'\',' + pt(AX(0)) + ',' + dir(F.Z) + ')') + ')'), normal: -1, curve };
     };
     const faces = [];
-    if (sol.washer) {
+    if (sol.oval) {
+      // a flat elliptical plate: two planes, each bounded by an ellipse, and between them the ellipse drawn along the axis
+      const o = sol.oval, big = Math.max(o.a, o.b), small = Math.min(o.a, o.b), major = o.b >= o.a ? F.X : F.Y;         // (b along X, a along Y)
+      const ell = z => { const c = add('ELLIPSE(\'\',' + ax2(AX(z), F.Z, major) + ',' + cadNum(big) + ',' + cadNum(small) + ')'), v = add('VERTEX_POINT(\'\',' + pt(AX(z).map((u, q) => u + big * major[q])) + ')'); return { c, e: add('EDGE_CURVE(\'\',' + v + ',' + v + ',' + c + ',.T.)') }; };
+      const E0 = ell(o.z0), E1 = ell(o.z1);
+      faces.push(face([loop([[E0.e, false]], true)], plane(o.z0), false));
+      faces.push(face([loop([[E1.e, true]], true)], plane(o.z1), true));
+      const side = add('SURFACE_OF_LINEAR_EXTRUSION(\'\',' + E0.c + ',' + add('VECTOR(\'\',' + dir(F.Z) + ',' + cadNum(1) + ')') + ')');
+      faces.push(face([loop([[E0.e, true]], true), loop([[E1.e, false]])], side, true));
+    } else if (sol.washer) {
       const w = sol.washer, ci0 = circle(w.ri, w.z0), co0 = circle(w.ro, w.z0), ci1 = circle(w.ri, w.z1), co1 = circle(w.ro, w.z1);
       faces.push(face([loop([[co0, false]], true), loop([[ci0, true]])], plane(w.z0), false));
       faces.push(face([loop([[co1, true]], true), loop([[ci1, false]])], plane(w.z1), true));

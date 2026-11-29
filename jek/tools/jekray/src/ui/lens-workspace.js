@@ -658,6 +658,10 @@ function dataCard(asm, P) {
     else if (sp.kind === 'mirror' && s.from && !s.sec) {
       // a mirror: half its width, and a hole through it (a Cassegrain's primary); a secondary's width is its shadow's too
       ctd.append(wsNumInput(s.semi, v => edit(PP => { if (!(v > 0)) return 'A clear radius is more than 0.'; if (v <= (PP.surfaces[i].hole || 0)) return 'The clear radius reaches past the hole: more than ' + wsFmt(PP.surfaces[i].hole, 4) + ' mm.'; PP.surfaces[i].semi = v; }), { label: 'Clear radius of surface ' + (i + 1) }));
+      // its half-height out of the plane of the fields, where it is elliptical (the same as its clear radius: round)
+      { const hi = wsNumInput(s.semiX > 0 ? s.semiX : s.semi, v => edit(PP => { if (!(v > 0)) return 'A half-height is more than 0.'; if (Math.abs(v - PP.surfaces[i].semi) < 1e-9) delete PP.surfaces[i].semiX; else PP.surfaces[i].semiX = v; }), { label: 'Half-height of surface ' + (i + 1) });
+        hi.title = 'Its half-height out of the plane of the fields. The same as the clear radius: a round mirror; another: an ellipse (a Newtonian\u2019s diagonal is \u221a2 times as wide as it is high)';
+        ctd.append(h('span', { class: 'rt-lsub', style: 'margin:0 0.2rem' }, '\u00d7'), hi); ctd.style.whiteSpace = 'nowrap'; }
       htd.append(wsNumInput(s.hole || 0, v => edit(PP => { if (!(v >= 0)) return 'A hole radius is 0 or more.'; if (v >= PP.surfaces[i].semi) return 'The hole reaches the edge: less than ' + wsFmt(PP.surfaces[i].semi, 4) + ' mm.'; setV(PP, { q: 'h', i }, v); }), { label: 'Hole radius of surface ' + (i + 1) }));
     }
     else ctd.append(h('span', { class: 'mono ro', title: sp.kind === 'stop' ? 'Set by the aperture in the design conditions' : sp.kind === 'mirror' ? 'Half the mirror’s length' : 'The window’s own size' }, wsFmt(s.semi, 5)));

@@ -71,6 +71,8 @@ html, body { margin: 0; background: var(--jek-well); }
 .space-home .jekrfd { --app: #f7a37a; --app-on: #1a1a1a; --app-ink: #b04a18; }
 .space-home .jekion { --app: var(--jek-sky); --app-on: #1a1a1a; --app-ink: #3d93aa; }
 .space-home .jekcad { --app: var(--jek-red); --app-on: #fff; --app-ink: var(--jek-red); }
+/* a file in the folders (an .stl, a .zmx…): no app's colour, the page's own grey */
+.space-home .file { --app: var(--jek-line-2); --app-on: var(--jek-ink); --app-ink: var(--jek-ink-soft); }
 :root[data-rt-theme="dark"] .space-home .jekray { --app-ink: var(--jek-amber); }
 :root[data-rt-theme="dark"] .space-home .jekoptic { --app-ink: #f6cf6e; }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #e8ad4c; }
@@ -139,6 +141,9 @@ html, body { margin: 0; background: var(--jek-well); }
 /* a bench with no picture yet: its app's mark, on a wash of the app's colour */
 .rt-hcard span.thumb.rt-happpic, .rt-hprev span.thumb.rt-happpic { background: color-mix(in srgb, var(--app-ink) 13%, var(--jek-panel)); color: var(--app-ink); }
 .rt-happpic .ic { width: 3rem; height: 3rem; stroke-width: 0.9; opacity: 0.85; }
+.rt-hcard span.thumb.rt-happpic.file { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; }
+.rt-happpic.file small { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; }
+.rt-htable .rt-happpic.file small { display: none; }
 .rt-hprev span.thumb.rt-happpic { display: flex; flex-direction: column; justify-content: center; gap: 0.6rem; }
 .rt-hprev span.thumb.rt-happpic small { color: var(--jek-ink-soft); font-size: 0.78rem; line-height: 1.4; }
 /* where a found bench is: its folder, which goes there */

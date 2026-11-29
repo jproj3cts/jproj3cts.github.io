@@ -1,10 +1,11 @@
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../jekray/src/io/merge.js';
 import { track } from '../../../jekray/src/io/usage.js';
 import { EXPERIMENTAL, expRead, expWrite } from '../../../jekray/src/core/exp-list.js';
-import { APPS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
+import { APPS, FILE_APP, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
 import { h } from '../../../jekray/src/ui/dom.js';
 import { SORTS, countOf, folderCounts, folderFits, folderKids, runOf, sortBenches } from '../core/files.js';
 import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../jekray/src/io/account.js';
+import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../jekray/src/io/my-files.js';
 
 /* ==========================================================================
    JEKsuite's home: every cloud bench of every app, as a CAD system's documents page. Places down the left (the
@@ -61,7 +62,6 @@ const closeHomeMenu = () => closeMenu();
 const openHomeMenu = (btn, items) => openMenu(btn, items);
 const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const shortUrl = id => location.origin + '/s/' + id;
-const PALETTE_NAMES = { free: 'Free space', fibre: 'Fibre', elec: 'Circuits', rf: 'RF', pic: 'Photonic', draw: 'Draw', model: 'Model', cad: 'JEKcad' };
 let homeSeq = 0, homeRO = null;
 /* ---------- an app's launch page ----------
    The rail's apps open the app's page here (#app=<id>), not the app: what it does, its benches alone (the same folders,
@@ -83,6 +83,25 @@ const homeSay = (fn, ok) => async () => {
   catch (err) { toast(err.status === 402 ? 'That needs JEKrayPro.' : err.message, true); }
   fillHome();
 };
+/* a file in the folders saved to this computer, as it was uploaded */
+async function homeDownload(b) {
+  try {
+    const { bytes } = await readCloudFile(b.id);
+    const url = URL.createObjectURL(new Blob([bytes])), a = h('a', { href: url, download: b.name });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+    track('cloud', 'file.download');
+  } catch (err) { toast('Could not download “' + b.name + '”: ' + err.message, true); }
+}
+/* files from this computer kept in a folder: each checked here for its kind and size first, then uploaded */
+async function homeUpload(ws, folder, list) {
+  const files = [...list], ok = files.filter(f => fileKind(f.name) && f.size <= MAX_CLOUD_FILE), bad = files.length - ok.length;
+  if (bad) toast(countOf(bad, 'file') + ' not kept: the folders keep .stl, .step, .zmx, .zar, .dxf and pictures, up to 50 MB each', true);
+  if (!ok.length) return;
+  let done = 0;
+  for (const f of ok) { try { await uploadFile(ws, folder, f); done++; } catch (err) { toast('“' + f.name + '” not kept: ' + (err.status === 402 ? 'that needs JEKrayPro.' : err.message), true); } }
+  if (done) { track('cloud', 'file.upload'); toast('Kept ' + (done === 1 ? '“' + ok[0].name + '”' : countOf(done, 'file')) + ' in the folder'); }
+  fillHome();
+}
 /* a cloud bench opened in its app, in that app's tab: a version as a copy (#cloud=<id>@<version>) */
 async function homeOpenBench(id, version, b) {
   let tool = b && b.tool;
@@ -245,7 +264,6 @@ export async function fillHome() {
   try {
     [{ folders }, data] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
       P.view === 'history' ? api('/v1/benches/' + P.history.id + '/versions')
-        : P.view === 'parts' ? api('/v1/workspaces/' + ws + '/parts')
         : P.view === 'links' ? api('/v1/me/links')
         : api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams(P.view === 'bin' ? { bin: '1' } : P.q ? { q: P.q } : P.view === 'recent' ? {} : { folder: P.folder || '' }))]);
   } catch (err) {
@@ -338,8 +356,10 @@ export async function fillHome() {
     for (const n of rail.querySelectorAll('.rt-htnode[data-tree]')) { const c = n.querySelector('.rt-hcount'), k = every.get(n.dataset.tree); if (c) c.textContent = k ? String(k.n) : ''; }
     for (const c of box.querySelectorAll('.rt-hcard.folder[data-folder]')) {
       const k = shown.get(c.dataset.folder) || { n: 0, apps: {} }, cnt = c.querySelector('.rt-hcount'), dots = c.querySelector('.rt-hdots');
-      if (cnt) cnt.textContent = countOf(k.n, thing);
-      if (dots) dots.replaceChildren(...(appPage ? [] : APPS.filter(a => k.apps[a.id]).map(a => h('i', { class: a.id, title: countOf(k.apps[a.id], (a.parent ? '' : a.name + ' ') + thingOf(a.id)) }))));
+      // (its projects, and its files apart: '3 benches, 1 file')
+      const nf = appPage ? 0 : k.apps.file || 0;
+      if (cnt) cnt.textContent = [k.n - nf || !nf ? countOf(k.n - nf, thing) : null, nf ? countOf(nf, 'file') : null].filter(Boolean).join(', ');
+      if (dots) dots.replaceChildren(...(appPage ? [] : [...APPS, FILE_APP].filter(a => k.apps[a.id]).map(a => h('i', { class: a.id, title: countOf(k.apps[a.id], (a.parent ? '' : a.name + ' ') + thingOf(a.id)) }))));
       // on an app's page, a folder with none of the app's benches in it (or in the folders inside it) is not shown
       c.hidden = !!appPage && !k.n;
     }
@@ -379,7 +399,6 @@ export async function fillHome() {
       : [dropOn(railBtn(placeName(w), w.kind === 'personal' ? 'home' : 'users', false, leave(() => { Object.assign(P, { ws: w.id, folder: null, view: 'folder', q: '', history: null }); fillHome(); })), { ws: w })]),
     h('h2', null, 'In ' + top),
     railBtn('Recent', 'recent', !P.app && here('recent'), leave(go('recent'))),
-    railBtn(wsInfo && wsInfo.kind !== 'personal' ? 'Team parts' : 'My parts', 'star', P.view === 'parts', leave(go('parts'))),
     wsInfo && wsInfo.kind === 'personal' ? railBtn('My links', 'link', P.view === 'links', leave(go('links'))) : null,
     dropOn(railBtn('Bin', 'trash', here('bin'), leave(go('bin'))), { bin: true }),
     h('div', { class: 'rt-hfoot' },
@@ -412,7 +431,7 @@ export async function fillHome() {
   // the tools: sort, grid or rows, a new folder
   const listing = P.view !== 'history' && P.view !== 'bin';
   // (the benches as a table: its headings sort it, so the list of orders is for the cards)
-  const tbl = homeView.rows && !['history', 'parts', 'links'].includes(P.view);
+  const tbl = homeView.rows && !['history', 'links'].includes(P.view);
   const showWhere = !!(P.q || P.view === 'recent' || P.view === 'bin');
   // (the same tools in either view: the table's headings sort too, and the menu follows them)
   const sortSel = listing ? h('select', { 'aria-label': 'Sort by', onchange: e => { homeView.sort = e.target.value; homeView.flip = false; keepView(); fillHome(); } },
@@ -426,9 +445,11 @@ export async function fillHome() {
   tools.replaceChildren(...[sortSel,
     P.view !== 'history' ? h('button', { type: 'button', class: 'rt-btn', title: homeView.rows ? 'Show as cards' : 'Show as a list', 'aria-label': homeView.rows ? 'Show as cards' : 'Show as a list',
       onclick: () => { homeView.rows = !homeView.rows; keepView(); fillHome(); } }, homeIcon(homeView.rows ? 'grid' : 'list')) : null,
-    P.view === 'folder' && !P.q && can ? h('button', { type: 'button', class: 'rt-btn', id: 'homeNewFolder', onclick: newFolder }, homeIcon('folder'), ' New folder') : null].filter(Boolean));
+    P.view === 'folder' && !P.q && can ? h('button', { type: 'button', class: 'rt-btn', id: 'homeNewFolder', onclick: newFolder }, homeIcon('folder'), ' New folder') : null,
+    P.view === 'folder' && !P.q && can && !appPage ? h('button', { type: 'button', class: 'rt-btn', id: 'homeUpload', title: 'Keep files the apps read in here: .stl, .step, .zmx, .zar, .dxf and pictures',
+      onclick: () => { const inp = h('input', { type: 'file', multiple: true, accept: acceptOf(Object.keys(FILE_KINDS)) }); inp.addEventListener('change', () => homeUpload(ws, P.folder, inp.files)); inp.click(); } }, homeIcon('upload'), ' Upload files') : null].filter(Boolean));
   for (const b of tools.querySelectorAll('.rt-btn')) b.style.cssText = 'display:inline-flex;align-items:center;gap:0.3rem';
-  box.classList.toggle('rows', homeView.rows && (P.view === 'parts' || P.view === 'links'));
+  box.classList.toggle('rows', homeView.rows && P.view === 'links');
   box.classList.toggle('tbl', tbl);
   box.classList.remove('picking');
   // the history of one bench, as a graph down the side: its versions on one line, newest at
@@ -581,41 +602,6 @@ export async function fillHome() {
       helpLine('Each link opens the bench as it was when the link was made.', ['A share link is a snapshot: changing the bench afterwards does not change what the link opens. Share again for a new link to the bench as it is now. Delete a link here and it stops opening at once, for everyone; the benches themselves are not touched. Anyone with a link can open it without an account.'], 'rt-subsmall'));
     return;
   }
-  // My parts: the parts kept, as cards with their pictures, to add to the bench, rename or delete
-  if (P.view === 'parts') {
-    const by = { changed: (a, b) => b.updated_at - a.updated_at, name: (a, b) => a.name.localeCompare(b.name), size: (a, b) => b.size_bytes - a.size_bytes }[homeView.sort] || ((a, b) => a.name.localeCompare(b.name));
-    const words = P.q.toLowerCase().split(/\s+/).filter(Boolean);
-    const list = data.parts.filter(p => words.every(w => (p.name + ' ' + p.summary + ' ' + PALETTE_NAMES[p.palette]).toLowerCase().includes(w))).sort(by);
-    const partsName = wsInfo && wsInfo.kind !== 'personal' ? 'Team parts' : 'My parts';
-    crumbs.replaceChildren(link(top, go('folder', null)), sep, P.q ? partsName + ': “' + P.q + '”' : partsName);
-    const cards = list.map(p => {
-      const more = h('button', { type: 'button', class: 'rt-hmore', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More for ' + p.name, title: 'More' }, '⋯');
-      const cad = p.palette === 'cad', where = cad ? 'in a JEKcad Assembly, from Insert › My parts' : 'on a JEKray bench, from + Add part › ★ My parts';
-      const add = () => toast(cad ? 'In a JEKcad Assembly: Insert › My parts › “' + p.name + '”' : 'On a JEKray bench: + Add part › ★ My parts › “' + p.name + '”');
-      const pname = h('b', { class: 'rt-hname', title: p.name }, p.name);
-      more.addEventListener('click', () => openHomeMenu(more, [
-        ['How to add it', 'open', add],
-        'sep',
-        can ? ['Rename', 'rename', () => setTimeout(() => {
-          const old = [...pname.childNodes], inp = nameInput(p.name, 'Name of the part', name => homeSay(() => api('/v1/parts/' + p.id, Object.assign({ method: 'PATCH' }, jsonBody({ name }))), 'Renamed')(), () => pname.replaceChildren(...old));
-          pname.replaceChildren(inp); inp.focus(); inp.select();
-        })] : null,
-        writer ? ['Delete…', 'trash', () => { if (confirm('Delete “' + p.name + '” from ' + partsName + '? Benches it was added to keep their copies.')) homeSay(() => api('/v1/parts/' + p.id, { method: 'DELETE' }), 'Deleted “' + p.name + '”')(); }, 'danger'] : null]));
-      return h('div', { class: 'rt-hcard rt-hpart', 'data-part': p.id },
-        h('button', { type: 'button', class: 'rt-hopen', title: '“' + p.name + '”: added ' + where, onclick: add },
-          p.icon ? h('img', { class: 'thumb icon', src: p.icon, alt: '' }) : h('span', { class: 'thumb rt-nopic' }, 'No picture')),
-        h('div', { class: 'rt-hinfo' },
-          pname,
-          h('small', null, [p.summary, PALETTE_NAMES[p.palette], kb(p.size_bytes)].join(' · ')),
-          h('small', null, 'Kept ' + whenAgo(p.created_at))),
-        more);
-    });
-    box.replaceChildren(...(cards.length ? [h('div', { class: 'rt-hgrid' }, ...cards)]
-      : [h('p', { class: 'rt-hempty' }, P.q ? 'No part matches “' + P.q + '”.'
-        : 'No parts kept yet. On the bench, set up a part as you want it (a lens of your own, a tuned laser) or a whole assembly, select it, right-click and choose Save to My parts; or import lens files there with Import .zmx files. They are then on every bench, under + Add part › My parts and the rail’s ★. In JEKcad, a part’s ⋯ menu in a Part Studio has Save to My parts, and an Assembly’s Insert lists them.')]),
-      helpLine('Your parts, on every bench and on any computer.', ['Parts you keep are on every bench, on any computer: under + Add part › ★ My parts, in its search, and behind the ★ on the bench’s parts rail. Deleting a part here leaves the benches it was added to as they are.'], 'rt-subsmall'));
-    return;
-  }
   // folders, then benches: as cards, or as the rows of a table
   const bin = P.view === 'bin';
   const folderCards = P.view === 'folder' && !P.q ? (kids.get(P.folder) || []).map(f => {
@@ -655,11 +641,11 @@ export async function fillHome() {
   const appsHere = {};
   for (const b of benches) appsHere[b.tool || 'jekray'] = (appsHere[b.tool || 'jekray'] || 0) + 1;
   const total = benches.length;
-  if (homeView.only && !APPS.some(a => a.id === homeView.only)) homeView.only = null;
-  const chip = (id, label, n) => h('button', { type: 'button', class: 'rt-hchip' + (id ? ' ' + id : ''), 'aria-pressed': String((homeView.only || null) === id), title: id ? 'Only the ' + label + ' ' + thingOf(id) + 's here' : 'Every app’s benches here',
+  if (homeView.only && !APPS.some(a => a.id === homeView.only) && homeView.only !== 'file') homeView.only = null;
+  const chip = (id, label, n) => h('button', { type: 'button', class: 'rt-hchip' + (id ? ' ' + id : ''), 'aria-pressed': String((homeView.only || null) === id), title: id === 'file' ? 'Only the files here' : id ? 'Only the ' + label + ' ' + thingOf(id) + 's here' : 'Every app’s benches here',
     onclick: () => { homeView.only = homeView.only === id ? null : id; keepView(); fillHome(); } }, id ? h('i', { class: id }) : null, label, h('small', null, String(n)));
   const chips = !appPage && (Object.keys(appsHere).length > 1 || homeView.only) ? h('div', { class: 'rt-hchips', id: 'homeChips', role: 'group', 'aria-label': 'The benches of one app' },
-    chip(null, 'All', total), ...APPS.filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, shortOf(a.id), appsHere[a.id] || 0))) : null;
+    chip(null, 'All', total), ...[...APPS, FILE_APP].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : shortOf(a.id), appsHere[a.id] || 0))) : null;
   if (!appPage && homeView.only) benches = benches.filter(b => (b.tool || 'jekray') === homeView.only);
   const team = wsInfo && wsInfo.kind !== 'personal';
   const menuOf = new Map();
@@ -696,10 +682,12 @@ export async function fillHome() {
     paintPicked();
   };
   const benchCards = benches.map(b => {
-    const app = appOf(b.tool), drag = can && !bin;
+    const app = appOf(b.tool), drag = can && !bin, file = b.tool === 'file';
+    // a file's tag is its kind (STL, ZMX…); a project's its app
+    const kindTag = file ? (b.name.slice(b.name.lastIndexOf('.') + 1) || 'file').toUpperCase() : shortOf(app.id), kindTitle = file ? (FILE_KINDS[fileKind(b.name)] || { label: 'File' }).label + ': a file the apps read in' : oneOf(app.id) + ': it opens in ' + inApp(app.id);
     const more = h('button', { type: 'button', class: 'rt-hmore', 'aria-haspopup': 'menu', 'aria-expanded': 'false', 'aria-label': 'More for ' + b.name, title: 'More' }, '⋯');
     const moveTo = () => choose(more, 'Move “' + b.name + '” to', [...placesFor([]).filter(([v]) => v !== (b.folder_id || '')), ...wsChoices([])], moveChosen([b], []));
-    const name = h('b', { class: 'rt-hname', title: b.name }, tbl ? null : h('span', { class: 'rt-htool ' + app.id, title: oneOf(app.id) + ': it opens in ' + inApp(app.id) }, shortOf(app.id)), b.name);
+    const name = h('b', { class: 'rt-hname', title: b.name }, tbl ? null : h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag), b.name);
     const rename = () => {
       if (!can || bin) return false;
       const old = [...name.childNodes];
@@ -707,9 +695,18 @@ export async function fillHome() {
       card.draggable = false; name.replaceChildren(inp); inp.focus(); inp.select();
       return true;
     };
+    // a file: downloaded, or uploaded again over (the same kind), renamed, moved and deleted as a project is
+    const again = () => { const inp = h('input', { type: 'file', accept: acceptOf([fileKind(b.name)].filter(Boolean)) });
+      inp.addEventListener('change', () => { const f = inp.files[0]; if (f) homeSay(() => replaceFile(b.id, f, b.version), m => 'Uploaded again: “' + b.name + '” is version ' + m.version + ' now. Projects that took it in are offered the new one.')(); }); inp.click(); };
     const items = () => bin ? [
       writer ? ['Restore', 'restore', homeSay(() => api('/v1/benches/' + b.id + '/undelete', { method: 'POST' }), 'Restored “' + b.name + '”')] : null,
-      ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }]] : [
+      file ? null : ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }]] : file ? [
+      ['Download', 'download', () => homeDownload(b)],
+      can ? ['Upload a new version…', 'upload', again] : null,
+      'sep',
+      can ? ['Rename', 'rename', () => setTimeout(rename)] : null,
+      can && (folders.length || moveOut.length) ? ['Move to…', 'move', () => setTimeout(moveTo)] : null,
+      writer ? ['Delete', 'trash', () => binItems([b]), 'danger'] : null] : [
       ['Open in ' + app.name, 'open', () => homeOpenBench(b.id, null, b)],
       ['History', 'history', () => { Object.assign(P, { view: 'history', history: { id: b.id, name: b.name } }); fillHome(); }],
       can ? ['Fork…', 'fork', () => homeFork(b)] : null,
@@ -721,13 +718,15 @@ export async function fillHome() {
     more.addEventListener('click', () => openHomeMenu(more, items()));
     menuOf.set(b.id, items);
     // no picture yet: the app's own mark, on its colour
-    const pic = b.thumb ? h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })
+    const pic = file ? (/^(png|jpg|webp)$/.test(fileKind(b.name) || '') ? h('img', { class: 'thumb', src: API_BASE + '/v1/files/' + b.id + '?v=' + b.version, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })
+      : h('span', { class: 'thumb rt-nopic rt-happpic file' }, homeIcon('file'), h('small', null, kindTag)))
+      : b.thumb ? h('img', { class: 'thumb', src: API_BASE + b.thumb, alt: '', loading: 'lazy', decoding: 'async', draggable: 'false' })
       : h('span', { class: 'thumb rt-nopic rt-happpic ' + app.id, title: 'No picture yet: it is drawn the next time this is saved in ' + app.name }, homeIcon(app.icon || 'bench'));
     // a click opens it in its app (Ctrl or Shift picks it instead); on an app's page, the bench under the pointer
     // or the keyboard is the one shown beside the list
     const show = () => { if (appPage && P.sel !== b.id) { P.sel = b.id; fillPreview(); } };
-    const open = h('button', { type: 'button', class: 'rt-hopen', title: bin ? b.name : 'Open “' + b.name + '” in ' + app.name,
-      onclick: e => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); pick(b.id, e); } else if (bin) more.click(); else homeOpenBench(b.id, null, b); },
+    const open = h('button', { type: 'button', class: 'rt-hopen', title: bin ? b.name : file ? 'Download “' + b.name + '”' : 'Open “' + b.name + '” in ' + app.name,
+      onclick: e => { if (e.ctrlKey || e.metaKey || e.shiftKey) { e.preventDefault(); pick(b.id, e); } else if (bin) more.click(); else if (file) homeDownload(b); else homeOpenBench(b.id, null, b); },
       onfocus: show }, pic);
     const tick = h('input', { type: 'checkbox', class: 'rt-hpick', 'aria-label': 'Pick “' + b.name + '”', title: 'Pick it (Ctrl-click picks one more, Shift-click a run)' });
     tick.addEventListener('click', e => { e.stopPropagation(); pick(b.id, e); });
@@ -738,7 +737,7 @@ export async function fillHome() {
     const card = h('div', { class: 'rt-hcard' + (tbl ? ' rt-hrow' : '') + (P.flash === b.id ? ' flash' : ''), 'data-bench': b.id, draggable: drag ? 'true' : null, onpointerenter: show },
       tick, open,
       ...(tbl ? [h('div', { class: 'rt-hinfo' }, name, fork, who),
-        h('span', { class: 'rt-hc app' }, h('span', { class: 'rt-htool ' + app.id, title: oneOf(app.id) + ': it opens in ' + inApp(app.id) }, shortOf(app.id))),
+        h('span', { class: 'rt-hc app' }, h('span', { class: 'rt-htool ' + app.id, title: kindTitle }, kindTag)),
         showWhere ? h('span', { class: 'rt-hc where' }, whereLink || top) : null,
         h('span', { class: 'rt-hc when' }, when), h('span', { class: 'rt-hc size' }, kb(b.size_bytes))]
       : [h('div', { class: 'rt-hinfo' }, name,
@@ -962,14 +961,27 @@ function arrowTo(list, from, key) {
 /* ---------- the page's wiring for this module: done once, from boot.js ---------- */
 export function wireHome() {
   try { Object.assign(homeView, JSON.parse(localStorage.getItem(HOME_KEY)) || {}); } catch (err) { /* defaults */ }
-  // #parts (JEKray's Manage My parts): opened at My parts
-  if (location.hash === '#parts') { cloudPlace.view = 'parts'; window.history.replaceState(null, '', location.pathname + location.search); }
+  // #parts (an older page's Manage My parts): the top, where the My parts folder is now
+  if (location.hash === '#parts') { cloudPlace.view = 'folder'; window.history.replaceState(null, '', location.pathname + location.search); }
   delete homeView.app;                         // (an older filter by app, kept in the view: the chips over a list are for this visit)
   if (!Array.isArray(homeView.open)) homeView.open = [];
   // #app=<id>: that app's launch page; the back button goes with it
   cloudPlace.app = appHash();
   window.addEventListener('hashchange', () => { const a = appHash(); if (a !== cloudPlace.app) { Object.assign(cloudPlace, { app: a, view: 'folder', folder: null, q: '', history: null, sel: null }); document.getElementById('homeSearch').value = ''; fillHome(); } });
   document.addEventListener('pointerdown', e => { const m = document.querySelector('.rt-hmenu'); if (m && !m.contains(e.target) && !e.target.closest('[aria-expanded="true"]')) closeMenu(); }, true);
+  // files dragged in from this computer: kept in the folder they are dropped on (a folder's card, or the one shown)
+  const homeList = document.getElementById('homeList'), outside = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files') && !dragItems;
+  const inFolder = () => account && cloudPlace.view === 'folder' && !cloudPlace.q && !cloudPlace.app;
+  homeList.addEventListener('dragover', e => { if (!outside(e) || !inFolder()) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; homeList.classList.add('drop');
+    for (const c of homeList.querySelectorAll('.rt-hcard.folder.drop')) c.classList.remove('drop'); const c = e.target.closest('.rt-hcard.folder'); if (c) c.classList.add('drop'); });
+  homeList.addEventListener('dragleave', e => { if (!homeList.contains(e.relatedTarget)) { homeList.classList.remove('drop'); for (const c of homeList.querySelectorAll('.drop')) c.classList.remove('drop'); } });
+  homeList.addEventListener('drop', e => {
+    homeList.classList.remove('drop');
+    if (!outside(e) || !inFolder()) return;
+    e.preventDefault();
+    const c = e.target.closest('.rt-hcard.folder'); if (c) c.classList.remove('drop');
+    homeUpload(cloudPlace.ws, c ? c.dataset.folder : cloudPlace.folder, e.dataTransfer.files);
+  });
   document.getElementById('diffClose').addEventListener('click', () => document.getElementById('diffDialog').close());
   document.getElementById('mergeCancel').addEventListener('click', () => document.getElementById('mergeDialog').close());
   // dark or light, from the bar (System is with them in the account menu)

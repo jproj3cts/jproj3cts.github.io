@@ -32,7 +32,9 @@ export const appsShown = signedIn => APPS.filter(a => !a.exp || (signedIn && exp
 export const thingOf = id => appOf(id).thing || 'bench';
 /* the name on a bench's tag and a chip: a designer's short one */
 export const shortOf = id => appOf(id).short || appOf(id).name;
-export const appOf = id => APPS.find(a => a.id === id) || APPS[0];
+/* a file in the folders (an .stl, a .zmx…): not an app's, opened by downloading it; listed with the projects */
+export const FILE_APP = { id: 'file', name: 'Files', short: 'File', icon: 'file', thing: 'file' };
+export const appOf = id => (id === 'file' ? FILE_APP : APPS.find(a => a.id === id) || APPS[0]);
 /* an app opened at a hash (#cloud=<id>, #new…), in its own tab */
 export function openApp(id, hash) {
   const a = appOf(id), w = window.open(a.url + (hash ? '#' + hash : a.into ? '#new=' + a.into : ''), a.tab);
@@ -77,6 +79,7 @@ export const SPACE_ICONS = {
   card: 'M1.5 3.5H14.5V12.5H1.5Z M1.5 6.5H14.5 M4 10H7', sync: 'M13 6A5.2 5.2 0 0 0 3.4 4.6 M3 2V5H6 M3 10A5.2 5.2 0 0 0 12.6 11.4 M13 14V11H10',
   home: 'M2 7.5L8 2.5L14 7.5 M3.5 6.5V13.5H12.5V6.5 M6.5 13.5V9.5H9.5V13.5', check: 'M3 8.5L6.5 12L13 4.5',
   theme: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M8 1.5V14.5 M8 4H12.5 M8 7H14 M8 10H13.5', cloud: 'M4.5 12.5H12A2.75 2.75 0 0 0 12.2 7A4 4 0 0 0 4.4 6.6A3 3 0 0 0 4.5 12.5Z',
+  file: 'M3.5 1.5H9.5L12.5 4.5V14.5H3.5Z M9.5 1.5V4.5H12.5', upload: 'M8 11V2.5 M4.5 6L8 2.5L11.5 6 M2.5 11V13.5H13.5V11', download: 'M8 2.5V11 M4.5 7.5L8 11L11.5 7.5 M2.5 11V13.5H13.5V11',
   flask: 'M6 1.5H10 M6.5 1.5V6L2.5 13.5H13.5L9.5 6V1.5 M4.3 10H11.7', lens: 'M8 1.5Q11 8 8 14.5Q5 8 8 1.5Z M1 8H15', rf: 'M3 13L8 3L13 13 M5 9H11', coat: 'M2 4H14 M2 8H14 M2 12H14', ion: 'M8 1.5A6.5 6.5 0 1 1 7.99 1.5 M5 8H11 M8 5V11',
 };
 export function iconNode(name) {

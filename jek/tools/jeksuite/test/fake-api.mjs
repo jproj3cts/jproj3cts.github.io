@@ -21,6 +21,8 @@ export function fakeData() {
         { id: 'b8', name: 'Alignment cap', tool: 'jekray', folder_id: 'f2', workspace_id: WS, updated_at: T0 - 6500e3, size_bytes: 5600, version: 1, content: JSON.stringify({ format: 'jekcad', version: 1, name: 'Alignment cap', features: [] }) },
         { id: 'b6', name: 'Lens mount', tool: 'jekcad', folder_id: 'f1', workspace_id: WS, updated_at: T0 - 6400e3, size_bytes: 5200, version: 2 },
         { id: 'b7', name: 'First absorption run', tool: 'jekray', folder_id: 'f3', workspace_id: WS, updated_at: T0 - 9e6, size_bytes: 8000, version: 1 },
+        // a file an app reads in, kept beside the projects (an STL mesh)
+        { id: 'b10', name: 'Cage plate.stl', tool: 'file', folder_id: 'f3', workspace_id: WS, updated_at: T0 - 9.5e6, size_bytes: 184, version: 2 },
       ],
       [TEAM]: [{ id: 'b4', name: 'Shared trap', tool: 'jekion', folder_id: null, workspace_id: TEAM, updated_at: T0 - 4000e3, size_bytes: 4000, version: 1, updated_by: { name: 'Sam' } }],
     },
@@ -45,10 +47,18 @@ export async function route(page, opts = {}) {
     mm = p.match(/^\/v1\/workspaces\/(\w+)\/benches$/);
     if (mm && m === 'GET') {
       const all = D.benches[mm[1]] || [], q = u.searchParams.get('q'), folder = u.searchParams.get('folder');
-      const list = q ? all.filter(b => b.name.toLowerCase().includes(q.toLowerCase())) : u.searchParams.has('folder') ? all.filter(b => (b.folder_id || '') === folder) : all;
+      const tool = u.searchParams.get('tool');
+      let list = q ? all.filter(b => b.name.toLowerCase().includes(q.toLowerCase())) : u.searchParams.has('folder') ? all.filter(b => (b.folder_id || '') === folder) : all;
+      if (tool) list = list.filter(b => b.tool === tool);
       return j({ benches: list, role: mm[1] === TEAM ? 'owner' : 'owner', active: true, usage: { bytes: 43500, quota: 1073741824 } });
     }
     if (mm && m === 'POST') { const b = JSON.parse(req.postData()); return j({ id: 'bnew', name: b.name, workspace_id: mm[1], version: 1, tool: JSON.parse(b.content).format }); }
+    // files: uploaded (the name in the query), uploaded again over, read
+    mm = p.match(/^\/v1\/workspaces\/(\w+)\/files$/);
+    if (mm && m === 'POST') { const b = { id: 'bup' + (D.benches[mm[1]].filter(x => /^bup/.test(x.id)).length || ''), name: u.searchParams.get('name'), tool: 'file', folder_id: u.searchParams.get('folder') || null, workspace_id: mm[1], updated_at: T0, size_bytes: (req.postDataBuffer() || []).length, version: 1 }; D.benches[mm[1]].push(b); return j(b); }
+    mm = p.match(/^\/v1\/files\/(\w+)$/);
+    if (mm && m === 'PUT') { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); b.version++; return j(b); }
+    if (mm) { const stl = new Uint8Array(184); new DataView(stl.buffer).setUint32(80, 2, true); return r.fulfill({ status: 200, contentType: 'model/stl', headers: Object.assign({ ETag: '"2"', 'Access-Control-Expose-Headers': 'ETag' }, cors), body: Buffer.from(stl) }); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/versions$/);
     if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); return j({ bench: b, versions: [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes }, { version: b.version - 1, created_at: b.updated_at - 6e5, size_bytes: b.size_bytes }], forks: [], forked_from: null }); }
     // what the file system changes: a bench moved, renamed or binned, a folder made, renamed or moved

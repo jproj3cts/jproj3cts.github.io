@@ -935,8 +935,22 @@ export function signedOutView() {
       h('h2', null, 'Sign in to see your benches'),
       h('p', null, 'JEKsuite holds every bench you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, fork, compare and merge versions, and manage your account, plan and teams. One account signs you in to every app.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'),
-        h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices'))),
+        h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
+      homePriceLine()),
     appLinks());
+}
+/* JEKrayPro's price, signed out: the monthly and yearly Pro prices as the API (Stripe) has them, the same the plans
+   dialog shows; left hidden when they cannot be had, so a price is never shown that is not the one charged */
+function homePriceLine() {
+  const line = h('p', { class: 'rt-hprice', id: 'homePrice', hidden: '' });
+  const gbp = (p) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: (p.currency || 'gbp').toUpperCase(), minimumFractionDigits: p.amount % 100 ? 2 : 0 }).format(p.amount / 100);
+  api('/v1/billing/prices').then((prices) => {
+    const m = prices && prices.pro_monthly, y = prices && prices.pro_yearly;
+    if (!m || !y) return;
+    line.replaceChildren(h('b', null, 'JEKrayPro'), ': ' + gbp(m) + ' a month or ' + gbp(y) + ' a year, the founding-member price during the open beta, kept for as long as you stay subscribed. Prices include VAT where it applies.');
+    line.hidden = false;
+  }, () => { /* not shown */ });
+  return line;
 }
 
 /* where an arrow key goes from one card: left and right to the one before and after, up and down to the nearest in

@@ -177,3 +177,83 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   in the top bar ("L●ens Save"), so neither reads cleanly.
 - Expected: the bar's items don't overlap at phone width (wrap, shorten or move one into the menu).
 - Reproduce: open jek/tools/jekcad.html at 540x960, any document; look at the right of the top bar.
+
+## RB-20: Behind an isolator, the outgoing beam isn't drawn when its faint return retraces it
+- Status: open. Found 26 Nov 2026 (21:00 run, vid/riso.cjs, the "light that only goes one way" remake).
+- Area: ray drawing with the Isolator part (light drawn by power).
+- What happens: a 10 mW, 5 mm, 15-ray 633 nm laser → 50:50 cube (npbs) at x 0 → Isolator (40 dB, angle 0) at x 30 →
+  flat mirror at x 60 tilted 0–0.5° from 180 (the return nearly retraces the beam). Between the cube and the mirror
+  nothing is drawn, though the mirror's return reads right (Back detector 2.5e-4 mW = 5 mW out × 1e-4 × 0.5), so
+  5 mW does go out. Tilt the mirror ~4° (the return separates) and the outgoing beam is drawn again; take the
+  isolator out and it is drawn at any tilt. The app's own Examples › Optical isolator bench (mirror at exactly 180)
+  is the same geometry.
+- Expected: the outgoing 5 mW beam is drawn whatever faint beam overlaps it on the way back.
+- Reproduce: `STILL=2,2.1,2.2 NOBUILD=1 DARK=1 node vid/riso.cjs risoz` in jek-insta (row B, the lower row; row A
+  without an isolator draws fine), or load the Optical isolator example and look between the isolator and the mirror.
+
+## RB-21: Any graded-index (GRIN) lens on the bench dims every beam drawn, even beams that never meet it
+- Status: open. Found 27 Nov 2026 (11:00 run, chal/grod.cjs, a "flat glass that focuses?" GRIN rod reel, dropped).
+- Area: ray drawing with the Lens part's graded glass (GRIN rod lens), light drawn by power.
+- What happens: two 532 nm ray sources (41 rays, 9 mm wide, 1 mW each) at y ±12, each into its own flat-faced rod
+  12 mm across (Lens part, surfaces R null/null, gap L, custom n 1.608), a 1 mm detector on each back face. With both
+  rods plain glass, everything draws bright. Make the lower rod graded (graded: true, grad [-0.00124]; even
+  [-0.0002], which bends nothing the detector can see) and BOTH rows, including the upper plain-glass row and both
+  beams before the rods, are drawn about 3× dimmer, while the readings are unchanged (upper detector 0.109 mW in
+  every case). A short rod (L 4) still draws bright; L 20–120 dims. light.byPower true or false makes no difference.
+  A curved (R 20) plain lens in the same place draws bright.
+- Expected: a beam's drawn brightness follows its own power, whatever graded part sits elsewhere on the bench.
+- Reproduce: in jek-insta, `DARK=1 STILL=5 node vid/rgrod.cjs rgrods` (dim), and compare chal/grod.cjs's bench with
+  g2 0 on the GRIN rod (bright).
+
+## RB-22: A fibre collimator's output beam is drawn at full brightness whatever reaches the fibre
+- Status: open. Found 29 Nov 2026 (11:00 run, vid/rfacc.cjs, the "Why fibres are picky about angles" remake).
+- Area: drawing light by power, fibre tips (a free-space fibre tip feeding a second tip with coll 10, a collimator).
+- What happens: a 635 nm laser (gauss, w0 1.8, 1 mW, 31 rays) → f ~20 mm N-BK7 lens → fibre tip (NA 0.12, core 4.4) at
+  the focus, its fibre linked to a second tip with coll 10 aimed at a Si detector. With the lens out of the beam the
+  fibre couples 0.0007% (detector 6.5e-6 mW); aligned it couples 97.6% (0.976 mW); tilted 10°, 1.7% (0.017 mW). In
+  all three the collimator's output beam is drawn identically, at full strength, while the laser's own beam (1 mW,
+  the brightest on the bench, so not RB-6) is drawn by power as expected. A viewer sees light arriving that the
+  detector says is not there.
+- Expected: the collimator's beam is drawn by the power the fibre actually carries (faint at 1.7%, invisible at 0%).
+- Reproduce: in jek-insta, the bench in vid/rfacc.cjs before 29 Nov 11:00 (git history: the 'Fibre out' and
+  'Detector' parts, fibres [{a:['f',0], b:['o',0]}]); `STILL=0,2,20 node vid/rfacc.cjs s` and compare the output beam
+  in the three stills against J.detector('Detector').mw (6.5e-6, 0.976, 0.017).
+
+## RB-23: On the light theme, white light past a clear coated part is drawn in one strong colour, and its reflection stays grey
+- Status: open. Found 30 Nov 2026 (11:00 run, chal/film.cjs and vid/rfilm.cjs, a soap-film reel; recorded instead with one colour).
+- Area: ray drawing of white light (a source with lines) on paper (whiteRuns in ui/render.js), thin-film stack coatings.
+- What happens: a ray source, 16 mm, 31 rays, wavelength 440 with lines 470…650 (8 colours, 30 nm apart), onto a flat
+  part (Lens, R null/null, 0.5 mm, custom n 1.0) tilted 20°, its front face coat {mode 'stack', design 550, layers
+  [{n 1.33, d}]} (a soap film), ghosts on. For d 558 nm every colour is transmitted 93–99%, yet the beam past the
+  film is drawn saturated blue (d 382: green; d 250: red), the colour of whichever line is strongest; before the film
+  it is grey as white light should be. The reflected beam, whose colours really differ (0–7.7% per line), is drawn
+  grey at every thickness.
+- Expected: per the whiteRuns comment, colours running together are drawn grey (the transmitted beam nearly white);
+  if anything is tinted, it is the reflection, by its own spectrum. Dark theme not checked.
+- Reproduce: in jek-insta, vid/rfilm.cjs's bench with its 'Laser' given wavelength 440 and lines [470, 500, 530, 560,
+  590, 620, 650] (the first version of the script did this); take stills at d 558, 382, 250 nm and compare with the
+  Through/Eye readings (chal/film.cjs prints the per-colour reflection).
+
+## RB-21 (number to confirm against the ledger): A lens inside a block of water traces as if it were in air
+- Status: open. Found 1 Dec 2026 (11:00 run, chal/bubble.cjs, a "can air be a lens?" bubble-in-water reel, dropped).
+- Area: ray tracing, one part inside another part's glass (a Lens part inside a Prism window).
+- What happens: a 532 nm, 20 mm, 41-ray source along +x into a Prism (shape window, Water, size 70, thickness 84) at
+  (0, 0), with a ball lens inside it at (0, 0) (Lens part, surfaces R +12 / -12, gap 24, diameter 24, custom n). The
+  beam's width 159 mm on is 20 mm (unchanged) for n 1.0, 322 mm for n 1.333 and 771 mm for n 1.5: the ball bends the
+  light as if air were round it (n 1.0 does nothing; n 1.333, the water's own index, still focuses hard). The same
+  tank and ball as ONE sequential Lens part (materials Water, custom n, Water) gives the physical answer: n 1.333
+  leaves the beam 20.6 mm (the ball vanishes), n 1.0 spreads it to 287 mm.
+- Expected: a part inside another part's glass meets that glass's index as its surroundings (or the app says it
+  doesn't model nesting).
+- Reproduce: in jek-insta, `node chal/bubble.cjs` (the window + ball bench; `seq: true` in bench() gives the one-part
+  version). Note: the one-part version draws the tank as a bow tie (its flat faces joined to the ball's small edge), so
+  it can't stand in for a tank on camera either.
+
+## RB-23 (provisional number: renumber on moving): `J.detector(name)` throws a TypeError for a name that isn't on the bench
+- Status: open. Found 2 Dec 2026 (18:00 run, chal/mains.cjs, probing the lockin-absorption example).
+- Area: scripting API, `J.detector`.
+- What happens: on the lockin-absorption example (whose sample detector is not called "Detector"),
+  `window.JEKray.detector('Detector')` throws `TypeError: Cannot read properties of undefined (reading 'id')` from
+  deviceMemo (via detectorReading), instead of returning null.
+- Expected: null (or a clear "no part named …" error), like `J.byName` for a missing name, so scripts can try names.
+- Reproduce: open `#demo=lockin-absorption`, run `JEKray.trace(); JEKray.detector('Detector')` in the console.

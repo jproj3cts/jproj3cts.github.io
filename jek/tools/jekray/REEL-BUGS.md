@@ -234,7 +234,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   590, 620, 650] (the first version of the script did this); take stills at d 558, 382, 250 nm and compare with the
   Through/Eye readings (chal/film.cjs prints the per-colour reflection).
 
-## RB-21 (number to confirm against the ledger): A lens inside a block of water traces as if it were in air
+## RB-24: A lens inside a block of water traces as if it were in air
 - Status: open. Found 1 Dec 2026 (11:00 run, chal/bubble.cjs, a "can air be a lens?" bubble-in-water reel, dropped).
 - Area: ray tracing, one part inside another part's glass (a Lens part inside a Prism window).
 - What happens: a 532 nm, 20 mm, 41-ray source along +x into a Prism (shape window, Water, size 70, thickness 84) at
@@ -249,7 +249,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   version). Note: the one-part version draws the tank as a bow tie (its flat faces joined to the ball's small edge), so
   it can't stand in for a tank on camera either.
 
-## RB-23 (provisional number: renumber on moving): `J.detector(name)` throws a TypeError for a name that isn't on the bench
+## RB-25: `J.detector(name)` throws a TypeError for a name that isn't on the bench
 - Status: open. Found 2 Dec 2026 (18:00 run, chal/mains.cjs, probing the lockin-absorption example).
 - Area: scripting API, `J.detector`.
 - What happens: on the lockin-absorption example (whose sample detector is not called "Detector"),

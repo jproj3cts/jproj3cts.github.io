@@ -21,10 +21,29 @@ import { scheduleSave } from '../io/autosave.js';
 const RAIL_KEY = 'jek-raytracer-rail';
 let railOn = (() => { try { return localStorage.getItem(RAIL_KEY) !== '0'; } catch (err) { return true; } })();   // (a private window: on)
 export const rail = h('nav', { class: 'rt-rail', id: 'rail', 'aria-label': 'Parts' });
+let activeRailPopup = null;
+export function setRailPopup(setShown, open) {
+  if (!open) {
+    if (activeRailPopup === setShown) activeRailPopup = null;
+    return;
+  }
+  if (activeRailPopup === setShown) return;
+  const previous = activeRailPopup;
+  activeRailPopup = setShown;
+  previous?.(false);
+}
+
 const flyout = h('div', { class: 'rt-flyout', hidden: '' });
 let flyFor = null;
 export function flyShown(btn, g) {
-  if (!btn || flyFor === btn) { flyout.hidden = true; flyFor = null; rail.querySelectorAll('.on').forEach(b => b.classList.remove('on')); return; }
+  const open = Boolean(btn && flyFor !== btn);
+  setRailPopup(flyShown, open);
+  if (!open) {
+    flyout.hidden = true;
+    flyFor = null;
+    rail.querySelectorAll('.on').forEach(b => b.classList.remove('on'));
+    return;
+  }
   flyFor = btn;
   rail.querySelectorAll('.rt-rgroup').forEach(b => b.classList.toggle('on', b === btn));
   flyout.replaceChildren(h('h4', null, g.name), h('div', { class: 'rt-pgrid' }, ...g.parts.map(p => partTile(p, (key, e) => { addPart(key); if (!e.shiftKey) flyShown(null); }))));
@@ -53,8 +72,9 @@ function palIcon(pal) {
 const palMenu = h('div', { class: 'rt-palmenu', role: 'menu', 'aria-label': 'Palettes', hidden: '' });
 function palMenuShown(on) {
   const sw = document.getElementById('palSwitch');
-  if (!on || !sw) { palMenu.hidden = true; if (sw) sw.setAttribute('aria-expanded', 'false'); return; }
-  flyShown(null);
+  const open = Boolean(on && sw);
+  setRailPopup(palMenuShown, open);
+  if (!open) { palMenu.hidden = true; if (sw) sw.setAttribute('aria-expanded', 'false'); return; }
   // drawings are 2D's
   const list = V3D.active() ? ['parts'] : ['parts', 'draw'], cur = modeOf(palette);
   palMenu.replaceChildren(...list.map(m => {
@@ -72,7 +92,9 @@ export function railRecent() { /* the rail's recent part, kept current as parts 
 export function fillRail() {
   if (!project) { requestAnimationFrame(fillRail); return; }          // the bench is not loaded yet: its symbols are drawn once it is
   if (EMBED) { rail.hidden = true; return; }                          // an embedded bench is for looking at
-  rail.hidden = !railOn; flyout.hidden = true; flyFor = null;
+  rail.hidden = !railOn;
+  flyShown(null);
+  palMenuShown(false);
   document.getElementById('btnRailToggle').setAttribute('aria-checked', railOn ? 'true' : 'false');
   stage.classList.toggle('rail', railOn);
   if (!railOn) { railHeight(); return; }

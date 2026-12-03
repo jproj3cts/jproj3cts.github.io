@@ -7406,7 +7406,7 @@ const TESTS = [
   },
   {
     name: 'The tab on the bench\u2019s left edge brings the Bench panel out on the left and puts it away; a part\u2019s panel opens on the right beside it and closes with its \u00d7',
-    why: 'the Bench panel (its own column, left of the bench) comes out and goes with the tab; a part selected opens its panel on the right and the Bench panel stays; the part\u2019s \u00d7 puts it down, the Bench panel still out; the tab puts the Bench panel away with a part selected, the part kept; a pinned panel\u2019s \u00d7 unpins it (1 when all hold)',
+    why: 'the Bench panel comes out and goes with the tab. A selected part opens its panel on the right with its type in the heading and its name in the Name field. Closing the part panel leaves the Bench panel open, hiding the Bench panel keeps the selection, and closing a pinned panel unpins it (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const doc = document.getElementById('rig').contentDocument, P = doc.getElementById('panel'), B = doc.getElementById('benchPanel');
@@ -7419,7 +7419,9 @@ const TESTS = [
       const shut = !shown(B) && P.parentElement.classList.contains('rt-nopanel') && !tab.classList.contains('open');
       tab.click();
       J.select('Laser');
-      const both = shown(B) && shown(P) && /Laser/.test(P.querySelector('h2').textContent) && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
+      const name = [...P.querySelectorAll('label')].find(label => label.textContent === 'Name');
+      const both = shown(B) && shown(P) && P.querySelector('h2 > span')?.textContent === 'Source' && name?.control?.value === 'Laser'
+        && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
       P.querySelector('.rt-mainclose').click();
       const putDown = !shown(P) && !J.sel().length && shown(B);
       J.select('Laser'); tab.click();
@@ -14296,6 +14298,59 @@ const TESTS = [
     },
   },
   { group: 'Part panels as tables' },
+  {
+    name: 'Part panels use one divider at section and tab boundaries',
+    why: 'a plane and curved mirror, lens, screen and lock-in keep borders between settings and let the next heading or tab strip supply the boundary divider. The last visible surface row changes when the mirror is curved.',
+    want: 0, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), W = rigWin(), panel = doc.getElementById('panel'), failures = [];
+      const part = (type, kind) => {
+        J.load({ format: 'jekray', version: 1, elements: [{ id: 'P', name: 'Part', type, kind, x: 0, y: 0, angle: 0 }] });
+        J.select('Part');
+      };
+      const heading = name => [...panel.querySelectorAll(':scope > .rt-sec > h3')].find(h => h.textContent.trim() === name);
+      const rows = name => [...heading(name).nextElementSibling.querySelectorAll(':scope > .rt-pt > .rt-pt-row:not([hidden])')];
+      const border = (el, edge) => el ? W.getComputedStyle(el).getPropertyValue('border-' + edge + '-width') : 'missing';
+      const expect = (label, el, edge, width) => {
+        const actual = border(el, edge);
+        if (actual !== width) failures.push(label + ' (' + actual + ')');
+      };
+
+      part('mirror');
+      const tabs = panel.querySelector(':scope > .rt-tabs');
+      expect('position interior row', rows('Position')[0], 'bottom', '1px');
+      expect('position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('tab strip top', tabs, 'top', '1px');
+      expect('tab strip bottom', tabs, 'bottom', '1px');
+      expect('active tab underline', tabs.querySelector('.rt-tab.on'), 'bottom', '2px');
+      expect('surface heading below tabs', heading('Surface'), 'top', '0px');
+      expect('plane mirror surface final row', rows('Surface').at(-1), 'bottom', '0px');
+      expect('coating heading', heading('Coating'), 'top', '1px');
+      expect('coating final row', rows('Coating').at(-1), 'bottom', '0px');
+
+      const radius = rows('Surface').find(row => row.querySelector('label')?.textContent === 'Radius (mm)').querySelector('input');
+      radius.value = '200';
+      radius.dispatchEvent(new W.Event('input', { bubbles: true }));
+      radius.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const surface = rows('Surface'), last = surface.at(-1);
+      if (last?.querySelector('.rt-pt-name').textContent !== 'Focal length') failures.push('curved mirror focal length');
+      expect('curved mirror surface final row', last, 'bottom', '0px');
+      expect('curved mirror surface penultimate row', surface.at(-2), 'bottom', '1px');
+
+      part('lens');
+      expect('lens position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('lens heading', heading('Lens'), 'top', '1px');
+      part('screen');
+      expect('screen position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('screen heading below tabs', heading('Screen'), 'top', '0px');
+      part('elec', 'lockin');
+      expect('lock-in position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('lock-in heading', heading('Lock-in amplifier'), 'top', '1px');
+      expect('lock-in interior row', rows('Lock-in amplifier')[0], 'bottom', '1px');
+      if (failures.length) console.log('panel dividers', failures.join(', '));
+      return failures.length;
+    },
+  },
   {
     name: 'Every part’s panel is a table: no list of boxes left, its name and place rows of one, each label keeping its words',
     why: 'a part’s settings are rows of a table (name, value, unit, sweep), not boxed inputs. Each of the 26 free-space types, 8 fibre kinds, 8 circuit kinds and 4 photonic kinds is put on a bench and selected: its panel has no old list of settings left (no .rt-rows or grid2 of fields outside a sweep’s own controls), has table rows, a Name row and X, Y and Angle rows whose labels still read "X (mm)" and so on (the unit kept in the label, out of sight), and Duplicate and Delete the same size at its foot. How many parts fail (0).',

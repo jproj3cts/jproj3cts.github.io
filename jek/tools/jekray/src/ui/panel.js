@@ -796,7 +796,13 @@ function renderPanelBody(el) {
   }
 
   if (el.suppressed) { suppressedPanel(el); return; }
-  const title = h('h2', null, h('span', null, el.name), h('span', { class: 'kind' }, typeLabel(el)));
+  const asTable = tablePart(el);
+  // Readout tabs have no Name row, so their titles also identify the component by name.
+  const onSub = asTable && (el.type === 'spectrometer' ? (vs(el).specTab || 'spectrum') === 'spectrum' : !!vs(el).screenTab && vs(el).screenTab !== 'params');
+  const type = typeLabel(el);
+  const title = onSub
+    ? h('h2', { class: 'rt-part-title' }, h('span', null, el.name), h('span', { class: 'kind' }, type))
+    : h('h2', { class: 'rt-part-title' }, h('span', { class: 'rt-part-type' }, type));
   // a part of a designed assembly: locked against a stray edit, the padlock beside the title opening it
   const des = asmOf(el), designed = !!(des && des.design), locked = designed && des.lock === true;
   if (designed) {
@@ -812,15 +818,14 @@ function renderPanelBody(el) {
   if (locked) panel.append(h('div', { class: 'rt-locknote' }, 'Locked as designed in ' + des.name + '. Open the padlock to edit here, or open its lens design.'));
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
-  const nameF = textField('Name', () => el.name, v => { el.name = v; title.firstChild.textContent = v; }, { wide: true });
-  // (a part whose panel is a table: its name a row of one, plain until pointed at, as its settings are)
-  const asTable = tablePart(el);
-  // on one of its readout tabs (Rays, Diffraction, Pulse…) the tab's own view starts at the top: its name is in the
-  // title, and its place is on its first tab
-  const onSub = asTable && (el.type === 'spectrometer' ? (vs(el).specTab || 'spectrum') === 'spectrum' : !!vs(el).screenTab && vs(el).screenTab !== 'params');
-  if (onSub) { /* nothing here */ }
-  else if (asTable) { nameF.className = 'rt-pt-row rt-pt-text'; nameF.querySelector('label').className = 'rt-pt-name'; panel.append(h('div', { class: 'rt-pt' }, nameF)); }
-  else panel.append(h('div', { class: 'rt-rows' }, nameF));
+  if (!onSub) {
+    const nameF = textField('Name', () => el.name, v => { el.name = v; }, { wide: true });
+    if (asTable) {
+      nameF.className = 'rt-pt-row rt-pt-text rt-part-name-row';
+      nameF.querySelector('label').className = 'rt-pt-name';
+      panel.append(h('div', { class: 'rt-pt' }, nameF));
+    } else panel.append(h('div', { class: 'rt-rows' }, nameF));
+  }
   // what it reads now, in one line (a detector's mW, a screen's spot, a lens's focal length), kept up to date
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
   bindSync(head, () => { const t = hooks.partHeadline(el); head.textContent = t; head.hidden = !t; });
@@ -837,15 +842,15 @@ function renderPanelBody(el) {
   const pc = [], ac = [];
   // (typed, what is mated to it goes with it)
   // (a part whose panel is a table, ui/parts: its position a table too)
-  if (asTable) {
+  if (asTable && !onSub) {
     const o = { noSweep: noSw, carry: true };
-    rows.append(h('div', { class: 'rt-f wide', style: 'display:block' }, propTable(el, [
+    panel.append(propTable(el, [
       { name: 'X', path: 'x', unit: 'mm', opts: o }, { name: 'Y', path: 'y', unit: 'mm', opts: o },
       hasZ ? { name: 'Z', path: 'z', unit: 'mm', opts: o, dflt: BEAM_Z, title: 'Its height above the breadboard: its optical centre. The beam is at ' + BEAM_Z + ' mm unless a part sets it otherwise.' } : null,
       { name: 'Angle', path: 'angle', unit: '\u00b0', opts: o, title: 'Angle: ' + angleMeans(el) + '.' },
       tips ? { name: 'Tip', path: 'tip', unit: '\u00b0', opts: o, dflt: 0, title: el.type === 'mirror' ? 'Tips the mirror up (positive) or down out of the bench plane, as the vertical knob of a kinematic mount does. The reflected light rises or falls by twice the tip.' : 'Tips the part up (positive) or down out of the bench plane, about its own across axis.' } : null,
-      tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null])));
-  } else {
+      tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null]));
+  } else if (!asTable) {
   const pos = paramGrid(el, [['x', 'X (mm)'], ['y', 'Y (mm)'], hasZ ? ['z', 'Z (mm)'] : null], { noSweep: noSw, carry: true }, pc);
   const ang = paramGrid(el, [['angle', 'Angle (\u00b0)'], tips ? ['tip', 'Tip (\u00b0)'] : null, tips ? ['roll', 'Roll (\u00b0)'] : null], { noSweep: noSw, carry: true }, ac);
   if (hasZ) pc[2].title = 'Its height above the breadboard: its optical centre. The beam is at ' + BEAM_Z + ' mm unless a part sets it otherwise; light passing above or below a part misses it, and a curved surface met off its centre turns the light up or down.';
@@ -861,7 +866,7 @@ function renderPanelBody(el) {
   // with more than one tab: which one it is on (moving it takes it there, the view with it)
   if (project.benches.length > 1) rows.append(selectField('On tab', project.benches.map(b => [b.id, b.name]), () => el.bench,
     v => { el.bench = v; if (panel === mainPanel) switchTab(v); }, { wide: true }));
-  if (!onSub) panel.append(rows);
+  if (!onSub && rows.children.length) panel.append(rows);
 
   const horn = el.mmw && !el.mmw.part, U = PART_UI[el.type];
   if (horn) rfHornPanel(el);

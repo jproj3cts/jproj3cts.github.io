@@ -8801,6 +8801,31 @@ const TESTS = [
     },
   },
   {
+    name: 'Opening a toolbar popup closes the previous one',
+    why: 'the part picker, the mode menu and the part-group flyout share one open slot, including when the picker opens by keyboard (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: () => {
+      const D = rigDoc(), add = D.getElementById('btnAddPart'), mode = D.getElementById('palSwitch');
+      const group = D.querySelector('#rail .rt-rgroup.free');
+      const picker = D.getElementById('picker'), menu = D.querySelector('.rt-palmenu'), flyout = D.querySelector('.rt-flyout');
+      const only = open => [picker, menu, flyout].every(el => el.hidden === (el !== open));
+
+      add.click();
+      const pickerOpens = only(picker) && add.getAttribute('aria-expanded') === 'true';
+      mode.click();
+      const menuReplacesPicker = only(menu) && add.getAttribute('aria-expanded') === 'false';
+      add.click();
+      const pickerReplacesMenu = only(picker) && mode.getAttribute('aria-expanded') === 'false';
+      group.click();
+      const flyoutReplacesPicker = only(flyout) && group.classList.contains('on');
+      D.dispatchEvent(new D.defaultView.KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+      const shortcutClosesFlyout = only(picker) && !group.classList.contains('on');
+      add.click();
+
+      return pickerOpens && menuReplacesPicker && pickerReplacesMenu && flyoutReplacesPicker && shortcutClosesFlyout && only(null) ? 1 : 0;
+    },
+  },
+  {
     name: 'The bar holds every palette\u2019s groups, and its switcher changes the mode (in 2D: in 3D there is no switcher)',
     why: 'the bar across the bench: + Add, the mode (Parts) and the groups of every palette at once (free space, fibre, circuits: RF is JEKrf’s), a line between palettes; the switcher lists Parts and Draw (in 2D), each with a line of what it is; Draw shows its tools in the bar, Parts brings the groups back; a fibre group\u2019s parts open from the bar with no change of mode (1 when all hold)',
     want: 1, tol: 0, unit: '',

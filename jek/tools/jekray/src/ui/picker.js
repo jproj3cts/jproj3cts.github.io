@@ -3,7 +3,7 @@ import { PACKS } from '../state/packs.js';
 import { h } from './dom.js';
 import { typingIn } from './actions.js';
 import { PALETTE_NAMES, addPart, palette, palettesOn, partGroups, partTile, partsOf, recentParts } from './experimental.js';
-import { setPalette } from './rail.js';
+import { setPalette, setRailPopup } from './rail.js';
 import { packHits, packTile, packsBody } from '../io/packs.js';
 import { partWords } from './part-uses.js';
 
@@ -14,6 +14,7 @@ export const addBtn = h('button', { type: 'button', class: 'rt-radd', id: 'btnAd
 export let pickTab = 'free';
 export function setPickTab(v) { return (pickTab = v); }
 export function pickerShown(on) {
+  setRailPopup(pickerShown, on);
   // the empty bench's tip steps aside while the picker is open (they sit in the same corner)
   const tip = document.getElementById('emptyHint');
   if (tip) tip.hidden = !!on;

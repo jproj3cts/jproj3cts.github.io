@@ -35,6 +35,9 @@ function drawStl(el, sel) {
       if (close) ctx.closePath();
     }
   };
+  // lines dark on a light body, light on a dark one (a black anodised mount), so they stand out either way
+  const hex = /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
+  const ink = lum < 0.32 ? '255,255,255' : '0,0,0';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   trace(tv.loops, true);
   ctx.fillStyle = (el.colour || '#8a8f96') + 'cc'; ctx.fill();
@@ -42,10 +45,10 @@ function drawStl(el, sel) {
   const px = tv.cell * 1024 * sc * V().scale;           // about its size on screen
   if (px > 40 && tv.folds.length) {
     trace(tv.folds);
-    ctx.strokeStyle = 'rgba(0,0,0,' + (0.42 * Math.min(1, (px - 40) / 80)).toFixed(3) + ')'; ctx.lineWidth = 0.7; ctx.stroke();
+    ctx.strokeStyle = 'rgba(' + ink + ',' + (0.42 * Math.min(1, (px - 40) / 80)).toFixed(3) + ')'; ctx.lineWidth = 0.7; ctx.stroke();
   }
   trace(tv.edges);
-  ctx.strokeStyle = 'rgba(0,0,0,0.7)'; ctx.lineWidth = 1.1; ctx.stroke();
+  ctx.strokeStyle = 'rgba(' + ink + ',0.7)'; ctx.lineWidth = 1.1; ctx.stroke();
   ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
 }
 

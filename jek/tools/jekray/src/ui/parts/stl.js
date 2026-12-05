@@ -1,8 +1,7 @@
 import { STL_UNITS, meshHull, meshHullCache } from '../../core/stl.js';
 import { meshTopView } from '../../core/topview.js';
-import { frame, toWorld } from '../../core/mask.js';
-import { V } from '../../state/project.js';
-import { ctx, pathLocal, selInk, sx, sy } from '../render.js';
+import { frame } from '../../core/mask.js';
+import { ctx, paintTopView, pathLocal, selInk } from '../render.js';
 import { inPolygon } from '../pointer.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
@@ -31,29 +30,6 @@ function drawStl(el, sel) {
   const ink = lum < 0.32 ? '255,255,255' : '0,0,0';
   paintTopView(f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.7)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', sel });
 }
-/* A body's drawing from above (core/topview.js) put on the bench: what it covers filled solid, so it hides what
-   lies under it; its sharp folds, fading out as it gets small; its outline. f: its frame; sc: mm per unit.
-   o: { fill, line, fold: opacity → colour, sel } */
-export function paintTopView(f, tv, sc, o) {
-  const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
-  const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);
-  const trace = (lines, close) => {
-    ctx.beginPath();
-    for (const P of lines) {
-      for (let i = 0; i < P.length; i += 2) { const x = X(P[i], P[i + 1]), y = Y(P[i], P[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
-      if (close) ctx.closePath();
-    }
-  };
-  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  trace(tv.loops, true);
-  if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
-  if (o.sel) { ctx.strokeStyle = selInk(); ctx.lineWidth = 2.6; ctx.stroke(); }
-  const px = tv.cell * (tv.grid || 1024) * sc * V().scale;           // about its size on screen
-  if (o.fold && px > 40 && tv.folds.length) { trace(tv.folds); ctx.strokeStyle = o.fold(Math.min(1, (px - 40) / 80)); ctx.lineWidth = 0.7; ctx.stroke(); }
-  if (o.line) { trace(tv.edges); ctx.strokeStyle = o.line; ctx.lineWidth = 1.1; ctx.stroke(); }
-  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
-}
-
 /* An STL object's panel: its units (the file carries none), its size, colour and shape */
 function stlPanel(el) {
   panel.append(h('h3', null, 'STL object'));

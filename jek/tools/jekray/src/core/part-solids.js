@@ -1,4 +1,8 @@
-import { rawSag } from './geometry.js';
+import { lensStacks, lensSurfaces, polyVerts, rawSag } from './geometry.js';
+import { crystalGeom, elementSurfaces } from './stl.js';
+import { stopBlades } from './mask.js';
+import { detR, srcBody } from '../state/elements.js';
+import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ffSag } from './freeform.js';
 
 /* ---------- Optics as solid bodies ----------
@@ -41,4 +45,82 @@ export function mirrorSolid(el, s) {
   const sg = solidSag(s);
   let lo = sg(0, 0); for (let j = 0; j < 32; j++) lo = Math.min(lo, sg(s.semi * Math.cos(j * Math.PI / 16), s.semi * Math.sin(j * Math.PI / 16)));
   return Object.assign(sagSolidTris(sg, s.semi, lo - mirrorThick(el.length), { up: s.zr > 0 ? s.zr / s.semi : 1, hole: s.hole || 0 }), { back: lo - mirrorThick(el.length) });
+}
+
+/* ---------- the simple shapes the bodies are made of ---------- */
+const quadT = (out, p, q, r, s) => out.push(...p, ...q, ...r, ...p, ...r, ...s);
+/* a round bar along x: t long, radius r, its middle at x */
+export function discTris(t, r, x = 0, n = 48) {
+  const T = [], P = (xx, j) => [xx, r * Math.cos(2 * Math.PI * (j % n) / n), r * Math.sin(2 * Math.PI * (j % n) / n)], a = x - t / 2, b = x + t / 2;
+  for (let j = 0; j < n; j++) { quadT(T, P(a, j), P(a, j + 1), P(b, j + 1), P(b, j)); T.push(a, 0, 0, ...P(a, j + 1), ...P(a, j), b, 0, 0, ...P(b, j), ...P(b, j + 1)); }
+  return Float32Array.from(T);
+}
+export function boxTris(x0, x1, y0, y1, z0, z1) {
+  const v = [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0], [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], T = [];
+  for (const [a, b, c, d] of [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) quadT(T, v[a], v[b], v[c], v[d]);
+  return Float32Array.from(T);
+}
+/* an outline on the bench ([x, y] corners) stood up: hz tall, about the beam's height */
+export function uprightTris(verts, hz) {
+  const T = [], n = verts.length, h = hz / 2, cx = verts.reduce((a, p) => a + p[0], 0) / n, cy = verts.reduce((a, p) => a + p[1], 0) / n;
+  for (let i = 0; i < n; i++) {
+    const p = verts[i], q = verts[(i + 1) % n];
+    quadT(T, [p[0], p[1], -h], [q[0], q[1], -h], [q[0], q[1], h], [p[0], p[1], h]);
+    T.push(cx, cy, h, p[0], p[1], h, q[0], q[1], h, cx, cy, -h, q[0], q[1], -h, p[0], p[1], -h);
+  }
+  return Float32Array.from(T);
+}
+/* a profile ([x, r] points) turned about the x axis */
+export function latheTris(prof, n = 48) {
+  const T = [], P = (k, j) => { const r = Math.max(0, prof[k][1]), a = 2 * Math.PI * (j % n) / n; return [prof[k][0], r * Math.cos(a), r * Math.sin(a)]; };
+  for (let k = 0; k + 1 < prof.length; k++) for (let j = 0; j < n; j++) quadT(T, P(k, j), P(k + 1, j), P(k + 1, j + 1), P(k, j + 1));
+  return Float32Array.from(T);
+}
+
+/* A free-space part's body, as the 3D view shows it: its pieces, each { T: triangles, c: its colour ('#rrggbb'; null:
+   the part's own, asked of the page), glass: see-through }. null for a part with no body to draw (a link plane, a
+   particle) or one drawn its own way (a mirror: mirrorSolid; an imported body: its mesh). */
+export function partSolids(el) {
+  const L = (el.length || 10) / 2, piece = (T, c, glass) => ({ T, c, glass: !!glass });
+  switch (el.type) {
+    case 'waveplate': return [piece(discTris(1.5, L), '#73b9ca', true)];
+    case 'polariser': return [piece(discTris(2.5, L), '#b79bff', true)];
+    case 'filter': return [piece(discTris(2, L), null, true)];
+    case 'mask': return [piece(discTris(1.5, L), '#d8b35a', true)];
+    case 'gain': return [piece(discTris(4, L), '#ff6a3d', true)];
+    case 'faraday': case 'isolator': return [piece(discTris(Math.max(8, L * 1.4), L), '#ff9f6b')];
+    case 'stop': {
+      const b = el.outer / 2;
+      if (el.shape === 'round') return [piece(sagSolidTris(() => 0.75, b, -0.75, { hole: Math.min(b * 0.98, el.aperture / 2) }).T, '#3a4147')];
+      if (el.shape === 'disc') return [piece(discTris(1.5, el.aperture / 2), '#3a4147')];
+      return stopBlades(el).map(([lo, hi]) => piece(boxTris(-0.75, 0.75, lo, hi, -b, b), '#3a4147'));
+    }
+    case 'screen': {
+      const [s] = elementSurfaces(el), sg = solidSag(s);
+      return [piece(sagSolidTris(sg, s.semi, Math.min(sg(0, 0), sg(s.semi, s.semi)) - 1.5, { square: true }).T, '#ffb347', !el.absorb && !el.phosphor)];
+    }
+    case 'grating': { const refl = el.mode === 'reflect'; return [piece(boxTris(refl ? -6 : -1.5, 0, -L, L, -L, L), refl ? '#b7a2e6' : '#c9a6ff', !refl)]; }
+    case 'lens': {
+      if (el.cyl) return null;
+      const ss = lensSurfaces(el), stacks = lensStacks(ss), out = [];
+      const prof = (S, rev) => { const rs = []; for (let k = 0; k <= 24; k++) rs.push(S.semi * k / 24); for (const r of S.edges) rs.push(r - 1e-6, r + 1e-6); rs.sort((p, q) => p - q); if (rev) rs.reverse(); return rs.map(r => [S.z + S.sag(r), r]); };
+      for (let i = 0; i < stacks.length - 1; i++) {
+        if (el.materials[stacks[i].last] && el.materials[stacks[i].last].glass === 'AIR') continue;
+        out.push(piece(latheTris(prof(stacks[i], false).concat(prof(stacks[i + 1], true))), el.mmw ? '#f4f4ee' : '#73b9ca', true));
+      }
+      return out.length ? out : null;
+    }
+    case 'cube': { const a = el.size / 2; return [piece(boxTris(-a, a, -a, a, -a, a), '#73b9ca', true)]; }
+    case 'prism': return [piece(uprightTris(polyVerts(el), el.size), '#73b9ca', true)];
+    case 'crystal': { const G = crystalGeom(el); return [piece(uprightTris(G.outline, 2 * Math.max(...G.outline.map(p => Math.abs(p[1])))), '#b79bff', true)]; }
+    case 'aom': return [piece(boxTris(-4, 4, -L, L, -L * 0.6, L * 0.6), '#9ad0ff', true), piece(boxTris(-3, 3, L, L + 3, -L * 0.6, L * 0.6), '#8fb8e0')];
+    case 'eom': { const hz = Math.max(1.5, L * 0.5); return [piece(boxTris(-6, 6, -L, L, -hz, hz), '#c6a8ff', true), piece(boxTris(-6, 6, -L, L, hz, hz + 0.6), '#e8c547'), piece(boxTris(-6, 6, -L, L, -hz - 0.6, -hz), '#e8c547')]; }
+    case 'cell': return [piece(discTris(el.cellLen, L), '#c79bff', true)];
+    case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); return [piece(boxTris(-H, H, -L, L, -hz, hz), '#78c8a0', true)]; }
+    case 'detector': { const H = detR(el); return [piece(discTris(H * 1.4, H, -H * 0.7), '#2b3338'), piece(discTris(0.4, L, 0.2), '#3f9a63')]; }
+    case 'fibre': { const r = Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
+    case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
+    case 'source': { if (el.lamp || el.mmw) return null; const { L: len, hw } = srcBody(el); return [piece(boxTris(-len, 0, -hw, hw, -hw, hw), '#2b2622')]; }
+  }
+  return null;
 }

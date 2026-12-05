@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A part <b>tipped or rolled</b> out of the bench\u2019s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.',
     '<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out.',
     'An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors.',
     'In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube\u2019s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.',

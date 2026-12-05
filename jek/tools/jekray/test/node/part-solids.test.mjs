@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mirrorSolid, mirrorThick, sagSolidTris } from '../../src/core/part-solids.js';
+import { mirrorSolid, mirrorThick, partSolids, sagSolidTris } from '../../src/core/part-solids.js';
 import { topView } from '../../src/core/topview.js';
 import { elementSurfaces } from '../../src/core/stl.js';
 import { normElement } from '../../src/state/elements.js';
@@ -45,4 +45,26 @@ test('a curved face is the face the light meets: the body’s front follows its 
   let lo = Infinity, hi = -Infinity; for (let i = 0; i < B.F.length; i += 3) { lo = Math.min(lo, B.F[i]); hi = Math.max(hi, B.F[i]); }
   near(lo, 0, 1e-6, 'its vertex'); near(hi, 100 / 80, 1e-4, 'its edge, by the sag at its half-width');
   assert.ok(s);
+});
+
+test('every free-space part with a body gives one that can be drawn from above, tipped', () => {
+  const types = ['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'lens', 'cube', 'prism', 'crystal', 'aom', 'eom', 'cell', 'nlc', 'detector', 'spectrometer', 'source'];
+  for (const type of types) {
+    const el = normElement({ type, id: 'p', name: 'p', x: 0, y: 0, angle: 0 }), pieces = partSolids(el);
+    assert.ok(pieces && pieces.length, type + ' has a body');
+    for (const p of pieces) {
+      assert.ok(p.T.length >= 9 && p.T.length % 9 === 0 && p.T.every(Number.isFinite), type + ': whole triangles of finite numbers');
+      const v = topView(p.T, 35, 10, { grid: 256 });
+      assert.ok(v.loops.length >= 1 && v.edges.length >= 1, type + ' is seen from above');
+    }
+  }
+});
+
+test('a tipped plate is the ellipse it is seen as; a cube tipped shows more than its square', () => {
+  const wp = normElement({ type: 'waveplate', id: 'w', name: 'w', x: 0, y: 0, angle: 0 }), [p] = partSolids(wp), r = wp.length / 2;
+  const v = topView(p.T, 90, 0, { grid: 256 });
+  near(area(v.loops[0]), Math.PI * r * r, 0.03 * Math.PI * r * r, 'face on, a disc of its own radius');
+  const cube = normElement({ type: 'cube', id: 'c', name: 'c', x: 0, y: 0, angle: 0 }), [q] = partSolids(cube), a = cube.size;
+  near(area(topView(q.T, 0, 0, { grid: 256 }).loops[0]), a * a, 0.02 * a * a, 'level: its square');
+  assert.ok(area(topView(q.T, 35, 0, { grid: 256 }).loops[0]) > 1.2 * a * a, 'tipped: its top and a side');
 });

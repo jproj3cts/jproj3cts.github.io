@@ -6,7 +6,7 @@ import { beamAt, m2Env } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { partTint } from '../core/part-colours.js';
 import { DOVE_RATIO, V, deg, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
-import { FIBRE_COLOUR, getEl, lightOf, selected, srcBody } from '../state/elements.js';
+import { FIBRE_COLOUR, NET_3D, getEl, lightOf, selected, srcBody } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshHull } from '../core/stl.js';
@@ -14,7 +14,8 @@ import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, zOf } from '../engines/trace.js';
-import { bodyTop } from '../core/topview.js';
+import { bodyTop, trisTopView } from '../core/topview.js';
+import { partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
 import { FC_W, SPLIT_P, fcH, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
@@ -1844,9 +1845,49 @@ export function draw(el) {
   else drawBody(el);
   if (el.type !== 'fcomp') ELEC_UI.drawExtras(el);                                               // ELEC hook: electrical ports on optical parts
 }
+/* A body's drawing from above (core/topview.js) put on the bench: what it covers filled solid, so it hides what
+   lies under it; its sharp folds, fading out as it gets small; its outline. f: its frame; sc: mm per unit.
+   o: { fill, line, fold: opacity → colour, sel } */
+export function paintTopView(f, tv, sc, o) {
+  const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
+  const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);
+  const trace = (lines, close) => {
+    ctx.beginPath();
+    for (const P of lines) {
+      for (let i = 0; i < P.length; i += 2) { const x = X(P[i], P[i + 1]), y = Y(P[i], P[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      if (close) ctx.closePath();
+    }
+  };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  trace(tv.loops, true);
+  if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
+  if (o.sel) { ctx.strokeStyle = selInk(); ctx.lineWidth = 2.6; ctx.stroke(); }
+  const px = tv.cell * (tv.grid || 1024) * sc * V().scale;           // about its size on screen
+  if (o.fold && px > 40 && tv.folds.length) { trace(tv.folds); ctx.strokeStyle = o.fold(Math.min(1, (px - 40) / 80)); ctx.lineWidth = 0.7; ctx.stroke(); }
+  if (o.line) { trace(tv.edges); ctx.strokeStyle = o.line; ctx.lineWidth = 1.1; ctx.stroke(); }
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+}
+
+/* A part tipped or rolled out of the bench's plane is drawn as its body seen from above (core/part-solids.js, the
+   body the 3D view shows), each piece in its colour: its symbol is a drawing of it standing level, and would not show
+   which way it leans. A mirror and an imported body draw themselves this way, level or not. */
+function drawTipped(el, sel) {
+  // (a fibre port keeps its symbol: its lead is part of it)
+  if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre' || !((el.tip || 0) || (el.roll || 0))) return false;
+  const pieces = partSolids(el); if (!pieces) return false;
+  const f = frame(el);
+  const views = pieces.map((p, i) => ({ p, v: trisTopView(el.id + ':' + i, p.T, el.tip || 0, el.roll || 0, 256) })).sort((a, b) => a.v.top - b.v.top);
+  for (const { p, v } of views) {
+    const c = p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
+    const dark = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 80, ink = p.glass ? c : dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
+    paintTopView(f, v, 1, { fill: p.glass ? 'rgba(' + rgb.join(',') + ',0.3)' : c, line: ink, fold: a => p.glass ? 'rgba(' + rgb.join(',') + ',' + (0.7 * a).toFixed(3) + ')' : dark ? 'rgba(255,255,255,' + (0.4 * a).toFixed(3) + ')' : 'rgba(0,0,0,' + (0.35 * a).toFixed(3) + ')', sel });
+  }
+  return true;
+}
 function drawBody(el) {
   const sel = el.id === selectedId || extraSel.has(el.id), U = PART_UI[el.type];
   if (!U) return;
+  if (PART_UI[el.type] && !NET_3D.has(el.type)) { let done = false; if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { done = drawTipped(el, sel); } finally { ctx.restore(); } } else done = drawTipped(el, sel); if (done) return; }
   if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { U.draw(el, sel); } finally { ctx.restore(); } } else U.draw(el, sel);
 }
 

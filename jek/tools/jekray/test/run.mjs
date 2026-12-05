@@ -6,17 +6,26 @@
      node test/run.mjs --full               everything
      node test/run.mjs --list               what each area covers, and what would run for the change
      --no-browser  Node tests only      --dry  plan only, run nothing      --port N  serve the repository on this port
-   Every fifth smaller run is made a full one (the count is kept in test/.runs.json); --full resets the count. */
+     --serial      the browser groups one after another in one page (as it used to be)
+     --live        test the working tree itself, not a copy of it
+   Every fifth smaller run is made a full one (the count is kept in test/.runs.json); --full resets the count.
+
+   The tests run on a copy of the repository made once the page is built, so the tree can be edited and built again
+   while they run. The browser groups are shared out over several pages at once (each its own browser context, so its
+   own storage), the longest first by what each took last time (test/.times.json); the groups that measure how
+   smoothly the page runs (SOLO) go afterwards on a page of their own, with the machine quiet. */
 import { execFileSync, spawn } from 'node:child_process';
 import { createServer } from 'node:http';
-import { createReadStream, existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, createReadStream, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AREAS, areasOf, planFor } from './areas.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
 const args = process.argv.slice(2), flag = n => args.includes(n), val = n => { const i = args.indexOf(n); return i >= 0 && !args[i + 1]?.startsWith('--') ? args[i + 1] : null; };
-const FULL_EVERY = 5, runsFile = join(here, '.runs.json');
+const FULL_EVERY = 5, runsFile = join(here, '.runs.json'), timesFile = join(here, '.times.json');
+const SOLO = ['Smoothness'];                    // groups that time the page: run alone, after the rest
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.md': 'text/markdown', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.wasm': 'application/wasm', '.stl': 'application/octet-stream', '.zmx': 'text/plain', '.jekray': 'application/json', '.txt': 'text/plain', '.woff2': 'font/woff2' };
 const nodeFiles = readdirSync(join(here, 'node')).filter(f => f.endsWith('.test.mjs')).sort();
 
@@ -52,10 +61,24 @@ let failed = false;
 const t0 = Date.now();
 try { execFileSync(process.execPath, ['build.mjs'], { cwd: root, stdio: 'inherit' }); } catch { failed = true; console.log('the build failed'); }
 
+// a copy of the repository as it stands now (less its history, installed packages and the vendored libraries, which
+// are linked): what the tests read, so the tree is free to change under them
+let base = repo, snap = null;
+if (!failed && !flag('--live') && !process.env.UPDATE_SNAPSHOT) {
+  try {
+    snap = mkdtempSync(join(tmpdir(), 'jekray-test-'));
+    const skip = new Set(['.git', 'node_modules', '_site', '.jekyll-cache']), vendor = join(repo, 'jek', 'assets', 'vendor');
+    cpSync(repo, snap, { recursive: true, filter: src => !skip.has(src.slice(src.lastIndexOf('/') + 1).slice(src.lastIndexOf('\\') + 1)) && src !== vendor });
+    if (existsSync(vendor)) symlinkSync(vendor, join(snap, 'jek', 'assets', 'vendor'), 'dir');
+    base = snap;
+  } catch (err) { console.log('could not copy the repository (' + err.message + '): testing the tree itself'); if (snap) rmSync(snap, { recursive: true, force: true }); snap = null; base = repo; }
+}
+const rootT = join(base, relative(repo, root));
+
 // Node tests
 if (!failed && plan.node.length) {
   console.log(`\n== Node: ${plan.node.length} file(s)`);
-  const r = spawn(process.execPath, ['--test', ...plan.node.map(f => join('test', 'node', f))], { cwd: root, stdio: ['ignore', 'pipe', 'inherit'] });
+  const r = spawn(process.execPath, ['--test', ...plan.node.map(f => join('test', 'node', f))], { cwd: rootT, stdio: ['ignore', 'pipe', 'inherit'] });
   let out = ''; r.stdout.on('data', d => { out += d; });
   await new Promise(res => r.on('close', code => { const m = /# pass (\d+)\s+# fail (\d+)/.exec(out); console.log(m ? `Node: ${m[1]} passed, ${m[2]} failed` : out.slice(-400)); if (code) { failed = true; console.log(out.split('\n').filter(l => /^not ok/.test(l)).join('\n')); } res(); }));
 }
@@ -66,24 +89,53 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
   if (!pw) { console.log('Playwright is not installed where Node can find it (npm i -g playwright, or npm i playwright here): the browser suite was not run'); failed = true; }
   else {
     const { server, port } = await serve(+val('--port') || 8765);
-    const url = `http://localhost:${port}/jek/tools/jekray-tests.html` + (plan.full ? '' : '?groups=' + encodeURIComponent(plan.browser.join('|')));
-    console.log(`\n== browser: ${plan.full ? 'all groups' : plan.browser.length + ' group(s)'} at ${url}`);
-    const b = await pw.chromium.launch(); const p = await b.newPage({ viewport: { width: 1400, height: 900 } });
-    const errs = []; p.on('pageerror', e => errs.push(e.message));
-    if (flag('--console')) p.on('console', m => console.log('  console: ' + m.text().slice(0, 600)));     // what the tests log, to see why one failed
-    await p.goto(url);
-    try { await p.waitForFunction(() => /passed|failed|did not/.test(document.getElementById('summary').textContent), null, { timeout: 1800000 }); } catch { console.log('the browser suite did not finish in 30 minutes'); failed = true; }
-    const sum = await p.textContent('#summary'); console.log('browser: ' + sum);
-    if (!/^all /.test(sum)) failed = true;
-    const bad = await p.$$eval('tbody#rows tr.failed', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 220)));
+    const page = `http://localhost:${port}/jek/tools/jekray-tests.html`;
+    const b = await pw.chromium.launch();
+    const errs = [], bad = [], times = {}; let pass = 0, fail = 0;
+    // one page working through some groups (null: all of them), in a context of its own
+    const runPage = async groups => {
+      const ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage();
+      p.on('pageerror', e => errs.push(e.message));
+      if (flag('--console')) p.on('console', m => console.log('  console: ' + m.text().slice(0, 600)));     // what the tests log, to see why one failed
+      await p.goto(page + (groups ? '?groups=' + encodeURIComponent(groups.join('|')) : ''));
+      try { await p.waitForFunction(() => /passed|failed|did not/.test(document.getElementById('summary').textContent), null, { timeout: 1800000 }); } catch { console.log('the browser suite did not finish in 30 minutes'); failed = true; }
+      const sum = await p.textContent('#summary');
+      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (' + groups.slice(0, 3).join(' | ') + (groups.length > 3 ? ' …' : '') + ')' : '')); }
+      const tt = await p.evaluate(() => window.__tt ? { rows: window.__tt.rows.map(r => r.ok), groups: window.__tt.groups } : null);
+      if (tt) { pass += tt.rows.filter(Boolean).length; fail += tt.rows.filter(x => !x).length; Object.assign(times, tt.groups); }
+      bad.push(...await p.$$eval('tbody#rows tr.failed', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 220))));
+      await ctx.close();
+    };
+    // the groups to run, by name (all of them: asked of the page)
+    let names = plan.full ? null : plan.browser;
+    const pages = flag('--serial') ? 1 : Math.max(1, Math.min(3, availableParallelism() - 1));
+    if (pages > 1 && !names) {
+      const ctx = await b.newContext(), p = await ctx.newPage();
+      await p.goto(page + '?groups=-'); await p.waitForFunction(() => /passed|failed|did not|no /i.test(document.getElementById('summary').textContent) || window.__tt, null, { timeout: 120000 }).catch(() => {});
+      names = await p.evaluate(() => { try { return [...new Set(TESTS.filter(t => t.group).map(t => t.group))]; } catch (e) { return null; } });
+      await ctx.close();
+    }
+    console.log(`\n== browser: ${plan.full ? 'all groups' : plan.browser.length + ' group(s)'}${pages > 1 && names ? ', on ' + pages + ' pages at once' : ''} at ${page}`);
+    if (pages === 1 || !names) await runPage(plan.full ? null : plan.browser);
+    else {
+      const last = existsSync(timesFile) ? JSON.parse(readFileSync(timesFile, 'utf8')) : {}, w = g => last[g] || 5000;
+      const solo = names.filter(g => SOLO.includes(g)), rest = names.filter(g => !SOLO.includes(g)).sort((x, y) => w(y) - w(x));
+      const shards = Array.from({ length: Math.min(pages, rest.length || 1) }, () => ({ t: 0, g: [] }));
+      for (const g of rest) { const sh = shards.reduce((m, x) => x.t < m.t ? x : m); sh.g.push(g); sh.t += w(g); }
+      await Promise.all(shards.filter(sh => sh.g.length).map(sh => runPage(sh.g)));
+      if (solo.length) await runPage(solo);
+      try { writeFileSync(timesFile, JSON.stringify(Object.assign(last, Object.fromEntries(Object.entries(times).map(([g, ms]) => [g, Math.round(ms)]))))); } catch { /* not kept: the next run shares them out evenly */ }
+    }
+    console.log('browser: ' + (fail ? `${fail} of ${pass + fail} checks failed` : `all ${pass} checks passed`));
+    if (fail || !pass) failed = true;
     bad.slice(0, 30).forEach(x => console.log('  FAIL ' + x));
     errs.slice(0, 10).forEach(e => console.log('  page error: ' + e.slice(0, 200)));
     // the groups' times, for keeping the areas honest
-    const times = await p.evaluate(() => (window.__tt && window.__tt.groups) || null);
-    if (times) console.log('  slowest groups: ' + Object.entries(times).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([g, ms]) => `${g} ${(ms / 1000).toFixed(1)}s`).join(' · '));
+    if (Object.keys(times).length) console.log('  slowest groups: ' + Object.entries(times).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([g, ms]) => `${g} ${(ms / 1000).toFixed(1)}s`).join(' · '));
     await b.close(); server.close();
   }
 }
+if (snap) rmSync(snap, { recursive: true, force: true });
 runs.smaller = plan.full ? 0 : runs.smaller + 1;
 writeFileSync(runsFile, JSON.stringify(runs));
 console.log(`\n${failed ? 'FAILED' : 'passed'} in ${((Date.now() - t0) / 1000).toFixed(0)} s` + (plan.full ? '' : ` (smaller run ${runs.smaller} of ${FULL_EVERY}; the next full run is ${FULL_EVERY - runs.smaller} run(s) away)`));
@@ -99,8 +151,8 @@ function serve(port) {
   return new Promise(res => {
     const server = createServer((req, rs) => {
       const p = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
-      let f = join(repo, p); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
-      if (!f.startsWith(repo) || !existsSync(f)) { rs.writeHead(404); rs.end(); return; }
+      let f = join(base, p); if (existsSync(f) && statSync(f).isDirectory()) f = join(f, 'index.html');
+      if (!f.startsWith(base) || !existsSync(f)) { rs.writeHead(404); rs.end(); return; }
       rs.writeHead(200, { 'Content-Type': MIME[extname(f)] || 'application/octet-stream' }); createReadStream(f).pipe(rs);
     });
     server.on('error', () => serve(port + 1).then(res));

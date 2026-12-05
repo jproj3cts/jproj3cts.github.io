@@ -3,10 +3,9 @@ import { sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { ELEC } from '../../engines/elec.js';
 import { frame, toWorld } from '../../core/mask.js';
-import { ctx, getCss, lightLayer, metal, paintTopView, pathLocal, selInk, surfPoints, sx, sy } from '../render.js';
+import { ctx, getCss, lightLayer, metal, bodyViews, paintTopView, pathLocal, selInk, surfPoints, sx, sy } from '../render.js';
 import { hitSurface } from './hits.js';
 import { mirrorSolid } from '../../core/part-solids.js';
-import { trisTopView } from '../../core/topview.js';
 import { panel, param, propTable, selectField } from '../panel.js';
 import { h } from '../dom.js';
 import { changed } from '../actions.js';
@@ -72,12 +71,11 @@ function drawMirrorPosed(el, sel) {
    reflecting face marked. Level, the face is seen edge-on: the bright line along the body's front. Tipped up, the
    face itself comes into sight and is filled bright; tipped down, it is the back that shows. */
 function drawMirrorBody(el, sel, f, s, pts) {
-  const B = mirrorSolid(el, s), tip = el.tip || 0, roll = el.roll || 0;
-  const tv = trisTopView(el.id, B.T, tip, roll, 384);
+  const tip = el.tip || 0;
+  const [{ p: B, v: tv }, { v: fv }] = bodyViews(el, () => { const M = mirrorSolid(el, s); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
   const faceInk = el.reflect >= 100 ? (lightLayer ? metal() : getCss('--rt-metal')) : metal(0.35 + 0.6 * el.reflect / 100);
-  paintTopView(f, tv, 1, { fill: lightLayer ? '#cdd5da' : '#74808a', line: metal(0.8), fold: a => metal(0.45 * a), sel });
+  paintTopView(f, tv, 1, { fill: lightLayer ? '#cdd5da' : '#74808a', line: metal(0.8), fold: a => metal(0.45 * a), tone: 0.8, sel });
   if (tip > 0.5) {
-    const fv = trisTopView(el.id + ':face', B.F, tip, roll, 384);
     paintTopView(f, fv, 1, { fill: sel ? selInk() : faceInk, line: metal(0.8) });
   } else if (tip > -0.5) {
     ctx.strokeStyle = sel ? selInk() : faceInk; ctx.lineWidth = sel ? 3.5 : 3; ctx.lineCap = 'round';

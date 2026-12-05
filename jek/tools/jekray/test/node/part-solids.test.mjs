@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mirrorSolid, mirrorThick, partSolids, sagSolidTris } from '../../src/core/part-solids.js';
+import { discTris, mirrorSolid, mirrorThick, partSolids, sagSolidTris } from '../../src/core/part-solids.js';
 import { topView } from '../../src/core/topview.js';
 import { elementSurfaces } from '../../src/core/stl.js';
 import { normElement } from '../../src/state/elements.js';
@@ -67,4 +67,15 @@ test('a tipped plate is the ellipse it is seen as; a cube tipped shows more than
   const cube = normElement({ type: 'cube', id: 'c', name: 'c', x: 0, y: 0, angle: 0 }), [q] = partSolids(cube), a = cube.size;
   near(area(topView(q.T, 0, 0, { grid: 256 }).loops[0]), a * a, 0.02 * a * a, 'level: its square');
   assert.ok(area(topView(q.T, 35, 0, { grid: 256 }).loops[0]) > 1.2 * a * a, 'tipped: its top and a side');
+});
+
+test('tones: a round bar lying down has a light band along its top and dark strips down its sides', () => {
+  const r = 10, L = 40, v = topView(discTris(L, r, 0, 96), 0, 0, { grid: 512 });
+  const sum = Ls => Ls.reduce((a, P) => a + area(P), 0);
+  // facing the eye (within 37 degrees of it): |y| < 0.6 r; sloping steeply away (past 66 degrees): |y| > 0.917 r
+  near(sum(v.light), 1.2 * r * L, 0.08 * 1.2 * r * L, 'the band along the top');
+  near(sum(v.dark), 2 * (1 - Math.sqrt(1 - 0.16)) * r * L, 0.35 * 2 * 0.0835 * r * L + 4, 'the strips at its sides');
+  // a block standing level shows only its top: all of it light
+  const b = topView(partSolids(normElement({ type: 'cube', id: 'c', name: 'c', x: 0, y: 0, angle: 0 }))[0].T, 0, 0, { grid: 256 });
+  near(sum(b.light), area(b.loops[0]), 0.02 * area(b.loops[0]), 'a level top is light all over'); assert.equal(b.dark.length, 0);
 });

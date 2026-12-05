@@ -28,7 +28,7 @@ function drawStl(el, sel) {
   // lines dark on a light body, light on a dark one (a black anodised mount), so they stand out either way
   const hex = /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
   const ink = lum < 0.32 ? '255,255,255' : '0,0,0';
-  paintTopView(f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.7)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', sel });
+  paintTopView(f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.7)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', tone: 1, sel });
 }
 /* An STL object's panel: its units (the file carries none), its size, colour and shape */
 function stlPanel(el) {

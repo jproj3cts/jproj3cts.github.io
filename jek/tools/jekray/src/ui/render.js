@@ -14,7 +14,7 @@ import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, zOf } from '../engines/trace.js';
-import { bodyTop, trisTopView } from '../core/topview.js';
+import { bodyTop, topView } from '../core/topview.js';
 import { partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
@@ -1861,6 +1861,11 @@ export function paintTopView(f, tv, sc, o) {
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   trace(tv.loops, true);
   if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
+  if (o.tone && tv.light) {                             // its faces towards the eye a little lighter, those sloping away darker
+    if (tv.light.length) { trace(tv.light, true); ctx.fillStyle = 'rgba(255,255,255,' + (0.17 * o.tone).toFixed(3) + ')'; ctx.fill(); }
+    if (tv.dark.length) { trace(tv.dark, true); ctx.fillStyle = 'rgba(0,0,0,' + (0.2 * o.tone).toFixed(3) + ')'; ctx.fill(); }
+    trace(tv.loops, true);
+  }
   if (o.sel) { ctx.strokeStyle = selInk(); ctx.lineWidth = 2.6; ctx.stroke(); }
   const px = tv.cell * (tv.grid || 1024) * sc * V().scale;           // about its size on screen
   if (o.fold && px > 40 && tv.folds.length) { trace(tv.folds); ctx.strokeStyle = o.fold(Math.min(1, (px - 40) / 80)); ctx.lineWidth = 0.7; ctx.stroke(); }
@@ -1868,26 +1873,40 @@ export function paintTopView(f, tv, sc, o) {
   ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
 }
 
-/* A part tipped or rolled out of the bench's plane is drawn as its body seen from above (core/part-solids.js, the
-   body the 3D view shows), each piece in its colour: its symbol is a drawing of it standing level, and would not show
-   which way it leans. A mirror and an imported body draw themselves this way, level or not. */
-function drawTipped(el, sel) {
+/* A part's body seen from above, piece by piece, kept for as long as the part stays what it is (every setting but
+   where it stands and what it is called): make() gives its pieces, each { T: triangles, … }. */
+const BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench']);
+export function bodyViews(el, make, grid = 256) {
+  const sig = JSON.stringify(el, (k, v) => BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? v.length : v);
+  let m = BODY_VIEWS.get(el);
+  if (!m || m.sig !== sig) { const pieces = make(); m = { sig, views: pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) })) }; BODY_VIEWS.set(el, m); }
+  return m.views;
+}
+/* A free-space part is drawn as its body seen from above (core/part-solids.js, the body the 3D view shows), each piece
+   in its colour, its faces toned by which way they point. Level, its symbol is then drawn over the body (the marks
+   that say what it is); tipped or rolled, the body alone, since the symbol is a drawing of it standing level. Glass
+   that is already drawn as its true outline level (a lens, a cube, a prism) keeps that drawing level. A mirror and an
+   imported body draw themselves this way. */
+const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector']);
+function drawSolid(el, sel) {
   // (a fibre port keeps its symbol: its lead is part of it)
-  if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre' || !((el.tip || 0) || (el.roll || 0))) return false;
-  const pieces = partSolids(el); if (!pieces) return false;
-  const f = frame(el);
-  const views = pieces.map((p, i) => ({ p, v: trisTopView(el.id + ':' + i, p.T, el.tip || 0, el.roll || 0, 256) })).sort((a, b) => a.v.top - b.v.top);
+  if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre') return false;
+  const level = !((el.tip || 0) || (el.roll || 0));
+  if (level && !SOLID_LEVEL.has(el.type)) return false;
+  const all = bodyViews(el, () => partSolids(el)); if (!all) return false;
+  const f = frame(el), views = all.slice().sort((a, b) => a.v.top - b.v.top);
   for (const { p, v } of views) {
     const c = p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
-    const dark = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 80, ink = p.glass ? c : dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)';
-    paintTopView(f, v, 1, { fill: p.glass ? 'rgba(' + rgb.join(',') + ',0.3)' : c, line: ink, fold: a => p.glass ? 'rgba(' + rgb.join(',') + ',' + (0.7 * a).toFixed(3) + ')' : dark ? 'rgba(255,255,255,' + (0.4 * a).toFixed(3) + ')' : 'rgba(0,0,0,' + (0.35 * a).toFixed(3) + ')', sel });
+    const dark = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 80, C = a => 'rgba(' + rgb.join(',') + ',' + a + ')';
+    paintTopView(f, v, 1, p.glass ? { fill: C(0.34), line: C(1), fold: a => C((0.7 * a).toFixed(3)), tone: 0.6, sel: sel && !level }
+      : { fill: c, line: dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)', fold: a => dark ? 'rgba(255,255,255,' + (0.4 * a).toFixed(3) + ')' : 'rgba(0,0,0,' + (0.35 * a).toFixed(3) + ')', tone: 1, sel: sel && !level });
   }
-  return true;
+  return !level;                                        // level, its symbol is drawn over its body: the marks that say what it is
 }
 function drawBody(el) {
   const sel = el.id === selectedId || extraSel.has(el.id), U = PART_UI[el.type];
   if (!U) return;
-  if (PART_UI[el.type] && !NET_3D.has(el.type)) { let done = false; if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { done = drawTipped(el, sel); } finally { ctx.restore(); } } else done = drawTipped(el, sel); if (done) return; }
+  if (PART_UI[el.type] && !NET_3D.has(el.type)) { let done = false; if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { done = drawSolid(el, sel); } finally { ctx.restore(); } } else done = drawSolid(el, sel); if (done) return; }
   if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { U.draw(el, sel); } finally { ctx.restore(); } } else U.draw(el, sel);
 }
 

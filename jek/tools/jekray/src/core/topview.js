@@ -17,10 +17,12 @@ export const TOP_GRID = 1024;        // cells along the body's longer side, for 
      edges   polylines of its visible outline edges (where a face turns away from the eye)
      folds   polylines of its visible sharp folds inside the outline
      cell    the size of a cell of the hidden-line grid (what the lines' ends are good to)
-     top     the height of its highest point above its own middle */
+     top     the height of its highest point above its own middle
+     light, dark   outlines (as loops) of the parts of it in sight that face the eye, and that slope steeply away:
+             filled a little lighter and darker than the rest, they give a round bar its band and a block its sides */
 export function topView(T, tipDeg, rollDeg, opt) {
   opt = opt || {};
-  const empty = { loops: [], edges: [], folds: [], cell: 0, top: 0 };
+  const empty = { loops: [], edges: [], folds: [], cell: 0, top: 0, light: [], dark: [] };
   const nt = Math.floor(T.length / 9); if (!nt) return empty;
   const t = (tipDeg || 0) * Math.PI / 180, r = (rollDeg || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), cr = Math.cos(r), sr = Math.sin(r);
   const creaseCos = Math.cos((opt.crease || TOP_CREASE) * Math.PI / 180);
@@ -129,9 +131,18 @@ export function topView(T, tipDeg, rollDeg, opt) {
       if (!seen && from >= 0) { segs[kind].push(X[a] + from / n * dx, Y[a] + from / n * dy, X[a] + i / n * dx, Y[a] + i / n * dy); from = -1; }
     }
   }
-  const loops = topLoops(D, gw, gh).map(L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; });
+  // which way the face in sight over each cell points: towards the eye (light), steeply away (dark), or between
+  const tone = new Int8Array(nt).fill(-1), toneOf = k => {
+    if (tone[k] >= 0) return tone[k];
+    const a = I[3 * k], b = I[3 * k + 1], c = I[3 * k + 2], ux = X[b] - X[a], uy = Y[b] - Y[a], uz = Z[b] - Z[a], vx = X[c] - X[a], vy = Y[c] - Y[a], vz = Z[c] - Z[a];
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = Math.abs(ux * vy - uy * vx), up = nz / (Math.hypot(nx, ny, nz) || 1);
+    return (tone[k] = up >= 0.8 ? 0 : up < 0.4 ? 2 : 1);
+  };
+  const inGrid = L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; };
+  const light = topLoops(gw, gh, o => K[o] >= 0 && toneOf(K[o]) === 0).map(inGrid), dark = topLoops(gw, gh, o => K[o] >= 0 && toneOf(K[o]) === 2).map(inGrid);
+  const loops = topLoops(gw, gh, o => D[o] > -Infinity).map(L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; });
   let top = -Infinity; for (let v = 0; v < nv; v++) if (Z[v] > top) top = Z[v];
-  return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top, grid: Math.max(16, opt.grid || TOP_GRID) };
+  return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top, grid: Math.max(16, opt.grid || TOP_GRID), light, dark };
 }
 
 /* segments (x0, y0, x1, y1, …) joined end to end into polylines wherever just two meet at a point */
@@ -162,8 +173,8 @@ export function topChain(S, q) {
 }
 
 /* the outlines of the covered cells (corners in cells), material on the left, straightened */
-function topLoops(D, gw, gh) {
-  const W = gw + 1, full = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && D[j * gw + i] > -Infinity;
+function topLoops(gw, gh, has) {
+  const W = gw + 1, full = (i, j) => i >= 0 && j >= 0 && i < gw && j < gh && has(j * gw + i);
   const next = new Map();                                              // corner → the corners its outline goes on to
   const put = (a, b) => { const L = next.get(a); if (L) L.push(b); else next.set(a, [b]); };
   for (let j = 0; j < gh; j++) for (let i = 0; i < gw; i++) {

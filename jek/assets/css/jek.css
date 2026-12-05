@@ -2245,9 +2245,8 @@ main.main-content:not(.rt-app) { --jek-ink-soft: #2b2825; }
 @media (min-width: 0px) {
   .top-container > a.text-overlay {
     position: absolute; left: var(--jek-gutter); top: var(--jek-stripe);
-    padding: 0.7rem 0.95rem 0.6rem; background: var(--jek-panel);
-    border: 1px solid var(--jek-line); border-top: 0; border-radius: 0 0 var(--jek-radius) var(--jek-radius);
-    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    padding: 0.7rem 0.95rem 0.6rem; background: var(--jek-sand-deep);
+    border: 0; border-radius: 0; box-shadow: none;
   }
 }
 a.text-overlay:hover { opacity: 1; }
@@ -2275,3 +2274,27 @@ a.text-overlay:hover img { opacity: 0.9; }
   .text-overlay img { height: 1.95rem; }
   .top-container > a.text-overlay { left: 0.6rem; padding: 0.45rem 0.55rem 0.4rem; }
 }
+
+/* The logo's stripes roll on hover, as a turning drum: a copy of the logo's shape (the image as a mask) filled with
+   the six bands, which move up one full turn and round again while the pointer is on it, and fade back to the logo
+   when it leaves. The bands sit where the logo's own do: 22 to 372 of its 394 pixels, six equal bands. */
+.text-overlay { position: absolute; }
+.text-overlay .jek-roll {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  -webkit-mask: url(/jek/assets/img/jek-logo.png) center / contain no-repeat; mask: url(/jek/assets/img/jek-logo.png) center / contain no-repeat;
+  --roll-h: calc(var(--roll-img) * 350 / 394);
+  background: repeating-linear-gradient(to bottom, var(--jek-amber) 0 16.667%, var(--jek-orange) 0 33.333%, var(--jek-red) 0 50%,
+    var(--jek-sky) 0 66.667%, var(--jek-cyan) 0 83.333%, #000 0 100%) 0 calc(var(--roll-img) * 22 / 394) / 100% var(--roll-h) repeat-y;
+  transition: opacity 0.35s ease;
+  animation: jek-roll 1.4s linear infinite paused;
+}
+.top-container > a.text-overlay { --roll-img: 3.3rem; }
+.text-overlay .jek-mark { position: relative; display: block; }
+@media (min-width: 901px) and (max-width: 1240px) { .top-container > a.text-overlay { --roll-img: 2.75rem; } }
+@media (min-width: 901px) and (max-width: 1040px) { .top-container > a.text-overlay { --roll-img: 2.35rem; } }
+@media (max-width: 900px) { .top-container > a.text-overlay { --roll-img: 2.45rem; } }
+@media (max-width: 380px) { .top-container > a.text-overlay { --roll-img: 1.95rem; } }
+a.text-overlay:hover .jek-roll, a.text-overlay:focus-visible .jek-roll { opacity: 1; animation-play-state: running; }
+@keyframes jek-roll { to { background-position-y: calc(var(--roll-img) * 22 / 394 - var(--roll-h)); } }
+@media (prefers-reduced-motion: reduce) { .text-overlay .jek-roll { display: none; } }
+a.text-overlay:hover img { opacity: 1; }

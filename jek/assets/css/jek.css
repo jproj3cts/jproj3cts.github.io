@@ -24,7 +24,9 @@
   --jek-cyan:   #0092b2;
 
   /* Surfaces */
-  --jek-sand:   #ebd8c8;   /* page background (lightened from #e4cbb7 for legibility) */
+  --jek-sand:   #fbf9f6;   /* page background: a warm white (the sand, once #e4cbb7 then #ebd8c8, now an accent below) */
+  --jek-sand-band: #f4ebe1;  /* the pale sand of alternate sections (.jek-band) */
+  --jek-sand-deep: #ebd8c8;  /* the full sand, behind the footer's logo */
   --jek-panel:  #fffdfa;   /* card / panel fill */
   --jek-well:   #f6f1ea;   /* recessed areas: notes, diagrams */
   --jek-bar:    #000000;   /* nav + contact bars, matches the rest of the site */
@@ -597,6 +599,7 @@ a.text-overlay:focus-visible { outline: 2px solid var(--jek-sky); outline-offset
    -------------------------------------------------------------------------- */
 
 footer {
+  background: var(--jek-sand-deep);
   flex-shrink: 0;
   width: 100%;
   display: flex;
@@ -637,7 +640,7 @@ main.main-content.jek-flush { padding: 0; text-align: left; align-items: stretch
 .jek-wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding-left: clamp(1rem, 4vw, 2rem); padding-right: clamp(1rem, 4vw, 2rem); box-sizing: border-box; text-align: left; }
 .jek-section { width: 100%; padding-block: 2.5rem; }
 .jek-section > .jek-wrap > h2 { margin: 0 0 1.2rem; font-size: 1.6rem; line-height: 1.15; letter-spacing: -0.01em; color: var(--jek-ink); text-wrap: balance; }
-.jek-band { background: var(--jek-panel); border-top: 1px solid var(--jek-line); border-bottom: 1px solid var(--jek-line); }
+.jek-band { background: var(--jek-sand-band); border-top: 1px solid var(--jek-line); border-bottom: 1px solid var(--jek-line); }
 .jek-eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--jek-ink-soft); }
 .jek-lede a { color: var(--jek-cyan-dark); }
 .jek-lede { font-size: 1.05rem; line-height: 1.55; color: var(--jek-ink-soft); max-width: 60ch; margin: 0 0 1.4rem; }

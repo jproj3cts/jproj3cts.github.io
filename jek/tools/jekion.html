@@ -17,8 +17,8 @@
     /* the site is flat (no shadows); here menus, popovers and the bench's overlays still float */
     --jek-shadow: 0 1px 2px rgba(60, 40, 25, 0.06), 0 6px 18px rgba(60, 40, 25, 0.09);
     /* the theme (View › Theme, ui/render.js): warm paper by default, the anodised breadboard in Dark */
-    --rt-bench: #e7e0d3;      /* the bench */
-    --rt-hole:  rgba(95, 75, 45, 0.2);   /* M6 tapped holes, 25 mm pitch */
+    --rt-bench: #f6f4ef;      /* the bench */
+    --rt-hole:  rgba(95, 75, 45, 0.11);   /* M6 tapped holes, 25 mm pitch */
     --rt-over:  rgba(255, 253, 250, 0.92); /* what floats on the bench: the rail, the minimap, the gear */
     --rt-over-line: rgba(0, 0, 0, 0.13);
     --rt-over-ink:  rgba(26, 26, 26, 0.82);
@@ -1417,7 +1417,7 @@
   #recentMenu { min-width: 16rem; max-width: 24rem; }
   #recentMenu .rt-recentname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #recentMenu .rt-menunote { max-width: 18rem; white-space: normal; }
-  .rt-swatch.auto { background: linear-gradient(135deg, #e7e0d3 0 50%, #2c3439 50% 100%); }
+  .rt-swatch.auto { background: linear-gradient(135deg, #f6f4ef 0 50%, #2c3439 50% 100%); }
   .rt-swatch { flex: none; width: 14px; height: 14px; border: 1px solid var(--jek-line-2); border-radius: 2px; box-sizing: border-box; }
   .rt-imenu .rt-swatchrow { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.9rem 0.3rem 0.6rem; font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); cursor: pointer; white-space: nowrap; }
   .rt-imenu .rt-swatchrow:hover { background: var(--jek-cyan); color: #fff; }
@@ -7183,7 +7183,7 @@ const V3D = (() => {
     key = k;
     const { groups, scene } = R, dispose = g => { for (const c of g.children) { if (c.geometry) c.geometry.dispose(); if (c.material) { if (c.material.map) c.material.map.dispose(); c.material.dispose(); } } g.clear(); };
     for (const g of Object.values(groups)) dispose(g);
-    scene.background = new T.Color(dark() ? 0x2c3439 : 0xe7e0d3);
+    scene.background = new T.Color(dark() ? 0x2c3439 : 0xf6f4ef);
     // the electrodes
     for (const el of project.electrodes) {
       if (el.on === false) continue;

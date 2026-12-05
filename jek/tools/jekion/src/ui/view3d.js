@@ -56,7 +56,7 @@ export const V3D = (() => {
     key = k;
     const { groups, scene } = R, dispose = g => { for (const c of g.children) { if (c.geometry) c.geometry.dispose(); if (c.material) { if (c.material.map) c.material.map.dispose(); c.material.dispose(); } } g.clear(); };
     for (const g of Object.values(groups)) dispose(g);
-    scene.background = new T.Color(dark() ? 0x2c3439 : 0xe7e0d3);
+    scene.background = new T.Color(dark() ? 0x2c3439 : 0xf6f4ef);
     // the electrodes
     for (const el of project.electrodes) {
       if (el.on === false) continue;

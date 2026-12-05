@@ -262,7 +262,7 @@ function figGround(g, SW, SH, box, ox, oy, s, big) {
   const wxOf = X => (X - ox) / s + box.x, wyOf = Y => (Y - oy) / s + box.y;           // picture to canvas pixels
   const toW = (px, py) => [V().cx + (px - W / 2) / V().scale, V().cy - (py - H / 2) / V().scale];
   const [a0, b1] = toW(wxOf(0), wyOf(0)), [a1, b0] = toW(wxOf(SW), wyOf(SH));
-  g.fillStyle = light ? 'rgba(95,75,45,0.2)' : '#424d55';
+  g.fillStyle = light ? 'rgba(95,75,45,0.11)' : '#424d55';
   if (25 * k > 6) for (let x = Math.floor(a0 / 25) * 25; x <= a1; x += 25) for (let y = Math.floor(b0 / 25) * 25; y <= b1; y += 25) {
     g.beginPath(); g.arc(ox + (sx(x) - box.x) * s, oy + (sy(y) - box.y) * s, r, 0, 2 * Math.PI); g.fill();
   }

@@ -102,7 +102,7 @@ export function requestRender() {
    (a colour an older file was saved with is not used). On the light bench the words (names, the
    scale, captions) are drawn dark and the light is laid on in clear colours rather than glowing (white light grey: whiteRuns), so beams stand
    out as they do on the dark. Exports (PNG, SVG, PDF) come out in the theme they were made in. */
-const BENCH_DEFAULT = '#2c3439', BENCH_PAPER = '#e7e0d3';
+const BENCH_DEFAULT = '#2c3439', BENCH_PAPER = '#f6f4ef';
 const THEME_KEY = 'jekray-theme';
 // Dark to start with (the tests keep Light, the page they check was made in it); Light or the computer's way once chosen
 const THEME_START = TEST_MODE ? 'light' : 'dark';
@@ -278,7 +278,7 @@ function drawBench() {
       ctx.stroke();
     }
     // the holes: darker anodising on the dark bench, a faint warm grey (smaller) on paper
-    ctx.fillStyle = light ? 'rgba(95,75,45,0.2)' : '#424d55';
+    ctx.fillStyle = light ? 'rgba(95,75,45,0.11)' : '#424d55';
     const r = Math.min(light ? 3.5 : 5, Math.max(1, (light ? 2.2 : 3) * V().scale));
     for (let x = x0; x <= x1; x += pitch) {
       for (let y = y0; y <= y1; y += pitch) {
@@ -1866,7 +1866,7 @@ export function draw(el) {
    lies under it; its sharp folds, fading out as it gets small; its outline. f: its frame; sc: mm per unit.
    o: { fill, line, fold: opacity → colour, sel } */
 /* the soft shadow a body throws on the bench, d pixels down: set on a context before the body is filled */
-function benchShadow(c, d) { c.shadowColor = lightLayer ? 'rgba(60,45,20,0.35)' : 'rgba(0,0,0,0.5)'; c.shadowBlur = 2.2 * d; c.shadowOffsetX = 0.6 * d; c.shadowOffsetY = d; }
+function benchShadow(c, d) { c.shadowColor = lightLayer ? 'rgba(60,45,20,0.22)' : 'rgba(0,0,0,0.5)'; c.shadowBlur = 2.2 * d; c.shadowOffsetX = 0.6 * d; c.shadowOffsetY = d; }
 export function paintTopView(f, tv, sc, o) {
   const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
   const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);

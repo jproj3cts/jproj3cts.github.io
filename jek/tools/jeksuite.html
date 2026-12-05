@@ -6,7 +6,7 @@
 <!-- What this page may load and talk to: itself and the JEK API (the same accounts as the apps). Its code is inline. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://api.jeksys.net http://localhost:8787; connect-src 'self' https://api.jeksys.net http://localhost:8787; font-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <title>JEKsuite</title>
-<meta name="description" content="JEKsuite: the JEK apps, JEKray and JEKion, and every bench you keep in the cloud, in one place, with your account, plan and teams.">
+<meta name="description" content="JEKsuite: the JEK apps, JEKray with its Optics and Coating designers and JEKcad (in development), and every bench you keep in the cloud, in one place, with your account, plan and teams.">
 <script>if (location.hostname === 'www.jeksys.net') location.replace('https://jeksys.net' + location.pathname + location.search + location.hash);</script>
 <script>try { var t = localStorage.getItem('jekray-theme'); if (t === 'light' || (t === 'system' && !matchMedia('(prefers-color-scheme: dark)').matches)) document.documentElement.dataset.rtTheme = 'light'; } catch (e) {}</script>
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
@@ -2118,6 +2118,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .rt-hsignin { max-width: 46rem; margin: 0.5rem 0 1.6rem; padding: 1.2rem 1.3rem; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 3px; }
 .rt-hsignin h2 { margin: 0 0 0.5rem; font-size: 1.2rem; }
 .rt-hsignin p { margin: 0 0 0.9rem; line-height: 1.55; color: var(--jek-ink-soft); }
+.rt-hsignin .rt-hprice { margin: 0.9rem 0 0; padding-top: 0.8rem; border-top: 1px solid var(--jek-line); font-size: 0.92rem; }   /* JEKrayPro's price, under the ways in */
 
 /* an app's launch page: what the app does and the ways to start in it, then its benches beside the one picked */
 .rt-happhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; margin: 0 0 1rem; padding: 0.65rem 0.9rem; background: var(--jek-panel); border: 1px solid var(--jek-line); border-left: 3px solid var(--jek-cyan); border-radius: 3px; }
@@ -5037,8 +5038,22 @@ function signedOutView() {
       h('h2', null, 'Sign in to see your benches'),
       h('p', null, 'JEKsuite holds every bench you keep in the cloud, from every JEK app, in your workspace and your teams’: open any of them in its app, see its history, fork, compare and merge versions, and manage your account, plan and teams. One account signs you in to every app.'),
       h('div', { class: 'rt-actions', style: 'justify-content:flex-start' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'homeSignIn', onclick: openAccountMenu }, 'Sign in or create an account'),
-        h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices'))),
+        h('button', { type: 'button', class: 'rt-btn', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices')),
+      homePriceLine()),
     appLinks());
+}
+/* JEKrayPro's price, signed out: the monthly and yearly Pro prices as the API (Stripe) has them, the same the plans
+   dialog shows; left hidden when they cannot be had, so a price is never shown that is not the one charged */
+function homePriceLine() {
+  const line = h('p', { class: 'rt-hprice', id: 'homePrice', hidden: '' });
+  const gbp = (p) => new Intl.NumberFormat('en-GB', { style: 'currency', currency: (p.currency || 'gbp').toUpperCase(), minimumFractionDigits: p.amount % 100 ? 2 : 0 }).format(p.amount / 100);
+  api('/v1/billing/prices').then((prices) => {
+    const m = prices && prices.pro_monthly, y = prices && prices.pro_yearly;
+    if (!m || !y) return;
+    line.replaceChildren(h('b', null, 'JEKrayPro'), ': ' + gbp(m) + ' a month or ' + gbp(y) + ' a year, the founding-member price during the open beta, kept for as long as you stay subscribed. Prices include VAT where it applies.');
+    line.hidden = false;
+  }, () => { /* not shown */ });
+  return line;
 }
 
 /* where an arrow key goes from one card: left and right to the one before and after, up and down to the nearest in

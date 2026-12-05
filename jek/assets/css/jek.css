@@ -2234,3 +2234,41 @@ main.main-content:not(.rt-app) { --jek-ink-soft: #2b2825; }
 /* on a phone the page top is one column: the words, then the picture under them (the even split above is for wider screens) */
 @media (max-width: 860px) { .jek-hero .jek-wrap { grid-template-columns: 1fr; } }
 
+
+/* The logo in a box at the top left, taller than the black bar so it hangs over the page below it (the logo's
+   own sand-free colours on the page's light panel, a hairline and a soft shadow to lift it off the bar) */
+.text-overlay { top: 0; height: auto; padding: 0; z-index: 40; }
+.text-overlay img { display: block; height: 3.3rem; width: auto; }
+@media (min-width: 0px) {
+  .top-container > a.text-overlay {
+    position: absolute; left: var(--jek-gutter); top: var(--jek-stripe);
+    padding: 0.7rem 0.95rem 0.6rem; background: var(--jek-panel);
+    border: 1px solid var(--jek-line); border-top: 0; border-radius: 0 0 var(--jek-radius) var(--jek-radius);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  }
+}
+a.text-overlay:hover { opacity: 1; }
+a.text-overlay:hover img { opacity: 0.9; }
+@media (max-width: 900px) {
+  .top-container > a.text-overlay { padding: 0.5rem 0.7rem 0.45rem; }
+  .text-overlay img { height: 2.45rem; }
+}
+/* the nav's links start clear of the logo's box; between a phone and a wide screen, a smaller box and search so
+   the links stay on one line */
+@media (min-width: 901px) { .top-container .bar6 { padding-left: calc(var(--jek-gutter) + 15rem); } }
+@media (min-width: 901px) and (max-width: 1240px) {
+  .text-overlay img { height: 2.75rem; }
+  .top-container .bar6 { padding-left: calc(var(--jek-gutter) + 12.5rem); }
+  .nav-search input { width: 6rem; }
+}
+@media (min-width: 901px) and (max-width: 1040px) {
+  .text-overlay img { height: 2.35rem; }
+  .top-container > a.text-overlay { padding: 0.5rem 0.7rem 0.45rem; }
+  .top-container .bar6 { padding-left: calc(var(--jek-gutter) + 9.6rem); }
+  .nav-search input { width: 4.5rem; }
+}
+/* the smallest phones: a smaller box, clear of Sign in */
+@media (max-width: 380px) {
+  .text-overlay img { height: 1.95rem; }
+  .top-container > a.text-overlay { left: 0.6rem; padding: 0.45rem 0.55rem 0.4rem; }
+}

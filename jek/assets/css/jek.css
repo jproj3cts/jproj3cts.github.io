@@ -2238,42 +2238,62 @@ main.main-content:not(.rt-app) { --jek-ink-soft: #2b2825; }
 @media (max-width: 860px) { .jek-hero .jek-wrap { grid-template-columns: 1fr; } }
 
 
-/* The logo in a box at the top left, taller than the black bar so it hangs over the page below it (the logo's
-   own sand-free colours on the page's light panel, a hairline and a soft shadow to lift it off the bar) */
+/* The logo in a box at the top left, taller than the black bar so it hangs over the page below it: a fixed height
+   at each width, so the hang is the same at every width on a screen (a third of the box) and on a phone (a quarter,
+   where the bar has less room across), the logo centred in it. Its left edge is the content's (--jek-edge: the
+   gutter, or the page column's edge where the screen is wider than the column), and the page starts clear of it. */
+body { --jek-tab: 72px; }
+.top-container { --jek-edge: max(var(--jek-gutter), calc((100% - 1400px) / 2 + var(--jek-gutter))); }
 .text-overlay { top: 0; height: auto; padding: 0; z-index: 40; }
-.text-overlay img { display: block; height: 3.3rem; width: auto; }
+.text-overlay img { display: block; height: 3.1rem; width: auto; }
 @media (min-width: 0px) {
   .top-container > a.text-overlay {
-    position: absolute; left: var(--jek-gutter); top: var(--jek-stripe);
-    padding: 0.7rem 0.95rem 0.6rem; background: var(--jek-sand-deep);
-    border: 2px solid #000; border-radius: 0; box-shadow: none;   /* black all round, the top edge under the stripe */
+    position: absolute; left: var(--jek-edge); top: var(--jek-stripe);
+    box-sizing: border-box; height: var(--jek-tab); display: flex; align-items: center;
+    padding: 0 0.85rem; background: var(--jek-sand-deep);
+    border: 3px solid #000; border-radius: 0; box-shadow: none;   /* black all round, the top edge under the stripe */
   }
 }
 a.text-overlay:hover { opacity: 1; }
 a.text-overlay:hover img { opacity: 0.9; }
 @media (max-width: 900px) {
-  .top-container > a.text-overlay { padding: 0.5rem 0.7rem 0.45rem; }
+  body { --jek-tab: 64px; }
+  .top-container > a.text-overlay { padding: 0 0.7rem; }
   .text-overlay img { height: 2.45rem; }
 }
-/* the nav's links start clear of the logo's box; between a phone and a wide screen, a smaller box and search so
-   the links stay on one line */
-@media (min-width: 901px) { .top-container .bar6 { padding-left: calc(var(--jek-gutter) + 15rem); } }
+/* the nav's links start clear of the logo's box and Sign in and Cart end at the content's right edge; between a
+   phone and a wide screen, a smaller logo and search so the links stay on one line */
+@media (min-width: 901px) {
+  .top-container .bar6 { padding-left: calc(var(--jek-edge) + 14.5rem); padding-right: calc(var(--jek-edge) + 12rem); }
+  .top-container .bar6 .nav-right { right: var(--jek-edge); }
+}
 @media (min-width: 901px) and (max-width: 1240px) {
   .text-overlay img { height: 2.75rem; }
-  .top-container .bar6 { padding-left: calc(var(--jek-gutter) + 12.5rem); }
+  .top-container .bar6 { padding-left: calc(var(--jek-edge) + 12.5rem); }
   .nav-search input { width: 6rem; }
 }
 @media (min-width: 901px) and (max-width: 1040px) {
   .text-overlay img { height: 2.35rem; }
-  .top-container > a.text-overlay { padding: 0.5rem 0.7rem 0.45rem; }
-  .top-container .bar6 { padding-left: calc(var(--jek-gutter) + 9.6rem); }
+  .top-container > a.text-overlay { padding: 0 0.7rem; }
+  .top-container .bar6 { padding-left: calc(var(--jek-edge) + 9.6rem); }
   .nav-search input { width: 4.5rem; }
 }
-/* the smallest phones: a smaller box, clear of Sign in */
+@media (min-width: 901px) and (max-width: 940px) { .nav-search input { width: 3.25rem; } }
+/* the smallest phones: a smaller logo, clear of Sign in */
 @media (max-width: 380px) {
   .text-overlay img { height: 1.95rem; }
-  .top-container > a.text-overlay { left: 0.6rem; padding: 0.45rem 0.55rem 0.4rem; }
+  .top-container > a.text-overlay { padding: 0 0.55rem; }
 }
+/* the page starts clear of the box: moved down by the box's hang (var(--jek-tab) less the 48px bar) less the room
+   its first section already leaves, so the first line is about 24px below the box (20px on a phone) */
+.top-container ~ main.main-content, .top-container ~ .main-content:not(.jek-flush):not(.rt-app) { margin-top: calc(var(--jek-tab) - 3rem - 0.5rem); }
+@media (max-width: 900px) {
+  .top-container ~ main.main-content, .top-container ~ .main-content:not(.jek-flush):not(.rt-app) { margin-top: calc(var(--jek-tab) - 3rem - 0.25rem); }
+}
+/* the docs: the contents column starts under the box (it hangs over the column's tint), and on a phone the
+   Contents button is moved down clear of it */
+.top-container ~ .dx-shell .dx-nav { padding-top: calc(var(--jek-tab) - 3rem + 1.1rem); }
+@media (max-width: 820px) { .top-container ~ .dx-shell .dx-navbtn { margin-top: calc(var(--jek-tab) - 3rem + 0.8rem); } }
 
 /* The logo's stripes roll on hover, as a turning drum: a copy of the logo's shape (the image as a mask) filled with
    the six bands, which move up one full turn and round again while the pointer is on it, and fade back to the logo
@@ -2288,7 +2308,7 @@ a.text-overlay:hover img { opacity: 0.9; }
   transition: opacity 0.35s ease;
   animation: jek-roll 1.4s linear infinite paused;
 }
-.top-container > a.text-overlay { --roll-img: 3.3rem; }
+.top-container > a.text-overlay { --roll-img: 3.1rem; }
 .text-overlay .jek-mark { position: relative; display: block; }
 @media (min-width: 901px) and (max-width: 1240px) { .top-container > a.text-overlay { --roll-img: 2.75rem; } }
 @media (min-width: 901px) and (max-width: 1040px) { .top-container > a.text-overlay { --roll-img: 2.35rem; } }

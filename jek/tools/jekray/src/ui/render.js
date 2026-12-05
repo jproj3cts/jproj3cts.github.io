@@ -1746,11 +1746,15 @@ export function removeFibre(F) {
 }
 /* a plate across the beam: a thin one (a filter, a waveplate) a couple of pixels thick at any zoom, as a line
    is; a block (half: its half-thickness, mm, as its 3D model has it) its real size, never under that */
+/* a thin plate seen edge on: wide enough on screen, and filled strongly enough, for its colour to say what it is
+   under an outline in the bench's one ink */
+export const PLATE_HALF = 2;
+export const plateFill = (col, fill) => /^#[0-9a-f]{6}$/i.test(col) ? col + 'd0' : fill;
 export function drawPlate(el, sel, stroke, fill, half) {
-  const f = frame(el), L = el.length / 2, k = 1 / V().scale, t = half ? Math.max(half, 1.2 * k) : 1.2 * k;
+  const f = frame(el), L = el.length / 2, k = 1 / V().scale, t = half ? Math.max(half, PLATE_HALF * k) : PLATE_HALF * k;
   pathLocal(f, [[-t, -L], [t, -L], [t, L], [-t, L]], true);
-  ctx.fillStyle = fill; ctx.fill();
-  ctx.strokeStyle = sel ? selInk() : stroke; ctx.lineWidth = sel ? 2.5 : 1.6; ctx.stroke();
+  ctx.fillStyle = plateFill(stroke, fill); ctx.fill();
+  ctx.strokeStyle = sel ? selInk() : stroke; ctx.lineWidth = sel ? 2.5 : 1.1; ctx.stroke();
   return { f, L, k };
 }
 /* an arrow along the element's axis above it: the direction of a Faraday rotator's field */
@@ -1784,7 +1788,7 @@ const BW_LINE = '#000000', BW_FILL = '#ffffff';
 export const partsBw = () => !!(figure && figure.partsBw);
 // a link's (a fibre's, a wire's, a waveguide's) own colour, black in black and white
 const linkInk = c => partsBw() ? partTint(c, BW_LINE) : c;
-let tintReal = null, tintLine = '', tintFill = '', tintSelInk = null, tintOff = 0, tintRawFill = null, tintRawStroke = null, tintInk = false;
+let tintReal = null, tintLine = '', tintFill = '', tintSelInk = null, tintOff = 0, tintRawFill = null, tintRawStroke = null, tintInk = false, tintBars = false;
 const tintStack = [], tintFns = new Map();
 let tintProxyOf = null, tintProxy = null;
 function tintedText(...a) {
@@ -1800,7 +1804,10 @@ const TINT = {
     if (typeof v !== 'function') return v;
     let f = tintFns.get(k);
     if (!f) {
-      f = k === 'save' ? () => { tintStack.push([tintRawFill, tintRawStroke]); t.save(); } : k === 'restore' ? () => { if (tintStack.length) [tintRawFill, tintRawStroke] = tintStack.pop(); t.restore(); } : v.bind(t);
+      f = k === 'stroke' ? (...a) => {                     // a bar drawn as a thick stroke is the part's body, so keeps its own colour under one ink
+        if (tintBars && !tintOff && t.lineWidth >= 2.4 && typeof tintRawStroke === 'string' && tintRawStroke !== tintSelInk) { const keep = t.strokeStyle; t.strokeStyle = tintRawStroke; t.stroke(...a); t.strokeStyle = keep; }
+        else t.stroke(...a);
+      } : k === 'save' ? () => { tintStack.push([tintRawFill, tintRawStroke]); t.save(); } : k === 'restore' ? () => { if (tintStack.length) [tintRawFill, tintRawStroke] = tintStack.pop(); t.restore(); } : v.bind(t);
       tintFns.set(k, f);
     }
     return f;
@@ -1839,9 +1846,16 @@ export function inkFill(c) {
   tintInk = true;
   try { ctx.fillStyle = c; } finally { tintInk = false; }
 }
+/* One ink for every free-space part's lines: near white on the dark bench, near black on the light one, so a bench
+   reads as one drawing and colour is left to what a part is made of (its fill) and to the light. A body filled solid
+   (a mirror, an imported mount, a housing) takes the ink that shows on it: bodyInk. */
+export const benchInk = () => lightLayer ? '#1d2226' : '#eef1f3';
+export const bodyInk = (r, g, b) => (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.42 ? '255,255,255' : '0,0,0';
+const oneInk = el => !NET_3D.has(el.type) && el.type !== 'draw' && el.type !== 'stl' && el.type !== 'mirror';
 export function draw(el) {
   if (partsBw() && el.type !== 'draw') { tinted(BW_LINE, BW_FILL, null, () => { drawBody(el); if (el.type !== 'fcomp') ELEC_UI.drawExtras(el); }); return; }
-  if ((el.lineColour || el.fillColour) && el.type !== 'draw') tinted(el.lineColour, el.fillColour, el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el));
+  if ((el.lineColour || el.fillColour) && el.type !== 'draw') tinted(el.lineColour || (oneInk(el) ? benchInk() : ''), el.fillColour, el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el));
+  else if (oneInk(el)) { tintBars = true; try { tinted(benchInk(), '', el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el)); } finally { tintBars = false; } }
   else drawBody(el);
   if (el.type !== 'fcomp') ELEC_UI.drawExtras(el);                                               // ELEC hook: electrical ports on optical parts
 }
@@ -1897,9 +1911,9 @@ function drawSolid(el, sel) {
   const f = frame(el), views = all.slice().sort((a, b) => a.v.top - b.v.top);
   for (const { p, v } of views) {
     const c = p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
-    const dark = 0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2] < 80, C = a => 'rgba(' + rgb.join(',') + ',' + a + ')';
-    paintTopView(f, v, 1, p.glass ? { fill: C(0.34), line: C(1), fold: a => C((0.7 * a).toFixed(3)), tone: 0.6, sel: sel && !level }
-      : { fill: c, line: dark ? 'rgba(255,255,255,0.7)' : 'rgba(0,0,0,0.6)', fold: a => dark ? 'rgba(255,255,255,' + (0.4 * a).toFixed(3) + ')' : 'rgba(0,0,0,' + (0.35 * a).toFixed(3) + ')', tone: 1, sel: sel && !level });
+    const ink = bodyInk(rgb[0], rgb[1], rgb[2]), I = a => 'rgba(' + ink + ',' + a + ')', C = a => 'rgba(' + rgb.join(',') + ',' + a + ')', bi = benchInk();
+    untinted(() => paintTopView(f, v, 1, p.glass ? { fill: C(0.34), line: bi, fold: a => partTint('rgba(0,0,0,' + (0.5 * a).toFixed(3) + ')', bi), tone: 0.6, sel: sel && !level }
+      : { fill: c, line: I(0.75), fold: a => I((0.4 * a).toFixed(3)), tone: 1, sel: sel && !level }));
   }
   return !level;                                        // level, its symbol is drawn over its body: the marks that say what it is
 }

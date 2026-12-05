@@ -74,9 +74,10 @@ function drawMirrorBody(el, sel, f, s, pts) {
   const tip = el.tip || 0;
   const [{ p: B, v: tv }, { v: fv }] = bodyViews(el, () => { const M = mirrorSolid(el, s); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
   const faceInk = el.reflect >= 100 ? (lightLayer ? metal() : getCss('--rt-metal')) : metal(0.35 + 0.6 * el.reflect / 100);
-  paintTopView(f, tv, 1, { fill: lightLayer ? '#cdd5da' : '#74808a', line: metal(0.8), fold: a => metal(0.45 * a), tone: 0.8, sel });
+  const ink = lightLayer ? '0,0,0' : '255,255,255';
+  paintTopView(f, tv, 1, { fill: lightLayer ? '#cdd5da' : '#5d6870', line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.4 * a).toFixed(3) + ')', tone: 0.8, sel });
   if (tip > 0.5) {
-    paintTopView(f, fv, 1, { fill: sel ? selInk() : faceInk, line: metal(0.8) });
+    paintTopView(f, fv, 1, { fill: sel ? selInk() : faceInk, line: 'rgba(' + ink + ',0.75)' });
   } else if (tip > -0.5) {
     ctx.strokeStyle = sel ? selInk() : faceInk; ctx.lineWidth = sel ? 3.5 : 3; ctx.lineCap = 'round';
     if (s.hole > 0) { for (const side of [pts.filter(p => p[1] <= -s.hole), pts.filter(p => p[1] >= s.hole)]) if (side.length > 1) { pathLocal(f, side); ctx.stroke(); } }

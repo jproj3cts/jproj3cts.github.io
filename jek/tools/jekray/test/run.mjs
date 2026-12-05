@@ -70,6 +70,8 @@ if (!failed && !flag('--live') && !process.env.UPDATE_SNAPSHOT) {
     const skip = new Set(['.git', 'node_modules', '_site', '.jekyll-cache']), vendor = join(repo, 'jek', 'assets', 'vendor');
     cpSync(repo, snap, { recursive: true, filter: src => !skip.has(src.slice(src.lastIndexOf('/') + 1).slice(src.lastIndexOf('\\') + 1)) && src !== vendor });
     if (existsSync(vendor)) symlinkSync(vendor, join(snap, 'jek', 'assets', 'vendor'), 'dir');
+    // the tests that ask git which files there are (the site's pages) ask the repository's own history, from the copy
+    try { writeFileSync(join(snap, '.git'), 'gitdir: ' + execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: repo, encoding: 'utf8' }).trim() + '\n'); } catch (err) { /* not a checkout: they say so themselves */ }
     base = snap;
   } catch (err) { console.log('could not copy the repository (' + err.message + '): testing the tree itself'); if (snap) rmSync(snap, { recursive: true, force: true }); snap = null; base = repo; }
 }

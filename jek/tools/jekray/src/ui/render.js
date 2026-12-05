@@ -1263,6 +1263,8 @@ function renderAll(stale) {
     const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop();
     drawBeams(fieldShown);
   }
+  // (the parts' outlines over the light)
+  for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle' && el.type !== 'link' && el.type !== 'stl' && !NET_3D.has(el.type)) drawLines(el);
   for (const el of els) if (el.type === 'source') draw(el);
   for (const el of els) if (el.type === 'draw' && el.layer === 'over') draw(el);
   drawAssemblies();
@@ -1788,7 +1790,8 @@ const BW_LINE = '#000000', BW_FILL = '#ffffff';
 export const partsBw = () => !!(figure && figure.partsBw);
 // a link's (a fibre's, a wire's, a waveguide's) own colour, black in black and white
 const linkInk = c => partsBw() ? partTint(c, BW_LINE) : c;
-let tintReal = null, tintLine = '', tintFill = '', tintSelInk = null, tintOff = 0, tintRawFill = null, tintRawStroke = null, tintInk = false, tintBars = false;
+let tintReal = null, tintLine = '', tintFill = '', tintSelInk = null, tintOff = 0, tintRawFill = null, tintRawStroke = null, tintInk = false, tintBars = false, linesOnly = false;
+const tintNothing = () => {};
 const tintStack = [], tintFns = new Map();
 let tintProxyOf = null, tintProxy = null;
 function tintedText(...a) {
@@ -1799,15 +1802,18 @@ function tintedText(...a) {
 }
 const TINT = {
   get(t, k) {
-    if (k === 'fillText') return tintedText;
+    if (k === 'fillText') return linesOnly ? tintNothing : tintedText;
+    if (linesOnly && (k === 'fillRect' || k === 'drawImage' || k === 'strokeText' || k === 'clearRect')) return tintNothing;
     const v = t[k];
     if (typeof v !== 'function') return v;
     let f = tintFns.get(k);
     if (!f) {
       f = k === 'stroke' ? (...a) => {                     // a bar drawn as a thick stroke is the part's body, so keeps its own colour under one ink
+        if (linesOnly && t.lineWidth >= 2.4 && tintRawStroke !== tintSelInk) return;      // (and is no line to put over the light)
         if (tintBars && !tintOff && t.lineWidth >= 2.4 && typeof tintRawStroke === 'string' && tintRawStroke !== tintSelInk) { const keep = t.strokeStyle; t.strokeStyle = tintRawStroke; t.stroke(...a); t.strokeStyle = keep; }
         else t.stroke(...a);
       } : k === 'fill' ? (...a) => {                      // what a part fills is its body: it throws a soft shadow on the bench
+        if (linesOnly) return;
         if (tintBars && !tintOff && !figure) { t.save(); benchShadow(t, 3); t.fill(...a); t.restore(); }
         else t.fill(...a);
       } : k === 'save' ? () => { tintStack.push([tintRawFill, tintRawStroke]); t.save(); } : k === 'restore' ? () => { if (tintStack.length) [tintRawFill, tintRawStroke] = tintStack.pop(); t.restore(); } : v.bind(t);
@@ -1855,6 +1861,13 @@ export function inkFill(c) {
 export const benchInk = () => lightLayer ? '#1d2226' : '#eef1f3';
 export const bodyInk = (r, g, b) => (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.42 ? '255,255,255' : '0,0,0';
 const oneInk = el => !NET_3D.has(el.type) && el.type !== 'draw' && el.type !== 'stl' && el.type !== 'mirror';
+/* A part's lines again, with nothing filled: drawn over the light, so a beam passes under the outline of what it
+   goes through instead of painting over it. The bars that are a part's body (a screen, a mirror's face) stay under. */
+function drawLines(el) {
+  const sel = el.id === selectedId || extraSel.has(el.id);
+  linesOnly = true; tintBars = true;
+  try { tinted(partsBw() ? BW_LINE : el.lineColour || (oneInk(el) ? benchInk() : ''), '', sel ? selInk() : null, () => drawBody(el)); } finally { linesOnly = false; tintBars = false; }
+}
 export function draw(el) {
   if (partsBw() && el.type !== 'draw') { tinted(BW_LINE, BW_FILL, null, () => { drawBody(el); if (el.type !== 'fcomp') ELEC_UI.drawExtras(el); }); return; }
   if ((el.lineColour || el.fillColour) && el.type !== 'draw') tinted(el.lineColour || (oneInk(el) ? benchInk() : ''), el.fillColour, el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el));

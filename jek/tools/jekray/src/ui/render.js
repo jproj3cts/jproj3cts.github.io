@@ -1931,6 +1931,7 @@ function drawSolid(el, sel) {
   if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre') return false;
   const level = !((el.tip || 0) || (el.roll || 0));
   if (level && !SOLID_LEVEL.has(el.type)) return false;
+  if (level && linesOnly) return false;                 // (over the light, a level part's lines are its symbol's: its body's would cross the symbol's fills)
   const all = bodyViews(el, () => partSolids(el)); if (!all) return false;
   const f = frame(el), views = all.slice().sort((a, b) => a.v.top - b.v.top);
   for (const { p, v } of views) {

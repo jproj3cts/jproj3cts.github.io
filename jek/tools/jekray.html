@@ -13432,10 +13432,11 @@ const TOP_GRID = 1024;        // cells along the body's longer side, for what hi
              hole (so a plain non-zero fill leaves the holes open), each a Float32Array x, y, x, y…
      edges   polylines of its visible outline edges (where a face turns away from the eye)
      folds   polylines of its visible sharp folds inside the outline
-     cell    the size of a cell of the hidden-line grid (what the lines' ends are good to) */
+     cell    the size of a cell of the hidden-line grid (what the lines' ends are good to)
+     top     the height of its highest point above its own middle */
 function topView(T, tipDeg, rollDeg, opt) {
   opt = opt || {};
-  const empty = { loops: [], edges: [], folds: [], cell: 0 };
+  const empty = { loops: [], edges: [], folds: [], cell: 0, top: 0 };
   const nt = Math.floor(T.length / 9); if (!nt) return empty;
   const t = (tipDeg || 0) * Math.PI / 180, r = (rollDeg || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), cr = Math.cos(r), sr = Math.sin(r);
   const creaseCos = Math.cos((opt.crease || TOP_CREASE) * Math.PI / 180);
@@ -13545,7 +13546,8 @@ function topView(T, tipDeg, rollDeg, opt) {
     }
   }
   const loops = topLoops(D, gw, gh).map(L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; });
-  return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell };
+  let top = -Infinity; for (let v = 0; v < nv; v++) if (Z[v] > top) top = Z[v];
+  return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top };
 }
 
 /* segments (x0, y0, x1, y1, …) joined end to end into polylines wherever just two meet at a point */
@@ -13628,6 +13630,9 @@ function topStraighten(P, tol) {
 /* a body on the bench as seen from above, in its own frame before its facing and at its file's
    size (the bench scales it): worked out once for a shape and the way it is tipped and rolled */
 const topViewCache = new Map();
+/* how high a body's highest point stands over the bench (mm): bodies are drawn lowest first, so one lying over
+   another covers the lines of the one beneath */
+function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el.scale || 1) : 0); }
 function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;
   const key = meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0);
@@ -18630,8 +18635,10 @@ const benchHidden = e => !!e.hide3d && !(e.id === selectedId || extraSel.has(e.i
 function renderAll(stale) {
   drawBench();
   const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, waveplate: 2, polariser: 2,
-    mask: 2, fibre: 2, detector: 2, faraday: 2, isolator: 2, filter: 2, gain: 2, cell: 1, nlc: 1, link: 2, fcomp: 2, pic: 2, aom: 2, eom: 2, chopper: 2, elec: 2, source: 3, stl: 0, draw: 0, particle: 2 };
-  const els = project.elements.filter(e => onTab(e) && !benchHidden(e)).sort((a, b) => order[a.type] - order[b.type]);
+    mask: 2, fibre: 2, detector: 2, faraday: 2, isolator: 2, filter: 2, gain: 2, cell: 1, nlc: 1, link: 2, fcomp: 2, pic: 2, aom: 2, eom: 2, chopper: 2, elec: 2, source: 3, stl: -1, draw: 0, particle: 2 };
+  // (imported bodies first, the lowest of them first: a mount under the optic it holds, a post under the mount on it)
+  const tops = new Map(), top = e => { if (!tops.has(e)) tops.set(e, bodyTop(e, zOf(e))); return tops.get(e); };
+  const els = project.elements.filter(e => onTab(e) && !benchHidden(e)).sort((a, b) => order[a.type] - order[b.type] || (a.type === 'stl' && b.type === 'stl' ? top(a) - top(b) : 0));
   for (const el of els) if (el.type === 'draw' && el.layer === 'under') draw(el);
   drawFibres();
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
@@ -31053,7 +31060,7 @@ function drawStl(el, sel) {
   const ink = lum < 0.32 ? '255,255,255' : '0,0,0';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   trace(tv.loops, true);
-  ctx.fillStyle = (el.colour || '#8a8f96') + 'cc'; ctx.fill();
+  ctx.fillStyle = hex; ctx.fill();                      // solid: what it covers is hidden (bodies are drawn lowest first)
   if (sel) { ctx.strokeStyle = selInk(); ctx.lineWidth = 2.6; ctx.stroke(); }
   const px = tv.cell * 1024 * sc * V().scale;           // about its size on screen
   if (px > 40 && tv.folds.length) {

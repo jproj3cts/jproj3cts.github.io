@@ -16,10 +16,11 @@ export const TOP_GRID = 1024;        // cells along the body's longer side, for 
              hole (so a plain non-zero fill leaves the holes open), each a Float32Array x, y, x, y…
      edges   polylines of its visible outline edges (where a face turns away from the eye)
      folds   polylines of its visible sharp folds inside the outline
-     cell    the size of a cell of the hidden-line grid (what the lines' ends are good to) */
+     cell    the size of a cell of the hidden-line grid (what the lines' ends are good to)
+     top     the height of its highest point above its own middle */
 export function topView(T, tipDeg, rollDeg, opt) {
   opt = opt || {};
-  const empty = { loops: [], edges: [], folds: [], cell: 0 };
+  const empty = { loops: [], edges: [], folds: [], cell: 0, top: 0 };
   const nt = Math.floor(T.length / 9); if (!nt) return empty;
   const t = (tipDeg || 0) * Math.PI / 180, r = (rollDeg || 0) * Math.PI / 180, ct = Math.cos(t), st = Math.sin(t), cr = Math.cos(r), sr = Math.sin(r);
   const creaseCos = Math.cos((opt.crease || TOP_CREASE) * Math.PI / 180);
@@ -129,7 +130,8 @@ export function topView(T, tipDeg, rollDeg, opt) {
     }
   }
   const loops = topLoops(D, gw, gh).map(L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; });
-  return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell };
+  let top = -Infinity; for (let v = 0; v < nv; v++) if (Z[v] > top) top = Z[v];
+  return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top };
 }
 
 /* segments (x0, y0, x1, y1, …) joined end to end into polylines wherever just two meet at a point */
@@ -212,6 +214,9 @@ function topStraighten(P, tol) {
 /* a body on the bench as seen from above, in its own frame before its facing and at its file's
    size (the bench scales it): worked out once for a shape and the way it is tipped and rolled */
 export const topViewCache = new Map();
+/* how high a body's highest point stands over the bench (mm): bodies are drawn lowest first, so one lying over
+   another covers the lines of the one beneath */
+export function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el.scale || 1) : 0); }
 export function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;
   const key = meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0);

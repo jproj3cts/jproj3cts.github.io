@@ -46,7 +46,7 @@ A ray is taken into the object's own frame (its facing, then its tip, then its r
 
 On the 2D bench the object is drawn as a drawing of it seen from above, tipped and rolled as it is: the area it covers is filled, with any hole through it left open, and its outline and sharp edges are drawn over that. An edge is a line where a face turns away from the eye, or where two faces meet at more than 28°, so a round wall or a fillet carries no lines down it. Whatever lies under a higher part of the same object is left out. The lines are dark on a light object and light on a dark one. They keep their width as the bench is zoomed, the inner ones fade as the object gets small, and the layout export (SVG, PDF) carries them as lines.
 
-The drawing is made from the triangles the bench keeps, on a grid of 1024 cells along the object's longer side, so a line's end where it passes under something is good to a thousandth of the object's size. Each object is drawn on its own: one object lying over another does not hide the lines of the one beneath. The pointer picks the object by its convex hull, so a click in a hole still selects it.
+The drawing is made from the triangles the bench keeps, on a grid of 1024 cells along the object's longer side, so a line's end where it passes under something is good to a thousandth of the object's size. Objects are drawn lowest first, by their highest point, each with a solid fill, so an object lying over another covers the lines of the one beneath, and every object is drawn under the optics. Two objects that pass through one another (each higher than the other somewhere) are drawn as if the taller were on top throughout. The pointer picks the object by its convex hull, so a click in a hole still selects it.
 
 ## Why not glass?
 

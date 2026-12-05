@@ -40,7 +40,7 @@ function drawStl(el, sel) {
   const ink = lum < 0.32 ? '255,255,255' : '0,0,0';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   trace(tv.loops, true);
-  ctx.fillStyle = (el.colour || '#8a8f96') + 'cc'; ctx.fill();
+  ctx.fillStyle = hex; ctx.fill();                      // solid: what it covers is hidden (bodies are drawn lowest first)
   if (sel) { ctx.strokeStyle = selInk(); ctx.lineWidth = 2.6; ctx.stroke(); }
   const px = tv.cell * 1024 * sc * V().scale;           // about its size on screen
   if (px > 40 && tv.folds.length) {

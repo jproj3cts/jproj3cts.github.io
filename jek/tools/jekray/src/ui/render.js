@@ -1807,6 +1807,9 @@ const TINT = {
       f = k === 'stroke' ? (...a) => {                     // a bar drawn as a thick stroke is the part's body, so keeps its own colour under one ink
         if (tintBars && !tintOff && t.lineWidth >= 2.4 && typeof tintRawStroke === 'string' && tintRawStroke !== tintSelInk) { const keep = t.strokeStyle; t.strokeStyle = tintRawStroke; t.stroke(...a); t.strokeStyle = keep; }
         else t.stroke(...a);
+      } : k === 'fill' ? (...a) => {                      // what a part fills is its body: it throws a soft shadow on the bench
+        if (tintBars && !tintOff && !figure) { t.save(); benchShadow(t, 3); t.fill(...a); t.restore(); }
+        else t.fill(...a);
       } : k === 'save' ? () => { tintStack.push([tintRawFill, tintRawStroke]); t.save(); } : k === 'restore' ? () => { if (tintStack.length) [tintRawFill, tintRawStroke] = tintStack.pop(); t.restore(); } : v.bind(t);
       tintFns.set(k, f);
     }
@@ -1862,6 +1865,8 @@ export function draw(el) {
 /* A body's drawing from above (core/topview.js) put on the bench: what it covers filled solid, so it hides what
    lies under it; its sharp folds, fading out as it gets small; its outline. f: its frame; sc: mm per unit.
    o: { fill, line, fold: opacity → colour, sel } */
+/* the soft shadow a body throws on the bench, d pixels down: set on a context before the body is filled */
+function benchShadow(c, d) { c.shadowColor = lightLayer ? 'rgba(60,45,20,0.35)' : 'rgba(0,0,0,0.5)'; c.shadowBlur = 2.2 * d; c.shadowOffsetX = 0.6 * d; c.shadowOffsetY = d; }
 export function paintTopView(f, tv, sc, o) {
   const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
   const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);
@@ -1874,7 +1879,13 @@ export function paintTopView(f, tv, sc, o) {
   };
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   trace(tv.loops, true);
-  if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
+  if (o.fill) {
+    ctx.fillStyle = o.fill;
+    if (o.shadow !== 0 && !figure) {                    // a soft shadow on the bench under it, so it sits on the bench instead of being printed on it
+      const d = Math.min(7, 2 + 0.05 * Math.max(0, tv.top || 0) * sc * V().scale) * (o.shadow || 1);
+      ctx.save(); benchShadow(ctx, d); ctx.fill(); ctx.restore();
+    } else ctx.fill();
+  }
   if (o.tone && tv.light) {                             // its faces towards the eye a little lighter, those sloping away darker
     if (tv.light.length) { trace(tv.light, true); ctx.fillStyle = 'rgba(255,255,255,' + (0.17 * o.tone).toFixed(3) + ')'; ctx.fill(); }
     if (tv.dark.length) { trace(tv.dark, true); ctx.fillStyle = 'rgba(0,0,0,' + (0.2 * o.tone).toFixed(3) + ')'; ctx.fill(); }

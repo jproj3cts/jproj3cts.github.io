@@ -2246,7 +2246,7 @@ main.main-content:not(.rt-app) { --jek-ink-soft: #2b2825; }
   .top-container > a.text-overlay {
     position: absolute; left: var(--jek-gutter); top: var(--jek-stripe);
     padding: 0.7rem 0.95rem 0.6rem; background: var(--jek-sand-deep);
-    border: 0; border-radius: 0; box-shadow: none;
+    border: 2px solid #000; border-top: 0; border-radius: 0; box-shadow: none;   /* black like the bar it hangs from */
   }
 }
 a.text-overlay:hover { opacity: 1; }

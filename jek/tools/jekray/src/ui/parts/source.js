@@ -99,13 +99,13 @@ function drawSource(el, sel) {
   pathLocal(f, body, true);
   ctx.fillStyle = bodyFill('#2b2622');
   ctx.fill();
+  // its emitting face in the ray colour: a strip inside the front of the body, under the body's outline
+  const ew = Math.min(hw, el.width / 2), ed = Math.min(L * 0.5, 3 * k);
+  pathLocal(f, [[-ed, -ew], [0, -ew], [0, ew], [-ed, ew]], true);
+  ctx.fillStyle = el.colour; ctx.fill();
+  pathLocal(f, body, true);
   ctx.strokeStyle = sel ? selInk() : getCss('--rt-source');
   ctx.lineWidth = sel ? 2 : 1.5;
-  ctx.stroke();
-  // emitter face in the ray colour
-  pathLocal(f, [[0, -el.width / 2 - 0.5*k], [0, el.width / 2 + 0.5*k]]);
-  ctx.strokeStyle = el.colour;
-  ctx.lineWidth = 3;
   ctx.stroke();
 }
 

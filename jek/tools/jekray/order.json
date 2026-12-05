@@ -88,6 +88,7 @@
   "state/tabs.js",
   "core/geometry.js",
   "core/stl.js",
+  "core/topview.js",
   "core/step.js",
   "core/mates.js",
   "core/mask.js",

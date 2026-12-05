@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 301 changes</p>
+<p class="note">12 October 2026, 302 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors.</li>
 <li>In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.</li>
 <li>A mirror can be <b>elliptical</b>: give it a <b>Height</b> beside its Width and its outline is an ellipse, as a Newtonian’s diagonal is. The rays, the beam’s power and the diffracted field are cut at the ellipse, the 3D view draws it, and in the Optics designer it is the mirror’s aperture and a secondary’s shadow: a diagonal √2 times as wide as it is high shades a round disc. Its half-height is typed beside its clear radius in the element data, the mesh export has its outline, and the CAD export writes a flat one as an elliptical plate.</li>
 <li><b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.</li>

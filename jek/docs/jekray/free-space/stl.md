@@ -44,7 +44,9 @@ The bench keeps its own copy of the shape, as always. The panel also says which 
 
 A ray is taken into the object's own frame (its facing, then its tip, then its roll, as the 3D view draws it) and met against its triangles exactly (Möller and Trumbore's test), through a bounding-volume tree that keeps a mesh of many thousand triangles quick to trace. The nearest triangle it meets is where it stops. A Gaussian beam whose centre meets the object ends there, and its field with it.
 
-On the 2D bench the object is drawn as its outline seen from above: the convex hull of its vertices, tipped and rolled as it is.
+On the 2D bench the object is drawn as a drawing of it seen from above, tipped and rolled as it is: the area it covers is filled, with any hole through it left open, and its outline and sharp edges are drawn over that. An edge is a line where a face turns away from the eye, or where two faces meet at more than 28°, so a round wall or a fillet carries no lines down it. Whatever lies under a higher part of the same object is left out. The lines keep their width as the bench is zoomed, the inner ones fade as the object gets small, and the layout export (SVG, PDF) carries them as lines.
+
+The drawing is made from the triangles the bench keeps, on a grid of 1024 cells along the object's longer side, so a line's end where it passes under something is good to a thousandth of the object's size. Each object is drawn on its own: one object lying over another does not hide the lines of the one beneath. The pointer picks the object by its convex hull, so a click in a hole still selects it.
 
 ## Why not glass?
 

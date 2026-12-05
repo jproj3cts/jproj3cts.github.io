@@ -19,6 +19,7 @@ import { stackAmp } from '../core/coatings.js';
 import { VSRC, allSources, demoProject, getEl, loadProject, opticUid, selected, serialize, lightOf } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshHull, parseSTL } from '../core/stl.js';
+import { meshTopView } from '../core/topview.js';
 import { compileMaskExpr, maskFns } from '../core/mask.js';
 import { lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceKeyNow, traceScene, setTraceStoreTest, traceStore, traceStoreHits } from '../engines/trace.js';
 import {
@@ -441,6 +442,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // an STL object onto the bench from a file's contents (text, or bytes as an array of numbers): its name
     stl(src, name, x, y, units) { const T = parseSTL(Array.isArray(src) ? new Uint8Array(src) : src), el = stlElement(T, name || 'object.stl', x || 0, y || 0, units); el.bench = project.tab; project.elements.push(el); changed(true); return el.name; },
     stlHull: name => meshHull(project.elements.find(e => e.name === name)),
+    stlTop: name => { const v = meshTopView(project.elements.find(e => e.name === name)); return v && { cell: v.cell, loops: v.loops.map(P => [...P]), edges: v.edges.map(P => [...P]), folds: v.folds.map(P => [...P]) }; },
     // a STEP file onto the bench (its bytes: an ArrayBuffer, a Uint8Array or an array of numbers), read by OpenCascade in its
     // worker as an import is: o.as 'parts' (one object each, grouped; the default) or 'one'. { names, bodies, tris, units, pass, ms }
     async step(src, name, x, y, o) {

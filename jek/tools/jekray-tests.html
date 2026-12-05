@@ -8139,6 +8139,22 @@ const TESTS = [
     },
   },
   {
+    name: 'An imported body is drawn from above as a drawing of it: its outline and its sharp edges, less what is hidden, and it goes into the layout export as lines',
+    why: 'a 20 mm cube upright: one filled outline of 400 mm², its top rim 80 mm round drawn once, no line across its flat top; tipped 30° and rolled 20° three faces show, so the folds between them appear; the SVG layout carries the outline as a path (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, elements: [] });
+      const n = J.stl(stlCube().ascii, 'cube.stl', 0, 0);
+      const len = Ls => Ls.reduce((s, P) => { for (let i = 2; i < P.length; i += 2) s += Math.hypot(P[i] - P[i - 2], P[i + 1] - P[i - 1]); return s; }, 0);
+      const area = P => { let a = 0; for (let i = 0; i < P.length; i += 2) { const k = (i + 2) % P.length; a += P[i] * P[k + 1] - P[k] * P[i + 1]; } return a / 2; };
+      const up = J.stlTop(n), flat = up.loops.length === 1 && Math.abs(area(up.loops[0]) - 400) < 3 && Math.abs(len(up.edges) - 80) < 0.3 && !up.folds.length;
+      J.set(n, { tip: 30, roll: 20 });
+      const tp = J.stlTop(n), turned = tp.loops.length === 1 && len(tp.folds) > 30 && area(tp.loops[0]) > 420;
+      const svg = J.layoutSvg(), drawn = (svg.match(/<path /g) || []).length >= 3;
+      return flat && turned && drawn ? 1 : 0;
+    },
+  },
+  {
     name: 'A mate made in 3D: a face of one cube, then of another turned, Coincident; the second lies flush against the first, the two move as one, and Undo takes it back',
     why: 'cube A, and cube B 60 mm along and turned 30°: with Mate on, A’s +x face clicked, then B’s own −y face, Coincident chosen: B turns so that face faces −x and sits against A’s, its middle 20 mm along (10 + 10); the mate is in B’s panel; A’s x arrow dragged takes B with it; Undo of both puts B back where it was, with no mate (1 when all hold)',
     want: 1, tol: 0, unit: '',

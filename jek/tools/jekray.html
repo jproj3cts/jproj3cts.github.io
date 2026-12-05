@@ -48,8 +48,8 @@
     /* the site is flat (no shadows); here menus, popovers and the bench's overlays still float */
     --jek-shadow: 0 1px 2px rgba(60, 40, 25, 0.06), 0 6px 18px rgba(60, 40, 25, 0.09);
     /* the theme (View › Theme, ui/render.js): warm paper by default, the anodised breadboard in Dark */
-    --rt-bench: #f3eee5;      /* the bench */
-    --rt-hole:  rgba(95, 75, 45, 0.16);   /* M6 tapped holes, 25 mm pitch */
+    --rt-bench: #e7e0d3;      /* the bench */
+    --rt-hole:  rgba(95, 75, 45, 0.2);   /* M6 tapped holes, 25 mm pitch */
     --rt-over:  rgba(255, 253, 250, 0.92); /* what floats on the bench: the rail, the minimap, the gear */
     --rt-over-line: rgba(0, 0, 0, 0.13);
     --rt-over-ink:  rgba(26, 26, 26, 0.82);
@@ -70,8 +70,8 @@
   }
 
   :root[data-rt-theme="dark"] {
-    --rt-bench: #1f2529;
-    --rt-hole:  #343d44;
+    --rt-bench: #2c3439;
+    --rt-hole:  #424d55;
     --rt-over:  rgba(16, 21, 24, 0.82);
     --rt-over-line: rgba(255, 255, 255, 0.14);
     --rt-over-ink:  rgba(255, 255, 255, 0.85);
@@ -413,7 +413,7 @@
   .rt-gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.7rem; }
   .rt-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; font: inherit; color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
   .rt-card:hover, .rt-card:focus-visible { border-color: var(--jek-cyan); box-shadow: 0 4px 14px rgba(0,0,0,0.12); transform: translateY(-1px); outline: none; }
-  .rt-card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #1f2529; }
+  .rt-card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #2c3439; }
   .rt-card b { display: block; padding: 0.5rem 0.65rem 0.15rem; font-size: 0.875rem; line-height: 1.3; }
   .rt-card span { display: block; padding: 0 0.65rem 0.6rem; font-size: 0.78rem; line-height: 1.4; color: var(--jek-ink-soft); }
   .rt-card b .rt-beta, .rt-card b .rt-exp { display: inline-block; padding: 0.05rem 0.4rem; font-size: 0.66rem; line-height: normal; }
@@ -890,7 +890,7 @@
   .rt-sharedbar { position: absolute; left: 50%; top: 4.6rem; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; justify-content: center;
     width: max-content; max-width: calc(100% - 1.6rem); box-sizing: border-box; padding: 0.45rem 0.55rem 0.45rem 0.85rem; font-size: 0.85rem; color: var(--jek-ink-soft); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 2px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); }
   .rt-sharedbar b { color: var(--jek-ink); }
-  body.rt-embed { min-height: 0; background: #1f2529; overflow: hidden; }
+  body.rt-embed { min-height: 0; background: #2c3439; overflow: hidden; }
   body.rt-embed .top-container, body.rt-embed footer, body.rt-embed .page-title, body.rt-embed .rt-title, body.rt-embed .rt-toolbar, body.rt-embed .rt-about, body.rt-embed .rt-panel { display: none !important; }
   body.rt-embed .main-content { padding: 0; }
   body.rt-embed .rt-stage { position: fixed; inset: 0; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
@@ -1448,7 +1448,7 @@
   #recentMenu { min-width: 16rem; max-width: 24rem; }
   #recentMenu .rt-recentname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   #recentMenu .rt-menunote { max-width: 18rem; white-space: normal; }
-  .rt-swatch.auto { background: linear-gradient(135deg, #f3eee5 0 50%, #1f2529 50% 100%); }
+  .rt-swatch.auto { background: linear-gradient(135deg, #e7e0d3 0 50%, #2c3439 50% 100%); }
   .rt-swatch { flex: none; width: 14px; height: 14px; border: 1px solid var(--jek-line-2); border-radius: 2px; box-sizing: border-box; }
   .rt-imenu .rt-swatchrow { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.9rem 0.3rem 0.6rem; font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); cursor: pointer; white-space: nowrap; }
   .rt-imenu .rt-swatchrow:hover { background: var(--jek-cyan); color: #fff; }
@@ -17492,7 +17492,7 @@ function requestRender() {
    (a colour an older file was saved with is not used). On the light bench the words (names, the
    scale, captions) are drawn dark and the light is laid on in clear colours rather than glowing (white light grey: whiteRuns), so beams stand
    out as they do on the dark. Exports (PNG, SVG, PDF) come out in the theme they were made in. */
-const BENCH_DEFAULT = '#1f2529', BENCH_PAPER = '#f3eee5';
+const BENCH_DEFAULT = '#2c3439', BENCH_PAPER = '#e7e0d3';
 const THEME_KEY = 'jekray-theme';
 // Dark to start with (the tests keep Light, the page they check was made in it); Light or the computer's way once chosen
 const THEME_START = TEST_MODE ? 'light' : 'dark';
@@ -17668,7 +17668,7 @@ function drawBench() {
       ctx.stroke();
     }
     // the holes: darker anodising on the dark bench, a faint warm grey (smaller) on paper
-    ctx.fillStyle = light ? 'rgba(95,75,45,0.15)' : '#343d44';
+    ctx.fillStyle = light ? 'rgba(95,75,45,0.2)' : '#424d55';
     const r = Math.min(light ? 3.5 : 5, Math.max(1, (light ? 2.2 : 3) * V().scale));
     for (let x = x0; x <= x1; x += pitch) {
       for (let y = y0; y <= y1; y += pitch) {
@@ -57536,7 +57536,7 @@ function figGround(g, SW, SH, box, ox, oy, s, big) {
   const wxOf = X => (X - ox) / s + box.x, wyOf = Y => (Y - oy) / s + box.y;           // picture to canvas pixels
   const toW = (px, py) => [V().cx + (px - W / 2) / V().scale, V().cy - (py - H / 2) / V().scale];
   const [a0, b1] = toW(wxOf(0), wyOf(0)), [a1, b0] = toW(wxOf(SW), wyOf(SH));
-  g.fillStyle = light ? 'rgba(95,75,45,0.15)' : '#343d44';
+  g.fillStyle = light ? 'rgba(95,75,45,0.2)' : '#424d55';
   if (25 * k > 6) for (let x = Math.floor(a0 / 25) * 25; x <= a1; x += 25) for (let y = Math.floor(b0 / 25) * 25; y <= b1; y += 25) {
     g.beginPath(); g.arc(ox + (sx(x) - box.x) * s, oy + (sy(y) - box.y) * s, r, 0, 2 * Math.PI); g.fill();
   }

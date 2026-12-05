@@ -8537,20 +8537,20 @@ const TESTS = [
   },
   {
     name: 'View › Theme: Light (warm paper) by default, Dark the breadboard, and the viewer’s theme wins over a colour a bench was saved with',
-    why: 'the page opens Light, the bench #f3eee5; Dark makes it #1f2529 and the whole page dark (its ink, its fields, the browser’s controls); a bench saved with a white background opens in the Dark theme still; Light puts the paper back (1 when all hold)',
+    why: 'the page opens Light, the bench #e7e0d3; Dark makes it #2c3439 and the whole page dark (its ink, its fields, the browser’s controls); a bench saved with a white background opens in the Dark theme still; Light puts the paper back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), stageBg = () => getComputedStyle(D.getElementById('stage')).backgroundColor, pick = v => D.querySelector('#themeMenu [data-theme="' + v + '"]').click();
-      const light0 = D.documentElement.dataset.rtTheme === 'light' && stageBg() === 'rgb(243, 238, 229)';
+      const light0 = D.documentElement.dataset.rtTheme === 'light' && stageBg() === 'rgb(231, 224, 211)';
       pick('dark');
       const tok = v => getComputedStyle(D.documentElement).getPropertyValue(v).trim();
-      const dark = D.documentElement.dataset.rtTheme === 'dark' && stageBg() === 'rgb(31, 37, 41)'
+      const dark = D.documentElement.dataset.rtTheme === 'dark' && stageBg() === 'rgb(44, 52, 57)'
         && tok('--jek-ink') === '#e7e3db' && tok('--rt-surface') === '#242a2e' && getComputedStyle(D.documentElement).colorScheme === 'dark';   // the whole page dark, not just the bench
       J.load({ format: 'jekray', version: 1, style: { bg: '#ffffff' }, elements: [{ type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0 }] });
-      const wins = stageBg() === 'rgb(31, 37, 41)';
+      const wins = stageBg() === 'rgb(44, 52, 57)';
       const ticked = D.querySelector('#themeMenu [data-theme="dark"]').getAttribute('aria-checked') === 'true';
       pick('light');
-      const back = D.documentElement.dataset.rtTheme === 'light' && stageBg() === 'rgb(243, 238, 229)' && tok('--rt-surface') === '#fff';
+      const back = D.documentElement.dataset.rtTheme === 'light' && stageBg() === 'rgb(231, 224, 211)' && tok('--rt-surface') === '#fff';
       if (!(light0 && dark && wins && ticked && back)) console.log('theme', { light0, dark, wins, ticked, back, bg: stageBg() });
       return light0 && dark && wins && ticked && back ? 1 : 0;
     },
@@ -8765,7 +8765,7 @@ const TESTS = [
       D.getElementById('btnExportFigure').click();
       const dlg = D.getElementById('figureDialog'), pick = k => { dlg.querySelector('.rt-figtabs [data-preset="' + k + '"]').click(); return dlg.figSvg || ''; };
       const jr = pick('journal');
-      const journal = /<svg[^>]* width="240\.94pt"/.test(jr) && /font-family="Helvetica, Arial, sans-serif" font-size="8"/.test(jr) && !/#f3eee5|#1f2529/i.test(jr) && /<text[^>]*>Fixed mirror<\/text>/.test(jr);
+      const journal = /<svg[^>]* width="240\.94pt"/.test(jr) && /font-family="Helvetica, Arial, sans-serif" font-size="8"/.test(jr) && !/#e7e0d3|#2c3439/i.test(jr) && /<text[^>]*>Fixed mirror<\/text>/.test(jr);
       const tc = pick('technical');
       const balloons = [1, 2, 3, 4, 5, 6].every(n => new RegExp('font-weight="600"[^>]*>' + n + '</text>').test(tc));
       const technical = /<svg[^>]* width="842pt" height="595pt"/.test(tc) && />Parts<\/text>/.test(tc) && />Scale<\/text>/.test(tc) && />Beam splitter cube<\/text>/.test(tc) && balloons;

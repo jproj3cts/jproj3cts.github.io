@@ -89,6 +89,7 @@
   "core/geometry.js",
   "core/stl.js",
   "core/topview.js",
+  "core/part-solids.js",
   "core/step.js",
   "core/mates.js",
   "core/mask.js",

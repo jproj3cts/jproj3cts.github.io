@@ -89,6 +89,7 @@ import './state/tabs.js';
 import './core/geometry.js';
 import './core/stl.js';
 import './core/topview.js';
+import './core/part-solids.js';
 import './core/step.js';
 import './core/mates.js';
 import './core/mask.js';

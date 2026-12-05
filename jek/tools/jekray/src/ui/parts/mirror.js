@@ -5,6 +5,9 @@ import { ELEC } from '../../engines/elec.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { ctx, getCss, lightLayer, metal, pathLocal, selInk, surfPoints, sx, sy } from '../render.js';
 import { hitSurface } from './hits.js';
+import { paintTopView } from './stl.js';
+import { mirrorSolid } from '../../core/part-solids.js';
+import { trisTopView } from '../../core/topview.js';
 import { panel, param, propTable, selectField } from '../panel.js';
 import { h } from '../dom.js';
 import { changed } from '../actions.js';
@@ -34,7 +37,8 @@ function drawMirrorPosed(el, sel) {
   }
   const [s] = elementSurfaces(el);
   const pts = surfPoints(s, 48, false, f);
-  // hatching on the back
+  if (!el.film) return drawMirrorBody(el, sel, f, s, pts);
+  // a film (a pellicle) has no body to speak of: its line, hatched on the back
   ctx.strokeStyle = metal(0.45);
   ctx.lineWidth = 1;
   // the hatch strokes a set length (mm) for the mirror, at any zoom, but never more than 7 px: zoomed in, they stay
@@ -63,6 +67,31 @@ function drawMirrorPosed(el, sel) {
   if (s.hole > 0) { for (const side of [pts.filter(p => p[1] <= -s.hole), pts.filter(p => p[1] >= s.hole)]) if (side.length > 1) { pathLocal(f, side); ctx.stroke(); } }
   else { pathLocal(f, pts); ctx.stroke(); }
   ctx.lineCap = 'butt';
+}
+
+/* A mirror as the thing it is, seen from above: its glass (or metal) body, as thick as the 3D view shows it, with its
+   reflecting face marked. Level, the face is seen edge-on: the bright line along the body's front. Tipped up, the
+   face itself comes into sight and is filled bright; tipped down, it is the back that shows. */
+function drawMirrorBody(el, sel, f, s, pts) {
+  const B = mirrorSolid(el, s), tip = el.tip || 0, roll = el.roll || 0;
+  const tv = trisTopView(el.id, B.T, tip, roll, 384);
+  const faceInk = el.reflect >= 100 ? (lightLayer ? metal() : getCss('--rt-metal')) : metal(0.35 + 0.6 * el.reflect / 100);
+  paintTopView(f, tv, 1, { fill: lightLayer ? '#cdd5da' : '#74808a', line: metal(0.8), fold: a => metal(0.45 * a), sel });
+  if (tip > 0.5) {
+    const fv = trisTopView(el.id + ':face', B.F, tip, roll, 384);
+    paintTopView(f, fv, 1, { fill: sel ? selInk() : faceInk, line: metal(0.8) });
+  } else if (tip > -0.5) {
+    ctx.strokeStyle = sel ? selInk() : faceInk; ctx.lineWidth = sel ? 3.5 : 3; ctx.lineCap = 'round';
+    if (s.hole > 0) { for (const side of [pts.filter(p => p[1] <= -s.hole), pts.filter(p => p[1] >= s.hole)]) if (side.length > 1) { pathLocal(f, side); ctx.stroke(); } }
+    else { pathLocal(f, pts); ctx.stroke(); }
+    ctx.lineCap = 'butt';
+  }
+  // a steering mirror: its actuator, a small block on its back
+  if (el.steer) {
+    const b = Math.min(el.length * 0.3, 14 / V().scale), d = Math.min(el.length * 0.22, 10 / V().scale);
+    ctx.strokeStyle = metal(0.6); ctx.lineWidth = 1;
+    pathLocal(f, [[B.back, -b / 2], [B.back - d, -b / 2], [B.back - d, b / 2], [B.back, b / 2]]); ctx.stroke();
+  }
 }
 
 function mirrorPanel(el) {

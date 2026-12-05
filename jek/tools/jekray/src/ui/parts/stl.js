@@ -26,7 +26,16 @@ function drawStl(el, sel) {
     ctx.strokeStyle = sel ? selInk() : 'rgba(0,0,0,0.6)'; ctx.lineWidth = sel ? 2.2 : 1.2; ctx.stroke();
     return;
   }
-  const sc = el.scale || 1, [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
+  // lines dark on a light body, light on a dark one (a black anodised mount), so they stand out either way
+  const hex = /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
+  const ink = lum < 0.32 ? '255,255,255' : '0,0,0';
+  paintTopView(f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.7)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', sel });
+}
+/* A body's drawing from above (core/topview.js) put on the bench: what it covers filled solid, so it hides what
+   lies under it; its sharp folds, fading out as it gets small; its outline. f: its frame; sc: mm per unit.
+   o: { fill, line, fold: opacity → colour, sel } */
+export function paintTopView(f, tv, sc, o) {
+  const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
   const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);
   const trace = (lines, close) => {
     ctx.beginPath();
@@ -35,20 +44,13 @@ function drawStl(el, sel) {
       if (close) ctx.closePath();
     }
   };
-  // lines dark on a light body, light on a dark one (a black anodised mount), so they stand out either way
-  const hex = /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
-  const ink = lum < 0.32 ? '255,255,255' : '0,0,0';
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
   trace(tv.loops, true);
-  ctx.fillStyle = hex; ctx.fill();                      // solid: what it covers is hidden (bodies are drawn lowest first)
-  if (sel) { ctx.strokeStyle = selInk(); ctx.lineWidth = 2.6; ctx.stroke(); }
-  const px = tv.cell * 1024 * sc * V().scale;           // about its size on screen
-  if (px > 40 && tv.folds.length) {
-    trace(tv.folds);
-    ctx.strokeStyle = 'rgba(' + ink + ',' + (0.42 * Math.min(1, (px - 40) / 80)).toFixed(3) + ')'; ctx.lineWidth = 0.7; ctx.stroke();
-  }
-  trace(tv.edges);
-  ctx.strokeStyle = 'rgba(' + ink + ',0.7)'; ctx.lineWidth = 1.1; ctx.stroke();
+  if (o.fill) { ctx.fillStyle = o.fill; ctx.fill(); }
+  if (o.sel) { ctx.strokeStyle = selInk(); ctx.lineWidth = 2.6; ctx.stroke(); }
+  const px = tv.cell * (tv.grid || 1024) * sc * V().scale;           // about its size on screen
+  if (o.fold && px > 40 && tv.folds.length) { trace(tv.folds); ctx.strokeStyle = o.fold(Math.min(1, (px - 40) / 80)); ctx.lineWidth = 0.7; ctx.stroke(); }
+  if (o.line) { trace(tv.edges); ctx.strokeStyle = o.line; ctx.lineWidth = 1.1; ctx.stroke(); }
   ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
 }
 

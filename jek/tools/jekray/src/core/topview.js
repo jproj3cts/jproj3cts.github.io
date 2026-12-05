@@ -131,7 +131,7 @@ export function topView(T, tipDeg, rollDeg, opt) {
   }
   const loops = topLoops(D, gw, gh).map(L => { const P = new Float32Array(L.length); for (let i = 0; i < L.length; i += 2) { P[i] = gx + L[i] * cell; P[i + 1] = gy + L[i + 1] * cell; } return P; });
   let top = -Infinity; for (let v = 0; v < nv; v++) if (Z[v] > top) top = Z[v];
-  return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top };
+  return { loops, edges: topChain(segs[0], q), folds: topChain(segs[1], q), cell, top, grid: Math.max(16, opt.grid || TOP_GRID) };
 }
 
 /* segments (x0, y0, x1, y1, …) joined end to end into polylines wherever just two meet at a point */
@@ -214,6 +214,18 @@ function topStraighten(P, tol) {
 /* a body on the bench as seen from above, in its own frame before its facing and at its file's
    size (the bench scales it): worked out once for a shape and the way it is tipped and rolled */
 export const topViewCache = new Map();
+/* any body's triangles seen from above, kept under a name (a part's id) for as long as the triangles, the tip and
+   the roll stay what they were: an optic's own body (core/part-solids.js), built again each time it is drawn */
+export function trisTopView(name, T, tip, roll, grid) {
+  const B = new Uint32Array(T.buffer, T.byteOffset, T.length); let h1 = 0x811c9dc5, h2 = 0x1b873593;
+  for (let i = 0; i < B.length; i++) { h1 = Math.imul(h1 ^ B[i], 0x01000193); h2 = Math.imul(h2 + B[i], 0x5bd1e995) ^ (h2 >>> 13); }
+  const key = T.length + ':' + (h1 >>> 0) + ':' + (h2 >>> 0) + '|' + (tip || 0) + '|' + (roll || 0) + '|' + (grid || 0);
+  const got = topViewCache.get(name); if (got && got.key === key) return got.view;
+  const view = topView(T, tip || 0, roll || 0, grid ? { grid } : null);
+  topViewCache.delete(name); topViewCache.set(name, { key, view });
+  if (topViewCache.size > 400) topViewCache.delete(topViewCache.keys().next().value);
+  return view;
+}
 /* how high a body's highest point stands over the bench (mm): bodies are drawn lowest first, so one lying over
    another covers the lines of the one beneath */
 export function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el.scale || 1) : 0); }

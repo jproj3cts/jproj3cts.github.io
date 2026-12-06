@@ -598,8 +598,7 @@ a.text-overlay:focus-visible { outline: 2px solid var(--jek-sky); outline-offset
    Footer
    -------------------------------------------------------------------------- */
 
-/* black, as the masthead's bar, under the five-colour stripe: the page's bookend, the logo in a box as at the top
-   but the other way round (black, a white outline: the masthead's is white with a black one) */
+/* black, as the masthead's bar, under the five-colour stripe: the page's bookend, the logo outlined in white */
 footer {
   background: #000;
   border-top: var(--jek-stripe, 6px) solid transparent;
@@ -620,8 +619,14 @@ footer .bottom-image {
   margin: 1.5rem 0 0.5rem;
 }
 
-footer > a:has(> .bottom-image) { display: block; margin: 1.6rem 0 0.6rem; padding: 0.55rem 0.8rem; background: #000; border: 3px solid #fff; }
-footer > a:has(> .bottom-image) .bottom-image { display: block; margin: 0; max-height: 44px; }
+footer > a:has(> .bottom-image) { display: block; margin: 1.8rem 0 0.8rem; }
+/* a white line round the letters themselves (the image's own outline, grown by stacked 1px shadows to about 2px, round at the corners), so the black
+   bottom stripe shows on the black */
+footer > a:has(> .bottom-image) .bottom-image {
+  display: block; margin: 0; max-height: 44px;
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)
+    drop-shadow(0.7px 0.7px 0 #fff) drop-shadow(-0.7px -0.7px 0 #fff);
+}
 footer .copyright {
   margin-bottom: 0.4rem;
   font-size: 0.8125rem;

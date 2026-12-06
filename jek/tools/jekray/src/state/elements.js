@@ -128,6 +128,12 @@ export function makeElement(kind, x, y) {
   return P ? normElement(P.make(x, y, kind)) : undefined;
 }
 
+/* a bench saved before the hardware setting, its stock holders on inch posts or post holders (25.4 mm, 38.1 mm: no
+   metric length has a fraction): it stays on imperial hardware, so it opens as it was saved */
+function inchHolders(els) {
+  return (els || []).some(e => e && e.stock && [e.stock.len, e.stock.hold].some(l => typeof l === 'number' && l > 0 && Math.abs(l - Math.round(l)) > 1e-6));
+}
+
 export function demoProject() {
   const p = { name: 'Untitled bench', view: { cx: 5, cy: 8, scale: 6 }, snap: 1, maxBounces: 200, minPower: 0.1, ghosts: false, library: [], elements: [] };
   setProject(p);
@@ -306,7 +312,7 @@ function seatHolder(H) {
   const S = { x: seat9(sx), y: seat9(sy), z: seat6(zOf(o) - D0[2]), angle: A, pose: P ? poseNow(tilt) : null, shift: D0, was, A0, x0: S0[0], y0: S0[1], put };
   // made again where the optic changed (its size, its height) or the shapes did: the pieces it has now, the optic left where it is
   // (its post and post holder the lengths they are: chosen, or the ones it was first made with)
-  const postPiece = stock.find(b => b.stock.piece === 'post'), opts = { post: postPiece && postPiece.stock.len, hold: basePiece && basePiece.stock.hold, pick: stock.some(b => b.stock.pick) };
+  const postPiece = stock.find(b => b.stock.piece === 'post'), opts = { post: postPiece && postPiece.stock.len, hold: basePiece && basePiece.stock.hold, pick: stock.some(b => b.stock.pick), imperial: project.hardware === 'imperial' };
   // set higher or lower than its post reaches in its holder: another post and holder that do reach it are chosen
   // (held.keep: these lengths stay, and it stops at the end of their reach)
   const reach0 = (stock.find(b => b.stock.reach) || { stock: {} }).stock.reach, swap = !!reach0 && !opts.pick && !hd.keep && (S.z < reach0[0] - 1e-9 || S.z > reach0[1] + 1e-9);
@@ -341,7 +347,7 @@ function seatHolder(H) {
     P = P2;
   }
   // as high as its post lets it stand in its holder
-  const reach = (H.bodies.find(b => b.stock && b.stock.reach) || { stock: {} }).stock.reach;
+  const reach = (H.bodies.find(b => b.stock && b.stock.reach && !(H.drop || []).includes(b)) || { stock: {} }).stock.reach;     // (a piece its new holder has not, about to go, says nothing)
   if (reach) { const z = Math.max(reach[0], Math.min(reach[1], S.z)); if (z !== S.z) { S.z = seat6(z); S.put = true; } }
   // the optic where its seat and its pose put it (swung about the mount's ball); the mount keeps the pose
   const m = P && S.pose ? H.bodies.find(b => b.stock && b.stock.piece === 'mount') : null, D = m ? kinShift(P, S.pose) : [0, 0, 0], q = S.was;
@@ -513,7 +519,7 @@ export function serialize() {
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
-    view: project.view, snap: project.snap, maxBounces: project.maxBounces, minPower: project.minPower, ghosts: project.ghosts, light: lightOf(),
+    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ghosts: project.ghosts, light: lightOf(),
     library: project.library || [],
     cavityLock: project.cavityLock || {},
     benches: project.benches, tab: project.tab,
@@ -637,6 +643,7 @@ export function loadProject(data) {
       scale: Math.min(ZOOM_MAX, Math.max(0.05, num(data.view && data.view.scale, 4))),
     },
     snap: num(data.snap, 1),
+    hardware: data.hardware === 'imperial' || (data.hardware === undefined && inchHolders(data.elements)) ? 'imperial' : 'metric',     // the posts and post holders its stock holders stand on: metric (/M) or imperial lengths
     maxBounces: Math.round(Math.min(100000, Math.max(1, num(data.maxBounces, 200)))),
     ghosts: data.ghosts === true,
     light: normLight(data.light, data.elements),

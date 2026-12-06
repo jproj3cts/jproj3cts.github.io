@@ -29,9 +29,14 @@ const HOLD_VEE = new Set(['faraday', 'isolator', 'cell', 'source']), HOLD_POST =
    Ø4.75 post; an FP01 plate holder's body 37.59 long, 22.86 wide and 20.83 high, its screw Ø4.8 with a Ø10.4 knob
    10.9 long; an SM1FC2 fibre adapter a Ø26.3 disc 2.54 thick. Not measured: the base's slot (27.9 long by Thorlabs' table; 6.6 wide by eye) and where the post
    holder sits on it, and how far a mirror's face stands from its plate. */
-/* post holders' and posts' lengths, mm: Thorlabs' PH1 to PH6 ("L = 1"", 1.5", 2", 3", 4", 6": thorlabs.com/half-inch-post-holders)
-   and TR075 to TR12 ("L = 0.75"", 1", 1.5", 2", 3", 4", 6", 8", 10", 12": thorlabs.com/optical-posts-half-inch-and-12-mm), read 6 Dec 2026 */
-export const HOLD_LEN = [152.4, 101.6, 76.2, 50.8, 38.1, 25.4], POST_LEN = [19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4, 203.2, 254, 304.8];
+/* post holders' and posts' lengths, mm, as Thorlabs make them (thorlabs.com/half-inch-post-holders and
+   thorlabs.com/optical-posts-half-inch-and-12-mm, read 6 Dec 2026). Metric: PH20/M to PH150/M ("L=20 mm", 30, 40, 50,
+   75, 100, 150) and TR20/M to TR300/M ("L = 20 mm", 30, 40, 50, 75, 100, 150, 200, 250, 300), all "Ø12.7 mm".
+   Imperial: PH1 to PH6 ("L = 1"", 1.5", 2", 3", 4", 6") and TR075 to TR12 ("L = 0.75"", 1", 1.5", 2", 3", 4", 6", 8",
+   10", 12"). A bench uses one or the other (its hardware setting: opts.imperial). */
+const HOLD_MM = [150, 100, 75, 50, 40, 30, 20], POST_MM = [20, 30, 40, 50, 75, 100, 150, 200, 250, 300];
+const HOLD_IN = [152.4, 101.6, 76.2, 50.8, 38.1, 25.4], POST_IN = [19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4, 203.2, 254, 304.8];
+export const holdLens = imperial => (imperial ? HOLD_IN : HOLD_MM), postLens = imperial => (imperial ? POST_IN : POST_MM);
 const POST_R = 6.35, HOLD_R = 12.5, BASE = [25.4, 58.42, 9.53], SLOT = [27.9, 3.3], SCREW_R = 7.22, SCREW_OUT = 22.9, SCREW_DOWN = 12.7;
 const BLACK = '#2b3338', STEEL = '#b9c0c6';
 
@@ -330,10 +335,11 @@ export function holderPieces(el, zc, style, opts) {
   // opts.post and opts.hold: the lengths it has. Without them, the pair that stands at this height with the most
   // travel; where no lengths do (a very low optic), ones cut to fit, made again at each height.
   const grip = SCREW_DOWN, fits = (L, hd) => top - L >= BASE[2] - 1e-9 && top - L <= hd - grip + 1e-9 && top >= hd - 1e-9;
+  const POST_LEN = postLens(opts && opts.imperial), HOLD_LEN = holdLens(opts && opts.imperial);
   let len = opts && POST_LEN.includes(opts.post) ? opts.post : 0, hl = opts && HOLD_LEN.includes(opts.hold) ? opts.hold : 0;
   // (lengths that no longer reach this height, the optic having changed size, are chosen again: opts.pick keeps them,
   // for lengths just chosen, and the optic then goes to where they reach)
-  if (!len || !hl || (!opts.pick && !fits(len, BASE[2] + hl))) {
+  if (!len || !hl || (!(opts && opts.pick) && !fits(len, BASE[2] + hl))) {
     len = hl = 0;
     // (of the pairs that stand at this height, the one with the most travel either way from here: the lesser of how
     // far it goes down and up, then the two together)
@@ -369,7 +375,7 @@ export function holderKey(el, zc, style, opts) {
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
   // (a holder with a post and a post holder of lengths of their own is the same at any height the post reaches)
   const fixed = opts && opts.post && opts.hold;
-  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|5';   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
+  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|5' + (opts && opts.imperial ? '' : 'm');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36) + s.length.toString(36);
 }
@@ -398,7 +404,7 @@ export function holderBodies(el, zc, style, opts) {
   const kind = holderKind(el);
   if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
   const P = holderPieces(el, zc, style, opts); if (!P) return null;
-  const post = P.find(p => p.piece === 'post'), base = P.find(p => p.piece === 'base'), lens = post && post.len && base && base.hold ? { post: post.len, hold: base.hold } : null;
+  const post = P.find(p => p.piece === 'post'), base = P.find(p => p.piece === 'base'), imperial = !!(opts && opts.imperial), lens = post && post.len && base && base.hold ? { post: post.len, hold: base.hold, imperial } : { imperial };
   const key = holderKey(el, zc, style, lens), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r6 = v => +v.toFixed(6);
   return P.map(p => {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
@@ -408,7 +414,7 @@ export function holderBodies(el, zc, style, opts) {
       ride ? Object.assign({ ride: ride[0] }, ride[1] ? { side: ride[1] } : {}, ride[2] ? { rise: ride[2] } : {}) : {},
       p.adj ? Object.assign({ adj: p.adj.map(r6) }, p.up ? { up: true } : {}) : {},
       p.piece === 'mount' && P.pivot ? { pivot: P.pivot.map(r6) } : {},
-      P.axis ? { axis: P.axis.map(r6) } : {}, lens && P.reach ? { reach: P.reach.map(r6) } : {}, p.len ? { len: p.len } : {}, p.hold ? { hold: p.hold } : {},
+      P.axis ? { axis: P.axis.map(r6) } : {}, lens.post && P.reach ? { reach: P.reach.map(r6) } : {}, p.len ? { len: p.len } : {}, p.hold ? { hold: p.hold } : {},
       // (the post holder and base stay on the table: their height is their own, not the optic's)
       p.unit ? { unit: true, zabs: r6(zc + m[2]) } : {});
     return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,

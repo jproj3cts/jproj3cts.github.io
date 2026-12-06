@@ -13,7 +13,8 @@ const TRACE = await import('../../src/engines/trace.js');
 
 const byName = n => STATE.project.elements.find(e => e.name === n);
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
-const run = elements => { loadProject({ format: 'jekray', version: 1, elements }); TRACE.setLastTraceKey(null); TRACE.traceScene(); };
+// (the tests' figures are for inch posts and holders unless a test says: run(elements, 'metric'))
+const run = (elements, hardware = 'imperial') => { loadProject({ format: 'jekray', version: 1, hardware, elements }); TRACE.setLastTraceKey(null); TRACE.traceScene(); };
 // a block 10 mm a side, as an imported body carries its shape
 const cube = (() => { const v = [[0, 0, 0], [10, 0, 0], [10, 10, 0], [0, 10, 0], [0, 0, 10], [10, 0, 10], [10, 10, 10], [0, 10, 10]], T = [];
   for (const [a, b, c, d] of [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [1, 2, 6, 5], [2, 3, 7, 6], [3, 0, 4, 7]]) T.push(...v[a], ...v[b], ...v[c], ...v[a], ...v[c], ...v[d]);
@@ -82,7 +83,7 @@ test('a file keeps where they stand, and opened again the holder still follows',
 const HOLD = await import('../../src/core/holders.js'), { holderBodies, holderKind, holderPieces } = HOLD;
 const { normElement } = await import('../../src/state/elements.js');
 const { meshRay } = await import('../../src/core/stl.js');
-const stand = name => { const o = byName(name), made = holderBodies(o, TRACE.zOf(o)); o.group = 'h' + name; for (const m of made) STATE.project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); TRACE.traceScene(); return made; };
+const stand = name => { const o = byName(name), made = holderBodies(o, TRACE.zOf(o), undefined, { imperial: STATE.project.hardware === 'imperial' }); o.group = 'h' + name; for (const m of made) STATE.project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); TRACE.traceScene(); return made; };
 
 test('a stock holder is offered for round optics and blocks of glass, and is a ring or platform, a post and its holder', () => {
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }, { type: 'cube', name: 'C1', x: 80, y: 0, angle: 0 }, { type: 'source', name: 'S', x: -100, y: 0, angle: 0 }, { type: 'lens', name: 'Cy', x: 40, y: 0, angle: 0, cyl: 'plane' }]);
@@ -135,7 +136,7 @@ test('a stock holder is made again when its optic changes size or height, and fo
   L.z = 400; TRACE.traceScene();
   near(TRACE.zOf(L), reach[1], 1e-6, 'no higher than the post reaches');
   // a longer post, chosen: it goes higher
-  const L0 = post.stock.len, L1 = HOLD.POST_LEN[HOLD.POST_LEN.indexOf(L0) + 1];
+  const L0 = post.stock.len, L1 = HOLD.postLens(true)[HOLD.postLens(true).indexOf(L0) + 1];
   post.stock.len = L1; post.stock.pick = true; TRACE.traceScene();
   near(post.mesh.size[2], L1, 1e-3, 'a longer post'); near(ring.stock.reach[1], reach[1] + L1 - L0, 1e-4, 'reaching that much higher');
   const r2 = ring.stock.reach; assert.ok(TRACE.zOf(L) >= r2[0] - 1e-6 && TRACE.zOf(L) <= r2[1] + 1e-6, 'the lens within the new reach');
@@ -533,15 +534,21 @@ test('the post and the tilt are settings like any other: set by path as a sweep 
 });
 
 test('set higher or lower than its post reaches, an optic is given another standard post and post holder; kept lengths stop it', () => {
-  const { POST_LEN, HOLD_LEN } = HOLD;
-  run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]); stand('M1');
+  for (const hw of ['imperial', 'metric']) heights(hw);
+});
+function heights(hw) {
+  const POST_LEN = HOLD.postLens(hw === 'imperial'), HOLD_LEN = HOLD.holdLens(hw === 'imperial');
+  run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }], hw); stand('M1');
   const K = () => kin('M1'), o = byName('M1'), r0 = K().post.stock.reach;
-  assert.ok(r0[0] <= 75 && r0[1] >= 75 && r0[1] - r0[0] > 20, 'first made with room to move: ' + r0);
+  assert.ok(r0[0] <= 75 && r0[1] >= 75 && r0[1] - r0[0] > (hw === 'imperial' ? 20 : 15), 'first made with room to move: ' + r0);
   const seen = new Set();
   for (const z of [r0[1] + 1, 120, 200, 320, 150, 90, 75, 66, r0[0] - 0.5, 75]) {
     o.z = z; TRACE.traceScene();
     const k = K(), r = k.post.stock.reach;
-    near(TRACE.zOf(o), z, 1e-9, 'it stands at ' + z); assert.ok(r && r[0] <= z + 1e-9 && r[1] >= z - 1e-9, 'within its post’s reach at ' + z + ': ' + r);
+    near(TRACE.zOf(o), z, 1e-9, 'it stands at ' + z);
+    // (between two metric pairs' reaches, a height no standard pair stands at: a post and holder cut to fit)
+    if (!r && hw === 'metric' && z < r0[0]) { assert.ok(!k.post.stock.len && !k.base.stock.hold); continue; }
+    assert.ok(r && r[0] <= z + 1e-9 && r[1] >= z - 1e-9, 'within its post’s reach at ' + z + ': ' + r);
     assert.ok(POST_LEN.includes(k.post.stock.len) && HOLD_LEN.includes(k.base.stock.hold), 'a standard post and holder at ' + z + ': ' + k.post.stock.len + ', ' + k.base.stock.hold);
     near(k.post.mesh.size[2], k.post.stock.len, 1e-3); near(TRACE.zOf(k.base) - k.base.mesh.size[2] / 2, 0, 1e-4, 'the base on the table');
     const top = TRACE.zOf(k.post) + k.post.stock.len / 2, foot = top - k.post.stock.len, hold = 9.53 + k.base.stock.hold;
@@ -554,4 +561,27 @@ test('set higher or lower than its post reaches, an optic is given another stand
   // kept: it stops
   o.held.keep = true; o.z = 500; TRACE.traceScene(); near(TRACE.zOf(o), r[1], 1e-6); assert.equal(K().post.stock.key, key);
   loadProject(JSON.parse(JSON.stringify(serialize()))); assert.equal(byName('M1').held.keep, true, 'kept in the file');
+  assert.equal(STATE.project.hardware, hw, 'and the bench’s hardware with it');
+}
+
+test('a bench’s hardware is metric unless it says imperial: its posts and post holders are the lengths of that kind', () => {
+  const lens = () => { const k = kin('M1'); return [k.post.stock.len, k.base.stock.hold]; }, whole = l => Math.abs(l - Math.round(l)) < 1e-9;
+  loadProject({ format: 'jekray', version: 1, elements: [{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }] });
+  assert.equal(STATE.project.hardware, 'metric', 'a new bench is metric'); assert.equal(serialize().hardware, undefined, 'and says nothing of it in its file');
+  TRACE.traceScene(); stand('M1');
+  const o = byName('M1'), at = [o.x, o.y, TRACE.zOf(o), o.angle], m = lens();
+  assert.ok(HOLD.postLens(false).includes(m[0]) && HOLD.holdLens(false).includes(m[1]) && m.every(whole), 'TR…/M and PH…/M lengths: ' + m);
+  assert.deepEqual(HOLD.postLens(false), [20, 30, 40, 50, 75, 100, 150, 200, 250, 300]); assert.deepEqual([...HOLD.holdLens(false)].sort((a, b) => a - b), [20, 30, 40, 50, 75, 100, 150]);
+  // changed to imperial: an inch post and holder, the optic where it was
+  STATE.project.hardware = 'imperial'; TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const i = lens();
+  assert.ok(HOLD.postLens(true).includes(i[0]) && HOLD.holdLens(true).includes(i[1]) && !i.every(whole), 'inch lengths: ' + i);
+  assert.deepEqual([o.x, o.y, TRACE.zOf(o), o.angle], at, 'the optic has not moved');
+  const k = kin('M1'); near(TRACE.zOf(k.base) - k.base.mesh.size[2] / 2, 0, 1e-4, 'the base on the table'); near(k.post.mesh.size[2], i[0], 1e-3);
+  const file = JSON.parse(JSON.stringify(serialize())); assert.equal(file.hardware, 'imperial');
+  // a file from before the setting, on inch posts, opens as it was saved; and back to metric
+  delete file.hardware; loadProject(file); assert.equal(STATE.project.hardware, 'imperial', 'an older bench on inch posts stays imperial');
+  const key = kin('M1').post.stock.key; TRACE.setLastTraceKey(null); TRACE.traceScene(); assert.equal(kin('M1').post.stock.key, key, 'and nothing of it is made again'); assert.deepEqual(lens(), i);
+  STATE.project.hardware = 'metric'; TRACE.setLastTraceKey(null); TRACE.traceScene(); assert.deepEqual(lens(), m, 'metric again: the lengths it had');
+  near(TRACE.zOf(byName('M1')), at[2], 1e-9);
 });

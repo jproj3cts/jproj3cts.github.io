@@ -323,6 +323,8 @@ export function renderOverview() {
   panel.append(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
     selectField('Snap while dragging', [['0', 'Off'], ['0.1', '0.1 mm'], ['1', '1 mm'], ['5', '5 mm'], ['12.5', '12.5 mm'], ['25', '25 mm (hole pitch)']],
       () => String(project.snap), v => project.snap = +v, { wide: true }),
+    selectField('Hardware', [['metric', 'Metric'], ['imperial', 'Imperial']], () => (project.hardware === 'imperial' ? 'imperial' : 'metric'), v => { project.hardware = v; },
+      { wide: true, title: 'The posts and post holders that stock holders stand on: metric lengths (20, 30, 40, 50, 75 mm and up) or imperial (1", 1.5", 2", 3" and up). Changed, each holder is given a post and post holder of the other kind that reach its optic.' }),
     h('div', { class: 'rt-f' }, h('label', { for: limId }, 'Interactions per ray'), lim),
     h('div', { class: 'rt-f' }, h('label', { for: floorId }, 'Power floor (%)'), floor),
   ));

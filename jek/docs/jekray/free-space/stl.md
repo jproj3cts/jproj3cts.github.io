@@ -116,10 +116,14 @@ The plate turns about the ball, which is 18.9 mm across and 18.9 mm up from the 
 
 Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base. A new holder's base runs out across the optic's axis from the post. Its post and post holder are the pair that stands at the optic's height with the most travel up and down from there.
 
+The posts and post holders are metric or imperial, as the bench's **Hardware** says (in the Bench panel, **Tools › Bench settings**, under the snap setting). A new bench is metric. Change it and every stock holder on the bench is given a post and post holder of the other kind that reach its optic, with the optic where it was. A bench saved before the setting that stands on inch posts opens as imperial.
+
 | Piece | Size, mm | Measured from |
 |---|---|---|
-| Post | 12.7 across; 19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4, 203.2, 254 or 304.8 long (TR075 to TR12) | Thorlabs TR series: width measured, lengths from the catalogue |
-| Post holder | 25.0 across; 25.4, 38.1, 50.8, 76.2, 101.6 or 152.4 long (PH1 to PH6) | PH series: width measured, lengths from the catalogue |
+| Post, metric | 12.7 across; 20, 30, 40, 50, 75, 100, 150, 200, 250 or 300 long (TR20/M to TR300/M) | Thorlabs TR series: width measured, lengths from the catalogue |
+| Post, imperial | 12.7 across; 19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4, 203.2, 254 or 304.8 long (TR075 to TR12) | TR series, as above |
+| Post holder, metric | 25.0 across; 20, 30, 40, 50, 75, 100 or 150 long (PH20/M to PH150/M) | PH series: width measured, lengths from the catalogue |
+| Post holder, imperial | 25.0 across; 25.4, 38.1, 50.8, 76.2, 101.6 or 152.4 long (PH1 to PH6) | PH series, as above |
 | Thumbscrew | head 14.4 across, 12.7 below the holder's top | TS25H |
 | Base | 58.42 by 25.4 by 9.53, one slot | BA1S |
 | Fixed mount | 30.48 wide, 10.16 thick, foot 22.1 below the optic's middle | LMR1 |
@@ -139,7 +143,7 @@ The sizes were measured from the models Thorlabs publish for those parts, for 25
 - It is a mounted optic like any other: one part to pick, move, turn, copy and delete. **Open** beside a piece picks it alone, for its colour.
 - **None** takes the stock pieces away again.
 
-An optic too low for a post (its mount within 13.53 mm of the breadboard) gets the mount alone. One too low for the shortest post holder gets a post and holder cut to fit, made again at each height.
+An optic too low for a post (its mount within 13.53 mm of the breadboard) gets the mount alone. One too low for the shortest post holder gets a post and holder cut to fit, made again at each height. So does one at a height between two pairs' reaches: with metric lengths a Ø25.4 mm mirror in a kinematic mount has such a gap from 61.8 to 64.5 mm.
 
 ### Assumptions
 
@@ -149,6 +153,7 @@ An optic too low for a post (its mount within 13.53 mm of the breadboard) gets t
 - A rotation mount's ring turns freely, locked or not. Its locking screw stands flush with the body's top (the real one is sunk 1.6 mm).
 - A long body in a V-clamp has one block under its middle, lengthened with it, where two short clamps would be used.
 - A steering mirror's bracket, a chopper's and the plate holder's jaws are plain blocks of about the right size, measured from no model.
+- Metric and imperial hardware differ here only in the lengths of the post and post holder. The thumbscrew, the base and the mounts are drawn from the imperial parts for both.
 - A post holder's bore runs down to the base's top, and the post is gripped as long as its foot is at or below the thumbscrew (12.7 mm below the holder's top). Those two set the height reach; they are not measured from a model.
 - The base slides freely across the table with the optic. Its slot, its bolt and the breadboard's holes do not hold it.
 - The post holder, thumbscrew and base always stand under the post. A mount or post moved by hand across the bench keeps its move when the holder is made again, and its height is always the one the holder gives it. The pieces that move with the optic (a front plate, a ring, the adjusters) always stand where the mount puts them.

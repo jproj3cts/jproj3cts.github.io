@@ -140,7 +140,7 @@ const MESH_POOL = new Map(), MESH_REF = '\u0001';
 const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string' || v.data.length < 512) return v; const mark = meshMark(v); MESH_POOL.set(mark, v.data); return Object.assign({}, v, { data: MESH_REF + mark }); };
 export const snapshot = () => {
   if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
-  return JSON.stringify({ e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [] }, meshOut);
+  return JSON.stringify({ e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
 };
 
 function restore(str) {
@@ -152,6 +152,7 @@ function restore(str) {
   project.measures = S.m || [];
   project.assemblies = S.a || [];
   project.mates = S.j || [];
+  project.hardware = S.h ? 'imperial' : 'metric';
   project.benches = S.b.map(b => ({ id: b.id, name: b.name, view: views.get(b.id) || { cx: 0, cy: 0, scale: 4 } }));
   ensureBenches(project);
   renderBenchTabs();

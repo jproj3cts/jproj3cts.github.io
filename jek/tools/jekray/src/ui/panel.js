@@ -6,7 +6,7 @@ import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
-import { KIN_TIP, adjTravel, adjTurn, HOLD_LEN, POST_LEN, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
+import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
@@ -791,7 +791,7 @@ function setStockHolder(o, style) {
   if (old.length) dropParts(new Set(old.map(b => b.id)));
   if (style) {
     holderHold(o, style);
-    const made = holderBodies(o, zOf(o), style);
+    const made = holderBodies(o, zOf(o), style, { imperial: project.hardware === 'imperial' });
     if (!made) toast(o.name + ' has no holder to stand in at this height');
     else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
   }
@@ -843,8 +843,8 @@ function holderSection(o, H) {
     if (post && post.stock.len && base && base.stock.hold) {
       // the lengths of post and post holder it stands on: another chosen, it is made again and reaches other heights
       const pickLen = (b, k) => v => { b.stock[k] = +v; b.stock.pick = true; };
-      rows.push({ name: 'Post length', choose: POST_LEN.map(l => [String(l), l + ' mm']), get: () => String(post.stock.len), set: pickLen(post, 'len'), title: 'The post’s length. It slides in its holder: a longer post reaches higher.' });
-      rows.push({ name: 'Post holder', choose: [...HOLD_LEN].reverse().map(l => [String(l), l + ' mm']), get: () => String(base.stock.hold), set: pickLen(base, 'hold'), title: 'The post holder’s length' });
+      rows.push({ name: 'Post length', choose: postLens(project.hardware === 'imperial').map(l => [String(l), l + ' mm']), get: () => String(post.stock.len), set: pickLen(post, 'len'), title: 'The post’s length. It slides in its holder: a longer post reaches higher.' });
+      rows.push({ name: 'Post holder', choose: [...holdLens(project.hardware === 'imperial')].reverse().map(l => [String(l), l + ' mm']), get: () => String(base.stock.hold), set: pickLen(base, 'hold'), title: 'The post holder’s length' });
       rows.push({ name: 'Keep these lengths', tick: () => !!(o.held && o.held.keep), set: on => { if (on) o.held.keep = true; else delete o.held.keep; },
         title: 'Off: set higher or lower than this post reaches, ' + o.name + ' is given another post and post holder that reach it. On: it stops at the end of the reach.' });
       rows.push({ name: 'Height reach', unit: 'mm', read: () => { const r = post.stock.reach; return r ? (+r[0].toFixed(1)) + ' to ' + (+r[1].toFixed(1)) : null; },

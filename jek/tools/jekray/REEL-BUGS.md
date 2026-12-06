@@ -171,7 +171,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: `J.trace()` + `J.redraw()` leave readouts current, or a promise/flag says when they are.
 
 ## RB-19: JEKcad's top bar at phone width: "Lens" overlaps the Save button
-- Status: open. Confirmed 29 Nov 2026 (vid/rcadbuild.cjs in jek-insta).
+- Status: fixed in 40c8ad1 (6 Dec 2026): at phone width JEKcad's bar wraps, the name on the first row and Save and Sign in on the second. Was open. Confirmed 29 Nov 2026 (vid/rcadbuild.cjs in jek-insta).
   Re-checked 6 Dec 2026 on main a0796ae3: still there (the label now reads "Par…" over the Save button at 540 px).
 - Area: JEKcad (jek/tools/jekcad), the bar at narrow widths.
 - What happens: at a 540x960 css viewport, a "Lens" label with a small dot is drawn over the left of the Save button
@@ -180,7 +180,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: open jek/tools/jekcad.html at 540x960, any document; look at the right of the top bar.
 
 ## RB-20: Behind an isolator, the outgoing beam isn't drawn when its faint return retraces it
-- Status: open. Found 26 Nov 2026 (21:00 run, vid/riso.cjs, the "light that only goes one way" remake).
+- Status: fixed in 40c8ad1 (6 Dec 2026): a ray's line is begun again wherever a part changes its power by more than a quarter, so each stretch is drawn at its own power. Was open. Found 26 Nov 2026 (21:00 run, vid/riso.cjs, the "light that only goes one way" remake).
   Re-checked 6 Dec 2026 on main a0796ae3: still there, and in 2D too: Examples › Optical isolator, the outgoing beam
   between the cube and the mirror is a faint hairline beside the bright input, though half the power goes out.
 - Area: ray drawing with the Isolator part (light drawn by power).
@@ -195,7 +195,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   without an isolator draws fine), or load the Optical isolator example and look between the isolator and the mirror.
 
 ## RB-21: Any graded-index (GRIN) lens on the bench dims every beam drawn, even beams that never meet it
-- Status: open. Found 27 Nov 2026 (11:00 run, chal/grod.cjs, a "flat glass that focuses?" GRIN rod reel, dropped).
+- Status: fixed in 40c8ad1 (6 Dec 2026): how faint many rays are drawn now counts a ray's straight legs, not the short steps of a curved path in graded glass. Was open. Found 27 Nov 2026 (11:00 run, chal/grod.cjs, a "flat glass that focuses?" GRIN rod reel, dropped).
 - Area: ray drawing with the Lens part's graded glass (GRIN rod lens), light drawn by power.
 - What happens: two 532 nm ray sources (41 rays, 9 mm wide, 1 mW each) at y ±12, each into its own flat-faced rod
   12 mm across (Lens part, surfaces R null/null, gap L, custom n 1.608), a 1 mm detector on each back face. With both
@@ -209,7 +209,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   g2 0 on the GRIN rod (bright).
 
 ## RB-22: A fibre collimator's output beam is drawn at full brightness whatever reaches the fibre
-- Status: open. Found 29 Nov 2026 (11:00 run, vid/rfacc.cjs, the "Why fibres are picky about angles" remake).
+- Status: fixed in 40c8ad1 (6 Dec 2026): a fibre tip's light is drawn by the power its fibre carries. Was open. Found 29 Nov 2026 (11:00 run, vid/rfacc.cjs, the "Why fibres are picky about angles" remake).
 - Area: drawing light by power, fibre tips (a free-space fibre tip feeding a second tip with coll 10, a collimator).
 - What happens: a 635 nm laser (gauss, w0 1.8, 1 mW, 31 rays) → f ~20 mm N-BK7 lens → fibre tip (NA 0.12, core 4.4) at
   the focus, its fibre linked to a second tip with coll 10 aimed at a Si detector. With the lens out of the beam the
@@ -223,7 +223,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   in the three stills against J.detector('Detector').mw (6.5e-6, 0.976, 0.017).
 
 ## RB-23: On the light theme, white light past a clear coated part is drawn in one strong colour, and its reflection stays grey
-- Status: open. Found 30 Nov 2026 (11:00 run, chal/film.cjs and vid/rfilm.cjs, a soap-film reel; recorded instead with one colour).
+- Status: fixed in 40c8ad1 (6 Dec 2026): a colour whose line runs on through a face where the others' end is cut there too, so the light past the film is grey. The reflection is still drawn grey, not tinted by its spectrum. Was open. Found 30 Nov 2026 (11:00 run, chal/film.cjs and vid/rfilm.cjs, a soap-film reel; recorded instead with one colour).
 - Area: ray drawing of white light (a source with lines) on paper (whiteRuns in ui/render.js), thin-film stack coatings.
 - What happens: a ray source, 16 mm, 31 rays, wavelength 440 with lines 470…650 (8 colours, 30 nm apart), onto a flat
   part (Lens, R null/null, 0.5 mm, custom n 1.0) tilted 20°, its front face coat {mode 'stack', design 550, layers
@@ -238,7 +238,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   Through/Eye readings (chal/film.cjs prints the per-colour reflection).
 
 ## RB-24: A lens inside a block of water traces as if it were in air
-- Status: open. Found 1 Dec 2026 (11:00 run, chal/bubble.cjs, a "can air be a lens?" bubble-in-water reel, dropped).
+- Status: fixed in 40c8ad1 (6 Dec 2026): a part wholly inside another part's glass has that glass as its surroundings (the ball in water matches the one-part lens for n 1.0, 1.2 and 1.5). A part only partly inside, or tipped, is still traced as in air. Was open. Found 1 Dec 2026 (11:00 run, chal/bubble.cjs, a "can air be a lens?" bubble-in-water reel, dropped).
   Re-checked 6 Dec 2026 on main a0796ae3: still there (`node chal/bubble.cjs`: n 1.333 still spreads the beam to 322 mm
   at 159 mm; n 1.0 unchanged).
 - Area: ray tracing, one part inside another part's glass (a Lens part inside a Prism window).
@@ -255,7 +255,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   it can't stand in for a tank on camera either.
 
 ## RB-25: `J.detector(name)` throws a TypeError for a name that isn't on the bench
-- Status: open. Found 2 Dec 2026 (18:00 run, chal/mains.cjs, probing the lockin-absorption example).
+- Status: fixed in 40c8ad1 (6 Dec 2026): J.detector gives null for a name that is no detector. Was open. Found 2 Dec 2026 (18:00 run, chal/mains.cjs, probing the lockin-absorption example).
   Re-checked 6 Dec 2026 on main a0796ae3: still there (`JEKray.detector('Detector')` on #demo=lockin-absorption throws
   "Cannot read properties of undefined (reading 'id')").
 - Area: scripting API, `J.detector`.

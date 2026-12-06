@@ -4,13 +4,14 @@ import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
-import { V, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
-import { getEl, heldWhole, normElementBase, selected, NET_3D } from '../state/elements.js';
+import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
+import { getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
+import { HOLDER_KINDS, holderBodies, holderKind } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
-import { tippable } from '../engines/trace.js';
-import { H, requestRender, selFibre, selection, setSelFibreId, sy } from './render.js';
+import { tippable, zOf } from '../engines/trace.js';
+import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import {
@@ -782,12 +783,39 @@ function suppressedPanel(el) {
 }
 /* A mounted optic's holder, in the optic's panel (its last section): a row for each body that holds it, opened on its
    own to seat the optic in it or change it, and the way to take the optic out again. */
-function holderSection(H) {
-  const rows = H.bodies.map(b => ({ name: b.name, title: 'A body that holds ' + H.optic.name + ': it moves and turns with it',
-    cell: h('button', { class: 'rt-btn', type: 'button', title: 'Pick this body on its own: to move it against the optic, or change it. Ctrl+click on the bench does the same.', onclick: () => selectEl(b) }, 'Open') }));
-  rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
-    cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls(selection()) }, 'Take out of its holder') });
-  panel.append(h('h3', null, 'Holder'), propTable(H.optic, rows));
+/* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
+   so it is a mounted optic as one with imported hardware is. One step for Undo. */
+function setStockHolder(o, on) {
+  checkpoint();
+  const was = holderOf(o), old = was ? was.bodies.filter(b => b.stock) : [];
+  if (old.length) dropParts(new Set(old.map(b => b.id)));
+  if (on) {
+    const made = holderBodies(o, zOf(o));
+    if (!made) toast(o.name + ' has no holder to stand in at this height');
+    else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
+  }
+  const now = holderOf(o);
+  if (!now && o.group && !project.elements.some(e => e !== o && e.group === o.group && e.bench === o.bench)) delete o.group;
+  setSelection(now ? [o, ...now.bodies] : [o]);
+  changed(true);
+}
+/* the Holder section of an optic's panel: the stock holder chosen for it (none until chosen), and the bodies that hold
+   it, stock or imported. H: the mounted optic it is, or null */
+function holderSection(o, H) {
+  const kind = holderKind(o), rows = [], has = !!(H && H.bodies.some(b => b.stock));
+  if (kind) {
+    const sel = h('select', { title: 'A mount, post and base made to this part\u2019s size and height. They are bodies on the bench: light that meets them stops there.',
+      onchange: () => setStockHolder(o, sel.value === 'on') }, h('option', { value: '' }, 'None'), h('option', { value: 'on' }, HOLDER_KINDS[kind]));
+    sel.value = has ? 'on' : '';
+    rows.push({ name: 'Stock holder', title: 'Hardware drawn and traced under this part, without importing a file', cell: sel });
+  }
+  if (H) {
+    for (const b of H.bodies) rows.push({ name: b.name, title: 'A body that holds ' + o.name + ': it moves and turns with it',
+      cell: h('button', { class: 'rt-btn', type: 'button', title: 'Pick this body on its own: to move it against the optic, or change it. Ctrl+click on the bench does the same.', onclick: () => selectEl(b) }, 'Open') });
+    if (H.bodies.some(b => !b.stock)) rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
+      cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls([o, ...H.bodies]) }, 'Take out of its holder') });
+  }
+  if (rows.length) panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));
 }
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;
@@ -890,7 +918,7 @@ function renderPanelBody(el) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show')));
   }
 
-  if (held) holderSection(held);
+  { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
   if (asTable) tabulate(panel, el);
   sectionise(panel, el.type);
   // (a table panel's: the three the same size, a third of the row each; the design's button keeps its words for a screen

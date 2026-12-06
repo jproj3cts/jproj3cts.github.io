@@ -867,6 +867,11 @@
      "k": "src",
      "def": null,
      "meaning": "where its shape came from in the person’s cloud files, written by JEKray when one is imported from there: leave it out."
+    },
+    {
+     "k": "stock",
+     "def": null,
+     "meaning": "set by JEKray on a piece of a stock holder (an optic’s panel, Holder): leave it out."
     }
    ]
   },

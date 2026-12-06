@@ -440,6 +440,7 @@ An STL object: an opaque shape brought in from a .stl or STEP (.step, .stp) file
 | units | `"mm"` | the file’s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file’s own, as it declares them). |
 | scale | `1` | mm per unit of the file, with "units": "other". |
 | src | (none) | where its shape came from in the person’s cloud files, written by JEKray when one is imported from there: leave it out. |
+| stock | (none) | set by JEKray on a piece of a stock holder (an optic’s panel, Holder): leave it out. |
 
 ### "crystal": Crystal
 

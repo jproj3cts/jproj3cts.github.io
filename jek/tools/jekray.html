@@ -10515,12 +10515,15 @@ const STL = {
       // where its shape came from in the person's cloud folders (io/my-files.js): the file, the version taken, and for
       // a STEP file whether it came in as one object or as its parts, and which part
       src: stlSrc(e.src),
+      // a piece of a stock holder (core/holders.js): made by JEKray to its optic's size, and made again when that changes
+      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform)$/.test(e.stock.kind) && /^(mount|post|base)$/.test(e.stock.piece)
+        ? { kind: e.stock.kind, piece: e.stock.piece, key: String(e.stock.key || '').slice(0, 24) } : undefined,
     });
   },
   guide: {
     what: 'An STL object: an opaque shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), every ray that meets it stopped where it lands, as a beam block. Its triangles ("mesh") are written by JEKray when the person imports the file (a STEP file\u2019s solids are tessellated by OpenCascade, as one object or one for each part, grouped); you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open \u25be \u2192 Import an object (.stl, .step), or drop the file on the bench.',
     angle: 'the way the object\u2019s own +x (as in its file) points; its tip and roll turn it as any part\u2019s.',
-    fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.', src: 'where its shape came from in the person\u2019s cloud files, written by JEKray when one is imported from there: leave it out.' },
+    fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.', src: 'where its shape came from in the person\u2019s cloud files, written by JEKray when one is imported from there: leave it out.', stock: 'set by JEKray on a piece of a stock holder (an optic\u2019s panel, Holder): leave it out.' },
   },
 };
 /* Source: A light source: a fan of rays and a Gaussian beam (or even illumination across the fan) whose diffracted field can be shown. */
@@ -12515,6 +12518,16 @@ function applyHolders() {
     if (!groups.has(k)) groups.set(k, holderOf(b));
     const H = groups.get(k);
     if (!H) { HELD.delete(b); continue; }
+    // a stock holder is made to its optic: the optic changed (its size, its height), the piece is made again where it belongs
+    if (b.stock) {
+      if (H.key === undefined) H.key = holderKey(H.optic, zOf(H.optic));
+      if (b.stock.key !== H.key) {
+        if (H.made === undefined) H.made = holderBodies(H.optic, zOf(H.optic)) || [];
+        const n = H.made.find(q => q.stock.piece === b.stock.piece);
+        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; HELD.delete(b); }
+        b.stock.key = H.key;
+      }
+    }
     const o = H.optic, r = (o.angle || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === o.x && m.p[1] === o.y && m.p[2] === o.angle)) {
       const dx = b.x - o.x, dy = b.y - o.y;
@@ -13826,6 +13839,99 @@ function partSolids(el) {
     case 'source': { if (el.lamp || el.mmw) return null; const { L: len, hw } = srcBody(el); return [piece(boxTris(-len, 0, -hw, hw, -hw, hw), '#2b2622')]; }
   }
   return null;
+}
+/* A stock holder: the hardware that stands an optic at its height, made to the optic's own size instead of read from
+   a file. A round optic sits in a ring on a post; a block of glass (a cube, a prism, a crystal) on a platform on a
+   post. Each piece is an opaque body as an imported one is (parts/stl.js, with `stock` saying what it is a piece of):
+   the light that meets it stops there, the bench draws it from above, the 3D view shows it. Nothing of it is in the
+   tracer. The sizes are those of common 1/2 inch post hardware, in mm. */
+const ROUND = new Set(['lens', 'mirror', 'waveplate', 'polariser', 'filter', 'mask', 'gain']);
+const BLOCK = new Set(['cube', 'prism', 'crystal', 'grating', 'nlc']);
+const POST_R = 6.35, HOLD_R = 12.7, BASE = [25, 50, 6];
+const BLACK = '#2b3338', STEEL = '#b9c0c6';
+const HOLDER_KINDS = { ring: 'Ring mount on a post', platform: 'Platform on a post' };
+
+/* the stock holder that suits a part ('ring', 'platform'), or null: none is offered for it */
+function holderKind(el) {
+  if (!el) return null;
+  if (ROUND.has(el.type)) return (el.type === 'lens' && el.cyl) || (el.type === 'mirror' && (el.retro || el.film)) ? null : 'ring';
+  return BLOCK.has(el.type) ? 'platform' : null;
+}
+/* the optic's own body (the one the 3D view shows), as lists of triangles in its frame: x the way it faces, y across
+   the bench, z up from its middle */
+function opticTris(el) {
+  if (el.type === 'mirror') { const [s] = elementSurfaces(el); return s ? [mirrorSolid(el, s).T] : null; }
+  const P = partSolids(el);
+  return P ? P.map(p => p.T) : null;
+}
+/* a round bar standing up (along z, from z0 to z1), radius r, at x, y */
+function standTris(x, y, r, z0, z1, n = 32) {
+  const T = latheTris([[z0, 0], [z0, r], [z1, r], [z1, 0]], n);
+  for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2]; T[i] = x + b; T[i + 1] = y + c; T[i + 2] = a; }
+  return T;
+}
+const join = list => { const T = new Float32Array(list.reduce((n, t) => n + t.length, 0)); let o = 0; for (const t of list) { T.set(t, o); o += t.length; } return T; };
+
+/* The pieces of the stock holder for an optic standing zc above the breadboard: each { piece, name, colour, T } with
+   T its triangles in the optic's frame. null when the part takes none, or sits too low for one. */
+function holderPieces(el, zc) {
+  const kind = holderKind(el), tris = kind && opticTris(el);
+  if (!tris) return null;
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, r = 0;
+  for (const T of tris) for (let i = 0; i < T.length; i += 3) {
+    if (T[i] < x0) x0 = T[i]; if (T[i] > x1) x1 = T[i]; if (T[i + 1] < y0) y0 = T[i + 1]; if (T[i + 1] > y1) y1 = T[i + 1]; if (T[i + 2] < z0) z0 = T[i + 2];
+    r = Math.max(r, Math.hypot(T[i + 1], T[i + 2]));
+  }
+  if (!(r > 0) || !isFinite(x0)) return null;
+  const out = [];
+  let px, under;                                          // where the post stands along x, and the height its top reaches (from the optic's middle)
+  if (kind === 'ring') {
+    // the optic's rim: where its edge begins and ends along x
+    let e0 = Infinity, e1 = -Infinity;
+    for (const T of tris) for (let i = 0; i < T.length; i += 3) if (Math.hypot(T[i + 1], T[i + 2]) >= 0.97 * r) { if (T[i] < e0) e0 = T[i]; if (T[i] > e1) e1 = T[i]; }
+    // a mirror's face stands proud of its ring; anything else is held about its rim, the ring a little past it each side
+    let a, b;
+    if (el.type === 'mirror') { a = x0 - 1; b = Math.max(a + 3, e1 - 1); }
+    else { const t = Math.max(8, e1 - e0 + 3), m = (e0 + e1) / 2; a = m - t / 2; b = m + t / 2; }
+    const R = r + Math.max(4, Math.min(8, 0.3 * r));
+    out.push({ piece: 'mount', name: 'ring', colour: BLACK, T: latheTris([[a, r], [a, R], [b, R], [b, r], [a, r]], 48) });
+    px = (a + b) / 2; under = -R;
+  } else {
+    const m = 3, t = 4;
+    out.push({ piece: 'mount', name: 'platform', colour: BLACK, T: boxTris(x0 - m, x1 + m, y0 - m, y1 + m, z0 - t, z0) });
+    px = (x0 + x1) / 2; under = z0 - t;
+  }
+  const top = zc + under;                                 // the post's top, above the breadboard
+  if (!(top > BASE[2] + 2)) return out.length && top >= 0 ? out : null;
+  const py = kind === 'ring' ? 0 : (y0 + y1) / 2, hold = Math.min(top - 2, Math.max(BASE[2] + 4, 0.6 * top));
+  out.push({ piece: 'post', name: 'post', colour: STEEL, T: standTris(px, py, POST_R, hold - zc, under) });
+  out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: join([
+    standTris(px, py, HOLD_R, BASE[2] - zc, hold - zc),
+    boxTris(px - BASE[0] / 2, px + BASE[0] / 2, py - BASE[1] / 2, py + BASE[1] / 2, -zc, BASE[2] - zc)]) });
+  return out;
+}
+/* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
+   any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
+const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats']);
+function holderKey(el, zc) {
+  // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
+  const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
+  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + zc;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
+  return (h >>> 0).toString(36) + s.length.toString(36);
+}
+/* The bodies of the stock holder for an optic, as parts to put on the bench (plain objects for normElement): each an
+   `stl` with its mesh, where it stands for the optic where it is, and `stock` { kind, piece, key }. */
+function holderBodies(el, zc) {
+  const P = holderPieces(el, zc); if (!P) return null;
+  const kind = holderKind(el), key = holderKey(el, zc), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return P.map(p => {
+    const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < p.T.length; i++) { const k = i % 3; if (p.T[i] < lo[k]) lo[k] = p.T[i]; if (p.T[i] > hi[k]) hi[k] = p.T[i]; }
+    const m = lo.map((v, k) => (v + hi[k]) / 2);
+    return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
+      z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock: { kind, piece: p.piece, key } };
+  });
 }
 /* ---------- STEP files, as STL objects ----------
    A .step (.stp) file is read by OpenCascade (occt-import-js, a WebAssembly build of it, vendored under
@@ -33647,12 +33753,39 @@ function suppressedPanel(el) {
 }
 /* A mounted optic's holder, in the optic's panel (its last section): a row for each body that holds it, opened on its
    own to seat the optic in it or change it, and the way to take the optic out again. */
-function holderSection(H) {
-  const rows = H.bodies.map(b => ({ name: b.name, title: 'A body that holds ' + H.optic.name + ': it moves and turns with it',
-    cell: h('button', { class: 'rt-btn', type: 'button', title: 'Pick this body on its own: to move it against the optic, or change it. Ctrl+click on the bench does the same.', onclick: () => selectEl(b) }, 'Open') }));
-  rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
-    cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls(selection()) }, 'Take out of its holder') });
-  panel.append(h('h3', null, 'Holder'), propTable(H.optic, rows));
+/* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
+   so it is a mounted optic as one with imported hardware is. One step for Undo. */
+function setStockHolder(o, on) {
+  checkpoint();
+  const was = holderOf(o), old = was ? was.bodies.filter(b => b.stock) : [];
+  if (old.length) dropParts(new Set(old.map(b => b.id)));
+  if (on) {
+    const made = holderBodies(o, zOf(o));
+    if (!made) toast(o.name + ' has no holder to stand in at this height');
+    else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
+  }
+  const now = holderOf(o);
+  if (!now && o.group && !project.elements.some(e => e !== o && e.group === o.group && e.bench === o.bench)) delete o.group;
+  setSelection(now ? [o, ...now.bodies] : [o]);
+  changed(true);
+}
+/* the Holder section of an optic's panel: the stock holder chosen for it (none until chosen), and the bodies that hold
+   it, stock or imported. H: the mounted optic it is, or null */
+function holderSection(o, H) {
+  const kind = holderKind(o), rows = [], has = !!(H && H.bodies.some(b => b.stock));
+  if (kind) {
+    const sel = h('select', { title: 'A mount, post and base made to this part\u2019s size and height. They are bodies on the bench: light that meets them stops there.',
+      onchange: () => setStockHolder(o, sel.value === 'on') }, h('option', { value: '' }, 'None'), h('option', { value: 'on' }, HOLDER_KINDS[kind]));
+    sel.value = has ? 'on' : '';
+    rows.push({ name: 'Stock holder', title: 'Hardware drawn and traced under this part, without importing a file', cell: sel });
+  }
+  if (H) {
+    for (const b of H.bodies) rows.push({ name: b.name, title: 'A body that holds ' + o.name + ': it moves and turns with it',
+      cell: h('button', { class: 'rt-btn', type: 'button', title: 'Pick this body on its own: to move it against the optic, or change it. Ctrl+click on the bench does the same.', onclick: () => selectEl(b) }, 'Open') });
+    if (H.bodies.some(b => !b.stock)) rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
+      cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls([o, ...H.bodies]) }, 'Take out of its holder') });
+  }
+  if (rows.length) panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));
 }
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;
@@ -33755,7 +33888,7 @@ function renderPanelBody(el) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show')));
   }
 
-  if (held) holderSection(held);
+  { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
   if (asTable) tabulate(panel, el);
   sectionise(panel, el.type);
   // (a table panel's: the three the same size, a third of the row each; the design's button keeps its words for a screen
@@ -63910,7 +64043,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.","Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.","The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.","Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.","Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.","Bodies on the 2D bench are <b>toned by which way their faces point</b>: a round bar has a light band along its top, a block’s top is lighter than its sides. Mirrors, imported bodies and tipped parts all take it, and plates, gratings, isolators and detectors have their bodies drawn under their symbols.","A part <b>tipped or rolled</b> out of the bench’s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.","<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out.","An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors.","In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.","A mirror can be <b>elliptical</b>: give it a <b>Height</b> beside its Width and its outline is an ellipse, as a Newtonian’s diagonal is. The rays, the beam’s power and the diffracted field are cut at the ellipse, the 3D view draws it, and in the Optics designer it is the mirror’s aperture and a secondary’s shadow: a diagonal √2 times as wide as it is high shades a round disc. Its half-height is typed beside its clear radius in the element data, the mesh export has its outline, and the CAD export writes a flat one as an elliptical plate.","<b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.","A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.","The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],310],
+  ["1.1","12 October 2026",["An optic can stand in a <b>stock holder</b>: Holder in its panel puts a ring mount (a round optic) or a platform (a cube, a prism, a crystal) on a post and base under it, made to its size and height, with no file to import. Its pieces are bodies like imported ones, so light that meets them stops there; they are made again when the optic’s size or height changes. Off until chosen.","An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.","Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.","The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.","Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.","Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.","Bodies on the 2D bench are <b>toned by which way their faces point</b>: a round bar has a light band along its top, a block’s top is lighter than its sides. Mirrors, imported bodies and tipped parts all take it, and plates, gratings, isolators and detectors have their bodies drawn under their symbols.","A part <b>tipped or rolled</b> out of the bench’s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.","<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out.","An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors.","In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.","A mirror can be <b>elliptical</b>: give it a <b>Height</b> beside its Width and its outline is an ellipse, as a Newtonian’s diagonal is. The rays, the beam’s power and the diffracted field are cut at the ellipse, the 3D view draws it, and in the Optics designer it is the mirror’s aperture and a secondary’s shadow: a diagonal √2 times as wide as it is high shades a round disc. Its half-height is typed beside its clear radius in the element data, the mesh export has its outline, and the CAD export writes a flat one as an elliptical plate.","<b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.","A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.","The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],311],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

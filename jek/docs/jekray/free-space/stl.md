@@ -59,7 +59,30 @@ Group an optic with the bodies that hold it (its mount, its post, its base): pic
 - **Take out of its holder** makes them separate parts again.
 - In a [part pack](/jek/docs/jekray/part-packs/) a mounted optic is one part, named for its optic and placed by it, so it lands where the light is to meet it.
 
-The holder follows the optic's position and angle on the bench. It does not follow its height, tip or roll.
+The holder follows the optic's position and angle on the bench. Imported bodies do not follow its height, tip or roll.
+
+## A stock holder
+
+An optic stands bare until you give it a holder. In its panel, **Holder › Stock holder** puts one under it without importing a file.
+
+| Optic | Stock holder |
+|---|---|
+| Lens (round), mirror, waveplate, polariser, filter, mask, gain medium | A ring about its rim, on a post |
+| Beam splitter cube, prism, crystal, grating, nonlinear crystal | A platform under it, on a post |
+
+The post is 12.7 mm across, in a post holder 25.4 mm across on a base 25 by 50 mm, 6 mm thick. The ring's bore is the optic's own diameter, and a mirror's face stands 1 mm proud of its ring.
+
+- The pieces are bodies, as imported ones are. Light that meets the ring, the post or the base stops there, and a beam through the optic's own aperture is not touched.
+- They are made to the optic. Change its diameter, its thickness or its height above the breadboard and the pieces are made again to fit.
+- It is a mounted optic like any other: one part to pick, move, turn, copy and delete. **Open** beside a piece picks it alone, for its colour.
+- **None** takes the stock pieces away again.
+
+An optic too low for a post (its ring or platform within 8 mm of the breadboard) gets the ring or platform alone.
+
+### Assumptions
+
+- The holder stands upright. Tip or roll the optic and its ring does not turn with it.
+- A piece moved by hand goes back to its place the next time the optic's size or height changes.
 
 ## Why not glass?
 

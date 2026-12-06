@@ -10,7 +10,8 @@ import { RF } from '../parts/rf.js';
 import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
 import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
-import { loadGen, setLoadGen, sourceLines, tippable } from '../engines/trace.js';
+import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
+import { holderBodies, holderKey } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { CONNS, FC, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
@@ -214,6 +215,16 @@ export function applyHolders() {
     if (!groups.has(k)) groups.set(k, holderOf(b));
     const H = groups.get(k);
     if (!H) { HELD.delete(b); continue; }
+    // a stock holder is made to its optic: the optic changed (its size, its height), the piece is made again where it belongs
+    if (b.stock) {
+      if (H.key === undefined) H.key = holderKey(H.optic, zOf(H.optic));
+      if (b.stock.key !== H.key) {
+        if (H.made === undefined) H.made = holderBodies(H.optic, zOf(H.optic)) || [];
+        const n = H.made.find(q => q.stock.piece === b.stock.piece);
+        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; HELD.delete(b); }
+        b.stock.key = H.key;
+      }
+    }
     const o = H.optic, r = (o.angle || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === o.x && m.p[1] === o.y && m.p[2] === o.angle)) {
       const dx = b.x - o.x, dy = b.y - o.y;

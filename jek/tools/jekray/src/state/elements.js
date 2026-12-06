@@ -229,7 +229,7 @@ export function applyHolders() {
       if (b.stock.key !== H.key) {
         if (H.made === undefined) H.made = holderBodies(H.optic, zOf(H.optic), H.style) || [];
         const n = H.made.find(q => q.stock.piece === b.stock.piece);
-        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; if (n.stock.ride !== undefined) b.stock.ride = n.stock.ride; HELD.delete(b); }
+        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; for (const k of ['ride', 'side', 'rise']) { if (n.stock[k] !== undefined) b.stock[k] = n.stock[k]; else delete b.stock[k]; } HELD.delete(b); }
         b.stock.key = H.key;
       }
       if (b.stock.ride !== undefined) rides.push([b, H.optic]);
@@ -247,7 +247,7 @@ export function applyHolders() {
   }
   // a piece that tips with its optic (a kinematic mount's front plate) stands where the optic's tip puts it
   for (const [b, o] of rides) {
-    const q = holderRide(o, zOf(o), b.stock.ride);
+    const q = holderRide(o, zOf(o), b.stock.ride, b.stock.side || 0, b.stock.rise || 0);
     b.x = q.x; b.y = q.y; b.angle = q.angle; if (q.z === BEAM_Z) delete b.z; else b.z = q.z; if (q.tip) b.tip = q.tip; else delete b.tip;
     const m = HELD.get(b); if (m) m.p = [o.x, o.y, o.angle];
   }

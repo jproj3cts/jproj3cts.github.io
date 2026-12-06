@@ -8169,15 +8169,15 @@ const TESTS = [
   },
   {
     name: 'Holder in an optic\u2019s panel stands it in a stock holder: a mount, a post and a base made to it, one part with it, taken away again with None',
-    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Fixed mount adds four bodies (mount, post, post holder, thumbscrew) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a source has no Stock holder row; None takes the four away and the group with them; Undo brings them back (1 when all hold)',
+    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Fixed mount adds four bodies (mount, post, post holder, thumbscrew) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a spectrometer has no Stock holder row; None takes the four away and the group with them; Undo brings them back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 120));
-      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'L1', x: 0, y: 0, angle: 0, diameter: 25.4 }] });
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'L1', x: 0, y: 0, angle: 0, diameter: 25.4 }, { type: 'spectrometer', id: 'Q', name: 'Spec', x: 100, y: 0, angle: 180 }] });
       const pick = () => { const r = [...D.querySelectorAll('#panel .rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)); return r ? r.querySelector('select') : null; };
       const set = async v => { const s = pick(); s.value = v; s.dispatchEvent(new Event('change', { bubbles: true })); await tick(); await tick(); };
       const stl = () => J.project().elements.filter(e => e.type === 'stl');
-      J.select('Laser'); await tick();
+      J.select('Spec'); await tick();
       const none = !pick();
       J.select('L1'); await tick();
       const offered = !!pick() && pick().value === '' && [...D.querySelectorAll('#panel h3')].some(x => x.textContent.trim() === 'Holder');
@@ -8185,7 +8185,7 @@ const TESTS = [
       const B = stl(), made = B.length === 4 && B.map(b => b.stock && b.stock.piece).join() === 'mount,post,base,screw' && B.every(b => b.group && b.group === J.byName('L1').group) && J.sel().length === 5 && pick().value === 'fixed' && /holds it level/.test(D.getElementById('panel').textContent);
       const w0 = B[0] ? B[0].mesh.size[1] : 0;
       J.select(null); await tick();
-      const one = [...D.querySelectorAll('.rt-plrow .rt-plname .nm')].map(x => x.textContent).join() === 'Laser,L1';
+      const one = [...D.querySelectorAll('.rt-plrow .rt-plname .nm')].map(x => x.textContent).join() === 'Laser,L1,Spec';
       J.set('L1', { diameter: 50.8 }); await tick(); await tick();
       const refit = stl()[0] && stl()[0].mesh.size[1] > w0 + 20;
       [...D.querySelectorAll('.rt-plrow .rt-plname')].find(x => /L1/.test(x.textContent)).click(); await tick();
@@ -8195,6 +8195,32 @@ const TESTS = [
       const back = stl().length === 4;
       const ok = none && offered && made && one && refit && gone && back;
       if (!ok) console.log('stock holder', JSON.stringify({ none, offered, made, one, refit, gone, back, sel: J.sel(), n: stl().length }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Stock holders for the other parts: a modulator on a tilt platform that tips 4° with it, an isolator in a V-clamp, a screen in a plate holder, an iris on a post',
+    why: 'a laser, an isolator, an AOM, an iris and a screen in a line, each given the first stock holder its panel offers: the isolator a V-clamp (roll kept, tip held at 0), the AOM a Tilt platform whose top plate tips with it and whose tip stops at 4°, the iris a Post and base (no mount of its own), the screen a Plate holder with its steel clamp screw; every one a mounted optic, and with all of them standing the screen is lit as it was with none (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 120));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -150, y: 0, angle: 0, wavelength: 633 }, { type: 'isolator', id: 'I', name: 'Iso', x: -90, y: 0, angle: 0 },
+        { type: 'aom', id: 'A', name: 'AOM', x: -30, y: 0, angle: 0 }, { type: 'stop', id: 'T', name: 'Iris', x: 40, y: 0, angle: 0, aperture: 8 }, { type: 'screen', id: 'C', name: 'Scr', x: 110, y: 0, angle: 180 }] });
+      await tick();
+      const lit = () => { J.retrace && J.retrace(); return (J.lastTrace().screens[J.byName('Scr').id] || []).length; }, before = lit();
+      const pick = () => { const r = [...D.querySelectorAll('#panel .rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)); return r ? r.querySelector('select') : null; };
+      const stand = async n => { J.select(n); await tick(); const s = pick(); if (!s) return ''; const t = s.options[1].text; s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); await tick(); await tick(); return t; };
+      const of = n => { const g = J.byName(n).group; return J.project().elements.filter(e => e.type === 'stl' && e.stock && e.group === g); };
+      const names = [await stand('Iso'), await stand('AOM'), await stand('Iris'), await stand('Scr')];
+      const offered = names.join('|') === 'V-clamp|Tilt platform|Post and base|Plate holder';
+      const kinds = of('Iso')[0].stock.kind === 'vee' && of('AOM')[0].stock.kind === 'platform' && of('Iris').every(b => b.stock.kind === 'post' && b.stock.piece !== 'mount') && of('Iris').length >= 2 && of('Scr').some(b => b.stock.piece === 'knobs');
+      J.set('AOM', { tip: 10 }); J.set('Iso', { tip: 10, roll: 30 }); J.retrace && J.retrace(); await tick(); await tick();
+      const top = of('AOM').find(b => b.stock.piece === 'front'), low = of('AOM').find(b => b.stock.piece === 'mount');
+      const held = J.byName('AOM').tip === 4 && top && top.tip === 4 && low && !low.tip && !J.byName('Iso').tip && J.byName('Iso').roll === 30;
+      J.set('AOM', { tip: 0 }); J.set('Iso', { roll: 0 }); await tick();
+      const through = lit() === before && before > 0;
+      const ok = offered && kinds && held && through;
+      if (!ok) console.log('more holders', JSON.stringify({ names, offered, kinds, held, through, before, now: lit(), aom: J.byName('AOM').tip, iso: [J.byName('Iso').tip, J.byName('Iso').roll] }));
       return ok ? 1 : 0;
     },
   },

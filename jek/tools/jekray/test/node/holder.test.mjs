@@ -87,7 +87,7 @@ const stand = name => { const o = byName(name), made = holderBodies(o, TRACE.zOf
 test('a stock holder is offered for round optics and blocks of glass, and is a ring or platform, a post and its holder', () => {
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }, { type: 'cube', name: 'C1', x: 80, y: 0, angle: 0 }, { type: 'source', name: 'S', x: -100, y: 0, angle: 0 }, { type: 'lens', name: 'Cy', x: 40, y: 0, angle: 0, cyl: 'plane' }]);
   assert.equal(holderKind(byName('L1')), 'ring'); assert.equal(holderKind(byName('C1')), 'platform');
-  assert.equal(holderKind(byName('S')), null); assert.equal(holderKind(byName('Cy')), null, 'a cylinder lens is not round');
+  assert.equal(holderKind(byName('S')), 'platform', 'a laser\u2019s box is clamped to a platform'); assert.equal(holderKind(byName('Cy')), 'ring', 'a cylinder lens goes in a rotation mount');
   assert.deepEqual(holderPieces(byName('L1'), 75).map(p => p.piece), ['mount', 'post', 'base', 'screw']);
   assert.deepEqual(holderPieces(byName('C1'), 75).map(p => p.piece), ['mount', 'post', 'base', 'screw']);
   // the base sits on the breadboard (0), and nothing of the holder is below it
@@ -177,4 +177,72 @@ test('a tip or roll set on an optic in a stock holder is within the holder’s r
   TRACE.setRoll(byName('M1'), 30); assert.ok(!byName('M1').roll, 'not rolled');
   TRACE.setTip(byName('L1'), 20); assert.ok(!byName('L1').tip, 'a fixed mount: level');
   TRACE.setTip(byName('L2'), 20); near(byName('L2').tip, 20, 1e-9, 'a bare optic tips as ever');
+});
+
+const { holderStyles } = HOLD;
+test('every free-space part that is held in a mount has a stock holder: its pieces, down to the breadboard, clear of the beam', () => {
+  const laser = { type: 'source', name: 'S', x: -150, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 }, scr = { type: 'screen', name: 'Scr', x: 150, y: 0, angle: 180, length: 30 };
+  // [the part, its kind, its styles, the pieces of its first style, does the light go on through it to the screen]
+  const cases = [
+    [{ type: 'lens', name: 'P', x: 0, y: 0, angle: 0, cyl: 'plane', f: 100 }, 'ring', ['turn'], ['mount', 'post', 'base', 'screw'], true],
+    [{ type: 'mirror', name: 'P', x: 0, y: 0, angle: 180, retro: true, length: 25.4 }, 'ring', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'post', 'base', 'screw'], false],
+    [{ type: 'fibre', name: 'P', x: 0, y: 0, angle: 180 }, 'ring', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'post', 'base', 'screw'], false],
+    [{ type: 'mirror', name: 'P', x: 0, y: 0, angle: 135, steer: true, length: 10 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], false],
+    [{ type: 'stop', name: 'P', x: 0, y: 0, angle: 0, aperture: 8 }, 'post', ['fixed'], ['post', 'base', 'screw'], true],
+    [{ type: 'detector', name: 'P', x: 0, y: 0, angle: 180 }, 'post', ['fixed'], ['post', 'base', 'screw'], false],
+    [{ type: 'chopper', name: 'P', x: 0, y: 0, angle: 0 }, 'post', ['fixed'], ['mount', 'post', 'base', 'screw'], true],
+    [{ type: 'screen', name: 'P', x: 0, y: 0, angle: 180, length: 30 }, 'plate', ['fixed'], ['mount', 'knobs', 'post', 'base', 'screw'], false],
+    [{ type: 'cell', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['fixed'], ['mount', 'post', 'base', 'screw'], true],
+    [{ type: 'faraday', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'post', 'base', 'screw'], true],
+    [{ type: 'isolator', name: 'P', x: 0, y: 0, angle: 0 }, 'vee', ['turn'], ['mount', 'post', 'base', 'screw'], true],
+    [{ type: 'aom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'post', 'base', 'screw'], true],
+    [{ type: 'eom', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['kin', 'fixed'], ['front', 'mount', 'knobs', 'post', 'base', 'screw'], true],
+    [{ type: 'cube', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], true],
+    [{ type: 'grating', name: 'P', x: 0, y: 0, angle: 0 }, 'platform', ['fixed', 'kin'], ['mount', 'post', 'base', 'screw'], null],
+  ];
+  const hits = () => (TRACE.lastTrace.screens[byName('Scr').id] || []).length;
+  for (const [part, kind, styles, pieces, through] of cases) {
+    const what = part.type + (part.retro ? ' (corner cube)' : part.steer ? ' (steering)' : part.cyl ? ' (cylinder)' : '');
+    run([laser, part, ...(part.type === 'screen' ? [] : [scr])]);
+    const o = byName('P');
+    assert.equal(holderKind(o), kind, what + ': kind'); assert.deepEqual(holderStyles(o).map(q => q[0]), styles, what + ': styles');
+    const before = part.type === 'screen' ? 0 : hits();
+    for (const st of styles) {
+      run([laser, part, ...(part.type === 'screen' ? [] : [scr])]);
+      const q = byName('P'), P = holderPieces(q, 75, st);
+      if (st === styles[0]) assert.deepEqual(P.map(p => p.piece).filter(k => k !== 'screw'), pieces.filter(k => k !== 'screw'), what + ': pieces');   // (a short post holder has no thumbscrew)
+      assert.equal(new Set(P.map(p => p.piece)).size, P.length, what + ': each piece once');
+      let lo = Infinity; for (const p of P) for (let i = 2; i < p.T.length; i += 3) lo = Math.min(lo, p.T[i]);
+      near(lo, -75, 1e-4, what + ' ' + st + ' reaches the breadboard');
+      const made = holderBodies(q, TRACE.zOf(q), st); q.group = 'hP';
+      for (const m of made) STATE.project.elements.push(normElement(Object.assign(m, { bench: q.bench, group: q.group })));
+      TRACE.setLastTraceKey(null); TRACE.traceScene();
+      assert.ok(holderOf(q) && holderOf(q).optic === q, what + ' ' + st + ': a mounted optic');
+      if (through === true) assert.equal(hits(), before, what + ' ' + st + ': the beam goes through as before');
+      // and standing as it does the light still reaches the part itself: none of it stops on the holder first
+      const stopped = Object.entries(TRACE.lastTrace.blocked || {}).filter(([id, w]) => w > 0 && STATE.project.elements.find(e => e.id === id && e.type === 'stl'));
+      if (through !== null) assert.equal(stopped.length, 0, what + ' ' + st + ': no light stops on the holder');
+    }
+  }
+  // none for a lamp, a spectrometer or an RF part
+  run([{ type: 'source', name: 'La', x: 0, y: 0, angle: 0, lamp: true }, { type: 'spectrometer', name: 'Sp', x: 50, y: 0, angle: 180 }]);
+  assert.equal(holderKind(byName('La')), null); assert.equal(holderKind(byName('Sp')), null);
+});
+
+test('a tilt platform’s top plate tips with its part about the part’s middle, the plate under it staying level', () => {
+  run([{ type: 'aom', name: 'A', x: 0, y: 0, angle: 30 }]);
+  const o = byName('A'), made = holderBodies(o, TRACE.zOf(o), 'kin'); o.group = 'hA';
+  for (const m of made) STATE.project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group })));
+  TRACE.traceScene();
+  const top = STATE.project.elements.find(e => e.stock && e.stock.piece === 'front'), low = STATE.project.elements.find(e => e.stock && e.stock.piece === 'mount');
+  assert.ok(low.z < top.z, 'the level plate is under the one that tips'); const flat = [top.x, top.y, top.z];
+  TRACE.setTip(o, 10); TRACE.traceScene();
+  assert.equal(o.tip, 4, 'held to the adjusters’ reach'); assert.equal(top.tip, 4); assert.ok(!low.tip, 'the lower plate stays level');
+  // its middle swung about the part's own: as far from the part as before
+  const d = p => Math.hypot(p[0] - o.x, p[1] - o.y, p[2] - TRACE.zOf(o));
+  near(d([top.x, top.y, top.z]), d(flat), 1e-5, 'the same distance from the part');
+  // saved and opened, it is the same holder
+  const again = JSON.parse(JSON.stringify(serialize())); loadProject(again); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const t2 = STATE.project.elements.find(e => e.stock && e.stock.piece === 'front');
+  near(t2.z, top.z, 1e-6); assert.deepEqual(t2.stock, top.stock);
 });

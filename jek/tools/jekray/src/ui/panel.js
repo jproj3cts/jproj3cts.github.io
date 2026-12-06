@@ -802,8 +802,8 @@ function setStockHolder(o, style) {
 }
 /* the Holder section of an optic's panel: the stock holder chosen for it (none until chosen), and the bodies that hold
    it, stock or imported. H: the mounted optic it is, or null */
-const HOLDS = { fixed: 'A fixed mount holds it level: its tip and roll stay at 0.', kin: 'A kinematic mount lets it tip up to ' + KIN_TIP + '\u00b0 either way on its adjusters, its front plate tipping with it. Its roll stays at 0.',
-  turn: 'A rotation mount lets it turn about its own axis (its roll). Its tip stays at 0.' };
+const HOLDS = { fixed: 'This holder holds it level: its tip and roll stay at 0.', kin: 'This holder lets it tip up to ' + KIN_TIP + '\u00b0 either way on its adjusters, the plate that carries it tipping with it. Its roll stays at 0.',
+  turn: 'This holder lets it turn about its own axis (its roll). Its tip stays at 0.' };
 function holderSection(o, H) {
   const styles = holderStyles(o), rows = [], st = H && H.bodies.find(b => b.stock), has = st ? st.stock.style : '';
   if (styles.length) {

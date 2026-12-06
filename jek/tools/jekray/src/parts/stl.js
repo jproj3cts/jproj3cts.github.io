@@ -23,9 +23,9 @@ export const STL = {
       // a STEP file whether it came in as one object or as its parts, and which part
       src: stlSrc(e.src),
       // a piece of a stock holder (core/holders.js): made by JEKray to its optic's size, and made again when that changes
-      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform)$/.test(e.stock.kind) && /^(mount|front|knobs|post|base|screw)$/.test(e.stock.piece)
+      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform|vee|post|plate)$/.test(e.stock.kind) && /^(mount|front|knobs|post|base|screw)$/.test(e.stock.piece)
         ? Object.assign({ kind: e.stock.kind, style: /^(kin|turn)$/.test(e.stock.style) ? e.stock.style : 'fixed', piece: e.stock.piece, key: String(e.stock.key || '').slice(0, 24) },
-          isFinite(e.stock.ride) && e.stock.ride !== null && typeof e.stock.ride === 'number' ? { ride: e.stock.ride } : {}) : undefined,
+          typeof e.stock.ride === 'number' && isFinite(e.stock.ride) ? Object.assign({ ride: e.stock.ride }, typeof e.stock.side === 'number' && isFinite(e.stock.side) ? { side: e.stock.side } : {}, typeof e.stock.rise === 'number' && isFinite(e.stock.rise) ? { rise: e.stock.rise } : {}) : {}) : undefined,
     });
   },
   guide: {

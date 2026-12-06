@@ -93,13 +93,13 @@ test('a stock holder is offered for round optics and blocks of glass, and is a r
   // the base sits on the breadboard (0), and nothing of the holder is below it
   for (const n of ['L1', 'C1']) { let lo = Infinity; for (const p of holderPieces(byName(n), 75)) for (let i = 2; i < p.T.length; i += 3) lo = Math.min(lo, p.T[i]); near(lo, -75, 1e-4, n + ' reaches the breadboard'); }
   // too low to stand on a post: the mount alone
-  assert.deepEqual(holderPieces(byName('L1'), 20).map(p => p.piece), ['mount']);
+  assert.deepEqual(holderPieces(byName('L1'), 28).map(p => p.piece), ['mount']);
 });
 
 test('the ring leaves the optic’s aperture clear and stops light that meets the ring itself', () => {
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }]);
   stand('L1');
-  const ring = byName('L1 ring'), H = holderOf(byName('L1'));
+  const ring = byName('L1 mount'), H = holderOf(byName('L1'));
   assert.ok(H && H.bodies.length === 3 && H.bodies.every(b => b.stock && b.stock.kind === 'ring'), 'a mounted optic, its bodies marked as stock');
   const along = (y, z) => meshRay(ring, [-50, y, 75 + z], [1, 0, 0], 1e-6);
   assert.equal(along(0, 0), null, 'on the axis: through the bore');
@@ -114,7 +114,7 @@ test('the ring leaves the optic’s aperture clear and stops light that meets th
 test('a stock holder is made again when its optic changes size or height, and follows it as any holder', () => {
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }]);
   stand('L1');
-  const L = byName('L1'), ring = byName('L1 ring'), post = byName('L1 post'), k0 = ring.stock.key, w0 = ring.mesh.size[1], h0 = post.mesh.size[2];
+  const L = byName('L1'), ring = byName('L1 mount'), post = byName('L1 post'), k0 = ring.stock.key, w0 = ring.mesh.size[1], h0 = post.mesh.size[2];
   L.diameter = 50.8; TRACE.traceScene();
   assert.ok(ring.mesh.size[1] > w0 + 20, 'a wider ring for a wider lens: ' + ring.mesh.size[1]); assert.notEqual(ring.stock.key, k0);
   assert.equal(meshRay(ring, [-50, 24, 75], [1, 0, 0], 1e-6), null, 'its bore the new glass');
@@ -128,5 +128,5 @@ test('a stock holder is made again when its optic changes size or height, and fo
   // saved and opened: the same holder, its pieces still stock
   const again = JSON.parse(JSON.stringify(serialize()));
   loadProject(again); TRACE.traceScene();
-  assert.equal(byName('L1 ring').stock.key, k); assert.equal(byName('L1 ring').mesh.data, data);
+  assert.equal(byName('L1 mount').stock.key, k); assert.equal(byName('L1 mount').mesh.data, data);
 });

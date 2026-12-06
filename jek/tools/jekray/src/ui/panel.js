@@ -6,7 +6,7 @@ import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
 import { getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
-import { HOLDER_KINDS, holderBodies, holderKind } from '../core/holders.js';
+import { holderBodies, holderKind, holderLabel } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
@@ -805,7 +805,7 @@ function holderSection(o, H) {
   const kind = holderKind(o), rows = [], has = !!(H && H.bodies.some(b => b.stock));
   if (kind) {
     const sel = h('select', { title: 'A mount, post and base made to this part\u2019s size and height. They are bodies on the bench: light that meets them stops there.',
-      onchange: () => setStockHolder(o, sel.value === 'on') }, h('option', { value: '' }, 'None'), h('option', { value: 'on' }, HOLDER_KINDS[kind]));
+      onchange: () => setStockHolder(o, sel.value === 'on') }, h('option', { value: '' }, 'None'), h('option', { value: 'on' }, holderLabel(o)));
     sel.value = has ? 'on' : '';
     rows.push({ name: 'Stock holder', title: 'Hardware drawn and traced under this part, without importing a file', cell: sel });
   }

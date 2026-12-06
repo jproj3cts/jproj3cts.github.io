@@ -8168,8 +8168,8 @@ const TESTS = [
     },
   },
   {
-    name: 'Holder in an optic\u2019s panel stands it in a stock holder: a ring, a post and a base made to it, one part with it, taken away again with None',
-    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Ring mount on a post adds three bodies (ring, post, post holder) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the ring is made again more than 20 mm wider; a source has no Stock holder row; None takes the three away and the group with them; Undo brings them back (1 when all hold)',
+    name: 'Holder in an optic\u2019s panel stands it in a stock holder: a mount, a post and a base made to it, one part with it, taken away again with None',
+    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Lens mount on a post adds three bodies (mount, post, post holder) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a source has no Stock holder row; None takes the three away and the group with them; Undo brings them back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 120));

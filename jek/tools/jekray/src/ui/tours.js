@@ -17,7 +17,7 @@ import {
 } from './optimise.js';
 import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
-import { showNotes, showRayLook, showUsingBench } from './panel-cavity.js';
+import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { keepStudy } from '../engines/data-export.js';
@@ -277,6 +277,7 @@ export function wireTours() {
 
   document.getElementById('btnShowPanel').addEventListener('click', () => { setPanelClosed(false); renderPanel(); requestRender(); });
   document.getElementById('btnRayLook').addEventListener('click', showRayLook);
+  wireBenchSettings();
   expMenuShown();
   document.getElementById('btnUsing').addEventListener('click', showUsingBench);
   document.getElementById('btnNotes').addEventListener('click', showNotes);

@@ -1,4 +1,3 @@
-import { exp } from './experimental.js';
 import { TEST_MODE, clamp } from '../core/constants.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
 import { cavLine } from '../core/beams-hom.js';
@@ -316,11 +315,24 @@ export function renderOverview() {
   }
 
 
+  // (its settings, snapping, hardware, the rays' limits and how the light is drawn, are a window of their own:
+  // Tools › Bench settings…, showBenchSettings)
+  panel.append(h('div', { class: 'rt-readout', 'data-readout': 'bench' }));
+  panel.append(h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, h('button', { type: 'button', class: 'rt-btn', id: 'benchSetOpen', title: 'Snapping, metric or imperial hardware, how far each ray is followed and how the light is drawn (also Tools \u203a Bench settings\u2026)', onclick: showBenchSettings }, 'Bench settings\u2026')));
+
+  updateReadouts();
+}
+
+/* Tools › Bench settings… (and the Bench panel's button): what is set once for a bench. Snapping, the hardware its
+   stock holders stand on, how far each ray is followed, and how the light is drawn for every source alike. The four
+   Light ticks are in the View menu too (lightMenuShown). Kept with the bench. */
+export function showBenchSettings() {
+  const nodes = [];
   const limId = 'rtf' + (setFid(fid + 1));
   const lim = numInput(limId, () => project.maxBounces, v => { project.maxBounces = Math.round(clamp(v, 1, 100000)); });
   const floorId = 'rtf' + (setFid(fid + 1));
   const floor = numInput(floorId, () => project.minPower, v => { if (v > 0) project.minPower = clamp(v, 1e-6, 50); });
-  panel.append(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
+  nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
     selectField('Snap while dragging', [['0', 'Off'], ['0.1', '0.1 mm'], ['1', '1 mm'], ['5', '5 mm'], ['12.5', '12.5 mm'], ['25', '25 mm (hole pitch)']],
       () => String(project.snap), v => project.snap = +v, { wide: true }),
     selectField('Hardware', [['metric', 'Metric'], ['imperial', 'Imperial']], () => (project.hardware === 'imperial' ? 'imperial' : 'metric'), v => { project.hardware = v; },
@@ -329,38 +341,47 @@ export function renderOverview() {
     h('div', { class: 'rt-f' }, h('label', { for: floorId }, 'Power floor (%)'), floor),
   ));
   // how the light is shown, for every source on the bench alike
-  panel.append(h('h3', null, 'Light'));
+  nodes.push(h('h3', null, 'Light'));
   const L = lightOf();
   // each a tick of its own: the rays, the Gaussian beams' envelope, their diffracted field (over it, the envelope marks 1/e\u00b2)
   const tick = (key, text) => {
     const c = h('input', { type: 'checkbox' });
     c.checked = !!L[key];
-    c.addEventListener('change', () => { checkpoint(); L[key] = c.checked; changed(false); renderPanel(); });
+    c.addEventListener('change', () => { checkpoint(); L[key] = c.checked; changed(false); lightMenuShown(); showBenchSettings(); });
     return h('label', { class: 'rt-check', style: key === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
   };
   // under the rays, on unless turned off: every ray and beam outline as bright as the power it carries, against the
   // brightest source (saved as light.byPower; it was "Draw light by its power")
   const bp = h('input', { type: 'checkbox' });
   bp.checked = L.byPower !== false;
-  bp.addEventListener('change', () => { checkpoint(); L.byPower = bp.checked; changed(false); renderPanel(); });
+  bp.addEventListener('change', () => { checkpoint(); L.byPower = bp.checked; changed(false); lightMenuShown(); showBenchSettings(); });
   const fade = h('label', { class: 'rt-check', style: 'margin:0.3rem 0 0 1.4rem', title: 'Each ray and each Gaussian beam\u2019s outline is drawn as bright as the power it carries, against the brightest source on the bench: weakened light fades, and light below a ten-thousandth of it is not drawn. It does not change the diffracted field or a particle\u2019s glow. Untick to draw every ray and beam at full strength (the geometry alone).' }, bp, 'Fade weak rays and beams');
-  panel.append(tick('rays', 'Show the rays'), fade, tick('envelope', 'Show the Gaussian beams\u2019 envelope'), tick('field', 'Show the diffracted field (slower)'));
-  // how the rays look (for figures and recordings): a window of its own, View › How the rays look…, with the
-  // experimental features for now (ui/experimental.js 'raylook'); a bench that has the settings keeps them
-  if (exp('raylook')) panel.append(h('button', { type: 'button', class: 'rt-btn', style: 'margin-top:0.45rem', title: 'Fading trails, glow and width (also View \u203a How the rays look\u2026)', onclick: showRayLook }, 'How the rays look\u2026'));
-  if (L.field) panel.append(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
+  nodes.push(tick('rays', 'Show the rays'), fade, tick('envelope', 'Show the Gaussian beams\u2019 envelope'), tick('field', 'Show the diffracted field (slower)'));
+  if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
     selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
-  panel.append(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench. With the field and the envelope both on, the envelope is drawn as its 1/e\u00b2 edge over the field. Hiding any of them changes only what is drawn: the light is traced, and measured, all the same (the diffracted field is worked out only while it is shown, or a screen reads it).'));
+  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench. With the field and the envelope both on, the envelope is drawn as its 1/e\u00b2 edge over the field. Hiding any of them changes only what is drawn: the light is traced, and measured, all the same (the diffracted field is worked out only while it is shown, or a screen reads it).'));
   const gh = h('input', { type: 'checkbox' });
   gh.checked = project.ghosts;
   gh.addEventListener('change', () => { checkpoint(); project.ghosts = gh.checked; changed(false); });
-  panel.append(h('label', { class: 'rt-check', style: 'margin-top:0.5rem' }, gh, 'Follow weak reflections (ghosts), in rays and beams'));
-  panel.append(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'The few percent a bare glass surface reflects. Its loss always counts against the power; with this on, the reflected light is followed too, which is how ghosts and back-reflections show up. Each one is another branch of a Gaussian beam to work out, so with the diffracted field shown it can slow the bench down a lot, a retroreflector\u2019s most of all.'));
-  panel.append(h('div', { class: 'rt-readout', 'data-readout': 'bench' }));
-
-  updateReadouts();
+  nodes.push(h('label', { class: 'rt-check', style: 'margin-top:0.5rem' }, gh, 'Follow weak reflections (ghosts), in rays and beams'));
+  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'The few percent a bare glass surface reflects. Its loss always counts against the power; with this on, the reflected light is followed too, which is how ghosts and back-reflections show up. Each one is another branch of a Gaussian beam to work out, so with the diffracted field shown it can slow the bench down a lot, a retroreflector\u2019s most of all.'));
+  infoDialog('Bench settings', nodes);
 }
-
+/* View's Light ticks: the rays, their fading by power, the Gaussian beams' envelope, the diffracted field */
+const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightFade', 'byPower'], ['btnLightEnv', 'envelope'], ['btnLightField', 'field']];
+const lightOn = (L, key) => (key === 'byPower' ? L.byPower !== false : !!L[key]);
+export function lightMenuShown() {
+  if (!project) return;
+  const L = lightOf();
+  for (const [id, key] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', lightOn(L, key) ? 'true' : 'false'); }
+}
+export function wireBenchSettings() {
+  document.getElementById('btnBenchSet').addEventListener('click', showBenchSettings);
+  for (const [id, key] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
+    const L = lightOf(); checkpoint(); L[key] = !lightOn(L, key); changed(false); lightMenuShown();
+  });
+  document.getElementById('btnView').addEventListener('click', lightMenuShown);
+}
 /* View › How the rays look…: for figures and recordings. Kept with the bench; they change only how the rays are
    drawn, in the 2D view (the light is traced and measured the same) */
 export function showRayLook() {
@@ -390,7 +411,7 @@ export function showUsingBench() {
     h('li', null, 'Drag across empty bench to select a boxful; Shift- or Ctrl-click to add to the selection. Right-click for copy, paste, rotate, lock and more.'),
     h('li', null, 'Drag with the middle button, or hold Space and drag, to pan (one finger on a touch screen). Scroll or pinch to zoom; below 50 \u00b5m across, a beam shown as its diffracted field is drawn pixel by pixel, standing waves and all.'),
     h('li', null, 'On a screen\u2019s plots, scroll to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan and double-click to see the whole plot again; the buttons under each plot zoom one axis at a time. Curves that rise from zero stretch up from their baseline.'),
-    h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (light, snapping and the parts list); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
+    h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (the parts list and the count of rays; snapping and the light\u2019s ticks are in Tools \u203a Bench settings\u2026); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
     h('li', null, h('kbd', null, '\u2190\u2191\u2192\u2193'), ' nudge, ', h('kbd', null, 'Del'), ' delete, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'D'), ' duplicate, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'Z'), ' undo.')),
     h('p', { style: 'margin-top:0.75rem' }, 'Your work is kept in this browser automatically. To move a project to another browser or share it, use Save .jekray and open the file there.')]);
 }

@@ -34,7 +34,7 @@ r_s = \frac{n_1\cos\theta_i - n_2\cos\theta_t}{n_1\cos\theta_i + n_2\cos\theta_t
 r_p = \frac{n_1\cos\theta_t - n_2\cos\theta_i}{n_2\cos\theta_i + n_1\cos\theta_t}
 $$
 
-in the parity convention for p (see [Concepts](/jek/docs/jekray/concepts/#polarisation)). The reflected light becomes a branch of its own, so ghosts and back-reflections can be followed (**Follow weak reflections** on the Bench panel). Its loss always counts against the transmitted light.
+in the parity convention for p (see [Concepts](/jek/docs/jekray/concepts/#polarisation)). The reflected light becomes a branch of its own, so ghosts and back-reflections can be followed (**Follow weak reflections** in **Tools › Bench settings**). Its loss always counts against the transmitted light.
 
 ### Coatings
 

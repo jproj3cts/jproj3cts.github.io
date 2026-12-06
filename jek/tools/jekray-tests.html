@@ -7444,10 +7444,9 @@ const TESTS = [
         J.experimental(true); await J.view3d.set(true);
         J.select(null);
         const doc = document.getElementById('rig').contentDocument;
-        if (doc.getElementById('benchPanel').style.display === 'none') doc.getElementById('btnSideTab').click();   // the Bench panel, from the gear
-        // (each tick by its words: Fade weak rays and beams sits between the two now)
-        const tick = t => [...doc.querySelectorAll('#benchPanel label.rt-check')].find(l => l.textContent.trim().startsWith(t)).querySelector('input').click();
-        const RAYS = 'Show the rays', ENV = 'Show the Gaussian beams';
+        // (the View menu's Light ticks)
+        const tick = id => doc.getElementById(id).click();
+        const RAYS = 'btnLightRays', ENV = 'btnLightEnv';
         const s0 = J.view3d.stats();
         tick(RAYS); const s1 = J.view3d.stats();
         tick(ENV); const s2 = J.view3d.stats();
@@ -7534,8 +7533,7 @@ const TESTS = [
         J.experimental(true); await J.view3d.set(true);
         J.select(null);
         const doc = document.getElementById('rig').contentDocument;
-        if (doc.getElementById('benchPanel').style.display === 'none') doc.getElementById('btnSideTab').click();
-        const box = () => [...doc.querySelectorAll('#benchPanel label.rt-check')].find(l => /Show the rays/.test(l.textContent)).querySelector('input');
+        const box = () => doc.getElementById('btnLightRays');
         const s0 = J.view3d.stats().rays;
         box().click(); J.trace(); const s1 = J.view3d.stats().rays;
         box().click(); J.trace(); const s2 = J.view3d.stats().rays;
@@ -10806,10 +10804,10 @@ const TESTS = [
       const m = lens(), a0 = at(), pm = opts(/^Post length/), hm = opts(/^Post holder/);
       const metric = m.every(l => l > 0 && whole(l)) && pm.join() === '20,30,40,50,75,100,150,200,250,300' && hm.join() === '20,30,40,50,75,100,150' && J.project().hardware === 'metric';
       J.select(null); await tick();
-      if (D.getElementById('benchPanel').style.display === 'none') { D.getElementById('btnSideTab').click(); await tick(); }
-      const lab = [...D.querySelectorAll('#benchPanel label')].find(x => /^Hardware/.test(x.textContent)), hw = lab && D.getElementById(lab.htmlFor);
-      if (!hw || hw.value !== 'metric') return 0;
-      await pickIn(hw, 'imperial');
+      D.getElementById('btnBenchSet').click(); await tick();
+      const lab = [...D.querySelectorAll('#infoBody label')].find(x => /^Hardware/.test(x.textContent)), hw = lab && D.getElementById(lab.htmlFor);
+      if (!hw || hw.value !== 'metric') { D.getElementById('infoDialog').close(); return 0; }
+      await pickIn(hw, 'imperial'); D.getElementById('infoDialog').close();
       J.select('M'); await tick();
       const i = lens(), pi = opts(/^Post length/), hi = opts(/^Post holder/);
       const imperial = i.every(l => l > 0) && !i.every(whole) && pi[0] === 19.05 && pi.includes(i[0]) && hi[0] === 25.4 && hi.includes(i[1]) && at() === a0 && J.project().hardware === 'imperial';
@@ -14494,8 +14492,8 @@ const TESTS = [
     },
   },
   {
-    name: 'Light in the Bench panel: Fade weak rays and beams under Show the rays; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
-    why: 'the Bench panel’s Light ticks read Show the rays, then Fade weak rays and beams (it was “Draw light by its power”, the bench’s light.byPower still), then the envelope and the field. Unticked, light.byPower is false. The How the rays look… button and its View menu item are not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
+    name: 'Light in Bench settings and the View menu: Fade weak rays and beams under Show the rays; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
+    why: 'Tools › Bench settings… opens a window whose Light ticks read Show the rays, then Fade weak rays and beams (it was “Draw light by its power”, the bench’s light.byPower still), then the envelope and the field. Unticked, light.byPower is false, and the View menu’s tick of the same name says so; the View menu’s Show the rays takes the rays off and the window, opened again, agrees. The Bench panel has none of them, and a Bench settings… button. The View menu’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc();
@@ -14505,17 +14503,30 @@ const TESTS = [
       const before = J.experimental();
       try {
         J.experimental(false);
-        // (the Bench panel, brought out by the tab on the bench's left edge)
+        // (the Bench panel, brought out by the tab on the bench's left edge: no settings in it now, and a button for them)
         const tab = doc.getElementById('btnSideTab'), wasOut = tab.getAttribute('aria-pressed') === 'true'; if (!wasOut) tab.click();
-        const labels = () => [...doc.querySelectorAll('#benchPanel label.rt-check')].map(l => l.textContent.trim());
+        const moved = !doc.querySelector('#benchPanel label.rt-check') && !doc.querySelector('#benchPanel select') && !!doc.getElementById('benchSetOpen');
+        doc.getElementById('btnBenchSet').click();
+        const dlg = doc.getElementById('infoDialog'), fields = [...doc.querySelectorAll('#infoBody .rt-f label')].map(l => l.textContent).join('|');
+        const whole = dlg.open && doc.getElementById('infoTitle').textContent === 'Bench settings' && /Snap while dragging\|Hardware\|Interactions per ray\|Power floor/.test(fields) && [...doc.querySelectorAll('#infoBody label.rt-check')].some(l => /ghosts/.test(l.textContent));
+        const labels = () => [...doc.querySelectorAll('#infoBody label.rt-check')].map(l => l.textContent.trim());
         const L0 = labels(), at = L0.indexOf('Show the rays');
         if (at < 0) { console.log('sweep store: light settings, no Light ticks', JSON.stringify(L0), doc.getElementById('btnSideTab').getAttribute('aria-pressed')); return 0; }
         const order = at >= 0 && L0[at + 1] === 'Fade weak rays and beams' && /envelope/.test(L0[at + 2] || '') && /diffracted field/.test(L0[at + 3] || '') && !L0.some(t => /by its power/.test(t));
-        const fade = [...doc.querySelectorAll('#benchPanel label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input');
+        const fade = [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input');
         const on0 = fade.checked; fade.click();
-        const off = J.light().byPower === false;
-        [...doc.querySelectorAll('#benchPanel label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input').click();
-        const btn = () => [...doc.querySelectorAll('#benchPanel button')].some(b => /How the rays look/.test(b.textContent)), item = doc.getElementById('btnRayLook');
+        const mi = id => doc.getElementById(id).getAttribute('aria-checked');
+        const off = J.light().byPower === false && mi('btnLightFade') === 'false' && on0;
+        [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input').click();
+        dlg.close();
+        // the View menu's ticks are the same settings
+        doc.getElementById('btnLightRays').click();
+        const viaMenu = J.light().rays === false && mi('btnLightRays') === 'false' && mi('btnLightFade') === 'true' && mi('btnLightField') === 'true';
+        doc.getElementById('benchSetOpen').click();
+        const agrees = dlg.open && [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Show the rays').querySelector('input').checked === false;
+        dlg.close(); doc.getElementById('btnLightRays').click();
+        if (!(moved && whole && viaMenu && agrees && J.light().rays === true)) { console.log('bench settings', moved, whole, viaMenu, agrees, fields); return 0; }
+        const btn = () => !doc.getElementById('btnRayLook').hidden, item = doc.getElementById('btnRayLook');
         const hidden = !btn() && item.hidden && J.light().rayWidth === 3;
         J.experimental(true);
         const shown = btn() && !item.hidden;

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 324 changes</p>
+<p class="note">12 October 2026, 325 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.</li>
 <li>A bench’s stock holders stand on metric or imperial posts and post holders: <b>Hardware</b> in Bench settings, metric on a new bench (posts of 20 to 300 mm in holders of 20 to 150 mm, Thorlabs’ TR…/M and PH…/M lengths). Changed, each holder is given a post and holder of the other kind with its optic where it was. A bench already on inch posts opens as imperial.</li>
 <li>An optic in a stock holder is set as the hardware is. Its Holder section has <b>Post</b> (the post turned in its post holder: the mount and optic go round the post and the base stays), <b>Tilt</b> (a kinematic mount’s adjuster), <b>Base</b> (the way the base lies on the table) and the lengths of its post and post holder, with the heights they reach. The turn handle and the 3D ring turn the post; the base has a handle of its own, a square on a wider ring about the post (in 3D a second, wider blue ring), which turns it with the optic still. Height is the post sliding in its holder; set beyond its reach, the optic is given another standard post and post holder that reach it, unless you tick <b>Keep these lengths</b>. Post, Tilt and Base can be swept and optimised, and scripts set them with <code>J.set(name, { post, tilt, base })</code>.</li>
 <li>Stock holders, further: the Holder section of a mounted optic’s panel gives how many turns each adjuster stands from its middle. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench. An imported holder rises and falls with its optic.</li>

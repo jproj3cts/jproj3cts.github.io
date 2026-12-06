@@ -17,7 +17,7 @@ The numbers follow the light: the source is 1, then each part in the order the l
 
 A [mounted optic](/jek/docs/jekray/free-space/stl/) is one part with one name or number: its holder's bodies are drawn and never named. Other imported bodies (a breadboard, an enclosure) are drawn and left unnamed unless **Hardware** is set to **Named, after the parts**, which numbers them last.
 
-The light is drawn as on the bench: by default as bright as the power it carries, so a weak ghost or a stray reflection is faint and light below a ten-thousandth of the brightest source is left out. For a figure of the paths alone, untick **Fade weak rays and beams** (under **Show the rays**, in **Light** in the Bench panel) first, and every ray and beam is drawn at full strength.
+The light is drawn as on the bench: by default as bright as the power it carries, so a weak ghost or a stray reflection is faint and light below a ten-thousandth of the brightest source is left out. For a figure of the paths alone, untick **Fade weak rays and beams** (under **Show the rays**, in **Tools › Bench settings**, or the View menu) first, and every ray and beam is drawn at full strength.
 
 It comes down as **PDF** or **SVG**, vector (the lines stay lines at any zoom; a diffracted field, a picture on the bench, stays a picture in it), or as a **PNG at 600 dpi**. A name that sits badly can be moved on the bench first (drag it with the select tool), and the figure keeps it there when that place is clear at the figure's size. A name placed by hand gives its place up only when it stands beside another part whose name would otherwise have to be led out on a line.
 

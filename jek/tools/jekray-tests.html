@@ -8139,6 +8139,35 @@ const TESTS = [
     },
   },
   {
+    name: 'A mirror grouped with the body that holds it is one part: its holder follows it, the parts list and the panel show the mirror, and a pack names and places it by the mirror',
+    why: 'a mirror at 135° with a cube beside it at (6, −6), grouped, on a bench with no light: the mirror turned to 45° and moved to x = 20 carries the cube to (14, −6) at 45°; the parts list has one row for the two, which picks both and opens the mirror’s panel with a Holder section naming the cube and Duplicate and Delete at its foot; a pack made of them has one part named for the mirror, “Mirror in its holder”, the mirror at its origin; taken out of its holder the cube is listed again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 120));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 135, length: 25 }] });
+      const n = J.stl(stlCube().ascii, 'cube.stl', 6, -6); J.set(n, { angle: 135 });
+      const rows = () => [...D.querySelectorAll('.rt-plrow .rt-plname .nm')].map(x => x.textContent);
+      J.select(null); await tick();
+      const two = rows().length === 2;
+      J.set('M1', { group: 'gh' }); J.set(n, { group: 'gh' }); await tick();
+      J.set('M1', { angle: 45, x: 20 }); await tick(); await tick();
+      const c = J.byName(n), follows = Math.abs(c.x - 14) < 1e-6 && Math.abs(c.y + 6) < 1e-6 && Math.abs(c.angle - 45) < 1e-6;
+      J.select(null); await tick();
+      const one = rows().join() === 'M1';
+      [...D.querySelectorAll('.rt-plrow .rt-plname')].find(x => /M1/.test(x.textContent)).click(); await tick();
+      const heads = [...D.querySelectorAll('#panel h3, #panel summary')].map(x => x.textContent.trim()), txt = D.getElementById('panel').textContent;
+      const panel = /^M1/.test(D.querySelector('#panel h2').textContent) && heads.includes('Surface') && heads.includes('Holder') && txt.includes(n) && /Take out of its holder/.test(txt)
+        && [...D.querySelectorAll('#panel .rt-actions button')].map(x => x.textContent).join() === 'Duplicate,Delete';
+      const pk = J.packMake({ id: 'test.holder', name: 'Holders', author: 'me' }, ['M1', n]), P = pk.parts;
+      const pack = P.length === 1 && P[0].name === 'M1' && P[0].summary === 'Mirror in its holder' && P[0].elements.find(e => e.type === 'mirror').x === 0 && P[0].elements.find(e => e.type === 'stl').x === -6;
+      [...D.querySelectorAll('#panel button')].find(x => x.textContent === 'Take out of its holder').click(); await tick();
+      J.select(null); await tick();
+      const out = rows().length === 2 && !J.byName('M1').group;
+      if (!(two && follows && one && panel && pack && out)) console.log('holder', { two, follows, one, panel, pack, out, c: [c.x, c.y, c.angle], rows: rows(), heads });
+      return two && follows && one && panel && pack && out ? 1 : 0;
+    },
+  },
+  {
     name: 'An imported body is drawn from above as a drawing of it: its outline and its sharp edges, less what is hidden, and it goes into the layout export as lines',
     why: 'a 20 mm cube upright: one filled outline of 400 mm², its top rim 80 mm round drawn once, no line across its flat top; tipped 30° and rolled 20° three faces show, so the folds between them appear; the SVG layout carries the outline as a path (1 when all hold)',
     want: 1, tol: 0, unit: '',

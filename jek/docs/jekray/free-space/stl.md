@@ -48,6 +48,19 @@ On the 2D bench the object is drawn as a drawing of it seen from above, tipped a
 
 The drawing is made from the triangles the bench keeps, on a grid of 1024 cells along the object's longer side, so a line's end where it passes under something is good to a thousandth of the object's size. Objects are drawn lowest first, by their highest point, each with a solid fill, so an object lying over another covers the lines of the one beneath, and every object is drawn under the optics. Two objects that pass through one another (each higher than the other somewhere) are drawn as if the taller were on top throughout. The pointer picks the object by its convex hull, so a click in a hole still selects it.
 
+## A body as an optic's holder
+
+Group an optic with the bodies that hold it (its mount, its post, its base): pick them together and press **Ctrl+G**. A group that is one optic and one or more imported bodies is a **mounted optic**, and from then on it is one part.
+
+- Clicking any of it picks all of it, and the panel is the optic's own, with a **Holder** section at the end that lists the bodies.
+- It has one row in the parts list and one name on the bench, the optic's.
+- Moving it, typing its position or angle, mating it or sweeping its angle carries the holder with it. Each body keeps its place and angle in the optic's own frame.
+- **Open** beside a body (or Ctrl+click on the bench) picks that body alone, to seat the optic in it or change it. Where you leave it is where it stays against the optic.
+- **Take out of its holder** makes them separate parts again.
+- In a [part pack](/jek/docs/jekray/part-packs/) a mounted optic is one part, named for its optic and placed by it, so it lands where the light is to meet it.
+
+The holder follows the optic's position and angle on the bench. It does not follow its height, tip or roll.
+
 ## Why not glass?
 
 An STL file approximates every surface by flat triangles. A flat face is exact, but a curved one is not: a sphere of radius $$R$$ drawn with facets of width $$a$$ misses its true sag by about $$a^2/8R$$, and its normal jumps by about $$a/R$$ from one facet to the next. For imaging, a surface must be right to a fraction of a wavelength (say $$\lambda/10$$, 60 nm) and its slope to well under a milliradian. For a 25 mm lens of radius 50 mm that needs facets of about 0.15 mm, some 30,000 triangles a surface; CAD exports are usually far coarser (a chordal tolerance of 0.01 to 0.1 mm), which would scatter the rays by degrees. So an STL object is taken as opaque. For refracting optics, use JEKray's own lenses, prisms and windows, or import a lens's prescription from a .zmx file.

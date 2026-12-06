@@ -3,7 +3,7 @@ import { TEST_MODE, clamp } from '../core/constants.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
 import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
-import { allSources, getEl, lightOf } from '../state/elements.js';
+import { allSources, getEl, holderOf, lightOf } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import { hooks } from '../core/hooks.js';
@@ -289,7 +289,7 @@ export function renderOverview() {
       const mine = every.filter(e => e.bench === b.id);
       if (multi && !mine.length) list.append(h('li', { class: 'tabhead' }, 'No parts on ' + b.name + ' yet'));
       for (const [key, title] of LIST_KINDS) {
-        const of = mine.filter(e => listKind(e) === key);
+        const of = mine.filter(e => listKind(e) === key && !(e.type === 'stl' && e.group && holderOf(e)));   // (a holder's bodies are part of their optic's row)
         if (!of.length) continue;
         list.append(h('li', { class: 'rt-plhead' }, title + ' (' + of.length + ')'));
         for (const el of of) {
@@ -299,12 +299,12 @@ export function renderOverview() {
             'aria-label': (el.hide3d ? 'Show ' : 'Hide ') + el.name + ' on the bench',
             onclick: () => { checkpoint(); if (el.hide3d) delete el.hide3d; else el.hide3d = true; changed(true); } }) : null;
           if (eye) eye.innerHTML = el.hide3d ? EYE_SHUT : EYE_OPEN;
-          const kind = typeLabel(el);
+          const kind = typeLabel(el) + (el.group && holderOf(el) ? ', in its holder' : '');
           // suppressed: struck through, its menu's Unsuppress bringing it back (the bench's menu for the rest)
           list.append(h('li', { class: 'rt-plrow' + (chosen.has(el.id) ? ' on' : '') + (el.hide3d ? ' hid' : '') + (el.suppressed ? ' sup' : ''),
             oncontextmenu: ev => { ev.preventDefault(); partsListMenu(ev.clientX, ev.clientY, el); } },
             h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
-              onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else selectEl(el); } },
+              onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else { const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); } } },
               h('span', { class: 'swatch', style: 'background:' + (col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour)) }),
               h('span', { class: 'nm' }, el.name), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
         }

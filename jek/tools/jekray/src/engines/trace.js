@@ -21,7 +21,7 @@ import { scatFind, scatRevNow } from './scatter.js';
 import { stepDropLayer, stepKeep, stepMaps, stepNow, stepStore } from './sweep-store.js';
 import { placeFromScreen, scatterLaunch } from './scatter-light.js';
 import { pmapLaunch, pmapStep } from './scatter-pupil-map.js';
-import { FREE_3D, VSRC, applySpins, beamOn, getEl, lampBody, lampEmits, lampRaysOf, lightOf, raysOn, setVSRC } from '../state/elements.js';
+import { FREE_3D, VSRC, applyHolders, applySpins, beamOn, getEl, lampBody, lampEmits, lampRaysOf, lightOf, raysOn, setVSRC } from '../state/elements.js';
 import { ensureBenches, linkPairs } from '../state/tabs.js';
 import { dsagFn, kapIn, makeSurf, maskOf, rawDsag, rawSag, sagFn, zoneHit } from '../core/geometry.js';
 import { stackMet, stackOrder } from '../core/sag.js';
@@ -510,6 +510,7 @@ export function scatPics(T) {
 export function traceScene() {
   for (const e of project.elements) if (isLaserLike(e)) syncLine(e);
   applySpins();                                  // a group turned about its pivot by its spin, first
+  applyHolders();                                // and a mounted optic's holder brought to where the optic stands
   const key = traceKeyNow();
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return; }
   // a sweep playing round again: each step's trace kept from the cycle before (with the sources it made: a fibre tip's

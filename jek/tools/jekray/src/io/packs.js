@@ -2,7 +2,7 @@ import { EMBED, TEST_MODE } from '../core/constants.js';
 import { packText } from '../core/format.js';
 import { V, normMat, num, project, typeLabel, uid } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
-import { normElement } from '../state/elements.js';
+import { heldWhole, normElement } from '../state/elements.js';
 import { canvas, selection, wx, wy } from '../ui/render.js';
 import { snapVal } from '../ui/pointer.js';
 import { MOD_CODE_MAX } from '../engines/mods.js';
@@ -311,9 +311,10 @@ export function packFromSelection(meta) {
   const byGroup = new Map();
   for (const e of sel) { const k = e.group || e.id; if (!byGroup.has(k)) byGroup.set(k, []); byGroup.get(k).push(e); }
   const parts = [...byGroup.values()].map(list => {
-    const C = clipOf(list), cx = list.reduce((a, e) => a + e.x, 0) / list.length, cy = list.reduce((a, e) => a + e.y, 0) / list.length;
+    // (a mounted optic is its optic: named for it, and placed by it, so it lands where the light is to meet it)
+    const H = heldWhole(list), C = clipOf(list), cx = H ? H.optic.x : list.reduce((a, e) => a + e.x, 0) / list.length, cy = H ? H.optic.y : list.reduce((a, e) => a + e.y, 0) / list.length;
     for (const e of C.elements) { e.x = +(e.x - cx).toFixed(4); e.y = +(e.y - cy).toFixed(4); delete e.bench; delete e.locked; }
-    const P = { name: list.length === 1 ? list[0].name : list[0].name + ' and ' + (list.length - 1) + ' more', summary: list.length === 1 ? typeLabel(list[0]) : list.length + ' parts', elements: C.elements };
+    const P = { name: H ? H.optic.name : list.length === 1 ? list[0].name : list[0].name + ' and ' + (list.length - 1) + ' more', summary: H ? typeLabel(H.optic) + ' in its holder' : list.length === 1 ? typeLabel(list[0]) : list.length + ' parts', elements: C.elements };
     if (C.fibres.length) P.fibres = C.fibres;
     try { const ic = clipIcon(list); if (ic && ic.length <= 32 * 1024) P.icon = ic; } catch (err) { /* drawn when shown */ }
     return P;

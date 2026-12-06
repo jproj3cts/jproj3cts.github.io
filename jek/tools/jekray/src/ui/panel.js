@@ -5,13 +5,13 @@ import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
-import { getEl, normElementBase, selected, NET_3D } from '../state/elements.js';
+import { getEl, heldWhole, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
 import { tippable } from '../engines/trace.js';
 import { H, requestRender, selFibre, selection, setSelFibreId, sy } from './render.js';
-import { drawBarShown } from './drawings.js';
+import { drawBarShown, ungroupEls } from './drawings.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import {
   WAVES, advOpen, fieldFramesOf, sweepEdited, sweepShowsField, sweepSnap, isPlaying, jobHas, pause, play, swPool,
@@ -26,7 +26,7 @@ import { coloursRows, fibreLinkPanel, groupPanel, rfHornPanel } from './panels.j
 import { assumedBox } from './plots.js';
 import { renderOverview, setBenchTab } from './panel-cavity.js';
 import { cavitiesOf } from '../engines/cavity.js';
-import { changed, duplicate, removeEl, suppressEls, toast } from './actions.js';
+import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toast } from './actions.js';
 import { checkpoint, selectEl, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from './dom.js';
@@ -780,10 +780,22 @@ function suppressedPanel(el) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => suppressEls([el], false) }, 'Unsuppress'),
       h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEl(el) }, 'Delete')));
 }
+/* A mounted optic's holder, in the optic's panel (its last section): a row for each body that holds it, opened on its
+   own to seat the optic in it or change it, and the way to take the optic out again. */
+function holderSection(H) {
+  const rows = H.bodies.map(b => ({ name: b.name, title: 'A body that holds ' + H.optic.name + ': it moves and turns with it',
+    cell: h('button', { class: 'rt-btn', type: 'button', title: 'Pick this body on its own: to move it against the optic, or change it. Ctrl+click on the bench does the same.', onclick: () => selectEl(b) }, 'Open') }));
+  rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
+    cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls(selection()) }, 'Take out of its holder') });
+  panel.append(h('h3', null, 'Holder'), propTable(H.optic, rows));
+}
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;
   panel.replaceChildren();
-  if (el && panel === mainPanel && extraSel.size && selection().length > 1) {
+  // a mounted optic picked whole is one part: its optic's panel, with its holder a section of it
+  const held = el && panel === mainPanel && extraSel.size ? heldWhole(selection()) : null;
+  if (held) el = held.optic;
+  else if (el && panel === mainPanel && extraSel.size && selection().length > 1) {
     const A = asmOfSelection(selection());                // an assembly picked whole shows as one
     if (A) { assemblyPanel(A); sectionise(panel, 'assembly'); return; }
     groupPanel(selection()); return;
@@ -878,6 +890,7 @@ function renderPanelBody(el) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show')));
   }
 
+  if (held) holderSection(held);
   if (asTable) tabulate(panel, el);
   sectionise(panel, el.type);
   // (a table panel's: the three the same size, a third of the row each; the design's button keeps its words for a screen
@@ -885,8 +898,8 @@ function renderPanelBody(el) {
   if (dz && asTable) { dz.dataset.short = /^Open/.test(dz.textContent) ? 'Open design\u2026' : 'Design\u2026'; }
   panel.append(h('div', { class: 'rt-actions' + (asTable ? ' rt-actions-even' : '') },
     dz && asTable ? dz : null,
-    h('button', { class: 'rt-btn', 'data-keep': '', onclick: () => duplicate(el) }, 'Duplicate'),
-    h('button', { class: 'rt-btn danger', onclick: () => removeEl(el) }, 'Delete'),
+    h('button', { class: 'rt-btn', 'data-keep': '', onclick: () => (held ? duplicateSel() : duplicate(el)) }, 'Duplicate'),
+    h('button', { class: 'rt-btn danger', onclick: () => (held ? removeEls(selection()) : removeEl(el)) }, 'Delete'),
   ));
   // locked: every field, sweep and button that would change the part is shown but can't be used
   if (locked) for (const n of panel.querySelectorAll('input, select, textarea, button')) {

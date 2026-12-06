@@ -183,6 +183,49 @@ export function applySpins() {
     p.spun = p.spin || 0;
   }
 }
+/* A mounted optic: a group that is one optical part and the imported bodies that hold it (its mount, its post, its
+   base). To the person it is one part: picked, named, listed and placed as the optic. For any of its members,
+   { optic, bodies }; null for any other part. */
+export function holderOf(el) {
+  if (!el || !el.group) return null;
+  let optic = null; const bodies = [];
+  for (const e of project.elements) {
+    if (e.group !== el.group || e.bench !== el.bench) continue;
+    if (e.type === 'stl') bodies.push(e); else if (optic || e.type === 'draw') return null; else optic = e;
+  }
+  return optic && bodies.length ? { optic, bodies } : null;
+}
+/* a selection that is one mounted optic, whole: { optic, bodies }; else null */
+export function heldWhole(list) {
+  const H = list.length > 1 ? holderOf(list[0]) : null;
+  return H && list.length === H.bodies.length + 1 && list.every(e => e.group === list[0].group) ? H : null;
+}
+/* The bodies of a mounted optic stand where the optic puts them: moved or turned (by a drag, a number typed, a sweep, a
+   mate), the optic takes its holder with it, each body keeping its place and angle in the optic's own frame. A body
+   moved on its own (picked alone, to seat the optic in it) is taken as its new place there. Done before each trace
+   (engines/trace.js traceScene), as a group's spin is. What each body keeps is not in the file: it is read from where
+   the parts stand when they are first met. */
+const HELD = new WeakMap();
+export function applyHolders() {
+  const groups = new Map();
+  for (const b of project.elements) {
+    if (b.type !== 'stl' || !b.group) continue;
+    const k = b.group + '|' + b.bench;
+    if (!groups.has(k)) groups.set(k, holderOf(b));
+    const H = groups.get(k);
+    if (!H) { HELD.delete(b); continue; }
+    const o = H.optic, r = (o.angle || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), m = HELD.get(b);
+    if (!m || m.o !== o || (m.p[0] === o.x && m.p[1] === o.y && m.p[2] === o.angle)) {
+      const dx = b.x - o.x, dy = b.y - o.y;
+      HELD.set(b, { o, p: [o.x, o.y, o.angle], r: [dx * c + dy * s, -dx * s + dy * c, (b.angle || 0) - (o.angle || 0)] });
+      continue;
+    }
+    const [u, v, da] = m.r;
+    b.x = +(o.x + u * c - v * s).toFixed(9); b.y = +(o.y + u * s + v * c).toFixed(9);
+    b.angle = +(((((o.angle || 0) + da) % 360) + 540) % 360 - 180).toFixed(9);
+    m.p = [o.x, o.y, o.angle];
+  }
+}
 /* A Lamp's rays (any but a flat point, which keeps the plain fan of rays 360/N apart: engines/trace.js). Its rays in
    all (rays) are spread evenly over the band of directions it shines in: rings of latitude at k/rings of elev above and
    below the bench plane (one ring, the plane, without elev), each ring given rays in proportion to its share of the

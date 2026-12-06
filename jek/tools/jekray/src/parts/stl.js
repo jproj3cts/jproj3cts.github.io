@@ -23,9 +23,14 @@ export const STL = {
       // a STEP file whether it came in as one object or as its parts, and which part
       src: stlSrc(e.src),
       // a piece of a stock holder (core/holders.js): made by JEKray to its optic's size, and made again when that changes
-      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform|vee|post|plate)$/.test(e.stock.kind) && /^(mount|front|knobs|post|base|screw)$/.test(e.stock.piece)
-        ? Object.assign({ kind: e.stock.kind, style: /^(kin|turn)$/.test(e.stock.style) ? e.stock.style : 'fixed', piece: e.stock.piece, key: String(e.stock.key || '').slice(0, 24) }, typeof e.stock.dz === 'number' && isFinite(e.stock.dz) ? { dz: e.stock.dz } : {},
-          typeof e.stock.ride === 'number' && isFinite(e.stock.ride) ? Object.assign({ ride: e.stock.ride }, typeof e.stock.side === 'number' && isFinite(e.stock.side) ? { side: e.stock.side } : {}, typeof e.stock.rise === 'number' && isFinite(e.stock.rise) ? { rise: e.stock.rise } : {}) : {}) : undefined,
+      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform|vee|post|plate)$/.test(e.stock.kind) && /^(mount|front|ring|knobs|knob2|post|base|screw)$/.test(e.stock.piece)
+        ? (S => { const f = v => typeof v === 'number' && isFinite(v), v3 = a => Array.isArray(a) && a.length === 3 && a.every(f);
+          return Object.assign({ kind: S.kind, style: /^(kin|turn)$/.test(S.style) ? S.style : 'fixed', piece: S.piece, key: String(S.key || '').slice(0, 24) }, f(S.dz) ? { dz: S.dz } : {},
+            Array.isArray(S.at) && S.at.length === 2 && S.at.every(f) ? { at: [S.at[0], S.at[1]] } : {},
+            f(S.ride) ? Object.assign({ ride: S.ride }, f(S.side) ? { side: S.side } : {}, f(S.rise) ? { rise: S.rise } : {}) : {},
+            // an adjuster: where its tip rests on the moving plate, from the ball; the mount: the ball, and how its adjusters stand
+            v3(S.adj) ? Object.assign({ adj: S.adj.slice() }, S.up ? { up: true } : {}) : {}, v3(S.pivot) ? { pivot: S.pivot.slice() } : {},
+            S.pose && typeof S.pose === 'object' ? { pose: { tilt: f(S.pose.tilt) ? S.pose.tilt : 0, tip: f(S.pose.tip) ? S.pose.tip : 0, roll: f(S.pose.roll) ? S.pose.roll : 0 } } : {}); })(e.stock) : undefined,
     });
   },
   guide: {

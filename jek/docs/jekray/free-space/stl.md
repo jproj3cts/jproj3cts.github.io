@@ -67,14 +67,14 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 
 | Optic | Stock holders | What the holder lets it do |
 |---|---|---|
-| Mirror, corner cube, film mirror | **Kinematic mount** (two square plates, two knurled steel adjusters behind) or **Fixed mount** | Kinematic: tip up to 4° either way. Fixed: level |
-| Lens (round), filter, mask, gain medium | **Fixed mount** (a plate with a bore, round above and flat below) or **Kinematic mount** | Fixed: level. Kinematic: tip up to 4° either way |
-| Waveplate, polariser | **Rotation mount** (a round body and the ring that turns in it) | Roll freely; no tip |
-| Cylinder lens | **Rotation mount** with a square bore | Roll freely; no tip |
-| Fibre port | **Kinematic mount** or **Fixed mount**, the port through a connector adapter across the mount's bore | Kinematic: tip up to 4° either way. Fixed: level |
-| Beam splitter cube, prism, crystal, grating, nonlinear crystal | **Clamping platform** (a platform under it, an arm over its top from a post at one corner) or **Tilt platform** (that platform on a second plate, with two adjusters) | Clamping: level. Tilt: tip up to 4° either way |
-| Acousto-optic and electro-optic modulator | **Tilt platform** or **Clamping platform** | Tilt: tip up to 4° either way. Clamping: level |
-| Laser | **V-clamp** or **Kinematic V-mount** (the V-clamp on a second plate, with two adjusters) | V-clamp: level. Kinematic: tip up to 4° either way |
+| Mirror, corner cube, film mirror | **Kinematic mount** (two square plates, two knurled steel adjusters behind) or **Fixed mount** | Kinematic: tip and tilt, up to 4° either way each, an adjuster for each. Fixed: level |
+| Lens (round), filter, mask, gain medium | **Fixed mount** (a plate with a bore, round above and flat below) or **Kinematic mount** | Fixed: level. Kinematic: tip and tilt, up to 4° either way each |
+| Waveplate, polariser | **Rotation mount** (a round body and the ring that turns in it, a mark every 2° round the ring) | Roll freely, the ring turning with the optic's axis and roll; no tip |
+| Cylinder lens | **Rotation mount** with a square bore | Roll freely, the ring turning with it; no tip |
+| Fibre port | **Kinematic mount** or **Fixed mount**, the port through a connector adapter across the mount's bore | Kinematic: tip and tilt, up to 4° either way each. Fixed: level |
+| Beam splitter cube, prism, crystal, grating, nonlinear crystal | **Clamping platform** (a platform under it, an arm over its top from a post at one corner) or **Tilt platform** (that platform on a second plate, with two adjusters) | Clamping: level. Tilt: tip and roll, up to 4° either way each |
+| Acousto-optic and electro-optic modulator | **Tilt platform** or **Clamping platform** | Tilt: tip and roll, up to 4° either way each. Clamping: level |
+| Laser | **V-clamp** or **Kinematic V-mount** (the V-clamp on a second plate, with two adjusters) | V-clamp: level. Kinematic: tip and roll, up to 4° either way each |
 | Faraday rotator, isolator | **V-clamp** (a V-block under the round body, an arm over its top) | Roll freely; no tip |
 | Vapour cell | **V-clamp** | Level |
 | Screen | **Plate holder** (the screen's foot between two jaws, closed by a screw) | Level |
@@ -83,7 +83,19 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 
 A lamp and a spectrometer stand on their own feet and are offered none. A steering mirror's holder stays where it is while the mirror turns and tips on its drive.
 
-A holder limits its optic as the hardware does. In a fixed mount the optic's tip and roll are held at 0; a tip typed, swept or optimised past a kinematic mount's 4° stops there. The optic's angle on the bench stays free: that is the post turning in its holder. In a kinematic mount the front plate tips with the optic, on a tilt platform the top plate does, in a kinematic V-mount the V-clamp does, and the back plate, the adjusters and the post stay upright.
+A holder limits its optic as the hardware does. In a fixed mount the optic's tip and roll are held at 0, and its angle on the bench is the post turning in its holder.
+
+### What the holder lets it do
+
+An adjustable holder moves as the hardware does. Its moving plate rests on three points of the plate that stays still: a ball at one corner and the tips of two adjuster screws, each along one side from the ball. Driving a screw in pushes its side of the plate out, so the plate turns about the line through the ball and the other screw.
+
+- **Kinematic mount.** The plates stand upright. The adjuster under the ball tips the optic; the one beside the ball tilts it left or right. A change to the optic's Tip is the first, and a change to its Angle of up to 4° from the way the holder faces is the second: the front plate and that knob move, and the back plate, post and base stay where they are. A turn that takes it past 4° turns the whole holder to face the new way, with the tilt adjuster back at rest. Turning the optic by its handle on the bench does the same once the turn passes 4°, and the holder then follows the handle until you let go. A sweep wider than 8° carries the holder with it step by step.
+- **Tilt platform, kinematic V-mount.** The plates lie flat, so the two adjusters tip the part and roll it, up to 4° either way each. Neither turns it on the bench: its Angle turns the whole holder.
+- **Rotation mount.** The ring turns in the body with the optic's roll, and with a waveplate's or polariser's axis. The body carries the line the ring's marks are read against.
+
+Each adjuster drives one axis, so only its knob turns. A screw is a 1/4"-80 thread, 0.3175 mm a turn, and stands 37.8 mm from the ball in a mount for a 25.4 mm optic, so one turn of a knob moves the optic 8.4 mrad (Thorlabs give 8 mrad for the KM100) and 4° takes 8.3 turns. The knob moves along its screw as it turns. With both axes set, the tip screw is driven further by 1/cos(tilt), 0.2% at 4°, because its tip meets the tilted plate a little further out.
+
+The plate turns about the ball, which is 18.9 mm across and 18.9 mm up from the optic's middle, so the optic's middle swings as it tips and tilts: about 1 mm along the beam at 3° of tip, and the beam walks across it as on the real mount. The Position in the optic's panel is where its middle is now. An optic with no holder, or in a fixed or rotation mount, tips and turns about its own middle.
 
 Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base.
 
@@ -94,15 +106,15 @@ Each stands on a post, in a post holder with a knurled steel thumbscrew, on a sl
 | Thumbscrew | head 14.4 across, 12.7 below the holder's top | TS25H |
 | Base | 58.42 by 25.4 by 9.53, one slot | BA1S |
 | Fixed mount | 30.48 wide, 10.16 thick, foot 22.1 below the optic's middle | LMR1 |
-| Kinematic mount | front plate 48.64 square, 8.38 thick; back plate 49.91 square, 10.16 thick; 2.53 apart; knobs 14.7 across, 11.43 long | KM100 |
-| Rotation mount | 56.39 across, 15.49 thick | RSP1 |
+| Kinematic mount | front plate 48.64 square, 8.38 thick; back plate 49.91 square, 10.16 thick; 2.53 apart; knobs 14.7 across, 11.43 long, a 5/64" hex socket in each; screws 1/4"-80, 37.8 from the ball | KM100 |
+| Rotation mount | 56.39 across, 15.49 thick; ring 49.5 across, marked every 2° | RSP1 |
 | Clamping platform | platform 48.64 square, 6.35 thick; arm 12.7 wide, 9.91 deep, on a 6 mm post | KM100B, PM4 |
 | Tilt platform | the clamping platform over a plate 10.16 thick, 2.53 apart, on a kinematic mount's two adjusters | KM100, KM100B |
 | V-clamp | block 19.05 along the beam, 30.48 wide, 17.27 high, a 90° V | VC1 |
 | Plate holder | body 37.59 long, 22.86 wide, 20.83 high; screw 4.8 across, knob 10.4 across and 10.9 long | FP01 |
 | Fibre adapter | a disc 2.54 thick across the mount's bore | SM1FC2 |
 
-The sizes were measured from the models Thorlabs publish for those parts, for 25.4 mm optics. For an optic of another size the mount is scaled with it; its bore is the optic's own diameter. The shapes are simplified: no screw holes, no counterbores, no engraving. Three things are not measured: the base's slot (27.9 long from Thorlabs' table, 6.6 wide by eye), where the post holder sits on the base, and how far a mirror's face stands from its plate (1 mm). For the exact part, import the maker's file.
+The sizes were measured from the models Thorlabs publish for those parts, for 25.4 mm optics. For an optic of another size the mount is scaled with it; its bore is the optic's own diameter. The shapes are simplified: no screw holes, no counterbores, and no engraving but the rotation mount's marks (the numbers every 20° are left out). Three things are not measured: the base's slot (27.9 long from Thorlabs' table, 6.6 wide by eye), where the post holder sits on the base, and how far a mirror's face stands from its plate (1 mm). For the exact part, import the maker's file.
 
 - The pieces are bodies, as imported ones are. Light that meets a mount, the post or the base stops there, and a beam through the optic's own aperture is not touched.
 - They are made to the optic. Change its diameter, its thickness or its height above the breadboard and the pieces are made again to fit.
@@ -113,9 +125,10 @@ An optic too low for a post (its mount within 13.53 mm of the breadboard) gets t
 
 ### Assumptions
 
-- A kinematic mount tips its optic about the optic's own middle, as the Tip setting does, where the hardware pivots about a ball at one corner.
-- A kinematic mount's fine turn on the bench (its second adjuster) is the optic's Angle: the whole holder turns with it.
-- A tilt platform tips its part about the part's own middle too, and its two plates lie flat, one over the other: a real one is a kinematic mount turned on its side with a bracket.
+- The ball's middle and the two screws' tips lie in one plane, the back of the moving plate, and each screw's tip slides freely on it. The real mount seats them in a cone, a groove and a flat.
+- An adjuster follows its setting at once and has no backlash or play. A mount for a larger optic has the same thread on a longer arm, and the same 4°.
+- A tilt platform's two plates lie flat, one over the other: a real one is a kinematic mount turned on its side with a bracket.
+- A rotation mount's ring turns freely: its locking screw is left out.
 - A long body in a V-clamp has one block under its middle, lengthened with it, where two short clamps would be used.
 - A steering mirror's bracket, a chopper's and the plate holder's jaws are plain blocks of about the right size, measured from no model.
 - A piece moved by hand goes back to its place the next time the optic's size or height changes, and its height is always the one it was made to: lifted alone, it goes back.

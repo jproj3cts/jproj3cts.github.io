@@ -11,7 +11,7 @@ import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
 import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
-import { holderBodies, holderHold, holderKey, holderRide } from '../core/holders.js';
+import { KIN_TIP, holderAdj, holderBodies, holderHold, holderKey, holderRide, kinShift } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { CONNS, FC, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
@@ -210,55 +210,121 @@ export function holdOptic(el) {
   if (b) holderHold(el, b.stock.style);
 }
 /* The bodies of a mounted optic stand where the optic puts them: moved or turned (by a drag, a number typed, a sweep, a
-   mate), the optic takes its holder with it, each body keeping its place and angle in the optic's own frame. A body
+   mate), the optic takes its holder with it, each body keeping its place and angle in the holder's own frame. A body
    moved on its own (picked alone, to seat the optic in it) is taken as its new place there. Done before each trace
    (engines/trace.js traceScene), as a group's spin is. What each body keeps is not in the file: it is read from where
-   the parts stand when they are first met. */
-const HELD = new WeakMap();
+   the parts stand when they are first met.
+
+   A holder's frame is its seat: where the optic's middle is, and the way the holder faces, with its adjusters at
+   rest. For every holder but a kinematic one that is the optic as it stands. A kinematic holder (core/holders.js) is
+   posed: its mount keeps the pose it was last put in (stock.pose: the tilt, tip and roll its adjusters give) and its
+   own angle is the way the holder faces, so the seat is the optic's place less what that pose moved it by. The optic's
+   tip (and on a plate lying flat, its roll) is the pose's; on a kinematic mount the optic's angle against the
+   holder's is its tilt, as far as the adjuster reaches; beyond that, or turned by its handle more than that in one
+   go (hooks.turning: the holder is carried for the rest of the turn), the whole holder faces the optic's new way,
+   adjuster at rest. The optic is then put where the pose swings it to about the mount's ball, the moving plate
+   with it, and each adjuster driven and turned as far as the pose needs. */
+const HELD = new WeakMap(), CARRIED = new WeakSet();
+const seatWrap = a => ((a % 360) + 540) % 360 - 180, seat6 = v => +v.toFixed(6), seat9 = v => +v.toFixed(9);
+const seatZ = (e, z) => { if (z === BEAM_Z) delete e.z; else e.z = z; };
+const seatTurn = (deg, u, v) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [u * c - v * s, u * s + v * c]; };
+function seatHolder(H) {
+  const o = H.optic, stock = H.bodies.filter(b => b.stock);
+  if (!stock.length) return { x: o.x, y: o.y, z: zOf(o), angle: o.angle || 0, pose: null };
+  const style = H.style = stock[0].stock.style, mount = stock.find(b => b.stock.piece === 'mount');
+  holderHold(o, style);
+  const kind = stock[0].stock.kind, poseNow = tilt => ({ tilt, tip: o.tip || 0, roll: kind === 'ring' ? 0 : o.roll || 0 });
+  const kinOf = m => (style === 'kin' && m && m.stock.pivot && m.stock.at ? m.stock.pivot : null);
+  let P = kinOf(mount), S;
+  if (!P) S = { x: o.x, y: o.y, z: zOf(o), angle: o.angle || 0, pose: null, shift: [0, 0, 0] };
+  else {
+    const was = mount.stock.pose || { tilt: 0, tip: 0, roll: 0 }, A0 = mount.angle || 0, D0 = kinShift(P, was), [dx, dy] = seatTurn(A0, D0[0], D0[1]);
+    let A = kind === 'ring' ? A0 : o.angle || 0, tilt = kind === 'ring' ? seatWrap((o.angle || 0) - A0) : 0;
+    const turning = hooks.turning();
+    if (Math.abs(tilt) > KIN_TIP + 1e-9 || (tilt && turning && CARRIED.has(o))) { A = o.angle || 0; tilt = 0; if (turning) CARRIED.add(o); }
+    if (!turning) CARRIED.delete(o);
+    S = { x: seat9(o.x - dx), y: seat9(o.y - dy), z: seat6(zOf(o) - D0[2]), angle: A, pose: poseNow(seat9(tilt)), shift: D0, was, A0 };
+  }
+  // made again where the optic changed (its size, its height) or the shapes did: the pieces it has now, the optic left where it is
+  const key = holderKey(o, S.z, style);
+  if (stock.some(b => b.stock.key !== key)) {
+    const made = holderBodies(Object.assign({}, o, { x: S.x, y: S.y, angle: S.angle, tip: 0, roll: 0 }), S.z, style) || [];
+    const P2 = kinOf(made.find(q => q.stock.piece === 'mount'));
+    if (P2) {
+      if (!S.pose) S.pose = poseNow(0);
+      const D = kinShift(P2, S.pose), d = [D[0] - S.shift[0], D[1] - S.shift[1], D[2] - S.shift[2]], [dx, dy] = seatTurn(S.angle, d[0], d[1]);
+      for (const q of made) { q.x = seat9(q.x - dx); q.y = seat9(q.y - dy); q.z = seat6(q.z - d[2]); }
+      S.x = seat9(S.x - dx); S.y = seat9(S.y - dy); S.z = seat6(S.z - d[2]); S.shift = D; S.was = S.pose; S.A0 = S.angle;
+    } else S.pose = null;
+    for (const b of stock) {
+      const n = made.find(q => q.stock.piece === b.stock.piece);
+      if (!n) { H.drop = (H.drop || []).concat(b); continue; }
+      b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
+      b.stock = Object.assign({}, n.stock, { key }); HELD.delete(b);
+    }
+    for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
+      const b = normElement(Object.assign(n, { bench: o.bench, group: o.group })); b.stock.key = key;
+      H.add = (H.add || []).concat(b); H.bodies.push(b);
+    }
+    P = P2;
+  }
+  if (P && S.pose) {
+    // the optic where its pose swings it to about the ball; the mount keeps the pose
+    const m = H.bodies.find(b => b.stock && b.stock.piece === 'mount'), D = kinShift(P, S.pose), w = S.was;
+    if (!w || w.tilt !== S.pose.tilt || w.tip !== S.pose.tip || w.roll !== S.pose.roll || S.A0 !== S.angle) {
+      const [dx, dy] = seatTurn(S.angle, D[0], D[1]);
+      o.x = seat9(S.x + dx); o.y = seat9(S.y + dy); seatZ(o, seat9(S.z + D[2]));
+    }
+    m.stock.pose = S.pose;
+  }
+  return S;
+}
 export function applyHolders() {
-  const groups = new Map(), rides = [];
+  const groups = new Map(), posed = [];
+  let drop = null, add = null;
   for (const b of project.elements) {
     if (b.type !== 'stl' || !b.group) continue;
     const k = b.group + '|' + b.bench;
-    if (!groups.has(k)) groups.set(k, holderOf(b));
-    const H = groups.get(k);
-    if (!H) { HELD.delete(b); continue; }
-    // a stock holder is made to its optic: the optic changed (its size, its height), the piece is made again where it belongs
-    if (b.stock) {
-      if (H.key === undefined) { H.style = b.stock.style; holderHold(H.optic, H.style); H.key = holderKey(H.optic, zOf(H.optic), H.style); }
-      if (b.stock.key !== H.key) {
-        if (H.made === undefined) H.made = holderBodies(H.optic, zOf(H.optic), H.style) || [];
-        const n = H.made.find(q => q.stock.piece === b.stock.piece);
-        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; for (const k of ['ride', 'side', 'rise', 'dz']) { if (n.stock[k] !== undefined) b.stock[k] = n.stock[k]; else delete b.stock[k]; } HELD.delete(b); }
-        b.stock.key = H.key;
-      }
-      if (b.stock.ride !== undefined) rides.push([b, H.optic]);
-      else {
-        // its height is the optic's: a stock piece stands as far under (or over) its optic as it was made to, however the
-        // parts were lifted (a lift of the whole holder moves every piece alike, and a post holder made shorter or
-        // longer on the way would be left hanging)
-        const zc = zOf(H.optic);
-        if (typeof b.stock.dz !== 'number') b.stock.dz = +(zOf(b) - zc).toFixed(6);
-        const z = +(zc + b.stock.dz).toFixed(6); if (z === BEAM_Z) delete b.z; else b.z = z;
-      }
+    if (!groups.has(k)) {
+      const H = holderOf(b);
+      if (H) { H.seat = seatHolder(H); if (H.drop) drop = (drop || []).concat(H.drop); if (H.add) add = (add || []).concat(H.add); }
+      groups.set(k, H);
     }
-    const o = H.optic, r = (o.angle || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), m = HELD.get(b);
-    if (!m || m.o !== o || (m.p[0] === o.x && m.p[1] === o.y && m.p[2] === o.angle)) {
-      const dx = b.x - o.x, dy = b.y - o.y;
-      HELD.set(b, { o, p: [o.x, o.y, o.angle], r: [dx * c + dy * s, -dx * s + dy * c, (b.angle || 0) - (o.angle || 0)] });
+    const H = groups.get(k);
+    if (!H || (H.drop && H.drop.includes(b))) { HELD.delete(b); continue; }
+    const S = H.seat, o = H.optic;
+    if (b.stock && (b.stock.ride !== undefined || b.stock.adj)) { posed.push([b, H]); continue; }
+    if (b.stock) {
+      // its height is the holder's: a stock piece stands as far under (or over) the optic's seat as it was made to,
+      // however the parts were lifted (a lift of the whole holder moves every piece alike, and a post holder made
+      // shorter or longer on the way would be left hanging)
+      if (typeof b.stock.dz !== 'number') b.stock.dz = seat6(zOf(b) - S.z);
+      seatZ(b, seat6(S.z + b.stock.dz));
+    }
+    const m = HELD.get(b);
+    if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
+      const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
+      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle] });
       continue;
     }
-    const [u, v, da] = m.r;
-    b.x = +(o.x + u * c - v * s).toFixed(9); b.y = +(o.y + u * s + v * c).toFixed(9);
-    b.angle = +(((((o.angle || 0) + da) % 360) + 540) % 360 - 180).toFixed(9);
-    m.p = [o.x, o.y, o.angle];
+    const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
+    b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
+    b.angle = seat9(seatWrap(S.angle + m.r[2]));
+    m.p = [S.x, S.y, S.angle];
   }
-  // a piece that tips with its optic (a kinematic mount's front plate) stands where the optic's tip puts it
-  for (const [b, o] of rides) {
-    const q = holderRide(o, zOf(o), b.stock.ride, b.stock.side || 0, b.stock.rise || 0);
-    b.x = q.x; b.y = q.y; b.angle = q.angle; if (q.z === BEAM_Z) delete b.z; else b.z = q.z; if (q.tip) b.tip = q.tip; else delete b.tip;
-    const m = HELD.get(b); if (m) m.p = [o.x, o.y, o.angle];
+  if (add) for (const b of add) { project.elements.push(b); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, groups.get(b.group + '|' + b.bench)]); }
+  // a piece that moves with its optic (a kinematic mount's front plate, a rotation mount's ring) stands where the optic
+  // puts it; an adjuster where the pose drives it to, turned as far as that takes
+  for (const [b, H] of posed) {
+    const o = H.optic, S = H.seat, st = b.stock;
+    const q = st.adj ? (S.pose && st.at ? holderAdj(S, st, S.pose) : null)
+      : holderRide(st.piece === 'ring' ? Object.assign({}, o, { tip: 0, roll: (o.roll || 0) + (typeof o.axis === 'number' ? o.axis : 0) }) : o, zOf(o), st.ride, st.side || 0, st.rise || 0);
+    if (!q) continue;
+    b.x = q.x; b.y = q.y; b.angle = q.angle; seatZ(b, q.z);
+    if (q.tip) b.tip = q.tip; else delete b.tip;
+    if (q.roll) b.roll = seat6(seatWrap(q.roll)); else delete b.roll;
   }
+  if (drop) { const gone = new Set(drop); project.elements = project.elements.filter(e => !gone.has(e)); }
 }
 /* A Lamp's rays (any but a flat point, which keeps the plain fan of rays 360/N apart: engines/trace.js). Its rays in
    all (rays) are spread evenly over the band of directions it shines in: rings of latitude at k/rings of elev above and

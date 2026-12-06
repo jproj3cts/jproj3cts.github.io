@@ -6,7 +6,7 @@ import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
 import { getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
-import { KIN_TIP, holderBodies, holderHold, holderStyles } from '../core/holders.js';
+import { KIN_TIP, holderBodies, holderHold, holderKind, holderStyles } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
@@ -802,8 +802,11 @@ function setStockHolder(o, style) {
 }
 /* the Holder section of an optic's panel: the stock holder chosen for it (none until chosen), and the bodies that hold
    it, stock or imported. H: the mounted optic it is, or null */
-const HOLDS = { fixed: 'This holder holds it level: its tip and roll stay at 0.', kin: 'This holder lets it tip up to ' + KIN_TIP + '\u00b0 either way on its adjusters, the plate that carries it tipping with it. Its roll stays at 0.',
-  turn: 'This holder lets it turn about its own axis (its roll). Its tip stays at 0.' };
+const HOLDS = { fixed: () => 'This holder holds it level: its tip and roll stay at 0.',
+  kin: o => (holderKind(o) === 'ring'
+    ? 'This holder tips it and tilts it, up to ' + KIN_TIP + '\u00b0 either way each, on its two adjusters: its Tip, and its Angle within ' + KIN_TIP + '\u00b0 of the way the holder faces. A larger turn turns the whole holder. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'
+    : 'This holder tips it and rolls it, up to ' + KIN_TIP + '\u00b0 either way each, on its two adjusters. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'),
+  turn: () => 'This holder lets it turn about its own axis (its roll), the ring turning with it. Its tip stays at 0.' };
 function holderSection(o, H) {
   const styles = holderStyles(o), rows = [], st = H && H.bodies.find(b => b.stock), has = st ? st.stock.style : '';
   if (styles.length) {
@@ -820,7 +823,7 @@ function holderSection(o, H) {
   }
   if (!rows.length) return;
   panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));
-  if (has) panel.append(h('p', { class: 'rt-note' }, HOLDS[has]));
+  if (has) panel.append(h('p', { class: 'rt-note' }, HOLDS[has](o)));
 }
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;

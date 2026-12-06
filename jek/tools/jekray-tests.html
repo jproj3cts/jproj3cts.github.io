@@ -8205,7 +8205,7 @@ const TESTS = [
   },
   {
     name: 'Holder in an optic\u2019s panel stands it in a stock holder: a mount, a post and a base made to it, one part with it, taken away again with None',
-    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Fixed mount adds four bodies (mount, post, post holder, thumbscrew) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a spectrometer has no Stock holder row; None takes the four away and the group with them; Undo brings them back (1 when all hold)',
+    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Fixed mount adds four bodies (mount, post, post holder, thumbscrew) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a spectrometer has no Stock holder row; None takes them away and the group with them; Undo brings them back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 120));
@@ -8225,10 +8225,12 @@ const TESTS = [
       J.set('L1', { diameter: 50.8 }); await tick(); await tick();
       const refit = stl()[0] && stl()[0].mesh.size[1] > w0 + 20;
       [...D.querySelectorAll('.rt-plrow .rt-plname')].find(x => /L1/.test(x.textContent)).click(); await tick();
+      // (made again to the larger lens, the holder has the pieces that one has: its shorter post holder may carry no thumbscrew)
+      const had = stl().length;
       await set('');
       const gone = stl().length === 0 && !J.byName('L1').group;
       J.undo(); await tick();
-      const back = stl().length === 4;
+      const back = had >= 3 && stl().length === had;
       const ok = none && offered && made && one && refit && gone && back;
       if (!ok) console.log('stock holder', JSON.stringify({ none, offered, made, one, refit, gone, back, sel: J.sel(), n: stl().length }));
       return ok ? 1 : 0;
@@ -10677,7 +10679,7 @@ const TESTS = [
   },
   {
     name: 'In 3D a mirror in a kinematic stock holder is tipped by its own green ring, as far as the mount goes, and its post stays upright',
-    why: 'a mirror (facing \u2212x) given a kinematic stock holder, picked whole in 3D (one click picks it and its holder): the handles are the mirror\u2019s own, so its green ring dragged 30\u00b0 with Shift tips the mirror, held at the mount\u2019s 4\u00b0; the front plate tips with it and the back plate, the post and the base do not; the page stays live (1 when all hold)',
+    why: 'a mirror (facing \u2212x) given a kinematic stock holder, picked whole in 3D (one click picks it and its holder): the handles are the mirror\u2019s own, so its green ring dragged 30\u00b0 with Shift tips the mirror, held at the mount\u2019s 4\u00b0; the front plate tips with it and the back plate, the post and the base do not; the tip adjuster\u2019s knob has turned and the tilt adjuster\u2019s has not; the page stays live (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 150));
@@ -10692,14 +10694,16 @@ const TESTS = [
         const V = J.view3d, P = V.pointer, c = V.screenOf('M');
         J.select(null); await tick();
         P('pointerdown', c.x, c.y); P('pointerup', c.x, c.y, { buttons: 0 }); await tick();
-        const whole = J.sel().length === 7;
+        const whole = J.sel().length === 8;
         P('pointerdown', c.x, c.y); P('pointerup', c.x, c.y, { buttons: 0 }); await tick();
         const k = V.tipScreen(); if (!k || V.handleAt(k.x, k.y) !== 'tip') { console.log('kin 3d: no tip ring', k, J.sel()); return NaN; }
         const r = Math.hypot(k.x - c.x, k.y - c.y), a0 = Math.atan2(k.y - c.y, k.x - c.x), at = i => [c.x + r * Math.cos(a0 + 30 * Math.PI / 180 * i / 10), c.y + r * Math.sin(a0 + 30 * Math.PI / 180 * i / 10)], o = { shiftKey: true };
         P('pointerdown', k.x, k.y, o); for (let i = 1; i <= 10; i++) P('pointermove', ...at(i), o); P('pointerup', ...at(10), { buttons: 0, ...o }); await tick(); await tick();
         const tip = J.byName('M').tip || 0, by = n => J.byName('M ' + n);
         const held = Math.abs(Math.abs(tip) - 4) < 1e-9, front = Math.abs((by('front plate').tip || 0) - tip) < 1e-9;
-        const upright = ['mount', 'adjusters', 'post', 'post holder', 'thumbscrew'].every(n => by(n) && !by(n).tip && !by(n).roll) && Math.abs(by('post').x - by('post holder').x) < 12;
+        const upright = ['mount', 'tilt adjuster', 'post', 'post holder', 'thumbscrew'].every(n => by(n) && !by(n).tip && !by(n).roll) && Math.abs(by('post').x - by('post holder').x) < 12
+          // (the tip adjuster's knob has turned, as its screw drove the plate; the tilt adjuster's has not)
+          && !by('tip adjuster').tip && Math.abs(by('tip adjuster').roll || 0) > 1;
         const ok = whole && held && front && upright;
         if (!ok) console.log('kin 3d', JSON.stringify({ whole, held, front, upright, tip, sel: J.sel() }));
         return ok ? 1 : 0;

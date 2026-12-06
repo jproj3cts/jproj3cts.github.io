@@ -328,7 +328,7 @@ export function holderPieces(el, zc, style, opts) {
   // opts.post and opts.hold: the lengths it has. Without them, the longest post holder that leaves some post showing
   // and the longest post that stands in it at this height; where no lengths do (a very low optic), ones cut to fit,
   // made again at each height.
-  const grip = SCREW_DOWN + 3, fits = (L, hd) => top - L >= BASE[2] - 1e-9 && top - L <= hd - grip + 1e-9 && top >= hd - 1e-9;
+  const grip = SCREW_DOWN, fits = (L, hd) => top - L >= BASE[2] - 1e-9 && top - L <= hd - grip + 1e-9 && top >= hd - 1e-9;
   let len = opts && POST_LEN.includes(opts.post) ? opts.post : 0, hl = opts && HOLD_LEN.includes(opts.hold) ? opts.hold : 0;
   // (lengths that no longer reach this height, the optic having changed size, are chosen again: opts.pick keeps them,
   // for lengths just chosen, and the optic then goes to where they reach)

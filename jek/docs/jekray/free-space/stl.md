@@ -148,7 +148,7 @@ An optic too low for a post (its mount within 13.53 mm of the breadboard) gets t
 - A rotation mount's ring turns freely, locked or not. Its locking screw stands flush with the body's top (the real one is sunk 1.6 mm).
 - A long body in a V-clamp has one block under its middle, lengthened with it, where two short clamps would be used.
 - A steering mirror's bracket, a chopper's and the plate holder's jaws are plain blocks of about the right size, measured from no model.
-- A post holder's bore runs down to the base's top, and the post is gripped as long as its foot is at or below the thumbscrew (15.7 mm below the holder's top). Those two set the height reach; they are not measured from a model.
+- A post holder's bore runs down to the base's top, and the post is gripped as long as its foot is at or below the thumbscrew (12.7 mm below the holder's top). Those two set the height reach; they are not measured from a model.
 - The base slides freely across the table with the optic. Its slot, its bolt and the breadboard's holes do not hold it.
 - The post holder, thumbscrew and base always stand under the post. A mount or post moved by hand across the bench keeps its move when the holder is made again, and its height is always the one the holder gives it. The pieces that move with the optic (a front plate, a ring, the adjusters) always stand where the mount puts them.
 

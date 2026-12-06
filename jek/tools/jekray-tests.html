@@ -8870,10 +8870,65 @@ const TESTS = [
         const key = all.every(n => kt.some(t => t === n || t.startsWith(n + ' ('))) && all.every((n, i) => kt.filter(t => t === String(i + 1)).length === 2);
         // Light: Left out: nothing on the figure is in the light's colour
         const hues = o => [...new Set([...new W.DOMParser().parseFromString(fig(o), 'image/svg+xml').querySelectorAll('path')].flatMap(e => [e.getAttribute('stroke'), e.getAttribute('fill')]).filter(v => v && v !== 'none'))];
-        const grey = c => c.slice(1, 3) === c.slice(3, 5) && c.slice(3, 5) === c.slice(5, 7), dark = hues({ width: 174, names: 'none', parts: 'bw', mono: 'none' }).every(grey) && hues({ width: 174, names: 'none', parts: 'bw' }).some(c => !grey(c));
+        const grey = c => c.slice(1, 3) === c.slice(3, 5) && c.slice(3, 5) === c.slice(5, 7), dark = hues({ width: 174, names: 'none', parts: 'bw', mono: 'none' }).every(grey) && hues({ width: 174, names: 'none', parts: 'bw' }).every(grey) && hues({ width: 174, names: 'none' }).some(c => !grey(c));   // (a lit fibre is black too when the parts are: the only light on this bench is in its fibres)
         if (!(one && apart && inside && ports && key && valued && dark)) console.log('figure names', { one, apart, inside, ports, key, valued, dark, n: named.length, pw, ph, boxes: boxes.map(b => [b.x, b.y, b.w].map(v => +v.toFixed(1))) });
         return one && apart && inside && ports && key && valued && dark ? 1 : 0;
       } finally { try { W.localStorage.removeItem('jek-rt-figure'); } catch (err) { /* fine */ } }
+    },
+  },
+  {
+    name: 'A figure’s key: a mounted optic one entry, hardware unnamed unless asked for, numbered along the light, a repeated name on one line, a long name on more, the key beside a tall bench; drawn from the 3D view too',
+    why: 'a laser at the bottom of a column of parts, shining up through a lens in a stock holder, a waveplate with a long name, two polarisers of one name and a camera, with a loose imported body beside them. Numbered with a key: the laser is 1 and the camera 6 (the order the light meets them, where left-to-right would start at the top), the holder’s mount, post, base and screw have no number or name, the loose body none either until Hardware is set to Named, when it is 7, after the parts; the two polarisers share a line "4, 5 Polariser"; the long name is on two or three lines that join to it; the bench being a tall column, the key stands beside it (its words right of the bench’s numbers and above the foot of the page), not under it. A ruler measured on the bench is drawn in black when the parts are black and white and in dark amber otherwise, never the screen’s yellow. With the 3D view up the same figure is made. In the dialog no setting’s box reaches into the preview, and the preview’s 2× button sets it to twice the width (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 120));
+      const long = 'Half-wave plate for the pump arm of the trap';
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Laser', x: 0, y: -375, angle: 90, wavelength: 633 }, { type: 'lens', id: 'L', name: 'L1', x: 0, y: -225, angle: 90, diameter: 25.4 },
+        { type: 'waveplate', id: 'W', name: long, x: 0, y: -75, angle: 90 }, { type: 'polariser', id: 'P1', name: 'Polariser', x: 0, y: 75, angle: 90 }, { type: 'polariser', id: 'P2', name: 'Polariser', x: 0, y: 225, angle: 90 },
+        { type: 'screen', id: 'C', name: 'Camera', x: 0, y: 375, angle: -90 }] });
+      const fig = (o, preset = 'journal') => { try { W.localStorage.setItem('jek-rt-figure', JSON.stringify({ preset, [preset]: o })); } catch (err) { /* fine */ }
+        D.getElementById('btnExportFigure').click(); const dlg = D.getElementById('figureDialog'); dlg.querySelector('.rt-figtabs [data-preset="' + preset + '"]').click(); const s = dlg.figSvg || ''; dlg.close(); return s; };
+      const texts = s => [...new W.DOMParser().parseFromString(s, 'image/svg+xml').querySelectorAll('text')];
+      const hues = s => [...new Set([...new W.DOMParser().parseFromString(s, 'image/svg+xml').querySelectorAll('path, text')].flatMap(e => [e.getAttribute('stroke'), e.getAttribute('fill')]).filter(v => v && v !== 'none'))];
+      const grey = c => c.slice(1, 3) === c.slice(3, 5) && c.slice(3, 5) === c.slice(5, 7);
+      try {
+        J.select('L1'); await tick();
+        const sel = ([...D.querySelectorAll('#panel .rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)) || D).querySelector('select');
+        sel.value = 'fixed'; sel.dispatchEvent(new Event('change', { bubbles: true })); await tick(); await tick();
+        const held = J.project().elements.filter(e => e.type === 'stl');
+        // a loose body: one of the holder's own shapes, on its own beside the column
+        const d = JSON.parse(JSON.stringify(J.serialize())); d.elements.push({ type: 'stl', name: 'Clamp', x: -10, y: 60, angle: 0, mesh: held[0].mesh });
+        J.load(d); J.select(null); await tick();
+        const svg = fig({ width: 85, names: 'key' }), tt = texts(svg), kt = tt.map(t => t.textContent), before = n => kt[kt.indexOf(n) - 1];
+        const pieces = J.project().elements.filter(e => e.type === 'stl' && e.stock).map(e => e.name);
+        const one = pieces.length === 4 && !pieces.some(n => kt.includes(n)) && !kt.includes('Clamp') && !kt.includes('7');
+        const order = before('Laser') === '1' && before('L1') === '2' && before('Camera') === '6' && kt.filter(t => t === '1').length === 2;
+        const merged = kt.filter(t => t === 'Polariser').length === 1 && before('Polariser') === '4, 5';
+        const li = kt.lastIndexOf('3'), wrapped = !kt.includes(long) && [2, 3].some(n => kt.slice(li + 1, li + 1 + n).join(' ') === long);
+        // beside the bench: the key's words to the right of every number on the bench, and well above the page's foot
+        const root = new W.DOMParser().parseFromString(svg, 'image/svg+xml').documentElement, ph = parseFloat(root.getAttribute('height'));
+        const xy = t => [parseFloat(t.getAttribute('x')), parseFloat(t.getAttribute('y'))], ki = kt.indexOf('Laser'), benchNums = tt.slice(0, ki - 1).filter(t => /^\d$/.test(t.textContent));
+        const side = benchNums.length === 6 && benchNums.every(t => xy(t)[0] < xy(tt[ki])[0]) && xy(tt[kt.indexOf('Camera')])[1] < ph - 40;
+        const kh = texts(fig({ width: 85, names: 'key', hardware: true })).map(t => t.textContent);
+        const hard = kh[kh.indexOf('Clamp') - 1] === '7' && !pieces.some(n => kh.includes(n));
+        const tech = texts(fig({ sheet: 'A4', callouts: true, dims: true }, 'technical')).map(t => t.textContent), listed = tech.includes('Camera') && !tech.includes('Clamp') && !pieces.some(n => tech.includes(n));
+        J.project().measures = [{ type: 'ruler', bench: J.project().tab, pts: [{ x: 20, y: -90 }, { x: 20, y: 30 }] }];
+        const hb = hues(fig({ width: 85, names: 'none', parts: 'bw', mono: true })), hc = hues(fig({ width: 85, names: 'none' }));
+        const ruler = hb.every(grey) && hc.includes('#8a5a00') && !hc.includes('#ffe28a') && texts(fig({ width: 85, names: 'none' })).some(t => /^120 mm/.test(t.textContent));
+        J.project().measures = [];
+        await J.view3d.set(true);
+        const k3 = texts(fig({ width: 85, names: 'key' })).map(t => t.textContent), in3d = k3.includes('Laser') && k3.includes('Camera') && k3.filter(t => t === '1').length === 2;
+        await J.view3d.set(false);
+        // the dialog: the settings' boxes stop short of the preview; 2× sets the preview to twice the width
+        D.getElementById('btnExportFigure').click(); const dlg = D.getElementById('figureDialog'), prev = dlg.querySelector('.rt-figprev'), left = prev.getBoundingClientRect().left;
+        const clear = [...dlg.querySelectorAll('.rt-figopts select, .rt-figopts input')].every(f => f.getBoundingClientRect().right <= left + 0.5);
+        dlg.querySelector('.rt-figzoom [data-zoom="2"]').click();
+        const img = prev.querySelector('img'), zoom = prev.dataset.zoom === '2' && img.getBoundingClientRect().width > 1.5 * prev.clientWidth;
+        dlg.close();
+        const ok = one && order && merged && wrapped && side && hard && listed && ruler && in3d && clear && zoom;
+        if (!ok) console.log('figure key', JSON.stringify({ one, order, merged, wrapped, side, hard, listed, ruler, in3d, clear, zoom, kt, hb, hc }));
+        return ok ? 1 : 0;
+      } finally { try { W.localStorage.removeItem('jek-rt-figure'); } catch (err) { /* fine */ } try { await J.view3d.set(false); } catch (err) { /* fine */ } }
     },
   },
   {
@@ -13870,7 +13925,7 @@ const TESTS = [
         J.load(bench('#0a7a2a', '#123456'));
         const kept = J.project().fibres.map(F => F.lineColour).join(), own = fig({}), bw = fig({ parts: 'bw', mono: true }), bwLit = fig({ parts: 'bw' });
         const drawn = kept === '#0a7a2a,#123456' && own.includes('#0a7a2a') && own.includes('#123456');
-        const black = bw.length > 1 && bw.every(grey) && bwLit.some(c => !grey(c));                  // all grey with the light black; the light in the fibre still in colour otherwise
+        const black = bw.length > 1 && bw.every(grey) && bwLit.every(grey);                          // all grey with the light black, and with it in colour too: in black and white a fibre is a black line, lit or not
         J.load(bench('not a colour', ''));
         const plain = J.project().fibres.every(F => F.lineColour === undefined), def = fig({}), dropped = plain && !def.includes('#0a7a2a') && !def.includes('#123456');
         if (!(drawn && black && dropped)) console.log('fibre colours', JSON.stringify({ kept, drawn, black, dropped, own, bw, bwLit }));

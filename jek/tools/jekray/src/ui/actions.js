@@ -8,7 +8,7 @@ import { makeElement, normElement, serialize } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import {
-  H, W, canvas, ctx, fibreAtPx, getCss, halfSize, hornShape, lightLayer, removeFibre, requestRender,
+  H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy
 } from './render.js';
 import { arrowAt, editText, flipEls, groupEls, groupOf, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
@@ -418,16 +418,19 @@ export function drawMeasures() {
   if (measureDraft && measureDraft.bench === project.tab) list.push(measureDraft);
   if (!list.length) return;
   ctx.save();
-  ctx.font = '11px ' + getCss('--jek-mono'); ctx.lineWidth = 1.4;
+  /* on a figure (white paper): the figure's font at its size, on a white card, in a dark amber that reads on white, or
+     black when the parts are black and white */
+  const paper = figure && figure.tidy, k = paper && figure.labelPx ? figure.labelPx / 11 : 1, INK = paper ? (partsBw() ? '#000000' : '#8a5a00') : '#ffe28a';
+  ctx.font = (11 * k).toFixed(3) + 'px ' + (paper ? figure.font : getCss('--jek-mono')); ctx.lineWidth = 1.4 * k;
   const label = (x, y, lines) => {
-    const w = Math.max(...lines.map(t => ctx.measureText(t).width)) + 10, hh = 14 * lines.length + 6;
-    ctx.fillStyle = lightLayer ? 'rgba(255,253,248,0.9)' : 'rgba(12,16,18,0.82)'; ctx.fillRect(x, y, w, hh);   // a light card, with dark words, on a light bench
-    ctx.fillStyle = '#ffe28a'; ctx.textAlign = 'left';
-    lines.forEach((t, i) => ctx.fillText(t, x + 5, y + 14 + 14 * i));
+    const w = Math.max(...lines.map(t => ctx.measureText(t).width)) + 10 * k, hh = (14 * lines.length + 6) * k;
+    ctx.fillStyle = paper ? 'rgba(255,255,255,0.9)' : lightLayer ? 'rgba(255,253,248,0.9)' : 'rgba(12,16,18,0.82)'; ctx.fillRect(x, y, w, hh);   // a light card, with dark words, on a light bench
+    ctx.fillStyle = INK; ctx.textAlign = 'left';
+    lines.forEach((t, i) => ctx.fillText(t, x + 5 * k, y + (14 + 14 * i) * k));
   };
   const dot = p => { ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), 3, 0, 2 * Math.PI); ctx.fill(); };
   for (const m of list) {
-    ctx.strokeStyle = '#ffe28a'; ctx.fillStyle = '#ffe28a';
+    ctx.strokeStyle = INK; ctx.fillStyle = INK;
     const [a, b, c2] = m.pts;
     ctx.beginPath(); ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(b.x), sy(b.y)); if (c2) { ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(c2.x), sy(c2.y)); } ctx.stroke();
     m.pts.forEach(dot);

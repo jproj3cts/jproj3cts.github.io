@@ -972,13 +972,19 @@
   /* File › Export figure: the kinds as tabs, the choices beside a preview of the figure */
   .rt-figtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.7rem; }
   .rt-figtabs .rt-btn.on { background: var(--jek-ink); color: var(--rt-surface); border-color: var(--jek-ink); }
-  .rt-figbody { display: grid; grid-template-columns: minmax(12rem, 15rem) 1fr; gap: 1rem; align-items: start; }
-  .rt-figopts { display: grid; gap: 0.45rem; }
-  .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; }
-  .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; }
-  .rt-figprev { min-height: 14rem; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
+  .rt-figbody { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
+  .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
+  .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+  .rt-figside { display: grid; gap: 0.4rem; min-width: 0; }
+  .rt-figzoom { display: flex; gap: 0.3rem; justify-content: flex-end; }
+  .rt-figzoom .rt-btn { font-size: 0.78rem; padding: 0.15rem 0.55rem; }
+  .rt-figprev { min-height: 14rem; max-height: 26rem; overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
   .rt-figprev img { max-width: 100%; max-height: 22rem; box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #fff; }
-  @media (max-width: 640px) { .rt-figbody { grid-template-columns: 1fr; } }
+  .rt-figprev[data-zoom="width"], .rt-figprev[data-zoom="2"] { place-items: start; }
+  .rt-figprev[data-zoom="width"] img { width: 100%; max-height: none; }
+  .rt-figprev[data-zoom="2"] img { width: 200%; max-width: none; max-height: none; }
+  @media (max-width: 640px) { .rt-figbody { grid-template-columns: minmax(0, 1fr); } }
   /* the parts' panels made out of sight, for their plots' numbers: laid out at a panel's width, never seen */
   .rt-dataprobe { position: fixed; left: -10000px; top: 0; width: 360px; max-height: none; visibility: hidden; pointer-events: none; overflow: hidden; }
   .rt-dataprobe .rt-sec.shut > .rt-secbody { display: block; }
@@ -18740,7 +18746,27 @@ function drawLabels() {
     const fs = figure.labelPx, u = fs / 11, lh = 13 * u, gap = 0.5 * fs, placed = [];
     ctx.font = +fs.toFixed(3) + 'px ' + sans;
     const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-    const cost = (it, x, y) => { const b = { x: x - it.w / 2 - gap, y: y - 10 * u, w: it.w + 2 * gap, h: lh }; let c = 0; for (const o of placed) c += over(b, o); for (const o of taken) c += over(b, o); for (const o of bodies) c += over(b, o); return c; };
+    /* a figure's numbers are kept off the light and the fibres too (a number on a beam reads as part of it): where the
+       rays and the fibres run, in cells half a line across; a place on them counts as taken while a clear one is left */
+    const cell = lh / 2, lit = new Set();
+    if (figure.numbers) {
+      const mark = (ax, ay, bx, by) => {
+        // the part of the line on the canvas (a ray runs far off it)
+        let t0 = 0, t1 = 1;
+        for (const [p, d, lo, hi] of [[ax, bx - ax, -lh, W + lh], [ay, by - ay, -lh, H + lh]]) {
+          if (Math.abs(d) < 1e-12) { if (p < lo || p > hi) return; continue; }
+          const a = (lo - p) / d, b = (hi - p) / d; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+        }
+        if (t1 < t0) return;
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * (t1 - t0) / (0.5 * cell)));
+        for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; lit.add(Math.floor((ax + (bx - ax) * t) / cell) + ',' + Math.floor((ay + (by - ay) * t) / cell)); }
+      };
+      if (!figure.noLight && lightOf().rays) for (const r of lastTrace.rays || []) { if (r.bench !== project.tab) continue; const q = r.pts; for (let i = 2; i + 1 < q.length; i += 2) mark(sx(q[i - 2]), sy(q[i - 1]), sx(q[i]), sy(q[i + 1])); }
+      for (const F of project.fibres || []) { const A = getEl(F.a[0]), B = getEl(F.b[0]); if (!A || !B || !onTab(A) || !onTab(B)) continue; const q = F.path && F.path.length > 1 ? F.path : [A, B]; for (let i = 1; i < q.length; i++) mark(sx(q[i - 1].x), sy(q[i - 1].y), sx(q[i].x), sy(q[i].y)); }
+    }
+    const onLight = b => { if (!lit.size) return 0; let n = 0; for (let i = Math.floor(b.x / cell); i <= Math.floor((b.x + b.w) / cell); i++) for (let j = Math.floor(b.y / cell); j <= Math.floor((b.y + b.h) / cell); j++) if (lit.has(i + ',' + j)) n++; return n * cell * cell; };
+    let soft = true;                                                   // off once a part has no place clear of the light: then only the parts and names count
+    const cost = (it, x, y) => { const b = { x: x - it.w / 2 - gap, y: y - 10 * u, w: it.w + 2 * gap, h: lh }; let c = 0; for (const o of placed) c += over(b, o); for (const o of taken) c += over(b, o); for (const o of bodies) c += over(b, o); if (soft) c += onLight({ x: x - it.w / 2, y: y - 9 * u, w: it.w, h: 11 * u }); return c; };
     const ring = (it, r) => {
       const bx = it.bx, d = 0.35 * fs + r * lh, cx = bx.x + bx.w / 2, below = bx.y + bx.h + d + 10 * u, above = bx.y - d - 3 * u, mid = bx.y + bx.h / 2 + 3.5 * u, right = bx.x + bx.w + d + gap + it.w / 2, left = bx.x - d - gap - it.w / 2;
       // under and over it, centred or with an end of the name at an end of the part; at either side; at the corners
@@ -18763,7 +18789,7 @@ function drawLabels() {
     // does a line cross a box, or another line (so a name's line is not led through a part, a name or another's line)
     const segSeg = (a, b) => { const d = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), A = [a[0], a[1]], B = [a[2], a[3]], C = [b[0], b[1]], D = [b[2], b[3]]; return d(A, B, C) * d(A, B, D) < 0 && d(C, D, A) * d(C, D, B) < 0; };
     const segBox = (l, o) => { const inb = (x, y) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h; if (inb(l[0], l[1]) || inb(l[2], l[3])) return true; const x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h; return [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]].some(e => segSeg(l, e)); };
-    const list = project.elements.filter(e => onTab(e) && !benchHidden(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node') && !(e.type === 'stl' && e.group && holderOf(e))).map(el => { const b = worldBox(el); return { el, w: ctx.measureText(nameOf(el)).width, bx: { x: sx(b.x0), y: sy(b.y1), w: sx(b.x1) - sx(b.x0), h: sy(b.y0) - sy(b.y1) } }; });
+    const list = project.elements.filter(e => onTab(e) && !benchHidden(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node') && !(e.type === 'stl' && e.group && holderOf(e)) && !(figure.unnamed && figure.unnamed.has(e.id))).map(el => { const b = worldBox(el); return { el, w: ctx.measureText(nameOf(el)).width, bx: { x: sx(b.x0), y: sy(b.y1), w: sx(b.x1) - sx(b.x0), h: sy(b.y0) - sy(b.y1) } }; });
     // every name first tried beside its own part (where it was put on the bench, if that is clear at this size), so one
     // name's detour never takes the place beside another part; then those left over, further out
     /* one setting of every name. released: names put somewhere by hand on the bench that are set as the rest are */
@@ -18780,14 +18806,16 @@ function drawLabels() {
       // (a part, a name, another name's line); with none clear, the place that lies on least
       let best = null, bc = Infinity, bs = Infinity;
       const own = { x: it.bx.x - 1, y: it.bx.y - 1, w: it.bx.w + 2, h: it.bx.h + 2 };
-      for (let r = 0; r < 7; r++) for (const q of ring(it, r)) {
+      const seek = () => { for (let r = 0; r < 7; r++) for (const q of ring(it, r)) {
         const v = cost(it, q[0], q[1]);
         if (v > 0) { if (bs === Infinity && v < bc - 1e-9) { bc = v; best = q; } continue; }
         const l = leadOf(it, q);
         let sc = 0;
         if (l) { sc = Math.hypot(l[0] - l[2], l[1] - l[3]); for (const o of bodies) if (!(o.x < own.x + own.w && own.x < o.x + o.w && o.y < own.y + own.h && own.y < o.y + o.h) && segBox(l, o)) sc += 40 * lh; for (const o of placed) if (segBox(l, o)) sc += 40 * lh; for (const o of leads) if (segSeg(l, o)) sc += 40 * lh; }
         if (sc < bs) { bs = sc; best = q; bc = 0; }
-      }
+      } };
+      seek();
+      if (bc > 0 && lit.size) { soft = false; best = null; bc = Infinity; bs = Infinity; try { seek(); } finally { soft = true; } }   // nowhere clear of the light: on it, clear of the parts and the names
       if (bc > 0) clash++;
       fix(it, best);
     }
@@ -18813,6 +18841,7 @@ function drawLabels() {
   for (const el of project.elements) {
     if (!onTab(el) || el.type === 'draw' || benchHidden(el)) continue;                   // a drawing has no label; a hidden part none shown
     if (el.type === 'stl' && el.group && holderOf(el) && !(el.id === selectedId && !extraSel.size)) continue;   // a holder's body is part of its optic: named only when picked alone
+    if (figure && figure.unnamed && figure.unnamed.has(el.id)) continue;       // a figure's hardware, left unnamed
     if (el.type === 'elec' && el.kind === 'node' && !(el.id === selectedId || extraSel.has(el.id))) continue;   // ELEC hook: a node's name only when selected
     // its size on the bench, in mm, as everything drawn there: a figure looks the same at any
     // zoom; on the screen, kept readable (never tiny, never a banner) while the view is worked in
@@ -19027,7 +19056,8 @@ function render() {
   let in3d = false;
   try { V3D.sync(); in3d = V3D.active(); } catch (e) { in3d = false; }
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
-  if (in3d) { updateReadouts(); updateEmpty(); return; }
+  // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
+  if (in3d && !exporting) { updateReadouts(); updateEmpty(); return; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // a light bench: the parts as ever, the words dark, the light stronger (see benchLight)
   lightLayer = benchLight(); inBench = true;
@@ -19476,7 +19506,7 @@ function drawFibres() {
     tracePath(segs); ctx.strokeStyle = linkInk(F.lineColour || (F.wg ? PIC.GREEN : F.wire ? ELEC.YELLOW : FIBRE_COLOUR)); /* its own colour, when it has one */ ctx.lineWidth = (sel ? 4 : 3) - (F.wg ? 0.8 : F.wire ? 1.4 : 0); ctx.stroke();
     if (F.wire) { if (sel) drawFibreNodes(F, segs); return; }
     const L = lights[i];
-    if (L.colour && L.mw > 1e-9 * top) {
+    if (L.colour && L.mw > 1e-9 * top && !partsBw()) {                         // (in black and white a fibre is a black line, lit or not)
       if (figure && figure.noLight) { if (sel) drawFibreNodes(F, segs); return; }
       const lc = figure && figure.mono ? figure.mono : L.colour;                 // the light in it, in the figure's one ink when its light is
       tracePath(segs); ctx.save(); ctx.globalAlpha = 0.25 + 0.75 * Math.sqrt(L.mw / top); ctx.strokeStyle = lc; ctx.lineWidth = 1.6;
@@ -57043,16 +57073,19 @@ function drawMeasures() {
   if (measureDraft && measureDraft.bench === project.tab) list.push(measureDraft);
   if (!list.length) return;
   ctx.save();
-  ctx.font = '11px ' + getCss('--jek-mono'); ctx.lineWidth = 1.4;
+  /* on a figure (white paper): the figure's font at its size, on a white card, in a dark amber that reads on white, or
+     black when the parts are black and white */
+  const paper = figure && figure.tidy, k = paper && figure.labelPx ? figure.labelPx / 11 : 1, INK = paper ? (partsBw() ? '#000000' : '#8a5a00') : '#ffe28a';
+  ctx.font = (11 * k).toFixed(3) + 'px ' + (paper ? figure.font : getCss('--jek-mono')); ctx.lineWidth = 1.4 * k;
   const label = (x, y, lines) => {
-    const w = Math.max(...lines.map(t => ctx.measureText(t).width)) + 10, hh = 14 * lines.length + 6;
-    ctx.fillStyle = lightLayer ? 'rgba(255,253,248,0.9)' : 'rgba(12,16,18,0.82)'; ctx.fillRect(x, y, w, hh);   // a light card, with dark words, on a light bench
-    ctx.fillStyle = '#ffe28a'; ctx.textAlign = 'left';
-    lines.forEach((t, i) => ctx.fillText(t, x + 5, y + 14 + 14 * i));
+    const w = Math.max(...lines.map(t => ctx.measureText(t).width)) + 10 * k, hh = (14 * lines.length + 6) * k;
+    ctx.fillStyle = paper ? 'rgba(255,255,255,0.9)' : lightLayer ? 'rgba(255,253,248,0.9)' : 'rgba(12,16,18,0.82)'; ctx.fillRect(x, y, w, hh);   // a light card, with dark words, on a light bench
+    ctx.fillStyle = INK; ctx.textAlign = 'left';
+    lines.forEach((t, i) => ctx.fillText(t, x + 5 * k, y + (14 + 14 * i) * k));
   };
   const dot = p => { ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), 3, 0, 2 * Math.PI); ctx.fill(); };
   for (const m of list) {
-    ctx.strokeStyle = '#ffe28a'; ctx.fillStyle = '#ffe28a';
+    ctx.strokeStyle = INK; ctx.fillStyle = INK;
     const [a, b, c2] = m.pts;
     ctx.beginPath(); ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(b.x), sy(b.y)); if (c2) { ctx.moveTo(sx(a.x), sy(a.y)); ctx.lineTo(sx(c2.x), sy(c2.y)); } ctx.stroke();
     m.pts.forEach(dot);
@@ -57863,8 +57896,8 @@ const FIG_MM = 72 / 25.4;                                              // points
 const FIG_FONT = 'Helvetica, Arial, sans-serif', FIG_INK = '#111', FIG_SOFT = '#5b6570';
 const FIGURE_PRESETS = [['journal', 'Journal'], ['technical', 'Technical drawing'], ['slides', 'Presentation']];
 const FIGURE_DEFAULTS = {
-  journal: { width: 85, mono: false, parts: 'colour', names: 'auto', pt: 8, ports: false, scaleBar: true, fmt: 'pdf' },
-  technical: { sheet: 'A4', mono: true, parts: 'colour', dims: true, callouts: true, title: '', by: '', fmt: 'pdf' },
+  journal: { width: 85, mono: false, parts: 'colour', names: 'auto', hardware: false, pt: 8, ports: false, scaleBar: true, fmt: 'pdf' },
+  technical: { sheet: 'A4', mono: true, parts: 'colour', dims: true, callouts: true, hardware: false, title: '', by: '', fmt: 'pdf' },
   slides: { size: '169', fmt: 'png' },
 };
 
@@ -57875,6 +57908,57 @@ function figRecord(fig) {
 }
 // the parts on this tab (not drawings' own nodes), each with where it is on the canvas
 const figParts = () => project.elements.filter(e => onTab(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node'));
+/* The parts a figure names, in the order it numbers them. A mounted optic is one part: its holder's bodies are never
+   named. The rest of the hardware (imported bodies) is named only when asked for (hardware), and then last.
+   The order is the light's: each part at its distance along the light from a source, by the rays as traced (a ray's
+   corners lie on the parts it met) and the fibres, wires and waveguides between them; what no light reaches follows,
+   left to right. */
+const figHolderBody = e => e.type === 'stl' && !!e.group && !!holderOf(e);
+function figNamed(hardware) {
+  const all = figParts().filter(e => !figHolderBody(e)), byX = (a, b) => a.x - b.x || b.y - a.y;
+  const optics = all.filter(e => e.type !== 'stl'), bodies = hardware ? all.filter(e => e.type === 'stl').sort(byX) : [];
+  const boxes = optics.map(e => { const B = worldBox(e), m = 0.5; return { e, x0: B.x0 - m, x1: B.x1 + m, y0: B.y0 - m, y1: B.y1 + m }; });
+  const next = new Map(), link = (a, b, d) => { if (a === b) return; let m = next.get(a); if (!m) next.set(a, m = new Map()); if (!(m.get(b) <= d)) m.set(b, d); };
+  // where a ray's leg enters a part's box, as a share of the leg (null: it misses it)
+  const enters = (b, x, y, dx, dy) => {
+    let t0 = 0, t1 = 1;
+    for (const [p, d, lo, hi] of [[x, dx, b.x0, b.x1], [y, dy, b.y0, b.y1]]) {
+      if (Math.abs(d) < 1e-12) { if (p < lo || p > hi) return null; continue; }
+      const u = (lo - p) / d, v = (hi - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+    }
+    return t1 >= t0 ? t0 : null;
+  };
+  for (const r of lastTrace.rays || []) {
+    if (r.bench !== project.tab) continue;
+    let was = null, d = 0;                                               // the part last met, and how far the ray has run since
+    for (let i = 2; i + 1 < r.pts.length; i += 2) {
+      const x = r.pts[i - 2], y = r.pts[i - 1], dx = r.pts[i] - x, dy = r.pts[i + 1] - y, L = Math.hypot(dx, dy);
+      const met = boxes.map(b => ({ id: b.e.id, t: enters(b, x, y, dx, dy) })).filter(m => m.t != null).sort((a, b) => a.t - b.t);
+      let t = 0;
+      for (const m of met) { if (was) link(was, m.id, d + (m.t - t) * L); if (m.id !== was) { was = m.id; d = 0; t = m.t; } }
+      d += (1 - t) * L;
+    }
+  }
+  const ids = new Set(optics.map(e => e.id));
+  for (const F of project.fibres || []) {
+    if (!ids.has(F.a[0]) || !ids.has(F.b[0])) continue;
+    const A = optics.find(e => e.id === F.a[0]), B = optics.find(e => e.id === F.b[0]), d = Math.hypot(A.x - B.x, A.y - B.y);
+    link(A.id, B.id, d); link(B.id, A.id, d);
+  }
+  const lit = e => e.type === 'source' || (e.type === 'fcomp' && /laser|source|sld|ase/i.test(e.kind || ''));
+  const dist = new Map(optics.filter(lit).map(e => [e.id, 0])), done = new Set();
+  for (;;) {
+    let id = null, best = Infinity;
+    for (const [k, v] of dist) if (!done.has(k) && v < best) { best = v; id = k; }
+    if (id == null) break;
+    done.add(id);
+    for (const [b, d] of next.get(id) || []) if (!(dist.get(b) <= best + d)) dist.set(b, best + d);
+  }
+  const reached = optics.filter(e => dist.has(e.id)).sort((a, b) => dist.get(a.id) - dist.get(b.id) || byX(a, b));
+  return [...reached, ...optics.filter(e => !dist.has(e.id)).sort(byX), ...bodies];
+}
+// the parts of the bench a figure leaves unnamed: every holder's body, and the other hardware unless asked for
+const figUnnamed = hardware => new Set(figParts().filter(e => e.type === 'stl' && (!hardware || figHolderBody(e))).map(e => e.id));
 /* what the figure shows, on the canvas: every part, the fibres' routes, every word drawn; cut to the canvas */
 function figBox(rec) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -57935,37 +58019,84 @@ function figFitted(fig, pt, scaleOf) {
 }
 
 /* ---- Journal ---- */
+/* The key of a numbered figure. Parts of one name share a line ("3, 5, 8 Mirror"). The columns are as wide as most
+   names need (three in four of them), never the longest's: a longer name runs on to a second line and a third, and is
+   cut short with "…" past that. One column narrower than `wide` when given (a key beside the bench). */
+function figKey(parts, pt, wide, oneCol) {
+  const meas = document.createElement('canvas').getContext('2d'), tw = (t, bold) => { meas.font = (bold ? '600 ' : '') + pt + 'px ' + FIG_FONT; return meas.measureText(t).width; };
+  const by = new Map();
+  parts.forEach((e, i) => { const n = figName(e) || '—'; let g = by.get(n); if (!g) by.set(n, g = { name: n, nums: [] }); g.nums.push(i + 1); });
+  const items = [...by.values()].map(g => { const num = g.nums.join(', '); return { name: g.name, num, nw: tw(num, true), w: tw(g.name) }; });
+  const gap = pt * 0.6, gutter = pt * 1.6, numW = Math.min(Math.max(...items.map(it => it.nw), 1), pt * 3.2);
+  const full = items.map(it => Math.max(numW, it.nw) + gap + it.w).sort((a, b) => a - b);
+  // (a key beside the bench is one column, as wide as its longest name where there is the room)
+  const typical = full.length ? full[Math.min(full.length - 1, Math.floor(0.75 * full.length))] : 1;
+  const colW = Math.min(wide, Math.max(oneCol ? full[full.length - 1] || 1 : typical, pt * 9) + gutter), fitCols = oneCol ? 1 : Math.max(1, Math.min(items.length, Math.floor(wide / colW)));
+  // (no more columns than its rows fill: twelve names in rows of three are four columns across the width, not five with one empty)
+  const cols = Math.ceil(items.length / Math.ceil(items.length / fitCols)), cw = oneCol ? colW : wide / cols;
+  for (const it of items) {
+    const room = cw - gutter - Math.max(numW, it.nw) - gap;
+    if (it.w <= room) { it.lines = [it.name]; continue; }
+    // on to more lines at its spaces, three at most; what still does not fit is cut short
+    const words = it.name.split(' '); it.lines = [];
+    while (words.length && it.lines.length < 3) {
+      let a = words.length;
+      if (it.lines.length < 2) while (a > 1 && tw(words.slice(0, a).join(' ')) > room) a--;
+      it.lines.push(figFit(meas, words.splice(0, a).join(' '), room, pt));
+    }
+  }
+  // down each column in turn, the columns as even as the lines allow; an entry is never split across two
+  const total = items.reduce((t, it) => t + it.lines.length, 0), per = Math.ceil(total / cols);
+  let c = 0, r = 0, deep = 0;
+  for (const it of items) {
+    if (r > 0 && r + it.lines.length > per && c < cols - 1) { c++; r = 0; }
+    it.c = c; it.r = r; r += it.lines.length; deep = Math.max(deep, r);
+  }
+  const rowH = pt * 1.35;
+  return { items, cols, cw, numW, gap, rowH, h: deep * rowH, w: oneCol ? cw : wide,
+    draw(g, x0, y0) {
+      for (const it of items) {
+        const x = x0 + it.c * cw, y = y0 + it.r * rowH, nx = x + Math.max(numW, it.nw);
+        figSay(g, it.num, nx, y, { size: pt, align: 'right', bold: true });
+        it.lines.forEach((t, k) => figSay(g, t, nx + gap, y + k * rowH, { size: pt }));
+      }
+    } };
+}
 function journalFigure(o) {
   const Wpt = o.width * FIG_MM, maxH = 230 * FIG_MM, bar = o.scaleBar ? o.pt * 2.2 : 0;
-  const parts = figParts().slice().sort((a, b) => a.x - b.x || b.y - a.y);
-  // the key under a numbered figure: "1 Fibre laser" in as many columns as fit the width
-  const meas = document.createElement('canvas').getContext('2d'); meas.font = o.pt + 'px ' + FIG_FONT;
-  const numW = meas.measureText(String(parts.length) + ' ').width + o.pt * 0.4, colW = Math.max(...parts.map(e => meas.measureText(figName(e)).width), 1) + numW + o.pt * 1.6;
-  const cols = Math.max(1, Math.floor(Wpt / colW)), rows = Math.ceil(parts.length / cols), rowH = o.pt * 1.35, keyH = rows * rowH + o.pt;
+  const parts = figNamed(!!o.hardware), unnamed = figUnnamed(!!o.hardware);
+  const under = figKey(parts, o.pt, Wpt - 4, false), side = figKey(parts, o.pt, Wpt * 0.45, true), sideGap = o.pt * 1.5;
+  // key: none, 'under' the bench or 'side' (beside it, on a bench that is taller than it is wide and so leaves the room)
   const draw = key => {
-    const fig = { plain: true, bg: '#ffffff', mono: o.mono === true && '#111', noLight: o.mono === 'none', partsBw: o.parts === 'bw', font: FIG_FONT, tidy: true, ports: !!o.ports, labels: o.names === 'none' ? false : undefined, numbers: key ? new Map(parts.map((e, i) => [e.id, i + 1])) : null };
-    const under = bar + (key ? keyH : 0);
-    return Object.assign(figFitted(fig, o.pt, b => Math.min(Wpt / b.w, (maxH - under) / b.h)), { fig, key, under });
+    const fig = { plain: true, bg: '#ffffff', mono: o.mono === true && '#111', noLight: o.mono === 'none', partsBw: o.parts === 'bw', font: FIG_FONT, tidy: true, ports: !!o.ports, labels: o.names === 'none' ? false : undefined, unnamed, numbers: key ? new Map(parts.map((e, i) => [e.id, i + 1])) : null };
+    const below = bar + (key === 'under' ? under.h + o.pt : 0), beside = key === 'side' ? side.w + sideGap : 0;
+    return Object.assign(figFitted(fig, o.pt, b => Math.min((Wpt - beside) / b.w, (maxH - below) / b.h)), { fig, key, under: below, beside });
   };
   // Auto: the names beside the parts when they sit well; numbers and a key when a name would lie on something or too many are led out
-  let F = draw(o.names === 'key');
+  let F = draw(o.names === 'key' ? 'under' : null);
   const how = F.fig.placed;
-  if (o.names === 'auto' && parts.length > 1 && how && (how.clash > 0 || how.far > Math.max(2, 0.2 * how.n))) F = draw(true);
-  const { rec, box, s } = F;
-  const g = new VecCtx(Wpt, box.h * s + F.under, { plain: true, res: 4 });
-  figPlace(g, rec, box, (Wpt - box.w * s) / 2, 0, s, 0.5, !!o.mono);
-  // under the bench white again: a beam running off the bench stops at its edge, clear of the scale bar and the key
-  if (F.under > 0) { g.fillStyle = '#fff'; g.fillRect(0, box.h * s, Wpt, F.under); }
+  if (o.names === 'auto' && parts.length > 1 && how && (how.clash > 0 || how.far > Math.max(2, 0.2 * how.n))) F = draw('under');
+  if (F.key) {
+    // beside the bench when that draws the bench no smaller and the key is no taller than the bench
+    const G = draw('side');
+    if (G.s >= F.s * 0.999 && side.h <= G.box.h * G.s) F = G;
+  }
+  const { rec, box, s } = F, bw = box.w * s, bh = box.h * s;
+  const g = new VecCtx(Wpt, bh + F.under, { plain: true, res: 4 });
+  const ox = F.key === 'side' ? Math.max(0, (Wpt - bw - F.beside) / 2) : (Wpt - bw) / 2;
+  figPlace(g, rec, box, ox, 0, s, 0.5, !!o.mono);
+  // under the bench (and beside it) white again: a beam running off the bench stops at its edge, clear of the scale bar and the key
+  g.fillStyle = '#fff';
+  if (F.under > 0) g.fillRect(0, bh, Wpt, F.under);
+  if (F.key === 'side') g.fillRect(ox + bw, 0, Wpt - ox - bw, bh);
   if (o.scaleBar) {
-    const mmPerPt = 1 / (V().scale * s), L = niceStep(0.18 * Wpt * mmPerPt), len = L / mmPerPt, y = box.h * s + bar * 0.45, x = 2;
+    const mmPerPt = 1 / (V().scale * s), L = niceStep(0.18 * Wpt * mmPerPt), len = L / mmPerPt, y = bh + bar * 0.45, x = 2;
     figLine(g, [[x, y - 2.5], [x, y], [x + len, y], [x + len, y - 2.5]], 0.75);
     figSay(g, fmtLen(L), x + len + 3, y + o.pt * 0.35, { size: o.pt });
   }
-  if (F.key) {
-    const y0 = box.h * s + bar + o.pt * 1.2, cw = Wpt / cols;
-    parts.forEach((e, i) => { const c = Math.floor(i / rows), r = i % rows, x = 2 + c * cw, y = y0 + r * rowH; figSay(g, String(i + 1), x + numW - o.pt * 0.4, y, { size: o.pt, align: 'right', bold: true }); figSay(g, figName(e), x + numW, y, { size: o.pt }); });
-  }
-  return { g, unit: 'pt', dpi: 600, keyed: !!F.key, note: o.width + ' × ' + Math.round(g.h / FIG_MM) + ' mm, ' + (o.names === 'none' ? 'no names' : F.key ? (o.names === 'auto' ? 'too crowded for names beside the parts: numbered, with a key, in Helvetica ' : 'numbered, with a key, in Helvetica ') + o.pt + ' pt' : 'names in Helvetica ' + o.pt + ' pt') + ', lines at least 0.5 pt' };
+  if (F.key === 'under') under.draw(g, 2, bh + bar + o.pt * 1.2);
+  if (F.key === 'side') side.draw(g, ox + bw + sideGap, Math.max(o.pt * 1.2, (bh - side.h) / 2 + o.pt));
+  return { g, unit: 'pt', dpi: 600, keyed: !!F.key, keySide: F.key === 'side', note: o.width + ' × ' + Math.round(g.h / FIG_MM) + ' mm, ' + (o.names === 'none' ? 'no names' : F.key ? (o.names === 'auto' ? 'too crowded for names beside the parts: numbered, with a key, in Helvetica ' : 'numbered, with a key, in Helvetica ') + o.pt + ' pt' : 'names in Helvetica ' + o.pt + ' pt') + ', lines at least 0.5 pt' };
 }
 
 /* ---- Technical drawing ---- */
@@ -57977,13 +58108,13 @@ function partKindName(e, names = FIG_PART_NAMES()) {
 }
 function technicalFigure(o) {
   const [SW, SH] = o.sheet === 'A3' ? [1191, 842] : [842, 595], M = 20, RC = o.sheet === 'A3' ? 320 : 250;
-  const parts = figParts().slice().sort((a, b) => a.x - b.x || b.y - a.y);
+  const parts = figNamed(!!o.hardware);
   const callouts = o.callouts && parts.length > 0;
   // the drawing's area, less room for the callouts above and below and the dimensions below and at the right
   const A = { x: M + 12, y: M + 12, w: SW - 2 * M - RC - 30, h: SH - 2 * M - 24 };
   const top = callouts ? 26 : 0, under = (callouts ? 26 : 0) + (o.dims ? 30 : 0), right = o.dims ? 40 : 0;
   const D = { x: A.x + 4, y: A.y + top, w: A.w - right - 8, h: A.h - top - under };
-  const fig = { plain: true, bg: '#ffffff', mono: o.mono && '#8a9099', partsBw: o.parts === 'bw', font: FIG_FONT, tidy: true, ports: false, labels: callouts ? false : undefined };   // the light grey; the parts in their colours, or black and white
+  const fig = { plain: true, bg: '#ffffff', mono: o.mono && '#8a9099', partsBw: o.parts === 'bw', font: FIG_FONT, tidy: true, ports: false, labels: callouts ? false : undefined, unnamed: figUnnamed(!!o.hardware) };   // the light grey; the parts in their colours, or black and white
   const per = () => V().scale;                                        // canvas pixels a millimetre
   let ratio = FIG_SCALES[FIG_SCALES.length - 1];
   const scaleOf = b => {
@@ -58135,10 +58266,7 @@ function slidesFigure(o) {
 
 /* the figure for a preset and its choices; the view framed to fit while it is drawn, then put back */
 function makeFigure(preset, o) {
-  let in3d = false;
-  try { in3d = V3D.active(); } catch (err) { in3d = false; }
-  if (in3d) throw new Error('switch to the 2D view first');
-  const keep = Object.assign({}, V());
+  const keep = Object.assign({}, V());                                 // (in the 3D view too: a figure is the bench from above, render.js render)
   fitView(true);
   try {
     const opts = Object.assign({}, FIGURE_DEFAULTS[preset], o);
@@ -58184,11 +58312,11 @@ async function exportFigure(preset, o) {
 const FIG_KEY = 'jek-rt-figure';
 const FIG_FIELDS = {
   journal: [['width', 'Width', [[85, 'Single column, 85 mm'], [174, 'Double column, 174 mm']]], ['mono', 'Light', [[false, 'In its colour'], [true, 'Black'], ['none', 'Left out']]], ['parts', 'Parts', [['colour', 'In their colours'], ['bw', 'Black and white']]],
-    ['names', 'Names', [['auto', 'Beside the parts, numbered if crowded'], ['beside', 'Beside the parts'], ['key', 'Numbered, with a key'], ['none', 'None']]],
+    ['names', 'Names', [['auto', 'Beside the parts, numbered if crowded'], ['beside', 'Beside the parts'], ['key', 'Numbered, with a key'], ['none', 'None']]], ['hardware', 'Hardware', [[false, 'Not named'], [true, 'Named, after the parts']]],
     ['pt', 'Size', [[6, '6 pt'], [7, '7 pt'], [8, '8 pt'], [9, '9 pt'], [10, '10 pt']]], ['ports', 'Port names', [[false, 'Left out'], [true, 'Shown']]], ['scaleBar', 'Scale bar', [[true, 'Yes'], [false, 'No']]],
     ['fmt', 'As', [['pdf', 'PDF (vector)'], ['svg', 'SVG (vector)'], ['png', 'PNG, 600 dpi']]]],
   technical: [['sheet', 'Sheet', [['A4', 'A4'], ['A3', 'A3']]], ['dims', 'Dimensions', [[true, 'Between the parts’ centres'], [false, 'None']]],
-    ['callouts', 'Callouts', [[true, 'Numbered, with a parts list'], [false, 'The parts’ names']]], ['mono', 'Light', [[true, 'Grey'], [false, 'In its colour']]], ['parts', 'Parts', [['colour', 'In their colours'], ['bw', 'Black and white']]],
+    ['callouts', 'Callouts', [[true, 'Numbered, with a parts list'], [false, 'The parts’ names']]], ['hardware', 'Hardware', [[false, 'Not listed'], [true, 'Listed, after the parts']]], ['mono', 'Light', [[true, 'Grey'], [false, 'In its colour']]], ['parts', 'Parts', [['colour', 'In their colours'], ['bw', 'Black and white']]],
     ['title', 'Title', 'text'], ['by', 'Drawn by', 'text'], ['fmt', 'As', [['pdf', 'PDF (vector)'], ['svg', 'SVG (vector)'], ['png', 'PNG, 300 dpi']]]],
   slides: [['size', 'Slide', [['169', '16:9, 1920 × 1080'], ['43', '4:3, 1600 × 1200']]], ['fmt', 'As', [['png', 'PNG'], ['svg', 'SVG (vector)'], ['pdf', 'PDF (vector)']]]],
 };
@@ -58239,7 +58367,12 @@ function openFigure() {
       h('h2', { id: 'figureTitle' }, 'Export figure'),
       h('p', null, 'The bench as a figure for a paper, a drawing to build from, or a slide. ', h('a', { class: 'rt-link', href: '/jek/docs/jekray/figures/', target: '_blank', rel: 'noopener' }, 'What each one is')),
       h('div', { class: 'rt-figtabs', role: 'tablist', 'aria-label': 'The kind of figure' }),
-      h('div', { class: 'rt-figbody' }, h('div', { class: 'rt-figopts' }), h('div', { class: 'rt-figprev' }, h('img', { alt: 'Preview of the figure' }))),
+      h('div', { class: 'rt-figbody' }, h('div', { class: 'rt-figopts' }),
+        h('div', { class: 'rt-figside' },
+          // the preview whole, as wide as its box, or at twice that (scrolled): small type can be read before it is exported
+          h('div', { class: 'rt-figzoom', role: 'group', 'aria-label': 'The preview’s size' }, ...[['fit', 'Whole'], ['width', 'Full width'], ['2', '2×']].map(([k, t]) => h('button', { type: 'button', class: 'rt-btn' + (k === 'fit' ? ' on' : ''), 'data-zoom': k, 'aria-pressed': k === 'fit' ? 'true' : 'false',
+            onclick: e => { figDlg.querySelector('.rt-figprev').dataset.zoom = k; for (const b of figDlg.querySelectorAll('.rt-figzoom button')) { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } } }, t))),
+          h('div', { class: 'rt-figprev', 'data-zoom': 'fit' }, h('img', { alt: 'Preview of the figure' })))),
       h('p', { class: 'note rt-fignote', 'aria-live': 'polite' }),
       h('div', { class: 'rt-actions' },
         h('button', { class: 'rt-btn', type: 'button', onclick: () => figDlg.close() }, 'Close'),
@@ -64162,7 +64295,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are.","An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.","Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.","The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.","Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.","Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.","Bodies on the 2D bench are <b>toned by which way their faces point</b>: a round bar has a light band along its top, a block’s top is lighter than its sides. Mirrors, imported bodies and tipped parts all take it, and plates, gratings, isolators and detectors have their bodies drawn under their symbols.","A part <b>tipped or rolled</b> out of the bench’s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.","<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out.","An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors.","In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.","A mirror can be <b>elliptical</b>: give it a <b>Height</b> beside its Width and its outline is an ellipse, as a Newtonian’s diagonal is. The rays, the beam’s power and the diffracted field are cut at the ellipse, the 3D view draws it, and in the Optics designer it is the mirror’s aperture and a secondary’s shadow: a diagonal √2 times as wide as it is high shades a round disc. Its half-height is typed beside its clear radius in the element data, the mesh export has its outline, and the CAD export writes a flat one as an elliptical plate.","<b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.","A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.","The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],312],
+  ["1.1","12 October 2026",["<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are.","An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.","Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.","The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.","Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.","Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.","Bodies on the 2D bench are <b>toned by which way their faces point</b>: a round bar has a light band along its top, a block’s top is lighter than its sides. Mirrors, imported bodies and tipped parts all take it, and plates, gratings, isolators and detectors have their bodies drawn under their symbols.","A part <b>tipped or rolled</b> out of the bench’s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.","<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out.","An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors.","In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.","A mirror can be <b>elliptical</b>: give it a <b>Height</b> beside its Width and its outline is an ellipse, as a Newtonian’s diagonal is. The rays, the beam’s power and the diffracted field are cut at the ellipse, the 3D view draws it, and in the Optics designer it is the mirror’s aperture and a secondary’s shadow: a diagonal √2 times as wide as it is high shades a round disc. Its half-height is typed beside its clear radius in the element data, the mesh export has its outline, and the CAD export writes a flat one as an elliptical plate.","<b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.","A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.","The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],313],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

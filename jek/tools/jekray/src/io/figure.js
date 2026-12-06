@@ -1,4 +1,6 @@
 import { project, V } from '../state/project.js';
+import { holderOf } from '../state/elements.js';
+import { lastTrace } from '../engines/trace.js';
 import { onTab } from '../state/tabs.js';
 import { fmtLen } from '../core/format.js';
 import { TYPE_LABEL } from '../parts/registry.js';
@@ -30,8 +32,8 @@ const FIG_MM = 72 / 25.4;                                              // points
 const FIG_FONT = 'Helvetica, Arial, sans-serif', FIG_INK = '#111', FIG_SOFT = '#5b6570';
 export const FIGURE_PRESETS = [['journal', 'Journal'], ['technical', 'Technical drawing'], ['slides', 'Presentation']];
 export const FIGURE_DEFAULTS = {
-  journal: { width: 85, mono: false, parts: 'colour', names: 'auto', pt: 8, ports: false, scaleBar: true, fmt: 'pdf' },
-  technical: { sheet: 'A4', mono: true, parts: 'colour', dims: true, callouts: true, title: '', by: '', fmt: 'pdf' },
+  journal: { width: 85, mono: false, parts: 'colour', names: 'auto', hardware: false, pt: 8, ports: false, scaleBar: true, fmt: 'pdf' },
+  technical: { sheet: 'A4', mono: true, parts: 'colour', dims: true, callouts: true, hardware: false, title: '', by: '', fmt: 'pdf' },
   slides: { size: '169', fmt: 'png' },
 };
 
@@ -42,6 +44,57 @@ function figRecord(fig) {
 }
 // the parts on this tab (not drawings' own nodes), each with where it is on the canvas
 const figParts = () => project.elements.filter(e => onTab(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node'));
+/* The parts a figure names, in the order it numbers them. A mounted optic is one part: its holder's bodies are never
+   named. The rest of the hardware (imported bodies) is named only when asked for (hardware), and then last.
+   The order is the light's: each part at its distance along the light from a source, by the rays as traced (a ray's
+   corners lie on the parts it met) and the fibres, wires and waveguides between them; what no light reaches follows,
+   left to right. */
+const figHolderBody = e => e.type === 'stl' && !!e.group && !!holderOf(e);
+function figNamed(hardware) {
+  const all = figParts().filter(e => !figHolderBody(e)), byX = (a, b) => a.x - b.x || b.y - a.y;
+  const optics = all.filter(e => e.type !== 'stl'), bodies = hardware ? all.filter(e => e.type === 'stl').sort(byX) : [];
+  const boxes = optics.map(e => { const B = worldBox(e), m = 0.5; return { e, x0: B.x0 - m, x1: B.x1 + m, y0: B.y0 - m, y1: B.y1 + m }; });
+  const next = new Map(), link = (a, b, d) => { if (a === b) return; let m = next.get(a); if (!m) next.set(a, m = new Map()); if (!(m.get(b) <= d)) m.set(b, d); };
+  // where a ray's leg enters a part's box, as a share of the leg (null: it misses it)
+  const enters = (b, x, y, dx, dy) => {
+    let t0 = 0, t1 = 1;
+    for (const [p, d, lo, hi] of [[x, dx, b.x0, b.x1], [y, dy, b.y0, b.y1]]) {
+      if (Math.abs(d) < 1e-12) { if (p < lo || p > hi) return null; continue; }
+      const u = (lo - p) / d, v = (hi - p) / d; t0 = Math.max(t0, Math.min(u, v)); t1 = Math.min(t1, Math.max(u, v));
+    }
+    return t1 >= t0 ? t0 : null;
+  };
+  for (const r of lastTrace.rays || []) {
+    if (r.bench !== project.tab) continue;
+    let was = null, d = 0;                                               // the part last met, and how far the ray has run since
+    for (let i = 2; i + 1 < r.pts.length; i += 2) {
+      const x = r.pts[i - 2], y = r.pts[i - 1], dx = r.pts[i] - x, dy = r.pts[i + 1] - y, L = Math.hypot(dx, dy);
+      const met = boxes.map(b => ({ id: b.e.id, t: enters(b, x, y, dx, dy) })).filter(m => m.t != null).sort((a, b) => a.t - b.t);
+      let t = 0;
+      for (const m of met) { if (was) link(was, m.id, d + (m.t - t) * L); if (m.id !== was) { was = m.id; d = 0; t = m.t; } }
+      d += (1 - t) * L;
+    }
+  }
+  const ids = new Set(optics.map(e => e.id));
+  for (const F of project.fibres || []) {
+    if (!ids.has(F.a[0]) || !ids.has(F.b[0])) continue;
+    const A = optics.find(e => e.id === F.a[0]), B = optics.find(e => e.id === F.b[0]), d = Math.hypot(A.x - B.x, A.y - B.y);
+    link(A.id, B.id, d); link(B.id, A.id, d);
+  }
+  const lit = e => e.type === 'source' || (e.type === 'fcomp' && /laser|source|sld|ase/i.test(e.kind || ''));
+  const dist = new Map(optics.filter(lit).map(e => [e.id, 0])), done = new Set();
+  for (;;) {
+    let id = null, best = Infinity;
+    for (const [k, v] of dist) if (!done.has(k) && v < best) { best = v; id = k; }
+    if (id == null) break;
+    done.add(id);
+    for (const [b, d] of next.get(id) || []) if (!(dist.get(b) <= best + d)) dist.set(b, best + d);
+  }
+  const reached = optics.filter(e => dist.has(e.id)).sort((a, b) => dist.get(a.id) - dist.get(b.id) || byX(a, b));
+  return [...reached, ...optics.filter(e => !dist.has(e.id)).sort(byX), ...bodies];
+}
+// the parts of the bench a figure leaves unnamed: every holder's body, and the other hardware unless asked for
+const figUnnamed = hardware => new Set(figParts().filter(e => e.type === 'stl' && (!hardware || figHolderBody(e))).map(e => e.id));
 /* what the figure shows, on the canvas: every part, the fibres' routes, every word drawn; cut to the canvas */
 function figBox(rec) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -102,37 +155,84 @@ function figFitted(fig, pt, scaleOf) {
 }
 
 /* ---- Journal ---- */
+/* The key of a numbered figure. Parts of one name share a line ("3, 5, 8 Mirror"). The columns are as wide as most
+   names need (three in four of them), never the longest's: a longer name runs on to a second line and a third, and is
+   cut short with "…" past that. One column narrower than `wide` when given (a key beside the bench). */
+function figKey(parts, pt, wide, oneCol) {
+  const meas = document.createElement('canvas').getContext('2d'), tw = (t, bold) => { meas.font = (bold ? '600 ' : '') + pt + 'px ' + FIG_FONT; return meas.measureText(t).width; };
+  const by = new Map();
+  parts.forEach((e, i) => { const n = figName(e) || '—'; let g = by.get(n); if (!g) by.set(n, g = { name: n, nums: [] }); g.nums.push(i + 1); });
+  const items = [...by.values()].map(g => { const num = g.nums.join(', '); return { name: g.name, num, nw: tw(num, true), w: tw(g.name) }; });
+  const gap = pt * 0.6, gutter = pt * 1.6, numW = Math.min(Math.max(...items.map(it => it.nw), 1), pt * 3.2);
+  const full = items.map(it => Math.max(numW, it.nw) + gap + it.w).sort((a, b) => a - b);
+  // (a key beside the bench is one column, as wide as its longest name where there is the room)
+  const typical = full.length ? full[Math.min(full.length - 1, Math.floor(0.75 * full.length))] : 1;
+  const colW = Math.min(wide, Math.max(oneCol ? full[full.length - 1] || 1 : typical, pt * 9) + gutter), fitCols = oneCol ? 1 : Math.max(1, Math.min(items.length, Math.floor(wide / colW)));
+  // (no more columns than its rows fill: twelve names in rows of three are four columns across the width, not five with one empty)
+  const cols = Math.ceil(items.length / Math.ceil(items.length / fitCols)), cw = oneCol ? colW : wide / cols;
+  for (const it of items) {
+    const room = cw - gutter - Math.max(numW, it.nw) - gap;
+    if (it.w <= room) { it.lines = [it.name]; continue; }
+    // on to more lines at its spaces, three at most; what still does not fit is cut short
+    const words = it.name.split(' '); it.lines = [];
+    while (words.length && it.lines.length < 3) {
+      let a = words.length;
+      if (it.lines.length < 2) while (a > 1 && tw(words.slice(0, a).join(' ')) > room) a--;
+      it.lines.push(figFit(meas, words.splice(0, a).join(' '), room, pt));
+    }
+  }
+  // down each column in turn, the columns as even as the lines allow; an entry is never split across two
+  const total = items.reduce((t, it) => t + it.lines.length, 0), per = Math.ceil(total / cols);
+  let c = 0, r = 0, deep = 0;
+  for (const it of items) {
+    if (r > 0 && r + it.lines.length > per && c < cols - 1) { c++; r = 0; }
+    it.c = c; it.r = r; r += it.lines.length; deep = Math.max(deep, r);
+  }
+  const rowH = pt * 1.35;
+  return { items, cols, cw, numW, gap, rowH, h: deep * rowH, w: oneCol ? cw : wide,
+    draw(g, x0, y0) {
+      for (const it of items) {
+        const x = x0 + it.c * cw, y = y0 + it.r * rowH, nx = x + Math.max(numW, it.nw);
+        figSay(g, it.num, nx, y, { size: pt, align: 'right', bold: true });
+        it.lines.forEach((t, k) => figSay(g, t, nx + gap, y + k * rowH, { size: pt }));
+      }
+    } };
+}
 function journalFigure(o) {
   const Wpt = o.width * FIG_MM, maxH = 230 * FIG_MM, bar = o.scaleBar ? o.pt * 2.2 : 0;
-  const parts = figParts().slice().sort((a, b) => a.x - b.x || b.y - a.y);
-  // the key under a numbered figure: "1 Fibre laser" in as many columns as fit the width
-  const meas = document.createElement('canvas').getContext('2d'); meas.font = o.pt + 'px ' + FIG_FONT;
-  const numW = meas.measureText(String(parts.length) + ' ').width + o.pt * 0.4, colW = Math.max(...parts.map(e => meas.measureText(figName(e)).width), 1) + numW + o.pt * 1.6;
-  const cols = Math.max(1, Math.floor(Wpt / colW)), rows = Math.ceil(parts.length / cols), rowH = o.pt * 1.35, keyH = rows * rowH + o.pt;
+  const parts = figNamed(!!o.hardware), unnamed = figUnnamed(!!o.hardware);
+  const under = figKey(parts, o.pt, Wpt - 4, false), side = figKey(parts, o.pt, Wpt * 0.45, true), sideGap = o.pt * 1.5;
+  // key: none, 'under' the bench or 'side' (beside it, on a bench that is taller than it is wide and so leaves the room)
   const draw = key => {
-    const fig = { plain: true, bg: '#ffffff', mono: o.mono === true && '#111', noLight: o.mono === 'none', partsBw: o.parts === 'bw', font: FIG_FONT, tidy: true, ports: !!o.ports, labels: o.names === 'none' ? false : undefined, numbers: key ? new Map(parts.map((e, i) => [e.id, i + 1])) : null };
-    const under = bar + (key ? keyH : 0);
-    return Object.assign(figFitted(fig, o.pt, b => Math.min(Wpt / b.w, (maxH - under) / b.h)), { fig, key, under });
+    const fig = { plain: true, bg: '#ffffff', mono: o.mono === true && '#111', noLight: o.mono === 'none', partsBw: o.parts === 'bw', font: FIG_FONT, tidy: true, ports: !!o.ports, labels: o.names === 'none' ? false : undefined, unnamed, numbers: key ? new Map(parts.map((e, i) => [e.id, i + 1])) : null };
+    const below = bar + (key === 'under' ? under.h + o.pt : 0), beside = key === 'side' ? side.w + sideGap : 0;
+    return Object.assign(figFitted(fig, o.pt, b => Math.min((Wpt - beside) / b.w, (maxH - below) / b.h)), { fig, key, under: below, beside });
   };
   // Auto: the names beside the parts when they sit well; numbers and a key when a name would lie on something or too many are led out
-  let F = draw(o.names === 'key');
+  let F = draw(o.names === 'key' ? 'under' : null);
   const how = F.fig.placed;
-  if (o.names === 'auto' && parts.length > 1 && how && (how.clash > 0 || how.far > Math.max(2, 0.2 * how.n))) F = draw(true);
-  const { rec, box, s } = F;
-  const g = new VecCtx(Wpt, box.h * s + F.under, { plain: true, res: 4 });
-  figPlace(g, rec, box, (Wpt - box.w * s) / 2, 0, s, 0.5, !!o.mono);
-  // under the bench white again: a beam running off the bench stops at its edge, clear of the scale bar and the key
-  if (F.under > 0) { g.fillStyle = '#fff'; g.fillRect(0, box.h * s, Wpt, F.under); }
+  if (o.names === 'auto' && parts.length > 1 && how && (how.clash > 0 || how.far > Math.max(2, 0.2 * how.n))) F = draw('under');
+  if (F.key) {
+    // beside the bench when that draws the bench no smaller and the key is no taller than the bench
+    const G = draw('side');
+    if (G.s >= F.s * 0.999 && side.h <= G.box.h * G.s) F = G;
+  }
+  const { rec, box, s } = F, bw = box.w * s, bh = box.h * s;
+  const g = new VecCtx(Wpt, bh + F.under, { plain: true, res: 4 });
+  const ox = F.key === 'side' ? Math.max(0, (Wpt - bw - F.beside) / 2) : (Wpt - bw) / 2;
+  figPlace(g, rec, box, ox, 0, s, 0.5, !!o.mono);
+  // under the bench (and beside it) white again: a beam running off the bench stops at its edge, clear of the scale bar and the key
+  g.fillStyle = '#fff';
+  if (F.under > 0) g.fillRect(0, bh, Wpt, F.under);
+  if (F.key === 'side') g.fillRect(ox + bw, 0, Wpt - ox - bw, bh);
   if (o.scaleBar) {
-    const mmPerPt = 1 / (V().scale * s), L = niceStep(0.18 * Wpt * mmPerPt), len = L / mmPerPt, y = box.h * s + bar * 0.45, x = 2;
+    const mmPerPt = 1 / (V().scale * s), L = niceStep(0.18 * Wpt * mmPerPt), len = L / mmPerPt, y = bh + bar * 0.45, x = 2;
     figLine(g, [[x, y - 2.5], [x, y], [x + len, y], [x + len, y - 2.5]], 0.75);
     figSay(g, fmtLen(L), x + len + 3, y + o.pt * 0.35, { size: o.pt });
   }
-  if (F.key) {
-    const y0 = box.h * s + bar + o.pt * 1.2, cw = Wpt / cols;
-    parts.forEach((e, i) => { const c = Math.floor(i / rows), r = i % rows, x = 2 + c * cw, y = y0 + r * rowH; figSay(g, String(i + 1), x + numW - o.pt * 0.4, y, { size: o.pt, align: 'right', bold: true }); figSay(g, figName(e), x + numW, y, { size: o.pt }); });
-  }
-  return { g, unit: 'pt', dpi: 600, keyed: !!F.key, note: o.width + ' × ' + Math.round(g.h / FIG_MM) + ' mm, ' + (o.names === 'none' ? 'no names' : F.key ? (o.names === 'auto' ? 'too crowded for names beside the parts: numbered, with a key, in Helvetica ' : 'numbered, with a key, in Helvetica ') + o.pt + ' pt' : 'names in Helvetica ' + o.pt + ' pt') + ', lines at least 0.5 pt' };
+  if (F.key === 'under') under.draw(g, 2, bh + bar + o.pt * 1.2);
+  if (F.key === 'side') side.draw(g, ox + bw + sideGap, Math.max(o.pt * 1.2, (bh - side.h) / 2 + o.pt));
+  return { g, unit: 'pt', dpi: 600, keyed: !!F.key, keySide: F.key === 'side', note: o.width + ' × ' + Math.round(g.h / FIG_MM) + ' mm, ' + (o.names === 'none' ? 'no names' : F.key ? (o.names === 'auto' ? 'too crowded for names beside the parts: numbered, with a key, in Helvetica ' : 'numbered, with a key, in Helvetica ') + o.pt + ' pt' : 'names in Helvetica ' + o.pt + ' pt') + ', lines at least 0.5 pt' };
 }
 
 /* ---- Technical drawing ---- */
@@ -144,13 +244,13 @@ export function partKindName(e, names = FIG_PART_NAMES()) {
 }
 function technicalFigure(o) {
   const [SW, SH] = o.sheet === 'A3' ? [1191, 842] : [842, 595], M = 20, RC = o.sheet === 'A3' ? 320 : 250;
-  const parts = figParts().slice().sort((a, b) => a.x - b.x || b.y - a.y);
+  const parts = figNamed(!!o.hardware);
   const callouts = o.callouts && parts.length > 0;
   // the drawing's area, less room for the callouts above and below and the dimensions below and at the right
   const A = { x: M + 12, y: M + 12, w: SW - 2 * M - RC - 30, h: SH - 2 * M - 24 };
   const top = callouts ? 26 : 0, under = (callouts ? 26 : 0) + (o.dims ? 30 : 0), right = o.dims ? 40 : 0;
   const D = { x: A.x + 4, y: A.y + top, w: A.w - right - 8, h: A.h - top - under };
-  const fig = { plain: true, bg: '#ffffff', mono: o.mono && '#8a9099', partsBw: o.parts === 'bw', font: FIG_FONT, tidy: true, ports: false, labels: callouts ? false : undefined };   // the light grey; the parts in their colours, or black and white
+  const fig = { plain: true, bg: '#ffffff', mono: o.mono && '#8a9099', partsBw: o.parts === 'bw', font: FIG_FONT, tidy: true, ports: false, labels: callouts ? false : undefined, unnamed: figUnnamed(!!o.hardware) };   // the light grey; the parts in their colours, or black and white
   const per = () => V().scale;                                        // canvas pixels a millimetre
   let ratio = FIG_SCALES[FIG_SCALES.length - 1];
   const scaleOf = b => {
@@ -302,10 +402,7 @@ function slidesFigure(o) {
 
 /* the figure for a preset and its choices; the view framed to fit while it is drawn, then put back */
 export function makeFigure(preset, o) {
-  let in3d = false;
-  try { in3d = V3D.active(); } catch (err) { in3d = false; }
-  if (in3d) throw new Error('switch to the 2D view first');
-  const keep = Object.assign({}, V());
+  const keep = Object.assign({}, V());                                 // (in the 3D view too: a figure is the bench from above, render.js render)
   fitView(true);
   try {
     const opts = Object.assign({}, FIGURE_DEFAULTS[preset], o);
@@ -351,11 +448,11 @@ export async function exportFigure(preset, o) {
 const FIG_KEY = 'jek-rt-figure';
 const FIG_FIELDS = {
   journal: [['width', 'Width', [[85, 'Single column, 85 mm'], [174, 'Double column, 174 mm']]], ['mono', 'Light', [[false, 'In its colour'], [true, 'Black'], ['none', 'Left out']]], ['parts', 'Parts', [['colour', 'In their colours'], ['bw', 'Black and white']]],
-    ['names', 'Names', [['auto', 'Beside the parts, numbered if crowded'], ['beside', 'Beside the parts'], ['key', 'Numbered, with a key'], ['none', 'None']]],
+    ['names', 'Names', [['auto', 'Beside the parts, numbered if crowded'], ['beside', 'Beside the parts'], ['key', 'Numbered, with a key'], ['none', 'None']]], ['hardware', 'Hardware', [[false, 'Not named'], [true, 'Named, after the parts']]],
     ['pt', 'Size', [[6, '6 pt'], [7, '7 pt'], [8, '8 pt'], [9, '9 pt'], [10, '10 pt']]], ['ports', 'Port names', [[false, 'Left out'], [true, 'Shown']]], ['scaleBar', 'Scale bar', [[true, 'Yes'], [false, 'No']]],
     ['fmt', 'As', [['pdf', 'PDF (vector)'], ['svg', 'SVG (vector)'], ['png', 'PNG, 600 dpi']]]],
   technical: [['sheet', 'Sheet', [['A4', 'A4'], ['A3', 'A3']]], ['dims', 'Dimensions', [[true, 'Between the parts’ centres'], [false, 'None']]],
-    ['callouts', 'Callouts', [[true, 'Numbered, with a parts list'], [false, 'The parts’ names']]], ['mono', 'Light', [[true, 'Grey'], [false, 'In its colour']]], ['parts', 'Parts', [['colour', 'In their colours'], ['bw', 'Black and white']]],
+    ['callouts', 'Callouts', [[true, 'Numbered, with a parts list'], [false, 'The parts’ names']]], ['hardware', 'Hardware', [[false, 'Not listed'], [true, 'Listed, after the parts']]], ['mono', 'Light', [[true, 'Grey'], [false, 'In its colour']]], ['parts', 'Parts', [['colour', 'In their colours'], ['bw', 'Black and white']]],
     ['title', 'Title', 'text'], ['by', 'Drawn by', 'text'], ['fmt', 'As', [['pdf', 'PDF (vector)'], ['svg', 'SVG (vector)'], ['png', 'PNG, 300 dpi']]]],
   slides: [['size', 'Slide', [['169', '16:9, 1920 × 1080'], ['43', '4:3, 1600 × 1200']]], ['fmt', 'As', [['png', 'PNG'], ['svg', 'SVG (vector)'], ['pdf', 'PDF (vector)']]]],
 };
@@ -406,7 +503,12 @@ export function openFigure() {
       h('h2', { id: 'figureTitle' }, 'Export figure'),
       h('p', null, 'The bench as a figure for a paper, a drawing to build from, or a slide. ', h('a', { class: 'rt-link', href: '/jek/docs/jekray/figures/', target: '_blank', rel: 'noopener' }, 'What each one is')),
       h('div', { class: 'rt-figtabs', role: 'tablist', 'aria-label': 'The kind of figure' }),
-      h('div', { class: 'rt-figbody' }, h('div', { class: 'rt-figopts' }), h('div', { class: 'rt-figprev' }, h('img', { alt: 'Preview of the figure' }))),
+      h('div', { class: 'rt-figbody' }, h('div', { class: 'rt-figopts' }),
+        h('div', { class: 'rt-figside' },
+          // the preview whole, as wide as its box, or at twice that (scrolled): small type can be read before it is exported
+          h('div', { class: 'rt-figzoom', role: 'group', 'aria-label': 'The preview’s size' }, ...[['fit', 'Whole'], ['width', 'Full width'], ['2', '2×']].map(([k, t]) => h('button', { type: 'button', class: 'rt-btn' + (k === 'fit' ? ' on' : ''), 'data-zoom': k, 'aria-pressed': k === 'fit' ? 'true' : 'false',
+            onclick: e => { figDlg.querySelector('.rt-figprev').dataset.zoom = k; for (const b of figDlg.querySelectorAll('.rt-figzoom button')) { const on = b === e.currentTarget; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); } } }, t))),
+          h('div', { class: 'rt-figprev', 'data-zoom': 'fit' }, h('img', { alt: 'Preview of the figure' })))),
       h('p', { class: 'note rt-fignote', 'aria-live': 'polite' }),
       h('div', { class: 'rt-actions' },
         h('button', { class: 'rt-btn', type: 'button', onclick: () => figDlg.close() }, 'Close'),

@@ -172,6 +172,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-19: JEKcad's top bar at phone width: "Lens" overlaps the Save button
 - Status: open. Confirmed 29 Nov 2026 (vid/rcadbuild.cjs in jek-insta).
+  Re-checked 6 Dec 2026 on main a0796ae3: still there (the label now reads "Par…" over the Save button at 540 px).
 - Area: JEKcad (jek/tools/jekcad), the bar at narrow widths.
 - What happens: at a 540x960 css viewport, a "Lens" label with a small dot is drawn over the left of the Save button
   in the top bar ("L●ens Save"), so neither reads cleanly.
@@ -180,6 +181,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-20: Behind an isolator, the outgoing beam isn't drawn when its faint return retraces it
 - Status: open. Found 26 Nov 2026 (21:00 run, vid/riso.cjs, the "light that only goes one way" remake).
+  Re-checked 6 Dec 2026 on main a0796ae3: still there, and in 2D too: Examples › Optical isolator, the outgoing beam
+  between the cube and the mirror is a faint hairline beside the bright input, though half the power goes out.
 - Area: ray drawing with the Isolator part (light drawn by power).
 - What happens: a 10 mW, 5 mm, 15-ray 633 nm laser → 50:50 cube (npbs) at x 0 → Isolator (40 dB, angle 0) at x 30 →
   flat mirror at x 60 tilted 0–0.5° from 180 (the return nearly retraces the beam). Between the cube and the mirror
@@ -236,6 +239,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-24: A lens inside a block of water traces as if it were in air
 - Status: open. Found 1 Dec 2026 (11:00 run, chal/bubble.cjs, a "can air be a lens?" bubble-in-water reel, dropped).
+  Re-checked 6 Dec 2026 on main a0796ae3: still there (`node chal/bubble.cjs`: n 1.333 still spreads the beam to 322 mm
+  at 159 mm; n 1.0 unchanged).
 - Area: ray tracing, one part inside another part's glass (a Lens part inside a Prism window).
 - What happens: a 532 nm, 20 mm, 41-ray source along +x into a Prism (shape window, Water, size 70, thickness 84) at
   (0, 0), with a ball lens inside it at (0, 0) (Lens part, surfaces R +12 / -12, gap 24, diameter 24, custom n). The
@@ -251,6 +256,8 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-25: `J.detector(name)` throws a TypeError for a name that isn't on the bench
 - Status: open. Found 2 Dec 2026 (18:00 run, chal/mains.cjs, probing the lockin-absorption example).
+  Re-checked 6 Dec 2026 on main a0796ae3: still there (`JEKray.detector('Detector')` on #demo=lockin-absorption throws
+  "Cannot read properties of undefined (reading 'id')").
 - Area: scripting API, `J.detector`.
 - What happens: on the lockin-absorption example (whose sample detector is not called "Detector"),
   `window.JEKray.detector('Detector')` throws `TypeError: Cannot read properties of undefined (reading 'id')` from

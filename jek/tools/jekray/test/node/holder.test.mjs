@@ -92,6 +92,11 @@ test('a stock holder is offered for round optics and blocks of glass, and is a r
   assert.deepEqual(holderPieces(byName('C1'), 75).map(p => p.piece), ['mount', 'post', 'base']);
   // the base sits on the breadboard (0), and nothing of the holder is below it
   for (const n of ['L1', 'C1']) { let lo = Infinity; for (const p of holderPieces(byName(n), 75)) for (let i = 2; i < p.T.length; i += 3) lo = Math.min(lo, p.T[i]); near(lo, -75, 1e-4, n + ' reaches the breadboard'); }
+  // a mirror's mount has its two adjusters as a piece of their own, steel beside the black plates
+  run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]);
+  const MP = holderPieces(byName('M1'), 75);
+  assert.deepEqual(MP.map(p => p.piece), ['mount', 'knobs', 'post', 'base']); assert.notEqual(MP[1].colour, MP[0].colour);
+  run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, diameter: 25.4 }]);
   // too low to stand on a post: the mount alone
   assert.deepEqual(holderPieces(byName('L1'), 28).map(p => p.piece), ['mount']);
 });

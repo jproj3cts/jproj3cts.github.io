@@ -84,9 +84,10 @@ export function holderPieces(el, zc) {
       // two square plates: the front one holds the mirror, its face 1 mm proud; the back one, bored for the light that
       // goes through, carries the post and the two adjusters, at opposite corners
       const h = Math.max(r + 8, 2 * r), f1 = e1 - 1, f0 = Math.min(f1 - 9, x0 - 1), b1 = f0 - 3, b0 = b1 - 9, k = 0.72 * h, sq = hRect(-h, h, -h, h);
-      const knob = (y, z) => hShift(hPlateTris(b0 - 14, b0, hRound(Math.min(5, 0.2 * h)), null, 24), 0, y, z);
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(f0, f1, sq, hRound(r)), hPlateTris(b0, b1, sq, hRound(0.7 * r)), knob(-k, k), knob(k, -k),
-        hShift(hPlateTris(b1, f0, hRound(2), null, 12), 0, k, k)]) });
+      // (the adjusters' knobs are steel and knurled: twelve ridges round each; a piece of their own, for their colour)
+      const kr = Math.min(5, 0.2 * h), knurl = t => kr * (1 + 0.07 * Math.cos(12 * t)), knob = (y, z) => hShift(hPlateTris(b0 - 14, b0, knurl, null, 48), 0, y, z);
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(f0, f1, sq, hRound(r)), hPlateTris(b0, b1, sq, hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(2), null, 12), 0, k, k)]) });
+      out.push({ piece: 'knobs', name: 'adjusters', colour: STEEL, T: hJoin([knob(-k, k), knob(k, -k)]) });
       px = (b0 + b1) / 2; under = -h;
     } else if (HOLD_TURN.has(el.type)) {
       // a round body, and in it the ring that turns, standing a little proud each side

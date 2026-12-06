@@ -23,7 +23,7 @@ export const STL = {
       // a STEP file whether it came in as one object or as its parts, and which part
       src: stlSrc(e.src),
       // a piece of a stock holder (core/holders.js): made by JEKray to its optic's size, and made again when that changes
-      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform)$/.test(e.stock.kind) && /^(mount|post|base)$/.test(e.stock.piece)
+      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform)$/.test(e.stock.kind) && /^(mount|knobs|post|base)$/.test(e.stock.piece)
         ? { kind: e.stock.kind, piece: e.stock.piece, key: String(e.stock.key || '').slice(0, 24) } : undefined,
     });
   },

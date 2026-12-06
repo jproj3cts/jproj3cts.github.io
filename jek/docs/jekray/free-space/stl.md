@@ -68,7 +68,7 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 | Optic | Stock holder |
 |---|---|
 | Lens (round), filter, mask, gain medium | A lens mount: a plate with a bore, round above and flat below |
-| Mirror | A kinematic mount: two square plates with two adjusters behind |
+| Mirror | A kinematic mount: two square plates with two knurled steel adjusters behind |
 | Waveplate, polariser | A rotation mount: a round body and the ring that turns in it |
 | Beam splitter cube, prism, crystal, grating, nonlinear crystal | A platform under it, with a clamping arm over its top from a post at one corner |
 

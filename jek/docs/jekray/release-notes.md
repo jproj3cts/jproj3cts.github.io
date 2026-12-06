@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 322 changes</p>
+<p class="note">12 October 2026, 323 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,7 +30,8 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
-<li>Stock holders, further: the Holder section of a mounted optic’s panel gives its Tilt and how many turns each adjuster stands from its middle, and <b>Base turned</b> turns the base about its post to clear a neighbour. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench, and turned by it or by the blue ring in 3D it takes the holder round. A sweep of the angle wider than the adjuster reaches turns the holder smoothly. An imported holder rises and falls with its optic, and a stock piece moved by hand keeps its move when the holder is made again.</li>
+<li>An optic in a stock holder is set as the hardware is. Its Holder section has <b>Post</b> (the post turned in its post holder: the mount and optic go round the post and the base stays), <b>Tilt</b> (a kinematic mount’s adjuster), <b>Base</b> (the way the base lies on the table) and the lengths of its post and post holder, with the heights they reach. The turn handle and the 3D ring turn the post; the base, picked alone, turns by its own handle. Height is the post sliding in its holder, so Z stops at the end of its reach until you choose a longer post. Post, Tilt and Base can be swept and optimised, and scripts set them with <code>J.set(name, { post, tilt, base })</code>.</li>
+<li>Stock holders, further: the Holder section of a mounted optic’s panel gives how many turns each adjuster stands from its middle. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench. An imported holder rises and falls with its optic.</li>
 <li>Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.</li>
 <li>A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.</li>
 <li>Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.</li>

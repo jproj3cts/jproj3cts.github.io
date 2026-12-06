@@ -29,7 +29,8 @@ const HOLD_VEE = new Set(['faraday', 'isolator', 'cell', 'source']), HOLD_POST =
    Ø4.75 post; an FP01 plate holder's body 37.59 long, 22.86 wide and 20.83 high, its screw Ø4.8 with a Ø10.4 knob
    10.9 long; an SM1FC2 fibre adapter a Ø26.3 disc 2.54 thick. Not measured: the base's slot (27.9 long by Thorlabs' table; 6.6 wide by eye) and where the post
    holder sits on it, and how far a mirror's face stands from its plate. */
-const POST_R = 6.35, HOLD_R = 12.5, BASE = [25.4, 58.42, 9.53], SLOT = [27.9, 3.3], HOLD_LEN = [101.6, 76.2, 50.8, 38.1, 25.4], SCREW_R = 7.22, SCREW_OUT = 22.9, SCREW_DOWN = 12.7;
+export const HOLD_LEN = [101.6, 76.2, 50.8, 38.1, 25.4], POST_LEN = [19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4];     // post holders' and posts' lengths, mm (Thorlabs PH and TR series)
+const POST_R = 6.35, HOLD_R = 12.5, BASE = [25.4, 58.42, 9.53], SLOT = [27.9, 3.3], SCREW_R = 7.22, SCREW_OUT = 22.9, SCREW_DOWN = 12.7;
 const BLACK = '#2b3338', STEEL = '#b9c0c6';
 
 /* the stock holder that suits a part ('ring': a mount about a round optic; 'platform'), or null: none is offered */
@@ -321,29 +322,46 @@ export function holderPieces(el, zc, style, opts) {
   } else { px = (x0 + x1) / 2; py = (y0 + y1) / 2; under = z0; }     // an iris, a detector: the post into its own thread, under it
   const top = zc + under;                                 // the post's top, above the breadboard
   if (!(top > BASE[2] + 4)) return top >= 0 && out.length ? out : null;
-  // (the longest post holder that leaves some post showing; under the shortest, one cut to fit)
-  const len = HOLD_LEN.find(l => BASE[2] + l <= top - 4), hold = len ? BASE[2] + len : Math.min(top - 2, Math.max(BASE[2] + 6, 0.62 * top));
-  out.push({ piece: 'post', name: 'post', colour: STEEL, T: hStandTris(px, py, POST_R, hold - zc, under) });
+  // The post is a length of its own and slides in its holder: its foot no lower than the holder's floor (the base's
+  // top) and no higher than the thumbscrew that grips it, its top (the mount's foot) no lower than the holder's top.
+  // That is how far the optic goes up and down in this holder: out.reach, the optic's own height at each end.
+  // opts.post and opts.hold: the lengths it has. Without them, the longest post holder that leaves some post showing
+  // and the longest post that stands in it at this height; where no lengths do (a very low optic), ones cut to fit,
+  // made again at each height.
+  const grip = SCREW_DOWN + 3, fits = (L, hd) => top - L >= BASE[2] - 1e-9 && top - L <= hd - grip + 1e-9 && top >= hd - 1e-9;
+  let len = opts && POST_LEN.includes(opts.post) ? opts.post : 0, hl = opts && HOLD_LEN.includes(opts.hold) ? opts.hold : 0;
+  // (lengths that no longer reach this height, the optic having changed size, are chosen again: opts.pick keeps them,
+  // for lengths just chosen, and the optic then goes to where they reach)
+  if (!len || !hl || (!opts.pick && !fits(len, BASE[2] + hl))) {
+    len = hl = 0;
+    for (const l of HOLD_LEN) { if (BASE[2] + l > top - 4) continue; const L = [...POST_LEN].reverse().find(q => fits(q, BASE[2] + l)); if (L) { len = L; hl = l; break; } }
+  }
+  const hold = hl ? BASE[2] + hl : Math.min(top - 2, Math.max(BASE[2] + 6, 0.62 * top));
+  out.push({ piece: 'post', name: 'post', colour: STEEL, T: hStandTris(px, py, POST_R, len ? under - len : hold - zc, under), len });
+  if (len) out.reach = [Math.max(BASE[2] + len, hold) - under, hold - grip + len - under];
+  out.axis = [px, py];
   // the post holder, its thumbscrew out of its side near the top, and the base it stands at one end of: a bar with a
-  // slot for the screw that holds it down
+  // slot for the screw that holds it down. They stay on the table: the post turns in the holder, and the base lies
+  // whichever way it was put down (state/elements.js applyHolders turns the two about the post's axis). Made here
+  // with the base running out across the optic's axis.
   // (hUpright turns x, y, z into y, z, x: the plate's y is the bench's x, its z the bench's y; the plate is made about its slot's middle)
   const sc = HOLD_R + 4 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
   const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc), along, 160));
-  // (the base runs out across the optic's axis from the post, or turned about the post by opts.base degrees: clear of a neighbour)
-  const parts = [hStandTris(px, py, HOLD_R, BASE[2] - zc, hold - zc), hShift(hTurned(hShift(bar, 0, sc, 0), ((opts && opts.base) || 0) * Math.PI / 180), px, py, 0)];
-  out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin(parts), base: (opts && opts.base) || 0 });
+  out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin([hStandTris(px, py, HOLD_R, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)]), unit: true, hold: hl });
   // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
-  if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL,
+  if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL, unit: true,
     T: hShift(hTurned(hPlateTris(HOLD_R - 1, SCREW_OUT, t => SCREW_R * (1 + 0.04 * Math.cos(20 * t)), null, 80), Math.PI / 2), px, py, hold - zc - SCREW_DOWN) });
   return out;
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
-const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats']);
+const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
 export function holderKey(el, zc, style, opts) {
   // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
-  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + zc + '|' + (style || '') + '|4' + (opts && opts.base ? '|b' + opts.base : '');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
+  // (a holder with a post and a post holder of lengths of their own is the same at any height the post reaches)
+  const fixed = opts && opts.post && opts.hold;
+  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|5';   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36) + s.length.toString(36);
 }
@@ -372,7 +390,8 @@ export function holderBodies(el, zc, style, opts) {
   const kind = holderKind(el);
   if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
   const P = holderPieces(el, zc, style, opts); if (!P) return null;
-  const key = holderKey(el, zc, style, opts), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r6 = v => +v.toFixed(6);
+  const post = P.find(p => p.piece === 'post'), base = P.find(p => p.piece === 'base'), lens = post && post.len && base && base.hold ? { post: post.len, hold: base.hold } : null;
+  const key = holderKey(el, zc, style, lens), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r6 = v => +v.toFixed(6);
   return P.map(p => {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < p.T.length; i++) { const k = i % 3; if (p.T[i] < lo[k]) lo[k] = p.T[i]; if (p.T[i] > hi[k]) hi[k] = p.T[i]; }
@@ -380,7 +399,10 @@ export function holderBodies(el, zc, style, opts) {
     const stock = Object.assign({ kind, style, piece: p.piece, key, at: [m[0], m[1]], dz: m[2] },
       ride ? Object.assign({ ride: ride[0] }, ride[1] ? { side: ride[1] } : {}, ride[2] ? { rise: ride[2] } : {}) : {},
       p.adj ? Object.assign({ adj: p.adj.map(r6) }, p.up ? { up: true } : {}) : {},
-      p.piece === 'mount' && P.pivot ? { pivot: P.pivot.map(r6) } : {}, p.base ? { turn: p.base } : {});
+      p.piece === 'mount' && P.pivot ? { pivot: P.pivot.map(r6) } : {},
+      P.axis ? { axis: P.axis.map(r6) } : {}, lens && P.reach ? { reach: P.reach.map(r6) } : {}, p.len ? { len: p.len } : {}, p.hold ? { hold: p.hold } : {},
+      // (the post holder and base stay on the table: their height is their own, not the optic's)
+      p.unit ? { unit: true, zabs: r6(zc + m[2]) } : {});
     return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
       z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock };
   });

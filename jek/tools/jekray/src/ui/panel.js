@@ -5,8 +5,8 @@ import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
-import { getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
-import { KIN_TIP, adjTravel, adjTurn, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
+import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
+import { KIN_TIP, adjTravel, adjTurn, HOLD_LEN, POST_LEN, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
@@ -795,6 +795,8 @@ function setStockHolder(o, style) {
     if (!made) toast(o.name + ' has no holder to stand in at this height');
     else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
   }
+  if (!style) delete o.held;
+  applyHolders();           // (its holder's settings, o.held, are there for its panel)
   const now = holderOf(o);
   if (!now && o.group && !project.elements.some(e => e !== o && e.group === o.group && e.bench === o.bench)) delete o.group;
   setSelection(now ? [o, ...now.bodies] : [o]);
@@ -802,11 +804,11 @@ function setStockHolder(o, style) {
 }
 /* the Holder section of an optic's panel: the stock holder chosen for it (none until chosen), and the bodies that hold
    it, stock or imported. H: the mounted optic it is, or null */
-const HOLDS = { fixed: () => 'This holder holds it level: its tip and roll stay at 0.',
+const HOLDS = { fixed: () => 'This holder holds it level: its tip and roll stay at 0. Its Angle is the post turned in its holder.',
   kin: o => (holderKind(o) === 'ring'
-    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '\u00b0 either way each, on its two adjusters: its Tip, and its Angle within ' + kinLimit(o) + '\u00b0 of the way the holder faces. A larger turn turns the whole holder. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'
-    : 'This holder tips it and rolls it, up to ' + KIN_TIP + '\u00b0 either way each, on its two adjusters. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'),
-  turn: () => 'This holder lets it turn about its own axis (its roll), the ring turning with it. Its tip stays at 0.' };
+    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '° either way each, on its two adjusters, about the ball at the plate’s corner. Its Angle is Post + Tilt: typed there, a change within the adjuster’s reach is the Tilt, and a larger one puts the holder down again facing the new way.'
+    : 'This holder tips it and rolls it, up to ' + KIN_TIP + '° either way each, on its two adjusters, about the ball at the plate’s corner. Its Angle is the post turned in its holder.'),
+  turn: () => 'This holder lets it turn about its own axis (its roll), the ring turning with it. Its tip stays at 0. Its Angle is the post turned in its holder.' };
 function holderSection(o, H) {
   const styles = holderStyles(o), rows = [], st = H && H.bodies.find(b => b.stock), has = st ? st.stock.style : '';
   if (styles.length) {
@@ -824,16 +826,28 @@ function holderSection(o, H) {
   if (st) {
     // what the holder is set to, worked out from the optic's own angle, tip and roll: how far it is tilted from the
     // way the holder faces, and how far each adjuster has been turned to put it there
+    // how it is set, as the hardware is: the post turned in its post holder (the optic goes round the post), the
+    // mount's adjusters, the base lying on the table; and how far each adjuster has been turned to put it there
     const mount = H.bodies.find(b => b.stock && b.stock.piece === 'mount'), pose = () => (mount && mount.stock.pose) || { tilt: 0, tip: 0, roll: 0 };
+    const fig = v => { const t = (+v).toFixed(2); return t === '-0.00' ? '0.00' : t; }, lim = kinLimit(o);
+    if (o.held) {
+      rows.push({ name: 'Post', path: 'held.post', unit: '°', title: 'The way the post is turned in its post holder. The mount and ' + o.name + ' go round the post; the base stays where it lies.' });
+      if (typeof o.held.tilt === 'number') rows.push({ name: 'Tilt', path: 'held.tilt', unit: '°', dflt: 0, opts: { min: -lim, max: lim }, title: 'The mount’s tilt adjuster: ' + o.name + ' turned about the ball, up to ' + lim + '° either way. Its Angle is Post + Tilt.' });
+    }
     if (has === 'kin' && mount && mount.stock.pivot) {
-      const fig = v => { const t = (+v).toFixed(2); return t === '-0.00' ? '0.00' : t; };
-      if (st.stock.kind === 'ring') rows.push({ name: 'Tilt', unit: '\u00b0', read: () => fig(pose().tilt), title: 'Its Angle against the way the holder faces: what the tilt adjuster gives. Set its Angle to change it.' });
       for (const b of H.bodies) if (b.stock && b.stock.adj) rows.push({ name: (b.name.startsWith(o.name + ' ') ? b.name.slice(o.name.length + 1) : b.name).replace(/^./, c => c.toUpperCase()), unit: 'turns',
         read: () => fig(adjTurn(adjTravel(b.stock.adj, !!b.stock.up, pose())) / 360), title: 'How far this adjuster is turned from its middle (a 1/4"-80 screw: 0.3175 mm a turn)' });
     }
-    const base = H.bodies.find(b => b.stock && b.stock.piece === 'base');
-    if (base) rows.push({ name: 'Base turned', title: 'Which way the base runs from the post. Turn it about the post to clear a neighbour.',
-      choose: [['0', '0\u00b0'], ['90', '90\u00b0'], ['180', '180\u00b0'], ['270', '270\u00b0']], get: () => String(base.stock.turn || 0), set: v => { base.stock.turn = +v; } });
+    const base = H.bodies.find(b => b.stock && b.stock.piece === 'base'), post = H.bodies.find(b => b.stock && b.stock.piece === 'post');
+    if (base && o.held) rows.push({ name: 'Base', path: 'held.base', unit: '°', title: 'The way the base lies on the table, about the post. Turning the post does not move it. Pick the base on its own to turn it by its handle.' });
+    if (post && post.stock.len && base && base.stock.hold) {
+      // the lengths of post and post holder it stands on: another chosen, it is made again and reaches other heights
+      const pickLen = (b, k) => v => { b.stock[k] = +v; b.stock.pick = true; };
+      rows.push({ name: 'Post length', choose: POST_LEN.map(l => [String(l), l + ' mm']), get: () => String(post.stock.len), set: pickLen(post, 'len'), title: 'The post’s length. It slides in its holder: a longer post reaches higher.' });
+      rows.push({ name: 'Post holder', choose: [...HOLD_LEN].reverse().map(l => [String(l), l + ' mm']), get: () => String(base.stock.hold), set: pickLen(base, 'hold'), title: 'The post holder’s length' });
+      rows.push({ name: 'Height reach', unit: 'mm', read: () => { const r = post.stock.reach; return r ? (+r[0].toFixed(1)) + ' to ' + (+r[1].toFixed(1)) : null; },
+        title: 'How low and how high ' + o.name + ' goes on this post in this holder (its Z): the post’s foot on the holder’s floor, and at the thumbscrew that grips it' });
+    }
   }
   if (!rows.length) return;
   panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));

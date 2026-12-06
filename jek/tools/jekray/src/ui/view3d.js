@@ -10,7 +10,7 @@ import { m2Of } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
-import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, lightOf, srcBody } from '../state/elements.js';
+import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_YELLOW } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -56,8 +56,6 @@ import { fieldWorker, fwProject, fwRequest, fwUnpackRun } from '../page/workers.
    not: it is a view. Fibre, electronic and chip parts (and drawings) are left out of it.
    three.js is fetched from the site the first time a 3D view opens.
    ========================================================================== */
-/* a part is being turned by its blue ring (hooks.turning: a kinematic holder goes with a turn past its adjuster's reach) */
-export let v3Turning = false;
 export const V3D = (() => {
   const BEAM_H = BEAM_Z;                                 // mm: the beam above the breadboard's top, unless a part says otherwise
   const BOARD_T = 12.7, PITCH = 25;
@@ -2036,8 +2034,7 @@ export const V3D = (() => {
         }
         if (hk === 'ring' || hk === 'tip' || hk === 'roll') {
           const G = R[hk], el = G.el && (getEl(G.el.id) || G.el);
-          v3Turning = hk === 'ring';
-          drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
+          drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, post0: el && hk === 'ring' && el.held && holderPost(el) ? el.held.post : null, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
           return;
         }
         const el = !(e.shiftKey && ctrl === 'trackpad') && partAt(e);       // Shift-drag pans, on a trackpad
@@ -2140,7 +2137,9 @@ export const V3D = (() => {
         const el = drag.el;
         if (!el) poseTurn(drag.body, drag.starts, G.n.toArray(), v, G.c.toArray());          // several: about their middle
         else {
-          if (drag.key === 'ring') el.angle = ((v % 360) + 540) % 360 - 180;
+          // (in a stock holder the ring turns its post in the post holder: the optic goes round the post, the base stays)
+          if (drag.key === 'ring' && drag.post0 !== null) el.held.post = +(drag.post0 + v - drag.v0).toFixed(6);
+          else if (drag.key === 'ring') el.angle = ((v % 360) + 540) % 360 - 180;
           else if (drag.key === 'tip') setTip(el, v);
           else setRoll(el, v);
           poseCarry(el, drag.lead0, drag.body.filter(g => g !== el), drag.starts.filter((s, i) => drag.body[i] !== el));
@@ -2174,7 +2173,7 @@ export const V3D = (() => {
       if (!drag) return;
       const d = drag;
       if (P.size) { if (d.mode === 'touch2' && P.size === 1) d.mode = 'orbit'; return; }
-      drag = null; v3Turning = false;
+      drag = null;
       cv.style.cursor = '';
       if (d.mode === 'orbit' && d.pivot) orbited = { pivot: d.pivot.clone(), t: performance.now() };
       if (d.cube) { if (d.moved < 5) cubeClick(e); return; }

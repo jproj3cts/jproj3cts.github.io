@@ -14,7 +14,6 @@ export const hooks = {
   partHeadline: () => '',
   // what the page is doing meanwhile
   playing: () => false,                 // a sweep is playing
-  turning: () => false,                 // a part is being turned by its handle on the bench
   sweepJob: () => null,                 // a sweep's field is being rendered
   fieldHeld: () => false,               // a sweep plays while its field is still rendered: none shown
   scatHeld: () => false,                // a sweep plays while its particles' scattering is still solved: none shown

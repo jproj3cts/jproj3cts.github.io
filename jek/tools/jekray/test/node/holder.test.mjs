@@ -8,7 +8,7 @@ globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();
 const STATE = await import('../../src/state/project.js');
-const { loadProject, serialize, holderOf, heldWhole } = await import('../../src/state/elements.js');
+const ELS = await import('../../src/state/elements.js'), { loadProject, serialize, holderOf, heldWhole } = ELS;
 const TRACE = await import('../../src/engines/trace.js');
 
 const byName = n => STATE.project.elements.find(e => e.name === n);
@@ -121,10 +121,24 @@ test('a stock holder is made again when its optic changes size or height, and fo
   stand('L1');
   const L = byName('L1'), ring = byName('L1 mount'), post = byName('L1 post'), k0 = ring.stock.key, w0 = ring.mesh.size[1], h0 = post.mesh.size[2];
   L.diameter = 50.8; TRACE.traceScene();
+  near(TRACE.zOf(L), 75, 1e-9, 'the lens where it was: a post and holder chosen again to reach it under the larger mount');
   assert.ok(ring.mesh.size[1] > w0 + 20, 'a wider ring for a wider lens: ' + ring.mesh.size[1]); assert.notEqual(ring.stock.key, k0);
   assert.equal(meshRay(ring, [-50, 24, 75], [1, 0, 0], 1e-6), null, 'its bore the new glass');
-  L.z = 120; TRACE.traceScene();
-  assert.ok(post.mesh.size[2] > h0 + 5, 'a longer post for a higher optic'); near(TRACE.zOf(ring), 120 + 2 * (15.24 - 22.1) / 2, 1e-4, 'the mount about the optic’s height: its foot 44.2 below, its top 30.48 above, for a 50.8 mm lens');
+  // lifted: the post slides in its holder as far as it reaches, and no piece is made again
+  assert.equal(ring.stock.reach, undefined, 'so low under a mount this size, its post and holder are cut to fit');
+  L.z = 110; TRACE.traceScene();
+  const reach = ring.stock.reach, kz = ring.stock.key, pm = post.mesh.data;
+  assert.ok(reach && reach[0] <= TRACE.zOf(L) && reach[1] > TRACE.zOf(L), 'it stands within its post’s reach: ' + reach);
+  L.z = reach[1] - 3; TRACE.traceScene();
+  assert.equal(ring.stock.key, kz, 'not made again'); assert.equal(post.mesh.data, pm); near(TRACE.zOf(ring), reach[1] - 3 + 2 * (15.24 - 22.1) / 2, 1e-4, 'the mount about the optic’s height: its foot 44.2 below, its top 30.48 above, for a 50.8 mm lens');
+  L.z = 400; TRACE.traceScene();
+  near(TRACE.zOf(L), reach[1], 1e-6, 'no higher than the post reaches');
+  // a longer post, chosen: it goes higher
+  post.stock.len = 76.2; post.stock.pick = true; TRACE.traceScene();
+  near(post.mesh.size[2], 76.2, 1e-3, 'a longer post'); near(ring.stock.reach[1], reach[1] + 25.4, 1e-4, 'reaching that much higher');
+  near(TRACE.zOf(L), reach[1], 1e-6, 'the lens where it was, within the new reach');
+  L.z = 120; TRACE.traceScene(); near(TRACE.zOf(L), ring.stock.reach[0], 1e-6, 'and no lower than the longer post stands on the holder’s floor');
+  L.z = 150; TRACE.traceScene(); near(TRACE.zOf(L), 150, 1e-9);
   L.x = 30; L.angle = 90; TRACE.traceScene();
   near(ring.x, 30, 1e-6); near(ring.angle, 90, 1e-9); near(post.x, 30, 1e-6);
   const k = ring.stock.key, data = ring.mesh.data;
@@ -201,7 +215,7 @@ test('a kinematic mount: a turn of the optic within 4 degrees is the mount’s t
   near(K.mount.stock.pose.tilt, -4, 1e-9, 'four degrees the other way'); near(K.base.angle, rest.ba, 1e-9);
   // further than the adjuster goes: the whole holder faces the new way, its adjuster at rest
   K.o.angle = 25.9; TRACE.traceScene();
-  near(K.mount.stock.pose.tilt, 0, 1e-9, 'beyond its reach the adjuster is at rest'); near(K.base.angle, wrap(rest.ba - 4.1), 1e-6, 'and the holder has turned'); near(K.mount.angle, 25.9, 1e-9);
+  near(K.mount.stock.pose.tilt, 0, 1e-9, 'beyond its reach the adjuster is at rest'); near(K.base.angle, rest.ba, 1e-9, 'the base lies as it did'); near(K.mount.angle, 25.9, 1e-9, 'and the holder has turned');
   assert.ok(!K.k1.roll);
   K.o.angle = 120; TRACE.traceScene();
   near(K.mount.angle, 120, 1e-9, 'a large turn takes the holder with it'); near(K.front.angle, 120, 1e-9); near(K.o.x, 10, 1e-6, 'the optic where it was'); near(K.o.y, 5, 1e-6);
@@ -274,7 +288,7 @@ test('a tilt platform and a kinematic V-mount tip and roll their part on two adj
     near(t2.z, top.z, 1e-6); assert.deepEqual(t2.stock, top.stock); near(byName('A').x, o.x, 1e-9);
   }
 });
-test('a holder from an older file is made again with its adjusters, the optic left where it is; turned by its handle, the holder is carried', async () => {
+test('a holder from an older file is made again with its adjusters, the optic left where it is', () => {
   run([{ type: 'mirror', name: 'M1', x: 10, y: 5, angle: 30, length: 25.4, tip: 2 }]); stand('M1');
   // as an older file kept it: one piece for both adjusters, nothing of the ball or the pose, the optic tipped about its middle
   const E = STATE.project.elements; E.splice(E.indexOf(piece('M1', 'knob2')), 1);
@@ -286,15 +300,6 @@ test('a holder from an older file is made again with its adjusters, the optic le
   near(K.mount.stock.pose.tip, 2, 1e-9, 'the mount takes up the tip it has'); assert.ok(K.k2.roll, 'its knob turned to it');
   assert.equal(STATE.project.elements.filter(e => e.stock && e.group === K.o.group).length, 7, 'seven pieces, none twice');
   const x2 = K.o.x; K.o.tip = 0; TRACE.traceScene(); assert.ok(Math.abs(K.o.x - x2) > 0.3, 'and from here it pivots on the ball');
-  // the rotate handle held: once the turn passes the adjuster's reach the holder goes with the optic, adjuster at rest
-  const { hooks } = await import('../../src/core/hooks.js'), was = hooks.turning;
-  try {
-    hooks.turning = () => true;
-    for (let a = 31; a <= 50; a++) { K.o.angle = a; TRACE.traceScene(); if (a <= 34) near(K.mount.stock.pose.tilt, a - 30, 1e-9); else near(K.mount.stock.pose.tilt, 0, 1e-9, 'carried at ' + a); }
-    near(K.mount.angle, 50, 1e-9);
-    hooks.turning = () => false; K.o.angle = 51; TRACE.traceScene();
-    near(K.mount.stock.pose.tilt, 1, 1e-9, 'let go, a small turn is the adjuster’s again'); near(K.mount.angle, 50, 1e-9);
-  } finally { hooks.turning = was; }
 });
 test('a rotation mount’s ring, with its scale, turns with the optic; its body stays', () => {
   run([{ type: 'waveplate', name: 'W1', x: 0, y: 0, angle: 0, axis: 0 }, { type: 'lens', name: 'Cy', x: 60, y: 0, angle: 0, cyl: 'plane', f: 100 }]); stand('W1'); stand('Cy');
@@ -372,17 +377,22 @@ test('every free-space part that is held in a mount has a stock holder: its piec
 });
 
 
-test('lifted down and back up as the 3D arrow lifts it (every piece by the same step, again and again), the holder is whole at each height', () => {
+test('lifted down and back up as the 3D arrow lifts it (every piece by the same step, again and again), the holder is whole at each height its post reaches', () => {
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]);
   const o = byName('M1'), z0 = TRACE.zOf(o), made = holderBodies(o, z0, 'kin'); o.group = 'hM';
   for (const m of made) STATE.project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group })));
   TRACE.traceScene();
-  const all = () => STATE.project.elements.filter(e => e.group === 'hM'), starts = all().map(e => TRACE.zOf(e));
-  const whole = (zc, msg) => { const want = holderBodies(o, zc, 'kin'); for (const w of want) { const b = STATE.project.elements.find(e => e.stock && e.stock.piece === w.stock.piece); near(TRACE.zOf(b), w.z, 1e-5, msg + ': ' + w.stock.piece + ' height'); assert.equal(b.mesh.n, w.mesh.n, msg + ': ' + w.stock.piece + ' shape'); } };
+  const all = () => STATE.project.elements.filter(e => e.group === 'hM'), starts = all().map(e => TRACE.zOf(e)), reach = piece('M1', 'post').stock.reach;
+  const at0 = Object.fromEntries(all().filter(e => e.stock).map(e => [e.stock.piece, TRACE.zOf(e)])), n0 = Object.fromEntries(all().filter(e => e.stock).map(e => [e.stock.piece, e.mesh.n]));
   // a drag: each frame every part is put at where it started plus how far the pointer has gone, and a frame can repeat
-  for (const d of [-10, -25, -25, -40, -40, -20, 0, 0, 15, 15]) {
+  for (const d of [-10, -25, -25, -40, -40, -20, 0, 0, 15, 15, 60]) {
     all().forEach((e, i) => TRACE.setZ(e, starts[i] + d)); TRACE.traceScene();
-    whole(z0 + d, 'lifted by ' + d);
+    const z = Math.max(reach[0], Math.min(reach[1], z0 + d));
+    near(TRACE.zOf(o), z, 1e-6, 'lifted by ' + d + ': as far as the post reaches');
+    for (const e of all()) if (e.stock) {
+      near(TRACE.zOf(e), at0[e.stock.piece] + (e.stock.unit ? 0 : z - z0), 1e-5, 'lifted by ' + d + ': ' + e.stock.piece + (e.stock.unit ? ' stays on the table' : ' goes with the optic'));
+      assert.equal(e.mesh.n, n0[e.stock.piece], e.stock.piece + ' is the piece it was');
+    }
   }
 });
 
@@ -398,17 +408,52 @@ test('a mount for a 2 inch optic is the larger one: 3 degrees either way, about 
   near(Math.abs(turns), 62.23 * Math.tan(3 * Math.PI / 180) / (25.4 / 80), 0.02, 'the screw’s travel over its pitch');
   near(3 * Math.PI / 180 / Math.abs(turns) * 1000, 5.1, 0.05, 'mrad a turn (Thorlabs: 5)');
 });
-test('the base turned about its post stays turned when the holder is made again, and in the file', () => {
-  run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }]); stand('L1');
-  const base = () => byName('L1 post holder'), post = () => byName('L1 post'), b0 = [base().x, base().y], size0 = [...base().mesh.size], k0 = base().stock.key;
-  base().stock.turn = 90; TRACE.traceScene();
-  assert.notEqual(base().stock.key, k0, 'made again'); assert.equal(base().stock.turn, 90);
-  near(base().mesh.size[0], size0[1], 1e-3, 'the bar now along the beam'); near(base().mesh.size[1], size0[0], 1e-3);
-  assert.ok(Math.hypot(base().x - b0[0], base().y - b0[1]) > 5, 'its middle swung round the post'); near(post().x, 0, 1e-6, 'the post where it was');
-  byName('L1').diameter = 50.8; TRACE.traceScene();
-  assert.equal(base().stock.turn, 90, 'kept when the optic changes size');
-  loadProject(JSON.parse(JSON.stringify(serialize()))); TRACE.traceScene();
-  assert.equal(base().stock.turn, 90, 'and in the file'); near(base().mesh.size[0], size0[1], 1e-3);
+test('the post turns in its holder, the optic round the post’s axis; the base lies as it was put, and is turned on its own', () => {
+  const { holderPost } = ELS;
+  run([{ type: 'mirror', name: 'M1', x: 10, y: 5, angle: 30, length: 25.4 }]); stand('M1');
+  const K = kin('M1'), o = K.o, ax = holderPost(o), b0 = [K.base.x, K.base.y, K.base.angle], r0 = Math.hypot(o.x - ax.x, o.y - ax.y), a0 = Math.atan2(o.y - ax.y, o.x - ax.x);
+  assert.ok(r0 > 5, 'a kinematic mount’s post is not under the optic’s middle: ' + r0.toFixed(2) + ' mm');
+  near(K.post.x, ax.x, 1e-6, 'the post on its axis'); near(K.post.y, ax.y, 1e-6);
+  assert.deepEqual([o.held.post, o.held.tilt, o.held.base], [30, 0, 30]);
+  o.held.post = 75; TRACE.traceScene();
+  near(o.angle, 75, 1e-9, 'the optic faces as the post is turned');
+  near(Math.hypot(o.x - ax.x, o.y - ax.y), r0, 1e-8, 'as far from the post as it was'); near(Math.atan2(o.y - ax.y, o.x - ax.x) - a0, 45 * Math.PI / 180, 1e-9, 'and 45 degrees round it');
+  near(K.post.x, ax.x, 1e-6, 'the post where it was'); near(K.post.y, ax.y, 1e-6); near(K.mount.angle, 75, 1e-9, 'the mount turned with it');
+  near(K.base.x, b0[0], 1e-8, 'the base has not moved'); near(K.base.y, b0[1], 1e-8); near(K.base.angle, b0[2], 1e-9, 'nor turned');
+  assert.ok(!K.k1.roll && !K.k2.roll, 'no adjuster turned');
+  // the tilt adjuster, on its own
+  o.held.tilt = 2.5; TRACE.traceScene();
+  near(o.angle, 77.5, 1e-9); near(K.mount.angle, 75, 1e-9); near(K.mount.stock.pose.tilt, 2.5, 1e-9); assert.ok(Math.abs(K.k1.roll) > 1); near(K.base.angle, b0[2], 1e-9);
+  o.held.tilt = 9; TRACE.traceScene(); near(o.held.tilt, 4, 1e-9, 'as far as it goes'); near(o.angle, 79, 1e-9);
+  // post and tilt at once (a sweep's step): each about its own axis
+  o.held.post = 30; o.held.tilt = 0; TRACE.traceScene();
+  near(o.x, 10, 1e-7, 'back where it began'); near(o.y, 5, 1e-7); near(o.angle, 30, 1e-9);
+  // the base, turned about the post: by its setting, and by its own body turned by hand
+  const sc = piece('M1', 'screw'), s0 = [sc.x - ax.x, sc.y - ax.y];
+  o.held.base = 120; TRACE.traceScene();
+  near(K.base.angle, 120, 1e-9); near(o.x, 10, 1e-7, 'the optic still'); near(K.post.x, ax.x, 1e-6);
+  const c = Math.cos(Math.PI / 2), sn = Math.sin(Math.PI / 2);
+  near(sc.x - ax.x, s0[0] * c - s0[1] * sn, 1e-6, 'the thumbscrew goes round with the post holder'); near(sc.y - ax.y, s0[0] * sn + s0[1] * c, 1e-6);
+  K.base.angle = 200; TRACE.traceScene();
+  near(o.held.base, 200, 1e-9, 'turned by hand, that is its setting'); near(sc.angle, 200, 1e-9);
+  const rb = Math.hypot(K.base.x - ax.x, K.base.y - ax.y);
+  K.base.x += 30; TRACE.traceScene(); near(Math.hypot(K.base.x - ax.x, K.base.y - ax.y), rb, 1e-6, 'pulled off its post, it goes back under it');
+  // made again (a larger optic) and saved: as it lies
+  o.length = 50.8; TRACE.traceScene(); near(K.base.angle, 200, 1e-9);
+  loadProject(JSON.parse(JSON.stringify(serialize()))); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const K2 = kin('M1'); near(K2.base.angle, 200, 1e-9, 'kept in the file'); near(K2.o.held.post, 30, 1e-9); near(K2.o.angle, 30, 1e-9);
+  // moved across the bench: all of it, the base lying as it did
+  const bx = K2.base.x; K2.o.x += 40; TRACE.traceScene(); near(K2.base.x, bx + 40, 1e-8); near(K2.base.angle, 200, 1e-9);
+});
+test('a holder with no adjuster for it turns on its post: a lens in a fixed mount, a cube on a tilt platform', () => {
+  run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }, { type: 'cube', name: 'C1', x: 0, y: 200, angle: 0 }]); stand('L1'); stand('C1');
+  for (const n of ['L1', 'C1']) {
+    const o = byName(n), base = piece(n, 'base'), b0 = [base.x, base.y, base.angle];
+    assert.equal(o.held.tilt, undefined, n + ': no tilt adjuster');
+    o.held.post = 40; TRACE.traceScene(); near(o.angle, 40, 1e-9); near(base.x, b0[0], 1e-8, n + ': the base still'); near(base.angle, b0[2], 1e-9);
+    // its angle set outright: the holder put down again facing that way, the base lying as it did
+    o.angle = -60; TRACE.traceScene(); near(o.held.post, -60, 1e-9); near(base.angle, b0[2], 1e-9);
+  }
 });
 test('a sweep of the angle wider than the adjuster reaches carries the holder; a narrow one seats it at the sweep’s middle', () => {
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4, sweeps: { angle: { min: 0, max: 40 } } },
@@ -454,11 +499,32 @@ test('an imported holder goes up and down with its optic; a body lifted on its o
 });
 test('a stock piece moved by hand keeps its move when the holder is made again', () => {
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }, { type: 'lens', name: 'L2', x: 0, y: 300, angle: 0, f: 100, length: 25.4 }]); stand('L1'); stand('L2');
-  const b1 = byName('L1 post holder'), b2 = byName('L2 post holder');
+  const b1 = byName('L1 mount'), b2 = byName('L2 mount');
   b1.x += 6; b1.y -= 9; TRACE.traceScene();
   near(b1.x - b2.x, 6, 1e-9, 'moved alone, it keeps its place'); near(b1.y - (b2.y - 300), -9, 1e-9);
   byName('L1').diameter = 50.8; byName('L2').diameter = 50.8; TRACE.traceScene();
   near(b1.x - b2.x, 6, 1e-6, 'made again for a larger lens: still 6 mm along'); near(b1.y - (b2.y - 300), -9, 1e-6, 'and 9 across from where it is made');
   byName('L1').angle = 90; byName('L2').angle = 90; TRACE.traceScene();
   near(b1.x - b2.x, 9, 1e-6, 'turned, the move turns with the holder'); near(b1.y - (b2.y - 300), 6, 1e-6);
+});
+test('the post and the tilt are settings like any other: set by path as a sweep or the optimiser sets them, their sweeps kept in the file', async () => {
+  const { setParam, getPath } = await import('../../src/state/params.js'), { kinShift } = HOLD;
+  run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]); stand('M1');
+  const K = kin('M1'), o = K.o, P = K.mount.stock.pivot;
+  setParam(o, 'held.tilt', 1.5); TRACE.traceScene();
+  near(getPath(o, 'held.tilt'), 1.5, 1e-12); near(o.angle, 1.5, 1e-9);
+  const D = kinShift(P, { tilt: 1.5, tip: 0, roll: 0 });
+  near(o.x, D[0], 1e-8, 'turned about the ball, not its own middle'); near(o.y, D[1], 1e-8); assert.ok(Math.abs(o.y) > 0.01);
+  o.sweeps['held.tilt'] = { min: -2, max: 2, freq: 1 }; o.sweeps['held.post'] = { min: 0, max: 90, freq: 1 };
+  loadProject(JSON.parse(JSON.stringify(serialize()))); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const o2 = byName('M1');
+  assert.deepEqual([o2.sweeps['held.tilt'].min, o2.sweeps['held.post'].max], [-2, 90]); near(o2.held.tilt, 1.5, 1e-12);
+  // a sweep of the post, step by step and back: the same place each time it comes round
+  const at = [];
+  for (const a of [0, 30, 60, 90, 60, 30, 0]) { setParam(o2, 'held.post', a); TRACE.traceScene(); at.push([o2.x, o2.y]); }
+  near(at[6][0], at[0][0], 1e-7); near(at[6][1], at[0][1], 1e-7); near(at[4][0], at[2][0], 1e-7); near(at[5][1], at[1][1], 1e-7);
+  // taken out of its holder, the settings go with it
+  for (const b of STATE.project.elements.filter(e => e.stock)) STATE.project.elements.splice(STATE.project.elements.indexOf(b), 1);
+  TRACE.traceScene(); loadProject(JSON.parse(JSON.stringify(serialize())));
+  assert.equal(byName('M1').held, undefined);
 });

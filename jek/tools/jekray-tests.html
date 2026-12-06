@@ -10711,8 +10711,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A mirror in a kinematic stock holder turned by its handle, on the bench and in 3D, takes its holder round with it; a small change of its angle after is the mount’s tilt',
-    why: 'a mirror (facing −x) in a kinematic stock holder: its turn handle on the bench dragged 60° round it leaves the mount facing as the mirror does at every step past the adjuster’s 4° and at the end (its tilt 0, the tilt adjuster’s knob not turned); its angle then set 2° on leaves the mount where it was, the knob turned; in 3D, seen from above, its blue ring dragged a quarter turn with Shift does the same (1 when all hold)',
+    name: 'A mirror in a kinematic stock holder turned by its handle, on the bench and in 3D, turns on its post: the base stays, no adjuster turns; the base turns by its own handle',
+    why: 'a mirror (facing −x) in a kinematic stock holder, picked whole: its turn handle on the bench dragged round turns its post in the post holder (the mount faces as the mirror does, the mirror as far from the post as it was, the post, the base and the tilt adjuster’s knob as they were); its angle then set 2° on is the tilt adjuster’s (the mount still, the knob turned); the base picked alone and turned by its handle goes round the post, the mirror still; in 3D, seen from above, the blue ring dragged a quarter turn with Shift turns the post again, the base still (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench'), tick = () => new Promise(r => setTimeout(r, 150));
@@ -10722,42 +10722,52 @@ const TESTS = [
       J.select('M'); await tick();
       const sel = [...D.querySelectorAll('#panel .rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)).querySelector('select');
       sel.value = 'kin'; sel.dispatchEvent(new Event('change', { bubbles: true })); await tick();
-      const M = () => J.byName('M'), mount = () => J.byName('M mount'), knob = () => J.byName('M tilt adjuster');
+      const M = () => J.byName('M'), mount = () => J.byName('M mount'), knob = () => J.byName('M tilt adjuster'), base = () => J.byName('M post holder'), post = () => J.byName('M post');
       const wrap = a => ((a % 360) + 540) % 360 - 180, same = () => Math.abs(wrap(M().angle - mount().angle)) < 1e-6;
-      // on the bench: the handle, round the mirror's middle
-      const r0 = cv.getBoundingClientRect(), c = J.elScreen('M'), k = J.handleScreen('M');
+      const r0 = cv.getBoundingClientRect();
       const P = (type, x, y, b) => cv.dispatchEvent(new W.PointerEvent(type, { clientX: r0.left + x, clientY: r0.top + y, pointerId: 7, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
-      const r = Math.hypot(k[0] - c[0], k[1] - c[1]), a0 = Math.atan2(k[1] - c[1], k[0] - c[0]), at = i => [c[0] + r * Math.cos(a0 + Math.PI / 3 * i / 20), c[1] + r * Math.sin(a0 + Math.PI / 3 * i / 20)];
-      const from = M().angle; let along = true;
-      P('pointerdown', k[0], k[1], 1);
-      // (the holder is put where it stands when the bench is next drawn: looked at part of the way round, and at the end)
-      for (let i = 1; i <= 20; i++) { P('pointermove', ...at(i), 1); if (i % 5 === 0) { await tick(); if (!same()) along = false; } }
-      P('pointerup', ...at(20), 0); await tick();
-      const went = wrap(M().angle - from), turned = Math.abs(Math.abs(went) - 60) < 1.5, carried = along && same() && !knob().roll;
-      // a small change after: the adjuster's
-      const was = mount().angle; J.set('M', { angle: M().angle + 2 }); J.trace();
-      const tilted = Math.abs(mount().angle - was) < 1e-9 && Math.abs(wrap(M().angle - was) - 2) < 1e-9 && Math.abs(knob().roll || 0) > 1;
+      // a handle dragged a sixth of a turn round a point, from where it is
+      const round = async (k, c) => {
+        const r = Math.hypot(k[0] - c[0], k[1] - c[1]), a0 = Math.atan2(k[1] - c[1], k[0] - c[0]), at = i => [c[0] + r * Math.cos(a0 + Math.PI / 3 * i / 20), c[1] + r * Math.sin(a0 + Math.PI / 3 * i / 20)];
+        P('pointerdown', k[0], k[1], 1); for (let i = 1; i <= 20; i++) { P('pointermove', ...at(i), 1); if (i % 5 === 0) await tick(); } P('pointerup', ...at(20), 0); await tick();
+      };
+      const snap = () => ({ a: M().angle, x: M().x, y: M().y, px: post().x, py: post().y, bx: base().x, by: base().y, ba: base().angle, k: knob().roll || 0 });
+      const s0 = snap(), dist = s => Math.hypot(s.x - s.px, s.y - s.py);
+      await round(J.handleScreen('M'), J.elScreen('M post'));
+      const s1 = snap(), went = wrap(s1.a - s0.a);
+      const still = (a, b) => Math.hypot(a.px - b.px, a.py - b.py) < 1e-4 && Math.hypot(a.bx - b.bx, a.by - b.by) < 1e-4 && Math.abs(a.ba - b.ba) < 1e-9 && a.k === b.k;
+      const turned = Math.abs(Math.abs(went) - 60) < 1 && same() && Math.abs(dist(s1) - dist(s0)) < 1e-4 && Math.abs(wrap(M().held.post - M().angle)) < 1e-9 && still(s0, s1);
+      // a small change of its angle after: the adjuster's
+      const was = mount().angle; J.set('M', { angle: M().angle + 2 });
+      const tilted = Math.abs(mount().angle - was) < 1e-9 && Math.abs(M().held.tilt - 2) < 1e-9 && Math.abs(knob().roll || 0) > 1;
+      J.set('M', { tilt: 0 });
+      // the base, on its own
+      const s2 = snap();
+      J.select('M post holder'); await tick();
+      await round(J.handleScreen('M post holder'), J.elScreen('M post'));
+      const s3 = snap(), rb = s => Math.hypot(s.bx - s.px, s.by - s.py);
+      const based = Math.abs(Math.abs(wrap(s3.ba - s2.ba)) - 60) < 1 && Math.abs(rb(s3) - rb(s2)) < 1e-4 && Math.abs(s3.x - s2.x) < 1e-9 && Math.abs(s3.a - s2.a) < 1e-9 && Math.abs(wrap(M().held.base - s3.ba)) < 1e-9;
       let ring = false;
       try {
         // (picked from the front, where the click meets the mirror and not the arrow that stands over it from above)
-        J.set('M', { angle: 180 }); J.trace();
+        J.set('M', { post: 180 });
         J.experimental(true); await J.view3d.set(true); J.view3d.view('front');
         const V = J.view3d, Q = V.pointer, f = V.screenOf('M');
         J.select(null); await tick();
         Q('pointerdown', f.x, f.y); Q('pointerup', f.x, f.y, { buttons: 0 }); await tick();
         Q('pointerdown', f.x, f.y); Q('pointerup', f.x, f.y, { buttons: 0 }); await tick();
         V.view('top'); await tick();
-        const s = V.screenOf('M'), q = V.ringScreen(); if (!q || V.handleAt(q.x, q.y) !== 'ring') { console.log('holder turn: no ring', JSON.stringify(q), q && V.handleAt(q.x, q.y), JSON.stringify(V.handleScreen('ring')), JSON.stringify(s)); return NaN; }
-        const rr = Math.hypot(q.x - s.x, q.y - s.y), b0 = Math.atan2(q.y - s.y, q.x - s.x), o = { shiftKey: true }, before = M().angle;
+        const s = V.screenOf('M'), q = V.ringScreen(); if (!q || V.handleAt(q.x, q.y) !== 'ring') { console.log('holder turn: no ring', JSON.stringify(q), JSON.stringify(s)); return NaN; }
+        const rr = Math.hypot(q.x - s.x, q.y - s.y), b0 = Math.atan2(q.y - s.y, q.x - s.x), o = { shiftKey: true }, s4 = snap();
         Q('pointerdown', q.x, q.y, o);
         for (let i = 1; i <= 12; i++) { const a = b0 - (Math.PI / 2) * i / 12; Q('pointermove', s.x + rr * Math.cos(a), s.y + rr * Math.sin(a), o); }
         Q('pointerup', s.x + rr * Math.cos(b0 - Math.PI / 2), s.y + rr * Math.sin(b0 - Math.PI / 2), { buttons: 0, ...o }); await tick();
-        ring = Math.abs(Math.abs(wrap(M().angle - before)) - 90) < 3 && same()   // (Shift: to the nearest 15\u00b0)
-          && !knob().roll;
-        if (!ring) console.log('holder turn 3d', M().angle, before, mount().angle, knob().roll);
+        const s5 = snap();
+        ring = Math.abs(Math.abs(wrap(s5.a - s4.a)) - 90) < 1e-6 && same() && still(s4, s5) && Math.abs(dist(s5) - dist(s4)) < 1e-4;
+        if (!ring) console.log('holder turn 3d', JSON.stringify([s4, s5]));
       } finally { await J.view3d.set(false); J.experimental(false); }
-      const ok = turned && carried && tilted && ring;
-      if (!ok) console.log('holder turn', JSON.stringify({ went, turned, carried, along, tilted, ring, a: M().angle, m: mount().angle, from }));
+      const ok = turned && tilted && based && ring;
+      if (!ok) console.log('holder turn', JSON.stringify({ went, turned, tilted, based, ring, s0, s1, s2, s3 }));
       return ok ? 1 : 0;
     },
   },

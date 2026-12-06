@@ -16,7 +16,7 @@ import {
 import { mateSpread } from '../core/mates.js';
 import { pkey } from '../engines/fibre.js';
 import { lastTrace } from '../engines/trace.js';
-import { getEl } from '../state/elements.js';
+import { getEl, holderOf, holderPost } from '../state/elements.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { hitSurface } from './parts/hits.js';
@@ -252,7 +252,10 @@ export function wirePointer() {
     if (sel && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
       const [hx, hy] = handlePos(sel);
       if (Math.hypot(px - hx, py - hy) < 11 && !sel.locked) {
-        drag = { mode: 'rotate', el: sel, started: false };
+        // (in a stock holder the handle turns its post in the post holder: round the post's axis, from where it was taken hold of)
+        // (and a holder's base, picked on its own, turns about the post it stands under)
+        const unit = sel.type === 'stl' && sel.stock && sel.stock.unit ? holderOf(sel) : null, pv = unit ? holderPost(unit.optic) : sel.held ? holderPost(sel) : null;
+        drag = { mode: 'rotate', el: sel, started: false, pivot: pv, unit: !!unit, post0: pv && !unit ? sel.held.post : 0, a0: pv ? Math.atan2(-(py - sy(pv.y)), px - sx(pv.x)) / deg : 0, face0: sel.angle || 0 };
         return;
       }
     }
@@ -395,6 +398,13 @@ export function wirePointer() {
     }
     if (drag.mode === 'rotate') {
       if (!drag.started) { checkpoint(); drag.started = true; }
+      if (drag.pivot) {
+        // (Shift: the way it faces to the nearest 15°)
+        let f = drag.face0 + Math.atan2(-(py - sy(drag.pivot.y)), px - sx(drag.pivot.x)) / deg - drag.a0;
+        f = e.shiftKey ? Math.round(f / 15) * 15 : Math.round(f * 10) / 10;
+        if (drag.unit) drag.el.angle = +(((f % 360) + 540) % 360 - 180).toFixed(6); else drag.el.held.post = +(drag.post0 + f - drag.face0).toFixed(6);
+        syncPanel(); requestRender(); return;
+      }
       let a = Math.atan2(-(py - sy(drag.el.y)), px - sx(drag.el.x)) / deg;
       a = e.shiftKey ? Math.round(a / 15) * 15 : Math.round(a * 10) / 10;
       drag.el.angle = a;

@@ -30,6 +30,9 @@ export const STL = {
             f(S.ride) ? Object.assign({ ride: S.ride }, f(S.side) ? { side: S.side } : {}, f(S.rise) ? { rise: S.rise } : {}) : {},
             // an adjuster: where its tip rests on the moving plate, from the ball; the mount: the ball, and how its adjusters stand
             v3(S.adj) ? Object.assign({ adj: S.adj.slice() }, S.up ? { up: true } : {}) : {}, v3(S.pivot) ? { pivot: S.pivot.slice() } : {}, f(S.turn) && S.turn ? { turn: ((Math.round(S.turn / 90) * 90 % 360) + 360) % 360 } : {},
+            // where the post stands in the holder's frame, how far up and down the optic goes on it, the post's and its holder's lengths; the pieces that stay on the table, and their height
+            Array.isArray(S.axis) && S.axis.length === 2 && S.axis.every(f) ? { axis: S.axis.slice() } : {}, Array.isArray(S.reach) && S.reach.length === 2 && S.reach.every(f) ? { reach: S.reach.slice() } : {},
+            f(S.len) && S.len > 0 ? { len: S.len } : {}, f(S.hold) && S.hold > 0 ? { hold: S.hold } : {}, S.unit ? Object.assign({ unit: true }, f(S.zabs) ? { zabs: S.zabs } : {}) : {},
             S.pose && typeof S.pose === 'object' ? { pose: { tilt: f(S.pose.tilt) ? S.pose.tilt : 0, tip: f(S.pose.tip) ? S.pose.tip : 0, roll: f(S.pose.roll) ? S.pose.roll : 0 } } : {}); })(e.stock) : undefined,
     });
   },

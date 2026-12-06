@@ -106,6 +106,8 @@ export function scriptCalls() {
     set(name, props) {
       const el = typeof name === 'string' ? this.byName(name) : name;
       if (!el) throw new Error('No part called ' + name);
+      // (a part in a stock holder: post, tilt and base are its holder's own settings, state/elements.js seatHolder)
+      if (props && el.held) { const hk = ['post', 'tilt', 'base'].filter(k => typeof props[k] === 'number' && isFinite(props[k])); if (hk.length) { props = Object.assign({}, props, { held: Object.assign({}, el.held, props.held) }); for (const k of hk) { props.held[k] = props[k]; delete props[k]; } } }
       const keep = { id: el.id, type: el.type, bench: el.bench }, next = normElement(Object.assign(JSON.parse(JSON.stringify(el)), props || {}, keep));
       for (const k of Object.keys(el)) delete el[k];
       Object.assign(el, next, keep);

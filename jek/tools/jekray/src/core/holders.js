@@ -11,7 +11,11 @@ import { boxTris, mirrorSolid, partSolids } from './part-solids.js';
    tracer. Sizes in mm. */
 const HOLD_LENS = new Set(['lens', 'filter', 'mask', 'gain']), HOLD_TURN = new Set(['waveplate', 'polariser']);
 const HOLD_BLOCK = new Set(['cube', 'prism', 'crystal', 'grating', 'nlc']);
-const POST_R = 6.35, HOLD_R = 12.7, BASE = [25.4, 76.2, 9.5], SLOT = [38, 3.3];
+/* (the figures that are Thorlabs' own, for the Ø1/2" post range and Ø1" optics: a TR post Ø12.7; PH post holders 25.4,
+   38.1, 50.8, 76.2 and 101.6 long; a BA1S base 58.4 by 25.4 by 9.5 with one slot 27.9 long; an LMR1 lens mount's foot
+   22.1 below the optic's middle; a KM100's 25.4 below it, its adjusters good for 4 degrees either way. The rest, the
+   post holder's width and the plates' thicknesses among them, are sized by eye.) */
+const POST_R = 6.35, HOLD_R = 12.7, BASE = [25.4, 58.4, 9.5], SLOT = [27.9, 3.3], HOLD_LEN = [101.6, 76.2, 50.8, 38.1, 25.4], SCREW_R = 7.25;
 const BLACK = '#2b3338', STEEL = '#b9c0c6';
 
 /* the stock holder that suits a part ('ring': a mount about a round optic; 'platform'), or null: none is offered */
@@ -21,10 +25,23 @@ export function holderKind(el) {
   if (HOLD_LENS.has(el.type) || HOLD_TURN.has(el.type)) return el.type === 'lens' && el.cyl ? null : 'ring';
   return HOLD_BLOCK.has(el.type) ? 'platform' : null;
 }
-/* and what it is called in the part's panel */
-export function holderLabel(el) {
+/* The stock holders a part can be given, the first the usual one: [style, what it is called in the part's panel].
+   'fixed' holds the optic level; 'kin' (kinematic) lets it tip a few degrees on its adjusters; 'turn' (a rotation
+   mount) lets it turn about its own axis. */
+export const KIN_TIP = 4;
+export function holderStyles(el) {
   const k = holderKind(el);
-  return !k ? '' : k === 'platform' ? 'Clamping platform on a post' : el.type === 'mirror' ? 'Kinematic mount on a post' : HOLD_TURN.has(el.type) ? 'Rotation mount on a post' : 'Lens mount on a post';
+  if (!k) return [];
+  if (k === 'platform') return [['fixed', 'Clamping platform']];
+  if (HOLD_TURN.has(el.type)) return [['turn', 'Rotation mount']];
+  return el.type === 'mirror' ? [['kin', 'Kinematic mount'], ['fixed', 'Fixed mount']] : [['fixed', 'Fixed mount'], ['kin', 'Kinematic mount']];
+}
+/* What its holder lets an optic do: a fixed mount holds it level and unrolled, a kinematic one lets it tip as far as
+   its adjusters go (KIN_TIP degrees either way), a rotation mount lets it roll. The optic is brought within that. */
+export function holderHold(el, style) {
+  const lim = style === 'kin' ? KIN_TIP : 0;
+  if (el.tip && Math.abs(el.tip) > lim) { if (lim) el.tip = Math.sign(el.tip) * lim; else delete el.tip; }
+  if (style !== 'turn' && el.roll) delete el.roll;
 }
 /* the optic's own body (the one the 3D view shows), as lists of triangles in its frame: x the way it faces, y across
    the bench, z up from its middle */
@@ -64,8 +81,9 @@ const hStandTris = (x, y, r, z0, z1, n = 32) => hShift(hUpright(hPlateTris(z0, z
 
 /* The pieces of the stock holder for an optic standing zc above the breadboard: each { piece, name, colour, T } with
    T its triangles in the optic's frame. null when the part takes none, or sits too low for one. */
-export function holderPieces(el, zc) {
+export function holderPieces(el, zc, style) {
   const kind = holderKind(el), tris = kind && hOpticTris(el);
+  if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
   if (!tris) return null;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity, r = 0;
   for (const T of tris) for (let i = 0; i < T.length; i += 3) {
@@ -80,13 +98,15 @@ export function holderPieces(el, zc) {
     let e0 = Infinity, e1 = -Infinity;
     for (const T of tris) for (let i = 0; i < T.length; i += 3) if (Math.hypot(T[i + 1], T[i + 2]) >= 0.97 * r) { if (T[i] < e0) e0 = T[i]; if (T[i] > e1) e1 = T[i]; }
     const m = (e0 + e1) / 2;
-    if (el.type === 'mirror') {
-      // two square plates: the front one holds the mirror, its face 1 mm proud; the back one, bored for the light that
-      // goes through, carries the post and the two adjusters, at opposite corners
-      const h = Math.max(r + 8, 2 * r), f1 = e1 - 1, f0 = Math.min(f1 - 9, x0 - 1), b1 = f0 - 3, b0 = b1 - 9, k = 0.72 * h, sq = hRect(-h, h, -h, h);
+    const mir = el.type === 'mirror';
+    if (style === 'kin') {
+      // two square plates: the front one holds the optic (a mirror's face 1 mm proud of it) and tips with it; the back
+      // one, bored for the light that goes through, carries the post and the two adjusters, at opposite corners
+      const h = Math.max(r + 8, 2 * r), f1 = mir ? e1 - 1 : e1 + 1.5, f0 = Math.min(f1 - 9, (mir ? x0 : e0) - 1), b1 = f0 - 3, b0 = b1 - 9, k = 0.72 * h, sq = hRect(-h, h, -h, h);
       // (the adjusters' knobs are steel and knurled: twelve ridges round each; a piece of their own, for their colour)
       const kr = Math.min(5, 0.2 * h), knurl = t => kr * (1 + 0.07 * Math.cos(12 * t)), knob = (y, z) => hShift(hPlateTris(b0 - 14, b0, knurl, null, 48), 0, y, z);
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(f0, f1, sq, hRound(r)), hPlateTris(b0, b1, sq, hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(2), null, 12), 0, k, k)]) });
+      out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hPlateTris(f0, f1, sq, hRound(r)) });
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(b0, b1, sq, hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(2), null, 12), 0, k, k)]) });
       out.push({ piece: 'knobs', name: 'adjusters', colour: STEEL, T: hJoin([knob(-k, k), knob(k, -k)]) });
       px = (b0 + b1) / 2; under = -h;
     } else if (HOLD_TURN.has(el.type)) {
@@ -95,9 +115,10 @@ export function holderPieces(el, zc) {
       out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(m - t / 2, m + t / 2, hRound(R), hRound(R1)), hPlateTris(m - t / 2 - 2, m + t / 2 + 2, hRound(R1), hRound(r))]) });
       px = m; under = -R;
     } else {
-      const R = r + Math.max(5, Math.min(9, 0.6 * r)), t = Math.max(11, e1 - e0 + 3);
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hPlateTris(m - t / 2, m + t / 2, hTomb(R), hRound(r)) });
-      px = m; under = -R;
+      // a plate with a bore, round above and flat below; a mirror's face 1 mm proud of it
+      const R = Math.max(r + 4, r * 22.1 / 12.7), t = Math.max(11, e1 - e0 + 3), a = mir ? Math.min(e1 - 12, x0 - 1) : m - t / 2, b = mir ? e1 - 1 : m + t / 2;
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hPlateTris(a, b, hTomb(R), hRound(r)) });
+      px = (a + b) / 2; under = -R;
     }
   } else {
     // a platform under it, a post at one corner (clear of its faces' middles, where the light goes) and an arm from
@@ -112,40 +133,51 @@ export function holderPieces(el, zc) {
   }
   const top = zc + under;                                 // the post's top, above the breadboard
   if (!(top > BASE[2] + 4)) return top >= 0 ? out : null;
-  const hold = Math.min(top - 2, Math.max(BASE[2] + 6, 0.62 * top));
+  // (the longest post holder that leaves some post showing; under the shortest, one cut to fit)
+  const len = HOLD_LEN.find(l => BASE[2] + l <= top - 4), hold = len ? BASE[2] + len : Math.min(top - 2, Math.max(BASE[2] + 6, 0.62 * top));
   out.push({ piece: 'post', name: 'post', colour: STEEL, T: hStandTris(px, py, POST_R, hold - zc, under) });
   // the post holder, its thumbscrew out of its side near the top, and the base it stands at one end of: a bar with a
   // slot for the screw that holds it down
   // (hUpright turns x, y, z into y, z, x: the plate's y is the bench's x, its z the bench's y; the plate is made about its slot's middle)
-  const sc = HOLD_R + 6 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
+  const sc = HOLD_R + 4 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
   const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc), along, 64));
   const parts = [hStandTris(px, py, HOLD_R, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)];
   out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin(parts) });
   // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
-  if (hold - BASE[2] > 16) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL,
-    T: hShift(hTurned(hPlateTris(HOLD_R - 1, HOLD_R + 11, t => 4 * (1 + 0.07 * Math.cos(12 * t)), null, 48), Math.PI / 2), px, py, hold - zc - 8) });
+  if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL,
+    T: hShift(hTurned(hPlateTris(HOLD_R - 1, HOLD_R + 9, t => SCREW_R * (1 + 0.05 * Math.cos(16 * t)), null, 64), Math.PI / 2), px, py, hold - zc - 10) });
   return out;
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
-const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats']);
-export function holderKey(el, zc) {
+const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats']);
+export function holderKey(el, zc, style) {
   // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
-  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + zc;
+  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + zc + '|' + (style || '');
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36) + s.length.toString(36);
 }
+/* where a piece that tips with its optic (a kinematic mount's front plate, its middle u along the optic's axis from the
+   optic's own) stands for the optic as it stands: { x, y, z, angle, tip } */
+export function holderRide(el, zc, u) {
+  const a = (el.angle || 0) * Math.PI / 180, t = (el.tip || 0) * Math.PI / 180, w = u * Math.cos(t);
+  return { x: +(el.x + w * Math.cos(a)).toFixed(9), y: +(el.y + w * Math.sin(a)).toFixed(9), z: +(zc + u * Math.sin(t)).toFixed(6), angle: el.angle || 0, tip: el.tip || 0 };
+}
 /* The bodies of the stock holder for an optic, as parts to put on the bench (plain objects for normElement): each an
-   `stl` with its mesh, where it stands for the optic where it is, and `stock` { kind, piece, key }. */
-export function holderBodies(el, zc) {
-  const P = holderPieces(el, zc); if (!P) return null;
-  const kind = holderKind(el), key = holderKey(el, zc), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+   `stl` with its mesh, where it stands for the optic where it is, and `stock` { kind, style, piece, key, and ride for
+   a piece that tips with the optic }. */
+export function holderBodies(el, zc, style) {
+  const kind = holderKind(el);
+  if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
+  const P = holderPieces(el, zc, style); if (!P) return null;
+  const key = holderKey(el, zc, style), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   return P.map(p => {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < p.T.length; i++) { const k = i % 3; if (p.T[i] < lo[k]) lo[k] = p.T[i]; if (p.T[i] > hi[k]) hi[k] = p.T[i]; }
-    const m = lo.map((v, k) => (v + hi[k]) / 2);
-    return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
-      z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock: { kind, piece: p.piece, key } };
+    const m = lo.map((v, k) => (v + hi[k]) / 2), ride = p.ride ? +m[0].toFixed(6) : undefined;
+    return Object.assign({ type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
+      z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock: Object.assign({ kind, style, piece: p.piece, key }, p.ride ? { ride } : {}) },
+      p.ride ? holderRide(el, zc, ride) : {});
   });
 }

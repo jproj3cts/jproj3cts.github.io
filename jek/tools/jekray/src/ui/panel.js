@@ -6,7 +6,7 @@ import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
 import { getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
-import { holderBodies, holderKind, holderLabel } from '../core/holders.js';
+import { KIN_TIP, holderBodies, holderHold, holderStyles } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
@@ -785,12 +785,13 @@ function suppressedPanel(el) {
    own to seat the optic in it or change it, and the way to take the optic out again. */
 /* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
    so it is a mounted optic as one with imported hardware is. One step for Undo. */
-function setStockHolder(o, on) {
+function setStockHolder(o, style) {
   checkpoint();
   const was = holderOf(o), old = was ? was.bodies.filter(b => b.stock) : [];
   if (old.length) dropParts(new Set(old.map(b => b.id)));
-  if (on) {
-    const made = holderBodies(o, zOf(o));
+  if (style) {
+    holderHold(o, style);
+    const made = holderBodies(o, zOf(o), style);
     if (!made) toast(o.name + ' has no holder to stand in at this height');
     else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
   }
@@ -801,12 +802,14 @@ function setStockHolder(o, on) {
 }
 /* the Holder section of an optic's panel: the stock holder chosen for it (none until chosen), and the bodies that hold
    it, stock or imported. H: the mounted optic it is, or null */
+const HOLDS = { fixed: 'A fixed mount holds it level: its tip and roll stay at 0.', kin: 'A kinematic mount lets it tip up to ' + KIN_TIP + '\u00b0 either way on its adjusters, its front plate tipping with it. Its roll stays at 0.',
+  turn: 'A rotation mount lets it turn about its own axis (its roll). Its tip stays at 0.' };
 function holderSection(o, H) {
-  const kind = holderKind(o), rows = [], has = !!(H && H.bodies.some(b => b.stock));
-  if (kind) {
+  const styles = holderStyles(o), rows = [], st = H && H.bodies.find(b => b.stock), has = st ? st.stock.style : '';
+  if (styles.length) {
     const sel = h('select', { title: 'A mount, post and base made to this part\u2019s size and height. They are bodies on the bench: light that meets them stops there.',
-      onchange: () => setStockHolder(o, sel.value === 'on') }, h('option', { value: '' }, 'None'), h('option', { value: 'on' }, holderLabel(o)));
-    sel.value = has ? 'on' : '';
+      onchange: () => setStockHolder(o, sel.value) }, h('option', { value: '' }, 'None'), ...styles.map(([v, t]) => h('option', { value: v }, t)));
+    sel.value = has;
     rows.push({ name: 'Stock holder', title: 'Hardware drawn and traced under this part, without importing a file', cell: sel });
   }
   if (H) {
@@ -815,7 +818,9 @@ function holderSection(o, H) {
     if (H.bodies.some(b => !b.stock)) rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
       cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls([o, ...H.bodies]) }, 'Take out of its holder') });
   }
-  if (rows.length) panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));
+  if (!rows.length) return;
+  panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));
+  if (has) panel.append(h('p', { class: 'rt-note' }, HOLDS[has]));
 }
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;

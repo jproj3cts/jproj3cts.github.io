@@ -65,16 +65,29 @@ The holder follows the optic's position and angle on the bench. Imported bodies 
 
 An optic stands bare until you give it a holder. In its panel, **Holder › Stock holder** puts one under it without importing a file.
 
-| Optic | Stock holder |
-|---|---|
-| Lens (round), filter, mask, gain medium | A lens mount: a plate with a bore, round above and flat below |
-| Mirror | A kinematic mount: two square plates with two knurled steel adjusters behind |
-| Waveplate, polariser | A rotation mount: a round body and the ring that turns in it |
-| Beam splitter cube, prism, crystal, grating, nonlinear crystal | A platform under it, with a clamping arm over its top from a post at one corner |
+| Optic | Stock holders | What the holder lets it do |
+|---|---|---|
+| Mirror | **Kinematic mount** (two square plates, two knurled steel adjusters behind) or **Fixed mount** | Kinematic: tip up to 4° either way. Fixed: level |
+| Lens (round), filter, mask, gain medium | **Fixed mount** (a plate with a bore, round above and flat below) or **Kinematic mount** | Fixed: level. Kinematic: tip up to 4° either way |
+| Waveplate, polariser | **Rotation mount** (a round body and the ring that turns in it) | Roll freely; no tip |
+| Beam splitter cube, prism, crystal, grating, nonlinear crystal | **Clamping platform** (a platform under it, an arm over its top from a post at one corner) | Level |
 
-Each stands on a post 12.7 mm across, in a post holder 25.4 mm across with its knurled steel thumbscrew, on a slotted base 25.4 by 76.2 mm and 9.5 mm thick. The shapes follow the common 1/2 inch post hardware, sized to the optic: a mount's bore is the optic's own diameter, and a mirror's face stands 1 mm proud of its front plate. They are not any maker's parts; for those, import the maker's file.
+A holder limits its optic as the hardware does. In a fixed mount the optic's tip and roll are held at 0; a tip typed, swept or optimised past a kinematic mount's 4° stops there. The optic's angle on the bench stays free: that is the post turning in its holder. In a kinematic mount the front plate tips with the optic and the back plate, the adjusters and the post stay upright.
 
-- The pieces are bodies, as imported ones are. Light that meets the ring, the post or the base stops there, and a beam through the optic's own aperture is not touched.
+Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base.
+
+| Figure | Value | From |
+|---|---|---|
+| Post | 12.7 mm across | Thorlabs TR series |
+| Post holder | 25.4, 38.1, 50.8, 76.2 or 101.6 mm long: the longest that leaves post showing | Thorlabs PH series lengths |
+| Base | 58.4 by 25.4 by 9.5 mm, one slot 27.9 mm long | Thorlabs BA1S |
+| Lens mount, foot to optic's middle | 22.1 mm for a 25.4 mm optic | Thorlabs LMR1 |
+| Kinematic mount, foot to optic's middle | 25.4 mm for a 25.4 mm optic; 4° either way | Thorlabs KM100 |
+| Everything else (plate thicknesses, the post holder's 25.4 mm width, the knobs, the rotation mount, the clamping platform) | by eye | not from a drawing |
+
+For other optic sizes the mounts scale with the optic; a mount's bore is the optic's own diameter, and a mirror's face stands 1 mm proud of its plate. These are not a maker's parts; for those, import the maker's file.
+
+- The pieces are bodies, as imported ones are. Light that meets a mount, the post or the base stops there, and a beam through the optic's own aperture is not touched.
 - They are made to the optic. Change its diameter, its thickness or its height above the breadboard and the pieces are made again to fit.
 - It is a mounted optic like any other: one part to pick, move, turn, copy and delete. **Open** beside a piece picks it alone, for its colour.
 - **None** takes the stock pieces away again.
@@ -83,7 +96,8 @@ An optic too low for a post (its mount within 13.5 mm of the breadboard) gets th
 
 ### Assumptions
 
-- The holder stands upright. Tip or roll the optic and its mount does not turn with it: a kinematic mount's front plate stays square to its back plate.
+- A kinematic mount tips its optic about the optic's own middle, as the Tip setting does, where the hardware pivots about a ball at one corner.
+- A kinematic mount's fine turn on the bench (its second adjuster) is the optic's Angle: the whole holder turns with it.
 - A piece moved by hand goes back to its place the next time the optic's size or height changes.
 
 ## Why not glass?

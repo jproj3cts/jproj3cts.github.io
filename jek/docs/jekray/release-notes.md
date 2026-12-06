@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 311 changes</p>
+<p class="note">12 October 2026, 312 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,7 +30,8 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
-<li>An optic can stand in a <b>stock holder</b>: Holder in its panel puts it in a lens mount, a kinematic mirror mount, a rotation mount or on a clamping platform, on a post, post holder and slotted base, shaped after the common 1/2 inch post hardware and made to its size and height, with no file to import. The pieces are bodies like imported ones, so light that meets them stops there; they are made again when the optic’s size or height changes. Off until chosen.</li>
+<li>An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base sized after Thorlabs’ 1/2 inch post range, with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.</li>
+<li>A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are.</li>
 <li>An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.</li>
 <li>Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.</li>
 <li>The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.</li>

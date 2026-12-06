@@ -79,7 +79,7 @@ test('a file keeps where they stand, and opened again the holder still follows',
 });
 
 /* ---------- a stock holder (core/holders.js): hardware made to the optic, as bodies ---------- */
-const { holderBodies, holderKind, holderPieces } = await import('../../src/core/holders.js');
+const HOLD = await import('../../src/core/holders.js'), { holderBodies, holderKind, holderPieces } = HOLD;
 const { normElement } = await import('../../src/state/elements.js');
 const { meshRay } = await import('../../src/core/stl.js');
 const stand = name => { const o = byName(name), made = holderBodies(o, TRACE.zOf(o)); o.group = 'h' + name; for (const m of made) STATE.project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); TRACE.traceScene(); return made; };
@@ -95,7 +95,7 @@ test('a stock holder is offered for round optics and blocks of glass, and is a r
   // a mirror's mount has its two adjusters as a piece of their own, steel beside the black plates
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]);
   const MP = holderPieces(byName('M1'), 75);
-  assert.deepEqual(MP.map(p => p.piece), ['mount', 'knobs', 'post', 'base', 'screw']); assert.notEqual(MP[1].colour, MP[0].colour);
+  assert.deepEqual(MP.map(p => p.piece), ['front', 'mount', 'knobs', 'post', 'base', 'screw']); assert.notEqual(MP[2].colour, MP[1].colour);
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, diameter: 25.4 }]);
   // too low to stand on a post: the mount alone
   assert.deepEqual(holderPieces(byName('L1'), 28).map(p => p.piece), ['mount']);
@@ -134,4 +134,37 @@ test('a stock holder is made again when its optic changes size or height, and fo
   const again = JSON.parse(JSON.stringify(serialize()));
   loadProject(again); TRACE.traceScene();
   assert.equal(byName('L1 mount').stock.key, k); assert.equal(byName('L1 mount').mesh.data, data);
+});
+
+test('a fixed mount holds its optic level; a kinematic one lets it tip 4 degrees, its front plate tipping with it', () => {
+  const { holderStyles, KIN_TIP } = HOLD;
+  run([{ type: 'mirror', name: 'M1', x: 10, y: 5, angle: 30, length: 25.4 }, { type: 'lens', name: 'L1', x: 100, y: 0, angle: 0, f: 100, diameter: 25.4 }, { type: 'waveplate', name: 'W1', x: 200, y: 0, angle: 0 }]);
+  assert.deepEqual(holderStyles(byName('M1')).map(q => q[0]), ['kin', 'fixed'], 'a mirror: kinematic first');
+  assert.deepEqual(holderStyles(byName('L1')).map(q => q[0]), ['fixed', 'kin']); assert.deepEqual(holderStyles(byName('W1')).map(q => q[0]), ['turn']);
+  stand('M1'); stand('L1'); stand('W1');
+  const M = byName('M1'), F = byName('M1 front plate'), back = byName('M1 mount'), z0 = TRACE.zOf(F), x0 = F.x, y0 = F.y, bx = back.x;
+  assert.equal(F.stock.style, 'kin'); assert.ok(F.stock.ride < 0, 'the plate sits behind the face');
+  M.tip = 3; TRACE.traceScene();
+  near(M.tip, 3, 1e-9, 'within the adjusters’ reach'); near(F.tip, 3, 1e-9, 'the front plate tips with it'); assert.ok(!back.tip, 'the back plate does not'); near(back.x, bx, 1e-9);
+  const u = F.stock.ride, t = 3 * Math.PI / 180;
+  near(TRACE.zOf(F), 75 + u * Math.sin(t), 1e-5, 'about the optic’s middle: its own middle rises or falls');
+  near(Math.hypot(F.x - M.x, F.y - M.y), Math.abs(u) * Math.cos(t), 1e-6);
+  M.tip = 20; TRACE.traceScene();
+  near(M.tip, KIN_TIP, 1e-9, 'no further than the adjusters go'); near(F.tip, KIN_TIP, 1e-9);
+  M.tip = -20; M.roll = 15; TRACE.traceScene();
+  near(M.tip, -KIN_TIP, 1e-9); assert.ok(!M.roll, 'and not rolled');
+  delete M.tip; TRACE.traceScene();
+  near(F.x, x0, 1e-6, 'level again, the plate where it was'); near(F.y, y0, 1e-6); near(TRACE.zOf(F), z0, 1e-6); assert.ok(!F.tip);
+  // moved and turned, tipped: the plate still on the optic's axis behind its face
+  M.x = 50; M.angle = 120; M.tip = 2; TRACE.traceScene();
+  const a = 120 * Math.PI / 180, w = u * Math.cos(2 * Math.PI / 180);
+  near(F.x, 50 + w * Math.cos(a), 1e-6); near(F.y, 5 + w * Math.sin(a), 1e-6); near(F.angle, 120, 1e-9);
+  // a fixed lens mount: level, whatever is asked; a rotation mount: rolled freely, not tipped
+  const L = byName('L1'); L.tip = 5; L.roll = 10; TRACE.traceScene();
+  assert.ok(!L.tip && !L.roll, 'a fixed mount holds it level');
+  const W = byName('W1'); W.tip = 5; W.roll = 30; TRACE.traceScene();
+  assert.ok(!W.tip, 'a rotation mount does not tip'); near(W.roll, 30, 1e-9, 'and turns');
+  // a part in no stock holder tips as ever
+  run([{ type: 'mirror', name: 'M9', x: 0, y: 0, angle: 0, length: 25.4, tip: 20 }]);
+  near(byName('M9').tip, 20, 1e-9);
 });

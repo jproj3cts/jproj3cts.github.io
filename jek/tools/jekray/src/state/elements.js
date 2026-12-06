@@ -11,7 +11,7 @@ import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
 import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
-import { holderBodies, holderKey } from '../core/holders.js';
+import { holderBodies, holderHold, holderKey, holderRide } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { CONNS, FC, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
@@ -208,7 +208,7 @@ export function heldWhole(list) {
    the parts stand when they are first met. */
 const HELD = new WeakMap();
 export function applyHolders() {
-  const groups = new Map();
+  const groups = new Map(), rides = [];
   for (const b of project.elements) {
     if (b.type !== 'stl' || !b.group) continue;
     const k = b.group + '|' + b.bench;
@@ -217,13 +217,14 @@ export function applyHolders() {
     if (!H) { HELD.delete(b); continue; }
     // a stock holder is made to its optic: the optic changed (its size, its height), the piece is made again where it belongs
     if (b.stock) {
-      if (H.key === undefined) H.key = holderKey(H.optic, zOf(H.optic));
+      if (H.key === undefined) { H.style = b.stock.style; holderHold(H.optic, H.style); H.key = holderKey(H.optic, zOf(H.optic), H.style); }
       if (b.stock.key !== H.key) {
-        if (H.made === undefined) H.made = holderBodies(H.optic, zOf(H.optic)) || [];
+        if (H.made === undefined) H.made = holderBodies(H.optic, zOf(H.optic), H.style) || [];
         const n = H.made.find(q => q.stock.piece === b.stock.piece);
-        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; HELD.delete(b); }
+        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; if (n.stock.ride !== undefined) b.stock.ride = n.stock.ride; HELD.delete(b); }
         b.stock.key = H.key;
       }
+      if (b.stock.ride !== undefined) rides.push([b, H.optic]);
     }
     const o = H.optic, r = (o.angle || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === o.x && m.p[1] === o.y && m.p[2] === o.angle)) {
@@ -235,6 +236,12 @@ export function applyHolders() {
     b.x = +(o.x + u * c - v * s).toFixed(9); b.y = +(o.y + u * s + v * c).toFixed(9);
     b.angle = +(((((o.angle || 0) + da) % 360) + 540) % 360 - 180).toFixed(9);
     m.p = [o.x, o.y, o.angle];
+  }
+  // a piece that tips with its optic (a kinematic mount's front plate) stands where the optic's tip puts it
+  for (const [b, o] of rides) {
+    const q = holderRide(o, zOf(o), b.stock.ride);
+    b.x = q.x; b.y = q.y; b.angle = q.angle; if (q.z === BEAM_Z) delete b.z; else b.z = q.z; if (q.tip) b.tip = q.tip; else delete b.tip;
+    const m = HELD.get(b); if (m) m.p = [o.x, o.y, o.angle];
   }
 }
 /* A Lamp's rays (any but a flat point, which keeps the plain fan of rays 360/N apart: engines/trace.js). Its rays in

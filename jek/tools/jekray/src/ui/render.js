@@ -6,7 +6,7 @@ import { beamAt, m2Env } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { partTint } from '../core/part-colours.js';
 import { DOVE_RATIO, V, deg, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
-import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
+import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshHull } from '../core/stl.js';
@@ -923,6 +923,14 @@ export function handleEl() {
   if (!extraSel.size) return el;
   const HW = heldWhole(selection()); return HW ? HW.optic : null;
 }
+/* the base's own handle, for a part in a stock holder with a base: on a wider circle about the post it stands on, out
+   along the way the base runs, so the base is turned on the table without picking it. { cx, cy, r, x, y } in px, or null */
+export function baseHandlePos(el) {
+  if (!el || !el.held || typeof el.held.base !== 'number') return null;
+  const H = holderOf(el), P = H && H.bodies.some(b => b.stock && b.stock.piece === 'base') ? holderPost(el) : null; if (!P) return null;
+  const cx = sx(P.x), cy = sy(P.y), r = elementExtentPx(el) + Math.hypot(cx - sx(el.x), cy - sy(el.y)) + 22, a = (el.held.base + 90) * deg;
+  return { cx, cy, r, x: cx + Math.cos(a) * r, y: cy - Math.sin(a) * r };
+}
 export function handlePos(el) {
   const r = elementExtentPx(el);
   const a = el.angle * deg;
@@ -1193,6 +1201,15 @@ function drawSelection() {
   ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = selInk();
   ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
+  // its base's handle: a wider ring about the post, an orange knob out along the base
+  const B = baseHandlePos(el);
+  if (B) {
+    ctx.strokeStyle = selInk(0.3); ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
+    ctx.beginPath(); ctx.arc(B.cx, B.cy, B.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(B.cx, B.cy); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = getCss('--jek-orange') || '#f07a35'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.rect(B.x - 6, B.y - 6, 12, 12); ctx.fill(); ctx.stroke();
+  }
 }
 
 /* an assembly: a dashed box round its parts along its axis (one round each straight run of a folded

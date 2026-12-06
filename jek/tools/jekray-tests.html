@@ -10711,8 +10711,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A mirror in a kinematic stock holder turned by its handle, on the bench and in 3D, turns on its post: the base stays, no adjuster turns; the base turns by its own handle',
-    why: 'a mirror (facing −x) in a kinematic stock holder, picked whole: its turn handle on the bench dragged round turns its post in the post holder (the mount faces as the mirror does, the mirror as far from the post as it was, the post, the base and the tilt adjuster’s knob as they were); its angle then set 2° on is the tilt adjuster’s (the mount still, the knob turned); the base picked alone and turned by its handle goes round the post, the mirror still; in 3D, seen from above, the blue ring dragged a quarter turn with Shift turns the post again, the base still (1 when all hold)',
+    name: 'A mirror in a kinematic stock holder turned by its handle, on the bench and in 3D, turns on its post: the base stays, no adjuster turns; the base turns by its own handle, a square on a wider ring',
+    why: 'a mirror (facing −x) in a kinematic stock holder, picked whole: its turn handle on the bench dragged round turns its post in the post holder (the mount faces as the mirror does, the mirror as far from the post as it was, the post, the base and the tilt adjuster’s knob as they were); its angle then set 2° on is the tilt adjuster’s (the mount still, the knob turned); the base picked alone and turned by its handle goes round the post, the mirror still, and so it does by the square handle on the wider ring about the post while the mirror is picked; in 3D, seen from above, the blue ring dragged a quarter turn with Shift turns the post again, the base still (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench'), tick = () => new Promise(r => setTimeout(r, 150));
@@ -10747,6 +10747,14 @@ const TESTS = [
       await round(J.handleScreen('M post holder'), J.elScreen('M post'));
       const s3 = snap(), rb = s => Math.hypot(s.bx - s.px, s.by - s.py);
       const based = Math.abs(Math.abs(wrap(s3.ba - s2.ba)) - 60) < 1 && Math.abs(rb(s3) - rb(s2)) < 1e-4 && Math.abs(s3.x - s2.x) < 1e-9 && Math.abs(s3.a - s2.a) < 1e-9 && Math.abs(wrap(M().held.base - s3.ba)) < 1e-9;
+      // and with the mirror picked: the base's own handle, the square on the wider ring
+      J.select('M'); await tick();
+      const s6 = snap(), bh = J.baseHandleScreen('M'), mh = J.handleScreen('M'), pc = J.elScreen('M post');
+      if (!bh) { console.log('holder turn: no base handle'); return NaN; }
+      const wider = Math.hypot(bh[0] - pc[0], bh[1] - pc[1]) > Math.hypot(mh[0] - J.elScreen('M')[0], mh[1] - J.elScreen('M')[1]) + 15;
+      await round(bh, pc);
+      const s7 = snap(), own = wider && Math.abs(Math.abs(wrap(s7.ba - s6.ba)) - 60) < 1 && Math.abs(rb(s7) - rb(s6)) < 1e-4 && s7.x === s6.x && s7.y === s6.y && s7.a === s6.a && s7.k === s6.k && Math.hypot(s7.px - s6.px, s7.py - s6.py) < 1e-4;
+      if (!own) console.log('holder turn: base handle', JSON.stringify({ wider, s6, s7 }));
       let ring = false;
       try {
         // (picked from the front, where the click meets the mirror and not the arrow that stands over it from above)
@@ -10766,8 +10774,8 @@ const TESTS = [
         ring = Math.abs(Math.abs(wrap(s5.a - s4.a)) - 90) < 1e-6 && same() && still(s4, s5) && Math.abs(dist(s5) - dist(s4)) < 1e-4;
         if (!ring) console.log('holder turn 3d', JSON.stringify([s4, s5]));
       } finally { await J.view3d.set(false); J.experimental(false); }
-      const ok = turned && tilted && based && ring;
-      if (!ok) console.log('holder turn', JSON.stringify({ went, turned, tilted, based, ring, s0, s1, s2, s3 }));
+      const ok = turned && tilted && based && own && ring;
+      if (!ok) console.log('holder turn', JSON.stringify({ went, turned, tilted, based, own, ring, s0, s1, s2, s3 }));
       return ok ? 1 : 0;
     },
   },

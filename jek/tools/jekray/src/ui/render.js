@@ -640,31 +640,46 @@ function whiteRuns(rays) {
   for (const r of rays) if (r.bench === project.tab) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
   const multi = new Set([...cols].filter(([, c]) => c.size > 1).map(([s]) => s));
   if (!multi.size) return null;
-  // a launch: the rays of one source leaving from one point, one for each colour
-  const launches = new Map();
-  for (const r of rays) {
-    if (r.bench !== project.tab || !multi.has(r.src) || r.pts.length < 4) continue;
-    const k = r.src + '|' + r.pts[0].toFixed(4) + ',' + r.pts[1].toFixed(4) + ',' + r.pts[2].toFixed(3) + ',' + r.pts[3].toFixed(3);
-    let L = launches.get(k); if (!L) launches.set(k, L = []); L.push(r);
-  }
+  // a launch: the lines of one source leaving from one point along one leg, one for each colour. A colour's line may
+  // run on where another's ends (a face splits off a reflection of one colour and none worth keeping of the next, or
+  // dims one enough to start a new line): the longer one is cut there too, and what is left of it launched again
+  // from that point with the lines the others go on as, so it is not drawn in its own colour over their grey
   const tol = 1.3 / V().scale, near = (p, q, i) => Math.abs(p[i] - q[i]) <= tol && Math.abs(p[i + 1] - q[i + 1]) <= tol;
   const out = new Map();
-  for (const L of launches.values()) {
-    const many = new Set(L.map(r => r.colour)).size > 1;
-    // how many segments from the start every colour of the launch still runs together
-    let together = 0;
-    if (many) {
-      const n = Math.min(...L.map(r => r.pts.length));
-      for (let i = 2; i < n; i += 2) { if (L.every(r => near(r.pts, L[0].pts, i - 2) && near(r.pts, L[0].pts, i))) together = i; else break; }
+  let pieces = [];
+  for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts }); }
+  const group = () => {
+    const launches = new Map();
+    for (const q of pieces) {
+      const p = q.p, k = q.r.src + '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(3) + ',' + p[3].toFixed(3);
+      let L = launches.get(k); if (!L) launches.set(k, L = []); L.push(q);
     }
-    L.forEach((r, ri) => {
-      const p = r.pts, runs = [];
-      if (together && ri === 0) runs.push({ pts: p.slice(0, together + 2), colour: PAPER_WHITE_LIGHT });
-      const from = together;                      // the colour's own line from where it parts (the point it leaves the bundle)
-      if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: r.colour });
-      out.set(r, runs);
-    });
+    for (const L of launches.values()) {
+      // how many segments from the start every colour of the launch still runs together
+      L.together = 0; L.n = 0;
+      if (new Set(L.map(q => q.r.colour)).size > 1) {
+        L.n = Math.min(...L.map(q => q.p.length));
+        for (let i = 2; i < L.n; i += 2) { if (L.every(q => near(q.p, L[0].p, i - 2) && near(q.p, L[0].p, i))) L.together = i; else break; }
+      }
+    }
+    return launches;
+  };
+  // the cuts first, until there are none to make (each makes a line shorter: it ends)
+  for (let cutAny = true; cutAny;) {
+    cutAny = false;
+    const next = [];
+    for (const L of group().values()) for (const q of L) {
+      if (L.together && L.together === L.n - 2 && q.p.length - L.together >= 4) { next.push({ r: q.r, p: q.p.slice(0, L.n) }, { r: q.r, p: q.p.slice(L.together) }); cutAny = true; }
+      else next.push(q);
+    }
+    pieces = next;
   }
+  for (const L of group().values()) L.forEach((q, qi) => {
+    const p = q.p, runs = out.get(q.r);
+    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: PAPER_WHITE_LIGHT });
+    const from = L.together;                      // the colour's own line from where it parts (the point it leaves the bundle)
+    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour });
+  });
   return out;
 }
 /* a ray of a particle's scattered light, where its power would not show it: a step or two of the twelve, by its share of its cone's strongest */
@@ -713,7 +728,7 @@ function drawRaysOn(ctx, rays, shared) {
   // brightness follows each branch's power; one path per colour and brightness keeps it fast
   const groups = new Map();
   let segs = 0;
-  for (const r of rays) if (r.bench === project.tab) segs += r.pts.length >> 1;
+  for (const r of rays) if (r.bench === project.tab) segs += rayLegs(r) + 1;
   const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
   // by power (Light: draw light by its power): each ray's power against the bench's brightest source, faded out below
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
@@ -831,6 +846,21 @@ export function rayTops(rays, tab) {
 /* and all of them thinned where there are many (a dense fan, a cavity's hundreds of passes),
    so the glow adds up to a beam rather than a block */
 export const rayDensity = segs => Math.min(1, Math.max(0.08, Math.sqrt(600 / Math.max(1, segs))));
+/* how many straight legs a ray's line has (two points: one), for that count: a ray bent smoothly through a graded glass
+   is hundreds of short steps but one line on the bench, so steps that carry on within a degree of the last count as
+   the same leg. Kept for the ray. */
+const legCount = new WeakMap();
+export function rayLegs(r) {
+  let n = legCount.get(r);
+  if (n !== undefined) return n;
+  const p = r.pts; n = p.length >= 4 ? 1 : 0;
+  for (let i = 4; i + 1 < p.length; i += 2) {
+    const ax = p[i - 2] - p[i - 4], ay = p[i - 1] - p[i - 3], bx = p[i] - p[i - 2], by = p[i + 1] - p[i - 1], d = ax * bx + ay * by;
+    if (!(d > 0 && Math.abs(ax * by - ay * bx) < 0.0175 * d)) n++;
+  }
+  legCount.set(r, n);
+  return n;
+}
 
 /* A part's outline in its own frame (mm): the body a label sits under and the view fits around.
    Line-like parts are the line across the beam; bodies their rectangle or polygon. */

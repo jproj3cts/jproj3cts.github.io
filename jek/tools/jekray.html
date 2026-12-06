@@ -16143,6 +16143,54 @@ function fromSurfFrame(J, sLoc, d, sig, fx) {
   const pl = [sig * (u[1] * sLoc[2] - u[2] * sLoc[1]), sig * (u[2] * sLoc[0] - u[0] * sLoc[2]), sig * (u[0] * sLoc[1] - u[1] * sLoc[0])];
   return turnJ(J, vdot3(sLoc, S), vdot3(pl, S));
 }
+/* A part inside another part's glass (a ball of air in a tank of water, a lens cemented into a block): the surroundings
+   of its faces are that glass, where the faces say air. Worked out from where the parts stand, before a trace: the
+   glass at a point is the near side of the first face of the body met from it, looked for along the body's axis both
+   ways (or across it both ways: a lens has no faces at its rim), and a part is inside when each of its faces' ends and
+   middles is in the one glass. Its faces then refract, reflect and are coated against that glass as any face is against
+   its own two media. A part only partly inside, or tipped out of the plane, is left as it is: in air. */
+const isAir = m => !m || m.glass === 'AIR';
+function glassAt(B, X, Y) {
+  const f = B[0].ef || B[0].f;
+  for (const [ax, ay] of [[f.c, f.s], [-f.s, f.c]]) {
+    let M = null, both = true;
+    for (const sg of [1, -1]) {
+      const dx = sg * ax, dy = sg * ay;
+      let best = Infinity, m = null;
+      for (const q of B) {
+        const sf = q.f, rx = X - sf.ox, ry = Y - sf.oy, ldx = dx * sf.c + dy * sf.s, ldy = -dx * sf.s + dy * sf.c;
+        const t = intersectSurf(q, rx * sf.c + ry * sf.s, -rx * sf.s + ry * sf.c, ldx, ldy, 1e-9);
+        if (t === null || !(t < best)) continue;
+        const ly = -rx * sf.s + ry * sf.c + t * ldy;
+        best = t; m = (ldx - ldy * dsagFn(q, ly)) > 0 ? q.front : q.back;
+      }
+      if (isAir(m) || (M && m !== M)) { both = false; break; }
+      M = m;
+    }
+    if (both && M) return M;
+  }
+  return null;
+}
+function nestGlass(surfs) {
+  const by = new Map();
+  for (const q of surfs) if (q.kind === 'refract' && q.front && q.back && !q.mesh) { let L = by.get(q.el); if (!L) by.set(q.el, L = []); L.push(q); }
+  if (by.size < 2) return;
+  const flat = L => L.every(q => !q.tilt);
+  for (const [el, E] of by) {
+    if (!flat(E) || !E.some(q => isAir(q.front) || isAir(q.back))) continue;
+    const pts = [];
+    for (const q of E) for (const y of [-0.999 * q.semi, 0, 0.999 * q.semi]) pts.push(toWorld(q.f, q.z + sagFn(q, y), y));
+    let M = null, size = Infinity;
+    for (const [bel, B] of by) {
+      if (bel === el || !flat(B) || Math.abs(zOf(bel) - zOf(el)) > 1e-6) continue;
+      const m = glassAt(B, pts[0][0], pts[0][1]);
+      if (!m || !pts.every(([X, Y]) => glassAt(B, X, Y) === m)) continue;
+      const sz = Math.max(...B.map(q => q.semi));          // (one inside another inside a third: the nearest round it)
+      if (sz < size) { size = sz; M = m; }
+    }
+    if (M) for (const q of E) { if (isAir(q.front)) { q.front = M; q.nested = true; } if (isAir(q.back)) { q.back = M; q.nested = true; } }
+  }
+}
 /* (the steering mirrors stand where their drives put them for the length of the trace, and at rest again after) */
 function traceSceneOnce() { const rest = ELEC.steerOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
 function traceSceneAsPosed() {
@@ -16172,6 +16220,7 @@ function traceSceneAsPosed() {
       ir.f = f; ir.maskMargin = stopMargin(el); if (el.tip || el.roll) { ir.tilt = true; ir.tip = (el.tip || 0) * deg; ir.roll = (el.roll || 0) * deg; ir.ef = f; } surfs.push(ir);
     }
   }
+  for (const L of surfsBy.values()) nestGlass(L);
   for (const L of linkPairs().values()) if (L.length >= 2) {
     linkTo.set(L[0].id, { el: L[1], s: linkSurf.get(L[1].id) });
     linkTo.set(L[1].id, { el: L[0], s: linkSurf.get(L[0].id) });
@@ -16214,7 +16263,9 @@ function traceSceneAsPosed() {
     const sAmp = root === src || src.virtual ? 1 : Math.sqrt(Math.max(0, src.power) / Math.max(1e-12, root.power)), sPh = splitOffset(src).ph;
     const cA = sAmp * Math.cos(sPh), sA = sAmp * Math.sin(sPh);
     const PG = pulseGrid(src), lmw = lineMw(src);
-    srcMw[src.id] = Math.max(srcMw[src.id] || 0, lmw);
+    // (a fibre tip's light is what the fibre carries to it, src.power, not its laser's whole launch: a tip fed 2% of
+    // the laser is drawn as 2% of it)
+    srcMw[src.id] = Math.max(srcMw[src.id] || 0, src.virtual && !src.vRays && src.vLp !== undefined && src.power >= 0 ? Math.min(lmw, src.power) : lmw);
     const waves = sourceLines(src).map((nm, wi) => [wi, nm, -1]);
     if (PG) for (const q of PG.samples) waves.push(['P' + q.j, q.nm, q.j]);
     for (const [wi, nm, pj] of waves) {
@@ -16395,7 +16446,19 @@ function traceSceneAsPosed() {
       // the surface met before the last one: a ray at two parts' faces in contact (a doublet of two
       // lenses touching) goes on through the second face at no distance at all, but never back to either
       let lastSeen = last, lastPrev = null;
+      /* A ray is kept as one line with one power, and drawn by it. Where a part changes its power by more than a quarter
+         without splitting it (an isolator met from behind, a filter, a polariser, a lossy mirror, a stretch of absorbing
+         glass), the line so far is kept with the power it had and a new one begun there: the leg out to a mirror behind
+         an isolator is as bright as the light going out, not as faint as what comes back along it. */
+      let wLine = w, jLine = [sr, si, pr, pi];
       for (; bounce < maxB; bounce++) {
+        if (w < 0.75 * wLine || w > 1.34 * wLine) {
+          // (a part that passes the ray straight on, a polariser or a filter, leaves no corner in the line: one is put here)
+          const nP = pts.length;
+          if (Math.abs(pts[nP - 2] - px) > 1e-9 || Math.abs(pts[nP - 1] - py) > 1e-9) pts.push(px, py);
+          if (!chief && !src.vProbe && !(src.vRays && !src.vRays[vK].draw)) rays.push({ pts: pts.slice(), zs: pts.zs && pts.zs.slice(0, pts.length >> 1), colour, w: wLine, src: src.id, bench: bn, rid: id, fam, ev: path, J: jLine, ...(src.vRays ? { sc: src.vRays[vK].draw } : {}) });
+          pts.length = 0; pts.push(px, py); wLine = w; jLine = [sr, si, pr, pi];
+        }
         if (--budget < 0) { truncated = true; break; }
         // a cavity map's probe ray (engines/scatter-pupil-map.js): its state kept after each reflection, until it leaves
         if (src.vMap && bounce > 0 && pmapStep(src.vMap, vK, bounce, px, py, zh, dx, dy, uz, opl, sr, si, pr, pi, par)) break;
@@ -18541,31 +18604,46 @@ function whiteRuns(rays) {
   for (const r of rays) if (r.bench === project.tab) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
   const multi = new Set([...cols].filter(([, c]) => c.size > 1).map(([s]) => s));
   if (!multi.size) return null;
-  // a launch: the rays of one source leaving from one point, one for each colour
-  const launches = new Map();
-  for (const r of rays) {
-    if (r.bench !== project.tab || !multi.has(r.src) || r.pts.length < 4) continue;
-    const k = r.src + '|' + r.pts[0].toFixed(4) + ',' + r.pts[1].toFixed(4) + ',' + r.pts[2].toFixed(3) + ',' + r.pts[3].toFixed(3);
-    let L = launches.get(k); if (!L) launches.set(k, L = []); L.push(r);
-  }
+  // a launch: the lines of one source leaving from one point along one leg, one for each colour. A colour's line may
+  // run on where another's ends (a face splits off a reflection of one colour and none worth keeping of the next, or
+  // dims one enough to start a new line): the longer one is cut there too, and what is left of it launched again
+  // from that point with the lines the others go on as, so it is not drawn in its own colour over their grey
   const tol = 1.3 / V().scale, near = (p, q, i) => Math.abs(p[i] - q[i]) <= tol && Math.abs(p[i + 1] - q[i + 1]) <= tol;
   const out = new Map();
-  for (const L of launches.values()) {
-    const many = new Set(L.map(r => r.colour)).size > 1;
-    // how many segments from the start every colour of the launch still runs together
-    let together = 0;
-    if (many) {
-      const n = Math.min(...L.map(r => r.pts.length));
-      for (let i = 2; i < n; i += 2) { if (L.every(r => near(r.pts, L[0].pts, i - 2) && near(r.pts, L[0].pts, i))) together = i; else break; }
+  let pieces = [];
+  for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts }); }
+  const group = () => {
+    const launches = new Map();
+    for (const q of pieces) {
+      const p = q.p, k = q.r.src + '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(3) + ',' + p[3].toFixed(3);
+      let L = launches.get(k); if (!L) launches.set(k, L = []); L.push(q);
     }
-    L.forEach((r, ri) => {
-      const p = r.pts, runs = [];
-      if (together && ri === 0) runs.push({ pts: p.slice(0, together + 2), colour: PAPER_WHITE_LIGHT });
-      const from = together;                      // the colour's own line from where it parts (the point it leaves the bundle)
-      if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: r.colour });
-      out.set(r, runs);
-    });
+    for (const L of launches.values()) {
+      // how many segments from the start every colour of the launch still runs together
+      L.together = 0; L.n = 0;
+      if (new Set(L.map(q => q.r.colour)).size > 1) {
+        L.n = Math.min(...L.map(q => q.p.length));
+        for (let i = 2; i < L.n; i += 2) { if (L.every(q => near(q.p, L[0].p, i - 2) && near(q.p, L[0].p, i))) L.together = i; else break; }
+      }
+    }
+    return launches;
+  };
+  // the cuts first, until there are none to make (each makes a line shorter: it ends)
+  for (let cutAny = true; cutAny;) {
+    cutAny = false;
+    const next = [];
+    for (const L of group().values()) for (const q of L) {
+      if (L.together && L.together === L.n - 2 && q.p.length - L.together >= 4) { next.push({ r: q.r, p: q.p.slice(0, L.n) }, { r: q.r, p: q.p.slice(L.together) }); cutAny = true; }
+      else next.push(q);
+    }
+    pieces = next;
   }
+  for (const L of group().values()) L.forEach((q, qi) => {
+    const p = q.p, runs = out.get(q.r);
+    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: PAPER_WHITE_LIGHT });
+    const from = L.together;                      // the colour's own line from where it parts (the point it leaves the bundle)
+    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour });
+  });
   return out;
 }
 /* a ray of a particle's scattered light, where its power would not show it: a step or two of the twelve, by its share of its cone's strongest */
@@ -18614,7 +18692,7 @@ function drawRaysOn(ctx, rays, shared) {
   // brightness follows each branch's power; one path per colour and brightness keeps it fast
   const groups = new Map();
   let segs = 0;
-  for (const r of rays) if (r.bench === project.tab) segs += r.pts.length >> 1;
+  for (const r of rays) if (r.bench === project.tab) segs += rayLegs(r) + 1;
   const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
   // by power (Light: draw light by its power): each ray's power against the bench's brightest source, faded out below
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
@@ -18732,6 +18810,21 @@ function rayTops(rays, tab) {
 /* and all of them thinned where there are many (a dense fan, a cavity's hundreds of passes),
    so the glow adds up to a beam rather than a block */
 const rayDensity = segs => Math.min(1, Math.max(0.08, Math.sqrt(600 / Math.max(1, segs))));
+/* how many straight legs a ray's line has (two points: one), for that count: a ray bent smoothly through a graded glass
+   is hundreds of short steps but one line on the bench, so steps that carry on within a degree of the last count as
+   the same leg. Kept for the ray. */
+const legCount = new WeakMap();
+function rayLegs(r) {
+  let n = legCount.get(r);
+  if (n !== undefined) return n;
+  const p = r.pts; n = p.length >= 4 ? 1 : 0;
+  for (let i = 4; i + 1 < p.length; i += 2) {
+    const ax = p[i - 2] - p[i - 4], ay = p[i - 1] - p[i - 3], bx = p[i] - p[i - 2], by = p[i + 1] - p[i - 1], d = ax * bx + ay * by;
+    if (!(d > 0 && Math.abs(ax * by - ay * bx) < 0.0175 * d)) n++;
+  }
+  legCount.set(r, n);
+  return n;
+}
 
 /* A part's outline in its own frame (mm): the body a label sits under and the view fits around.
    Line-like parts are the line across the beam; bodies their rectangle or polygon. */
@@ -27368,7 +27461,7 @@ const V3D = (() => {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
     const groups = new Map(), rays = lightOf().rays ? lastTrace.rays || [] : [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
-    let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += r.pts.length >> 1;
+    let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
     const rb = box.isEmpty() ? bb : new T.Box3(new T.Vector3(Math.max(bb.min.x, box.min.x - 40), Math.max(bb.min.y, box.min.y - 40), bb.min.z), new T.Vector3(Math.min(bb.max.x, box.max.x + 40), Math.min(bb.max.y, box.max.y + 40), bb.max.z));
@@ -64425,7 +64518,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are.","An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.","Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.","The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.","Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.","Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.","Bodies on the 2D bench are <b>toned by which way their faces point</b>: a round bar has a light band along its top, a block’s top is lighter than its sides. Mirrors, imported bodies and tipped parts all take it, and plates, gratings, isolators and detectors have their bodies drawn under their symbols.","A part <b>tipped or rolled</b> out of the bench’s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.","<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out.","An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors.","In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.","A mirror can be <b>elliptical</b>: give it a <b>Height</b> beside its Width and its outline is an ellipse, as a Newtonian’s diagonal is. The rays, the beam’s power and the diffracted field are cut at the ellipse, the 3D view draws it, and in the Optics designer it is the mirror’s aperture and a secondary’s shadow: a diagonal √2 times as wide as it is high shades a round disc. Its half-height is typed beside its clear radius in the element data, the mesh export has its outline, and the CAD export writes a flat one as an elliptical plate.","<b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.","A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],317],
+  ["1.1","12 October 2026",["A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are.","An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.","Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.","The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.","Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.","Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.","Bodies on the 2D bench are <b>toned by which way their faces point</b>: a round bar has a light band along its top, a block’s top is lighter than its sides. Mirrors, imported bodies and tipped parts all take it, and plates, gratings, isolators and detectors have their bodies drawn under their symbols.","A part <b>tipped or rolled</b> out of the bench’s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.","<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out.","An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors.","In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],320],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -65142,7 +65235,7 @@ function scriptCalls() {
     // a receiving horn against frequency, and its link budget (RF)
     rfSweep(name) { return rfSweep(this.byName(name)); },
     linkBudget(name) { return linkBudget(this.byName(name)); },
-    detector(name) { const el = this.byName(name), r = detectorReading(el); return { mw: r.mw, X: r.X, Y: r.Y, scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
+    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = detectorReading(el); return { mw: r.mw, X: r.X, Y: r.Y, scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
     // an RF lens as an antenna, from the bench's field: worked out now and kept for its panel
     lensAntenna(name) {
       traceScene(); const A = antennaNow(this.byName(name), 'ant');
@@ -68016,6 +68109,9 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       for (const b of lastTrace.beams || []) if (b.bench === project.tab && !b.fan && !b.pol) put(b.src, powerFade(beamPowerShare(b, lastTrace, top)));
       return out;
     },
+    /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the
+       straight legs counted */
+    rayDensity() { let legs = 0; for (const r of lastTrace.rays) if (r.bench === project.tab) legs += rayLegs(r) + 1; return { legs, density: rayDensity(legs) }; },
     traceInfo() { return { ms: lastTraceMs, current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
     // fibres: join two ports by element name and port number; what a fibre photodiode reads
     connect(a, pa, b, pb, len, loss) { project.fibres = project.fibres || []; project.fibres.push({ id: uid(), a: [this.byName(a).id, pa], b: [this.byName(b).id, pb], len: len ?? 1, loss: loss ?? 0 }); traceScene(); },

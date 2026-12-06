@@ -7471,6 +7471,42 @@ const TESTS = [
     },
   },
   {
+    name: 'Light drawn by its power: a ray dimmed along its way, a graded rod elsewhere, a fibre tip’s light, and a reading of no detector',
+    why: 'a ray through a polariser at 45° is kept as two lines, the way in at full power and the way out at half; two rows of rays, each into its own flat rod: making one rod graded (its rays curved in many short steps) leaves how strongly the rays are drawn within a tenth; a collimator tip fed by a fibre that couples under a tenth of the laser is drawn fainter than the laser, as J.powerShown tells; J.detector of a part that is no detector, or of no part, is null (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const V = { format: 'jekray', version: 1 };
+      J.load({ ...V, elements: [{ type: 'source', id: 's', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 635, width: 2, rays: 3, pol: 's' },
+        { type: 'polariser', id: 'p', name: 'P', x: 0, y: 0, angle: 0, axis: 45 }, { type: 'mirror', id: 'm', name: 'M', x: 40, y: 0, angle: 135, length: 20 }] });
+      J.trace();
+      const R = J.lastTrace().rays, inn = R.filter(r => Math.abs(r.pts[0] + 60) < 1e-6), out = R.filter(r => Math.abs(r.pts[0]) < 1e-6);
+      const cut = inn.length === 3 && out.length === 3 && inn.every(r => r.pts.length === 4 && Math.abs(r.pts[2]) < 1e-6 && Math.abs(r.w - 1) < 1e-6) && out.every(r => Math.abs(r.w - 0.5) < 0.01 && r.pts.length === 6)
+        && J.rays().length === 3 && J.detector('M') === null && J.detector('nothing of that name') === null;
+      const rods = graded => {
+        const rod = (id, y, g) => ({ type: 'lens', id, name: id, x: 0, y, angle: 0, diameter: 12, graded: g || undefined, surfaces: [{ R: null }, { R: null }], gaps: [60], materials: [{ glass: 'custom', n: 1.608, ...(g ? { grad: [-0.00124] } : {}) }] });
+        const src = (id, y) => ({ type: 'source', id, name: id, x: -80, y, angle: 0, wavelength: 532, width: 9, rays: 41 });
+        J.load({ ...V, elements: [src('a', 12), src('b', -12), rod('ra', 12, false), rod('rb', -12, graded)] }); J.trace();
+        return J.rayDensity();
+      };
+      const plain = rods(false), grin = rods(true), even = grin.density > 0.9 * plain.density && grin.legs < 1.5 * plain.legs;
+      const tip = angle => {
+        J.load({ ...V, elements: [
+          { type: 'source', id: 's', name: 'Laser', x: -60, y: 0, angle, wavelength: 635, gauss: true, w0: 1.8, power: 1, rays: 31 },
+          { type: 'lens', id: 'l', name: 'L', x: -20, y: 0, angle: 0, f: 20, diameter: 12 },
+          { type: 'fibre', id: 'f', name: 'In', x: 0, y: 0, angle: 180, na: 0.12, core: 4.4 },
+          { type: 'fibre', id: 'o', name: 'Out', x: 0, y: 40, angle: 0, coll: 10, emitRays: 9 },
+          { type: 'detector', id: 'd', name: 'Det', x: 80, y: 40, angle: 180, length: 20 }], fibres: [{ a: ['f', 0], b: ['o', 0] }] });
+        J.trace();
+        const P = J.powerShown() || {}, k = Object.keys(P).filter(id => id !== 's');
+        return { mw: J.detector('Det').mw, laser: P.s, tip: k.length ? Math.max(...k.map(id => P[id])) : 0 };
+      };
+      const a = tip(0), b = tip(10);
+      const faint = a.laser === 1 && a.mw < 0.1 && a.tip < 0.8 && b.mw < a.mw + 1e-12 && b.tip <= a.tip;
+      if (!(cut && even && faint)) console.log('reel', JSON.stringify({ cut, plain, grin, a, b, n: [inn.length, out.length, J.rays().length] }));
+      return cut && even && faint ? 1 : 0;
+    },
+  },
+  {
     name: 'Light drawn by its power: each stage of a 50/50 splitter cascade dimmer than the last',
     why: 'a beam through two 50/50 cubes in a row, its straight-through path: the beam into the first drawn at full strength, after it plainly dimmer (a half: 0.85), after the second dimmer again (a quarter: 0.72) (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -8643,7 +8679,7 @@ const TESTS = [
   },
   {
     name: 'On the paper bench, white light is drawn grey where its colours run together, and one colour in its own colour',
-    why: 'a source of three wavelengths sends them along one line: on the Light bench that line is a neutral mid grey (not black, as colours multiplied together would be, nor the colour drawn last); a source of one yellow wavelength is drawn yellow (1 when both hold)',
+    why: 'a source of three wavelengths sends them along one line: on the Light bench that line is a neutral mid grey (not black, as colours multiplied together would be, nor the colour drawn last); a source of one yellow wavelength is drawn yellow; eight colours through a clear soap film, where some colours’ lines end at the film and one runs on through it, are still grey past it (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), frames = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
@@ -8657,8 +8693,15 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 6 }, elements: [src([])] }); J.select(null);
       await frames(); await frames();
       const y = across(), yellow = y[0] - y[2] > 60 && y[1] - y[2] > 40;
-      if (!(grey && yellow)) console.log('white light', { w, y });
-      return grey && yellow ? 1 : 0;
+      // eight colours through a clear film (a soap film in air, ghosts on): one colour's reflection too weak to be kept, so its
+      // line runs on through the film where the others' end and start again: past the film the light is still grey
+      const film = { type: 'lens', id: 'F', name: 'Film', x: -20, y: 0, angle: 20, diameter: 30, surfaces: [{ R: null, coat: { mode: 'stack', design: 550, layers: [{ n: 1.33, d: 558 }] } }, { R: null }], gaps: [0.5], materials: [{ glass: 'custom', n: 1.0 }] };
+      J.load({ format: 'jekray', version: 1, ghosts: true, view: { cx: 0, cy: 0, scale: 6 }, elements: [{ ...src([470, 500, 530, 560, 590, 620, 650]), wavelength: 440 }, film] }); J.select(null);
+      await frames(); await frames();
+      const lens = J.lastTrace().rays.filter(r => Math.abs(r.pts[0] + 60) < 1e-6).map(r => r.pts.length), mixed = Math.min(...lens) < Math.max(...lens);
+      const f = across(), past = mixed && Math.max(...f) - Math.min(...f) < 30 && Math.min(...f) > 70 && Math.max(...f) < 215;
+      if (!(grey && yellow && past)) console.log('white light', JSON.stringify({ w, y, f, mixed }));
+      return grey && yellow && past ? 1 : 0;
     },
   },
   {

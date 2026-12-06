@@ -50,6 +50,10 @@ $$
 
 Each face reflects by its Fresnel coefficients or its coating, and the reflections become branches of their own when weak reflections are followed. Beyond the critical angle, $$\sin\theta_c = 1/n$$, the light is totally internally reflected. That is how a right-angle prism folds or retro-reflects a beam.
 
+### A part inside the glass
+
+A lens, a prism or a crystal standing wholly inside a prism's glass (a ball lens in a tank of water, a bubble of air in a block) has that glass round it. Its faces refract, reflect and are coated between its own glass and the block's, so a ball of the water's own index bends nothing and a bubble of air spreads the light. A part is inside when the ends and the middle of each of its faces are in the one glass. A part that sticks out of the block, or is tipped out of the bench plane, is traced as in air.
+
 ### Dispersion
 
 The angle a prism deviates light by depends on the wavelength, through $$n(\lambda)$$. At minimum deviation an equilateral prism of apex angle $$A = 60°$$ deviates light by $$D$$, where

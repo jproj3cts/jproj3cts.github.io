@@ -898,6 +898,54 @@ function fromSurfFrame(J, sLoc, d, sig, fx) {
   const pl = [sig * (u[1] * sLoc[2] - u[2] * sLoc[1]), sig * (u[2] * sLoc[0] - u[0] * sLoc[2]), sig * (u[0] * sLoc[1] - u[1] * sLoc[0])];
   return turnJ(J, vdot3(sLoc, S), vdot3(pl, S));
 }
+/* A part inside another part's glass (a ball of air in a tank of water, a lens cemented into a block): the surroundings
+   of its faces are that glass, where the faces say air. Worked out from where the parts stand, before a trace: the
+   glass at a point is the near side of the first face of the body met from it, looked for along the body's axis both
+   ways (or across it both ways: a lens has no faces at its rim), and a part is inside when each of its faces' ends and
+   middles is in the one glass. Its faces then refract, reflect and are coated against that glass as any face is against
+   its own two media. A part only partly inside, or tipped out of the plane, is left as it is: in air. */
+const isAir = m => !m || m.glass === 'AIR';
+function glassAt(B, X, Y) {
+  const f = B[0].ef || B[0].f;
+  for (const [ax, ay] of [[f.c, f.s], [-f.s, f.c]]) {
+    let M = null, both = true;
+    for (const sg of [1, -1]) {
+      const dx = sg * ax, dy = sg * ay;
+      let best = Infinity, m = null;
+      for (const q of B) {
+        const sf = q.f, rx = X - sf.ox, ry = Y - sf.oy, ldx = dx * sf.c + dy * sf.s, ldy = -dx * sf.s + dy * sf.c;
+        const t = intersectSurf(q, rx * sf.c + ry * sf.s, -rx * sf.s + ry * sf.c, ldx, ldy, 1e-9);
+        if (t === null || !(t < best)) continue;
+        const ly = -rx * sf.s + ry * sf.c + t * ldy;
+        best = t; m = (ldx - ldy * dsagFn(q, ly)) > 0 ? q.front : q.back;
+      }
+      if (isAir(m) || (M && m !== M)) { both = false; break; }
+      M = m;
+    }
+    if (both && M) return M;
+  }
+  return null;
+}
+function nestGlass(surfs) {
+  const by = new Map();
+  for (const q of surfs) if (q.kind === 'refract' && q.front && q.back && !q.mesh) { let L = by.get(q.el); if (!L) by.set(q.el, L = []); L.push(q); }
+  if (by.size < 2) return;
+  const flat = L => L.every(q => !q.tilt);
+  for (const [el, E] of by) {
+    if (!flat(E) || !E.some(q => isAir(q.front) || isAir(q.back))) continue;
+    const pts = [];
+    for (const q of E) for (const y of [-0.999 * q.semi, 0, 0.999 * q.semi]) pts.push(toWorld(q.f, q.z + sagFn(q, y), y));
+    let M = null, size = Infinity;
+    for (const [bel, B] of by) {
+      if (bel === el || !flat(B) || Math.abs(zOf(bel) - zOf(el)) > 1e-6) continue;
+      const m = glassAt(B, pts[0][0], pts[0][1]);
+      if (!m || !pts.every(([X, Y]) => glassAt(B, X, Y) === m)) continue;
+      const sz = Math.max(...B.map(q => q.semi));          // (one inside another inside a third: the nearest round it)
+      if (sz < size) { size = sz; M = m; }
+    }
+    if (M) for (const q of E) { if (isAir(q.front)) { q.front = M; q.nested = true; } if (isAir(q.back)) { q.back = M; q.nested = true; } }
+  }
+}
 /* (the steering mirrors stand where their drives put them for the length of the trace, and at rest again after) */
 function traceSceneOnce() { const rest = ELEC.steerOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
 function traceSceneAsPosed() {
@@ -927,6 +975,7 @@ function traceSceneAsPosed() {
       ir.f = f; ir.maskMargin = stopMargin(el); if (el.tip || el.roll) { ir.tilt = true; ir.tip = (el.tip || 0) * deg; ir.roll = (el.roll || 0) * deg; ir.ef = f; } surfs.push(ir);
     }
   }
+  for (const L of surfsBy.values()) nestGlass(L);
   for (const L of linkPairs().values()) if (L.length >= 2) {
     linkTo.set(L[0].id, { el: L[1], s: linkSurf.get(L[1].id) });
     linkTo.set(L[1].id, { el: L[0], s: linkSurf.get(L[0].id) });
@@ -969,7 +1018,9 @@ function traceSceneAsPosed() {
     const sAmp = root === src || src.virtual ? 1 : Math.sqrt(Math.max(0, src.power) / Math.max(1e-12, root.power)), sPh = splitOffset(src).ph;
     const cA = sAmp * Math.cos(sPh), sA = sAmp * Math.sin(sPh);
     const PG = pulseGrid(src), lmw = lineMw(src);
-    srcMw[src.id] = Math.max(srcMw[src.id] || 0, lmw);
+    // (a fibre tip's light is what the fibre carries to it, src.power, not its laser's whole launch: a tip fed 2% of
+    // the laser is drawn as 2% of it)
+    srcMw[src.id] = Math.max(srcMw[src.id] || 0, src.virtual && !src.vRays && src.vLp !== undefined && src.power >= 0 ? Math.min(lmw, src.power) : lmw);
     const waves = sourceLines(src).map((nm, wi) => [wi, nm, -1]);
     if (PG) for (const q of PG.samples) waves.push(['P' + q.j, q.nm, q.j]);
     for (const [wi, nm, pj] of waves) {
@@ -1150,7 +1201,19 @@ function traceSceneAsPosed() {
       // the surface met before the last one: a ray at two parts' faces in contact (a doublet of two
       // lenses touching) goes on through the second face at no distance at all, but never back to either
       let lastSeen = last, lastPrev = null;
+      /* A ray is kept as one line with one power, and drawn by it. Where a part changes its power by more than a quarter
+         without splitting it (an isolator met from behind, a filter, a polariser, a lossy mirror, a stretch of absorbing
+         glass), the line so far is kept with the power it had and a new one begun there: the leg out to a mirror behind
+         an isolator is as bright as the light going out, not as faint as what comes back along it. */
+      let wLine = w, jLine = [sr, si, pr, pi];
       for (; bounce < maxB; bounce++) {
+        if (w < 0.75 * wLine || w > 1.34 * wLine) {
+          // (a part that passes the ray straight on, a polariser or a filter, leaves no corner in the line: one is put here)
+          const nP = pts.length;
+          if (Math.abs(pts[nP - 2] - px) > 1e-9 || Math.abs(pts[nP - 1] - py) > 1e-9) pts.push(px, py);
+          if (!chief && !src.vProbe && !(src.vRays && !src.vRays[vK].draw)) rays.push({ pts: pts.slice(), zs: pts.zs && pts.zs.slice(0, pts.length >> 1), colour, w: wLine, src: src.id, bench: bn, rid: id, fam, ev: path, J: jLine, ...(src.vRays ? { sc: src.vRays[vK].draw } : {}) });
+          pts.length = 0; pts.push(px, py); wLine = w; jLine = [sr, si, pr, pi];
+        }
         if (--budget < 0) { truncated = true; break; }
         // a cavity map's probe ray (engines/scatter-pupil-map.js): its state kept after each reflection, until it leaves
         if (src.vMap && bounce > 0 && pmapStep(src.vMap, vK, bounce, px, py, zh, dx, dy, uz, opl, sr, si, pr, pi, par)) break;

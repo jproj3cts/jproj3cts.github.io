@@ -845,6 +845,8 @@ function holderSection(o, H) {
       const pickLen = (b, k) => v => { b.stock[k] = +v; b.stock.pick = true; };
       rows.push({ name: 'Post length', choose: POST_LEN.map(l => [String(l), l + ' mm']), get: () => String(post.stock.len), set: pickLen(post, 'len'), title: 'The post’s length. It slides in its holder: a longer post reaches higher.' });
       rows.push({ name: 'Post holder', choose: [...HOLD_LEN].reverse().map(l => [String(l), l + ' mm']), get: () => String(base.stock.hold), set: pickLen(base, 'hold'), title: 'The post holder’s length' });
+      rows.push({ name: 'Keep these lengths', tick: () => !!(o.held && o.held.keep), set: on => { if (on) o.held.keep = true; else delete o.held.keep; },
+        title: 'Off: set higher or lower than this post reaches, ' + o.name + ' is given another post and post holder that reach it. On: it stops at the end of the reach.' });
       rows.push({ name: 'Height reach', unit: 'mm', read: () => { const r = post.stock.reach; return r ? (+r[0].toFixed(1)) + ' to ' + (+r[1].toFixed(1)) : null; },
         title: 'How low and how high ' + o.name + ' goes on this post in this holder (its Z): the post’s foot on the holder’s floor, and at the thumbscrew that grips it' });
     }

@@ -131,14 +131,16 @@ test('a stock holder is made again when its optic changes size or height, and fo
   assert.ok(reach && reach[0] <= TRACE.zOf(L) && reach[1] > TRACE.zOf(L), 'it stands within its post’s reach: ' + reach);
   L.z = reach[1] - 3; TRACE.traceScene();
   assert.equal(ring.stock.key, kz, 'not made again'); assert.equal(post.mesh.data, pm); near(TRACE.zOf(ring), reach[1] - 3 + 2 * (15.24 - 22.1) / 2, 1e-4, 'the mount about the optic’s height: its foot 44.2 below, its top 30.48 above, for a 50.8 mm lens');
+  L.held.keep = true;           // (these lengths kept: it stops at the end of their reach)
   L.z = 400; TRACE.traceScene();
   near(TRACE.zOf(L), reach[1], 1e-6, 'no higher than the post reaches');
   // a longer post, chosen: it goes higher
-  post.stock.len = 76.2; post.stock.pick = true; TRACE.traceScene();
-  near(post.mesh.size[2], 76.2, 1e-3, 'a longer post'); near(ring.stock.reach[1], reach[1] + 25.4, 1e-4, 'reaching that much higher');
-  near(TRACE.zOf(L), reach[1], 1e-6, 'the lens where it was, within the new reach');
-  L.z = 120; TRACE.traceScene(); near(TRACE.zOf(L), ring.stock.reach[0], 1e-6, 'and no lower than the longer post stands on the holder’s floor');
-  L.z = 150; TRACE.traceScene(); near(TRACE.zOf(L), 150, 1e-9);
+  const L0 = post.stock.len, L1 = HOLD.POST_LEN[HOLD.POST_LEN.indexOf(L0) + 1];
+  post.stock.len = L1; post.stock.pick = true; TRACE.traceScene();
+  near(post.mesh.size[2], L1, 1e-3, 'a longer post'); near(ring.stock.reach[1], reach[1] + L1 - L0, 1e-4, 'reaching that much higher');
+  const r2 = ring.stock.reach; assert.ok(TRACE.zOf(L) >= r2[0] - 1e-6 && TRACE.zOf(L) <= r2[1] + 1e-6, 'the lens within the new reach');
+  L.z = r2[0] - 5; TRACE.traceScene(); near(TRACE.zOf(L), r2[0], 1e-6, 'and no lower than the longer post stands on the holder’s floor');
+  L.z = r2[1] - 1; TRACE.traceScene(); near(TRACE.zOf(L), r2[1] - 1, 1e-9);
   L.x = 30; L.angle = 90; TRACE.traceScene();
   near(ring.x, 30, 1e-6); near(ring.angle, 90, 1e-9); near(post.x, 30, 1e-6);
   const k = ring.stock.key, data = ring.mesh.data;
@@ -382,6 +384,7 @@ test('lifted down and back up as the 3D arrow lifts it (every piece by the same 
   const o = byName('M1'), z0 = TRACE.zOf(o), made = holderBodies(o, z0, 'kin'); o.group = 'hM';
   for (const m of made) STATE.project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group })));
   TRACE.traceScene();
+  o.held.keep = true;
   const all = () => STATE.project.elements.filter(e => e.group === 'hM'), starts = all().map(e => TRACE.zOf(e)), reach = piece('M1', 'post').stock.reach;
   const at0 = Object.fromEntries(all().filter(e => e.stock).map(e => [e.stock.piece, TRACE.zOf(e)])), n0 = Object.fromEntries(all().filter(e => e.stock).map(e => [e.stock.piece, e.mesh.n]));
   // a drag: each frame every part is put at where it started plus how far the pointer has gone, and a frame can repeat
@@ -527,4 +530,28 @@ test('the post and the tilt are settings like any other: set by path as a sweep 
   for (const b of STATE.project.elements.filter(e => e.stock)) STATE.project.elements.splice(STATE.project.elements.indexOf(b), 1);
   TRACE.traceScene(); loadProject(JSON.parse(JSON.stringify(serialize())));
   assert.equal(byName('M1').held, undefined);
+});
+
+test('set higher or lower than its post reaches, an optic is given another standard post and post holder; kept lengths stop it', () => {
+  const { POST_LEN, HOLD_LEN } = HOLD;
+  run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]); stand('M1');
+  const K = () => kin('M1'), o = byName('M1'), r0 = K().post.stock.reach;
+  assert.ok(r0[0] <= 75 && r0[1] >= 75 && r0[1] - r0[0] > 20, 'first made with room to move: ' + r0);
+  const seen = new Set();
+  for (const z of [r0[1] + 1, 120, 200, 320, 150, 90, 75, 66, r0[0] - 0.5, 75]) {
+    o.z = z; TRACE.traceScene();
+    const k = K(), r = k.post.stock.reach;
+    near(TRACE.zOf(o), z, 1e-9, 'it stands at ' + z); assert.ok(r && r[0] <= z + 1e-9 && r[1] >= z - 1e-9, 'within its post’s reach at ' + z + ': ' + r);
+    assert.ok(POST_LEN.includes(k.post.stock.len) && HOLD_LEN.includes(k.base.stock.hold), 'a standard post and holder at ' + z + ': ' + k.post.stock.len + ', ' + k.base.stock.hold);
+    near(k.post.mesh.size[2], k.post.stock.len, 1e-3); near(TRACE.zOf(k.base) - k.base.mesh.size[2] / 2, 0, 1e-4, 'the base on the table');
+    const top = TRACE.zOf(k.post) + k.post.stock.len / 2, foot = top - k.post.stock.len, hold = 9.53 + k.base.stock.hold;
+    assert.ok(foot >= 9.53 - 1e-4 && foot <= hold - 12.7 + 1e-4 && top >= hold - 1e-4, 'the post’s foot between the holder’s floor and its thumbscrew at ' + z + ': ' + foot.toFixed(2));
+    seen.add(k.post.stock.len + '/' + k.base.stock.hold);
+  }
+  assert.ok(seen.size >= 4, 'several pairs on the way: ' + [...seen]);
+  // within its reach nothing is made again
+  const k = K(), key = k.post.stock.key, r = k.post.stock.reach; o.z = (r[0] + r[1]) / 2; TRACE.traceScene(); assert.equal(K().post.stock.key, key);
+  // kept: it stops
+  o.held.keep = true; o.z = 500; TRACE.traceScene(); near(TRACE.zOf(o), r[1], 1e-6); assert.equal(K().post.stock.key, key);
+  loadProject(JSON.parse(JSON.stringify(serialize()))); assert.equal(byName('M1').held.keep, true, 'kept in the file');
 });

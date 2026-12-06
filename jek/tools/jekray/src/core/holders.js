@@ -29,7 +29,9 @@ const HOLD_VEE = new Set(['faraday', 'isolator', 'cell', 'source']), HOLD_POST =
    Ø4.75 post; an FP01 plate holder's body 37.59 long, 22.86 wide and 20.83 high, its screw Ø4.8 with a Ø10.4 knob
    10.9 long; an SM1FC2 fibre adapter a Ø26.3 disc 2.54 thick. Not measured: the base's slot (27.9 long by Thorlabs' table; 6.6 wide by eye) and where the post
    holder sits on it, and how far a mirror's face stands from its plate. */
-export const HOLD_LEN = [101.6, 76.2, 50.8, 38.1, 25.4], POST_LEN = [19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4];     // post holders' and posts' lengths, mm (Thorlabs PH and TR series)
+/* post holders' and posts' lengths, mm: Thorlabs' PH1 to PH6 ("L = 1"", 1.5", 2", 3", 4", 6": thorlabs.com/half-inch-post-holders)
+   and TR075 to TR12 ("L = 0.75"", 1", 1.5", 2", 3", 4", 6", 8", 10", 12": thorlabs.com/optical-posts-half-inch-and-12-mm), read 6 Dec 2026 */
+export const HOLD_LEN = [152.4, 101.6, 76.2, 50.8, 38.1, 25.4], POST_LEN = [19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4, 203.2, 254, 304.8];
 const POST_R = 6.35, HOLD_R = 12.5, BASE = [25.4, 58.42, 9.53], SLOT = [27.9, 3.3], SCREW_R = 7.22, SCREW_OUT = 22.9, SCREW_DOWN = 12.7;
 const BLACK = '#2b3338', STEEL = '#b9c0c6';
 
@@ -325,16 +327,22 @@ export function holderPieces(el, zc, style, opts) {
   // The post is a length of its own and slides in its holder: its foot no lower than the holder's floor (the base's
   // top) and no higher than the thumbscrew that grips it, its top (the mount's foot) no lower than the holder's top.
   // That is how far the optic goes up and down in this holder: out.reach, the optic's own height at each end.
-  // opts.post and opts.hold: the lengths it has. Without them, the longest post holder that leaves some post showing
-  // and the longest post that stands in it at this height; where no lengths do (a very low optic), ones cut to fit,
-  // made again at each height.
+  // opts.post and opts.hold: the lengths it has. Without them, the pair that stands at this height with the most
+  // travel; where no lengths do (a very low optic), ones cut to fit, made again at each height.
   const grip = SCREW_DOWN, fits = (L, hd) => top - L >= BASE[2] - 1e-9 && top - L <= hd - grip + 1e-9 && top >= hd - 1e-9;
   let len = opts && POST_LEN.includes(opts.post) ? opts.post : 0, hl = opts && HOLD_LEN.includes(opts.hold) ? opts.hold : 0;
   // (lengths that no longer reach this height, the optic having changed size, are chosen again: opts.pick keeps them,
   // for lengths just chosen, and the optic then goes to where they reach)
   if (!len || !hl || (!opts.pick && !fits(len, BASE[2] + hl))) {
     len = hl = 0;
-    for (const l of HOLD_LEN) { if (BASE[2] + l > top - 4) continue; const L = [...POST_LEN].reverse().find(q => fits(q, BASE[2] + l)); if (L) { len = L; hl = l; break; } }
+    // (of the pairs that stand at this height, the one with the most travel either way from here: the lesser of how
+    // far it goes down and up, then the two together)
+    let best = -1;
+    for (const l of HOLD_LEN) for (const L of POST_LEN) {
+      const hd = BASE[2] + l; if (!fits(L, hd)) continue;
+      const down = top - Math.max(BASE[2] + L, hd), up = hd - grip + L - top, score = Math.min(down, up) * 1e4 + down + up;
+      if (score > best) { best = score; len = L; hl = l; }
+    }
   }
   const hold = hl ? BASE[2] + hl : Math.min(top - 2, Math.max(BASE[2] + 6, 0.62 * top));
   out.push({ piece: 'post', name: 'post', colour: STEEL, T: hStandTris(px, py, POST_R, len ? under - len : hold - zc, under), len });

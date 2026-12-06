@@ -91,6 +91,7 @@ A holder limits its optic as the hardware does, and an optic in a stock holder i
 | **Tilt** | A kinematic mount's tilt adjuster: the optic turned about the ball, as far as the adjuster goes |
 | **Base** | The way the base lies on the table, about the post. Turning the post does not change it |
 | **Post length**, **Post holder** | The lengths of the post and of the post holder it slides in |
+| **Keep these lengths** | On: the optic's Z stops at the end of what this post and holder reach. Off, as a new holder is: another post and holder are chosen when Z goes beyond it |
 | **Height reach** | How low and how high the optic's Z goes on that post in that holder |
 
 The optic's Angle is Post + Tilt. Post, Tilt and Base can each be swept, and a swept one is a variable for the optimiser. In a fixed mount the optic's tip and roll are held at 0.
@@ -98,7 +99,7 @@ The optic's Angle is Post + Tilt. Post, Tilt and Base can each be swept, and a s
 - **Turning it by its handle.** The turn handle on the bench, and the blue ring in 3D, turn the post. No adjuster moves and the base stays.
 - **Turning the base.** With the optic picked, the bench shows a second handle: a square on a wider dashed ring about the post, out along the base. Drag it and the base turns about the post, with the optic still. Shift turns it in 15° steps. In 3D it is a second blue ring, wider, about the post and down at the base. The base picked on its own (**Open** beside it, or Ctrl+click) turns by its handle the same way.
 - **Typing its Angle, or setting it from a script or a mate.** On a kinematic mount a change within the tilt adjuster's reach is the Tilt. A larger change, or any change on another holder, puts the holder down again facing the new way with the optic where it is. The base keeps the way it lies.
-- **Its height.** The post slides in its holder. Its foot goes no lower than the holder's floor and no higher than the thumbscrew that grips it, and the mount's foot no lower than the holder's top. A Z beyond that stops at the end of the reach: choose a longer post or another post holder to go further. When the optic changes size and the lengths it has no longer reach its height, lengths that do are chosen again.
+- **Its height.** The post slides in its holder. Its foot goes no lower than the holder's floor and no higher than the thumbscrew that grips it, and the mount's foot no lower than the holder's top. Set a Z beyond that and the optic is given another post and post holder that reach it, of the lengths Thorlabs make, so its height is not held back. Tick **Keep these lengths** and Z stops at the end of the reach instead. Within the reach nothing is made again: the post slides. When the optic changes size and the lengths it has no longer reach its height, lengths that do are chosen again.
 
 ### What the holder lets it do
 
@@ -113,12 +114,12 @@ Each adjuster drives one axis, so only its knob turns. A screw is a 1/4"-80 thre
 
 The plate turns about the ball, which is 18.9 mm across and 18.9 mm up from the optic's middle, so the optic's middle swings as it tips and tilts: about 1 mm along the beam at 3° of tip, and the beam walks across it as on the real mount. The Position in the optic's panel is where its middle is now. An optic with no holder, or in a fixed or rotation mount, tips and turns about its own middle.
 
-Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base. A new holder's base runs out across the optic's axis from the post, with the longest post holder that leaves some post showing and the longest post that stands in it at the optic's height.
+Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base. A new holder's base runs out across the optic's axis from the post. Its post and post holder are the pair that stands at the optic's height with the most travel up and down from there.
 
 | Piece | Size, mm | Measured from |
 |---|---|---|
-| Post | 12.7 across; 19.05, 25.4, 38.1, 50.8, 76.2, 101.6 or 152.4 long | Thorlabs TR series |
-| Post holder | 25.0 across; 25.4, 38.1, 50.8, 76.2 or 101.6 long | PH series |
+| Post | 12.7 across; 19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4, 203.2, 254 or 304.8 long (TR075 to TR12) | Thorlabs TR series: width measured, lengths from the catalogue |
+| Post holder | 25.0 across; 25.4, 38.1, 50.8, 76.2, 101.6 or 152.4 long (PH1 to PH6) | PH series: width measured, lengths from the catalogue |
 | Thumbscrew | head 14.4 across, 12.7 below the holder's top | TS25H |
 | Base | 58.42 by 25.4 by 9.53, one slot | BA1S |
 | Fixed mount | 30.48 wide, 10.16 thick, foot 22.1 below the optic's middle | LMR1 |

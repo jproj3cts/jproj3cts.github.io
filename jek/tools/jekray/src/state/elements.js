@@ -102,6 +102,7 @@ export function normElementBase(e) {
   // adjuster and the way its base lies on the table, degrees (each sweepable); was: the post and tilt it is placed at
   if (base.group && e.held && typeof e.held === 'object') {
     const hd = {}; for (const k of ['post', 'tilt', 'base']) if (typeof e.held[k] === 'number' && isFinite(e.held[k])) hd[k] = e.held[k];
+    if (e.held.keep === true) hd.keep = true;                  // its post and post holder stay the lengths they are
     if (Array.isArray(e.held.was) && e.held.was.length === 2 && e.held.was.every(v => typeof v === 'number' && isFinite(v))) hd.was = e.held.was.slice();
     if (Object.keys(hd).length) base.held = hd;
   }
@@ -306,7 +307,11 @@ function seatHolder(H) {
   // made again where the optic changed (its size, its height) or the shapes did: the pieces it has now, the optic left where it is
   // (its post and post holder the lengths they are: chosen, or the ones it was first made with)
   const postPiece = stock.find(b => b.stock.piece === 'post'), opts = { post: postPiece && postPiece.stock.len, hold: basePiece && basePiece.stock.hold, pick: stock.some(b => b.stock.pick) };
-  const key = opts.pick ? '' : holderKey(o, S.z, style, opts);
+  // set higher or lower than its post reaches in its holder: another post and holder that do reach it are chosen
+  // (held.keep: these lengths stay, and it stops at the end of their reach)
+  const reach0 = (stock.find(b => b.stock.reach) || { stock: {} }).stock.reach, swap = !!reach0 && !opts.pick && !hd.keep && (S.z < reach0[0] - 1e-9 || S.z > reach0[1] + 1e-9);
+  if (swap) opts.post = opts.hold = 0;
+  const key = opts.pick || swap ? '' : holderKey(o, S.z, style, opts);
   if (stock.some(b => b.stock.key !== key)) {
     const made = holderBodies(Object.assign({}, o, { x: S.x, y: S.y, angle: S.angle, tip: 0, roll: 0 }), S.z, style, opts) || [];
     // a piece moved by hand from where it was made (to clear a neighbour) keeps that move, in the holder's frame

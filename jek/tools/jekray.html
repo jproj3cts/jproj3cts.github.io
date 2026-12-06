@@ -10523,13 +10523,13 @@ const STL = {
       // a STEP file whether it came in as one object or as its parts, and which part
       src: stlSrc(e.src),
       // a piece of a stock holder (core/holders.js): made by JEKray to its optic's size, and made again when that changes
-      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform|vee|post|plate)$/.test(e.stock.kind) && /^(mount|front|ring|knobs|knob2|post|base|screw)$/.test(e.stock.piece)
+      stock: e.stock && typeof e.stock === 'object' && /^(ring|platform|vee|post|plate)$/.test(e.stock.kind) && /^(mount|front|ring|lock|knobs|knob2|post|base|screw)$/.test(e.stock.piece)
         ? (S => { const f = v => typeof v === 'number' && isFinite(v), v3 = a => Array.isArray(a) && a.length === 3 && a.every(f);
           return Object.assign({ kind: S.kind, style: /^(kin|turn)$/.test(S.style) ? S.style : 'fixed', piece: S.piece, key: String(S.key || '').slice(0, 24) }, f(S.dz) ? { dz: S.dz } : {},
             Array.isArray(S.at) && S.at.length === 2 && S.at.every(f) ? { at: [S.at[0], S.at[1]] } : {},
             f(S.ride) ? Object.assign({ ride: S.ride }, f(S.side) ? { side: S.side } : {}, f(S.rise) ? { rise: S.rise } : {}) : {},
             // an adjuster: where its tip rests on the moving plate, from the ball; the mount: the ball, and how its adjusters stand
-            v3(S.adj) ? Object.assign({ adj: S.adj.slice() }, S.up ? { up: true } : {}) : {}, v3(S.pivot) ? { pivot: S.pivot.slice() } : {},
+            v3(S.adj) ? Object.assign({ adj: S.adj.slice() }, S.up ? { up: true } : {}) : {}, v3(S.pivot) ? { pivot: S.pivot.slice() } : {}, f(S.turn) && S.turn ? { turn: ((Math.round(S.turn / 90) * 90 % 360) + 360) % 360 } : {},
             S.pose && typeof S.pose === 'object' ? { pose: { tilt: f(S.pose.tilt) ? S.pose.tilt : 0, tip: f(S.pose.tip) ? S.pose.tip : 0, roll: f(S.pose.roll) ? S.pose.roll : 0 } } : {}); })(e.stock) : undefined,
     });
   },
@@ -12556,15 +12556,30 @@ function seatHolder(H) {
   else {
     const was = mount.stock.pose || { tilt: 0, tip: 0, roll: 0 }, A0 = mount.angle || 0, D0 = kinShift(P, was), [dx, dy] = seatTurn(A0, D0[0], D0[1]);
     let A = kind === 'ring' ? A0 : o.angle || 0, tilt = kind === 'ring' ? seatWrap((o.angle || 0) - A0) : 0;
-    const turning = hooks.turning();
-    if (Math.abs(tilt) > KIN_TIP + 1e-9 || (tilt && turning && CARRIED.has(o))) { A = o.angle || 0; tilt = 0; if (turning) CARRIED.add(o); }
+    const turning = hooks.turning(), lim = kinLimit(o), sw = kind === 'ring' && o.sweeps && o.sweeps.angle, span = sw ? Math.abs(sw.max - sw.min) : 0;
+    // a sweep of its angle wider than the adjuster's whole reach turns the holder with it; a narrower one that runs
+    // out of reach seats the holder facing the sweep's middle, so the adjuster takes all of it from then on
+    if (span > 2 * lim) { A = o.angle || 0; tilt = 0; }
+    else if (Math.abs(tilt) > lim + 1e-9 || (tilt && turning && CARRIED.has(o))) {
+      A = o.angle || 0;
+      if (sw && !turning) { const mid = (sw.min + sw.max) / 2; if (Math.abs(seatWrap(A - mid)) <= lim + 1e-9) A = mid; }
+      tilt = seat9(seatWrap((o.angle || 0) - A));
+      if (turning) CARRIED.add(o);
+    }
     if (!turning) CARRIED.delete(o);
     S = { x: seat9(o.x - dx), y: seat9(o.y - dy), z: seat6(zOf(o) - D0[2]), angle: A, pose: poseNow(seat9(tilt)), shift: D0, was, A0 };
   }
   // made again where the optic changed (its size, its height) or the shapes did: the pieces it has now, the optic left where it is
-  const key = holderKey(o, S.z, style);
+  const basePiece = stock.find(b => b.stock.piece === 'base'), opts = { base: (basePiece && basePiece.stock.turn) || 0 };
+  const key = holderKey(o, S.z, style, opts);
   if (stock.some(b => b.stock.key !== key)) {
-    const made = holderBodies(Object.assign({}, o, { x: S.x, y: S.y, angle: S.angle, tip: 0, roll: 0 }), S.z, style) || [];
+    const made = holderBodies(Object.assign({}, o, { x: S.x, y: S.y, angle: S.angle, tip: 0, roll: 0 }), S.z, style, opts) || [];
+    // a piece moved by hand from where it was made (to clear a neighbour) keeps that move, in the holder's frame
+    const moved = new Map();
+    for (const b of stock) if (b.stock.at && b.stock.ride === undefined && !b.stock.adj) {
+      const [u, v] = seatTurn(-(S.A0 === undefined ? S.angle : S.A0), b.x - S.x, b.y - S.y), du = u - b.stock.at[0], dv = v - b.stock.at[1];
+      if (Math.hypot(du, dv) > 1e-6) moved.set(b, [du, dv]);
+    }
     const P2 = kinOf(made.find(q => q.stock.piece === 'mount'));
     if (P2) {
       if (!S.pose) S.pose = poseNow(0);
@@ -12575,7 +12590,8 @@ function seatHolder(H) {
     for (const b of stock) {
       const n = made.find(q => q.stock.piece === b.stock.piece);
       if (!n) { H.drop = (H.drop || []).concat(b); continue; }
-      b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
+      const mv = moved.get(b), [mx, my] = mv ? seatTurn(S.angle, mv[0], mv[1]) : [0, 0];
+      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
       b.stock = Object.assign({}, n.stock, { key }); HELD.delete(b);
     }
     for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
@@ -12610,6 +12626,12 @@ function applyHolders() {
     if (!H || (H.drop && H.drop.includes(b))) { HELD.delete(b); continue; }
     const S = H.seat, o = H.optic;
     if (b.stock && (b.stock.ride !== undefined || b.stock.adj)) { posed.push([b, H]); continue; }
+    if (!b.stock) {
+      // an imported body keeps its height against the optic's: lifted, the optic takes its holder up with it (a body
+      // lifted on its own, the optic still, is taken as its new height there)
+      const m = HELD.get(b), z = zOf(b);
+      if (m && m.o === o && m.z !== undefined && m.oz !== S.z && m.bz === z) seatZ(b, seat6(S.z + m.z));
+    }
     if (b.stock) {
       // its height is the holder's: a stock piece stands as far under (or over) the optic's seat as it was made to,
       // however the parts were lifted (a lift of the whole holder moves every piece alike, and a post holder made
@@ -12620,13 +12642,13 @@ function applyHolders() {
     const m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
       const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
-      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle] });
+      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
       continue;
     }
     const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
     b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
     b.angle = seat9(seatWrap(S.angle + m.r[2]));
-    m.p = [S.x, S.y, S.angle];
+    m.p = [S.x, S.y, S.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
   }
   if (add) for (const b of add) { project.elements.push(b); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, groups.get(b.group + '|' + b.bench)]); }
   // a piece that moves with its optic (a kinematic mount's front plate, a rotation mount's ring) stands where the optic
@@ -13987,6 +14009,19 @@ function holderKind(el) {
    'fixed' holds the optic level; 'kin' (kinematic) lets it tip a few degrees on its adjusters; 'turn' (a rotation
    mount) lets it turn about its own axis. */
 const KIN_TIP = 4;
+/* A kinematic mount for a round optic of radius r: the KM100's plates and adjusters up to 38 mm across (the Ø1" mount,
+   scaled to the optic: ±4°), the KM200's above (the Ø2" mount: "Angular Range: ±3°. Resolution: 5 mrad (0.3°) per
+   Revolution via Two 1/4"-80 Adjusters", the same Thorlabs page; on its model the plates are 74.93 and 76.45 square,
+   11.43 and 10.16 thick and 3.49 apart, the adjusters 62.23 from the ball, 31.115 either side of the middle, their
+   knobs 4.94 behind the back plate). Sizes in mm for the mount's own optic, s the scale to this one. */
+const kinSpec = r => (r > 19 ? { hf: 37.465, hb: 38.225, tf: 11.43, tb: 10.16, g: 3.49, k: 31.115, off: 4.94, s: r / 25.4, lim: 3 }
+  : { hf: 24.32, hb: 24.95, tf: 8.38, tb: 10.16, g: 2.53, k: 18.9, off: 5.9, s: r / 12.7, lim: KIN_TIP });
+/* how far a kinematic holder's adjusters take its optic, degrees either way */
+function kinLimit(el) {
+  if (holderKind(el) !== 'ring') return KIN_TIP;
+  const d = el.type === 'lens' ? el.diameter : el.length;
+  return kinSpec((isFinite(d) && d > 0 ? d : 25.4) / 2).lim;
+}
 function holderStyles(el) {
   const k = holderKind(el);
   if (!k) return [];
@@ -14005,7 +14040,7 @@ function holderStyles(el) {
    mount lets it roll all the way round. The optic is brought within that. */
 const kinAxes = kind => (kind === 'ring' ? ['tilt', 'tip'] : ['tip', 'roll']);
 function holderHold(el, style) {
-  const lim = style === 'kin' ? KIN_TIP : 0, rlim = style === 'kin' && holderKind(el) !== 'ring' ? KIN_TIP : 0;
+  const lim = style === 'kin' ? kinLimit(el) : 0, rlim = style === 'kin' && holderKind(el) !== 'ring' ? lim : 0;
   if (el.tip && Math.abs(el.tip) > lim) { if (lim) el.tip = Math.sign(el.tip) * lim; else delete el.tip; }
   if (style !== 'turn' && el.roll && Math.abs(el.roll) > rlim) { if (rlim) el.roll = Math.sign(el.roll) * rlim; else delete el.roll; }
 }
@@ -14103,6 +14138,15 @@ function hPrismTris(a, b, pts, c) {
   return Float32Array.from(T);
 }
 /* a knurled steel knob standing up (z0 to z1) at x, y: an adjuster's */
+/* a number in raised strokes (seven to a figure, each upright stroke h long) on a face at x, its foot z above the
+   axis and its middle over it, read from +x */
+const SEG7 = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abfgcd' };
+function hNumber(text, x, z, h) {
+  const w = 0.7 * h, t = 0.22 * h, gap = 0.45 * h, W = text.length * w + (text.length - 1) * gap, out = [];
+  const seg = { a: [0, w, 2 * h - t, 2 * h], g: [0, w, h - t / 2, h + t / 2], d: [0, w, 0, t], f: [0, t, h, 2 * h], b: [w - t, w, h, 2 * h], e: [0, t, 0, h], c: [w - t, w, 0, h] };
+  [...text].forEach((ch, i) => { const y0 = -W / 2 + i * (w + gap); for (const k of SEG7[ch] || '') { const [a, b, c, d] = seg[k]; out.push(boxTris(x, x + 0.25, y0 + a, y0 + b, z + c, z + d)); } });
+  return out;
+}
 /* turned about x (the way a ring mount's ring turns), right-handed */
 const hRolled = (T, a) => { const c = Math.cos(a), s = Math.sin(a); for (let i = 0; i < T.length; i += 3) { const y = T[i + 1], z = T[i + 2]; T[i + 1] = y * c - z * s; T[i + 2] = y * s + z * c; } return T; };
 /* an adjuster's knob along x from a (its end) to b: knurled, the socket for a hex key in its end (what shows it turn) */
@@ -14118,7 +14162,7 @@ const hStandTris = (x, y, r, z0, z1, n = 64) => hShift(hUpright(hPlateTris(z0, z
 
 /* The pieces of the stock holder for an optic standing zc above the breadboard: each { piece, name, colour, T } with
    T its triangles in the optic's frame. null when the part takes none, or sits too low for one. */
-function holderPieces(el, zc, style) {
+function holderPieces(el, zc, style, opts) {
   const kind = holderKind(el), tris = kind && hOpticTris(el);
   if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
   if (!tris) return null;
@@ -14146,12 +14190,13 @@ function holderPieces(el, zc, style) {
       // two square plates: the front one holds the optic (a mirror's face 1 mm proud of it) and tips with it; the back
       // one, bored for the light that goes through, carries the post and the two adjusters, at opposite corners, the
       // ball the front plate pivots on at a third
-      const hf = 24.32 * q, hb = 24.95 * q, f1 = mir ? e1 - 1 : Math.max(e1 + 1, m + 4.19 * q), f0 = Math.min(f1 - 8.38 * q, (mir ? x0 : e0) - 1), b1 = f0 - 2.53 * q, b0 = b1 - 10.16 * q, k = 18.9 * q;
+      // (the KM100's sizes for an optic up to 38 mm across, scaled to it; above that the KM200's, the Ø2" mount's)
+      const K = kinSpec(r), u = K.s, hf = K.hf * u, hb = K.hb * u, f1 = mir ? e1 - 1 : Math.max(e1 + 1, m + K.tf * u / 2), f0 = Math.min(f1 - K.tf * u, (mir ? x0 : e0) - 1), b1 = f0 - K.g * u, b0 = b1 - K.tb * u, k = K.k * u;
       // (the adjusters: a screw through the back plate and its knob, steel and knurled; a piece of their own, for their colour)
-      const kr = 7.35 * q, k0 = b0 - 5.9 * q, k1 = k0 - 11.43 * q;
-      const adj = (y, z) => hJoin([hShift(hJoin(hKnobBody(k1, k0, kr, q)), 0, y, z), hShift(hPlateTris(k0, f0, hRound(3.17 * q), null, 32), 0, y, z)]);
+      const kr = 7.35 * u, k0 = b0 - K.off * u, k1 = k0 - 11.43 * u;
+      const adj = (y, z) => hJoin([hShift(hJoin(hKnobBody(k1, k0, kr, u)), 0, y, z), hShift(hPlateTris(k0, f0, hRound(3.17 * u), null, 32), 0, y, z)]);
       out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hJoin([hPlateTris(f0, f1, hRect(-hf, hf, -hf, hf), hRound(r)), ...adapter(f0, f1)]) });
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(b0, b1, hRect(-hb, hb, -hb, hb), hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(3.96 * q), null, 32), 0, k, k)]) });
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(b0, b1, hRect(-hb, hb, -hb, hb), hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(3.96 * u), null, 32), 0, k, k)]) });
       // the ball at (k, k), its middle in the plane of the front plate's back; the adjuster beside it turns the plate
       // about the upright line through the ball (tilt), the one under it about the level line (tip)
       out.pivot = [f0, k, k];
@@ -14166,7 +14211,11 @@ function holderPieces(el, zc, style) {
       const xf = m + t / 2 - 0.6, marks = [];
       for (let i = 0; i < 180; i++) { const L = (i % 10 ? i % 5 ? 1 : 1.7 : 2.6) * q; marks.push(hRolled(boxTris(xf, xf + 0.25, -0.1 * q, 0.1 * q, R1 - 0.5 * q - L, R1 - 0.5 * q), i * Math.PI / 90)); }
       out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(m - t / 2, m + t / 2, hRound(R), hRound(R1)), boxTris(m + t / 2, m + t / 2 + 0.25, -0.25 * q, 0.25 * q, R1 + 0.4 * q, R1 + 2.6 * q)]) });
+      // (its numbers each 20 degrees, in strokes raised as the marks are, read from in front; and the body's locking
+      // screw, 8-32, in from its top: flush here, where the real one is sunk 1.6 mm in its hole)
+      for (let i = 0; i < 18; i++) marks.push(...hNumber(String(i * 20), xf, R1 - 4.6 * q, 0.62 * q).map(T => hRolled(T, -i * Math.PI / 9)));
       out.push({ piece: 'ring', name: 'ring', colour: BLACK, turn: true, T: hJoin([hPlateTris(m - t / 2 + 0.3, xf, hRound(R1), bore), ...marks]) });
+      out.push({ piece: 'lock', name: 'locking screw', colour: STEEL, T: hShift(hUpright(hPlateTris(R - 9 * q, R, hRound(2.085 * q), hHex(HEX_AF * q), 32)), m, 0, 0) });
       px = m; under = -R;
     } else {
       // a plate with a bore, round above and straight down to its foot below; a mirror's face 1 mm proud of it
@@ -14177,11 +14226,12 @@ function holderPieces(el, zc, style) {
   } else if (kind === 'platform') {
     // a platform under it, a post at one corner (clear of its faces' middles, where the light goes) and an arm from
     // the post over its top, with the pad that presses on it
-    const q = Math.max(x1 - x0, y1 - y0) / 25.4, t = 6.35 * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
+    const q = Math.max(x1 - x0, y1 - y0) / 25.4, t = (style === 'kin' ? 12.7 : 6.35) * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
     const top = hJoin([boxTris(cx - hp, cx + hp, cy - hp, cy + hp, z0 - t, z0), ...hArmTris(x1 + 3 * q + 1, y1 + 3 * q + 1, cx, cy, z0, z1, q)]);
     px = cx; py = cy; under = z0 - t;
     if (style === 'kin') {
-      // a tilt platform: the plate the part is clamped to tips with it on two adjusters, over a plate that stays level
+      // a tilt platform (the KM100B: its platform bolted to the plate that tips, each 6.35 thick): the plate the part is
+      // clamped to tips with it on two adjusters, over a plate that stays level
       // (a kinematic mount's two plates, lying flat), the ball it pivots on at a third corner
       const g = 2.53 * q, tb = 10.16 * q, zb = z0 - t - g, k = 18.9 * q * hp / (24.32 * q);
       out.push({ piece: 'front', name: 'top plate', colour: BLACK, ride: true, T: top });
@@ -14242,8 +14292,9 @@ function holderPieces(el, zc, style) {
   // (hUpright turns x, y, z into y, z, x: the plate's y is the bench's x, its z the bench's y; the plate is made about its slot's middle)
   const sc = HOLD_R + 4 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
   const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc), along, 160));
-  const parts = [hStandTris(px, py, HOLD_R, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)];
-  out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin(parts) });
+  // (the base runs out across the optic's axis from the post, or turned about the post by opts.base degrees: clear of a neighbour)
+  const parts = [hStandTris(px, py, HOLD_R, BASE[2] - zc, hold - zc), hShift(hTurned(hShift(bar, 0, sc, 0), ((opts && opts.base) || 0) * Math.PI / 180), px, py, 0)];
+  out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin(parts), base: (opts && opts.base) || 0 });
   // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
   if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL,
     T: hShift(hTurned(hPlateTris(HOLD_R - 1, SCREW_OUT, t => SCREW_R * (1 + 0.04 * Math.cos(20 * t)), null, 80), Math.PI / 2), px, py, hold - zc - SCREW_DOWN) });
@@ -14252,10 +14303,10 @@ function holderPieces(el, zc, style) {
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
 const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats']);
-function holderKey(el, zc, style) {
+function holderKey(el, zc, style, opts) {
   // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
-  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + zc + '|' + (style || '') + '|3';   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
+  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + zc + '|' + (style || '') + '|4' + (opts && opts.base ? '|b' + opts.base : '');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36) + s.length.toString(36);
 }
@@ -14280,11 +14331,11 @@ function holderAdj(seat, st, pose) {
    unrolled, facing the way the holder does: applyHolders then poses them), and `stock` { kind, style, piece, key,
    at and dz: its middle in the holder's frame; ride (side, rise) for a piece that moves with the optic; adj (up)
    for an adjuster; pivot, on the mount, for a kinematic holder's ball }. */
-function holderBodies(el, zc, style) {
+function holderBodies(el, zc, style, opts) {
   const kind = holderKind(el);
   if (kind && !holderStyles(el).some(q => q[0] === style)) style = holderStyles(el)[0][0];
-  const P = holderPieces(el, zc, style); if (!P) return null;
-  const key = holderKey(el, zc, style), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r6 = v => +v.toFixed(6);
+  const P = holderPieces(el, zc, style, opts); if (!P) return null;
+  const key = holderKey(el, zc, style, opts), a = (el.angle || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), r6 = v => +v.toFixed(6);
   return P.map(p => {
     const lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < p.T.length; i++) { const k = i % 3; if (p.T[i] < lo[k]) lo[k] = p.T[i]; if (p.T[i] > hi[k]) hi[k] = p.T[i]; }
@@ -14292,7 +14343,7 @@ function holderBodies(el, zc, style) {
     const stock = Object.assign({ kind, style, piece: p.piece, key, at: [m[0], m[1]], dz: m[2] },
       ride ? Object.assign({ ride: ride[0] }, ride[1] ? { side: ride[1] } : {}, ride[2] ? { rise: ride[2] } : {}) : {},
       p.adj ? Object.assign({ adj: p.adj.map(r6) }, p.up ? { up: true } : {}) : {},
-      p.piece === 'mount' && P.pivot ? { pivot: P.pivot.map(r6) } : {});
+      p.piece === 'mount' && P.pivot ? { pivot: P.pivot.map(r6) } : {}, p.base ? { turn: p.base } : {});
     return { type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
       z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock };
   });
@@ -19026,6 +19077,12 @@ function elementExtentPx(el) {
   if (el.type === 'source') return Math.max(30, srcBody(el).hw * s + 14);
   return Math.max(34, halfSize(el) * s + 20);
 }
+/* the part the turn handle is on: the one part picked, or the optic of a mounted optic picked whole (null: none) */
+function handleEl() {
+  const el = selected(); if (!el) return null;
+  if (!extraSel.size) return el;
+  const HW = heldWhole(selection()); return HW ? HW.optic : null;
+}
 function handlePos(el) {
   const r = elementExtentPx(el);
   const a = el.angle * deg;
@@ -19273,10 +19330,11 @@ function drawSelection() {
     ctx.strokeStyle = selInk(0.45); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), elementExtentPx(e), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   }
-  const el = selected();
+  // (an optic picked with its holder, as one part, has the optic's own handle: turned by it, its holder goes with it)
+  const HW = extraSel.size ? heldWhole(selection()) : null, el = HW ? HW.optic : selected();
   if (!el || !onTab(el)) return;
   if (el.type === 'draw' || partsLocked()) return;            // a drawing's dashed box and handles; in Draw a part shows by its name's box
-  if (extraSel.size || el.locked) {
+  if ((extraSel.size && !HW) || el.locked) {
     ctx.strokeStyle = selInk(0.7); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(sx(el.x), sy(el.y), elementExtentPx(el), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     return;                              // a group turns from its panel or the menu, not a handle; a locked one not at all
@@ -21375,8 +21433,8 @@ function wirePointer() {
     if (panNow) { e.preventDefault(); drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: true }; canvas.classList.add('dragging'); return; }
     if (measureMode) { measureDown(px, py, e); return; }
     if (!EMBED && e.button === 0 && drawDown(px, py, e)) return;
-    const sel = selected();
-    if (sel && !extraSel.size && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
+    const sel = handleEl();
+    if (sel && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
       const [hx, hy] = handlePos(sel);
       if (Math.hypot(px - hx, py - hy) < 11 && !sel.locked) {
         drag = { mode: 'rotate', el: sel, started: false };
@@ -21455,7 +21513,8 @@ function wirePointer() {
     if (!drag) {
       const sel = selected();
       let cls = '';
-      if (sel && !extraSel.size && !sel.locked && sel.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(sel); if (Math.hypot(px - hx, py - hy) < 11) cls = 'rotate'; }
+      const hs = handleEl();
+      if (hs && !hs.locked && hs.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(hs); if (Math.hypot(px - hx, py - hy) < 11) cls = 'rotate'; }
       const sd = scaleDrawing();
       if (!cls && (hitTest(px, py) || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
       canvas.classList.toggle('rotate', cls === 'rotate');
@@ -26615,6 +26674,8 @@ function linkBudget(rx) {
    not: it is a view. Fibre, electronic and chip parts (and drawings) are left out of it.
    three.js is fetched from the site the first time a 3D view opens.
    ========================================================================== */
+/* a part is being turned by its blue ring (hooks.turning: a kinematic holder goes with a turn past its adjuster's reach) */
+let v3Turning = false;
 const V3D = (() => {
   const BEAM_H = BEAM_Z;                                 // mm: the beam above the breadboard's top, unless a part says otherwise
   const BOARD_T = 12.7, PITCH = 25;
@@ -28593,6 +28654,7 @@ const V3D = (() => {
         }
         if (hk === 'ring' || hk === 'tip' || hk === 'roll') {
           const G = R[hk], el = G.el && (getEl(G.el.id) || G.el);
+          v3Turning = hk === 'ring';
           drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
           return;
         }
@@ -28730,7 +28792,7 @@ const V3D = (() => {
       if (!drag) return;
       const d = drag;
       if (P.size) { if (d.mode === 'touch2' && P.size === 1) d.mode = 'orbit'; return; }
-      drag = null;
+      drag = null; v3Turning = false;
       cv.style.cursor = '';
       if (d.mode === 'orbit' && d.pivot) orbited = { pivot: d.pivot.clone(), t: performance.now() };
       if (d.cube) { if (d.moved < 5) cubeClick(e); return; }
@@ -34286,7 +34348,7 @@ function setStockHolder(o, style) {
    it, stock or imported. H: the mounted optic it is, or null */
 const HOLDS = { fixed: () => 'This holder holds it level: its tip and roll stay at 0.',
   kin: o => (holderKind(o) === 'ring'
-    ? 'This holder tips it and tilts it, up to ' + KIN_TIP + '\u00b0 either way each, on its two adjusters: its Tip, and its Angle within ' + KIN_TIP + '\u00b0 of the way the holder faces. A larger turn turns the whole holder. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'
+    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '\u00b0 either way each, on its two adjusters: its Tip, and its Angle within ' + kinLimit(o) + '\u00b0 of the way the holder faces. A larger turn turns the whole holder. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'
     : 'This holder tips it and rolls it, up to ' + KIN_TIP + '\u00b0 either way each, on its two adjusters. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'),
   turn: () => 'This holder lets it turn about its own axis (its roll), the ring turning with it. Its tip stays at 0.' };
 function holderSection(o, H) {
@@ -34302,6 +34364,20 @@ function holderSection(o, H) {
       cell: h('button', { class: 'rt-btn', type: 'button', title: 'Pick this body on its own: to move it against the optic, or change it. Ctrl+click on the bench does the same.', onclick: () => selectEl(b) }, 'Open') });
     if (H.bodies.some(b => !b.stock)) rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
       cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls([o, ...H.bodies]) }, 'Take out of its holder') });
+  }
+  if (st) {
+    // what the holder is set to, worked out from the optic's own angle, tip and roll: how far it is tilted from the
+    // way the holder faces, and how far each adjuster has been turned to put it there
+    const mount = H.bodies.find(b => b.stock && b.stock.piece === 'mount'), pose = () => (mount && mount.stock.pose) || { tilt: 0, tip: 0, roll: 0 };
+    if (has === 'kin' && mount && mount.stock.pivot) {
+      const fig = v => { const t = (+v).toFixed(2); return t === '-0.00' ? '0.00' : t; };
+      if (st.stock.kind === 'ring') rows.push({ name: 'Tilt', unit: '\u00b0', read: () => fig(pose().tilt), title: 'Its Angle against the way the holder faces: what the tilt adjuster gives. Set its Angle to change it.' });
+      for (const b of H.bodies) if (b.stock && b.stock.adj) rows.push({ name: (b.name.startsWith(o.name + ' ') ? b.name.slice(o.name.length + 1) : b.name).replace(/^./, c => c.toUpperCase()), unit: 'turns',
+        read: () => fig(adjTurn(adjTravel(b.stock.adj, !!b.stock.up, pose())) / 360), title: 'How far this adjuster is turned from its middle (a 1/4"-80 screw: 0.3175 mm a turn)' });
+    }
+    const base = H.bodies.find(b => b.stock && b.stock.piece === 'base');
+    if (base) rows.push({ name: 'Base turned', title: 'Which way the base runs from the post. Turn it about the post to clear a neighbour.',
+      choose: [['0', '0\u00b0'], ['90', '90\u00b0'], ['180', '180\u00b0'], ['270', '270\u00b0']], get: () => String(base.stock.turn || 0), set: v => { base.stock.turn = +v; } });
   }
   if (!rows.length) return;
   panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));
@@ -64666,7 +64742,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4\"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.","A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are.","An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.","Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.","The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.","Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.","Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.","Bodies on the 2D bench are <b>toned by which way their faces point</b>: a round bar has a light band along its top, a block’s top is lighter than its sides. Mirrors, imported bodies and tipped parts all take it, and plates, gratings, isolators and detectors have their bodies drawn under their symbols.","A part <b>tipped or rolled</b> out of the bench’s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.","<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out.","An <b>imported body</b> (STEP or STL) is drawn on the 2D bench as a drawing of it from above: its outline and sharp edges, with what lies under a higher part of it left out and holes through it left open, where it used to be one filled blob. Tip or roll it and the drawing follows. The layout export carries the lines as vectors."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],321],
+  ["1.1","12 October 2026",["Stock holders, further: the Holder section of a mounted optic’s panel gives its Tilt and how many turns each adjuster stands from its middle, and <b>Base turned</b> turns the base about its post to clear a neighbour. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench, and turned by it or by the blue ring in 3D it takes the holder round. A sweep of the angle wider than the adjuster reaches turns the holder smoothly. An imported holder rises and falls with its optic, and a stock piece moved by hand keeps its move when the holder is made again.","Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4\"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.","A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are.","An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic.","Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.","The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.","Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.","Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.","Bodies on the 2D bench are <b>toned by which way their faces point</b>: a round bar has a light band along its top, a block’s top is lighter than its sides. Mirrors, imported bodies and tipped parts all take it, and plates, gratings, isolators and detectors have their bodies drawn under their symbols.","A part <b>tipped or rolled</b> out of the bench’s plane is drawn on the 2D bench as it is seen from above: a tipped waveplate is an ellipse, a tipped cube shows its top and a side. It used to be drawn as if it stood level, with only the words under it to say otherwise.","<b>Mirrors are drawn as bodies</b> on the 2D bench, seen from above as an imported mount is: the glass behind the face with the face marked, an ellipse when the mirror is tipped up, its back when tipped down. The bench plate is a little lighter in Dark and a little darker in Light, so black parts and pale ones both stand out."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],322],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -68092,7 +68168,7 @@ installHooks({
   requestRender, renderPanel, syncPanel, showActivityNow, cavityLater, toast,
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
-  playing: () => playing.size > 0, turning: () => !!drag && drag.mode === 'rotate', sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
+  playing: () => playing.size > 0, turning: () => (!!drag && drag.mode === 'rotate') || v3Turning, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
   fieldWorker, fwRequest, fwMismatch, modAsk,
 });
 wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent();

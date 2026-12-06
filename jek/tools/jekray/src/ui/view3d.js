@@ -56,6 +56,8 @@ import { fieldWorker, fwProject, fwRequest, fwUnpackRun } from '../page/workers.
    not: it is a view. Fibre, electronic and chip parts (and drawings) are left out of it.
    three.js is fetched from the site the first time a 3D view opens.
    ========================================================================== */
+/* a part is being turned by its blue ring (hooks.turning: a kinematic holder goes with a turn past its adjuster's reach) */
+export let v3Turning = false;
 export const V3D = (() => {
   const BEAM_H = BEAM_Z;                                 // mm: the beam above the breadboard's top, unless a part says otherwise
   const BOARD_T = 12.7, PITCH = 25;
@@ -2034,6 +2036,7 @@ export const V3D = (() => {
         }
         if (hk === 'ring' || hk === 'tip' || hk === 'roll') {
           const G = R[hk], el = G.el && (getEl(G.el.id) || G.el);
+          v3Turning = hk === 'ring';
           drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
           return;
         }
@@ -2171,7 +2174,7 @@ export const V3D = (() => {
       if (!drag) return;
       const d = drag;
       if (P.size) { if (d.mode === 'touch2' && P.size === 1) d.mode = 'orbit'; return; }
-      drag = null;
+      drag = null; v3Turning = false;
       cv.style.cursor = '';
       if (d.mode === 'orbit' && d.pivot) orbited = { pivot: d.pivot.clone(), t: performance.now() };
       if (d.cube) { if (d.moved < 5) cubeClick(e); return; }

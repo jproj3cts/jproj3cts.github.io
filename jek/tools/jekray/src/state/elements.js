@@ -11,7 +11,7 @@ import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
 import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
-import { KIN_TIP, holderAdj, holderBodies, holderHold, holderKey, holderRide, kinShift } from '../core/holders.js';
+import { holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { CONNS, FC, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
@@ -240,15 +240,30 @@ function seatHolder(H) {
   else {
     const was = mount.stock.pose || { tilt: 0, tip: 0, roll: 0 }, A0 = mount.angle || 0, D0 = kinShift(P, was), [dx, dy] = seatTurn(A0, D0[0], D0[1]);
     let A = kind === 'ring' ? A0 : o.angle || 0, tilt = kind === 'ring' ? seatWrap((o.angle || 0) - A0) : 0;
-    const turning = hooks.turning();
-    if (Math.abs(tilt) > KIN_TIP + 1e-9 || (tilt && turning && CARRIED.has(o))) { A = o.angle || 0; tilt = 0; if (turning) CARRIED.add(o); }
+    const turning = hooks.turning(), lim = kinLimit(o), sw = kind === 'ring' && o.sweeps && o.sweeps.angle, span = sw ? Math.abs(sw.max - sw.min) : 0;
+    // a sweep of its angle wider than the adjuster's whole reach turns the holder with it; a narrower one that runs
+    // out of reach seats the holder facing the sweep's middle, so the adjuster takes all of it from then on
+    if (span > 2 * lim) { A = o.angle || 0; tilt = 0; }
+    else if (Math.abs(tilt) > lim + 1e-9 || (tilt && turning && CARRIED.has(o))) {
+      A = o.angle || 0;
+      if (sw && !turning) { const mid = (sw.min + sw.max) / 2; if (Math.abs(seatWrap(A - mid)) <= lim + 1e-9) A = mid; }
+      tilt = seat9(seatWrap((o.angle || 0) - A));
+      if (turning) CARRIED.add(o);
+    }
     if (!turning) CARRIED.delete(o);
     S = { x: seat9(o.x - dx), y: seat9(o.y - dy), z: seat6(zOf(o) - D0[2]), angle: A, pose: poseNow(seat9(tilt)), shift: D0, was, A0 };
   }
   // made again where the optic changed (its size, its height) or the shapes did: the pieces it has now, the optic left where it is
-  const key = holderKey(o, S.z, style);
+  const basePiece = stock.find(b => b.stock.piece === 'base'), opts = { base: (basePiece && basePiece.stock.turn) || 0 };
+  const key = holderKey(o, S.z, style, opts);
   if (stock.some(b => b.stock.key !== key)) {
-    const made = holderBodies(Object.assign({}, o, { x: S.x, y: S.y, angle: S.angle, tip: 0, roll: 0 }), S.z, style) || [];
+    const made = holderBodies(Object.assign({}, o, { x: S.x, y: S.y, angle: S.angle, tip: 0, roll: 0 }), S.z, style, opts) || [];
+    // a piece moved by hand from where it was made (to clear a neighbour) keeps that move, in the holder's frame
+    const moved = new Map();
+    for (const b of stock) if (b.stock.at && b.stock.ride === undefined && !b.stock.adj) {
+      const [u, v] = seatTurn(-(S.A0 === undefined ? S.angle : S.A0), b.x - S.x, b.y - S.y), du = u - b.stock.at[0], dv = v - b.stock.at[1];
+      if (Math.hypot(du, dv) > 1e-6) moved.set(b, [du, dv]);
+    }
     const P2 = kinOf(made.find(q => q.stock.piece === 'mount'));
     if (P2) {
       if (!S.pose) S.pose = poseNow(0);
@@ -259,7 +274,8 @@ function seatHolder(H) {
     for (const b of stock) {
       const n = made.find(q => q.stock.piece === b.stock.piece);
       if (!n) { H.drop = (H.drop || []).concat(b); continue; }
-      b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
+      const mv = moved.get(b), [mx, my] = mv ? seatTurn(S.angle, mv[0], mv[1]) : [0, 0];
+      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
       b.stock = Object.assign({}, n.stock, { key }); HELD.delete(b);
     }
     for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
@@ -294,6 +310,12 @@ export function applyHolders() {
     if (!H || (H.drop && H.drop.includes(b))) { HELD.delete(b); continue; }
     const S = H.seat, o = H.optic;
     if (b.stock && (b.stock.ride !== undefined || b.stock.adj)) { posed.push([b, H]); continue; }
+    if (!b.stock) {
+      // an imported body keeps its height against the optic's: lifted, the optic takes its holder up with it (a body
+      // lifted on its own, the optic still, is taken as its new height there)
+      const m = HELD.get(b), z = zOf(b);
+      if (m && m.o === o && m.z !== undefined && m.oz !== S.z && m.bz === z) seatZ(b, seat6(S.z + m.z));
+    }
     if (b.stock) {
       // its height is the holder's: a stock piece stands as far under (or over) the optic's seat as it was made to,
       // however the parts were lifted (a lift of the whole holder moves every piece alike, and a post holder made
@@ -304,13 +326,13 @@ export function applyHolders() {
     const m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
       const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
-      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle] });
+      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
       continue;
     }
     const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
     b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
     b.angle = seat9(seatWrap(S.angle + m.r[2]));
-    m.p = [S.x, S.y, S.angle];
+    m.p = [S.x, S.y, S.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
   }
   if (add) for (const b of add) { project.elements.push(b); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, groups.get(b.group + '|' + b.bench)]); }
   // a piece that moves with its optic (a kinematic mount's front plate, a rotation mount's ring) stands where the optic

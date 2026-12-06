@@ -6,7 +6,7 @@ import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
 import { getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
-import { KIN_TIP, holderBodies, holderHold, holderKind, holderStyles } from '../core/holders.js';
+import { KIN_TIP, adjTravel, adjTurn, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
@@ -804,7 +804,7 @@ function setStockHolder(o, style) {
    it, stock or imported. H: the mounted optic it is, or null */
 const HOLDS = { fixed: () => 'This holder holds it level: its tip and roll stay at 0.',
   kin: o => (holderKind(o) === 'ring'
-    ? 'This holder tips it and tilts it, up to ' + KIN_TIP + '\u00b0 either way each, on its two adjusters: its Tip, and its Angle within ' + KIN_TIP + '\u00b0 of the way the holder faces. A larger turn turns the whole holder. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'
+    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '\u00b0 either way each, on its two adjusters: its Tip, and its Angle within ' + kinLimit(o) + '\u00b0 of the way the holder faces. A larger turn turns the whole holder. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'
     : 'This holder tips it and rolls it, up to ' + KIN_TIP + '\u00b0 either way each, on its two adjusters. The plate that carries it pivots on the ball at its corner, so its middle moves a little as it does.'),
   turn: () => 'This holder lets it turn about its own axis (its roll), the ring turning with it. Its tip stays at 0.' };
 function holderSection(o, H) {
@@ -820,6 +820,20 @@ function holderSection(o, H) {
       cell: h('button', { class: 'rt-btn', type: 'button', title: 'Pick this body on its own: to move it against the optic, or change it. Ctrl+click on the bench does the same.', onclick: () => selectEl(b) }, 'Open') });
     if (H.bodies.some(b => !b.stock)) rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
       cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls([o, ...H.bodies]) }, 'Take out of its holder') });
+  }
+  if (st) {
+    // what the holder is set to, worked out from the optic's own angle, tip and roll: how far it is tilted from the
+    // way the holder faces, and how far each adjuster has been turned to put it there
+    const mount = H.bodies.find(b => b.stock && b.stock.piece === 'mount'), pose = () => (mount && mount.stock.pose) || { tilt: 0, tip: 0, roll: 0 };
+    if (has === 'kin' && mount && mount.stock.pivot) {
+      const fig = v => { const t = (+v).toFixed(2); return t === '-0.00' ? '0.00' : t; };
+      if (st.stock.kind === 'ring') rows.push({ name: 'Tilt', unit: '\u00b0', read: () => fig(pose().tilt), title: 'Its Angle against the way the holder faces: what the tilt adjuster gives. Set its Angle to change it.' });
+      for (const b of H.bodies) if (b.stock && b.stock.adj) rows.push({ name: (b.name.startsWith(o.name + ' ') ? b.name.slice(o.name.length + 1) : b.name).replace(/^./, c => c.toUpperCase()), unit: 'turns',
+        read: () => fig(adjTurn(adjTravel(b.stock.adj, !!b.stock.up, pose())) / 360), title: 'How far this adjuster is turned from its middle (a 1/4"-80 screw: 0.3175 mm a turn)' });
+    }
+    const base = H.bodies.find(b => b.stock && b.stock.piece === 'base');
+    if (base) rows.push({ name: 'Base turned', title: 'Which way the base runs from the post. Turn it about the post to clear a neighbour.',
+      choose: [['0', '0\u00b0'], ['90', '90\u00b0'], ['180', '180\u00b0'], ['270', '270\u00b0']], get: () => String(base.stock.turn || 0), set: v => { base.stock.turn = +v; } });
   }
   if (!rows.length) return;
   panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));

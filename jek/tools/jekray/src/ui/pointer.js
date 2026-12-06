@@ -4,7 +4,7 @@ import { selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
-  H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, handlePos, moveGrip, portAt,
+  H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, handleEl, handlePos, moveGrip, portAt,
   halfSize, removeFibre, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
   wy
 } from './render.js';
@@ -248,8 +248,8 @@ export function wirePointer() {
     if (panNow) { e.preventDefault(); drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: true }; canvas.classList.add('dragging'); return; }
     if (measureMode) { measureDown(px, py, e); return; }
     if (!EMBED && e.button === 0 && drawDown(px, py, e)) return;
-    const sel = selected();
-    if (sel && !extraSel.size && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
+    const sel = handleEl();
+    if (sel && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
       const [hx, hy] = handlePos(sel);
       if (Math.hypot(px - hx, py - hy) < 11 && !sel.locked) {
         drag = { mode: 'rotate', el: sel, started: false };
@@ -328,7 +328,8 @@ export function wirePointer() {
     if (!drag) {
       const sel = selected();
       let cls = '';
-      if (sel && !extraSel.size && !sel.locked && sel.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(sel); if (Math.hypot(px - hx, py - hy) < 11) cls = 'rotate'; }
+      const hs = handleEl();
+      if (hs && !hs.locked && hs.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(hs); if (Math.hypot(px - hx, py - hy) < 11) cls = 'rotate'; }
       const sd = scaleDrawing();
       if (!cls && (hitTest(px, py) || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
       canvas.classList.toggle('rotate', cls === 'rotate');

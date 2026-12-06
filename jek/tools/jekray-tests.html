@@ -10711,6 +10711,57 @@ const TESTS = [
     },
   },
   {
+    name: 'A mirror in a kinematic stock holder turned by its handle, on the bench and in 3D, takes its holder round with it; a small change of its angle after is the mount’s tilt',
+    why: 'a mirror (facing −x) in a kinematic stock holder: its turn handle on the bench dragged 60° round it leaves the mount facing as the mirror does at every step past the adjuster’s 4° and at the end (its tilt 0, the tilt adjuster’s knob not turned); its angle then set 2° on leaves the mount where it was, the knob turned; in 3D, seen from above, its blue ring dragged a quarter turn with Shift does the same (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench'), tick = () => new Promise(r => setTimeout(r, 150));
+      J.load({ format: 'jekray', version: 1, snap: 0, view: { cx: 0, cy: 0, scale: 4 }, elements: [
+        { type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, rays: 1, width: 1 },
+        { type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, length: 25.4 }] });
+      J.select('M'); await tick();
+      const sel = [...D.querySelectorAll('#panel .rt-pt-row')].find(x => /^Stock holder/.test(x.textContent)).querySelector('select');
+      sel.value = 'kin'; sel.dispatchEvent(new Event('change', { bubbles: true })); await tick();
+      const M = () => J.byName('M'), mount = () => J.byName('M mount'), knob = () => J.byName('M tilt adjuster');
+      const wrap = a => ((a % 360) + 540) % 360 - 180, same = () => Math.abs(wrap(M().angle - mount().angle)) < 1e-6;
+      // on the bench: the handle, round the mirror's middle
+      const r0 = cv.getBoundingClientRect(), c = J.elScreen('M'), k = J.handleScreen('M');
+      const P = (type, x, y, b) => cv.dispatchEvent(new W.PointerEvent(type, { clientX: r0.left + x, clientY: r0.top + y, pointerId: 7, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+      const r = Math.hypot(k[0] - c[0], k[1] - c[1]), a0 = Math.atan2(k[1] - c[1], k[0] - c[0]), at = i => [c[0] + r * Math.cos(a0 + Math.PI / 3 * i / 20), c[1] + r * Math.sin(a0 + Math.PI / 3 * i / 20)];
+      const from = M().angle; let along = true;
+      P('pointerdown', k[0], k[1], 1);
+      // (the holder is put where it stands when the bench is next drawn: looked at part of the way round, and at the end)
+      for (let i = 1; i <= 20; i++) { P('pointermove', ...at(i), 1); if (i % 5 === 0) { await tick(); if (!same()) along = false; } }
+      P('pointerup', ...at(20), 0); await tick();
+      const went = wrap(M().angle - from), turned = Math.abs(Math.abs(went) - 60) < 1.5, carried = along && same() && !knob().roll;
+      // a small change after: the adjuster's
+      const was = mount().angle; J.set('M', { angle: M().angle + 2 }); J.trace();
+      const tilted = Math.abs(mount().angle - was) < 1e-9 && Math.abs(wrap(M().angle - was) - 2) < 1e-9 && Math.abs(knob().roll || 0) > 1;
+      let ring = false;
+      try {
+        // (picked from the front, where the click meets the mirror and not the arrow that stands over it from above)
+        J.set('M', { angle: 180 }); J.trace();
+        J.experimental(true); await J.view3d.set(true); J.view3d.view('front');
+        const V = J.view3d, Q = V.pointer, f = V.screenOf('M');
+        J.select(null); await tick();
+        Q('pointerdown', f.x, f.y); Q('pointerup', f.x, f.y, { buttons: 0 }); await tick();
+        Q('pointerdown', f.x, f.y); Q('pointerup', f.x, f.y, { buttons: 0 }); await tick();
+        V.view('top'); await tick();
+        const s = V.screenOf('M'), q = V.ringScreen(); if (!q || V.handleAt(q.x, q.y) !== 'ring') { console.log('holder turn: no ring', JSON.stringify(q), q && V.handleAt(q.x, q.y), JSON.stringify(V.handleScreen('ring')), JSON.stringify(s)); return NaN; }
+        const rr = Math.hypot(q.x - s.x, q.y - s.y), b0 = Math.atan2(q.y - s.y, q.x - s.x), o = { shiftKey: true }, before = M().angle;
+        Q('pointerdown', q.x, q.y, o);
+        for (let i = 1; i <= 12; i++) { const a = b0 - (Math.PI / 2) * i / 12; Q('pointermove', s.x + rr * Math.cos(a), s.y + rr * Math.sin(a), o); }
+        Q('pointerup', s.x + rr * Math.cos(b0 - Math.PI / 2), s.y + rr * Math.sin(b0 - Math.PI / 2), { buttons: 0, ...o }); await tick();
+        ring = Math.abs(Math.abs(wrap(M().angle - before)) - 90) < 3 && same()   // (Shift: to the nearest 15\u00b0)
+          && !knob().roll;
+        if (!ring) console.log('holder turn 3d', M().angle, before, mount().angle, knob().roll);
+      } finally { await J.view3d.set(false); J.experimental(false); }
+      const ok = turned && carried && tilted && ring;
+      if (!ok) console.log('holder turn', JSON.stringify({ went, turned, carried, along, tilted, ring, a: M().angle, m: mount().angle, from }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'In 3D a mirror is tipped by its green ring',
     why: 'a mirror (facing −x) clicked twice in 3D, seen from the front: its green ring dragged 30° further up round it with Shift tips it by 30°; with Alt, 30° round tips it by 3° (a tenth as fast); the tip is kept with the bench, and Ctrl+Z puts it back upright (1 when all hold)',
     want: 1, tol: 0, unit: '',

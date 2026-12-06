@@ -6,7 +6,7 @@ import { beamAt, m2Env } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { partTint } from '../core/part-colours.js';
 import { DOVE_RATIO, V, deg, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
-import { FIBRE_COLOUR, NET_3D, getEl, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
+import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshHull } from '../core/stl.js';
@@ -917,6 +917,12 @@ function elementExtentPx(el) {
   if (el.type === 'source') return Math.max(30, srcBody(el).hw * s + 14);
   return Math.max(34, halfSize(el) * s + 20);
 }
+/* the part the turn handle is on: the one part picked, or the optic of a mounted optic picked whole (null: none) */
+export function handleEl() {
+  const el = selected(); if (!el) return null;
+  if (!extraSel.size) return el;
+  const HW = heldWhole(selection()); return HW ? HW.optic : null;
+}
 export function handlePos(el) {
   const r = elementExtentPx(el);
   const a = el.angle * deg;
@@ -1164,10 +1170,11 @@ function drawSelection() {
     ctx.strokeStyle = selInk(0.45); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), elementExtentPx(e), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   }
-  const el = selected();
+  // (an optic picked with its holder, as one part, has the optic's own handle: turned by it, its holder goes with it)
+  const HW = extraSel.size ? heldWhole(selection()) : null, el = HW ? HW.optic : selected();
   if (!el || !onTab(el)) return;
   if (el.type === 'draw' || partsLocked()) return;            // a drawing's dashed box and handles; in Draw a part shows by its name's box
-  if (extraSel.size || el.locked) {
+  if ((extraSel.size && !HW) || el.locked) {
     ctx.strokeStyle = selInk(0.7); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(sx(el.x), sy(el.y), elementExtentPx(el), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     return;                              // a group turns from its panel or the menu, not a handle; a locked one not at all

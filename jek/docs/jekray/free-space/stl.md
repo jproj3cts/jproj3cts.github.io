@@ -72,7 +72,7 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 | Waveplate, polariser | A rotation mount: a round body and the ring that turns in it |
 | Beam splitter cube, prism, crystal, grating, nonlinear crystal | A platform under it, with a clamping arm over its top from a post at one corner |
 
-Each stands on a post 12.7 mm across, in a post holder 25.4 mm across with its thumbscrew, on a slotted base 25.4 by 76.2 mm and 9.5 mm thick. The shapes follow the common 1/2 inch post hardware, sized to the optic: a mount's bore is the optic's own diameter, and a mirror's face stands 1 mm proud of its front plate. They are not any maker's parts; for those, import the maker's file.
+Each stands on a post 12.7 mm across, in a post holder 25.4 mm across with its knurled steel thumbscrew, on a slotted base 25.4 by 76.2 mm and 9.5 mm thick. The shapes follow the common 1/2 inch post hardware, sized to the optic: a mount's bore is the optic's own diameter, and a mirror's face stands 1 mm proud of its front plate. They are not any maker's parts; for those, import the maker's file.
 
 - The pieces are bodies, as imported ones are. Light that meets the ring, the post or the base stops there, and a beam through the optic's own aperture is not touched.
 - They are made to the optic. Change its diameter, its thickness or its height above the breadboard and the pieces are made again to fit.

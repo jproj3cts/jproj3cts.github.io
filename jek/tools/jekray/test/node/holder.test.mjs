@@ -88,14 +88,14 @@ test('a stock holder is offered for round optics and blocks of glass, and is a r
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }, { type: 'cube', name: 'C1', x: 80, y: 0, angle: 0 }, { type: 'source', name: 'S', x: -100, y: 0, angle: 0 }, { type: 'lens', name: 'Cy', x: 40, y: 0, angle: 0, cyl: 'plane' }]);
   assert.equal(holderKind(byName('L1')), 'ring'); assert.equal(holderKind(byName('C1')), 'platform');
   assert.equal(holderKind(byName('S')), null); assert.equal(holderKind(byName('Cy')), null, 'a cylinder lens is not round');
-  assert.deepEqual(holderPieces(byName('L1'), 75).map(p => p.piece), ['mount', 'post', 'base']);
-  assert.deepEqual(holderPieces(byName('C1'), 75).map(p => p.piece), ['mount', 'post', 'base']);
+  assert.deepEqual(holderPieces(byName('L1'), 75).map(p => p.piece), ['mount', 'post', 'base', 'screw']);
+  assert.deepEqual(holderPieces(byName('C1'), 75).map(p => p.piece), ['mount', 'post', 'base', 'screw']);
   // the base sits on the breadboard (0), and nothing of the holder is below it
   for (const n of ['L1', 'C1']) { let lo = Infinity; for (const p of holderPieces(byName(n), 75)) for (let i = 2; i < p.T.length; i += 3) lo = Math.min(lo, p.T[i]); near(lo, -75, 1e-4, n + ' reaches the breadboard'); }
   // a mirror's mount has its two adjusters as a piece of their own, steel beside the black plates
   run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]);
   const MP = holderPieces(byName('M1'), 75);
-  assert.deepEqual(MP.map(p => p.piece), ['mount', 'knobs', 'post', 'base']); assert.notEqual(MP[1].colour, MP[0].colour);
+  assert.deepEqual(MP.map(p => p.piece), ['mount', 'knobs', 'post', 'base', 'screw']); assert.notEqual(MP[1].colour, MP[0].colour);
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, diameter: 25.4 }]);
   // too low to stand on a post: the mount alone
   assert.deepEqual(holderPieces(byName('L1'), 28).map(p => p.piece), ['mount']);
@@ -105,7 +105,7 @@ test('the ring leaves the optic’s aperture clear and stops light that meets th
   run([{ type: 'lens', name: 'L1', x: 0, y: 0, angle: 0, f: 100, length: 25.4 }]);
   stand('L1');
   const ring = byName('L1 mount'), H = holderOf(byName('L1'));
-  assert.ok(H && H.bodies.length === 3 && H.bodies.every(b => b.stock && b.stock.kind === 'ring'), 'a mounted optic, its bodies marked as stock');
+  assert.ok(H && H.bodies.length === 4 && H.bodies.every(b => b.stock && b.stock.kind === 'ring'), 'a mounted optic, its bodies marked as stock');
   const along = (y, z) => meshRay(ring, [-50, y, 75 + z], [1, 0, 0], 1e-6);
   assert.equal(along(0, 0), null, 'on the axis: through the bore');
   assert.equal(along(12, 0), null, 'at the edge of the glass: through'); assert.equal(along(0, -12.5), null);

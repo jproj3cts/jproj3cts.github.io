@@ -8169,7 +8169,7 @@ const TESTS = [
   },
   {
     name: 'Holder in an optic\u2019s panel stands it in a stock holder: a mount, a post and a base made to it, one part with it, taken away again with None',
-    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Lens mount on a post adds three bodies (mount, post, post holder) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a source has no Stock holder row; None takes the three away and the group with them; Undo brings them back (1 when all hold)',
+    why: 'a 25.4 mm lens picked: its panel has a Holder section with Stock holder at None; Lens mount on a post adds four bodies (mount, post, post holder, thumbscrew) grouped with the lens, all picked, the parts list one row; the lens made 50.8 mm across, the mount is made again more than 20 mm wider; a source has no Stock holder row; None takes the four away and the group with them; Undo brings them back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), tick = () => new Promise(r => setTimeout(r, 120));
@@ -8182,7 +8182,7 @@ const TESTS = [
       J.select('L1'); await tick();
       const offered = !!pick() && pick().value === '' && [...D.querySelectorAll('#panel h3')].some(x => x.textContent.trim() === 'Holder');
       await set('on');
-      const B = stl(), made = B.length === 3 && B.map(b => b.stock && b.stock.piece).join() === 'mount,post,base' && B.every(b => b.group && b.group === J.byName('L1').group) && J.sel().length === 4 && pick().value === 'on';
+      const B = stl(), made = B.length === 4 && B.map(b => b.stock && b.stock.piece).join() === 'mount,post,base,screw' && B.every(b => b.group && b.group === J.byName('L1').group) && J.sel().length === 5 && pick().value === 'on';
       const w0 = B[0] ? B[0].mesh.size[1] : 0;
       J.select(null); await tick();
       const one = [...D.querySelectorAll('.rt-plrow .rt-plname .nm')].map(x => x.textContent).join() === 'Laser,L1';
@@ -8192,7 +8192,7 @@ const TESTS = [
       await set('');
       const gone = stl().length === 0 && !J.byName('L1').group;
       J.undo(); await tick();
-      const back = stl().length === 3;
+      const back = stl().length === 4;
       const ok = none && offered && made && one && refit && gone && back;
       if (!ok) console.log('stock holder', JSON.stringify({ none, offered, made, one, refit, gone, back, sel: J.sel(), n: stl().length }));
       return ok ? 1 : 0;

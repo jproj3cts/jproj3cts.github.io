@@ -120,8 +120,10 @@ export function holderPieces(el, zc) {
   const sc = HOLD_R + 6 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
   const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc), along, 64));
   const parts = [hStandTris(px, py, HOLD_R, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)];
-  if (hold - BASE[2] > 16) parts.push(hShift(hTurned(hPlateTris(HOLD_R - 1, HOLD_R + 11, hRound(4), null, 16), Math.PI / 2), px, py, hold - zc - 8));
   out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin(parts) });
+  // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
+  if (hold - BASE[2] > 16) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL,
+    T: hShift(hTurned(hPlateTris(HOLD_R - 1, HOLD_R + 11, t => 4 * (1 + 0.07 * Math.cos(12 * t)), null, 48), Math.PI / 2), px, py, hold - zc - 8) });
   return out;
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as

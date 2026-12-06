@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 308 changes</p>
+<p class="note">12 October 2026, 309 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Level parts on the 2D bench are drawn as <b>their bodies with one mark each</b>: a detector, a spectrometer and a laser are housings with their active area or emitting face inside the front; an AOM is its crystal with the transducer on its side; a stop is its blades with the opening left open; a chopper is its wheel edge on with its motor; lenses, cubes, prisms and crystals take the tone and shadow of their glass. A mask’s amplitude trace is drawn as a graph beside it.</li>
 <li>The <b>light bench is near white</b> with a faint hole grid, so a bench in Light looks like the figure it can be exported as.</li>
 <li>Parts on the 2D bench throw a <b>soft shadow</b> on the plate, deeper under a taller body, so they sit on the bench. A figure exported for a paper has none.</li>
 <li>Every free-space part on the 2D bench is <b>outlined in one ink</b>: near white on the dark bench, near black on the light one, and on a solid body (a mount, a housing) whichever shows against it. The outlines are drawn over the light, so a beam passes under the edge of what it goes through. Colour is left to what a part is made of and to the light, and thin plates are filled in their colour so they still read as what they are.</li>

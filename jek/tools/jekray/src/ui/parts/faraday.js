@@ -1,4 +1,6 @@
-import { drawAxisArrow, drawPlate } from '../render.js';
+import { drawAxisArrow } from '../render.js';
+import { frame } from '../../core/mask.js';
+import { V } from '../../state/project.js';
 import { hitSlab } from './hits.js';
 import { panel, param } from '../panel.js';
 import { h } from '../dom.js';
@@ -21,9 +23,9 @@ export function faradayPanel(el) {
 /* the rotator's body, half its length (mm): max(8 mm, 1.4 x its aperture) long, as its 3D model has it */
 export const faradayHalf = el => Math.max(4, el.length * 0.35);
 /* a Faraday rotator or an isolator: a plate with the arrow of its rotation */
-export function drawFaraday(el, sel) {
-  const { f, L, k } = drawPlate(el, sel, '#ff9f6b', 'rgba(255,159,107,0.18)', faradayHalf(el));
-  drawAxisArrow(f, L, k, '#ff9f6b', el.type === 'isolator');
+export function drawFaraday(el) {
+  // (its magnet housing is its body, drawn from above; here the way its field points, barred for an isolator)
+  drawAxisArrow(frame(el), el.length / 2, 1 / V().scale, '#ff9f6b', el.type === 'isolator');
 }
 
 export const FARADAY_UI = {

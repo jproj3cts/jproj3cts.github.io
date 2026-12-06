@@ -1813,7 +1813,7 @@ const TINT = {
         if (tintBars && !tintOff && t.lineWidth >= 2.4 && typeof tintRawStroke === 'string' && tintRawStroke !== tintSelInk) { const keep = t.strokeStyle; t.strokeStyle = tintRawStroke; t.stroke(...a); t.strokeStyle = keep; }
         else t.stroke(...a);
       } : k === 'fill' ? (...a) => {                      // what a part fills is its body: it throws a soft shadow on the bench
-        if (linesOnly) return;
+        if (linesOnly || (symFillOff && !tintOff)) return;
         if (tintBars && !tintOff && !figure) { t.save(); benchShadow(t, 3); t.fill(...a); t.restore(); }
         else t.fill(...a);
       } : k === 'save' ? () => { tintStack.push([tintRawFill, tintRawStroke]); t.save(); } : k === 'restore' ? () => { if (tintStack.length) [tintRawFill, tintRawStroke] = tintStack.pop(); t.restore(); } : v.bind(t);
@@ -1925,28 +1925,43 @@ export function bodyViews(el, make, grid = 256) {
    that say what it is); tipped or rolled, the body alone, since the symbol is a drawing of it standing level. Glass
    that is already drawn as its true outline level (a lens, a cube, a prism) keeps that drawing level. A mirror and an
    imported body draw themselves this way. */
-const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector']);
+const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'source', 'lens', 'cube', 'prism', 'crystal']);
+/* level, these are their body alone with a mark or two on it (an active area, an arrow): the body carries the selection
+   and the lines over the light */
+const BODY_ONLY = new Set(['gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);
+/* level, glass already drawn as its true outline: the body gives its tone and shadow, the symbol its lines (its own
+   fills left out, symFillOff) */
+const BODY_GLASS = new Set(['lens', 'cube', 'prism', 'crystal']);
+let symFillOff = false;
+/* a housing (a detector's, a spectrometer's, a laser's), near black in the 3D view: one grey on the bench, which
+   shows on both plates */
+const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
+/* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
+export const overLight = () => linesOnly;
 function drawSolid(el, sel) {
   // (a fibre port keeps its symbol: its lead is part of it)
   if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre') return false;
   const level = !((el.tip || 0) || (el.roll || 0));
   if (level && !SOLID_LEVEL.has(el.type)) return false;
-  if (level && linesOnly) return false;                 // (over the light, a level part's lines are its symbol's: its body's would cross the symbol's fills)
+  if (level && linesOnly && !BODY_ONLY.has(el.type)) return false;   // (over the light, a level part's lines are its symbol's: its body's would cross the symbol's fills)
+  const own = level && BODY_ONLY.has(el.type), under = level && BODY_GLASS.has(el.type);
   const all = bodyViews(el, () => partSolids(el)); if (!all) return false;
   const f = frame(el), views = all.slice().sort((a, b) => a.v.top - b.v.top);
   for (const { p, v } of views) {
-    const c = p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
+    const c = HOUSING[p.c] || p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
     const ink = bodyInk(rgb[0], rgb[1], rgb[2]), I = a => 'rgba(' + ink + ',' + a + ')', C = a => 'rgba(' + rgb.join(',') + ',' + a + ')', bi = benchInk();
-    untinted(() => paintTopView(f, v, 1, p.glass ? { fill: C(0.34), line: bi, fold: a => partTint('rgba(0,0,0,' + (0.5 * a).toFixed(3) + ')', bi), tone: 0.6, sel: sel && !level }
-      : { fill: c, line: I(0.75), fold: a => I((0.4 * a).toFixed(3)), tone: 1, sel: sel && !level }));
+    untinted(() => paintTopView(f, v, 1, p.glass ? { fill: C(0.34), line: under ? null : bi, fold: a => partTint('rgba(0,0,0,' + (0.5 * a).toFixed(3) + ')', bi), tone: 0.6, sel: sel && (!level || own) }
+      : { fill: c, line: I(0.75), fold: a => I((0.4 * a).toFixed(3)), tone: 1, sel: sel && (!level || own) }));
   }
+  symFillOff = under;
   return !level;                                        // level, its symbol is drawn over its body: the marks that say what it is
 }
 function drawBody(el) {
   const sel = el.id === selectedId || extraSel.has(el.id), U = PART_UI[el.type];
   if (!U) return;
+  symFillOff = false;
   if (PART_UI[el.type] && !NET_3D.has(el.type)) { let done = false; if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { done = drawSolid(el, sel); } finally { ctx.restore(); } } else done = drawSolid(el, sel); if (done) return; }
-  if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { U.draw(el, sel); } finally { ctx.restore(); } } else U.draw(el, sel);
+  try { if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { U.draw(el, sel); } finally { ctx.restore(); } } else U.draw(el, sel); } finally { symFillOff = false; }
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */

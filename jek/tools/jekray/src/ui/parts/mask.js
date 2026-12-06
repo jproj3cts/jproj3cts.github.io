@@ -3,7 +3,7 @@ import { MOD_COLOURS } from '../../core/modulators.js';
 import { V } from '../../state/project.js';
 import { benchNms } from '../../state/elements.js';
 import { MASK_PRESETS, compileMaskExpr, frame, maskFns } from '../../core/mask.js';
-import { ctx, drawMount, lightLayer, pathLocal, selInk, PLATE_HALF, plateFill } from '../render.js';
+import { ctx, drawMount, lightLayer, overLight, pathLocal, selInk, untinted, PLATE_HALF, plateFill } from '../render.js';
 import { GRIN_PROFILES, grinDesign } from '../../core/grin.js';
 import { PRINTER, RF_MAT, mountedDia } from '../../core/rf.js';
 import { hitThin } from './hits.js';
@@ -27,7 +27,12 @@ function drawMask(el, sel) {
   // its amplitude along it, as a trace beside the plate (a mod's at the bench's wavelength)
   const fn = maskFns(el).fn, n = 64, pts = [], lam = el.mod ? benchNms()[0] * 1e-6 : 633e-6;
   for (let i = 0; i <= n; i++) { const u = -L + 2 * L * i / n; pts.push([-(3 + 6 * Math.min(1, Math.max(0, fn(u, 0, lam)[0]))) * k, u]); }
-  pathLocal(f, pts); ctx.strokeStyle = col + 'b3'; ctx.lineWidth = 1; ctx.stroke();
+  // (a graph, not an outline: in the plate's colour on a faint baseline, left out over the light and when too small to read)
+  if (overLight() || 2 * L / k < 28) return;
+  untinted(() => {
+    pathLocal(f, [[-3 * k, -L], [-3 * k, L]]); ctx.strokeStyle = col + '55'; ctx.lineWidth = 0.7; ctx.stroke();
+    pathLocal(f, pts); ctx.strokeStyle = col; ctx.lineWidth = 1; ctx.stroke();
+  });
 }
 
 /* a graded-index lens: a slab its own thickness, shaded by its density, densest at the middle */

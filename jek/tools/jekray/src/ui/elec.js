@@ -254,17 +254,13 @@ function elecDrawExtras(el) {
 /* the chopper: its blade across the beam (filled grey where it blocks, open where the slots let light by,
    a slot over the beam as on the bench, the slots its duty of each period) and its motor */
 function elecDrawChopper(el, sel) {
-  const f = frame(el), L = el.length / 2, k = 1 / V().scale, t = 3 * k;
-  const P = 12 * k, open = clamp((el.duty || 50) / 100, 0.05, 0.95) * P;
-  ctx.fillStyle = 'rgba(200,205,210,0.55)';
-  for (let y = -Math.ceil(L / P) * P + open / 2; y < L; y += P) {
-    const a = Math.max(-L, y), b = Math.min(L, y + P - open);
-    if (b > a) { pathLocal(f, [[-t, a], [t, a], [t, b], [-t, b]], true); ctx.fill(); }
-  }
-  pathLocal(f, [[-t, -L], [t, -L], [t, L], [-t, L]], true);
-  ctx.strokeStyle = sel ? selInk() : '#c8cdd2'; ctx.lineWidth = sel ? 2.2 : 1.4; ctx.stroke();
-  pathLocal(f, [[-2.5, -L - CHOP_HUB], [2.5, -L - CHOP_HUB], [2.5, -L - 0.6], [-2.5, -L - 0.6]], true);
-  ctx.fillStyle = bodyFill('#2b3338'); ctx.fill(); ctx.strokeStyle = sel ? selInk() : '#c8cdd2'; ctx.lineWidth = sel ? 2.2 : 1.3; ctx.stroke();
+  // the wheel edge on: a thin solid plate across the beam, the gap the beam is passing through left open (the bench
+  // shows it open); its motor a housing at the end
+  const f = frame(el), L = el.length / 2, k = 1 / V().scale, t = Math.max(0.5, 2 * k);
+  const g = L * clamp((el.duty || 50) / 100, 0.05, 0.95) * 0.5;
+  for (const [a, b] of [[-L, -g], [g, L]]) { pathLocal(f, [[-t, a], [t, a], [t, b], [-t, b]], true); ctx.fillStyle = '#3a4147'; ctx.fill(); ctx.strokeStyle = sel ? selInk() : '#c8cdd2'; ctx.lineWidth = sel ? 2.2 : 1.1; ctx.stroke(); }
+  pathLocal(f, [[-5, -L - CHOP_HUB], [3, -L - CHOP_HUB], [3, -L - 0.6], [-5, -L - 0.6]], true);
+  ctx.fillStyle = '#737e86'; ctx.fill(); ctx.strokeStyle = sel ? selInk() : '#c8cdd2'; ctx.lineWidth = sel ? 2.2 : 1.1; ctx.stroke();
 }
 function elecChopperPanel(el) {
   panel.append(h('h3', null, 'Optical chopper'));

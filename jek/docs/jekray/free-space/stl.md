@@ -72,8 +72,9 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 | Waveplate, polariser | **Rotation mount** (a round body and the ring that turns in it) | Roll freely; no tip |
 | Cylinder lens | **Rotation mount** with a square bore | Roll freely; no tip |
 | Fibre port | **Kinematic mount** or **Fixed mount**, the port through a connector adapter across the mount's bore | Kinematic: tip up to 4° either way. Fixed: level |
-| Beam splitter cube, prism, crystal, grating, nonlinear crystal, laser | **Clamping platform** (a platform under it, an arm over its top from a post at one corner) or **Tilt platform** (that platform on a second plate, with two adjusters) | Clamping: level. Tilt: tip up to 4° either way |
+| Beam splitter cube, prism, crystal, grating, nonlinear crystal | **Clamping platform** (a platform under it, an arm over its top from a post at one corner) or **Tilt platform** (that platform on a second plate, with two adjusters) | Clamping: level. Tilt: tip up to 4° either way |
 | Acousto-optic and electro-optic modulator | **Tilt platform** or **Clamping platform** | Tilt: tip up to 4° either way. Clamping: level |
+| Laser | **V-clamp** or **Kinematic V-mount** (the V-clamp on a second plate, with two adjusters) | V-clamp: level. Kinematic: tip up to 4° either way |
 | Faraday rotator, isolator | **V-clamp** (a V-block under the round body, an arm over its top) | Roll freely; no tip |
 | Vapour cell | **V-clamp** | Level |
 | Screen | **Plate holder** (the screen's foot between two jaws, closed by a screw) | Level |
@@ -82,7 +83,7 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 
 A lamp and a spectrometer stand on their own feet and are offered none. A steering mirror's holder stays where it is while the mirror turns and tips on its drive.
 
-A holder limits its optic as the hardware does. In a fixed mount the optic's tip and roll are held at 0; a tip typed, swept or optimised past a kinematic mount's 4° stops there. The optic's angle on the bench stays free: that is the post turning in its holder. In a kinematic mount the front plate tips with the optic, on a tilt platform the top plate does, and the back plate, the adjusters and the post stay upright.
+A holder limits its optic as the hardware does. In a fixed mount the optic's tip and roll are held at 0; a tip typed, swept or optimised past a kinematic mount's 4° stops there. The optic's angle on the bench stays free: that is the post turning in its holder. In a kinematic mount the front plate tips with the optic, on a tilt platform the top plate does, in a kinematic V-mount the V-clamp does, and the back plate, the adjusters and the post stay upright.
 
 Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base.
 

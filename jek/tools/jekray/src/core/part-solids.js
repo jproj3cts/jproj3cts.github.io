@@ -120,7 +120,7 @@ export function partSolids(el) {
     case 'detector': { const H = detR(el); return [piece(discTris(H * 1.4, H, -H * 0.7), '#2b3338'), piece(discTris(0.4, L, 0.2), '#3f9a63')]; }
     case 'fibre': { const r = Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
-    case 'source': { if (el.lamp || el.mmw) return null; const { L: len, hw } = srcBody(el); return [piece(boxTris(-len, 0, -hw, hw, -hw, hw), '#2b2622')]; }
+    case 'source': { if (el.lamp || el.mmw) return null; const { L: len, hw } = srcBody(el); return [piece(discTris(len, hw, -len / 2), '#2b2622')]; }
   }
   return null;
 }

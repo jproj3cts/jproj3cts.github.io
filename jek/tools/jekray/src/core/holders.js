@@ -5,8 +5,9 @@ import { boxTris, discTris, mirrorSolid, partSolids } from './part-solids.js';
    a file, in the shapes of the common 1/2 inch post hardware. A lens sits in a fixed lens mount (a plate with a bore,
    round above and flat below), a mirror in a kinematic mount (two square plates and their two adjusters), a waveplate
    or polariser in a rotation mount (a round body and the ring that turns in it), a block of glass (a cube, a prism, a
-   crystal, a modulator, a laser's own box) on a platform under a clamping arm, or on a tilt platform of two plates and
-   their adjusters; a round body lying along the beam (a Faraday rotator, an isolator, a vapour cell) in a V-clamp; a
+   crystal, a modulator) on a platform under a clamping arm, or on a tilt platform of two plates and
+   their adjusters; a round body lying along the beam (a laser, a Faraday rotator, an isolator, a vapour cell) in a V-clamp, a laser's
+   on two adjusters if wanted; a
    screen in a plate holder; a fibre port in a kinematic mount by a connector adapter; a corner cube or a film mirror
    in a mirror's mounts, a cylinder lens in a rotation mount with a square bore; an iris, a detector, a chopper and a
    steering mirror, which carry their own thread or bracket, on a post alone. Each stands on a post in a post holder with its thumbscrew, on a slotted
@@ -14,8 +15,8 @@ import { boxTris, discTris, mirrorSolid, partSolids } from './part-solids.js';
    the light that meets it stops there, the bench draws it from above, the 3D view shows it. Nothing of it is in the
    tracer. Sizes in mm. */
 const HOLD_LENS = new Set(['lens', 'filter', 'mask', 'gain']), HOLD_TURN = new Set(['waveplate', 'polariser']);
-const HOLD_BLOCK = new Set(['cube', 'prism', 'crystal', 'grating', 'nlc', 'aom', 'eom', 'source']);
-const HOLD_VEE = new Set(['faraday', 'isolator', 'cell']), HOLD_POST = new Set(['stop', 'detector', 'chopper']);
+const HOLD_BLOCK = new Set(['cube', 'prism', 'crystal', 'grating', 'nlc', 'aom', 'eom']);
+const HOLD_VEE = new Set(['faraday', 'isolator', 'cell', 'source']), HOLD_POST = new Set(['stop', 'detector', 'chopper']);
 /* The sizes are measured from Thorlabs' own models of their Ø1/2" post range for Ø1" optics (the STEP files on their
    site, read 6 Dec 2026; the files themselves are not kept here): a TR post Ø12.7; a PH post holder Ø25.0, 25.4 to
    101.6 long, its TS25H thumbscrew's head Ø14.4 reaching 22.9 from the axis, 12.7 below the top; a BA1S base 58.42 by
@@ -36,8 +37,8 @@ export function holderKind(el) {
   if (!el || el.mmw) return null;                          // (RF parts stand on their own hardware)
   if (el.type === 'mirror') return el.steer ? 'post' : 'ring';
   if (HOLD_LENS.has(el.type) || HOLD_TURN.has(el.type) || el.type === 'fibre') return 'ring';
-  if (HOLD_BLOCK.has(el.type)) return el.type === 'source' && el.lamp ? null : 'platform';
-  if (HOLD_VEE.has(el.type)) return 'vee';
+  if (HOLD_BLOCK.has(el.type)) return 'platform';
+  if (HOLD_VEE.has(el.type)) return el.type === 'source' && el.lamp ? null : 'vee';
   if (HOLD_POST.has(el.type)) return 'post';
   return el.type === 'screen' ? 'plate' : null;
 }
@@ -50,7 +51,7 @@ export function holderStyles(el) {
   if (!k) return [];
   // (a modulator is lined up to its Bragg angle or its crystal's axis: a tilt platform first)
   if (k === 'platform') return el.type === 'aom' || el.type === 'eom' ? [['kin', 'Tilt platform'], ['fixed', 'Clamping platform']] : [['fixed', 'Clamping platform'], ['kin', 'Tilt platform']];
-  if (k === 'vee') return el.type === 'cell' ? [['fixed', 'V-clamp']] : [['turn', 'V-clamp']];        // (a rotator or isolator is turned in its V to the light's polarisation)
+  if (k === 'vee') return el.type === 'source' ? [['fixed', 'V-clamp'], ['kin', 'Kinematic V-mount']] : el.type === 'cell' ? [['fixed', 'V-clamp']] : [['turn', 'V-clamp']];        // (a rotator or isolator is turned in its V to the light's polarisation)
   if (k === 'post') return [['fixed', el.type === 'mirror' ? 'Bracket, post and base' : 'Post and base']];
   if (k === 'plate') return [['fixed', 'Plate holder']];
   if (HOLD_TURN.has(el.type) || (el.type === 'lens' && el.cyl)) return [['turn', 'Rotation mount']];
@@ -195,10 +196,19 @@ export function holderPieces(el, zc, style) {
     // stud at one side
     const q = r / 12.7, len = Math.min(Math.max(x1 - x0 - 2, 4), Math.max(19.05 * q, 0.6 * (x1 - x0))), xm = (x0 + x1) / 2, hw = 15.24 * q, apex = -r * Math.SQRT2, zt = apex + hw, zb = zt - 17.27 * q;
     const qy = r + 3 * q + 1, hr = Math.max(hw, qy + 3.4 * q);
-    out.push({ piece: 'mount', name: 'V-clamp', colour: BLACK, T: hJoin([
+    const vee = hJoin([
       hPrismTris(xm - len / 2, xm + len / 2, [[-hw, zb], [hr, zb], [hr, zt], [hw, zt], [0, apex], [-hw, zt]], [0, (apex + zb) / 2]),
-      ...hArmTris(xm, qy, xm, 0, zt, r, q * 0.8)]) });
+      ...hArmTris(xm, qy, xm, 0, zt, r, q * 0.8)]);
     px = xm; under = zb;
+    if (style === 'kin') {
+      // a kinematic V-mount: the V-clamp tips with the body on two adjusters, over a plate that stays level, the ball it
+      // pivots on at a third corner (as a tilt platform's two plates)
+      const g = 2.53 * q, tb = 10.16 * q, zp = zb - g, hx = Math.max(len / 2, 12 * q), hy = Math.max(hr, 12 * q), cy = (hr - hw) / 2, kx = hx - 5 * q, ky = hy - 5 * q;
+      out.push({ piece: 'front', name: 'V-clamp', colour: BLACK, ride: true, T: vee });
+      out.push({ piece: 'mount', name: 'plate', colour: BLACK, T: hJoin([boxTris(xm - hx, xm + hx, cy - hy, cy + hy, zp - tb, zp), hStandTris(xm + kx, cy + ky, 3.96 * q, zp, zb, 16)]) });
+      out.push({ piece: 'knobs', name: 'adjusters', colour: STEEL, T: hJoin([[-kx, ky], [kx, -ky]].flatMap(([a, b]) => [hStandTris(xm + a, cy + b, 3.17 * q, zp - tb - 5.9 * q, zb, 16), hKnobTris(xm + a, cy + b, 7.35 * q, zp - tb - 5.9 * q - 11.43 * q, zp - tb - 5.9 * q)])) });
+      py = cy; under = zp - tb;
+    } else out.push({ piece: 'mount', name: 'V-clamp', colour: BLACK, T: vee });
   } else if (kind === 'plate') {
     // a plate holder: the plate's foot between a fixed jaw and one pushed up to it by a screw, on a block
     const jh = Math.min(8, 0.3 * (z1 - z0)), hy = Math.min(11.43, 0.9 * y1), xf = x1 + 6, xb = xf - 37.59, zs = z0 + jh / 2;

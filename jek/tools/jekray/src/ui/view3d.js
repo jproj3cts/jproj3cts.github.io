@@ -627,7 +627,8 @@ export const V3D = (() => {
           return g;
         }
         const { L: len, hw } = srcBody(el);
-        add(mesh(boxG(-len, 0, -hw, hw, -hw, hw), mat.body(0x2b2622)), mesh(disc(0.6, Math.max(0.6, el.width / 2), 0.3), mat.glow(el.colour || '#ff3030')));
+        add(mesh(disc(len, hw, -len / 2), mat.body(0x2b2622)),                 // (a laser module: a tube, as one is held in a V-clamp)
+           mesh(disc(0.6, Math.max(0.6, el.width / 2), 0.3), mat.glow(el.colour || '#ff3030')));
         return g;
       }
       case 'spectrometer': {

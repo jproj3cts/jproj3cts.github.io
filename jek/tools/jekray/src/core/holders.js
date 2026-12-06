@@ -262,7 +262,7 @@ export function holderBodies(el, zc, style) {
     for (let i = 0; i < p.T.length; i++) { const k = i % 3; if (p.T[i] < lo[k]) lo[k] = p.T[i]; if (p.T[i] > hi[k]) hi[k] = p.T[i]; }
     const m = lo.map((v, k) => (v + hi[k]) / 2), ride = p.ride ? m.map(v => +v.toFixed(6)) : null;
     return Object.assign({ type: 'stl', name: el.name + ' ' + p.name, x: +(el.x + m[0] * c - m[1] * s).toFixed(9), y: +(el.y + m[0] * s + m[1] * c).toFixed(9), angle: el.angle || 0,
-      z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock: Object.assign({ kind, style, piece: p.piece, key }, ride ? Object.assign({ ride: ride[0] }, ride[1] ? { side: ride[1] } : {}, ride[2] ? { rise: ride[2] } : {}) : {}) },
+      z: +(zc + m[2]).toFixed(6), units: 'mm', colour: p.colour, mesh: meshEncode(p.T, 'a stock ' + p.name), stock: Object.assign({ kind, style, piece: p.piece, key, dz: +m[2].toFixed(6) }, ride ? Object.assign({ ride: ride[0] }, ride[1] ? { side: ride[1] } : {}, ride[2] ? { rise: ride[2] } : {}) : {}) },
       ride ? holderRide(el, zc, ...ride) : {});
   });
 }

@@ -117,7 +117,7 @@ An optic too low for a post (its mount within 13.53 mm of the breadboard) gets t
 - A tilt platform tips its part about the part's own middle too, and its two plates lie flat, one over the other: a real one is a kinematic mount turned on its side with a bracket.
 - A long body in a V-clamp has one block under its middle, lengthened with it, where two short clamps would be used.
 - A steering mirror's bracket, a chopper's and the plate holder's jaws are plain blocks of about the right size, measured from no model.
-- A piece moved by hand goes back to its place the next time the optic's size or height changes.
+- A piece moved by hand goes back to its place the next time the optic's size or height changes, and its height is always the one it was made to: lifted alone, it goes back.
 
 ## Why not glass?
 

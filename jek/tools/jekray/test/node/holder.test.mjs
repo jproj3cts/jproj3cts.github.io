@@ -246,3 +246,17 @@ test('a tilt platform’s top plate tips with its part about the part’s middle
   const t2 = STATE.project.elements.find(e => e.stock && e.stock.piece === 'front');
   near(t2.z, top.z, 1e-6); assert.deepEqual(t2.stock, top.stock);
 });
+
+test('lifted down and back up as the 3D arrow lifts it (every piece by the same step, again and again), the holder is whole at each height', () => {
+  run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25.4 }]);
+  const o = byName('M1'), z0 = TRACE.zOf(o), made = holderBodies(o, z0, 'kin'); o.group = 'hM';
+  for (const m of made) STATE.project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group })));
+  TRACE.traceScene();
+  const all = () => STATE.project.elements.filter(e => e.group === 'hM'), starts = all().map(e => TRACE.zOf(e));
+  const whole = (zc, msg) => { const want = holderBodies(o, zc, 'kin'); for (const w of want) { const b = STATE.project.elements.find(e => e.stock && e.stock.piece === w.stock.piece); near(TRACE.zOf(b), w.z, 1e-5, msg + ': ' + w.stock.piece + ' height'); assert.equal(b.mesh.n, w.mesh.n, msg + ': ' + w.stock.piece + ' shape'); } };
+  // a drag: each frame every part is put at where it started plus how far the pointer has gone, and a frame can repeat
+  for (const d of [-10, -25, -25, -40, -40, -20, 0, 0, 15, 15]) {
+    all().forEach((e, i) => TRACE.setZ(e, starts[i] + d)); TRACE.traceScene();
+    whole(z0 + d, 'lifted by ' + d);
+  }
+});

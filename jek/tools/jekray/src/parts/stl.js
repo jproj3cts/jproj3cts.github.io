@@ -24,7 +24,7 @@ export const STL = {
       src: stlSrc(e.src),
       // a piece of a stock holder (core/holders.js): made by JEKray to its optic's size, and made again when that changes
       stock: e.stock && typeof e.stock === 'object' && /^(ring|platform|vee|post|plate)$/.test(e.stock.kind) && /^(mount|front|knobs|post|base|screw)$/.test(e.stock.piece)
-        ? Object.assign({ kind: e.stock.kind, style: /^(kin|turn)$/.test(e.stock.style) ? e.stock.style : 'fixed', piece: e.stock.piece, key: String(e.stock.key || '').slice(0, 24) },
+        ? Object.assign({ kind: e.stock.kind, style: /^(kin|turn)$/.test(e.stock.style) ? e.stock.style : 'fixed', piece: e.stock.piece, key: String(e.stock.key || '').slice(0, 24) }, typeof e.stock.dz === 'number' && isFinite(e.stock.dz) ? { dz: e.stock.dz } : {},
           typeof e.stock.ride === 'number' && isFinite(e.stock.ride) ? Object.assign({ ride: e.stock.ride }, typeof e.stock.side === 'number' && isFinite(e.stock.side) ? { side: e.stock.side } : {}, typeof e.stock.rise === 'number' && isFinite(e.stock.rise) ? { rise: e.stock.rise } : {}) : {}) : undefined,
     });
   },

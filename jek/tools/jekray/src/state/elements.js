@@ -229,10 +229,18 @@ export function applyHolders() {
       if (b.stock.key !== H.key) {
         if (H.made === undefined) H.made = holderBodies(H.optic, zOf(H.optic), H.style) || [];
         const n = H.made.find(q => q.stock.piece === b.stock.piece);
-        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; for (const k of ['ride', 'side', 'rise']) { if (n.stock[k] !== undefined) b.stock[k] = n.stock[k]; else delete b.stock[k]; } HELD.delete(b); }
+        if (n) { b.mesh = n.mesh; b.x = n.x; b.y = n.y; b.angle = n.angle; if (n.z === BEAM_Z) delete b.z; else b.z = n.z; for (const k of ['ride', 'side', 'rise', 'dz']) { if (n.stock[k] !== undefined) b.stock[k] = n.stock[k]; else delete b.stock[k]; } HELD.delete(b); }
         b.stock.key = H.key;
       }
       if (b.stock.ride !== undefined) rides.push([b, H.optic]);
+      else {
+        // its height is the optic's: a stock piece stands as far under (or over) its optic as it was made to, however the
+        // parts were lifted (a lift of the whole holder moves every piece alike, and a post holder made shorter or
+        // longer on the way would be left hanging)
+        const zc = zOf(H.optic);
+        if (typeof b.stock.dz !== 'number') b.stock.dz = +(zOf(b) - zc).toFixed(6);
+        const z = +(zc + b.stock.dz).toFixed(6); if (z === BEAM_Z) delete b.z; else b.z = z;
+      }
     }
     const o = H.optic, r = (o.angle || 0) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r), m = HELD.get(b);
     if (!m || m.o !== o || (m.p[0] === o.x && m.p[1] === o.y && m.p[2] === o.angle)) {

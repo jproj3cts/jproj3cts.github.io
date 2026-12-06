@@ -2264,7 +2264,8 @@ body { --jek-tab: 60px; }
 }
 .top-container > a.text-overlay img, footer > a:has(> .bottom-image) .bottom-image {
   filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)
-    drop-shadow(0.7px 0.7px 0 #fff) drop-shadow(-0.7px -0.7px 0 #fff);
+    drop-shadow(0.7px 0.7px 0 #fff) drop-shadow(-0.7px -0.7px 0 #fff)
+    drop-shadow(1px 0 0 #000) drop-shadow(-1px 0 0 #000) drop-shadow(0 1px 0 #000) drop-shadow(0 -1px 0 #000);   /* and a black line round the white, which shows where it hangs over the page */
 }
 a.text-overlay:hover { opacity: 1; }
 a.text-overlay:hover img { opacity: 0.9; }

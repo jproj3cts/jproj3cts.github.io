@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 316 changes</p>
+<p class="note">12 October 2026, 317 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.</li>
 <li>A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.</li>
 <li>Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.</li>
 <li><b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.</li>

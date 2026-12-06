@@ -697,7 +697,9 @@ export const V3D = (() => {
         const M = meshOf(el); if (!M || !M.n) return g;
         const sc = el.scale || 1, P = new Float32Array(9 * M.n);
         for (let i = 0; i < P.length; i++) P[i] = M.T[i] * sc;
-        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.computeVertexNormals();
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3));
+        const N = M.n <= 150000 ? creasedNormals(P) : null;                      // (a very large body: each triangle flat, as before)
+        if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
         add(mesh(geo, new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
         return g;
       }
@@ -744,6 +746,33 @@ export const V3D = (() => {
       }
     }
     return null;
+  }
+  /* A body's normals, for its shading: at each corner of each triangle, the triangles round that point that turn less
+     than 40 degrees from this one are averaged (by their area), so a round surface made of flat strips is shaded as
+     round, and an edge sharper than that stays an edge. P: the triangles' corners, nine numbers each. */
+  function creasedNormals(P) {
+    const n = P.length / 9, F = new Float32Array(3 * n), N = new Float32Array(P.length), at = new Map(), cosMax = Math.cos(40 * Math.PI / 180);
+    let lo = Infinity, hi = -Infinity; for (let i = 0; i < P.length; i++) { if (P[i] < lo) lo = P[i]; if (P[i] > hi) hi = P[i]; }
+    const q = 1e5 / Math.max(1e-9, hi - lo), key = i => Math.round((P[i] - lo) * q) + ',' + Math.round((P[i + 1] - lo) * q) + ',' + Math.round((P[i + 2] - lo) * q);
+    for (let f = 0; f < n; f++) {
+      const i = 9 * f, ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
+      F[3 * f] = uy * vz - uz * vy; F[3 * f + 1] = uz * vx - ux * vz; F[3 * f + 2] = ux * vy - uy * vx;       // (as long as twice its area)
+      for (let c = 0; c < 3; c++) { const k = key(i + 3 * c); let l = at.get(k); if (!l) at.set(k, l = []); l.push(f); }
+    }
+    const len = f => Math.hypot(F[3 * f], F[3 * f + 1], F[3 * f + 2]);
+    for (let f = 0; f < n; f++) {
+      const lf = len(f);
+      for (let c = 0; c < 3; c++) {
+        let x = 0, y = 0, z = 0;
+        for (const g of at.get(key(9 * f + 3 * c))) {
+          const lg = len(g), d = F[3 * f] * F[3 * g] + F[3 * f + 1] * F[3 * g + 1] + F[3 * f + 2] * F[3 * g + 2];
+          if (g === f || (lf > 0 && lg > 0 && d >= cosMax * lf * lg)) { x += F[3 * g]; y += F[3 * g + 1]; z += F[3 * g + 2]; }
+        }
+        const l = Math.hypot(x, y, z) || 1, o = 9 * f + 3 * c;
+        N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l;
+      }
+    }
+    return N;
   }
   /* names that would sit on each other step up, each above the last, so every one can be read */
   function spreadNames(camera) {

@@ -598,8 +598,8 @@ a.text-overlay:focus-visible { outline: 2px solid var(--jek-sky); outline-offset
    Footer
    -------------------------------------------------------------------------- */
 
-/* black, as the masthead's bar, under the five-colour stripe: the page's bookend, with the logo in the same sand
-   box as at the top */
+/* black, as the masthead's bar, under the five-colour stripe: the page's bookend, the logo in a box as at the top
+   but the other way round (black, a white outline: the masthead's is white with a black one) */
 footer {
   background: #000;
   border-top: var(--jek-stripe, 6px) solid transparent;
@@ -620,7 +620,7 @@ footer .bottom-image {
   margin: 1.5rem 0 0.5rem;
 }
 
-footer > a:has(> .bottom-image) { display: block; margin: 1.6rem 0 0.6rem; padding: 0.55rem 0.8rem; background: var(--jek-sand-deep); border: 3px solid #000; }
+footer > a:has(> .bottom-image) { display: block; margin: 1.6rem 0 0.6rem; padding: 0.55rem 0.8rem; background: #000; border: 3px solid #fff; }
 footer > a:has(> .bottom-image) .bottom-image { display: block; margin: 0; max-height: 44px; }
 footer .copyright {
   margin-bottom: 0.4rem;
@@ -2258,7 +2258,7 @@ body { --jek-tab: 72px; }
   .top-container > a.text-overlay {
     position: absolute; left: var(--jek-edge); top: var(--jek-stripe);
     box-sizing: border-box; height: var(--jek-tab); display: flex; align-items: center;
-    padding: 0 0.85rem; background: var(--jek-sand-deep);
+    padding: 0 0.85rem; background: #fff;
     border: 3px solid #000; border-radius: 0; box-shadow: none;   /* black all round, the top edge under the stripe */
   }
 }

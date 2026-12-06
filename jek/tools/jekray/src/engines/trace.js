@@ -21,7 +21,7 @@ import { scatFind, scatRevNow } from './scatter.js';
 import { stepDropLayer, stepKeep, stepMaps, stepNow, stepStore } from './sweep-store.js';
 import { placeFromScreen, scatterLaunch } from './scatter-light.js';
 import { pmapLaunch, pmapStep } from './scatter-pupil-map.js';
-import { FREE_3D, VSRC, applyHolders, applySpins, beamOn, getEl, lampBody, lampEmits, lampRaysOf, lightOf, raysOn, setVSRC } from '../state/elements.js';
+import { FREE_3D, VSRC, applyHolders, applySpins, holdOptic, beamOn, getEl, lampBody, lampEmits, lampRaysOf, lightOf, raysOn, setVSRC } from '../state/elements.js';
 import { ensureBenches, linkPairs } from '../state/tabs.js';
 import { dsagFn, kapIn, makeSurf, maskOf, rawDsag, rawSag, sagFn, zoneHit } from '../core/geometry.js';
 import { stackMet, stackOrder } from '../core/sag.js';
@@ -677,8 +677,8 @@ const anyHeights = () => project.elements.some(e => e.type === 'stl' || e.retro 
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
-export function setRoll(el, v) { if (!isFinite(v)) return; v = ((+v + 180) % 360 + 360) % 360 - 180; if (Math.abs(v) < 1e-9) delete el.roll; else el.roll = +v.toFixed(6); }
-export function setTip(el, v) { if (!isFinite(v)) return; v = clamp(+v, -90, 90); if (Math.abs(v) < 1e-9) delete el.tip; else el.tip = +v.toFixed(6); }
+export function setRoll(el, v) { if (!isFinite(v)) return; v = ((+v + 180) % 360 + 360) % 360 - 180; if (Math.abs(v) < 1e-9) delete el.roll; else el.roll = +v.toFixed(6); holdOptic(el); }
+export function setTip(el, v) { if (!isFinite(v)) return; v = clamp(+v, -90, 90); if (Math.abs(v) < 1e-9) delete el.tip; else el.tip = +v.toFixed(6); holdOptic(el); }
 // a part's aperture out of the plane: round about its centre (a lens, a mirror, a plate), or a
 // square band as tall as it is wide (a screen, a cube, a block): the part says (zSquare, zHalf)
 const zSquare = el => !!(PARTS[el.type] && PARTS[el.type].zSquare);

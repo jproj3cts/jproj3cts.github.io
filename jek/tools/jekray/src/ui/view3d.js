@@ -10,7 +10,7 @@ import { m2Of } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
-import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, lightOf, srcBody } from '../state/elements.js';
+import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_YELLOW } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -1668,7 +1668,8 @@ export const V3D = (() => {
     // Several selected (a group, a boxful): the same arrows and rings for them all, at the middle of their box, moving
     // them as one and turning them about that middle (blue about the vertical; green and orange about the bench's y and
     // x, when every one of them can tip)
-    const S = selection(), one = S.length === 1 ? S[0] : null, P = one && R.groups.parts.children.find(q => q.userData.id === one.id);
+    // (a mounted optic picked whole is one part, its optic: its handles are the optic's, and its holder follows it)
+    const S = selection(), HW = S.length > 1 ? heldWhole(S) : null, one = S.length === 1 ? S[0] : HW ? HW.optic : null, P = one && R.groups.parts.children.find(q => q.userData.id === one.id);
     const many = S.length > 1 ? S.filter(e => e.bench === project.tab && R.groups.parts.children.some(q => q.userData.id === e.id)) : [];
     const gid = one ? one.id : many.length > 1 ? 'm:' + many.map(e => e.id).join() : null;
     if (gz.id !== gid) gz = { id: gid, mode: 'move' };

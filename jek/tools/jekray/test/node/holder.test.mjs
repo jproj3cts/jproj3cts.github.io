@@ -168,3 +168,13 @@ test('a fixed mount holds its optic level; a kinematic one lets it tip 4 degrees
   run([{ type: 'mirror', name: 'M9', x: 0, y: 0, angle: 0, length: 25.4, tip: 20 }]);
   near(byName('M9').tip, 20, 1e-9);
 });
+
+test('a tip or roll set on an optic in a stock holder is within the holder’s reach at once, before any trace', () => {
+  run([{ type: 'mirror', name: 'M1', x: 0, y: 0, angle: 30, length: 25.4 }, { type: 'lens', name: 'L1', x: 100, y: 0, angle: 0, f: 100, diameter: 25.4 }, { type: 'lens', name: 'L2', x: 200, y: 0, angle: 0, f: 100, diameter: 25.4 }]);
+  stand('M1'); stand('L1');
+  TRACE.setTip(byName('M1'), 20); near(byName('M1').tip, 4, 1e-9, 'a kinematic mount: 4 degrees, with no trace between');
+  TRACE.setTip(byName('M1'), -3); near(byName('M1').tip, -3, 1e-9);
+  TRACE.setRoll(byName('M1'), 30); assert.ok(!byName('M1').roll, 'not rolled');
+  TRACE.setTip(byName('L1'), 20); assert.ok(!byName('L1').tip, 'a fixed mount: level');
+  TRACE.setTip(byName('L2'), 20); near(byName('L2').tip, 20, 1e-9, 'a bare optic tips as ever');
+});

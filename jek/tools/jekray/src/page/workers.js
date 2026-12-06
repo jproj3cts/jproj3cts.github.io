@@ -1,6 +1,6 @@
 import { APP_SRC, DEV_WORKER, TEST_MODE } from '../core/constants.js';
 import { project } from '../state/project.js';
-import { VSRC, getEl, serialize } from '../state/elements.js';
+import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
   TW_FREE, afterTrace, lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey,
   setLastTraceMs, setTraceCount, scatPics, traceCount, traceKeyNow, traceScene
@@ -201,6 +201,9 @@ const fullOffload = () => lastTraceMs > TRACE_FULL_MS && !(project.fibres || [])
 /* Brings the trace up to date, or has it brought up to date in the background; true while
    what is drawn comes from the background (the full trace is behind the bench) */
 export function traceLater() {
+  // (the bench as it physically stands, before its key is taken: a worker sent the bench brings a mounted optic within its
+  // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
+  applyHolders();
   const key = traceKeyNow();
   if (key === lastTraceKey && lastTrace.beams) { TW.rays = null; return false; }
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();

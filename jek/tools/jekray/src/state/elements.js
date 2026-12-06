@@ -201,6 +201,14 @@ export function heldWhole(list) {
   const H = list.length > 1 ? holderOf(list[0]) : null;
   return H && list.length === H.bodies.length + 1 && list.every(e => e.group === list[0].group) ? H : null;
 }
+/* An optic in a stock holder is held to what the holder lets it do (core/holders.js holderHold), at once: whatever sets
+   its tip or roll (a number typed, a ring dragged in 3D, a script) leaves it within the holder's reach, so nothing
+   between the setting and the next trace (a worker sent the bench, a picture drawn) meets an angle the hardware
+   cannot take. */
+export function holdOptic(el) {
+  const H = el && el.group ? holderOf(el) : null, b = H && H.optic === el ? H.bodies.find(q => q.stock) : null;
+  if (b) holderHold(el, b.stock.style);
+}
 /* The bodies of a mounted optic stand where the optic puts them: moved or turned (by a drag, a number typed, a sweep, a
    mate), the optic takes its holder with it, each body keeping its place and angle in the optic's own frame. A body
    moved on its own (picked alone, to seat the optic in it) is taken as its new place there. Done before each trace

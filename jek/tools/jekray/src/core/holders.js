@@ -11,11 +11,17 @@ import { boxTris, mirrorSolid, partSolids } from './part-solids.js';
    tracer. Sizes in mm. */
 const HOLD_LENS = new Set(['lens', 'filter', 'mask', 'gain']), HOLD_TURN = new Set(['waveplate', 'polariser']);
 const HOLD_BLOCK = new Set(['cube', 'prism', 'crystal', 'grating', 'nlc']);
-/* (the figures that are Thorlabs' own, for the Ø1/2" post range and Ø1" optics: a TR post Ø12.7; PH post holders 25.4,
-   38.1, 50.8, 76.2 and 101.6 long; a BA1S base 58.4 by 25.4 by 9.5 with one slot 27.9 long; an LMR1 lens mount's foot
-   22.1 below the optic's middle; a KM100's 25.4 below it, its adjusters good for 4 degrees either way. The rest, the
-   post holder's width and the plates' thicknesses among them, are sized by eye.) */
-const POST_R = 6.35, HOLD_R = 12.7, BASE = [25.4, 58.4, 9.5], SLOT = [27.9, 3.3], HOLD_LEN = [101.6, 76.2, 50.8, 38.1, 25.4], SCREW_R = 7.25;
+/* The sizes are measured from Thorlabs' own models of their Ø1/2" post range for Ø1" optics (the STEP files on their
+   site, read 6 Dec 2026; the files themselves are not kept here): a TR post Ø12.7; a PH post holder Ø25.0, 25.4 to
+   101.6 long, its TS25H thumbscrew's head Ø14.4 reaching 22.9 from the axis, 12.7 below the top; a BA1S base 58.42 by
+   25.4 by 9.53; an LMR1 lens mount 30.48 wide, 10.16 thick, round above (R 15.24) with its foot 22.1 below the optic's
+   middle; a KM100 kinematic mount's front plate 48.64 square and 8.38 thick, back plate 49.91 square and 10.16 thick,
+   2.53 apart, adjusters' knobs Ø14.7 by 11.43 on Ø6.35 screws 18.9 out along the diagonal, the ball they pivot on
+   Ø7.93; an RSP1 rotation mount Ø56.39 and 15.49 thick, its turning ring Ø49.5; a PM4 clamping arm 12.7 wide and 9.91
+   deep on a Ø6 post, over a platform 48.64 square and 6.35 thick (a KM100B's). For an optic of another size they are
+   scaled with it. Not measured: the base's slot (27.9 long by Thorlabs' table; 6.6 wide by eye) and where the post
+   holder sits on it, and how far a mirror's face stands from its plate. */
+const POST_R = 6.35, HOLD_R = 12.5, BASE = [25.4, 58.42, 9.53], SLOT = [27.9, 3.3], HOLD_LEN = [101.6, 76.2, 50.8, 38.1, 25.4], SCREW_R = 7.22, SCREW_OUT = 22.9, SCREW_DOWN = 12.7;
 const BLACK = '#2b3338', STEEL = '#b9c0c6';
 
 /* the stock holder that suits a part ('ring': a mount about a round optic; 'platform'), or null: none is offered */
@@ -73,7 +79,7 @@ const hRound = r => () => r;
 /* a rectangle about the axis, reaching y0..y1 and z0..z1 (the axis inside it) */
 const hRect = (y0, y1, z0, z1) => t => { const c = Math.cos(t), s = Math.sin(t); return Math.min(c > 1e-9 ? y1 / c : c < -1e-9 ? y0 / c : Infinity, s > 1e-9 ? z1 / s : s < -1e-9 ? z0 / s : Infinity); };
 /* round above, square below: a fixed lens mount's outline */
-const hTomb = R => t => Math.sin(t) >= 0 ? R : hRect(-R, R, -R, R)(t);
+const hTomb = (R, D) => t => Math.sin(t) >= 0 ? R : hRect(-R, R, -D, R)(t);
 /* a slot l long along y, w half across, its ends round */
 const hSlot = (l, w) => t => { const c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)), h = l / 2 - w; if (s * h <= c * w && c > 0) { const q = h * c; return q + Math.sqrt(Math.max(0, q * q - (h * h - w * w))); } return w / s; };
 /* a round bar standing up (from z0 to z1), radius r, at x, y */
@@ -99,36 +105,40 @@ export function holderPieces(el, zc, style) {
     for (const T of tris) for (let i = 0; i < T.length; i += 3) if (Math.hypot(T[i + 1], T[i + 2]) >= 0.97 * r) { if (T[i] < e0) e0 = T[i]; if (T[i] > e1) e1 = T[i]; }
     const m = (e0 + e1) / 2;
     const mir = el.type === 'mirror';
+    const q = r / 12.7;                                   // (the mounts are Ø1" ones, scaled to the optic)
     if (style === 'kin') {
       // two square plates: the front one holds the optic (a mirror's face 1 mm proud of it) and tips with it; the back
-      // one, bored for the light that goes through, carries the post and the two adjusters, at opposite corners
-      const h = Math.max(r + 8, 2 * r), f1 = mir ? e1 - 1 : e1 + 1.5, f0 = Math.min(f1 - 9, (mir ? x0 : e0) - 1), b1 = f0 - 3, b0 = b1 - 9, k = 0.72 * h, sq = hRect(-h, h, -h, h);
-      // (the adjusters' knobs are steel and knurled: twelve ridges round each; a piece of their own, for their colour)
-      const kr = Math.min(5, 0.2 * h), knurl = t => kr * (1 + 0.07 * Math.cos(12 * t)), knob = (y, z) => hShift(hPlateTris(b0 - 14, b0, knurl, null, 48), 0, y, z);
-      out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hPlateTris(f0, f1, sq, hRound(r)) });
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(b0, b1, sq, hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(2), null, 12), 0, k, k)]) });
-      out.push({ piece: 'knobs', name: 'adjusters', colour: STEEL, T: hJoin([knob(-k, k), knob(k, -k)]) });
-      px = (b0 + b1) / 2; under = -h;
+      // one, bored for the light that goes through, carries the post and the two adjusters, at opposite corners, the
+      // ball the front plate pivots on at a third
+      const hf = 24.32 * q, hb = 24.95 * q, f1 = mir ? e1 - 1 : Math.max(e1 + 1, m + 4.19 * q), f0 = Math.min(f1 - 8.38 * q, (mir ? x0 : e0) - 1), b1 = f0 - 2.53 * q, b0 = b1 - 10.16 * q, k = 18.9 * q;
+      // (the adjusters: a screw through the back plate and its knob, steel and knurled; a piece of their own, for their colour)
+      const kr = 7.35 * q, knurl = t => kr * (1 + 0.04 * Math.cos(20 * t)), k0 = b0 - 5.9 * q, k1 = k0 - 11.43 * q;
+      const adj = (y, z) => [hShift(hPlateTris(k1, k0, knurl, null, 80), 0, y, z), hShift(hPlateTris(k0, b0, hRound(3.17 * q), null, 16), 0, y, z)];
+      out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hPlateTris(f0, f1, hRect(-hf, hf, -hf, hf), hRound(r)) });
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(b0, b1, hRect(-hb, hb, -hb, hb), hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(3.96 * q), null, 16), 0, k, k)]) });
+      out.push({ piece: 'knobs', name: 'adjusters', colour: STEEL, T: hJoin([...adj(-k, k), ...adj(k, -k)]) });
+      px = (b0 + b1) / 2; under = -hb;
     } else if (HOLD_TURN.has(el.type)) {
-      // a round body, and in it the ring that turns, standing a little proud each side
-      const R1 = r + Math.max(4, 0.45 * r), R = R1 + Math.max(6, 0.7 * r), t = Math.max(12, e1 - e0 + 4);
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(m - t / 2, m + t / 2, hRound(R), hRound(R1)), hPlateTris(m - t / 2 - 2, m + t / 2 + 2, hRound(R1), hRound(r))]) });
+      // a round body, and in it the ring that turns
+      const R = 28.19 * q, R1 = Math.max(r + 2, 24.74 * q), t = Math.max(15.49 * q, e1 - e0 + 4);
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(m - t / 2, m + t / 2, hRound(R), hRound(R1)), hPlateTris(m - t / 2 + 0.3, m + t / 2 - 0.6, hRound(R1), hRound(r))]) });
       px = m; under = -R;
     } else {
-      // a plate with a bore, round above and flat below; a mirror's face 1 mm proud of it
-      const R = Math.max(r + 4, r * 22.1 / 12.7), t = Math.max(11, e1 - e0 + 3), a = mir ? Math.min(e1 - 12, x0 - 1) : m - t / 2, b = mir ? e1 - 1 : m + t / 2;
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hPlateTris(a, b, hTomb(R), hRound(r)) });
-      px = (a + b) / 2; under = -R;
+      // a plate with a bore, round above and straight down to its foot below; a mirror's face 1 mm proud of it
+      const R = Math.max(r + 2, 15.24 * q), t = Math.max(10.16 * q, e1 - e0 + 3), a = mir ? Math.min(e1 - 1 - 10.16 * q, x0 - 1) : m - t / 2, b = mir ? e1 - 1 : m + t / 2;
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hPlateTris(a, b, hTomb(R, 22.1 * q), hRound(r)) });
+      px = (a + b) / 2; under = -22.1 * q;
     }
   } else {
     // a platform under it, a post at one corner (clear of its faces' middles, where the light goes) and an arm from
     // the post over its top, with the pad that presses on it
-    const g = 5, t = 5, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, qx = x1 + 3, qy = y1 + 3, len = Math.hypot(qx - cx, qy - cy), a = Math.atan2(cy - qy, cx - qx);
+    const q = Math.max(x1 - x0, y1 - y0) / 25.4, t = 6.35 * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
+    const qx = x1 + 3 * q + 1, qy = y1 + 3 * q + 1, len = Math.hypot(qx - cx, qy - cy), a = Math.atan2(cy - qy, cx - qx), aw = 6.35 * q, ah = 9.91 * q;
     out.push({ piece: 'mount', name: 'platform', colour: BLACK, T: hJoin([
-      boxTris(x0 - g, x1 + g, y0 - g, y1 + g, z0 - t, z0),
-      hStandTris(qx, qy, 3, z0, z1 + 7, 20),
-      hShift(hTurned(boxTris(-3, len + 3, -3, 3, z1 + 3, z1 + 7), a), qx, qy, 0),
-      hStandTris(cx, cy, 2.5, z1, z1 + 3, 16)]) });
+      boxTris(cx - hp, cx + hp, cy - hp, cy + hp, z0 - t, z0),
+      hStandTris(qx, qy, 3 * q, z0, z1 + 3 + ah, 20),
+      hShift(hTurned(boxTris(-9 * q, len + 4 * q, -aw, aw, z1 + 3, z1 + 3 + ah), a), qx, qy, 0),
+      hStandTris(cx, cy, 2.1 * q, z1, z1 + 3, 16)]) });
     px = cx; py = cy; under = z0 - t;
   }
   const top = zc + under;                                 // the post's top, above the breadboard
@@ -145,7 +155,7 @@ export function holderPieces(el, zc, style) {
   out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin(parts) });
   // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
   if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL,
-    T: hShift(hTurned(hPlateTris(HOLD_R - 1, HOLD_R + 9, t => SCREW_R * (1 + 0.05 * Math.cos(16 * t)), null, 64), Math.PI / 2), px, py, hold - zc - 10) });
+    T: hShift(hTurned(hPlateTris(HOLD_R - 1, SCREW_OUT, t => SCREW_R * (1 + 0.04 * Math.cos(20 * t)), null, 80), Math.PI / 2), px, py, hold - zc - SCREW_DOWN) });
   return out;
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as

@@ -76,23 +76,25 @@ A holder limits its optic as the hardware does. In a fixed mount the optic's tip
 
 Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base.
 
-| Figure | Value | From |
+| Piece | Size, mm | Measured from |
 |---|---|---|
-| Post | 12.7 mm across | Thorlabs TR series |
-| Post holder | 25.4, 38.1, 50.8, 76.2 or 101.6 mm long: the longest that leaves post showing | Thorlabs PH series lengths |
-| Base | 58.4 by 25.4 by 9.5 mm, one slot 27.9 mm long | Thorlabs BA1S |
-| Lens mount, foot to optic's middle | 22.1 mm for a 25.4 mm optic | Thorlabs LMR1 |
-| Kinematic mount, foot to optic's middle | 25.4 mm for a 25.4 mm optic; 4° either way | Thorlabs KM100 |
-| Everything else (plate thicknesses, the post holder's 25.4 mm width, the knobs, the rotation mount, the clamping platform) | by eye | not from a drawing |
+| Post | 12.7 across | Thorlabs TR series |
+| Post holder | 25.0 across; 25.4, 38.1, 50.8, 76.2 or 101.6 long, the longest that leaves post showing | PH series |
+| Thumbscrew | head 14.4 across, 12.7 below the holder's top | TS25H |
+| Base | 58.42 by 25.4 by 9.53, one slot | BA1S |
+| Fixed mount | 30.48 wide, 10.16 thick, foot 22.1 below the optic's middle | LMR1 |
+| Kinematic mount | front plate 48.64 square, 8.38 thick; back plate 49.91 square, 10.16 thick; 2.53 apart; knobs 14.7 across, 11.43 long | KM100 |
+| Rotation mount | 56.39 across, 15.49 thick | RSP1 |
+| Clamping platform | platform 48.64 square, 6.35 thick; arm 12.7 wide, 9.91 deep, on a 6 mm post | KM100B, PM4 |
 
-For other optic sizes the mounts scale with the optic; a mount's bore is the optic's own diameter, and a mirror's face stands 1 mm proud of its plate. These are not a maker's parts; for those, import the maker's file.
+The sizes were measured from the models Thorlabs publish for those parts, for 25.4 mm optics. For an optic of another size the mount is scaled with it; its bore is the optic's own diameter. The shapes are simplified: no screw holes, no counterbores, no engraving. Three things are not measured: the base's slot (27.9 long from Thorlabs' table, 6.6 wide by eye), where the post holder sits on the base, and how far a mirror's face stands from its plate (1 mm). For the exact part, import the maker's file.
 
 - The pieces are bodies, as imported ones are. Light that meets a mount, the post or the base stops there, and a beam through the optic's own aperture is not touched.
 - They are made to the optic. Change its diameter, its thickness or its height above the breadboard and the pieces are made again to fit.
 - It is a mounted optic like any other: one part to pick, move, turn, copy and delete. **Open** beside a piece picks it alone, for its colour.
 - **None** takes the stock pieces away again.
 
-An optic too low for a post (its mount within 13.5 mm of the breadboard) gets the mount alone.
+An optic too low for a post (its mount within 13.53 mm of the breadboard) gets the mount alone.
 
 ### Assumptions
 

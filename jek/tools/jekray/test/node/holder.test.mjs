@@ -124,7 +124,7 @@ test('a stock holder is made again when its optic changes size or height, and fo
   assert.ok(ring.mesh.size[1] > w0 + 20, 'a wider ring for a wider lens: ' + ring.mesh.size[1]); assert.notEqual(ring.stock.key, k0);
   assert.equal(meshRay(ring, [-50, 24, 75], [1, 0, 0], 1e-6), null, 'its bore the new glass');
   L.z = 120; TRACE.traceScene();
-  assert.ok(post.mesh.size[2] > h0 + 5, 'a longer post for a higher optic'); near(TRACE.zOf(ring), 120, 1e-6, 'the ring at the optic’s height');
+  assert.ok(post.mesh.size[2] > h0 + 5, 'a longer post for a higher optic'); near(TRACE.zOf(ring), 120 + 2 * (15.24 - 22.1) / 2, 1e-4, 'the mount about the optic’s height: its foot 44.2 below, its top 30.48 above, for a 50.8 mm lens');
   L.x = 30; L.angle = 90; TRACE.traceScene();
   near(ring.x, 30, 1e-6); near(ring.angle, 90, 1e-9); near(post.x, 30, 1e-6);
   const k = ring.stock.key, data = ring.mesh.data;

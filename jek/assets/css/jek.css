@@ -598,8 +598,13 @@ a.text-overlay:focus-visible { outline: 2px solid var(--jek-sky); outline-offset
    Footer
    -------------------------------------------------------------------------- */
 
+/* black, as the masthead's bar, under the five-colour stripe: the page's bookend, with the logo in the same sand
+   box as at the top */
 footer {
-  background: var(--jek-sand-deep);
+  background: #000;
+  border-top: var(--jek-stripe, 6px) solid transparent;
+  border-image: linear-gradient(to right, var(--jek-amber) 0 20%, var(--jek-orange) 0 40%, var(--jek-red) 0 60%,
+    var(--jek-sky) 0 80%, var(--jek-cyan) 0) 1;
   flex-shrink: 0;
   width: 100%;
   display: flex;
@@ -615,10 +620,12 @@ footer .bottom-image {
   margin: 1.5rem 0 0.5rem;
 }
 
+footer > a:has(> .bottom-image) { display: block; margin: 1.6rem 0 0.6rem; padding: 0.55rem 0.8rem; background: var(--jek-sand-deep); border: 3px solid #000; }
+footer > a:has(> .bottom-image) .bottom-image { display: block; margin: 0; max-height: 44px; }
 footer .copyright {
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.4rem;
   font-size: 0.8125rem;
-  color: var(--jek-ink-soft);
+  color: #b9b2aa;
   text-align: center;
 }
 
@@ -1886,6 +1893,7 @@ button.buy-button {
 
 @media print {
   .bar6, footer .bar6 { background: #000 !important; -webkit-print-color-adjust: exact; }
+  footer .copyright { color: #555; }
   .calc-card, .diagram-area, .link-section { box-shadow: none; }
 }
 

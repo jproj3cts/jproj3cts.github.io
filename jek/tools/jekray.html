@@ -19482,7 +19482,8 @@ function drawSolid(el, sel) {
   for (const { p, v } of views) {
     const c = HOUSING[p.c] || p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
     const ink = bodyInk(rgb[0], rgb[1], rgb[2]), I = a => 'rgba(' + ink + ',' + a + ')', C = a => 'rgba(' + rgb.join(',') + ',' + a + ')', bi = benchInk();
-    untinted(() => paintTopView(f, v, 1, p.glass ? { fill: C(0.34), line: under ? null : bi, fold: a => partTint('rgba(0,0,0,' + (0.5 * a).toFixed(3) + ')', bi), tone: 0.6, sel: sel && (!level || own) }
+    // (in the bench's own colours unless the part has colours of its own, or the figure is black and white: then in those)
+    (partsBw() || el.lineColour || el.fillColour ? fn => fn() : untinted)(() => paintTopView(f, v, 1, p.glass ? { fill: C(0.34), line: under ? null : bi, fold: a => partTint('rgba(0,0,0,' + (0.5 * a).toFixed(3) + ')', bi), tone: 0.6, sel: sel && (!level || own) }
       : { fill: c, line: I(0.75), fold: a => I((0.4 * a).toFixed(3)), tone: 1, sel: sel && (!level || own) }));
   }
   symFillOff = under;

@@ -13712,7 +13712,7 @@ const TESTS = [
   { group: 'Parts in their own colours' },
   {
     name: 'A part with a line and a fill colour is drawn in them, as see-through as before; the parts without are untouched',
-    why: 'a source, a lens and a mirror, exported as the layout’s SVG twice: as an old bench has them (no colour fields), and with the lens given lineColour #b0005a and fillColour #0050b0. The first has neither colour and its elements keep no colour field; the second differs from it only in the lens’s own paths, each the same path at the same opacity with only its colour changed (its glass, 0.16 opaque, is still 0.16 opaque); a colour that is not "#rrggbb" is dropped on loading and "#ABC" is kept as #aabbcc (1 when all hold)',
+    why: 'a source, a lens and a mirror, exported as the layout’s SVG twice: as an old bench has them (no colour fields), and with the lens given lineColour #b0005a and fillColour #0050b0. The first has neither colour and its elements keep no colour field; the second differs from it only in the lens’s own paths, each the same path at the same opacity with only its colour changed (its glass, 0.34 opaque, is still 0.34 opaque); a colour that is not "#rrggbb" is dropped on loading and "#ABC" is kept as #aabbcc (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const bench = col => ({ format: 'jekray', version: 1, name: 'Colours', elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 633 },
@@ -13723,7 +13723,7 @@ const TESTS = [
       const kept = J.byName('L').lineColour === '#b0005a' && J.byName('L').fillColour === '#0050b0' && !('lineColour' in J.byName('M'));
       const diff = a.map((l, i) => [l, b[i]]).filter(([x, y]) => x !== y), bare = l => String(l).replace(/#[0-9a-f]{6}/g, '#');
       const only = a.length === b.length && diff.length >= 2 && diff.every(([x, y]) => bare(x) === bare(y) && /#b0005a|#0050b0/.test(y));
-      const line = diff.some(([, y]) => /stroke="#b0005a"/.test(y)), fill = diff.some(([x, y]) => /fill="#0050b0" fill-opacity="0\.16"/.test(y) && /fill-opacity="0\.16"/.test(x));
+      const line = diff.some(([, y]) => /stroke="#b0005a"/.test(y)), fill = diff.some(([x, y]) => /fill="#0050b0" fill-opacity="0\.34"/.test(y) && /fill-opacity="0\.34"/.test(x));
       J.load(bench({ lineColour: 'red', fillColour: '#ABC' }));
       const norm = !('lineColour' in J.byName('L')) && J.byName('L').fillColour === '#aabbcc';
       if (!(old && kept && only && line && fill && norm)) console.log('part colours', { old, kept, only, line, fill, norm, n: [a.length, b.length], diff: diff.slice(0, 6) });
@@ -13732,7 +13732,7 @@ const TESTS = [
   },
   {
     name: 'Export figure, Parts: Black and white: every part, port and fibre in black lines and white fills, the light still in its colour',
-    why: 'a lens with colours of its own, a mirror, a fibre coupler joined to a fibre photodetector, and an oscilloscope, as a journal figure with Parts set to Black and white: with no light on the bench every path is stroked #000000 and filled #ffffff, or #000000 where it is a solid mark (the lens’s own colours overridden, its glass still 0.16 opaque), and every word is black; with a 633 nm source added the light is drawn in a colour, as it is with Parts in their colours, where the lens has its own colours again; with Light set to Black as well nothing on the figure has a colour; the technical drawing takes the same choice (1 when all hold)',
+    why: 'a lens with colours of its own, a mirror, a fibre coupler joined to a fibre photodetector, and an oscilloscope, as a journal figure with Parts set to Black and white: with no light on the bench every path is stroked #000000 and filled #ffffff, or #000000 where it is a solid mark (the lens’s own colours overridden, its glass still 0.34 opaque), and every word is black; with a 633 nm source added the light is drawn in a colour, as it is with Parts in their colours, where the lens has its own colours again; with Light set to Black as well nothing on the figure has a colour; the technical drawing takes the same choice (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc();
@@ -13749,7 +13749,7 @@ const TESTS = [
         J.load(bench(false));
         const dark = fig('journal', { width: 174, parts: 'bw', names: 'beside', scaleBar: false }), paths = dark.filter(e => e.tagName === 'path'), words = dark.filter(e => e.tagName === 'text');
         const bw = paths.length > 20 && inks(paths, 'stroke').join() === '#000000' && inks(paths, 'fill').join() === '#000000,#ffffff' && words.length >= 5 && inks(words, 'fill').join() === '#000000';
-        const glass = paths.some(e => e.getAttribute('fill') === '#ffffff' && e.getAttribute('fill-opacity') === '0.16');
+        const glass = paths.some(e => e.getAttribute('fill') === '#ffffff' && e.getAttribute('fill-opacity') === '0.34');
         const opts = !!D.querySelector('#figureDialog') && (() => { D.getElementById('btnExportFigure').click(); const dlg = D.getElementById('figureDialog'), s = dlg.querySelector('select[data-key="parts"]'), ok = !!s && [...s.options].map(o => o.value).join() === 'colour,bw'; dlg.close(); return ok; })();
         J.load(bench(true));
         const lit = fig('journal', { width: 174, parts: 'bw', names: 'none', scaleBar: false }), col = fig('journal', { width: 174, parts: 'colour', names: 'none', scaleBar: false }), mono = fig('journal', { width: 174, parts: 'bw', mono: true, names: 'none', scaleBar: false });

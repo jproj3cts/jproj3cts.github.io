@@ -10,7 +10,7 @@ import { m2Of } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
-import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderPost, lightOf, srcBody } from '../state/elements.js';
+import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_YELLOW } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -1683,11 +1683,11 @@ export const V3D = (() => {
   let gzHot = null, dragNow = () => null;       // (dragNow: the drag in hand, as the pointer's wiring has it)
   function gzPaint() {
     if (!R) return;
-    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
+    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll], ['base', R.base]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
   }
   function highlight() {
     disposeAll(R.groups.sel);
-    R.ring = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
+    R.ring = null; R.base = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
     const ids = new Set(noParts() ? [] : selection().map(e => e.id));
     if (!ids.size) { need(); return; }
     // One part selected: arrows to move it along the bench's x and y and up, out of both sides of it
@@ -1745,8 +1745,8 @@ export const V3D = (() => {
         // the rings: one size, square to each other, so they cross where the axes meet the sphere
         // each a thin arc 64 pixels from the part's middle, the part of its circle that faces the eye (150 degrees of it;
         // all of it for a ring seen face on), with a dot to take hold of it by
-        const rad = 64 * px, eye = cam.position.clone().sub(c).normalize();
-        const ring = (n, u, v, color, ang, off, key) => {
+        const rad0 = 64 * px, mid = c, eye = cam.position.clone().sub(c).normalize();
+        const ring = (n, u, v, color, ang, off, key, c = mid, rad = rad0) => {
           if (act && act !== key) return null;
           const face = Math.abs(eye.dot(n)) > 0.9, t0 = Math.atan2(eye.dot(v), eye.dot(u)), half = face ? Math.PI : 75 * deg, N = face ? 96 : 40;
           const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
@@ -1766,6 +1766,10 @@ export const V3D = (() => {
         const Z = new T.Vector3(0, 0, 1), fw = new T.Vector3(ca, sa, 0), ac = new T.Vector3(-sa, ca, 0);
         if (P) {
           R.ring = ring(Z, new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), BLUE, a, Math.PI / 4, 'ring');
+          // in a stock holder with a base: a second blue ring, wider, about the post and down at the base, its dot out
+          // along the base: it turns the base on the table, the optic still
+          const bp = one.held && typeof one.held.base === 'number' ? holderPost(one) : null, HB = bp ? holderOf(one) : null, bb = HB && HB.bodies.find(q => q.stock && q.stock.piece === 'base');
+          if (bb) R.base = ring(Z, new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), BLUE, (one.held.base + 90) * deg, 0, 'base', new T.Vector3(bp.x, bp.y, zOf(bb)), 1.6 * rad0);
           if (tippable(one)) {
             const tp = (one.tip || 0) * deg, f = new T.Vector3(Math.cos(tp) * ca, Math.cos(tp) * sa, Math.sin(tp));
             R.tip = ring(ac, fw, Z, GREEN, tp, Math.PI / 4, 'tip');
@@ -1851,7 +1855,7 @@ export const V3D = (() => {
   function handleUnder(n) {
     const rc = ray.get(); rc.setFromCamera(n, R.camera);
     let best = null, bd = Infinity;
-    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll]]) {
+    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll], ['base', R.base]]) {
       if (!G) continue;
       // a ring's dot before any ring: where a dot sits over another ring, the dot is what is meant
       const hs = rc.intersectObjects(G.hit, false), dot = G.dot && hs.find(h => G.dot.includes(h.object));
@@ -1992,7 +1996,7 @@ export const V3D = (() => {
     const dragBody = d => {
       const body = mateSpread(d.el ? [d.el] : d.els).filter(x => x.bench === project.tab), locked = body.find(x => x.locked);
       if (locked) { toast(locked.name + ' is locked in place'); return false; }
-      const flat = d.mode === 'rot' && d.key !== 'ring' && body.length > 1 && body.find(x => !tippable(x) || NET_3D.has(x.type));
+      const flat = d.mode === 'rot' && d.key !== 'ring' && d.key !== 'base' && body.length > 1 && body.find(x => !tippable(x) || NET_3D.has(x.type));
       if (flat) { toast(flat.name + ' turns only on the table, so these cannot be tipped or rolled together'); return false; }
       d.body = body; d.starts = body.map(poseSnap); d.lead0 = d.el ? poseSnap(d.el) : null;
       return true;
@@ -2032,9 +2036,9 @@ export const V3D = (() => {
           drag = { mode: hk === 'lift' ? 'lift' : 'axis', key: hk, el, els: G.els, multi: G.multi, v0: el ? (hk === 'lift' ? zOf(el) : el[hk]) : 0, x: e.clientX, y: e.clientY, vx, vy, L2, moved: 0, started: false };
           return;
         }
-        if (hk === 'ring' || hk === 'tip' || hk === 'roll') {
+        if (hk === 'ring' || hk === 'tip' || hk === 'roll' || hk === 'base') {
           const G = R[hk], el = G.el && (getEl(G.el.id) || G.el);
-          drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, post0: el && hk === 'ring' && el.held && holderPost(el) ? el.held.post : null, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
+          drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'base' ? el.held.base : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, post0: el && hk === 'ring' && el.held && holderPost(el) ? el.held.post : null, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
           return;
         }
         const el = !(e.shiftKey && ctrl === 'trackpad') && partAt(e);       // Shift-drag pans, on a trackpad
@@ -2138,7 +2142,8 @@ export const V3D = (() => {
         if (!el) poseTurn(drag.body, drag.starts, G.n.toArray(), v, G.c.toArray());          // several: about their middle
         else {
           // (in a stock holder the ring turns its post in the post holder: the optic goes round the post, the base stays)
-          if (drag.key === 'ring' && drag.post0 !== null) el.held.post = +(drag.post0 + v - drag.v0).toFixed(6);
+          if (drag.key === 'base') el.held.base = ((v % 360) + 540) % 360 - 180;
+          else if (drag.key === 'ring' && drag.post0 !== null) el.held.post = +(drag.post0 + v - drag.v0).toFixed(6);
           else if (drag.key === 'ring') el.angle = ((v % 360) + 540) % 360 - 180;
           else if (drag.key === 'tip') setTip(el, v);
           else setRoll(el, v);
@@ -2484,7 +2489,7 @@ export const V3D = (() => {
       // a handle's grip on the canvas, css px: an arrow's head, a ring's knob
       handleScreen(k) {
         if (!R) return null; sync();
-        const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll }[k]; if (!G) return null;
+        const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; if (!G) return null;
         const v = (G.grab || G.end).clone().project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h };
       },
       // the middle of the arrow over the selected part, css px

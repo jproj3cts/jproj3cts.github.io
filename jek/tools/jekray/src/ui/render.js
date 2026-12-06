@@ -1201,13 +1201,13 @@ function drawSelection() {
   ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = selInk();
   ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
-  // its base's handle: a wider ring about the post, an orange knob out along the base
+  // its base's handle: a wider ring about the post, a square knob out along the base, the colour of the turn handle
   const B = baseHandlePos(el);
   if (B) {
     ctx.strokeStyle = selInk(0.3); ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
     ctx.beginPath(); ctx.arc(B.cx, B.cy, B.r, 0, Math.PI * 2); ctx.stroke();
     ctx.beginPath(); ctx.moveTo(B.cx, B.cy); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.setLineDash([]);
-    ctx.fillStyle = getCss('--jek-orange') || '#f07a35'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.fillStyle = getCss('--jek-cyan'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.rect(B.x - 6, B.y - 6, 12, 12); ctx.fill(); ctx.stroke();
   }
 }

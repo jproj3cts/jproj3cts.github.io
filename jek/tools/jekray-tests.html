@@ -9279,8 +9279,8 @@ const TESTS = [
         const okList = dlg.open && labels[0] === 'Readouts (1)' && nPlots > 0 && labels[2] === 'Screen data (1)' && /^Beams \(\d+\)$/.test(labels[3]) && labels[4] === 'Sweep results (0)' && labels[5] === 'The bench (3)'
           && doc.getElementById('dataKind-sweeps').disabled;
         const fmts = [...doc.querySelectorAll('#dataFormats input')].map(i => i.value), needs = [...doc.querySelectorAll('#dataFormats label')].map(l => l.dataset.need);
-        const okFmts = fmts.join() === 'csv,json,xlsx,npz,mat' && needs.join() === 'account,account,pro,pro,pro' && doc.getElementById('dataAll').dataset.need === 'pro'
-          && doc.getElementById('btnExportData').dataset.need === 'account';
+        const okFmts = fmts.join() === 'csv,json,xlsx,npz,mat' && needs.join() === 'pro,pro,pro,pro,pro' && doc.getElementById('dataAll').dataset.need === 'pro'
+          && doc.getElementById('btnExportData').dataset.need === 'pro';
         const tick = ks => { for (const cb of doc.querySelectorAll('#dataKinds input')) cb.checked = ks.includes(cb.value); doc.getElementById('dataKinds').dispatchEvent(new W.Event('change', { bubbles: true })); };
         const pick = f => { doc.querySelector('#dataFormats input[value="' + f + '"]').checked = true; doc.getElementById('dataFormats').dispatchEvent(new W.Event('change', { bubbles: true })); };
         tick(['readouts']); pick('json');

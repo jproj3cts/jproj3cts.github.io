@@ -27,7 +27,10 @@ test('saving a file, saving to the cloud and optimising are JEKrayPro’s, each 
   const all = order().filter(f => !f.startsWith('../')).map(src).join('\n');
   assert.equal((all.match(/downloadBlob\(/g) || []).length, 5);
   assert.match(src('io/film-spec.js'), /export async function saveFilmSpec\(\) \{\n {2}if \(!designPro\('make a coating specification'\)\) return false;/);
-  assert.match(src('io/film-data.js'), /export async function filmExportData\(fmt\) \{\n {2}if \(!accountGate\('export data'\)\) return false;\n {2}if \(FILM_DATA_PRO\.has\(fmt\) && !designPro\(/);
+  assert.match(src('io/film-data.js'), /export async function filmExportData\(fmt\) \{\n {2}if \(!designPro\(FILM_DATA_PRO\.has\(fmt\) \? 'export data as ' \+ DATA_FORMATS\[fmt\]\.label : 'export data'\)\) return false;/);
+  // the optimisers, tolerancing and the data export are JEKrayPro's; the file and the specification a free account's
+  for (const [w, free] of [['optimise a coating', false], ['tolerance a coating', false], ['export data', false], ['export data as Excel', false], ['save a coating file', true], ['make a coating specification', true]])
+    assert.equal(/const FREE_WORK = \/(.*)\/;/.exec(src('../../jekray/src/ui/pro.js'))[1].split('|').some(t => new RegExp(t).test(w)), free, w);
   // the optimisers run from the page only behind the gate: the thicknesses (optimiseNow) and the searches (searchNow)
   assert.equal((src('ui/designer.js').match(/coatOptimise\(/g) || []).length, 1);
   assert.match(src('ui/designer.js'), /if \(!designPro\('optimise a coating'\)\) return null;\n {2}filmSearching = true;/);

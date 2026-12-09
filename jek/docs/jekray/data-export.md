@@ -13,13 +13,13 @@ Choose **File › Export data…**. The window lists each kind of data with how 
 
 | Format | What comes down | Needs |
 |---|---|---|
-| CSV | a `.zip` of CSV files, one for each table, with `README.txt` and `meta.json` | a free account |
-| JSON | one `.json` file | a free account |
-| Excel | one `.xlsx` workbook, a sheet for each table | a free account |
-| NumPy | one `.npz` file | a free account |
-| MATLAB | one `.mat` file (Level 5) | a free account |
+| CSV | a `.zip` of CSV files, one for each table, with `README.txt` and `meta.json` | JEKrayPro |
+| JSON | one `.json` file | JEKrayPro |
+| Excel | one `.xlsx` workbook, a sheet for each table | JEKrayPro |
+| NumPy | one `.npz` file | JEKrayPro |
+| MATLAB | one `.mat` file (Level 5) | JEKrayPro |
 
-A free account exports any kinds, several at once or everything, in any of the formats. Signed out, **Export** asks you to sign in first.
+**File › Export data…** needs [JEKrayPro](/jek/products/design-software/jekray/#pricing), in every format. A plot's own **CSV** and a screen's **Export data (CSV)**, in their panels, need only a free account.
 
 The numbers are the ones the panels show, worked out for the bench as it is when you export: a screen's diffracted field is worked out to the end first if it has not been yet, so a big field can take a few seconds.
 

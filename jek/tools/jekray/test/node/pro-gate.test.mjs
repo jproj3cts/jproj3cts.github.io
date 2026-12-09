@@ -146,12 +146,13 @@ test('share links are JEKrayPro’s: made through the API with a plan, the QR co
   assert.match(cl, /api\('\/v1\/links\/' \+ l\.id, \{ method: 'DELETE' \}\)/);
 });
 
-test('a script, in JavaScript or Python, runs from the Scripts window only with an account', () => {
-  // the window's Run (and Ctrl+Enter) asks scriptsWhy first; scriptsWhy is the account's reason (a free one is enough), outside the tests and without accounts
+test('a script, in JavaScript or Python, runs from the Scripts window only with JEKrayPro', () => {
+  // the window's Run (and Ctrl+Enter) asks scriptsWhy first; scriptsWhy is JEKrayPro's reason, outside the tests and without accounts
   assertGated('ui/scripts.js', 'run', undefined, ['scriptsWhy']);
   const ids = new Set();
   walk.full(fnOf('ui/scripts.js', 'scriptsWhy'), n => { if (n.type === 'Identifier') ids.add(n.name); else if (n.type === 'MemberExpression' && !n.computed) ids.add(n.property.name); });
-  assert.ok(ids.has('acctWhy') && !ids.has('proWhy'), 'scriptsWhy asks for an account, not for JEKrayPro');
+  assert.ok(ids.has('designWhy') && !ids.has('acctWhy'), 'scriptsWhy asks for JEKrayPro, not for an account alone');
+  assert.ok(hasGate(fnOf('ui/scripts.js', 'scriptsWhy'), 'run scripts'), 'by the name the plans are offered for');
   // the window runs a script, in either language, only through that run: runScript is called nowhere else in it
   let calls = 0;
   walk.fullAncestor(astOf('ui/scripts.js'), (n, st, anc) => {
@@ -200,7 +201,7 @@ const EXPORTS = [['io/layout.js', 'exportLayout', 'export the layout'], ['io/lay
   ['io/cad-export.js', 'exportCad', 'export for CAD'], ['io/zmx-export.js', 'exportZmx', 'export an element'],
   ['ui/plots.js', 'savePlot', 'save plots'], ['ui/view3d.js', 'png', 'save a picture of the 3D view'], ['io/packs.js', 'makePack', 'make a part pack'],
   ['io/packs.js', 'packSave', 'make a part pack'], ['io/packs.js', 'packSignFile', 'make a part pack'],
-  ['io/data-export.js', 'exportData', 'export data'], ['io/data-export.js', 'exportEverything', 'export data'], ['io/figure.js', 'exportFigure', 'export a figure'],
+  ['io/figure.js', 'exportFigure', 'export a figure'],
   // the bench's own .jekray file too (Save, Ctrl+S, every note's Save)
   ['ui/actions.js', 'saveFile', 'save the bench as a file']];
 // downloads that are not exports of images or data: the scripts window's (JEKrayPro's already: a script's own code, a run's table);
@@ -244,32 +245,23 @@ test('every download in the tool is an export behind a gate, or one of the few t
   assert.ok(n >= 12, 'the downloads are found (' + n + ')');
 });
 
-test('data export: CSV and JSON with a free account; Excel, NumPy, MATLAB, several kinds at once and everything at once with JEKrayPro', () => {
-  const read = p => readSrc(p), de = read('io/data-export.js');
-  // which formats are JEKrayPro's: the three, and not CSV or JSON
-  const m = /export const DATA_PRO = new Set\(\[([^\]]*)\]\)/.exec(de);
-  assert.ok(m, 'DATA_PRO is declared');
-  assert.deepEqual(m[1].split(',').map(t => t.trim().replace(/'/g, '')).sort(), ['mat', 'npz', 'xlsx']);
-  // exportData: the account first (the sign-in prompt), then JEKrayPro for a Pro format, then for several kinds, before anything is done
-  const body = fnOf('io/data-export.js', 'exportData').body.body;
-  assert.ok(isGate(body[0].test.argument, 'export data', ACCT), 'exportData asks for an account first');
-  const proIf = (s, what, testName) => s.type === 'IfStatement' && !s.alternate && has(s.test, n => n.type === 'Identifier' && n.name === testName || n.type === 'MemberExpression' && n.object.name === testName)
-    && s.consequent.type === 'BlockStatement' && s.consequent.body[0].type === 'IfStatement' && exits(s.consequent.body[0].consequent) && isGate(s.consequent.body[0].test.argument, undefined, GATES)
-    && has(s.consequent.body[0].test, n => n.type === 'Identifier' && n.name === what);
-  assert.ok(proIf(body[1], 'PRO_FMT_WHAT', 'DATA_PRO'), 'exportData asks for JEKrayPro for Excel, NumPy and MATLAB, before anything is done');
-  assert.ok(proIf(body[2], 'PRO_MANY_WHAT', 'kinds'), 'exportData asks for JEKrayPro for several kinds at once');
+test('data export is JEKrayPro’s: every format, one kind or several, and everything at once', () => {
+  const de = readSrc('io/data-export.js');
+  // each of the two functions opens with JEKrayPro's gate, before anything is done
+  assertGated('io/data-export.js', 'exportData', 'export data');
   const all = fnOf('io/data-export.js', 'exportEverything').body.body;
-  assert.ok(isGate(all[0].test.argument, 'export data', ACCT) && all[1].type === 'IfStatement' && exits(all[1].consequent) && has(all[1].test, n => isGate(n, undefined, GATES) && n.arguments[0].name === 'PRO_ALL_WHAT'), 'exportEverything asks for an account, then JEKrayPro');
-  // the reasons, as the badges show them
-  for (const [k, v] of [['PRO_FMT_WHAT', 'export data as Excel, NumPy or MATLAB files'], ['PRO_MANY_WHAT', 'export several kinds of data at once'], ['PRO_ALL_WHAT', 'export everything at once']])
+  assert.ok(all[0].type === 'IfStatement' && exits(all[0].consequent) && has(all[0].test, n => isGate(n, undefined, GATES) && n.arguments[0].name === 'PRO_ALL_WHAT'), 'exportEverything asks for JEKrayPro first');
+  for (const fn of ['exportData', 'exportEverything']) assert.ok(!hasGate(fnOf('io/data-export.js', fn), undefined, ACCT), fn + ' is not the account’s alone');
+  for (const [k, v] of [['PRO_FMT_WHAT', 'export data as Excel, NumPy or MATLAB files'], ['PRO_ALL_WHAT', 'export everything at once']])
     assert.ok(de.includes(k + " = '" + v + "'"), k);
-  // the menu's item and the dialog's badges: Free account on the item and on CSV and JSON, Pro on the rest and on Export everything
+  // the menu's item and the dialog's badges: Pro on each
   const page = readFileSync(new URL('../../page.html', import.meta.url), 'utf8');
-  assert.match(page, /id="btnExportData"[^>]*data-need="account" data-what="export data"/);
+  assert.match(page, /id="btnExportData"[^>]*data-need="pro" data-what="export data"/);
+  assert.match(page, /id="btnScripts"[^>]*data-need="pro" data-what="run scripts"/);
   const wire = fnOf('io/data-export.js', 'wireDataExport');
-  assert.ok(has(wire, n => n.type === 'CallExpression' && n.callee.name === 'needMark' && n.arguments[1].value === 'pro' && n.arguments[2].name === 'PRO_FMT_WHAT'), 'the Pro formats carry the Pro badge');
-  assert.ok(has(wire, n => n.type === 'CallExpression' && n.callee.name === 'needMark' && n.arguments[1].value === 'pro' && n.arguments[2].name === 'PRO_ALL_WHAT'), 'Export everything carries the Pro badge');
-  assert.ok(has(wire, n => n.type === 'CallExpression' && n.callee.name === 'needMark' && n.arguments[1].value === 'account' && n.arguments[2].value === 'export data'), 'CSV and JSON carry the Free account badge');
+  let marks = 0;
+  walk.full(wire, n => { if (n.type === 'CallExpression' && n.callee.name === 'needMark') { marks++; assert.equal(n.arguments[1].value, 'pro', 'every badge in the dialog is Pro'); } });
+  assert.ok(marks >= 2, 'the formats and Export everything carry a badge');
   // the dialog exports only through the two gated functions
   const calls = [];
   walk.full(wire, n => { if (n.type === 'CallExpression' && n.callee.type === 'Identifier' && /^export|downloadFile|dataFile/.test(n.callee.name)) calls.push(n.callee.name); });
@@ -296,7 +288,7 @@ test('a script’s save() files and its Save as… are made on the page behind t
   assert.ok(!has(fnOf('ui/scripts.js', 'stopScript'), n => n.type === 'Identifier' && n.name === 'saves'), 'Stop carries no saves');
 });
 
-test('share links are a free account\u2019s few, counted by the API; the work in the browser has no count at all', async () => {
+test('share links are a free account\u2019s few, counted by the API; no work in the browser is counted by the month', async () => {
   const { TASTER_NAMES, tasterOf } = await import('../../src/core/tasters.js');
   const { freeWork } = await import('../../src/ui/pro.js');
   const api = readFileSync(new URL('../../../../../jek-api/src/tasters.js', import.meta.url), 'utf8');
@@ -308,21 +300,22 @@ test('share links are a free account\u2019s few, counted by the API; the work in
     if (/^(main|worker-main)\.js$/.test(file)) continue;
     for (const m of readSrc(file).matchAll(/designPro\('([^']+)'/g)) whats.add(m[1]);
   }
-  const data = readSrc('io/data-export.js').match(/PRO_FMT_WHAT = '([^']+)', PRO_MANY_WHAT = '([^']+)', PRO_ALL_WHAT = '([^']+)'/).slice(1);
-  // every piece of work the page gates by name is a free account's, or a share link: nothing else is JEKrayPro's here
+  const data = readSrc('io/data-export.js').match(/PRO_FMT_WHAT = '([^']+)', PRO_ALL_WHAT = '([^']+)'/).slice(1);
+  // every piece of work the page gates by name is JEKrayPro's or a free account's outright, or a share link: none is counted by the month
   for (const w of [...whats, ...data, 'run scripts', 'search for designs', 'substitute glasses']) {
     if (/share a link|QR code/.test(w)) assert.equal(tasterOf(w), 'share', w + ': a free account\u2019s share links');
-    else { assert.ok(freeWork(w), w + ' is a free account\u2019s'); assert.equal(tasterOf(w), '', w + ' is not counted'); }
+    else assert.equal(tasterOf(w), '', w + ' is not counted');
   }
 });
 
-// What is JEKrayPro's is what lives on the server; everything done in the browser is a free account's.
-test('the work a free account does asks for the account alone; the cloud is JEKrayPro’s; a free account has share links', async () => {
+// What is JEKrayPro's: what lives on the server, and the optimisers, tolerancing, scripts and the data export.
+test('the work a free account does asks for the account alone; the cloud, the optimisers, tolerancing, scripts and the data export are JEKrayPro’s; a free account has share links', async () => {
   const { hooks } = await import('../../src/core/hooks.js');
   const { designWhy, freeWork } = await import('../../src/ui/pro.js');
-  const FREE = ['optimise a design', 'search for designs', 'substitute glasses', 'tolerance a design', 'save a design report', 'save drawings', 'export a design', 'run scripts',
-    'export data as Excel', 'export several kinds of data at once', 'export everything at once', 'save a coating file', 'optimise a coating', 'tolerance a coating', 'make a coating specification'];
-  const CLOUD = ['save to the cloud', 'fork a bench', 'fork a Part Studio'];
+  const FREE = ['save a design report', 'save drawings', 'export a design', 'save a coating file', 'make a coating specification', 'make the part'];
+  // JEKrayPro's: the cloud, and the optimisers, tolerancing, scripts and the data export
+  const CLOUD = ['save to the cloud', 'fork a bench', 'fork a Part Studio', 'optimise a design', 'search for designs', 'substitute glasses', 'tolerance a design', 'optimise a coating', 'tolerance a coating',
+    'run scripts', 'export data', 'export data as Excel', 'export data as Excel, NumPy or MATLAB files', 'export everything at once'];
   for (const w of FREE) assert.ok(freeWork(w), w + ' is a free account’s');
   for (const w of [...CLOUD, 'share a link', 'make a QR code of the bench']) assert.ok(!freeWork(w), w + ' is not');
   const was = { account: hooks.account, proWhy: hooks.proWhy, tasterLeft: hooks.tasterLeft };

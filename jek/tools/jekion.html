@@ -941,13 +941,19 @@
   /* File › Export figure: the kinds as tabs, the choices beside a preview of the figure */
   .rt-figtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.7rem; }
   .rt-figtabs .rt-btn.on { background: var(--jek-ink); color: var(--rt-surface); border-color: var(--jek-ink); }
-  .rt-figbody { display: grid; grid-template-columns: minmax(12rem, 15rem) 1fr; gap: 1rem; align-items: start; }
-  .rt-figopts { display: grid; gap: 0.45rem; }
-  .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; }
-  .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; }
-  .rt-figprev { min-height: 14rem; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
+  .rt-figbody { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
+  .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
+  .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+  .rt-figside { display: grid; gap: 0.4rem; min-width: 0; }
+  .rt-figzoom { display: flex; gap: 0.3rem; justify-content: flex-end; }
+  .rt-figzoom .rt-btn { font-size: 0.78rem; padding: 0.15rem 0.55rem; }
+  .rt-figprev { min-height: 14rem; max-height: 26rem; overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
   .rt-figprev img { max-width: 100%; max-height: 22rem; box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #fff; }
-  @media (max-width: 640px) { .rt-figbody { grid-template-columns: 1fr; } }
+  .rt-figprev[data-zoom="width"], .rt-figprev[data-zoom="2"] { place-items: start; }
+  .rt-figprev[data-zoom="width"] img { width: 100%; max-height: none; }
+  .rt-figprev[data-zoom="2"] img { width: 200%; max-width: none; max-height: none; }
+  @media (max-width: 640px) { .rt-figbody { grid-template-columns: minmax(0, 1fr); } }
   /* the parts' panels made out of sight, for their plots' numbers: laid out at a panel's width, never seen */
   .rt-dataprobe { position: fixed; left: -10000px; top: 0; width: 360px; max-height: none; visibility: hidden; pointer-events: none; overflow: hidden; }
   .rt-dataprobe .rt-sec.shut > .rt-secbody { display: block; }
@@ -2187,7 +2193,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitem" id="btnImportCad" data-icon="cube" title="Each body of a STEP file becomes an electrode of its own; an STL file one electrode">Import electrodes (.step, .stl)…</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnExportPng" data-icon="image" data-need="account" data-what="export the layout">Export the view as PNG</button>
-            <button type="button" role="menuitem" id="btnExportData" data-icon="export" data-need="account" data-what="export data" title="The numbers behind the bench (every particle’s end, the detectors’ records, the trajectories, the trap analysis, the electrodes) as CSV, JSON, Excel, NumPy or MATLAB files">Export data…</button>
+            <button type="button" role="menuitem" id="btnExportData" data-icon="export" data-need="pro" data-what="export data" title="The numbers behind the bench (every particle’s end, the detectors’ records, the trajectories, the trap analysis, the electrodes) as CSV, JSON, Excel, NumPy or MATLAB files">Export data…</button>
             <div class="sep"></div>
             <span class="rt-menunote rt-status" id="status" aria-live="polite"></span>
           </div>
@@ -2255,7 +2261,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitemcheckbox" id="btnAuto" aria-checked="true" data-icon="check" title="Solve and fly again after every change; off, press Fly">Fly after every change</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnTrap" data-icon="target" title="The Mathieu parameters, secular frequencies and stability at the analysis point (the array’s centre unless one is set)">Trap analysis…</button>
-            <button type="button" role="menuitem" id="btnScripts" data-icon="flask" data-need="account" data-what="run scripts" title="JavaScript run against this bench: set voltages, fly, read the results, sweep a parameter">Scripts…</button>
+            <button type="button" role="menuitem" id="btnScripts" data-icon="flask" data-need="pro" data-what="run scripts" title="JavaScript run against this bench: set voltages, fly, read the results, sweep a parameter">Scripts…</button>
             <button type="button" role="menuitem" data-click="btnSideTab" data-icon="sliders" title="The array, the gas, the magnetic field, flying and display">Bench settings…</button>
           </div>
         </div>
@@ -5052,15 +5058,15 @@ function iwReset() {
 }
 /* ==========================================================================
    What is JEKrayPro's, and what a free account does
-   JEKrayPro is what lives on JEK's servers: benches saved to the cloud with their history, forks, My parts, teams.
-   Everything done in the browser is a free account's (freeWork): the designers' optimiser (and the global search and
-   glass substitution), tolerancing, design reports, drawings and exporting a design, scripts, every data format,
-   JEKfilm's file, optimiser, tolerancing and specification. Each still goes through designPro(what) / proMark, which
-   ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
+   JEKrayPro is what lives on JEK's servers (benches saved to the cloud with their history, forks, teams) and, of the
+   work done in the browser, the designers' optimisers (with the global search and glass substitution), tolerancing,
+   scripts and File › Export data, in every app. The rest of the designers' work is a free account's (freeWork):
+   design reports, drawings and exporting a design, JEKfilm's file and specification, making a part. Each goes
+   through designPro(what) / proMark, which ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
    (jek-api FREE_LINKS): signed out they ask for an account; signed in the API says when they are used up (JEKray
    counts them on the badge, io/tasters.js). The tests, and a build without accounts, are not gated.
    ========================================================================== */
-const FREE_WORK = /optimise|search for designs|substitute glasses|tolerance a|design report|drawings|export a design|run scripts|export (data as|several kinds|everything)|save a coating file|coating specification|make the part/;
+const FREE_WORK = /design report|drawings|export a design|save a coating file|coating specification|make the part/;
 const freeWork = what => FREE_WORK.test(String(what || ''));
 const shareWork = what => /share a link|QR code/.test(String(what || ''));
 /* why the work named is not open now, from the account's own reason (cloud.js proWhy: not signed in, or no plan): '' when it is */
@@ -6998,6 +7004,7 @@ async function importCad(file, at) {
 const APP_VERSION = '1.0', APP_DATE = '12 November 2026';
 const NEWS = [
   ['1.0', APP_DATE, [
+    '<b>Scripts and File \u203a Export data\u2026 need JEKrayPro again</b>. Pictures, a plot\u2019s numbers and the .jekion file still need only a free account.',
     '<b>Scripts and every data export need only a free account now</b>, and a free account keeps three share links. JEKrayPro is the cloud: benches saved online, with their history and forks.',
     '<b>Flying the ions and saving the .jekion file need a free account</b>. Drawing electrodes and seeing their fields need none. A <b>Free account</b> badge marks each until you are signed in.',
     '<b>JEKsuite</b>, the JEK hub: File \u203a My benches on JEKsuite opens <a href="/jek/tools/jeksuite.html" target="_blank">JEKsuite</a> in its own tab, with every cloud bench of every JEK app, JEKion\u2019s among them, labelled and filtered by app; a JEKion bench chosen there opens here. New there starts a JEKion bench, in the cloud when you can save there. Your account, plan and teams are there too.',
@@ -8055,7 +8062,7 @@ async function loadAccount() {
   hooks.accountLoadedHere();
   handleInvite();
 }
-const FREE_GIVES = 'A free account lets you export images and data, make part packs and use the experimental features, and join a team when invited.';
+const FREE_GIVES = 'A free account lets you save files and export images, make part packs and use the experimental features, and join a team when invited.';
 const UNI_LINE = 'University email? If your university has a JEKray licence, signing in with it gives you JEKrayPro; if not, it gets you the academic price.';
 // set when the account is known (signed in, or the API said signed out): the notes wait for it
 let accountKnown = false;
@@ -8198,8 +8205,7 @@ const DATA_PRO_ION = new Set(['xlsx', 'npz', 'mat']);
 let fmt = 'csv';
 const metaOf = () => ({ title: project.name, tool: 'JEKion', version: APP_VERSION, created: new Date().toISOString(), units: { length: 'mm', time: 'us', energy: 'eV', potential: 'V', mass: 'u', charge: 'e', field: 'gauss' }, format: 'jekion', grid: project.grid });
 async function exportData(kinds, f) {
-  if (!accountGate('export data')) return false;
-  if (DATA_PRO_ION.has(f) || kinds.length > 1) { if (!designPro(DATA_PRO_ION.has(f) ? 'export data as ' + DATA_FORMATS[f].label : 'export several kinds of data at once')) return false; }
+  if (!designPro(DATA_PRO_ION.has(f) ? 'export data as ' + DATA_FORMATS[f].label : 'export data')) return false;
   const items = gatherIonData(project, SIM.result, SIM.trap, kinds);
   if (!items.length) { toast('Nothing of that kind to export yet: fly first', true); return false; }
   const set = { meta: Object.assign(metaOf(), { kinds }), items };
@@ -8211,7 +8217,6 @@ async function exportData(kinds, f) {
   } catch (err) { toast('Could not write the file: ' + err.message, true); return false; }
 }
 async function exportEverything(f) {
-  if (!accountGate('export data')) return false;
   if (!designPro('export everything at once')) return false;
   return exportData(ION_DATA_KINDS.map(k => k[0]), f);
 }
@@ -8221,11 +8226,11 @@ function fillDialog() {
   kindsBox.replaceChildren(...ION_DATA_KINDS.map(([k, label, about]) => h('label', { class: 'rt-check', title: about }, h('input', { type: 'checkbox', value: k, disabled: counts[k] ? null : '' }), label + (counts[k] ? ' (' + counts[k] + ')' : ' (none yet)'))));
   const first = kindsBox.querySelector('input:not(:disabled)'); if (first) first.checked = true;
   fmtBox.replaceChildren(...Object.entries(DATA_FORMATS).map(([k, F]) => { const b = h('button', { type: 'button', role: 'radio', class: 'rt-btn', 'aria-checked': String(k === fmt), onclick: () => { fmt = k; for (const x of fmtBox.children) x.setAttribute('aria-checked', String(x === b)); } }, F.label); return DATA_PRO_ION.has(k) ? needMark(b, 'pro', 'export data as ' + F.label) : b; }));
-  note.textContent = 'Exporting data needs a free account. Every file carries the bench’s name, the units and the array’s settings.';
+  note.textContent = 'Exporting data needs JEKrayPro. Every file carries the bench’s name, the units and the array’s settings.';
 }
 function wireDataExport() {
   const dlg = document.getElementById('dataDialog');
-  document.getElementById('btnExportData').addEventListener('click', () => { if (!accountGate('export data')) return; fillDialog(); dlg.showModal(); });
+  document.getElementById('btnExportData').addEventListener('click', () => { if (!designPro('export data')) return; fillDialog(); dlg.showModal(); });
   document.getElementById('dataClose').addEventListener('click', () => dlg.close());
   document.getElementById('dataGo').addEventListener('click', async () => { const kinds = [...document.querySelectorAll('#dataKinds input:checked')].map(i => i.value); if (!kinds.length) { toast('Tick what to export', true); return; } if (await exportData(kinds, fmt)) dlg.close(); });
   document.getElementById('dataAll').addEventListener('click', async () => { if (await exportEverything(fmt)) dlg.close(); });

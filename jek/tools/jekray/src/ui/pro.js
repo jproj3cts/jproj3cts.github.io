@@ -2,15 +2,15 @@ import { hooks } from '../core/hooks.js';
 
 /* ==========================================================================
    What is JEKrayPro's, and what a free account does
-   JEKrayPro is what lives on JEK's servers: benches saved to the cloud with their history, forks, My parts, teams.
-   Everything done in the browser is a free account's (freeWork): the designers' optimiser (and the global search and
-   glass substitution), tolerancing, design reports, drawings and exporting a design, scripts, every data format,
-   JEKfilm's file, optimiser, tolerancing and specification. Each still goes through designPro(what) / proMark, which
-   ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
+   JEKrayPro is what lives on JEK's servers (benches saved to the cloud with their history, forks, teams) and, of the
+   work done in the browser, the designers' optimisers (with the global search and glass substitution), tolerancing,
+   scripts and File › Export data, in every app. The rest of the designers' work is a free account's (freeWork):
+   design reports, drawings and exporting a design, JEKfilm's file and specification, making a part. Each goes
+   through designPro(what) / proMark, which ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
    (jek-api FREE_LINKS): signed out they ask for an account; signed in the API says when they are used up (JEKray
    counts them on the badge, io/tasters.js). The tests, and a build without accounts, are not gated.
    ========================================================================== */
-const FREE_WORK = /optimise|search for designs|substitute glasses|tolerance a|design report|drawings|export a design|run scripts|export (data as|several kinds|everything)|save a coating file|coating specification|make the part/;
+const FREE_WORK = /design report|drawings|export a design|save a coating file|coating specification|make the part/;
 export const freeWork = what => FREE_WORK.test(String(what || ''));
 const shareWork = what => /share a link|QR code/.test(String(what || ''));
 /* why the work named is not open now, from the account's own reason (cloud.js proWhy: not signed in, or no plan): '' when it is */

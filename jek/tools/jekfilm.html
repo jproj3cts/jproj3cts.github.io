@@ -941,13 +941,19 @@
   /* File › Export figure: the kinds as tabs, the choices beside a preview of the figure */
   .rt-figtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.7rem; }
   .rt-figtabs .rt-btn.on { background: var(--jek-ink); color: var(--rt-surface); border-color: var(--jek-ink); }
-  .rt-figbody { display: grid; grid-template-columns: minmax(12rem, 15rem) 1fr; gap: 1rem; align-items: start; }
-  .rt-figopts { display: grid; gap: 0.45rem; }
-  .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; }
-  .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; }
-  .rt-figprev { min-height: 14rem; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
+  .rt-figbody { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
+  .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
+  .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+  .rt-figside { display: grid; gap: 0.4rem; min-width: 0; }
+  .rt-figzoom { display: flex; gap: 0.3rem; justify-content: flex-end; }
+  .rt-figzoom .rt-btn { font-size: 0.78rem; padding: 0.15rem 0.55rem; }
+  .rt-figprev { min-height: 14rem; max-height: 26rem; overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
   .rt-figprev img { max-width: 100%; max-height: 22rem; box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #fff; }
-  @media (max-width: 640px) { .rt-figbody { grid-template-columns: 1fr; } }
+  .rt-figprev[data-zoom="width"], .rt-figprev[data-zoom="2"] { place-items: start; }
+  .rt-figprev[data-zoom="width"] img { width: 100%; max-height: none; }
+  .rt-figprev[data-zoom="2"] img { width: 200%; max-width: none; max-height: none; }
+  @media (max-width: 640px) { .rt-figbody { grid-template-columns: minmax(0, 1fr); } }
   /* the parts' panels made out of sight, for their plots' numbers: laid out at a panel's width, never seen */
   .rt-dataprobe { position: fixed; left: -10000px; top: 0; width: 360px; max-height: none; visibility: hidden; pointer-events: none; overflow: hidden; }
   .rt-dataprobe .rt-sec.shut > .rt-secbody { display: block; }
@@ -4342,15 +4348,15 @@ function h(tag, attrs, ...kids) {
 }
 /* ==========================================================================
    What is JEKrayPro's, and what a free account does
-   JEKrayPro is what lives on JEK's servers: benches saved to the cloud with their history, forks, My parts, teams.
-   Everything done in the browser is a free account's (freeWork): the designers' optimiser (and the global search and
-   glass substitution), tolerancing, design reports, drawings and exporting a design, scripts, every data format,
-   JEKfilm's file, optimiser, tolerancing and specification. Each still goes through designPro(what) / proMark, which
-   ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
+   JEKrayPro is what lives on JEK's servers (benches saved to the cloud with their history, forks, teams) and, of the
+   work done in the browser, the designers' optimisers (with the global search and glass substitution), tolerancing,
+   scripts and File › Export data, in every app. The rest of the designers' work is a free account's (freeWork):
+   design reports, drawings and exporting a design, JEKfilm's file and specification, making a part. Each goes
+   through designPro(what) / proMark, which ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
    (jek-api FREE_LINKS): signed out they ask for an account; signed in the API says when they are used up (JEKray
    counts them on the badge, io/tasters.js). The tests, and a build without accounts, are not gated.
    ========================================================================== */
-const FREE_WORK = /optimise|search for designs|substitute glasses|tolerance a|design report|drawings|export a design|run scripts|export (data as|several kinds|everything)|save a coating file|coating specification|make the part/;
+const FREE_WORK = /design report|drawings|export a design|save a coating file|coating specification|make the part/;
 const freeWork = what => FREE_WORK.test(String(what || ''));
 const shareWork = what => /share a link|QR code/.test(String(what || ''));
 /* why the work named is not open now, from the account's own reason (cloud.js proWhy: not signed in, or no plan): '' when it is */
@@ -5204,7 +5210,7 @@ async function loadAccount() {
   hooks.accountLoadedHere();
   handleInvite();
 }
-const FREE_GIVES = 'A free account lets you export images and data, make part packs and use the experimental features, and join a team when invited.';
+const FREE_GIVES = 'A free account lets you save files and export images, make part packs and use the experimental features, and join a team when invited.';
 const UNI_LINE = 'University email? If your university has a JEKray licence, signing in with it gives you JEKrayPro; if not, it gets you the academic price.';
 // set when the account is known (signed in, or the API said signed out): the notes wait for it
 let accountKnown = false;
@@ -6338,7 +6344,7 @@ function wireShare() {
 /* ==========================================================================
    File › Export data…: the coating's numbers (the reflectance across the band, against the angle, and the layers) as
    CSV (a zip), JSON, Excel, NumPy or MATLAB, by JEKray's writers (core/datafiles.js). Gated as JEKray's and JEKion's:
-   CSV or JSON needs a free account; Excel, NumPy and MATLAB are JEKrayPro's.
+   Every format is JEKrayPro's.
    ========================================================================== */
 const FILM_DATA_PRO = new Set(['xlsx', 'npz', 'mat']);
 let filmDataFmt = 'csv';
@@ -6361,8 +6367,7 @@ function filmDataSet(f) {
   return { meta: { title: f.name, tool: 'JEKray Coating designer', version: FILM_VERSION, created: new Date().toISOString(), format: 'jekfilm', target: s.target, substrate: subLabelOf(f.spec.sub), substrate_n: s.ns, design_nm: s.design, band_nm: [s.lo, s.hi], angles_deg: [s.theta0, s.theta], polarisation: s.pol }, items };
 }
 async function filmExportData(fmt) {
-  if (!accountGate('export data')) return false;
-  if (FILM_DATA_PRO.has(fmt) && !designPro('export data as ' + DATA_FORMATS[fmt].label)) return false;
+  if (!designPro(FILM_DATA_PRO.has(fmt) ? 'export data as ' + DATA_FORMATS[fmt].label : 'export data')) return false;
   try {
     const W = await dfWrite(filmDataSet(film), fmt), name = filmFileName(film.name + ' data', W.ext.slice(1));
     downloadBlob(name, new Blob([W.bytes], { type: W.mime }));
@@ -6375,7 +6380,7 @@ function dataDialog() {
   if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmData', 'aria-labelledby': 'filmDataTitle' }); document.body.append(dlg); }
   const box = h('div', { class: 'film-fmts', role: 'radiogroup', 'aria-label': 'Format' }, ...Object.entries(DATA_FORMATS).map(([k, F]) => {
     const b = h('button', { type: 'button', role: 'radio', class: 'rt-btn', 'data-fmt': k, 'aria-checked': String(k === filmDataFmt), onclick: () => { filmDataFmt = k; for (const x of box.children) x.setAttribute('aria-checked', String(x === b)); } }, F.label);
-    return FILM_DATA_PRO.has(k) ? needMark(b, 'pro', 'export data as ' + F.label) : b;
+    return needMark(b, 'pro', FILM_DATA_PRO.has(k) ? 'export data as ' + F.label : 'export data');
   }));
   dlg.replaceChildren(h('h2', { id: 'filmDataTitle' }, 'Export data'),
     h('p', null, 'The reflectance across the band and against the angle, and the layers, as three tables with their units.'), box,

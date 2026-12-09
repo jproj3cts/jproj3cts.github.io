@@ -120,7 +120,7 @@ export function accountOffer(where) {
   if (!accountsOn() || account) return null;
   track('prompt', where + '.shown');
   return h('div', { class: 'rt-landacct' },
-    h('p', null, h('b', null, 'Free account, one click:'), ' export images and data, part packs and the experimental features. Your bench stays as it is.'),
+    h('p', null, h('b', null, 'Free account, one click:'), ' save files, export images, part packs and the experimental features. Your bench stays as it is.'),
     h('div', { class: 'rt-actions' }, ...signInRow(where, () => {})));
 }
 /* ---------- A bench worked on, signed out ----------
@@ -158,7 +158,7 @@ export function workNudge() {
   // a way in: the bench comes back as it is, and is saved for them when it can be
   const yes = (p, fn) => () => { track('prompt', 'work.' + p); goal('ask-yes'); setWork('signin'); close(); fn(); };
   card.append(h('button', { class: 'rt-wx', type: 'button', title: 'Close', 'aria-label': 'Close this note', onclick: no }, '\u00d7'),
-    h('h3', null, 'Export this bench\u2019s images and data? Free account, one click'),
+    h('h3', null, 'Export this bench\u2019s images? Free account, one click'),
     freeLead('One click with Google, Microsoft or your email.', 'Your bench stays as it is while you sign in.'),
     uniNote(),
     h('div', { class: 'rt-actions' },

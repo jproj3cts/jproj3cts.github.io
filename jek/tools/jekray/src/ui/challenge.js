@@ -7,7 +7,7 @@ import { renderPanel } from './panel.js';
 import { h } from './dom.js';
 import { changed, fitView, toast } from './actions.js';
 import { metricRaw, optimiseMany } from './optimise.js';
-import { designPro } from './pro.js';
+import { accountGate } from './pro.js';
 import { EXERCISE_BENCHES } from '../core/exercise-benches.js';
 import { requestRender, sx, sy } from './render.js';
 import { openProjectData } from '../io/open.js';
@@ -170,7 +170,7 @@ function exShareLink() {
 /* the optimiser finds it (a free account's): offered after the second hint */
 export function exerciseOptimise() { if (EX && EX.ex.optimiser) exOptimise(); }
 function exOptimise() {
-  if (!designPro('optimise a design')) return;
+  if (!accountGate('let the optimiser find an exercise\u2019s answer')) return;
   track('exercise', EX.ex.id + '.optimise');
   // one Undo step, as the bench's own optimiser is (counted as a change to the exercise there), taken before the
   // search's ranges go on the parts so that Undo does not bring them back

@@ -138,13 +138,15 @@ through `core/hooks.js`.
   back with the worker's done message (Stop: none) and become files on the page in `saveScriptFiles` (gated by
   `scriptsWhy`); the output's Save as… goes through it too. Node `headless.mjs`, `cli.mjs`; documented in
   `jek/docs/jekray/scripting.md`.
-- **JEKrayPro gating**: `ui/pro.js` (`designPro`, `proMark`), reasons in `io/cloud.js` (`proWhy`). JEKrayPro is only
-  what lives on the server: cloud save, history, forks, folders and the files kept in them, teams, and more share links than a free
-  account's three (`FREE_LINKS` in `jek-api/src/links.js`). Everything done in the browser needs only a free account
-  (`freeWork` in `ui/pro.js`, in every app: the optimiser, tolerancing, reports, drawings, design export, scripts,
-  every data format, JEKfilm's file, optimiser and specification): it still goes through `designPro(what)` /
-  `proMark`, which ask for the account alone when `freeWork(what)`. Exports (layout, 3D PNG, plots' PNG/CSV, screen
-  CSV, data, .zmx, CAD) and saving the .jekray file (`saveFile`) need a free account: `accountGate(what)` in `ui/pro.js` opens each export function
+- **JEKrayPro gating**: `ui/pro.js` (`designPro`, `proMark`), reasons in `io/cloud.js` (`proWhy`). JEKrayPro is
+  what lives on the server (cloud save, history, forks, folders and the files kept in them, teams, and more share links than a free
+  account's three, `FREE_LINKS` in `jek-api/src/links.js`) and, by the owner's decision of 9 Dec 2026, this work in the
+  browser, in every app: the designers' optimisers (with the global search and glass substitution), tolerancing,
+  scripts and File › Export data. The rest of the designers' work needs only a free account (`freeWork` in
+  `ui/pro.js`: reports, drawings, design export, JEKfilm's file and specification, making a part): it still goes
+  through `designPro(what)` / `proMark`, which ask for the account alone when `freeWork(what)`. An exercise's
+  optimiser (`exOptimise`) asks for the account alone. Exports (layout, 3D PNG, plots' PNG/CSV, screen
+  CSV, .zmx, CAD) and saving the .jekray file (`saveFile`) need a free account: `accountGate(what)` in `ui/pro.js` opens each export function
   and shows the sign-in prompt (`exportSignIn` in `io/nudges.js`, counted as `export.*`); only someone signed out for
   sure is stopped (account unknown or API down: allowed). JEKion's .jekion file is the same, and its ions fly only
   for someone signed in (`flyBar` in `jekion/src/ui/sim.js`: the fields are still solved and drawn). Every app keeps

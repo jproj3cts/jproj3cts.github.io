@@ -38,4 +38,4 @@ The **2D / 3D** switch at the bench's top right (or **View › 3D view**) shows 
 
 ## Keeping your work
 
-The bench is autosaved in this browser as you work, signed in or not, and comes back when you return. **Save** (Ctrl+S) writes a `.jekion` file with a free account, which **File › Open** or a drop on the bench reads back; a CAD file dropped on the bench becomes electrodes. Exports (pictures, data in every format) and scripts need a free account, the same account as [JEKray](/jek/tools/jekray.html)'s. [Files and examples](/jek/docs/jekion/files/) has the details.
+The bench is autosaved in this browser as you work, signed in or not, and comes back when you return. **Save** (Ctrl+S) writes a `.jekion` file with a free account, which **File › Open** or a drop on the bench reads back; a CAD file dropped on the bench becomes electrodes. Pictures and a plot's numbers need a free account, the same account as [JEKray](/jek/tools/jekray.html)'s; scripts and **File › Export data…** need JEKrayPro. [Files and examples](/jek/docs/jekion/files/) has the details.

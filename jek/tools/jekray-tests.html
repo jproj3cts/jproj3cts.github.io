@@ -14492,6 +14492,37 @@ const TESTS = [
     },
   },
   {
+    name: 'The Bench panel lists the bench\u2019s sweeps under its parts: each played, opened in its part\u2019s panel and removed there, all played and paused from the heading',
+    why: 'a laser with a swept wavelength and a lens with a swept x: the Bench panel has Sweeps (2) with a row each (the part, the value, the range and rate); a row\u2019s button plays that sweep and shows the bars; the heading then says Pause all, and stops it; its name opens the lens\u2019s panel with that sweep\u2019s editor; the cross removes it (one row left, Undo brings it back)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), tick = () => new Promise(r => setTimeout(r, 150));
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633, sweeps: { wavelength: { min: 500, max: 700, freq: 0.5 } } },
+        { type: 'lens', id: 'L', name: 'L1', x: 0, y: 0, angle: 0, diameter: 25.4, sweeps: { x: { min: -10, max: 10, freq: 0.25 } } }] });
+      J.select(null);
+      const tab = doc.getElementById('btnSideTab'); if (tab.getAttribute('aria-pressed') !== 'true') tab.click();
+      await tick();
+      try {
+        const rows = () => [...doc.querySelectorAll('#benchPanel .rt-swrow')], head = () => doc.querySelector('#benchPanel .rt-swhead');
+        const listed = head() && /^Sweeps \(2\)/.test(head().textContent) && rows().length === 2 && /Laser \u00b7 Wavelength/.test(rows()[0].textContent) && /500 \u2192 700 \u00b7 0\.5 Hz/.test(rows()[0].textContent) && /L1 \u00b7 X/.test(rows()[1].textContent);
+        if (!listed) { console.log('sweeps list', head() && head().textContent, rows().map(r => r.textContent)); return 0; }
+        rows()[1].querySelector('.rt-play').click(); await tick();
+        const all = () => head().querySelector('.rt-link');
+        const one = rows()[1].querySelector('.rt-play').getAttribute('aria-pressed') === 'true' && rows()[0].querySelector('.rt-play').getAttribute('aria-pressed') === 'false' && all().textContent === 'Pause all';
+        all().click(); await tick();
+        const stopped = rows()[1].querySelector('.rt-play').getAttribute('aria-pressed') === 'false' && all().textContent === 'Play all';
+        rows()[1].querySelector('.rt-plname').click(); await tick();
+        const opened = J.sel().join() === 'L1' && !!doc.querySelector('#panel .rt-sweep');
+        rows()[1].querySelector('.rt-swoff').click(); await tick();
+        const gone = rows().length === 1 && !J.byName('L1').sweeps.x && /^Sweeps \(1\)/.test(head().textContent);
+        J.undo(); await tick();
+        const back = rows().length === 2 && !!J.byName('L1').sweeps.x;
+        if (!(one && stopped && opened && gone && back)) console.log('sweeps list', one, stopped, opened, gone, back);
+        return one && stopped && opened && gone && back ? 1 : 0;
+      } finally { J.sweepPause(); }
+    },
+  },
+  {
     name: 'Light in Bench settings and the View menu: Fade weak rays and beams under Show the rays; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
     why: 'Tools › Bench settings… opens a window whose Light ticks read Show the rays, then Fade weak rays and beams (it was “Draw light by its power”, the bench’s light.byPower still), then the envelope and the field. Unticked, light.byPower is false, and the View menu’s tick of the same name says so; the View menu’s Show the rays takes the rays off and the window, opened again, agrees. The Bench panel has none of them, and a Bench settings… button. The View menu’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
     want: 1, tol: 0, unit: '',
@@ -14503,9 +14534,9 @@ const TESTS = [
       const before = J.experimental();
       try {
         J.experimental(false);
-        // (the Bench panel, brought out by the tab on the bench's left edge: no settings in it now, and a button for them)
+        // (the Bench panel, brought out by the tab on the bench's left edge: no settings in it now, nor a button for them: they are in the Tools menu)
         const tab = doc.getElementById('btnSideTab'), wasOut = tab.getAttribute('aria-pressed') === 'true'; if (!wasOut) tab.click();
-        const moved = !doc.querySelector('#benchPanel label.rt-check') && !doc.querySelector('#benchPanel select') && !!doc.getElementById('benchSetOpen');
+        const moved = !doc.querySelector('#benchPanel label.rt-check') && !doc.querySelector('#benchPanel select') && !doc.getElementById('benchSetOpen');
         doc.getElementById('btnBenchSet').click();
         const dlg = doc.getElementById('infoDialog'), fields = [...doc.querySelectorAll('#infoBody .rt-f label')].map(l => l.textContent).join('|');
         const whole = dlg.open && doc.getElementById('infoTitle').textContent === 'Bench settings' && /Snap while dragging\|Hardware\|Interactions per ray\|Power floor/.test(fields) && [...doc.querySelectorAll('#infoBody label.rt-check')].some(l => /ghosts/.test(l.textContent));
@@ -14522,7 +14553,7 @@ const TESTS = [
         // the View menu's ticks are the same settings
         doc.getElementById('btnLightRays').click();
         const viaMenu = J.light().rays === false && mi('btnLightRays') === 'false' && mi('btnLightFade') === 'true' && mi('btnLightField') === 'true';
-        doc.getElementById('benchSetOpen').click();
+        doc.getElementById('btnBenchSet').click();
         const agrees = dlg.open && [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Show the rays').querySelector('input').checked === false;
         dlg.close(); doc.getElementById('btnLightRays').click();
         if (!(moved && whole && viaMenu && agrees && J.light().rays === true)) { console.log('bench settings', moved, whole, viaMenu, agrees, fields); return 0; }

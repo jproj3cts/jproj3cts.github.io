@@ -808,6 +808,19 @@
   .rt-plrow .rt-eye:hover { color: var(--jek-ink); }
   .rt-plrow .rt-eye.off { color: var(--jek-orange); }
   .rt-plrow .rt-eye svg { display: block; width: 15px; height: 15px; }
+  /* the bench's sweeps, under its parts: a play button, the part and value, the range, a cross */
+  .rt-swlist { margin-top: 0.7rem; }
+  .rt-swlist .rt-swhead { display: flex; align-items: baseline; gap: 0.7rem; }
+  .rt-swlist .rt-swhead span { flex: 1; }
+  .rt-swlist .rt-swhead .rt-link { font-size: 0.72rem; font-weight: 400; letter-spacing: 0; }
+  .rt-swrow { padding-left: 0.4rem; }
+  .rt-swrow .rt-play { flex: none; width: 1.5rem; height: 1.3rem; padding: 0; font-size: 0.6rem; line-height: 1; }
+  .rt-swrow .rt-plname { padding-left: 0.3rem; }
+  .rt-swrow .t { max-width: 50%; }
+  .rt-swrow .rt-swoff { flex: none; width: 1.5rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--jek-ink-soft); font-size: 1rem; line-height: 1; cursor: pointer; opacity: 0; }
+  .rt-swrow:hover .rt-swoff, .rt-swrow:focus-within .rt-swoff { opacity: 1; }
+  .rt-swrow .rt-swoff:hover { color: var(--jek-orange); }
+  .rt-swnone { margin-top: 0.6rem; }
   @media (hover: none) { .rt-plrow .rt-eye { opacity: 1; } }
   .rt-list .rt-eye { flex: none; width: 2rem; justify-content: center; padding: 0; color: var(--jek-ink); }
   .rt-list .rt-eye.off { color: var(--jek-ink-soft); opacity: 0.45; }

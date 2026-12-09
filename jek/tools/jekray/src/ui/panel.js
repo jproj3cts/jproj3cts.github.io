@@ -141,6 +141,8 @@ export function numInput(id, get, onValue, opts = {}) {
 /* A number's input, its sweep button (∿) and, when it is swept, its sweep: folded to one line,
    or open to edit (one sweep open at a time) */
 const sweepOpen = new Set();
+/* a sweep's editor open in its part's panel, the next time that is drawn (the Bench panel's list of sweeps) */
+export function showSweep(el, path) { sweepOpen.clear(); sweepOpen.add(sweepKey(el, path)); }
 function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path), open = !!sw && sweepOpen.has(key);
@@ -315,14 +317,15 @@ const ANGLE_MEANS = { particle: 'the way a rod’s or spheroid’s axis points o
   stl: 'turns it about its centre', draw: 'turns it about its x, y', fcomp: 'turns it about its centre', pic: 'turns it about its centre', elec: 'turns it about its centre' };
 const angleMeans = el => el.type === 'source' && el.lamp ? (el.lampFlat ? 'the way its first ray goes' : 'the way a lying cylinder points') : ANGLE_MEANS[el.type] || 'its normal: 0 or 180 for light along x';
 /* a sweep's play button */
-export function sweepPlay(el, path, label) {
-  const btn = h('button', { class: 'rt-play', type: 'button' });
+export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a triangle or two bars, for a list's row)
+  const btn = h('button', { class: 'rt-play' + (icon ? ' rt-play-icon' : ''), type: 'button' });
   const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
   // while it plays (the field still filling in), Pause: it stops the sweep and the render; rendering before it plays, Cancel
   btn.addEventListener('click', () => isPlaying(el, path) ? pause(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
   bindSync(btn, () => {
     const on = isPlaying(el, path);
-    btn.textContent = on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
+    btn.textContent = icon ? (on ? '\u275a\u275a' : rendering() ? '\u00d7' : '\u25b6') : on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
+    if (icon) btn.title = on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + label + ' sweep');
   });
@@ -481,7 +484,8 @@ export function routeField(F) {
 }
 export function syncPanel() {
   // skip the input the person is typing in or dragging; buttons always refresh
-  for (const box of [mainPanel, ...pinBoxes.values()])
+  // (the Bench panel too: its list of sweeps has their play buttons)
+  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values()])) if (box)
     for (const r of box._refs || []) if (document.activeElement !== r.node || r.node.tagName === 'BUTTON') r.sync();
 }
 

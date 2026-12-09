@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 327 changes</p>
+<p class="note">12 October 2026, 328 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part’s panel. The Bench settings button has gone from the panel: they are in <b>Tools › Bench settings…</b>.</li>
 <li>An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.</li>
 <li>The optimisers and tolerancing, the bench’s (Sweeps › Optimise the bench…, Tolerance the bench…) and the designers’ (with the global search and glass substitution), scripts and <b>File › Export data…</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot’s or a screen’s own CSV still need only a free account.</li>
 <li>The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.</li>

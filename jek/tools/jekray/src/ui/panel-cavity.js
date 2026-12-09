@@ -1,5 +1,5 @@
 import { TEST_MODE, clamp } from '../core/constants.js';
-import { fmtHz, fmtLen, fmtW } from '../core/format.js';
+import { fmtHz, fmtLen, fmtNum, fmtW } from '../core/format.js';
 import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
 import { allSources, getEl, holderOf, lightOf } from '../state/elements.js';
@@ -9,8 +9,9 @@ import { hooks } from '../core/hooks.js';
 import { getCss, inkA, requestRender, selection, setSelection } from './render.js';
 import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
-import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, syncPanel } from './panel.js';
+import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, showSweep, sweepPlay, syncPanel } from './panel.js';
 import { h } from './dom.js';
+import { allSweeps, paramLabel, pause, pauseAll, playAll, playing, syncPhases } from './sweeps.js';
 import {
   axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls,
   zoomRange
@@ -315,15 +316,38 @@ export function renderOverview() {
   }
 
 
+  // The sweeps on the bench, under its parts: where they are run from. Each with its play button, its part and value,
+  // its range (click: the part's panel, at this sweep), and a cross that takes it off; all of them played, paused and
+  // brought to one phase from the heading. (On every bench of the project: they play on one clock.)
+  const sws = allSweeps().filter(([e]) => !suppressedPart(e.id));
+  if (sws.length) {
+    const cap = t => t.charAt(0).toUpperCase() + t.slice(1), multi = project.benches.length > 1;
+    const all = h('button', { type: 'button', class: 'rt-link', onclick: () => (playing.size ? pauseAll() : playAll()) });
+    bindSync(all, () => { all.textContent = playing.size ? 'Pause all' : 'Play all'; });
+    const sync = h('button', { type: 'button', class: 'rt-link', title: 'Set every sweep to phase 0 and restart the shared clock', onclick: syncPhases }, 'Sync phases');
+    const list = h('ul', { class: 'rt-plist rt-swlist', 'aria-label': 'Sweeps' }, h('li', { class: 'rt-plhead rt-swhead' }, h('span', null, 'Sweeps (' + sws.length + ')'), all, ...(sws.length > 1 ? [sync] : [])));
+    for (const [el, path] of sws) {
+      const sw = el.sweeps[path], what = cap(paramLabel(path)), bn = multi ? (project.benches.find(b => b.id === el.bench) || {}).name : '';
+      const line = h('span', { class: 't' });
+      bindSync(line, () => { line.textContent = fmtNum(sw.min) + ' → ' + fmtNum(sw.max) + ' · ' + (+(+sw.freq).toPrecision(3)) + ' Hz'; });
+      list.append(h('li', { class: 'rt-plrow rt-swrow' }, sweepPlay(el, path, el.name + ' ' + what, true),
+        h('button', { type: 'button', class: 'rt-plname', title: 'The sweep of ' + el.name + '’s ' + what.toLowerCase() + (bn ? ', on ' + bn : '') + ': open it in the part’s panel',
+          onclick: () => { showSweep(el, path); const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); renderPanel(); requestRender(); } },
+          h('span', { class: 'nm' }, el.name + ' · ' + what), line),
+        h('button', { type: 'button', class: 'rt-swoff', title: 'Remove this sweep', 'aria-label': 'Remove the sweep of ' + el.name + ' ' + what,
+          onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, '×')));
+    }
+    panel.append(list);
+  } else if (every.length) panel.append(h('p', { class: 'rt-note rt-swnone' }, 'No sweeps on this bench. The ∿ beside a value in a part’s panel sweeps it; its sweeps are then listed and run here.'));
+
   // (its settings, snapping, hardware, the rays' limits and how the light is drawn, are a window of their own:
   // Tools › Bench settings…, showBenchSettings)
   panel.append(h('div', { class: 'rt-readout', 'data-readout': 'bench' }));
-  panel.append(h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, h('button', { type: 'button', class: 'rt-btn', id: 'benchSetOpen', title: 'Snapping, metric or imperial hardware, how far each ray is followed and how the light is drawn (also Tools \u203a Bench settings\u2026)', onclick: showBenchSettings }, 'Bench settings\u2026')));
 
   updateReadouts();
 }
 
-/* Tools › Bench settings… (and the Bench panel's button): what is set once for a bench. Snapping, the hardware its
+/* Tools › Bench settings…: what is set once for a bench. Snapping, the hardware its
    stock holders stand on, how far each ray is followed, and how the light is drawn for every source alike. The four
    Light ticks are in the View menu too (lightMenuShown). Kept with the bench. */
 export function showBenchSettings() {

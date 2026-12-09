@@ -83,6 +83,8 @@ A part with readings of the light has tabs under its place on the bench (a scree
 
 Every number in a panel can be typed or dragged. Beside most is the sweep button, **∿**: it moves the value back and forth over a range, and the bench follows as it plays. A number typed reaches the bench once you pause typing (about a seventh of a second) or press Enter, so typing never waits on a slow bench. A swept number shows its sweep folded to one line with Play; click the line, or ∿, to edit it. That is the quickest way to see how a system depends on one thing. A sweep plays the bench as it is set up: with the diffracted field shown, it plays at once while the field is worked out for its steps under a progress bar, and adds the field to every step at once when it is ready; a Particle's scattered light is added the same way ([Sweeps](/jek/docs/jekray/concepts/#sweeps)). The **Sweeps** menu plays and pauses every sweep, and holds **Optimise the bench…** and **Tolerance the bench…**, an optimiser and a Monte Carlo study over the swept values.
 
+**Every sweep on the bench is listed in the Bench panel**, under the parts: the part and the value, the range and the rate. The triangle beside one plays it and the bars pause it; **Play all** and **Sync phases** are in the list's heading (and in the **Sweeps** menu). Click a sweep's name to open it in its part's panel, and the cross at the end of its row to remove it.
+
 ## Saving and sharing
 
 - **Autosave.** Your bench is kept in this browser as you work, signed in or not, so closing the tab loses nothing. **File › Earlier versions** has the copies kept along the way.

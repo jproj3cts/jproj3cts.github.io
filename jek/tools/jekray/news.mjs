@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part\u2019s panel. The Bench settings button has gone from the panel: they are in <b>Tools \u203a Bench settings\u2026</b>.',
     'An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.',
     'The optimisers and tolerancing, the bench\u2019s (Sweeps \u203a Optimise the bench\u2026, Tolerance the bench\u2026) and the designers\u2019 (with the global search and glass substitution), scripts and <b>File \u203a Export data\u2026</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot\u2019s or a screen\u2019s own CSV still need only a free account.',
     'The bench\u2019s settings are a window of their own, <b>Tools \u203a Bench settings\u2026</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.',

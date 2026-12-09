@@ -319,7 +319,7 @@
     line-height: 1.3;
     display: flex; align-items: baseline; gap: 0 0.35rem;
   }
-  .rt-panel h2 .kind { flex: 1; }
+  .rt-panel h2 .kind, .rt-panel h2 .rt-part-type { flex: 1; }
   .rt-pin {
     align-self: center; flex: none; display: inline-grid; place-items: center;
     width: 1.8rem; height: 1.8rem; padding: 0; border: 1px solid var(--jek-line); border-radius: 2px;
@@ -557,6 +557,7 @@
   .rt-pt-box { grid-column: 1 / -1; padding: 0.3rem 0 0.4rem; border-bottom: 1px solid var(--jek-line); }
   /* a row of text (the part's name), a choice or anything else: its value across the unit and sweep columns too */
   .rt-panel .rt-pt-row.rt-pt-text > input { grid-column: 2 / -1; font-family: var(--jek-sans); }
+  .rt-panel .rt-part-name-row { border-bottom: 0; }
   .rt-pt-row.rt-pt-choose, .rt-pt-row.rt-pt-cell, .rt-pt-row.rt-pt-tick, .rt-panel .rt-pt > .rt-f.rt-pt-choose, .rt-panel .rt-pt > .rt-f.rt-pt-cell, .rt-panel .rt-pt > .rt-pt-tick { grid-template-columns: auto minmax(0, 1fr); }
   .rt-pt-row.rt-pt-choose .rt-pt-name, .rt-pt-row.rt-pt-cell .rt-pt-name { white-space: nowrap; }
   .rt-panel .rt-pt-row.rt-pt-choose > select, .rt-panel .rt-pt-row.rt-pt-cell > select { box-sizing: border-box; width: 100%; min-width: 0; height: 1.5rem; padding: 0 0.2rem; text-align: right; text-align-last: right; background: transparent; border: 1px solid transparent; border-radius: 2px; color: var(--jek-ink); font-family: var(--jek-sans); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
@@ -715,6 +716,12 @@
   .rt-secbtn:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
   .rt-sec.shut > .rt-secbody { display: none; }
   .rt-sec + .rt-tabs { margin-top: 0.7rem; padding-top: 0.35rem; border-top: 1px solid var(--jek-line); }
+  /* A following heading or tab strip supplies the divider after the last visible table row. */
+  .rt-part-title ~ .rt-sec:has(+ :is(.rt-sec, .rt-tabs)) > .rt-secbody
+    > .rt-pt:nth-last-child(1 of :not([hidden])) > :is(.rt-pt-row, .rt-pt-box, .rt-pt-wide):nth-last-child(1 of :not([hidden])) {
+    border-bottom: 0;
+  }
+  .rt-part-title ~ .rt-tabs + .rt-sec > h3 { border-top: 0; }
   .rt-about h4, .rt-aboutpart h4 { margin: 0.5rem 0 0.2rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
   .rt-aboutpart h4 { font-size: 0.8rem; margin-top: 0.9rem; }
   .rt-aboutpart p { line-height: 1.55; }

@@ -315,7 +315,7 @@ test('the work a free account does asks for the account alone; the cloud, the op
   const FREE = ['save a design report', 'save drawings', 'export a design', 'save a coating file', 'make a coating specification', 'make the part'];
   // JEKrayPro's: the cloud, and the optimisers, tolerancing, scripts and the data export
   const CLOUD = ['save to the cloud', 'fork a bench', 'fork a Part Studio', 'optimise a design', 'search for designs', 'substitute glasses', 'tolerance a design', 'optimise a coating', 'tolerance a coating',
-    'run scripts', 'export data', 'export data as Excel', 'export data as Excel, NumPy or MATLAB files', 'export everything at once'];
+    'optimise the bench', 'tolerance the bench', 'run scripts', 'export data', 'export data as Excel', 'export data as Excel, NumPy or MATLAB files', 'export everything at once'];
   for (const w of FREE) assert.ok(freeWork(w), w + ' is a free account’s');
   for (const w of [...CLOUD, 'share a link', 'make a QR code of the bench']) assert.ok(!freeWork(w), w + ' is not');
   const was = { account: hooks.account, proWhy: hooks.proWhy, tasterLeft: hooks.tasterLeft };

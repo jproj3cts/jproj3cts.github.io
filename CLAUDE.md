@@ -141,7 +141,7 @@ through `core/hooks.js`.
 - **JEKrayPro gating**: `ui/pro.js` (`designPro`, `proMark`), reasons in `io/cloud.js` (`proWhy`). JEKrayPro is
   what lives on the server (cloud save, history, forks, folders and the files kept in them, teams, and more share links than a free
   account's three, `FREE_LINKS` in `jek-api/src/links.js`) and, by the owner's decision of 9 Dec 2026, this work in the
-  browser, in every app: the designers' optimisers (with the global search and glass substitution), tolerancing,
+  browser, in every app: the bench's optimiser and tolerancing (Sweeps menu) and the designers' (with the global search and glass substitution),
   scripts and File › Export data. The rest of the designers' work needs only a free account (`freeWork` in
   `ui/pro.js`: reports, drawings, design export, JEKfilm's file and specification, making a part): it still goes
   through `designPro(what)` / `proMark`, which ask for the account alone when `freeWork(what)`. An exercise's

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 326 changes</p>
+<p class="note">12 October 2026, 327 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.</li>
 <li>The optimisers and tolerancing, the bench’s (Sweeps › Optimise the bench…, Tolerance the bench…) and the designers’ (with the global search and glass substitution), scripts and <b>File › Export data…</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot’s or a screen’s own CSV still need only a free account.</li>
 <li>The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.</li>
 <li>A bench’s stock holders stand on metric or imperial posts and post holders: <b>Hardware</b> in Bench settings, metric on a new bench (posts of 20 to 300 mm in holders of 20 to 150 mm, Thorlabs’ TR…/M and PH…/M lengths). Changed, each holder is given a post and holder of the other kind with its optic where it was. A bench already on inch posts opens as imperial.</li>

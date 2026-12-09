@@ -104,12 +104,14 @@ export function stlMeshNorm(M) {
 const MESH_MARKS = new WeakMap();
 export function meshMark(M) {
   if (!M || typeof M.data !== 'string') return '';
+  // (a mesh's vertices are kept as fractions of its size: the same text at another size is another shape)
+  const size = ':' + (M.size ? M.size.join(',') : '');
   const c = MESH_MARKS.get(M);
-  if (c && c.data === M.data) return c.mark;
+  if (c && c.data === M.data && c.size === size) return c.mark;
   const d = M.data; let h1 = 0x811c9dc5, h2 = 0x1b873593;
   for (let i = 0; i < d.length; i++) { const ch = d.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 0x01000193); h2 = Math.imul(h2 + ch, 0x5bd1e995) ^ (h2 >>> 13); }
-  const mark = 'mesh:' + d.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + ':' + (M.enc || '') + ':' + (M.n || 0);
-  MESH_MARKS.set(M, { data: d, mark });
+  const mark = 'mesh:' + d.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + ':' + (M.enc || '') + ':' + (M.n || 0) + size;
+  MESH_MARKS.set(M, { data: d, size, mark });
   return mark;
 }
 /* the triangles of a mesh as kept, 9 numbers each, centred */
@@ -127,7 +129,7 @@ export function meshTris(M) {
 export const meshCache = new Map();
 export function meshOf(el) {
   const M = el.mesh; if (!M || !M.data) return null;
-  const hit = meshCache.get(el.id); if (hit && hit.data === M.data) return hit;
+  const size = M.size ? M.size.join(',') : '', hit = meshCache.get(el.id); if (hit && hit.data === M.data && hit.size === size) return hit;
   const T = meshTris(M), n = Math.floor(T.length / 9);
   // the tree: nodes [lo xyz, hi xyz, first, count (leaf) or -1, left, right], triangles sorted into place
   const idx = new Uint32Array(n); for (let i = 0; i < n; i++) idx[i] = i;
@@ -147,7 +149,7 @@ export function meshOf(el) {
     return me;
   };
   if (n) build(0, n);
-  const out = { data: M.data, T, n, idx, nodes };
+  const out = { data: M.data, size, T, n, idx, nodes };
   meshCache.set(el.id, out);
   return out;
 }
@@ -194,7 +196,7 @@ export function meshRay(el, o, d, tmin) {
 export const meshHullCache = new Map();
 export function meshHull(el) {
   const M = meshOf(el); if (!M) return [[-5, -5], [5, -5], [5, 5], [-5, 5]];
-  const key = M.data.length + '|' + M.data.slice(0, 64) + '|' + (el.tip || 0) + '|' + (el.roll || 0) + '|' + (el.scale || 1);
+  const key = M.data.length + '|' + M.data.slice(0, 64) + '|' + M.size + '|' + (el.tip || 0) + '|' + (el.roll || 0) + '|' + (el.scale || 1);
   const got = meshHullCache.get(el.id); if (got && got.key === key) return got.hull;
   const t = (el.tip || 0) * deg, r = (el.roll || 0) * deg, ct = Math.cos(t), st = Math.sin(t), cr = Math.cos(r), sr = Math.sin(r), sc = el.scale || 1, P = [];
   // (every vertex of a big mesh is more than an outline needs: a few thousand do)

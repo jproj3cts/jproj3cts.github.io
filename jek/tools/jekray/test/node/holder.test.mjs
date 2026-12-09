@@ -585,3 +585,23 @@ test('a bench’s hardware is metric unless it says imperial: its posts and post
   STATE.project.hardware = 'metric'; TRACE.setLastTraceKey(null); TRACE.traceScene(); assert.deepEqual(lens(), m, 'metric again: the lengths it had');
   near(TRACE.zOf(byName('M1')), at[2], 1e-9);
 });
+
+test('a post cut to another length is another shape to everything that keeps a mesh by its text', async () => {
+  // (a mesh's vertices are fractions of its size, so two posts of one radius have the same text: above the longest
+  // stock post, where each height cuts its own, the picture and the trace used to keep the first one's)
+  const { meshOf, meshMark, meshHull } = await import('../../src/core/stl.js');
+  run([{ type: 'mirror', id: 'M', name: 'M1', x: 0, y: 0, angle: 135, length: 25, z: 520 }], 'metric');
+  stand('M1');
+  const post = byName('M1 post'), top = e => { const M = meshOf(e); let hi = -Infinity; for (let i = 2; i < M.T.length; i += 3) hi = Math.max(hi, M.T[i]); return hi; };
+  assert.equal(post.stock.len, undefined, 'no stock post reaches 520 mm: one cut to fit');
+  const d0 = post.mesh.data, m0 = meshMark(post.mesh), h0 = top(post), k0 = TRACE.traceKeyNow(); meshHull(post);
+  byName('M1').z = 700; TRACE.traceScene();
+  const p2 = byName('M1 post');
+  assert.equal(p2.mesh.data, d0, 'the same text');
+  assert.ok(p2.mesh.size[2] > 2 * h0 + 50, 'for a longer post');
+  assert.notEqual(meshMark(p2.mesh), m0, 'its mark is another');
+  near(top(p2), p2.mesh.size[2] / 2, 1e-3, 'its triangles are the longer post’s');
+  assert.notEqual(TRACE.traceKeyNow(), k0, 'and the trace is another trace');
+  const mount = byName('M1 mount');
+  near(TRACE.zOf(mount) - mount.mesh.size[2] / 2, TRACE.zOf(p2) + top(p2), 0.01, 'the post reaches the mount');
+});

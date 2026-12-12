@@ -9,7 +9,7 @@ import { popLeg2 } from '../engines/field2d.js';
 import { legAlong, popKeyOf, popRun, popSources } from '../engines/beam-tree.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
-import { popDiffraction, popScreenPrep } from '../engines/diffraction.js';
+import { popDiffraction, popScreenPrep, popStrehlIdeal } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep } from '../engines/scatter.js';
 import { detectorField } from '../engines/pd-cavity.js';
 import { cavLoadKey } from '../engines/scatter-cavity.js';
@@ -62,6 +62,10 @@ export function workerMain() {
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) } : { key: null, D: null };
+      } else if (kind === 'strehl') {
+        // the ideal behind a screen's Strehl ratio, for figures made without it
+        const el = getEl(args.id), J = el && popScreenPrep(el);
+        out = J ? { key: J.key, I: popStrehlIdeal(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
@@ -87,7 +91,9 @@ export function workerMain() {
             if (!J) return null;
             if (!args.force && sent.screens.get(id) === J.key) return { key: J.key, same: true };
             sent.screens.set(id, J.key);
-            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) };
+            // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
+            // the page asks for it once the sweep is paused, kind 'strehl')
+            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true })) };
           }),
           trace: tr };
       } else if (kind === 'antenna') {

@@ -23047,7 +23047,7 @@ function sweepAudit(opts = {}) {
       }
       for (const scr of fieldReadouts()) {
         const J = popScreenPrep(scr);
-        if (J && fieldFrames.screens.has(J.key)) note('screens', i, auditOf(fieldFrames.screens.get(J.key), popDiffraction(scr, popRun(T.beams, J.srcs, { keep: J.keep }))));
+        if (J && fieldFrames.screens.has(J.key)) note('screens', i, auditOf(fieldFrames.screens.get(J.key), popDiffraction(scr, popRun(T.beams, J.srcs, { keep: J.keep })), ['strehl', 'strehlLeft', 'strehlK']));   // (the steps are kept without their Strehl ratio)
       }
       // (each particle at this step: whether its answer is kept, and how the trace found it)
       for (const el of project.elements) {
@@ -26308,7 +26308,7 @@ function modReadoutData(el) {
   const D = diffraction(el);
   if (!D || !D.map || !D.map.v) return null;
   const M = D.map, I = Float64Array.from(M.v);
-  return { kind: 'screen', nm: D.nm, power: D.power, wx: D.wx, wy: D.wy, fwhm: D.fwhm, strehl: D.strehl, stokes: D.stokes ? Array.from(D.stokes) : null,
+  return { kind: 'screen', nm: D.nm, power: D.power, wx: D.wx, wy: D.wy, fwhm: D.fwhm, strehl: D.strehlLeft ? strehlOf(el) : D.strehl, stokes: D.stokes ? Array.from(D.stokes) : null,
     map: { n: M.n, u0: M.u0, u1: M.u1, v0: M.v0, v1: M.v1, I } };
 }
 
@@ -33262,7 +33262,7 @@ const METRICS = [
   { key: 'bwaist', fam: 'gauss', on: 'screen', label: 'Distance to the waist', fmt: fmtLen, goals: ['match', 'min'], absolute: true, get: st => st.beam ? st.beam.waistDist : null },
   { key: 'bw0', fam: 'gauss', on: 'screen', label: 'Waist radius', fmt: fmtLen, goals: ['match', 'min', 'max'], get: st => st.beam ? st.beam.w0 : null },
   { key: 'strehl', fam: 'field', on: 'screen', label: 'Strehl ratio', fmt: plainTxt, goals: ['max', 'match'],
-    getEl: el => { const D = diffraction(el); return D && D.strehl !== null ? D.strehl : null; } },
+    getEl: el => { const v = strehlOf(el); return v !== null && v !== undefined ? v : null; } },
   { key: 'mtf', fam: 'field', on: 'screen', label: 'MTF at the quoted frequency', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => { const D = diffraction(el); return D ? D.mtfAt(el.mtfFreq) : null; } },
   { key: 'mtf50', fam: 'field', on: 'screen', label: 'Frequency where MTF falls to 0.5 (lp/mm)', fmt: plainTxt, goals: ['max', 'match'],
@@ -41421,7 +41421,8 @@ function diffractionSection(el, more) {
       rows2.push(['Phase of', D.launches > 1 ? 'the strongest beam\u2019s laser' : 'the light'], ['Along', 'its polarisation at its brightest point']);
     }
     if (D.NA) rows2.push(['Numerical aperture', (+D.NA.toPrecision(4)) + ' (f/' + (+(1 / (2 * D.NA)).toPrecision(3)) + ')']);
-    rows2.push(['Strehl ratio', D.strehl === null ? 'n/a' : String(+D.strehl.toPrecision(4))]);
+    // (a sweep's steps are rendered without it: worked out once the sweep is paused, engines/pd-cavity.js strehlLater)
+    rows2.push(['Strehl ratio', D.strehlLeft ? (playing.size ? 'when paused' : 'working it out\u2026') : D.strehl === null ? 'n/a' : String(+D.strehl.toPrecision(4))]);
     rows2.push(['Peak irradiance', (+D.peak.toPrecision(4)) + ' /mm\u00b2 per unit power' + (D.lasers > 1 && D.laser ? ' of ' + D.laser.name : '')]);
     rows2.push(['Power arriving', pctTxt(100 * D.power)]);
     if (D.interference !== null) rows2.push(['Interference', (+(100 * D.interference).toPrecision(4)) + '% of the incoherent sum']);
@@ -48339,31 +48340,14 @@ function screenDom(el, R) {
   const dom = hits.reduce((x, y) => y.st.power * segW(y.sg) * (y.Pl || 1) > x.st.power * segW(x.sg) * (x.Pl || 1) ? y : x);
   return { dom, len: dom.sg.b.len3 || dom.sg.b.len };
 }
-function popDiffraction(el, R) {
-  const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
-  const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
-  if (!arr.length) return null;
-  const hits = arr.map(sg => {
-    const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
-    const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
-    const p = sYx * -sg.b.dy + sYy * sg.b.dx;           // cosine of the tilt, signed by the in-plane axis
-    return Object.assign({ sg, G, st, ly, p }, arrival3(el, sg.b));
-  });
-  // each arrival's power (mW), its line's share of its laser's: separate lasers and lines weigh in by it, against the
-  // strongest arrival's laser
-  for (const h2 of hits) h2.Pl = Math.max(0, h2.sg.b.lmw || 0);
-  const dom = hits.reduce((x, y) => y.st.power * segW(y.sg) * (y.Pl || 1) > x.st.power * segW(x.sg) * (x.Pl || 1) ? y : x);
-  // so the map stays per unit of the strongest arrival's laser power (all its lines), the others scaled to it
-  const PL = Math.max(0, splitRoot(dom.sg.src).power || 0);
-  for (const h2 of hits) h2.lw = PL > 0 ? Math.sqrt(h2.Pl / PL) : 1;
-  const { sg, G, st } = dom;
-  const lam = G.lam0 / G.n, len = sg.b.len3 || sg.b.len;
-  // the other modes of the dominant arrival's beam, when its M^2 is above 1
-  const sibs = hits.filter(h2 => h2 !== dom && h2.sg.b === sg.b && h2.sg.eng === '2d' && sg.eng === '2d');
-
-  // The ideal: the same path with every surface's aberration taken out, leaving the last
-  // surface and brought to a perfect focus on the screen. Its on-axis sum is coherent, so
-  // the ripples of a band-limited edge cancel as they should rather than adding up.
+/* The ideal behind a screen's Strehl ratio, for its strongest arrival sg, len from its last surface: the on-axis
+   irradiance the same path would give with every surface's aberration taken out. It is a field run of its own down
+   the whole chain (the twin), as long as the real one where the field is 2D: so it is worked out only where the
+   ratio is wanted (popDiffraction's opts.noStrehl leaves it out, popStrehlFill puts it in). 0: no focus to compare. */
+function strehlIdeal(sg, len) {
+  // the same path with every surface's aberration taken out, leaving the last surface and brought to a perfect
+  // focus on the screen. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
+  // rather than adding up.
   const chain = new Set();
   for (let i = sg.i; i >= 0; i = lastTrace.beams[i].parent) chain.add(i);
   const twin = popRun(lastTrace.beams, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
@@ -48401,6 +48385,34 @@ function popDiffraction(el, R) {
     else { const Q = qdht(P0.re.length), V = Q.S / (2 * Math.PI * P0.R); for (let i = 0; i < Q.N; i++) absSum += Math.hypot(P0.re[i], P0.im[i]) * Q.inv[i] / (Math.PI * V * V); }
     if (Ar * Ar + Ai * Ai < 1e-6 * absSum * absSum) Iideal = 0;
   }
+  return Iideal;
+}
+function popDiffraction(el, R, opts) {
+  const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
+  const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
+  if (!arr.length) return null;
+  const hits = arr.map(sg => {
+    const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
+    const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
+    const p = sYx * -sg.b.dy + sYy * sg.b.dx;           // cosine of the tilt, signed by the in-plane axis
+    return Object.assign({ sg, G, st, ly, p }, arrival3(el, sg.b));
+  });
+  // each arrival's power (mW), its line's share of its laser's: separate lasers and lines weigh in by it, against the
+  // strongest arrival's laser
+  for (const h2 of hits) h2.Pl = Math.max(0, h2.sg.b.lmw || 0);
+  const dom = hits.reduce((x, y) => y.st.power * segW(y.sg) * (y.Pl || 1) > x.st.power * segW(x.sg) * (x.Pl || 1) ? y : x);
+  // so the map stays per unit of the strongest arrival's laser power (all its lines), the others scaled to it
+  const PL = Math.max(0, splitRoot(dom.sg.src).power || 0);
+  for (const h2 of hits) h2.lw = PL > 0 ? Math.sqrt(h2.Pl / PL) : 1;
+  const { sg, G, st } = dom;
+  const lam = G.lam0 / G.n, len = sg.b.len3 || sg.b.len;
+  // the other modes of the dominant arrival's beam, when its M^2 is above 1
+  const sibs = hits.filter(h2 => h2 !== dom && h2.sg.b === sg.b && h2.sg.eng === '2d' && sg.eng === '2d');
+
+  // (the ideal behind the Strehl ratio: strehlIdeal, left out where opts.noStrehl says the ratio is not wanted yet)
+  const noStrehl = !!(opts && opts.noStrehl);
+  const Iideal = noStrehl ? 0 : strehlIdeal(sg, len);
+  const kk = 2 * Math.PI * sg.F0.n / sg.F0.lam0, lamT = sg.F0.lam0 / sg.F0.n;
   // The actual field's on-axis value by the same direct sum, against what the transforms
   // gave: the ratio calibrates the propagated peak, so both sides share one numerics
   let calib = 1;
@@ -48690,7 +48702,7 @@ function popDiffraction(el, R) {
   const power = interference === null ? powerInc : powerInc * interference;
   const Dout = {
     symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff,
-    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, peak: peak * segW(sg) * dom.lw * dom.lw, power, powerInc, interference, visibility, fine,
+    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peak * segW(sg) * dom.lw * dom.lw, power, powerInc, interference, visibility, fine,
     coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
@@ -48710,6 +48722,16 @@ function popDiffraction(el, R) {
 /* A screen's MTF at any frequency, from its sampled curves: past the last sample, nothing
    where a pupil sets a cut-off, else the last value. Kept apart from the figures, so they
    can come back from the field worker as plain data and get these again. */
+/* A screen's Strehl ratio put into figures made without it (opts.noStrehl: a sweep's steps, rendered ahead), from the
+   same run or one like it; and from the ideal alone, worked out elsewhere (a worker: popStrehlIdeal there). */
+function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len) : 0; }
+function popStrehlSet(D, Iideal) {
+  if (!D || !D.strehlLeft) return D;
+  D.strehl = Iideal > 0 && D.strehlK !== null && D.strehlK !== undefined ? D.strehlK / Iideal : null;
+  delete D.strehlLeft; delete D.strehlK;
+  return D;
+}
+const popStrehlFill = (el, R, D) => (D && D.strehlLeft ? popStrehlSet(D, popStrehlIdeal(el, R)) : D);
 function diffFns(D) {
   if (!D) return D;
   const at = (ys, nu) => {
@@ -56393,6 +56415,26 @@ function diffraction(el) {
   popScreenCache.set(el.id, { key: job.key, D });
   return D;
 }
+/* A screen's Strehl ratio. A sweep's steps are rendered ahead without it (its ideal is the whole field run over again:
+   popDiffraction's noStrehl), their figures marked strehlLeft. Whatever needs the ratio there and then (the optimiser's
+   goal, a module's reading, the data export) asks here, and it is worked out on the spot and kept in the figures. */
+function strehlOf(el) {
+  const D = diffraction(el);
+  if (!D) return null;
+  if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), D); }
+  return D.strehl;
+}
+/* The same for a panel on show, once nothing is playing: asked of the field worker, the figures filled in when it
+   answers (the panel says so meanwhile). Asked once for each set of figures. */
+function strehlLater(el, key, D) {
+  if (!D || !D.strehlLeft || D.strehlAsked || hooks.playing() || hooks.sweepJob()) return;
+  if (TEST_MODE || !hooks.fieldWorker()) { strehlOf(el); return; }
+  Object.defineProperty(D, 'strehlAsked', { value: true, configurable: true });       // (not one of its figures: not kept, not compared)
+  hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }).then(o => {
+    if (o && o.key === key) popStrehlSet(D, o.I); else delete D.strehlAsked;
+    hooks.syncPanel();
+  }).catch(() => { delete D.strehlAsked; });
+}
 /* The same for the panels, computed a slice at a time; the last answer stands meanwhile.
    Each open screen has its own job, taken in turn, so pinned screens do not starve each other. */
 const popScreenState = { jobs: new Map(), timer: null };
@@ -56402,9 +56444,9 @@ function diffractionLater(el) {
   // (a sweep plays while its field still renders: no screen shows any of it until every step's is there)
   if (hooks.fieldHeld()) return { D: null, busy: true };
   const c = popScreenCache.get(el.id);
-  if (c && c.key === job.key) return { D: c.D, busy: false };
+  if (c && c.key === job.key) { strehlLater(el, job.key, c.D); return { D: c.D, busy: false }; }
   const F = hooks.frames(), fr = F && F.screens.get(job.key);
-  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); return { D: fr, busy: false }; }
+  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); strehlLater(el, job.key, fr); return { D: fr, busy: false }; }
   if (TEST_MODE) return { D: diffraction(el), busy: false };
   if (hooks.sweepJob()) return { D: c ? c.D : null, busy: true };     // the sweep's renderer is on it
   const S = popScreenState, J0 = S.jobs.get(el.id);
@@ -57185,7 +57227,7 @@ function readoutsData() {
       }
       const D = diffraction(el);
       if (D) {
-        add(el, 'Strehl ratio', D.strehl, ''); add(el, 'Peak irradiance', D.peak, 'relative'); add(el, 'FWHM', D.fwhm, 'mm');
+        add(el, 'Strehl ratio', D.strehlLeft ? strehlOf(el) : D.strehl, ''); add(el, 'Peak irradiance', D.peak, 'relative'); add(el, 'FWHM', D.fwhm, 'mm');
         add(el, 'FWHM along the screen', D.fwhmX, 'mm'); add(el, 'FWHM out of the plane', D.fwhmY, 'mm');
         add(el, 'Radius holding 50% of the energy', D.ee50, 'mm'); add(el, 'Radius holding 80% of the energy', D.ee80, 'mm');
         add(el, 'MTF falls to 50% at', D.mtf50, 'lp/mm'); add(el, 'Airy radius', D.airy, 'mm'); add(el, 'NA', D.NA, '');
@@ -64993,7 +65035,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A sweep played with the diffracted field shown says how its field is coming along in the Bench panel, under the list of sweeps: the step it has reached, the time left, and that the sweep plays on rays and beams until every step’s field is in.","The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part’s panel. The Bench settings button has gone from the panel: they are in <b>Tools › Bench settings…</b>.","An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.","The optimisers and tolerancing, the bench’s (Sweeps › Optimise the bench…, Tolerance the bench…) and the designers’ (with the global search and glass substitution), scripts and <b>File › Export data…</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot’s or a screen’s own CSV still need only a free account.","The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.","A bench’s stock holders stand on metric or imperial posts and post holders: <b>Hardware</b> in Bench settings, metric on a new bench (posts of 20 to 300 mm in holders of 20 to 150 mm, Thorlabs’ TR…/M and PH…/M lengths). Changed, each holder is given a post and holder of the other kind with its optic where it was. A bench already on inch posts opens as imperial.","An optic in a stock holder is set as the hardware is. Its Holder section has <b>Post</b> (the post turned in its post holder: the mount and optic go round the post and the base stays), <b>Tilt</b> (a kinematic mount’s adjuster), <b>Base</b> (the way the base lies on the table) and the lengths of its post and post holder, with the heights they reach. The turn handle and the 3D ring turn the post; the base has a handle of its own, a square on a wider ring about the post (in 3D a second, wider blue ring), which turns it with the optic still. Height is the post sliding in its holder; set beyond its reach, the optic is given another standard post and post holder that reach it, unless you tick <b>Keep these lengths</b>. Post, Tilt and Base can be swept and optimised, and scripts set them with <code>J.set(name, { post, tilt, base })</code>.","Stock holders, further: the Holder section of a mounted optic’s panel gives how many turns each adjuster stands from its middle. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench. An imported holder rises and falls with its optic.","Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4\"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.","A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are.","An optic grouped with the imported bodies that hold it is a <b>mounted optic</b>, one part: one click picks it and opens the optic’s panel (with a Holder section), it has one row in the parts list and one name, its holder moves and turns with it, and in a part pack it is one part named and placed by its optic."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],329],
+  ["1.1","12 October 2026",["A sweep’s diffracted field renders sooner where a screen is on the bench: the Strehl ratio, whose ideal is the whole field worked out a second time, is left out of the steps rendered ahead. A screen’s Diffraction readout says <b>when paused</b> beside it while the sweep plays and fills it in once it is paused; the optimiser’s Strehl goal, modules and File › Export data still get it at every step.","A sweep played with the diffracted field shown says how its field is coming along in the Bench panel, under the list of sweeps: the step it has reached, the time left, and that the sweep plays on rays and beams until every step’s field is in.","The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part’s panel. The Bench settings button has gone from the panel: they are in <b>Tools › Bench settings…</b>.","An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.","The optimisers and tolerancing, the bench’s (Sweeps › Optimise the bench…, Tolerance the bench…) and the designers’ (with the global search and glass substitution), scripts and <b>File › Export data…</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot’s or a screen’s own CSV still need only a free account.","The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.","A bench’s stock holders stand on metric or imperial posts and post holders: <b>Hardware</b> in Bench settings, metric on a new bench (posts of 20 to 300 mm in holders of 20 to 150 mm, Thorlabs’ TR…/M and PH…/M lengths). Changed, each holder is given a post and holder of the other kind with its optic where it was. A bench already on inch posts opens as imperial.","An optic in a stock holder is set as the hardware is. Its Holder section has <b>Post</b> (the post turned in its post holder: the mount and optic go round the post and the base stays), <b>Tilt</b> (a kinematic mount’s adjuster), <b>Base</b> (the way the base lies on the table) and the lengths of its post and post holder, with the heights they reach. The turn handle and the 3D ring turn the post; the base has a handle of its own, a square on a wider ring about the post (in 3D a second, wider blue ring), which turns it with the optic still. Height is the post sliding in its holder; set beyond its reach, the optic is given another standard post and post holder that reach it, unless you tick <b>Keep these lengths</b>. Post, Tilt and Base can be swept and optimised, and scripts set them with <code>J.set(name, { post, tilt, base })</code>.","Stock holders, further: the Holder section of a mounted optic’s panel gives how many turns each adjuster stands from its middle. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench. An imported holder rises and falls with its optic.","Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4\"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.","A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],330],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -67891,6 +67933,10 @@ function workerMain() {
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) } : { key: null, D: null };
+      } else if (kind === 'strehl') {
+        // the ideal behind a screen's Strehl ratio, for figures made without it
+        const el = getEl(args.id), J = el && popScreenPrep(el);
+        out = J ? { key: J.key, I: popStrehlIdeal(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
@@ -67916,7 +67962,9 @@ function workerMain() {
             if (!J) return null;
             if (!args.force && sent.screens.get(id) === J.key) return { key: J.key, same: true };
             sent.screens.set(id, J.key);
-            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) };
+            // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
+            // the page asks for it once the sweep is paused, kind 'strehl')
+            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true })) };
           }),
           trace: tr };
       } else if (kind === 'antenna') {

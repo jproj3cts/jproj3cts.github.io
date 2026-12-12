@@ -438,31 +438,14 @@ export function screenDom(el, R) {
   const dom = hits.reduce((x, y) => y.st.power * segW(y.sg) * (y.Pl || 1) > x.st.power * segW(x.sg) * (x.Pl || 1) ? y : x);
   return { dom, len: dom.sg.b.len3 || dom.sg.b.len };
 }
-export function popDiffraction(el, R) {
-  const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
-  const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
-  if (!arr.length) return null;
-  const hits = arr.map(sg => {
-    const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
-    const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
-    const p = sYx * -sg.b.dy + sYy * sg.b.dx;           // cosine of the tilt, signed by the in-plane axis
-    return Object.assign({ sg, G, st, ly, p }, arrival3(el, sg.b));
-  });
-  // each arrival's power (mW), its line's share of its laser's: separate lasers and lines weigh in by it, against the
-  // strongest arrival's laser
-  for (const h2 of hits) h2.Pl = Math.max(0, h2.sg.b.lmw || 0);
-  const dom = hits.reduce((x, y) => y.st.power * segW(y.sg) * (y.Pl || 1) > x.st.power * segW(x.sg) * (x.Pl || 1) ? y : x);
-  // so the map stays per unit of the strongest arrival's laser power (all its lines), the others scaled to it
-  const PL = Math.max(0, splitRoot(dom.sg.src).power || 0);
-  for (const h2 of hits) h2.lw = PL > 0 ? Math.sqrt(h2.Pl / PL) : 1;
-  const { sg, G, st } = dom;
-  const lam = G.lam0 / G.n, len = sg.b.len3 || sg.b.len;
-  // the other modes of the dominant arrival's beam, when its M^2 is above 1
-  const sibs = hits.filter(h2 => h2 !== dom && h2.sg.b === sg.b && h2.sg.eng === '2d' && sg.eng === '2d');
-
-  // The ideal: the same path with every surface's aberration taken out, leaving the last
-  // surface and brought to a perfect focus on the screen. Its on-axis sum is coherent, so
-  // the ripples of a band-limited edge cancel as they should rather than adding up.
+/* The ideal behind a screen's Strehl ratio, for its strongest arrival sg, len from its last surface: the on-axis
+   irradiance the same path would give with every surface's aberration taken out. It is a field run of its own down
+   the whole chain (the twin), as long as the real one where the field is 2D: so it is worked out only where the
+   ratio is wanted (popDiffraction's opts.noStrehl leaves it out, popStrehlFill puts it in). 0: no focus to compare. */
+function strehlIdeal(sg, len) {
+  // the same path with every surface's aberration taken out, leaving the last surface and brought to a perfect
+  // focus on the screen. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
+  // rather than adding up.
   const chain = new Set();
   for (let i = sg.i; i >= 0; i = lastTrace.beams[i].parent) chain.add(i);
   const twin = popRun(lastTrace.beams, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
@@ -500,6 +483,34 @@ export function popDiffraction(el, R) {
     else { const Q = qdht(P0.re.length), V = Q.S / (2 * Math.PI * P0.R); for (let i = 0; i < Q.N; i++) absSum += Math.hypot(P0.re[i], P0.im[i]) * Q.inv[i] / (Math.PI * V * V); }
     if (Ar * Ar + Ai * Ai < 1e-6 * absSum * absSum) Iideal = 0;
   }
+  return Iideal;
+}
+export function popDiffraction(el, R, opts) {
+  const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
+  const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
+  if (!arr.length) return null;
+  const hits = arr.map(sg => {
+    const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
+    const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
+    const p = sYx * -sg.b.dy + sYy * sg.b.dx;           // cosine of the tilt, signed by the in-plane axis
+    return Object.assign({ sg, G, st, ly, p }, arrival3(el, sg.b));
+  });
+  // each arrival's power (mW), its line's share of its laser's: separate lasers and lines weigh in by it, against the
+  // strongest arrival's laser
+  for (const h2 of hits) h2.Pl = Math.max(0, h2.sg.b.lmw || 0);
+  const dom = hits.reduce((x, y) => y.st.power * segW(y.sg) * (y.Pl || 1) > x.st.power * segW(x.sg) * (x.Pl || 1) ? y : x);
+  // so the map stays per unit of the strongest arrival's laser power (all its lines), the others scaled to it
+  const PL = Math.max(0, splitRoot(dom.sg.src).power || 0);
+  for (const h2 of hits) h2.lw = PL > 0 ? Math.sqrt(h2.Pl / PL) : 1;
+  const { sg, G, st } = dom;
+  const lam = G.lam0 / G.n, len = sg.b.len3 || sg.b.len;
+  // the other modes of the dominant arrival's beam, when its M^2 is above 1
+  const sibs = hits.filter(h2 => h2 !== dom && h2.sg.b === sg.b && h2.sg.eng === '2d' && sg.eng === '2d');
+
+  // (the ideal behind the Strehl ratio: strehlIdeal, left out where opts.noStrehl says the ratio is not wanted yet)
+  const noStrehl = !!(opts && opts.noStrehl);
+  const Iideal = noStrehl ? 0 : strehlIdeal(sg, len);
+  const kk = 2 * Math.PI * sg.F0.n / sg.F0.lam0, lamT = sg.F0.lam0 / sg.F0.n;
   // The actual field's on-axis value by the same direct sum, against what the transforms
   // gave: the ratio calibrates the propagated peak, so both sides share one numerics
   let calib = 1;
@@ -789,7 +800,7 @@ export function popDiffraction(el, R) {
   const power = interference === null ? powerInc : powerInc * interference;
   const Dout = {
     symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff,
-    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, peak: peak * segW(sg) * dom.lw * dom.lw, power, powerInc, interference, visibility, fine,
+    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peak * segW(sg) * dom.lw * dom.lw, power, powerInc, interference, visibility, fine,
     coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
@@ -809,6 +820,16 @@ export function popDiffraction(el, R) {
 /* A screen's MTF at any frequency, from its sampled curves: past the last sample, nothing
    where a pupil sets a cut-off, else the last value. Kept apart from the figures, so they
    can come back from the field worker as plain data and get these again. */
+/* A screen's Strehl ratio put into figures made without it (opts.noStrehl: a sweep's steps, rendered ahead), from the
+   same run or one like it; and from the ideal alone, worked out elsewhere (a worker: popStrehlIdeal there). */
+export function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len) : 0; }
+export function popStrehlSet(D, Iideal) {
+  if (!D || !D.strehlLeft) return D;
+  D.strehl = Iideal > 0 && D.strehlK !== null && D.strehlK !== undefined ? D.strehlK / Iideal : null;
+  delete D.strehlLeft; delete D.strehlK;
+  return D;
+}
+export const popStrehlFill = (el, R, D) => (D && D.strehlLeft ? popStrehlSet(D, popStrehlIdeal(el, R)) : D);
 export function diffFns(D) {
   if (!D) return D;
   const at = (ys, nu) => {

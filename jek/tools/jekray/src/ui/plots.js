@@ -366,7 +366,8 @@ export function diffractionSection(el, more) {
       rows2.push(['Phase of', D.launches > 1 ? 'the strongest beam\u2019s laser' : 'the light'], ['Along', 'its polarisation at its brightest point']);
     }
     if (D.NA) rows2.push(['Numerical aperture', (+D.NA.toPrecision(4)) + ' (f/' + (+(1 / (2 * D.NA)).toPrecision(3)) + ')']);
-    rows2.push(['Strehl ratio', D.strehl === null ? 'n/a' : String(+D.strehl.toPrecision(4))]);
+    // (a sweep's steps are rendered without it: worked out once the sweep is paused, engines/pd-cavity.js strehlLater)
+    rows2.push(['Strehl ratio', D.strehlLeft ? (playing.size ? 'when paused' : 'working it out\u2026') : D.strehl === null ? 'n/a' : String(+D.strehl.toPrecision(4))]);
     rows2.push(['Peak irradiance', (+D.peak.toPrecision(4)) + ' /mm\u00b2 per unit power' + (D.lasers > 1 && D.laser ? ' of ' + D.laser.name : '')]);
     rows2.push(['Power arriving', pctTxt(100 * D.power)]);
     if (D.interference !== null) rows2.push(['Interference', (+(100 * D.interference).toPrecision(4)) + '% of the incoherent sum']);

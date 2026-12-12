@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A sweep\u2019s diffracted field renders sooner where a screen is on the bench: the Strehl ratio, whose ideal is the whole field worked out a second time, is left out of the steps rendered ahead. A screen\u2019s Diffraction readout says <b>when paused</b> beside it while the sweep plays and fills it in once it is paused; the optimiser\u2019s Strehl goal, modules and File \u203a Export data still get it at every step.',
     'A sweep played with the diffracted field shown says how its field is coming along in the Bench panel, under the list of sweeps: the step it has reached, the time left, and that the sweep plays on rays and beams until every step\u2019s field is in.',
     'The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part\u2019s panel. The Bench settings button has gone from the panel: they are in <b>Tools \u203a Bench settings\u2026</b>.',
     'An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.',

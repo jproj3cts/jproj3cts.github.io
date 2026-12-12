@@ -13,7 +13,7 @@ import {
 import { detectorReading, fibreCoupling } from '../engines/fibre-face.js';
 import { syncPanel } from './panel.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
-import { blockedPct, diffraction } from '../engines/pd-cavity.js';
+import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { changed } from './actions.js';
@@ -61,7 +61,7 @@ export const METRICS = [
   { key: 'bwaist', fam: 'gauss', on: 'screen', label: 'Distance to the waist', fmt: fmtLen, goals: ['match', 'min'], absolute: true, get: st => st.beam ? st.beam.waistDist : null },
   { key: 'bw0', fam: 'gauss', on: 'screen', label: 'Waist radius', fmt: fmtLen, goals: ['match', 'min', 'max'], get: st => st.beam ? st.beam.w0 : null },
   { key: 'strehl', fam: 'field', on: 'screen', label: 'Strehl ratio', fmt: plainTxt, goals: ['max', 'match'],
-    getEl: el => { const D = diffraction(el); return D && D.strehl !== null ? D.strehl : null; } },
+    getEl: el => { const v = strehlOf(el); return v !== null && v !== undefined ? v : null; } },
   { key: 'mtf', fam: 'field', on: 'screen', label: 'MTF at the quoted frequency', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => { const D = diffraction(el); return D ? D.mtfAt(el.mtfFreq) : null; } },
   { key: 'mtf50', fam: 'field', on: 'screen', label: 'Frequency where MTF falls to 0.5 (lp/mm)', fmt: plainTxt, goals: ['max', 'match'],

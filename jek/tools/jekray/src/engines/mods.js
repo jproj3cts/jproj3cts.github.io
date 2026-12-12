@@ -6,7 +6,7 @@ import { allParts, num, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { setLastTraceKey } from './trace.js';
 import { detectorReading } from './fibre-face.js';
-import { diffraction } from './pd-cavity.js';
+import { diffraction, strehlOf } from './pd-cavity.js';
 
 export async function modHash(code) {
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
@@ -192,7 +192,7 @@ function modReadoutData(el) {
   const D = diffraction(el);
   if (!D || !D.map || !D.map.v) return null;
   const M = D.map, I = Float64Array.from(M.v);
-  return { kind: 'screen', nm: D.nm, power: D.power, wx: D.wx, wy: D.wy, fwhm: D.fwhm, strehl: D.strehl, stokes: D.stokes ? Array.from(D.stokes) : null,
+  return { kind: 'screen', nm: D.nm, power: D.power, wx: D.wx, wy: D.wy, fwhm: D.fwhm, strehl: D.strehlLeft ? strehlOf(el) : D.strehl, stokes: D.stokes ? Array.from(D.stokes) : null,
     map: { n: M.n, u0: M.u0, u1: M.u1, v0: M.v0, v1: M.v1, I } };
 }
 

@@ -12,7 +12,7 @@ import { popStats } from './field.js';
 import { cavLoops } from './cavity.js';
 import { popStats2 } from './field2d.js';
 import { popRun, popRunGen } from './beam-tree.js';
-import { diffFns, popDiffraction, popScreenPrep, segFieldAt } from './diffraction.js';
+import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlSet, segFieldAt } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
 
 /* ---------- A photodiode behind a cavity ----------
@@ -127,6 +127,26 @@ export function diffraction(el) {
   popScreenCache.set(el.id, { key: job.key, D });
   return D;
 }
+/* A screen's Strehl ratio. A sweep's steps are rendered ahead without it (its ideal is the whole field run over again:
+   popDiffraction's noStrehl), their figures marked strehlLeft. Whatever needs the ratio there and then (the optimiser's
+   goal, a module's reading, the data export) asks here, and it is worked out on the spot and kept in the figures. */
+export function strehlOf(el) {
+  const D = diffraction(el);
+  if (!D) return null;
+  if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), D); }
+  return D.strehl;
+}
+/* The same for a panel on show, once nothing is playing: asked of the field worker, the figures filled in when it
+   answers (the panel says so meanwhile). Asked once for each set of figures. */
+function strehlLater(el, key, D) {
+  if (!D || !D.strehlLeft || D.strehlAsked || hooks.playing() || hooks.sweepJob()) return;
+  if (TEST_MODE || !hooks.fieldWorker()) { strehlOf(el); return; }
+  Object.defineProperty(D, 'strehlAsked', { value: true, configurable: true });       // (not one of its figures: not kept, not compared)
+  hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }).then(o => {
+    if (o && o.key === key) popStrehlSet(D, o.I); else delete D.strehlAsked;
+    hooks.syncPanel();
+  }).catch(() => { delete D.strehlAsked; });
+}
 /* The same for the panels, computed a slice at a time; the last answer stands meanwhile.
    Each open screen has its own job, taken in turn, so pinned screens do not starve each other. */
 export const popScreenState = { jobs: new Map(), timer: null };
@@ -136,9 +156,9 @@ export function diffractionLater(el) {
   // (a sweep plays while its field still renders: no screen shows any of it until every step's is there)
   if (hooks.fieldHeld()) return { D: null, busy: true };
   const c = popScreenCache.get(el.id);
-  if (c && c.key === job.key) return { D: c.D, busy: false };
+  if (c && c.key === job.key) { strehlLater(el, job.key, c.D); return { D: c.D, busy: false }; }
   const F = hooks.frames(), fr = F && F.screens.get(job.key);
-  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); return { D: fr, busy: false }; }
+  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); strehlLater(el, job.key, fr); return { D: fr, busy: false }; }
   if (TEST_MODE) return { D: diffraction(el), busy: false };
   if (hooks.sweepJob()) return { D: c ? c.D : null, busy: true };     // the sweep's renderer is on it
   const S = popScreenState, J0 = S.jobs.get(el.id);

@@ -80,3 +80,28 @@ test('a 3D volume’s segments carry their beams’ colours, and segments added 
   assert.deepEqual(m.segs[0].rgb, [0.75, 0, 0.25]);
   assert.equal(m.segs[0].I[0], 2);
 });
+
+test('a screen’s figures made without the Strehl ratio (a sweep’s steps) are the same figures, and the ratio put in later is the same ratio', async () => {
+  // (the ideal behind the ratio is the whole field run over again, so a step rendered ahead leaves it out: noStrehl)
+  const { engine } = await import('../../headless.mjs'); const E2 = await engine();
+  const { popRun } = await import('../../src/engines/beam-tree.js');
+  const { popDiffraction, popScreenPrep, popStrehlFill, popStrehlIdeal, popStrehlSet } = await import('../../src/engines/diffraction.js');
+  const { strehlOf, popScreenCache } = await import('../../src/engines/pd-cavity.js');
+  for (const round of [true, false]) {
+    E2.EL.loadProject({ format: 'jekray', version: 1, elements: [
+      { type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, popN: 256, rays: 3, width: 6, ...(round ? {} : { popModel: '2d' }) },
+      { type: 'lens', id: 'L', name: 'L1', x: 0, y: round ? 0 : 0.8, angle: 0, diameter: 12.7, surfaces: [{ R: 51.5 }, { R: null }], gaps: [4], materials: [{ glass: 'N-BK7' }] },
+      { type: 'screen', id: 'C', name: 'Sc', x: 100, y: 0, angle: 180, length: 10 }] });
+    E2.TRACE.setLastTraceKey(null); E2.TRACE.traceScene(); popScreenCache.clear();
+    const el = E2.EL.getEl('C'), J = popScreenPrep(el), run = () => popRun(E2.TRACE.lastTrace.beams, J.srcs, { keep: J.keep });
+    const full = popDiffraction(el, run()), bare = popDiffraction(el, run(), { noStrehl: true });
+    assert.ok(full.strehl > 0 && full.strehl <= 1.0001, 'a ratio to compare: ' + full.strehl);
+    assert.equal(bare.strehl, null); assert.equal(bare.strehlLeft, true);
+    for (const k of Object.keys(full)) if (typeof full[k] !== 'function' && !/^strehl/.test(k)) assert.deepEqual(bare[k], full[k], k + ' is the same without it');
+    // put in from the same run, and from the ideal alone as a worker sends it
+    const twin = Object.assign({}, bare), I = popStrehlIdeal(el, run());
+    assert.equal(popStrehlFill(el, run(), bare).strehl, full.strehl); assert.equal(bare.strehlLeft, undefined);
+    assert.equal(popStrehlSet(twin, I).strehl, full.strehl);
+    assert.equal(strehlOf(el), full.strehl, 'and asked of the bench as it stands');
+  }
+});

@@ -916,7 +916,17 @@ const activity = { box: null, text: null, bar: null, since: 0, now: false, shown
 const scatBar = { box: null, text: null, bar: null, since: 0, now: false, shown: 0, cls: ' rt-act-scat' };
 /* for a job about to block the page: show the bar straight away, skipping the usual delay */
 export function showActivityNow() { if (TEST_MODE) return; activity.now = true; updateActivity(); }
+/* the same said in the Bench panel's list of sweeps, under its heading (ui/panel-cavity.js puts the line there): the
+   field being worked out for a playing sweep's steps, how far it has got and how long is left */
+export const sweepStatusLine = { node: null };
+export function sweepStatus() {
+  const j = sweepJob; if (!j) return '';
+  const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
+  return 'Diffracted field: step ' + Math.max(1, Math.min(j.n, j.i + 1)) + ' of ' + j.n + (eta ? ', ' + eta : '') + '. ' + (HOLD.on ? 'The sweep plays once every step is ready.' : j.layered ? 'The sweep plays on rays and beams meanwhile; the field is added once every step is in.' : 'Worked out once for each step, then played back.');
+}
+function sweepStatusShow() { const n = sweepStatusLine.node; if (!n || !n.isConnected) return; const t = sweepStatus(); if (n.textContent !== t) n.textContent = t; n.hidden = !t; }
 export function updateActivity() {
+  sweepStatusShow();
   barShow(activity, activityNow());
   const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
   barShow(scatBar, s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s);

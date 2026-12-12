@@ -14505,6 +14505,8 @@ const TESTS = [
       try {
         const rows = () => [...doc.querySelectorAll('#benchPanel .rt-swrow')], head = () => doc.querySelector('#benchPanel .rt-swhead');
         const listed = head() && /^Sweeps \(2\)/.test(head().textContent) && rows().length === 2 && /Laser \u00b7 Wavelength/.test(rows()[0].textContent) && /500 \u2192 700 \u00b7 0\.5 Hz/.test(rows()[0].textContent) && /L1 \u00b7 X/.test(rows()[1].textContent);
+        // (the line for the field's render is there, and says nothing while no field is being worked out)
+        const stl = doc.querySelector('#benchPanel .rt-swstatus'); if (!stl || !stl.hidden) { console.log('sweeps list: status line', stl && stl.textContent); return 0; }
         if (!listed) { console.log('sweeps list', head() && head().textContent, rows().map(r => r.textContent)); return 0; }
         rows()[1].querySelector('.rt-play').click(); await tick();
         const all = () => head().querySelector('.rt-link');

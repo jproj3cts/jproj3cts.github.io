@@ -11,7 +11,7 @@ import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
 import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, showSweep, sweepPlay, syncPanel } from './panel.js';
 import { h } from './dom.js';
-import { allSweeps, paramLabel, pause, pauseAll, playAll, playing, syncPhases } from './sweeps.js';
+import { allSweeps, paramLabel, pause, pauseAll, playAll, playing, sweepStatus, sweepStatusLine, syncPhases } from './sweeps.js';
 import {
   axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls,
   zoomRange
@@ -338,6 +338,9 @@ export function renderOverview() {
           onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, '×')));
     }
     panel.append(list);
+    // (while the diffracted field is worked out for a playing sweep's steps: how far it has got, kept up by updateActivity)
+    const st = h('p', { class: 'rt-note rt-swstatus', role: 'status' }); st.textContent = sweepStatus(); st.hidden = !st.textContent;
+    sweepStatusLine.node = st; panel.append(st);
   } else if (every.length) panel.append(h('p', { class: 'rt-note rt-swnone' }, 'No sweeps on this bench. The ∿ beside a value in a part’s panel sweeps it; its sweeps are then listed and run here.'));
 
   // (its settings, snapping, hardware, the rays' limits and how the light is drawn, are a window of their own:

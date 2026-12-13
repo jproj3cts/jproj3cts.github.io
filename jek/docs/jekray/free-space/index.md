@@ -325,7 +325,9 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
 
 <div class="dx-warn" markdown="1">
 - Parts sit at heights and can be tipped and rolled, but are placed on the bench plane. The Gaussian beam and the diffracted field follow heights, tips and rolls (see [beams through turned optics](#beams-through-turned-optics) and [the field out of the plane](#the-field-out-of-the-plane)). A tipped lens has no edge for light to meet between its faces. A crystal's faces keep the ray's own polarisation frame.
-- A cavity's steady-state field takes the loop's axis as closed out of the plane: a cavity whose tipped mirror walks the beam up and down is solved as if it did not.
+- A cavity's built-up field is as good as its round trip on the grid. For a beam matched to the mode, the light through a two-mirror cavity on its lock is within 0.1% of the Airy value at a finesse of 3,000 and 0.5% at 30,000. A beam of the wrong size reads low: with 57% of it in the mode, the transmitted light is 5% low in the round field and 17% low in the 2D field, while the reflected light is right. A cavity whose higher modes come round in step with its lowest (a confocal one) at a finesse of 30,000 is 4% out.
+- Mirrors that each pass 0.005% or less leave the transmitted reference ray too weak to follow, so a screen behind such a cavity reads nothing. The cavity's panel still gives its mode, finesse and scan.
+- A ring cavity whose path leaves the bench plane turns its image each round trip. The cavity's panel takes that into its mode. Its built-up field has not been checked against a reference.
 - The round field assumes a figure of revolution about the axis. Off-axis and tilted cases use the 2D field, which is paraxial in free space and slower.
 - Rays and fields agree at the beam's centre by construction. Far from it, the Gaussian beam's paraxial model and the exact rays can differ, as they should.
 - Light from separate sources never interferes. Two paths of one launch interfere as far as the source's coherence allows.

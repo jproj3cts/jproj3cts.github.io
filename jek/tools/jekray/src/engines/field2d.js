@@ -734,7 +734,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   const G3 = ev.din3 && (ev.din3[2] || swapped) ? (() => { const d = ev.din3, l = Math.hypot(d[0], d[1], d[2]), c = [d[0] / l, d[1] / l, d[2] / l], [ex, ey] = beamAxes(c); return { c, ex, ey }; })() : null;
   // phase that turns too fast only matters where there is light
   let peakIn = 0;
-  if (!(pol && pol.fixed && pol.fixed.cache)) for (let i = 0; i < N * N; i++) peakIn = Math.max(peakIn, field2I(F, i));
+  if (!(pol && pol.fixed && pol.fixed.cache)) peakIn = statsIn().peak;     // (the brightest sample, which the statistics already hold)
   const darkIn = DARK_SAMPLE * peakIn;
   // a mask whose formula jumps inside a sample passes the sample's mean transmission; with its
   // amplitude at that mean its power would fall short, so the whole is rescaled to the mean power
@@ -811,6 +811,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   } else {
   // a polarised field at a surface with its own coefficients: each sample's slope is wanted with it
   const grad = vec && !!coef && !!tr;
+  // (the beam's own axis in, the same for every sample: taken out of the loop)
+  const cInV = eIn && eIn.d ? eIn.d : [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0], cIn0 = cInV[0], cIn1 = cInV[1], cIn2 = cInV[2];
   for (let j = 0; j < N; j++) {
     const y0j = (j - N / 2) * ay.d / Ay;
     let prev = null, prevEdge = false, prevUV = null, prevBig = false;
@@ -869,7 +871,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
             // turned it in the bench plane
             const cc = coef(1);
             pmS[0] = cc[0]; pmS[1] = -cc[1]; pmS[2] = 0; pmS[3] = 0; pmS[4] = 0; pmS[5] = 0; pmS[6] = cc[2]; pmS[7] = -cc[3];
-          } else polMatrixTo(pmS, coef, d0, d1, d2, r[11], r[12], r[13], e0, e1, e2, eIn, eOut, ...(eIn.d || [ev.dIn[0], ev.dIn[1], 0]), r[6], r[7]);
+          } else polMatrixTo(pmS, coef, d0, d1, d2, r[11], r[12], r[13], e0, e1, e2, eIn, eOut, cIn0, cIn1, cIn2, r[6], r[7]);
           PM = pmS;
         }
         if (!r[4]) { prev = null; continue; }

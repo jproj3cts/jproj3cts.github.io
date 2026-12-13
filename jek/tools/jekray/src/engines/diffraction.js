@@ -521,14 +521,21 @@ export function popDiffraction(el, R, opts) {
     if (sg.eng === '2d') {
       const N = A0.N, ref = st2 => popInside(st2.z, st2.zR) ? 0 : -kk / (2 * st2.z), q2 = -kk / (2 * len);
       const bx = ref(A0.ax) + q2, by = ref(A0.ay) + q2, wgt = A0.ax.d * A0.ay.d;
-      for (const [kr, ki] of fieldComps(A0)) {
+      // (each sample's phase factor is the same for both polarisations: its cosine and sine are worked out for the
+      // first and kept for the second; the sums are add's own, in its order)
+      const two = fieldComps(A0).length > 1, CS = two ? new Float64Array(2 * N * N) : null;
+      fieldComps(A0).forEach(([kr, ki], q) => {
         Er = 0; Ei = 0;
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+        const RE = A0[kr], IM = A0[ki];
+        if (q) for (let o = 0; o < N * N; o++) { const c = CS[2 * o], s = CS[2 * o + 1], re = RE[o], im = IM[o]; Er += (re * c - im * s) * wgt; Ei += (re * s + im * c) * wgt; }
+        else for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
           const x = (i - N / 2) * A0.ax.d, y = (j - N / 2) * A0.ay.d, o = j * N + i;
-          add(A0[kr][o], A0[ki][o], bx * x * x + by * y * y, wgt);
+          const ph = bx * x * x + by * y * y, c = Math.cos(ph), s = Math.sin(ph), re = RE[o], im = IM[o];
+          if (two) { CS[2 * o] = c; CS[2 * o + 1] = s; }
+          Er += (re * c - im * s) * wgt; Ei += (re * s + im * c) * wgt;
         }
         Ew += Er * Er + Ei * Ei;
-      }
+      });
       Er = Math.sqrt(Ew); Ei = 0;
     } else {
       const Q = qdht(A0.re.length), r = popRadii(Q, A0.R), V = Q.S / (2 * Math.PI * A0.R);
@@ -640,10 +647,18 @@ export function popDiffraction(el, R, opts) {
     const rMax = Math.min(N / 2 * Math.min(dx, dy), airy ? 16 * airy : 4 * Math.max(wx, wy));
     const sum = new Float64Array(nR), cnt = new Float64Array(nR), pw = new Float64Array(nR);
     let tot = 0;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const v = I[j * N + i]; tot += v;
-      const r = Math.hypot((i - ix) * dx, (j - iy) * dy), b = Math.round(r / rMax * (nR - 1));
-      if (b < nR) { sum[b] += v; cnt[b]++; pw[b] += v; }
+    // (a sample further along either axis than the last ring, with a ring to spare for rounding, is in none: its
+    // distance from the peak is not worked out)
+    const outX = new Uint8Array(N), far = d => Math.abs(d) / rMax * (nR - 1) >= nR + 1;
+    for (let i = 0; i < N; i++) outX[i] = far((i - ix) * dx) ? 1 : 0;
+    for (let j = 0; j < N; j++) {
+      const outY = far((j - iy) * dy);
+      for (let i = 0; i < N; i++) {
+        const v = I[j * N + i]; tot += v;
+        if (outY || outX[i]) continue;
+        const r = Math.hypot((i - ix) * dx, (j - iy) * dy), b = Math.round(r / rMax * (nR - 1));
+        if (b < nR) { sum[b] += v; cnt[b]++; pw[b] += v; }
+      }
     }
     let acc = 0, last = I[ip];
     tot /= sg.repr;

@@ -343,16 +343,20 @@ export function interpL(F, x, y, RE, IM) {
 export function field2LineAt(F, axis, idx) {
   const N = F.N, comps = fieldComps(F).map(([kr, ki]) => [F[kr], F[ki]]);
   const at = n => axis === 'x' ? idx * N + n : n * N + idx;
+  // (the line itself, gathered once, and each sample's weight worked out once for both polarisations: the sums are
+  // the same ones in the same order)
+  const lines = comps.map(([R, Im]) => { const a = new Float64Array(N), b = new Float64Array(N); for (let n = 0; n < N; n++) { a[n] = R[at(n)]; b[n] = Im[at(n)]; } return [a, b]; });
+  const W = new Float64Array(N);
   return u => {                                   // u in samples, the grid's index space
+    for (let n = 0; n < N; n++) {
+      const t = u - n;
+      if (Math.abs(t) < 1e-9) W[n] = 1;
+      else { const s1 = Math.sin(Math.PI * t); W[n] = Math.abs(s1) < 1e-12 ? 0 : s1 / (N * Math.tan(Math.PI * t / N)); }
+    }
     let I = 0;
-    for (const [R, Im] of comps) {
+    for (const [R, Im] of lines) {
       let a = 0, b = 0;
-      for (let n = 0; n < N; n++) {
-        const t = u - n; let w;
-        if (Math.abs(t) < 1e-9) w = 1;
-        else { const s1 = Math.sin(Math.PI * t); w = Math.abs(s1) < 1e-12 ? 0 : s1 / (N * Math.tan(Math.PI * t / N)); }
-        a += w * R[at(n)]; b += w * Im[at(n)];
-      }
+      for (let n = 0; n < N; n++) { const w = W[n]; a += w * R[n]; b += w * Im[n]; }
       I += a * a + b * b;
     }
     return I;

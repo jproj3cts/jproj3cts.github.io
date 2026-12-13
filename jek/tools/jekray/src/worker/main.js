@@ -179,11 +179,14 @@ export function workerMain() {
       if (was && (was.S.trapRaw || !args.trap)) { self.postMessage({ id, ok: true, out: { key: J.key, S: was.S, trace: traced() } }); return; }
       const g = scatterGen(el, R, { trap: !!args.trap });
       // (its progress ten times a second, and each new stage as it starts, however short the one before it was; a slice of
-      // about 40 ms at a time, a cancel heard between them)
-      let r = g.next(), t = 0, stage = '', slice = Date.now();
+      // about 40 ms at a time, a cancel heard between them. A stage's last word is sent as the next begins, if it has
+      // not been: a solve done within a tenth of a second still says where its residual ended.)
+      let r = g.next(), t = 0, stage = '', slice = Date.now(), unsent = null;
       while (!r.done) {
         const now = Date.now();
-        if (now - t > 100 || r.value.stage !== stage) { t = now; stage = r.value.stage; self.postMessage({ id, prog: r.value }); }
+        if (r.value.stage !== stage && unsent) self.postMessage({ id, prog: unsent });
+        if (now - t > 100 || r.value.stage !== stage) { t = now; stage = r.value.stage; self.postMessage({ id, prog: r.value }); unsent = null; }
+        else unsent = r.value;
         if (now - slice > 40) { await tick(); slice = Date.now(); if (cancelled.has(id)) { cancelled.delete(id); self.postMessage({ id, ok: true, out: { cancelled: true } }); return; } }
         r = g.next();
       }

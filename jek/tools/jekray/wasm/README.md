@@ -20,6 +20,11 @@ there (up to 2048 rings; a larger one stays in JavaScript). Each row's sum adds 
 row's real and imaginary sums side by side. The Bessel series that reads a round field between its rings
 (`popFieldSeries`) was tried here and was no faster: its time is in divisions, which cost the same either way.
 
+The slice drawn through beams that run together is here too (`group_rows`, for the rows of `popGroupCut` in
+`src/engines/beam-tree.js`): each member's cut read at every sample across the slice, turned by its sphere and its path
+(`sin_cos`), each pair's fringes weighed by how well the samples resolve them, and the light the sum carries. The
+arctangent behind a member's phase slope is the browser's, called back.
+
 A sample's sine and cosine in the surface loop are `sin_cos`, the same steps as `sinCosTo` in `src/core/special.js`
 (one reduction of the angle for both, then fdlibm's kernels), so the two loops give the same bits. The loop's other
 trigonometry (the edge's ripple) and `hypot` are still the browser's, called back.

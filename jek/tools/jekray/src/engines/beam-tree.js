@@ -9,6 +9,7 @@ import { project } from '../state/project.js';
 import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
 import { sinCosTo } from '../core/special.js';
+import { fieldWasm } from './field-wasm.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
@@ -587,6 +588,9 @@ export function popGroupCut(item, t) {
   const even = Yin === 0.5 * Yg, dys = even ? null : new Float64Array(M);
   // a laser with a line of its own: the members add as its incoherent parts (cohModes)
   const cm = cohModes(item.lead.src, parts.map(p => p.L)), vs = cm ? parts.map(() => [0, 0, 0, 0]) : null;
+  // (the rows in the WebAssembly kernels where they are in: the same steps in the same order, field-wasm.js)
+  const WK = fieldWasm(), got = WK && WK.groupRows(parts, M, Yg, Yin, even, cm);
+  if (got) return { x: got.x, I: got.I, sym: false, w: wMax, half: Yg, gain: got.sumI > 0 ? got.sumC / got.sumI * wAll : 0, inner: even ? 0 : Yin, dys: got.dys };
   // Two members whose fringes are finer than the drawing resolves add as powers, their average,
   // not as fields: each slice would catch the fringes at a different phase and draw the beam
   // ragged. That is a beam and its return from a mirror (fringes half a wavelength apart along

@@ -18,7 +18,7 @@ let WASM_K = null, wasmKTried = false, wasmKOff = false;
    length of its call) */
 let WASM_MASK = null, wasmMem = null;
 const WASM_ENV = { env: {
-  js_cos: Math.cos, js_sin: Math.sin, js_hypot2: (a, b) => Math.hypot(a, b), js_hypot3: (a, b, c) => Math.hypot(a, b, c),
+  js_cos: Math.cos, js_sin: Math.sin, js_hypot2: (a, b) => Math.hypot(a, b), js_hypot3: (a, b, c) => Math.hypot(a, b, c), js_atan2: Math.atan2,
   mask_amp: (u, v) => WASM_MASK.amp(u, v), mask_delay: (u, v) => WASM_MASK.delay(u, v),
   mask_foot: (u, v, du, dv, out) => { const fp = WASM_MASK.foot(u, v, du, dv); if (!fp) return 0; new Float64Array(wasmMem.buffer, out, 3).set(fp); return 1; },
   mask_resets: (u0, v0, u1, v1) => WASM_MASK.resets(u0, v0, u1, v1),
@@ -114,6 +114,29 @@ function wasmTake(instance) {
       X.cut_lines(pr, pi, N, ph, n, po);
       const out = hs.map((h, k) => [Float64Array.from(f64(po + 16 * N * k, N)), Float64Array.from(f64(po + 16 * N * k + 8 * N, N))]);
       done();
+      return out;
+    },
+    /* popGroupCut's rows: each member's cut (parts: { c, x0, cx, cz, kn, J, par, dz }), the samples across the slice
+       (M of them over Yg, half of them over Yin unless even), the coherence modes' weights (or null): { x, I, dys, sumC,
+       sumI }, or null where a cut is not held as the module reads it */
+    groupRows(parts, M, Yg, Yin, even, cm) {
+      const n = parts.length, F = 18;
+      if (n > 64 || (cm && !cm.length)) return null;
+      for (const p of parts) { const c = p.c; if (!(c.x instanceof Float64Array && c.re instanceof Float64Array && c.im instanceof Float64Array) || (c.re2 && !(c.re2 instanceof Float64Array && c.im2 instanceof Float64Array))) return null; }
+      const head = new Float64Array(n * F);
+      parts.forEach((p, q) => { const c = p.c, J = p.J;
+        head.set([put(c.x), put(c.re), put(c.im), c.re2 ? put(c.re2) : 0, c.re2 ? put(c.im2) : 0, c.x.length, c.sym ? 1 : 0, c.b, p.x0, p.cx, p.cz, p.kn, p.par ? -1 : 1, J[0], J[1], J[2], J[3], p.dz], q * F); });
+      const ph = put(head), pm = cm ? room(cm.length * n) : 0;
+      if (cm) cm.forEach((k, j) => f64(pm + 8 * n * j, n).set(k));
+      const ps = room(2 * n * n + 6 * n), po = room(3 * M + 2);
+      X.group_rows(ph, n, M, Yg, Yin, even ? 1 : 0, pm, cm ? cm.length : 0, ps, po, po + 8 * M, po + 16 * M, po + 24 * M);
+      const sums = f64(po + 24 * M, 2), out = { x: Float64Array.from(f64(po, M)), I: Float64Array.from(f64(po + 8 * M, M)), dys: even ? null : Float64Array.from(f64(po + 16 * M, M)), sumC: sums[0], sumI: sums[1] };
+      done();
+      wasmWays.add('grouped slice');
+      if (cm) wasmWays.add('grouped slice, in parts that do not cohere');
+      if (!even) wasmWays.add('grouped slice, rows on the narrow beam');
+      if (parts.some(p => p.c.re2)) wasmWays.add('grouped slice, two fields');
+      if (parts.some(p => !p.c.sym)) wasmWays.add('grouped slice, a 2D field');
       return out;
     },
     /* hankelCore's product: the round field's kernel times a line (gr, gi), times scale: [re, im], or null where the

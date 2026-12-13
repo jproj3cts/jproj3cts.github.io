@@ -249,3 +249,26 @@ test('the round field’s transform gives the JavaScript product bit for bit, at
   }
   assert.ok(FW.fieldWasmWays().has('round transform'), 'the module did the product');
 });
+
+test('a slice through beams that run together is the JavaScript slice bit for bit, down each of its ways', async () => {
+  const FW = await import('../../src/engines/field-wasm.js'), E = await engine(), BT = await import('../../src/engines/beam-tree.js');
+  const wipe = () => { BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0; BT.popSliceCache.map.clear(); BT.popSliceCache.bytes = 0; };
+  const mich = change => { const d = demo('michelson'); change(d.elements.find(e => e.type === 'source')); return d; };
+  const benches = [['michelson', demo('michelson')], ['a line of its own', mich(s => { s.cmode = 'line'; s.coh = 20; })],
+    ['a 2D field', mich(s => { s.popModel = '2d'; })], ['a 2D field, polarised at 45', mich(s => { s.popModel = '2d'; s.pol = 'linear'; s.polAngle = 45; })],
+    ['levitated-trap', demo('levitated-trap')], ['fabry-perot', demo('fabry-perot')]];
+  for (const [name, data] of benches) {
+    const B = await openBench(data); B.trace();
+    const beams = E.TRACE.lastTrace.beams, srcs = BT.popSources(), run = on => { FW.setFieldWasm(on); wipe(); return BT.popRun(beams, srcs, { draw: true, per: BT.popPerFor(beams, srcs) }); };
+    const js = run(false), w = run(true);
+    assert.equal(w.segs.length, js.segs.length, name);
+    let groups = 0;
+    w.segs.forEach((sg, i) => { const a = sg.draw, b = js.segs[i].draw; assert.equal(!!a, !!b, name); if (!a) return; if (a.members > 1) groups++;
+      same(a.lin, b.lin, name + ', segment ' + i + ' drawn'); same(a.gs, b.gs, name + ', segment ' + i + ' gains'); same(a.Ys, b.Ys, name + ', segment ' + i + ' widths'); same(a.Yi, b.Yi, name + ', segment ' + i + ' inner widths'); });
+    assert.ok(groups > 0, name + ' has beams that run together');
+  }
+  FW.setFieldWasm(true);
+  const ways = FW.fieldWasmWays();
+  for (const wy of ['grouped slice', 'grouped slice, in parts that do not cohere', 'grouped slice, rows on the narrow beam', 'grouped slice, two fields', 'grouped slice, a 2D field'])
+    assert.ok(ways.has(wy), 'the slice went: ' + wy + ' (went: ' + [...ways].filter(x => x.startsWith('grouped')).join('; ') + ')');
+});

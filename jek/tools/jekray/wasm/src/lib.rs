@@ -363,6 +363,7 @@ extern "C" {
     fn js_sin(x: f64) -> f64;
     fn js_hypot2(a: f64, b: f64) -> f64;
     fn js_hypot3(a: f64, b: f64, c: f64) -> f64;
+    fn js_atan2(y: f64, x: f64) -> f64;
     fn mask_amp(u: f64, v: f64) -> f64;
     fn mask_delay(u: f64, v: f64) -> f64;
     /// maskFootprint the long way at (u, v): 1 and its three numbers at `out`, or 0
@@ -1005,6 +1006,177 @@ unsafe fn sin_cos(x: f64) -> (f64, f64) {
         2 => (-ks, -kc),
         _ => (-kc, ks),
     }
+}
+
+// ---------- A slice through beams that run together (popGroupCut of engines/beam-tree.js) ----------
+
+/// What the module is told of each member of the group: PART_F numbers.
+/// [x, re, im, re2, im2 (where they are in memory; re2 0 for one field), samples, sym, b, x0, cx, cz, kn, g (-1 for
+/// a mirrored second field, else 1), J0, J1, J2, J3, dz]
+const PART_F: usize = 18;
+
+/// cutRawTo: a cut's field at x before its sphere's phase is put back, and whether x is inside the cut.
+#[inline(always)]
+unsafe fn cut_raw(xs: *const f64, re: *const f64, im: *const f64, n: usize, sym: bool, x: f64, seat: &mut usize) -> (f64, f64, bool) {
+    let q = if sym { x.abs() } else { x };
+    if q <= *xs {
+        return if sym { (*re, *im, true) } else { (0.0, 0.0, false) };
+    }
+    if !(q < *xs.add(n - 1)) {
+        return (0.0, 0.0, false);
+    }
+    let mut lo = *seat;
+    let mut hi = lo + 1;
+    if !(hi < n && *xs.add(lo) <= q && q < *xs.add(hi)) {
+        lo = 0;
+        hi = n - 1;
+        while hi - lo > 1 {
+            let mid = (lo + hi) >> 1;
+            if *xs.add(mid) <= q { lo = mid } else { hi = mid }
+        }
+        *seat = lo;
+    }
+    let t = (q - *xs.add(lo)) / (*xs.add(hi) - *xs.add(lo));
+    (*re.add(lo) + (*re.add(hi) - *re.add(lo)) * t, *im.add(lo) + (*im.add(hi) - *im.add(lo)) * t, true)
+}
+
+/// Math.round: to the nearest whole number, a half going up.
+#[inline(always)]
+fn js_round(x: f64) -> f64 {
+    let r = f64x2_extract_lane::<0>(f64x2_floor(f64x2_splat(x)));
+    if x - r >= 0.5 { r + 1.0 } else { r }
+}
+
+/// The rows of popGroupCut: every member's field at each sample across the slice, turned by its sphere and its path,
+/// the fringes of each pair weighed by how well the samples resolve them, and the light the sum carries. The
+/// JavaScript's steps in its order, so the numbers are its numbers. `scratch` holds n*n + n*n + 6n numbers.
+/// Writes x, I and dys (m each) and [sumC, sumI] at `sums`.
+#[no_mangle]
+pub unsafe extern "C" fn group_rows(
+    parts: *const f64, n: usize, m: usize, yg: f64, yin: f64, even: i32, modes: *const f64, nmodes: usize, scratch: *mut f64,
+    out_x: *mut f64, out_i: *mut f64, out_dys: *mut f64, sums: *mut f64,
+) {
+    let even = even != 0;
+    let pair_v = scratch;
+    let opp = scratch.add(n * n);
+    let w = scratch.add(2 * n * n);
+    let g = w.add(4 * n);
+    let need = g.add(n);
+    let pf = |q: usize, k: usize| *parts.add(q * PART_F + k);
+    let mut seats = [0usize; 64];
+    let pairs = n > 1;
+    if pairs {
+        for q in 0..n { *need.add(q) = 0.0; }
+        for q in 0..n {
+            for r in q + 1..n {
+                let (aq, ar) = (pf(q, 17), pf(r, 17));
+                let o = aq * ar < 0.5 && (aq - ar).abs() > 0.5;
+                *opp.add(q * n + r) = if o { 1.0 } else { 0.0 };
+                if !o { *need.add(q) = 1.0; *need.add(r) = 1.0; }
+            }
+        }
+    }
+    let field = |k: *const f64| -> f64 {
+        let mut v = 0.0f64;
+        for q in 0..n {
+            let a = if k.is_null() { 1.0 } else { *k.add(q) };
+            let wq = w.add(4 * q);
+            v += a * a * (*wq * *wq + *wq.add(1) * *wq.add(1) + *wq.add(2) * *wq.add(2) + *wq.add(3) * *wq.add(3));
+            for r in q + 1..n {
+                let vv = if pairs { *pair_v.add(q * n + r) } else { 1.0 };
+                if vv == 0.0 || vv != vv { continue; }
+                let b = if k.is_null() { 1.0 } else { *k.add(r) };
+                let wr = w.add(4 * r);
+                v += 2.0 * a * b * vv * (*wq * *wr + *wq.add(1) * *wr.add(1) + *wq.add(2) * *wr.add(2) + *wq.add(3) * *wr.add(3));
+            }
+        }
+        v
+    };
+    let mf = m as f64;
+    let mut dy_row = 2.0 * yg / mf;
+    let mut h_row = 1e-3 * dy_row;
+    let (mut sum_c, mut sum_i) = (0.0f64, 0.0f64);
+    let q4 = m / 4;
+    let q4f = mf / 4.0;
+    for i in 0..m {
+        let fi = i as f64;
+        let mut y = ((fi + 0.5) / mf * 2.0 - 1.0) * yg;
+        if !even {
+            let f = if i < q4 { (fi + 0.5) / q4f } else if i < 3 * q4 { (fi - q4f + 0.5) / (2.0 * q4f) } else { (fi - 3.0 * q4f + 0.5) / q4f };
+            y = if i < q4 { -yg + f * (yg - yin) } else if i < 3 * q4 { -yin + f * 2.0 * yin } else { yin + f * (yg - yin) };
+            dy_row = if i < q4 || i >= 3 * q4 { (yg - yin) / q4f } else { 2.0 * yin / (2.0 * q4f) };
+            h_row = 1e-3 * dy_row;
+            *out_dys.add(i) = dy_row;
+        }
+        *out_x.add(i) = y;
+        let mut inc = 0.0f64;
+        for q in 0..n {
+            let (xs, re, im, re2, im2) = (pf(q, 0) as usize as *const f64, pf(q, 1) as usize as *const f64, pf(q, 2) as usize as *const f64, pf(q, 3) as usize as *const f64, pf(q, 4) as usize as *const f64);
+            let (len, sym, b, x0, cx, cz, kn) = (pf(q, 5) as usize, pf(q, 6) != 0.0, pf(q, 7), pf(q, 8), pf(q, 9), pf(q, 10), pf(q, 11));
+            let xq = x0 + y * cx;
+            let wq = w.add(4 * q);
+            let (ur, ui, ins) = cut_raw(xs, re, im, len, sym, xq, &mut seats[q]);
+            if !ins {
+                *wq = 0.0; *wq.add(1) = 0.0; *wq.add(2) = 0.0; *wq.add(3) = 0.0;
+            } else {
+                let (sn, cs) = sin_cos(b * xq * xq - kn * y * cz);
+                let er = ur * cs - ui * sn;
+                let ei = ur * sn + ui * cs;
+                if re2.is_null() {
+                    let (j0, j1, j2, j3) = (pf(q, 13), pf(q, 14), pf(q, 15), pf(q, 16));
+                    *wq = er * j0 - ei * j1; *wq.add(1) = er * j1 + ei * j0; *wq.add(2) = er * j2 - ei * j3; *wq.add(3) = er * j3 + ei * j2;
+                } else {
+                    let (pr, pi, _) = cut_raw(xs, re2, im2, len, sym, xq, &mut seats[q]);
+                    let gp = pf(q, 12);
+                    *wq = er; *wq.add(1) = ei; *wq.add(2) = gp * (pr * cs - pi * sn); *wq.add(3) = gp * (pr * sn + pi * cs);
+                }
+            }
+            inc += *wq * *wq + *wq.add(1) * *wq.add(1) + *wq.add(2) * *wq.add(2) + *wq.add(3) * *wq.add(3);
+        }
+        if pairs {
+            for q in 0..n {
+                if *need.add(q) == 0.0 { continue; }
+                // slope: the member's own phase slope across the rows, from its field a hair either side
+                let (xs, re, im, re2, im2) = (pf(q, 0) as usize as *const f64, pf(q, 1) as usize as *const f64, pf(q, 2) as usize as *const f64, pf(q, 3) as usize as *const f64, pf(q, 4) as usize as *const f64);
+                let (len, sym, b, x0, cx, cz, kn) = (pf(q, 5) as usize, pf(q, 6) != 0.0, pf(q, 7), pf(q, 8), pf(q, 9), pf(q, 10), pf(q, 11));
+                let xa = x0 + (y - h_row) * cx;
+                let xb = x0 + (y + h_row) * cx;
+                let (mut ar, mut ai, in_a) = cut_raw(xs, re, im, len, sym, xa, &mut seats[q]);
+                let (mut br, mut bi, in_b) = cut_raw(xs, re, im, len, sym, xb, &mut seats[q]);
+                if !re2.is_null() {
+                    let (pr, pi, _) = cut_raw(xs, re2, im2, len, sym, xa, &mut seats[q]);
+                    if pr * pr + pi * pi > ar * ar + ai * ai {
+                        ar = pr; ai = pi;
+                        let (qr, qi, _) = cut_raw(xs, re2, im2, len, sym, xb, &mut seats[q]);
+                        br = qr; bi = qi;
+                    }
+                }
+                let mut d = 0.0f64;
+                if in_a && in_b && (ar != 0.0 || ai != 0.0) && (br != 0.0 || bi != 0.0) {
+                    d = js_atan2(bi * ar - br * ai, br * ar + bi * ai) + b * (xb - xa) * (xb + xa);
+                    d -= 2.0 * PI * js_round(d / (2.0 * PI));
+                }
+                *g.add(q) = d / (2.0 * h_row) - kn * cz;
+            }
+            for q in 0..n {
+                for r in q + 1..n {
+                    if *opp.add(q * n + r) != 0.0 { *pair_v.add(q * n + r) = 0.0; continue; }
+                    let f = (*g.add(q) - *g.add(r)).abs() * dy_row;
+                    // clamp(2 - f / (PI / 4), 0, 1), as Math.min(1, Math.max(0, v))
+                    let v = 2.0 - f / (PI / 4.0);
+                    let lo = if v != v { v } else if v > 0.0 { v } else { 0.0 };
+                    *pair_v.add(q * n + r) = if lo != lo { lo } else if lo < 1.0 { lo } else { 1.0 };
+                }
+            }
+        }
+        let mut tot = 0.0f64;
+        if nmodes > 0 { for k in 0..nmodes { tot += field(modes.add(k * n)); } } else { tot = field(core::ptr::null()); }
+        *out_i.add(i) = tot;
+        sum_c += tot * (if even { 1.0 } else { dy_row });
+        sum_i += inc * (if even { 1.0 } else { dy_row });
+    }
+    *sums = sum_c;
+    *sums.add(1) = sum_i;
 }
 
 // ---------- The dipole array's sums (core/dda.js) ----------

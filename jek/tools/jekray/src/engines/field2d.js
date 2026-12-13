@@ -334,7 +334,30 @@ export function interp2(F, x, y, RE, IM) {
 /* The same, leaving its result in I2R, I2I rather than a new array: the 2D surface step calls
    it for every sample (several times over where it follows the light's direction), and the
    small arrays were a good part of its time */
-let I2R = 0, I2I = 0;
+let I2R = 0, I2I = 0, I2R2 = 0, I2I2 = 0;
+/* Both components of a polarised field at one point, into I2R, I2I and I2R2, I2I2: the weights worked out once for
+   the two, each component's sum the one interp2s makes of it */
+function interp2v(F, x, y) {
+  const N = F.N, fx = x / F.ax.d + N / 2, fy = y / F.ay.d + N / 2;
+  const ix = Math.floor(fx), iy = Math.floor(fy);
+  if (ix < 1 || iy < 1 || ix > N - 3 || iy > N - 3) { I2R = 0; I2I = 0; I2R2 = 0; I2I2 = 0; return; }
+  const RE = F.re, IM = F.im, RE2 = F.re2, IM2 = F.im2;
+  const tx = fx - ix, ty = fy - iy;
+  const x0 = ((-tx + 2) * tx - 1) * tx / 2, x1 = (((3 * tx - 5) * tx) * tx + 2) / 2, x2 = ((-3 * tx + 4) * tx + 1) * tx / 2, x3 = ((tx - 1) * tx * tx) / 2;
+  const y0 = ((-ty + 2) * ty - 1) * ty / 2, y1 = (((3 * ty - 5) * ty) * ty + 2) / 2, y2 = ((-3 * ty + 4) * ty + 1) * ty / 2, y3 = ((ty - 1) * ty * ty) / 2;
+  let r = 0, i = 0, r2 = 0, i2 = 0, o = (iy - 1) * N + ix - 1;
+  for (let b = 0; b < 4; b++, o += N) {
+    let rr = 0, ri = 0, qr = 0, qi = 0;
+    rr += x0 * RE[o]; ri += x0 * IM[o]; qr += x0 * RE2[o]; qi += x0 * IM2[o];
+    rr += x1 * RE[o + 1]; ri += x1 * IM[o + 1]; qr += x1 * RE2[o + 1]; qi += x1 * IM2[o + 1];
+    rr += x2 * RE[o + 2]; ri += x2 * IM[o + 2]; qr += x2 * RE2[o + 2]; qi += x2 * IM2[o + 2];
+    rr += x3 * RE[o + 3]; ri += x3 * IM[o + 3]; qr += x3 * RE2[o + 3]; qi += x3 * IM2[o + 3];
+    const wb = b === 0 ? y0 : b === 1 ? y1 : b === 2 ? y2 : y3;
+    r += wb * rr; i += wb * ri; r2 += wb * qr; i2 += wb * qi;
+  }
+  I2R = r; I2I = i; I2R2 = r2; I2I2 = i2;
+}
+export function interp2Both(F, x, y) { interp2v(F, x, y); return [I2R, I2I, I2R2, I2I2]; }
 function interp2s(F, x, y, RE, IM) {
   RE = RE || F.re; IM = IM || F.im;
   const N = F.N, fx = x / F.ax.d + N / 2, fy = y / F.ay.d + N / 2;
@@ -691,12 +714,11 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
         const o = j * N + i; if (!cache.ok[o]) continue;
         let x = (i - N / 2) * ax.d / Ax;
         if (Ai) { const xo = (i - N / 2) * ax.d, yo = (j - N / 2) * ay.d; x = Ai[0] * xo + Ai[1] * yo; y = Ai[2] * xo + Ai[3] * yo; }
-        interp2s(F, x, y);
+        if (vec) interp2v(F, x, y); else interp2s(F, x, y);
         const ur = I2R, ui = I2I, c = cache.c[2 * o], s = cache.c[2 * o + 1];
         const sR = ur * c - ui * s, sI = ur * s + ui * c;
         if (!vec) { re[o] = sR; im[o] = sI; continue; }
-        interp2s(F, x, y, F.re2, F.im2);
-        const vr = I2R, vi = I2I, pR = vr * c - vi * s, pI = vr * s + vi * c;
+        const vr = I2R2, vi = I2I2, pR = vr * c - vi * s, pI = vr * s + vi * c;
         if (!cache.has[o]) { re[o] = sR; im[o] = sI; re2[o] = pR; im2[o] = pI; continue; }
         const q = cache.pm, b = 8 * o;
         re[o] = q[b] * sR - q[b + 1] * sI + q[b + 2] * pR - q[b + 3] * pI; im[o] = q[b] * sI + q[b + 1] * sR + q[b + 2] * pI + q[b + 3] * pR;
@@ -711,10 +733,10 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       let x = (i - N / 2) * ax.d / Ax, y = y0j;
       if (Ai) { const xo = (i - N / 2) * ax.d, yo = (j - N / 2) * ay.d; x = Ai[0] * xo + Ai[1] * yo; y = Ai[2] * xo + Ai[3] * yo; }
       let edgeHere = false, curUV = null;
-      interp2s(F, x, y);
+      if (vec) interp2v(F, x, y); else interp2s(F, x, y);
       const ur = I2R, ui = I2I;
       let vr = 0, vi = 0;
-      if (vec) { interp2s(F, x, y, F.re2, F.im2); vr = I2R; vi = I2I; }
+      if (vec) { vr = I2R2; vi = I2I2; }
       if (!record && ur === 0 && ui === 0 && vr === 0 && vi === 0) { prev = null; continue; }
       pU += ur * ur + ui * ui + vr * vr + vi * vi;
       let m = 1, me = 1, ab = 0, fr = 1, fi = 0, PM = jonesM;
@@ -730,10 +752,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
             // Im(conj(u) du) / |u|^2 over both components, du from the samples either side
             const hx = 0.5 * ax.d / aAx, hy = 0.5 * ay.d / aAy;
             const slope = (dx0, dy0, hh) => {
-              interp2s(F, x + dx0, y + dy0); const a0 = I2R, a1 = I2I;
-              interp2s(F, x + dx0, y + dy0, F.re2, F.im2); const a2 = I2R, a3 = I2I;
-              interp2s(F, x - dx0, y - dy0); const b0 = I2R, b1 = I2I;
-              interp2s(F, x - dx0, y - dy0, F.re2, F.im2); const b2 = I2R, b3 = I2I;
+              interp2v(F, x + dx0, y + dy0); const a0 = I2R, a1 = I2I, a2 = I2R2, a3 = I2I2;
+              interp2v(F, x - dx0, y - dy0); const b0 = I2R, b1 = I2I, b2 = I2R2, b3 = I2I2;
               const t2 = 2 * hh, q0 = (a0 - b0) / t2, q1 = (a1 - b1) / t2, q2 = (a2 - b2) / t2, q3 = (a3 - b3) / t2;
               return (ur * q1 - ui * q0 + vr * q3 - vi * q2) / U0;
             };

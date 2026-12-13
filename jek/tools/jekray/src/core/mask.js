@@ -116,6 +116,8 @@ export function maskFns(el) {
   try {
     const A = compileMaskExpr(el.amp), D = compileMaskExpr(el.delay);
     out = { fn: (u, v, lam) => { const a = A(u, v, lam), d = D(u, v, lam); return [isFinite(a) ? a : 0, isFinite(d) ? d : 0]; }, err: null };
+    // the delay alone, the same number: a sample's footprint asks for it nine times and for the amplitude with it once
+    out.fn.delay = (u, v, lam) => { const d = D(u, v, lam); return isFinite(d) ? d : 0; };
   } catch (e) {
     out = { fn: () => [1, 0], err: e.message };
   }
@@ -135,32 +137,35 @@ export function maskFootprint(fn, u, v, du, dv, lam, radial) {
   // edge: a lens-like phase turns fast everywhere yet has none, and the traced path already
   // carries it, so it must pass untouched.
   const e = 1e-3 * Math.min(du, radial ? du : dv);
-  const D = (a, b) => fn(u + a, v + b, lam)[1];
+  const Dl = fn.delay, D = Dl ? (a, b) => Dl(u + a, v + b, lam) : (a, b) => fn(u + a, v + b, lam)[1];
   // differences are taken modulo whole waves: a delay that wraps (a vortex's cut) is no edge
   const wrap = d => d - Math.round(d);
-  const d0 = D(0, 0), a1 = wrap(D(e, 0) - d0), a2 = wrap(d0 - D(-e, 0));
+  const f0 = fn(u + 0, v + 0, lam), d0 = f0[1], a1 = wrap(D(e, 0) - d0), a2 = wrap(d0 - D(-e, 0));
   const b1 = radial ? 0 : wrap(D(0, e) - d0), b2 = radial ? 0 : wrap(d0 - D(0, -e));
   const gu = (a1 + a2) / (2 * e), gv = (b1 + b2) / (2 * e);
   const huu = (a1 - a2) / (e * e), hvv = (b1 - b2) / (e * e);
   const huv = radial ? 0 : (wrap(D(e, e) - d0) - wrap(D(e, -e) - d0) - wrap(D(-e, e) - d0) + wrap(D(-e, -e) - d0)) / (4 * e * e);
   // the transmission against that smooth model: 1 (times the amplitude) where smooth, the
   // jump across an edge where there is one
-  const rel = (a, b) => {
-    const [A, Dv] = fn(u + a, v + b, lam);
+  // (left in relR, relI: nothing is made for the samples that turn out smooth, which is nearly all of them)
+  let relR = 0, relI = 0;
+  const relOf = (A, Dv, a, b) => {
     const dm = d0 + gu * a + gv * b + 0.5 * (huu * a * a + 2 * huv * a * b + hvv * b * b), ph = -2 * Math.PI * (Dv - dm);
-    return [A * Math.cos(ph), A * Math.sin(ph)];
+    relR = A * Math.cos(ph); relI = A * Math.sin(ph);
   };
-  const t0 = rel(0, 0), tol = 0.05 * (1 + Math.hypot(t0[0], t0[1]));
-  const probes = radial ? [[0.5 * du, 0], [-0.5 * du, 0]] : [[0.5 * du, 0], [-0.5 * du, 0], [0, 0.5 * dv], [0, -0.5 * dv]];
-  if (!probes.some(([a, b]) => { const t = rel(a, b); return Math.hypot(t[0] - t0[0], t[1] - t0[1]) > tol; })) return null;
+  const rel = (a, b) => { const f = fn(u + a, v + b, lam); relOf(f[0], f[1], a, b); };
+  relOf(f0[0], f0[1], 0, 0);                       // the centre, whose pair is already in hand
+  const t0r = relR, t0i = relI, tol = 0.05 * (1 + Math.hypot(t0r, t0i));
+  const off = (a, b) => { rel(a, b); return Math.hypot(relR - t0r, relI - t0i) > tol; };
+  if (!(off(0.5 * du, 0) || off(-0.5 * du, 0) || (!radial && (off(0, 0.5 * dv) || off(0, -0.5 * dv))))) return null;
   const K = radial ? 64 : 8;          // a ring is one-dimensional, so it can afford a finer average
   let sr = 0, si = 0, sp = 0, n = 0;
   for (let a = 0; a < K; a++) for (let b = 0; b < (radial ? 1 : K); b++) {
     // across a ring, sample at equal areas; across a square, evenly
     const fa = (a + 0.5) / K;
     const du1 = radial ? Math.sqrt(Math.max(0, (u - 0.5 * du) ** 2 + fa * ((u + 0.5 * du) ** 2 - (u - 0.5 * du) ** 2))) - u : (fa - 0.5) * du;
-    const t = rel(du1, radial ? 0 : ((b + 0.5) / K - 0.5) * dv);
-    sr += t[0]; si += t[1]; sp += t[0] * t[0] + t[1] * t[1]; n++;
+    rel(du1, radial ? 0 : ((b + 0.5) / K - 0.5) * dv);
+    sr += relR; si += relI; sp += relR * relR + relI * relI; n++;
   }
   // back onto the centre's own phase: the mean relative to the smooth model, times e^{-2 pi i d0}
   const c = Math.cos(-2 * Math.PI * d0), s = Math.sin(-2 * Math.PI * d0), mr = sr / n, mi = si / n;

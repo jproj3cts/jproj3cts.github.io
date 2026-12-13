@@ -93,3 +93,34 @@ test('a cut’s four numbers written in place are the ones cutVec returns, to th
       for (let k = 0; k < 4; k++) assert.ok(Object.is(got[k], want[k]), 'x ' + x + ', number ' + k);
     }
 });
+
+test('a mask’s footprint asked through its delay alone is the footprint asked through the pair, to the last bit', async () => {
+  const { maskFns, maskFootprint } = await import('../../src/core/mask.js');
+  let seed = 5;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
+  let jumps = 0;
+  for (const el of [{ amp: '0.6*cos(2*pi*x/1.5)', delay: '0' }, { amp: '1', delay: 'mod(x/0.1 + theta/(2*pi), 1)' }, { amp: 'circ(r/0.5)', delay: 'step(x)*0.5' }, { amp: '1/x', delay: 'rect(x/0.3)*0.25+y' }]) {
+    const fn = maskFns(el).fn, pair = (u, v, lam) => fn(u, v, lam);        // the second has no delay of its own: a mod's table
+    assert.equal(typeof fn.delay, 'function');
+    for (let i = 0; i < 4000; i++) {
+      const u = i % 50 ? rnd() * 2 : 0, v = i % 77 ? rnd() * 2 : 0, du = 10 ** (rnd() * 3 - 2), dv = 10 ** (rnd() * 3 - 2), radial = i % 5 === 0;
+      assert.ok(Object.is(fn.delay(u, v, 633e-6), fn(u, v, 633e-6)[1]));
+      const a = maskFootprint(fn, u, v, du, dv, 633e-6, radial), b = maskFootprint(pair, u, v, du, dv, 633e-6, radial);
+      assert.equal(a === null, b === null);
+      if (a) { jumps++; for (let k = 0; k < 3; k++) assert.ok(Object.is(a[k], b[k])); }
+    }
+  }
+  assert.ok(jumps > 500, 'samples with a jump in them were among those tried: ' + jumps);
+});
+
+test('both components of a polarised field read at once are each the one read on its own, to the last bit', async () => {
+  const { interp2, interp2Both } = await import('../../src/engines/field2d.js');
+  let seed = 31;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
+  const N = 16, arr = () => Float64Array.from({ length: N * N }, rnd);
+  const F = { N, re: arr(), im: arr(), re2: arr(), im2: arr(), ax: { d: 0.1 }, ay: { d: 0.07 } };
+  for (let i = 0; i < 3000; i++) {
+    const x = rnd() * 2, y = rnd() * 1.4, [a, b] = interp2(F, x, y), [c, d] = interp2(F, x, y, F.re2, F.im2), got = interp2Both(F, x, y);
+    assert.ok(Object.is(got[0], a) && Object.is(got[1], b) && Object.is(got[2], c) && Object.is(got[3], d), 'at ' + x + ', ' + y);
+  }
+});

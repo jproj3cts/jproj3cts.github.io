@@ -1,5 +1,6 @@
 import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
+import { sinCosTo } from '../core/special.js';
 import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
 import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
@@ -274,10 +275,13 @@ export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
     return [a, ph];
   };
   const [axA, axP] = part(qx, ax, new Set(cs.map(c => c[0]))), [ayA, ayP] = part(qy, ay, new Set(cs.map(c => c[1])));
+  const facs = P => { const c = new Float64Array(N), sn = new Float64Array(N), o = [0, 0]; for (let i = 0; i < N; i++) { sinCosTo(P[i], o); sn[i] = o[0]; c[i] = o[1]; } return [c, sn]; };
+  const [axC, axS] = facs(axP), [ayC, ayS] = facs(ayP);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     let ar = 0, ai = 0;
     for (const [m, n2, cr, ci] of cs) { const v = axA.get(m)[i] * ayA.get(n2)[j]; ar += v * cr; ai += v * ci; }
-    const o = j * N + i, ph = axP[i] + ayP[j], c = Math.cos(ph), sn = Math.sin(ph);
+    // (the phase is an x part and a y part: the sample's factor is the product of its two axes')
+    const o = j * N + i, c = axC[i] * ayC[j] - axS[i] * ayS[j], sn = axS[i] * ayC[j] + axC[i] * ayS[j];
     re[o] = ar * c - ai * sn; im[o] = ar * sn + ai * c;
   }
   const F = { N, re, im, ax, ay, n, lam0 };
@@ -552,6 +556,7 @@ const SPREAD_EDGE = 0.02;
    quadratic implies (in the bench plane this is the tracer's own; out of it, it is
    the only way to know); the traced phase less that quadratic is the aberration,
    sampled on the new grid. */
+const surfSC = [0, 0];                       // (sinCosTo's answer, for the surface loop)
 export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   const N = F.N, lam0 = F.lam0, G = Math.sqrt(Math.PI * N);
   // the incoming field's statistics, wanted several times over: it is only read here
@@ -996,7 +1001,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
         if (maskFn) {
           const fp = maskFootprintRow(maskS, i, maskFn, r[6], r[7], ax.d / (aAx * ev.cth), ay.d / aAy, lam0, r[5], r[17]);
           if (fp) {
-            const ph0 = 2 * Math.PI * r[17], c0 = Math.cos(ph0), s0 = Math.sin(ph0);
+            sinCosTo(2 * Math.PI * r[17], surfSC);
+            const c0 = surfSC[1], s0 = surfSC[0];
             fr = fp[0] * c0 - fp[1] * s0; fi = fp[0] * s0 + fp[1] * c0; T2 = fp[2];
             if (!traced) { fr = Math.hypot(fr, fi); fi = 0; }
           }
@@ -1024,7 +1030,9 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       prevBig = big;
       prev = ab; prevEdge = edgeHere; prevUV = curUV;
       const ph = ab + cx * x * x + cy * y * y, amp = m * g, o = j * N + i;
-      const c0 = Math.cos(ph) * amp, s0 = Math.sin(ph) * amp;
+      // (the sample's phase factor: sinCosTo's sine and cosine, the same steps as the compiled loop's)
+      sinCosTo(ph, surfSC);
+      const c0 = surfSC[1] * amp, s0 = surfSC[0] * amp;
       const c = c0 * fr - s0 * fi, s = c0 * fi + s0 * fr;
       if (record) {
         record.ok[o] = 1; record.c[2 * o] = c; record.c[2 * o + 1] = s;

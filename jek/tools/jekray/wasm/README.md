@@ -14,6 +14,10 @@ with memory of its own (`wasmSpare` in `src/engines/field-wasm.js`), laid out fo
 along y and z take neighbouring lines together, run against run, where the JavaScript gathers each line from across
 the box; each line still goes through the same steps in the same order.
 
+A sample's sine and cosine in the surface loop are `sin_cos`, the same steps as `sinCosTo` in `src/core/special.js`
+(one reduction of the angle for both, then fdlibm's kernels), so the two loops give the same bits. The loop's other
+trigonometry (the edge's ripple) and `hypot` are still the browser's, called back.
+
 The JavaScript stays. It is the reference, and it runs wherever the module does not: on the page until the module has
 compiled, in a browser without WebAssembly's 128-bit instructions, and with `setFieldWasm(false)`.
 

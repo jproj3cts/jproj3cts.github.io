@@ -205,3 +205,32 @@ test('the dipole array’s solve gives the same dipoles with the module and with
   }
   for (const w of ['convolution', 'direct sum', 'far field']) assert.ok(D.ddaWasmWays().has(w), 'the module was given: ' + w);
 });
+
+test('the shared sine and cosine is within a unit in the last place of the true values, over every range it takes', async () => {
+  const { sinCosTo, quadFactors } = await import('../../src/core/special.js');
+  const o = [0, 0], ulp = 2 ** -52;
+  let worst = 0, n = 0;
+  const check = x => {
+    sinCosTo(x, o);
+    const s = Math.sin(x), c = Math.cos(x);
+    worst = Math.max(worst, Math.abs(o[0] - s), Math.abs(o[1] - c)); n++;
+    // (Math's own may be a unit out too: two units between them at most, and never off the unit circle by more)
+    assert.ok(Math.abs(o[0] - s) <= 2 * ulp && Math.abs(o[1] - c) <= 2 * ulp, 'at ' + x + ': ' + o + ' against ' + [s, c]);
+    assert.ok(Math.abs(o[0] * o[0] + o[1] * o[1] - 1) <= 4 * ulp, 'on the unit circle at ' + x);
+  };
+  for (const span of [1e-9, 1e-3, 1, 10, 1e3, 1e5, 9.99e5]) { const R = rnd(4000, Math.round(span * 7) + 3); for (const r of R) check(2 * r * span); }
+  // the quarter turns themselves and their neighbours, where a reduction that lost digits would show
+  for (let q = -4000; q <= 4000; q += 7) for (const e of [-1e-9, -1e-15, 0, 1e-15, 1e-9]) check(q * Math.PI / 2 * (1 + e));
+  for (const x of [0, -0, 5e-324, 1e-300, Math.PI, 999999.9]) check(x);
+  sinCosTo(0, o); assert.ok(o[0] === 0 && o[1] === 1);
+  // past its range, and no number at all: the browser's own
+  for (const x of [1e6, -1e6, 3e9, 1e300]) { sinCosTo(x, o); assert.ok(Object.is(o[0], Math.sin(x)) && Object.is(o[1], Math.cos(x)), 'beyond its range at ' + x); }
+  for (const x of [NaN, Infinity, -Infinity]) { sinCosTo(x, o); assert.ok(Number.isNaN(o[0]) && Number.isNaN(o[1])); }
+  assert.ok(n > 30000 && worst <= 2 * ulp, 'worst ' + worst);
+  // a phase that is an x part and a y part, from its axes' factors
+  const N = 32, bx = 0.37, by = -0.21, dx = 0.11, dy = 0.07, [cx, sx] = quadFactors(N, bx, dx), [cy, sy] = quadFactors(N, by, dy);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = (i - N / 2) * dx, y = (j - N / 2) * dy, ph = bx * x * x + by * y * y;
+    assert.ok(Math.abs(cx[i] * cy[j] - sx[i] * sy[j] - Math.cos(ph)) < 1e-15 && Math.abs(sx[i] * cy[j] + cx[i] * sy[j] - Math.sin(ph)) < 1e-15, 'the product of the axes at ' + [i, j]);
+  }
+});

@@ -14,7 +14,7 @@ import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { cdft, cmulPhase, field2I, fieldComps, interp2, popStats2 } from './field2d.js';
 import { popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
-import { besselJ0, besselJ01 } from '../core/special.js';
+import { besselJ0, besselJ01, quadFactors } from '../core/special.js';
 
 /* ---------- Diffraction ----------
    The rays arriving at a screen sample the converging wavefront: each one carries a
@@ -458,11 +458,17 @@ function strehlIdeal(sg, len) {
     // polarisation component focuses on its own, so each is summed on its own
     const N = P0.N, ref = st2 => popInside(st2.z, st2.zR) ? 0 : -kk / (2 * st2.z), cur = st2 => 0.5 * kk * popInvR([st2.z, st2.zR]);
     const bx = ref(P0.ax) + cur(P0.ax), by = ref(P0.ay) + cur(P0.ay), wgt = P0.ax.d * P0.ay.d;
+    // (the phase is an x part and a y part: each sample's factor is the product of its two axes', quadFactors)
+    const [cx, sx] = quadFactors(N, bx, P0.ax.d), [cy, sy] = quadFactors(N, by, P0.ay.d);
     for (const [kr, ki] of fieldComps(P0)) {
       Ar = 0; Ai = 0;
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const x = (i - N / 2) * P0.ax.d, y = (j - N / 2) * P0.ay.d, o = j * N + i;
-        addPh(P0[kr][o], P0[ki][o], bx * x * x + by * y * y, wgt);
+      const RE = P0[kr], IM = P0[ki];
+      for (let j = 0; j < N; j++) {
+        const cj = cy[j], sj = sy[j], row = j * N;
+        for (let i = 0; i < N; i++) {
+          const c = cx[i] * cj - sx[i] * sj, sn = sx[i] * cj + cx[i] * sj, re = RE[row + i], im = IM[row + i];
+          Ar += (re * c - im * sn) * wgt; Ai += (re * sn + im * c) * wgt;
+        }
       }
       Aw += Ar * Ar + Ai * Ai;
     }
@@ -521,21 +527,20 @@ export function popDiffraction(el, R, opts) {
     if (sg.eng === '2d') {
       const N = A0.N, ref = st2 => popInside(st2.z, st2.zR) ? 0 : -kk / (2 * st2.z), q2 = -kk / (2 * len);
       const bx = ref(A0.ax) + q2, by = ref(A0.ay) + q2, wgt = A0.ax.d * A0.ay.d;
-      // (each sample's phase factor is the same for both polarisations: its cosine and sine are worked out for the
-      // first and kept for the second; the sums are add's own, in its order)
-      const two = fieldComps(A0).length > 1, CS = two ? new Float64Array(2 * N * N) : null;
-      fieldComps(A0).forEach(([kr, ki], q) => {
+      // (the phase is an x part and a y part: each sample's factor is the product of its two axes', quadFactors)
+      const [cx, sx] = quadFactors(N, bx, A0.ax.d), [cy, sy] = quadFactors(N, by, A0.ay.d);
+      for (const [kr, ki] of fieldComps(A0)) {
         Er = 0; Ei = 0;
         const RE = A0[kr], IM = A0[ki];
-        if (q) for (let o = 0; o < N * N; o++) { const c = CS[2 * o], s = CS[2 * o + 1], re = RE[o], im = IM[o]; Er += (re * c - im * s) * wgt; Ei += (re * s + im * c) * wgt; }
-        else for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-          const x = (i - N / 2) * A0.ax.d, y = (j - N / 2) * A0.ay.d, o = j * N + i;
-          const ph = bx * x * x + by * y * y, c = Math.cos(ph), s = Math.sin(ph), re = RE[o], im = IM[o];
-          if (two) { CS[2 * o] = c; CS[2 * o + 1] = s; }
-          Er += (re * c - im * s) * wgt; Ei += (re * s + im * c) * wgt;
+        for (let j = 0; j < N; j++) {
+          const cj = cy[j], sj = sy[j], row = j * N;
+          for (let i = 0; i < N; i++) {
+            const c = cx[i] * cj - sx[i] * sj, sn = sx[i] * cj + cx[i] * sj, re = RE[row + i], im = IM[row + i];
+            Er += (re * c - im * sn) * wgt; Ei += (re * sn + im * c) * wgt;
+          }
         }
         Ew += Er * Er + Ei * Ei;
-      });
+      }
       Er = Math.sqrt(Ew); Ei = 0;
     } else {
       const Q = qdht(A0.re.length), r = popRadii(Q, A0.R), V = Q.S / (2 * Math.PI * A0.R);

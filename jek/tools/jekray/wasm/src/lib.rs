@@ -876,8 +876,7 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
                 has_fp = if smooth { false } else { mask_foot(u, v, pus, pvs, fp.as_mut_ptr()) != 0 };
                 if has_fp {
                     let ph0 = 2.0 * PI * r17;
-                    let c0 = js_cos(ph0);
-                    let s0 = js_sin(ph0);
+                    let (s0, c0) = sin_cos(ph0);
                     fr = fp[0] * c0 - fp[1] * s0; fi = fp[0] * s0 + fp[1] * c0; t2m = fp[2];
                     if !traced { fr = js_hypot2(fr, fi); fi = 0.0; }
                 }
@@ -911,8 +910,9 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
             prev = ab; prev_ok = true; prev_edge = edge_here; prev_uv = cur_uv; pu0 = r6; pv0 = r7;
             let ph = ab + cx * x * x + cy * y * y;
             let amp = 1.0 * gg;
-            let c0 = js_cos(ph) * amp;
-            let s0 = js_sin(ph) * amp;
+            let (sp, cp) = sin_cos(ph);
+            let c0 = cp * amp;
+            let s0 = sp * amp;
             let c = c0 * fr - s0 * fi;
             let s = c0 * fi + s0 * fr;
             let s_r = ur * c - ui * s;
@@ -927,6 +927,47 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
     }
     let out = [p_u, p_f, p_fe, p_area, p_amp, e_a, e_b, e_c, steep, em_used];
     for k in 0..10 { *res.add(k) = out[k]; }
+}
+
+// ---------- A sine and cosine together (sinCosTo of core/special.js) ----------
+
+const SC_TOINT: f64 = 6755399441055744.0;
+const SC_INVPIO2: f64 = 6.36619772367581382433e-01;
+const SC_PIO2_1: f64 = 1.57079632673412561417e+00;
+const SC_PIO2_2: f64 = 6.07710050630396597660e-11;
+const SC_PIO2_2T: f64 = 2.02226624879595063154e-21;
+const SC_S: [f64; 6] = [-1.66666666666666324348e-01, 8.33333333332248946124e-03, -1.98412698298579493134e-04, 2.75573137070700676789e-06, -2.50507602534068634195e-08, 1.58969099521155010221e-10];
+const SC_C: [f64; 6] = [4.16666666666666019037e-02, -1.38888888888741095749e-03, 2.48015872894767294178e-05, -2.75573143513906633035e-07, 2.08757232129817482790e-09, -1.13596475577881948265e-11];
+
+/// (sin x, cos x): sinCosTo's steps one for one, so the two give the same bits. One reduction of the angle for both,
+/// then fdlibm's kernels; past a million radians, or for no number at all, the browser's own.
+#[inline(always)]
+unsafe fn sin_cos(x: f64) -> (f64, f64) {
+    if !(x < 1.0e6 && x > -1.0e6) {
+        return (js_sin(x), js_cos(x));
+    }
+    let f = (x * SC_INVPIO2 + SC_TOINT) - SC_TOINT;
+    let t = x - f * SC_PIO2_1;
+    let w0 = f * SC_PIO2_2;
+    let r = t - w0;
+    let w = f * SC_PIO2_2T - ((t - r) - w0);
+    let y0 = r - w;
+    let y1 = (r - y0) - w;
+    let z = y0 * y0;
+    let zz = z * z;
+    let rs = SC_S[1] + z * (SC_S[2] + z * SC_S[3]) + z * zz * (SC_S[4] + z * SC_S[5]);
+    let v = z * y0;
+    let ks = y0 - ((z * (0.5 * y1 - v * rs) - y1) - v * SC_S[0]);
+    let rc = z * (SC_C[0] + z * (SC_C[1] + z * SC_C[2])) + zz * zz * (SC_C[3] + z * (SC_C[4] + z * SC_C[5]));
+    let hz = 0.5 * z;
+    let wc = 1.0 - hz;
+    let kc = wc + (((1.0 - wc) - hz) + (z * rc - y0 * y1));
+    match (f as i32) & 3 {
+        0 => (ks, kc),
+        1 => (kc, -ks),
+        2 => (-ks, -kc),
+        _ => (-kc, ks),
+    }
 }
 
 // ---------- The dipole array's sums (core/dda.js) ----------

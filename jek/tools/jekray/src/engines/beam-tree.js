@@ -45,6 +45,12 @@ const evElement = ev => ev && ev.el ? getEl(ev.el) || null : null;
 /* the element as the field sees it: how it is swept (or whether the 3D view draws it) is not part of it, so a sweep's rate or range can change and the field worked out for it still holds */
 // (nor how a screen's pattern is drawn, on its face in 3D or to which scale: ticking one worked the field out again at every step of a sweep)
 const evElementKey = ev => { const e = evElement(ev); if (!e || !(e.sweeps || e.hide3d || e.mod || e.faceMap || e.mapScale || e.mesh)) return e; const { sweeps, hide3d, faceMap, mapScale, ...rest } = e; if (e.mesh) rest.mesh = meshMark(e.mesh); return e.mod ? Object.assign(rest, { modRev: MODS.rev }) : rest; };   // a mod's part: as its results stand
+/* The key's parts written with each object's settings in one order, by name. A part's settings stand in the order they
+   were given: one left out while it is nothing (a tip or roll of 0, norm) and set later (a sweep's step) comes last,
+   and comes where norm puts it on a bench loaded with it set. The page and a worker loaded at another step of the
+   sweep then wrote the same light as two keys, and half a rendered sweep's fields were kept under keys the page never
+   asked for: it worked those steps out again as it played. */
+const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v) || ArrayBuffer.isView(v)) return v; const o = {}; for (const q of Object.keys(v).sort()) o[q] = v[q]; return o; };
 // asked for several times a frame: the beams part once per trace
 let popKeyMemo = { beams: null, cfg: '', key: '' };
 export function popKeyOf(beams, srcs) {
@@ -52,7 +58,7 @@ export function popKeyOf(beams, srcs) {
   const cfg = JSON.stringify(srcs.map(e => [e.id, e.popN, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)]));
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg) return popKeyMemo.key;
   const key = '[' + cfg + ',' + JSON.stringify(beams.filter(b => ids.has(b.src)).map(b =>
-    [b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3])) + ']';
+    [b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3]), keySorted) + ']';
   popKeyMemo = { beams, cfg, key };
   return key;
 }

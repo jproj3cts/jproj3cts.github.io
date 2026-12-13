@@ -14408,6 +14408,47 @@ const TESTS = [
     },
   },
   {
+    name: 'The field ticked on while a sweep plays on rays is rendered for its steps and shown; the 3D view opened as it plays renders the steps’ volumes, and shut again plays on with nothing rendered',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam (a 2D field on a 128 grid) through a lens swept in y over 10 steps onto a screen, Light’s field off: the sweep plays and nothing is rendered. View › Show the diffracted field is then ticked as it plays: a render starts for the steps it plays on, and once it is in every frame draws the field, each kept step the same as worked out again (J.sweepAudit). Before, nothing rendered it: the page worked each step out as it came, dropped it for the next and never showed one. Then the 3D view is opened as it plays: a render starts again (each step’s volume), and its kept volumes are the steps’. Shut again, the sweep plays on with its field and nothing is rendered. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      const bench = { format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false, scale: 'lin', byPower: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0: 0.4, popModel: '2d', popN: 128 },
+        { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 1, phase: 0, wave: 'ramp', steps: 10 } } },
+        { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] };
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:900px;height:600px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepAudit); i++) await wait(100);
+        const J = W.JEKray;
+        // a render seen to start within ms, then waited out
+        const rendered = async ms => { let seen = false; for (let t = 0; t < ms && !seen; t += 50) { seen = J.layers().rendering; if (!seen) await wait(50); } for (let i = 0; i < 1800 && (J.layers().rendering || J.layers().fieldHeld); i++) await wait(100); return seen; };
+        const drawnAll = async ms => { let n = 0, miss = 0; const t0 = performance.now(); while (performance.now() - t0 < ms) { await wait(40); n++; if (!J.layers().fieldDrawn) miss++; } return { n, miss }; };
+        const whole = (a, names) => !!a && a.bad.length === 0 && names.every(n => a.layers[n] && a.layers[n].kept === a.steps && a.layers[n].same === a.steps && a.layers[n].numbers > 0);
+        J.load(bench); await wait(800);
+        J.sweepPlay('Lens', 'y'); await wait(1500);
+        const before = J.layers();
+        W.document.getElementById('btnLightField').click();
+        const r1 = await rendered(3000); await wait(600);
+        const d1 = await drawnAll(1500), a1 = J.sweepAudit();
+        await J.view3d.set(true);
+        const r2 = await rendered(4000); await wait(2500);
+        const a2 = J.sweepAudit(), g2 = J.stepInfo();
+        await J.view3d.set(false);
+        const r3 = await rendered(1500), d3 = await drawnAll(1200);
+        J.sweepPause();
+        const res = { before: [before.rendering, before.fieldDrawn, before.playing], r1, d1, a1: whole(a1, ['trace', 'bench', 'screens']), r2, a2: whole(a2, ['trace', 'bench', 'vol']), vols: g2.layers.vol.run, r3, d3, bad: [...(a1 ? a1.bad : []), ...(a2 ? a2.bad : [])].slice(0, 3) };
+        const ok = !before.rendering && !before.fieldDrawn && before.playing === 1 && r1 && d1.n > 10 && d1.miss === 0 && res.a1 && r2 && res.a2 && g2.layers.vol.run >= 10 && !r3 && d3.miss === 0;
+        console.log('sweep preview: ticked', JSON.stringify(res));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A sweep’s Steps, From and To are taken when the edit is finished, not at each key; a sine’s steps down are its steps up; a rod’s tilt past 180° comes round',
     why: 'three things the sweeps’ steps rest on. In the panel of a lens swept in y, digits typed into Steps, From and To (input events) change nothing of the sweep; Enter or leaving the box (change) takes them: each change of a sweep’s steps starts what is worked out ahead for them again, and at every digit that discarded a long render. A sine over 12 steps visits 7 states, the step on the way down the very number of the one on the way up, and a ramp 12. A rod’s Axis tilt up set to 200° is −160° (the same axis), so a sweep from 0 to 360° turns it right round where it stopped at 180°. 1 when all hold',
     want: 1, tol: 0, unit: '',

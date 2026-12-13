@@ -27,7 +27,7 @@ import {
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
 import { snapVal } from './pointer.js';
-import { SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepJob, sweepVol } from './sweeps.js';
+import { SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepJob, sweepVol } from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
 import { stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore, stepTouch } from '../engines/sweep-store.js';
 import { renderPanel, syncPanel } from './panel.js';
@@ -197,6 +197,8 @@ export const V3D = (() => {
       D.cv.focus({ preventScroll: true });
     }
     show(); requestRender();
+    // (a sweep playing its field: in 3D each step has a volume too, which its render made only if the view was open)
+    sweepBenchEdited();
   }
 
   /* ---------- the renderer, its scene, camera and view cube ---------- */

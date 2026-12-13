@@ -223,29 +223,32 @@ function topStraighten(P, tol) {
 }
 
 /* a body on the bench as seen from above, in its own frame before its facing and at its file's
-   size (the bench scales it): worked out once for a shape and the way it is tipped and rolled */
+   size (the bench scales it): worked out once for a shape and the way it is tipped and rolled.
+   Kept by the body, its shape and its pose together, the latest TOP_KEEP of them: a sweep that tips a mirror turns
+   its mount's plate through the same poses every cycle, and with one view kept a body each was worked out again at
+   every frame (most of a frame's time on a bench of mounts). */
 export const topViewCache = new Map();
-/* any body's triangles seen from above, kept under a name (a part's id) for as long as the triangles, the tip and
-   the roll stay what they were: an optic's own body (core/part-solids.js), built again each time it is drawn */
+const TOP_KEEP = 1500;
+function topKept(name, key, make) {
+  const k = name + '\n' + key, got = topViewCache.get(k);
+  if (got) { topViewCache.delete(k); topViewCache.set(k, got); return got; }
+  const view = make();
+  topViewCache.set(k, view);
+  if (topViewCache.size > TOP_KEEP) topViewCache.delete(topViewCache.keys().next().value);
+  return view;
+}
+/* any body's triangles seen from above, kept under a name (a part's id) with the triangles, the tip and the roll: an
+   optic's own body (core/part-solids.js), built again each time it is drawn */
 export function trisTopView(name, T, tip, roll, grid) {
   const B = new Uint32Array(T.buffer, T.byteOffset, T.length); let h1 = 0x811c9dc5, h2 = 0x1b873593;
   for (let i = 0; i < B.length; i++) { h1 = Math.imul(h1 ^ B[i], 0x01000193); h2 = Math.imul(h2 + B[i], 0x5bd1e995) ^ (h2 >>> 13); }
   const key = T.length + ':' + (h1 >>> 0) + ':' + (h2 >>> 0) + '|' + (tip || 0) + '|' + (roll || 0) + '|' + (grid || 0);
-  const got = topViewCache.get(name); if (got && got.key === key) return got.view;
-  const view = topView(T, tip || 0, roll || 0, grid ? { grid } : null);
-  topViewCache.delete(name); topViewCache.set(name, { key, view });
-  if (topViewCache.size > 400) topViewCache.delete(topViewCache.keys().next().value);
-  return view;
+  return topKept(name, key, () => topView(T, tip || 0, roll || 0, grid ? { grid } : null));
 }
 /* how high a body's highest point stands over the bench (mm): bodies are drawn lowest first, so one lying over
    another covers the lines of the one beneath */
 export function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el.scale || 1) : 0); }
 export function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;
-  const key = meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0);
-  const got = topViewCache.get(el.id); if (got && got.key === key) return got.view;
-  const view = topView(M.T, el.tip || 0, el.roll || 0);
-  topViewCache.delete(el.id); topViewCache.set(el.id, { key, view });
-  if (topViewCache.size > 200) topViewCache.delete(topViewCache.keys().next().value);
-  return view;
+  return topKept(el.id, meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0), () => topView(M.T, el.tip || 0, el.roll || 0));
 }

@@ -139,6 +139,7 @@ function sweepRun(list, n, period) {
 }
 function startLoop() {
   playStep = null;
+  fieldWantedWas = fieldWanted();      // (whether the bench shows the field as it starts: sweepBenchEdited sees it asked for later)
   if (!animFrame) { animLast = null; animFrame = requestAnimationFrame(tick); }
   scatWork.letFinish = () => playing.size > 0;
   if (!sweepJob && !renderedPeriod()) aheadPlain();
@@ -219,7 +220,8 @@ function playAllNow() {
    again at the new steps, and what was playing (or about to) plays on once it is done. */
 export function sweepStepsChanged(why) {
   fieldRendered = null;
-  stepInvalidate(why || 'run');
+  // ('field': the field asked for of a sweep already playing: its steps and the light are what they were)
+  if (why !== 'field') stepInvalidate(why || 'run');
   const job = sweepJob;
   const list = job ? job.list.filter(([e]) => getEl(e.id)) : [...playing.values()].map(p => [getEl(p.id), p.path]).filter(q => q[0]);
   // (playing with no field to render: the steps it plays on now are its run)
@@ -244,8 +246,13 @@ export function sweepEdited(el, path, what) {
    tab, a name) leaves that key as it was, and the render and the play carry on with every frame. An edit that changes
    the light changes it: the frames are for a bench that is gone, so the render starts again for this one and what was
    playing plays on (as for a change of Steps). Looked at once the edits settle, at the sweep's first step. */
-let sweepEditTimer = 0;
+let sweepEditTimer = 0, fieldWantedWas = null;
 export function sweepBenchEdited() {
+  // The field asked for while a sweep plays without it (Light's tick, a screen's Diffraction tab opened, an Undo):
+  // rendered for the steps it plays on, as if it had been played with the field on. Nothing rendered it otherwise, and
+  // the page worked each step out as it came, dropped each for the next, and never showed one.
+  { const want = fieldWanted(), on = want && fieldWantedWas === false; fieldWantedWas = want;
+    if (on && playing.size && !sweepJob && !fieldRendered) { clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(() => { if (playing.size && !sweepJob && !fieldRendered && fieldWanted()) sweepStepsChanged('field'); }, 350); return; } }
   if (!sweepJob && !(fieldRendered && fieldRendered.ref)) return;
   clearTimeout(sweepEditTimer);
   sweepEditTimer = setTimeout(sweepEditCheck, 350);
@@ -256,10 +263,12 @@ function sweepEditCheck() {
   if (!ref || !ref.key || !popSources().length || ref.tab !== project.tab) return;
   const list = job ? job.list.filter(([e]) => getEl(e.id)) : [...playing.values()].map(p => [getEl(p.id), p.path]).filter(q => q[0]);
   if (!list.length || list.some(([e, p]) => !e.sweeps || !e.sweeps[p])) { if (job) { job.quiet = true; job.cancel(); } return; }
-  const shape = ref.shape === sweepShapes(list);
-  if (shape && sweepRef(list, ref.n, ref.period).key === ref.key) return;
+  const shape = ref.shape === sweepShapes(list), now = shape ? sweepRef(list, ref.n, ref.period) : null;
+  if (now && now.key === ref.key) return;
+  // (the light as it was and only the 3D view's board another, the view opened or shut as the sweep plays: what is
+  // kept stays its steps', and the render takes up what each step still lacks, its volume in 3D, nothing in 2D)
   // (the steps as they were, the light another: what is kept is no step's of the run to come)
-  sweepStepsChanged(shape ? 'bench' : 'run');
+  sweepStepsChanged(now && ref.light !== undefined && now.light === ref.light ? 'field' : shape ? 'bench' : 'run');
 }
 /* the field's key at a sweep's first step, the bench put back after: what its rendered frames depend on (in 3D, with the
    board as the light meets it, which the volumes are cut to) */
@@ -274,10 +283,10 @@ function sweepRef(list, n, period) {
   const saved = list.map(([el, path]) => getPath(el, path));
   list.forEach(([el, path]) => setParam(el, path, stepValue(el.sweeps[path], 0, n, period)));
   traceScene();
-  const key = popKeyOf(lastTrace.beams, srcs) + '|' + sweepVol.boxKey();
+  const light = popKeyOf(lastTrace.beams, srcs), key = light + '|' + sweepVol.boxKey();
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   traceBack();
-  return { key, n, period, shape: sweepShapes(list), tab: project.tab };
+  return { key, light, n, period, shape: sweepShapes(list), tab: project.tab };
 }
 /* what a sweep's steps are, other than its rate (which the steps hold at): From, To, its phase and shape; the frames
    are for these, so a change to any of them while its field is rendered renders it again (as Steps does) */

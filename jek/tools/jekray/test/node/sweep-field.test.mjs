@@ -258,3 +258,39 @@ test('a preview’s coarse run holds a finer 2D grid to its own, leaves a round 
     assert.ok(same(r0, r1), 'and its run is the full one');
   } finally { BT.setPopCoarse(0); wipe(); }
 });
+
+test('the field’s key is the same whichever order a part’s settings stand in: a tip set by a sweep’s step, and one the bench was loaded with', async () => {
+  // (norm leaves a tip of 0 out, so one set later comes last among the part's settings; loaded set, it comes where norm
+  // puts it. The page and a worker loaded at another step of the sweep wrote one light as two keys, and half a
+  // rendered sweep's frames were kept under keys the page never asked for.)
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js');
+  const bench = tip => ({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: true }, elements: [
+    { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2, gauss: true, w0: 0.5 },
+    Object.assign({ type: 'mirror', id: 'M', name: 'Mirror', x: 0, y: 0, angle: 45, diameter: 25.4 }, tip ? { tip } : {}),
+    { type: 'screen', id: 'D', name: 'Screen', x: 0, y: 60, angle: 270, length: 30 }] });
+  const key = () => { E.TRACE.setLastTraceKey(null); E.TRACE.traceScene(); return BT.popKeyOf(E.TRACE.lastTrace.beams, BT.popSources()); };
+  await openBench(bench(2)); const loaded = key(), M1 = E.ST.project.elements.find(e => e.id === 'M');
+  await openBench(bench(0)); const M2 = E.ST.project.elements.find(e => e.id === 'M'); M2.tip = 2; const set = key();
+  assert.notDeepEqual(Object.keys(M1), Object.keys(M2), 'the settings stand in two orders (else this checks nothing)');
+  assert.equal(set, loaded, 'one light, one key');
+  M2.tip = 1;
+  assert.notEqual(key(), loaded, 'another tip is another key');
+});
+
+test('a body’s view from above is kept for each pose it has stood in: a sweep’s steps come back to views already made', async () => {
+  const TV = await import('../../src/core/topview.js');
+  // a wedge, six triangles' worth of a prism
+  const T = new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 5, 10, 0, 5, 0, 10, 5, 0, 0, 0, 10, 0, 0, 10, 0, 5, 0, 0, 0, 10, 0, 5, 0, 0, 5]);
+  const a = TV.trisTopView('wedge', T, 0, 0), b = TV.trisTopView('wedge', T, 3, 0), c = TV.trisTopView('wedge', T, -3, 1);
+  assert.notEqual(a, b); assert.notEqual(b, c);
+  for (let k = 0; k < 3; k++) {
+    assert.equal(TV.trisTopView('wedge', T, 0, 0), a, 'level again: the view made before');
+    assert.equal(TV.trisTopView('wedge', T, 3, 0), b);
+    assert.equal(TV.trisTopView('wedge', T, -3, 1), c);
+  }
+  const T2 = T.slice(); T2[2] = 1;
+  assert.notEqual(TV.trisTopView('wedge', T2, 0, 0), a, 'another shape under the same name: its own view');
+  // (and no more than its keep, however many poses)
+  for (let k = 0; k < 2000; k++) TV.trisTopView('wedge', T, k / 100, 0);
+  assert.ok(TV.topViewCache.size <= 1500, 'kept: ' + TV.topViewCache.size);
+});

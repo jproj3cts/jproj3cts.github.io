@@ -1190,10 +1190,12 @@
   dialog.rt-dialog .rt-actions { justify-content: flex-end; }
   .rt-error { color: var(--jek-red); font-weight: 600; }
 
+  /* (under the parts rail, --rt-top, and over it and the boxes that sit there: a note is never behind the rail) */
   .rt-toast {
     position: absolute;
+    z-index: 8;
     left: 50%;
-    top: 0.75rem;
+    top: calc(var(--rt-top) + 0.6rem);
     transform: translateX(-50%);
     max-width: calc(100% - 2rem);
     padding: 0.45rem 0.8rem;

@@ -9,6 +9,11 @@ other, line by line and over whole example benches.
 The JavaScript stays. It is the reference, and it runs wherever the module does not: on the page until the module has
 compiled, in a browser without WebAssembly's 128-bit instructions, and with `setFieldWasm(false)`.
 
+`surface_mask` is more than an array kernel: the surface step's whole loop over samples, for a polarised field at a
+flat face the light only passes that carries a mask's formula. The formula is the page's own compiled JavaScript,
+called back for each reading, as are the browser's `cos`, `sin` and `hypot`, so here too the numbers are the
+JavaScript loop's to the last bit. Any other surface takes the JavaScript loop.
+
 ## Building
 
 ```

@@ -1,6 +1,6 @@
 import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
-import { MASK_EDGE_SHARE, maskFootprintRow, maskJumps, maskResets, maskRows, stopBlades } from '../core/mask.js';
+import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
 import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
@@ -790,7 +790,34 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   // (where it reads the incoming field, its phase and amplitude, its polarisation matrix),
   // so they cost an interpolation and a multiply, not a ray trace, per sample
   const cache = fixed ? fixed.cache : null, record = fixed && !cache ? { ok: new Uint8Array(N * N), c: new Float64Array(2 * N * N), pm: vec ? new Float64Array(8 * N * N) : null, has: new Uint8Array(N * N) } : null;
-  if (cache) {
+  // The loop over samples, compiled (wasm/src/lib.rs surface_mask), for the case it is written for: a polarised field
+  // at a flat face the light only passes that carries a mask's formula, the ray straight on. The same sums in the same
+  // order as the loop below, the formula and the browser's own cos, sin and hypot called back, so the same numbers.
+  const TP = tr && !swapped ? tr.plain : null;
+  const WKS = TP && vec && coef && coef.unit && !record && !cache && !Ai && !coatAt && !G3 && !SM && traced && maskFn && eIn.sg === eOut.sg && !ev.surf.maskMargin && ev.mode !== 'R' && !(ev.mode === 'T' && ev.surf.kind === 'refract' && n1 !== n2) && ev.surf.kind !== 'grating' ? fieldWasm() : null;
+  let wasmDone = false;
+  if (WKS && WKS.surfaceMask) {
+    edgeStep(0);
+    const ui = eIn.u || [0, 0, 1], uo = eOut.u || [0, 0, 1], cI = eIn.d || [ev.dIn[0], ev.dIn[1], 0];
+    const P = Float64Array.from([F.ax.d, F.ay.d, ax.d, ay.d, Ax, Ay, darkIn, peakIn,
+      TP.Hx, TP.Hy, TP.di[0], TP.di[1], TP.dO[0], TP.dO[1], TP.invRx, TP.invRy,
+      TP.ox, TP.oy, TP.c, TP.s, TP.z, TP.n1, TP.n2, TP.D0,
+      lam0, TP.semi, pix, ev.cth, aAx, aAy, k0, k1,
+      k2, bx, by, iRxi, iRyi, iRxo, iRyo, cx,
+      cy, g, sphXi ? 1 : 0, qx[0], sphYi ? 1 : 0, qy[0],
+      eIn.v[0], eIn.v[1], eIn.v[2], ui[0], ui[1], ui[2],
+      eOut.v[0], eOut.v[1], eOut.v[2], uo[0], uo[1], uo[2],
+      cI[0], cI[1], cI[2], maskFn.constA != null ? maskFn.constA : NaN, maskFn.constD != null ? maskFn.constD : NaN, isFinite(TP.semi) ? 1 : 0]);
+    const R = WKS.surfaceMask(P, F, edgeTab, {
+      amp: (u, v) => maskFn.amp(u, v, lam0), delay: (u, v) => maskFn.delay(u, v, lam0),
+      foot: (u, v, du, dv) => maskFootprint(maskFn, u, v, du, dv, lam0, false),
+      resets: (u0, v0, u1, v1) => maskResets(maskFn, u0, v0, u1, v1, lam0) });
+    re.set(R.re); im.set(R.im); re2.set(R.re2); im2.set(R.im2); EM = R.EM; EQ = R.EQ;
+    [pU, pF, pFe, pArea, pAmp, eA, eB, eC] = R.sums;
+    if (R.sums[8]) steep = 1;
+    wasmDone = true;
+  }
+  if (wasmDone) { /* the samples are done */ } else if (cache) {
     for (let j = 0; j < N; j++) {
       let y = (j - N / 2) * ay.d / Ay;
       for (let i = 0; i < N; i++) {

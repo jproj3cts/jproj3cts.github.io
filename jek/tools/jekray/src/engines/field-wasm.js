@@ -13,9 +13,19 @@ import { FIELD_WASM } from './field-wasm-bin.js';
    copied out: its memory is a pile that only grows, the tables for each grid size kept at its foot and each call's
    scratch let go after it. */
 let WASM_K = null, wasmKTried = false, wasmKOff = false;
+/* What the module calls back for: the browser's own cos, sin and hypot (so its numbers are the JavaScript's), and the
+   mask in hand for a surface step (surfaceMask sets WASM_MASK for the length of its call) */
+let WASM_MASK = null, wasmMem = null;
+const WASM_ENV = { env: {
+  js_cos: Math.cos, js_sin: Math.sin, js_hypot2: (a, b) => Math.hypot(a, b), js_hypot3: (a, b, c) => Math.hypot(a, b, c),
+  mask_amp: (u, v) => WASM_MASK.amp(u, v), mask_delay: (u, v) => WASM_MASK.delay(u, v),
+  mask_foot: (u, v, du, dv, out) => { const fp = WASM_MASK.foot(u, v, du, dv); if (!fp) return 0; new Float64Array(wasmMem.buffer, out, 3).set(fp); return 1; },
+  mask_resets: (u0, v0, u1, v1) => WASM_MASK.resets(u0, v0, u1, v1),
+} };
 const wasmBytes = () => { const s = atob(FIELD_WASM), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
 function wasmTake(instance) {
   const X = instance.exports, mem = X.memory, tables = new Map();
+  wasmMem = mem;
   let mark = X.mem_mark();
   const f64 = (p, n) => new Float64Array(mem.buffer, p, n);
   // the transform's tables for n, at the foot of the pile: asked for before a call's scratch
@@ -74,6 +84,19 @@ function wasmTake(instance) {
       X.spec_power(pr, pi, N, alongY ? 1 : 0, pc, ps, pp, lr, li, T.tw, T.rev);
       P.set(f64(pp, N)); done();
     },
+    /* the surface step's loop over samples at a flat face with a mask's formula, under a polarised field (see
+       popSurface2, which lays out P and gives the mask's callbacks): the field out, the edges' step and ripple by
+       sample, and the loop's sums */
+    surfaceMask(P, F, tab, mask) {
+      const N = F.N, NN = N * N, pp = put(P), a = put(F.re), b = put(F.im), c = put(F.re2), d = put(F.im2);
+      const o = [room(NN), room(NN), room(NN), room(NN), room(NN), room(NN)], rows = room(6 * N), pt = put(tab), res = room(10);
+      WASM_MASK = mask;
+      try { X.surface_mask(pp, N, a, b, c, d, o[0], o[1], o[2], o[3], o[4], o[5], rows, pt, tab.length, res); } finally { WASM_MASK = null; }
+      const take = p => Float64Array.from(f64(p, NN)), R = Array.from(f64(res, 10));
+      const out = { re: take(o[0]), im: take(o[1]), re2: take(o[2]), im2: take(o[3]), EM: R[9] ? take(o[4]) : null, EQ: R[9] ? take(o[5]) : null, sums: R };
+      done();
+      return out;
+    },
     /* field2Fill's sums for one component, added into mx, my, sx, sy */
     fillSums(R, I, N, hop, mx, my, sx, sy) {
       const T = tablesFor(N), pr = put(R), pi = put(I), p = [mx, my, sx, sy].map(put), a = room(N), b = room(N);
@@ -87,14 +110,14 @@ export function fieldWasm() {
   if (WASM_K || wasmKTried) return WASM_K;
   wasmKTried = true;
   // (a browser's page refuses to compile a module this size on the spot, and throws: it waits for fieldWasmStart)
-  try { WASM_K = wasmTake(new WebAssembly.Instance(new WebAssembly.Module(wasmBytes()), {})); } catch (err) { WASM_K = null; }
+  try { WASM_K = wasmTake(new WebAssembly.Instance(new WebAssembly.Module(wasmBytes()), WASM_ENV)); } catch (err) { WASM_K = null; }
   return WASM_K;
 }
 /* the page's own: compiled without holding the page up, the kernels the JavaScript's until it is in */
 let wasmKStarted = null;
 export function fieldWasmStart() {
   if (WASM_K || typeof WebAssembly === 'undefined') return Promise.resolve(!!WASM_K);
-  return wasmKStarted || (wasmKStarted = WebAssembly.instantiate(wasmBytes(), {}).then(r => { if (!WASM_K) WASM_K = wasmTake(r.instance); return true; }, () => false));
+  return wasmKStarted || (wasmKStarted = WebAssembly.instantiate(wasmBytes(), WASM_ENV).then(r => { if (!WASM_K) WASM_K = wasmTake(r.instance); return true; }, () => false));
 }
 /* (tests) the kernels switched off or on again; whether they are in */
 export function setFieldWasm(on) { wasmKOff = !on; }

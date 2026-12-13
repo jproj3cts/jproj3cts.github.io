@@ -184,7 +184,11 @@ export function popScreen(ev, invRx, invRy, lam0) {
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
   };
-  return function trace(x, y) {
+  // (a flat face the light only passes, with nothing else to it: what the trace below is made of, for the field's
+  // compiled loop, which makes the same ray of the same numbers)
+  const plain = flat && !cyl && !s.zone && !s.ph && bend === 'pass' && !s.maskMargin && s.maskFn && s.maskFn.amp && s.maskFn.delay
+    ? { Hx, Hy, di, dO, invRx, invRy, ox: f.ox, oy: f.oy, c: f.c, s: f.s, z: s.z, n1, n2, D0, semi: s.semi } : null;
+  return Object.assign(function trace(x, y) {
     // start point and direction in the world, then into the surface's frame
     let X = Hx + x * exix, Y = Hy + x * exiy, Z = y;
     let dx = di[0] + x * invRx * exix, dy = di[1] + x * invRx * exiy, dz = y * invRy;
@@ -249,6 +253,6 @@ export function popScreen(ev, invRx, invRy, lam0) {
     // for polarisation: the ray in, the surface normal and the ray out, in the world
     return [opl, Ex * exox + Ey * exoy, Ez, edge(ly, lz), ok, amp, ly, lz,
       dx, dy, dz, nx * f.c - ny * f.s, nx * f.s + ny * f.c, nz, wx, wy, wz, Dm];
-  };
+  }, { plain });
 }
 

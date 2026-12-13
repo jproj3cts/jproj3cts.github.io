@@ -311,3 +311,329 @@ pub unsafe extern "C" fn fill_sums(r: *const f64, q: *const f64, n: usize, hop: 
         i += hop;
     }
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// The surface step's loop over samples (popSurface2 in engines/field2d.js), for a flat face the light only passes
+// that carries a mask given as a formula, under a polarised field. The formula, and the functions the browser's
+// own arithmetic gives (cos, sin, hypot), are called back in JavaScript, so every number is the JavaScript loop's.
+// ---------------------------------------------------------------------------------------------------------------
+#[link(wasm_import_module = "env")]
+extern "C" {
+    fn js_cos(x: f64) -> f64;
+    fn js_sin(x: f64) -> f64;
+    fn js_hypot2(a: f64, b: f64) -> f64;
+    fn js_hypot3(a: f64, b: f64, c: f64) -> f64;
+    fn mask_amp(u: f64, v: f64) -> f64;
+    fn mask_delay(u: f64, v: f64) -> f64;
+    /// maskFootprint the long way at (u, v): 1 and its three numbers at `out`, or 0
+    fn mask_foot(u: f64, v: f64, du: f64, dv: f64, out: *mut f64) -> i32;
+    fn mask_resets(u0: f64, v0: f64, u1: f64, v1: f64) -> f64;
+}
+#[inline(always)]
+fn sqrt(x: f64) -> f64 { f64x2_extract_lane::<0>(f64x2_sqrt(f64x2_splat(x))) }
+#[inline(always)]
+fn floor(x: f64) -> f64 { f64x2_extract_lane::<0>(f64x2_floor(f64x2_splat(x))) }
+#[inline(always)]
+fn abs(x: f64) -> f64 { f64x2_extract_lane::<0>(f64x2_abs(f64x2_splat(x))) }
+// Math.max and Math.min of two numbers (a NaN gives NaN)
+#[inline(always)]
+fn max(a: f64, b: f64) -> f64 { if a != a || b != b { f64::NAN } else if a > b { a } else { b } }
+#[inline(always)]
+fn min(a: f64, b: f64) -> f64 { if a != a || b != b { f64::NAN } else if a < b { a } else { b } }
+// Math.round: the nearest whole number, a half going up
+#[inline(always)]
+fn round(x: f64) -> f64 { let f = floor(x); if x - f >= 0.5 { f + 1.0 } else { f } }
+#[inline(always)]
+fn wrap(d: f64) -> f64 { d - round(d) }
+const PI: f64 = core::f64::consts::PI;
+
+const EDGE_K: f64 = 16.0;
+const EDGE_SUB: f64 = 128.0;
+const EDGE_J: f64 = 16.0;
+const EDGE_NU: f64 = 0.75;
+#[inline(always)]
+unsafe fn edge_step(t: f64, tab: *const f64, ntab: usize) -> f64 {
+    if t <= -EDGE_K { return 0.0; }
+    if t >= EDGE_K { return 1.0; }
+    let f = (t + EDGE_K) * EDGE_SUB;
+    let i = min(floor(f), (ntab - 2) as f64);
+    let q = f - i;
+    let i = i as usize;
+    *tab.add(i) + q * (*tab.add(i + 1) - *tab.add(i))
+}
+#[inline(always)]
+unsafe fn edge_ripple(t: f64) -> f64 {
+    if t <= -EDGE_J || t >= EDGE_J { return 0.0; }
+    let c = js_cos(0.5 * PI * t / EDGE_J);
+    let c2 = c * c;
+    c2 * c2 * js_cos(PI * EDGE_NU * t)
+}
+#[inline(always)]
+fn phi_exact(k: f64, irx: f64, iry: f64, x: f64, y: f64) -> f64 {
+    let s = x * x * irx + y * y * iry;
+    if irx * iry >= 0.0 {
+        let irm = 0.5 * (irx + iry);
+        return -k * s / (1.0 + sqrt(max(0.0, 1.0 + irm * s)));
+    }
+    let one = |ir: f64, u: f64| -k * ir * u * u / (1.0 + sqrt(max(0.0, 1.0 + ir * ir * u * u)));
+    one(irx, x) + one(iry, y)
+}
+#[inline(always)]
+fn phi_par(k: f64, irx: f64, iry: f64, x: f64, y: f64) -> f64 { -0.5 * k * (x * x * irx + y * y * iry) }
+#[inline(always)]
+fn dot3(a0: f64, a1: f64, a2: f64, b0: f64, b1: f64, b2: f64) -> f64 { a0 * b0 + a1 * b1 + a2 * b2 }
+
+/// P: the step's numbers (see surfaceMask in engines/field-wasm.js for the order). F: the field in, four arrays of
+/// n*n; O: the field out, four more, and EM, EQ; S: the mask's rows, six arrays of n; R: the sums out.
+#[no_mangle]
+pub unsafe extern "C" fn surface_mask(p: *const f64, n: usize, fre: *const f64, fim: *const f64, fre2: *const f64, fim2: *const f64,
+    ore: *mut f64, oim: *mut f64, ore2: *mut f64, oim2: *mut f64, em: *mut f64, eq: *mut f64, rows: *mut f64, tab: *const f64, ntab: usize, res: *mut f64) {
+    let g = |k: usize| *p.add(k);
+    let (fdx, fdy, axd, ayd, ax_m, ay_m, dark_in, peak_in) = (g(0), g(1), g(2), g(3), g(4), g(5), g(6), g(7));
+    let (hx, hy, di0, di1, do0, do1, inv_rx, inv_ry) = (g(8), g(9), g(10), g(11), g(12), g(13), g(14), g(15));
+    let (fox, foy, fc, fs, sz, n1t, n2t, d_ref) = (g(16), g(17), g(18), g(19), g(20), g(21), g(22), g(23));
+    let (lam0, semi, pix, cth, a_ax, a_ay, k0, k1) = (g(24), g(25), g(26), g(27), g(28), g(29), g(30), g(31));
+    let (k2, bx, by, irxi, iryi, irxo, iryo, cx) = (g(32), g(33), g(34), g(35), g(36), g(37), g(38), g(39));
+    let (cy, gg, sph_xi, qx0, sph_yi, qy0) = (g(40), g(41), g(42) != 0.0, g(43), g(44) != 0.0, g(45));
+    let (iv0, iv1, iv2, iu0, iu1, iu2) = (g(46), g(47), g(48), g(49), g(50), g(51));
+    let (ov0, ov1, ov2, ou0, ou1, ou2) = (g(52), g(53), g(54), g(55), g(56), g(57));
+    let (ci0, ci1, ci2, c_a, c_d, semi_finite) = (g(58), g(59), g(60), g(61), g(62), g(63) != 0.0);
+    let (exix, exiy, exox, exoy) = (-di1, di0, -do1, do0);
+    let nn = n * n;
+    let nh = (n / 2) as f64;
+    for o in 0..nn { *ore.add(o) = 0.0; *oim.add(o) = 0.0; *ore2.add(o) = 0.0; *oim2.add(o) = 0.0; *em.add(o) = 1.0; *eq.add(o) = 0.0; }
+    // the mask's rows (maskRows): by column the row above's u, v, centre pair and lower side's pair; the sample before
+    let (su, sv, sa, sd, sla, sld) = (rows, rows.add(n), rows.add(2 * n), rows.add(3 * n), rows.add(4 * n), rows.add(5 * n));
+    for i in 0..n { *su.add(i) = f64::NAN; }
+    let (mut spu, mut spv, mut spd, mut sra, mut srd) = (f64::NAN, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let (mut p_u, mut p_f, mut p_fe, mut p_area, mut p_amp, mut e_a, mut e_b, mut e_c) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+    let (mut steep, mut em_used) = (0.0f64, 0.0f64);
+    let pus = axd / (a_ax * cth);
+    let pvs = ayd / a_ay;
+    let pxs = max(pus, pvs);
+    let mdu = axd / (a_ax * cth);
+    let mdv = ayd / a_ay;
+    let mut fp = [0.0f64; 3];
+    let mut pm = [0.0f64; 8];
+    for j in 0..n {
+        let y0j = (j as f64 - nh) * ayd / ay_m;
+        let (mut prev_ok, mut prev, mut prev_edge, mut prev_uv, mut pu0, mut pv0, mut prev_big) = (false, 0.0f64, false, false, 0.0f64, 0.0f64, false);
+        for i in 0..n {
+            let x = (i as f64 - nh) * axd / ax_m;
+            let y = y0j;
+            // interp2g
+            let (mut ur, mut ui, mut vr, mut vi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+            let (mut dx0, mut dx1, mut dx2, mut dx3, mut dy0, mut dy1, mut dy2, mut dy3) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+            {
+                let fx = x / fdx + nh;
+                let fy = y / fdy + nh;
+                let ixf = floor(fx);
+                let iyf = floor(fy);
+                if !(ixf < 1.0 || iyf < 1.0 || ixf > (n as f64 - 3.0) || iyf > (n as f64 - 3.0)) && ixf == ixf && iyf == iyf {
+                    let tx = fx - ixf;
+                    let ty = fy - iyf;
+                    let x0 = ((-tx + 2.0) * tx - 1.0) * tx / 2.0; let x1 = (((3.0 * tx - 5.0) * tx) * tx + 2.0) / 2.0; let x2 = ((-3.0 * tx + 4.0) * tx + 1.0) * tx / 2.0; let x3 = ((tx - 1.0) * tx * tx) / 2.0;
+                    let y0 = ((-ty + 2.0) * ty - 1.0) * ty / 2.0; let y1 = (((3.0 * ty - 5.0) * ty) * ty + 2.0) / 2.0; let y2 = ((-3.0 * ty + 4.0) * ty + 1.0) * ty / 2.0; let y3 = ((ty - 1.0) * ty * ty) / 2.0;
+                    let u0 = ((-3.0 * tx + 4.0) * tx - 1.0) / 2.0; let u1 = (9.0 * tx - 10.0) * tx / 2.0; let u2 = ((-9.0 * tx + 8.0) * tx + 1.0) / 2.0; let u3 = (3.0 * tx - 2.0) * tx / 2.0;
+                    let v0 = ((-3.0 * ty + 4.0) * ty - 1.0) / 2.0; let v1 = (9.0 * ty - 10.0) * ty / 2.0; let v2 = ((-9.0 * ty + 8.0) * ty + 1.0) / 2.0; let v3 = (3.0 * ty - 2.0) * ty / 2.0;
+                    let wy = [y0, y1, y2, y3];
+                    let wv = [v0, v1, v2, v3];
+                    let mut o = (iyf as usize - 1) * n + ixf as usize - 1;
+                    let (mut r, mut q, mut r2, mut q2) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+                    let (mut ar, mut ai, mut ar2, mut ai2, mut br, mut bi, mut br2, mut bi2) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+                    for b in 0..4 {
+                        let (f0, f1, f2, f3) = (*fre.add(o), *fre.add(o + 1), *fre.add(o + 2), *fre.add(o + 3));
+                        let (g0, g1, g2, g3) = (*fim.add(o), *fim.add(o + 1), *fim.add(o + 2), *fim.add(o + 3));
+                        let (p0, p1, p2, p3) = (*fre2.add(o), *fre2.add(o + 1), *fre2.add(o + 2), *fre2.add(o + 3));
+                        let (q0, q1, q2_, q3) = (*fim2.add(o), *fim2.add(o + 1), *fim2.add(o + 2), *fim2.add(o + 3));
+                        let (mut rr, mut ri, mut qr, mut qi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
+                        rr += x0 * f0; ri += x0 * g0; qr += x0 * p0; qi += x0 * q0;
+                        rr += x1 * f1; ri += x1 * g1; qr += x1 * p1; qi += x1 * q1;
+                        rr += x2 * f2; ri += x2 * g2; qr += x2 * p2; qi += x2 * q2_;
+                        rr += x3 * f3; ri += x3 * g3; qr += x3 * p3; qi += x3 * q3;
+                        let wb = wy[b];
+                        let vb = wv[b];
+                        r += wb * rr; q += wb * ri; r2 += wb * qr; q2 += wb * qi;
+                        br += vb * rr; bi += vb * ri; br2 += vb * qr; bi2 += vb * qi;
+                        ar += wb * (u0 * f0 + u1 * f1 + u2 * f2 + u3 * f3); ai += wb * (u0 * g0 + u1 * g1 + u2 * g2 + u3 * g3);
+                        ar2 += wb * (u0 * p0 + u1 * p1 + u2 * p2 + u3 * p3); ai2 += wb * (u0 * q0 + u1 * q1 + u2 * q2_ + u3 * q3);
+                        o += n;
+                    }
+                    ur = r; ui = q; vr = r2; vi = q2;
+                    dx0 = ar / fdx; dx1 = ai / fdx; dx2 = ar2 / fdx; dx3 = ai2 / fdx;
+                    dy0 = br / fdy; dy1 = bi / fdy; dy2 = br2 / fdy; dy3 = bi2 / fdy;
+                }
+            }
+            let uu = ur * ur + ui * ui + vr * vr + vi * vi;
+            if uu <= dark_in { prev_ok = false; continue; }
+            p_u += uu;
+            // the ray through the sample (popScreen's trace, a flat face the light passes)
+            let xw = hx + x * exix;
+            let yw = hy + x * exiy;
+            let zw = y;
+            let mut dx = di0 + x * inv_rx * exix;
+            let mut dy = di1 + x * inv_rx * exiy;
+            let mut dz = y * inv_ry;
+            let dl = sqrt(dx * dx + dy * dy + dz * dz);
+            dx /= dl; dy /= dl; dz /= dl;
+            let ox = xw - fox;
+            let oy = yw - foy;
+            let px = ox * fc + oy * fs - sz;
+            let py = -ox * fs + oy * fc;
+            let pz = zw;
+            let ldx = dx * fc + dy * fs;
+            let ldy = -dx * fs + dy * fc;
+            let ldz = dz;
+            let mut t = 0.0f64;
+            let mut ok = true;
+            for it in 0..40 {
+                let gq = px + t * ldx - 0.0;
+                let gp = ldx - (0.0 * ldy + 0.0 * ldz);
+                if !(abs(gp) > 1e-12) { ok = false; break; }
+                let dt = -gq / gp;
+                t += dt;
+                if abs(dt) < 1e-13 * (1.0 + abs(t)) { break; }
+                if it == 39 { ok = false; }
+            }
+            let finite = t - t == 0.0;
+            let (mut r0, mut r1, mut r2v, mut r3, mut r5, mut r6, mut r7, mut r17) = (0.0f64, 0.0f64, 0.0f64, -1.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+            if finite {
+                let ly = py + t * ldy;
+                let lz = pz + t * ldz;
+                let wx = ldx * fc - ldy * fs;
+                let wyy = ldx * fs + ldy * fc;
+                let wz = ldz;
+                let pxw = xw + t * dx;
+                let pyw = yw + t * dy;
+                let pzw = zw + t * dz;
+                let den = wx * do0 + wyy * do1;
+                let t2 = ((hx - pxw) * do0 + (hy - pyw) * do1) / (if den != 0.0 && den == den { den } else { 1e-30 });
+                let ex = pxw + t2 * wx - hx;
+                let ey = pyw + t2 * wyy - hy;
+                let ez = pzw + t2 * wz;
+                let mut opl = n1t * t + n2t * t2;
+                let a = if c_a == c_a { c_a } else { mask_amp(ly, lz) };
+                let d = if c_d == c_d { c_d } else { mask_delay(ly, lz) };
+                opl += (d - d_ref) * lam0;
+                r0 = opl; r1 = ex * exox + ey * exoy; r2v = ez; r3 = semi - sqrt(ly * ly + lz * lz); r5 = a; r6 = ly; r7 = lz; r17 = d;
+            } else { ok = false; }
+            if !ok { prev_ok = false; continue; }
+            // the sample's own direction, from the slope of its phase, and its polarisation carried across (polUnitTo)
+            let (mut d0, mut d1, mut d2) = (dx, dy, dz);
+            if uu > 1e-12 * peak_in {
+                let gx = (ur * dx1 - ui * dx0 + vr * dx3 - vi * dx2) / uu + (if sph_xi { -k1 * x / qx0 } else { 0.0 });
+                let gy = (ur * dy1 - ui * dy0 + vr * dy3 - vi * dy2) / uu + (if sph_yi { -k1 * y / qy0 } else { 0.0 });
+                let tx = -gx / k1;
+                let ty = -gy / k1;
+                d0 = di0 + tx * exix; d1 = di1 + tx * exiy; d2 = ty;
+                let l = js_hypot3(d0, d1, d2);
+                d0 /= l; d1 /= l; d2 /= l;
+            }
+            {
+                let cdd = dot3(ci0, ci1, ci2, d0, d1, d2);
+                let cd = if cdd != 0.0 && cdd == cdd { cdd } else { 1.0 };
+                let zd = dot3(iu0, iu1, iu2, d0, d1, d2) / cd;
+                let vd = dot3(iv0, iv1, iv2, d0, d1, d2) / cd;
+                let (bs0, bs1, bs2) = (iu0 - zd * ci0, iu1 - zd * ci1, iu2 - zd * ci2);
+                let (bp0, bp1, bp2) = (iv0 - vd * ci0, iv1 - vd * ci1, iv2 - vd * ci2);
+                pm[0] = dot3(ou0, ou1, ou2, bs0, bs1, bs2); pm[1] = 0.0;
+                pm[2] = dot3(ou0, ou1, ou2, bp0, bp1, bp2); pm[3] = 0.0;
+                pm[4] = dot3(ov0, ov1, ov2, bs0, bs1, bs2); pm[5] = 0.0;
+                pm[6] = dot3(ov0, ov1, ov2, bp0, bp1, bp2); pm[7] = 0.0;
+            }
+            // the share of the sample on the open side, and the rim as the samples can carry it
+            let mut ramp = pix;
+            if abs(r3) < 2.0 * pix {
+                let e = 1e-4;
+                let ef = |u: f64, v: f64| semi - js_hypot2(u, v);
+                let gu = (ef(r6 + e, r7) - ef(r6 - e, r7)) / (2.0 * e);
+                let gv = (ef(r6, r7 + e) - ef(r6, r7 - e)) / (2.0 * e);
+                ramp = max(1e-12, abs(gu) * pus + abs(gv) * pvs);
+            }
+            let cov = min(1.0, max(0.0, 0.5 + r3 / ramp));
+            let (mut e_m, mut e_q) = (1.0f64, 0.0f64);
+            if semi_finite {
+                let du = r6 - 0.0;
+                let rho = js_hypot2(du, r7);
+                let au = abs(du) * pus;
+                let av = abs(r7) * pvs;
+                let de = if rho > 0.0 { max(au, av) / rho } else { pxs };
+                e_m = edge_step((semi - rho) / de, tab, ntab) + edge_step((semi + rho) / de, tab, ntab) - 1.0;
+                e_q = edge_ripple((semi - rho) / (if rho > 0.0 { (au + av) / rho } else { pxs }));
+            }
+            let mut fr = r5;
+            let mut fi = 0.0f64;
+            let mut t2m = fr * fr;
+            // the mask's edge check, a row at a time (maskFootprintRow)
+            let has_fp;
+            {
+                let (u, v, a0, dd0) = (r6, r7, r5, r17);
+                let ar_ = if c_a == c_a { c_a } else { mask_amp(u + 0.5 * mdu, v) };
+                let dr_ = if c_d == c_d { c_d } else { mask_delay(u + 0.5 * mdu, v) };
+                let al_ = if c_a == c_a { c_a } else { mask_amp(u, v + 0.5 * mdv) };
+                let dl_ = if c_d == c_d { c_d } else { mask_delay(u, v + 0.5 * mdv) };
+                let eu = 1e-3 * mdu;
+                let ev = 1e-3 * mdv;
+                let left = abs(u - spu - mdu) <= eu && abs(v - spv) <= ev;
+                let up = abs(u - *su.add(i)) <= eu && abs(v - *sv.add(i) - mdv) <= ev;
+                let mut smooth = left && up;
+                if smooth {
+                    let tol = 0.025 * (1.0 + abs(a0));
+                    smooth = abs(ar_ - a0) <= tol && abs(sra - a0) <= tol && abs(al_ - a0) <= tol && abs(*sla.add(i) - a0) <= tol;
+                    if smooth && c_d != c_d {
+                        let d3u = wrap(dr_ - dd0) - 2.0 * wrap(dd0 - srd) + wrap(srd - spd);
+                        let d3v = wrap(dl_ - dd0) - 2.0 * wrap(dd0 - *sld.add(i)) + wrap(*sld.add(i) - *sd.add(i));
+                        smooth = abs(d3u) < 0.004 && abs(d3v) < 0.004;
+                    }
+                }
+                spu = u; spv = v; spd = dd0; sra = ar_; srd = dr_;
+                *su.add(i) = u; *sv.add(i) = v; *sa.add(i) = a0; *sd.add(i) = dd0; *sla.add(i) = al_; *sld.add(i) = dl_;
+                has_fp = if smooth { false } else { mask_foot(u, v, mdu, mdv, fp.as_mut_ptr()) != 0 };
+            }
+            if has_fp {
+                let ph0 = 2.0 * PI * r17;
+                let c0 = js_cos(ph0);
+                let s0 = js_sin(ph0);
+                fr = fp[0] * c0 - fp[1] * s0; fi = fp[0] * s0 + fp[1] * c0; t2m = fp[2];
+            }
+            let u0m = uu * cov * t2m;
+            p_f += u0m;
+            if has_fp { p_fe += u0m; }
+            let edge_here = has_fp;
+            let me = e_m;
+            if (e_m == 0.0 && e_q == 0.0 && cov == 0.0) || (fr == 0.0 && fi == 0.0) { prev_ok = false; continue; }
+            let uf = uu * (fr * fr + fi * fi);
+            p_area += uu * t2m * cov;
+            p_amp += uf * cov;
+            let o = j * n + i;
+            if e_m != 1.0 || e_q != 0.0 { em_used = 1.0; *em.add(o) = e_m; *eq.add(o) = e_q; }
+            e_a += uf * e_q * e_q;
+            e_b += uf * e_m * e_q;
+            e_c += uf * (e_m * e_m - cov);
+            let ab = -k0 * r0 - bx * x * x - by * y * y + phi_exact(k1, irxi, iryi, x, y) - phi_par(k1, irxi, iryi, x, y)
+                - phi_exact(k2, irxo, iryo, r1, r2v) + phi_par(k2, irxo, iryo, ax_m * x, ay_m * y);
+            let big = prev_ok && !edge_here && !prev_edge && abs(ab - prev) > 2.0
+                && !(prev_uv && abs(ab - prev + 2.0 * PI * mask_resets(pu0, pv0, r6, r7)) <= 2.0)
+                && uu > 1e-6 * peak_in && me > 0.01;
+            if big && prev_big { steep = 1.0; }
+            prev_big = big;
+            prev = ab; prev_ok = true; prev_edge = edge_here; prev_uv = true; pu0 = r6; pv0 = r7;
+            let ph = ab + cx * x * x + cy * y * y;
+            let amp = 1.0 * gg;
+            let c0 = js_cos(ph) * amp;
+            let s0 = js_sin(ph) * amp;
+            let c = c0 * fr - s0 * fi;
+            let s = c0 * fi + s0 * fr;
+            let s_r = ur * c - ui * s;
+            let s_i = ur * s + ui * c;
+            let p_r = vr * c - vi * s;
+            let p_i = vr * s + vi * c;
+            *ore.add(o) = pm[0] * s_r - pm[1] * s_i + pm[2] * p_r - pm[3] * p_i;
+            *oim.add(o) = pm[0] * s_i + pm[1] * s_r + pm[2] * p_i + pm[3] * p_r;
+            *ore2.add(o) = pm[4] * s_r - pm[5] * s_i + pm[6] * p_r - pm[7] * p_i;
+            *oim2.add(o) = pm[4] * s_i + pm[5] * s_r + pm[6] * p_i + pm[7] * p_r;
+        }
+    }
+    let out = [p_u, p_f, p_fe, p_area, p_amp, e_a, e_b, e_c, steep, em_used];
+    for k in 0..10 { *res.add(k) = out[k]; }
+}

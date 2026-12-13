@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 338 changes</p>
+<p class="note">12 October 2026, 339 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The 2D diffracted field is worked out sooner: its transforms along every line of the grid and its sums over it now run as compiled WebAssembly, written in Rust, where the browser allows. The vortex beams example’s field takes a fifth less time, Young’s slits a quarter less and the optical differentiator a tenth less. Every number is the same to the last bit as before, and a browser without it works as it did.</li>
 <li>A screen’s Diffraction readout fills in sooner on a still bench: its figures no longer wait for the Strehl ratio, whose ideal is the whole field worked out a second time. That now runs on a second worker beside the first, and the readout says <b>working it out…</b> beside Strehl ratio until it is in. On the vortex beams example the figures show after half a second, where they took over two.</li>
 <li>A sweep with the diffracted field shown draws each step sooner: the field along a beam is sliced again only where the swept part’s light reaches, and the beams it leaves alone are drawn from the step before. Half the beams are kept on the Michelson, Young’s slits and Poisson’s spot examples’ own sweeps, whose steps take 47 → 35 ms, 116 → 80 ms and 36 → 14 ms. The picture is the same to the last digit.</li>
 <li>A polarised 2D field passes a surface up to a tenth sooner: each sample’s own direction, which sets how its polarisation turns there, comes from the slope of the field read with the sample, where it took four more readings either side. Fields are the same to 1 part in 100,000.</li>

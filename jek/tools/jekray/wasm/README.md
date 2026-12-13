@@ -1,0 +1,28 @@
+# The field's WebAssembly kernels
+
+`src/lib.rs` is Rust for the 2D diffracted field's loops over whole arrays: the transform along every line of a grid
+(`axis_apply`), a field's power, centre, size and peak (`stats2`), the surface step's spectrum (`spec_power`) and the
+grid-fill sums (`fill_sums`). Each is the JavaScript in `src/engines/field2d.js` written again with the same sums in the
+same order, so the numbers are the same to the last bit. `test/node/field-wasm.test.mjs` holds the two against each
+other, line by line and over whole example benches.
+
+The JavaScript stays. It is the reference, and it runs wherever the module does not: on the page until the module has
+compiled, in a browser without WebAssembly's 128-bit instructions, and with `setFieldWasm(false)`.
+
+## Building
+
+```
+node wasm.mjs            # cargo build, then writes src/engines/field-wasm-bin.js (the module as base64; committed)
+node wasm.mjs --check    # CI: the committed module is what this source builds
+node build.mjs           # the page then carries it like any module
+```
+
+Needs rustup. `rust-toolchain.toml` pins the compiler and the `wasm32-unknown-unknown` target, which cargo fetches on
+its first run here. The crate has no dependencies and no standard library; its memory is a pile that only grows
+(`mem_alloc`, `mem_mark`, `mem_reset`), filled and read by `src/engines/field-wasm.js`.
+
+## Changing a kernel
+
+Change the JavaScript and the Rust together, in the same order of sums: a product and a sum fused into one instruction,
+or a sum taken in another order, moves the last bit and the comparison test fails. Then `node wasm.mjs`,
+`node build.mjs` and `node --test test/node/field-wasm.test.mjs`.

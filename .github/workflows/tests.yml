@@ -34,6 +34,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: The field's WebAssembly module is what its Rust builds (wasm/rust-toolchain.toml pins the compiler)
+        run: node wasm.mjs --check
       - name: Python's readers for the data export tests (numpy, scipy, openpyxl, pandas)
         run: python -m pip install numpy scipy openpyxl pandas
       - name: Playwright for the browser suite

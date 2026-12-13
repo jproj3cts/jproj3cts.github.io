@@ -5,6 +5,7 @@ import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './f
 import { jonesOf, polCoeff, polMatrixTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { popClear } from './beam-tree.js';
+import { fieldWasm } from './field-wasm.js';
 
 /* ---------- The separable two-dimensional field ----------
    The Fresnel kernel is a product of an x part and a y part, so each axis keeps its own
@@ -145,7 +146,10 @@ function field2Axis(F, axis, t) {
   const out = Object.assign({}, F);
   // the same steps for every line: planned once
   const P = axisPlan(N, axis === 'x' ? F.ax : F.ay, t, lam, k), st = P.st;
+  const WK = fieldWasm();
   for (const [kr, ki] of fieldComps(F)) {
+    // (the same steps along every line, in the WebAssembly kernels where they are in: field-wasm.js)
+    if (WK) { const o = WK.axis(F[kr], F[ki], N, axis !== 'x', P.ops); out[kr] = o[0]; out[ki] = o[1]; continue; }
     // rows lie in one piece and are moved where they are; columns are first turned into rows
     // (and back after), a block at a time, rather than gathered one by one across the field
     const re = axis === 'x' ? new Float64Array(F[kr]) : transposeSq(F[kr], N), im = axis === 'x' ? new Float64Array(F[ki]) : transposeSq(F[ki], N);
@@ -210,8 +214,10 @@ export function field2Vector(F, J) {
 /* Power and moments on the grid */
 export function popStats2(F) {
   const N = F.N, dx = F.ax.d, dy = F.ay.d;
-  let p = 0, mx = 0, my = 0, mxx = 0, myy = 0, peak = 0;
-  for (let j = 0; j < N; j++) {
+  let p = 0, mx = 0, my = 0, mxx = 0, myy = 0, peak = 0, ps = 0;
+  const WK = fieldWasm();
+  if (WK) [p, mx, my, mxx, myy, peak, ps] = WK.stats(F);
+  else for (let j = 0; j < N; j++) {
     const y = (j - N / 2) * dy;
     for (let i = 0; i < N; i++) {
       const o = j * N + i, I = field2I(F, o), x = (i - N / 2) * dx;
@@ -222,8 +228,7 @@ export function popStats2(F) {
   const cx = mx / (p || 1), cy = my / (p || 1);
   const wx = 2 * Math.sqrt(Math.max(0, mxx / (p || 1) - cx * cx)), wy = 2 * Math.sqrt(Math.max(0, myy / (p || 1) - cy * cy));
   const c = (N / 2) * N + N / 2;
-  let ps = 0;
-  if (F.re2) for (let i = 0; i < N * N; i++) ps += F.re[i] ** 2 + F.im[i] ** 2;
+  if (F.re2 && !WK) for (let i = 0; i < N * N; i++) ps += F.re[i] ** 2 + F.im[i] ** 2;
   return { power: p * dx * dy, w: wx, wx, wy, cx, cy, peak, axis: field2I(F, c), R: N / 2 * dx,
     powerS: F.re2 ? ps * dx * dy : null, powerP: F.re2 ? (p - ps) * dx * dy : null };
 }
@@ -478,8 +483,10 @@ export function field2Fill(F) {
   const N = F.N, mx = new Float64Array(N), my = new Float64Array(N), sx = new Float64Array(N), sy = new Float64Array(N), a = new Float64Array(N), b = new Float64Array(N);
   // (the band from 64 rows and 64 columns spread over the grid: the light's spectrum is no different on the rows between)
   const hop = Math.max(1, N >> 6);
+  const WK = fieldWasm();
   for (const [kr, ki] of fieldComps(F)) {
     const R = F[kr], I = F[ki];
+    if (WK) { WK.fillSums(R, I, N, hop, mx, my, sx, sy); continue; }
     for (let o = 0; o < N * N; o++) { const p = R[o] * R[o] + I[o] * I[o]; mx[o % N] += p; my[(o / N) | 0] += p; }
     for (let j = hop >> 1; j < N; j += hop) {
       // (the sign that puts the zero frequency in the middle of the transform)
@@ -959,8 +966,12 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     const q = axis === 'x' ? qxo : qyo, st = axis === 'x' ? ax : ay, sph = !popInside(q[0], q[1]);
     const b = 0.5 * k2 * (popInvR(q) - (sph ? 1 / q[0] : 0));
     const lr = new Float64Array(N), li = new Float64Array(N), P = new Float64Array(N);
+    const WK = fieldWasm(), fc = WK ? new Float64Array(N) : null, fs = WK ? new Float64Array(N) : null;
+    // (the phase factor is one number for each sample along the line, whichever line: worked out once for the kernels)
+    if (WK) for (let i = 0; i < N; i++) { const x = (i - N / 2) * st.d, ph = b * x * x; fc[i] = Math.cos(ph); fs[i] = Math.sin(ph); }
     for (const [kr, ki] of fieldComps(out)) {
       const R = out[kr], I = out[ki];
+      if (WK) { WK.specPower(R, I, N, axis !== 'x', fc, fs, P); continue; }
       for (let j = 0; j < N; j++) {
         for (let i = 0; i < N; i++) {
           const o = axis === 'x' ? j * N + i : i * N + j, x = (i - N / 2) * st.d, ph = b * x * x, c = Math.cos(ph), s = Math.sin(ph);

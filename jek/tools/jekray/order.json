@@ -178,6 +178,8 @@
   "engines/polarisation.js",
   "engines/vector-focus.js",
   "engines/phase-screen.js",
+  "engines/field-wasm-bin.js",
+  "engines/field-wasm.js",
   "engines/field2d.js",
   "engines/beam-tree.js",
   "engines/closeup.js",

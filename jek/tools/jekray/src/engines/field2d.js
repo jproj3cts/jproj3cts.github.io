@@ -1,6 +1,6 @@
 import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
-import { MASK_EDGE_SHARE, maskFootprint, maskJumps, maskResets, stopBlades } from '../core/mask.js';
+import { MASK_EDGE_SHARE, maskFootprintRow, maskJumps, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
 import { jonesOf, polCoeff, polMatrixTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
@@ -811,6 +811,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   } else {
   // a polarised field at a surface with its own coefficients: each sample's slope is wanted with it
   const grad = vec && !!coef && !!tr;
+  // (a mask's edge check, a row at a time: what each sample's neighbours read of the formula, see maskFootprintRow)
+  const maskS = maskFn ? maskRows(N) : null;
   // (the beam's own axis in, the same for every sample: taken out of the loop)
   const cInV = eIn && eIn.d ? eIn.d : [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0], cIn0 = cInV[0], cIn1 = cInV[1], cIn2 = cInV[2];
   for (let j = 0; j < N; j++) {
@@ -893,7 +895,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
         if (coatAt && r[4]) { const c = coatAt(ev.cth, r[6], r[7]), g = Math.hypot(c[0], c[1]) / coatRef; fr *= g; }
         let T2 = fr * fr;
         if (maskFn) {
-          const fp = maskFootprint(maskFn, r[6], r[7], ax.d / (aAx * ev.cth), ay.d / aAy, lam0, false);
+          const fp = maskFootprintRow(maskS, i, maskFn, r[6], r[7], ax.d / (aAx * ev.cth), ay.d / aAy, lam0);
           if (fp) {
             const ph0 = 2 * Math.PI * maskFn(r[6], r[7], lam0)[1], c0 = Math.cos(ph0), s0 = Math.sin(ph0);
             fr = fp[0] * c0 - fp[1] * s0; fi = fp[0] * s0 + fp[1] * c0; T2 = fp[2];

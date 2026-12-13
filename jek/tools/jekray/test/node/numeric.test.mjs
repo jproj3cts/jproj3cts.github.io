@@ -151,3 +151,36 @@ test('a polarised field read with its slopes: the value is the plain reading to 
   assert.ok(inside > 1000, 'points inside the grid: ' + inside);
   assert.ok(worst < 1e-6, 'the slopes against a difference of the reading, of values of order 1 over 0.1 mm: ' + worst);
 });
+
+test('a mask’s edge check a row at a time answers as the check of each sample alone', async () => {
+  const { maskFns, maskFootprint, maskFootprintRow, maskRows } = await import('../../src/core/mask.js');
+  const lam = 633e-6, N = 96;
+  // [amplitude, delay, the samples' size, the fewest that should need no model]
+  const masks = [
+    ['1', 'mod(x/0.1 + theta/(2*pi), 1)', 0.004, 0.9],                 // a forked grating: whole-wave resets and a vortex's core
+    ['1', '-(sqrt(r^2+10000)-100)/lambda', 0.01, 0.9],                  // a lens's phase, steep and smooth
+    ['1', '0.5*step(x)', 0.01, 0.9],                                    // a half-wave step
+    ['circ(r/0.2)', '0', 0.01, 0.8],                                    // a hole
+    ['1', '0.5*step(sin(2*pi*x/0.07))', 0.004, 0.5],                    // a binary grating
+    ['0.6*cos(2*pi*x/1.5)+0.4*sin(2*pi*x/0.5)', '0', 0.01, 0.8],       // an amplitude that swings
+    ['1', '0.25*(step(x)+step(y))', 0.01, 0.9],                         // steps both ways
+    ['exp(-r^2/0.1)', 'theta/(2*pi)', 0.01, 0.9],                       // a vortex under a Gaussian
+  ];
+  for (const [amp, delay, d, share] of masks) {
+    const fn = maskFns({ amp, delay }).fn, S = maskRows(N);
+    let edges = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      // (off the formula's own axes, as a grid on a part met off its centre is)
+      const u = (i - N / 2 + 0.31) * d, v = (j - N / 2 + 0.17) * d;
+      const a = maskFootprintRow(S, i, fn, u, v, d, d, lam), b = maskFootprint(fn, u, v, d, d, lam, false);
+      assert.deepEqual(a, b, delay + ' · ' + amp + ' at ' + i + ', ' + j);
+      if (b) edges++;
+    }
+    assert.ok(S.fast >= share * N * N, delay + ' · ' + amp + ': ' + S.fast + ' of ' + N * N + ' samples needed no model');
+    if (/step|circ/.test(amp + delay)) assert.ok(edges > 0, 'and its edges are found');
+  }
+  // a grid out of step (a dark sample skipped, a row begun) goes the long way and answers the same
+  const fn = maskFns({ amp: '1', delay: '0.5*step(x)' }).fn, S = maskRows(8);
+  assert.deepEqual(maskFootprintRow(S, 3, fn, 0.001, 0, 0.01, 0.01, lam), maskFootprint(fn, 0.001, 0, 0.01, 0.01, lam, false));
+  assert.equal(S.fast, 0);
+});

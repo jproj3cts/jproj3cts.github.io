@@ -198,6 +198,54 @@ export function maskFootprint(fn, u, v, du, dv, lam, radial) {
   const c = Math.cos(-2 * Math.PI * d0), s = Math.sin(-2 * Math.PI * d0), mr = sr / n, mi = si / n;
   return [mr * c - mi * s, mr * s + mi * c, sp / n];
 }
+/* The same for the samples of a grid taken a row at a time (the 2D field's surface step), which mostly asks the formula
+   far less. A sample's check reads the formula half a sample to each side, and its neighbours read it at the same
+   points: so each sample reads its centre, its right and its lower side only, and takes its left and upper from the
+   samples before it (kept in S, from maskRows). With the centre before it that is four points in a line, evenly
+   spaced, each way. Where the delay's third difference along them is under MASK_SMOOTH3 of a wave and the amplitude
+   at each side is within half the check's own tolerance of the centre's, the formula is smooth across the sample,
+   and the answer is maskFootprint's null without its model of the delay (four more readings) being made. A jump
+   anywhere on those lines is a third difference of its own size or twice it, so every sample with one, and its
+   neighbour, goes to maskFootprint as it always did, as does any sample whose neighbours are not there or not in
+   step (the first row and column, a sample after a dark one, a grid that is not even on the mask). A crease (a
+   slope that jumps) that falls midway between a sample and the one before it can pass as smooth here: its phase is
+   continuous, and the sample's centre carries it as it carries any smooth phase. */
+export const MASK_SMOOTH3 = 0.004;
+export function maskRows(N) {
+  // by column, the row above: where its sample was (u, v), its centre's pair and its lower side's; and the sample before in this row
+  return { N, u: new Float64Array(N).fill(NaN), v: new Float64Array(N), a: new Float64Array(N), d: new Float64Array(N), la: new Float64Array(N), ld: new Float64Array(N),
+    pu: NaN, pv: 0, pa: 0, pd: 0, ra: 0, rd: 0, fast: 0, slow: 0 };
+}
+export function maskFootprintRow(S, i, fn, u, v, du, dv, lam) {
+  const cA = fn.amp && fn.constA != null ? fn.constA : null, cD = fn.delay && fn.constD != null ? fn.constD : null;
+  let A0, d0, Ar, dr, Al, dl;
+  if (fn.amp && fn.delay) {
+    A0 = cA !== null ? cA : fn.amp(u, v, lam); d0 = cD !== null ? cD : fn.delay(u, v, lam);
+    Ar = cA !== null ? cA : fn.amp(u + 0.5 * du, v, lam); dr = cD !== null ? cD : fn.delay(u + 0.5 * du, v, lam);
+    Al = cA !== null ? cA : fn.amp(u, v + 0.5 * dv, lam); dl = cD !== null ? cD : fn.delay(u, v + 0.5 * dv, lam);
+  } else {
+    let f = fn(u, v, lam); A0 = f[0]; d0 = f[1];
+    f = fn(u + 0.5 * du, v, lam); Ar = f[0]; dr = f[1];
+    f = fn(u, v + 0.5 * dv, lam); Al = f[0]; dl = f[1];
+  }
+  // the sample before in the row, and the one above: in step with this one (to a thousandth of a sample)?
+  const eu = 1e-3 * du, ev = 1e-3 * dv;
+  const left = Math.abs(u - S.pu - du) <= eu && Math.abs(v - S.pv) <= ev, up = Math.abs(u - S.u[i]) <= eu && Math.abs(v - S.v[i] - dv) <= ev;
+  let smooth = left && up;
+  if (smooth) {
+    const tol = 0.025 * (1 + Math.abs(A0));
+    smooth = Math.abs(Ar - A0) <= tol && Math.abs(S.ra - A0) <= tol && Math.abs(Al - A0) <= tol && Math.abs(S.la[i] - A0) <= tol;
+    if (smooth && cD === null) {
+      const d3u = fpWrap(dr - d0) - 2 * fpWrap(d0 - S.rd) + fpWrap(S.rd - S.pd), d3v = fpWrap(dl - d0) - 2 * fpWrap(d0 - S.ld[i]) + fpWrap(S.ld[i] - S.d[i]);
+      smooth = Math.abs(d3u) < MASK_SMOOTH3 && Math.abs(d3v) < MASK_SMOOTH3;
+    }
+  }
+  S.pu = u; S.pv = v; S.pa = A0; S.pd = d0; S.ra = Ar; S.rd = dr;
+  S.u[i] = u; S.v[i] = v; S.a[i] = A0; S.d[i] = d0; S.la[i] = Al; S.ld[i] = dl;
+  if (smooth) { S.fast++; return null; }
+  S.slow++;
+  return maskFootprint(fn, u, v, du, dv, lam, false);
+}
 /* A mask whose formula jumps inside more than this share of the samples (by the light they
    pass) has detail finer than about four samples: features W samples wide put an edge in
    about 2/W of them. Those samples are averaged, which keeps the power right but not the

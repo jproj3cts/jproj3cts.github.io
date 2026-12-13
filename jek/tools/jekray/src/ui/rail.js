@@ -10,7 +10,7 @@ import { V3D } from './view3d.js';
 import { h } from './dom.js';
 import { addElement } from './actions.js';
 import {
-  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, exp, palette, palettesOn,
+  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, palette, palettesOn,
   partGroups, partIcon, partTile
 } from './experimental.js';
 import { addBtn, fillPicker, picker, pickerShown } from './picker.js';
@@ -138,7 +138,6 @@ export function setPalette(pal) {
 }
 /* the palettes offered change with the experimental switch */
 export function layoutPalette() {
-  if (palette === 'pic' && !exp('pic')) assignPalette('free');                                    // PIC hook
   fillRail();
   if (!picker.hidden) fillPicker('');
 }

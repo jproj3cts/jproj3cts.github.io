@@ -42,7 +42,7 @@ export const expWhy = () => (TEST_MODE ? '' : expGate() || '');
 export function setExpGate(fn) { expGate = fn; const dot = document.getElementById('expDot'); if (dot) dot.hidden = !(expOn && !expWhy()); expMenuShown(); }
 /* the menu items that belong to an experimental feature: shown with it */
 export function expMenuShown() { const b = document.getElementById('btnRayLook'); if (b) b.hidden = !exp('raylook'); }
-export const exp = key => (key === 'pic') || (expOn && !expWhy() && expPicked(key) && EXPERIMENTAL.some(f => f.key === key));
+export const exp = key => expOn && !expWhy() && expPicked(key) && EXPERIMENTAL.some(f => f.key === key);
 export function setExperimental(on, picks) {
   if (on !== undefined && on !== null && !!on !== expOn) track('experimental', on ? 'on' : 'off');
   if (on !== undefined && on !== null) expOn = !!on;
@@ -91,8 +91,9 @@ export const PART_GROUPS = {
 };
 /* the palettes offered: JEKrf's RF parts and the circuits they feed; JEKray's the rest (the RF parts are JEKrf's: a
    bench holding some still opens and traces in JEKray) */
-export const palettesOn = () => (RFAPP ? ['rf', 'elec'] : Object.keys(PALETTES).filter(p => p !== 'rf' && (p !== 'pic' || exp('pic'))));
-export const partsOf = pal => PALETTES[pal].filter(it => !it[3] || exp(it[3])).map(([key, short, long]) => ({ key, short, long: long || short, pal }));
+export const palettesOn = () => (RFAPP ? ['rf', 'elec'] : Object.keys(PALETTES).filter(p => p !== 'rf'));
+// The Photonics palette offers its parts even when experimental examples are hidden.
+export const partsOf = pal => PALETTES[pal].filter(it => !it[3] || (pal === 'pic' && it[3] === 'pic') || exp(it[3])).map(([key, short, long]) => ({ key, short, long: long || short, pal }));
 // a palette's parts in their groups; any not listed in a group under Other
 export function partGroups(pal) {
   const items = partsOf(pal), by = new Map(items.map(p => [p.key, p])), used = new Set(), out = [];

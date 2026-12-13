@@ -4720,19 +4720,43 @@ const TESTS = [
     },
   },
   {
-    name: 'Photonics stays available while other experimental features follow their switches',
-    why: 'Photonics stays available with its tick and the master switch off; Try me still follows its own tick and the master switch (1 when all hold)',
+    name: 'Each experimental feature has its own tick, and the master switch turns on only the ticked ones',
+    why: 'with the switch off none is on, however ticked; on, every ticked one is; unticking photonic circuits turns them off while Try me stays on; ticking it again brings it back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       try {
         const all = J.experimental().list.join();
-        const off = J.experimental(false).active.join() === 'pic';
+        const off = J.experimental(false).active.length === 0;
         const on = J.experimental(true).active.join() === all;
-        const one = J.experimental(true, { pic: false, tryme: false }), noPic = one.active.includes('pic') && !one.active.includes('tryme');
+        const one = J.experimental(true, { pic: false }), noPic = !one.active.includes('pic') && one.active.includes('tryme');
         const back = J.experimental(undefined, { pic: true }).active.includes('pic');
-        const masterOff = J.experimental(false, { tryme: true }).active.join() === 'pic';
+        const masterOff = J.experimental(false, { tryme: true }).active.length === 0;
         return off && on && noPic && back && masterOff ? 1 : 0;
       } finally { J.experimental(false, { pic: true, tryme: true }); }
+    },
+  },
+  {
+    name: 'Photonics parts stay available with experimental features off',
+    why: 'the Parts rail and Add part picker offer Photonics with the master switch and the photonic circuits tick off, while the experimental flag stays off',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const D = rigDoc(), picker = D.getElementById('picker'), add = D.getElementById('btnAddPart');
+      try {
+        J.experimental(false, { pic: false });
+        if (J.exp('pic') || !J.palettesOn().includes('pic') || !D.querySelector('#rail .rt-rgroup.pic')) return 0;
+        if (picker.hidden) add.click();
+        const tab = picker.querySelector('.rt-ptab.pic');
+        if (picker.hidden || !tab) return 0;
+        tab.click();
+        const parts = [...picker.querySelectorAll('[data-add]')].map(b => b.dataset.add);
+        return parts.includes('pic:gc') && J.palette('pic').every(key => parts.includes(key)) ? 1 : 0;
+      } finally {
+        if (!picker.hidden) {
+          picker.querySelector('.rt-ptab.free')?.click();
+          if (!picker.hidden) add.click();
+        }
+        J.experimental(false, { pic: true });
+      }
     },
   },
   {

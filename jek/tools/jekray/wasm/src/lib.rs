@@ -335,6 +335,9 @@ extern "C" {
     fn edge_fn(u: f64, v: f64) -> f64;
     /// the face's s and p coefficients at this cosine and place: four numbers at `out`
     fn pol_coef(ci: f64, u: f64, v: f64, out: *mut f64);
+    /// the page's own trace of the sample's ray, for a face this loop has no ray for: its eighteen numbers at `out`,
+    /// and whether it met the face
+    fn trace_js(x: f64, y: f64, out: *mut f64) -> i32;
 }
 #[inline(always)]
 fn sqrt(x: f64) -> f64 { f64x2_extract_lane::<0>(f64x2_sqrt(f64x2_splat(x))) }
@@ -449,11 +452,24 @@ unsafe fn sag_at(flat: bool, cyl: u32, s: *const f64, cs: *const f64, sag0: f64,
     (raw_sag(s, rho) - sag0, if rho > 0.0 { sp * u / rho } else { 0.0 }, if rho > 0.0 { sp * lz / rho } else { 0.0 })
 }
 
+/// a round edge of radius big_r about (o, 0), as the samples can carry it: the step and the ripple (roundEdge)
+#[inline(always)]
+unsafe fn round_edge(u: f64, v: f64, big_r: f64, o: f64, pus: f64, pvs: f64, pxs: f64, tab: *const f64, ntab: usize) -> (f64, f64) {
+    let du = u - o;
+    let rho = js_hypot2(du, v);
+    let au = abs(du) * pus;
+    let av = abs(v) * pvs;
+    let de = if rho > 0.0 { max(au, av) / rho } else { pxs };
+    let m = edge_step((big_r - rho) / de, tab, ntab) + edge_step((big_r + rho) / de, tab, ntab) - 1.0;
+    let q = edge_ripple((big_r - rho) / (if rho > 0.0 { (au + av) / rho } else { pxs }));
+    (m, q)
+}
+
 /// P: the step's numbers. F: the field in, four arrays of n*n; O: the field out, four more, and EM, EQ; rows: the
 /// mask's rows, six arrays of n; res: the sums out.
 #[no_mangle]
 pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, fim: *const f64, fre2: *const f64, fim2: *const f64,
-    ore: *mut f64, oim: *mut f64, ore2: *mut f64, oim2: *mut f64, em: *mut f64, eq: *mut f64, rows: *mut f64, tab: *const f64, ntab: usize, res: *mut f64) {
+    ore: *mut f64, oim: *mut f64, ore2: *mut f64, oim2: *mut f64, em: *mut f64, eq: *mut f64, rows: *mut f64, tab: *const f64, ntab: usize, res: *mut f64, slit: *const f64) {
     let g = |k: usize| *p.add(k);
     let (fdx, fdy, axd, ayd, ax_m, ay_m, dark_in, peak_in) = (g(0), g(1), g(2), g(3), g(4), g(5), g(6), g(7));
     let (h0, h1, h2, di0, di1, di2, do0, do1, do2) = (g(8), g(9), g(10), g(11), g(12), g(13), g(14), g(15), g(16));
@@ -475,6 +491,14 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
     let (gc0, gc1, gc2, gx0, gx1, gx2, gy0, gy1, gy2) = (g(98), g(99), g(100), g(101), g(102), g(103), g(104), g(105), g(106));
     let (mode_r, refr, n1f, n2f) = (g(107) != 0.0, g(108) != 0.0, g(109), g(110));
     let swapped = g(119) != 0.0;
+    let (by_page, gk, gsign, ramp_on, rk) = (g(172) != 0.0, g(173), g(174), g(175) != 0.0, g(176));
+    let (stop, shape, st_a, st_o, st_b, st_h, st_side, nslit) = (g(177) != 0.0, g(178) as u32, g(179), g(180), g(181), g(182), g(183), g(184));
+    let has_slits = nslit >= 0.0;
+    let nslit = if has_slits { nslit as usize } else { 0 };
+    // (a stop's slits depend on u alone: worked out once for each u, which a flat stop met square repeats down every column)
+    let (sl_u, sl_m, sl_q) = (rows.add(6 * n), rows.add(7 * n), rows.add(8 * n));
+    for i in 0..n { *sl_u.add(i) = f64::NAN; }
+    let mut rb = [0.0f64; 18];
     let sg_s = p.add(120);
     let sg_c = p.add(146);
     let (exix, exiy, exox, exoy) = (-di1, di0, -do1, do0);
@@ -549,8 +573,16 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
             if uu <= dark_in { prev_ok = false; continue; }
             p_u += uu;
             // the ray through the sample (popScreen's trace, or popScreen3's)
+            let (mut ok, r0, r1, r2v, r3, r5, r6, r7, r17, dx, dy, dz, nw0, nw1, nw2, wx, wyy, wz): (bool, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64, f64);
+            if by_page {
+                if trace_js(x, y, rb.as_mut_ptr()) == 0 { prev_ok = false; continue; }
+                ok = true;
+                r0 = rb[0]; r1 = rb[1]; r2v = rb[2]; r3 = rb[3]; r5 = rb[5]; r6 = rb[6]; r7 = rb[7]; r17 = rb[17];
+                dx = rb[8]; dy = rb[9]; dz = rb[10]; nw0 = rb[11]; nw1 = rb[12]; nw2 = rb[13]; wx = rb[14]; wyy = rb[15]; wz = rb[16];
+            } else {
+                let t = {
             let (tx_, ty_) = if swapped { (y, x) } else { (x, y) };
-            let (xw, yw, zw, mut dx, mut dy, mut dz);
+            let (xw, yw, zw, mut dx, mut dy, mut dz): (f64, f64, f64, f64, f64, f64);
             if three_d {
                 xw = h0 + tx_ * xi0 + ty_ * yi0; yw = h1 + tx_ * xi1 + ty_ * yi1; zw = h2 + tx_ * xi2 + ty_ * yi2;
                 dx = di0 + tx_ * inv_rx * xi0 + ty_ * inv_ry * yi0; dy = di1 + tx_ * inv_rx * xi1 + ty_ * inv_ry * yi1; dz = di2 + tx_ * inv_rx * xi2 + ty_ * inv_ry * yi2;
@@ -569,72 +601,87 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
             let ldy = -dx * fs + dy * fc;
             let ldz = dz;
             let mut t = 0.0f64;
-            let mut ok = true;
+            let mut ok_n = true;
             for it in 0..40 {
                 let ly = py + t * ldy;
                 let lz = pz + t * ldz;
                 let (s_s, s_y, s_z) = sag_at(flat, cyl, sg_s, sg_c, sag0, ly + y_off, lz);
                 let gq = px + t * ldx - s_s;
                 let gp = ldx - (s_y * ldy + s_z * ldz);
-                if !(abs(gp) > 1e-12) { ok = false; break; }
+                if !(abs(gp) > 1e-12) { ok_n = false; break; }
                 let dt = -gq / gp;
                 t += dt;
                 if abs(dt) < 1e-13 * (1.0 + abs(t)) { break; }
-                if it == 39 { ok = false; }
+                if it == 39 { ok_n = false; }
             }
-            if !(t - t == 0.0) { prev_ok = false; continue; }
+            let lost = !(t - t == 0.0);
             let ly = py + t * ldy;
             let lz = pz + t * ldz;
             let (_, s_y, s_z) = sag_at(flat, cyl, sg_s, sg_c, sag0, ly + y_off, lz);
             let (mut ex, mut ey, mut ez) = (ldx, ldy, ldz);
             let (mut nx, mut ny, mut nz) = (1.0f64, -s_y, -s_z);
             { let nl = sqrt(nx * nx + ny * ny + nz * nz); nx /= nl; ny /= nl; nz /= nl; }
-            if bend != 0 {
+            if bend == 3 {
+                ey = ldy + gk; ez = ldz;
+                let kk = 1.0 - ey * ey - ez * ez;
+                if kk < 0.0 { ok_n = false; }
+                ex = gsign * (if ldx < 0.0 { -1.0 } else { 1.0 }) * sqrt(max(0.0, kk));
+            } else if bend != 0 {
                 let mut c = -(ldx * nx + ldy * ny + ldz * nz);
                 if c < 0.0 { nx = -nx; ny = -ny; nz = -nz; c = -c; }
                 if bend == 1 { ex = ldx + 2.0 * c * nx; ey = ldy + 2.0 * c * ny; ez = ldz + 2.0 * c * nz; }
                 else {
                     let eta = n1t / n2t;
                     let k = 1.0 - eta * eta * (1.0 - c * c);
-                    if k < 0.0 { ok = false; }
+                    if k < 0.0 { ok_n = false; }
                     let m = eta * c - sqrt(max(0.0, k));
                     ex = eta * ldx + m * nx; ey = eta * ldy + m * ny; ez = eta * ldz + m * nz;
                 }
             }
-            let wx = ex * fc - ey * fs;
-            let wyy = ex * fs + ey * fc;
-            let wz = ez;
-            let (nw0, nw1, nw2) = (nx * fc - ny * fs, nx * fs + ny * fc, nz);
+            let wxn = ex * fc - ey * fs;
+            let wyn = ex * fs + ey * fc;
+            let wzn = ez;
+            let (nn0, nn1, nn2) = (nx * fc - ny * fs, nx * fs + ny * fc, nz);
             let pxw = xw + t * dx;
             let pyw = yw + t * dy;
             let pzw = zw + t * dz;
-            let (r1, r2v, t2);
+            let (r1n, r2n, t2): (f64, f64, f64);
             if three_d {
-                let den = wx * do0 + wyy * do1 + wz * do2;
+                let den = wxn * do0 + wyn * do1 + wzn * do2;
                 t2 = ((h0 - pxw) * do0 + (h1 - pyw) * do1 + (h2 - pzw) * do2) / or(den, 1e-30);
-                let e0 = pxw + t2 * wx - h0;
-                let e1 = pyw + t2 * wyy - h1;
-                let e2 = pzw + t2 * wz - h2;
-                r1 = e0 * xo0 + e1 * xo1 + e2 * xo2;
-                r2v = e0 * yo0 + e1 * yo1 + e2 * yo2;
+                let e0 = pxw + t2 * wxn - h0;
+                let e1 = pyw + t2 * wyn - h1;
+                let e2 = pzw + t2 * wzn - h2;
+                r1n = e0 * xo0 + e1 * xo1 + e2 * xo2;
+                r2n = e0 * yo0 + e1 * yo1 + e2 * yo2;
             } else {
-                let den = wx * do0 + wyy * do1;
+                let den = wxn * do0 + wyn * do1;
                 t2 = ((h0 - pxw) * do0 + (h1 - pyw) * do1) / or(den, 1e-30);
-                let e0 = pxw + t2 * wx - h0;
-                let e1 = pyw + t2 * wyy - h1;
-                r1 = e0 * exox + e1 * exoy;
-                r2v = pzw + t2 * wz;
+                let e0 = pxw + t2 * wxn - h0;
+                let e1 = pyw + t2 * wyn - h1;
+                r1n = e0 * exox + e1 * exoy;
+                r2n = pzw + t2 * wzn;
             }
-            let mut r0 = n1t * t + n2t * t2;
-            let mut r5 = 1.0f64;
-            let mut r17 = 0.0f64;
+            let mut r0n = n1t * t + n2t * t2;
+            let mut r5n = 1.0f64;
+            let mut r17n = 0.0f64;
             if has_mask {
-                r5 = if c_a == c_a { c_a } else { mask_amp(ly, lz) };
-                r17 = if c_d == c_d { c_d } else { mask_delay(ly, lz) };
-                r0 += (r17 - d_ref) * lam0;
+                r5n = if c_a == c_a { c_a } else { mask_amp(ly, lz) };
+                r17n = if c_d == c_d { c_d } else { mask_delay(ly, lz) };
+                r0n += (r17n - d_ref) * lam0;
+            } else if ramp_on {
+                // a grating's phase ramp, as the mask machinery carries it
+                r17n = rk * ly;
+                r0n += (r17n - d_ref) * lam0;
             }
-            let r3 = if has_margin { edge_fn(ly, lz) } else { semi - sqrt(ly * ly + lz * lz) };
-            let (r6, r7) = (ly, lz);
+            let r3n = if has_margin { edge_fn(ly, lz) } else { semi - sqrt(ly * ly + lz * lz) };
+                (ok_n, r0n, r1n, r2n, r3n, r5n, ly, lz, r17n, dx, dy, dz, nn0, nn1, nn2, wxn, wyn, wzn, lost)
+                };
+                ok = t.0; r0 = t.1; r1 = t.2; r2v = t.3; r3 = t.4; r5 = t.5; r6 = t.6; r7 = t.7; r17 = t.8;
+                dx = t.9; dy = t.10; dz = t.11; nw0 = t.12; nw1 = t.13; nw2 = t.14; wx = t.15; wyy = t.16; wz = t.17;
+                if t.18 { prev_ok = false; continue; }
+            }
+            let _ = &mut ok;
             // the sample's polarisation across the face: its own direction from the slope of its phase
             if pol_kind != 2 {
                 let (mut d0, mut d1, mut d2) = (dx, dy, dz);
@@ -715,7 +762,35 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
             }
             let cov = min(1.0, max(0.0, 0.5 + r3 / ramp));
             let (mut e_m, mut e_q) = (1.0f64, 0.0f64);
-            if !has_margin {
+            if stop {
+                // a stop's own edges (edgeAt): a disc, a family of slits, a knife, a round hole; and the plate's own rim
+                let (u, v) = (r6, r7);
+                let mut plate = true;
+                if shape == 1 { let (m, q) = round_edge(u, v, st_a, st_o, pus, pvs, pxs, tab, ntab); e_m = 1.0 - m; e_q = q; plate = false; }
+                else if has_slits {
+                    if !(*sl_u.add(i) == u) {
+                        let (mut m, mut q) = (0.0f64, 0.0f64);
+                        for k in 0..nslit { let t = (u - *slit.add(k)) / pus; m += if k & 1 == 1 { -edge_step(t, tab, ntab) } else { edge_step(t, tab, ntab) }; q += edge_ripple(t); }
+                        *sl_u.add(i) = u; *sl_m.add(i) = m; *sl_q.add(i) = q;
+                    }
+                    e_m = *sl_m.add(i); e_q = *sl_q.add(i);
+                    if st_h > 0.0 {
+                        let t1 = (v + st_h) / pvs;
+                        let t2 = (v - st_h) / pvs;
+                        let mv = edge_step(t1, tab, ntab) - edge_step(t2, tab, ntab);
+                        e_q = e_q * mv + e_m * (edge_ripple(t1) + edge_ripple(t2));
+                        e_m *= mv;
+                    }
+                } else if shape == 2 { let t = -st_side * (u - st_o) / pus; e_m = edge_step(t, tab, ntab); e_q = edge_ripple(t); }
+                else { let (m, q) = round_edge(u, v, st_a, st_o, pus, pvs, pxs, tab, ntab); e_m = m; e_q = q; }
+                if plate && js_hypot2(u, v) > st_b - EDGE_K * pxs {
+                    let (open, q) = (e_m, e_q);
+                    let (m, q2) = round_edge(u, v, st_b, 0.0, pus, pvs, pxs, tab, ntab);
+                    let past = 1.0 - m;
+                    e_m = open + past - open * past;
+                    e_q = q2 + q;
+                }
+            } else if !has_margin {
                 if semi_finite {
                     let du = r6 - 0.0;
                     let rho = js_hypot2(du, r7);

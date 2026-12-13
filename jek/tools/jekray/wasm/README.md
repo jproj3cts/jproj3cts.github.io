@@ -11,11 +11,13 @@ compiled, in a browser without WebAssembly's 128-bit instructions, and with `set
 
 `surface_loop` is more than an array kernel: the surface step's whole loop over samples under a polarised field. It
 traces each sample's ray through the face as `engines/phase-screen.js` does (flat, curved, aspheric or cylindrical; in
-the bench plane or out of it; passed, reflected or refracted), follows the sample's direction and polarisation, the
-rim, a mask's edge check, the phase and the sums. What only the page has is called back: a mask's formula (the page's
-own compiled JavaScript), a coating's coefficients, an outline that is not a circle, and the browser's `cos`, `sin`
-and `hypot`. So here too the numbers are the JavaScript loop's to the last bit. A stop, a grating, a stepped or
-diffractive face, a part tipped or rolled, a scalar field and a cavity's replayed passes take the JavaScript loop.
+the bench plane or out of it; passed, reflected, refracted or sent into a grating's order), follows the sample's
+direction and polarisation, the rim or a stop's edges, a mask's edge check, the phase and the sums. What only the page
+has is called back: a mask's formula (the page's own compiled JavaScript), a coating's coefficients, an outline that
+is not a circle, the browser's `cos`, `sin` and `hypot`, and, for a face it has no ray for (stepped, diffractive,
+tipped or rolled), the page's trace of each sample. So here too the numbers are the JavaScript loop's to the last
+bit. A cavity's own passes, a field turned a quarter at a tipped part and a field that is not polarised take the
+JavaScript loop.
 
 ## Building
 

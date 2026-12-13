@@ -74,6 +74,13 @@ const BENCHES = {
   offcentre: B2d([src2d({ y: 3 }), { type: 'lens', id: 'l', name: 'Cyl', x: 0, y: 0, angle: 0, diameter: 25.4, cyl: 'out', surfaces: [{ R: 30, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }, { R: null, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] }, { type: 'mirror', id: 'd', name: 'D mirror', x: 40, y: 3, angle: 135, length: 25.4, shape: 'd' }, scr2d(40, 50, -90)]),
   cylplane: B2d([src2d({ w0: 3, width: 9 }), { type: 'lens', id: 'l', name: 'Cyl', x: 0, y: 0, angle: 0, diameter: 25.4, cyl: 'plane', surfaces: [{ R: 40, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }, { R: null, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] }, scr2d(60, 0, 180)]),
   ellipse: B2d([src2d({ w0: 3, width: 9 }), { type: 'mirror', id: 'm', name: 'Ellipse', x: 0, y: 0, angle: 135, length: 12, height: 5 }, scr2d(0, 60, -90)]),
+  grating: B2d([src2d(), { type: 'grating', id: 'G', name: 'Grating', x: 0, y: 0, angle: 160, length: 25, lpmm: 600, blaze: 500, mode: 'reflect' }, { type: 'grating', id: 'G2', name: 'Grating T', x: -40, y: 0, angle: 0, length: 25, lpmm: 300, blaze: 500, mode: 'transmit' }]),
+  stops: B2d([src2d({ w0: 2, width: 6 }), { type: 'stop', id: 's1', name: 'Slits', x: -50, y: 0, angle: 0, aperture: 0.3, outer: 20, shape: 'double', sep: 0.5, pitch: 0.2, count: 5, offset: 0, height: 0.4, side: 1 },
+    { type: 'stop', id: 's2', name: 'Knife', x: -20, y: 0, angle: 0, aperture: 1, outer: 20, shape: 'knife', sep: 0.5, pitch: 0.2, count: 5, offset: 0.2, height: 0, side: 1 },
+    { type: 'stop', id: 's3', name: 'Round', x: 10, y: 0, angle: 0, aperture: 1.5, outer: 20, shape: 'round', sep: 0.5, pitch: 0.2, count: 5, offset: 0, height: 0, side: 1 },
+    { type: 'stop', id: 's4', name: 'Disc', x: 40, y: 0, angle: 0, aperture: 0.4, outer: 20, shape: 'disc', sep: 0.5, pitch: 0.2, count: 5, offset: 0, height: 0, side: 1 }, scr2d(80, 0, 180)]),
+  fresnel: B2d([src2d({ w0: 3, width: 9 }), { type: 'lens', id: 'l', name: 'Fresnel', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 30, k: 0, a2: 0, A: [], semi: null, fresnel: 1, coat: { mode: 'bare', R: 4 } }, { R: null, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }], gaps: [2], materials: [{ glass: 'N-BK7', abs: 0 }] }, scr2d(50, 0, 180)]),
+  tippedlens: B2d([src2d(), { type: 'lens', id: 'l', name: 'Tipped lens', x: 0, y: 0, angle: 0, tip: 8, roll: 20, diameter: 25.4, cyl: 'plane', surfaces: [{ R: 50, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }, { R: -50, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] }, { type: 'mirror', id: 'm', name: 'Tipped mirror', x: 40, y: 0, angle: 135, length: 25.4, tip: 12 }, scr2d(40, 50, -90)]),
   rim: B2d([src2d({ w0: 2, width: 6 }), { type: 'mirror', id: 'm', name: 'Pick-off', x: 0, y: 6.5, angle: 135, length: 12.7 }, scr2d(60, 0, 180), scr2d(0, 60, -90)]),
 };
 
@@ -98,6 +105,7 @@ test('the compiled surface loop gives the JavaScript loop\u2019s field at every 
   FW.setFieldWasm(true);
   // and between them the benches took the loop down each of its ways
   const ways = FW.fieldWasmWays();
-  for (const w of ['out of plane', 'flat', 'outline', 'traced', 'turned', 'rising', 'reflected', 'refracted', 'bend 0', 'bend 1', 'bend 2', 'cylinder 0', 'cylinder 1', 'cylinder 2', 'polarisation 1', 'polarisation 2'])
+  for (const w of ['out of plane', 'flat', 'outline', 'traced', 'turned', 'rising', 'reflected', 'refracted', 'bend 0', 'bend 1', 'bend 2', 'bend 3', 'cylinder 0', 'cylinder 1', 'cylinder 2',
+    'polarisation 0', 'polarisation 1', 'polarisation 2', 'page trace', 'grating', 'stop', 'stop shape 0', 'stop shape 0 slits', 'stop shape 1', 'stop shape 2'])
     assert.ok(ways.has(w), 'the loop was asked to go: ' + w + ' (went: ' + [...ways].join(', ') + ')');
 });

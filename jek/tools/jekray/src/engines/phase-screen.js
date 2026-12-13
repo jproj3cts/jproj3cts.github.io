@@ -80,8 +80,8 @@ function zoneCheck(s, px, py, pz, dx, dy, dz, t, ok) {
 }
 /* What a trace below is made of, as numbers, for the field's compiled loop over samples (wasm/src/lib.rs surface_loop),
    which makes the same ray of them: the planes, the face's frame and figure, how the ray bends. Null for a face the
-   compiled loop has no ray for (stepped, diffractive, a grating, tipped or rolled out of the plane), which the
-   JavaScript loop traces as ever. */
+   compiled loop has no ray for (stepped, diffractive, tipped or rolled out of the plane): there it asks for the trace
+   below, sample by sample. */
 const SAG_TERMS = 10;
 function sagNums(s) {
   const A = s.A || [], odd = s.odd || null;
@@ -92,12 +92,12 @@ function sagNums(s) {
   return out;
 }
 function screenGeo(s, three, G) {
-  if (s.zone || s.ph || G.bend === 'grating' || s.tilt || (!s.flat && !Array.isArray(s.A))) return null;
+  if (s.zone || s.ph || s.tilt || (!s.flat && !Array.isArray(s.A))) return null;
   const sagS = s.flat ? new Float64Array(26) : sagNums(s), sagC = s.cyl === 'out' ? sagNums(s.cylS) : new Float64Array(26);
   if (!sagS || !sagC) return null;
   const f = s.f;
   return Object.assign({ three, ox: f.ox, oy: f.oy, c: f.c, s: f.s, z: s.z, zel: zOf(s.el), flat: !!s.flat, cyl: s.cyl === 'out' ? 2 : s.cyl === 'plane' ? 1 : s.cyl ? -1 : 0,
-    semi: s.semi, margin: s.maskMargin || null, sagS, sagC }, G, { bend: G.bend === 'reflect' ? 1 : G.bend === 'refract' ? 2 : 0 });
+    semi: s.semi, margin: s.maskMargin || null, sagS, sagC }, G, { bend: G.bend === 'grating' ? 3 : G.bend === 'reflect' ? 1 : G.bend === 'refract' ? 2 : 0 });
 }
 function popScreen3(ev, invRx, invRy, lam0) {
   const s = ev.surf;
@@ -123,7 +123,8 @@ function popScreen3(ev, invRx, invRy, lam0) {
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
   };
-  const geo = screenGeo(s, true, { H, di, dO, exi, eyi, exo, eyo, invRx, invRy, n1, n2, D0, y0, sag0, bend, fn });
+  const geo = screenGeo(s, true, { H, di, dO, exi, eyi, exo, eyo, invRx, invRy, n1, n2, D0, y0, sag0, bend, fn,
+    gk: bend === 'grating' ? (ev.order || 0) * lam0 * linesPerMm(s.el) / n1 : 0, gsign: bend === 'grating' && s.el.mode === 'reflect' ? -1 : 1, rk: s.kind === 'grating' && !s.maskFn ? (ev.order || 0) * linesPerMm(s.el) : null });
   return Object.assign(function trace(x, y) {
     const X = H[0] + x * exi[0] + y * eyi[0], Y = H[1] + x * exi[1] + y * eyi[1], Z = H[2] + x * exi[2] + y * eyi[2];
     let dx = di[0] + x * invRx * exi[0] + y * invRy * eyi[0], dy = di[1] + x * invRx * exi[1] + y * invRy * eyi[1], dz = di[2] + x * invRx * exi[2] + y * invRy * eyi[2];
@@ -206,7 +207,8 @@ export function popScreen(ev, invRx, invRy, lam0) {
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
   };
-  const geo = screenGeo(s, false, { H: [Hx, Hy, 0], di: [di[0], di[1], 0], dO: [dO[0], dO[1], 0], invRx, invRy, n1, n2, D0, y0, sag0, bend, fn });
+  const geo = screenGeo(s, false, { H: [Hx, Hy, 0], di: [di[0], di[1], 0], dO: [dO[0], dO[1], 0], invRx, invRy, n1, n2, D0, y0, sag0, bend, fn,
+    gk: bend === 'grating' ? (ev.order || 0) * lam0 * linesPerMm(s.el) / n1 : 0, gsign: bend === 'grating' && s.el.mode === 'reflect' ? -1 : 1, rk: s.kind === 'grating' && !s.maskFn ? (ev.order || 0) * linesPerMm(s.el) : null });
   return Object.assign(function trace(x, y) {
     // start point and direction in the world, then into the surface's frame
     let X = Hx + x * exix, Y = Hy + x * exiy, Z = y;

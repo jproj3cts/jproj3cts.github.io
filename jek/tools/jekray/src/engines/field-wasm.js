@@ -24,6 +24,7 @@ const WASM_ENV = { env: {
   mask_resets: (u0, v0, u1, v1) => WASM_MASK.resets(u0, v0, u1, v1),
   edge_fn: (u, v) => WASM_MASK.edge(u, v),
   pol_coef: (ci, u, v, out) => { new Float64Array(wasmMem.buffer, out, 4).set(WASM_MASK.coef(ci, u, v)); },
+  trace_js: (x, y, out) => { const r = WASM_MASK.trace(x, y); if (!r[4]) return 0; const M = new Float64Array(wasmMem.buffer, out, 18); for (let k = 0; k < 18; k++) M[k] = +r[k]; return 1; },
 } };
 const wasmBytes = () => { const s = atob(FIELD_WASM), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
 function wasmTake(instance) {
@@ -91,12 +92,12 @@ function wasmTake(instance) {
        surface's callbacks): the field out, the edges' step and ripple by sample, and the loop's sums */
     surfaceLoop(P, F, tab, cb) {
       const N = F.N, NN = N * N, pp = put(P), a = put(F.re), b = put(F.im), c = put(F.re2), d = put(F.im2);
-      const o = [room(NN), room(NN), room(NN), room(NN), room(NN), room(NN)], rows = room(6 * N), pt = put(tab), res = room(10);
+      const o = [room(NN), room(NN), room(NN), room(NN), room(NN), room(NN)], rows = room(9 * N), pt = put(tab), res = room(10), ps = put(cb.slits || [0]);
       // (tests: which of the loop's ways have been taken)
-      for (const [k, w] of [[84, 'out of plane'], [86, 'flat'], [88, 'mask'], [89, 'outline'], [90, 'traced'], [92, 'turned'], [97, 'rising'], [107, 'reflected'], [108, 'refracted'], [119, 'quarter turn']]) if (P[k]) wasmWays.add(w);
-      wasmWays.add('bend ' + P[85]); wasmWays.add('cylinder ' + P[87]); wasmWays.add('polarisation ' + P[91]);
+      for (const [k, w] of [[172, 'page trace'], [175, 'grating'], [177, 'stop'], [84, 'out of plane'], [86, 'flat'], [88, 'mask'], [89, 'outline'], [90, 'traced'], [92, 'turned'], [97, 'rising'], [107, 'reflected'], [108, 'refracted'], [119, 'quarter turn']]) if (P[k]) wasmWays.add(w);
+      wasmWays.add('bend ' + P[85]); wasmWays.add('cylinder ' + P[87]); wasmWays.add('polarisation ' + P[91]); if (P[177]) wasmWays.add('stop shape ' + P[178] + (P[184] >= 0 ? ' slits' : ''));
       WASM_MASK = cb;
-      try { X.surface_loop(pp, N, a, b, c, d, o[0], o[1], o[2], o[3], o[4], o[5], rows, pt, tab.length, res); } finally { WASM_MASK = null; }
+      try { X.surface_loop(pp, N, a, b, c, d, o[0], o[1], o[2], o[3], o[4], o[5], rows, pt, tab.length, res, ps); } finally { WASM_MASK = null; }
       const take = p => Float64Array.from(f64(p, NN)), R = Array.from(f64(res, 10));
       const out = { re: take(o[0]), im: take(o[1]), re2: take(o[2]), im2: take(o[3]), EM: R[9] ? take(o[4]) : null, EQ: R[9] ? take(o[5]) : null, sums: R };
       done();

@@ -798,46 +798,56 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   const unitPol = grad && coef.unit && ev.mode !== 'R' && !(ev.mode === 'T' && ev.surf && ev.surf.kind === 'refract' && n1 !== n2) && !(ev.surf && ev.surf.kind === 'grating') && eIn.sg === eOut.sg;
   // (the beam's own axis in, the same for every sample: taken out of the loop)
   const cInV = eIn && eIn.d ? eIn.d : [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0], cIn0 = cInV[0], cIn1 = cInV[1], cIn2 = cInV[2];
-  // The loop over samples, compiled (wasm/src/lib.rs surface_loop), for a polarised field at any surface whose ray it
-  // can trace (see screenGeo) and that is not a stop, a grating or a cavity's replayed pass. The same sums in the same
-  // order as the loop below; a mask's formula, a coating's coefficients, an outline that is not a circle and the
-  // browser's own cos, sin and hypot are called back, so the numbers are this loop's.
-  // (a field turned a quarter at a tipped part stays with the JavaScript loop: such a part's ray is not one the compiled loop traces)
-  const TG = tr && !swapped ? tr.geo : null;
-  const WKS = TG && TG.cyl >= 0 && vec && (coef || jonesM) && !record && !cache && !coatAt && !SM && !(ev.surf.kind === 'grating') && (!maskFn || !TG.fn || TG.fn === maskFn) ? fieldWasm() : null;
+  // The loop over samples, compiled (wasm/src/lib.rs surface_loop), for a polarised field at every surface the beam tree
+  // carries it through (pol.compiled: a cavity's own passes, replayed or not, stay with the loop below, as does a
+  // field turned a quarter and one that is not polarised). The same sums in the same order as the loop below. What only the page has is called back: a mask's formula, a coating's
+  // coefficients, an outline that is not a circle, the browser's own cos, sin and hypot, and, for a face the compiled
+  // loop has no ray for (stepped, diffractive, tipped or rolled), the trace itself. So the
+  // numbers are this loop's.
+  const TG = tr && !swapped && tr.geo && tr.geo.cyl >= 0 && (!maskFn || tr.geo.fn === maskFn) ? tr.geo : null;
+  const WKS = tr && pol && pol.compiled && !swapped && !record && !cache && vec && (coef || jonesM) ? fieldWasm() : null;
   let wasmDone = false;
   if (WKS && WKS.surfaceLoop) {
     edgeStep(0);
-    const P = new Float64Array(172), ui = eIn.u || [0, 0, 1], uo = eOut.u || [0, 0, 1], cI = eIn.d || [ev.dIn[0], ev.dIn[1], 0];
-    const xi = TG.exi || [0, 0, 0], yi = TG.eyi || [0, 0, 0], xo = TG.exo || [0, 0, 0], yo = TG.eyo || [0, 0, 0];
+    const Z3 = [0, 0, 0], eI = eIn, eO = eOut;
+    // (a face with no numbers for its ray: the page's trace, and nothing of the ray's here)
+    const T = TG || { H: Z3, di: Z3, dO: Z3, invRx: 0, invRy: 0, ox: 0, oy: 0, c: 1, s: 0, z: 0, zel: 0, n1: 1, n2: 1, D0: 0, y0: 0, sag0: 0, semi: ev.surf.semi, three: false, bend: 0, flat: true, cyl: 0,
+      margin: ev.surf.maskMargin || null, sagS: new Float64Array(26), sagC: new Float64Array(26), gk: 0, gsign: 1, rk: null };
+    const P = new Float64Array(186), ui = eI.u || [0, 0, 1], uo = eO.u || [0, 0, 1], cI = eI.d || [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0];
+    const xi = T.exi || Z3, yi = T.eyi || Z3, xo = T.exo || Z3, yo = T.eyo || Z3;
+    // a grating treats s and p alike and each keeps its own axis (see the loop below): one matrix for every sample
+    const gratP = coef && ev.surf.kind === 'grating' ? (cc => [cc[0], -cc[1], 0, 0, 0, 0, cc[2], -cc[3]])(coef(1)) : null;
     const constA = maskFn && maskFn.amp && maskFn.constA != null ? maskFn.constA : NaN, constD = maskFn && maskFn.delay && maskFn.constD != null ? maskFn.constD : NaN;
     const refr = ev.mode === 'T' && ev.surf.kind === 'refract' && n1 !== n2;
     const [gX, gY] = G3 ? (swapped ? [G3.ey, G3.ex] : [G3.ex, G3.ey]) : [[0, 0, 0], [0, 0, 0]], gC = G3 ? G3.c : [0, 0, 0];
     P.set([F.ax.d, F.ay.d, ax.d, ay.d, Ax, Ay, darkIn, peakIn,
-      TG.H[0], TG.H[1], TG.H[2], TG.di[0], TG.di[1], TG.di[2], TG.dO[0], TG.dO[1], TG.dO[2],
+      T.H[0], T.H[1], T.H[2], T.di[0], T.di[1], T.di[2], T.dO[0], T.dO[1], T.dO[2],
       xi[0], xi[1], xi[2], yi[0], yi[1], yi[2], xo[0], xo[1], xo[2], yo[0], yo[1], yo[2],
-      TG.invRx, TG.invRy, TG.ox, TG.oy, TG.c, TG.s, TG.z, TG.zel,
-      TG.n1, TG.n2, TG.D0, TG.y0, TG.sag0,
-      lam0, TG.semi, pix, ev.cth, aAx, aAy, k0, k1, k2,
+      T.invRx, T.invRy, T.ox, T.oy, T.c, T.s, T.z, T.zel,
+      T.n1, T.n2, T.D0, T.y0, T.sag0,
+      lam0, T.semi, pix, ev.cth, aAx, aAy, k0, k1, k2,
       bx, by, iRxi, iRyi, iRxo, iRyo, cx, cy, g,
       sphXi ? 1 : 0, qx[0], sphYi ? 1 : 0, qy[0],
-      eIn.v[0], eIn.v[1], eIn.v[2], ui[0], ui[1], ui[2], eOut.v[0], eOut.v[1], eOut.v[2], uo[0], uo[1], uo[2],
-      cI[0], cI[1], cI[2], eIn.sg, eOut.sg,
-      constA, constD, isFinite(TG.semi) ? 1 : 0,
-      TG.three ? 1 : 0, TG.bend, TG.flat ? 1 : 0, TG.cyl, maskFn ? 1 : 0, TG.margin ? 1 : 0, traced ? 1 : 0, jonesM ? 2 : unitPol ? 0 : 1, Ai ? 1 : 0,
+      eI.v[0], eI.v[1], eI.v[2], ui[0], ui[1], ui[2], eO.v[0], eO.v[1], eO.v[2], uo[0], uo[1], uo[2],
+      cI[0], cI[1], cI[2], eI.sg, eO.sg,
+      constA, constD, isFinite(T.semi) ? 1 : 0,
+      T.three ? 1 : 0, T.bend, T.flat ? 1 : 0, T.cyl, maskFn ? 1 : 0, T.margin ? 1 : 0, traced ? 1 : 0, jonesM || gratP ? 2 : unitPol ? 0 : 1, Ai ? 1 : 0,
       Ai ? Ai[0] : 0, Ai ? Ai[1] : 0, Ai ? Ai[2] : 0, Ai ? Ai[3] : 0,
       G3 ? 1 : 0, gC[0], gC[1], gC[2], gX[0], gX[1], gX[2], gY[0], gY[1], gY[2],
       ev.mode === 'R' ? 1 : 0, refr ? 1 : 0, n1, n2]);
-    if (jonesM) P.set(jonesM, 111);
+    if (jonesM || gratP) P.set(jonesM && !coef ? jonesM : gratP || jonesM, 111);
     P[119] = swapped ? 1 : 0;
-    P.set(TG.sagS, 120); P.set(TG.sagC, 146);
+    P.set(T.sagS, 120); P.set(T.sagC, 146);
+    const slits = SM && SM.slits && slitOpen ? slitOpen : null;
+    P.set([TG ? 0 : 1, T.gk, T.gsign, T.rk != null ? 1 : 0, T.rk || 0,
+      SM ? 1 : 0, SM ? (SM.shape === 'disc' ? 1 : SM.shape === 'knife' ? 2 : 0) : 0, SM ? SM.a : 0, SM ? SM.o : 0, SM && isFinite(SM.b) ? SM.b : NaN, SM && SM.h > 0 ? SM.h : 0, SM ? SM.side : 0, slits ? slits.length : -1], 172);
     const pair = maskFn && !(maskFn.amp && maskFn.delay);
     const R = WKS.surfaceLoop(P, F, edgeTab, {
       amp: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[0] : (u, v) => maskFn.amp(u, v, lam0),
       delay: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[1] : (u, v) => maskFn.delay(u, v, lam0),
       foot: (u, v, du, dv) => maskFootprint(maskFn, u, v, du, dv, lam0, false),
       resets: (u0, v0, u1, v1) => maskResets(maskFn, u0, v0, u1, v1, lam0),
-      edge: TG.margin, coef });
+      edge: T.margin || edgeFn, coef, trace: tr, slits });
     re.set(R.re); im.set(R.im); re2.set(R.re2); im2.set(R.im2); EM = R.EM; EQ = R.EQ;
     [pU, pF, pFe, pArea, pAmp, eA, eB, eC] = R.sums;
     if (R.sums[8]) steep = 1;

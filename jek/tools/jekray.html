@@ -23211,7 +23211,7 @@ function activityNow() {
     const j = sweepJob, what = j.stage === 'the bench' ? 'the bench' : j.stage && j.stage !== 'tracing' ? j.stage : '';
     // (held: the time left on all of it, field and particles, and that it plays once ready)
     const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-    return { text: 'Rendering the field for the sweep: step ' + (j.i + 1) + ' of ' + j.n + (what ? ', ' + what : '') + (eta ? ' (' + eta + ')' : '') + (HOLD.on ? '; it plays once all of it is ready' : j.preview === 'first' ? '; a preview first, on a coarse grid' : j.layered ? '; added once every step is in' : ''),
+    return { text: 'Rendering the field for the sweep: step ' + (j.i + 1) + ' of ' + j.n + (what ? ', ' + what : '') + (eta ? ' (' + eta + ')' : '') + (HOLD.on ? '; it plays once all of it is ready' : j.preview === 'first' ? '; low-resolution preview first' : j.layered ? '; added once every step is in' : ''),
       frac: (j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n };
   }
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
@@ -23240,7 +23240,7 @@ const sweepStatusLine = { node: null };
 function sweepStatus() {
   const j = sweepJob; if (!j) return '';
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-  return 'Diffracted field: step ' + Math.max(1, Math.min(j.n, j.i + 1)) + ' of ' + j.n + (eta ? ', ' + eta : '') + '. ' + (HOLD.on ? 'The sweep plays once every step is ready.' : j.preview === 'playing' ? 'The field playing is a preview on a coarse grid and can be wrong; the full one takes its place once every step is in.' : j.layered ? 'The sweep plays on rays and beams meanwhile; the field is added once every step is in.' : 'Worked out once for each step, then played back.');
+  return 'Diffracted field: step ' + Math.max(1, Math.min(j.n, j.i + 1)) + ' of ' + j.n + (eta ? ', ' + eta : '') + '. ' + (HOLD.on ? 'The sweep plays once every step is ready.' : j.preview === 'playing' ? 'Showing a low-resolution preview, which may be wrong, until then.' : j.layered ? 'The sweep plays on rays and beams meanwhile; the field is added once every step is in.' : 'Worked out once for each step, then played back.');
 }
 function sweepStatusShow() { const n = sweepStatusLine.node; if (!n || !n.isConnected) return; const t = sweepStatus(); if (n.textContent !== t) n.textContent = t; n.hidden = !t; }
 /* The preview's box, top middle of the bench (style.css .rt-previewbox): while a sweep plays its field's coarse first
@@ -23254,13 +23254,13 @@ function previewShow() {
   if (!B.box) {
     B.line = h('span');
     B.bar = h('i');
-    B.box = h('div', { class: 'rt-previewbox', role: 'status', 'aria-live': 'polite' }, h('b', {}, 'Preview'),
-      h('p', {}, 'The diffracted field playing was worked out on a coarse grid, to show sooner. It can be wrong, and so can the numbers read from it.'),
+    B.box = h('div', { class: 'rt-previewbox', role: 'status', 'aria-live': 'polite' }, h('b', {}, 'Low-resolution preview'),
+      h('p', {}, 'The field and its readings may be wrong until the full render is done.'),
       h('p', { class: 'rt-preview-step' }, B.line), h('div', { class: 'rt-act-bar rt-busy' }, B.bar));
     document.getElementById('stage').append(B.box);
   }
   B.box.hidden = false;
-  const t = 'The full field: step ' + P.step + ' of ' + P.n + (P.eta ? ' (' + P.eta + ')' : '') + '. It takes the preview\u2019s place once every step is in.';
+  const t = 'Full render: step ' + P.step + ' of ' + P.n + (P.eta ? ', ' + P.eta : '');
   if (B.line.textContent !== t) B.line.textContent = t;
   B.bar.style.width = (100 * P.frac).toFixed(1) + '%';
 }

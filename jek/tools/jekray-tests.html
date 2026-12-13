@@ -14372,7 +14372,7 @@ const TESTS = [
           for (let i = 0; i < 3000; i++) {
             const s = J.sweepPreview();
             if (s.job === 'playing') { seen.playing++; seen.marked = Math.max(seen.marked, s.marked); const b = box();
-              if (b) { seen.box = true; seen.warn = seen.warn || /can be wrong/.test(b.textContent); seen.step = seen.step || /step \d+ of \d+/.test(b.textContent); seen.bar = seen.bar || !!b.querySelector('.rt-act-bar'); }
+              if (b) { seen.box = true; seen.warn = seen.warn || /may be wrong/.test(b.textContent); seen.step = seen.step || /step \d+ of \d+/.test(b.textContent); seen.bar = seen.bar || !!b.querySelector('.rt-act-bar'); }
               if (J.activity().bench) seen.foot = true;
               if (stopAt && seen.playing >= stopAt && b) { J.sweepPause(); break; } }
             else if (s.job === null && !s.pending && !s.preview && i > 10) break;

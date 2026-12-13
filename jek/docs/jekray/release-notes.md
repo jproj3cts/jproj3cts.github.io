@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 348 changes</p>
+<p class="note">12 October 2026, 349 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged.</li>
 <li>The diffracted field is drawn along the beams much sooner on a bench of many beams. The slices drawn along each beam are shared out of one budget for the scene; the background workers that draw the field were giving every beam the most, so the PDH lock example was drawn with nine times the slices meant for it. Its picture is now ready in about a seventh of the time, and each slice of beams that run together is worked out with a fifth of the sines, cosines and arctangents (the levitated trap’s picture a quarter sooner). A bench of many beams is drawn with fewer slices than before; the field and every reading are unchanged.</li>
 <li>The round (1D) diffracted field is worked out sooner: its transform between the beam and its spread of directions, a table of numbers the size of the grid squared times the field, now runs as compiled WebAssembly, about two and a half times as fast. The dipole trap and optical tweezers examples’ fields take about a third less time and the levitated trap’s a quarter less. The numbers are the same to the last digit.</li>
 <li>The 2D diffracted field works out each sample’s sine and cosine together, by one routine of its own, at every surface, about twice as fast as asking the browser for each. Where a phase is an x part and a y part (a screen’s on-axis sum, a source’s launch) it is built from one table an axis. A field’s numbers move by at most a part in ten million million from before, and no longer depend on which browser worked them out.</li>

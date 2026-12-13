@@ -384,11 +384,11 @@ export function* popRunGen(beams, srcs, opts = {}) {
     for (const item of popGroups(segs)) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
-      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice());
+      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice());
       else {
         popSlices([item], opts.per);
         const D = item.lead.draw;
-        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), lin: D.lin.slice(), gs: D.gs.slice() });
+        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), Yi: D.Yi.slice(), lin: D.lin.slice(), gs: D.gs.slice() });
       }
       busy += performance.now() - t0; yield; t0 = performance.now();
     }
@@ -567,14 +567,24 @@ export function popGroupCut(item, t) {
     if (tm < -1e-9 || tm > b.len + 1e-9) continue;
     const c = m.leg.cutC(clamp(tm, 0, b.len));
     const x0 = -b.dy * ox + b.dx * oy, cx = exLx * -b.dy + exLy * b.dx, cz = exLx * b.dx + exLy * b.dy;
-    parts.push({ c, x0, cx, cz, dz: b.dx * L.dx + b.dy * L.dy, J: popJ(b), par: b.par, wJ: popWJ(b) * (m.boost || 1), kn: c.k, L: (b.gpl || 0) + (b.ng || b.n) * tm + lagOf(m.src) });
+    const reach = Math.abs(x0) + Math.max(2.5 * c.w, 1.3 * popCutExtent(c));
+    parts.push({ c, x0, cx, cz, reach, dz: b.dx * L.dx + b.dy * L.dy, J: popJ(b), par: b.par, wJ: popWJ(b) * (m.boost || 1), kn: c.k, L: (b.gpl || 0) + (b.ng || b.n) * tm + lagOf(m.src) });
     // as wide as the light really is: after a mask or an edge the pilot is an embedded
     // Gaussian, narrower than the light by its M, and drawing to its width cut the light off
-    Yg = Math.max(Yg, Math.abs(x0) + Math.max(2.5 * c.w, 1.3 * popCutExtent(c))); wMax = Math.max(wMax, c.w);
+    Yg = Math.max(Yg, reach); wMax = Math.max(wMax, c.w);
   }
   const M = 2 * POP_ROWS, x = new Float64Array(M), I = new Float64Array(M);
   if (!parts.length) return { x, I, sym: false, w: 1, half: 1, gain: 0 };
   Yg = Math.min(Yg, Math.max(...parts.map(p => p.c.half)));
+  // Where the samples go across the slice. Evenly, unless a member carrying real power (a twentieth of the group's) is
+  // much narrower than the widest: a focus a micron wide beside stray light millimetres wide had two samples on it,
+  // and was drawn as one row of the picture, a bar across the bench. Then half the samples go evenly over the
+  // narrowest such member's own reach (Yin) and a quarter each side over the rest, and the picture's rows follow them
+  // (popSlices). Yin at half of Yg is the even spacing itself.
+  const wAll = parts.reduce((a, p) => a + p.wJ, 0);
+  let Yin = 0.5 * Yg;
+  for (const p of parts) if (p.wJ >= 0.05 * wAll) Yin = Math.min(Yin, p.reach);
+  const even = Yin === 0.5 * Yg, dys = even ? null : new Float64Array(M);
   // a laser with a line of its own: the members add as its incoherent parts (cohModes)
   const cm = cohModes(item.lead.src, parts.map(p => p.L)), vs = cm ? parts.map(() => [0, 0, 0, 0]) : null;
   // Two members whose fringes are finer than the drawing resolves add as powers, their average,
@@ -583,11 +593,13 @@ export function popGroupCut(item, t) {
   // the beam: the close-up shows that standing wave), and light of very different curvature
   // (a returned beam and light that went round a lens: rings a few microns apart). Members
   // whose fringes the rows resolve keep adding as fields, so an interferometer's still show.
-  const n = parts.length, dyRow = 2 * Yg / M, along = parts.map(p => p.dz);
+  const n = parts.length, along = parts.map(p => p.dz);
+  let dyRow = 2 * Yg / M;
   // each member's own phase slope across the rows, from its smooth field a hair either side: the turn from one
   // reading to the other (the angle of one times the other's conjugate) and the turn of the sphere's phase between
   // them, of the stronger polarisation where the member carries two fields
-  const hRow = 1e-3 * dyRow, rowSC = [0, 0];
+  let hRow = 1e-3 * dyRow;
+  const rowSC = [0, 0];
   const slope = (p, y) => {
     const c = p.c, xa = p.x0 + (y - hRow) * p.cx, xb = p.x0 + (y + hRow) * p.cx;
     let ar, ai, br, bi;
@@ -631,7 +643,14 @@ export function popGroupCut(item, t) {
   };
   let sumC = 0, sumI = 0;
   for (let i = 0; i < M; i++) {
-    const y = ((i + 0.5) / M * 2 - 1) * Yg;
+    let y = ((i + 0.5) / M * 2 - 1) * Yg;
+    if (!even) {
+      // (a quarter of the samples from -Yg to -Yin, half from -Yin to Yin, a quarter from Yin to Yg, each at its cell's middle)
+      const q4 = M / 4, f = i < q4 ? (i + 0.5) / q4 : i < 3 * q4 ? (i - q4 + 0.5) / (2 * q4) : (i - 3 * q4 + 0.5) / q4;
+      y = i < q4 ? -Yg + f * (Yg - Yin) : i < 3 * q4 ? -Yin + f * 2 * Yin : Yin + f * (Yg - Yin);
+      dyRow = i < q4 || i >= 3 * q4 ? (Yg - Yin) / q4 : 2 * Yin / (2 * q4);
+      hRow = 1e-3 * dyRow; dys[i] = dyRow;
+    }
     x[i] = y;
     let inc = 0;
     for (let q = 0; q < n; q++) {
@@ -664,10 +683,10 @@ export function popGroupCut(item, t) {
       }
     }
     I[i] = cm ? cm.reduce((s, c) => s + field(c), 0) : field(null);
-    sumC += I[i]; sumI += inc;
+    sumC += I[i] * (even ? 1 : dyRow); sumI += inc * (even ? 1 : dyRow);
   }
   const wSum = parts.reduce((s, p) => s + p.wJ, 0);
-  return { x, I, sym: false, w: wMax, half: Yg, gain: sumI > 0 ? sumC / sumI * wSum : 0 };
+  return { x, I, sym: false, w: wMax, half: Yg, gain: sumI > 0 ? sumC / sumI * wSum : 0, inner: even ? 0 : Yin, dys };
 }
 
 

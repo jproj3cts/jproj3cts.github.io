@@ -232,7 +232,15 @@ function drawPopOn(c, R) {
       if (tB <= tA) continue;
       if (tB - tA < minW && k < last) { from = tA; continue; }
       from = null;
-      c.drawImage(D.cv, 3 * k + 1, 0, 1, POP_ROWS, tA, -D.Ys[k], tB - tA, 2 * D.Ys[k]);
+      const Y = D.Ys[k], Yi = D.Yi ? D.Yi[k] : 0.5 * Y;
+      if (Math.abs(Yi - 0.5 * Y) <= 1e-9 * Y) c.drawImage(D.cv, 3 * k + 1, 0, 1, POP_ROWS, tA, -Y, tB - tA, 2 * Y);
+      else {
+        // (rows not even across the slice: a quarter of them each side, half over the narrow middle; see popSlices)
+        const q = POP_ROWS / 4;
+        c.drawImage(D.cv, 3 * k + 1, 0, 1, q, tA, -Y, tB - tA, Y - Yi);
+        c.drawImage(D.cv, 3 * k + 1, q, 1, 2 * q, tA, -Yi, tB - tA, 2 * Yi);
+        c.drawImage(D.cv, 3 * k + 1, 3 * q, 1, q, tA, Yi, tB - tA, Y - Yi);
+      }
     }
     c.restore();
   }

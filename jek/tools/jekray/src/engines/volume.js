@@ -537,7 +537,7 @@ export function popSliceImage(lin, gs, rgb, dec) {
 /* A group's drawing from its slices (the columns lin, their gains gs, where along ts and how wide Ys): the image at the
    bench's intensity scale in the beam's colour, and how bright the whole is. Slices kept from an earlier run of the same
    light (popSliceCache in beam-tree.js) are drawn by this alone. */
-export function popSliceDraw(item, ts, Ys, lin, gs) {
+export function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
   const sg = item.lead, grouped = item.members.length > 1;
   const probe = mkCanvas(1, 1).getContext('2d');
   probe.fillStyle = sg.b.colour;
@@ -548,7 +548,7 @@ export function popSliceDraw(item, ts, Ys, lin, gs) {
   // a lone branch as bright as the power it carries; a group column by column, from
   // the power its fields add up to, so a dark port is dark
   // as bright as the light it carries: one pass's share, times what a cavity built it up by
-  sg.draw = { ts, Ys, cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
+  sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
 }
 export function popSlices(items, perIn) {
   const per = perIn || clamp(Math.floor(POP_SLICES / Math.max(1, items.length)), 6, 48);
@@ -572,15 +572,16 @@ export function popSlices(items, perIn) {
     }
     // each slice as a column of normalised values over y / Y, where Y is its drawn half-width;
     // a round field is a radial profile, a 2D one the cut through the bench plane
-    const cols = [], Ys = [], gains = [], cuts = [];
+    const cols = [], Ys = [], gains = [], cuts = [], inners = [];
     // (a 2D leg works out the sums behind all its cuts together: see popLeg2's cutAhead)
     if (grouped) popGroupAhead(item, ts); else if (sg.leg.cutAhead) sg.leg.cutAhead(ts);
     for (const t of ts) {
-      const { x, I, sym, w, half, gain } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
+      const { x, I, sym, w, half, gain, inner, dys } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
+      inners.push(inner || 0);
       gains.push(grouped ? gain : 1);
       const n = x.length;
       let Imax = 0, tot = 0;
-      const wt = i => sym ? I[i] * x[i] : I[i];          // area of a ring, or length of a sample
+      const wt = i => sym ? I[i] * x[i] : dys ? I[i] * dys[i] : I[i];          // area of a ring, or length of a sample
       for (let i = 0; i < n; i++) { if (I[i] > Imax) Imax = I[i]; tot += wt(i); }
       // half-width to draw: out to where 99.5% of the power is, with a margin, found
       // between samples so the drawn outline moves smoothly along the beam
@@ -591,6 +592,15 @@ export function popSlices(items, perIn) {
           const a = acc + wt(i);
           if (a >= 0.995 * tot) { const f = (0.995 * tot - acc) / (wt(i) || 1); X99 = (i ? x[i - 1] : 0) + f * (x[i] - (i ? x[i - 1] : 0)); break; }
           acc = a;
+        }
+      } else if (dys) {
+        // (samples not evenly spaced: each side's cells outward from the middle, to the outer edge of the pair that fills it)
+        const c = n / 2;
+        let acc = 0;
+        for (let m = 0; m < c; m++) {
+          const add = wt(c - 1 - m) + wt(c + m);
+          if (acc + add >= 0.995 * tot) { const e0 = x[c + m] - 0.5 * dys[c + m]; X99 = e0 + (0.995 * tot - acc) / (add || 1) * dys[c + m]; break; }
+          acc += add;
         }
       } else {
         const c = n / 2;
@@ -607,14 +617,20 @@ export function popSlices(items, perIn) {
     // The drawn width, steadied along the beam: each slice as wide as the widest of its near
     // neighbours. Light that fills its own grid (what went round a lens) is drawn to the grid's
     // edge, and the grid's size steps along the beam: the outline stepped with it.
-    const Yraw = Ys.slice();
+    const Yraw = Ys.slice(), Yis = [];
     for (let c = 0; c < Ys.length; c++) for (let d = -2; d <= 2; d++) { const k = c + d; if (k >= 0 && k < Yraw.length) Ys[c] = Math.max(Ys[c], Yraw[k]); }
     for (let c = 0; c < cuts.length; c++) {
       const { x, I, sym, n, Imax } = cuts[c], Y = Ys[c];
+      // the middle half of the rows covers -Yi to Yi and a quarter each side the rest: even rows (Yi half of Y) unless
+      // the cut found a member much narrower than the slice (popGroupCut's Yin), which then has half the rows
+      const Yi = inners[c] > 0 && inners[c] < 0.5 * Y ? inners[c] : 0.5 * Y, even = Yi === 0.5 * Y;
+      Yis.push(Yi);
       const col = new Float32Array(POP_ROWS);
       for (let row = 0; row < POP_ROWS; row++) {
         // rows run from -Y (the right of the beam) to +Y (its left)
-        const u = (row + 0.5) / POP_ROWS * 2 - 1, yy = u * Y, y = sym ? Math.abs(yy) : yy, hw = Y / POP_ROWS;
+        const u = (row + 0.5) / POP_ROWS * 2 - 1, ua = Math.abs(u);
+        const yy = even ? u * Y : Math.sign(u) * (ua <= 0.5 ? 2 * ua * Yi : Yi + (2 * ua - 1) * (Y - Yi));
+        const y = sym ? Math.abs(yy) : yy, hw = even ? Y / POP_ROWS : (ua <= 0.5 ? 2 * Yi : 2 * (Y - Yi)) / POP_ROWS;
         let v = 0;
         if (y <= x[0]) v = sym ? I[0] : 0;
         else if (y < x[n - 1]) {
@@ -637,13 +653,14 @@ export function popSlices(items, perIn) {
       cols.push(col);
     }
     // blend between slices in normalised radius, so the drawn width changes smoothly
-    const dts = [], dYs = [], dcols = [], dgs = [];
+    const dts = [], dYs = [], dcols = [], dgs = [], dYi = [];
     for (let c = 0; c < ts.length; c++) {
       const k = c < ts.length - 1 ? SUB : 1;
       for (let s = 0; s < k; s++) {
         const u = s / SUB, c2 = Math.min(c + 1, ts.length - 1);
         dts.push(ts[c] + (ts[c2] - ts[c]) * u);
         dYs.push(Ys[c] + (Ys[c2] - Ys[c]) * u);
+        dYi.push(Yis[c] + (Yis[c2] - Yis[c]) * u);
         dgs.push(gains[c] + (gains[c2] - gains[c]) * u);
         const col = new Float32Array(POP_ROWS);
         for (let row = 0; row < POP_ROWS; row++) col[row] = cols[c][row] * (1 - u) + cols[c2][row] * u;
@@ -654,7 +671,7 @@ export function popSlices(items, perIn) {
     // a change of scale draws the same field again and every frame a sweep rendered still holds
     const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length);
     dcols.forEach((col, c) => { gs[c] = clamp(dgs[c], 0.03, 1); lin.set(col, c * POP_ROWS); });
-    popSliceDraw(item, dts, dYs, lin, gs);
+    popSliceDraw(item, dts, dYs, lin, gs, dYi);
   }
 }
 

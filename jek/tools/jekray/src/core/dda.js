@@ -1,3 +1,5 @@
+import { wasmSpare } from '../engines/field-wasm.js';
+
 /* ==========================================================================
    The discrete dipole approximation: a particle of any shape as point dipoles on a cubic
    lattice, each polarised by the incident field and by every other dipole's field
@@ -17,7 +19,6 @@
    WebAssembly kernels, which run where they are in.
    Pure: nothing of the bench here.
    ========================================================================== */
-import { wasmSpare } from '../engines/field-wasm.js';
 
 /* a shape's volume (m^3): D its diameter, L its whole length along its axis (a sphere has only D) */
 export function ddaVolume(shape, D, L) {

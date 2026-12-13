@@ -423,6 +423,41 @@ function edgeStep(t) {
   return edgeTab[i] + q * (edgeTab[i + 1] - edgeTab[i]);
 }
 const edgeRipple = t => { if (t <= -EDGE_J || t >= EDGE_J) return 0; const c = Math.cos(0.5 * Math.PI * t / EDGE_J), c2 = c * c; return c2 * c2 * Math.cos(Math.PI * EDGE_NU * t); };
+/* How much of its grid a field fills: the larger of the share of its width and the share of its band (the detail its
+   samples can carry) that hold all but a thousandth of the light, either way across. A clean beam fills an eighth
+   to a fifth of both. Past FILL_FULL the light is too close to the edge of what the samples hold: against the same
+   bench on 1024 points, the examples' fields from such a leg on are 3% to 6% out, those under it within about 1%. */
+export const FILL_FULL = 0.8;
+function fillHold(m) {
+  const n = m.length, c = n / 2;
+  let tot = 0;
+  for (let i = 0; i < n; i++) tot += m[i];
+  if (!(tot > 0)) return 0;
+  let acc = m[c], k = 0;
+  while (acc < 0.999 * tot && k < c - 1) { k++; acc += m[c - k] + (c + k < n ? m[c + k] : 0); }
+  return (2 * k + 1) / n;
+}
+export function field2Fill(F) {
+  const N = F.N, mx = new Float64Array(N), my = new Float64Array(N), sx = new Float64Array(N), sy = new Float64Array(N), a = new Float64Array(N), b = new Float64Array(N);
+  // (the band from 64 rows and 64 columns spread over the grid: the light's spectrum is no different on the rows between)
+  const hop = Math.max(1, N >> 6);
+  for (const [kr, ki] of fieldComps(F)) {
+    const R = F[kr], I = F[ki];
+    for (let o = 0; o < N * N; o++) { const p = R[o] * R[o] + I[o] * I[o]; mx[o % N] += p; my[(o / N) | 0] += p; }
+    for (let j = hop >> 1; j < N; j += hop) {
+      // (the sign that puts the zero frequency in the middle of the transform)
+      for (let i = 0; i < N; i++) { const g = i & 1 ? -1 : 1, o = j * N + i; a[i] = R[o] * g; b[i] = I[o] * g; }
+      fft(a, b, -1);
+      for (let i = 0; i < N; i++) sx[i] += a[i] * a[i] + b[i] * b[i];
+    }
+    for (let i = hop >> 1; i < N; i += hop) {
+      for (let j = 0; j < N; j++) { const g = j & 1 ? -1 : 1, o = j * N + i; a[j] = R[o] * g; b[j] = I[o] * g; }
+      fft(a, b, -1);
+      for (let j = 0; j < N; j++) sy[j] += a[j] * a[j] + b[j] * b[j];
+    }
+  }
+  return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
+}
 /* Light a phase mask sends to the outer fifth of what the samples can carry: more than this share is flagged */
 const SPREAD_EDGE = 0.02;
 /* Through one surface. The pilot in each plane goes through the ABCD the traced

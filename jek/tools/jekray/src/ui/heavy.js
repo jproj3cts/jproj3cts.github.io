@@ -276,6 +276,8 @@ export function popNote(el) {
   if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow: use more points.';
   const co = [...R.notes.coarse].map(name);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: use more points.';
+  const fu = [...(R.notes.full || [])].map(name);
+  if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: use more points.';
   if (R.truncated) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches were left out.';
   return t;
 }

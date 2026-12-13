@@ -153,3 +153,19 @@ test('one slit, and five: the focal peak is the open area’s transform, the pat
     assert.ok(worst < 0.006, n + ' slit(s): the pattern against the transform, largest difference / peak: ' + worst);
   }
 });
+
+test('light that fills its grid is said to: behind the examples’ slits and formula masks, and nowhere on a clean beam', async () => {
+  const { field2Fill, popGaussian2, FILL_FULL } = await import('../../src/engines/field2d.js');
+  // a clean Gaussian fills an eighth to a fifth of its grid, whatever the count
+  for (const N of [128, 256, 512]) { const f = field2Fill(popGaussian2(N, [0, 500], [0, 500], 1, LAM, 1)); assert.ok(f > 0.05 && f < 0.3, N + ' points: ' + f); }
+  const full = file => {
+    const { R } = run(JSON.parse(fs.readFileSync(new URL('../../../demos/' + file + '.jekray', import.meta.url), 'utf8')));
+    return [...R.notes.full].map(id => (E.EL.getEl(id) || {}).name);
+  };
+  // (each of these is 3% to 6% from the same bench on 1024 points; the clean ones within 1%)
+  assert.deepEqual(full('youngs-double-slit'), ['Double slit']);
+  assert.ok(full('optical-integrator').length >= 1, 'the integrator');
+  assert.ok(full('optical-differentiator').length >= 1, 'the differentiator');
+  for (const clean of ['vortex-beams', 'michelson', 'mach-zehnder']) assert.deepEqual(full(clean), [], clean);
+  assert.ok(FILL_FULL > 0.5 && FILL_FULL < 1);
+});

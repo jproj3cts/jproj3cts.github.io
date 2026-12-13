@@ -11,7 +11,7 @@ import { popMaskRound } from '../core/mask.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
-import { field2Vector, popGaussian2, popLeg2, popStats2, popSurface2 } from './field2d.js';
+import { FILL_FULL, field2Fill, field2Vector, popGaussian2, popLeg2, popStats2, popSurface2 } from './field2d.js';
 import { popSlices } from './volume.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
@@ -158,7 +158,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     if (B0 && bySrc.has(B0.src) && m && m.size > 1e-9) { if (!why.has(B0.src)) why.set(B0.src, new Set()); why.get(B0.src).add(B0.ev && B0.ev.el); }
   }
   const engine = new Map(srcs.map(e => [e.id, (e.popModel === '2d' || why.has(e.id) || m2Of(e) > 1 || isHigherMode(e)) ? '2d' : 'round']));
-  const segs = [], notes = { clipped: new Set(), steep: new Set(), coarse: new Set(), why, engine };
+  const segs = [], notes = { clipped: new Set(), steep: new Set(), coarse: new Set(), full: new Set(), why, engine };
   // one root per launch, or per mode of a launch for a beam of M^2 above 1: the modes add as
   // powers, so each runs through the tree on its own and counts as a launch of its own
   // (the strongest mode is taken first, so a cavity's lock is its to set)
@@ -301,6 +301,11 @@ export function* popRunGen(beams, srcs, opts = {}) {
     const endKey = job.fk ? stepHash(job.fk + '|end|' + b.len + '|' + (b.len3 || '')) : null;
     let Fend = endKey ? stepGet(endKey) : undefined;
     if (!Fend) { Fend = leg.at(b.len); if (endKey) stepSet(endKey, Fend, Fend); }
+    // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
+    if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
+      if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
+      if (Fend.fill > FILL_FULL) notes.full.add(b.ev.el);
+    }
     if (job.cavPhase) Fend = cavLin(Fend, [[[Math.cos(job.cavPhase), Math.sin(job.cavPhase)], Fend]]);
     if (legLoad.has(job.i)) Fend = cavLin(Fend, [[legLoad.get(job.i), Fend]]);
     for (const c of ch) {
@@ -313,8 +318,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
         if (eng === '2d') out = cb.ev ? popSurface2(Fend, cb.ev, gain, opts.paraxial, cb.len, { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par }) : { field: Fend, clipped: false };
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: cb.len,
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
+        if (eng === '2d' && cb.ev && !opts.paraxial) out.fill = field2Fill(out.field);
         if (outKey) stepSet(outKey, out, out.field);
       }
+      if (out.fill > FILL_FULL && ev.el) notes.full.add(ev.el);
       if (out.clipped && ev.el) notes.clipped.add(ev.el);
       if (out.steep && ev.el) notes.steep.add(ev.el);
       if (out.coarse && ev.el) notes.coarse.add(ev.el);

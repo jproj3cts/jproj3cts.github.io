@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 331 changes</p>
+<p class="note">12 October 2026, 332 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The diffracted field says when it needs more <b>Grid points</b>: where the light fills its grid after a part (behind slits, or a mask written as a formula), the source’s panel and a screen’s Diffraction readout name the part and say the field from there on can be a few percent out. On 256 points the Young’s slits, optical integrator and optical differentiator examples are 3% to 6% from the same bench on 1024.</li>
 <li>The diffracted field is drawn about a third sooner where beams run together (a cavity, an interferometer’s arms, a beam and its return), and a screen’s figures a quarter sooner for a round beam. The numbers are the same to the last digit: the same sums, done with less waiting. A field through a mask written as a formula, or a polarised one through any surface, is carried on about an eighth sooner, again with the same numbers.</li>
 <li>A sweep’s diffracted field renders sooner where a screen is on the bench: the Strehl ratio, whose ideal is the whole field worked out a second time, is left out of the steps rendered ahead. A screen’s Diffraction readout says <b>when paused</b> beside it while the sweep plays and fills it in once it is paused; the optimiser’s Strehl goal, modules and File › Export data still get it at every step.</li>
 <li>A sweep played with the diffracted field shown says how its field is coming along in the Bench panel, under the list of sweeps: the step it has reached, the time left, and that the sweep plays on rays and beams until every step’s field is in.</li>

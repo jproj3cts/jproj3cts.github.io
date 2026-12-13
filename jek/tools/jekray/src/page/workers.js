@@ -153,6 +153,8 @@ function fwFail(msg) {
 export function fwUnpackRun(R, beams) {
   for (const sg of R.segs) {
     sg.b = beams[sg.i]; sg.src = getEl(sg.src);
+    // (a sweep's kept step: a 2D leg without its samples has no light to ask for, see fieldSlim)
+    if (sg.F0.slim) { sg.leg = null; R.slim = true; continue; }
     sg.leg = sg.eng === '2d' ? popLeg2(sg.F0) : popLeg(sg.F0);
   }
   return R;

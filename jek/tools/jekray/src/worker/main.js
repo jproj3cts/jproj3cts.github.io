@@ -6,7 +6,7 @@ import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { legAlong, popCoarseHit, popKeyOf, popPerFor, popRun, popSources, setPopCoarse } from '../engines/beam-tree.js';
+import { fieldSlim, legAlong, popCoarseHit, popKeyOf, popPerFor, popRun, popSources, setPopCoarse } from '../engines/beam-tree.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
@@ -58,7 +58,7 @@ export function workerMain() {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
         const R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
         bench = { key, R };
-        out = { key, R: fwPackRun(R, transfer), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null };
+        out = { key, R: fwPackRun(R, transfer, false, !!(args && args.slim)), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
@@ -97,7 +97,8 @@ export function workerMain() {
         const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
         const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : null;
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
-        out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer) } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
+        // (a sweep's step: its 2D legs without their samples, see fieldSlim)
+        out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true) } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
           screens: (args.ids || []).map(id => {
             const el = getEl(id), J = el && popScreenPrep(el);
             if (!J) return null;
@@ -213,7 +214,7 @@ export function workerMain() {
 
 /* A field run as plain data: each segment by its beam's index and its source's id, with its
    starting field; the drawn slices as images. The page puts the rest back (fwUnpackRun). */
-export function fwPackRun(R, transfer, bare) {
+export function fwPackRun(R, transfer, bare, slim) {
   const segs = R.segs.map(sg => {
     let draw = null;
     if (sg.draw && !bare) {
@@ -222,7 +223,7 @@ export function fwPackRun(R, transfer, bare) {
       draw = Object.assign({}, sg.draw, { cv: bm });
       if (sg.draw.lin) transfer.push(sg.draw.lin.buffer, sg.draw.gs.buffer);
     }
-    return { i: sg.i, src: sg.src.id, eng: sg.eng, F0: sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
+    return { i: sg.i, src: sg.src.id, eng: sg.eng, F0: slim && sg.eng === '2d' ? fieldSlim(sg.F0) : sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
   });
   return { segs, notes: R.notes, truncated: R.truncated, ms: R.ms };
 }

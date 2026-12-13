@@ -12,7 +12,7 @@ import { mcJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
 import { h } from './dom.js';
 import { cavJob } from './panel-cavity.js';
-import { popKeyOf, popPerFor, popRunGen, popSources, popState } from '../engines/beam-tree.js';
+import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popState, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
 import { closeupFrame, closeupKey, closeupOnShow } from './closeup.js';
 import { diffFns, popDiffraction, popScreenPrep } from '../engines/diffraction.js';
@@ -659,7 +659,7 @@ function renderSweepFrames(list, onDone) {
           // (and its 3D volume, when the view shows the field and has not got it: rendered in 2D, played in 3D)
           if (!fieldFrames.bench.has(key) || !sweepVol.has(key)) {
             timing(i); job.stage = 'the bench';
-            const o = await fwRequest('bench', 'sweep', { vol: sweepVol.box() });
+            const o = await fwRequest('bench', 'sweep', { vol: sweepVol.box(), slim: true });
             if (!live()) return;
             if (o && o.key === key) { keepFrame(fieldFrames.bench, key, fwUnpackRun(o.R, beams)); if (o.vol) sweepVol.keep(o.vol.key, o.vol.tab, o.vol.bb, o.vol.V); requestRender(); }
           }
@@ -721,13 +721,13 @@ function renderSweepFrames(list, onDone) {
         if (!fieldFrames.bench.has(key)) {
           timing(i); job.stage = 'the bench';
           const R = yield* run(popRunGen(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }));
-          keepFrame(fieldFrames.bench, key, R);
+          keepFrame(fieldFrames.bench, key, runSlim(R));
           requestRender();
         }
         if (closeupOnShow() && fieldFrames.bench.has(key) && !fieldFrames.closeup.has(closeupKey(key))) {
           job.stage = 'the close-up';
           const view = { cx: V().cx, cy: V().cy, s: V().scale, W, H, tab: project.tab };
-          keepFrame(fieldFrames.closeup, closeupKey(key), closeupFrame(closeupImage(benchFrame(key).segs, view, CLOSEUP_STEP, fieldDec(lightOf().scale)), CLOSEUP_STEP));
+          keepFrame(fieldFrames.closeup, closeupKey(key), closeupFrame(closeupImage(benchWhole(key).segs, view, CLOSEUP_STEP, fieldDec(lightOf().scale)), CLOSEUP_STEP));
           yield;
         }
       }
@@ -967,6 +967,16 @@ export function benchFrame(key) {
   const f = fieldFrames.bench.get(key);
   if (f && f.packed) { const u = fwUnpackRun(f.packed, lastTrace.beams); if (f.preview) u.preview = true; return stepSwap('bench', key, u); }
   return f;
+}
+
+/* The bench's field run with every leg's light, for whoever reads it on the page: the kept frame if it is whole, or,
+   where a sweep kept the step without its 2D legs' samples (fieldSlim), the run worked out again here (the last kept) */
+let wholeKept = { key: null, beams: null, R: null };
+export function benchWhole(key) {
+  const f = popState.key === key && popState.result ? popState.result : benchFrame(key);
+  if (f && !f.slim) return f;
+  if (wholeKept.key !== key || wholeKept.beams !== lastTrace.beams) wholeKept = { key, beams: lastTrace.beams, R: popRun(lastTrace.beams, popSources(), {}) };
+  return wholeKept.R;
 }
 
 /* ---------- What is being worked out: a bar at the bottom left of the window ----------

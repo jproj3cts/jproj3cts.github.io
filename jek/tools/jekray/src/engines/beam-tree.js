@@ -33,6 +33,16 @@ export function popPerFor(beams, srcs) {
   return clamp(Math.floor(POP_SLICES / Math.max(1, n)), 6, 48);
 }
 export const POP_MAX_SEGS = 300;
+/* A 2D leg's starting field without its samples: its grid, pilot beams, index and wavelength alone. What a sweep keeps
+   of each leg at each step (the samples were nine tenths of a step, and nothing on the page reads them: the slices are
+   drawn already, screens and the 3D view's volume are kept on their own, a close-up is a worker's). Whoever does want a
+   leg's light at a kept step works the run out again (ui/sweeps.js benchWhole). */
+export const fieldSlim = F => { const o = {}; for (const k in F) if (!ArrayBuffer.isView(F[k])) o[k] = F[k]; o.slim = true; return o; };
+/* a run's 2D legs made slim, in place (round fields are a line of samples each: kept) */
+export function runSlim(R) {
+  for (const sg of R.segs) if (sg.eng === '2d' && sg.F0 && !sg.F0.slim) { sg.F0 = fieldSlim(sg.F0); sg.leg = null; R.slim = true; }
+  return R;
+}
 export const popState = { key: '', result: null, timer: null, job: null };
 
 export const popSources = () => lightOf().field ? allSources().filter(beamOn) : [];

@@ -2574,7 +2574,7 @@ function volLater(bb) {
       // the bench's field run once (the page may have it already), then each worker carries on its share
       // (the render workers load the bench meanwhile)
       for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
-      const run = popState.key === pk && popState.result ? Promise.resolve(popState.result.segs)
+      const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result.segs)
         : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams).segs : null);
       run.then(segs => {
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
@@ -2609,7 +2609,7 @@ function volLater(bb) {
     }
     return { data: null, busy: true };
   }
-  const segs = popState.key === pk && popState.result ? popState.result.segs : popRun(lastTrace.beams, srcs, {}).segs;
+  const segs = popState.key === pk && popState.result && !popState.result.slim ? popState.result.segs : popRun(lastTrace.beams, srcs, {}).segs;
   return { data: keep(volData(segs, project.tab, bb)), busy: false };
 }
 

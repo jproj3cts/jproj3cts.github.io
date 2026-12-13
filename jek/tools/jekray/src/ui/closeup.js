@@ -4,7 +4,7 @@ import { V, project } from '../state/project.js';
 import { fieldDec, lightOf } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
 import { H, W, ctx, getCss, glowOp, lightLayer, requestRender } from './render.js';
-import { benchFrame, fieldFrames, fieldHeld } from './sweeps.js';
+import { benchFrame, benchWhole, fieldFrames, fieldHeld } from './sweeps.js';
 import { popKeyOf, popSources, popState } from '../engines/beam-tree.js';
 import { CLOSEUP_MM, CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
 import { schedulePop } from './heavy.js';
@@ -93,5 +93,5 @@ function closeupCompute(vkey, srcs, step) {
     }).catch(() => { closeState.asked = null; requestRender(); });
     return;
   }
-  done(closeupImage(popState.result.segs, view, step, log));
+  done(closeupImage(benchWhole(popState.key).segs, view, step, log));
 }

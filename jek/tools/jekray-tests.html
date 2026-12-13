@@ -14347,6 +14347,65 @@ const TESTS = [
     },
   },
   {
+    name: 'A slow sweep of a 2D field plays a coarse preview first, under a box that says it can be wrong and carries the bar; the full field takes its place and is what a fresh step gives; stopped part way, nothing of the preview is kept',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam on a 384 grid through a lens swept in y over 10 steps onto a screen, the bench showing the field. With the preview made whatever the time (J.sweepPreview(0)): while the full pass runs the field playing is the preview’s (frames marked), the box at the top of the bench is up with its warning, the full render’s step and its bar, and the bar at the foot is not; once every step is in, no frame is marked, the box is gone, and every kept trace, bench field and screen field is the same as worked out again (J.sweepAudit). Played again and paused while the preview plays: no marked frame is left and the box is gone. With the preview off (J.sweepPreview(false)) the render never makes one. A source on a 64 grid, coarser than the preview’s 128, never makes one either. 1 when all hold',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      // (each render a beam of its own waist, so nothing kept for the one before is its steps')
+      const bench = (n, w0) => ({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: true, scale: 'lin', byPower: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0, popModel: '2d', popN: n },
+        { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 1, phase: 0, wave: 'ramp', steps: 10 } } },
+        { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:900px;height:600px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepPreview); i++) await wait(100);
+        const J = W.JEKray, box = () => { const b = W.document.querySelector('.rt-previewbox'); return b && !b.hidden ? b : null; };
+        const settle = async () => { await wait(300); for (let i = 0; i < 1800 && (J.layers().rendering || J.layers().fieldHeld || J.activity().bench); i++) await wait(100); };
+        // a render watched to its end: what was seen while the preview played
+        const watch = async stopAt => {
+          const seen = { playing: 0, marked: 0, box: false, warn: false, step: false, bar: false, foot: false };
+          for (let i = 0; i < 3000; i++) {
+            const s = J.sweepPreview();
+            if (s.job === 'playing') { seen.playing++; seen.marked = Math.max(seen.marked, s.marked); const b = box();
+              if (b) { seen.box = true; seen.warn = seen.warn || /can be wrong/.test(b.textContent); seen.step = seen.step || /step \d+ of \d+/.test(b.textContent); seen.bar = seen.bar || !!b.querySelector('.rt-act-bar'); }
+              if (J.activity().bench) seen.foot = true;
+              if (stopAt && seen.playing >= stopAt && b) { J.sweepPause(); break; } }
+            else if (s.job === null && !s.pending && !s.preview && i > 10) break;
+            await wait(40);
+          }
+          return seen;
+        };
+        const res = {}; let ok = true;
+        J.sweepPreview(0); J.sweepPause(); J.load(bench(384, 0.4)); await settle();
+        J.sweepPlay('Lens', 'y'); const a = await watch(0); await settle(); await wait(1500);
+        const end = J.sweepPreview(), au = J.sweepAudit(); J.sweepPause();
+        const whole = !!au && au.bad.length === 0 && ['trace', 'bench', 'screens'].every(n => au.layers[n] && au.layers[n].kept === au.steps && au.layers[n].same === au.steps && au.layers[n].numbers > 0);
+        res.first = { seen: a, end, boxGone: !box(), whole, steps: au && au.steps, bad: au ? au.bad.slice(0, 3) : null };
+        if (!(a.playing > 0 && a.marked > 0 && a.box && a.warn && a.step && a.bar && !a.foot && end.marked === 0 && !end.preview && !box() && whole && au.steps === 10)) ok = false;
+        // stopped while the preview plays
+        J.load(bench(384, 0.5)); await settle();
+        J.sweepPlay('Lens', 'y'); const b = await watch(2); await wait(400);
+        const cut = J.sweepPreview();
+        res.stopped = { seen: b.playing, cut, boxGone: !box() };
+        if (!(b.playing >= 2 && cut.marked === 0 && !cut.preview && cut.job === null && !box())) ok = false;
+        // off; and a grid coarser than the preview's
+        J.sweepPreview(false); J.load(bench(384, 0.6)); await settle();
+        J.sweepPlay('Lens', 'y'); const c = await watch(0); await settle(); J.sweepPause();
+        J.sweepPreview(0); J.load(bench(64, 0.4)); await settle();
+        J.sweepPlay('Lens', 'y'); const d = await watch(0); await settle(); J.sweepPause();
+        res.none = { off: c.playing, coarse: d.playing };
+        if (c.playing || d.playing) ok = false;
+        console.log('sweep preview', JSON.stringify(res));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A sweep’s Steps, From and To are taken when the edit is finished, not at each key; a sine’s steps down are its steps up; a rod’s tilt past 180° comes round',
     why: 'three things the sweeps’ steps rest on. In the panel of a lens swept in y, digits typed into Steps, From and To (input events) change nothing of the sweep; Enter or leaving the box (change) takes them: each change of a sweep’s steps starts what is worked out ahead for them again, and at every digit that discarded a long render. A sine over 12 steps visits 7 states, the step on the way down the very number of the one on the way up, and a ramp 12. A rod’s Axis tilt up set to 200° is −160° (the same axis), so a sweep from 0 to 360° turns it right round where it stopped at 180°. 1 when all hold',
     want: 1, tol: 0, unit: '',

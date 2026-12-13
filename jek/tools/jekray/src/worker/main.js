@@ -4,9 +4,9 @@ import { lastTrace, lastTraceMs, setLastTraceKey, traceKeepable, traceKeyRestNow
 import { setParam } from '../state/params.js';
 import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
-import { cavSolved } from '../engines/cavity.js';
+import { cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { legAlong, popKeyOf, popPerFor, popRun, popSources } from '../engines/beam-tree.js';
+import { legAlong, popCoarseHit, popKeyOf, popPerFor, popRun, popSources, setPopCoarse } from '../engines/beam-tree.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
@@ -87,7 +87,13 @@ export function workerMain() {
         // (A field this worker has sent the page already, the same key and the same board for its volume, is not worked
         // out or sent again: a sweep that moves nothing of the beams, a particle turned, has one field for all its steps,
         // and working it out at every step was most of the render. The page says so if it no longer has it: force.)
-        const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = args.vol ? JSON.stringify(args.vol) : '';
+        // (args.coarse: the step's first pass, its 2D fields on a grid of that many points, filed under the keys of the
+        // full ones, which the page asks for after; what was sent is remembered apart for each. Not where a cavity is:
+        // its solve is kept by the trace, and a coarse one would be taken for the full.)
+        const coarse = args.coarse && !findCavities().length ? args.coarse : 0, ck = coarse ? '|coarse' + coarse : '';
+        setPopCoarse(coarse);
+        const tStep = Date.now();
+        const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
         const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : null;
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
@@ -96,7 +102,7 @@ export function workerMain() {
             const el = getEl(id), J = el && popScreenPrep(el);
             if (!J) return null;
             // (its trap only where its Trap tab is open, args.traps: nothing else shows it, and it is asked for on a pause)
-            const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '');
+            const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '') + ck;
             if (!args.force && sent.screens.get(id) === sk) return { key: J.key, same: true };
             sent.screens.set(id, sk);
             // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
@@ -104,6 +110,10 @@ export function workerMain() {
             return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true, noTrap: !trap })) };
           }),
           trace: tr };
+        out.ms = Date.now() - tStep;
+        // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
+        if (coarse) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
+        setPopCoarse(0);
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -155,6 +165,7 @@ export function workerMain() {
       }
       self.postMessage({ id, ok: true, out, cav: fwPackCavities(before) }, transfer);
     } catch (err) {
+      setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
     }
   };

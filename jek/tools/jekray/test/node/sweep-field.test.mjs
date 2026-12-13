@@ -221,3 +221,40 @@ test('a tight focus drawn with wide stray light on the same path keeps rows of t
   assert.ok(seen >= 2, 'both trap beams were found: ' + seen);
   function popWaist(sg) { const F = sg.F0, lam = F.lam0 / F.n; return Math.sqrt(lam * F.zR / Math.PI); }
 });
+
+test('a preview’s coarse run holds a finer 2D grid to its own, leaves a round beam alone, and leaves nothing a full run takes up', async () => {
+  // (a sweep's first pass, ui/sweeps.js renderOnPool: setPopCoarse(n) for the run, its fields kept under keys of their own)
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js');
+  // (a lens off the axis makes any beam's field 2D; on it, a round beam's stays radial)
+  const bench = (model, y = 0.3) => ({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: true, scale: 'lin', byPower: true }, elements: [
+    Object.assign({ type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0: 0.4, popN: 256 }, model),
+    { type: 'lens', id: 'L', name: 'Lens', x: -10, y, angle: 0, f: 40, length: 20 },
+    { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+  const wipe = () => { BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0; BT.popSliceCache.map.clear(); BT.popSliceCache.bytes = 0; };
+  const run = () => { const beams = E.TRACE.lastTrace.beams, srcs = BT.popSources(); return BT.popRun(beams, srcs, { draw: true, per: BT.popPerFor(beams, srcs) }); };
+  const grids = R => [...new Set(R.segs.map(s => s.F0 && s.F0.N).filter(Boolean))];
+  const same = (A, B) => A.segs.length === B.segs.length && A.segs.every((s, i) => { const t = B.segs[i]; if (!s.F0 !== !t.F0) return false; if (!s.F0) return true;
+    return s.F0.N === t.F0.N && ['re', 'im'].every(k => s.F0[k].length === t.F0[k].length && s.F0[k].every((v, j) => v === t.F0[k][j])); });
+  try {
+    const B = await openBench(bench({ popModel: '2d' })); B.trace();
+    wipe(); const fresh = run();
+    assert.deepEqual(grids(fresh), [256], 'the full run: the source’s grid');
+    wipe(); BT.setPopCoarse(128); const coarse = run();
+    assert.equal(BT.popCoarseHit(), 256, 'the source’s grid was held');
+    assert.deepEqual(grids(coarse), [128], 'the coarse run: the preview’s grid');
+    BT.setPopCoarse(0);
+    const after = run();          // (the caches hold the coarse run's fields: the full one takes none of them)
+    assert.equal(BT.popCoarseHit(), 0);
+    assert.ok(same(after, fresh), 'the full run after a coarse one is the full run');
+    // a grid no finer than the preview's is its own
+    BT.setPopCoarse(512); wipe(); const wide = run();
+    assert.equal(BT.popCoarseHit(), 0, 'no source held');
+    assert.ok(same(wide, fresh));
+    BT.setPopCoarse(0);
+    // a round beam's field is radial: nothing to hold
+    const B2 = await openBench(bench({}, 0)); B2.trace();
+    wipe(); const r0 = run(); wipe(); BT.setPopCoarse(128); const r1 = run();
+    assert.equal(BT.popCoarseHit(), 0, 'a round beam is not held');
+    assert.ok(same(r0, r1), 'and its run is the full one');
+  } finally { BT.setPopCoarse(0); wipe(); }
+});

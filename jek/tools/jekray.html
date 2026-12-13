@@ -470,6 +470,13 @@
      key, the drawing hint, a note) and narrows it to the bench. */
   .rt-actdock { position: absolute; z-index: 5; right: 0.6rem; bottom: 2.6rem; width: min(26rem, calc(100% - 3rem)); display: flex; flex-direction: column; gap: 0.3rem; pointer-events: none; }
   .rt-actdock:empty { display: none; }
+  /* a sweep's preview on show (ui/sweeps.js previewBox): top middle of the bench, under the rail */
+  .rt-previewbox { position: absolute; z-index: 6; left: 50%; top: calc(var(--rt-top) + 0.6rem); transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); box-sizing: border-box;
+    padding: 0.6rem 0.75rem 0.7rem; font-size: 0.8rem; line-height: 1.4; color: #fff; background: rgba(17,17,17,0.92); border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); pointer-events: none; }
+  .rt-previewbox[hidden] { display: none; }
+  .rt-previewbox b { color: var(--jek-orange, #f4793e); }
+  .rt-previewbox p { margin: 0.15rem 0 0; }
+  .rt-previewbox .rt-preview-step { opacity: 0.8; margin-bottom: 0.45rem; }
   .rt-activity {
     box-sizing: border-box; padding: 4px 8px 6px; border-radius: 4px; font-size: 0.72rem; text-align: right; pointer-events: none;
     color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line);
@@ -23037,6 +23044,20 @@ function modsPrep(list) {
     setLastTraceKey(null); traceScene();
   }));
 }
+/* ---------- A preview first ----------
+   A bench whose field is the 2D one takes long at each step, by the square of its grid. Where the render plays beside
+   the sweep (layered), each step is first worked out on a grid of PREVIEW_N points, about (N / PREVIEW_N)^2 sooner,
+   and that cycle is added to the playing sweep as the field's layer is, whole. Then every step is rendered as the bench
+   asks, kept aside until all are in, and the cycle is changed for it in one go: no frame of the one among the other.
+   The preview's frames are kept under the keys the full ones will have, marked (preview), and are gone with the render
+   if it is stopped: nothing coarse is left to be taken for a result. A preview may be wrong (a coarse grid can lose a fine pattern or a
+   wide beam's power): while it plays, a box at the top of the bench says so and carries the full render's bar
+   (previewShow), and the numbers read off the field are the preview's. Not where the full render is quick anyway (under PREVIEW_MS for the cycle),
+   on a bench with a cavity (the worker says: none is coarsened), or with the 3D view's field volume on show. */
+const PREVIEW_N = 128;
+let previewMs = 3000, previewOff = false;
+/* (the tests: the least full render a preview is made for, ms; off: false) */
+function setSweepPreview(ms) { previewOff = ms === false; previewMs = ms > 0 || ms === 0 ? ms : 3000; }
 function renderOnPool(pool, list, n, cyc, job, onDone) {
   const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), trace = lastTraceMs > TRACE_SHARE_MS && !MODS.packs.size;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
@@ -23049,6 +23070,11 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   let next = 0, started = !!job.layered;       // (layered: playing already)
   job.t0 = performance.now(); job.i0 = 0; job.i = -1; job.part = 0; job.pool = true;
   job.stage = pool.length > 1 ? pool.length + ' at once' : '';
+  // the pass: 'coarse' (the preview's steps), 'full' (the steps again, kept aside), or 'plain' (once, as ever)
+  let pass = job.layered && !previewOff && !sweepVol.box() ? 'coarse' : 'plain';
+  const pre = { bench: new Set(), screens: new Set() }, aside = [], asideKeys = new Set(), full = new Set();
+  // a preview's frames still kept are let go (replaced by the full ones, they are no longer marked)
+  const preDrop = () => { for (const name of ['bench', 'screens']) { for (const k of pre[name]) { const v = fieldFrames[name].get(k); if (v && v.preview) stepDelete(name, k); } pre[name].clear(); } };
   const play = () => { if (started || !live()) return; started = true; fieldRendered = { keys, period: cyc(), n, done, ref: job.ref }; onDone(); };
   const runOne = async W => {
     while (live() && next < order.length) {
@@ -23060,19 +23086,53 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       const sets = list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]), vol = sweepVol.box();
       await prep(sets);
       if (!live()) return;
-      let o = await swAsk(W, proj, { sets, ids, traps, vol, trace });
+      const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();
+      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', coarse: cz });
       if (!live()) return;
+      // (the first coarse step in says whether there is a preview to make: nothing of the bench was held coarse, and
+      // its frames are the full ones, rendered once as ever; or the full cycle is quick, and the preview is let be)
+      if (cz && pass === 'coarse' && !pre.asked) {
+        pre.asked = true;
+        const ms = (o.ms || performance.now() - t0) * (o.coarse / PREVIEW_N) ** 2 * n / pool.length;
+        if (!o.coarse || ms < previewMs) pass = 'plain'; else job.preview = 'first';
+      }
+      // (a coarse step that comes in after the preview was let be: asked for again, in full)
+      if (cz && pass === 'plain' && o.coarse) { order.splice(next, 0, i); continue; }
+      if (pass === 'full') {
+        // the full pass: each step's frames kept aside, for the whole cycle to be changed at once
+        // (one the worker says it has sent before, in an earlier render, that is neither aside nor kept here in full:
+        // asked for again)
+        const got = (name, k) => asideKeys.has(name + k) || (fieldFrames[name].has(k) && !fieldFrames[name].get(k).preview);
+        if ((o.bench && o.bench.same && !got('bench', o.bench.key)) || o.screens.some(S => S && S.same && !got('screens', S.key))) { o = await swAsk(W, proj, { sets, ids, traps, vol, trace: false, force: true }); if (!live()) return; }
+        if (o.bench && !o.bench.same) asideKeys.add('bench' + o.bench.key);
+        for (const S of o.screens) if (S && !S.same && S.D) asideKeys.add('screens' + S.key);
+        const step = stepKeyOf(sets), put = [];
+        if (o.bench && !o.bench.same) put.push([fieldFrames.bench, o.bench.key, { packed: o.bench.R }, step]);
+        if (o.vol) aside.push(() => sweepVol.keep(o.vol.key, o.vol.tab, o.vol.bb, o.vol.V, step));
+        for (const S of o.screens) if (S && !S.same && S.D) put.push([fieldFrames.screens, S.key, diffFns(S.D), step]);
+        aside.push(...put.map(a => () => keepFrame(...a)));
+        full.add(i); job.i = full.size - 1;
+        // (the first full step in: whether the full cycle fits the budget, as a plain render asks of its first)
+        if (full.size === 1) {
+          const k = renderStride(n, put.reduce((b, a) => b + frameBytes(a[2]), 0));
+          if (k > job.stride) { job.stride = job.rs.k = k; const rest = order.slice(next).filter(q => q % k === 0); order.length = next; order.push(...rest); }
+        }
+        syncPanel();
+        continue;
+      }
       // (a field the worker says it has sent before, the same key: this step's too if it is still kept here; let go
       // meanwhile, it is asked for in full)
       const lost = (o.bench && o.bench.same && !(fieldFrames.bench.has(o.bench.key) && sweepVol.has(o.bench.key))) || o.screens.some(S => S && S.same && !fieldFrames.screens.has(S.key));
-      if (lost) { o = await swAsk(W, proj, { sets, ids, traps, vol, trace: false, force: true }); if (!live()) return; }
+      if (lost) { o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: false, force: true, coarse: cz }); if (!live()) return; }
+      // (a preview's frame is never put over one kept in full from an earlier render: that one is this step's)
+      const pv = !!cz && pass === 'coarse' && !!o.coarse, whole = (name, k) => pv && fieldFrames[name].has(k) && !fieldFrames[name].get(k).preview;
       // (each kept as this step's: the swept values it was sent)
       const step = stepKeyOf(sets);
       traceAhead(o.trace, step);
-      if (o.bench && o.bench.same) { stepClaim('bench', o.bench.key, step, true); sweepVol.mark(o.bench.key); }
-      else if (o.bench) keepFrame(fieldFrames.bench, o.bench.key, { packed: o.bench.R }, step);
+      if (o.bench && (o.bench.same || whole('bench', o.bench.key))) { stepClaim('bench', o.bench.key, step, true); sweepVol.mark(o.bench.key); }
+      else if (o.bench) { keepFrame(fieldFrames.bench, o.bench.key, pv ? { packed: o.bench.R, preview: true } : { packed: o.bench.R }, step); if (pv) pre.bench.add(o.bench.key); }
       if (o.vol) sweepVol.keep(o.vol.key, o.vol.tab, o.vol.bb, o.vol.V, step);
-      for (const S of o.screens) { if (S && S.same) stepClaim('screens', S.key, step, true); else if (S && S.D) keepFrame(fieldFrames.screens, S.key, diffFns(S.D), step); }
+      for (const S of o.screens) { if (S && (S.same || whole('screens', S.key))) stepClaim('screens', S.key, step, true); else if (S && S.D) { const D = diffFns(S.D); if (pv) { D.preview = true; pre.screens.add(S.key); } keepFrame(fieldFrames.screens, S.key, D, step); } }
       done.add(i); job.i = done.size - 1;
       // (the first step in: whether the cycle fits the budget, and if not, only the steps that do are rendered, evenly spread)
       if (done.size === 1) {
@@ -23097,16 +23157,30 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
     }
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
-  job.cancel = () => { if (!live()) return; sweepJob = null; swDrop(); holdEnd(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
+  job.cancel = () => { if (!live()) return; sweepJob = null; swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
   Promise.all(pool.map(runOne)).then(() => {
-    if (!live()) return;
+    if (!live()) { preDrop(); return null; }
+    if (pass !== 'coarse') return null;
+    // the preview is in: added to the playing sweep, and every step it holds rendered again in full, kept aside
+    fieldRendered = Object.assign({ keys, period: cyc(), n, ref: job.ref, preview: true }, job.stride > 1 ? { done } : null);
+    changed(false);
+    pass = 'full'; job.preview = 'playing'; next = 0; job.t0 = performance.now(); job.i0 = 0; job.i = -1;
+    return Promise.all(pool.map(runOne));
+  }).then(() => {
+    if (!live()) { preDrop(); return; }
     sweepJob = null; swRelease();
-    fieldRendered = Object.assign({ keys, period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done } : null);
+    // (the full cycle in place of the preview, at once; a preview's step the full pass left out, the budget, goes)
+    for (const put of aside) put();
+    aside.length = 0; preDrop();
+    const kept = pass === 'full' ? full : done;
+    fieldRendered = Object.assign({ keys, period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done: kept } : null);
     changed(false);
     whenReady(() => { holdEnd(); if (!started) { started = true; onDone(); } });
   }, err => {
     // a worker failed: the pool is not used again, and the render starts again the old way
-    if (!live()) return;
+    if (!live()) { preDrop(); return; }
+    preDrop(); aside.length = 0;
+    if (fieldRendered && fieldRendered.preview) fieldRendered = Object.assign({}, fieldRendered, { preview: false, pending: true });
     sweepJob = null;
     // (playing beside it: the old way renders on the page's bench, so the play waits for it, as it did)
     if (job.layered) { fieldRendered = null; playing.clear(); started = false; }
@@ -23121,7 +23195,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
 /* a rendered bench field, put back together against the trace the page has for it, the first time it is drawn */
 function benchFrame(key) {
   const f = fieldFrames.bench.get(key);
-  if (f && f.packed) return stepSwap('bench', key, fwUnpackRun(f.packed, lastTrace.beams));
+  if (f && f.packed) { const u = fwUnpackRun(f.packed, lastTrace.beams); if (f.preview) u.preview = true; return stepSwap('bench', key, u); }
   return f;
 }
 
@@ -23131,11 +23205,13 @@ function benchFrame(key) {
    bar, the rest a moving one. It shows only once a job has run for a moment, so quick ones
    do not flicker it. */
 function activityNow() {
+  // (a preview on show: its box at the top of the bench says so and carries the bar, previewBox)
+  if (sweepJob && sweepJob.preview === 'playing') return null;
   if (sweepJob) {
     const j = sweepJob, what = j.stage === 'the bench' ? 'the bench' : j.stage && j.stage !== 'tracing' ? j.stage : '';
     // (held: the time left on all of it, field and particles, and that it plays once ready)
     const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-    return { text: 'Rendering the field for the sweep: step ' + (j.i + 1) + ' of ' + j.n + (what ? ', ' + what : '') + (eta ? ' (' + eta + ')' : '') + (HOLD.on ? '; it plays once all of it is ready' : j.layered ? '; added once every step is in' : ''),
+    return { text: 'Rendering the field for the sweep: step ' + (j.i + 1) + ' of ' + j.n + (what ? ', ' + what : '') + (eta ? ' (' + eta + ')' : '') + (HOLD.on ? '; it plays once all of it is ready' : j.preview === 'first' ? '; a preview first, on a coarse grid' : j.layered ? '; added once every step is in' : ''),
       frac: (j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n };
   }
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
@@ -23164,11 +23240,32 @@ const sweepStatusLine = { node: null };
 function sweepStatus() {
   const j = sweepJob; if (!j) return '';
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-  return 'Diffracted field: step ' + Math.max(1, Math.min(j.n, j.i + 1)) + ' of ' + j.n + (eta ? ', ' + eta : '') + '. ' + (HOLD.on ? 'The sweep plays once every step is ready.' : j.layered ? 'The sweep plays on rays and beams meanwhile; the field is added once every step is in.' : 'Worked out once for each step, then played back.');
+  return 'Diffracted field: step ' + Math.max(1, Math.min(j.n, j.i + 1)) + ' of ' + j.n + (eta ? ', ' + eta : '') + '. ' + (HOLD.on ? 'The sweep plays once every step is ready.' : j.preview === 'playing' ? 'The field playing is a preview on a coarse grid and can be wrong; the full one takes its place once every step is in.' : j.layered ? 'The sweep plays on rays and beams meanwhile; the field is added once every step is in.' : 'Worked out once for each step, then played back.');
 }
 function sweepStatusShow() { const n = sweepStatusLine.node; if (!n || !n.isConnected) return; const t = sweepStatus(); if (n.textContent !== t) n.textContent = t; n.hidden = !t; }
+/* The preview's box, top middle of the bench (style.css .rt-previewbox): while a sweep plays its field's coarse first
+   pass (renderOnPool), it says that what is drawn and read is a preview and can be wrong, and carries the bar of the
+   full render that will take its place. */
+const previewBox = { box: null, line: null, bar: null };
+const previewNow = () => { const j = sweepJob; return j && j.preview === 'playing' ? { step: Math.max(0, j.i + 1), n: j.n, eta: sweepEta(j), frac: clamp((j.i + 1) / j.n, 0, 1) } : null; };
+function previewShow() {
+  const P = previewNow(), B = previewBox;
+  if (!P) { if (B.box) B.box.hidden = true; return; }
+  if (!B.box) {
+    B.line = h('span');
+    B.bar = h('i');
+    B.box = h('div', { class: 'rt-previewbox', role: 'status', 'aria-live': 'polite' }, h('b', {}, 'Preview'),
+      h('p', {}, 'The diffracted field playing was worked out on a coarse grid, to show sooner. It can be wrong, and so can the numbers read from it.'),
+      h('p', { class: 'rt-preview-step' }, B.line), h('div', { class: 'rt-act-bar rt-busy' }, B.bar));
+    document.getElementById('stage').append(B.box);
+  }
+  B.box.hidden = false;
+  const t = 'The full field: step ' + P.step + ' of ' + P.n + (P.eta ? ' (' + P.eta + ')' : '') + '. It takes the preview\u2019s place once every step is in.';
+  if (B.line.textContent !== t) B.line.textContent = t;
+  B.bar.style.width = (100 * P.frac).toFixed(1) + '%';
+}
 function updateActivity() {
-  sweepStatusShow();
+  sweepStatusShow(); previewShow();
   barShow(activity, activityNow());
   const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
   barShow(scatBar, s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s);
@@ -47633,6 +47730,18 @@ const POP_MAX_SEGS_2D = 60;
    Least recently used go first past a memory budget. A cavity's steady state has its own
    store, per trace; what comes after one is worked out each time. */
 const POP_STEP_BUDGET = 128 * 2 ** 20;                       // bytes of field arrays
+/* A sweep's first pass (ui/sweeps.js renderOnPool): the 2D field worked out on a coarser grid, for a picture to play
+   while the full one is rendered. setPopCoarse(n) holds every 2D source finer than n to n until it is put back (0);
+   popCoarseHit() the finest grid so held since (0: nothing was). A field launched so is kept under a key of its own, so
+   nothing of it is taken for the full field's. */
+let popCoarseN = 0, popCoarseWas = 0;
+function setPopCoarse(n) { popCoarseN = n > 0 ? n : 0; popCoarseWas = 0; }
+const popCoarseHit = () => popCoarseWas;
+function popGridOf(src, eng) {
+  if (eng !== '2d' || !popCoarseN || !(src.popN > popCoarseN)) return src.popN;
+  popCoarseWas = Math.max(popCoarseWas, src.popN);
+  return popCoarseN;
+}
 const popStepCache = { map: new Map(), bytes: 0, hits: 0, misses: 0 };
 const fieldBytes = F => F ? ['re', 'im', 're2', 'im2'].reduce((a, k) => a + (F[k] ? F[k].byteLength : 0), 0) : 0;
 function stepGet(k) {
@@ -47765,10 +47874,11 @@ function* popRunGen(beams, srcs, opts = {}) {
     count[ck] = (count[ck] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
+    const gridN = popGridOf(src, eng);
     // this field's key for the steps kept between runs: from its launch, or handed down
     if (!job.F) {
       const d = stepJSON([eng, src, stepDesc(b), job.mode || 0, job.mn || null, project.library || null]);
-      job.fk = d === null ? null : stepHash('root|' + d);
+      job.fk = d === null ? null : stepHash('root|' + d + (gridN !== src.popN ? '|grid' + gridN : ''));
     }
     // (the launched field is a step like the rest, kept by that key: a sweep's every step, and each screen's run
     // within one, launches the same light)
@@ -47777,8 +47887,8 @@ function* popRunGen(beams, srcs, opts = {}) {
     else {
       if (!F0 && b.fan) {
         const shape = fanShape(src, b.nm);
-        F0 = eng === '2d' ? popFan2(src.popN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
-      } else if (!F0) F0 = eng === '2d' ? popGaussian2(src.popN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
+        F0 = eng === '2d' ? popFan2(gridN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
+      } else if (!F0) F0 = eng === '2d' ? popGaussian2(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
       // on the 2D engine the field carries its polarisation at every point from the start
       if (!job.F && eng === '2d') F0 = field2Vector(F0, b.J);
       if (lk) stepSet(lk, F0, F0);
@@ -66683,7 +66793,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.","A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.","Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.","A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged.","The diffracted field is drawn along the beams much sooner on a bench of many beams. The slices drawn along each beam are shared out of one budget for the scene; the background workers that draw the field were giving every beam the most, so the PDH lock example was drawn with nine times the slices meant for it. Its picture is now ready in about a seventh of the time, and each slice of beams that run together is worked out with a fifth of the sines, cosines and arctangents (the levitated trap’s picture a quarter sooner). A bench of many beams is drawn with fewer slices than before; the field and every reading are unchanged.","The round (1D) diffracted field is worked out sooner: its transform between the beam and its spread of directions, a table of numbers the size of the grid squared times the field, now runs as compiled WebAssembly, about two and a half times as fast. The dipole trap and optical tweezers examples’ fields take about a third less time and the levitated trap’s a quarter less. The numbers are the same to the last digit.","The 2D diffracted field works out each sample’s sine and cosine together, by one routine of its own, at every surface, about twice as fast as asking the browser for each. Where a phase is an x part and a y part (a screen’s on-axis sum, a source’s launch) it is built from one table an axis. A field’s numbers move by at most a part in ten million million from before, and no longer depend on which browser worked them out.","A large particle’s scattering by the dipole array is solved about three times sooner, and a small one’s by a quarter: its sums over the dipoles (the 3D transforms of the convolution, the direct sum over pairs for a small particle, the far field) now run as compiled WebAssembly, written in Rust, where the browser allows. A sphere of 5,000 dipoles that took 3.3 s takes about 1 s. The dipoles are the same to the last bit as before.","A screen reads a 2D diffracted field sooner, the optical integrator’s three screens in half the time and the vortex beams’ two in two thirds of it: what is worked out for every sample of the grid (the phase factor of the on-axis sum, the weights between samples) is worked out once for both polarisations, and samples outside the last ring of the radial profile are passed over. Every figure is the same to the last bit as before.","A sweep of a bench with a 2D diffracted field renders each step about an eighth sooner. A source’s launched field is kept from one step to the next, each step along the beam goes through the compiled WebAssembly in one call, and the slices drawn along a leg are all cut in one pass over its field. The vortex beams example’s own field takes a sixth less time. Every number is the same to the last bit as before.","The 2D diffracted field passes lenses, mirrors, cubes, prisms, gratings, stops, masks and screens two to three times sooner: the work done for every sample of the grid at a surface (its ray through the face, its polarisation, the rim, the phase) now runs as compiled WebAssembly, written in Rust, where the browser allows. A Mach-Zehnder’s field takes half the time and the vortex beams example’s a third less. Stops, gratings, Fresnel and diffractive faces and tipped parts go the same way (the last three gain less: their ray is still traced by the page). Every number is the same to the last bit; a cavity’s own passes are worked out as before.","A polarised 2D field passes a mask, a screen or any plane that only lets the light by a little sooner: where a surface changes neither polarisation, each sample’s polarisation is carried across without being split into s and p and put together again. Young’s slits takes a tenth less time. Fields are the same to 2 parts in a million.","A 2D field passes a mask given as a formula sooner. Each sample’s check for an edge of the formula inside it now shares its readings of the formula with the samples beside it, and a sample they show to be smooth is not looked at further. With two smaller savings in the same step, the vortex beams example’s field takes a fifth less time and the optical integrator’s a sixth less. Fields are the same to the last bit on every example.","The 2D diffracted field is worked out sooner: its transforms along every line of the grid and its sums over it now run as compiled WebAssembly, written in Rust, where the browser allows. The vortex beams example’s field takes a fifth less time, Young’s slits a quarter less and the optical differentiator a tenth less. Every number is the same to the last bit as before, and a browser without it works as it did.","A screen’s Diffraction readout fills in sooner on a still bench: its figures no longer wait for the Strehl ratio, whose ideal is the whole field worked out a second time. That now runs on a second worker beside the first, and the readout says <b>working it out…</b> beside Strehl ratio until it is in. On the vortex beams example the figures show after half a second, where they took over two.","A sweep with the diffracted field shown draws each step sooner: the field along a beam is sliced again only where the swept part’s light reaches, and the beams it leaves alone are drawn from the step before. Half the beams are kept on the Michelson, Young’s slits and Poisson’s spot examples’ own sweeps, whose steps take 47 → 35 ms, 116 → 80 ms and 36 → 14 ms. The picture is the same to the last digit.","A polarised 2D field passes a surface up to a tenth sooner: each sample’s own direction, which sets how its polarisation turns there, comes from the slope of the field read with the sample, where it took four more readings either side. Fields are the same to 1 part in 100,000.","A mask written as a formula is passed up to a tenth sooner by the diffracted field: the check for an edge inside each sample asks the formula less often, and not at all for a side that is one number everywhere (an amplitude of 1, a delay of 0). The numbers are the same to the last digit.","A 2D diffracted field passes a surface about a quarter sooner: a grid sample with no light to speak of (under 10<sup>−16</sup> of the brightest) is no longer traced through the surface, its mask and its coating. Vortex beams is carried along its path in 1.8 s, from 2.3 s; the fields are the same to 2 parts in 100,000.","A sweep works out only what is on show. A screen’s optical trap is left out of the steps rendered ahead unless its <b>Trap</b> tab is open, and filled in when the sweep is paused (the optical lattice example’s 24 steps render in 2.0 s, from 3.9 s). With <b>Show the diffracted field</b> off, only the screens with a Diffraction or Trap tab open are rendered, where every screen on the bench was before."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],352],
+  ["1.1","12 October 2026",["A sweep of a slow 2D field shows a <b>preview</b> first. Where a source’s field is worked out in 2D on a grid finer than 128 points and the cycle would take more than about 3 seconds, every step is first worked out on a 128-point grid and played, under a box at the top of the bench that says it is a preview and can be wrong, with the full field’s step, time left and bar. The full field takes its place in one go once every step is in. On the vortex beams example with 24 steps the field plays after 2.3 s in place of 11.6 s.","A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.","A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.","Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.","A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged.","The diffracted field is drawn along the beams much sooner on a bench of many beams. The slices drawn along each beam are shared out of one budget for the scene; the background workers that draw the field were giving every beam the most, so the PDH lock example was drawn with nine times the slices meant for it. Its picture is now ready in about a seventh of the time, and each slice of beams that run together is worked out with a fifth of the sines, cosines and arctangents (the levitated trap’s picture a quarter sooner). A bench of many beams is drawn with fewer slices than before; the field and every reading are unchanged.","The round (1D) diffracted field is worked out sooner: its transform between the beam and its spread of directions, a table of numbers the size of the grid squared times the field, now runs as compiled WebAssembly, about two and a half times as fast. The dipole trap and optical tweezers examples’ fields take about a third less time and the levitated trap’s a quarter less. The numbers are the same to the last digit.","The 2D diffracted field works out each sample’s sine and cosine together, by one routine of its own, at every surface, about twice as fast as asking the browser for each. Where a phase is an x part and a y part (a screen’s on-axis sum, a source’s launch) it is built from one table an axis. A field’s numbers move by at most a part in ten million million from before, and no longer depend on which browser worked them out.","A large particle’s scattering by the dipole array is solved about three times sooner, and a small one’s by a quarter: its sums over the dipoles (the 3D transforms of the convolution, the direct sum over pairs for a small particle, the far field) now run as compiled WebAssembly, written in Rust, where the browser allows. A sphere of 5,000 dipoles that took 3.3 s takes about 1 s. The dipoles are the same to the last bit as before.","A screen reads a 2D diffracted field sooner, the optical integrator’s three screens in half the time and the vortex beams’ two in two thirds of it: what is worked out for every sample of the grid (the phase factor of the on-axis sum, the weights between samples) is worked out once for both polarisations, and samples outside the last ring of the radial profile are passed over. Every figure is the same to the last bit as before.","A sweep of a bench with a 2D diffracted field renders each step about an eighth sooner. A source’s launched field is kept from one step to the next, each step along the beam goes through the compiled WebAssembly in one call, and the slices drawn along a leg are all cut in one pass over its field. The vortex beams example’s own field takes a sixth less time. Every number is the same to the last bit as before.","The 2D diffracted field passes lenses, mirrors, cubes, prisms, gratings, stops, masks and screens two to three times sooner: the work done for every sample of the grid at a surface (its ray through the face, its polarisation, the rim, the phase) now runs as compiled WebAssembly, written in Rust, where the browser allows. A Mach-Zehnder’s field takes half the time and the vortex beams example’s a third less. Stops, gratings, Fresnel and diffractive faces and tipped parts go the same way (the last three gain less: their ray is still traced by the page). Every number is the same to the last bit; a cavity’s own passes are worked out as before.","A polarised 2D field passes a mask, a screen or any plane that only lets the light by a little sooner: where a surface changes neither polarisation, each sample’s polarisation is carried across without being split into s and p and put together again. Young’s slits takes a tenth less time. Fields are the same to 2 parts in a million.","A 2D field passes a mask given as a formula sooner. Each sample’s check for an edge of the formula inside it now shares its readings of the formula with the samples beside it, and a sample they show to be smooth is not looked at further. With two smaller savings in the same step, the vortex beams example’s field takes a fifth less time and the optical integrator’s a sixth less. Fields are the same to the last bit on every example.","The 2D diffracted field is worked out sooner: its transforms along every line of the grid and its sums over it now run as compiled WebAssembly, written in Rust, where the browser allows. The vortex beams example’s field takes a fifth less time, Young’s slits a quarter less and the optical differentiator a tenth less. Every number is the same to the last bit as before, and a browser without it works as it did.","A screen’s Diffraction readout fills in sooner on a still bench: its figures no longer wait for the Strehl ratio, whose ideal is the whole field worked out a second time. That now runs on a second worker beside the first, and the readout says <b>working it out…</b> beside Strehl ratio until it is in. On the vortex beams example the figures show after half a second, where they took over two.","A sweep with the diffracted field shown draws each step sooner: the field along a beam is sliced again only where the swept part’s light reaches, and the beams it leaves alone are drawn from the step before. Half the beams are kept on the Michelson, Young’s slits and Poisson’s spot examples’ own sweeps, whose steps take 47 → 35 ms, 116 → 80 ms and 36 → 14 ms. The picture is the same to the last digit.","A polarised 2D field passes a surface up to a tenth sooner: each sample’s own direction, which sets how its polarisation turns there, comes from the slope of the field read with the sample, where it took four more readings either side. Fields are the same to 1 part in 100,000.","A mask written as a formula is passed up to a tenth sooner by the diffracted field: the check for an edge inside each sample asks the formula less often, and not at all for a side that is one number everywhere (an amplitude of 1, a delay of 0). The numbers are the same to the last digit.","A 2D diffracted field passes a surface about a quarter sooner: a grid sample with no light to speak of (under 10<sup>−16</sup> of the brightest) is no longer traced through the surface, its mask and its coating. Vortex beams is carried along its path in 1.8 s, from 2.3 s; the fields are the same to 2 parts in 100,000."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],353],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -69624,7 +69734,13 @@ function workerMain() {
         // (A field this worker has sent the page already, the same key and the same board for its volume, is not worked
         // out or sent again: a sweep that moves nothing of the beams, a particle turned, has one field for all its steps,
         // and working it out at every step was most of the render. The page says so if it no longer has it: force.)
-        const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = args.vol ? JSON.stringify(args.vol) : '';
+        // (args.coarse: the step's first pass, its 2D fields on a grid of that many points, filed under the keys of the
+        // full ones, which the page asks for after; what was sent is remembered apart for each. Not where a cavity is:
+        // its solve is kept by the trace, and a coarse one would be taken for the full.)
+        const coarse = args.coarse && !findCavities().length ? args.coarse : 0, ck = coarse ? '|coarse' + coarse : '';
+        setPopCoarse(coarse);
+        const tStep = Date.now();
+        const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
         const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : null;
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
@@ -69633,7 +69749,7 @@ function workerMain() {
             const el = getEl(id), J = el && popScreenPrep(el);
             if (!J) return null;
             // (its trap only where its Trap tab is open, args.traps: nothing else shows it, and it is asked for on a pause)
-            const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '');
+            const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '') + ck;
             if (!args.force && sent.screens.get(id) === sk) return { key: J.key, same: true };
             sent.screens.set(id, sk);
             // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
@@ -69641,6 +69757,10 @@ function workerMain() {
             return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true, noTrap: !trap })) };
           }),
           trace: tr };
+        out.ms = Date.now() - tStep;
+        // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
+        if (coarse) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
+        setPopCoarse(0);
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -69692,6 +69812,7 @@ function workerMain() {
       }
       self.postMessage({ id, ok: true, out, cav: fwPackCavities(before) }, transfer);
     } catch (err) {
+      setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
     }
   };
@@ -70249,6 +70370,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     activity() { const a = activityNow(), s = scatActivity(); return { bench: a && a.text, scat: s && s.text, scatFrac: s ? s.frac : null }; },
     // (tests) a sweep's long render held: the limit lowered (none: put back), and whether it holds now with the frames drawn so far; the bars as drawn
     sweepHoldLimit(s) { setSweepHoldLimit(s); },
+    // (the tests) a sweep's preview pass: how it stands, and the least full render it is made for (ms; false: none)
+    sweepPreview(ms) { if (ms !== undefined) setSweepPreview(ms); return { preview: !!(fieldRendered && fieldRendered.preview), pending: !!(fieldRendered && fieldRendered.pending), job: sweepJob ? sweepJob.preview || '' : null, marked: [...fieldFrames.bench.values()].filter(v => v && v.preview).length + [...fieldFrames.screens.values()].filter(v => v && v.preview).length }; },
     sweepHold() { return { holding: sweepHolding(), drawn: drawCount }; },
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
     // a particle's scattered light held or launched in the trace on show; frames drawn so far

@@ -108,6 +108,18 @@ export const POP_MAX_SEGS_2D = 60;
    Least recently used go first past a memory budget. A cavity's steady state has its own
    store, per trace; what comes after one is worked out each time. */
 const POP_STEP_BUDGET = 128 * 2 ** 20;                       // bytes of field arrays
+/* A sweep's first pass (ui/sweeps.js renderOnPool): the 2D field worked out on a coarser grid, for a picture to play
+   while the full one is rendered. setPopCoarse(n) holds every 2D source finer than n to n until it is put back (0);
+   popCoarseHit() the finest grid so held since (0: nothing was). A field launched so is kept under a key of its own, so
+   nothing of it is taken for the full field's. */
+let popCoarseN = 0, popCoarseWas = 0;
+export function setPopCoarse(n) { popCoarseN = n > 0 ? n : 0; popCoarseWas = 0; }
+export const popCoarseHit = () => popCoarseWas;
+function popGridOf(src, eng) {
+  if (eng !== '2d' || !popCoarseN || !(src.popN > popCoarseN)) return src.popN;
+  popCoarseWas = Math.max(popCoarseWas, src.popN);
+  return popCoarseN;
+}
 export const popStepCache = { map: new Map(), bytes: 0, hits: 0, misses: 0 };
 const fieldBytes = F => F ? ['re', 'im', 're2', 'im2'].reduce((a, k) => a + (F[k] ? F[k].byteLength : 0), 0) : 0;
 function stepGet(k) {
@@ -240,10 +252,11 @@ export function* popRunGen(beams, srcs, opts = {}) {
     count[ck] = (count[ck] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
+    const gridN = popGridOf(src, eng);
     // this field's key for the steps kept between runs: from its launch, or handed down
     if (!job.F) {
       const d = stepJSON([eng, src, stepDesc(b), job.mode || 0, job.mn || null, project.library || null]);
-      job.fk = d === null ? null : stepHash('root|' + d);
+      job.fk = d === null ? null : stepHash('root|' + d + (gridN !== src.popN ? '|grid' + gridN : ''));
     }
     // (the launched field is a step like the rest, kept by that key: a sweep's every step, and each screen's run
     // within one, launches the same light)
@@ -252,8 +265,8 @@ export function* popRunGen(beams, srcs, opts = {}) {
     else {
       if (!F0 && b.fan) {
         const shape = fanShape(src, b.nm);
-        F0 = eng === '2d' ? popFan2(src.popN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
-      } else if (!F0) F0 = eng === '2d' ? popGaussian2(src.popN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
+        F0 = eng === '2d' ? popFan2(gridN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
+      } else if (!F0) F0 = eng === '2d' ? popGaussian2(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
       // on the 2D engine the field carries its polarisation at every point from the start
       if (!job.F && eng === '2d') F0 = field2Vector(F0, b.J);
       if (lk) stepSet(lk, F0, F0);

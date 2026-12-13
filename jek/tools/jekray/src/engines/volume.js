@@ -5,7 +5,7 @@ import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { interpL, popInside, popRadii, popStats, qdht } from './field.js';
 import { field2I, field2Propagate, field2Slope, fieldComps, popStats2 } from './field2d.js';
-import { POP_ROWS, POP_SLICES, popGroupCut, popKeyOf, popRun } from './beam-tree.js';
+import { POP_ROWS, POP_SLICES, popGroupAhead, popGroupCut, popKeyOf, popRun } from './beam-tree.js';
 import { closeupAt, closeupImage, closeupPrep } from './closeup.js';
 import { trapLegPart } from './diffraction.js';
 
@@ -573,6 +573,8 @@ export function popSlices(items, perIn) {
     // each slice as a column of normalised values over y / Y, where Y is its drawn half-width;
     // a round field is a radial profile, a 2D one the cut through the bench plane
     const cols = [], Ys = [], gains = [], cuts = [];
+    // (a 2D leg works out the sums behind all its cuts together: see popLeg2's cutAhead)
+    if (grouped) popGroupAhead(item, ts); else if (sg.leg.cutAhead) sg.leg.cutAhead(ts);
     for (const t of ts) {
       const { x, I, sym, w, half, gain } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
       gains.push(grouped ? gain : 1);

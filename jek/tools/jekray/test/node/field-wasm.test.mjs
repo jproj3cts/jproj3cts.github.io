@@ -55,7 +55,7 @@ test('whole benches carry the same field with the module and without it', async 
     for (let i = 0; i < js.length; i++) same(wasm[i], js[i], name + ', array ' + i);
   }
   FW.setFieldWasm(true);
-  for (const w of ['mask', 'polarisation 0']) assert.ok(FW.fieldWasmWays().has(w), 'the examples send the compiled loop: ' + w);
+  for (const w of ['mask', 'polarisation 0', 'whole step', 'cuts together']) assert.ok(FW.fieldWasmWays().has(w), 'the examples send the compiled kernels: ' + w);
 });
 
 /* The surface step's whole loop over samples, compiled (surface_loop), against the JavaScript loop: benches made to
@@ -108,4 +108,64 @@ test('the compiled surface loop gives the JavaScript loop\u2019s field at every 
   for (const w of ['out of plane', 'flat', 'outline', 'traced', 'turned', 'rising', 'reflected', 'refracted', 'bend 0', 'bend 1', 'bend 2', 'bend 3', 'cylinder 0', 'cylinder 1', 'cylinder 2',
     'polarisation 0', 'polarisation 1', 'polarisation 2', 'page trace', 'grating', 'stop', 'stop shape 0', 'stop shape 0 slits', 'stop shape 1', 'stop shape 2'])
     assert.ok(ways.has(w), 'the loop was asked to go: ' + w + ' (went: ' + [...ways].join(', ') + ')');
+});
+
+test('the phase-slope scan gives what the plain scan gives, on smooth, steep and rough fields', async () => {
+  const { field2Slope } = await import('../../src/engines/field2d.js');
+  // the scan as first written: every pair's angle worked out
+  const plain = (F, axis) => {
+    const N = F.N, d = axis === 'x' ? F.ax.d : F.ay.d, I = i => F.re[i] ** 2 + F.im[i] ** 2 + (F.re2 ? F.re2[i] ** 2 + F.im2[i] ** 2 : 0);
+    let pk = 0; for (let i = 0; i < N * N; i++) pk = Math.max(pk, I(i));
+    const floor = 1e-8 * pk;
+    let g = 0;
+    for (const [R, Q] of F.re2 ? [[F.re, F.im], [F.re2, F.im2]] : [[F.re, F.im]]) for (let j = 0; j < N - 1; j++) {
+      let last = -1;
+      for (let i = 0; i < N - 1; i++) {
+        const o = axis === 'x' ? j * N + i : i * N + j, o2 = axis === 'x' ? o + 1 : o + N;
+        if (R[o] * R[o] + Q[o] * Q[o] < floor || R[o2] * R[o2] + Q[o2] * Q[o2] < floor) { last = -1; continue; }
+        const dph = Math.abs(Math.atan2(Q[o2] * R[o] - R[o2] * Q[o], R[o2] * R[o] + Q[o2] * Q[o]));
+        if (last >= 0) g = Math.max(g, Math.min(dph, last) / d);
+        last = dph;
+      }
+    }
+    return g;
+  };
+  const N = 64, make = (amp, ph, two) => {
+    const F = { N, re: new Float64Array(N * N), im: new Float64Array(N * N), ax: { d: 0.01 }, ay: { d: 0.013 } };
+    if (two) { F.re2 = new Float64Array(N * N); F.im2 = new Float64Array(N * N); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = i - N / 2 + 0.5, y = j - N / 2 + 0.5, a = amp(x, y), p = ph(x, y), o = j * N + i;
+      F.re[o] = a * Math.cos(p); F.im[o] = a * Math.sin(p);
+      if (two) { F.re2[o] = 0.3 * a * Math.cos(1.7 * p + 0.2 * x); F.im2[o] = 0.3 * a * Math.sin(1.7 * p + 0.2 * x); }
+    }
+    return F;
+  };
+  const gauss = (x, y) => Math.exp(-(x * x + y * y) / 200), r1 = rnd(N * N, 5), r2 = rnd(N * N, 9);
+  const fields = {
+    flat: make(gauss, () => 0.3), tilt: make(gauss, (x, y) => 0.4 * x - 0.9 * y), curved: make(gauss, (x, y) => 0.02 * (x * x + 2 * y * y), true),
+    vortex: make((x, y) => Math.hypot(x, y) * gauss(x, y), (x, y) => 3 * Math.atan2(y, x), true), edge: make((x, y) => (Math.abs(x) < 9 ? 1 : 0) * gauss(0, y), (x, y) => 2.9 * x),
+    backwards: make(gauss, (x, y) => 2.2 * x + 3.1 * y),
+    rough: make((x, y) => 1 + r1[(y + N / 2 - 0.5) * N + x + N / 2 - 0.5], (x, y) => 20 * r2[(y + N / 2 - 0.5) * N + x + N / 2 - 0.5], true),
+  };
+  for (const [name, F] of Object.entries(fields)) for (const axis of ['x', 'y']) {
+    const want = plain(F, axis), got = field2Slope(F, axis);
+    assert.ok(Object.is(got, want), name + ' along ' + axis + ': ' + got + ' against ' + want);
+    if (name !== 'flat') assert.ok(want > 0, name + ': a slope to find');
+  }
+});
+
+test('a source’s launched field is kept between runs, and a run from it is the run from scratch', async () => {
+  const B = await openBench(demo('youngs-double-slit')); B.trace();
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js');
+  const C = BT.popStepCache, wipe = () => { C.map.clear(); C.bytes = 0; BT.popSliceCache.map.clear(); BT.popSliceCache.bytes = 0; };
+  const run = () => BT.popRun(E.TRACE.lastTrace.beams, BT.popSources(), { draw: true });
+  wipe();
+  const first = run(), launches = [...C.map.keys()].filter(k => k.startsWith('launch|'));
+  assert.ok(launches.length > 0, 'the launch is kept');
+  const again = run();
+  assert.equal(again.segs[0].F0, first.segs[0].F0, 'the second run starts from the field kept');
+  wipe();
+  const fresh = run();
+  assert.equal(fresh.segs.length, again.segs.length);
+  fresh.segs.forEach((sg, i) => { for (const k of ['re', 'im', 're2', 'im2']) if (sg.F0[k]) same(again.segs[i].F0[k], sg.F0[k], 'segment ' + i + ' ' + k); if (sg.draw) same(again.segs[i].draw.lin, sg.draw.lin, 'segment ' + i + ' drawn'); });
 });

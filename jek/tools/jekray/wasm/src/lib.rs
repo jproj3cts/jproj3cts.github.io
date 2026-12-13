@@ -176,6 +176,43 @@ pub unsafe extern "C" fn axis_apply(re: *mut f64, im: *mut f64, n: usize, rows: 
     }
 }
 
+/// field2Propagate's last step: every sample turned by one phase, c and s its cosine and sine.
+#[no_mangle]
+pub unsafe extern "C" fn rotate(re: *mut f64, im: *mut f64, n: usize, c: f64, s: f64) {
+    for i in 0..n {
+        let x = *re.add(i) * c - *im.add(i) * s;
+        *im.add(i) = *re.add(i) * s + *im.add(i) * c;
+        *re.add(i) = x;
+    }
+}
+
+/// The rows of an n by n pair added up under each of t sets of weights at once (the sums behind popLeg2's cuts, one
+/// set of weights a cut). h holds a set after a set, each its n real parts then its n imaginary; out the sums the
+/// same way. Each sum takes the rows in order, as the JavaScript's does, a row going to every cut while it is in hand.
+#[no_mangle]
+pub unsafe extern "C" fn cut_lines(re: *const f64, im: *const f64, n: usize, h: *const f64, t: usize, out: *mut f64) {
+    for i in 0..2 * n * t {
+        *out.add(i) = 0.0;
+    }
+    for j in 0..n {
+        let ur = re.add(j * n);
+        let ui = im.add(j * n);
+        for k in 0..t {
+            let a = *h.add(k * 2 * n + j);
+            let b = *h.add(k * 2 * n + n + j);
+            if a == 0.0 && b == 0.0 {
+                continue;
+            }
+            let gr = out.add(k * 2 * n);
+            let gi = gr.add(n);
+            for i in 0..n {
+                *gr.add(i) += a * *ur.add(i) - b * *ui.add(i);
+                *gi.add(i) += a * *ui.add(i) + b * *ur.add(i);
+            }
+        }
+    }
+}
+
 /// An n by n array turned about its diagonal into another, in 32 by 32 blocks (transposeSq).
 #[no_mangle]
 pub unsafe extern "C" fn transpose(src: *const f64, dst: *mut f64, n: usize) {

@@ -163,6 +163,7 @@ export function legAlong(leg, b) {
   if (!(b.len3 > 0) || b.len3 === b.len) return leg;
   const map = b.len > 1e-12 ? t => t * b.len3 / b.len : t => (t > 0 ? b.len3 : 0), w = Object.create(leg);
   w.at = t => leg.at(map(t)); w.cutC = t => leg.cutC(map(t));
+  if (leg.cutAhead) w.cutAhead = ts => leg.cutAhead(ts.map(map));
   return w;
 }
 export function popRun(beams, srcs, opts = {}) {
@@ -228,16 +229,23 @@ export function* popRunGen(beams, srcs, opts = {}) {
     count[ck] = (count[ck] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
-    if (!F0 && b.fan) {
-      const shape = fanShape(src, b.nm);
-      F0 = eng === '2d' ? popFan2(src.popN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
-    } else if (!F0) F0 = eng === '2d' ? popGaussian2(src.popN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
-    // on the 2D engine the field carries its polarisation at every point from the start
-    if (!job.F && eng === '2d') F0 = field2Vector(F0, b.J);
     // this field's key for the steps kept between runs: from its launch, or handed down
     if (!job.F) {
       const d = stepJSON([eng, src, stepDesc(b), job.mode || 0, job.mn || null, project.library || null]);
       job.fk = d === null ? null : stepHash('root|' + d);
+    }
+    // (the launched field is a step like the rest, kept by that key: a sweep's every step, and each screen's run
+    // within one, launches the same light)
+    const lk = !job.F && job.fk ? 'launch|' + job.fk : null, kept = lk ? stepGet(lk) : undefined;
+    if (kept) F0 = kept;
+    else {
+      if (!F0 && b.fan) {
+        const shape = fanShape(src, b.nm);
+        F0 = eng === '2d' ? popFan2(src.popN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
+      } else if (!F0) F0 = eng === '2d' ? popGaussian2(src.popN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
+      // on the 2D engine the field carries its polarisation at every point from the start
+      if (!job.F && eng === '2d') F0 = field2Vector(F0, b.J);
+      if (lk) stepSet(lk, F0, F0);
     }
     if (job.F && loopAt.has(job.i) && job.decision) {
       const L = loopAt.get(job.i), key = L.canon + '|' + L.path[0] + '|' + (opts.paraxial ? 'p' : '') + '|' + eng + (job.mode ? '|m' + job.mode : '') + (b.fo ? '|f' + b.fo : '');
@@ -496,6 +504,21 @@ function popCutExtent(c) {
   return m0 * dx;
 }
 
+/* The cuts popGroupCut will ask of each member for these distances along the lead, told to the members' legs first
+   (popLeg2's cutAhead): where along each, as popGroupCut works it out */
+export function popGroupAhead(item, ts) {
+  const L = item.lead.b;
+  for (const m of item.members) {
+    if (!m.leg.cutAhead) continue;
+    const b = m.b, tms = [];
+    for (const t of ts) {
+      const Px = L.x0 + L.dx * t, Py = L.y0 + L.dy * t, ox = Px - b.x0, oy = Py - b.y0, tm = ox * b.dx + oy * b.dy;
+      if (tm < -1e-9 || tm > b.len + 1e-9) continue;
+      tms.push(clamp(tm, 0, b.len));
+    }
+    if (tms.length) m.leg.cutAhead(tms);
+  }
+}
 /* The cut through a group at distance t along its lead: every member's field, in the
    lead's frame, with its Jones vector, added. gain is the power the sum carries. */
 export function popGroupCut(item, t) {

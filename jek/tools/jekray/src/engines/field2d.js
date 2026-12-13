@@ -161,9 +161,19 @@ function field2Axis(F, axis, t) {
 }
 export function field2Propagate(F, t) {
   if (t === 0) return F;
-  const G = field2Axis(field2Axis(F, 'x', t), 'y', t);
   // e^{-ikt}, shared by both axes and both components
   const ph = -2 * Math.PI * F.n / F.lam0 * t, c = Math.cos(ph), s = Math.sin(ph);
+  // (in the WebAssembly kernels the whole step is one call a component: both axes' plans and the phase, the arrays
+  // copied in once and out once; the steps and their order are those below)
+  const WK = fieldWasm();
+  if (WK) {
+    const N = F.N, lam = F.lam0 / F.n, k = 2 * Math.PI * F.n / F.lam0, Px = axisPlan(N, F.ax, t, lam, k), Py = axisPlan(N, F.ay, t, lam, k);
+    const out = Object.assign({}, F);
+    for (const [kr, ki] of fieldComps(F)) { const o = WK.propagate(F[kr], F[ki], N, Px.ops, Py.ops, c, s); out[kr] = o[0]; out[ki] = o[1]; }
+    out.ax = Px.st; out.ay = Py.st;
+    return out;
+  }
+  const G = field2Axis(field2Axis(F, 'x', t), 'y', t);
   for (const [kr, ki] of fieldComps(G)) {
     const R = G[kr], I = G[ki];
     for (let i = 0; i < R.length; i++) { const x = R[i] * c - I[i] * s; I[i] = R[i] * s + I[i] * c; R[i] = x; }
@@ -189,7 +199,13 @@ export function field2Slope(F, axis) {
         const a = R[o] * R[o] + I[o] * I[o], b = R[o2] * R[o2] + I[o2] * I[o2];
         if (a < floor || b < floor) { last = -1; continue; }
         // the phase step between neighbours, arg(u2 conj u1)
-        const dph = Math.abs(Math.atan2(I[o2] * R[o] - R[o2] * I[o], R[o2] * R[o] + I[o2] * I[o]));
+        const cr = I[o2] * R[o] - R[o2] * I[o], dt = R[o2] * R[o] + I[o2] * I[o];
+        // (A step that cannot raise the answer is not worked out: an angle is no more than its tangent, so where
+        // that, with a margin for rounding, is no steeper than the steepest found so far, neither this pair nor the
+        // next with it (the lesser of the two counts) can be. The bound stands in as the step for the next.)
+        const ub = dt > 0 ? Math.abs(cr) / dt * 1.000001 : Infinity;
+        if (ub / d <= g) { last = ub; continue; }
+        const dph = Math.abs(Math.atan2(cr, dt));
         if (last >= 0) g = Math.max(g, Math.min(dph, last) / d);
         last = dph;
       }
@@ -288,6 +304,15 @@ export function popLeg2(F0) {
     for (let n = 0; n < N; n++) { const y = (n - N / 2) * st.d, ph = p0 - k * y * y / (2 * z2); hr[n] = a0 * st.d * Math.cos(ph); hi[n] = a0 * st.d * Math.sin(ph); }
     return [hr, hi];
   };
+  // a cut's sum over the rows: of which field (as it is, or taken to its y waist), under which weights
+  const weights = t => {
+    const z1 = F0.ay.z, z2 = z1 + t;
+    // (held on its own samples from an edge: the row y = 0 has no reference sphere to take off)
+    if ((popInside(z1, F0.ay.zR) && popInside(z2, F0.ay.zR)) || axisHeld(F0.ay, t)) return { base: F0, h: rowAS(F0.ay, t) };
+    const base = yWaist();
+    return { base, h: popInside(z2, F0.ay.zR) ? rowAS(base.ay, z2) : rowWTS(base.ay, z2) };
+  };
+  const ahead = new Map();
   return {
     field: F0,
     at: t => field2Propagate(F0, t),
@@ -297,15 +322,31 @@ export function popLeg2(F0) {
       for (let i = 0; i < N; i++) I[i] = c.re[i] ** 2 + c.im[i] ** 2 + (c.re2 ? c.re2[i] ** 2 + c.im2[i] ** 2 : 0);
       return { x: c.x, I, sym: false, w: c.w, half: c.half };
     },
+    /* Cuts about to be asked for, their sums over the rows worked out together in the WebAssembly kernels: the field
+       is gone over once for all of them, not once a cut. Each is handed to the cutC that asks for it, once. */
+    cutAhead(ts) {
+      const WK = fieldWasm();
+      if (!WK) return;
+      const by = new Map();
+      for (const t of ts) {
+        if (ahead.has(t)) continue;
+        const w = weights(t);
+        ahead.set(t, w);
+        if (!by.has(w.base)) by.set(w.base, []);
+        by.get(w.base).push(w);
+      }
+      for (const [base, ws] of by) {
+        const hs = ws.map(w => w.h), g = WK.cuts(base.re, base.im, N, hs), g2 = base.re2 ? WK.cuts(base.re2, base.im2, N, hs) : null;
+        ws.forEach((w, q) => { w.g = g[q]; w.g2 = g2 && g2[q]; });
+      }
+    },
     cutC(t) {
-      const z1 = F0.ay.z, z2 = z1 + t;
-      let base = F0, h;
-      // (held on its own samples from an edge: the row y = 0 has no reference sphere to take off)
-      if ((popInside(z1, F0.ay.zR) && popInside(z2, F0.ay.zR)) || axisHeld(F0.ay, t)) h = rowAS(F0.ay, t);
-      else { base = yWaist(); h = popInside(z2, F0.ay.zR) ? rowAS(base.ay, z2) : rowWTS(base.ay, z2); }
-      const line = (RE, IM) => {
-        const gr = new Float64Array(N), gi = new Float64Array(N);
-        for (let j = 0; j < N; j++) {
+      const pre = ahead.get(t);
+      if (pre) ahead.delete(t);
+      const { base, h } = pre || weights(t);
+      const line = (RE, IM, got) => {
+        const gr = got ? got[0] : new Float64Array(N), gi = got ? got[1] : new Float64Array(N);
+        if (!got) for (let j = 0; j < N; j++) {
           const a = h[0][j], b = h[1][j];
           if (a === 0 && b === 0) continue;
           const row = j * N;
@@ -320,12 +361,12 @@ export function popLeg2(F0) {
         for (let i = 0; i < N; i++) { const a = gr[i] * c0 - gi[i] * s0; gi[i] = gr[i] * s0 + gi[i] * c0; gr[i] = a; }
         return [gr, gi, st];
       };
-      const [gr, gi, st] = line(base.re, base.im);
+      const [gr, gi, st] = line(base.re, base.im, pre && pre.g);
       const x = new Float64Array(N);
       for (let i = 0; i < N; i++) x[i] = (i - N / 2) * st.d;
       const out = { x, re: gr, im: gi, sym: false, b: popInside(st.z, st.zR) ? 0 : -k / (2 * st.z),
         w: popW(st.z, st.zR, lam), half: N / 2 * st.d, k };
-      if (base.re2) { const [p2r, p2i] = line(base.re2, base.im2); out.re2 = p2r; out.im2 = p2i; }
+      if (base.re2) { const [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); out.re2 = p2r; out.im2 = p2i; }
       return out;
     },
   };

@@ -74,6 +74,37 @@ function wasmTake(instance) {
       done();
       return out;
     },
+    /* a whole step along the beam (field2Propagate): the x plan along every row, the y plan along every column, then
+       every sample turned by the step's own phase (c, s), the pair in the module from first to last: new arrays */
+    propagate(RE, IM, N, opsX, opsY, c, s) {
+      const T = tablesFor(N), pr = put(RE), pi = put(IM), tr = room(N * N), ti = room(N * N);
+      wasmWays.add('whole step');
+      const plan = ops => {
+        const po = X.mem_alloc(24 * ops.length), list = [];
+        for (const P of ops) list.push(P.op === 'dft' ? [0, P.sign, 0] : P.op === 'rev' ? [1, 0, 0] : [2, put(P.c), put(P.s)]);
+        f64(po, 3 * ops.length).set(list.flat());
+        return po;
+      };
+      X.axis_apply(pr, pi, N, N, plan(opsX), opsX.length, T.tw, T.rev);
+      X.transpose(pr, tr, N); X.transpose(pi, ti, N);
+      X.axis_apply(tr, ti, N, N, plan(opsY), opsY.length, T.tw, T.rev);
+      X.transpose(tr, pr, N); X.transpose(ti, pi, N);
+      X.rotate(pr, pi, N * N, c, s);
+      const out = [Float64Array.from(f64(pr, N * N)), Float64Array.from(f64(pi, N * N))];
+      done();
+      return out;
+    },
+    /* the rows of a pair added up under each cut's weights (hs: a [real, imaginary] pair a cut), every cut of a leg in
+       one pass over the field: a [real, imaginary] pair of sums a cut */
+    cuts(RE, IM, N, hs) {
+      wasmWays.add('cuts together');
+      const n = hs.length, pr = put(RE), pi = put(IM), ph = room(2 * N * n), po = room(2 * N * n), H = f64(ph, 2 * N * n);
+      hs.forEach((h, k) => { H.set(h[0], 2 * N * k); H.set(h[1], 2 * N * k + N); });
+      X.cut_lines(pr, pi, N, ph, n, po);
+      const out = hs.map((h, k) => [Float64Array.from(f64(po + 16 * N * k, N)), Float64Array.from(f64(po + 16 * N * k + 8 * N, N))]);
+      done();
+      return out;
+    },
     /* popStats2's sums: [p, mx, my, mxx, myy, peak, ps] */
     stats(F) {
       const N = F.N, a = put(F.re), b = put(F.im), c = F.re2 ? put(F.re2) : 0, d = F.re2 ? put(F.im2) : 0, o = room(8);
@@ -125,7 +156,7 @@ export function fieldWasmStart() {
   if (WASM_K || typeof WebAssembly === 'undefined') return Promise.resolve(!!WASM_K);
   return wasmKStarted || (wasmKStarted = WebAssembly.instantiate(wasmBytes(), WASM_ENV).then(r => { if (!WASM_K) WASM_K = wasmTake(r.instance); return true; }, () => false));
 }
-/* (tests) the ways the compiled surface loop has been asked to go since the page loaded */
+/* (tests) the ways the compiled kernels have been asked to go since the page loaded */
 const wasmWays = new Set();
 export const fieldWasmWays = () => wasmWays;
 /* (tests) the kernels switched off or on again; whether they are in */

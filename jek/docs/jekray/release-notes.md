@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 342 changes</p>
+<p class="note">12 October 2026, 343 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A sweep of a bench with a 2D diffracted field renders each step about an eighth sooner. A source’s launched field is kept from one step to the next, each step along the beam goes through the compiled WebAssembly in one call, and the slices drawn along a leg are all cut in one pass over its field. The vortex beams example’s own field takes a sixth less time. Every number is the same to the last bit as before.</li>
 <li>The 2D diffracted field passes lenses, mirrors, cubes, prisms, gratings, stops, masks and screens two to three times sooner: the work done for every sample of the grid at a surface (its ray through the face, its polarisation, the rim, the phase) now runs as compiled WebAssembly, written in Rust, where the browser allows. A Mach-Zehnder’s field takes half the time and the vortex beams example’s a third less. Stops, gratings, Fresnel and diffractive faces and tipped parts go the same way (the last three gain less: their ray is still traced by the page). Every number is the same to the last bit; a cavity’s own passes are worked out as before.</li>
 <li>A polarised 2D field passes a mask, a screen or any plane that only lets the light by a little sooner: where a surface changes neither polarisation, each sample’s polarisation is carried across without being split into s and p and put together again. Young’s slits takes a tenth less time. Fields are the same to 2 parts in a million.</li>
 <li>A 2D field passes a mask given as a formula sooner. Each sample’s check for an edge of the formula inside it now shares its readings of the formula with the samples beside it, and a sample they show to be smooth is not looked at further. With two smaller savings in the same step, the vortex beams example’s field takes a fifth less time and the optical integrator’s a sixth less. Fields are the same to the last bit on every example.</li>

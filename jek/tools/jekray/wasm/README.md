@@ -1,8 +1,9 @@
 # The field's WebAssembly kernels
 
 `src/lib.rs` is Rust for the 2D diffracted field's loops over whole arrays: the transform along every line of a grid
-(`axis_apply`), a field's power, centre, size and peak (`stats2`), the surface step's spectrum (`spec_power`) and the
-grid-fill sums (`fill_sums`). Each is the JavaScript in `src/engines/field2d.js` written again with the same sums in the
+(`axis_apply`), a field's power, centre, size and peak (`stats2`), the surface step's spectrum (`spec_power`), the
+grid-fill sums (`fill_sums`), the phase a step along the beam ends with (`rotate`) and the sums over the rows behind
+every cut drawn along a leg, all the leg's cuts in one pass over its field (`cut_lines`). Each is the JavaScript in `src/engines/field2d.js` written again with the same sums in the
 same order, so the numbers are the same to the last bit. `test/node/field-wasm.test.mjs` holds the two against each
 other, line by line and over whole example benches.
 

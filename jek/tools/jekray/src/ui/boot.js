@@ -31,7 +31,7 @@ import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
 import {
   fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing, renderedPeriod, showActivityNow,
-  activityBars, activityNow, frameBytes, framesBytes, setFrameBudget, setSweepHoldLimit, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
+  activityBars, activityNow, frameBytes, framesBytes, setFrameBudget, setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
 import { stepInfo } from '../engines/sweep-store.js';
@@ -244,6 +244,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     activity() { const a = activityNow(), s = scatActivity(); return { bench: a && a.text, scat: s && s.text, scatFrac: s ? s.frac : null }; },
     // (tests) a sweep's long render held: the limit lowered (none: put back), and whether it holds now with the frames drawn so far; the bars as drawn
     sweepHoldLimit(s) { setSweepHoldLimit(s); },
+    // (the tests) a sweep's preview pass: how it stands, and the least full render it is made for (ms; false: none)
+    sweepPreview(ms) { if (ms !== undefined) setSweepPreview(ms); return { preview: !!(fieldRendered && fieldRendered.preview), pending: !!(fieldRendered && fieldRendered.pending), job: sweepJob ? sweepJob.preview || '' : null, marked: [...fieldFrames.bench.values()].filter(v => v && v.preview).length + [...fieldFrames.screens.values()].filter(v => v && v.preview).length }; },
     sweepHold() { return { holding: sweepHolding(), drawn: drawCount }; },
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
     // a particle's scattered light held or launched in the trace on show; frames drawn so far

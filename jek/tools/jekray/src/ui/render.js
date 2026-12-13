@@ -1996,12 +1996,20 @@ export function paintTopView(f, tv, sc, o) {
 
 /* A part's body seen from above, piece by piece, kept for as long as the part stays what it is (every setting but
    where it stands and what it is called): make() gives its pieces, each { T: triangles, … }. */
-const BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench']);
+const BODY_KEEP = 300, BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench']);
 export function bodyViews(el, make, grid = 256) {
   const sig = JSON.stringify(el, (k, v) => BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? v.length : v);
-  let m = BODY_VIEWS.get(el);
-  if (!m || m.sig !== sig) { const pieces = make(); m = { sig, views: pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) })) }; BODY_VIEWS.set(el, m); }
-  return m.views;
+  // (the latest BODY_KEEP of the ways it has stood: a part a sweep tips comes back to the same poses every cycle, and
+  // with one kept its body was worked out again at every step)
+  let M = BODY_VIEWS.get(el);
+  if (!M) BODY_VIEWS.set(el, M = new Map());
+  let views = M.get(sig);
+  if (views !== undefined) { M.delete(sig); M.set(sig, views); return views; }
+  const pieces = make();
+  views = (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
+  M.set(sig, views);
+  if (M.size > BODY_KEEP) M.delete(M.keys().next().value);
+  return views;
 }
 /* A free-space part is drawn as its body seen from above (core/part-solids.js, the body the 3D view shows), each piece
    in its colour, its faces toned by which way they point. Level, its symbol is then drawn over the body (the marks

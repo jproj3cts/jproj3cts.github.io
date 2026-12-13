@@ -439,6 +439,13 @@
      key, the drawing hint, a note) and narrows it to the bench. */
   .rt-actdock { position: absolute; z-index: 5; right: 0.6rem; bottom: 2.6rem; width: min(26rem, calc(100% - 3rem)); display: flex; flex-direction: column; gap: 0.3rem; pointer-events: none; }
   .rt-actdock:empty { display: none; }
+  /* a sweep's preview on show (ui/sweeps.js previewBox): top middle of the bench, under the rail */
+  .rt-previewbox { position: absolute; z-index: 6; left: 50%; top: calc(var(--rt-top) + 0.6rem); transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); box-sizing: border-box;
+    padding: 0.6rem 0.75rem 0.7rem; font-size: 0.8rem; line-height: 1.4; color: #fff; background: rgba(17,17,17,0.92); border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); pointer-events: none; }
+  .rt-previewbox[hidden] { display: none; }
+  .rt-previewbox b { color: var(--jek-orange, #f4793e); }
+  .rt-previewbox p { margin: 0.15rem 0 0; }
+  .rt-previewbox .rt-preview-step { opacity: 0.8; margin-bottom: 0.45rem; }
   .rt-activity {
     box-sizing: border-box; padding: 4px 8px 6px; border-radius: 4px; font-size: 0.72rem; text-align: right; pointer-events: none;
     color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line);
@@ -1197,10 +1204,12 @@
   dialog.rt-dialog .rt-actions { justify-content: flex-end; }
   .rt-error { color: var(--jek-red); font-weight: 600; }
 
+  /* (under the parts rail, --rt-top, and over it and the boxes that sit there: a note is never behind the rail) */
   .rt-toast {
     position: absolute;
+    z-index: 8;
     left: 50%;
-    top: 0.75rem;
+    top: calc(var(--rt-top) + 0.6rem);
     transform: translateX(-50%);
     max-width: calc(100% - 2rem);
     padding: 0.45rem 0.8rem;

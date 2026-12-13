@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 353 changes</p>
+<p class="note">12 October 2026, 357 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -31,6 +31,10 @@ description: "Every change to JEKray, version by version, the newest first."
 
 <ul>
 <li>With cloud boxes, JEKrayPro users can save reusable groups in My Boxes or Team Boxes. Instance settings stay with the experiment; Edit Box Template previews and updates its linked cloud experiments. Boxes have a cover, a canvas rotation handle and a component diagram in the panel.</li>
+<li>A sweep that tips or rolls a mounted optic plays smoothly. Three faults are mended. Half the rendered field of such a sweep was kept where the page never looked for it, so those steps were worked out again as it played, which made it stutter and the field flicker. The mount’s pieces and the optic’s own body were drawn from scratch at every step, most of each frame’s time; each pose is now drawn once and kept. On a bench with a tipped mirror and beam splitter on kinematic mounts, the sweep draws about four times as many frames.</li>
+<li>Ticking <b>Show the diffracted field</b> while a sweep plays on rays now renders the field for its steps and adds it; before, it never appeared. Opening the 3D view as a sweep plays its field renders the 3D field for its steps, and going back to 2D plays on at once.</li>
+<li>A note at the top of the bench (a warning, a confirmation) sits under the parts rail; it was behind it.</li>
+<li>A sweep of a slow 2D field shows a <b>preview</b> first. Where a source’s field is worked out in 2D on a grid finer than 128 points and the cycle would take more than about 3 seconds, every step is first worked out on a 128-point grid and played, under a box at the top of the bench that says it is a preview and can be wrong, with the full field’s step, time left and bar. The full field takes its place in one go once every step is in. On the vortex beams example with 24 steps the field plays after 2.3 s in place of 11.6 s.</li>
 <li>A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.</li>
 <li>A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.</li>
 <li>Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.</li>

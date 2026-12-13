@@ -45,6 +45,12 @@ const evElement = ev => ev && ev.el ? getEl(ev.el) || null : null;
 /* the element as the field sees it: how it is swept (or whether the 3D view draws it) is not part of it, so a sweep's rate or range can change and the field worked out for it still holds */
 // (nor how a screen's pattern is drawn, on its face in 3D or to which scale: ticking one worked the field out again at every step of a sweep)
 const evElementKey = ev => { const e = evElement(ev); if (!e || !(e.sweeps || e.hide3d || e.mod || e.faceMap || e.mapScale || e.mesh)) return e; const { sweeps, hide3d, faceMap, mapScale, ...rest } = e; if (e.mesh) rest.mesh = meshMark(e.mesh); return e.mod ? Object.assign(rest, { modRev: MODS.rev }) : rest; };   // a mod's part: as its results stand
+/* The key's parts written with each object's settings in one order, by name. A part's settings stand in the order they
+   were given: one left out while it is nothing (a tip or roll of 0, norm) and set later (a sweep's step) comes last,
+   and comes where norm puts it on a bench loaded with it set. The page and a worker loaded at another step of the
+   sweep then wrote the same light as two keys, and half a rendered sweep's fields were kept under keys the page never
+   asked for: it worked those steps out again as it played. */
+const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v) || ArrayBuffer.isView(v)) return v; const o = {}; for (const q of Object.keys(v).sort()) o[q] = v[q]; return o; };
 // asked for several times a frame: the beams part once per trace
 let popKeyMemo = { beams: null, cfg: '', key: '' };
 export function popKeyOf(beams, srcs) {
@@ -52,7 +58,7 @@ export function popKeyOf(beams, srcs) {
   const cfg = JSON.stringify(srcs.map(e => [e.id, e.popN, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)]));
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg) return popKeyMemo.key;
   const key = '[' + cfg + ',' + JSON.stringify(beams.filter(b => ids.has(b.src)).map(b =>
-    [b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3])) + ']';
+    [b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3]), keySorted) + ']';
   popKeyMemo = { beams, cfg, key };
   return key;
 }
@@ -108,6 +114,18 @@ export const POP_MAX_SEGS_2D = 60;
    Least recently used go first past a memory budget. A cavity's steady state has its own
    store, per trace; what comes after one is worked out each time. */
 const POP_STEP_BUDGET = 128 * 2 ** 20;                       // bytes of field arrays
+/* A sweep's first pass (ui/sweeps.js renderOnPool): the 2D field worked out on a coarser grid, for a picture to play
+   while the full one is rendered. setPopCoarse(n) holds every 2D source finer than n to n until it is put back (0);
+   popCoarseHit() the finest grid so held since (0: nothing was). A field launched so is kept under a key of its own, so
+   nothing of it is taken for the full field's. */
+let popCoarseN = 0, popCoarseWas = 0;
+export function setPopCoarse(n) { popCoarseN = n > 0 ? n : 0; popCoarseWas = 0; }
+export const popCoarseHit = () => popCoarseWas;
+function popGridOf(src, eng) {
+  if (eng !== '2d' || !popCoarseN || !(src.popN > popCoarseN)) return src.popN;
+  popCoarseWas = Math.max(popCoarseWas, src.popN);
+  return popCoarseN;
+}
 export const popStepCache = { map: new Map(), bytes: 0, hits: 0, misses: 0 };
 const fieldBytes = F => F ? ['re', 'im', 're2', 'im2'].reduce((a, k) => a + (F[k] ? F[k].byteLength : 0), 0) : 0;
 function stepGet(k) {
@@ -240,10 +258,11 @@ export function* popRunGen(beams, srcs, opts = {}) {
     count[ck] = (count[ck] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
+    const gridN = popGridOf(src, eng);
     // this field's key for the steps kept between runs: from its launch, or handed down
     if (!job.F) {
       const d = stepJSON([eng, src, stepDesc(b), job.mode || 0, job.mn || null, project.library || null]);
-      job.fk = d === null ? null : stepHash('root|' + d);
+      job.fk = d === null ? null : stepHash('root|' + d + (gridN !== src.popN ? '|grid' + gridN : ''));
     }
     // (the launched field is a step like the rest, kept by that key: a sweep's every step, and each screen's run
     // within one, launches the same light)
@@ -252,8 +271,8 @@ export function* popRunGen(beams, srcs, opts = {}) {
     else {
       if (!F0 && b.fan) {
         const shape = fanShape(src, b.nm);
-        F0 = eng === '2d' ? popFan2(src.popN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
-      } else if (!F0) F0 = eng === '2d' ? popGaussian2(src.popN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
+        F0 = eng === '2d' ? popFan2(gridN, q, b.n, lam0, 1, shape) : popFanRound(src.popN, q, b.n, lam0, 1, shape);
+      } else if (!F0) F0 = eng === '2d' ? popGaussian2(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null) : popGaussian(src.popN, q, b.n, lam0, 1);
       // on the 2D engine the field carries its polarisation at every point from the start
       if (!job.F && eng === '2d') F0 = field2Vector(F0, b.J);
       if (lk) stepSet(lk, F0, F0);

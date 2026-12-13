@@ -177,3 +177,20 @@ test('the ideal behind a Strehl ratio from the trace alone, where one beam arriv
   }
   assert.ok(lone >= 4 && many >= 2, 'screens with one arrival and with several were both tried: ' + lone + ', ' + many);
 });
+
+test('the slices drawn along the beams keep to the scene’s budget wherever the run is drawn, the workers included', async () => {
+  const fs = await import('node:fs');
+  const BT = await import('../../src/engines/beam-tree.js');
+  // the budget shared out: the most for a few beams, fewer each for many, never under six
+  const beams = n => Array.from({ length: n }, () => ({ src: 's' })).concat([{ src: 'other' }]);
+  assert.equal(BT.popPerFor(beams(10), [{ id: 's' }]), 48);
+  assert.equal(BT.popPerFor(beams(100), [{ id: 's' }]), 18);
+  assert.equal(BT.popPerFor(beams(1000), [{ id: 's' }]), 6);
+  // every run that draws is given it: the page's, a sweep's and the workers' (which drew every segment at the most)
+  for (const f of ['src/worker/main.js', 'src/ui/heavy.js', 'src/ui/sweeps.js']) {
+    const text = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+    const draws = text.match(/popRun(Gen)?\([^\n]*?\{ draw: true[^}]*\}/g) || [];
+    assert.ok(draws.length > 0, f + ' draws a run');
+    for (const d of draws) assert.ok(/per: popPerFor\(/.test(d), f + ' draws with the budget: ' + d);
+  }
+});

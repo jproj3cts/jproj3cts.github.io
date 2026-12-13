@@ -12,7 +12,7 @@ import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob 
 import { syncPanel } from './panel.js';
 import { h } from './dom.js';
 import {
-  POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, POP_SLICES, popKeyOf, popRoundEv, popRunGen, popSources,
+  POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, popKeyOf, popPerFor, popRoundEv, popRunGen, popSources,
   popState
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
@@ -128,8 +128,7 @@ export function schedulePop() {
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }
       if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
       // slices per segment from a rough count of the segments to come
-      const n = lastTrace.beams.filter(b => srcs.some(e => e.id === b.src)).length;
-      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, per: clamp(Math.floor(POP_SLICES / Math.max(1, n)), 6, 48) }) };
+      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) };
       showActivityNow();
       popState.timer = setTimeout(step, 30);    // a frame for the bar to show before the first slice
       return;

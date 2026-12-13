@@ -8,6 +8,7 @@ import { cavLine, isHigherMode, srcModes } from '../core/beams-hom.js';
 import { project } from '../state/project.js';
 import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
+import { sinCosTo } from '../core/special.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
@@ -21,6 +22,15 @@ import { fanShape, popFan2, popFanRound } from './diffraction.js';
    Each branch carries its own field; where branches of one launch meet they add as fields. */
 export const POP_ROWS = 192;              // rows across a drawn slice: enough to show edge fringes
 export const POP_SLICES = 1800;           // slices drawn over the whole scene
+/* Slices drawn along each segment, from a count of the segments the sources' light will make: the scene's budget shared
+   out, so a bench of many beams is not drawn with many times the slices of a bench of few. Whoever draws a run passes
+   this as opts.per (the page, a sweep, the workers): a run drawn without it takes the most for every segment. */
+export function popPerFor(beams, srcs) {
+  const ids = new Set(srcs.map(e => e.id));
+  let n = 0;
+  for (const b of beams) if (ids.has(b.src)) n++;
+  return clamp(Math.floor(POP_SLICES / Math.max(1, n)), 6, 48);
+}
 export const POP_MAX_SEGS = 300;
 export const popState = { key: '', result: null, timer: null, job: null };
 
@@ -417,13 +427,38 @@ function cutAtTo(c, re, im, x) {
   let ur = 0, ui = 0;
   if (q <= xs[0]) { if (c.sym) { ur = re[0]; ui = im[0]; } else { cutPair[0] = 0; cutPair[1] = 0; return; } }
   else if (q < xs[n - 1]) {
-    let lo = 0, hi = n - 1;
-    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] <= q) lo = mid; else hi = mid; }
+    // (the samples either side: where the last reading of this cut found them, if it is still there, as it is from
+    // one row to the next and for the readings a hair either side of a row; else looked for, and the same pair found)
+    let lo = c.seat | 0, hi = lo + 1;
+    if (!(hi < n && xs[lo] <= q && q < xs[hi])) {
+      lo = 0; hi = n - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] <= q) lo = mid; else hi = mid; }
+      c.seat = lo;
+    }
     const t = (q - xs[lo]) / (xs[hi] - xs[lo]);
     ur = re[lo] + (re[hi] - re[lo]) * t; ui = im[lo] + (im[hi] - im[lo]) * t;
   } else { cutPair[0] = 0; cutPair[1] = 0; return; }
+  // (a plane-referenced cut has no phase to put back: the cosine is 1 and the sine 0, and the products are the field)
+  if (c.b === 0) { cutPair[0] = ur; cutPair[1] = ui; return; }
   const ph = c.b * x * x, cs = Math.cos(ph), sn = Math.sin(ph);
   cutPair[0] = ur * cs - ui * sn; cutPair[1] = ur * sn + ui * cs;
+}
+/* A cut's field at x before its sphere's phase is put back, into cutPair: [ur, ui], and whether x is inside the cut.
+   cutAtTo's reading, less its last step: a drawn slice puts that phase back together with the member's path to the row,
+   one sine and cosine for the two. */
+function cutRawTo(c, re, im, x) {
+  const xs = c.x, n = xs.length, q = c.sym ? Math.abs(x) : x;
+  if (q <= xs[0]) { if (c.sym) { cutPair[0] = re[0]; cutPair[1] = im[0]; return true; } cutPair[0] = 0; cutPair[1] = 0; return false; }
+  if (!(q < xs[n - 1])) { cutPair[0] = 0; cutPair[1] = 0; return false; }
+  let lo = c.seat | 0, hi = lo + 1;
+  if (!(hi < n && xs[lo] <= q && q < xs[hi])) {
+    lo = 0; hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] <= q) lo = mid; else hi = mid; }
+    c.seat = lo;
+  }
+  const t = (q - xs[lo]) / (xs[hi] - xs[lo]);
+  cutPair[0] = re[lo] + (re[hi] - re[lo]) * t; cutPair[1] = im[lo] + (im[hi] - im[lo]) * t;
+  return true;
 }
 export function cutVecTo(c, x, J, par, o) {
   cutAtTo(c, c.re, c.im, x);
@@ -549,14 +584,26 @@ export function popGroupCut(item, t) {
   // (a returned beam and light that went round a lens: rings a few microns apart). Members
   // whose fringes the rows resolve keep adding as fields, so an interferometer's still show.
   const n = parts.length, dyRow = 2 * Yg / M, along = parts.map(p => p.dz);
-  // each member's own phase slope across the rows, from its smooth field a hair either side
-  const sA = [0, 0, 0, 0], sB = [0, 0, 0, 0], hRow = 1e-3 * dyRow;
+  // each member's own phase slope across the rows, from its smooth field a hair either side: the turn from one
+  // reading to the other (the angle of one times the other's conjugate) and the turn of the sphere's phase between
+  // them, of the stronger polarisation where the member carries two fields
+  const hRow = 1e-3 * dyRow, rowSC = [0, 0];
   const slope = (p, y) => {
-    const h = hRow, a = cutVecTo(p.c, p.x0 + (y - h) * p.cx, p.J, p.par, sA), b = cutVecTo(p.c, p.x0 + (y + h) * p.cx, p.J, p.par, sB);
-    const sa = Math.abs(a[0]) + Math.abs(a[1]) >= Math.abs(a[2]) + Math.abs(a[3]) ? 0 : 2;     // the stronger component
-    let d = Math.atan2(b[sa + 1], b[sa]) - Math.atan2(a[sa + 1], a[sa]);
-    d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
-    return d / (2 * h) - p.kn * p.cz;
+    const c = p.c, xa = p.x0 + (y - hRow) * p.cx, xb = p.x0 + (y + hRow) * p.cx;
+    let ar, ai, br, bi;
+    const inA = cutRawTo(c, c.re, c.im, xa); ar = cutPair[0]; ai = cutPair[1];
+    const inB = cutRawTo(c, c.re, c.im, xb); br = cutPair[0]; bi = cutPair[1];
+    if (c.re2) {
+      cutRawTo(c, c.re2, c.im2, xa);
+      const pr = cutPair[0], pi = cutPair[1];
+      if (pr * pr + pi * pi > ar * ar + ai * ai) { ar = pr; ai = pi; cutRawTo(c, c.re2, c.im2, xb); br = cutPair[0]; bi = cutPair[1]; }
+    }
+    let d = 0;
+    if (inA && inB && (ar !== 0 || ai !== 0) && (br !== 0 || bi !== 0)) {
+      d = Math.atan2(bi * ar - br * ai, br * ar + bi * ai) + c.b * (xb - xa) * (xb + xa);
+      d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
+    }
+    return d / (2 * hRow) - p.kn * p.cz;
   };
   const pairV = n > 1 ? new Float64Array(n * n) : null, W = parts.map(() => [0, 0, 0, 0]);
   // which pairs run opposite ways (their fringes never resolved), and so which members' slopes are asked for at all:
@@ -582,7 +629,6 @@ export function popGroupCut(item, t) {
     }
     return v;
   };
-  const v = [0, 0, 0, 0];
   let sumC = 0, sumI = 0;
   for (let i = 0; i < M; i++) {
     const y = ((i + 0.5) / M * 2 - 1) * Yg;
@@ -590,10 +636,21 @@ export function popGroupCut(item, t) {
     let inc = 0;
     for (let q = 0; q < n; q++) {
       const p = parts[q];
-      cutVecTo(p.c, p.x0 + y * p.cx, p.J, p.par, v);
-      const ph = -p.kn * y * p.cz, cs = Math.cos(ph), sn = Math.sin(ph);   // the member's own path to this row
-      const w = W[q];
-      w[0] = v[0] * cs - v[1] * sn; w[1] = v[0] * sn + v[1] * cs; w[2] = v[2] * cs - v[3] * sn; w[3] = v[2] * sn + v[3] * cs;
+      // the member's field at this row: its cut read where the row meets it, turned by the cut's own sphere and by the
+      // member's path to the row together, then through its Jones vector (or its two fields as they are)
+      const c = p.c, xq = p.x0 + y * p.cx, w = W[q];
+      const ins = cutRawTo(c, c.re, c.im, xq), ur = cutPair[0], ui = cutPair[1];
+      if (!ins) { w[0] = 0; w[1] = 0; w[2] = 0; w[3] = 0; }
+      else {
+        sinCosTo(c.b * xq * xq - p.kn * y * p.cz, rowSC);
+        const sn = rowSC[0], cs = rowSC[1], er = ur * cs - ui * sn, ei = ur * sn + ui * cs;
+        if (!c.re2) { const J = p.J; w[0] = er * J[0] - ei * J[1]; w[1] = er * J[1] + ei * J[0]; w[2] = er * J[2] - ei * J[3]; w[3] = er * J[3] + ei * J[2]; }
+        else {
+          cutRawTo(c, c.re2, c.im2, xq);
+          const pr = cutPair[0], pi = cutPair[1], gp = p.par ? -1 : 1;
+          w[0] = er; w[1] = ei; w[2] = gp * (pr * cs - pi * sn); w[3] = gp * (pr * sn + pi * cs);
+        }
+      }
       if (vs) { const u = vs[q]; u[0] = w[0]; u[1] = w[1]; u[2] = w[2]; u[3] = w[3]; }
       inc += w[0] * w[0] + w[1] * w[1] + w[2] * w[2] + w[3] * w[3];
     }

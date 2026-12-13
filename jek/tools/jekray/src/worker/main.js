@@ -6,7 +6,7 @@ import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavSolved } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { legAlong, popKeyOf, popRun, popSources } from '../engines/beam-tree.js';
+import { legAlong, popKeyOf, popPerFor, popRun, popSources } from '../engines/beam-tree.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
@@ -56,7 +56,7 @@ export function workerMain() {
       let out = null;
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
-        const R = popRun(lastTrace.beams, srcs, { draw: true });
+        const R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
         bench = { key, R };
         out = { key, R: fwPackRun(R, transfer), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null };
       } else if (kind === 'screen') {
@@ -89,7 +89,7 @@ export function workerMain() {
         // and working it out at every step was most of the render. The page says so if it no longer has it: force.)
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = args.vol ? JSON.stringify(args.vol) : '';
         const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
-        const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true }) : null;
+        const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : null;
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
         out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer) } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
           screens: (args.ids || []).map(id => {

@@ -179,6 +179,14 @@ function wasmTake(instance) {
       return out;
     },
 
+    /* field2Slope along x and along y, in one pass over the field: [along x, along y] */
+    slopes(F) {
+      const N = F.N, a = put(F.re), b = put(F.im), c = F.re2 ? put(F.re2) : 0, d = F.re2 ? put(F.im2) : 0, l = room(N), o = room(2);
+      X.slope2(a, b, c, d, N, F.ax.d, F.ay.d, l, o);
+      const out = [f64(o, 2)[0], f64(o, 2)[1]];
+      done();
+      return out;
+    },
     stats(F) {
       const N = F.N, a = put(F.re), b = put(F.im), c = F.re2 ? put(F.re2) : 0, d = F.re2 ? put(F.im2) : 0, o = room(8);
       X.stats2(a, b, c, d, N, F.ax.d, F.ay.d, o);

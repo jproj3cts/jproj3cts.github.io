@@ -152,6 +152,24 @@ test('the phase-slope scan gives what the plain scan gives, on smooth, steep and
     assert.ok(Object.is(got, want), name + ' along ' + axis + ': ' + got + ' against ' + want);
     if (name !== 'flat') assert.ok(want > 0, name + ': a slope to find');
   }
+  // the module's scan takes both axes in one pass and keeps the other for the call after: the same numbers asked in
+  // either order, twice over, with another field between, after the field's own numbers change, and with the module off
+  const { fieldWasm, setFieldWasm } = await import('../../src/engines/field-wasm.js');
+  assert.ok(fieldWasm() && fieldWasm().slopes, 'the module has the scan');
+  for (const [name, F] of Object.entries(fields)) {
+    const wx = plain(F, 'x'), wy = plain(F, 'y');
+    assert.ok(Object.is(field2Slope(F, 'y'), wy) && Object.is(field2Slope(F, 'x'), wx), name + ': y then x');
+    assert.ok(Object.is(field2Slope(F, 'x'), wx) && Object.is(field2Slope(F, 'x'), wx), name + ': x twice');
+    assert.ok(Object.is(field2Slope(F, 'x'), wx) && Object.is(field2Slope(fields.tilt, 'y'), plain(fields.tilt, 'y')) && Object.is(field2Slope(F, 'y'), wy), name + ': another field between');
+    setFieldWasm(false);
+    try { assert.ok(Object.is(field2Slope(F, 'x'), wx) && Object.is(field2Slope(F, 'y'), wy), name + ': the JavaScript scan'); } finally { setFieldWasm(true); }
+  }
+  const G = fields.curved;
+  field2Slope(G, 'x');
+  for (let i = 0; i < N * N; i++) { const x = i % N; const c = Math.cos(0.7 * x), s2 = Math.sin(0.7 * x), r = G.re[i]; G.re[i] = r * c - G.im[i] * s2; G.im[i] = r * s2 + G.im[i] * c; }
+  const gy = field2Slope(G, 'y');
+  assert.ok(Object.is(field2Slope(G, 'x'), plain(G, 'x')) && Object.is(field2Slope(G, 'y'), plain(G, 'y')), 'a field changed in place is scanned as it now stands');
+  assert.ok(Object.is(gy, plain(G, 'y')), 'what was kept before a change along x is still its y slope: ' + gy);
 });
 
 test('a source’s launched field is kept between runs, and a run from it is the run from scratch', async () => {

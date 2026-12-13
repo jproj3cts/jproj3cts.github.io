@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The 2D diffracted field is quicker where its light is tilted or uneven: the check of how steep the field\u2019s phase runs before each surface is now in the compiled kernels, both axes in one pass. The Michelson example\u2019s field in 2D takes 13 to 19% less time; a bench of smooth beams gains a few percent. The numbers are the same to the last bit.',
     'A sweep that tips or rolls a mounted optic plays smoothly. Three faults are mended. Half the rendered field of such a sweep was kept where the page never looked for it, so those steps were worked out again as it played, which made it stutter and the field flicker. The mount\u2019s pieces and the optic\u2019s own body were drawn from scratch at every step, most of each frame\u2019s time; each pose is now drawn once and kept. On a bench with a tipped mirror and beam splitter on kinematic mounts, the sweep draws about four times as many frames.',
     'Ticking <b>Show the diffracted field</b> while a sweep plays on rays now renders the field for its steps and adds it; before, it never appeared. Opening the 3D view as a sweep plays its field renders the 3D field for its steps, and going back to 2D plays on at once.',
     'A note at the top of the bench (a warning, a confirmation) sits under the parts rail; it was behind it.',

@@ -280,6 +280,101 @@ pub unsafe extern "C" fn stats2(re: *const f64, im: *const f64, re2: *const f64,
     *out.add(6) = ps;
 }
 
+/// field2Slope along both axes at once: the steepest phase step between neighbours that runs on over the next step
+/// too (rad a sample spacing, over dx and dy), where both have light. out: [along x, along y]. last: n of scratch (the
+/// step before, a column, for the y scan, which goes over the grid row by row as the x scan does). Each axis's answer
+/// is the greatest of the same terms the JavaScript takes, and so the same number whatever order they come in.
+#[no_mangle]
+pub unsafe extern "C" fn slope2(re: *const f64, im: *const f64, re2: *const f64, im2: *const f64, n: usize, dx: f64, dy: f64, last: *mut f64, out: *mut f64) {
+    let vec = !re2.is_null();
+    let mut pk = 0.0f64;
+    for o in 0..n * n {
+        let a = *re.add(o);
+        let b = *im.add(o);
+        let mut v = a * a + b * b;
+        if vec {
+            let c = *re2.add(o);
+            let d = *im2.add(o);
+            v += c * c + d * d;
+        }
+        if v > pk {
+            pk = v;
+        }
+    }
+    let floor = 1e-8 * pk;
+    let (mut gx, mut gy) = (0.0f64, 0.0f64);
+    for comp in 0..(if vec { 2 } else { 1 }) {
+        let (r, q) = if comp == 0 { (re, im) } else { (re2, im2) };
+        for i in 0..n {
+            *last.add(i) = -1.0;
+        }
+        for j in 0..n {
+            let row = j * n;
+            let mut lx = -1.0f64;
+            let mut pa = { let a = *r.add(row); let b = *q.add(row); a * a + b * b };
+            for i in 0..n {
+                let o = row + i;
+                let (ur, ui) = (*r.add(o), *q.add(o));
+                let a = pa;
+                // along x: step i of row j (rows and steps short of the last, as the JavaScript's)
+                if i + 1 < n {
+                    let (vr, vi) = (*r.add(o + 1), *q.add(o + 1));
+                    let b = vr * vr + vi * vi;
+                    pa = b;
+                    if j + 1 < n {
+                        if a < floor || b < floor {
+                            lx = -1.0;
+                        } else {
+                            let cr = vi * ur - vr * ui;
+                            let dt = vr * ur + vi * ui;
+                            let ub = if dt > 0.0 { cr.abs() / dt * 1.000001 } else { f64::INFINITY };
+                            if ub / dx <= gx {
+                                lx = ub;
+                            } else {
+                                let dph = js_atan2(cr, dt).abs();
+                                if lx >= 0.0 {
+                                    let m = (if dph < lx { dph } else { lx }) / dx;
+                                    if m > gx {
+                                        gx = m;
+                                    }
+                                }
+                                lx = dph;
+                            }
+                        }
+                    }
+                }
+                // along y: step j of column i
+                if j + 1 < n && i + 1 < n {
+                    let (vr, vi) = (*r.add(o + n), *q.add(o + n));
+                    let b = vr * vr + vi * vi;
+                    let ly = last.add(i);
+                    if a < floor || b < floor {
+                        *ly = -1.0;
+                    } else {
+                        let cr = vi * ur - vr * ui;
+                        let dt = vr * ur + vi * ui;
+                        let ub = if dt > 0.0 { cr.abs() / dt * 1.000001 } else { f64::INFINITY };
+                        if ub / dy <= gy {
+                            *ly = ub;
+                        } else {
+                            let dph = js_atan2(cr, dt).abs();
+                            if *ly >= 0.0 {
+                                let m = (if dph < *ly { dph } else { *ly }) / dy;
+                                if m > gy {
+                                    gy = m;
+                                }
+                            }
+                            *ly = dph;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    *out = gx;
+    *out.add(1) = gy;
+}
+
 /// The light's spectrum along one axis, summed over the lines across it (the surface step's M2): each line times the
 /// phase factor (c, s by sample), transformed, its power added into p. lr, li: a line's scratch.
 #[no_mangle]

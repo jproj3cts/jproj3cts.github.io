@@ -183,8 +183,20 @@ export function field2Propagate(F, t) {
 }
 /* The steepest phase slope (rad/mm) a 2D field already carries along one axis, where it has
    light: a new grid must sample it as well as whatever the next surface adds */
+let slopeKept = null;                      // the other axis's answer from the kernels' one pass, for the call that follows
 export function field2Slope(F, axis) {
   const N = F.N, d = axis === 'x' ? F.ax.d : F.ay.d;
+  // (in the WebAssembly kernels both axes are one pass over the field: the axis not asked for is kept for the next
+  // call, which is nearly always for it, and handed over once)
+  const WK = fieldWasm();
+  if (WK) {
+    const K = slopeKept;
+    slopeKept = null;
+    if (K && K.re === F.re && K.im === F.im && K.re2 === F.re2 && K.axis === axis && K.d === d) return K.g;
+    const g = WK.slopes(F), other = axis === 'x' ? 'y' : 'x';
+    slopeKept = { re: F.re, im: F.im, re2: F.re2, axis: other, d: other === 'x' ? F.ax.d : F.ay.d, g: g[other === 'x' ? 0 : 1] };
+    return g[axis === 'x' ? 0 : 1];
+  }
   let pk = 0; for (let i = 0; i < N * N; i++) pk = Math.max(pk, field2I(F, i));
   const floor = 1e-8 * pk;
   // A slope the grid must follow runs on over neighbouring steps; one lone big step is a

@@ -8,7 +8,7 @@
    a step that changes the light from the source on:
      trace       the rays and beams
      propagate   the field carried through the tree (the bench's run, less what it takes once every step is kept)
-     draw        the bench's picture of it (the run again with every step kept)
+     draw        the bench's picture of it (the run again with every step kept, no slices kept: popSliceCache)
      ideal       each screen's aberration-free twin, behind its Strehl ratio (its screens, less the same again kept)
      figures     each screen's map and figures (its screens with every step kept)
    A sweep's step on the page is these on one of its render workers; steps before the swept part are kept. While a
@@ -29,14 +29,15 @@ for (const f of fs.readdirSync(DEMOS).filter(n => n.endsWith('.jekray') && n.inc
     let t = now(); TRACE.traceScene(); const trace = now() - t;
     const srcs = BT.popSources(); if (!srcs.length) continue;
     const beams = TRACE.lastTrace.beams;
-    const clear = () => { BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0; };
+    const noSlices = () => { BT.popSliceCache.map.clear(); BT.popSliceCache.bytes = 0; };
+    const clear = () => { BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0; noSlices(); };
     const screens = () => { let n = 0; for (const el of STATE.project.elements.filter(e => e.type === 'screen')) { const J = DIF.popScreenPrep(el); if (!J) continue; DIF.popDiffraction(el, BT.popRun(beams, J.srcs, { keep: J.keep })); n++; } return n; };
     let cold = Infinity, kept = Infinity, s1 = Infinity, s2 = Infinity, n = 0;
     for (let i = 0; i < reps; i++) {
       clear(); t = now(); BT.popRun(beams, srcs, { draw: true }); cold = Math.min(cold, now() - t);
       t = now(); n = screens(); s1 = Math.min(s1, now() - t);
       t = now(); screens(); s2 = Math.min(s2, now() - t);
-      t = now(); BT.popRun(beams, srcs, { draw: true }); kept = Math.min(kept, now() - t);
+      noSlices(); t = now(); BT.popRun(beams, srcs, { draw: true }); kept = Math.min(kept, now() - t);
     }
     rows.push({ f: f.replace('.jekray', ''), beams: beams.length, trace, prop: Math.max(0, cold - kept), draw: kept, n, ideal: Math.max(0, s1 - s2), fig: s2, all: trace + cold + s1 });
   } catch (err) { rows.push({ f, err: String(err.message).slice(0, 90) }); }

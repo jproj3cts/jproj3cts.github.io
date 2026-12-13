@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 336 changes</p>
+<p class="note">12 October 2026, 338 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,8 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A screen’s Diffraction readout fills in sooner on a still bench: its figures no longer wait for the Strehl ratio, whose ideal is the whole field worked out a second time. That now runs on a second worker beside the first, and the readout says <b>working it out…</b> beside Strehl ratio until it is in. On the vortex beams example the figures show after half a second, where they took over two.</li>
+<li>A sweep with the diffracted field shown draws each step sooner: the field along a beam is sliced again only where the swept part’s light reaches, and the beams it leaves alone are drawn from the step before. Half the beams are kept on the Michelson, Young’s slits and Poisson’s spot examples’ own sweeps, whose steps take 47 → 35 ms, 116 → 80 ms and 36 → 14 ms. The picture is the same to the last digit.</li>
 <li>A polarised 2D field passes a surface up to a tenth sooner: each sample’s own direction, which sets how its polarisation turns there, comes from the slope of the field read with the sample, where it took four more readings either side. Fields are the same to 1 part in 100,000.</li>
 <li>A mask written as a formula is passed up to a tenth sooner by the diffracted field: the check for an edge inside each sample asks the formula less often, and not at all for a side that is one number everywhere (an amplitude of 1, a delay of 0). The numbers are the same to the last digit.</li>
 <li>A 2D diffracted field passes a surface about a quarter sooner: a grid sample with no light to speak of (under 10<sup>−16</sup> of the brightest) is no longer traced through the surface, its mask and its coating. Vortex beams is carried along its path in 1.8 s, from 2.3 s; the fields are the same to 2 parts in 100,000.</li>

@@ -158,10 +158,23 @@ function strehlLater(el, key, D) {
   if (!D || !D.strehlLeft || D.strehlAsked || hooks.playing() || hooks.sweepJob()) return;
   if (TEST_MODE || !hooks.fieldWorker()) { strehlOf(el); return; }
   Object.defineProperty(D, 'strehlAsked', { value: true, configurable: true });       // (not one of its figures: not kept, not compared)
-  hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }).then(o => {
+  // (asked for already, beside the figures: see strehlAhead)
+  const A = strehlAsk.get(el.id), ask = A && A.key === key ? A.p : hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id });
+  ask.then(o => {
+    if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id);
     if (o && o.key === key) popStrehlSet(D, o.I); else delete D.strehlAsked;
     hooks.syncPanel();
-  }).catch(() => { delete D.strehlAsked; });
+  }).catch(() => { if (strehlAsk.get(el.id) === A) strehlAsk.delete(el.id); delete D.strehlAsked; });
+}
+/* A still bench's screen: its figures are asked of the field worker without the Strehl ratio, and the ratio's ideal
+   (a field run of its own, as long as the real one) of the second field worker at the same moment, so the two go on
+   side by side; the figures show as soon as they are in and the ratio is filled in when its ideal is (strehlLater takes
+   the answer asked for here). */
+const strehlAsk = new Map();                    // screen id -> { key, p: the ideal, asked for }
+function strehlAhead(el, key) {
+  const A = { key, p: hooks.fwRequest('strehl', 'strehl:' + el.id, { id: el.id }) };
+  A.p.catch(() => {});
+  strehlAsk.set(el.id, A);
 }
 /* The same for the panels, computed a slice at a time; the last answer stands meanwhile.
    Each open screen has its own job, taken in turn, so pinned screens do not starve each other. */
@@ -186,7 +199,8 @@ export function diffractionLater(el) {
     if (!J0) {
       const J = { key: job.key, el, worker: true };
       S.jobs.set(el.id, J);
-      hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id }).then(o => {
+      strehlAhead(el, job.key);
+      hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => {
         if (S.jobs.get(el.id) !== J) return;
         S.jobs.delete(el.id);
         if (o) hooks.fwMismatch(o.key === J.key);

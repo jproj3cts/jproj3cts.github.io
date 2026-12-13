@@ -534,11 +534,26 @@ export function popSliceImage(lin, gs, rgb, dec) {
   cv.getContext('2d').putImageData(img, 0, 0);
   return cv;
 }
+/* A group's drawing from its slices (the columns lin, their gains gs, where along ts and how wide Ys): the image at the
+   bench's intensity scale in the beam's colour, and how bright the whole is. Slices kept from an earlier run of the same
+   light (popSliceCache in beam-tree.js) are drawn by this alone. */
+export function popSliceDraw(item, ts, Ys, lin, gs) {
+  const sg = item.lead, grouped = item.members.length > 1;
+  const probe = mkCanvas(1, 1).getContext('2d');
+  probe.fillStyle = sg.b.colour;
+  const hex = probe.fillStyle;                    // the browser hands back #rrggbb
+  const rgb = [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)], log = fieldDec(lightOf().scale);
+  const cv = popSliceImage(lin, gs, rgb, log);
+  // each branch as bright as the power it carries, so round trips fade as they leak
+  // a lone branch as bright as the power it carries; a group column by column, from
+  // the power its fields add up to, so a dark port is dark
+  // as bright as the light it carries: one pass's share, times what a cavity built it up by
+  sg.draw = { ts, Ys, cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
+}
 export function popSlices(items, perIn) {
   const per = perIn || clamp(Math.floor(POP_SLICES / Math.max(1, items.length)), 6, 48);
   const per2 = Math.min(per, 32);
   const SUB = 4;                                   // drawn columns per slice gap
-  const probe = mkCanvas(1, 1).getContext('2d');
   for (const item of items) {
     const sg = item.lead, grouped = item.members.length > 1;
     const Fp = sg.eng === '2d' ? { z: sg.F0.ax.z, zR: sg.F0.ax.zR } : sg.F0;
@@ -555,10 +570,6 @@ export function popSlices(items, perIn) {
       }
       if (more.length) ts = ts.concat(more).sort((a, b) => a - b).filter((t, i, A) => i === 0 || t - A[i - 1] > 1e-9 * Math.max(1, L.len));
     }
-    probe.fillStyle = sg.b.colour;
-    const hex = probe.fillStyle;                    // the browser hands back #rrggbb
-    const cr = parseInt(hex.slice(1, 3), 16), cg = parseInt(hex.slice(3, 5), 16), cb = parseInt(hex.slice(5, 7), 16);
-    const log = fieldDec(lightOf().scale);
     // each slice as a column of normalised values over y / Y, where Y is its drawn half-width;
     // a round field is a radial profile, a 2D one the cut through the bench plane
     const cols = [], Ys = [], gains = [], cuts = [];
@@ -641,12 +652,7 @@ export function popSlices(items, perIn) {
     // a change of scale draws the same field again and every frame a sweep rendered still holds
     const lin = new Float32Array(dts.length * POP_ROWS), gs = new Float32Array(dts.length);
     dcols.forEach((col, c) => { gs[c] = clamp(dgs[c], 0.03, 1); lin.set(col, c * POP_ROWS); });
-    const rgb = [cr, cg, cb], cv = popSliceImage(lin, gs, rgb, log);
-    // each branch as bright as the power it carries, so round trips fade as they leak
-    // a lone branch as bright as the power it carries; a group column by column, from
-    // the power its fields add up to, so a dark port is dark
-    // as bright as the light it carries: one pass's share, times what a cavity built it up by
-    sg.draw = { ts: dts, Ys: dYs, cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
+    popSliceDraw(item, dts, dYs, lin, gs);
   }
 }
 

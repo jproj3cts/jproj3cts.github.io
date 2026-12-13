@@ -62,50 +62,65 @@ export function newAppWorker(script) {
 }
 
 export const FW = { w: null, failed: false, seq: 0, queue: [], busy: null, sent: null };
-export function fieldWorker() {
-  if (FW.w) return FW.w;
+/* A second field worker beside the first, for work that shares nothing with what the first is on and so can go on
+   at the same time: the ideal behind a screen's Strehl ratio, a field run of its own as long as the real one (slots
+   'strehl:…'). Started when first asked for, where the computer has cores for it, and let go a minute after its
+   last job (it holds a copy of the tool and its own kept steps). FW.failed speaks for both. */
+const FW2 = { w: null, seq: 0, queue: [], busy: null, sent: null, idle: 0 };
+const fw2Ok = () => ((typeof navigator !== 'undefined' && navigator.hardwareConcurrency) || 4) >= 4;
+const fwLane = slot => (/^strehl:/.test(slot) && fw2Ok() ? FW2 : FW);
+/* what the field workers are on and have waiting, by kind (the activity bar, the tests' calm) */
+export const fwBusy = () => [FW, FW2].filter(L => L.busy).map(L => L.busy.kind);
+export const fwWaiting = () => [...FW.queue, ...FW2.queue].map(j => j.kind);
+function laneWorker(L) {
+  if (L.w) return L.w;
   if (FW.failed || TEST_MODE || !WORKERS_OK || typeof OffscreenCanvas === 'undefined') return null;
   try {
     const w = newAppWorker();
-    w.onmessage = fwReply;
+    w.onmessage = e => fwReply(L, e);
     w.onerror = e => { e.preventDefault(); fwFail(e.message || 'the field worker stopped'); };
-    FW.w = w;
+    L.w = w;
   } catch (err) { FW.failed = true; return null; }
-  return FW.w;
+  return L.w;
 }
+export function fieldWorker() { return laneWorker(FW); }
 /* the bench as the worker needs it: what is saved, less the view and the time */
 export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.tab = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; return JSON.stringify(d); }
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
    abandoned, and rejects if the worker failed (the caller then does it on the page) */
 export function fwRequest(kind, slot, args) {
   return new Promise((resolve, reject) => {
+    const L = fwLane(slot);
     const job = { kind, slot, args: args || {}, proj: fwProject(), trace: lastTrace, resolve, reject };
-    const k = FW.queue.findIndex(j => j.slot === slot);
-    if (k >= 0) { FW.queue[k].resolve(null); FW.queue.splice(k, 1); }
-    FW.queue.push(job);
+    const k = L.queue.findIndex(j => j.slot === slot);
+    if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
+    L.queue.push(job);
     // mid-drag each step replaces the last: the worker gets the one where the drag ends
     if (midDrag()) return;
-    if (FW.busy && FW.busy.slot === slot && performance.now() - FW.busy.t0 > 250) fwRestart();
-    fwPump();
+    if (L.busy && L.busy.slot === slot && performance.now() - L.busy.t0 > 250) fwRestart(L);
+    lanePump(L);
   });
 }
 export const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.started && /^(move|rotate|grip|bend)$/.test(drag.mode));
-export function fwPump() {
-  if (FW.busy || !FW.queue.length || midDrag() || !fieldWorker()) return;
-  const job = FW.queue.shift();
-  FW.busy = job; job.t0 = performance.now(); job.id = ++FW.seq;
-  const msg = { id: job.id, kind: job.kind, args: job.args, mods: modDelta(FW.w) };
-  if (job.proj !== FW.sent) { msg.proj = job.proj; FW.sent = job.proj; }
-  FW.w.postMessage(msg);
+function lanePump(L) {
+  if (L.busy || !L.queue.length || midDrag() || !laneWorker(L)) return;
+  const job = L.queue.shift();
+  L.busy = job; job.t0 = performance.now(); job.id = ++L.seq;
+  const msg = { id: job.id, kind: job.kind, args: job.args, mods: modDelta(L.w) };
+  if (job.proj !== L.sent) { msg.proj = job.proj; L.sent = job.proj; }
+  if (L === FW2) clearTimeout(FW2.idle);
+  L.w.postMessage(msg);
 }
-function fwReply(e) {
-  const m = e.data, job = FW.busy;
+export function fwPump() { lanePump(FW); lanePump(FW2); }
+function fwReply(L, e) {
+  const m = e.data, job = L.busy;
   if (!job || job.id !== m.id) return;
-  FW.busy = null;
+  L.busy = null;
   if (!m.ok) { console.warn('JEKray field worker:', m.err); job.reject(new Error(m.err)); fwFail(m.err); return; }
   if (m.cav && m.cav.length) fwCavities(m.cav, job.trace);
   job.resolve(m.out);
-  fwPump();
+  lanePump(L);
+  if (L === FW2 && !FW2.busy && !FW2.queue.length) { clearTimeout(FW2.idle); FW2.idle = setTimeout(() => { if (!FW2.busy && !FW2.queue.length && FW2.w) { FW2.w.terminate(); FW2.w = null; FW2.sent = null; } }, 60000); }
 }
 /* The worker traced a different bench from the page's: it happens in passing (a change
    between asking and answering) and the answer is simply dropped; if it keeps happening,
@@ -115,21 +130,24 @@ export function fwMismatch(same) {
   if (FW.mismatch > 4) { console.warn('JEKray field worker: its trace keeps differing from the page\u2019s; working on the page instead'); fwFail('trace mismatch'); }
 }
 /* the running job is out of date: drop it and start a fresh worker for what is waiting */
-function fwRestart() {
-  const job = FW.busy;
-  FW.busy = null;
-  if (FW.w) FW.w.terminate();
-  FW.w = null; FW.sent = null;
+function fwRestart(L) {
+  const job = L.busy;
+  L.busy = null;
+  if (L.w) L.w.terminate();
+  L.w = null; L.sent = null;
   if (job) job.resolve(null);
 }
 /* the worker cannot be relied on: every job waiting is handed back, to be done on the page */
 function fwFail(msg) {
   FW.failed = true;
-  if (FW.w) FW.w.terminate();
-  FW.w = null;
-  const all = [FW.busy, ...FW.queue].filter(Boolean);
-  FW.busy = null; FW.queue = [];
-  for (const j of all) j.reject(new Error(msg));
+  const all = [];
+  for (const L of [FW, FW2]) {
+    if (L.w) L.w.terminate();
+    L.w = null; L.sent = null;
+    all.push(L.busy, ...L.queue);
+    L.busy = null; L.queue = [];
+  }
+  for (const j of all.filter(Boolean)) j.reject(new Error(msg));
 }
 
 export function fwUnpackRun(R, beams) {

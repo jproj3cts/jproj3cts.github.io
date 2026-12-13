@@ -105,7 +105,7 @@ import { wireTasters } from '../io/tasters.js';
 import { gatherData } from '../engines/data-export.js';
 import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, wireTours } from './tours.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
-import { FW, TW, WORKERS_OK, fieldWorker, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
+import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
 import { setCavDegenCheck } from '../engines/scatter-cavity.js';
 import { scatActivity, scatWork, wireScatter } from './scatter.js';
@@ -359,7 +359,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     showTab(name) { const b = project.benches.find(b2 => b2.name === name || b2.id === name); if (b) switchTab(b.id); return project.tab; },
     addTab() { addBench(); return project.tab; },
     // the field worker's state, and a screen's figures as the panels last got them
-    worker() { return { on: !!FW.w, failed: FW.failed, busy: FW.busy ? FW.busy.kind : null, queued: FW.queue.map(j => j.kind), sent: FW.seq }; },
+    worker() { return { on: !!FW.w, failed: FW.failed, busy: FW.busy ? FW.busy.kind : null, queued: FW.queue.map(j => j.kind), sent: FW.seq, all: fwBusy() }; },
     // a phosphor screen's glow now: its peak, the share of its face lit and where across it the glow is centred (mm)
     phosphor(name) { return phosphorRead(this.byName(name)); },
     // the bench drawn again on the next frame, as after any change made on the page
@@ -375,7 +375,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       // asked for a moment after the trace they follow, on timers of their own)
       for (let since = 0; performance.now() - t0 < limit;) {
         requestRender(); await frame(); await new Promise(r => setTimeout(r, 0));
-        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !FW.busy && !FW.queue.length && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
+        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !fwBusy().length && !fwWaiting().length && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
         if (!calm) since = 0; else if (!since) since = performance.now(); else if (performance.now() - since >= 320) return true;
       }
       return false;

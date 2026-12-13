@@ -9,7 +9,7 @@ import { popLeg2 } from '../engines/field2d.js';
 import { legAlong, popKeyOf, popRun, popSources } from '../engines/beam-tree.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
-import { popDiffraction, popScreenPrep, popStrehlIdeal, popTrapOf } from '../engines/diffraction.js';
+import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep } from '../engines/scatter.js';
 import { detectorField } from '../engines/pd-cavity.js';
 import { cavLoadKey } from '../engines/scatter-cavity.js';
@@ -61,11 +61,13 @@ export function workerMain() {
         out = { key, R: fwPackRun(R, transfer), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
-        out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) } : { key: null, D: null };
+        out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
       } else if (kind === 'strehl') {
         // the ideal behind a screen's Strehl ratio, for figures made without it
         const el = getEl(args.id), J = el && popScreenPrep(el);
-        out = J ? { key: J.key, I: popStrehlIdeal(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
+        // (one beam arriving: from the trace alone, with no run of the real field; see popStrehlLone)
+        const lone = J ? popStrehlLone(el, J) : null;
+        out = J ? { key: J.key, I: lone !== null ? lone : popStrehlIdeal(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
       } else if (kind === 'screentrap') {
         // a screen's trap, for figures made without it
         const el = getEl(args.id), J = el && popScreenPrep(el);

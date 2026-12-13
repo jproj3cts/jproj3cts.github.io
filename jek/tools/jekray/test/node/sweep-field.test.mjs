@@ -128,3 +128,52 @@ test('a screen’s figures made without its trap (a sweep’s steps, its Trap ta
     assert.equal(JSON.stringify(PD.trapOf(scr)), JSON.stringify(full.trap));
   }
 });
+
+test('the slices drawn of a group whose light a change leaves alone are kept, and are the slices a fresh run draws', async () => {
+  const { B, E, BT, el } = await setup();
+  if (!globalThis.ImageData) globalThis.ImageData = class { constructor(a, b) { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } };
+  const C = BT.popSliceCache, wipe = () => { C.map.clear(); C.bytes = 0; BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0; };
+  const draw = () => { B.trace(); C.hits = C.misses = 0; const R = BT.popRun(E.TRACE.lastTrace.beams, BT.popSources(), { draw: true });
+    return R.segs.filter(sg => sg.draw).map(sg => ({ i: sg.i, ts: sg.draw.ts, Ys: sg.draw.Ys, lin: Array.from(sg.draw.lin), gs: Array.from(sg.draw.gs), alpha: sg.draw.alpha, dec: sg.draw.dec, members: sg.draw.members })); };
+  wipe();
+  const first = draw(), groups = first.length;
+  assert.ok(groups >= 3 && C.hits === 0 && C.misses === groups, 'a first run slices every group: ' + groups + ', ' + C.misses);
+  // the same bench again: every group from what was kept, the same to the last bit, in arrays of its own
+  const again = draw();
+  assert.equal(C.hits, groups);
+  assert.deepEqual(again, first);
+  // the mirror past the splitter moved: the light before it is drawn as kept, the light after it sliced again
+  el('Mirror in').x = 70;
+  const moved = draw();
+  assert.ok(C.hits >= 1 && C.misses >= 1 && C.hits + C.misses === moved.length, 'some kept, some sliced: ' + C.hits + ', ' + C.misses);
+  wipe();
+  assert.deepEqual(draw(), moved, 'as a run with nothing kept draws them');
+  // the intensity scale is how they are drawn: the kept slices, shown to the new scale
+  E.ST.project.light.scale = 'log';
+  const log = draw();
+  assert.equal(C.misses, 0);
+  assert.ok(log.every((g, k) => g.dec !== moved[k].dec) && log.every((g, k) => assert.deepEqual(g.lin, moved[k].lin) || true));
+});
+
+test('the ideal behind a Strehl ratio from the trace alone, where one beam arrives, is the ideal found after a run of the real field', async () => {
+  // (a still bench asks a second worker for it while the first carries the real field: popStrehlLone)
+  const fs = await import('node:fs');
+  const { engine } = await import('../../headless.mjs'); const E2 = await engine();
+  const { popRun, popStepCache } = await import('../../src/engines/beam-tree.js');
+  const { popScreenPrep, popStrehlIdeal, popStrehlLone } = await import('../../src/engines/diffraction.js');
+  let lone = 0, many = 0;
+  for (const demo of ['dipole-trap', 'poissons-spot', 'youngs-double-slit', 'bessel-beam', 'mach-zehnder', 'michelson']) {
+    E2.EL.loadProject(JSON.parse(fs.readFileSync(new URL('../../../demos/' + demo + '.jekray', import.meta.url), 'utf8')));
+    E2.TRACE.setLastTraceKey(null); E2.TRACE.traceScene();
+    for (const el of E2.ST.project.elements.filter(e => e.type === 'screen')) {
+      const J = popScreenPrep(el); if (!J) continue;
+      popStepCache.map.clear(); popStepCache.bytes = 0;                    // as a worker that has run nothing of the real field
+      const quick = popStrehlLone(el, J);
+      const full = popStrehlIdeal(el, popRun(E2.TRACE.lastTrace.beams, J.srcs, { keep: J.keep }));
+      if (quick === null) { many++; continue; }
+      lone++;
+      assert.ok(Object.is(quick, full), demo + ', ' + el.name + ': ' + quick + ' against ' + full);
+    }
+  }
+  assert.ok(lone >= 4 && many >= 2, 'screens with one arrival and with several were both tried: ' + lone + ', ' + many);
+});

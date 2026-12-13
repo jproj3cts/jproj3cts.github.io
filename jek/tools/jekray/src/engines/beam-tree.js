@@ -12,7 +12,7 @@ import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
 import { FILL_FULL, field2Fill, field2Vector, popGaussian2, popLeg2, popStats2, popSurface2 } from './field2d.js';
-import { popSlices } from './volume.js';
+import { popSliceDraw, popSlices } from './volume.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
 /* ---------- The beam tree as diffracted fields ----------
@@ -112,6 +112,37 @@ function stepSet(k, v, F) {
   if (old) { C.bytes -= old.b; C.map.delete(k); }
   C.map.set(k, { v, b }); C.bytes += b;
   for (const [k2, e] of C.map) { if (C.bytes <= POP_STEP_BUDGET) break; C.map.delete(k2); C.bytes -= e.b; }
+}
+/* ---------- Slices kept between runs ----------
+   What is drawn of the field along the bench is slices through each group of branches that run together (popSlices):
+   every member's field cut at each slice and added. They are kept by the group's members, each by its field's own key
+   above (which holds everything on its path, its own segment included) and what else of it the sum takes, so a run
+   that leaves a group's light alone draws it from here: at a sweep's step, only the groups the swept part's light
+   reaches are sliced again. Kept as copies (a worker hands the drawn ones to the page). A member with no key (a
+   cavity's steady state, solved each run) leaves its group unkept. The intensity scale and the colour are how the
+   slices are drawn, not what they are, and are not in the key. */
+const POP_SLICE_BUDGET = 48 * 2 ** 20;
+export const popSliceCache = { map: new Map(), bytes: 0, hits: 0, misses: 0 };
+function sliceKey(item, per) {
+  let k = 'sl|' + (per || 0) + '|' + item.members.indexOf(item.lead);
+  for (const m of item.members) {
+    if (!m.fk) return null;
+    k += '|' + m.fk + ',' + (m.b.gpl || 0) + ',' + (m.b.ng || 0) + ',' + (m.boost || 1) + ',' + m.coh;
+  }
+  return k;
+}
+function sliceGet(k) {
+  const C = popSliceCache, e = C.map.get(k);
+  if (!e) { C.misses++; return undefined; }
+  C.map.delete(k); C.map.set(k, e); C.hits++;
+  return e.v;
+}
+function sliceSet(k, v) {
+  const C = popSliceCache, b = v.lin.byteLength + v.gs.byteLength + 16 * v.ts.length + k.length * 2;
+  const old = C.map.get(k);
+  if (old) { C.bytes -= old.b; C.map.delete(k); }
+  C.map.set(k, { v, b }); C.bytes += b;
+  for (const [k2, e] of C.map) { if (C.bytes <= POP_SLICE_BUDGET) break; C.map.delete(k2); C.bytes -= e.b; }
 }
 /* a short key for a long description: two 32-bit hashes of it */
 function stepHash(str) {
@@ -285,7 +316,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     }
     const leg = legAlong(eng === '2d' ? popLeg2(F0) : popLeg(F0), b);
     const repr = job.F ? job.repr : (F0.repr || 1);
-    const sg = { i: job.i, b, src, eng, F0, leg, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1,
+    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1,
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
     segs.push(sg);
     busy += performance.now() - t0; yield; t0 = performance.now();
@@ -332,7 +363,17 @@ export function* popRunGen(beams, srcs, opts = {}) {
   }
   if (opts.draw) {
     // branches that run together add as fields, so they are drawn as one
-    for (const item of popGroups(segs)) { popSlices([item], opts.per); busy += performance.now() - t0; yield; t0 = performance.now(); }
+    for (const item of popGroups(segs)) {
+      // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
+      const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
+      if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice());
+      else {
+        popSlices([item], opts.per);
+        const D = item.lead.draw;
+        if (sk && D) sliceSet(sk, { ts: D.ts.slice(), Ys: D.Ys.slice(), lin: D.lin.slice(), gs: D.gs.slice() });
+      }
+      busy += performance.now() - t0; yield; t0 = performance.now();
+    }
   }
   busy += performance.now() - t0;
   return { segs, notes, truncated, ms: busy };

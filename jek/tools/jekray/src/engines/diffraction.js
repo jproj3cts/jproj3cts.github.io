@@ -829,6 +829,23 @@ function trapTry(el, R, dom, len) { try { return trapSolve(el, R, dom, len); } c
 export function popTrapOf(el, R) { const S = screenDom(el, R); return S ? trapTry(el, R, S.dom, S.len) : null; }
 export function popTrapSet(D, T) { if (D && D.trapLeft) { if (T) D.trap = T; delete D.trapLeft; } return D; }
 export function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len) : 0; }
+/* The same from the trace alone, where one beam only arrives at the screen: that beam is the strongest arrival whatever
+   its field, so the ideal (a run of its own, the twin) needs no run of the real field first, and a second worker can be
+   on it while the first carries the real one. null where several arrive (the real fields say which is strongest), or
+   the twin's run does not hold the beam: then popStrehlIdeal, after a run. J: popScreenPrep's. */
+export function popStrehlLone(el, J) {
+  const B = lastTrace.beams || [], a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
+  let lone = -1, n = 0;
+  B.forEach((b, i) => { if (b.endEl === el.id && b.dx * nX + b.dy * nY < 0 && J.keep.has(i)) { lone = i; n++; } });
+  if (n !== 1) return null;
+  const b = B[lone], src = J.srcs.find(e => e.id === b.src);
+  if (!src) return null;
+  const chain = new Set();
+  for (let i = lone; i >= 0; i = B[i].parent) chain.add(i);
+  // (the twin must be in its own run, as strehlIdeal would find it there: that run is kept, so asking costs it once)
+  if (!popRun(B, [src], { keep: chain, paraxial: true }).segs.some(s2 => s2.i === lone)) return null;
+  return strehlIdeal({ i: lone, src }, b.len3 || b.len);
+}
 export function popStrehlSet(D, Iideal) {
   if (!D || !D.strehlLeft) return D;
   D.strehl = Iideal > 0 && D.strehlK !== null && D.strehlK !== undefined ? D.strehlK / Iideal : null;

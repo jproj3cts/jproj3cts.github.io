@@ -149,6 +149,7 @@ installHooks({
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
   fieldWorker, fwRequest, fwMismatch, modAsk,
+  cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); fieldWasmStart();
 

@@ -12,7 +12,7 @@ import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep } from '../engines/scatter.js';
 import { detectorField } from '../engines/pd-cavity.js';
-import { cavLoadKey } from '../engines/scatter-cavity.js';
+import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
@@ -166,6 +166,7 @@ export function workerMain() {
     const { id, kind, proj, args } = m;
     try {
       if (m.mods) modAbsorb(m.mods);
+      if (args && 'cavx' in args) setCavExperimental(args.cavx);
       if (proj && (proj !== lastProj || dirty || m.mods)) { wLoad = JSON.parse(proj).cavLoad || null; loadProject(JSON.parse(proj)); traceScene(); bench = { key: null, R: null }; lastProj = proj; dirty = false; if (wLoad) lastTrace.cavLoad = wLoad; }
       if (args.sets && args.sets.length) { for (const [eid, path, v] of args.sets) { const el = getEl(eid); if (el) setParam(el, path, v); } traceScene(); dirty = true; }
       const el = getEl(args.id), J = el && scatterPrep(el);

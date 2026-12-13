@@ -105,3 +105,26 @@ test('a screen’s figures made without the Strehl ratio (a sweep’s steps) are
     assert.equal(strehlOf(el), full.strehl, 'and asked of the bench as it stands');
   }
 });
+
+test('a screen’s figures made without its trap (a sweep’s steps, its Trap tab shut) are the same figures, and the trap put in later is the same trap', async () => {
+  const fs = await import('node:fs');
+  const E = await engine();
+  const DIF = await import('../../src/engines/diffraction.js'), BT = await import('../../src/engines/beam-tree.js'), PD = await import('../../src/engines/pd-cavity.js');
+  for (const demo of ['dipole-trap', 'optical-lattice']) {
+    const B = await openBench(JSON.parse(fs.readFileSync(new URL('../../../demos/' + demo + '.jekray', import.meta.url), 'utf8'))); B.trace();
+    const scr = E.ST.project.elements.find(e => e.type === 'screen' && e.trap && e.trap !== 'none');
+    assert.ok(scr, demo + ' has a screen with a trap');
+    const J = DIF.popScreenPrep(scr), run = () => BT.popRun(E.TRACE.lastTrace.beams, J.srcs, { keep: J.keep });
+    const full = DIF.popDiffraction(scr, run()), lite = DIF.popDiffraction(scr, run(), { noTrap: true });
+    assert.ok(full.trap && !full.trap.error, 'a trap');
+    assert.equal(lite.trapLeft, true); assert.equal(lite.trap, undefined);
+    const plain = D => JSON.stringify(D, (k, v) => k === 'trap' || k === 'trapLeft' ? undefined : ArrayBuffer.isView(v) ? Array.from(v) : v);
+    assert.equal(plain(lite), plain(full), demo + ': everything but the trap the same');
+    DIF.popTrapSet(lite, DIF.popTrapOf(scr, run()));
+    assert.equal(lite.trapLeft, undefined);
+    assert.equal(JSON.stringify(lite.trap), JSON.stringify(full.trap), demo + ': the trap put in later');
+    // and asked for on the spot, from figures kept without it
+    PD.popScreenCache.set(scr.id, { key: J.key, D: DIF.popDiffraction(scr, run(), { noTrap: true }) });
+    assert.equal(JSON.stringify(PD.trapOf(scr)), JSON.stringify(full.trap));
+  }
+});

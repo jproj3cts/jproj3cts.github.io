@@ -167,7 +167,7 @@ function trapSection(el) {
   bindSync(box, () => {
     const PT = isPart ? particleTrapLater(el) : null, { D, busy } = isPart ? { D: null, busy: PT.busy } : diffractionLater(el), rows = [];
     const T = isPart ? PT.T : D && D.trap ? trapReport(el, D.trap) : null;
-    if (!T) rows.push(['', isPart ? (PT.none ? 'No Gaussian beam passes the particle.' : 'Working out the trap…') : busy || (D && !D.trap) ? 'Working out the trap…' : 'No Gaussian beam reaches this screen.']);
+    if (!T) rows.push(['', isPart ? (PT.none ? 'No Gaussian beam passes the particle.' : 'Working out the trap…') : D && D.trapLeft && !D.trapAsked ? 'The trap is worked out when the sweep is paused: this tab was not open when the sweep began.' : busy || (D && !D.trap) ? 'Working out the trap…' : 'No Gaussian beam reaches this screen.']);
     else if (T.error) rows.push(['', 'No trap: ' + (T.error === 'no focused beam' ? 'no beam through here has a field to take.' : T.error)]);
     else {
       const sph = el.trap === 'sphere';

@@ -14682,6 +14682,25 @@ const TESTS = [
       } finally { f.remove(); }
     },
   },
+  {
+    name: 'With the bench not showing the diffracted field, a sweep renders only the screens that show theirs',
+    why: 'two lasers, a screen each, the field light off: with nothing open no screen is rendered for a sweep; with the first screen’s Diffraction tab open only that one is; a screen with its pattern painted on its face in 3D joins it; with the field light on both are, whatever is open',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const bench = field => ({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field }, elements: [
+        { type: 'source', id: 'S1', name: 'L1', x: -100, y: 0, angle: 0, wavelength: 633 }, { type: 'screen', id: 'A', name: 'A', x: 100, y: 0, angle: 0 },
+        { type: 'source', id: 'S2', name: 'L2', x: -100, y: 60, angle: 0, wavelength: 633 }, { type: 'screen', id: 'B', name: 'B', x: 100, y: 60, angle: 0 }] });
+      const shown = () => J.framesInfo().shown.join(',');
+      J.load(bench(false)); J.select(null);
+      const none = shown();
+      J.select('A', 'plots'); const one = shown();
+      J.byName('B').faceMap = true; const two = shown();
+      J.load(bench(true)); J.select(null); const lit = shown();
+      const ok = none === '' && one === 'A' && two === 'A,B' && lit === 'A,B';
+      if (!ok) console.log('on show', JSON.stringify({ none, one, two, lit }));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Part panels as tables' },
   {
     name: 'Every part’s panel is a table: no list of boxes left, its name and place rows of one, each label keeping its words',

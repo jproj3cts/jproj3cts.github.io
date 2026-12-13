@@ -531,7 +531,16 @@ export const scatLayerHeld = () => playing.size > 0 && scatAheadOn();
 export const sweepShowsField = () => fieldWanted();
 /* the elements whose diffracted field a sweep's frames work out: every screen, and a mirror
    whose Diffraction tab is open (a bench has many mirrors, and few are read) */
-export const fieldReadouts = () => project.elements.filter(e => e.type === 'screen' || (e.type === 'mirror' && vs(e).screenTab === 'plots'));
+export const fieldReadouts = () => {
+  const all = project.elements.filter(e => e.type === 'screen' || (e.type === 'mirror' && vs(e).screenTab === 'plots'));
+  // (the bench not showing the field: only the screens that show theirs, a Diffraction or Trap tab open or the pattern
+  // painted on the face in 3D; the rest show the rays' hits, and are worked out when one is opened)
+  if (lightOf().field) return all;
+  const open = new Set(openScreens().map(e => e.id));
+  return all.filter(e => open.has(e.id) || e.faceMap);
+};
+/* the screens whose trap a sweep's steps work out: those whose Trap tab is open (nothing else shows a trap) */
+const trapScreens = () => openScreens().filter(e => vs(e).screenTab === 'trap').map(e => e.id);
 /* one cycle of the clock that brings every sweep in the list back to its start, if there is
    a short one: equal rates, or rates in small whole ratios */
 function commonPeriod(sws) {
@@ -575,7 +584,9 @@ function renderSweepFrames(list, onDone) {
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
       // (what is there already is this step's from here on)
       if (srcs.length) { const pk = popKeyOf(lastTrace.beams, srcs); if (!fieldFrames.bench.has(pk) || !sweepVol.has(pk)) all = false; else { sweepVol.mark(pk); stepClaim('bench', pk); } }
-      for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && !fieldFrames.screens.has(J.key)) all = false; else if (J) stepClaim('screens', J.key); }
+      // (a step kept without its trap is not this step's whole once the screen's Trap tab is open)
+      const traps = trapScreens();
+      for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && (!fieldFrames.screens.has(J.key) || (traps.includes(scr.id) && fieldFrames.screens.get(J.key).trapLeft))) all = false; else if (J) stepClaim('screens', J.key); }
     }
     list.forEach(([el, path], k) => setParam(el, path, saved[k]));
     traceBack();
@@ -796,7 +807,7 @@ function modsPrep(list) {
   }));
 }
 function renderOnPool(pool, list, n, cyc, job, onDone) {
-  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), prep = modsPrep(list), trace = lastTraceMs > TRACE_SHARE_MS && !MODS.packs.size;
+  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), trace = lastTraceMs > TRACE_SHARE_MS && !MODS.packs.size;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
   // coarse to fine: every 8th step, then every 4th, 2nd, and the rest
@@ -818,12 +829,12 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       const sets = list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]), vol = sweepVol.box();
       await prep(sets);
       if (!live()) return;
-      let o = await swAsk(W, proj, { sets, ids, vol, trace });
+      let o = await swAsk(W, proj, { sets, ids, traps, vol, trace });
       if (!live()) return;
       // (a field the worker says it has sent before, the same key: this step's too if it is still kept here; let go
       // meanwhile, it is asked for in full)
       const lost = (o.bench && o.bench.same && !(fieldFrames.bench.has(o.bench.key) && sweepVol.has(o.bench.key))) || o.screens.some(S => S && S.same && !fieldFrames.screens.has(S.key));
-      if (lost) { o = await swAsk(W, proj, { sets, ids, vol, trace: false, force: true }); if (!live()) return; }
+      if (lost) { o = await swAsk(W, proj, { sets, ids, traps, vol, trace: false, force: true }); if (!live()) return; }
       // (each kept as this step's: the swept values it was sent)
       const step = stepKeyOf(sets);
       traceAhead(o.trace, step);

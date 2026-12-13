@@ -813,7 +813,9 @@ export function popDiffraction(el, R, opts) {
     map: { v: map, inc, n: MN, u0: cU - H, u1: cU + H, v0: cV - H, v1: cV + H },
   };
   pm.done(Dout.map);
-  if (el.trap && el.trap !== 'none') { try { Dout.trap = trapSolve(el, R, dom, len); } catch (err) { Dout.trap = { error: String(err && err.message || err) }; } }
+  // (a sweep's step for a screen whose Trap tab is not open: the trap, which only that tab shows, left for later,
+  // popTrapOf; the figures marked trapLeft)
+  if (el.trap && el.trap !== 'none') { if (opts && opts.noTrap) Dout.trapLeft = true; else Dout.trap = trapTry(el, R, dom, len); }
   vfApply(el, Dout, hits, vLaunches, R, sYx, sYy);
   return diffFns(Dout);
 }
@@ -822,6 +824,10 @@ export function popDiffraction(el, R, opts) {
    can come back from the field worker as plain data and get these again. */
 /* A screen's Strehl ratio put into figures made without it (opts.noStrehl: a sweep's steps, rendered ahead), from the
    same run or one like it; and from the ideal alone, worked out elsewhere (a worker: popStrehlIdeal there). */
+function trapTry(el, R, dom, len) { try { return trapSolve(el, R, dom, len); } catch (err) { return { error: String(err && err.message || err) }; } }
+/* A screen's trap put into figures made without it (opts.noTrap), from the same run or one like it */
+export function popTrapOf(el, R) { const S = screenDom(el, R); return S ? trapTry(el, R, S.dom, S.len) : null; }
+export function popTrapSet(D, T) { if (D && D.trapLeft) { if (T) D.trap = T; delete D.trapLeft; } return D; }
 export function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len) : 0; }
 export function popStrehlSet(D, Iideal) {
   if (!D || !D.strehlLeft) return D;

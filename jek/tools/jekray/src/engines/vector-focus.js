@@ -237,6 +237,13 @@ export function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
   if (mode === 'off') return;
   const pupils = new Map();
   for (const h2 of hits) {
+    // (An arrival too far from its focus to count at any aperture above VF_NA is passed over before its pupil is built,
+    // which is the costly part: a ray traced for each of its samples. "Near" below narrows as the aperture grows, so
+    // one not near at VF_NA itself is near at none above it.)
+    if (mode !== 'on') {
+      const F = h2.sg.F0, Rf = -0.5 * ((F.ax ? F.ax.z : F.z) + (F.ax ? F.ay.z : F.z)), lamM = F.lam0 / F.n;
+      if (!(Rf > 0) || !(Math.abs(h2.sg.b.len - Rf) < 25 * lamM / Math.max(VF_NA * VF_NA, 1e-6))) continue;
+    }
     const P = vfPupil(h2.sg, R);
     if (!P) continue;
     const near = Math.abs(h2.sg.b.len - P.Rf) < 25 * P.lamM / Math.max(P.NA * P.NA, 1e-6);   // within a few depths of focus

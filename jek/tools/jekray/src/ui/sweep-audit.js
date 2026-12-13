@@ -80,7 +80,7 @@ export function sweepAudit(opts = {}) {
       }
       for (const scr of fieldReadouts()) {
         const J = popScreenPrep(scr);
-        if (J && fieldFrames.screens.has(J.key)) note('screens', i, auditOf(fieldFrames.screens.get(J.key), popDiffraction(scr, popRun(T.beams, J.srcs, { keep: J.keep })), ['strehl', 'strehlLeft', 'strehlK']));   // (the steps are kept without their Strehl ratio)
+        if (J && fieldFrames.screens.has(J.key)) note('screens', i, auditOf(fieldFrames.screens.get(J.key), popDiffraction(scr, popRun(T.beams, J.srcs, { keep: J.keep })), ['strehl', 'strehlLeft', 'strehlK', 'trap', 'trapLeft']));   // (the steps are kept without their Strehl ratio, and without a trap not on show)
       }
       // (each particle at this step: whether its answer is kept, and how the trace found it)
       for (const el of project.elements) {

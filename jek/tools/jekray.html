@@ -22539,7 +22539,16 @@ const scatLayerHeld = () => playing.size > 0 && scatAheadOn();
 const sweepShowsField = () => fieldWanted();
 /* the elements whose diffracted field a sweep's frames work out: every screen, and a mirror
    whose Diffraction tab is open (a bench has many mirrors, and few are read) */
-const fieldReadouts = () => project.elements.filter(e => e.type === 'screen' || (e.type === 'mirror' && vs(e).screenTab === 'plots'));
+const fieldReadouts = () => {
+  const all = project.elements.filter(e => e.type === 'screen' || (e.type === 'mirror' && vs(e).screenTab === 'plots'));
+  // (the bench not showing the field: only the screens that show theirs, a Diffraction or Trap tab open or the pattern
+  // painted on the face in 3D; the rest show the rays' hits, and are worked out when one is opened)
+  if (lightOf().field) return all;
+  const open = new Set(openScreens().map(e => e.id));
+  return all.filter(e => open.has(e.id) || e.faceMap);
+};
+/* the screens whose trap a sweep's steps work out: those whose Trap tab is open (nothing else shows a trap) */
+const trapScreens = () => openScreens().filter(e => vs(e).screenTab === 'trap').map(e => e.id);
 /* one cycle of the clock that brings every sweep in the list back to its start, if there is
    a short one: equal rates, or rates in small whole ratios */
 function commonPeriod(sws) {
@@ -22583,7 +22592,9 @@ function renderSweepFrames(list, onDone) {
       // (the bench's field, and in 3D its volume: a step with only one of them would be worked out live as it played)
       // (what is there already is this step's from here on)
       if (srcs.length) { const pk = popKeyOf(lastTrace.beams, srcs); if (!fieldFrames.bench.has(pk) || !sweepVol.has(pk)) all = false; else { sweepVol.mark(pk); stepClaim('bench', pk); } }
-      for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && !fieldFrames.screens.has(J.key)) all = false; else if (J) stepClaim('screens', J.key); }
+      // (a step kept without its trap is not this step's whole once the screen's Trap tab is open)
+      const traps = trapScreens();
+      for (const scr of fieldReadouts()) { const J = all && popScreenPrep(scr); if (J && (!fieldFrames.screens.has(J.key) || (traps.includes(scr.id) && fieldFrames.screens.get(J.key).trapLeft))) all = false; else if (J) stepClaim('screens', J.key); }
     }
     list.forEach(([el, path], k) => setParam(el, path, saved[k]));
     traceBack();
@@ -22804,7 +22815,7 @@ function modsPrep(list) {
   }));
 }
 function renderOnPool(pool, list, n, cyc, job, onDone) {
-  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), prep = modsPrep(list), trace = lastTraceMs > TRACE_SHARE_MS && !MODS.packs.size;
+  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), trace = lastTraceMs > TRACE_SHARE_MS && !MODS.packs.size;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
   // coarse to fine: every 8th step, then every 4th, 2nd, and the rest
@@ -22826,12 +22837,12 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       const sets = list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]), vol = sweepVol.box();
       await prep(sets);
       if (!live()) return;
-      let o = await swAsk(W, proj, { sets, ids, vol, trace });
+      let o = await swAsk(W, proj, { sets, ids, traps, vol, trace });
       if (!live()) return;
       // (a field the worker says it has sent before, the same key: this step's too if it is still kept here; let go
       // meanwhile, it is asked for in full)
       const lost = (o.bench && o.bench.same && !(fieldFrames.bench.has(o.bench.key) && sweepVol.has(o.bench.key))) || o.screens.some(S => S && S.same && !fieldFrames.screens.has(S.key));
-      if (lost) { o = await swAsk(W, proj, { sets, ids, vol, trace: false, force: true }); if (!live()) return; }
+      if (lost) { o = await swAsk(W, proj, { sets, ids, traps, vol, trace: false, force: true }); if (!live()) return; }
       // (each kept as this step's: the swept values it was sent)
       const step = stepKeyOf(sets);
       traceAhead(o.trace, step);
@@ -23081,7 +23092,7 @@ function sweepAudit(opts = {}) {
       }
       for (const scr of fieldReadouts()) {
         const J = popScreenPrep(scr);
-        if (J && fieldFrames.screens.has(J.key)) note('screens', i, auditOf(fieldFrames.screens.get(J.key), popDiffraction(scr, popRun(T.beams, J.srcs, { keep: J.keep })), ['strehl', 'strehlLeft', 'strehlK']));   // (the steps are kept without their Strehl ratio)
+        if (J && fieldFrames.screens.has(J.key)) note('screens', i, auditOf(fieldFrames.screens.get(J.key), popDiffraction(scr, popRun(T.beams, J.srcs, { keep: J.keep })), ['strehl', 'strehlLeft', 'strehlK', 'trap', 'trapLeft']));   // (the steps are kept without their Strehl ratio, and without a trap not on show)
       }
       // (each particle at this step: whether its answer is kept, and how the trace found it)
       for (const el of project.elements) {
@@ -34860,7 +34871,7 @@ function trapSection(el) {
   bindSync(box, () => {
     const PT = isPart ? particleTrapLater(el) : null, { D, busy } = isPart ? { D: null, busy: PT.busy } : diffractionLater(el), rows = [];
     const T = isPart ? PT.T : D && D.trap ? trapReport(el, D.trap) : null;
-    if (!T) rows.push(['', isPart ? (PT.none ? 'No Gaussian beam passes the particle.' : 'Working out the trap…') : busy || (D && !D.trap) ? 'Working out the trap…' : 'No Gaussian beam reaches this screen.']);
+    if (!T) rows.push(['', isPart ? (PT.none ? 'No Gaussian beam passes the particle.' : 'Working out the trap…') : D && D.trapLeft && !D.trapAsked ? 'The trap is worked out when the sweep is paused: this tab was not open when the sweep began.' : busy || (D && !D.trap) ? 'Working out the trap…' : 'No Gaussian beam reaches this screen.']);
     else if (T.error) rows.push(['', 'No trap: ' + (T.error === 'no focused beam' ? 'no beam through here has a field to take.' : T.error)]);
     else {
       const sph = el.trap === 'sphere';
@@ -44959,6 +44970,13 @@ function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
   if (mode === 'off') return;
   const pupils = new Map();
   for (const h2 of hits) {
+    // (An arrival too far from its focus to count at any aperture above VF_NA is passed over before its pupil is built,
+    // which is the costly part: a ray traced for each of its samples. "Near" below narrows as the aperture grows, so
+    // one not near at VF_NA itself is near at none above it.)
+    if (mode !== 'on') {
+      const F = h2.sg.F0, Rf = -0.5 * ((F.ax ? F.ax.z : F.z) + (F.ax ? F.ay.z : F.z)), lamM = F.lam0 / F.n;
+      if (!(Rf > 0) || !(Math.abs(h2.sg.b.len - Rf) < 25 * lamM / Math.max(VF_NA * VF_NA, 1e-6))) continue;
+    }
     const P = vfPupil(h2.sg, R);
     if (!P) continue;
     const near = Math.abs(h2.sg.b.len - P.Rf) < 25 * P.lamM / Math.max(P.NA * P.NA, 1e-6);   // within a few depths of focus
@@ -48864,7 +48882,9 @@ function popDiffraction(el, R, opts) {
     map: { v: map, inc, n: MN, u0: cU - H, u1: cU + H, v0: cV - H, v1: cV + H },
   };
   pm.done(Dout.map);
-  if (el.trap && el.trap !== 'none') { try { Dout.trap = trapSolve(el, R, dom, len); } catch (err) { Dout.trap = { error: String(err && err.message || err) }; } }
+  // (a sweep's step for a screen whose Trap tab is not open: the trap, which only that tab shows, left for later,
+  // popTrapOf; the figures marked trapLeft)
+  if (el.trap && el.trap !== 'none') { if (opts && opts.noTrap) Dout.trapLeft = true; else Dout.trap = trapTry(el, R, dom, len); }
   vfApply(el, Dout, hits, vLaunches, R, sYx, sYy);
   return diffFns(Dout);
 }
@@ -48873,6 +48893,10 @@ function popDiffraction(el, R, opts) {
    can come back from the field worker as plain data and get these again. */
 /* A screen's Strehl ratio put into figures made without it (opts.noStrehl: a sweep's steps, rendered ahead), from the
    same run or one like it; and from the ideal alone, worked out elsewhere (a worker: popStrehlIdeal there). */
+function trapTry(el, R, dom, len) { try { return trapSolve(el, R, dom, len); } catch (err) { return { error: String(err && err.message || err) }; } }
+/* A screen's trap put into figures made without it (opts.noTrap), from the same run or one like it */
+function popTrapOf(el, R) { const S = screenDom(el, R); return S ? trapTry(el, R, S.dom, S.len) : null; }
+function popTrapSet(D, T) { if (D && D.trapLeft) { if (T) D.trap = T; delete D.trapLeft; } return D; }
 function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len) : 0; }
 function popStrehlSet(D, Iideal) {
   if (!D || !D.strehlLeft) return D;
@@ -56573,6 +56597,22 @@ function strehlOf(el) {
   if (D.strehlLeft) { const job = popScreenPrep(el); popStrehlFill(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }), D); }
   return D.strehl;
 }
+/* A screen's trap, the same way: a sweep's steps leave it out unless the screen's Trap tab is open (trapLeft). */
+function trapOf(el) {
+  const D = diffraction(el);
+  if (!D) return null;
+  if (D.trapLeft) { const job = popScreenPrep(el); popTrapSet(D, popTrapOf(el, popRun(lastTrace.beams, job.srcs, { keep: job.keep }))); }
+  return D.trap || null;
+}
+function screenTrapLater(el, key, D) {
+  if (!D || !D.trapLeft || D.trapAsked || hooks.playing() || hooks.sweepJob()) return;
+  if (TEST_MODE || !hooks.fieldWorker()) { trapOf(el); return; }
+  Object.defineProperty(D, 'trapAsked', { value: true, configurable: true });
+  hooks.fwRequest('screentrap', 'screentrap:' + el.id, { id: el.id }).then(o => {
+    if (o && o.key === key) popTrapSet(D, o.T); else delete D.trapAsked;
+    hooks.syncPanel();
+  }).catch(() => { delete D.trapAsked; });
+}
 /* The same for a panel on show, once nothing is playing: asked of the field worker, the figures filled in when it
    answers (the panel says so meanwhile). Asked once for each set of figures. */
 function strehlLater(el, key, D) {
@@ -56593,9 +56633,10 @@ function diffractionLater(el) {
   // (a sweep plays while its field still renders: no screen shows any of it until every step's is there)
   if (hooks.fieldHeld()) return { D: null, busy: true };
   const c = popScreenCache.get(el.id);
-  if (c && c.key === job.key) { strehlLater(el, job.key, c.D); return { D: c.D, busy: false }; }
   const F = hooks.frames(), fr = F && F.screens.get(job.key);
-  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); strehlLater(el, job.key, fr); return { D: fr, busy: false }; }
+  // (figures kept without their trap give way to the same step's rendered since with it)
+  if (c && c.key === job.key && !(c.D && c.D.trapLeft && fr && !fr.trapLeft)) { strehlLater(el, job.key, c.D); screenTrapLater(el, job.key, c.D); return { D: c.D, busy: false }; }
+  if (fr) { popScreenCache.set(el.id, { key: job.key, D: fr }); strehlLater(el, job.key, fr); screenTrapLater(el, job.key, fr); return { D: fr, busy: false }; }
   if (TEST_MODE) return { D: diffraction(el), busy: false };
   if (hooks.sweepJob()) return { D: c ? c.D : null, busy: true };     // the sweep's renderer is on it
   const S = popScreenState, J0 = S.jobs.get(el.id);
@@ -65184,7 +65225,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["The diffracted field says when it needs more <b>Grid points</b>: where the light fills its grid after a part (behind slits, or a mask written as a formula), the source’s panel and a screen’s Diffraction readout name the part and say the field from there on can be a few percent out. On 256 points the Young’s slits, optical integrator and optical differentiator examples are 3% to 6% from the same bench on 1024.","The diffracted field is drawn about a third sooner where beams run together (a cavity, an interferometer’s arms, a beam and its return), and a screen’s figures a quarter sooner for a round beam. The numbers are the same to the last digit: the same sums, done with less waiting. A field through a mask written as a formula, or a polarised one through any surface, is carried on about an eighth sooner, again with the same numbers.","A sweep’s diffracted field renders sooner where a screen is on the bench: the Strehl ratio, whose ideal is the whole field worked out a second time, is left out of the steps rendered ahead. A screen’s Diffraction readout says <b>when paused</b> beside it while the sweep plays and fills it in once it is paused; the optimiser’s Strehl goal, modules and File › Export data still get it at every step.","A sweep played with the diffracted field shown says how its field is coming along in the Bench panel, under the list of sweeps: the step it has reached, the time left, and that the sweep plays on rays and beams until every step’s field is in.","The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part’s panel. The Bench settings button has gone from the panel: they are in <b>Tools › Bench settings…</b>.","An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.","The optimisers and tolerancing, the bench’s (Sweeps › Optimise the bench…, Tolerance the bench…) and the designers’ (with the global search and glass substitution), scripts and <b>File › Export data…</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot’s or a screen’s own CSV still need only a free account.","The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.","A bench’s stock holders stand on metric or imperial posts and post holders: <b>Hardware</b> in Bench settings, metric on a new bench (posts of 20 to 300 mm in holders of 20 to 150 mm, Thorlabs’ TR…/M and PH…/M lengths). Changed, each holder is given a post and holder of the other kind with its optic where it was. A bench already on inch posts opens as imperial.","An optic in a stock holder is set as the hardware is. Its Holder section has <b>Post</b> (the post turned in its post holder: the mount and optic go round the post and the base stays), <b>Tilt</b> (a kinematic mount’s adjuster), <b>Base</b> (the way the base lies on the table) and the lengths of its post and post holder, with the heights they reach. The turn handle and the 3D ring turn the post; the base has a handle of its own, a square on a wider ring about the post (in 3D a second, wider blue ring), which turns it with the optic still. Height is the post sliding in its holder; set beyond its reach, the optic is given another standard post and post holder that reach it, unless you tick <b>Keep these lengths</b>. Post, Tilt and Base can be swept and optimised, and scripts set them with <code>J.set(name, { post, tilt, base })</code>.","Stock holders, further: the Holder section of a mounted optic’s panel gives how many turns each adjuster stands from its middle. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench. An imported holder rises and falls with its optic.","Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4\"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.","A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],332],
+  ["1.1","12 October 2026",["A sweep works out only what is on show. A screen’s optical trap is left out of the steps rendered ahead unless its <b>Trap</b> tab is open, and filled in when the sweep is paused (the optical lattice example’s 24 steps render in 2.0 s, from 3.9 s). With <b>Show the diffracted field</b> off, only the screens with a Diffraction or Trap tab open are rendered, where every screen on the bench was before.","The diffracted field says when it needs more <b>Grid points</b>: where the light fills its grid after a part (behind slits, or a mask written as a formula), the source’s panel and a screen’s Diffraction readout name the part and say the field from there on can be a few percent out. On 256 points the Young’s slits, optical integrator and optical differentiator examples are 3% to 6% from the same bench on 1024.","The diffracted field is drawn about a third sooner where beams run together (a cavity, an interferometer’s arms, a beam and its return), and a screen’s figures a quarter sooner for a round beam. The numbers are the same to the last digit: the same sums, done with less waiting. A field through a mask written as a formula, or a polarised one through any surface, is carried on about an eighth sooner, again with the same numbers.","A sweep’s diffracted field renders sooner where a screen is on the bench: the Strehl ratio, whose ideal is the whole field worked out a second time, is left out of the steps rendered ahead. A screen’s Diffraction readout says <b>when paused</b> beside it while the sweep plays and fills it in once it is paused; the optimiser’s Strehl goal, modules and File › Export data still get it at every step.","A sweep played with the diffracted field shown says how its field is coming along in the Bench panel, under the list of sweeps: the step it has reached, the time left, and that the sweep plays on rays and beams until every step’s field is in.","The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part’s panel. The Bench settings button has gone from the panel: they are in <b>Tools › Bench settings…</b>.","An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.","The optimisers and tolerancing, the bench’s (Sweeps › Optimise the bench…, Tolerance the bench…) and the designers’ (with the global search and glass substitution), scripts and <b>File › Export data…</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot’s or a screen’s own CSV still need only a free account.","The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.","A bench’s stock holders stand on metric or imperial posts and post holders: <b>Hardware</b> in Bench settings, metric on a new bench (posts of 20 to 300 mm in holders of 20 to 150 mm, Thorlabs’ TR…/M and PH…/M lengths). Changed, each holder is given a post and holder of the other kind with its optic where it was. A bench already on inch posts opens as imperial.","An optic in a stock holder is set as the hardware is. Its Holder section has <b>Post</b> (the post turned in its post holder: the mount and optic go round the post and the base stays), <b>Tilt</b> (a kinematic mount’s adjuster), <b>Base</b> (the way the base lies on the table) and the lengths of its post and post holder, with the heights they reach. The turn handle and the 3D ring turn the post; the base has a handle of its own, a square on a wider ring about the post (in 3D a second, wider blue ring), which turns it with the optic still. Height is the post sliding in its holder; set beyond its reach, the optic is given another standard post and post holder that reach it, unless you tick <b>Keep these lengths</b>. Post, Tilt and Base can be swept and optimised, and scripts set them with <code>J.set(name, { post, tilt, base })</code>.","Stock holders, further: the Holder section of a mounted optic’s panel gives how many turns each adjuster stands from its middle. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench. An imported holder rises and falls with its optic.","Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4\"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.","A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],333],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -68086,6 +68127,10 @@ function workerMain() {
         // the ideal behind a screen's Strehl ratio, for figures made without it
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, I: popStrehlIdeal(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
+      } else if (kind === 'screentrap') {
+        // a screen's trap, for figures made without it
+        const el = getEl(args.id), J = el && popScreenPrep(el);
+        out = J ? { key: J.key, T: popTrapOf(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, T: null };
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
@@ -68109,11 +68154,13 @@ function workerMain() {
           screens: (args.ids || []).map(id => {
             const el = getEl(id), J = el && popScreenPrep(el);
             if (!J) return null;
-            if (!args.force && sent.screens.get(id) === J.key) return { key: J.key, same: true };
-            sent.screens.set(id, J.key);
+            // (its trap only where its Trap tab is open, args.traps: nothing else shows it, and it is asked for on a pause)
+            const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '');
+            if (!args.force && sent.screens.get(id) === sk) return { key: J.key, same: true };
+            sent.screens.set(id, sk);
             // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
             // the page asks for it once the sweep is paused, kind 'strehl')
-            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true })) };
+            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true, noTrap: !trap })) };
           }),
           trace: tr };
       } else if (kind === 'antenna') {
@@ -68760,7 +68807,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     packMake(meta, names) { if (names) setSelection(names.map(n => this.byName(n))); return packFromSelection(meta || { id: 'test.pack', name: 'Test' }); },
     materialOptions: el => materialOptions(el.materials ? el.materials[0] : { glass: 'N-BK7' }, el.type === 'lens' && !!el.mmw),
     // the rendered frames kept: how many, and whether a screen's field as the bench is now is among them
-    framesInfo(name) { const el = name && this.byName(name), J = el && popScreenPrep(el); return { live: liveScreens, bench: fieldFrames.bench.size, screens: fieldFrames.screens.size, has: J ? fieldFrames.screens.has(J.key) : null, key: J ? J.key.length + ':' + J.key.slice(0, 120) : null, keys: [...fieldFrames.screens.keys()].slice(0, 3).map(k => k.length + ':' + k.slice(0, 120)), full: J ? J.key : null, all: [...fieldFrames.screens.keys()] }; },
+    framesInfo(name) { const el = name && this.byName(name), J = el && popScreenPrep(el); return { live: liveScreens, shown: fieldReadouts().map(e => e.name), bench: fieldFrames.bench.size, screens: fieldFrames.screens.size, has: J ? fieldFrames.screens.has(J.key) : null, key: J ? J.key.length + ':' + J.key.slice(0, 120) : null, keys: [...fieldFrames.screens.keys()].slice(0, 3).map(k => k.length + ':' + k.slice(0, 120)), full: J ? J.key : null, all: [...fieldFrames.screens.keys()] }; },
     // (tests) the rendered frames' budget lowered (none: put back), every frame dropped first if asked, and what they take now: { bytes, frames, benchBytes, kept } (kept: the
     // steps a render too large for the budget kept, or null when it kept every one)
     frameBudget(b, clear) { if (b !== undefined) setFrameBudget(b); if (clear) for (const m of Object.values(fieldFrames)) m.clear(); return { bytes: framesBytes(), frames: fieldFrames.bench.size, benchBytes: [...fieldFrames.bench.values()].reduce((a, f) => a + frameBytes(f), 0), kept: fieldRendered && fieldRendered.done ? fieldRendered.done.size : null }; },
@@ -68877,7 +68924,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     trapAlpha, trapPhysics,
     sphereAlpha, gasDamping, waterViscosity,
     // a screen's atom trap, or a Particle part's trap (from its scattering run, as its Trap tab has it)
-    trap(name) { const el = this.byName(name); if (el && el.type === 'particle') { const S = this.scatter(name); return S && S.trapRaw ? trapReport(el, S.trapRaw) : null; } const D = diffraction(el); return D && D.trap ? trapReport(el, D.trap) : null; },
+    trap(name) { const el = this.byName(name); if (el && el.type === 'particle') { const S = this.scatter(name); return S && S.trapRaw ? trapReport(el, S.trapRaw) : null; } const T = el && trapOf(el); return T ? trapReport(el, T) : null; },
     fibreSPM: (F, nm, len, P, Pavg, gdd) => { const r = fibreSPM(Object.assign({ loss: 0, disp: null, gamma: null, ftype: 'smf' }, F), nm, len, Object.assign({ pshape: 'sech2', rep: 80, gdd0: 0 }, P), Pavg, gdd || 0, null); return r && { N: r.N, steps: r.steps, B: r.B, broad: r.broad, peakIn: r.peakIn, half: r.half, d0: r.d0, dd: r.dd, re: Array.from(r.re), im: Array.from(r.im) }; },
     fibreGamma: (F, nm) => fibreGamma(F, nm),
     nlc(name) { const el = this.byName(name); return ((lastTrace.nlc) || []).filter(H => H.id === el.id).map(H => ({ P: H.P, nm: H.nm, q: H.q, r: H.r })); },

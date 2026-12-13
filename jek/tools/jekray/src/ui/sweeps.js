@@ -335,11 +335,12 @@ export function syncPhases() {
    then plays by stepping between those samples, so every step finds its field ready, on
    whichever screen is opened. Whatever was not rendered (a change to the bench) is simply
    worked out live, as it always was. */
-export const FIELD_FRAMES = 48;               // samples per cycle at the least, unless a sweep sets its steps
-/* the samples a cycle a sweep's field is rendered at, unless it sets its own steps: enough to play at about 30
-   a second (a slow sweep needs more of them to glide rather than step), from FIELD_FRAMES to SWEEP_STEPS_MAX. A sweep with
+export const FIELD_FRAMES = 24;               // samples per cycle at the least, unless a sweep sets its steps
+/* the samples a cycle a sweep's field is rendered at, unless it sets its own steps: enough to play at about 15
+   a second (a slow sweep needs more of them to glide rather than step; each step is a field to render, and 30 a
+   second made slow fields take twice as long: a sweep's own Steps asks for more), from FIELD_FRAMES to SWEEP_STEPS_MAX. A sweep with
    no Steps set plays on these steps whether or not the field is rendered (ui/optimise.js tick) */
-export const fieldFramesOf = sw => (sw && sw.steps) || clamp(Math.round(30 / ((sw && sw.freq) || 1)), FIELD_FRAMES, SWEEP_STEPS_MAX);
+export const fieldFramesOf = sw => (sw && sw.steps) || clamp(Math.round(15 / ((sw && sw.freq) || 1)), FIELD_FRAMES, SWEEP_STEPS_MAX);
 const FIELD_KEEP = 400;                // rendered fields kept, oldest dropped first
 /* (the frames are layers of the sweeps' one store, engines/sweep-store.js, where every step's kept things are, and which
    keeps them within the budget) */
@@ -818,7 +819,7 @@ function modsPrep(list) {
    A bench whose field is the 2D one takes long at each step, by the square of its grid. Where the render plays beside
    the sweep (layered), each step is first worked out on a grid of PREVIEW_N points, about (N / PREVIEW_N)^2 sooner,
    and that cycle is added to the playing sweep as the field's layer is, whole. Then every step is rendered as the bench
-   asks, kept aside until all are in, and the cycle is changed for it in one go: no frame of the one among the other.
+   asks, each taking its preview's place as it comes in (every eighth step first, then the steps between).
    The preview's frames are kept under the keys the full ones will have, marked (preview), and are gone with the render
    if it is stopped: nothing coarse is left to be taken for a result. A preview may be wrong (a coarse grid can lose a fine pattern or a
    wide beam's power): while it plays, a box at the top of the bench says so and carries the full render's bar
@@ -869,7 +870,8 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       // (a coarse step that comes in after the preview was let be: asked for again, in full)
       if (cz && pass === 'plain' && o.coarse) { order.splice(next, 0, i); continue; }
       if (pass === 'full') {
-        // the full pass: each step's frames kept aside, for the whole cycle to be changed at once
+        // the full pass: each step's frames take its preview's place as they come in (the box says a preview is on
+        // show until the last is)
         // (one the worker says it has sent before, in an earlier render, that is neither aside nor kept here in full:
         // asked for again)
         const got = (name, k) => asideKeys.has(name + k) || (fieldFrames[name].has(k) && !fieldFrames[name].get(k).preview);
@@ -880,8 +882,9 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
         if (o.bench && !o.bench.same) put.push([fieldFrames.bench, o.bench.key, { packed: o.bench.R }, step]);
         if (o.vol) aside.push(() => sweepVol.keep(o.vol.key, o.vol.tab, o.vol.bb, o.vol.V, step));
         for (const S of o.screens) if (S && !S.same && S.D) put.push([fieldFrames.screens, S.key, diffFns(S.D), step]);
-        aside.push(...put.map(a => () => keepFrame(...a)));
+        for (const a of put) keepFrame(...a);
         full.add(i); job.i = full.size - 1;
+        requestRender();
         // (the first full step in: whether the full cycle fits the budget, as a plain render asks of its first)
         if (full.size === 1) {
           const k = renderStride(n, put.reduce((b, a) => b + frameBytes(a[2]), 0));
@@ -931,7 +934,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   Promise.all(pool.map(runOne)).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;
-    // the preview is in: added to the playing sweep, and every step it holds rendered again in full, kept aside
+    // the preview is in: added to the playing sweep, and every step it holds rendered again in full, each put in its place
     fieldRendered = Object.assign({ keys, period: cyc(), n, ref: job.ref, preview: true }, job.stride > 1 ? { done } : null);
     changed(false);
     pass = 'full'; job.preview = 'playing'; next = 0; job.t0 = performance.now(); job.i0 = 0; job.i = -1;
@@ -939,7 +942,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   }).then(() => {
     if (!live()) { preDrop(); return; }
     sweepJob = null; swRelease();
-    // (the full cycle in place of the preview, at once; a preview's step the full pass left out, the budget, goes)
+    // (the full cycle has taken the preview's place step by step; a preview's step the full pass left out, the budget, goes)
     for (const put of aside) put();
     aside.length = 0; preDrop();
     const kept = pass === 'full' ? full : done;

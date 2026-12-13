@@ -14350,7 +14350,7 @@ const TESTS = [
   },
   {
     name: 'A slow sweep of a 2D field plays a coarse preview first, under a box that says it can be wrong and carries the bar; the full field takes its place and is what a fresh step gives; stopped part way, nothing of the preview is kept',
-    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam on a 256 grid through a lens swept in y over 10 steps onto a screen, the bench showing the field. With the preview made whatever the time (J.sweepPreview(0)): while the full pass runs the field playing is the preview’s (frames marked), the box at the top of the bench is up with its warning, the full render’s step and its bar, and the bar at the foot is not; once every step is in, no frame is marked, the box is gone, and every kept trace, bench field and screen field is the same as worked out again (J.sweepAudit). Played again and paused while the preview plays: no marked frame is left and the box is gone. With the preview off (J.sweepPreview(false)) the render never makes one. A source on a 128 grid, the preview’s own, never makes one either. 1 when all hold',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam on a 256 grid through a lens swept in y over 10 steps onto a screen, the bench showing the field. With the preview made whatever the time (J.sweepPreview(0)): while the full pass runs the field playing is the preview’s (frames marked), fewer of them as the full steps come in and take their places, the box at the top of the bench is up with its warning, the full render’s step and its bar, and the bar at the foot is not; once every step is in, no frame is marked, the box is gone, and every kept trace, bench field and screen field is the same as worked out again (J.sweepAudit). Played again and paused while the preview plays: no marked frame is left and the box is gone. With the preview off (J.sweepPreview(false)) the render never makes one. A source on a 128 grid, the preview’s own, never makes one either. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -14370,10 +14370,10 @@ const TESTS = [
         const settle = async () => { await wait(300); for (let i = 0; i < 1800 && (J.layers().rendering || J.layers().fieldHeld || J.activity().bench); i++) await wait(100); };
         // a render watched to its end: what was seen while the preview played
         const watch = async stopAt => {
-          const seen = { playing: 0, marked: 0, box: false, warn: false, step: false, bar: false, foot: false };
+          const seen = { playing: 0, marked: 0, least: Infinity, box: false, warn: false, step: false, bar: false, foot: false };
           for (let i = 0; i < 3000; i++) {
             const s = J.sweepPreview();
-            if (s.job === 'playing') { seen.playing++; seen.marked = Math.max(seen.marked, s.marked); const b = box();
+            if (s.job === 'playing') { seen.playing++; seen.marked = Math.max(seen.marked, s.marked); seen.least = Math.min(seen.least, s.marked); const b = box();
               if (b) { seen.box = true; seen.warn = seen.warn || /may be wrong/.test(b.textContent); seen.step = seen.step || /step \d+ of \d+/.test(b.textContent); seen.bar = seen.bar || !!b.querySelector('.rt-act-bar'); }
               if (J.activity().bench) seen.foot = true;
               if (stopAt && seen.playing >= stopAt && b) { J.sweepPause(); break; } }
@@ -14388,7 +14388,7 @@ const TESTS = [
         const end = J.sweepPreview(), au = J.sweepAudit(); J.sweepPause();
         const whole = !!au && au.bad.length === 0 && ['trace', 'bench', 'screens'].every(n => au.layers[n] && au.layers[n].kept === au.steps && au.layers[n].same === au.steps && au.layers[n].numbers > 0);
         res.first = { seen: a, end, boxGone: !box(), whole, steps: au && au.steps, bad: au ? au.bad.slice(0, 3) : null };
-        if (!(a.playing > 0 && a.marked > 0 && a.box && a.warn && a.step && a.bar && !a.foot && end.marked === 0 && !end.preview && !box() && whole && au.steps === 10)) ok = false;
+        if (!(a.playing > 0 && a.marked > 0 && a.least < a.marked && a.box && a.warn && a.step && a.bar && !a.foot && end.marked === 0 && !end.preview && !box() && whole && au.steps === 10)) ok = false;
         // stopped while the preview plays
         J.load(bench(256, 0.5)); await settle();
         J.sweepPlay('Lens', 'y'); const b = await watch(2); await wait(400);

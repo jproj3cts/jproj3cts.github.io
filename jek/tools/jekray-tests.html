@@ -14162,6 +14162,8 @@ const TESTS = [
         const W = f.contentWindow;
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.layers); i++) await wait(100);
         const J = W.JEKray, raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
+        // (no preview on a coarse grid first, which a slow machine would make of this bench: that is the Sweep store group's)
+        J.sweepPreview(false);
         J.load(mk(true, false)); await wait(1500);
         J.sweepPlay('Lens', 'y');
         await raf(); await raf();
@@ -14348,7 +14350,7 @@ const TESTS = [
   },
   {
     name: 'A slow sweep of a 2D field plays a coarse preview first, under a box that says it can be wrong and carries the bar; the full field takes its place and is what a fresh step gives; stopped part way, nothing of the preview is kept',
-    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam on a 384 grid through a lens swept in y over 10 steps onto a screen, the bench showing the field. With the preview made whatever the time (J.sweepPreview(0)): while the full pass runs the field playing is the preview’s (frames marked), the box at the top of the bench is up with its warning, the full render’s step and its bar, and the bar at the foot is not; once every step is in, no frame is marked, the box is gone, and every kept trace, bench field and screen field is the same as worked out again (J.sweepAudit). Played again and paused while the preview plays: no marked frame is left and the box is gone. With the preview off (J.sweepPreview(false)) the render never makes one. A source on a 64 grid, coarser than the preview’s 128, never makes one either. 1 when all hold',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam on a 256 grid through a lens swept in y over 10 steps onto a screen, the bench showing the field. With the preview made whatever the time (J.sweepPreview(0)): while the full pass runs the field playing is the preview’s (frames marked), the box at the top of the bench is up with its warning, the full render’s step and its bar, and the bar at the foot is not; once every step is in, no frame is marked, the box is gone, and every kept trace, bench field and screen field is the same as worked out again (J.sweepAudit). Played again and paused while the preview plays: no marked frame is left and the box is gone. With the preview off (J.sweepPreview(false)) the render never makes one. A source on a 128 grid, the preview’s own, never makes one either. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -14381,22 +14383,22 @@ const TESTS = [
           return seen;
         };
         const res = {}; let ok = true;
-        J.sweepPreview(0); J.sweepPause(); J.load(bench(384, 0.4)); await settle();
+        J.sweepPreview(0); J.sweepPause(); J.load(bench(256, 0.4)); await settle();
         J.sweepPlay('Lens', 'y'); const a = await watch(0); await settle(); await wait(1500);
         const end = J.sweepPreview(), au = J.sweepAudit(); J.sweepPause();
         const whole = !!au && au.bad.length === 0 && ['trace', 'bench', 'screens'].every(n => au.layers[n] && au.layers[n].kept === au.steps && au.layers[n].same === au.steps && au.layers[n].numbers > 0);
         res.first = { seen: a, end, boxGone: !box(), whole, steps: au && au.steps, bad: au ? au.bad.slice(0, 3) : null };
         if (!(a.playing > 0 && a.marked > 0 && a.box && a.warn && a.step && a.bar && !a.foot && end.marked === 0 && !end.preview && !box() && whole && au.steps === 10)) ok = false;
         // stopped while the preview plays
-        J.load(bench(384, 0.5)); await settle();
+        J.load(bench(256, 0.5)); await settle();
         J.sweepPlay('Lens', 'y'); const b = await watch(2); await wait(400);
         const cut = J.sweepPreview();
         res.stopped = { seen: b.playing, cut, boxGone: !box() };
         if (!(b.playing >= 2 && cut.marked === 0 && !cut.preview && cut.job === null && !box())) ok = false;
         // off; and a grid coarser than the preview's
-        J.sweepPreview(false); J.load(bench(384, 0.6)); await settle();
+        J.sweepPreview(false); J.load(bench(256, 0.6)); await settle();
         J.sweepPlay('Lens', 'y'); const c = await watch(0); await settle(); J.sweepPause();
-        J.sweepPreview(0); J.load(bench(64, 0.4)); await settle();
+        J.sweepPreview(0); J.load(bench(128, 0.7)); await settle();
         J.sweepPlay('Lens', 'y'); const d = await watch(0); await settle(); J.sweepPause();
         res.none = { off: c.playing, coarse: d.playing };
         if (c.playing || d.playing) ok = false;

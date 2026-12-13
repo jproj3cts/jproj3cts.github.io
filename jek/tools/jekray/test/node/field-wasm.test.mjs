@@ -36,7 +36,7 @@ test('whole benches carry the same field with the module and without it', async 
   for (const name of ['youngs-double-slit', 'mod-vortex', 'poissons-spot', 'mach-zehnder', 'optical-integrator']) {
     const B = await openBench(demo(name)); B.trace();
     const E = await engine();
-    const BT = await import('../../src/engines/beam-tree.js'), DIF = await import('../../src/engines/diffraction.js');
+    const BT = await import('../../src/engines/beam-tree.js'), DIF = await import('../../src/engines/diffraction.js'), ST = await import('../../src/state/project.js');
     const run = on => {
       FW.setFieldWasm(on);
       BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0; BT.popSliceCache.map.clear(); BT.popSliceCache.bytes = 0;
@@ -271,4 +271,31 @@ test('a slice through beams that run together is the JavaScript slice bit for bi
   const ways = FW.fieldWasmWays();
   for (const wy of ['grouped slice', 'grouped slice, in parts that do not cohere', 'grouped slice, rows on the narrow beam', 'grouped slice, two fields', 'grouped slice, a 2D field'])
     assert.ok(ways.has(wy), 'the slice went: ' + wy + ' (went: ' + [...ways].filter(x => x.startsWith('grouped')).join('; ') + ')');
+});
+
+test('a screen’s map is the JavaScript map bit for bit, down each of its ways', async () => {
+  const FW = await import('../../src/engines/field-wasm.js'), E = await engine(), BT = await import('../../src/engines/beam-tree.js'), DIF = await import('../../src/engines/diffraction.js'), ST = await import('../../src/state/project.js');
+  const mich = change => { const d = demo('michelson'); change(d.elements.find(e => e.type === 'source')); return d; };
+  const benches = [['michelson', demo('michelson')], ['a 2D field', mich(s => { s.popModel = '2d'; s.popN = 128; })], ['a 2D field, polarised at 45', mich(s => { s.popModel = '2d'; s.popN = 128; s.pol = 'linear'; s.polAngle = 45; })],
+    ['a tipped screen', (() => { const d = demo('michelson'); for (const e of d.elements) if (e.type === 'screen') e.tip = 4; return d; })()], ['a tipped mirror', (() => { const d = demo('michelson'); d.elements.find(e => e.type === 'mirror').tip = 0.01; return d; })()],
+    ['pdh-lock', demo('pdh-lock')], ['czerny-turner', demo('czerny-turner')], ['maltese-cross', demo('maltese-cross')]];
+  const flat = (v, out, key) => { if (v == null) return; if (typeof v === 'number') out.push([key, v]); else if (ArrayBuffer.isView(v)) out.push([key, v]); else if (Array.isArray(v)) v.forEach((x, i) => flat(x, out, key + '.' + i));
+    else if (typeof v === 'object') for (const k of Object.keys(v)) { if (k !== 'sg' && k !== 'el' && k !== 'R') flat(v[k], out, key + '.' + k); } };
+  let maps = 0;
+  for (const [name, data] of benches) {
+    const B = await openBench(data); B.trace();
+    for (const el of ST.project.elements.filter(e => e.type === 'screen')) {
+      const J = DIF.popScreenPrep(el); if (!J) continue;
+      const R = BT.popRun(E.TRACE.lastTrace.beams, J.srcs, { keep: J.keep });
+      const read = on => { FW.setFieldWasm(on); const o = []; flat(DIF.popDiffraction(el, R, { noStrehl: true, noTrap: true }), o, ''); return o; };
+      const js = read(false), w = read(true);
+      assert.equal(w.length, js.length, name);
+      w.forEach(([k, v], i) => { assert.equal(k, js[i][0], name); if (typeof v === 'number') assert.ok(Object.is(v, js[i][1]) || v === js[i][1], name + ', ' + el.name + k + ': ' + v + ', the JavaScript gives ' + js[i][1]); else { same(v, js[i][1], name + ', ' + el.name + k); maps++; } });
+    }
+  }
+  FW.setFieldWasm(true);
+  assert.ok(maps > 20, 'maps were read');
+  const ways = FW.fieldWasmWays();
+  for (const wy of ['screen map', 'screen map, a 2D field', 'screen map, two fields', 'screen map, a tipped face'])
+    assert.ok(ways.has(wy), 'the map went: ' + wy + ' (went: ' + [...ways].filter(x => x.startsWith('screen')).join('; ') + ')');
 });

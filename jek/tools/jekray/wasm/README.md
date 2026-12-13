@@ -25,6 +25,12 @@ The slice drawn through beams that run together is here too (`group_rows`, for t
 (`sin_cos`), each pair's fringes weighed by how well the samples resolve them, and the light the sum carries. The
 arctangent behind a member's phase slope is the browser's, called back.
 
+A screen's map where beams interfere is here too (`screen_map`, for the map loop of `popDiffraction` in
+`src/engines/diffraction.js`): at each pixel every arrival's field is read from its grid or its rings, turned by its
+tilt and sphere (`sin_cos`) and added, and the powers, cross terms and Stokes sums are taken as the JavaScript takes
+them (`mapFieldTo` is the JavaScript of the same steps). The maps stay in the module while a screen's launches are
+added and are read out once at the end.
+
 A sample's sine and cosine in the surface loop are `sin_cos`, the same steps as `sinCosTo` in `src/core/special.js`
 (one reduction of the angle for both, then fdlibm's kernels), so the two loops give the same bits. The loop's other
 trigonometry (the edge's ripple) and `hypot` are still the browser's, called back.

@@ -14,7 +14,8 @@ import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { cdft, cmulPhase, field2I, fieldComps, interp2, popStats2 } from './field2d.js';
 import { popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
-import { besselJ0, besselJ01, quadFactors } from '../core/special.js';
+import { besselJ0, besselJ01, quadFactors, sinCosTo } from '../core/special.js';
+import { fieldWasm } from './field-wasm.js';
 
 /* ---------- Diffraction ----------
    The rays arriving at a screen sample the converging wavefront: each one carries a
@@ -762,8 +763,6 @@ export function popDiffraction(el, R, opts) {
   // the page could not draw)
   const MNc = coherent ? Math.max(256, Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_N, MN = Number.isFinite(MNc) ? MNc : MAP_N;
   const map = new Float32Array(MN * MN), inc = new Float32Array(MN * MN), pm = polMaps(MN);
-  // each arrival's complex field at a point on the screen
-  const fieldAt = h2 => segFieldAt(h2, sYx, sYy);
   // Stokes parameters over the whole spot, from the fields as they add at each point:
   // S1 = |Ep|^2 - |Es|^2 (in the bench plane against out of it), S2 at 45 degrees, S3 the
   // circular part, positive right-handed as the tracer counts it. Launches add as Stokes.
@@ -774,20 +773,23 @@ export function popDiffraction(el, R, opts) {
   const xr = new Float32Array(MN * MN), xi = new Float32Array(MN * MN), cross = new Float32Array(MN * MN);
   let xKey = null;
   const flush = () => { for (let i = 0; i < MN * MN; i++) { if (xr[i] || xi[i]) cross[i] += Math.hypot(xr[i], xi[i]); xr[i] = 0; xi[i] = 0; } };
+  // (the pixels in the WebAssembly kernels where they are in, and there is room for the map: the same steps in the same
+  // order, field-wasm.js; its maps are read back between launches, where the cross terms are taken, and at the end)
+  const WK = fieldWasm(), WM = WK && WK.screenMap(MN), e4 = [0, 0, 0, 0];
   for (const [vk, L2] of vLaunches) {
     const base = String(vk).split('~')[0];
-    if (xKey !== null && base !== xKey) flush();
+    if (xKey !== null && base !== xKey) { if (WM) WM.cross(cross); else flush(); }
     xKey = base;
-    const parts = L2.map((h2, i) => ({ f: fieldAt(h2), c: (L2.cs ? L2.cs[i] : 1) * h2.lw }));
+    const parts = L2.map((h2, i) => ({ D: mapPart(h2, sYx, sYy), c: (L2.cs ? L2.cs[i] : 1) * h2.lw }));
+    if (WM) { WM.launch(parts, cU, cV, H, L2 === domL, stokes); continue; }
     for (let jv = 0; jv < MN; jv++) {
       const v = cV + ((jv + 0.5) / MN * 2 - 1) * H;
       for (let iu = 0; iu < MN; iu++) {
         const u = cU + ((iu + 0.5) / MN * 2 - 1) * H;
         let sr = 0, si = 0, pr = 0, pi = 0, ii = 0, Xr = 0, Xi = 0;
         for (const P of parts) {
-          const e = P.f(u, v);
-          if (!e) continue;
-          const c = P.c, e0 = c * e[0], e1 = c * e[1], e2 = c * e[2], e3 = c * e[3];
+          if (!mapFieldTo(P.D, u, v, e4)) continue;
+          const c = P.c, e0 = c * e4[0], e1 = c * e4[1], e2 = c * e4[2], e3 = c * e4[3];
           Xr += e0 * sr + e1 * si + e2 * pr + e3 * pi; Xi += e1 * sr - e0 * si + e3 * pr - e2 * pi;
           sr += e0; si += e1; pr += e2; pi += e3;
           ii += e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
@@ -801,7 +803,8 @@ export function popDiffraction(el, R, opts) {
       }
     }
   }
-  flush();
+  if (WM) { WM.cross(cross); WM.end(map, inc, pm); }
+  else flush();
   // how much the fields added up to, and how deep the fringes run where the beams are
   let sC = 0, sI = 0, iMax = 0;
   for (let i = 0; i < MN * MN; i++) { sC += map[i]; sI += inc[i]; iMax = Math.max(iMax, inc[i]); }
@@ -884,6 +887,59 @@ export function diffFns(D) {
   };
   D.mtfAt = nu => at(D.mtf, nu); D.mtfAtY = nu => at(D.mtfY, nu);
   return D;
+}
+
+/* What segFieldAt reads of an arrival, laid out for a screen's map, which asks for it at every pixel: the numbers
+   segFieldAt keeps in its closure. mapFieldTo is segFieldAt's reading written into o with nothing made on the way, and
+   with one sine and cosine (sinCosTo) and a plain root for the radius, so the compiled loop (screen_map) can give the
+   same bits; the two readings agree to the last digit or two. */
+export function mapPart(h2, sYx, sYy) {
+  const G = h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G.n / G.lam0, b = h2.sg.b, cz = sYx * b.dx + sYy * b.dy;
+  const hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
+  return { two, k, cz, x: two ? null : popRadii(qdht(G.re.length), G.R), re: G.re, im: G.im, re2: two ? G.re2 || null : null, im2: two ? G.im2 || null : null,
+    N: two ? G.N : 0, dx: two ? G.ax.d : 1, dy: two ? G.ay.d : 1,
+    bR: two ? 0 : (G.sphere ? -k / (2 * G.z) : 0), bx: two ? (popInside(G.ax.z, G.ax.zR) ? 0 : -k / (2 * G.ax.z)) : 0, by: two ? (popInside(G.ay.z, G.ay.zR) ? 0 : -k / (2 * G.ay.z)) : 0,
+    J: popJ(b), g: b.par ? -1 : 1, ly: h2.ly, lz: h2.lz || 0, tip: h2.vs ? 1 : 0, hx, ez: (h2.vs || 0) * hx, lcz: h2.ldy3 || cz, p: h2.p };
+}
+const mapSC = [0, 0];
+export function mapFieldTo(D, u, v, o) {
+  const s = u - D.ly, dv = v - D.lz, x = s * D.p, y = D.tip ? D.hx * dv - D.ez * D.lcz * s : dv;
+  let ph = D.tip ? -D.k * (s * D.cz * D.hx + dv * D.ez) : -D.k * s * D.cz;
+  const J = D.J;
+  if (D.two) {
+    const N = D.N, fx = x / D.dx + N / 2, fy = y / D.dy + N / 2, i0 = Math.floor(fx), j0 = Math.floor(fy);
+    if (i0 < 0 || j0 < 0 || i0 >= N - 1 || j0 >= N - 1) return false;
+    const tx = fx - i0, ty = fy - j0, q = j0 * N + i0;
+    const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+    ph += D.bx * x * x + D.by * y * y;
+    sinCosTo(ph, mapSC);
+    const sn = mapSC[0], c = mapSC[1], RE = D.re, IM = D.im;
+    const a = w00 * RE[q] + w10 * RE[q + 1] + w01 * RE[q + N] + w11 * RE[q + N + 1], b = w00 * IM[q] + w10 * IM[q + 1] + w01 * IM[q + N] + w11 * IM[q + N + 1];
+    const S0 = a * c - b * sn, S1 = a * sn + b * c;
+    if (!D.re2) { o[0] = S0 * J[0] - S1 * J[1]; o[1] = S0 * J[1] + S1 * J[0]; o[2] = S0 * J[2] - S1 * J[3]; o[3] = S0 * J[3] + S1 * J[2]; return true; }
+    const R2 = D.re2, I2 = D.im2;
+    const a2 = w00 * R2[q] + w10 * R2[q + 1] + w01 * R2[q + N] + w11 * R2[q + N + 1], b2 = w00 * I2[q] + w10 * I2[q + 1] + w01 * I2[q + N] + w11 * I2[q + N + 1];
+    o[0] = S0; o[1] = S1; o[2] = D.g * (a2 * c - b2 * sn); o[3] = D.g * (a2 * sn + b2 * c);
+    return true;
+  }
+  const r = D.x, n = r.length, q = Math.sqrt(x * x + y * y);
+  let ur = 0, ui = 0;
+  if (q <= r[0]) { ur = D.re[0]; ui = D.im[0]; }
+  else if (q < r[n - 1]) {
+    let lo = D.seat | 0, hi = lo + 1;
+    if (!(hi < n && r[lo] <= q && q < r[hi])) {
+      lo = 0; hi = n - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (r[mid] <= q) lo = mid; else hi = mid; }
+      D.seat = lo;
+    }
+    const t = (q - r[lo]) / (r[hi] - r[lo]);
+    ur = D.re[lo] + (D.re[hi] - D.re[lo]) * t; ui = D.im[lo] + (D.im[hi] - D.im[lo]) * t;
+  } else return false;
+  ph += D.bR * q * q;
+  sinCosTo(ph, mapSC);
+  const sn = mapSC[0], c = mapSC[1], er = ur * c - ui * sn, ei = ur * sn + ui * c;
+  o[0] = er * J[0] - ei * J[1]; o[1] = er * J[1] + ei * J[0]; o[2] = er * J[2] - ei * J[3]; o[3] = er * J[3] + ei * J[2];
+  return true;
 }
 
 /* One arrival's complex field at a point on a screen or diode (u along it, v out of the

@@ -217,6 +217,8 @@ export function polMaps(MN) {
       s1[o] += pr * pr + pi * pi - sr * sr - si * si; s2[o] += 2 * (pr * sr + pi * si); s3[o] += -2 * (pi * sr - pr * si);
       if (dom) { E[4 * o] = sr; E[4 * o + 1] = si; E[4 * o + 2] = pr; E[4 * o + 3] = pi; }
     },
+    /* the sums as a kernel made them (screen_map), in place of add() pixel by pixel */
+    take(a1, a2, a3, aE) { s1.set(a1); s2.set(a2); s3.set(a3); E.set(aE); },
     done(map) {
       let k = 0, best = -1;
       for (let o = 0; o < n; o++) { const I = E[4 * o] ** 2 + E[4 * o + 1] ** 2 + E[4 * o + 2] ** 2 + E[4 * o + 3] ** 2; if (I > best) { best = I; k = o; } }

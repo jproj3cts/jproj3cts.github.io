@@ -116,6 +116,33 @@ function wasmTake(instance) {
       done();
       return out;
     },
+    /* A screen's map (popDiffraction), launch by launch: its seven maps and the strongest launch's field kept in the
+       module while the launches are added, then read back. null where there is no room for a map this size.
+       launch(parts, cU, cV, H, dom, stokes): parts of { D: mapPart's, c }; cross(to): the cross terms so far taken into
+       to and cleared, as popDiffraction's flush; end(map, inc, pm): the sums written out. */
+    screenMap(MN) {
+      const n = MN * MN, base = X.mem_alloc(4 * 11 * n);
+      if (!base) { done(); return null; }
+      const f32 = (p, len) => new Float32Array(mem.buffer, p, len);
+      f32(base, 11 * n).fill(0);
+      const at = k => base + 4 * k * n, hold = X.mem_mark();
+      return {
+        launch(parts, cU, cV, H, dom, stokes) {
+          const F = 27, head = new Float64Array(parts.length * F);
+          if (parts.length > 64) throw new Error('more arrivals than the map kernel takes');
+          parts.forEach((P, q) => { const D = P.D, J = D.J;
+            head.set([D.two ? 1 : 0, D.x ? put(D.x) : 0, put(D.re), put(D.im), D.re2 ? put(D.re2) : 0, D.re2 ? put(D.im2) : 0, D.two ? D.N : D.x.length, D.dx, D.dy, D.k, D.cz, D.bR, D.bx, D.by,
+              J[0], J[1], J[2], J[3], D.g, D.ly, D.lz, D.tip, D.hx, D.ez, D.lcz, D.p, P.c], q * F); });
+          const ph = put(head), ps = put(Float64Array.from(stokes));
+          X.screen_map(ph, parts.length, MN, cU, cV, H, dom ? 1 : 0, at(0), at(1), at(2), at(3), at(4), at(5), at(6), at(7), ps);
+          const S = f64(ps, 4); stokes[0] = S[0]; stokes[1] = S[1]; stokes[2] = S[2]; stokes[3] = S[3];
+          X.mem_reset(hold);
+          wasmWays.add('screen map'); if (parts.some(P => P.D.two)) wasmWays.add('screen map, a 2D field'); if (parts.some(P => P.D.re2)) wasmWays.add('screen map, two fields'); if (parts.some(P => P.D.tip)) wasmWays.add('screen map, a tipped face');
+        },
+        cross(to) { const xr = f32(at(2), n), xi = f32(at(3), n); for (let i = 0; i < n; i++) { if (xr[i] || xi[i]) to[i] += Math.hypot(xr[i], xi[i]); xr[i] = 0; xi[i] = 0; } },
+        end(map, inc, pm) { map.set(f32(at(0), n)); inc.set(f32(at(1), n)); pm.take(f32(at(4), n), f32(at(5), n), f32(at(6), n), f32(at(7), 4 * n)); done(); },
+      };
+    },
     /* popGroupCut's rows: each member's cut (parts: { c, x0, cx, cz, kn, J, par, dz }), the samples across the slice
        (M of them over Yg, half of them over Yin unless even), the coherence modes' weights (or null): { x, I, dys, sumC,
        sumI }, or null where a cut is not held as the module reads it */

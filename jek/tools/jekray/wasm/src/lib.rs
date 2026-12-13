@@ -1179,6 +1179,132 @@ pub unsafe extern "C" fn group_rows(
     *sums.add(1) = sum_i;
 }
 
+// ---------- A screen's map (popDiffraction of engines/diffraction.js) ----------
+
+/// What the module is told of each arrival at the screen: MAP_F numbers (mapPart of diffraction.js).
+/// [two, x (the round field's radii; 0 for a 2D field), re, im, re2, im2 (0 for one field), n (rings, or the grid's
+/// side), dx, dy, k, cz, bR, bx, by, J0, J1, J2, J3, g, ly, lz, tip, hx, ez, lcz, p, c (the arrival's weight)]
+const MAP_F: usize = 27;
+
+/// mapFieldTo: an arrival's field at (u, v) on the screen, as [s re, s im, p re, p im], or None off its grid.
+#[inline(always)]
+unsafe fn map_field(d: *const f64, u: f64, v: f64, seat: &mut usize) -> Option<[f64; 4]> {
+    let f = |k: usize| *d.add(k);
+    let (k, cz) = (f(9), f(10));
+    let s = u - f(19);
+    let dv = v - f(20);
+    let tip = f(21) != 0.0;
+    let x = s * f(25);
+    let y = if tip { f(22) * dv - f(23) * f(24) * s } else { dv };
+    let mut ph = if tip { -k * (s * cz * f(22) + dv * f(23)) } else { -k * s * cz };
+    let (j0, j1, j2, j3) = (f(14), f(15), f(16), f(17));
+    let (re, im) = (f(2) as usize as *const f64, f(3) as usize as *const f64);
+    if f(0) != 0.0 {
+        let n = f(6);
+        let fx = x / f(7) + n / 2.0;
+        let fy = y / f(8) + n / 2.0;
+        let fl = f64x2_floor(f64x2(fx, fy));
+        let (i0, jf) = (f64x2_extract_lane::<0>(fl), f64x2_extract_lane::<1>(fl));
+        if !(i0 >= 0.0 && jf >= 0.0 && i0 < n - 1.0 && jf < n - 1.0) {
+            return None;
+        }
+        let (tx, ty) = (fx - i0, fy - jf);
+        let nn = n as usize;
+        let q = jf as usize * nn + i0 as usize;
+        let (w00, w10, w01, w11) = ((1.0 - tx) * (1.0 - ty), tx * (1.0 - ty), (1.0 - tx) * ty, tx * ty);
+        ph += f(12) * x * x + f(13) * y * y;
+        let (sn, c) = sin_cos(ph);
+        let bl = |a: *const f64| w00 * *a.add(q) + w10 * *a.add(q + 1) + w01 * *a.add(q + nn) + w11 * *a.add(q + nn + 1);
+        let (a, b) = (bl(re), bl(im));
+        let (s0, s1) = (a * c - b * sn, a * sn + b * c);
+        let re2 = f(4) as usize as *const f64;
+        if re2.is_null() {
+            return Some([s0 * j0 - s1 * j1, s0 * j1 + s1 * j0, s0 * j2 - s1 * j3, s0 * j3 + s1 * j2]);
+        }
+        let im2 = f(5) as usize as *const f64;
+        let (a2, b2) = (bl(re2), bl(im2));
+        let g = f(18);
+        return Some([s0, s1, g * (a2 * c - b2 * sn), g * (a2 * sn + b2 * c)]);
+    }
+    let r = f(1) as usize as *const f64;
+    let n = f(6) as usize;
+    let q = f64x2_extract_lane::<0>(f64x2_sqrt(f64x2_splat(x * x + y * y)));
+    let (ur, ui);
+    if q <= *r {
+        ur = *re;
+        ui = *im;
+    } else if q < *r.add(n - 1) {
+        let mut lo = *seat;
+        let mut hi = lo + 1;
+        if !(hi < n && *r.add(lo) <= q && q < *r.add(hi)) {
+            lo = 0;
+            hi = n - 1;
+            while hi - lo > 1 {
+                let mid = (lo + hi) >> 1;
+                if *r.add(mid) <= q { lo = mid } else { hi = mid }
+            }
+            *seat = lo;
+        }
+        let t = (q - *r.add(lo)) / (*r.add(hi) - *r.add(lo));
+        ur = *re.add(lo) + (*re.add(hi) - *re.add(lo)) * t;
+        ui = *im.add(lo) + (*im.add(hi) - *im.add(lo)) * t;
+    } else {
+        return None;
+    }
+    ph += f(11) * q * q;
+    let (sn, c) = sin_cos(ph);
+    let (er, ei) = (ur * c - ui * sn, ur * sn + ui * c);
+    Some([er * j0 - ei * j1, er * j1 + ei * j0, er * j2 - ei * j3, er * j3 + ei * j2])
+}
+
+/// One launch's arrivals added over a screen's map, pixel by pixel, as popDiffraction adds them: the summed s and p
+/// fields' power into map, the arrivals' own powers into inc, the cross terms into xr and xi, the Stokes sums into s1,
+/// s2, s3 and (at `stokes`, four running sums) over the whole spot, and the strongest launch's field into e. The maps
+/// are 32-bit and each sum is taken as the JavaScript takes it into a Float32Array.
+#[no_mangle]
+pub unsafe extern "C" fn screen_map(
+    parts: *const f64, n: usize, mn: usize, cu: f64, cv: f64, h: f64, dom: i32,
+    map: *mut f32, inc: *mut f32, xr: *mut f32, xi: *mut f32, s1: *mut f32, s2: *mut f32, s3: *mut f32, e: *mut f32, stokes: *mut f64,
+) {
+    let mut seats = [0usize; 64];
+    let mf = mn as f64;
+    let add = |p: *mut f32, v: f64| *p = (*p as f64 + v) as f32;
+    let (mut k0, mut k1, mut k2, mut k3) = (*stokes, *stokes.add(1), *stokes.add(2), *stokes.add(3));
+    for jv in 0..mn {
+        let v = cv + ((jv as f64 + 0.5) / mf * 2.0 - 1.0) * h;
+        for iu in 0..mn {
+            let u = cu + ((iu as f64 + 0.5) / mf * 2.0 - 1.0) * h;
+            let (mut sr, mut si, mut pr, mut pi, mut ii, mut xxr, mut xxi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+            for q in 0..n {
+                let d = parts.add(q * MAP_F);
+                if let Some(ev) = map_field(d, u, v, &mut seats[q]) {
+                    let c = *d.add(26);
+                    let (e0, e1, e2, e3) = (c * ev[0], c * ev[1], c * ev[2], c * ev[3]);
+                    xxr += e0 * sr + e1 * si + e2 * pr + e3 * pi;
+                    xxi += e1 * sr - e0 * si + e3 * pr - e2 * pi;
+                    sr += e0; si += e1; pr += e2; pi += e3;
+                    ii += e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
+                }
+            }
+            let is = sr * sr + si * si;
+            let ip = pr * pr + pi * pi;
+            let o = jv * mn + iu;
+            add(map.add(o), is + ip);
+            add(inc.add(o), ii);
+            add(xr.add(o), xxr);
+            add(xi.add(o), xxi);
+            k0 += is + ip; k1 += ip - is; k2 += 2.0 * (pr * sr + pi * si); k3 += -2.0 * (pi * sr - pr * si);
+            add(s1.add(o), pr * pr + pi * pi - sr * sr - si * si);
+            add(s2.add(o), 2.0 * (pr * sr + pi * si));
+            add(s3.add(o), -2.0 * (pi * sr - pr * si));
+            if dom != 0 {
+                *e.add(4 * o) = sr as f32; *e.add(4 * o + 1) = si as f32; *e.add(4 * o + 2) = pr as f32; *e.add(4 * o + 3) = pi as f32;
+            }
+        }
+    }
+    *stokes = k0; *stokes.add(1) = k1; *stokes.add(2) = k2; *stokes.add(3) = k3;
+}
+
 // ---------- The dipole array's sums (core/dda.js) ----------
 
 /// fftLine of core/dda.js: a line transformed in place by its plan's cosines, sines and bit-reversed places.

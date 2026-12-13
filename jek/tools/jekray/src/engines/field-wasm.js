@@ -147,14 +147,26 @@ export function fieldWasm() {
   if (WASM_K || wasmKTried) return WASM_K;
   wasmKTried = true;
   // (a browser's page refuses to compile a module this size on the spot, and throws: it waits for fieldWasmStart)
-  try { WASM_K = wasmTake(new WebAssembly.Instance(new WebAssembly.Module(wasmBytes()), WASM_ENV)); } catch (err) { WASM_K = null; }
+  try { WASM_MOD = new WebAssembly.Module(wasmBytes()); WASM_K = wasmTake(new WebAssembly.Instance(WASM_MOD, WASM_ENV)); } catch (err) { WASM_K = null; }
   return WASM_K;
 }
 /* the page's own: compiled without holding the page up, the kernels the JavaScript's until it is in */
 let wasmKStarted = null;
 export function fieldWasmStart() {
   if (WASM_K || typeof WebAssembly === 'undefined') return Promise.resolve(!!WASM_K);
-  return wasmKStarted || (wasmKStarted = WebAssembly.instantiate(wasmBytes(), WASM_ENV).then(r => { if (!WASM_K) WASM_K = wasmTake(r.instance); return true; }, () => false));
+  return wasmKStarted || (wasmKStarted = WebAssembly.instantiate(wasmBytes(), WASM_ENV).then(r => { if (!WASM_K) { WASM_MOD = r.module; WASM_K = wasmTake(r.instance); } return true; }, () => false));
+}
+/* A second copy of the module with memory of its own, for work that keeps its arrays there from one call to the next
+   (the dipole array's sums, core/dda.js): { X: its exports, mem, base: where its pile starts }, or null. The field's
+   kernels above let their memory go after every call, and so cannot share theirs with it. */
+let WASM_MOD = null, wasmSpareI;
+export function wasmSpare() {
+  if (wasmKOff) return null;
+  if (wasmSpareI !== undefined) return wasmSpareI;
+  if (!WASM_MOD) fieldWasm();
+  if (!WASM_MOD) return null;                    // (not compiled yet, on a page: asked again next time)
+  try { const I = new WebAssembly.Instance(WASM_MOD, WASM_ENV); wasmSpareI = { X: I.exports, mem: I.exports.memory, base: I.exports.mem_mark() }; } catch (err) { wasmSpareI = null; }
+  return wasmSpareI;
 }
 /* (tests) the ways the compiled kernels have been asked to go since the page loaded */
 const wasmWays = new Set();

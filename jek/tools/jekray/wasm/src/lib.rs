@@ -928,3 +928,220 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
     let out = [p_u, p_f, p_fe, p_area, p_amp, e_a, e_b, e_c, steep, em_used];
     for k in 0..10 { *res.add(k) = out[k]; }
 }
+
+// ---------- The dipole array's sums (core/dda.js) ----------
+
+/// fftLine of core/dda.js: a line transformed in place by its plan's cosines, sines and bit-reversed places.
+#[inline(always)]
+unsafe fn dda_line(re: *mut f64, im: *mut f64, n: usize, cos: *const f64, sin: *const f64, rev: *const i32) {
+    for i in 0..n {
+        let j = *rev.add(i) as usize;
+        if j > i {
+            core::ptr::swap(re.add(i), re.add(j));
+            core::ptr::swap(im.add(i), im.add(j));
+        }
+    }
+    let mut size = 2;
+    while size <= n {
+        let half = size >> 1;
+        let step = n / size;
+        let mut s = 0;
+        while s < n {
+            for m in 0..half {
+                let wr = *cos.add(m * step);
+                let wi = *sin.add(m * step);
+                let a = s + m;
+                let b = a + half;
+                let xr = *re.add(b) * wr - *im.add(b) * wi;
+                let xi = *re.add(b) * wi + *im.add(b) * wr;
+                *re.add(b) = *re.add(a) - xr;
+                *im.add(b) = *im.add(a) - xi;
+                *re.add(a) += xr;
+                *im.add(a) += xi;
+            }
+            s += size;
+        }
+        size <<= 1;
+    }
+}
+
+/// The same transform of many lines at once, the lines lying side by side: sample i of every line is a run of w
+/// numbers starting at i * w, so a butterfly is taken along two runs with one factor. Each line goes through exactly
+/// dda_line's steps in dda_line's order; only whose turn it is differs, and the runs are read in order, not gathered
+/// one number at a time from across the box.
+unsafe fn dda_lines(re: *mut f64, im: *mut f64, n: usize, w: usize, cos: *const f64, sin: *const f64, rev: *const i32) {
+    for i in 0..n {
+        let j = *rev.add(i) as usize;
+        if j > i {
+            for e in 0..w {
+                core::ptr::swap(re.add(i * w + e), re.add(j * w + e));
+                core::ptr::swap(im.add(i * w + e), im.add(j * w + e));
+            }
+        }
+    }
+    let mut size = 2;
+    while size <= n {
+        let half = size >> 1;
+        let step = n / size;
+        let mut s = 0;
+        while s < n {
+            for m in 0..half {
+                let wr = *cos.add(m * step);
+                let wi = *sin.add(m * step);
+                let ra = re.add((s + m) * w);
+                let ia = im.add((s + m) * w);
+                let rb = re.add((s + m + half) * w);
+                let ib = im.add((s + m + half) * w);
+                for e in 0..w {
+                    let xr = *rb.add(e) * wr - *ib.add(e) * wi;
+                    let xi = *rb.add(e) * wi + *ib.add(e) * wr;
+                    *rb.add(e) = *ra.add(e) - xr;
+                    *ib.add(e) = *ia.add(e) - xi;
+                    *ra.add(e) += xr;
+                    *ia.add(e) += xi;
+                }
+            }
+            s += size;
+        }
+        size <<= 1;
+    }
+}
+
+/// fft3 of core/dda.js: a box of mx by my by mz (x fastest) transformed in place, along x, then y, then z.
+/// plans: nine words, each axis's cosines, sines and reversed places.
+#[no_mangle]
+pub unsafe extern "C" fn dda_fft3(re: *mut f64, im: *mut f64, mx: usize, my: usize, mz: usize, plans: *const usize) {
+    let pl = |a: usize| (*plans.add(3 * a) as *const f64, *plans.add(3 * a + 1) as *const f64, *plans.add(3 * a + 2) as *const i32);
+    let (c, s, r) = pl(0);
+    for l in 0..my * mz {
+        dda_line(re.add(l * mx), im.add(l * mx), mx, c, s, r);
+    }
+    let (c, s, r) = pl(1);
+    for z in 0..mz {
+        dda_lines(re.add(z * mx * my), im.add(z * mx * my), my, mx, c, s, r);
+    }
+    let (c, s, r) = pl(2);
+    dda_lines(re, im, mz, mx * my, c, s, r);
+}
+
+/// ddaConv's sum: every dipole's field from all the others, as a convolution over the lattice's box. p and out hold
+/// n dipoles' three components, real then imaginary; at[j] is dipole j's place in the box. kk: the tensor's six
+/// components transformed, twelve boxes one after another (each its real part then its imaginary); xx: room for six
+/// boxes, yy for two. fwd and inv: the plans each way (see dda_fft3).
+#[no_mangle]
+pub unsafe extern "C" fn dda_conv(p: *const f64, out: *mut f64, n: usize, at: *const i32, mx: usize, my: usize, mz: usize, kk: *const f64, xx: *mut f64, yy: *mut f64,
+    fwd: *const usize, inv: *const usize) {
+    let m = mx * my * mz;
+    for c in 0..3 {
+        let re = xx.add(2 * c * m);
+        let im = re.add(m);
+        for g in 0..2 * m {
+            *re.add(g) = 0.0;
+        }
+        for j in 0..n {
+            let g = *at.add(j) as usize;
+            *re.add(g) = *p.add(6 * j + 2 * c);
+            *im.add(g) = *p.add(6 * j + 2 * c + 1);
+        }
+        dda_fft3(re, im, mx, my, mz, fwd);
+    }
+    let (x0r, x0i, x1r, x1i, x2r, x2i) = (xx as *const f64, xx.add(m) as *const f64, xx.add(2 * m) as *const f64, xx.add(3 * m) as *const f64, xx.add(4 * m) as *const f64, xx.add(5 * m) as *const f64);
+    // the tensor's component for (row, column): xx xy xz / yx yy yz / zx zy zz
+    const COMP: [[usize; 3]; 3] = [[0, 1, 2], [1, 3, 4], [2, 4, 5]];
+    let yr = yy;
+    let yi = yy.add(m);
+    let md = m as f64;
+    for r in 0..3 {
+        let ar = kk.add(2 * COMP[r][0] * m);
+        let ai = ar.add(m);
+        let br = kk.add(2 * COMP[r][1] * m);
+        let bi = br.add(m);
+        let cr = kk.add(2 * COMP[r][2] * m);
+        let ci = cr.add(m);
+        for g in 0..m {
+            *yr.add(g) = *ar.add(g) * *x0r.add(g) - *ai.add(g) * *x0i.add(g) + *br.add(g) * *x1r.add(g) - *bi.add(g) * *x1i.add(g) + *cr.add(g) * *x2r.add(g) - *ci.add(g) * *x2i.add(g);
+            *yi.add(g) = *ar.add(g) * *x0i.add(g) + *ai.add(g) * *x0r.add(g) + *br.add(g) * *x1i.add(g) + *bi.add(g) * *x1r.add(g) + *cr.add(g) * *x2i.add(g) + *ci.add(g) * *x2r.add(g);
+        }
+        dda_fft3(yr, yi, mx, my, mz, inv);
+        for j in 0..n {
+            let g = *at.add(j) as usize;
+            *out.add(6 * j + 2 * r) = *yr.add(g) / md;
+            *out.add(6 * j + 2 * r + 1) = *yi.add(g) / md;
+        }
+    }
+}
+
+/// ddaSolver's direct product: out = (1 / alpha) p - sum G p, each pair's tensor read from the table t by the pair's
+/// lattice offset (lin[j] the dipole's place in the table's box, c0 the offset of none); ir, ii: 1 / alpha.
+#[no_mangle]
+pub unsafe extern "C" fn dda_direct(t: *const f64, lin: *const i32, c0: i32, n: usize, p: *const f64, out: *mut f64, ir: f64, ii: f64) {
+    for j in 0..n {
+        let lj = *lin.add(j) + c0;
+        let (mut xr, mut xi, mut yr, mut yi, mut zr, mut zi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        for q in 0..n {
+            if q == j {
+                continue;
+            }
+            let g = t.add(12 * (lj - *lin.add(q)) as usize);
+            let b = p.add(6 * q);
+            let (pxr, pxi, pyr, pyi, pzr, pzi) = (*b, *b.add(1), *b.add(2), *b.add(3), *b.add(4), *b.add(5));
+            let (g0, g1, g2, g3, g4, g5, g6, g7, g8, g9, g10, g11) =
+                (*g, *g.add(1), *g.add(2), *g.add(3), *g.add(4), *g.add(5), *g.add(6), *g.add(7), *g.add(8), *g.add(9), *g.add(10), *g.add(11));
+            xr += g0 * pxr - g1 * pxi + g2 * pyr - g3 * pyi + g4 * pzr - g5 * pzi;
+            xi += g0 * pxi + g1 * pxr + g2 * pyi + g3 * pyr + g4 * pzi + g5 * pzr;
+            yr += g2 * pxr - g3 * pxi + g6 * pyr - g7 * pyi + g8 * pzr - g9 * pzi;
+            yi += g2 * pxi + g3 * pxr + g6 * pyi + g7 * pyr + g8 * pzi + g9 * pzr;
+            zr += g4 * pxr - g5 * pxi + g8 * pyr - g9 * pyi + g10 * pzr - g11 * pzi;
+            zi += g4 * pxi + g5 * pxr + g8 * pyi + g9 * pyr + g10 * pzi + g11 * pzr;
+        }
+        let b = 6 * j;
+        *out.add(b) = ir * *p.add(b) - ii * *p.add(b + 1) - xr;
+        *out.add(b + 1) = ir * *p.add(b + 1) + ii * *p.add(b) - xi;
+        *out.add(b + 2) = ir * *p.add(b + 2) - ii * *p.add(b + 3) - yr;
+        *out.add(b + 3) = ir * *p.add(b + 3) + ii * *p.add(b + 2) - yi;
+        *out.add(b + 4) = ir * *p.add(b + 4) - ii * *p.add(b + 5) - zr;
+        *out.add(b + 5) = ir * *p.add(b + 5) + ii * *p.add(b + 4) - zi;
+    }
+}
+
+/// ddaFar's sums on a lattice: for each of ndir directions, every dipole's moment times its phase (the product of
+/// three, one along each axis, from that direction's tables: 2 nx numbers, then 2 ny, then 2 nz, cosine and sine by
+/// site), added up, and the part across the direction kept, times k2. p: n dipoles; dirs: three numbers a direction;
+/// out: six a direction.
+#[no_mangle]
+pub unsafe extern "C" fn dda_far(p: *const f64, ix: *const i32, iy: *const i32, iz: *const i32, n: usize, tabs: *const f64, ndir: usize, nx: usize, ny: usize, nz: usize,
+    dirs: *const f64, k2: f64, out: *mut f64) {
+    let per = 2 * (nx + ny + nz);
+    for i in 0..ndir {
+        let ax = tabs.add(i * per);
+        let ay = ax.add(2 * nx);
+        let az = ay.add(2 * ny);
+        let (ux, uy, uz) = (*dirs.add(3 * i), *dirs.add(3 * i + 1), *dirs.add(3 * i + 2));
+        let (mut xr, mut xi, mut yr, mut yi, mut zr, mut zi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
+        for j in 0..n {
+            let a = 2 * *ix.add(j) as usize;
+            let bb = 2 * *iy.add(j) as usize;
+            let cc = 2 * *iz.add(j) as usize;
+            let pr = *ax.add(a) * *ay.add(bb) - *ax.add(a + 1) * *ay.add(bb + 1);
+            let pi = *ax.add(a) * *ay.add(bb + 1) + *ax.add(a + 1) * *ay.add(bb);
+            let c = pr * *az.add(cc) - pi * *az.add(cc + 1);
+            let s = pr * *az.add(cc + 1) + pi * *az.add(cc);
+            let b = p.add(6 * j);
+            xr += *b * c - *b.add(1) * s;
+            xi += *b * s + *b.add(1) * c;
+            yr += *b.add(2) * c - *b.add(3) * s;
+            yi += *b.add(2) * s + *b.add(3) * c;
+            zr += *b.add(4) * c - *b.add(5) * s;
+            zi += *b.add(4) * s + *b.add(5) * c;
+        }
+        let dr = ux * xr + uy * yr + uz * zr;
+        let di = ux * xi + uy * yi + uz * zi;
+        let f = out.add(6 * i);
+        *f = k2 * (xr - ux * dr);
+        *f.add(1) = k2 * (xi - ux * di);
+        *f.add(2) = k2 * (yr - uy * dr);
+        *f.add(3) = k2 * (yi - uy * di);
+        *f.add(4) = k2 * (zr - uz * dr);
+        *f.add(5) = k2 * (zi - uz * di);
+    }
+}

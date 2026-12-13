@@ -7,6 +7,13 @@ every cut drawn along a leg, all the leg's cuts in one pass over its field (`cut
 same order, so the numbers are the same to the last bit. `test/node/field-wasm.test.mjs` holds the two against each
 other, line by line and over whole example benches.
 
+The dipole array's sums are here too (`core/dda.js`, a particle's scattering): the 3D transforms and products of its
+convolution (`dda_fft3`, `dda_conv`), the direct sum over pairs (`dda_direct`) and the far field's sum over dipoles
+(`dda_far`). These keep their boxes in memory from one product to the next, so they run in a second copy of the module
+with memory of its own (`wasmSpare` in `src/engines/field-wasm.js`), laid out for one lattice at a time. The transforms
+along y and z take neighbouring lines together, run against run, where the JavaScript gathers each line from across
+the box; each line still goes through the same steps in the same order.
+
 The JavaScript stays. It is the reference, and it runs wherever the module does not: on the page until the module has
 compiled, in a browser without WebAssembly's 128-bit instructions, and with `setFieldWasm(false)`.
 

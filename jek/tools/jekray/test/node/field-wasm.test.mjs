@@ -169,3 +169,39 @@ test('a source’s launched field is kept between runs, and a run from it is the
   assert.equal(fresh.segs.length, again.segs.length);
   fresh.segs.forEach((sg, i) => { for (const k of ['re', 'im', 're2', 'im2']) if (sg.F0[k]) same(again.segs[i].F0[k], sg.F0[k], 'segment ' + i + ' ' + k); if (sg.draw) same(again.segs[i].draw.lin, sg.draw.lin, 'segment ' + i + ' drawn'); });
 });
+
+test('the dipole array’s solve gives the same dipoles with the module and without it, by convolution and by the direct sum', async () => {
+  const FW = await import('../../src/engines/field-wasm.js'), D = await import('../../src/core/dda.js');
+  const lam = 1.064e-6, k = 2 * Math.PI / lam, mr = 1.45, mi = 0.002;
+  const cases = [['sphere', 0.5e-6, 0.5e-6, 1500, null], ['cylinder', 0.3e-6, 0.9e-6, 900, null], ['spheroid', 0.4e-6, 0.7e-6, 300, null], ['capsule', 0.3e-6, 0.8e-6, 350, 100]];
+  const made = [];
+  for (const [shape, dia, L, nMax, fftFrom] of cases) {
+    const lat = D.ddaPlan(shape, dia, L, k, Math.hypot(mr, mi), { nMax }), alpha = D.ddaAlpha(mr, mi, k, lat.d, 'ldr', [0, 0, 1], [1, 0, 0]);
+    const E = D.ddaPlaneWave(lat, k, [0.6, 0, 0.8], [0.8, 0, 0, 0.3, -0.6, 0]), opts = fftFrom ? { fftFrom } : undefined;
+    FW.setFieldWasm(false);
+    const js = D.ddaSolveNow(D.ddaSolver(lat, k, alpha, opts), E);
+    FW.setFieldWasm(true);
+    const S = D.ddaSolver(lat, k, alpha, opts), w = D.ddaSolveNow(S, E);
+    assert.ok(js.converged && js.iters > 1, shape + ': a solve to compare (' + lat.N + ' dipoles)');
+    assert.equal(w.iters, js.iters, shape);
+    same(w.p, js.p, shape + ', ' + lat.N + ' dipoles');
+    made.push({ S, E, p: js.p, shape });
+  }
+  // (the module holds one lattice's boxes at a time: solvers taking turns each find their own laid out again)
+  for (const m of made.concat(made)) same(D.ddaSolveNow(m.S, m.E).p, m.p, m.shape + ', after another lattice');
+  const g0 = made[0].S.solve(made[0].E), g1 = made[1].S.solve(made[1].E);
+  let a = g0.next(), b = g1.next();
+  while (!a.done || !b.done) { if (!a.done) a = g0.next(); if (!b.done) b = g1.next(); }
+  same(a.value.p, made[0].p, 'two solves a step at a time in turn, the first'); same(b.value.p, made[1].p, 'and the second');
+  // the far field in 300 directions, each lattice
+  const dirs = new Float64Array(900);
+  for (let i = 0; i < 300; i++) { const th = Math.PI * (i + 0.5) / 300, ph = 11 * th; dirs[3 * i] = Math.sin(th) * Math.cos(ph); dirs[3 * i + 1] = Math.sin(th) * Math.sin(ph); dirs[3 * i + 2] = Math.cos(th); }
+  for (const m of made) {
+    FW.setFieldWasm(false);
+    const js = D.ddaFar(m.S.lat, k, m.p, dirs);
+    FW.setFieldWasm(true);
+    same(D.ddaFar(m.S.lat, k, m.p, dirs), js, m.shape + ': the far field');
+    same(D.ddaSolveNow(m.S, m.E).p, m.p, m.shape + ': a solve after a far field');
+  }
+  for (const w of ['convolution', 'direct sum', 'far field']) assert.ok(D.ddaWasmWays().has(w), 'the module was given: ' + w);
+});

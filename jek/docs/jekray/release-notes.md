@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 344 changes</p>
+<p class="note">12 October 2026, 345 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A large particle’s scattering by the dipole array is solved about three times sooner, and a small one’s by a quarter: its sums over the dipoles (the 3D transforms of the convolution, the direct sum over pairs for a small particle, the far field) now run as compiled WebAssembly, written in Rust, where the browser allows. A sphere of 5,000 dipoles that took 3.3 s takes about 1 s. The dipoles are the same to the last bit as before.</li>
 <li>A screen reads a 2D diffracted field sooner, the optical integrator’s three screens in half the time and the vortex beams’ two in two thirds of it: what is worked out for every sample of the grid (the phase factor of the on-axis sum, the weights between samples) is worked out once for both polarisations, and samples outside the last ring of the radial profile are passed over. Every figure is the same to the last bit as before.</li>
 <li>A sweep of a bench with a 2D diffracted field renders each step about an eighth sooner. A source’s launched field is kept from one step to the next, each step along the beam goes through the compiled WebAssembly in one call, and the slices drawn along a leg are all cut in one pass over its field. The vortex beams example’s own field takes a sixth less time. Every number is the same to the last bit as before.</li>
 <li>The 2D diffracted field passes lenses, mirrors, cubes, prisms, gratings, stops, masks and screens two to three times sooner: the work done for every sample of the grid at a surface (its ray through the face, its polarisation, the rim, the phase) now runs as compiled WebAssembly, written in Rust, where the browser allows. A Mach-Zehnder’s field takes half the time and the vortex beams example’s a third less. Stops, gratings, Fresnel and diffractive faces and tipped parts go the same way (the last three gain less: their ray is still traced by the page). Every number is the same to the last bit; a cavity’s own passes are worked out as before.</li>

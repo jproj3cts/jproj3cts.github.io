@@ -5,6 +5,12 @@
    import nothing from ui/, io/ or page/.
    ========================================================================== */
 export const hooks = {
+  boxLoaded() {}, boxChanged() {}, boxDraw() {}, boxPanel: () => false,
+  boxHidden: () => false, boxHit: () => null, boxGroup: () => null, boxMenu: () => [],
+  boxPort: () => null, boxPortVisible: () => true, boxWireHidden: () => false,
+  boxCanRemove: () => true, boxEditing: () => false,
+  boxFrames: () => [],
+  boxTurnDraw() {}, boxTurnAt: () => null,
   // the page redraws, or rebuilds a panel, after something the engines worked out
   requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
   toast() {}, benchStyleShown() {}, view3dReset() {},

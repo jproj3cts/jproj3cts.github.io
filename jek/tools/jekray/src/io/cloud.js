@@ -164,7 +164,7 @@ function sentNote(id, content) { if (TEST_MODE || EMBED) return; try { localStor
 const sentRead = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)); } catch (err) { return null; } };
 const sentWas = (v, id, content) => !!v && v.id === id && v.mark === textMark(content);
 export async function cloudPush(opts = {}) {
-  if (!cloud || !cloudOn()) return false;
+  if (hooks.boxEditing() || !cloud || !cloudOn()) return false;
   if (lease.editing && !lease.held && !opts.over) { cloudSay('Not saved: ' + lease.editing.name + ' is editing'); return false; }
   if (cloudBusy) { cloudAgain = true; return false; }
   clearTimeout(cloudTimer);
@@ -241,6 +241,7 @@ export async function cloudPush(opts = {}) {
 export const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
 // Save to cloud: a new cloud bench, or a kept version of the linked one.
 async function cloudSave() {
+  if (hooks.boxEditing()) { toast('Finish editing the box template before saving an experiment.'); return; }
   if (!cloudOn()) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }   // ('said': saved, and what happened already said)
   // not in the cloud yet: asked where it goes (My benches or a team) and its name
@@ -353,6 +354,7 @@ async function cloudThumb(link, force) {
   catch (err) { link.thumbAt = 0; }
 }
 async function cloudOpen(id, version) {
+  if (hooks.boxEditing()) throw new Error('Finish editing the box template before opening another experiment.');
   const b = await api('/v1/benches/' + id + (version ? '/versions/' + version : ''));
   const meta = version ? await api('/v1/benches/' + id) : b;
   if (meta.tool === 'jekion') { openInJekion(meta, version); toast('“' + meta.name + '” is a JEKion bench: opened in JEKion'); return; }

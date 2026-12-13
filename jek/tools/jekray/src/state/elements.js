@@ -1,3 +1,4 @@
+import { bxClone } from '../core/boxes.js';
 import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, ZOOM_MAX, clamp } from '../core/constants.js';
 import { keptAssemblies, normAssemblies } from '../core/assembly.js';
 import { keptMates, normMates } from '../core/mates.js';
@@ -516,6 +517,7 @@ export function serialize() {
   return {
     format: PAGE_FORMAT, version: VERSION,
     name: project.name,
+    boxes: bxClone(project.boxes || []),
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
@@ -638,6 +640,7 @@ export function loadProject(data) {
   if (!Array.isArray(data.elements)) throw new Error('The project has no element list.');
   const p = {
     name: String(data.name || 'Untitled bench'),
+    boxes: Array.isArray(data.boxes) ? bxClone(data.boxes).filter(b => b && typeof b.templateId === 'string' && b.map && Array.isArray(b.baseline) && b.template) : [],
     view: {
       cx: num(data.view && data.view.cx, 0), cy: num(data.view && data.view.cy, 0),
       scale: Math.min(ZOOM_MAX, Math.max(0.05, num(data.view && data.view.scale, 4))),
@@ -684,6 +687,7 @@ export function loadProject(data) {
   if (typeof st.bg === 'string' && /^#[0-9a-f]{6}$/i.test(st.bg)) p.style.bg = st.bg.toLowerCase();
   if (st.holes === false) p.style.holes = false;
   hooks.benchStyleShown();      // after the page is set up, on first load
+  hooks.boxLoaded();
   return p;
 }
 

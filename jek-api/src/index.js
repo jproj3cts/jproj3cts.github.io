@@ -9,6 +9,7 @@ import { deleteAccount } from './account.js';
 import { callback, emailCode, emailLink, emailStart, start, unlink } from './auth.js';
 import { passwordSignIn, removePassword, setPassword } from './passwords.js';
 import * as B from './benches.js';
+import * as Boxes from './boxes.js';
 import { exportAll } from './export.js';
 import * as I from './institutions.js';
 import * as F from './files.js';
@@ -83,6 +84,13 @@ const router = new Router()
       },
     });
   })
+  // Pro box templates, scoped to personal/team workspaces.
+  .on('GET', '/v1/workspaces/:w/boxes', async (req, env, ctx, { w }) => json(await Boxes.list(env, await requireUser(req, env, ctx), w)))
+  .on('POST', '/v1/workspaces/:w/boxes', async (req, env, ctx, { w }) => json(await Boxes.create(req, env, await requireUser(req, env, ctx), w), 201))
+  .on('GET', '/v1/boxes/:b', async (req, env, ctx, { b }) => json(await Boxes.get(env, await requireUser(req, env, ctx), b)))
+  .on('GET', '/v1/boxes/:b/impact', async (req, env, ctx, { b }) => json(await Boxes.impact(env, await requireUser(req, env, ctx), b)))
+  .on('PUT', '/v1/boxes/:b', async (req, env, ctx, { b }) => json(await Boxes.update(req, env, await requireUser(req, env, ctx), b)))
+  .on('DELETE', '/v1/boxes/:b', async (req, env, ctx, { b }) => json(await Boxes.remove(req, env, await requireUser(req, env, ctx), b)))
   // benches
   .on('GET', '/v1/workspaces/:w/benches', async (req, env, ctx, { w }) => json(await B.list(req, env, await requireUser(req, env, ctx), w)))
   .on('POST', '/v1/workspaces/:w/benches', async (req, env, ctx, { w }) =>
@@ -282,6 +290,7 @@ export default {
       }
       res = await hit.route.handler(req, env, ctx, hit.params);
     } catch (err) {
+      if (String(err).includes('BOX_STALE')) err = new ApiError(409, 'box_conflict', 'A referenced box changed. Reload its latest template before saving.');
       if (!(err instanceof ApiError)) {
         console.error(err);
         err = new ApiError(500, 'internal', 'Something went wrong on our side.');

@@ -42,7 +42,7 @@ export const expWhy = () => (TEST_MODE ? '' : expGate() || '');
 export function setExpGate(fn) { expGate = fn; const dot = document.getElementById('expDot'); if (dot) dot.hidden = !(expOn && !expWhy()); expMenuShown(); }
 /* the menu items that belong to an experimental feature: shown with it */
 export function expMenuShown() { const b = document.getElementById('btnRayLook'); if (b) b.hidden = !exp('raylook'); }
-export const exp = key => expOn && !expWhy() && expPicked(key) && EXPERIMENTAL.some(f => f.key === key);
+export const exp = key => (key === 'pic') || (expOn && !expWhy() && expPicked(key) && EXPERIMENTAL.some(f => f.key === key));
 export function setExperimental(on, picks) {
   if (on !== undefined && on !== null && !!on !== expOn) track('experimental', on ? 'on' : 'off');
   if (on !== undefined && on !== null) expOn = !!on;
@@ -80,7 +80,7 @@ export function assignPalette(v) { return (palette = v); }
    the parts in groups, each with its symbol as the bench draws it; and a rail down the bench's left
    edge, a button for each group, its parts in a flyout. Either way a part is clicked to add it at
    the middle of the view, or dragged onto the bench to put it there. */
-export const PALETTE_NAMES = { free: 'Free space', fibre: 'Fibre', elec: 'Circuits', rf: 'RF', pic: 'Photonic', draw: 'Draw' };
+export const PALETTE_NAMES = { free: 'Free space', fibre: 'Fibre', elec: 'Circuits', rf: 'RF', pic: 'Photonics', draw: 'Draw' };
 /* (and its groups the parts' own, PALETTE_GROUPS) */
 export const PART_GROUPS = {
   get free() { return PALETTE_GROUPS.free; },

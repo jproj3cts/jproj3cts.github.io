@@ -1,3 +1,4 @@
+import { bxCopyRecords, bxPasteRecords } from '../core/boxes.js';
 import { EMBED, LOCKED, PAGE_FORMAT, PAGE_MODE, TEST_MODE, clamp, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmOf, asmOfSelection, normAssemblies, remapDesign } from '../core/assembly.js';
 import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js';
@@ -33,6 +34,7 @@ import { openDesign } from '../io/designs.js';
    ========================================================================== */
 
 export function changed(rebuildPanel) {
+  hooks.boxChanged();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed
   updateSweepButtons();
@@ -69,10 +71,13 @@ export function moveEls(list, dx, dy) {
 }
 /* turned by deg about their middle: each element's own angle too, and the shapes of the
    fibres between them */
-export function rotateEls(list, degs) {
+export function rotateEls(list, degs, record = true) {
+  const boxes = list.map(e => hooks.boxGroup(e)).filter(Boolean);
+  if (boxes.some(m => m.some(e => e.locked))) { toast('Unlock all box components before rotating the box.'); return; }
+  list = [...new Set([...list, ...boxes.flat()])];
   const free = mateSpread(list).filter(e => !e.locked);
   if (!free.length) return;
-  checkpoint();
+  if (record) checkpoint(); // A continuous canvas rotation records one checkpoint at the start of the drag.
   const cx = free.reduce((a, e) => a + e.x, 0) / free.length, cy = free.reduce((a, e) => a + e.y, 0) / free.length;
   const r = degs * deg, c = Math.cos(r), sn = Math.sin(r), rot = (x, y) => [cx + (x - cx) * c - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * c];
   for (const e of free) { if (free.length > 1) [e.x, e.y] = rot(e.x, e.y); e.angle = ((e.angle + degs) % 360 + 540) % 360 - 180; }
@@ -84,7 +89,7 @@ export function rotateEls(list, degs) {
   changed(true);
 }
 export function removeEls(list) {
-  if (!list.length) return;
+  if (!list.length || !hooks.boxCanRemove(list)) return;
   checkpoint();
   const ids = new Set(list.map(e => e.id));
   for (const e of list) stopSweepsFor(e);
@@ -139,7 +144,7 @@ export function clipOf(list) {
   const ids = new Set(list.map(e => e.id));
   const asms = (project.assemblies || []).filter(a => list.some(e => e.group === a.id) && project.elements.filter(e => e.group === a.id).every(e => ids.has(e.id)));
   const mates = liveMates().filter(m => ids.has(m.a.el) && ids.has(m.b.el));
-  return { format: 'jekray-clip', version: 1, from: project.tab, elements: JSON.parse(JSON.stringify(list)), ...(asms.length ? { assemblies: JSON.parse(JSON.stringify(asms)) } : {}),
+  return { format: 'jekray-clip', version: 1, from: project.tab, boxes: bxCopyRecords(project, [...ids]), elements: JSON.parse(JSON.stringify(list)), ...(asms.length ? { assemblies: JSON.parse(JSON.stringify(asms)) } : {}),
     ...(mates.length ? { mates: JSON.parse(JSON.stringify(mates)) } : {}),
     fibres: JSON.parse(JSON.stringify((project.fibres || []).filter(F => ids.has(F.a[0]) && ids.has(F.b[0])))) };
 }
@@ -179,6 +184,7 @@ export function pasteClip(clip, at) {
     for (const n of G.path || []) { n.x += dx; n.y += dy; }
     project.fibres.push(G);
   }
+  bxPasteRecords(project, clip.boxes, map, clip.elements);
   setSelection(made);
   changed(true);
   return true;
@@ -271,7 +277,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
     // out of the bench and the light until unsuppressed: the parts list keeps it, struck through
     { label: n > 1 ? 'Suppress ' + n + ' parts' : 'Suppress', fn: () => suppressEls(list, true) }, '-',
     ...project.benches.filter(b => !list.every(x => x.bench === b.id)).map(b => ({ label: 'Move to ' + b.name, fn: () => moveToTab(list, b.id) })),
-    { label: 'Zoom to selection', key: 'Z', fn: in3d ? () => V3D.zoomSel() : zoomToSelection }]);
+    { label: 'Zoom to selection', key: 'Z', fn: in3d ? () => V3D.zoomSel() : zoomToSelection }, ...hooks.boxMenu(list)]);
 }
 
 /* ---------- Zoom to the selection, and the minimap ---------- */

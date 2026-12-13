@@ -1,3 +1,4 @@
+import { hooks } from '../core/hooks.js';
 import { EMBED, STORE_KEY, TEST_MODE, cloud, appStoreKey } from '../core/constants.js';
 import { allParts, project } from '../state/project.js';
 import { serialize } from '../state/elements.js';
@@ -16,7 +17,7 @@ export function readSnaps() {
   try { const v = JSON.parse(localStorage.getItem(SNAP_KEY)); return Array.isArray(v) ? v : []; } catch (err) { return []; }
 }
 export function keepSnapshot(why, now) {
-  if (TEST_MODE || EMBED || !project || !allParts().length || !keepHere()) return;
+  if (hooks.boxEditing() || TEST_MODE || EMBED || !project || !allParts().length || !keepHere()) return;
   const list = readSnaps(), json = JSON.stringify(serialize());
   if (list.length && list[0].json === json) return;
   if (!now && list.length && Date.now() - list[0].t < SNAP_EVERY) return;
@@ -29,11 +30,13 @@ export function keepSnapshot(why, now) {
 /* Autosave in this browser */
 export let saveTimer = null;
 export function scheduleSave() {
-  if (TEST_MODE || EMBED) return;
+  clearTimeout(saveTimer);
+  if (hooks.boxEditing() || TEST_MODE || EMBED) return;
   if (cloud) cloudChanged();
   opticChanged();                // the Optics designer: the benches using this design follow it
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
+    if (hooks.boxEditing()) return;
     // (ui/pro.js keepHere: kept signed in or not, unless its switch says otherwise; then the sign beside Save says so)
     if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
     try {

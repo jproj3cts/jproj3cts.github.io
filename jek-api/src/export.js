@@ -65,6 +65,11 @@ export async function exportAll(env, user) {
       }
     }
   }
+  // Cloud box templates belong in the account archive, including an expired subscriber's data.
+  for (const ws of account.workspaces) {
+    const { results: boxes } = await env.DB.prepare('SELECT id,name,content FROM boxes WHERE workspace_id=? ORDER BY id').bind(ws.id).all();
+    for (const b of boxes) files.push({ name: `Boxes/${safe(ws.name)}/${safe(b.name)} (${b.id}).json`, data: b.content });
+  }
   // share links: each link's bench as its app's file, and the links themselves listed
   const { results: links } = await env.DB.prepare('SELECT id, name, r2_key, created_at, opens, opened_at FROM share_links WHERE user_id = ? ORDER BY created_at')
     .bind(user.id)

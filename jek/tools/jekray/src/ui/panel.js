@@ -5,7 +5,7 @@ import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
 import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
-import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
+import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
@@ -862,6 +862,7 @@ function holderSection(o, H) {
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;
   panel.replaceChildren();
+  if (panel === mainPanel && hooks.boxPanel(panel, el)) return;
   // a mounted optic picked whole is one part: its optic's panel, with its holder a section of it
   const held = el && panel === mainPanel && extraSel.size ? heldWhole(selection()) : null;
   if (held) el = held.optic;
@@ -915,7 +916,7 @@ function renderPanelBody(el) {
   const rows = h('div', { class: 'rt-rows' });
   // two rows of three: where it is (X, Y, and Z, its height above the breadboard, for a part with one), and how it is
   // turned (Angle on the bench, and Tip and Roll out of it, for a part that can tip), a line under saying what Angle is
-  const noSw = el.type === 'draw', hasZ = V3D.free(el) && !NET_3D.has(el.type), tips = tippable(el);
+  const noSw = el.type === 'draw', hasZ = V3D.free(el), tips = tippable(el);
   const pc = [], ac = [];
   // (typed, what is mated to it goes with it)
   // (a part whose panel is a table, ui/parts: its position a table too)

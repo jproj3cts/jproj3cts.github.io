@@ -2,6 +2,7 @@
 import './core/constants.js';
 import './core/exp-list.js';
 import './core/hooks.js';
+import './core/boxes.js';
 import './core/maths.js';
 import './core/numeric.js';
 import './core/special.js';

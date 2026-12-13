@@ -4720,17 +4720,17 @@ const TESTS = [
     },
   },
   {
-    name: 'Each experimental feature has its own tick, and the master switch turns on only the ticked ones',
-    why: 'with the switch off none is on, however ticked; on, every ticked one is; unticking photonic circuits turns them off while Try me stays on; ticking it again brings it back (1 when all hold)',
+    name: 'Photonics stays available while other experimental features follow their switches',
+    why: 'Photonics stays available with its tick and the master switch off; Try me still follows its own tick and the master switch (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       try {
         const all = J.experimental().list.join();
-        const off = J.experimental(false).active.length === 0;
+        const off = J.experimental(false).active.join() === 'pic';
         const on = J.experimental(true).active.join() === all;
-        const one = J.experimental(true, { pic: false }), noPic = !one.active.includes('pic') && one.active.includes('tryme');
+        const one = J.experimental(true, { pic: false, tryme: false }), noPic = one.active.includes('pic') && !one.active.includes('tryme');
         const back = J.experimental(undefined, { pic: true }).active.includes('pic');
-        const masterOff = J.experimental(false, { tryme: true }).active.length === 0;
+        const masterOff = J.experimental(false, { tryme: true }).active.join() === 'pic';
         return off && on && noPic && back && masterOff ? 1 : 0;
       } finally { J.experimental(false, { pic: true, tryme: true }); }
     },
@@ -5137,11 +5137,15 @@ const TESTS = [
       const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench');
       J.load(JSON.parse(getDemo('michelson')));
       J.select(null); J.redraw(); J.trace();
-      const M = J.byName('Fixed mirror'), rays0 = JSON.stringify(J.rays().map(r => r.points)), svg0 = J.layoutSvg();
+      const M = J.byName('Fixed mirror'), rays0 = JSON.stringify(J.rays().map(r => r.points));
       const menu = (el, X, Y) => { el.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: X, clientY: Y, bubbles: true, cancelable: true })); return [...D.querySelectorAll('#ctxMenu button')]; };
       const pick = (items, text) => { const b = items.find(x => x.textContent.trim().startsWith(text)); if (b) b.click(); return !!b; };
       // on the bench: the menu over the mirror
       J.setView({ cx: M.x, cy: M.y, scale: 4 }); J.redraw();
+      // Let panel/toolbar ResizeObserver updates settle before converting the centre to a pointer position.
+      await new Promise(resolve => W.requestAnimationFrame(() => W.requestAnimationFrame(resolve)));
+      J.redraw();
+      const svg0 = J.layoutSvg();
       const r = cv.getBoundingClientRect(), menuOk = pick(menu(cv, r.left + r.width / 2, r.top + r.height / 2), 'Suppress');
       J.trace(); J.redraw();
       const saved = J.serialize().elements.find(e => e.name === 'Fixed mirror').suppressed === true;
@@ -7728,7 +7732,7 @@ const TESTS = [
     },
   },
   {
-    name: 'Fibre components and circuit parts stand on the table in 3D, their fibres and wires laid between them',
+    name: 'Fibre components and circuit parts share the default connection plane in 3D, their fibres and wires laid between them',
     why: 'the fibre Michelson in 3D: every fibre component is drawn (no part left in 2D), each fibre a tube; its top shows its symbol; moved, its body follows (no light changes), and back again; the lock-in bench: its circuit parts and their wires too, a wire rising to a detector at the beam height (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -7740,7 +7744,7 @@ const TESTS = [
         const ok1 = s.kinds.fcomp === nf && s.wires === F.length && s.wireKinds.every(k => k === 'fibre') && body && body.h > 0 && /^data:image\/png/.test(body.top) && body.top.length > 500 && V.blockers().length === 0;
         // moved (no change to the light), its body follows it, and back
         const x0 = fc.x, at0 = V.meshAt(fc.name); J.set(fc.name, { x: x0 + 30 }); const at1 = V.meshAt(fc.name); J.set(fc.name, { x: x0 }); const at2 = V.meshAt(fc.name);
-        const follows = at0 && at1 && Math.abs(at1[0] - at0[0] - 30) < 1e-6 && Math.abs(at2[0] - at0[0]) < 1e-6 && at0[2] === 0;
+        const follows = at0 && at1 && Math.abs(at1[0] - at0[0] - 30) < 1e-6 && Math.abs(at2[0] - at0[0]) < 1e-6 && at0[2] === 75;
         J.load(JSON.parse(getDemo('lockin-absorption'))); await V.set(true);
         const s2 = V.stats(), ne = J.serialize().elements.filter(e => e.type === 'elec').length;
         const ok2 = follows && s2.kinds.elec === ne && s2.wireKinds.filter(k => k === 'wire').length > 0;

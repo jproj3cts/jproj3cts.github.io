@@ -78,6 +78,27 @@ function zoneCheck(s, px, py, pz, dx, dy, dz, t, ok) {
   }
   return zoneHit(s, px, py, pz, dx, dy, dz, t0, t1);
 }
+/* What a trace below is made of, as numbers, for the field's compiled loop over samples (wasm/src/lib.rs surface_loop),
+   which makes the same ray of them: the planes, the face's frame and figure, how the ray bends. Null for a face the
+   compiled loop has no ray for (stepped, diffractive, a grating, tipped or rolled out of the plane), which the
+   JavaScript loop traces as ever. */
+const SAG_TERMS = 10;
+function sagNums(s) {
+  const A = s.A || [], odd = s.odd || null;
+  if (!Array.isArray(A) || A.length > SAG_TERMS || (odd && odd.length > SAG_TERMS)) return null;
+  const out = new Float64Array(26);
+  out[0] = s.c; out[1] = s.k; out[2] = s.a2; out[3] = A.length; out.set(A, 4);
+  if (odd) { out[14] = 1; out[15] = odd.length; out.set(odd, 16); }
+  return out;
+}
+function screenGeo(s, three, G) {
+  if (s.zone || s.ph || G.bend === 'grating' || s.tilt || (!s.flat && !Array.isArray(s.A))) return null;
+  const sagS = s.flat ? new Float64Array(26) : sagNums(s), sagC = s.cyl === 'out' ? sagNums(s.cylS) : new Float64Array(26);
+  if (!sagS || !sagC) return null;
+  const f = s.f;
+  return Object.assign({ three, ox: f.ox, oy: f.oy, c: f.c, s: f.s, z: s.z, zel: zOf(s.el), flat: !!s.flat, cyl: s.cyl === 'out' ? 2 : s.cyl === 'plane' ? 1 : s.cyl ? -1 : 0,
+    semi: s.semi, margin: s.maskMargin || null, sagS, sagC }, G, { bend: G.bend === 'reflect' ? 1 : G.bend === 'refract' ? 2 : 0 });
+}
 function popScreen3(ev, invRx, invRy, lam0) {
   const s = ev.surf;
   const edge = s.maskMargin || ((u, v) => s.semi - Math.sqrt(u * u + v * v));
@@ -102,7 +123,8 @@ function popScreen3(ev, invRx, invRy, lam0) {
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
   };
-  return function trace(x, y) {
+  const geo = screenGeo(s, true, { H, di, dO, exi, eyi, exo, eyo, invRx, invRy, n1, n2, D0, y0, sag0, bend, fn });
+  return Object.assign(function trace(x, y) {
     const X = H[0] + x * exi[0] + y * eyi[0], Y = H[1] + x * exi[1] + y * eyi[1], Z = H[2] + x * exi[2] + y * eyi[2];
     let dx = di[0] + x * invRx * exi[0] + y * invRy * eyi[0], dy = di[1] + x * invRx * exi[1] + y * invRy * eyi[1], dz = di[2] + x * invRx * exi[2] + y * invRy * eyi[2];
     const dl = Math.sqrt(dx * dx + dy * dy + dz * dz); dx /= dl; dy /= dl; dz /= dl;
@@ -152,7 +174,7 @@ function popScreen3(ev, invRx, invRy, lam0) {
     if (s.ph && bend === 'refract') opl += dpPath(s, lam0, ly, lz) - P0;
     return [opl, Ex * exo[0] + Ey * exo[1] + Ez * exo[2], Ex * eyo[0] + Ey * eyo[1] + Ez * eyo[2], edge(ly, lz), ok, amp, ly, lz,
       dx, dy, dz, Nx, Ny, Nz, wx, wy, wz, Dm];
-  };
+  }, { geo });
 }
 export function popScreen(ev, invRx, invRy, lam0) {
   const s = ev.surf;
@@ -184,10 +206,7 @@ export function popScreen(ev, invRx, invRy, lam0) {
     const Sp = rawDsag(s, rho);
     sS = rawSag(s, rho) - sag0; sY = rho > 0 ? Sp * u / rho : 0; sZ = rho > 0 ? Sp * lz / rho : 0;
   };
-  // (a flat face the light only passes, with nothing else to it: what the trace below is made of, for the field's
-  // compiled loop, which makes the same ray of the same numbers)
-  const plain = flat && !cyl && !s.zone && !s.ph && bend === 'pass' && !s.maskMargin && s.maskFn && s.maskFn.amp && s.maskFn.delay
-    ? { Hx, Hy, di, dO, invRx, invRy, ox: f.ox, oy: f.oy, c: f.c, s: f.s, z: s.z, n1, n2, D0, semi: s.semi } : null;
+  const geo = screenGeo(s, false, { H: [Hx, Hy, 0], di: [di[0], di[1], 0], dO: [dO[0], dO[1], 0], invRx, invRy, n1, n2, D0, y0, sag0, bend, fn });
   return Object.assign(function trace(x, y) {
     // start point and direction in the world, then into the surface's frame
     let X = Hx + x * exix, Y = Hy + x * exiy, Z = y;
@@ -253,6 +272,6 @@ export function popScreen(ev, invRx, invRy, lam0) {
     // for polarisation: the ray in, the surface normal and the ray out, in the world
     return [opl, Ex * exox + Ey * exoy, Ez, edge(ly, lz), ok, amp, ly, lz,
       dx, dy, dz, nx * f.c - ny * f.s, nx * f.s + ny * f.c, nz, wx, wy, wz, Dm];
-  }, { plain });
+  }, { geo });
 }
 

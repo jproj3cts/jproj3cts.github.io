@@ -14,13 +14,16 @@ import { FIELD_WASM } from './field-wasm-bin.js';
    scratch let go after it. */
 let WASM_K = null, wasmKTried = false, wasmKOff = false;
 /* What the module calls back for: the browser's own cos, sin and hypot (so its numbers are the JavaScript's), and the
-   mask in hand for a surface step (surfaceMask sets WASM_MASK for the length of its call) */
+   surface in hand for a surface step: its mask's formula, its coating, its outline (surfaceLoop sets WASM_MASK for the
+   length of its call) */
 let WASM_MASK = null, wasmMem = null;
 const WASM_ENV = { env: {
   js_cos: Math.cos, js_sin: Math.sin, js_hypot2: (a, b) => Math.hypot(a, b), js_hypot3: (a, b, c) => Math.hypot(a, b, c),
   mask_amp: (u, v) => WASM_MASK.amp(u, v), mask_delay: (u, v) => WASM_MASK.delay(u, v),
   mask_foot: (u, v, du, dv, out) => { const fp = WASM_MASK.foot(u, v, du, dv); if (!fp) return 0; new Float64Array(wasmMem.buffer, out, 3).set(fp); return 1; },
   mask_resets: (u0, v0, u1, v1) => WASM_MASK.resets(u0, v0, u1, v1),
+  edge_fn: (u, v) => WASM_MASK.edge(u, v),
+  pol_coef: (ci, u, v, out) => { new Float64Array(wasmMem.buffer, out, 4).set(WASM_MASK.coef(ci, u, v)); },
 } };
 const wasmBytes = () => { const s = atob(FIELD_WASM), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); return b; };
 function wasmTake(instance) {
@@ -84,14 +87,16 @@ function wasmTake(instance) {
       X.spec_power(pr, pi, N, alongY ? 1 : 0, pc, ps, pp, lr, li, T.tw, T.rev);
       P.set(f64(pp, N)); done();
     },
-    /* the surface step's loop over samples at a flat face with a mask's formula, under a polarised field (see
-       popSurface2, which lays out P and gives the mask's callbacks): the field out, the edges' step and ripple by
-       sample, and the loop's sums */
-    surfaceMask(P, F, tab, mask) {
+    /* the surface step's loop over samples under a polarised field (see popSurface2, which lays out P and gives the
+       surface's callbacks): the field out, the edges' step and ripple by sample, and the loop's sums */
+    surfaceLoop(P, F, tab, cb) {
       const N = F.N, NN = N * N, pp = put(P), a = put(F.re), b = put(F.im), c = put(F.re2), d = put(F.im2);
       const o = [room(NN), room(NN), room(NN), room(NN), room(NN), room(NN)], rows = room(6 * N), pt = put(tab), res = room(10);
-      WASM_MASK = mask;
-      try { X.surface_mask(pp, N, a, b, c, d, o[0], o[1], o[2], o[3], o[4], o[5], rows, pt, tab.length, res); } finally { WASM_MASK = null; }
+      // (tests: which of the loop's ways have been taken)
+      for (const [k, w] of [[84, 'out of plane'], [86, 'flat'], [88, 'mask'], [89, 'outline'], [90, 'traced'], [92, 'turned'], [97, 'rising'], [107, 'reflected'], [108, 'refracted'], [119, 'quarter turn']]) if (P[k]) wasmWays.add(w);
+      wasmWays.add('bend ' + P[85]); wasmWays.add('cylinder ' + P[87]); wasmWays.add('polarisation ' + P[91]);
+      WASM_MASK = cb;
+      try { X.surface_loop(pp, N, a, b, c, d, o[0], o[1], o[2], o[3], o[4], o[5], rows, pt, tab.length, res); } finally { WASM_MASK = null; }
       const take = p => Float64Array.from(f64(p, NN)), R = Array.from(f64(res, 10));
       const out = { re: take(o[0]), im: take(o[1]), re2: take(o[2]), im2: take(o[3]), EM: R[9] ? take(o[4]) : null, EQ: R[9] ? take(o[5]) : null, sums: R };
       done();
@@ -119,6 +124,9 @@ export function fieldWasmStart() {
   if (WASM_K || typeof WebAssembly === 'undefined') return Promise.resolve(!!WASM_K);
   return wasmKStarted || (wasmKStarted = WebAssembly.instantiate(wasmBytes(), WASM_ENV).then(r => { if (!WASM_K) WASM_K = wasmTake(r.instance); return true; }, () => false));
 }
+/* (tests) the ways the compiled surface loop has been asked to go since the page loaded */
+const wasmWays = new Set();
+export const fieldWasmWays = () => wasmWays;
 /* (tests) the kernels switched off or on again; whether they are in */
 export function setFieldWasm(on) { wasmKOff = !on; }
 export const fieldWasmOn = () => !wasmKOff && !!WASM_K;

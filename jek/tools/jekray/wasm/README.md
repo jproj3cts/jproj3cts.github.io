@@ -9,10 +9,13 @@ other, line by line and over whole example benches.
 The JavaScript stays. It is the reference, and it runs wherever the module does not: on the page until the module has
 compiled, in a browser without WebAssembly's 128-bit instructions, and with `setFieldWasm(false)`.
 
-`surface_mask` is more than an array kernel: the surface step's whole loop over samples, for a polarised field at a
-flat face the light only passes that carries a mask's formula. The formula is the page's own compiled JavaScript,
-called back for each reading, as are the browser's `cos`, `sin` and `hypot`, so here too the numbers are the
-JavaScript loop's to the last bit. Any other surface takes the JavaScript loop.
+`surface_loop` is more than an array kernel: the surface step's whole loop over samples under a polarised field. It
+traces each sample's ray through the face as `engines/phase-screen.js` does (flat, curved, aspheric or cylindrical; in
+the bench plane or out of it; passed, reflected or refracted), follows the sample's direction and polarisation, the
+rim, a mask's edge check, the phase and the sums. What only the page has is called back: a mask's formula (the page's
+own compiled JavaScript), a coating's coefficients, an outline that is not a circle, and the browser's `cos`, `sin`
+and `hypot`. So here too the numbers are the JavaScript loop's to the last bit. A stop, a grating, a stepped or
+diffractive face, a part tipped or rolled, a scalar field and a cavity's replayed passes take the JavaScript loop.
 
 ## Building
 

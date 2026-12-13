@@ -55,4 +55,49 @@ test('whole benches carry the same field with the module and without it', async 
     for (let i = 0; i < js.length; i++) same(wasm[i], js[i], name + ', array ' + i);
   }
   FW.setFieldWasm(true);
+  for (const w of ['mask', 'polarisation 0']) assert.ok(FW.fieldWasmWays().has(w), 'the examples send the compiled loop: ' + w);
+});
+
+/* The surface step's whole loop over samples, compiled (surface_loop), against the JavaScript loop: benches made to
+   send it every way it can go (which the examples alone do not), each carried with the module and without it. */
+const src2d = (o = {}) => Object.assign({ type: 'source', id: 'S', name: 'Source', x: -80, y: 0, angle: 0, wavelength: 633, rays: 21, width: 3, gauss: true, w0: 1, popModel: '2d', popN: 128, polAngle: 30 }, o);
+const scr2d = (x, y, angle) => ({ type: 'screen', id: 'sc' + x, name: 'Screen', x, y, angle, length: 20 });
+const B2d = els => ({ format: 'jekray', version: 1, minPower: 1, light: { rays: true, field: true }, elements: els });
+const BENCHES = {
+  mirrors: B2d([src2d(), { type: 'waveplate', id: 'w', name: 'QWP', x: -60, y: 0, angle: 0, length: 12.7, retard: 0.25, axis: 30 },
+    { type: 'mirror', id: 'm1', name: 'Curved mirror', x: 0, y: 0, angle: 157.5, length: 25.4, R: 300 }, { type: 'polariser', id: 'p', name: 'Pol', x: -30, y: 30, angle: 135, length: 12.7, axis: 20 }, scr2d(-60, 60, -45)]),
+  cube: B2d([src2d(), { type: 'cube', id: 'c', name: 'PBS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'pbs', reflect: 50, reflectS: 99, reflectP: 1, material: { glass: 'N-BK7', abs: 0 }, coat: { mode: 'ar', R: 0 } }, scr2d(60, 0, 180), scr2d(0, 60, -90)]),
+  prism: B2d([src2d(), { type: 'prism', id: 'p', name: 'Prism', x: 0, y: 0, angle: 56.8, shape: 'equilateral', size: 25, thickness: 5, material: { glass: 'N-SF11', abs: 0 }, coat: { mode: 'bare', R: 4 } }]),
+  asphere: B2d([src2d({ w0: 3, width: 9 }), { type: 'lens', id: 'l', name: 'Asphere', x: 0, y: 0, angle: 0, diameter: 12.7, surfaces: [{ R: 20, k: -1, a2: 0, A: [1e-5, 1e-7], semi: null, coat: { mode: 'ar', R: 0.5 } }, { R: null, k: 0, a2: 0, A: [], odd: [-0.01], semi: null, coat: { mode: 'bare', R: 4 } }], gaps: [4], materials: [{ glass: 'UVFS', abs: 0 }] }, scr2d(40, 0, 180)]),
+  dichroic: B2d([src2d(), { type: 'filter', id: 'dc', name: 'Dichroic', x: 0, y: 0, angle: 315, length: 25, ftype: 'longpass', edge: 800, slope: 20, centre: 550, fwhm: 10, od: 1, tmax: 95, reflect: true }, { type: 'isolator', id: 'iso', name: 'Isolator', x: 0, y: -40, angle: 90, length: 5, axis: 0, extinction: 40 }, scr2d(0, -70, 90)]),
+  tipped: B2d([src2d(), { type: 'mirror', id: 'm1', name: 'Mirror up', x: 0, y: 0, angle: 135, length: 25.4, tip: 10 }, { type: 'lens', id: 'l', name: 'Lens', x: 0, y: 30, angle: 90, diameter: 25.4, surfaces: [{ R: 50, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }, { R: -50, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] }, scr2d(0, 80, -90)]),
+  offcentre: B2d([src2d({ y: 3 }), { type: 'lens', id: 'l', name: 'Cyl', x: 0, y: 0, angle: 0, diameter: 25.4, cyl: 'out', surfaces: [{ R: 30, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }, { R: null, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] }, { type: 'mirror', id: 'd', name: 'D mirror', x: 40, y: 3, angle: 135, length: 25.4, shape: 'd' }, scr2d(40, 50, -90)]),
+  cylplane: B2d([src2d({ w0: 3, width: 9 }), { type: 'lens', id: 'l', name: 'Cyl', x: 0, y: 0, angle: 0, diameter: 25.4, cyl: 'plane', surfaces: [{ R: 40, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }, { R: null, k: 0, a2: 0, A: [], semi: null, coat: { mode: 'bare', R: 4 } }], gaps: [4], materials: [{ glass: 'N-BK7', abs: 0 }] }, scr2d(60, 0, 180)]),
+  ellipse: B2d([src2d({ w0: 3, width: 9 }), { type: 'mirror', id: 'm', name: 'Ellipse', x: 0, y: 0, angle: 135, length: 12, height: 5 }, scr2d(0, 60, -90)]),
+  rim: B2d([src2d({ w0: 2, width: 6 }), { type: 'mirror', id: 'm', name: 'Pick-off', x: 0, y: 6.5, angle: 135, length: 12.7 }, scr2d(60, 0, 180), scr2d(0, 60, -90)]),
+};
+
+test('the compiled surface loop gives the JavaScript loop\u2019s field at every kind of surface it takes', async () => {
+  const FW = await import('../../src/engines/field-wasm.js'), BT = await import('../../src/engines/beam-tree.js');
+  FW.fieldWasmWays().clear();
+  for (const [name, bench] of Object.entries(BENCHES)) {
+    const B = await openBench(bench); B.trace();
+    const E = await engine();
+    const run = on => {
+      FW.setFieldWasm(on);
+      BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0;
+      const out = [];
+      for (const sg of BT.popRun(E.TRACE.lastTrace.beams, BT.popSources(), {}).segs) { assert.equal(sg.eng, '2d', name); for (const k of ['re', 'im', 're2', 'im2']) out.push(sg.F0[k]); }
+      return out;
+    };
+    const js = run(false), wasm = run(true);
+    assert.ok(js.length >= 8, name + ': legs to compare');
+    assert.equal(wasm.length, js.length, name);
+    for (let i = 0; i < js.length; i++) same(wasm[i], js[i], name + ', array ' + i);
+  }
+  FW.setFieldWasm(true);
+  // and between them the benches took the loop down each of its ways
+  const ways = FW.fieldWasmWays();
+  for (const w of ['out of plane', 'flat', 'outline', 'traced', 'turned', 'rising', 'reflected', 'refracted', 'bend 0', 'bend 1', 'bend 2', 'cylinder 0', 'cylinder 1', 'cylinder 2', 'polarisation 1', 'polarisation 2'])
+    assert.ok(ways.has(w), 'the loop was asked to go: ' + w + ' (went: ' + [...ways].join(', ') + ')');
 });

@@ -790,28 +790,54 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   // (where it reads the incoming field, its phase and amplitude, its polarisation matrix),
   // so they cost an interpolation and a multiply, not a ray trace, per sample
   const cache = fixed ? fixed.cache : null, record = fixed && !cache ? { ok: new Uint8Array(N * N), c: new Float64Array(2 * N * N), pm: vec ? new Float64Array(8 * N * N) : null, has: new Uint8Array(N * N) } : null;
-  // The loop over samples, compiled (wasm/src/lib.rs surface_mask), for the case it is written for: a polarised field
-  // at a flat face the light only passes that carries a mask's formula, the ray straight on. The same sums in the same
-  // order as the loop below, the formula and the browser's own cos, sin and hypot called back, so the same numbers.
-  const TP = tr && !swapped ? tr.plain : null;
-  const WKS = TP && vec && coef && coef.unit && !record && !cache && !Ai && !coatAt && !G3 && !SM && traced && maskFn && eIn.sg === eOut.sg && !ev.surf.maskMargin && ev.mode !== 'R' && !(ev.mode === 'T' && ev.surf.kind === 'refract' && n1 !== n2) && ev.surf.kind !== 'grating' ? fieldWasm() : null;
+  // a polarised field at a surface with its own coefficients: each sample's slope is wanted with it
+  const grad = vec && !!coef && !!tr;
+  // (a mask's edge check, a row at a time: what each sample's neighbours read of the formula, see maskFootprintRow)
+  const maskS = maskFn ? maskRows(N) : null;
+  // (a surface the light only passes, s and p whole and the ray straight on: its matrix the short way, see polUnitTo)
+  const unitPol = grad && coef.unit && ev.mode !== 'R' && !(ev.mode === 'T' && ev.surf && ev.surf.kind === 'refract' && n1 !== n2) && !(ev.surf && ev.surf.kind === 'grating') && eIn.sg === eOut.sg;
+  // (the beam's own axis in, the same for every sample: taken out of the loop)
+  const cInV = eIn && eIn.d ? eIn.d : [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0], cIn0 = cInV[0], cIn1 = cInV[1], cIn2 = cInV[2];
+  // The loop over samples, compiled (wasm/src/lib.rs surface_loop), for a polarised field at any surface whose ray it
+  // can trace (see screenGeo) and that is not a stop, a grating or a cavity's replayed pass. The same sums in the same
+  // order as the loop below; a mask's formula, a coating's coefficients, an outline that is not a circle and the
+  // browser's own cos, sin and hypot are called back, so the numbers are this loop's.
+  // (a field turned a quarter at a tipped part stays with the JavaScript loop: such a part's ray is not one the compiled loop traces)
+  const TG = tr && !swapped ? tr.geo : null;
+  const WKS = TG && TG.cyl >= 0 && vec && (coef || jonesM) && !record && !cache && !coatAt && !SM && !(ev.surf.kind === 'grating') && (!maskFn || !TG.fn || TG.fn === maskFn) ? fieldWasm() : null;
   let wasmDone = false;
-  if (WKS && WKS.surfaceMask) {
+  if (WKS && WKS.surfaceLoop) {
     edgeStep(0);
-    const ui = eIn.u || [0, 0, 1], uo = eOut.u || [0, 0, 1], cI = eIn.d || [ev.dIn[0], ev.dIn[1], 0];
-    const P = Float64Array.from([F.ax.d, F.ay.d, ax.d, ay.d, Ax, Ay, darkIn, peakIn,
-      TP.Hx, TP.Hy, TP.di[0], TP.di[1], TP.dO[0], TP.dO[1], TP.invRx, TP.invRy,
-      TP.ox, TP.oy, TP.c, TP.s, TP.z, TP.n1, TP.n2, TP.D0,
-      lam0, TP.semi, pix, ev.cth, aAx, aAy, k0, k1,
-      k2, bx, by, iRxi, iRyi, iRxo, iRyo, cx,
-      cy, g, sphXi ? 1 : 0, qx[0], sphYi ? 1 : 0, qy[0],
-      eIn.v[0], eIn.v[1], eIn.v[2], ui[0], ui[1], ui[2],
-      eOut.v[0], eOut.v[1], eOut.v[2], uo[0], uo[1], uo[2],
-      cI[0], cI[1], cI[2], maskFn.constA != null ? maskFn.constA : NaN, maskFn.constD != null ? maskFn.constD : NaN, isFinite(TP.semi) ? 1 : 0]);
-    const R = WKS.surfaceMask(P, F, edgeTab, {
-      amp: (u, v) => maskFn.amp(u, v, lam0), delay: (u, v) => maskFn.delay(u, v, lam0),
+    const P = new Float64Array(172), ui = eIn.u || [0, 0, 1], uo = eOut.u || [0, 0, 1], cI = eIn.d || [ev.dIn[0], ev.dIn[1], 0];
+    const xi = TG.exi || [0, 0, 0], yi = TG.eyi || [0, 0, 0], xo = TG.exo || [0, 0, 0], yo = TG.eyo || [0, 0, 0];
+    const constA = maskFn && maskFn.amp && maskFn.constA != null ? maskFn.constA : NaN, constD = maskFn && maskFn.delay && maskFn.constD != null ? maskFn.constD : NaN;
+    const refr = ev.mode === 'T' && ev.surf.kind === 'refract' && n1 !== n2;
+    const [gX, gY] = G3 ? (swapped ? [G3.ey, G3.ex] : [G3.ex, G3.ey]) : [[0, 0, 0], [0, 0, 0]], gC = G3 ? G3.c : [0, 0, 0];
+    P.set([F.ax.d, F.ay.d, ax.d, ay.d, Ax, Ay, darkIn, peakIn,
+      TG.H[0], TG.H[1], TG.H[2], TG.di[0], TG.di[1], TG.di[2], TG.dO[0], TG.dO[1], TG.dO[2],
+      xi[0], xi[1], xi[2], yi[0], yi[1], yi[2], xo[0], xo[1], xo[2], yo[0], yo[1], yo[2],
+      TG.invRx, TG.invRy, TG.ox, TG.oy, TG.c, TG.s, TG.z, TG.zel,
+      TG.n1, TG.n2, TG.D0, TG.y0, TG.sag0,
+      lam0, TG.semi, pix, ev.cth, aAx, aAy, k0, k1, k2,
+      bx, by, iRxi, iRyi, iRxo, iRyo, cx, cy, g,
+      sphXi ? 1 : 0, qx[0], sphYi ? 1 : 0, qy[0],
+      eIn.v[0], eIn.v[1], eIn.v[2], ui[0], ui[1], ui[2], eOut.v[0], eOut.v[1], eOut.v[2], uo[0], uo[1], uo[2],
+      cI[0], cI[1], cI[2], eIn.sg, eOut.sg,
+      constA, constD, isFinite(TG.semi) ? 1 : 0,
+      TG.three ? 1 : 0, TG.bend, TG.flat ? 1 : 0, TG.cyl, maskFn ? 1 : 0, TG.margin ? 1 : 0, traced ? 1 : 0, jonesM ? 2 : unitPol ? 0 : 1, Ai ? 1 : 0,
+      Ai ? Ai[0] : 0, Ai ? Ai[1] : 0, Ai ? Ai[2] : 0, Ai ? Ai[3] : 0,
+      G3 ? 1 : 0, gC[0], gC[1], gC[2], gX[0], gX[1], gX[2], gY[0], gY[1], gY[2],
+      ev.mode === 'R' ? 1 : 0, refr ? 1 : 0, n1, n2]);
+    if (jonesM) P.set(jonesM, 111);
+    P[119] = swapped ? 1 : 0;
+    P.set(TG.sagS, 120); P.set(TG.sagC, 146);
+    const pair = maskFn && !(maskFn.amp && maskFn.delay);
+    const R = WKS.surfaceLoop(P, F, edgeTab, {
+      amp: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[0] : (u, v) => maskFn.amp(u, v, lam0),
+      delay: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[1] : (u, v) => maskFn.delay(u, v, lam0),
       foot: (u, v, du, dv) => maskFootprint(maskFn, u, v, du, dv, lam0, false),
-      resets: (u0, v0, u1, v1) => maskResets(maskFn, u0, v0, u1, v1, lam0) });
+      resets: (u0, v0, u1, v1) => maskResets(maskFn, u0, v0, u1, v1, lam0),
+      edge: TG.margin, coef });
     re.set(R.re); im.set(R.im); re2.set(R.re2); im2.set(R.im2); EM = R.EM; EQ = R.EQ;
     [pU, pF, pFe, pArea, pAmp, eA, eB, eC] = R.sums;
     if (R.sums[8]) steep = 1;
@@ -836,14 +862,6 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       }
     }
   } else {
-  // a polarised field at a surface with its own coefficients: each sample's slope is wanted with it
-  const grad = vec && !!coef && !!tr;
-  // (a mask's edge check, a row at a time: what each sample's neighbours read of the formula, see maskFootprintRow)
-  const maskS = maskFn ? maskRows(N) : null;
-  // (a surface the light only passes, s and p whole and the ray straight on: its matrix the short way, see polUnitTo)
-  const unitPol = grad && coef.unit && ev.mode !== 'R' && !(ev.mode === 'T' && ev.surf && ev.surf.kind === 'refract' && n1 !== n2) && !(ev.surf && ev.surf.kind === 'grating') && eIn.sg === eOut.sg;
-  // (the beam's own axis in, the same for every sample: taken out of the loop)
-  const cInV = eIn && eIn.d ? eIn.d : [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0], cIn0 = cInV[0], cIn1 = cInV[1], cIn2 = cInV[2];
   for (let j = 0; j < N; j++) {
     const y0j = (j - N / 2) * ay.d / Ay;
     let prev = null, prevEdge = false, prevUV = null, prevBig = false;

@@ -2953,6 +2953,35 @@ function besselJ01(x) {
   return [J0, x < 0 ? -J1 : J1];
 }
 
+/* J0 alone, the same number as besselJ01(x)[0] to the last bit (the same sums in the same order, stopped by the same
+   rule), without J1's asymptotic sum or the pair: the field's series and the patterns ask for J0 by the million */
+function besselJ0(x) {
+  const ax = Math.abs(x);
+  if (ax < 12) {
+    const q = -0.25 * ax * ax;
+    let t0 = 1, s0 = 1, t1 = 0.5 * ax, s1 = t1;
+    for (let k = 1; k < 60; k++) {
+      t0 *= q / (k * k); s0 += t0;
+      t1 *= q / (k * (k + 1)); s1 += t1;       // J1's terms still decide where the sum stops
+      if (Math.abs(t0) < 1e-17 * Math.abs(s0) && Math.abs(t1) < 1e-17 * (Math.abs(s1) + 1e-300)) break;
+    }
+    return s0;
+  }
+  const z8 = 8 * ax;
+  let P = 1, Q = 0, term = 1;
+  for (let k = 1; k < 40; k++) {
+    const f = (0 - (2 * k - 1) ** 2) / (k * z8);
+    term *= f;
+    const next = Math.abs(term);
+    if (k % 2) Q += term * (k % 4 === 1 ? 1 : -1);
+    else P += term * (k % 4 === 2 ? -1 : 1);
+    if (next < 1e-17) break;
+    if (k > 2 && next > Math.abs(term / f)) break;
+  }
+  const c0 = ax - Math.PI / 4;
+  return Math.sqrt(2 / (Math.PI * ax)) * (P * Math.cos(c0) - Q * Math.sin(c0));
+}
+
 /* The first n positive zeros of J0: McMahon's expansion polished by Newton */
 function besselZerosJ0(n) {
   const out = new Float64Array(n);
@@ -8960,7 +8989,7 @@ function lensAntenna({ w, R, a, lam, T, P, gainOnly }) {
   for (let j = 0; j < M; j++) {
     const t = tMax * j / (M - 1), s = Math.sin(t * Math.PI / 180), ob = (1 + Math.cos(t * Math.PI / 180)) / 2;
     let re = 0, im = 0;
-    for (let i = 0; i < N; i++) { const J = besselJ01(k * rs[i] * s)[0] * 2 * Math.PI * rs[i] * dr; re += er[i] * J; im += ei[i] * J; }
+    for (let i = 0; i < N; i++) { const J = besselJ0(k * rs[i] * s) * 2 * Math.PI * rs[i] * dr; re += er[i] * J; im += ei[i] * J; }
     th.push(t); pat.push((re * re + im * im) * ob * ob);
   }
   const peak = pat[0], db = pat.map(v => 10 * Math.log10(Math.max(v, 1e-30) / peak));
@@ -42875,7 +42904,7 @@ function qdht(N) {
   for (let m = 0; m < N; m++) {
     inv[m] = 1 / besselJ01(j[m])[1] ** 2;
     for (let n = m; n < N; n++) {
-      const v = besselJ01(j[m] * j[n] / S)[0];
+      const v = besselJ0(j[m] * j[n] / S);
       C[m * N + n] = v; C[n * N + m] = v;
     }
   }
@@ -42898,7 +42927,20 @@ function hankelCore(Q, re, im, scale) {
   const gr = new Float64Array(N), gi = new Float64Array(N);
   for (let n = 0; n < N; n++) { gr[n] = re[n] * inv[n]; gi[n] = im[n] * inv[n]; }
   const or = new Float64Array(N), oi = new Float64Array(N);
-  for (let m = 0; m < N; m++) {
+  // four rows of the kernel at a time: each row's sum is still added in its own order, so the numbers are the same to
+  // the last bit, and the processor has eight sums to carry on with at once instead of waiting on two
+  let m = 0;
+  for (; m + 3 < N; m += 4) {
+    const r0 = m * N, r1 = r0 + N, r2 = r1 + N, r3 = r2 + N;
+    let ar = 0, ai = 0, br = 0, bi = 0, cr = 0, ci = 0, dr = 0, di = 0;
+    for (let n = 0; n < N; n++) {
+      const x = gr[n], y = gi[n], a = C[r0 + n], b = C[r1 + n], c = C[r2 + n], d = C[r3 + n];
+      ar += a * x; ai += a * y; br += b * x; bi += b * y; cr += c * x; ci += c * y; dr += d * x; di += d * y;
+    }
+    or[m] = ar * scale; oi[m] = ai * scale; or[m + 1] = br * scale; oi[m + 1] = bi * scale;
+    or[m + 2] = cr * scale; oi[m + 2] = ci * scale; or[m + 3] = dr * scale; oi[m + 3] = di * scale;
+  }
+  for (; m < N; m++) {
     let sr = 0, si = 0;
     const row = m * N;
     for (let n = 0; n < N; n++) { const c = C[row + n]; sr += c * gr[n]; si += c * gi[n]; }
@@ -43141,7 +43183,7 @@ function popFieldSeries(F) {
   const f = r => {
     const was = memo.get(r);
     if (was) return [was[0], was[1]];
-    let a = 0, b = 0; for (let m = 0; m < Q.N; m++) { const j = besselJ01(2 * Math.PI * nu[m] * r)[0]; a += wr[m] * j; b += wi[m] * j; }
+    let a = 0, b = 0; for (let m = 0; m < Q.N; m++) { const j = besselJ0(2 * Math.PI * nu[m] * r); a += wr[m] * j; b += wi[m] * j; }
     if (memo.size >= SERIES_MEMO) memo.clear();
     memo.set(r, [a, b]);
     return [a, b];
@@ -46592,6 +46634,32 @@ function cutVec(c, x, J, par) {
   const [pr, pi] = popCutAt({ x: c.x, re: c.re2, im: c.im2, sym: c.sym, b: c.b }, x), g = par ? -1 : 1;
   return [er, ei, g * pr, g * pi];
 }
+/* The same four numbers written into o, nothing made on the way: a drawn slice asks for them at every row of every
+   member, three times over where fringes are weighed. The sums are cutVec's own, in its order (the tests hold the two
+   equal to the last bit). */
+const cutPair = [0, 0];
+function cutAtTo(c, re, im, x) {
+  const xs = c.x, n = xs.length, q = c.sym ? Math.abs(x) : x;
+  let ur = 0, ui = 0;
+  if (q <= xs[0]) { if (c.sym) { ur = re[0]; ui = im[0]; } else { cutPair[0] = 0; cutPair[1] = 0; return; } }
+  else if (q < xs[n - 1]) {
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] <= q) lo = mid; else hi = mid; }
+    const t = (q - xs[lo]) / (xs[hi] - xs[lo]);
+    ur = re[lo] + (re[hi] - re[lo]) * t; ui = im[lo] + (im[hi] - im[lo]) * t;
+  } else { cutPair[0] = 0; cutPair[1] = 0; return; }
+  const ph = c.b * x * x, cs = Math.cos(ph), sn = Math.sin(ph);
+  cutPair[0] = ur * cs - ui * sn; cutPair[1] = ur * sn + ui * cs;
+}
+function cutVecTo(c, x, J, par, o) {
+  cutAtTo(c, c.re, c.im, x);
+  const er = cutPair[0], ei = cutPair[1];
+  if (!c.re2) { const a = J[0], b = J[1], c2 = J[2], d = J[3]; o[0] = er * a - ei * b; o[1] = er * b + ei * a; o[2] = er * c2 - ei * d; o[3] = er * d + ei * c2; return o; }
+  cutAtTo(c, c.re2, c.im2, x);
+  const g = par ? -1 : 1;
+  o[0] = er; o[1] = ei; o[2] = g * cutPair[0]; o[3] = g * cutPair[1];
+  return o;
+}
 const POP_GROUP_ANGLE = 0.02;                                 // rad: beams closer than this in direction may overlap
 
 /* Branches that run together on the bench: same tree, nearly the same direction, and
@@ -46693,21 +46761,47 @@ function popGroupCut(item, t) {
   // whose fringes the rows resolve keep adding as fields, so an interferometer's still show.
   const n = parts.length, dyRow = 2 * Yg / M, along = parts.map(p => p.dz);
   // each member's own phase slope across the rows, from its smooth field a hair either side
+  const sA = [0, 0, 0, 0], sB = [0, 0, 0, 0], hRow = 1e-3 * dyRow;
   const slope = (p, y) => {
-    const h = 1e-3 * dyRow, a = cutVec(p.c, p.x0 + (y - h) * p.cx, p.J, p.par), b = cutVec(p.c, p.x0 + (y + h) * p.cx, p.J, p.par);
+    const h = hRow, a = cutVecTo(p.c, p.x0 + (y - h) * p.cx, p.J, p.par, sA), b = cutVecTo(p.c, p.x0 + (y + h) * p.cx, p.J, p.par, sB);
     const sa = Math.abs(a[0]) + Math.abs(a[1]) >= Math.abs(a[2]) + Math.abs(a[3]) ? 0 : 2;     // the stronger component
     let d = Math.atan2(b[sa + 1], b[sa]) - Math.atan2(a[sa + 1], a[sa]);
     d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
     return d / (2 * h) - p.kn * p.cz;
   };
   const pairV = n > 1 ? new Float64Array(n * n) : null, W = parts.map(() => [0, 0, 0, 0]);
+  // which pairs run opposite ways (their fringes never resolved), and so which members' slopes are asked for at all:
+  // a beam and its return alone need none
+  const opp = pairV ? new Uint8Array(n * n) : null, need = pairV ? new Uint8Array(n) : null, g = pairV ? new Float64Array(n) : null;
+  if (pairV) for (let q = 0; q < n; q++) for (let r = q + 1; r < n; r++) {
+    const o = along[q] * along[r] < 0.5 && Math.abs(along[q] - along[r]) > 0.5;
+    opp[q * n + r] = o ? 1 : 0;
+    if (!o) { need[q] = 1; need[r] = 1; }
+  }
+  // |sum|^2 with each cross term weighted by how well it is resolved
+  const field = (k) => {
+    let v = 0;
+    for (let q = 0; q < n; q++) {
+      const a = k ? k[q] : 1, wq = W[q];
+      v += a * a * (wq[0] * wq[0] + wq[1] * wq[1] + wq[2] * wq[2] + wq[3] * wq[3]);
+      for (let r = q + 1; r < n; r++) {
+        const V = pairV ? pairV[q * n + r] : 1;
+        if (!V) continue;
+        const b = k ? k[r] : 1, wr = W[r];
+        v += 2 * a * b * V * (wq[0] * wr[0] + wq[1] * wr[1] + wq[2] * wr[2] + wq[3] * wr[3]);
+      }
+    }
+    return v;
+  };
+  const v = [0, 0, 0, 0];
   let sumC = 0, sumI = 0;
   for (let i = 0; i < M; i++) {
     const y = ((i + 0.5) / M * 2 - 1) * Yg;
     x[i] = y;
     let inc = 0;
     for (let q = 0; q < n; q++) {
-      const p = parts[q], v = cutVec(p.c, p.x0 + y * p.cx, p.J, p.par);
+      const p = parts[q];
+      cutVecTo(p.c, p.x0 + y * p.cx, p.J, p.par, v);
       const ph = -p.kn * y * p.cz, cs = Math.cos(ph), sn = Math.sin(ph);   // the member's own path to this row
       const w = W[q];
       w[0] = v[0] * cs - v[1] * sn; w[1] = v[0] * sn + v[1] * cs; w[2] = v[2] * cs - v[3] * sn; w[3] = v[2] * sn + v[3] * cs;
@@ -46716,28 +46810,13 @@ function popGroupCut(item, t) {
     }
     // how well each pair's fringes are resolved here: 1 down to a quarter turn a row, 0 from a half
     if (pairV) {
-      const g = parts.map(p => slope(p, y));
+      for (let q = 0; q < n; q++) if (need[q]) g[q] = slope(parts[q], y);
       for (let q = 0; q < n; q++) for (let r = q + 1; r < n; r++) {
-        const opposite = along[q] * along[r] < 0.5 && Math.abs(along[q] - along[r]) > 0.5;
+        if (opp[q * n + r]) { pairV[q * n + r] = 0; continue; }
         const f = Math.abs(g[q] - g[r]) * dyRow;
-        pairV[q * n + r] = opposite ? 0 : clamp(2 - f / (Math.PI / 4), 0, 1);
+        pairV[q * n + r] = clamp(2 - f / (Math.PI / 4), 0, 1);
       }
     }
-    // |sum|^2 with each cross term weighted by how well it is resolved
-    const field = (k) => {
-      let v = 0;
-      for (let q = 0; q < n; q++) {
-        const a = k ? k[q] : 1, wq = W[q];
-        v += a * a * (wq[0] * wq[0] + wq[1] * wq[1] + wq[2] * wq[2] + wq[3] * wq[3]);
-        for (let r = q + 1; r < n; r++) {
-          const V = pairV ? pairV[q * n + r] : 1;
-          if (!V) continue;
-          const b = k ? k[r] : 1, wr = W[r];
-          v += 2 * a * b * V * (wq[0] * wr[0] + wq[1] * wr[1] + wq[2] * wr[2] + wq[3] * wr[3]);
-        }
-      }
-      return v;
-    };
     I[i] = cm ? cm.reduce((s, c) => s + field(c), 0) : field(null);
     sumC += I[i]; sumI += inc;
   }
@@ -48505,7 +48584,7 @@ function popDiffraction(el, R, opts) {
     for (let q = 0; q < nF; q++) {
       const nu = fmax * q / (nF - 1);
       let s = 0;
-      for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ01(2 * Math.PI * nu * r[i])[0];
+      for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ0(2 * Math.PI * nu * r[i]);
       freq[q] = nu; mtf[q] = q ? Math.abs(s / (m0 || 1)) * sg.repr : 1;
     }
     mtfY = mtf;
@@ -51343,7 +51422,7 @@ function farI(A, t, cut) {
   if (A.round) {
     let re = 0, im = 0;
     const [er, ei] = A.comps[0];
-    for (let i = 0; i < er.length; i++) { const J = besselJ01(A.k * A.r[i] * s)[0] * A.dA[i]; re += er[i] * J; im += ei[i] * J; }
+    for (let i = 0; i < er.length; i++) { const J = besselJ0(A.k * A.r[i] * s) * A.dA[i]; re += er[i] * J; im += ei[i] * J; }
     return re * re + im * im;
   }
   const u = cut === 'y' ? A.ys : A.xs, d = cut === 'y' ? A.dy : A.dx;
@@ -55202,7 +55281,7 @@ function rfPattern(ap, lam, th1, n) {
     const r = (i + 0.5) * dr, ph = isFinite(ap.R) ? -Math.PI * r * r / (lam * ap.R) : 0, amp = Math.exp(-r * r / (ap.w * ap.w)) * r * dr;
     rs.push(r); er.push(amp * Math.cos(ph)); ei.push(amp * Math.sin(ph));
   }
-  const E = s => { let re = 0, im = 0; for (let i = 0; i < M; i++) { const J = besselJ01(k * rs[i] * s)[0]; re += er[i] * J; im += ei[i] * J; } return re * re + im * im; };
+  const E = s => { let re = 0, im = 0; for (let i = 0; i < M; i++) { const J = besselJ0(k * rs[i] * s); re += er[i] * J; im += ei[i] * J; } return re * re + im * im; };
   const p0 = E(0), th = [], db = [];
   for (let j = 0; j < n; j++) {
     const t = th1 * j / (n - 1), c = Math.cos(t * Math.PI / 180), ob = (1 + c) / 2;
@@ -65035,7 +65114,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A sweep’s diffracted field renders sooner where a screen is on the bench: the Strehl ratio, whose ideal is the whole field worked out a second time, is left out of the steps rendered ahead. A screen’s Diffraction readout says <b>when paused</b> beside it while the sweep plays and fills it in once it is paused; the optimiser’s Strehl goal, modules and File › Export data still get it at every step.","A sweep played with the diffracted field shown says how its field is coming along in the Bench panel, under the list of sweeps: the step it has reached, the time left, and that the sweep plays on rays and beams until every step’s field is in.","The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part’s panel. The Bench settings button has gone from the panel: they are in <b>Tools › Bench settings…</b>.","An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.","The optimisers and tolerancing, the bench’s (Sweeps › Optimise the bench…, Tolerance the bench…) and the designers’ (with the global search and glass substitution), scripts and <b>File › Export data…</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot’s or a screen’s own CSV still need only a free account.","The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.","A bench’s stock holders stand on metric or imperial posts and post holders: <b>Hardware</b> in Bench settings, metric on a new bench (posts of 20 to 300 mm in holders of 20 to 150 mm, Thorlabs’ TR…/M and PH…/M lengths). Changed, each holder is given a post and holder of the other kind with its optic where it was. A bench already on inch posts opens as imperial.","An optic in a stock holder is set as the hardware is. Its Holder section has <b>Post</b> (the post turned in its post holder: the mount and optic go round the post and the base stays), <b>Tilt</b> (a kinematic mount’s adjuster), <b>Base</b> (the way the base lies on the table) and the lengths of its post and post holder, with the heights they reach. The turn handle and the 3D ring turn the post; the base has a handle of its own, a square on a wider ring about the post (in 3D a second, wider blue ring), which turns it with the optic still. Height is the post sliding in its holder; set beyond its reach, the optic is given another standard post and post holder that reach it, unless you tick <b>Keep these lengths</b>. Post, Tilt and Base can be swept and optimised, and scripts set them with <code>J.set(name, { post, tilt, base })</code>.","Stock holders, further: the Holder section of a mounted optic’s panel gives how many turns each adjuster stands from its middle. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench. An imported holder rises and falls with its optic.","Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4\"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.","A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen.","A new beam splitter cube is 25.4 mm a side and a new filter 25.4 mm across, as the common 1 inch optics are."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],330],
+  ["1.1","12 October 2026",["The diffracted field is drawn about a third sooner where beams run together (a cavity, an interferometer’s arms, a beam and its return), and a screen’s figures a quarter sooner for a round beam. The numbers are the same to the last digit: the same sums, done with less waiting.","A sweep’s diffracted field renders sooner where a screen is on the bench: the Strehl ratio, whose ideal is the whole field worked out a second time, is left out of the steps rendered ahead. A screen’s Diffraction readout says <b>when paused</b> beside it while the sweep plays and fills it in once it is paused; the optimiser’s Strehl goal, modules and File › Export data still get it at every step.","A sweep played with the diffracted field shown says how its field is coming along in the Bench panel, under the list of sweeps: the step it has reached, the time left, and that the sweep plays on rays and beams until every step’s field is in.","The Bench panel lists every sweep on the bench under its parts: the part and value, the range and the rate, a play button each, <b>Play all</b> and <b>Sync phases</b> in the heading, a cross that removes one, and a click on its name opens it in its part’s panel. The Bench settings button has gone from the panel: they are in <b>Tools › Bench settings…</b>.","An optic in a stock holder raised above what the longest post reaches keeps its post joined to its mount: the post cut for each height was drawn, and traced, at the length of the first one.","The optimisers and tolerancing, the bench’s (Sweeps › Optimise the bench…, Tolerance the bench…) and the designers’ (with the global search and glass substitution), scripts and <b>File › Export data…</b> need JEKrayPro again, and carry the Pro badge. Design reports, lens drawings, saving files, pictures and a plot’s or a screen’s own CSV still need only a free account.","The bench’s settings are a window of their own, <b>Tools › Bench settings…</b>: snap while dragging, metric or imperial hardware, interactions per ray, the power floor, ghosts and the Light ticks. The four Light ticks are in the <b>View</b> menu too. The Bench panel keeps the parts list and the readout, with a button to the settings.","A bench’s stock holders stand on metric or imperial posts and post holders: <b>Hardware</b> in Bench settings, metric on a new bench (posts of 20 to 300 mm in holders of 20 to 150 mm, Thorlabs’ TR…/M and PH…/M lengths). Changed, each holder is given a post and holder of the other kind with its optic where it was. A bench already on inch posts opens as imperial.","An optic in a stock holder is set as the hardware is. Its Holder section has <b>Post</b> (the post turned in its post holder: the mount and optic go round the post and the base stays), <b>Tilt</b> (a kinematic mount’s adjuster), <b>Base</b> (the way the base lies on the table) and the lengths of its post and post holder, with the heights they reach. The turn handle and the 3D ring turn the post; the base has a handle of its own, a square on a wider ring about the post (in 3D a second, wider blue ring), which turns it with the optic still. Height is the post sliding in its holder; set beyond its reach, the optic is given another standard post and post holder that reach it, unless you tick <b>Keep these lengths</b>. Post, Tilt and Base can be swept and optimised, and scripts set them with <code>J.set(name, { post, tilt, base })</code>.","Stock holders, further: the Holder section of a mounted optic’s panel gives how many turns each adjuster stands from its middle. A mount for an optic over 38 mm is the larger one (3° either way, 5.1 mrad a turn). A rotation mount has its numbers every 20° and its locking screw. An optic picked with its holder has its turn handle on the bench. An imported holder rises and falls with its optic.","Adjustable stock holders move as the hardware does. A kinematic mount’s front plate pivots on the ball at its corner, so a mounted optic’s middle swings a little as it tips and the beam walks across it. Each adjuster drives one axis and its knob turns as its 1/4\"-80 screw needs, 8.4 mrad a turn: one knob for the optic’s tip, the other for its tilt, which is its Angle within 4° of the way the holder faces (a larger turn turns the whole holder). A tilt platform and a kinematic V-mount tip and roll their part the same way, and a rotation mount’s ring, now marked every 2°, turns with the optic.","A part inside another part’s glass meets that glass as its surroundings: a ball lens or a bubble of air inside a block of water bends light by the two indices at its faces, as the same glasses in one lens do. Before, it traced as if air were round it.","Fixed, in how light is drawn: a ray is drawn at the power it has on each stretch, so the beam going out to a mirror behind an isolator, a polariser or a filter no longer takes the brightness of the faint light coming back; a graded-index lens no longer dims every ray on the bench; a fibre collimator’s beam is drawn by the power its fibre carries; and on the light theme, white light past a clear coated part stays grey.","Fixed: <code>J.detector(name)</code> in a script gives <code>null</code> for a name that is not a detector, where it threw an error.","Stock holders are rounder: their posts, bores, knobs and slots are made of finer steps, a square plate’s corners are square, and in 3D every body, imported ones too, is shaded smooth across its round surfaces while its edges stay sharp.","A laser’s body is a tube in 3D, as a laser module is, and its stock holder is a <b>V-clamp</b>, or a kinematic V-mount that tips it up to 4°.","Fixed: an optic in a stock holder lowered and then lifted again with the 3D arrow could leave its post short and its mount hanging above it. Each piece now stands at the height it was made for.","<b>Stock holders for more parts</b>: a cylinder lens in a rotation mount with a square bore, a corner cube and a film mirror in a mirror’s mounts, a fibre port in a kinematic mount by its adapter, a grating, a cube, a prism and a crystal on a clamping or a tilt platform, a modulator on a tilt platform, a Faraday rotator, an isolator and a vapour cell in a V-clamp, a screen in a plate holder, an iris, a detector, a chopper and a steering mirror on a post and base. Sizes from Thorlabs’ models of the VC1, FP01 and SM1FC2 where those apply.","<b>Export figure</b>: a mounted optic is one entry, and other imported hardware is left unnamed unless Hardware is set to Named; the numbers follow the light from the source and are set clear of the beams and fibres; parts of one name share a line of the key, its columns fit most names and a long name runs on to the next line; on a tall bench the key stands beside it. In black and white a lit fibre and a measured ruler are black too. The figure can be made with the 3D view up, the settings no longer run under the preview, and the preview can be shown at full width or twice that.","An optic can stand in a <b>stock holder</b>: Holder in its panel gives a mirror or lens a kinematic or a fixed mount, a waveplate or polariser a rotation mount, a cube or prism a clamping platform, each on a post, post holder and slotted base with the sizes of Thorlabs’ 1/2 inch post range (measured from their published models), with no file to import. The pieces are bodies like imported ones, so light that meets them stops there, and they are made again when the optic’s size or height changes. The holder limits the optic as the hardware does: level in a fixed mount, up to 4° of tip in a kinematic one (its front plate tipping with it), free to roll in a rotation mount. Off until chosen."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],331],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

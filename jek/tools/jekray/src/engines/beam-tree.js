@@ -352,6 +352,32 @@ export function cutVec(c, x, J, par) {
   const [pr, pi] = popCutAt({ x: c.x, re: c.re2, im: c.im2, sym: c.sym, b: c.b }, x), g = par ? -1 : 1;
   return [er, ei, g * pr, g * pi];
 }
+/* The same four numbers written into o, nothing made on the way: a drawn slice asks for them at every row of every
+   member, three times over where fringes are weighed. The sums are cutVec's own, in its order (the tests hold the two
+   equal to the last bit). */
+const cutPair = [0, 0];
+function cutAtTo(c, re, im, x) {
+  const xs = c.x, n = xs.length, q = c.sym ? Math.abs(x) : x;
+  let ur = 0, ui = 0;
+  if (q <= xs[0]) { if (c.sym) { ur = re[0]; ui = im[0]; } else { cutPair[0] = 0; cutPair[1] = 0; return; } }
+  else if (q < xs[n - 1]) {
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] <= q) lo = mid; else hi = mid; }
+    const t = (q - xs[lo]) / (xs[hi] - xs[lo]);
+    ur = re[lo] + (re[hi] - re[lo]) * t; ui = im[lo] + (im[hi] - im[lo]) * t;
+  } else { cutPair[0] = 0; cutPair[1] = 0; return; }
+  const ph = c.b * x * x, cs = Math.cos(ph), sn = Math.sin(ph);
+  cutPair[0] = ur * cs - ui * sn; cutPair[1] = ur * sn + ui * cs;
+}
+export function cutVecTo(c, x, J, par, o) {
+  cutAtTo(c, c.re, c.im, x);
+  const er = cutPair[0], ei = cutPair[1];
+  if (!c.re2) { const a = J[0], b = J[1], c2 = J[2], d = J[3]; o[0] = er * a - ei * b; o[1] = er * b + ei * a; o[2] = er * c2 - ei * d; o[3] = er * d + ei * c2; return o; }
+  cutAtTo(c, c.re2, c.im2, x);
+  const g = par ? -1 : 1;
+  o[0] = er; o[1] = ei; o[2] = g * cutPair[0]; o[3] = g * cutPair[1];
+  return o;
+}
 const POP_GROUP_ANGLE = 0.02;                                 // rad: beams closer than this in direction may overlap
 
 /* Branches that run together on the bench: same tree, nearly the same direction, and
@@ -453,21 +479,47 @@ export function popGroupCut(item, t) {
   // whose fringes the rows resolve keep adding as fields, so an interferometer's still show.
   const n = parts.length, dyRow = 2 * Yg / M, along = parts.map(p => p.dz);
   // each member's own phase slope across the rows, from its smooth field a hair either side
+  const sA = [0, 0, 0, 0], sB = [0, 0, 0, 0], hRow = 1e-3 * dyRow;
   const slope = (p, y) => {
-    const h = 1e-3 * dyRow, a = cutVec(p.c, p.x0 + (y - h) * p.cx, p.J, p.par), b = cutVec(p.c, p.x0 + (y + h) * p.cx, p.J, p.par);
+    const h = hRow, a = cutVecTo(p.c, p.x0 + (y - h) * p.cx, p.J, p.par, sA), b = cutVecTo(p.c, p.x0 + (y + h) * p.cx, p.J, p.par, sB);
     const sa = Math.abs(a[0]) + Math.abs(a[1]) >= Math.abs(a[2]) + Math.abs(a[3]) ? 0 : 2;     // the stronger component
     let d = Math.atan2(b[sa + 1], b[sa]) - Math.atan2(a[sa + 1], a[sa]);
     d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
     return d / (2 * h) - p.kn * p.cz;
   };
   const pairV = n > 1 ? new Float64Array(n * n) : null, W = parts.map(() => [0, 0, 0, 0]);
+  // which pairs run opposite ways (their fringes never resolved), and so which members' slopes are asked for at all:
+  // a beam and its return alone need none
+  const opp = pairV ? new Uint8Array(n * n) : null, need = pairV ? new Uint8Array(n) : null, g = pairV ? new Float64Array(n) : null;
+  if (pairV) for (let q = 0; q < n; q++) for (let r = q + 1; r < n; r++) {
+    const o = along[q] * along[r] < 0.5 && Math.abs(along[q] - along[r]) > 0.5;
+    opp[q * n + r] = o ? 1 : 0;
+    if (!o) { need[q] = 1; need[r] = 1; }
+  }
+  // |sum|^2 with each cross term weighted by how well it is resolved
+  const field = (k) => {
+    let v = 0;
+    for (let q = 0; q < n; q++) {
+      const a = k ? k[q] : 1, wq = W[q];
+      v += a * a * (wq[0] * wq[0] + wq[1] * wq[1] + wq[2] * wq[2] + wq[3] * wq[3]);
+      for (let r = q + 1; r < n; r++) {
+        const V = pairV ? pairV[q * n + r] : 1;
+        if (!V) continue;
+        const b = k ? k[r] : 1, wr = W[r];
+        v += 2 * a * b * V * (wq[0] * wr[0] + wq[1] * wr[1] + wq[2] * wr[2] + wq[3] * wr[3]);
+      }
+    }
+    return v;
+  };
+  const v = [0, 0, 0, 0];
   let sumC = 0, sumI = 0;
   for (let i = 0; i < M; i++) {
     const y = ((i + 0.5) / M * 2 - 1) * Yg;
     x[i] = y;
     let inc = 0;
     for (let q = 0; q < n; q++) {
-      const p = parts[q], v = cutVec(p.c, p.x0 + y * p.cx, p.J, p.par);
+      const p = parts[q];
+      cutVecTo(p.c, p.x0 + y * p.cx, p.J, p.par, v);
       const ph = -p.kn * y * p.cz, cs = Math.cos(ph), sn = Math.sin(ph);   // the member's own path to this row
       const w = W[q];
       w[0] = v[0] * cs - v[1] * sn; w[1] = v[0] * sn + v[1] * cs; w[2] = v[2] * cs - v[3] * sn; w[3] = v[2] * sn + v[3] * cs;
@@ -476,28 +528,13 @@ export function popGroupCut(item, t) {
     }
     // how well each pair's fringes are resolved here: 1 down to a quarter turn a row, 0 from a half
     if (pairV) {
-      const g = parts.map(p => slope(p, y));
+      for (let q = 0; q < n; q++) if (need[q]) g[q] = slope(parts[q], y);
       for (let q = 0; q < n; q++) for (let r = q + 1; r < n; r++) {
-        const opposite = along[q] * along[r] < 0.5 && Math.abs(along[q] - along[r]) > 0.5;
+        if (opp[q * n + r]) { pairV[q * n + r] = 0; continue; }
         const f = Math.abs(g[q] - g[r]) * dyRow;
-        pairV[q * n + r] = opposite ? 0 : clamp(2 - f / (Math.PI / 4), 0, 1);
+        pairV[q * n + r] = clamp(2 - f / (Math.PI / 4), 0, 1);
       }
     }
-    // |sum|^2 with each cross term weighted by how well it is resolved
-    const field = (k) => {
-      let v = 0;
-      for (let q = 0; q < n; q++) {
-        const a = k ? k[q] : 1, wq = W[q];
-        v += a * a * (wq[0] * wq[0] + wq[1] * wq[1] + wq[2] * wq[2] + wq[3] * wq[3]);
-        for (let r = q + 1; r < n; r++) {
-          const V = pairV ? pairV[q * n + r] : 1;
-          if (!V) continue;
-          const b = k ? k[r] : 1, wr = W[r];
-          v += 2 * a * b * V * (wq[0] * wr[0] + wq[1] * wr[1] + wq[2] * wr[2] + wq[3] * wr[3]);
-        }
-      }
-      return v;
-    };
     I[i] = cm ? cm.reduce((s, c) => s + field(c), 0) : field(null);
     sumC += I[i]; sumI += inc;
   }

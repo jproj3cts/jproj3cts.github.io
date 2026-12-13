@@ -12,7 +12,7 @@ import { rfCoupling } from './fibre-face.js';
 import { popRun, segW } from './beam-tree.js';
 import { popInside, popPower, popRadii, qdht } from './field.js';
 import { fieldComps, popStats2 } from './field2d.js';
-import { besselJ01 } from '../core/special.js';
+import { besselJ0 } from '../core/special.js';
 
 /* ---------- An RF lens as an antenna, from the bench's own diffracted field ----------
    The field engine carries the horn's field (its modes, as launched) through the lens: each face
@@ -96,7 +96,7 @@ function farI(A, t, cut) {
   if (A.round) {
     let re = 0, im = 0;
     const [er, ei] = A.comps[0];
-    for (let i = 0; i < er.length; i++) { const J = besselJ01(A.k * A.r[i] * s)[0] * A.dA[i]; re += er[i] * J; im += ei[i] * J; }
+    for (let i = 0; i < er.length; i++) { const J = besselJ0(A.k * A.r[i] * s) * A.dA[i]; re += er[i] * J; im += ei[i] * J; }
     return re * re + im * im;
   }
   const u = cut === 'y' ? A.ys : A.xs, d = cut === 'y' ? A.dy : A.dx;

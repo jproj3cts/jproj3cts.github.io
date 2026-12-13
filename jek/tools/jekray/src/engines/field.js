@@ -1,7 +1,7 @@
 import { MASK_EDGE_SHARE, maskFootprint, maskJumps } from '../core/mask.js';
 import { popScreen } from './phase-screen.js';
 import { fieldComps, interp2 } from './field2d.js';
-import { besselJ01, besselZerosJ0 } from '../core/special.js';
+import { besselJ0, besselJ01, besselZerosJ0 } from '../core/special.js';
 
 /* ---------- Physical optics propagation ----------
    The bench is the meridional slice of a round system, so a beam on axis is a
@@ -30,7 +30,7 @@ export function qdht(N) {
   for (let m = 0; m < N; m++) {
     inv[m] = 1 / besselJ01(j[m])[1] ** 2;
     for (let n = m; n < N; n++) {
-      const v = besselJ01(j[m] * j[n] / S)[0];
+      const v = besselJ0(j[m] * j[n] / S);
       C[m * N + n] = v; C[n * N + m] = v;
     }
   }
@@ -53,7 +53,20 @@ function hankelCore(Q, re, im, scale) {
   const gr = new Float64Array(N), gi = new Float64Array(N);
   for (let n = 0; n < N; n++) { gr[n] = re[n] * inv[n]; gi[n] = im[n] * inv[n]; }
   const or = new Float64Array(N), oi = new Float64Array(N);
-  for (let m = 0; m < N; m++) {
+  // four rows of the kernel at a time: each row's sum is still added in its own order, so the numbers are the same to
+  // the last bit, and the processor has eight sums to carry on with at once instead of waiting on two
+  let m = 0;
+  for (; m + 3 < N; m += 4) {
+    const r0 = m * N, r1 = r0 + N, r2 = r1 + N, r3 = r2 + N;
+    let ar = 0, ai = 0, br = 0, bi = 0, cr = 0, ci = 0, dr = 0, di = 0;
+    for (let n = 0; n < N; n++) {
+      const x = gr[n], y = gi[n], a = C[r0 + n], b = C[r1 + n], c = C[r2 + n], d = C[r3 + n];
+      ar += a * x; ai += a * y; br += b * x; bi += b * y; cr += c * x; ci += c * y; dr += d * x; di += d * y;
+    }
+    or[m] = ar * scale; oi[m] = ai * scale; or[m + 1] = br * scale; oi[m + 1] = bi * scale;
+    or[m + 2] = cr * scale; oi[m + 2] = ci * scale; or[m + 3] = dr * scale; oi[m + 3] = di * scale;
+  }
+  for (; m < N; m++) {
     let sr = 0, si = 0;
     const row = m * N;
     for (let n = 0; n < N; n++) { const c = C[row + n]; sr += c * gr[n]; si += c * gi[n]; }
@@ -296,7 +309,7 @@ export function popFieldSeries(F) {
   const f = r => {
     const was = memo.get(r);
     if (was) return [was[0], was[1]];
-    let a = 0, b = 0; for (let m = 0; m < Q.N; m++) { const j = besselJ01(2 * Math.PI * nu[m] * r)[0]; a += wr[m] * j; b += wi[m] * j; }
+    let a = 0, b = 0; for (let m = 0; m < Q.N; m++) { const j = besselJ0(2 * Math.PI * nu[m] * r); a += wr[m] * j; b += wi[m] * j; }
     if (memo.size >= SERIES_MEMO) memo.clear();
     memo.set(r, [a, b]);
     return [a, b];

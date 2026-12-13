@@ -14,7 +14,7 @@ import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { cdft, cmulPhase, field2I, fieldComps, interp2, popStats2 } from './field2d.js';
 import { popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
-import { besselJ01 } from '../core/special.js';
+import { besselJ0, besselJ01 } from '../core/special.js';
 
 /* ---------- Diffraction ----------
    The rays arriving at a screen sample the converging wavefront: each one carries a
@@ -603,7 +603,7 @@ export function popDiffraction(el, R, opts) {
     for (let q = 0; q < nF; q++) {
       const nu = fmax * q / (nF - 1);
       let s = 0;
-      for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ01(2 * Math.PI * nu * r[i])[0];
+      for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ0(2 * Math.PI * nu * r[i]);
       freq[q] = nu; mtf[q] = q ? Math.abs(s / (m0 || 1)) * sg.repr : 1;
     }
     mtfY = mtf;

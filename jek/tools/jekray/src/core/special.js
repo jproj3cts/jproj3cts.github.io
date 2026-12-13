@@ -38,6 +38,35 @@ export function besselJ01(x) {
   return [J0, x < 0 ? -J1 : J1];
 }
 
+/* J0 alone, the same number as besselJ01(x)[0] to the last bit (the same sums in the same order, stopped by the same
+   rule), without J1's asymptotic sum or the pair: the field's series and the patterns ask for J0 by the million */
+export function besselJ0(x) {
+  const ax = Math.abs(x);
+  if (ax < 12) {
+    const q = -0.25 * ax * ax;
+    let t0 = 1, s0 = 1, t1 = 0.5 * ax, s1 = t1;
+    for (let k = 1; k < 60; k++) {
+      t0 *= q / (k * k); s0 += t0;
+      t1 *= q / (k * (k + 1)); s1 += t1;       // J1's terms still decide where the sum stops
+      if (Math.abs(t0) < 1e-17 * Math.abs(s0) && Math.abs(t1) < 1e-17 * (Math.abs(s1) + 1e-300)) break;
+    }
+    return s0;
+  }
+  const z8 = 8 * ax;
+  let P = 1, Q = 0, term = 1;
+  for (let k = 1; k < 40; k++) {
+    const f = (0 - (2 * k - 1) ** 2) / (k * z8);
+    term *= f;
+    const next = Math.abs(term);
+    if (k % 2) Q += term * (k % 4 === 1 ? 1 : -1);
+    else P += term * (k % 4 === 2 ? -1 : 1);
+    if (next < 1e-17) break;
+    if (k > 2 && next > Math.abs(term / f)) break;
+  }
+  const c0 = ax - Math.PI / 4;
+  return Math.sqrt(2 / (Math.PI * ax)) * (P * Math.cos(c0) - Q * Math.sin(c0));
+}
+
 /* The first n positive zeros of J0: McMahon's expansion polished by Newton */
 export function besselZerosJ0(n) {
   const out = new Float64Array(n);

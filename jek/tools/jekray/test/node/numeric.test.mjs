@@ -49,3 +49,47 @@ test('the series J_n agrees with J0 and J1, and J_{-n} = (-1)^n J_n', () => {
   }
   assert.ok(Math.abs(SP.besselJ01(2.4048255577)[0]) < 1e-9, 'the first zero of J0');
 });
+
+test('J0 asked for alone is the pair’s J0 to the last bit, either side of 12 and of zero', () => {
+  let seed = 12345;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
+  const xs = [0, -0, 1e-300, 1e-9, 2.4048255577, 11.999999999, 12, 12.000000001, -12, 40, 1e3, 1e6, -7.5];
+  for (let i = 0; i < 20000; i++) xs.push((rnd() - 0.3) * (i % 3 ? 40 : 4000));
+  for (const x of xs) assert.ok(Object.is(SP.besselJ0(x), SP.besselJ01(x)[0]), 'at ' + x);
+});
+
+test('the Hankel transform, four rows of its kernel at a time, is the plain row-by-row sum to the last bit', async () => {
+  const { qdht, hankel, ihankel } = await import('../../src/engines/field.js');
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
+  for (const N of [1, 3, 7, 64, 129, 130, 131]) {                    // rows left over after the fours: 1, 3, 3, 0, 1, 2, 3
+    const Q = qdht(N), R = 3.7, re = Float64Array.from({ length: N }, rnd), im = Float64Array.from({ length: N }, rnd);
+    const plain = scale => {
+      const or = new Float64Array(N), oi = new Float64Array(N);
+      for (let m = 0; m < N; m++) {
+        let sr = 0, si = 0;
+        for (let n = 0; n < N; n++) { const c = Q.C[m * N + n]; sr += c * (re[n] * Q.inv[n]); si += c * (im[n] * Q.inv[n]); }
+        or[m] = sr * scale; oi[m] = si * scale;
+      }
+      return [or, oi];
+    };
+    const V = Q.S / (2 * Math.PI * R);
+    for (const [got, want] of [[hankel(Q, R, re, im), plain(1 / (Math.PI * V * V))], [ihankel(Q, R, re, im), plain(1 / (Math.PI * R * R))]])
+      for (let i = 0; i < N; i++) assert.ok(Object.is(got[0][i], want[0][i]) && Object.is(got[1][i], want[1][i]), 'N ' + N + ', row ' + i);
+  }
+});
+
+test('a cut’s four numbers written in place are the ones cutVec returns, to the last bit', async () => {
+  const { cutVec, cutVecTo } = await import('../../src/engines/beam-tree.js');
+  let seed = 99;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
+  const n = 40, arr = () => Float64Array.from({ length: n }, rnd), J = [0.6, 0.1, -0.3, 0.7], o = [0, 0, 0, 0];
+  const round = { x: Float64Array.from({ length: n }, (_, i) => 0.05 + 0.1 * i), re: arr(), im: arr(), sym: true, b: 3.1 };
+  const flat = { x: Float64Array.from({ length: n }, (_, i) => -2 + 0.1 * i), re: arr(), im: arr(), sym: false, b: 0 };
+  const vec = { ...flat, re2: arr(), im2: arr(), b: -1.7 }, vecRound = { ...round, re2: arr(), im2: arr() };
+  for (const c of [round, flat, vec, vecRound]) for (const par of [0, 1])
+    for (const x of [0, 0.01, 0.05, 0.3333, -0.3333, 1.95, -1.95, 1.9, -2, -2.5, 3.95, 3.96, 7, -7]) {
+      const want = cutVec(c, x, J, par), got = cutVecTo(c, x, J, par, o);
+      for (let k = 0; k < 4; k++) assert.ok(Object.is(got[k], want[k]), 'x ' + x + ', number ' + k);
+    }
+});

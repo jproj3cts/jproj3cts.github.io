@@ -11,7 +11,8 @@
      draw        the bench's picture of it (the run again with every step kept)
      ideal       each screen's aberration-free twin, behind its Strehl ratio (its screens, less the same again kept)
      figures     each screen's map and figures (its screens with every step kept)
-   A sweep's step on the page is these on one of its render workers; steps before the swept part are kept. */
+   A sweep's step on the page is these on one of its render workers; steps before the swept part are kept. While a
+   sweep plays the ideal is left out (the Strehl ratio is filled in on pause): that is the last column, playing. */
 import fs from 'node:fs';
 import { workerShim } from '../src/worker/shim.js';
 globalThis.self = globalThis; globalThis.location = { hostname: '', hash: '', search: '', href: '' };
@@ -42,5 +43,5 @@ for (const f of fs.readdirSync(DEMOS).filter(n => n.endsWith('.jekray') && n.inc
 }
 rows.sort((a, b) => (b.all || 0) - (a.all || 0));
 const c = (v, w = 9) => String(typeof v === 'number' ? v.toFixed(0) : v).padStart(w);
-console.log('bench'.padEnd(26) + c('beams', 6) + c('trace') + c('propagate', 10) + c('draw') + c('screens') + c('ideal') + c('figures') + c('a step') + '   (ms)');
-for (const r of rows) console.log(r.err ? r.f + ': ' + r.err : r.f.padEnd(26) + c(r.beams, 6) + c(r.trace) + c(r.prop, 10) + c(r.draw) + c(r.n) + c(r.ideal) + c(r.fig) + c(r.all));
+console.log('bench'.padEnd(26) + c('beams', 6) + c('trace') + c('propagate', 10) + c('draw') + c('screens') + c('ideal') + c('figures') + c('a step') + c('playing') + '   (ms)');
+for (const r of rows) console.log(r.err ? r.f + ': ' + r.err : r.f.padEnd(26) + c(r.beams, 6) + c(r.trace) + c(r.prop, 10) + c(r.draw) + c(r.n) + c(r.ideal) + c(r.fig) + c(r.all) + c(r.all - r.ideal));

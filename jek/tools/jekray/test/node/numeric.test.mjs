@@ -94,7 +94,7 @@ test('a cut’s four numbers written in place are the ones cutVec returns, to th
     }
 });
 
-test('a mask’s footprint asked through its delay alone is the footprint asked through the pair, to the last bit', async () => {
+test('a mask’s footprint asked through each side alone, or not at all where a side is one number, is the footprint asked through the pair, to the last bit', async () => {
   const { maskFns, maskFootprint } = await import('../../src/core/mask.js');
   let seed = 5;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
@@ -111,6 +111,12 @@ test('a mask’s footprint asked through its delay alone is the footprint asked 
     }
   }
   assert.ok(jumps > 500, 'samples with a jump in them were among those tried: ' + jumps);
+  // a side with no x, y, r, theta or lambda in it is one number everywhere, which the footprint then never asks the formula for
+  const K = el => { const f = maskFns(el).fn; return [f.constA, f.constD]; };
+  assert.deepEqual(K({ amp: '1', delay: '0' }), [1, 0]);
+  assert.deepEqual(K({ amp: '2*pi', delay: 'x' }), [2 * Math.PI, null]);
+  assert.deepEqual(K({ amp: 'r<1', delay: '1/0' }), [null, 0]);
+  assert.deepEqual(K({ amp: 'theta', delay: '3/lambda' }), [null, null]);
 });
 
 test('both components of a polarised field read at once are each the one read on its own, to the last bit', async () => {

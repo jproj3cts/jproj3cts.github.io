@@ -14,6 +14,12 @@ with memory of its own (`wasmSpare` in `src/engines/field-wasm.js`), laid out fo
 along y and z take neighbouring lines together, run against run, where the JavaScript gathers each line from across
 the box; each line still goes through the same steps in the same order.
 
+The round (1D) diffracted field's transform is here as well (`hankel`, for `hankelCore` in `src/engines/field.js`): its
+kernel of n by n numbers times the field's line. The kernel for each grid size is copied into the module once and kept
+there (up to 2048 rings; a larger one stays in JavaScript). Each row's sum adds its terms in the JavaScript's order, a
+row's real and imaginary sums side by side. The Bessel series that reads a round field between its rings
+(`popFieldSeries`) was tried here and was no faster: its time is in divisions, which cost the same either way.
+
 A sample's sine and cosine in the surface loop are `sin_cos`, the same steps as `sinCosTo` in `src/core/special.js`
 (one reduction of the angle for both, then fdlibm's kernels), so the two loops give the same bits. The loop's other
 trigonometry (the edge's ripple) and `hypot` are still the browser's, called back.

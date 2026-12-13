@@ -2,6 +2,7 @@ import { MASK_EDGE_SHARE, maskFootprint, maskJumps } from '../core/mask.js';
 import { popScreen } from './phase-screen.js';
 import { fieldComps, interp2 } from './field2d.js';
 import { besselJ0, besselJ01, besselZerosJ0 } from '../core/special.js';
+import { fieldWasm } from './field-wasm.js';
 
 /* ---------- Physical optics propagation ----------
    The bench is the meridional slice of a round system, so a beam on axis is a
@@ -52,6 +53,9 @@ function hankelCore(Q, re, im, scale) {
   const { N, C, inv } = Q;
   const gr = new Float64Array(N), gi = new Float64Array(N);
   for (let n = 0; n < N; n++) { gr[n] = re[n] * inv[n]; gi[n] = im[n] * inv[n]; }
+  // (in the WebAssembly kernels where they are in: the same sums, field-wasm.js)
+  const WK = fieldWasm(), got = WK && WK.hankel(Q, gr, gi, scale);
+  if (got) return got;
   const or = new Float64Array(N), oi = new Float64Array(N);
   // four rows of the kernel at a time: each row's sum is still added in its own order, so the numbers are the same to
   // the last bit, and the processor has eight sums to carry on with at once instead of waiting on two

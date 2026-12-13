@@ -50,6 +50,17 @@ function wasmTake(instance) {
     tables.set(n, T);
     return T;
   };
+  // a round field's kernel for its grid size (qdht's C), at the foot of the pile like the tables: 0 if there is no room
+  const kernels = new Map();
+  const kernelFor = Q => {
+    let at = kernels.get(Q.N);
+    if (at !== undefined) return at;
+    X.mem_reset(mark);
+    at = Q.N <= 2048 ? X.mem_alloc(8 * Q.N * Q.N) : 0;
+    if (at) { mark = X.mem_mark(); f64(at, Q.N * Q.N).set(Q.C); }
+    kernels.set(Q.N, at);
+    return at;
+  };
   const put = A => { const p = X.mem_alloc(8 * A.length); f64(p, A.length).set(A); return p; };
   const room = n => { const p = X.mem_alloc(8 * n); return p; };
   const done = () => X.mem_reset(mark);
@@ -105,7 +116,19 @@ function wasmTake(instance) {
       done();
       return out;
     },
-    /* popStats2's sums: [p, mx, my, mxx, myy, peak, ps] */
+    /* hankelCore's product: the round field's kernel times a line (gr, gi), times scale: [re, im], or null where the
+       kernel has no room in the module */
+    hankel(Q, gr, gi, scale) {
+      const N = Q.N, pc = kernelFor(Q);
+      if (!pc) return null;
+      const a = put(gr), b = put(gi), o = room(2 * N);
+      X.hankel(pc, N, a, b, scale, o, o + 8 * N);
+      const out = [Float64Array.from(f64(o, N)), Float64Array.from(f64(o + 8 * N, N))];
+      done();
+      wasmWays.add('round transform');
+      return out;
+    },
+
     stats(F) {
       const N = F.N, a = put(F.re), b = put(F.im), c = F.re2 ? put(F.re2) : 0, d = F.re2 ? put(F.im2) : 0, o = room(8);
       X.stats2(a, b, c, d, N, F.ax.d, F.ay.d, o);

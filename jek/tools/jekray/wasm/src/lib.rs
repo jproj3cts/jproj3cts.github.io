@@ -929,6 +929,43 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
     for k in 0..10 { *res.add(k) = out[k]; }
 }
 
+// ---------- The round field's transform (hankelCore of engines/field.js) ----------
+
+/// out[m] = scale * sum over k of c[m][k] g[k], for g's real and imaginary parts: the n by n kernel times a line.
+/// Four rows at a time as the JavaScript takes them, each row's two sums side by side in one register; every sum
+/// still adds its terms in order, so the numbers are the JavaScript's.
+#[no_mangle]
+pub unsafe extern "C" fn hankel(c: *const f64, n: usize, gr: *const f64, gi: *const f64, scale: f64, or: *mut f64, oi: *mut f64) {
+    let mut m = 0;
+    while m + 3 < n {
+        let (r0, r1, r2, r3) = (c.add(m * n), c.add((m + 1) * n), c.add((m + 2) * n), c.add((m + 3) * n));
+        let (mut a, mut b, mut cc, mut d) = (f64x2_splat(0.0), f64x2_splat(0.0), f64x2_splat(0.0), f64x2_splat(0.0));
+        for k in 0..n {
+            let g = f64x2(*gr.add(k), *gi.add(k));
+            a = f64x2_add(a, f64x2_mul(f64x2_splat(*r0.add(k)), g));
+            b = f64x2_add(b, f64x2_mul(f64x2_splat(*r1.add(k)), g));
+            cc = f64x2_add(cc, f64x2_mul(f64x2_splat(*r2.add(k)), g));
+            d = f64x2_add(d, f64x2_mul(f64x2_splat(*r3.add(k)), g));
+        }
+        for (i, v) in [a, b, cc, d].into_iter().enumerate() {
+            *or.add(m + i) = f64x2_extract_lane::<0>(v) * scale;
+            *oi.add(m + i) = f64x2_extract_lane::<1>(v) * scale;
+        }
+        m += 4;
+    }
+    while m < n {
+        let row = c.add(m * n);
+        let (mut sr, mut si) = (0.0f64, 0.0f64);
+        for k in 0..n {
+            sr += *row.add(k) * *gr.add(k);
+            si += *row.add(k) * *gi.add(k);
+        }
+        *or.add(m) = sr * scale;
+        *oi.add(m) = si * scale;
+        m += 1;
+    }
+}
+
 // ---------- A sine and cosine together (sinCosTo of core/special.js) ----------
 
 const SC_TOINT: f64 = 6755399441055744.0;

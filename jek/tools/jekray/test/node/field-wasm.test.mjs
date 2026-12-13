@@ -234,3 +234,18 @@ test('the shared sine and cosine is within a unit in the last place of the true 
     assert.ok(Math.abs(cx[i] * cy[j] - sx[i] * sy[j] - Math.cos(ph)) < 1e-15 && Math.abs(sx[i] * cy[j] + cx[i] * sy[j] - Math.sin(ph)) < 1e-15, 'the product of the axes at ' + [i, j]);
   }
 });
+
+test('the round field’s transform gives the JavaScript product bit for bit, at sizes of every remainder by four', async () => {
+  const FW = await import('../../src/engines/field-wasm.js'), F = await import('../../src/engines/field.js');
+  // (sizes in turn and again, so each finds its own kernel kept in the module, not the last one's)
+  for (const N of [5, 64, 130, 257, 512, 64, 5]) {
+    const Q = F.qdht(N), re = rnd(N, 11 + N), im = rnd(N, 97 + N);
+    FW.setFieldWasm(false);
+    const js = F.hankel(Q, 3.7, re, im), back = F.ihankel(Q, 3.7, js[0], js[1]);
+    FW.setFieldWasm(true);
+    const w = F.hankel(Q, 3.7, re, im), wBack = F.ihankel(Q, 3.7, w[0], w[1]);
+    same(w[0], js[0], 'real part, ' + N + ' rings'); same(w[1], js[1], 'imaginary part, ' + N + ' rings');
+    same(wBack[0], back[0], 'and back, real, ' + N + ' rings'); same(wBack[1], back[1], 'and back, imaginary, ' + N + ' rings');
+  }
+  assert.ok(FW.fieldWasmWays().has('round transform'), 'the module did the product');
+});

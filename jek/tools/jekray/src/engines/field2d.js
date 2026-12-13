@@ -357,6 +357,43 @@ function interp2v(F, x, y) {
   }
   I2R = r; I2I = i; I2R2 = r2; I2I2 = i2;
 }
+/* The same and its slopes along x and y (per mm), into I2DX and I2DY as [s re, s im, p re, p im]: the interpolant's own
+   derivative, from the same sixteen samples in the same pass (the value is interp2v's to the last bit). The surface step
+   follows a polarised sample's own direction by the slope of its phase, which was four more readings either side. */
+const I2DX = new Float64Array(4), I2DY = new Float64Array(4);
+function interp2g(F, x, y) {
+  const N = F.N, fx = x / F.ax.d + N / 2, fy = y / F.ay.d + N / 2;
+  const ix = Math.floor(fx), iy = Math.floor(fy);
+  if (ix < 1 || iy < 1 || ix > N - 3 || iy > N - 3) { I2R = 0; I2I = 0; I2R2 = 0; I2I2 = 0; I2DX.fill(0); I2DY.fill(0); return; }
+  const RE = F.re, IM = F.im, RE2 = F.re2, IM2 = F.im2;
+  const tx = fx - ix, ty = fy - iy;
+  const x0 = ((-tx + 2) * tx - 1) * tx / 2, x1 = (((3 * tx - 5) * tx) * tx + 2) / 2, x2 = ((-3 * tx + 4) * tx + 1) * tx / 2, x3 = ((tx - 1) * tx * tx) / 2;
+  const y0 = ((-ty + 2) * ty - 1) * ty / 2, y1 = (((3 * ty - 5) * ty) * ty + 2) / 2, y2 = ((-3 * ty + 4) * ty + 1) * ty / 2, y3 = ((ty - 1) * ty * ty) / 2;
+  // each weight's own slope across its cell
+  const u0 = ((-3 * tx + 4) * tx - 1) / 2, u1 = (9 * tx - 10) * tx / 2, u2 = ((-9 * tx + 8) * tx + 1) / 2, u3 = (3 * tx - 2) * tx / 2;
+  const v0 = ((-3 * ty + 4) * ty - 1) / 2, v1 = (9 * ty - 10) * ty / 2, v2 = ((-9 * ty + 8) * ty + 1) / 2, v3 = (3 * ty - 2) * ty / 2;
+  let r = 0, i = 0, r2 = 0, i2 = 0, o = (iy - 1) * N + ix - 1;
+  let ar = 0, ai = 0, ar2 = 0, ai2 = 0, br = 0, bi = 0, br2 = 0, bi2 = 0;
+  for (let b = 0; b < 4; b++, o += N) {
+    const f0 = RE[o], f1 = RE[o + 1], f2 = RE[o + 2], f3 = RE[o + 3], g0 = IM[o], g1 = IM[o + 1], g2 = IM[o + 2], g3 = IM[o + 3];
+    const p0 = RE2[o], p1 = RE2[o + 1], p2 = RE2[o + 2], p3 = RE2[o + 3], q0 = IM2[o], q1 = IM2[o + 1], q2 = IM2[o + 2], q3 = IM2[o + 3];
+    let rr = 0, ri = 0, qr = 0, qi = 0;
+    rr += x0 * f0; ri += x0 * g0; qr += x0 * p0; qi += x0 * q0;
+    rr += x1 * f1; ri += x1 * g1; qr += x1 * p1; qi += x1 * q1;
+    rr += x2 * f2; ri += x2 * g2; qr += x2 * p2; qi += x2 * q2;
+    rr += x3 * f3; ri += x3 * g3; qr += x3 * p3; qi += x3 * q3;
+    const wb = b === 0 ? y0 : b === 1 ? y1 : b === 2 ? y2 : y3, vb = b === 0 ? v0 : b === 1 ? v1 : b === 2 ? v2 : v3;
+    r += wb * rr; i += wb * ri; r2 += wb * qr; i2 += wb * qi;
+    br += vb * rr; bi += vb * ri; br2 += vb * qr; bi2 += vb * qi;
+    ar += wb * (u0 * f0 + u1 * f1 + u2 * f2 + u3 * f3); ai += wb * (u0 * g0 + u1 * g1 + u2 * g2 + u3 * g3);
+    ar2 += wb * (u0 * p0 + u1 * p1 + u2 * p2 + u3 * p3); ai2 += wb * (u0 * q0 + u1 * q1 + u2 * q2 + u3 * q3);
+  }
+  I2R = r; I2I = i; I2R2 = r2; I2I2 = i2;
+  const dx = F.ax.d, dy = F.ay.d;
+  I2DX[0] = ar / dx; I2DX[1] = ai / dx; I2DX[2] = ar2 / dx; I2DX[3] = ai2 / dx;
+  I2DY[0] = br / dy; I2DY[1] = bi / dy; I2DY[2] = br2 / dy; I2DY[3] = bi2 / dy;
+}
+export function interp2Grad(F, x, y) { interp2g(F, x, y); return { v: [I2R, I2I, I2R2, I2I2], dx: Array.from(I2DX), dy: Array.from(I2DY) }; }
 export function interp2Both(F, x, y) { interp2v(F, x, y); return [I2R, I2I, I2R2, I2I2]; }
 function interp2s(F, x, y, RE, IM) {
   RE = RE || F.re; IM = IM || F.im;
@@ -764,7 +801,9 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
         re2[o] = q[b + 4] * sR - q[b + 5] * sI + q[b + 6] * pR - q[b + 7] * pI; im2[o] = q[b + 4] * sI + q[b + 5] * sR + q[b + 6] * pI + q[b + 7] * pR;
       }
     }
-  } else
+  } else {
+  // a polarised field at a surface with its own coefficients: each sample's slope is wanted with it
+  const grad = vec && !!coef && !!tr;
   for (let j = 0; j < N; j++) {
     const y0j = (j - N / 2) * ay.d / Ay;
     let prev = null, prevEdge = false, prevUV = null, prevBig = false;
@@ -772,7 +811,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       let x = (i - N / 2) * ax.d / Ax, y = y0j;
       if (Ai) { const xo = (i - N / 2) * ax.d, yo = (j - N / 2) * ay.d; x = Ai[0] * xo + Ai[1] * yo; y = Ai[2] * xo + Ai[3] * yo; }
       let edgeHere = false, curUV = null;
-      if (vec) interp2v(F, x, y); else interp2s(F, x, y);
+      if (grad) interp2g(F, x, y); else if (vec) interp2v(F, x, y); else interp2s(F, x, y);
       const ur = I2R, ui = I2I;
       let vr = 0, vi = 0;
       if (vec) { vr = I2R2; vi = I2I2; }
@@ -791,15 +830,9 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
           let d0 = r[8], d1 = r[9], d2 = r[10], e0 = r[14], e1 = r[15], e2 = r[16];
           const U0 = ur * ur + ui * ui + vr * vr + vi * vi;
           if (U0 > 1e-12 * peakIn) {
-            // Im(conj(u) du) / |u|^2 over both components, du from the samples either side
-            const hx = 0.5 * ax.d / aAx, hy = 0.5 * ay.d / aAy;
-            const slope = (dx0, dy0, hh) => {
-              interp2v(F, x + dx0, y + dy0); const a0 = I2R, a1 = I2I, a2 = I2R2, a3 = I2I2;
-              interp2v(F, x - dx0, y - dy0); const b0 = I2R, b1 = I2I, b2 = I2R2, b3 = I2I2;
-              const t2 = 2 * hh, q0 = (a0 - b0) / t2, q1 = (a1 - b1) / t2, q2 = (a2 - b2) / t2, q3 = (a3 - b3) / t2;
-              return (ur * q1 - ui * q0 + vr * q3 - vi * q2) / U0;
-            };
-            const gx = slope(hx, 0, hx) + (sphXi ? -k1 * x / qx[0] : 0), gy = slope(0, hy, hy) + (sphYi ? -k1 * y / qy[0] : 0);
+            // Im(conj(u) du) / |u|^2 over both components, du the field's slope here (read with it, see interp2g)
+            const gx = (ur * I2DX[1] - ui * I2DX[0] + vr * I2DX[3] - vi * I2DX[2]) / U0 + (sphXi ? -k1 * x / qx[0] : 0);
+            const gy = (ur * I2DY[1] - ui * I2DY[0] + vr * I2DY[3] - vi * I2DY[2]) / U0 + (sphYi ? -k1 * y / qy[0] : 0);
             const tx = -gx / k1, ty = -gy / k1;
             if (G3) {
               // the grid's axes in 3D: the beam's own (turned a quarter if the field was)
@@ -895,6 +928,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       re[o] = q[0] * sR - q[1] * sI + q[2] * pR - q[3] * pI; im[o] = q[0] * sI + q[1] * sR + q[2] * pI + q[3] * pR;
       re2[o] = q[4] * sR - q[5] * sI + q[6] * pR - q[7] * pI; im2[o] = q[4] * sI + q[5] * sR + q[6] * pI + q[7] * pR;
     }
+  }
   }
   const out = { N, re, im, ax, ay, n: n2, lam0 };
   if (vec) { out.re2 = re2; out.im2 = im2; }

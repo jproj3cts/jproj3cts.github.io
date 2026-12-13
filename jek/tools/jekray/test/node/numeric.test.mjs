@@ -130,3 +130,24 @@ test('both components of a polarised field read at once are each the one read on
     assert.ok(Object.is(got[0], a) && Object.is(got[1], b) && Object.is(got[2], c) && Object.is(got[3], d), 'at ' + x + ', ' + y);
   }
 });
+
+test('a polarised field read with its slopes: the value is the plain reading to the last bit, the slopes the interpolant’s own', async () => {
+  const { interp2Both, interp2Grad } = await import('../../src/engines/field2d.js');
+  let seed = 77;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296 - 0.5;
+  const N = 16, arr = () => Float64Array.from({ length: N * N }, rnd);
+  const F = { N, re: arr(), im: arr(), re2: arr(), im2: arr(), ax: { d: 0.1 }, ay: { d: 0.07 } };
+  let inside = 0, worst = 0;
+  for (let i = 0; i < 3000; i++) {
+    const x = rnd() * 2, y = rnd() * 1.4, plain = interp2Both(F, x, y), G = interp2Grad(F, x, y);
+    for (let k = 0; k < 4; k++) assert.ok(Object.is(G.v[k], plain[k]), 'value at ' + x + ', ' + y);
+    // against a difference of the plain reading over a step that stays inside one cell (the interpolant is a cubic there)
+    const h = 1e-6, cell = (u, d) => Math.floor((u + h) / d + N / 2) === Math.floor((u - h) / d + N / 2);
+    if (!plain.some(v => v !== 0) || !cell(x, 0.1) || !cell(y, 0.07)) continue;
+    inside++;
+    const xp = interp2Both(F, x + h, y), xm = interp2Both(F, x - h, y), yp = interp2Both(F, x, y + h), ym = interp2Both(F, x, y - h);
+    for (let k = 0; k < 4; k++) worst = Math.max(worst, Math.abs(G.dx[k] - (xp[k] - xm[k]) / (2 * h)), Math.abs(G.dy[k] - (yp[k] - ym[k]) / (2 * h)));
+  }
+  assert.ok(inside > 1000, 'points inside the grid: ' + inside);
+  assert.ok(worst < 1e-6, 'the slopes against a difference of the reading, of values of order 1 over 0.1 mm: ' + worst);
+});

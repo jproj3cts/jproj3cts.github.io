@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A polarised 2D field passes a surface up to a tenth sooner: each sample\u2019s own direction, which sets how its polarisation turns there, comes from the slope of the field read with the sample, where it took four more readings either side. Fields are the same to 1 part in 100,000.',
     'A mask written as a formula is passed up to a tenth sooner by the diffracted field: the check for an edge inside each sample asks the formula less often, and not at all for a side that is one number everywhere (an amplitude of 1, a delay of 0). The numbers are the same to the last digit.',
     'A 2D diffracted field passes a surface about a quarter sooner: a grid sample with no light to speak of (under 10<sup>\u221216</sup> of the brightest) is no longer traced through the surface, its mask and its coating. Vortex beams is carried along its path in 1.8 s, from 2.3 s; the fields are the same to 2 parts in 100,000.',
     'A sweep works out only what is on show. A screen\u2019s optical trap is left out of the steps rendered ahead unless its <b>Trap</b> tab is open, and filled in when the sweep is paused (the optical lattice example\u2019s 24 steps render in 2.0 s, from 3.9 s). With <b>Show the diffracted field</b> off, only the screens with a Diffraction or Trap tab open are rendered, where every screen on the bench was before.',

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 335 changes</p>
+<p class="note">12 October 2026, 336 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A polarised 2D field passes a surface up to a tenth sooner: each sample’s own direction, which sets how its polarisation turns there, comes from the slope of the field read with the sample, where it took four more readings either side. Fields are the same to 1 part in 100,000.</li>
 <li>A mask written as a formula is passed up to a tenth sooner by the diffracted field: the check for an edge inside each sample asks the formula less often, and not at all for a side that is one number everywhere (an amplitude of 1, a delay of 0). The numbers are the same to the last digit.</li>
 <li>A 2D diffracted field passes a surface about a quarter sooner: a grid sample with no light to speak of (under 10<sup>−16</sup> of the brightest) is no longer traced through the surface, its mask and its coating. Vortex beams is carried along its path in 1.8 s, from 2.3 s; the fields are the same to 2 parts in 100,000.</li>
 <li>A sweep works out only what is on show. A screen’s optical trap is left out of the steps rendered ahead unless its <b>Trap</b> tab is open, and filled in when the sweep is paused (the optical lattice example’s 24 steps render in 2.0 s, from 3.9 s). With <b>Show the diffracted field</b> off, only the screens with a Diffraction or Trap tab open are rendered, where every screen on the bench was before.</li>

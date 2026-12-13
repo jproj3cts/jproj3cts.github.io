@@ -458,6 +458,9 @@ export function field2Fill(F) {
   }
   return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
 }
+/* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
+   nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
+const DARK_SAMPLE = 1e-16;
 /* Light a phase mask sends to the outer fifth of what the samples can carry: more than this share is flagged */
 const SPREAD_EDGE = 0.02;
 /* Through one surface. The pilot in each plane goes through the ABCD the traced
@@ -688,6 +691,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   // phase that turns too fast only matters where there is light
   let peakIn = 0;
   if (!(pol && pol.fixed && pol.fixed.cache)) for (let i = 0; i < N * N; i++) peakIn = Math.max(peakIn, field2I(F, i));
+  const darkIn = DARK_SAMPLE * peakIn;
   // a mask whose formula jumps inside a sample passes the sample's mean transmission; with its
   // amplitude at that mean its power would fall short, so the whole is rescaled to the mean power
   // (pArea against pAmp, both by the open area: what the edges and masks let through)
@@ -772,7 +776,10 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       const ur = I2R, ui = I2I;
       let vr = 0, vi = 0;
       if (vec) { vr = I2R2; vi = I2I2; }
-      if (!record && ur === 0 && ui === 0 && vr === 0 && vi === 0) { prev = null; continue; }
+      // (nor is anything worked out for a sample with no light to speak of, under DARK_SAMPLE of the brightest sample's: its
+      // ray, its mask and its polarisation would be the cost of every lit one's, for light that is not there. A cavity's
+      // first pass keeps every sample, for the passes that replay it.)
+      if (!record && ur * ur + ui * ui + vr * vr + vi * vi <= darkIn) { prev = null; continue; }
       pU += ur * ur + ui * ui + vr * vr + vi * vi;
       let m = 1, me = 1, ab = 0, fr = 1, fi = 0, PM = jonesM;
       if (tr) {

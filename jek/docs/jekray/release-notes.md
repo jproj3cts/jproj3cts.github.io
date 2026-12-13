@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 333 changes</p>
+<p class="note">12 October 2026, 334 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A 2D diffracted field passes a surface about a quarter sooner: a grid sample with no light to speak of (under 10<sup>−16</sup> of the brightest) is no longer traced through the surface, its mask and its coating. Vortex beams is carried along its path in 1.8 s, from 2.3 s; the fields are the same to 2 parts in 100,000.</li>
 <li>A sweep works out only what is on show. A screen’s optical trap is left out of the steps rendered ahead unless its <b>Trap</b> tab is open, and filled in when the sweep is paused (the optical lattice example’s 24 steps render in 2.0 s, from 3.9 s). With <b>Show the diffracted field</b> off, only the screens with a Diffraction or Trap tab open are rendered, where every screen on the bench was before.</li>
 <li>The diffracted field says when it needs more <b>Grid points</b>: where the light fills its grid after a part (behind slits, or a mask written as a formula), the source’s panel and a screen’s Diffraction readout name the part and say the field from there on can be a few percent out. On 256 points the Young’s slits, optical integrator and optical differentiator examples are 3% to 6% from the same bench on 1024.</li>
 <li>The diffracted field is drawn about a third sooner where beams run together (a cavity, an interferometer’s arms, a beam and its return), and a screen’s figures a quarter sooner for a round beam. The numbers are the same to the last digit: the same sums, done with less waiting. A field through a mask written as a formula, or a polarised one through any surface, is carried on about an eighth sooner, again with the same numbers.</li>

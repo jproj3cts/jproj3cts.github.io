@@ -147,10 +147,11 @@ function popScreen3(ev, invRx, invRy, lam0) {
     const t2 = ((H[0] - Px) * dO[0] + (H[1] - Py) * dO[1] + (H[2] - Pz) * dO[2]) / (den || 1e-30);
     const Ex = Px + t2 * wx - H[0], Ey = Py + t2 * wy - H[1], Ez = Pz + t2 * wz - H[2];
     let opl = n1 * t + n2 * t2, amp = 1;
-    if (fn) { const [A, D] = fn(ly, lz, lam0); amp = A; opl += (D - D0) * lam0; }
+    let Dm = 0;
+    if (fn) { const [A, D] = fn(ly, lz, lam0); amp = A; Dm = D; opl += (D - D0) * lam0; }
     if (s.ph && bend === 'refract') opl += dpPath(s, lam0, ly, lz) - P0;
     return [opl, Ex * exo[0] + Ey * exo[1] + Ez * exo[2], Ex * eyo[0] + Ey * eyo[1] + Ez * eyo[2], edge(ly, lz), ok, amp, ly, lz,
-      dx, dy, dz, Nx, Ny, Nz, wx, wy, wz];
+      dx, dy, dz, Nx, Ny, Nz, wx, wy, wz, Dm];
   };
 }
 export function popScreen(ev, invRx, invRy, lam0) {
@@ -242,11 +243,12 @@ export function popScreen(ev, invRx, invRy, lam0) {
     let opl = n1 * t + n2 * t2, amp = 1;
     // a mask: amplitude, and delay in waves, as a departure from its delay where the
     // reference ray crossed it, which the ray's own path already carries
-    if (fn) { const [A, D] = fn(ly, lz, lam0); amp = A; opl += (D - D0) * lam0; }
+    let Dm = 0;
+    if (fn) { const [A, D] = fn(ly, lz, lam0); amp = A; Dm = D; opl += (D - D0) * lam0; }
     if (s.ph && bend === 'refract') opl += dpPath(s, lam0, ly + y0, lz) - P02;
     // for polarisation: the ray in, the surface normal and the ray out, in the world
     return [opl, Ex * exox + Ey * exoy, Ez, edge(ly, lz), ok, amp, ly, lz,
-      dx, dy, dz, nx * f.c - ny * f.s, nx * f.s + ny * f.c, nz, wx, wy, wz];
+      dx, dy, dz, nx * f.c - ny * f.s, nx * f.s + ny * f.c, nz, wx, wy, wz, Dm];
   };
 }
 

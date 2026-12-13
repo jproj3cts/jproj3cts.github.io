@@ -184,3 +184,22 @@ test('a mask’s edge check a row at a time answers as the check of each sample 
   assert.deepEqual(maskFootprintRow(S, 3, fn, 0.001, 0, 0.01, 0.01, lam), maskFootprint(fn, 0.001, 0, 0.01, 0.01, lam, false));
   assert.equal(S.fast, 0);
 });
+
+test('a surface that only passes the light: the short matrix is the full one', async () => {
+  const P = await import('../../src/engines/polarisation.js');
+  const one = P.polCoeff({ surf: {}, mode: 'M' }, 633);
+  assert.ok(one.unit, 'a mask’s coefficients are marked as changing nothing');
+  assert.ok(!P.polCoeff({ surf: { kind: 'mirror', el: { reflect: 99 } }, mode: 'R' }, 633).unit, 'a mirror’s are not');
+  let s = 12345; const rnd = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 2 ** 32 - 0.5; };
+  for (const up of [false, true]) for (let k = 0; k < 2000; k++) {
+    // a beam along c (rising where up), a sample's ray a little off it, a normal anywhere near
+    const c = up ? [0.6 * Math.cos(0.2), 0.8 * Math.cos(0.2), Math.sin(0.2)] : [0.6, 0.8, 0], ex = [-0.8, 0.6, 0], ey = up ? [-0.6 * Math.sin(0.2), -0.8 * Math.sin(0.2), Math.cos(0.2)] : [0, 0, 1];
+    const tx = 0.3 * rnd(), ty = 0.3 * rnd();
+    let d = [0, 1, 2].map(i => c[i] + tx * ex[i] + ty * ey[i]); const L = Math.hypot(...d); d = d.map(v => v / L);
+    let n = [c[0] + 0.5 * rnd(), c[1] + 0.5 * rnd(), c[2] + 0.5 * rnd()]; const Ln = Math.hypot(...n); n = n.map(v => v / Ln);
+    const eIn = up ? { sg: 1, v: ex, u: ey, d: c } : { sg: 1, v: ex }, A = new Float64Array(8), B = new Float64Array(8);
+    P.polMatrixTo(A, one, ...d, ...n, ...d, eIn, eIn, ...c, 0, 0);
+    P.polUnitTo(B, ...d, eIn, eIn, ...c);
+    for (let i = 0; i < 8; i++) assert.ok(Math.abs(A[i] - B[i]) < 1e-13, 'element ' + i + ': ' + A[i] + ' against ' + B[i]);
+  }
+});

@@ -11,7 +11,8 @@ import { modJonesM } from './mods.js';
    rays, so the field and the rays cannot disagree. Returns [s re, s im, p re, p im]. */
 export function polCoeff(ev, nm) {
   const s = ev.surf, mode = ev.mode;
-  if (!s || mode === 'P' || mode === 'M') return () => [1, 0, 1, 0];
+  // (a surface that only passes the light, s and p alike and whole: marked, so the field need not work its matrix out in full)
+  if (!s || mode === 'P' || mode === 'M') { const one = () => [1, 0, 1, 0]; one.unit = true; return one; }
   const pick = F => (mode === 'R' ? [F.rs[0], F.rs[1], F.rp[0], F.rp[1]] : [F.ts[0], F.ts[1], F.tp[0], F.tp[1]]);
   if (s.kind === 'mirror') { const F = mirrorAmps(s.el.reflect / 100, ev.back); return () => pick(F); }   // from behind, the other way up (as the tracer)
   if (s.kind === 'split') { const F = faceAmps(s, 1, 1, 1, nm); return () => pick(F); }
@@ -50,6 +51,22 @@ export function jonesOf(el) {
   const d = 2 * Math.PI * el.retard, er = Math.cos(d), ei = Math.sin(d), cc = c * c, ss = sn * sn, cs = c * sn;
   return [[[cc + ss * er, ss * ei], [cs * (1 - er), -cs * ei]], [[cs * (1 - er), -cs * ei], [ss + cc * er, cc * ei]]];
 }
+/* The same where the surface changes nothing (coefficients 1 for s and p, the ray straight on, the same handedness
+   either side: a mask, a screen, a plane the light only passes). Then s and p need not be found at all: with the ray
+   they are three axes at right angles, so taking a vector apart along them and putting it together again leaves it as
+   it was, and what is left is the full vectors of the stored s and p (see polMatrixTo's bS, bP) read on the far
+   side's axes. Equal to polMatrixTo there but for rounding. */
+export function polUnitTo(M, d0, d1, d2, eIn, eOut, c0, c1, c2) {
+  const ui = eIn.u || POL_UP, uo = eOut.u || POL_UP, v = eIn.v, w = eOut.v;
+  const cd = dot3s(c0, c1, c2, d0, d1, d2) || 1;
+  const zd = dot3s(ui[0], ui[1], ui[2], d0, d1, d2) / cd, vd = dot3s(v[0], v[1], v[2], d0, d1, d2) / cd;
+  const bS0 = ui[0] - zd * c0, bS1 = ui[1] - zd * c1, bS2 = ui[2] - zd * c2;
+  const bP0 = v[0] - vd * c0, bP1 = v[1] - vd * c1, bP2 = v[2] - vd * c2;
+  M[0] = dot3s(uo[0], uo[1], uo[2], bS0, bS1, bS2); M[1] = 0;
+  M[2] = dot3s(uo[0], uo[1], uo[2], bP0, bP1, bP2); M[3] = 0;
+  M[4] = dot3s(w[0], w[1], w[2], bS0, bS1, bS2); M[5] = 0;
+  M[6] = dot3s(w[0], w[1], w[2], bP0, bP1, bP2); M[7] = 0;
+}
 /* The 2x2 that takes a sample's (s, p) before a surface to (s, p) after it, in the field's
    convention. From the sample's own ray in (d), the normal (n) and ray out (d2): its local
    s direction d x n, its p directions either side, and its own coefficients; then the
@@ -60,6 +77,7 @@ export function polMatrix(coef, d, nrm, d2, eIn, eOut, cIn) {
   polMatrixTo(M, coef, d[0], d[1], d[2], nrm[0], nrm[1], nrm[2], d2[0], d2[1], d2[2], eIn, eOut, cIn[0], cIn[1], cIn[2]);
   return [[M[0], M[1]], [M[2], M[3]], [M[4], M[5]], [M[6], M[7]]];
 }
+const POL_UP = [0, 0, 1];
 const dot3s = (a0, a1, a2, b0, b1, b2) => a0 * b0 + a1 * b1 + a2 * b2;
 /* The same, into M as [ss, sp, ps, pp], each re then im, from the vectors' components: no
    arrays, as the 2D surface step works it out for every sample */
@@ -79,7 +97,7 @@ export function polMatrixTo(M, coef, d0, d1, d2, n0, n1, n2, e0, e1, e2, eIn, eO
   // it back before the surface (bS, bP: what a unit s or p stored becomes in full), so the
   // tilt is not lost twice; after it, only the two components across are kept again.
   // (s stored along the beam's up axis, u: straight up but where the beam rises or goes up itself)
-  const ui = eIn.u || [0, 0, 1], uo = eOut.u || [0, 0, 1];
+  const ui = eIn.u || POL_UP, uo = eOut.u || POL_UP;
   const cd = dot3s(c0, c1, c2, d0, d1, d2) || 1;
   const zd = dot3s(ui[0], ui[1], ui[2], d0, d1, d2) / cd, v = eIn.v, vd = dot3s(v[0], v[1], v[2], d0, d1, d2) / cd;
   const bS0 = ui[0] - zd * c0, bS1 = ui[1] - zd * c1, bS2 = ui[2] - zd * c2;

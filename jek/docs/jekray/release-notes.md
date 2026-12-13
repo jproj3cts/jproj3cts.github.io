@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 340 changes</p>
+<p class="note">12 October 2026, 341 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A polarised 2D field passes a mask, a screen or any plane that only lets the light by a little sooner: where a surface changes neither polarisation, each sample’s polarisation is carried across without being split into s and p and put together again. Young’s slits takes a tenth less time. Fields are the same to 2 parts in a million.</li>
 <li>A 2D field passes a mask given as a formula sooner. Each sample’s check for an edge of the formula inside it now shares its readings of the formula with the samples beside it, and a sample they show to be smooth is not looked at further. With two smaller savings in the same step, the vortex beams example’s field takes a fifth less time and the optical integrator’s a sixth less. Fields are the same to the last bit on every example.</li>
 <li>The 2D diffracted field is worked out sooner: its transforms along every line of the grid and its sums over it now run as compiled WebAssembly, written in Rust, where the browser allows. The vortex beams example’s field takes a fifth less time, Young’s slits a quarter less and the optical differentiator a tenth less. Every number is the same to the last bit as before, and a browser without it works as it did.</li>
 <li>A screen’s Diffraction readout fills in sooner on a still bench: its figures no longer wait for the Strehl ratio, whose ideal is the whole field worked out a second time. That now runs on a second worker beside the first, and the readout says <b>working it out…</b> beside Strehl ratio until it is in. On the vortex beams example the figures show after half a second, where they took over two.</li>

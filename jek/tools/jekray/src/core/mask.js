@@ -216,15 +216,16 @@ export function maskRows(N) {
   return { N, u: new Float64Array(N).fill(NaN), v: new Float64Array(N), a: new Float64Array(N), d: new Float64Array(N), la: new Float64Array(N), ld: new Float64Array(N),
     pu: NaN, pv: 0, pa: 0, pd: 0, ra: 0, rd: 0, fast: 0, slow: 0 };
 }
-export function maskFootprintRow(S, i, fn, u, v, du, dv, lam) {
+export function maskFootprintRow(S, i, fn, u, v, du, dv, lam, A00, d00) {
   const cA = fn.amp && fn.constA != null ? fn.constA : null, cD = fn.delay && fn.constD != null ? fn.constD : null;
   let A0, d0, Ar, dr, Al, dl;
   if (fn.amp && fn.delay) {
-    A0 = cA !== null ? cA : fn.amp(u, v, lam); d0 = cD !== null ? cD : fn.delay(u, v, lam);
+    // (the centre's pair, where whoever asks has read it there already: the ray through the sample has)
+    if (A00 !== undefined) { A0 = A00; d0 = d00; } else { A0 = cA !== null ? cA : fn.amp(u, v, lam); d0 = cD !== null ? cD : fn.delay(u, v, lam); }
     Ar = cA !== null ? cA : fn.amp(u + 0.5 * du, v, lam); dr = cD !== null ? cD : fn.delay(u + 0.5 * du, v, lam);
     Al = cA !== null ? cA : fn.amp(u, v + 0.5 * dv, lam); dl = cD !== null ? cD : fn.delay(u, v + 0.5 * dv, lam);
   } else {
-    let f = fn(u, v, lam); A0 = f[0]; d0 = f[1];
+    let f = A00 !== undefined ? [A00, d00] : fn(u, v, lam); A0 = f[0]; d0 = f[1];
     f = fn(u + 0.5 * du, v, lam); Ar = f[0]; dr = f[1];
     f = fn(u, v + 0.5 * dv, lam); Al = f[0]; dl = f[1];
   }

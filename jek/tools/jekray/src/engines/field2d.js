@@ -2,7 +2,7 @@ import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
 import { MASK_EDGE_SHARE, maskFootprintRow, maskJumps, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
-import { jonesOf, polCoeff, polMatrixTo } from './polarisation.js';
+import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { popClear } from './beam-tree.js';
 import { fieldWasm } from './field-wasm.js';
@@ -813,6 +813,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   const grad = vec && !!coef && !!tr;
   // (a mask's edge check, a row at a time: what each sample's neighbours read of the formula, see maskFootprintRow)
   const maskS = maskFn ? maskRows(N) : null;
+  // (a surface the light only passes, s and p whole and the ray straight on: its matrix the short way, see polUnitTo)
+  const unitPol = grad && coef.unit && ev.mode !== 'R' && !(ev.mode === 'T' && ev.surf && ev.surf.kind === 'refract' && n1 !== n2) && !(ev.surf && ev.surf.kind === 'grating') && eIn.sg === eOut.sg;
   // (the beam's own axis in, the same for every sample: taken out of the loop)
   const cInV = eIn && eIn.d ? eIn.d : [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0], cIn0 = cInV[0], cIn1 = cInV[1], cIn2 = cInV[2];
   for (let j = 0; j < N; j++) {
@@ -873,7 +875,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
             // turned it in the bench plane
             const cc = coef(1);
             pmS[0] = cc[0]; pmS[1] = -cc[1]; pmS[2] = 0; pmS[3] = 0; pmS[4] = 0; pmS[5] = 0; pmS[6] = cc[2]; pmS[7] = -cc[3];
-          } else polMatrixTo(pmS, coef, d0, d1, d2, r[11], r[12], r[13], e0, e1, e2, eIn, eOut, cIn0, cIn1, cIn2, r[6], r[7]);
+          } else if (unitPol) polUnitTo(pmS, d0, d1, d2, eIn, eOut, cIn0, cIn1, cIn2);
+          else polMatrixTo(pmS, coef, d0, d1, d2, r[11], r[12], r[13], e0, e1, e2, eIn, eOut, cIn0, cIn1, cIn2, r[6], r[7]);
           PM = pmS;
         }
         if (!r[4]) { prev = null; continue; }
@@ -895,9 +898,9 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
         if (coatAt && r[4]) { const c = coatAt(ev.cth, r[6], r[7]), g = Math.hypot(c[0], c[1]) / coatRef; fr *= g; }
         let T2 = fr * fr;
         if (maskFn) {
-          const fp = maskFootprintRow(maskS, i, maskFn, r[6], r[7], ax.d / (aAx * ev.cth), ay.d / aAy, lam0);
+          const fp = maskFootprintRow(maskS, i, maskFn, r[6], r[7], ax.d / (aAx * ev.cth), ay.d / aAy, lam0, r[5], r[17]);
           if (fp) {
-            const ph0 = 2 * Math.PI * maskFn(r[6], r[7], lam0)[1], c0 = Math.cos(ph0), s0 = Math.sin(ph0);
+            const ph0 = 2 * Math.PI * r[17], c0 = Math.cos(ph0), s0 = Math.sin(ph0);
             fr = fp[0] * c0 - fp[1] * s0; fi = fp[0] * s0 + fp[1] * c0; T2 = fp[2];
             if (!traced) { fr = Math.hypot(fr, fi); fi = 0; }
           }

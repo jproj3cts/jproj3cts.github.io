@@ -204,7 +204,7 @@ function wasmTake(instance) {
        surface's callbacks): the field out, the edges' step and ripple by sample, and the loop's sums */
     surfaceLoop(P, F, tab, cb) {
       const N = F.N, NN = N * N, pp = put(P), a = put(F.re), b = put(F.im), c = put(F.re2), d = put(F.im2);
-      const o = [room(NN), room(NN), room(NN), room(NN), room(NN), room(NN)], rows = room(9 * N), pt = put(tab), res = room(10), ps = put(cb.slits || [0]);
+      const o = [room(NN), room(NN), room(NN), room(NN), room(NN), room(NN)], rows = room(9 * N + ((N + 3) >> 2) ** 2), pt = put(tab), res = room(10), ps = put(cb.slits || [0]);
       // (tests: which of the loop's ways have been taken)
       for (const [k, w] of [[172, 'page trace'], [175, 'grating'], [177, 'stop'], [84, 'out of plane'], [86, 'flat'], [88, 'mask'], [89, 'outline'], [90, 'traced'], [92, 'turned'], [97, 'rising'], [107, 'reflected'], [108, 'refracted'], [119, 'quarter turn']]) if (P[k]) wasmWays.add(w);
       wasmWays.add('bend ' + P[85]); wasmWays.add('cylinder ' + P[87]); wasmWays.add('polarisation ' + P[91]); if (P[177]) wasmWays.add('stop shape ' + P[178] + (P[184] >= 0 ? ' slits' : ''));

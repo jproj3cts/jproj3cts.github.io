@@ -599,7 +599,7 @@ unsafe fn round_edge(u: f64, v: f64, big_r: f64, o: f64, pus: f64, pvs: f64, pxs
 }
 
 /// P: the step's numbers. F: the field in, four arrays of n*n; O: the field out, four more, and EM, EQ; rows: the
-/// mask's rows, six arrays of n; res: the sums out.
+/// mask's rows, six arrays of n (nine with the slits'), then a number for each block of four by four samples; res: the sums out.
 #[no_mangle]
 pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, fim: *const f64, fre2: *const f64, fim2: *const f64,
     ore: *mut f64, oim: *mut f64, ore2: *mut f64, oim2: *mut f64, em: *mut f64, eq: *mut f64, rows: *mut f64, tab: *const f64, ntab: usize, res: *mut f64, slit: *const f64) {
@@ -652,6 +652,25 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
     let mut pm = [0.0f64; 8];
     if pol_kind == 2 { for k in 0..8 { pm[k] = g(111 + k); } }
     let edge_of = |u: f64, v: f64| if has_margin { edge_fn(u, v) } else { semi - js_hypot2(u, v) };
+    // The brightest sample of the field in, in each block of four by four (after the rows' nine arrays): most of a grid
+    // is dark, and a sample out whose sixteen neighbours in are all dark enough is dark too, without being worked out.
+    // The interpolation's weights along an axis add up, without their signs, to 1.25 at most, so each of the four
+    // components is at most 1.5625 times its largest neighbour, and the sample's light at most 9.77 times the
+    // brightest neighbour's: under 16 times is certain. (A block with a number that is not one counts as bright.)
+    let nb = (n + 3) / 4;
+    let bm = rows.add(9 * n);
+    for b in 0..nb * nb { *bm.add(b) = 0.0; }
+    for j in 0..n {
+        let row = j * n;
+        let brow = (j >> 2) * nb;
+        for i in 0..n {
+            let o = row + i;
+            let (a, b, c, d) = (*fre.add(o), *fim.add(o), *fre2.add(o), *fim2.add(o));
+            let v = a * a + b * b + c * c + d * d;
+            let at = bm.add(brow + (i >> 2));
+            if v != v { *at = f64::INFINITY; } else if v > *at { *at = v; }
+        }
+    }
     for j in 0..n {
         let y0j = (j as f64 - nh) * ayd / ay_m;
         let (mut prev_ok, mut prev, mut prev_edge, mut prev_uv, mut pu0, mut pv0, mut prev_big) = (false, 0.0f64, false, false, 0.0f64, 0.0f64, false);
@@ -659,6 +678,20 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
             let mut x = (i as f64 - nh) * axd / ax_m;
             let mut y = y0j;
             if has_ai { let xo = (i as f64 - nh) * axd; let yo = (j as f64 - nh) * ayd; x = ai0 * xo + ai1 * yo; y = ai2 * xo + ai3 * yo; }
+            // (dark for certain, by its neighbours' blocks: as the dark sample below, with nothing worked out)
+            {
+                let ixf = floor(x / fdx + nh);
+                let iyf = floor(y / fdy + nh);
+                if !(ixf < 1.0 || iyf < 1.0 || ixf > (n as f64 - 3.0) || iyf > (n as f64 - 3.0)) && ixf == ixf && iyf == iyf {
+                    let (ix, iy) = (ixf as usize, iyf as usize);
+                    let (b0, b1, r0b, r1b) = ((ix - 1) >> 2, (ix + 2) >> 2, ((iy - 1) >> 2) * nb, ((iy + 2) >> 2) * nb);
+                    let mut m = *bm.add(r0b + b0);
+                    let m1 = *bm.add(r0b + b1); if m1 > m { m = m1; }
+                    let m2 = *bm.add(r1b + b0); if m2 > m { m = m2; }
+                    let m3 = *bm.add(r1b + b1); if m3 > m { m = m3; }
+                    if 16.0 * m <= dark_in { prev_ok = false; continue; }
+                }
+            }
             // interp2g (its values are interp2v's)
             let (mut ur, mut ui, mut vr, mut vi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
             let (mut dx0, mut dx1, mut dx2, mut dx3, mut dy0, mut dy1, mut dy2, mut dy3) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);

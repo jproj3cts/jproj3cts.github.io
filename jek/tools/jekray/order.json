@@ -13,6 +13,7 @@
   "core/glass.js",
   "core/crystals.js",
   "core/cells.js",
+  "core/ccd.js",
   "core/mie.js",
   "core/dda.js",
   "core/linmemo.js",

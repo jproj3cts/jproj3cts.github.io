@@ -232,13 +232,13 @@ export function gpuSlopes(g, N, stat) {
    kernel's (popSurface2), coef the face's coefficients by the cosine of the angle at it (2049 by 4). Queued; returns
    { g: the field out, sums: the place of [pU, pArea, pAmp, eA, eB, eC] }. With edge, the edges' step and ripple are
    put on after it from those sums, on the card. */
-export function gpuSurface(g0, N, P, tab, coef, edge) {
+export function gpuSurface(g0, N, P, tab, coef, edge, crit) {
   const G = GPU, Z = gpuSizeOf(N), out = take(Z), q = Float64Array.from(P), p32 = new Float32Array(204);
   // the origin moved to the beam's point on the face, in 64 bits, before anything is rounded to 32
   q[31] -= q[8]; q[32] -= q[9]; if (q[84]) q[36] -= q[10];
   q[8] = q[9] = q[10] = 0;
   p32.set(q.subarray(0, 186));
-  p32[190] = P[90] ? P[57] - P[51] : P[57]; p32[191] = P[90] ? P[58] - P[52] : P[58]; p32[192] = tab.length; p32[193] = N;
+  p32[190] = P[90] ? P[57] - P[51] : P[57]; p32[191] = P[90] ? P[58] - P[52] : P[58]; p32[192] = tab.length; p32[193] = N; p32[202] = crit || 0;
   p32[194] = -(q[31] * q[33] + q[32] * q[34]) - q[35]; p32[195] = q[31] * q[34] - q[32] * q[33];
   {
     // a flat face's path slope for the beam's own ray, in 64 bits (see the shader)

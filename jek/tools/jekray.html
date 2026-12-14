@@ -2791,7 +2791,7 @@ const EXPERIMENTAL = [
   { key: 'mods', name: 'Modules (parts with code)', what: 'part packs that carry code, run in a sandbox: new plates, polarisation plates, fibre components, electronics blocks and readouts written by anyone, installed from a file or a link (File \u203a Part packs and modules\u2026) after a prompt saying what each adds. Their code cannot reach your account, your files or the internet.' },
   { key: 'raylook', name: 'How the rays look', what: 'a window of settings for how rays are drawn in 2D, for figures and recordings: fading trails as the light changes, a glow round each ray, and the rays\u2019 width (the button under Light in the Bench panel, and View \u203a How the rays look\u2026). Kept with the bench; a bench that has them set is drawn with them whether this is on or not.' },
   { key: 'cavx', name: 'Particles in degenerate cavities', what: 'a Particle between the mirrors of a cavity whose transverse modes share resonances or nearly do (confocal, concentric and the like), or of an unstable one: its returned light followed through every round trip. Checked to 2\u20135% near the cavity that re-images its light and known to be 28% out further from it; the Scattering tab says where each answer stands. A stable cavity away from degeneracy is solved without this.' },
-  { key: 'gpu', name: 'Diffracted field on the graphics card', what: 'the 2D diffracted field worked out on the graphics card (WebGPU) for what the bench draws and a sweep plays: on a real card a 512 grid comes several times sooner, a 1024 grid about ten times. View \u203a Field on the processor, on the graphics card, or on whichever is quicker. The card works in 32 bits: flat faces agree with the processor to a few parts in a million, curved ones to a few in ten thousand so far, and a bench that sits on a threshold (a beam a rim just clips) can be drawn a little differently. Faces the card has no pass for yet (masks, stops, outlines) and benches with a cavity go to the processor. The optimiser, tolerancing, scripts and the data export always use the processor.' },
+  { key: 'gpu', name: 'Diffracted field on the graphics card', what: 'the 2D diffracted field worked out on the graphics card (WebGPU) for what the bench draws and a sweep plays: on a real card a 512 grid comes several times sooner, a 1024 grid about ten times. View \u203a Field on the processor, on the graphics card, or on whichever is quicker. The card works in 32 bits: flat faces agree with the processor to a few parts in a million, curved ones to about one in a hundred thousand on most benches, and a bench that sits on a threshold (a beam a rim just clips) can be drawn a little differently. Faces the card has no pass for yet (masks, stops, outlines) and benches with a cavity go to the processor. The optimiser, tolerancing, scripts and the data export always use the processor.' },
   { key: 'pic', name: 'Photonic circuits', what: 'a set of parts of its own (Add part, and the rail), in green: grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides, TE near 1550 nm, with a spectrum view. Checked against closed forms and SAX on the validation page.' },
 ];
 const EXP_KEY = 'jek-raytracer-experimental', EXP_PICKS = 'jek-raytracer-experimental-picks';
@@ -46776,9 +46776,20 @@ fn edgeStep(t: f32) -> f32 {
   let f = (t + 16.0) * 128.0; let i = min(floor(f), f32(ntab - 2u)); let q = f - i; let k = u32(i);
   return tab[k] + q * (tab[k + 1u] - tab[k]);
 }
+// The cosine and sine of an angle given in turns. A card's own cos and sin are only promised to about three figures
+// (WGSL asks no more of them), and a software card's are no better than four; these are good to the last bit or two
+// of 32: the angle brought within an eighth of a turn of a quarter turn, a short series there, and the quarter put back.
+fn cosSin(turns: f32) -> vec2f {
+  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
+  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
+  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
+  let k = i32(q);
+  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
+  return vec2f(-c, -s);
+}
 fn edgeRipple(t: f32) -> f32 {
   if (t <= -16.0 || t >= 16.0) { return 0.0; }
-  let c = cos(0.5 * PI * t / 16.0); let c2 = c * c; return c2 * c2 * cos(PI * 0.75 * t);
+  let c = cosSin(t / 64.0).x; let c2 = c * c; return c2 * c2 * cosSin(0.375 * t).x;
 }
 // a curved wavefront's phase less its paraboloid's: the small difference itself
 fn phiD(k: f32, irx: f32, iry: f32, x: f32, y: f32) -> f32 {
@@ -46921,7 +46932,10 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
       if (s.z < 0.0) { s = -s; }
       let pi_ = cross(s, dd) * g(79u); let po = cross(s, ee) * g(80u);
       // the face's s and p coefficients by cosine, from the table after the edge's
-      let cf = clamp(abs(dot(dd, nw)), 0.0, 1.0) * 2048.0; let ci0 = min(floor(cf), 2047.0); let cq = cf - ci0; let cb = u32(g(192u)) + 4u * u32(ci0);
+      // (even in the square root of the cosine's distance from the critical angle's, 1024 steps each side: cardCoef)
+      let cc = g(202u); let dc = clamp(abs(dot(dd, nw)), 0.0, 1.0) - cc;
+      var cf = 1024.0 + 1024.0 * sqrt(max(0.0, dc) / (1.0 - cc)); if (dc < 0.0) { cf = 1024.0 * (1.0 - sqrt(-dc / cc)); }
+      let ci0 = min(floor(cf), 2047.0); let cq = cf - ci0; let cb = u32(g(192u)) + 4u * u32(ci0);
       let cs = vec2f(mix(tab[cb], tab[cb + 4u], cq), -mix(tab[cb + 1u], tab[cb + 5u], cq)); let cp = vec2f(mix(tab[cb + 2u], tab[cb + 6u], cq), -mix(tab[cb + 3u], tab[cb + 7u], cq));
       let slz = dot(s, ou); let poz = dot(po, ou); let slw = dot(s, ov); let pow_ = dot(po, ov);
       let sls = dot(s, bs); let pis = dot(pi_, bs); let slp = dot(s, bp); let pip = dot(pi_, bp);
@@ -46950,8 +46964,7 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
     ph += -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
       + 0.5 * k2 * (irxo * (r1 - a1) * (r1 + a1) + iryo * (r2 - a2) * (r2 + a2));
   }
-  let tau = ph / (2.0 * PI); let fr = (tau - round(tau)) * 2.0 * PI;
-  let rot = vec2f(cos(fr), sin(fr)) * g(59u);
+  let rot = cosSin(ph / (2.0 * PI)) * g(59u);
   let sv = cm(us, rot); let pv = cm(up, rot);
   outS[o] = cm(pm0, sv) + cm(pm1, pv); outP[o] = cm(pm2, sv) + cm(pm3, pv);
 }`;
@@ -47248,13 +47261,13 @@ function gpuSlopes(g, N, stat) {
    kernel's (popSurface2), coef the face's coefficients by the cosine of the angle at it (2049 by 4). Queued; returns
    { g: the field out, sums: the place of [pU, pArea, pAmp, eA, eB, eC] }. With edge, the edges' step and ripple are
    put on after it from those sums, on the card. */
-function gpuSurface(g0, N, P, tab, coef, edge) {
+function gpuSurface(g0, N, P, tab, coef, edge, crit) {
   const G = GPU, Z = gpuSizeOf(N), out = take(Z), q = Float64Array.from(P), p32 = new Float32Array(204);
   // the origin moved to the beam's point on the face, in 64 bits, before anything is rounded to 32
   q[31] -= q[8]; q[32] -= q[9]; if (q[84]) q[36] -= q[10];
   q[8] = q[9] = q[10] = 0;
   p32.set(q.subarray(0, 186));
-  p32[190] = P[90] ? P[57] - P[51] : P[57]; p32[191] = P[90] ? P[58] - P[52] : P[58]; p32[192] = tab.length; p32[193] = N;
+  p32[190] = P[90] ? P[57] - P[51] : P[57]; p32[191] = P[90] ? P[58] - P[52] : P[58]; p32[192] = tab.length; p32[193] = N; p32[202] = crit || 0;
   p32[194] = -(q[31] * q[33] + q[32] * q[34]) - q[35]; p32[195] = q[31] * q[34] - q[32] * q[33];
   {
     // a flat face's path slope for the beam's own ray, in 64 bits (see the shader)
@@ -47594,17 +47607,27 @@ function* cardPre(F) {
 /* the coefficients a face's coating gives by the cosine of the angle at it, as the card reads them: 2049 by 4, kept
    with the tracer's event */
 const cardCoefs = new WeakMap();
-function cardCoef(ev, coef) {
+function cardCoef(ev, coef, cc) {
   let T = cardCoefs.get(ev);
   if (!T) {
-    // (at grazing itself the coefficients have no value: the first entry is taken a quarter of a step in)
+    // By cosine, but not evenly: leaving glass, the coefficients turn a corner at the critical angle (cosine cc) and
+    // run as the square root of the distance from it on both sides, which no even table follows. So the table is even
+    // in that square root, 1024 steps from grazing up to the corner and 1024 on to normal incidence, the corner an
+    // entry of its own (the shader reads it the same way). With no critical angle the corner is grazing itself.
+    // (at grazing the coefficients have no value: that entry is taken a little way in)
     T = new Float64Array(4 * 2049);
-    for (let i = 0; i <= 2048; i++) T.set(coef(Math.max(i, 0.25) / 2048, 0, 0), 4 * i);
+    const u0 = Math.sqrt(cc), u1 = Math.sqrt(1 - cc);
+    for (let i = 0; i <= 2048; i++) {
+      const u = i < 1024 ? u0 * (1 - i / 1024) : u1 * (i - 1024) / 1024, c = i < 1024 ? cc - u * u : cc + u * u;
+      T.set(coef(Math.min(1, Math.max(c, 0.25 / 2048)), 0, 0), 4 * i);
+    }
     for (let i = 0; i < T.length; i++) if (!(T[i] - T[i] === 0)) T[i] = 0;
     cardCoefs.set(ev, T);
   }
   return T;
 }
+/* the cosine of the critical angle for light going from index n1 to n2 (0: there is none) */
+const cardCrit = (n1, n2) => n1 > n2 && n2 > 0 ? Math.sqrt(1 - (n2 / n1) * (n2 / n1)) : 0;
 
 /* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
 function popGaussian2(N, qx, qy, n, lam0, power, comps) {
@@ -48268,7 +48291,7 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       SM ? 1 : 0, SM ? (SM.shape === 'disc' ? 1 : SM.shape === 'knife' ? 2 : 0) : 0, SM ? SM.a : 0, SM ? SM.o : 0, SM && isFinite(SM.b) ? SM.b : NaN, SM && SM.h > 0 ? SM.h : 0, SM ? SM.side : 0, slits ? slits.length : -1], 172);
     const pair = maskFn && !(maskFn.amp && maskFn.delay);
     if (card) {
-      const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef) : null, P[83] === 1);
+      const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef, cardCrit(P[109], P[110])) : null, P[83] === 1, cardCrit(P[109], P[110]));
       const so = gpuStats(Rc.g, N, ax.d, ay.d), at = yield gpuSums(N), sm = at(Rc.sums), a = at(so);
       [pU, pArea, pAmp, eA, eB, eC] = sm;
       cardS = [Rc.g, a];

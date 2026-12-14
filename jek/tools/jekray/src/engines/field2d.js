@@ -283,17 +283,27 @@ export function* cardPre(F) {
 /* the coefficients a face's coating gives by the cosine of the angle at it, as the card reads them: 2049 by 4, kept
    with the tracer's event */
 const cardCoefs = new WeakMap();
-function cardCoef(ev, coef) {
+function cardCoef(ev, coef, cc) {
   let T = cardCoefs.get(ev);
   if (!T) {
-    // (at grazing itself the coefficients have no value: the first entry is taken a quarter of a step in)
+    // By cosine, but not evenly: leaving glass, the coefficients turn a corner at the critical angle (cosine cc) and
+    // run as the square root of the distance from it on both sides, which no even table follows. So the table is even
+    // in that square root, 1024 steps from grazing up to the corner and 1024 on to normal incidence, the corner an
+    // entry of its own (the shader reads it the same way). With no critical angle the corner is grazing itself.
+    // (at grazing the coefficients have no value: that entry is taken a little way in)
     T = new Float64Array(4 * 2049);
-    for (let i = 0; i <= 2048; i++) T.set(coef(Math.max(i, 0.25) / 2048, 0, 0), 4 * i);
+    const u0 = Math.sqrt(cc), u1 = Math.sqrt(1 - cc);
+    for (let i = 0; i <= 2048; i++) {
+      const u = i < 1024 ? u0 * (1 - i / 1024) : u1 * (i - 1024) / 1024, c = i < 1024 ? cc - u * u : cc + u * u;
+      T.set(coef(Math.min(1, Math.max(c, 0.25 / 2048)), 0, 0), 4 * i);
+    }
     for (let i = 0; i < T.length; i++) if (!(T[i] - T[i] === 0)) T[i] = 0;
     cardCoefs.set(ev, T);
   }
   return T;
 }
+/* the cosine of the critical angle for light going from index n1 to n2 (0: there is none) */
+const cardCrit = (n1, n2) => n1 > n2 && n2 > 0 ? Math.sqrt(1 - (n2 / n1) * (n2 / n1)) : 0;
 
 /* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
 export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
@@ -957,7 +967,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       SM ? 1 : 0, SM ? (SM.shape === 'disc' ? 1 : SM.shape === 'knife' ? 2 : 0) : 0, SM ? SM.a : 0, SM ? SM.o : 0, SM && isFinite(SM.b) ? SM.b : NaN, SM && SM.h > 0 ? SM.h : 0, SM ? SM.side : 0, slits ? slits.length : -1], 172);
     const pair = maskFn && !(maskFn.amp && maskFn.delay);
     if (card) {
-      const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef) : null, P[83] === 1);
+      const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef, cardCrit(P[109], P[110])) : null, P[83] === 1, cardCrit(P[109], P[110]));
       const so = gpuStats(Rc.g, N, ax.d, ay.d), at = yield gpuSums(N), sm = at(Rc.sums), a = at(so);
       [pU, pArea, pAmp, eA, eB, eC] = sm;
       cardS = [Rc.g, a];

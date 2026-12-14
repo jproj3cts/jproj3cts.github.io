@@ -123,9 +123,20 @@ fn edgeStep(t: f32) -> f32 {
   let f = (t + 16.0) * 128.0; let i = min(floor(f), f32(ntab - 2u)); let q = f - i; let k = u32(i);
   return tab[k] + q * (tab[k + 1u] - tab[k]);
 }
+// The cosine and sine of an angle given in turns. A card's own cos and sin are only promised to about three figures
+// (WGSL asks no more of them), and a software card's are no better than four; these are good to the last bit or two
+// of 32: the angle brought within an eighth of a turn of a quarter turn, a short series there, and the quarter put back.
+fn cosSin(turns: f32) -> vec2f {
+  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
+  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
+  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
+  let k = i32(q);
+  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
+  return vec2f(-c, -s);
+}
 fn edgeRipple(t: f32) -> f32 {
   if (t <= -16.0 || t >= 16.0) { return 0.0; }
-  let c = cos(0.5 * PI * t / 16.0); let c2 = c * c; return c2 * c2 * cos(PI * 0.75 * t);
+  let c = cosSin(t / 64.0).x; let c2 = c * c; return c2 * c2 * cosSin(0.375 * t).x;
 }
 // a curved wavefront's phase less its paraboloid's: the small difference itself
 fn phiD(k: f32, irx: f32, iry: f32, x: f32, y: f32) -> f32 {
@@ -268,7 +279,10 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
       if (s.z < 0.0) { s = -s; }
       let pi_ = cross(s, dd) * g(79u); let po = cross(s, ee) * g(80u);
       // the face's s and p coefficients by cosine, from the table after the edge's
-      let cf = clamp(abs(dot(dd, nw)), 0.0, 1.0) * 2048.0; let ci0 = min(floor(cf), 2047.0); let cq = cf - ci0; let cb = u32(g(192u)) + 4u * u32(ci0);
+      // (even in the square root of the cosine's distance from the critical angle's, 1024 steps each side: cardCoef)
+      let cc = g(202u); let dc = clamp(abs(dot(dd, nw)), 0.0, 1.0) - cc;
+      var cf = 1024.0 + 1024.0 * sqrt(max(0.0, dc) / (1.0 - cc)); if (dc < 0.0) { cf = 1024.0 * (1.0 - sqrt(-dc / cc)); }
+      let ci0 = min(floor(cf), 2047.0); let cq = cf - ci0; let cb = u32(g(192u)) + 4u * u32(ci0);
       let cs = vec2f(mix(tab[cb], tab[cb + 4u], cq), -mix(tab[cb + 1u], tab[cb + 5u], cq)); let cp = vec2f(mix(tab[cb + 2u], tab[cb + 6u], cq), -mix(tab[cb + 3u], tab[cb + 7u], cq));
       let slz = dot(s, ou); let poz = dot(po, ou); let slw = dot(s, ov); let pow_ = dot(po, ov);
       let sls = dot(s, bs); let pis = dot(pi_, bs); let slp = dot(s, bp); let pip = dot(pi_, bp);
@@ -297,8 +311,7 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
     ph += -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
       + 0.5 * k2 * (irxo * (r1 - a1) * (r1 + a1) + iryo * (r2 - a2) * (r2 + a2));
   }
-  let tau = ph / (2.0 * PI); let fr = (tau - round(tau)) * 2.0 * PI;
-  let rot = vec2f(cos(fr), sin(fr)) * g(59u);
+  let rot = cosSin(ph / (2.0 * PI)) * g(59u);
   let sv = cm(us, rot); let pv = cm(up, rot);
   outS[o] = cm(pm0, sv) + cm(pm1, pv); outP[o] = cm(pm2, sv) + cm(pm3, pv);
 }`;

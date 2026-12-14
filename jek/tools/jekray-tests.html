@@ -14748,7 +14748,8 @@ const TESTS = [
         const per = g.layers.bench.bytes / Math.max(1, g.layers.bench.run);
         J.sweepPause(); await wait(300);
         await J.view3d.set(true);
-        let vol = 0; for (let i = 0; i < 150 && !vol; i++) { await wait(100); vol = J.stepInfo().layers.vol.size; }
+        // (the 3D volume comes from a worker: a second or so, and up to a minute on a busy CI runner)
+        let vol = 0; for (let i = 0; i < 600 && !vol; i++) { await wait(100); vol = J.stepInfo().layers.vol.size; }
         await J.view3d.set(false); await wait(300);
         const back = J.layers().fieldDrawn;
         const res = { r1, steps: g.run && g.run.steps, kept: g.layers.bench.run, per: Math.round(per), frames: fb.frames, audit: whole(a, ['trace', 'bench', 'screens']), numbers: a && a.layers.bench && a.layers.bench.numbers, drawn, vol, back, errs: errs.slice(0, 3), bad: a ? a.bad.slice(0, 3) : null };

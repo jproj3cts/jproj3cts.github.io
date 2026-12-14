@@ -7,6 +7,7 @@ import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { popClear } from './beam-tree.js';
 import { fieldWasm } from './field-wasm.js';
+import { fieldGpu, gpuCutsAsk, gpuDown, gpuPropagate, gpuScale, gpuSlopes, gpuStats, gpuSums, gpuSurface, gpuUp } from './field-gpu.js';
 
 /* ---------- The separable two-dimensional field ----------
    The Fresnel kernel is a product of an x part and a y part, so each axis keeps its own
@@ -147,6 +148,8 @@ function field2Axis(F, axis, t) {
   const out = Object.assign({}, F);
   // the same steps for every line: planned once
   const P = axisPlan(N, axis === 'x' ? F.ax : F.ay, t, lam, k), st = P.st;
+  // (a field on the card: the one axis's plan as a step of its own)
+  if (F.g) { out.g = gpuPropagate(F.g, N, axis === 'x' ? P.ops : [], axis === 'x' ? [] : P.ops, 1, 0); out.ax = axis === 'x' ? st : F.ax; out.ay = axis === 'y' ? st : F.ay; return out; }
   const WK = fieldWasm();
   for (const [kr, ki] of fieldComps(F)) {
     // (the same steps along every line, in the WebAssembly kernels where they are in: field-wasm.js)
@@ -166,10 +169,12 @@ export function field2Propagate(F, t) {
   const ph = -2 * Math.PI * F.n / F.lam0 * t, c = Math.cos(ph), s = Math.sin(ph);
   // (in the WebAssembly kernels the whole step is one call a component: both axes' plans and the phase, the arrays
   // copied in once and out once; the steps and their order are those below)
-  const WK = fieldWasm();
-  if (WK) {
+  const WK = F.g ? null : fieldWasm();
+  if (WK || F.g) {
     const N = F.N, lam = F.lam0 / F.n, k = 2 * Math.PI * F.n / F.lam0, Px = axisPlan(N, F.ax, t, lam, k), Py = axisPlan(N, F.ay, t, lam, k);
     const out = Object.assign({}, F);
+    // (a field on the card stays there: field-gpu.js)
+    if (F.g) { out.g = gpuPropagate(F.g, N, Px.ops, Py.ops, c, s); out.ax = Px.st; out.ay = Py.st; return out; }
     for (const [kr, ki] of fieldComps(F)) { const o = WK.propagate(F[kr], F[ki], N, Px.ops, Py.ops, c, s); out[kr] = o[0]; out[ki] = o[1]; }
     out.ax = Px.st; out.ay = Py.st;
     return out;
@@ -183,8 +188,20 @@ export function field2Propagate(F, t) {
 }
 /* The steepest phase slope (rad/mm) a 2D field already carries along one axis, where it has
    light: a new grid must sample it as well as whatever the next surface adds */
+let slopeKept = null;                      // the other axis's answer from the kernels' one pass, for the call that follows
 export function field2Slope(F, axis) {
   const N = F.N, d = axis === 'x' ? F.ax.d : F.ay.d;
+  // (in the WebAssembly kernels both axes are one pass over the field: the axis not asked for is kept for the next
+  // call, which is nearly always for it, and handed over once)
+  const WK = fieldWasm();
+  if (WK) {
+    const K = slopeKept;
+    slopeKept = null;
+    if (K && K.re === F.re && K.im === F.im && K.re2 === F.re2 && K.axis === axis && K.d === d) return K.g;
+    const g = WK.slopes(F), other = axis === 'x' ? 'y' : 'x';
+    slopeKept = { re: F.re, im: F.im, re2: F.re2, axis: other, d: other === 'x' ? F.ax.d : F.ay.d, g: g[other === 'x' ? 0 : 1] };
+    return g[axis === 'x' ? 0 : 1];
+  }
   let pk = 0; for (let i = 0; i < N * N; i++) pk = Math.max(pk, field2I(F, i));
   const floor = 1e-8 * pk;
   // A slope the grid must follow runs on over neighbouring steps; one lone big step is a
@@ -242,13 +259,51 @@ export function popStats2(F) {
       if (I > peak) peak = I;
     }
   }
-  const cx = mx / (p || 1), cy = my / (p || 1);
-  const wx = 2 * Math.sqrt(Math.max(0, mxx / (p || 1) - cx * cx)), wy = 2 * Math.sqrt(Math.max(0, myy / (p || 1) - cy * cy));
   const c = (N / 2) * N + N / 2;
   if (F.re2 && !WK) for (let i = 0; i < N * N; i++) ps += F.re[i] ** 2 + F.im[i] ** 2;
-  return { power: p * dx * dy, w: wx, wx, wy, cx, cy, peak, axis: field2I(F, c), R: N / 2 * dx,
-    powerS: F.re2 ? ps * dx * dy : null, powerP: F.re2 ? (p - ps) * dx * dy : null };
+  return statsFrom(F, p, mx, my, mxx, myy, peak, ps, field2I(F, c));
 }
+function statsFrom(F, p, mx, my, mxx, myy, peak, ps, axis) {
+  const N = F.N, dx = F.ax.d, dy = F.ay.d, vec = !!(F.re2 || F.g);
+  const cx = mx / (p || 1), cy = my / (p || 1);
+  const wx = 2 * Math.sqrt(Math.max(0, mxx / (p || 1) - cx * cx)), wy = 2 * Math.sqrt(Math.max(0, myy / (p || 1) - cy * cy));
+  return { power: p * dx * dy, w: wx, wx, wy, cx, cy, peak, axis, R: N / 2 * dx,
+    powerS: vec ? ps * dx * dy : null, powerP: vec ? (p - ps) * dx * dy : null };
+}
+/* A field on the card: its statistics and its steepest slopes, asked for together and read back once (a generator:
+   it yields the read). Kept with the field, which the card never changes. */
+export function* cardPre(F) {
+  if (F.gpre) return F.gpre;
+  const st = gpuStats(F.g, F.N, F.ax.d, F.ay.d), [sx, sy] = gpuSlopes(F.g, F.N, st);
+  const at = yield gpuSums(F.N), a = at(st);
+  const pre = { S: statsFrom(F, a[0], a[1], a[2], a[3], a[4], a[7], a[5], NaN), gx: at(sx)[7] / F.ax.d, gy: at(sy)[7] / F.ay.d };
+  Object.defineProperty(F, 'gpre', { value: pre, enumerable: false, writable: true });
+  return pre;
+}
+/* the coefficients a face's coating gives by the cosine of the angle at it, as the card reads them: 2049 by 4, kept
+   with the tracer's event */
+const cardCoefs = new WeakMap();
+function cardCoef(ev, coef, cc) {
+  let T = cardCoefs.get(ev);
+  if (!T) {
+    // By cosine, but not evenly: leaving glass, the coefficients turn a corner at the critical angle (cosine cc) and
+    // run as the square root of the distance from it on both sides, which no even table follows. So the table is even
+    // in that square root, 1024 steps from grazing up to the corner and 1024 on to normal incidence, the corner an
+    // entry of its own (the shader reads it the same way). With no critical angle the corner is grazing itself.
+    // (at grazing the coefficients have no value: that entry is taken a little way in)
+    T = new Float64Array(4 * 2049);
+    const u0 = Math.sqrt(cc), u1 = Math.sqrt(1 - cc);
+    for (let i = 0; i <= 2048; i++) {
+      const u = i < 1024 ? u0 * (1 - i / 1024) : u1 * (i - 1024) / 1024, c = i < 1024 ? cc - u * u : cc + u * u;
+      T.set(coef(Math.min(1, Math.max(c, 0.25 / 2048)), 0, 0), 4 * i);
+    }
+    for (let i = 0; i < T.length; i++) if (!(T[i] - T[i] === 0)) T[i] = 0;
+    cardCoefs.set(ev, T);
+  }
+  return T;
+}
+/* the cosine of the critical angle for light going from index n1 to n2 (0: there is none) */
+const cardCrit = (n1, n2) => n1 > n2 && n2 > 0 ? Math.sqrt(1 - (n2 / n1) * (n2 / n1)) : 0;
 
 /* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
 export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
@@ -329,8 +384,8 @@ export function popLeg2(F0) {
     /* Cuts about to be asked for, their sums over the rows worked out together in the WebAssembly kernels: the field
        is gone over once for all of them, not once a cut. Each is handed to the cutC that asks for it, once. */
     cutAhead(ts) {
-      const WK = fieldWasm();
-      if (!WK) return;
+      const WK = F0.g ? null : fieldWasm();
+      if (!WK && !F0.g) return;
       const by = new Map();
       for (const t of ts) {
         if (ahead.has(t)) continue;
@@ -340,13 +395,17 @@ export function popLeg2(F0) {
         by.get(w.base).push(w);
       }
       for (const [base, ws] of by) {
+        // (on the card: asked for, and handed over when the run reads its cuts, before any is drawn)
+        if (base.g) { gpuCutsAsk(base.g, N, ws.map(w => w.h), (q, c, line) => { if (c) ws[q].g2 = line; else ws[q].g = line; }); continue; }
         const hs = ws.map(w => w.h), g = WK.cuts(base.re, base.im, N, hs), g2 = base.re2 ? WK.cuts(base.re2, base.im2, N, hs) : null;
         ws.forEach((w, q) => { w.g = g[q]; w.g2 = g2 && g2[q]; });
       }
     },
     cutC(t) {
-      const pre = ahead.get(t);
-      if (pre) ahead.delete(t);
+      let pre = ahead.get(t);
+      // (the card's cuts are kept for whoever asks again, each handed a copy: a cut cannot be made afresh here)
+      if (pre && F0.g) pre = Object.assign({}, pre, { g: pre.g && pre.g.map(A => A.slice()), g2: pre.g2 && pre.g2.map(A => A.slice()) });
+      else if (pre) ahead.delete(t);
       const { base, h } = pre || weights(t);
       const line = (RE, IM, got) => {
         const gr = got ? got[0] : new Float64Array(N), gi = got ? got[1] : new Float64Array(N);
@@ -365,12 +424,13 @@ export function popLeg2(F0) {
         for (let i = 0; i < N; i++) { const a = gr[i] * c0 - gi[i] * s0; gi[i] = gr[i] * s0 + gi[i] * c0; gr[i] = a; }
         return [gr, gi, st];
       };
+      if (base.g && !(pre && pre.g)) throw new Error('JEKray card: a cut not asked for ahead');
       const [gr, gi, st] = line(base.re, base.im, pre && pre.g);
       const x = new Float64Array(N);
       for (let i = 0; i < N; i++) x[i] = (i - N / 2) * st.d;
       const out = { x, re: gr, im: gi, sym: false, b: popInside(st.z, st.zR) ? 0 : -k / (2 * st.z),
         w: popW(st.z, st.zR, lam), half: N / 2 * st.d, k };
-      if (base.re2) { const [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); out.re2 = p2r; out.im2 = p2i; }
+      if (base.re2 || base.g) { const [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); out.re2 = p2r; out.im2 = p2i; }
       return out;
     },
   };
@@ -558,9 +618,21 @@ const SPREAD_EDGE = 0.02;
    sampled on the new grid. */
 const surfSC = [0, 0];                       // (sinCosTo's answer, for the surface loop)
 export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
+  const g = popSurface2Gen(F, ev, gain, paraxial, tNext, pol);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+/* The same as a generator, for a field on the card (F.g): it yields each read-back's promise and is handed what was
+   read. A field in arrays yields nothing. What the card has no pass for (a mask, a stop, an outline, a face traced by
+   the page, a pilot refitted behind an edge) is brought back, done here and put on the card again. */
+export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const N = F.N, lam0 = F.lam0, G = Math.sqrt(Math.PI * N);
+  // a field on the card: its statistics and slopes read back once
+  const wasCard = !!F.g, pre = wasCard ? yield* cardPre(F) : null;
+  let card = wasCard, kPend = 1, cardS = null, sl = pre;
   // the incoming field's statistics, wanted several times over: it is only read here
-  let statsF = null;
+  let statsF = pre ? pre.S : null;
   const statsIn = () => statsF || (statsF = popStats2(F));
   const n1 = F.n, n2 = ev.n2, k0 = 2 * Math.PI / lam0, k1 = k0 * n1, k2 = k0 * n2;
   const lam1 = lam0 / n1, lam2 = lam0 / n2;
@@ -577,6 +649,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     if (px[4] && mx[4] && py[4] && my[4]) {
       const a = Math.abs(px[1] - mx[1]) + Math.abs(py[2] - my[2]), b = Math.abs(py[1] - my[1]) + Math.abs(px[2] - mx[2]);
       if (b > a) {
+        if (card) { F = yield gpuDown(F); card = false; statsF = null; sl = null; }
         const T = A => { if (!A) return A; const o = new Float64Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) o[i * N + j] = A[j * N + i]; return o; };
         F = Object.assign(Object.create(Object.getPrototypeOf(F)), F, { re: T(F.re), im: T(F.im), re2: T(F.re2), im2: T(F.im2), ax: F.ay, ay: F.ax });
         [qx, qy] = [qy, qx]; [wix, wiy] = [wiy, wix];
@@ -674,7 +747,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   // that slope and four times the rate, whichever asks for more.
   const mf2 = ev.mfit && traced ? ev.mfit : null;
   const maskG = (g, su, ku, c) => mf2 ? Math.max(g, 2 * Math.PI * su / c, (2 * Math.PI * su + 4 * ku) / (2 * c)) : g;
-  const gx = replay ? 0 : (maskG(slope(wix, true), mf2 && mf2.su, mf2 && mf2.ku, ev.cth) + field2Slope(F, 'x')) / aAx, gy = replay ? 0 : (maskG(slope(wiy, false), mf2 && mf2.sv, mf2 && mf2.kv, 1) + field2Slope(F, 'y')) / aAy;
+  const gx = replay ? 0 : (maskG(slope(wix, true), mf2 && mf2.su, mf2 && mf2.ku, ev.cth) + (sl ? sl.gx : field2Slope(F, 'x'))) / aAx, gy = replay ? 0 : (maskG(slope(wiy, false), mf2 && mf2.sv, mf2 && mf2.kv, 1) + (sl ? sl.gy : field2Slope(F, 'y'))) / aAy;
   let steep = 0;
   const span = (w, g, hold) => {
     let L = G * w;
@@ -755,8 +828,10 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   // them (see axisHeld), if it starts in its pilot's near field
   const heldTo = st => { const C = st.holdC; delete st.holdC; return C !== undefined && N * st.d * st.d >= lam2 * tNext * (1 - 1e-9) && N * st.d / 2 >= (C + lam2 * tNext / (2 * st.d)) * (1 - 1e-9); };
   const asX = fixed ? !!fixed.asx : heldTo(ax), asY = fixed ? !!fixed.asy : heldTo(ay);
-  const re = new Float64Array(N * N), im = new Float64Array(N * N);
-  const vec = !!F.re2, re2 = vec ? new Float64Array(N * N) : null, im2 = vec ? new Float64Array(N * N) : null;
+  const vec = !!(F.re2 || F.g);
+  let re = null, im = null, re2 = null, im2 = null;
+  const arrays = () => { re = new Float64Array(N * N); im = new Float64Array(N * N); re2 = vec ? new Float64Array(N * N) : null; im2 = vec ? new Float64Array(N * N) : null; };
+  if (!card) arrays();
   const pix = Math.max(ax.d / aAx, ay.d / aAy);
   const g = Math.sqrt(1 / (aAx * aAy));
   // Polarisation, sample by sample: the beam's frame either side (p along its in-plane
@@ -853,6 +928,9 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   const TG = tr && !swapped && tr.geo && tr.geo.cyl >= 0 && (!maskFn || tr.geo.fn === maskFn) ? tr.geo : null;
   const WKS = tr && pol && pol.compiled && !swapped && !record && !cache && vec && (coef || jonesM) ? fieldWasm() : null;
   let wasmDone = false;
+  // what the card has a pass for: a face with numbers for its ray, no mask, stop or outline, one coating all over
+  const cardLoop = card && !!(WKS && WKS.surfaceLoop) && !!TG && !maskFn && !SM && !TG.margin && !(ev.surf && ev.surf.coatAt) && !!fieldGpu();
+  if (card && !cardLoop) { F = yield gpuDown(F); card = false; arrays(); }
   if (WKS && WKS.surfaceLoop) {
     edgeStep(0);
     const Z3 = [0, 0, 0], eI = eIn, eO = eOut;
@@ -888,15 +966,22 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     P.set([TG ? 0 : 1, T.gk, T.gsign, T.rk != null ? 1 : 0, T.rk || 0,
       SM ? 1 : 0, SM ? (SM.shape === 'disc' ? 1 : SM.shape === 'knife' ? 2 : 0) : 0, SM ? SM.a : 0, SM ? SM.o : 0, SM && isFinite(SM.b) ? SM.b : NaN, SM && SM.h > 0 ? SM.h : 0, SM ? SM.side : 0, slits ? slits.length : -1], 172);
     const pair = maskFn && !(maskFn.amp && maskFn.delay);
+    if (card) {
+      const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef, cardCrit(P[109], P[110])) : null, P[83] === 1, cardCrit(P[109], P[110]));
+      const so = gpuStats(Rc.g, N, ax.d, ay.d), at = yield gpuSums(N), sm = at(Rc.sums), a = at(so);
+      [pU, pArea, pAmp, eA, eB, eC] = sm;
+      cardS = [Rc.g, a];
+    } else {
     const R = WKS.surfaceLoop(P, F, edgeTab, {
       amp: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[0] : (u, v) => maskFn.amp(u, v, lam0),
       delay: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[1] : (u, v) => maskFn.delay(u, v, lam0),
       foot: (u, v, du, dv) => maskFootprint(maskFn, u, v, du, dv, lam0, false),
       resets: (u0, v0, u1, v1) => maskResets(maskFn, u0, v0, u1, v1, lam0),
-      edge: T.margin || edgeFn, coef, trace: tr, slits });
-    re.set(R.re); im.set(R.im); re2.set(R.re2); im2.set(R.im2); EM = R.EM; EQ = R.EQ;
+      edge: T.margin || edgeFn, coef, trace: tr, slits }, [re, im, re2, im2]);
+    EM = R.EM; EQ = R.EQ;
     [pU, pF, pFe, pArea, pAmp, eA, eB, eC] = R.sums;
     if (R.sums[8]) steep = 1;
+    }
     wasmDone = true;
   }
   if (wasmDone) { /* the samples are done */ } else if (cache) {
@@ -1048,9 +1133,23 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     }
   }
   }
-  const out = { N, re, im, ax, ay, n: n2, lam0 };
-  if (vec) { out.re2 = re2; out.im2 = im2; }
-  const scaleAll = f => { for (const [kr, ki] of fieldComps(out)) { const R = out[kr], I = out[ki]; for (let i = 0; i < N * N; i++) { R[i] *= f; I[i] *= f; } } };
+  const out = card ? { N, ax, ay, n: n2, lam0, g: cardS[0] } : { N, re, im, ax, ay, n: n2, lam0 };
+  if (vec && !card) { out.re2 = re2; out.im2 = im2; }
+  // (most rows of a grid hold no light: a row of zeros times a finite number is itself, and is passed over)
+  const scaleAll = f => {
+    // (on the card: the factors gathered, and put on in one pass at the end)
+    if (card) { kPend *= f; return; }
+    const skip = f - f === 0;
+    for (const [kr, ki] of fieldComps(out)) {
+      const R = out[kr], I = out[ki];
+      for (let j = 0; j < N; j++) {
+        const a = j * N, b = a + N;
+        let i = a;
+        if (skip) while (i < b && R[i] === 0 && I[i] === 0) i++;
+        for (; i < b; i++) { R[i] *= f; I[i] *= f; }
+      }
+    }
+  };
   // The edges: each sample takes the step and so much of the ripple as brings the power to the open
   // area's, sum W (m + a q)^2 = sum W cov, W the light on the sample: a quadratic in a, of whose
   // roots the smaller is taken (with no root, the nearest it can come). A cavity's later passes
@@ -1064,7 +1163,7 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   if (areaScale !== 1) scaleAll(areaScale);
   // cut or not by what the edges and masks let through, not by how much a partial reflector
   // sends this way: the area-weighted power of the light that got past, against what came in
-  const pIn = statsIn().power, S = popStats2(out);
+  const pIn = statsIn().power, S = card ? (a => statsFrom(out, a[0], a[1], a[2], a[3], a[4], a[7], a[5], NaN))(cardS[1]) : popStats2(out);
   const clipped = fixed ? fixed.clipped : pArea * g * g * ax.d * ay.d < pIn * (1 - 1e-4);
   let nxD = null, nyD = null;
   // A surface that cuts nothing loses nothing to its grid: what resampling the input onto
@@ -1117,6 +1216,13 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     if (spec.x.edge > SPREAD_EDGE || spec.y.edge > SPREAD_EDGE) steep = 1;
   }
   const refitted = fixed ? (fixed.refit !== undefined ? fixed.refit : fixed.clipped) : clipped || spread;
+  if (refitted && card) {
+    // (the card has no pass for the refit: the field is brought back, with the factors it was owed)
+    const L = yield gpuDown(out), k = kPend;
+    out.re = L.re; out.im = L.im; out.re2 = L.re2; out.im2 = L.im2; delete out.g;
+    card = false; kPend = 1;
+    if (k !== 1) scaleAll(k);
+  }
   if (refitted) {
     // refit each pilot to what got through: curvature kept, width from the second moment.
     // Widths about the light's own centre: the pilot decides how fast the light spreads,
@@ -1189,6 +1295,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   }
   if (record) fixed.cache = record;
   if (!replay && pF > 0 && pFe > MASK_EDGE_SHARE * pF) coarse = 1;
+  if (card && kPend !== 1) gpuScale(out.g, N, kPend);
+  if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, decision: null };
   return { field: out, clipped, steep, coarse, polErr, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
 }
 

@@ -189,7 +189,7 @@ test('the slices drawn along the beams keep to the scene’s budget wherever the
   // every run that draws is given it: the page's, a sweep's and the workers' (which drew every segment at the most)
   for (const f of ['src/worker/main.js', 'src/ui/heavy.js', 'src/ui/sweeps.js']) {
     const text = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
-    const draws = text.match(/popRun(Gen)?\([^\n]*?\{ draw: true[^}]*\}/g) || [];
+    const draws = text.match(/popRun(Gen|Card)?\([^\n]*?\{ draw: true[^}]*\}/g) || [];
     assert.ok(draws.length > 0, f + ' draws a run');
     for (const d of draws) assert.ok(/per: popPerFor\(/.test(d), f + ' draws with the budget: ' + d);
   }
@@ -293,4 +293,35 @@ test('a body’s view from above is kept for each pose it has stood in: a sweep�
   // (and no more than its keep, however many poses)
   for (let k = 0; k < 2000; k++) TV.trisTopView('wedge', T, k / 100, 0);
   assert.ok(TV.topViewCache.size <= 1500, 'kept: ' + TV.topViewCache.size);
+});
+
+test('a sweep’s step is kept without its 2D legs’ samples: the grid, pilots and drawn slices stay, a round leg stays whole, and the page’s unpacking gives such a leg no light to ask for', async () => {
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js'), W = await import('../../src/worker/main.js'), PW = await import('../../src/page/workers.js');
+  const fs = await import('node:fs'), demo = name => JSON.parse(fs.readFileSync(new URL('../../../demos/' + name + '.jekray', import.meta.url), 'utf8'));
+  const d = demo('michelson');
+  for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+  const B = await openBench(d); B.trace(); E.ST.project.light.field = true;
+  const beams = E.TRACE.lastTrace.beams, srcs = BT.popSources();
+  const views = o => Object.values(o || {}).filter(v => ArrayBuffer.isView(v)).reduce((a, v) => a + v.byteLength, 0);
+  const R = BT.popRun(beams, srcs, {}), whole = R.segs.reduce((a, sg) => a + views(sg.F0), 0);
+  assert.ok(R.segs.length > 4 && R.segs.every(sg => sg.eng === '2d') && whole > 1e6, 'a 2D run with its samples: ' + whole + ' bytes');
+  const was = R.segs.map(sg => ({ F0: sg.F0, ax: sg.F0.ax, ay: sg.F0.ay, N: sg.F0.N, n: sg.F0.n, lam0: sg.F0.lam0 }));
+  // as a worker sends a sweep's step (bare: no drawing in Node), and as the page takes it up
+  const sent = structuredClone(W.fwPackRun(R, [], true, true));
+  assert.equal(sent.segs.reduce((a, sg) => a + views(sg.F0), 0), 0, 'no samples are sent');
+  sent.segs.forEach((sg, q) => { assert.ok(sg.F0.slim, 'marked'); assert.deepEqual([sg.F0.N, sg.F0.n, sg.F0.lam0, sg.F0.ax, sg.F0.ay], [was[q].N, was[q].n, was[q].lam0, was[q].ax, was[q].ay], 'its grid and pilots as they were'); });
+  assert.ok(R.segs.every((sg, q) => sg.F0 === was[q].F0 && sg.leg), 'the worker’s own run is left whole');
+  const got = PW.fwUnpackRun(sent, beams);
+  assert.ok(got.slim && got.segs.every(sg => sg.leg === null && sg.b === beams[sg.i] && sg.src && sg.src.id), 'unpacked: slim, each leg with its beam and source and no light');
+  // sent whole where it is not a sweep's step
+  const full = PW.fwUnpackRun(structuredClone(W.fwPackRun(R, [], true)), beams);
+  assert.ok(!full.slim && full.segs.every(sg => sg.leg && views(sg.F0) > 0), 'a run asked for whole comes whole');
+  // in place, as the page does for a step it renders itself; twice over changes nothing more
+  const R2 = BT.popRun(beams, srcs, {});
+  BT.runSlim(R2); BT.runSlim(R2);
+  assert.ok(R2.slim && R2.segs.every(sg => sg.F0.slim && sg.leg === null && views(sg.F0) === 0), 'made slim in place');
+  // a round leg is a line of samples: kept
+  const B3 = await openBench(demo('michelson')); B3.trace(); E.ST.project.light.field = true;
+  const b3 = E.TRACE.lastTrace.beams, R3 = BT.runSlim(BT.popRun(b3, BT.popSources(), {}));
+  assert.ok(R3.segs.length && R3.segs.every(sg => sg.eng !== '2d' && sg.leg && views(sg.F0) > 0) && !R3.slim, 'round legs are left as they are');
 });

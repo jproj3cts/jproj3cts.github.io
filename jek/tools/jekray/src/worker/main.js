@@ -6,7 +6,8 @@ import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
 import { cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { legAlong, popCoarseHit, popKeyOf, popPerFor, popRun, popSources, setPopCoarse } from '../engines/beam-tree.js';
+import { fieldSlim, legAlong, popCoarseHit, popGridMax, popKeyOf, popPerFor, popRun, popRunCard, popSources, setPopCoarse } from '../engines/beam-tree.js';
+import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
@@ -31,6 +32,17 @@ function volOut(R, key, vol, transfer) {
 function stepTrace() {
   return traceKeepable(lastTrace) ? structuredClone({ rest: traceKeyRestNow(), T: lastTrace, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
 }
+/* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
+   likely quicker): a promise. Never for a job that wants the fields themselves (the 3D view's volume). On 'auto' a
+   software renderer is passed over (slower than the processor), and so is a sweep's step on a grid under 512: the
+   steps are spread over the processor's cores already, which a small grid's card does not beat. */
+async function cardFor(args, srcs, step) {
+  const m = args && args.card;
+  if ((m !== 'card' && m !== 'auto') || args.vol || !srcs.length) return false;
+  if (!(await fieldGpuStart())) return false;
+  if (m === 'card') return true;
+  return !fieldGpuInfo().soft && !(step && popGridMax(srcs) < 512);
+}
 export function workerMain() {
   let bench = { key: null, R: null }, wLoad = null;
   // what a sweep's steps have been sent of the fields from here (kind 'step'), by key: afresh with each bench loaded
@@ -39,10 +51,15 @@ export function workerMain() {
   // slices and the worker, with what it keeps (the answers it can combine), stays for the next
   const cancelled = new Set();
   let lastProj = null, dirty = false;
+  // (a job that waits for the graphics card must be done before the next is begun: one at a time, in the order sent)
+  let line = Promise.resolve();
   self.onmessage = e => {
     if (e.data && e.data.cancel !== undefined) { cancelled.add(e.data.cancel); return; }
+    if (e.data.kind === 'scatter' || e.data.kind === 'trap') { particleJob(e.data); return; }
+    line = line.then(() => job(e));
+  };
+  const job = async e => {
     const { id, kind, proj, args } = e.data;
-    if (kind === 'scatter' || kind === 'trap') { particleJob(e.data); return; }
     lastProj = null;
     try {
       // the page's particles solved in a cavity: what the field runs take the cavity's light by (engines/scatter-cavity.js)
@@ -56,9 +73,12 @@ export function workerMain() {
       let out = null;
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
-        const R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
-        bench = { key, R };
-        out = { key, R: fwPackRun(R, transfer), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null };
+        let R;
+        if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
+        else R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
+        // (a run on the card has no fields to give a close-up or the 3D view: those ask for a run of their own)
+        if (!R.card) bench = { key, R };
+        out = { key, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
@@ -95,9 +115,12 @@ export function workerMain() {
         const tStep = Date.now();
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
-        const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : null;
+        let R = null;
+        if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
+        else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
-        out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer) } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
+        // (a sweep's step: its 2D legs without their samples, see fieldSlim)
+        out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true), card: R.card || null } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
           screens: (args.ids || []).map(id => {
             const el = getEl(id), J = el && popScreenPrep(el);
             if (!J) return null;
@@ -213,7 +236,7 @@ export function workerMain() {
 
 /* A field run as plain data: each segment by its beam's index and its source's id, with its
    starting field; the drawn slices as images. The page puts the rest back (fwUnpackRun). */
-export function fwPackRun(R, transfer, bare) {
+export function fwPackRun(R, transfer, bare, slim) {
   const segs = R.segs.map(sg => {
     let draw = null;
     if (sg.draw && !bare) {
@@ -222,7 +245,7 @@ export function fwPackRun(R, transfer, bare) {
       draw = Object.assign({}, sg.draw, { cv: bm });
       if (sg.draw.lin) transfer.push(sg.draw.lin.buffer, sg.draw.gs.buffer);
     }
-    return { i: sg.i, src: sg.src.id, eng: sg.eng, F0: sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
+    return { i: sg.i, src: sg.src.id, eng: sg.eng, F0: slim && sg.eng === '2d' ? fieldSlim(sg.F0) : sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
   });
   return { segs, notes: R.notes, truncated: R.truncated, ms: R.ms };
 }

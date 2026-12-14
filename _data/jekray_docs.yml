@@ -161,6 +161,8 @@
       url: /jek/docs/jekray/electronics/bias-tee/
     - title: Comparator
       url: /jek/docs/jekray/electronics/comparator/
+    - title: Custom component
+      url: /jek/docs/jekray/electronics/custom-component/
     - title: Node
       url: /jek/docs/jekray/electronics/node/
     - title: Oscilloscope

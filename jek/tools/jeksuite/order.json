@@ -6,6 +6,7 @@
   "../../jekray/src/io/merge.js",
   "../../jekray/src/io/usage.js",
   "../../jekray/src/ui/dom.js",
+  "../../jekray/src/ui/exp-window.js",
   "ui/dom.js",
   "../../jekray/src/io/account.js",
   "../../jekray/src/io/my-files.js",

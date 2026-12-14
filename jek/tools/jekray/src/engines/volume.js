@@ -550,11 +550,8 @@ export function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
   // as bright as the light it carries: one pass's share, times what a cavity built it up by
   sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
 }
-export function popSlices(items, perIn) {
-  const per = perIn || clamp(Math.floor(POP_SLICES / Math.max(1, items.length)), 6, 48);
-  const per2 = Math.min(per, 32);
-  const SUB = 4;                                   // drawn columns per slice gap
-  for (const item of items) {
+/* where a group (or a lone segment) is sliced along its lead */
+function popSliceTimes(item, per, per2) {
     const sg = item.lead, grouped = item.members.length > 1;
     const Fp = sg.eng === '2d' ? { z: sg.F0.ax.z, zR: sg.F0.ax.zR } : sg.F0;
     let ts = popTimes(Fp, sg.b.len, sg.eng === '2d' ? per2 : per);
@@ -570,11 +567,27 @@ export function popSlices(items, perIn) {
       }
       if (more.length) ts = ts.concat(more).sort((a, b) => a - b).filter((t, i, A) => i === 0 || t - A[i - 1] > 1e-9 * Math.max(1, L.len));
     }
+    return ts;
+}
+// (a 2D leg works out the sums behind all its cuts together: see popLeg2's cutAhead)
+function sliceAhead(item, ts) { if (item.members.length > 1) popGroupAhead(item, ts); else if (item.lead.leg.cutAhead) item.lead.leg.cutAhead(ts); }
+/* The cuts popSlices will ask of these groups, asked of their legs first: for fields on the card, whose cuts are all
+   read back together before any is drawn */
+export function popSlicesAhead(items, perIn) {
+  const per = perIn || clamp(Math.floor(POP_SLICES / Math.max(1, items.length)), 6, 48);
+  for (const item of items) sliceAhead(item, popSliceTimes(item, per, Math.min(per, 32)));
+}
+export function popSlices(items, perIn) {
+  const per = perIn || clamp(Math.floor(POP_SLICES / Math.max(1, items.length)), 6, 48);
+  const per2 = Math.min(per, 32);
+  const SUB = 4;                                   // drawn columns per slice gap
+  for (const item of items) {
+    const sg = item.lead, grouped = item.members.length > 1;
+    const ts = popSliceTimes(item, per, per2);
     // each slice as a column of normalised values over y / Y, where Y is its drawn half-width;
     // a round field is a radial profile, a 2D one the cut through the bench plane
     const cols = [], Ys = [], gains = [], cuts = [], inners = [];
-    // (a 2D leg works out the sums behind all its cuts together: see popLeg2's cutAhead)
-    if (grouped) popGroupAhead(item, ts); else if (sg.leg.cutAhead) sg.leg.cutAhead(ts);
+    sliceAhead(item, ts);
     for (const t of ts) {
       const { x, I, sym, w, half, gain, inner, dys } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
       inners.push(inner || 0);

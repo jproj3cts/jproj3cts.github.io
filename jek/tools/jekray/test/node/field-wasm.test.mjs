@@ -152,6 +152,24 @@ test('the phase-slope scan gives what the plain scan gives, on smooth, steep and
     assert.ok(Object.is(got, want), name + ' along ' + axis + ': ' + got + ' against ' + want);
     if (name !== 'flat') assert.ok(want > 0, name + ': a slope to find');
   }
+  // the module's scan takes both axes in one pass and keeps the other for the call after: the same numbers asked in
+  // either order, twice over, with another field between, after the field's own numbers change, and with the module off
+  const { fieldWasm, setFieldWasm } = await import('../../src/engines/field-wasm.js');
+  assert.ok(fieldWasm() && fieldWasm().slopes, 'the module has the scan');
+  for (const [name, F] of Object.entries(fields)) {
+    const wx = plain(F, 'x'), wy = plain(F, 'y');
+    assert.ok(Object.is(field2Slope(F, 'y'), wy) && Object.is(field2Slope(F, 'x'), wx), name + ': y then x');
+    assert.ok(Object.is(field2Slope(F, 'x'), wx) && Object.is(field2Slope(F, 'x'), wx), name + ': x twice');
+    assert.ok(Object.is(field2Slope(F, 'x'), wx) && Object.is(field2Slope(fields.tilt, 'y'), plain(fields.tilt, 'y')) && Object.is(field2Slope(F, 'y'), wy), name + ': another field between');
+    setFieldWasm(false);
+    try { assert.ok(Object.is(field2Slope(F, 'x'), wx) && Object.is(field2Slope(F, 'y'), wy), name + ': the JavaScript scan'); } finally { setFieldWasm(true); }
+  }
+  const G = fields.curved;
+  field2Slope(G, 'x');
+  for (let i = 0; i < N * N; i++) { const x = i % N; const c = Math.cos(0.7 * x), s2 = Math.sin(0.7 * x), r = G.re[i]; G.re[i] = r * c - G.im[i] * s2; G.im[i] = r * s2 + G.im[i] * c; }
+  const gy = field2Slope(G, 'y');
+  assert.ok(Object.is(field2Slope(G, 'x'), plain(G, 'x')) && Object.is(field2Slope(G, 'y'), plain(G, 'y')), 'a field changed in place is scanned as it now stands');
+  assert.ok(Object.is(gy, plain(G, 'y')), 'what was kept before a change along x is still its y slope: ' + gy);
 });
 
 test('a source’s launched field is kept between runs, and a run from it is the run from scratch', async () => {
@@ -298,4 +316,35 @@ test('a screen’s map is the JavaScript map bit for bit, down each of its ways'
   const ways = FW.fieldWasmWays();
   for (const wy of ['screen map', 'screen map, a 2D field', 'screen map, two fields', 'screen map, a tipped face'])
     assert.ok(ways.has(wy), 'the map went: ' + wy + ' (went: ' + [...ways].filter(x => x.startsWith('screen')).join('; ') + ')');
+});
+
+test('the surface loop leaves out samples whose neighbours are all dark, and gives the JavaScript loop’s field for lone bright samples wherever they stand in the blocks it judges by', async () => {
+  const FW = await import('../../src/engines/field-wasm.js'), BT = await import('../../src/engines/beam-tree.js'), F2 = await import('../../src/engines/field2d.js');
+  const d = demo('michelson');
+  for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+  const B = await openBench(d); B.trace();
+  const E = await engine(), beams = E.TRACE.lastTrace.beams;
+  E.ST.project.light.field = true;
+  const R = BT.popRun(beams, BT.popSources(), {});
+  let tried = 0;
+  for (const sg of R.segs) {
+    const par = R.segs.find(q => q.i === sg.b.parent);
+    if (!par || !sg.b.ev || tried >= 4) continue;
+    const Fend = par.leg.at(par.b.len), N = Fend.N;
+    // the light: a few lone samples, at the corners and middles of the blocks of four, by the grid's rim, and next to
+    // one another across a block's side; the rest exactly dark, or dark but not nothing
+    for (const floor of [0, 1e-30]) for (const nan of [false, true]) {
+      const F = Object.assign({}, Fend, { re: new Float64Array(N * N).fill(floor), im: new Float64Array(N * N), re2: new Float64Array(N * N), im2: new Float64Array(N * N).fill(floor) });
+      const at = [[3, 3], [4, 4], [7, 8], [1, 1], [N - 3, N - 3], [N - 2, 5], [64, 64], [65, 67], [63, 60], [40, 91], [43, 92], [100, 31]];
+      at.forEach(([i, j], q) => { const o = j * N + i; F.re[o] = 1 + 0.1 * q; F.im[o] = -0.5; F.re2[o] = 0.25 * q; F.im2[o] = 0.3; });
+      if (nan) F.im[(N / 2 + 9) * N + N / 2 - 11] = NaN;
+      const step = on => { FW.setFieldWasm(on); try { return F2.popSurface2(F, sg.b.ev, 1, false, sg.b.len, { Jin: par.b.J, Jout: sg.b.J, parIn: par.b.par, parOut: sg.b.par, compiled: true }).field; } finally { FW.setFieldWasm(true); } };
+      const js = step(false), wa = step(true);
+      let lit = 0;
+      for (const k of ['re', 'im', 're2', 'im2']) { same(wa[k], js[k], 'leg ' + sg.i + ', ' + k + (nan ? ', a NaN among them' : '') + ', floor ' + floor); for (let o = 0; o < N * N; o++) if (js[k][o] !== 0) lit++; }
+      assert.ok(lit > 0, 'leg ' + sg.i + ': light came through');
+    }
+    tried++;
+  }
+  assert.ok(tried >= 3, 'surfaces tried: ' + tried);
 });

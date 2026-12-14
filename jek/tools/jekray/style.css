@@ -550,6 +550,7 @@
   .rt-pt-box { grid-column: 1 / -1; padding: 0.3rem 0 0.4rem; border-bottom: 1px solid var(--jek-line); }
   /* a row of text (the part's name), a choice or anything else: its value across the unit and sweep columns too */
   .rt-panel .rt-pt-row.rt-pt-text > input { grid-column: 2 / -1; font-family: var(--jek-sans); }
+  .rt-panel .rt-part-name-row { border-bottom: 0; }
   .rt-pt-row.rt-pt-choose, .rt-pt-row.rt-pt-cell, .rt-pt-row.rt-pt-tick, .rt-panel .rt-pt > .rt-f.rt-pt-choose, .rt-panel .rt-pt > .rt-f.rt-pt-cell, .rt-panel .rt-pt > .rt-pt-tick { grid-template-columns: auto minmax(0, 1fr); }
   .rt-pt-row.rt-pt-choose .rt-pt-name, .rt-pt-row.rt-pt-cell .rt-pt-name { white-space: nowrap; }
   .rt-panel .rt-pt-row.rt-pt-choose > select, .rt-panel .rt-pt-row.rt-pt-cell > select { box-sizing: border-box; width: 100%; min-width: 0; height: 1.5rem; padding: 0 0.2rem; text-align: right; text-align-last: right; background: transparent; border: 1px solid transparent; border-radius: 2px; color: var(--jek-ink); font-family: var(--jek-sans); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
@@ -708,6 +709,12 @@
   .rt-secbtn:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
   .rt-sec.shut > .rt-secbody { display: none; }
   .rt-sec + .rt-tabs { margin-top: 0.7rem; padding-top: 0.35rem; border-top: 1px solid var(--jek-line); }
+  /* A following heading or tab strip supplies the divider after the last visible table row. */
+  .rt-part-title ~ .rt-sec:has(+ :is(.rt-sec, .rt-tabs)) > .rt-secbody
+    > .rt-pt:nth-last-child(1 of :not([hidden])) > :is(.rt-pt-row, .rt-pt-box, .rt-pt-wide):nth-last-child(1 of :not([hidden])) {
+    border-bottom: 0;
+  }
+  .rt-part-title ~ .rt-tabs + .rt-sec > h3 { border-top: 0; }
   .rt-about h4, .rt-aboutpart h4 { margin: 0.5rem 0 0.2rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
   .rt-aboutpart h4 { font-size: 0.8rem; margin-top: 0.9rem; }
   .rt-aboutpart p { line-height: 1.55; }
@@ -879,16 +886,37 @@
   /* experimental features: a menu under the version line, and a badge for what they add */
   .rt-expwrap { position: relative; display: inline-block; }
   /* the experimental features, set in JEKsuite's dialog for every app */
-  .rt-expdialog { max-width: 34rem; font-size: 0.875rem; color: var(--jek-ink-soft); }
-  .rt-expdialog label.rt-expmaster { display: flex; align-items: center; gap: 0.45rem; margin: 0.6rem 0; font-weight: 600; color: var(--jek-ink); cursor: pointer; }
+  dialog.rt-dialog.rt-expdialog { width: min(58rem, calc(100vw - 2rem)); font-size: 0.875rem; color: var(--jek-ink-soft); }
   .rt-expdialog p { margin: 0.5rem 0 0.4rem; line-height: 1.45; }
-  .rt-expdialog h3 { margin: 0.8rem 0 0.35rem; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--jek-ink-soft); }
-  .rt-expdialog ul { margin: 0; padding: 0; list-style: none; }
-  .rt-expdialog .rt-explist.off { opacity: 0.6; }
-  .rt-expdialog li { margin-bottom: 0.45rem; }
-  .rt-expdialog label.rt-exppick { display: flex; align-items: flex-start; gap: 0.45rem; color: var(--jek-ink-soft); cursor: pointer; }
-  .rt-expdialog label.rt-exppick input { margin-top: 0.2rem; flex: none; }
-  .rt-expdialog li b { color: var(--jek-ink); }
+  .rt-expbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0.55rem 0; }
+  .rt-expdialog label.rt-expmaster { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; color: var(--jek-ink); cursor: pointer; }
+  .rt-expcount { margin-left: auto; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .rt-expdialog input[type="search"] { flex: 1 1 14rem; min-width: 0; padding: 0.4rem 0.6rem; border: 1px solid var(--jek-line); border-radius: 3px; background: var(--rt-surface); color: var(--jek-ink); font: inherit; }
+  .rt-expfilters { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .rt-expfilter { padding: 0.3rem 0.65rem; border: 1px solid var(--jek-line); border-radius: 999px; background: none; color: var(--jek-ink-soft); font: inherit; font-size: 0.8rem; cursor: pointer; }
+  .rt-expfilter[aria-pressed="true"] { border-color: var(--jek-ink); background: var(--jek-ink); color: var(--rt-surface); }
+  .rt-expbody { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); height: min(26rem, 55vh); border: 1px solid var(--jek-line); border-radius: 3px; }
+  .rt-expbody.off .rt-explist, .rt-expbody.off .rt-expabout { opacity: 0.6; }
+  .rt-exppane { overflow-y: auto; border-right: 1px solid var(--jek-line); }
+  .rt-expdialog ul.rt-explist { margin: 0; padding: 0; list-style: none; }
+  .rt-explist li { display: flex; align-items: center; gap: 0.2rem; padding-left: 0.6rem; border-bottom: 1px solid var(--jek-line-2); }
+  .rt-explist li[hidden] { display: none; }
+  .rt-explist li.sel { background: var(--jek-well); }
+  .rt-explist li input { flex: none; }
+  .rt-exprow { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.6rem; align-items: baseline; padding: 0.5rem 0.6rem 0.5rem 0.4rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .rt-exprow b { color: var(--jek-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-expsum { grid-column: 1 / -1; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; }
+  .rt-expwhere { font-size: 0.7rem; padding: 0.05rem 0.4rem; border: 1px solid var(--jek-line); border-radius: 2px; white-space: nowrap; }
+  .rt-expabout { overflow-y: auto; padding: 0.8rem 1rem; }
+  .rt-expabout h3 { margin: 0.5rem 0 0.3rem; font-size: 1.05rem; color: var(--jek-ink); }
+  .rt-expabout p { line-height: 1.5; }
+  .rt-expdialog label.rt-exppick { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.8rem; font-weight: 600; color: var(--jek-ink); cursor: pointer; }
+  .rt-expnone { margin: 0; padding: 0.8rem 1rem; }
+  .rt-expnone[hidden] { display: none; }
+  @media (max-width: 640px) {
+    .rt-expbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); height: min(32rem, 62vh); }
+    .rt-exppane { border-right: 0; border-bottom: 1px solid var(--jek-line); }
+  }
   .rt-exp { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; border: 1px dashed currentColor; color: var(--jek-ink-soft); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
   .rt-dot.exp { background: var(--jek-ink-soft); }
   .rt-link { padding: 0; font: inherit; color: var(--jek-cyan-dark); background: none; border: 0; cursor: pointer; }
@@ -913,6 +941,23 @@
   .rt-script-err { color: var(--jek-red); }
   .rt-script-out pre.rt-script-err { white-space: pre; overflow-x: auto; }
   .rt-script-note { color: var(--jek-ink-soft); font-family: inherit; font-size: 0.78rem; }
+  .rt-custom-dc-function { padding: 0.5rem; background: var(--jek-well); border: 1px solid var(--jek-line); border-radius: 3px; font: 0.8125rem/1.45 var(--jek-mono); }
+  .rt-custom-dc-function > code { display: block; font: inherit; color: var(--jek-ink-soft); overflow-wrap: anywhere; }
+  .rt-custom-dc-body, .rt-custom-dc-return { color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; font: inherit; }
+  .rt-custom-dc-body { display: block; width: calc(100% - 2ch); box-sizing: border-box; margin: 0.25rem 0 0.25rem 2ch; padding: 0.35rem; resize: vertical; }
+  .rt-custom-dc-return-line { display: flex; align-items: baseline; gap: 0.25rem; padding-left: 2ch; }
+  .rt-custom-dc-return-line > code { font: inherit; color: var(--jek-ink-soft); white-space: nowrap; }
+  .rt-custom-dc-return { width: 12ch; min-width: 0; padding: 0.1rem 0.25rem; }
+  .rt-custom-dc-syntax { margin: 0.4rem 0 0.65rem; font-size: 0.8125rem; }
+  .rt-custom-dc-syntax summary { cursor: pointer; }
+  .rt-custom-dc-syntax dl { margin: 0.35rem 0; overflow-wrap: anywhere; }
+  .rt-custom-dc-syntax dt { font-weight: 600; }
+  .rt-custom-dc-syntax dd { margin: 0.1rem 0 0.35rem; }
+  .rt-custom-dc-syntax pre { margin: 0.15rem 0; white-space: pre-wrap; font-family: var(--jek-mono); }
+  .rt-custom-dc-test { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+  .rt-custom-dc-test input { width: 5rem; min-width: 0; }
+  .rt-custom-dc output { display: block; }
+  .rt-custom-dc .rt-actions { margin-top: 0.8rem; }
   #scriptRun { min-width: 4.2rem; }
   #scriptTimer { font-variant-numeric: tabular-nums; min-width: 7.5rem; }
   #scriptTimer:empty { display: none; }

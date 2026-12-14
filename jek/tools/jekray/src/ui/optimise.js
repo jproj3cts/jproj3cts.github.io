@@ -513,7 +513,7 @@ export function tick(t) {
     const sw = el && el.sweeps && el.sweeps[p.path];
     if (!sw || getPath(el, p.path) === undefined) { playing.delete(k); continue; }
     // every sweep plays on a fixed set of steps a cycle: its own Steps, or with none set the automatic count (fieldFramesOf:
-    // about 30 a second at its rate, at least FIELD_FRAMES), the same points its field is rendered at. The step by its
+    // FIELD_FRAMES), the same points its field is rendered at. The step by its
     // number in the cycle, as stepValue has it, so each cycle comes back to the very same values: each step's trace, 3D
     // light and particle's answer are kept and found again, and the rays match the field rendered for the step
     const n = fieldFramesOf(sw), own = P ? 0 : Math.round(clockT * n * sw.freq);

@@ -178,6 +178,19 @@ export async function check(pw, base, shots) {
       await p.evaluate(() => document.getElementById('homeExp').click());
       await p.waitForSelector('#homeExpDialog[open]', { timeout: 5000 }).catch(() => {});
       const dlg = await p.evaluate(() => ({ apps: [...document.querySelectorAll('#homeExpDialog [data-exp]')].map(x => x.dataset.exp), on: document.getElementById('homeExpOn').checked }));
+      // the window's list: the search box and the filters leave the rows that match, and the row picked is described
+      await p.fill('#homeExpFind', 'degenerate');
+      const found = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#homeExpList li:not([hidden])')].map(x => x.dataset.key), about: document.querySelector('#homeExpAbout h3').textContent }));
+      await p.fill('#homeExpFind', 'no such thing');
+      const nothing = await p.evaluate(() => ({ rows: document.querySelectorAll('#homeExpList li:not([hidden])').length, note: !document.querySelector('#homeExpDialog .rt-exppane .rt-expnone').hidden }));
+      await p.fill('#homeExpFind', ''); await p.click('.rt-expfilter[data-show="Apps"]');
+      const appsOnly = await p.evaluate(() => [...document.querySelectorAll('#homeExpList li:not([hidden])')].map(x => x.dataset.key));
+      await p.click('.rt-expfilter[data-show="All"]'); await p.click('#homeExpList li[data-key="pic"] .rt-exprow');
+      const pickedRow = await p.evaluate(() => ({ about: document.querySelector('#homeExpAbout h3').textContent, count: document.getElementById('homeExpCount').textContent }));
+      await p.click('#homeExpAboutOn');
+      const unticked = await p.evaluate(() => ({ row: document.querySelector('#homeExpList [data-exp="pic"]').checked, kept: JSON.parse(localStorage.getItem('jek-raytracer-experimental-picks') || '{}').pic }));
+      await p.click('#homeExpAboutOn');
+      ok('The Experimental features window: the search box and the filters leave the rows that match, the row picked is described beside the list, and its tick there is the row\u2019s', found.rows.join() === 'cavx' && /degenerate/.test(found.about) && nothing.rows === 0 && nothing.note && appsOnly.join() === 'jekrf,jekion' && pickedRow.about === 'Photonic circuits' && pickedRow.count === 'All off' && unticked.row === false && unticked.kept === false, JSON.stringify([found, nothing, appsOnly, pickedRow, unticked]));
       await p.click('#homeExpOn'); await p.waitForTimeout(300);
       const stored = await p.evaluate(() => localStorage.getItem('jek-raytracer-experimental'));
       await p.evaluate(() => document.getElementById('homeExpDialog').close()); await p.waitForTimeout(300);

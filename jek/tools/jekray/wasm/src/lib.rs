@@ -142,6 +142,19 @@ pub unsafe extern "C" fn fft_line(re: *mut f64, im: *mut f64, n: usize, tw: *con
     }
 }
 
+/// Whether a line of n has nothing in it: every real and imaginary part a zero. Most of a field's lines are (a
+/// surface writes true zeros where there is no light), and a line of zeros through a plan's steps, or added into a
+/// sum, is zeros still: such a line is left as it is. A line with light is given up on at its first number.
+#[inline(always)]
+unsafe fn line_empty(r: *const f64, q: *const f64, n: usize) -> bool {
+    for i in 0..n {
+        if *r.add(i) != 0.0 || *q.add(i) != 0.0 {
+            return false;
+        }
+    }
+    true
+}
+
 /// axisApply over every line of a block (field2Axis): `rows` lines of n, each taken through the plan's steps in turn.
 /// A step is three doubles: its kind (0 a centred transform, 1 the line reversed, 2 each sample times a phase factor),
 /// then the transform's sign, or where the factor's cosines and sines are.
@@ -150,6 +163,9 @@ pub unsafe extern "C" fn axis_apply(re: *mut f64, im: *mut f64, n: usize, rows: 
     for j in 0..rows {
         let r = re.add(j * n);
         let q = im.add(j * n);
+        if line_empty(r, q, n) {
+            continue;
+        }
         for o in 0..nops {
             let kind = *ops.add(3 * o) as u32;
             let a = *ops.add(3 * o + 1);
@@ -197,10 +213,15 @@ pub unsafe extern "C" fn cut_lines(re: *const f64, im: *const f64, n: usize, h: 
     for j in 0..n {
         let ur = re.add(j * n);
         let ui = im.add(j * n);
+        let empty = line_empty(ur, ui, n);
         for k in 0..t {
             let a = *h.add(k * 2 * n + j);
             let b = *h.add(k * 2 * n + n + j);
             if a == 0.0 && b == 0.0 {
+                continue;
+            }
+            // (a line of zeros adds nothing, under weights that are numbers)
+            if empty && a - a == 0.0 && b - b == 0.0 {
                 continue;
             }
             let gr = out.add(k * 2 * n);
@@ -280,6 +301,101 @@ pub unsafe extern "C" fn stats2(re: *const f64, im: *const f64, re2: *const f64,
     *out.add(6) = ps;
 }
 
+/// field2Slope along both axes at once: the steepest phase step between neighbours that runs on over the next step
+/// too (rad a sample spacing, over dx and dy), where both have light. out: [along x, along y]. last: n of scratch (the
+/// step before, a column, for the y scan, which goes over the grid row by row as the x scan does). Each axis's answer
+/// is the greatest of the same terms the JavaScript takes, and so the same number whatever order they come in.
+#[no_mangle]
+pub unsafe extern "C" fn slope2(re: *const f64, im: *const f64, re2: *const f64, im2: *const f64, n: usize, dx: f64, dy: f64, last: *mut f64, out: *mut f64) {
+    let vec = !re2.is_null();
+    let mut pk = 0.0f64;
+    for o in 0..n * n {
+        let a = *re.add(o);
+        let b = *im.add(o);
+        let mut v = a * a + b * b;
+        if vec {
+            let c = *re2.add(o);
+            let d = *im2.add(o);
+            v += c * c + d * d;
+        }
+        if v > pk {
+            pk = v;
+        }
+    }
+    let floor = 1e-8 * pk;
+    let (mut gx, mut gy) = (0.0f64, 0.0f64);
+    for comp in 0..(if vec { 2 } else { 1 }) {
+        let (r, q) = if comp == 0 { (re, im) } else { (re2, im2) };
+        for i in 0..n {
+            *last.add(i) = -1.0;
+        }
+        for j in 0..n {
+            let row = j * n;
+            let mut lx = -1.0f64;
+            let mut pa = { let a = *r.add(row); let b = *q.add(row); a * a + b * b };
+            for i in 0..n {
+                let o = row + i;
+                let (ur, ui) = (*r.add(o), *q.add(o));
+                let a = pa;
+                // along x: step i of row j (rows and steps short of the last, as the JavaScript's)
+                if i + 1 < n {
+                    let (vr, vi) = (*r.add(o + 1), *q.add(o + 1));
+                    let b = vr * vr + vi * vi;
+                    pa = b;
+                    if j + 1 < n {
+                        if a < floor || b < floor {
+                            lx = -1.0;
+                        } else {
+                            let cr = vi * ur - vr * ui;
+                            let dt = vr * ur + vi * ui;
+                            let ub = if dt > 0.0 { cr.abs() / dt * 1.000001 } else { f64::INFINITY };
+                            if ub / dx <= gx {
+                                lx = ub;
+                            } else {
+                                let dph = js_atan2(cr, dt).abs();
+                                if lx >= 0.0 {
+                                    let m = (if dph < lx { dph } else { lx }) / dx;
+                                    if m > gx {
+                                        gx = m;
+                                    }
+                                }
+                                lx = dph;
+                            }
+                        }
+                    }
+                }
+                // along y: step j of column i
+                if j + 1 < n && i + 1 < n {
+                    let (vr, vi) = (*r.add(o + n), *q.add(o + n));
+                    let b = vr * vr + vi * vi;
+                    let ly = last.add(i);
+                    if a < floor || b < floor {
+                        *ly = -1.0;
+                    } else {
+                        let cr = vi * ur - vr * ui;
+                        let dt = vr * ur + vi * ui;
+                        let ub = if dt > 0.0 { cr.abs() / dt * 1.000001 } else { f64::INFINITY };
+                        if ub / dy <= gy {
+                            *ly = ub;
+                        } else {
+                            let dph = js_atan2(cr, dt).abs();
+                            if *ly >= 0.0 {
+                                let m = (if dph < *ly { dph } else { *ly }) / dy;
+                                if m > gy {
+                                    gy = m;
+                                }
+                            }
+                            *ly = dph;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    *out = gx;
+    *out.add(1) = gy;
+}
+
 /// The light's spectrum along one axis, summed over the lines across it (the surface step's M2): each line times the
 /// phase factor (c, s by sample), transformed, its power added into p. lr, li: a line's scratch.
 #[no_mangle]
@@ -317,6 +433,11 @@ pub unsafe extern "C" fn fill_sums(r: *const f64, q: *const f64, n: usize, hop: 
     }
     let mut j = hop >> 1;
     while j < n {
+        // (a row of zeros has no spectrum to add)
+        if line_empty(r.add(j * n), q.add(j * n), n) {
+            j += hop;
+            continue;
+        }
         for i in 0..n {
             let g = if i & 1 != 0 { -1.0 } else { 1.0 };
             let o = j * n + i;
@@ -333,11 +454,18 @@ pub unsafe extern "C" fn fill_sums(r: *const f64, q: *const f64, n: usize, hop: 
     }
     let mut i = hop >> 1;
     while i < n {
+        let mut any = false;
         for j in 0..n {
             let g = if j & 1 != 0 { -1.0 } else { 1.0 };
             let o = j * n + i;
             *a.add(j) = *r.add(o) * g;
             *b.add(j) = *q.add(o) * g;
+            any |= *a.add(j) != 0.0 || *b.add(j) != 0.0;
+        }
+        // (nor has a column of zeros)
+        if !any {
+            i += hop;
+            continue;
         }
         fft(a, b, n, tw, rev, -1.0);
         for j in 0..n {
@@ -504,7 +632,7 @@ unsafe fn round_edge(u: f64, v: f64, big_r: f64, o: f64, pus: f64, pvs: f64, pxs
 }
 
 /// P: the step's numbers. F: the field in, four arrays of n*n; O: the field out, four more, and EM, EQ; rows: the
-/// mask's rows, six arrays of n; res: the sums out.
+/// mask's rows, six arrays of n (nine with the slits'), then a number for each block of four by four samples; res: the sums out.
 #[no_mangle]
 pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, fim: *const f64, fre2: *const f64, fim2: *const f64,
     ore: *mut f64, oim: *mut f64, ore2: *mut f64, oim2: *mut f64, em: *mut f64, eq: *mut f64, rows: *mut f64, tab: *const f64, ntab: usize, res: *mut f64, slit: *const f64) {
@@ -557,6 +685,25 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
     let mut pm = [0.0f64; 8];
     if pol_kind == 2 { for k in 0..8 { pm[k] = g(111 + k); } }
     let edge_of = |u: f64, v: f64| if has_margin { edge_fn(u, v) } else { semi - js_hypot2(u, v) };
+    // The brightest sample of the field in, in each block of four by four (after the rows' nine arrays): most of a grid
+    // is dark, and a sample out whose sixteen neighbours in are all dark enough is dark too, without being worked out.
+    // The interpolation's weights along an axis add up, without their signs, to 1.25 at most, so each of the four
+    // components is at most 1.5625 times its largest neighbour, and the sample's light at most 9.77 times the
+    // brightest neighbour's: under 16 times is certain. (A block with a number that is not one counts as bright.)
+    let nb = (n + 3) / 4;
+    let bm = rows.add(9 * n);
+    for b in 0..nb * nb { *bm.add(b) = 0.0; }
+    for j in 0..n {
+        let row = j * n;
+        let brow = (j >> 2) * nb;
+        for i in 0..n {
+            let o = row + i;
+            let (a, b, c, d) = (*fre.add(o), *fim.add(o), *fre2.add(o), *fim2.add(o));
+            let v = a * a + b * b + c * c + d * d;
+            let at = bm.add(brow + (i >> 2));
+            if v != v { *at = f64::INFINITY; } else if v > *at { *at = v; }
+        }
+    }
     for j in 0..n {
         let y0j = (j as f64 - nh) * ayd / ay_m;
         let (mut prev_ok, mut prev, mut prev_edge, mut prev_uv, mut pu0, mut pv0, mut prev_big) = (false, 0.0f64, false, false, 0.0f64, 0.0f64, false);
@@ -564,6 +711,20 @@ pub unsafe extern "C" fn surface_loop(p: *const f64, n: usize, fre: *const f64, 
             let mut x = (i as f64 - nh) * axd / ax_m;
             let mut y = y0j;
             if has_ai { let xo = (i as f64 - nh) * axd; let yo = (j as f64 - nh) * ayd; x = ai0 * xo + ai1 * yo; y = ai2 * xo + ai3 * yo; }
+            // (dark for certain, by its neighbours' blocks: as the dark sample below, with nothing worked out)
+            {
+                let ixf = floor(x / fdx + nh);
+                let iyf = floor(y / fdy + nh);
+                if !(ixf < 1.0 || iyf < 1.0 || ixf > (n as f64 - 3.0) || iyf > (n as f64 - 3.0)) && ixf == ixf && iyf == iyf {
+                    let (ix, iy) = (ixf as usize, iyf as usize);
+                    let (b0, b1, r0b, r1b) = ((ix - 1) >> 2, (ix + 2) >> 2, ((iy - 1) >> 2) * nb, ((iy + 2) >> 2) * nb);
+                    let mut m = *bm.add(r0b + b0);
+                    let m1 = *bm.add(r0b + b1); if m1 > m { m = m1; }
+                    let m2 = *bm.add(r1b + b0); if m2 > m { m = m2; }
+                    let m3 = *bm.add(r1b + b1); if m3 > m { m = m3; }
+                    if 16.0 * m <= dark_in { prev_ok = false; continue; }
+                }
+            }
             // interp2g (its values are interp2v's)
             let (mut ur, mut ui, mut vr, mut vi) = (0.0f64, 0.0f64, 0.0f64, 0.0f64);
             let (mut dx0, mut dx1, mut dx2, mut dx3, mut dy0, mut dy1, mut dy2, mut dy3) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);

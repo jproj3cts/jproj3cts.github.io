@@ -15,6 +15,7 @@ import { layoutPalette, railRecent } from './rail.js';
 import { accountShown } from '../io/account.js';
 import { modsSync } from '../io/mods.js';
 import { track } from '../io/usage.js';
+import { fieldCardShown } from './field-card.js';
 
 /* ==========================================================================
    Wiring
@@ -41,7 +42,7 @@ let expGate = () => '';
 export const expWhy = () => (TEST_MODE ? '' : expGate() || '');
 export function setExpGate(fn) { expGate = fn; const dot = document.getElementById('expDot'); if (dot) dot.hidden = !(expOn && !expWhy()); expMenuShown(); }
 /* the menu items that belong to an experimental feature: shown with it */
-export function expMenuShown() { const b = document.getElementById('btnRayLook'); if (b) b.hidden = !exp('raylook'); }
+export function expMenuShown() { const b = document.getElementById('btnRayLook'); if (b) b.hidden = !exp('raylook'); fieldCardShown(); }
 export const exp = key => expOn && !expWhy() && expPicked(key) && EXPERIMENTAL.some(f => f.key === key);
 export function setExperimental(on, picks) {
   if (on !== undefined && on !== null && !!on !== expOn) track('experimental', on ? 'on' : 'off');

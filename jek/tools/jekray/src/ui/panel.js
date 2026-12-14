@@ -15,7 +15,7 @@ import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, sy 
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import {
-  WAVES, advOpen, fieldFramesOf, sweepEdited, sweepShowsField, sweepSnap, isPlaying, jobHas, pause, play, swPool,
+  WAVES, fieldFramesOf, sweepEdited, sweepShowsField, sweepSnap, isPlaying, jobHas, pause, play, swPool,
   fieldRendered, swRelease, sweepDefault, sweepEta, sweepFrac, sweepJob, sweepKey
 } from './sweeps.js';
 import { V3D } from './view3d.js';
@@ -347,13 +347,16 @@ function sweepControls(el, path, sw, label) {
   const box = h('div', { class: 'rt-sweep' });
   // (taken once typed, Enter or leaving the box, not at each key: a change to a sweep's steps starts whatever is being
   // worked out for them again, a long render discarded at every digit otherwise)
-  const small = (text, key, check) => {
+  // its settings, a table as the part's own are (a row a setting: name, value, unit)
+  const unit = (/\(([^()]+)\)\s*$/.exec(label) || [])[1] || '';
+  const row = (name, c, u, title) => h('div', { class: 'rt-pt-row', title },
+    h('label', { class: 'rt-pt-name', for: c.id }, name, u ? h('span', { class: 'rt-sr' }, ' (' + u + ')') : null), c, h('span', { class: 'rt-pt-unit' }, u || ''), h('span'));
+  const num = (name, key, u, check, title) => {
     const id = 'rtf' + (++fid);
-    const inp = numInput(id, () => sw[key], v => { if (check && !check(v)) return; sw[key] = v; sweepEdited(el, path, key); }, { commit: true });
-    return h('div', { class: 'rt-f' }, h('label', { for: id }, text), inp);
+    return row(name, numInput(id, () => sw[key], v => { if (check && !check(v)) return; sw[key] = v; sweepEdited(el, path, key); }, { commit: true }), u, title);
   };
-  const range = h('div', { class: 'rt-sweep-range' }, small('From', 'min'), small('To', 'max'));
-  box.append(range);
+  const table = h('div', { class: 'rt-pt rt-sweep-pt' }, num('From', 'min', unit), num('To', 'max', unit));
+  box.append(table);
 
   const btn = sweepPlay(el, path, label);
   const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
@@ -366,7 +369,7 @@ function sweepControls(el, path, sw, label) {
   });
   slider.addEventListener('change', endEdit);
   bindSync(slider, () => { slider.value = String(Math.round(sweepFrac(el, path) * 1000)); });
-  box.append(h('div', { class: 'rt-sweep-play' }, btn, slider));
+  const play = h('div', { class: 'rt-sweep-play' }, btn, slider);
 
   // steps a cycle: blank plays smoothly (or renders the usual number), a number steps through
   // that many positions, the same ones the whole sweep is rendered at
@@ -377,9 +380,9 @@ function sweepControls(el, path, sw, label) {
       // rendering or playing: worked out again at the new steps, then played on (not left working it out live)
       sweepEdited(el, path, 'steps');
     }, { blank: null, commit: true });
-    // (blank: the automatic count, about 30 a second at its rate, shown as the placeholder)
+    // (blank: the automatic count, shown as the placeholder)
     bindSync(inp, () => { inp.placeholder = 'auto (' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + ')'; });
-    range.append(h('div', { class: 'rt-f', title: 'The positions it steps through a cycle. Blank: automatic, enough to look smooth at its rate (about 30 a second); every cycle comes back to the same ones, so each is worked out once' }, h('label', { for: id }, 'Steps'), inp));
+    table.append(row('Steps', inp, '', 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown; every cycle comes back to the same ones, so each is worked out once'));
   }
   // the diffracted field: rendered ahead for the steps when the bench shows it (Light › Show the diffracted field), the
   // sweep playing meanwhile without it, added once every step's is there (ui/sweeps.js: a sweep plays in layers)
@@ -390,36 +393,29 @@ function sweepControls(el, path, sw, label) {
       status.textContent = rendering() ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '') + '\u2026'
         : shows() && isPlaying(el, path) && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
           ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
-        : shows() ? 'The bench shows the diffracted field, so Play renders it at ' + fieldFramesOf(sw) + ' points of the cycle (enough to play smoothly at its rate, unless Steps is set), on the bench and on every screen it reaches. The sweep plays at once without it, and the field is added once every step is ready.'
+        : shows() ? 'The bench shows the diffracted field, so Play renders it at ' + fieldFramesOf(sw) + ' points of the cycle, on the bench and on every screen it reaches. The sweep plays at once without it, and the field is added once every step is ready.'
         : '';
       status.hidden = !status.textContent;
       // its bar, pulsing while the render goes on (style.css .rt-busy)
       const r = rendering(), f = r ? Math.max(0, Math.min(1, (sweepJob.i + (sweepJob.part || 0) + (sweepJob.pool ? 1 : 0)) / sweepJob.n)) : 0;
       pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
     });
-    box.append(status, pbar);
+    box.append(play, status, pbar);
     // the render workers warmed up while the sweep is in view, so Play does not wait for them to start
     if (shows() && swPool()) swRelease();
   }
 
   const key = sweepKey(el, path);
-  const adv = h('details', { class: 'rt-adv' });
-  adv.open = advOpen.has(key);
-  adv.addEventListener('toggle', () => adv.open ? advOpen.add(key) : advOpen.delete(key));
   const waveId = 'rtf' + (++fid);
   const wave = h('select', { id: waveId });
   for (const [v, t] of Object.entries(WAVES)) wave.append(h('option', { value: v }, t));
   wave.value = sw.wave;
   wave.addEventListener('change', () => { checkpoint(); sw.wave = wave.value; sweepEdited(el, path, 'wave'); changed(false); });
-  const period = h('span', { class: 'rt-hint' });
-  bindSync(period, () => { period.textContent = 'One cycle every ' + (+(1 / sw.freq).toPrecision(3)) + ' s.'; });
-  adv.append(h('summary', null, 'Advanced'),
-    h('div', { class: 'rt-sweep-range' },
-      small('Frequency (Hz)', 'freq', v => v > 0 && v <= 50),
-      small('Phase (°)', 'phase'),
-      h('div', { class: 'rt-f' }, h('label', { for: waveId }, 'Waveform'), wave)),
-    period);
-  box.append(h('div', { class: 'rt-sweep-foot' }, adv, h('button', { class: 'rt-link', type: 'button',
+  table.append(num('Frequency', 'freq', 'Hz', v => v > 0 && v <= 50),
+    readRow({ name: 'Period', read: () => +(1 / sw.freq).toPrecision(3), unit: 's' }),
+    num('Phase', 'phase', '\u00b0'),
+    h('div', { class: 'rt-pt-row rt-pt-choose' }, h('label', { class: 'rt-pt-name', for: waveId }, 'Waveform'), wave));
+  box.append(h('div', { class: 'rt-actions rt-actions-even' }, h('button', { class: 'rt-btn', type: 'button',
     onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; sweepOpen.delete(key); changed(true); } }, 'Remove sweep')));
   return box;
 }
@@ -879,7 +875,12 @@ function renderPanelBody(el) {
   }
 
   if (el.suppressed) { suppressedPanel(el); return; }
-  const title = h('h2', null, h('span', null, el.name), h('span', { class: 'kind' }, typeLabel(el)));
+  const asTable = tablePart(el);
+  // (a readout tab, Rays, Diffraction, Pulse…, starts with its own view: no Name row there)
+  const onSub = asTable && (el.type === 'spectrometer' ? (vs(el).specTab || 'spectrum') === 'spectrum' : !!vs(el).screenTab && vs(el).screenTab !== 'params');
+  const type = typeLabel(el);
+  // the part's name and its type on every tab: a pinned panel, and a phone's short sheet, are told apart by it
+  const title = h('h2', { class: 'rt-part-title' }, h('span', null, el.name), h('span', { class: 'kind' }, type));
   // a part of a designed assembly: locked against a stray edit, the padlock beside the title opening it
   const des = asmOf(el), designed = !!(des && des.design), locked = designed && des.lock === true;
   if (designed) {
@@ -895,15 +896,14 @@ function renderPanelBody(el) {
   if (locked) panel.append(h('div', { class: 'rt-locknote' }, 'Locked as designed in ' + des.name + '. Open the padlock to edit here, or open its lens design.'));
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
-  const nameF = textField('Name', () => el.name, v => { el.name = v; title.firstChild.textContent = v; }, { wide: true });
-  // (a part whose panel is a table: its name a row of one, plain until pointed at, as its settings are)
-  const asTable = tablePart(el);
-  // on one of its readout tabs (Rays, Diffraction, Pulse…) the tab's own view starts at the top: its name is in the
-  // title, and its place is on its first tab
-  const onSub = asTable && (el.type === 'spectrometer' ? (vs(el).specTab || 'spectrum') === 'spectrum' : !!vs(el).screenTab && vs(el).screenTab !== 'params');
-  if (onSub) { /* nothing here */ }
-  else if (asTable) { nameF.className = 'rt-pt-row rt-pt-text'; nameF.querySelector('label').className = 'rt-pt-name'; panel.append(h('div', { class: 'rt-pt' }, nameF)); }
-  else panel.append(h('div', { class: 'rt-rows' }, nameF));
+  if (!onSub) {
+    const nameF = textField('Name', () => el.name, v => { el.name = v; title.firstChild.textContent = v; }, { wide: true });
+    if (asTable) {
+      nameF.className = 'rt-pt-row rt-pt-text rt-part-name-row';
+      nameF.querySelector('label').className = 'rt-pt-name';
+      panel.append(h('div', { class: 'rt-pt' }, nameF));
+    } else panel.append(h('div', { class: 'rt-rows' }, nameF));
+  }
   // what it reads now, in one line (a detector's mW, a screen's spot, a lens's focal length), kept up to date
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
   bindSync(head, () => { const t = hooks.partHeadline(el); head.textContent = t; head.hidden = !t; });
@@ -920,15 +920,15 @@ function renderPanelBody(el) {
   const pc = [], ac = [];
   // (typed, what is mated to it goes with it)
   // (a part whose panel is a table, ui/parts: its position a table too)
-  if (asTable) {
+  if (asTable && !onSub) {
     const o = { noSweep: noSw, carry: true };
-    rows.append(h('div', { class: 'rt-f wide', style: 'display:block' }, propTable(el, [
+    panel.append(propTable(el, [
       { name: 'X', path: 'x', unit: 'mm', opts: o }, { name: 'Y', path: 'y', unit: 'mm', opts: o },
       hasZ ? { name: 'Z', path: 'z', unit: 'mm', opts: o, dflt: BEAM_Z, title: 'Its height above the breadboard: its optical centre. The beam is at ' + BEAM_Z + ' mm unless a part sets it otherwise.' } : null,
       { name: 'Angle', path: 'angle', unit: '\u00b0', opts: o, title: 'Angle: ' + angleMeans(el) + '.' },
       tips ? { name: 'Tip', path: 'tip', unit: '\u00b0', opts: o, dflt: 0, title: el.type === 'mirror' ? 'Tips the mirror up (positive) or down out of the bench plane, as the vertical knob of a kinematic mount does. The reflected light rises or falls by twice the tip.' : 'Tips the part up (positive) or down out of the bench plane, about its own across axis.' } : null,
-      tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null])));
-  } else {
+      tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null]));
+  } else if (!asTable) {
   const pos = paramGrid(el, [['x', 'X (mm)'], ['y', 'Y (mm)'], hasZ ? ['z', 'Z (mm)'] : null], { noSweep: noSw, carry: true }, pc);
   const ang = paramGrid(el, [['angle', 'Angle (\u00b0)'], tips ? ['tip', 'Tip (\u00b0)'] : null, tips ? ['roll', 'Roll (\u00b0)'] : null], { noSweep: noSw, carry: true }, ac);
   if (hasZ) pc[2].title = 'Its height above the breadboard: its optical centre. The beam is at ' + BEAM_Z + ' mm unless a part sets it otherwise; light passing above or below a part misses it, and a curved surface met off its centre turns the light up or down.';
@@ -944,7 +944,7 @@ function renderPanelBody(el) {
   // with more than one tab: which one it is on (moving it takes it there, the view with it)
   if (project.benches.length > 1) rows.append(selectField('On tab', project.benches.map(b => [b.id, b.name]), () => el.bench,
     v => { el.bench = v; if (panel === mainPanel) switchTab(v); }, { wide: true }));
-  if (!onSub) panel.append(rows);
+  if (!onSub && rows.children.length) panel.append(rows);
 
   const horn = el.mmw && !el.mmw.part, U = PART_UI[el.type];
   if (horn) rfHornPanel(el);

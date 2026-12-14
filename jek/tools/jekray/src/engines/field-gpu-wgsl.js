@@ -1,0 +1,378 @@
+/* The 2D field's steps as WebGPU compute shaders (WGSL), for field-gpu.js. A field on the card is two buffers of
+   [re, im] a sample in 32 bits, its s and p components apart; sums come back sixty-four to one. The surface step is
+   the compiled kernel's loop (wasm/src/lib.rs surface_loop) for a face with a ray of its own. */
+// ---- the step along the beam, a pass at a time: src to dst, along rows (axis 0) or columns (axis 1) ----
+export const WGSL_LINE = `
+struct U { n: u32, mode: u32, len: u32, axis: u32, sign: f32, c: f32, s: f32, bits: u32, toff: u32, flag: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> src: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> dst: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tabs: array<vec2f>;
+fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x;
+  var i = g.x; var stride = 1u;
+  if (u.axis == 1u) { i = g.y; stride = u.n; }
+  let base = o - i * stride;
+  if (u.mode == 0u) {            // into bit-reversed order, the odd samples turned over first (the centred transform)
+    let r = reverseBits(i) >> (32u - u.bits);
+    var v = src[base + r * stride]; if ((r & 1u) == 1u) { v = -v; }
+    dst[o] = v; return;
+  }
+  if (u.mode == 2u) { dst[o] = cmul(src[o], tabs[u.toff + i]); return; }             // a plan's phase by sample
+  if (u.mode == 3u) { dst[o] = src[base + ((u.n - i) % u.n) * stride]; return; }      // a plan's reversal
+  if (u.mode == 5u) { dst[o] = cmul(src[o], vec2f(u.c, u.s)); return; }               // the step's own phase
+  let h = u.len / 2u; let pos = i % u.len; let b = base + (i - pos) * stride;        // a butterfly stage
+  let q = pos % h;
+  let w = tabs[q * (u.n / u.len)];
+  let t = cmul(src[b + (q + h) * stride], vec2f(w.x, u.sign * w.y));
+  let a = src[b + q * stride];
+  var v = a - t; if (pos < h) { v = a + t; }
+  if (u.flag == 1u && (i & 1u) == 1u) { v = -v; }                                     // (the last stage: odd samples back)
+  dst[o] = v;
+}`;
+
+// ---- a leg's slices: each cut's weights down the rows, every cut of the leg in one pass ----
+export const WGSL_CUTS = `
+struct U { n: u32, t: u32, ooff: u32, pad: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> src: array<vec2f>;
+@group(0) @binding(2) var<storage, read> h: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> dst: array<vec2f>;
+@compute @workgroup_size(64, 1) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.t) { return; }
+  var a = vec2f(0.0);
+  for (var j = 0u; j < u.n; j++) { let f = src[j * u.n + g.x]; let w = h[g.y * u.n + j]; a += vec2f(w.x * f.x - w.y * f.y, w.x * f.y + w.y * f.x); }
+  dst[u.ooff + g.y * u.n + g.x] = a;
+}`;
+
+// ---- power and moments: each sample's eight numbers, then added up sixty-four at a time ----
+export const WGSL_STATS = `
+struct U { n: u32, two: u32, dx: f32, dy: f32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> sums: array<vec4f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x; let a = fs[o]; var b = vec2f(0.0); if (u.two == 1u) { b = fp[o]; }
+  let s = dot(a, a); let I = s + dot(b, b);
+  let x = (f32(g.x) - f32(u.n / 2u)) * u.dx; let y = (f32(g.y) - f32(u.n / 2u)) * u.dy;
+  sums[2u * o] = vec4f(I, I * x, I * y, I * x * x); sums[2u * o + 1u] = vec4f(I * y * y, s, 0.0, I);
+}`;
+export const WGSL_REDUCE = `
+struct U { count: u32, pad0: u32, pad1: u32, pad2: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> src: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> dst: array<vec4f>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let first = g.x * 64u; if (first >= u.count) { return; }
+  var a = vec4f(0.0); var b = vec4f(0.0); var m = 0.0;
+  for (var k = first; k < min(first + 64u, u.count); k++) { let p = src[2u * k]; let q = src[2u * k + 1u]; a += p; b += vec4f(q.x, q.y, q.z, 0.0); m = max(m, q.w); }
+  dst[2u * g.x] = a; dst[2u * g.x + 1u] = vec4f(b.x, b.y, b.z, m);
+}`;
+
+// ---- the surface step, a sample an invocation: surface_loop of the compiled kernel for a face with a ray of its
+// own (flat, a sphere, a conic, an asphere, a cylinder; a mirror, glass, a grating), no mask, stop or outline.
+// The numbers are the kernel's P with the origin moved to the beam's own point on the face (h), so that 32 bits
+// are spent on the millimetres across the beam and not on where the part stands on the bench; the phases that are a
+// small difference of two large ones are written as the difference.
+export const WGSL_SURFACE = `
+@group(0) @binding(0) var<storage, read> P: array<f32>;
+@group(0) @binding(1) var<storage, read> inS: array<vec2f>;
+@group(0) @binding(2) var<storage, read> inP: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> outS: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> outP: array<vec2f>;
+@group(0) @binding(5) var<storage, read_write> emq: array<vec2f>;
+@group(0) @binding(6) var<storage, read_write> sums: array<vec4f>;
+@group(0) @binding(7) var<storage, read> tab: array<f32>;
+const PI = 3.14159265358979;
+fn g(k: u32) -> f32 { return P[k]; }
+fn rawSag(s: u32, y: f32) -> f32 {
+  let c = P[s]; let k = P[s + 1u]; let a2 = P[s + 2u]; let r2 = y * y; var v = 0.0;
+  if (c != 0.0) { v = c * r2 / (1.0 + sqrt(max(0.0, 1.0 - (1.0 + k) * c * c * r2))); }
+  v += a2 * r2;
+  let na = u32(P[s + 3u]); var p = r2 * r2;
+  for (var j = 0u; j < na; j++) { v += P[s + 4u + j] * p; p *= r2; }
+  if (P[s + 14u] != 0.0) { let r = sqrt(r2); var q = r; let no = u32(P[s + 15u]); for (var j = 0u; j < no; j++) { v += P[s + 16u + j] * q; q *= r; } }
+  return v;
+}
+fn rawDsag(s: u32, y: f32) -> f32 {
+  let c = P[s]; let k = P[s + 1u]; let a2 = P[s + 2u]; let y2 = y * y; var v = 0.0;
+  if (c != 0.0) { v = c * y / sqrt(max(1e-12, 1.0 - (1.0 + k) * c * c * y2)); }
+  v += 2.0 * a2 * y;
+  let na = u32(P[s + 3u]); var p = y2 * y;
+  for (var j = 0u; j < na; j++) { v += (4.0 + 2.0 * f32(j)) * P[s + 4u + j] * p; p *= y2; }
+  if (P[s + 14u] != 0.0) { let r = abs(y); let sg = sign(y); var q = 1.0; let no = u32(P[s + 15u]); for (var j = 0u; j < no; j++) { v += (f32(j) + 1.0) * P[s + 16u + j] * q * sg; q *= r; } }
+  return v;
+}
+// the sag and its slopes at (u, lz)
+fn sagAt(u: f32, lz: f32) -> vec3f {
+  let flat = g(86u) != 0.0; let cyl = u32(g(87u));
+  if (cyl == 2u) { return vec3f(rawSag(146u, lz), 0.0, rawDsag(146u, lz)); }
+  if (flat) { return vec3f(0.0); }
+  if (cyl == 1u) { return vec3f(rawSag(120u, u) - g(41u), rawDsag(120u, u), 0.0); }
+  let rho = sqrt(u * u + lz * lz); let sp = rawDsag(120u, rho);
+  if (rho > 0.0) { return vec3f(rawSag(120u, rho) - g(41u), sp * u / rho, sp * lz / rho); }
+  return vec3f(rawSag(120u, rho) - g(41u), 0.0, 0.0);
+}
+fn edgeStep(t: f32) -> f32 {
+  let ntab = u32(g(192u));
+  if (t <= -16.0) { return 0.0; } if (t >= 16.0) { return 1.0; }
+  let f = (t + 16.0) * 128.0; let i = min(floor(f), f32(ntab - 2u)); let q = f - i; let k = u32(i);
+  return tab[k] + q * (tab[k + 1u] - tab[k]);
+}
+// The cosine and sine of an angle given in turns. A card's own cos and sin are only promised to about three figures
+// (WGSL asks no more of them), and a software card's are no better than four; these are good to the last bit or two
+// of 32: the angle brought within an eighth of a turn of a quarter turn, a short series there, and the quarter put back.
+fn cosSin(turns: f32) -> vec2f {
+  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
+  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
+  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
+  let k = i32(q);
+  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
+  return vec2f(-c, -s);
+}
+fn edgeRipple(t: f32) -> f32 {
+  if (t <= -16.0 || t >= 16.0) { return 0.0; }
+  let c = cosSin(t / 64.0).x; let c2 = c * c; return c2 * c2 * cosSin(0.375 * t).x;
+}
+// a curved wavefront's phase less its paraboloid's: the small difference itself
+fn phiD(k: f32, irx: f32, iry: f32, x: f32, y: f32) -> f32 {
+  if (irx * iry >= 0.0) {
+    let s = x * x * irx + y * y * iry; let irm = 0.5 * (irx + iry); let a = 1.0 + irm * s;
+    if (a <= 0.0) { return -0.5 * k * s; }
+    let q = 1.0 + sqrt(a); return k * s * irm * s / (2.0 * q * q);
+  }
+  let ax = irx * irx * x * x; let qx = 1.0 + sqrt(1.0 + ax); let ay = iry * iry * y * y; let qy = 1.0 + sqrt(1.0 + ay);
+  return k * irx * x * x * ax / (2.0 * qx * qx) + k * iry * y * y * ay / (2.0 * qy * qy);
+}
+fn orv(a: f32, b: f32) -> f32 { if (a != 0.0) { return a; } return b; }
+fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let n = u32(g(193u));
+  if (gid.x >= n || gid.y >= n) { return; }
+  let o = gid.y * n + gid.x;
+  outS[o] = vec2f(0.0); outP[o] = vec2f(0.0); emq[o] = vec2f(1.0, 0.0); sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
+  let nh = f32(n / 2u); let nf = f32(n);
+  let fdx = g(0u); let fdy = g(1u); let axd = g(2u); let ayd = g(3u); let axM = g(4u); let ayM = g(5u);
+  var x = (f32(gid.x) - nh) * axd / axM; var y = (f32(gid.y) - nh) * ayd / ayM;
+  if (g(92u) != 0.0) { let xo = (f32(gid.x) - nh) * axd; let yo = (f32(gid.y) - nh) * ayd; x = g(93u) * xo + g(94u) * yo; y = g(95u) * xo + g(96u) * yo; }
+  // the field in at (x, y), and its slopes: sixteen neighbours
+  let fx = x / fdx + nh; let fy = y / fdy + nh; let ixf = floor(fx); let iyf = floor(fy);
+  if (ixf < 1.0 || iyf < 1.0 || ixf > nf - 3.0 || iyf > nf - 3.0) { return; }
+  let tx = fx - ixf; let ty = fy - iyf;
+  let wx = vec4f(((-tx + 2.0) * tx - 1.0) * tx / 2.0, (((3.0 * tx - 5.0) * tx) * tx + 2.0) / 2.0, ((-3.0 * tx + 4.0) * tx + 1.0) * tx / 2.0, ((tx - 1.0) * tx * tx) / 2.0);
+  let wy = vec4f(((-ty + 2.0) * ty - 1.0) * ty / 2.0, (((3.0 * ty - 5.0) * ty) * ty + 2.0) / 2.0, ((-3.0 * ty + 4.0) * ty + 1.0) * ty / 2.0, ((ty - 1.0) * ty * ty) / 2.0);
+  let ux = vec4f(((-3.0 * tx + 4.0) * tx - 1.0) / 2.0, (9.0 * tx - 10.0) * tx / 2.0, ((-9.0 * tx + 8.0) * tx + 1.0) / 2.0, (3.0 * tx - 2.0) * tx / 2.0);
+  let vy = vec4f(((-3.0 * ty + 4.0) * ty - 1.0) / 2.0, (9.0 * ty - 10.0) * ty / 2.0, ((-9.0 * ty + 8.0) * ty + 1.0) / 2.0, (3.0 * ty - 2.0) * ty / 2.0);
+  var us = vec2f(0.0); var up = vec2f(0.0); var dxs = vec2f(0.0); var dxp = vec2f(0.0); var dys = vec2f(0.0); var dyp = vec2f(0.0);
+  var at = (u32(iyf) - 1u) * n + u32(ixf) - 1u;
+  for (var b = 0u; b < 4u; b++) {
+    let s0 = inS[at]; let s1 = inS[at + 1u]; let s2 = inS[at + 2u]; let s3 = inS[at + 3u];
+    let p0 = inP[at]; let p1 = inP[at + 1u]; let p2 = inP[at + 2u]; let p3 = inP[at + 3u];
+    let rs = wx.x * s0 + wx.y * s1 + wx.z * s2 + wx.w * s3; let rp = wx.x * p0 + wx.y * p1 + wx.z * p2 + wx.w * p3;
+    us += wy[b] * rs; up += wy[b] * rp; dys += vy[b] * rs; dyp += vy[b] * rp;
+    dxs += wy[b] * (ux.x * s0 + ux.y * s1 + ux.z * s2 + ux.w * s3); dxp += wy[b] * (ux.x * p0 + ux.y * p1 + ux.z * p2 + ux.w * p3);
+    at += n;
+  }
+  dxs /= fdx; dxp /= fdx; dys /= fdy; dyp /= fdy;
+  let uu = dot(us, us) + dot(up, up);
+  if (uu <= g(6u)) { return; }
+  sums[2u * o] = vec4f(uu, 0.0, 0.0, 0.0);
+  // the sample's ray to the face and on to the plane out (the origin at h)
+  let di = vec3f(g(11u), g(12u), g(13u)); let dO = vec3f(g(14u), g(15u), g(16u));
+  let xi = vec3f(g(17u), g(18u), g(19u)); let yi = vec3f(g(20u), g(21u), g(22u));
+  let xo = vec3f(g(23u), g(24u), g(25u)); let yo = vec3f(g(26u), g(27u), g(28u));
+  let invRx = g(29u); let invRy = g(30u); let fc = g(33u); let fs = g(34u);
+  let threeD = g(84u) != 0.0; let bend = u32(g(85u));
+  var tx_ = x; var ty_ = y; if (g(119u) != 0.0) { tx_ = y; ty_ = x; }
+  var w: vec3f; var d: vec3f;
+  if (threeD) { w = tx_ * xi + ty_ * yi; d = di + tx_ * invRx * xi + ty_ * invRy * yi; }
+  else { w = vec3f(tx_ * -di.y, tx_ * di.x, ty_); d = vec3f(di.x + tx_ * invRx * -di.y, di.y + tx_ * invRx * di.x, ty_ * invRy); }
+  d = normalize(d);
+  // (the face's own origin, taken through the turn in 64 bits beforehand: 194, 195)
+  let px = w.x * fc + w.y * fs + g(194u); let py = -w.x * fs + w.y * fc + g(195u); var pz = w.z; if (threeD) { pz = w.z - g(36u); }
+  let ld = vec3f(d.x * fc + d.y * fs, -d.x * fs + d.y * fc, d.z);
+  var t = 0.0; var ok = true;
+  for (var it = 0; it < 12; it++) {
+    let sg = sagAt(py + t * ld.y + g(40u), pz + t * ld.z);
+    let gq = px + t * ld.x - sg.x; let gp = ld.x - (sg.y * ld.y + sg.z * ld.z);
+    if (!(abs(gp) > 1e-12)) { ok = false; break; }
+    let dt = -gq / gp; t += dt;
+    if (abs(dt) < 2e-7 * (1.0 + abs(t))) { break; }
+  }
+  // (a ray the face is never met by: the sample passed over, as the kernel does)
+  if (!(abs(t) < 1e30)) { return; }
+  let ly = py + t * ld.y; let lz = pz + t * ld.z;
+  let sg = sagAt(ly + g(40u), lz);
+  // the ray on from the face, worked out in the bench's own frame from the ray in (not turned into the face's frame
+  // and back: a ray that goes straight on then leaves as exactly what came, and its path is exactly the planes')
+  var nl = normalize(vec3f(1.0, -sg.y, -sg.z));
+  var nw = vec3f(nl.x * fc - nl.y * fs, nl.x * fs + nl.y * fc, nl.z);
+  var wn = d;
+  if (bend == 3u) {
+    let ey = ld.y + g(173u); let kk = 1.0 - ey * ey - ld.z * ld.z; if (kk < 0.0) { ok = false; }
+    var sx = 1.0; if (ld.x < 0.0) { sx = -1.0; }
+    let e = vec3f(g(174u) * sx * sqrt(max(0.0, kk)), ey, ld.z);
+    wn = vec3f(e.x * fc - e.y * fs, e.x * fs + e.y * fc, e.z);
+  } else if (bend != 0u) {
+    var c = -dot(d, nw); if (c < 0.0) { nw = -nw; nl = -nl; c = -c; }
+    if (bend == 1u) { wn = d + 2.0 * c * nw; }
+    else { let eta = g(37u) / g(38u); let k = 1.0 - eta * eta * (1.0 - c * c); if (k < 0.0) { ok = false; } wn = eta * d + (eta * c - sqrt(max(0.0, k))) * nw; }
+  }
+  let pw = w + t * d;
+  var r1: f32; var r2: f32; var t2: f32; var den: f32; var wdo: f32; var ddo: f32;
+  if (threeD) { den = orv(dot(wn, dO), 1e-30); wdo = tx_ * g(196u) + ty_ * g(197u); ddo = dot(d, dO); t2 = -(wdo + t * ddo) / den; let q = pw + t2 * wn; r1 = dot(q, xo); r2 = dot(q, yo); }
+  else { den = orv(wn.x * dO.x + wn.y * dO.y, 1e-30); wdo = tx_ * g(196u); ddo = d.x * dO.x + d.y * dO.y; t2 = -(wdo + t * ddo) / den; r1 = (pw.x + t2 * wn.x) * -dO.y + (pw.y + t2 * wn.y) * dO.x; r2 = pw.z + t2 * wn.z; }
+  var r0 = t * (g(37u) - g(38u) * ddo / den) - g(38u) * wdo / den;
+  if (g(86u) != 0.0 && u32(g(87u)) != 2u && bend != 3u) {
+    // A flat face: the path is a slope across the beam, the small difference of two long legs. The slope for the
+    // beam's own ray comes worked out in 64 bits (200, 201); only how this sample's ray differs from that one is
+    // worked out here, from the same sums taken for both, so that a plane wave has the 64-bit slope exactly.
+    // (the sample's ray less the beam's own: the small tilt itself, never the difference of two unit vectors)
+    var dlt = vec3f(tx_ * invRx * -di.y, tx_ * invRx * di.x, ty_ * invRy); var d0 = normalize(vec3f(di.x, di.y, 0.0));
+    if (threeD) { dlt = tx_ * invRx * xi + ty_ * invRy * yi; d0 = normalize(di); }
+    let l2 = dot(dlt, dlt); let rt = sqrt(1.0 + l2); let dd = dlt / rt - d0 * (l2 / (rt * (1.0 + rt)));
+    var n0 = vec3f(fc, fs, 0.0); var c0 = -dot(d0, n0); if (c0 < 0.0) { n0 = -n0; c0 = -c0; }
+    var dw = dd;
+    if (bend == 1u) { dw = dd - 2.0 * dot(dd, n0) * n0; }
+    else if (bend == 2u) { let eta = g(37u) / g(38u); let dc = -dot(dd, n0); let k0_ = max(0.0, 1.0 - eta * eta * (1.0 - c0 * c0)); let k1_ = max(0.0, k0_ + eta * eta * dc * (2.0 * c0 + dc));
+      dw = eta * dd + (eta * dc - eta * eta * dc * (2.0 * c0 + dc) / (sqrt(k1_) + sqrt(k0_))) * n0; }
+    var dden = dot(dw, dO); var dddo = dot(dd, dO); if (!threeD) { dden = dw.x * dO.x + dw.y * dO.y; dddo = dd.x * dO.x + dd.y * dO.y; }
+    let dq = g(37u) * dden - g(38u) * dddo; let dl = g(38u) * (dd.x * fc + dd.y * fs);
+    let bxs = g(200u) + g(198u) * dq + g(196u) * dl; let bys = g(201u) + g(199u) * dq + g(197u) * dl;
+    r0 = -(tx_ * bxs + ty_ * bys + g(194u) * (g(37u) * den - g(38u) * ddo)) / (ld.x * den);
+  }
+  if (!(abs(r0) + abs(r1) + abs(r2) < 1e30)) { return; }
+  var r17 = 0.0;
+  if (g(175u) != 0.0) { r17 = g(176u) * ly; r0 += (r17 - g(39u)) * g(42u); }
+  let semi = g(43u);
+  let rho = length(vec2f(ly, lz));
+  let r3 = semi - rho;
+  // the sample's polarisation across the face
+  var pm0 = vec2f(g(111u), g(112u)); var pm1 = vec2f(g(113u), g(114u)); var pm2 = vec2f(g(115u), g(116u)); var pm3 = vec2f(g(117u), g(118u));
+  let polKind = u32(g(91u));
+  if (polKind != 2u) {
+    var dd = d; var ee = wn;
+    let k1 = g(49u); let ci = vec3f(g(76u), g(77u), g(78u));
+    if (uu > 1e-12 * g(7u)) {
+      var gx = (us.x * dxs.y - us.y * dxs.x + up.x * dxp.y - up.y * dxp.x) / uu; if (g(60u) != 0.0) { gx += -k1 * x / g(61u); }
+      var gy = (us.x * dys.y - us.y * dys.x + up.x * dyp.y - up.y * dyp.x) / uu; if (g(62u) != 0.0) { gy += -k1 * y / g(63u); }
+      let sx = -gx / k1; let sy = -gy / k1;
+      if (g(97u) != 0.0) { dd = vec3f(g(98u), g(99u), g(100u)) + sx * vec3f(g(101u), g(102u), g(103u)) + sy * vec3f(g(104u), g(105u), g(106u)); }
+      else { dd = vec3f(ci.x - sx * ci.y, ci.y + sx * ci.x, sy); }
+      dd = normalize(dd);
+      var m = nw; var c = -dot(dd, m); if (c < 0.0) { m = -m; c = -c; }
+      if (g(107u) != 0.0) { ee = dd + 2.0 * c * m; }
+      else if (g(108u) != 0.0) { let eta = g(109u) / g(110u); let kk = 1.0 - eta * eta * (1.0 - c * c); ee = eta * dd + (eta * c - sqrt(max(0.0, kk))) * m; }
+      else { ee = dd; }
+    }
+    let iv = vec3f(g(64u), g(65u), g(66u)); let iu = vec3f(g(67u), g(68u), g(69u));
+    let ov = vec3f(g(70u), g(71u), g(72u)); let ou = vec3f(g(73u), g(74u), g(75u));
+    let cd = orv(dot(ci, dd), 1.0); let bs = iu - (dot(iu, dd) / cd) * ci; let bp = iv - (dot(iv, dd) / cd) * ci;
+    if (polKind == 0u) { pm0 = vec2f(dot(ou, bs), 0.0); pm1 = vec2f(dot(ou, bp), 0.0); pm2 = vec2f(dot(ov, bs), 0.0); pm3 = vec2f(dot(ov, bp), 0.0); }
+    else {
+      var s = cross(dd, nw); let l = length(s);
+      if (l > 1e-9) { s /= l; } else { s = vec3f(0.0, 0.0, 1.0); }
+      if (s.z < 0.0) { s = -s; }
+      let pi_ = cross(s, dd) * g(79u); let po = cross(s, ee) * g(80u);
+      // the face's s and p coefficients by cosine, from the table after the edge's
+      // (even in the square root of the cosine's distance from the critical angle's, 1024 steps each side: cardCoef)
+      let cc = g(202u); let dc = clamp(abs(dot(dd, nw)), 0.0, 1.0) - cc;
+      var cf = 1024.0 + 1024.0 * sqrt(max(0.0, dc) / (1.0 - cc)); if (dc < 0.0) { cf = 1024.0 * (1.0 - sqrt(-dc / cc)); }
+      let ci0 = min(floor(cf), 2047.0); let cq = cf - ci0; let cb = u32(g(192u)) + 4u * u32(ci0);
+      let cs = vec2f(mix(tab[cb], tab[cb + 4u], cq), -mix(tab[cb + 1u], tab[cb + 5u], cq)); let cp = vec2f(mix(tab[cb + 2u], tab[cb + 6u], cq), -mix(tab[cb + 3u], tab[cb + 7u], cq));
+      let slz = dot(s, ou); let poz = dot(po, ou); let slw = dot(s, ov); let pow_ = dot(po, ov);
+      let sls = dot(s, bs); let pis = dot(pi_, bs); let slp = dot(s, bp); let pip = dot(pi_, bp);
+      pm0 = cs * (slz * sls) + cp * (poz * pis); pm1 = cs * (slz * slp) + cp * (poz * pip);
+      pm2 = cs * (slw * sls) + cp * (pow_ * pis); pm3 = cs * (slw * slp) + cp * (pow_ * pip);
+    }
+  }
+  if (!ok) { return; }
+  // the open share of the sample, and a round rim as the samples can carry it
+  let pus = axd / (g(46u) * g(45u)); let pvs = ayd / g(47u); let pxs = max(pus, pvs);
+  var ramp = g(44u);
+  if (abs(r3) < 2.0 * ramp && rho > 0.0) { ramp = max(1e-12, abs(ly / rho) * pus + abs(lz / rho) * pvs); }
+  let cov = clamp(0.5 + r3 / ramp, 0.0, 1.0);
+  var eM = 1.0; var eQ = 0.0;
+  if (g(83u) != 0.0) {
+    let au = abs(ly) * pus; let av = abs(lz) * pvs;
+    var de = pxs; var dq = pxs; if (rho > 0.0) { de = max(au, av) / rho; dq = (au + av) / rho; }
+    eM = edgeStep((semi - rho) / de) + edgeStep((semi + rho) / de) - 1.0; eQ = edgeRipple((semi - rho) / dq);
+  }
+  if (eM == 0.0 && eQ == 0.0 && cov == 0.0) { return; }
+  if (eM != 1.0 || eQ != 0.0) { emq[o] = vec2f(eM, eQ); }
+  sums[2u * o] = vec4f(uu, uu * cov, uu * cov, uu * eQ * eQ); sums[2u * o + 1u] = vec4f(uu * eM * eQ, uu * (eM * eM - cov), 0.0, 0.0);
+  var ph = g(190u) * x * x + g(191u) * y * y;
+  if (g(90u) != 0.0) {
+    let k2 = g(50u); let irxo = g(55u); let iryo = g(56u); let a1 = axM * x; let a2 = ayM * y;
+    ph += -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
+      + 0.5 * k2 * (irxo * (r1 - a1) * (r1 + a1) + iryo * (r2 - a2) * (r2 + a2));
+  }
+  let rot = cosSin(ph / (2.0 * PI)) * g(59u);
+  let sv = cm(us, rot); let pv = cm(up, rot);
+  outS[o] = cm(pm0, sv) + cm(pm1, pv); outP[o] = cm(pm2, sv) + cm(pm3, pv);
+}`;
+
+// ---- the steepest phase slope along one axis where there is light (field2Slope): each step counts only as much as
+// the step before it, a lone big step being a vortex's core. The floor is the brightest sample's, from the sums kept.
+export const WGSL_SLOPE = `
+struct U { n: u32, axis: u32, slot: u32, pad: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> sums: array<vec4f>;
+@group(0) @binding(4) var<storage, read> kept: array<vec4f>;
+fn stepOf(a: vec2f, b: vec2f, fl: f32) -> f32 {
+  if (dot(a, a) < fl || dot(b, b) < fl) { return -1.0; }
+  return abs(atan2(b.y * a.x - b.x * a.y, b.x * a.x + b.y * a.y));
+}
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x;
+  sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
+  var i = g.x; var j = g.y; var st = 1u;
+  if (u.axis == 1u) { i = g.y; j = g.x; st = u.n; }
+  if (i < 1u || i + 1u >= u.n || j + 1u >= u.n) { return; }
+  let fl = 1e-8 * kept[2u * u.slot + 1u].w;
+  var m = 0.0;
+  let a = stepOf(fs[o - st], fs[o], fl); let b = stepOf(fs[o], fs[o + st], fl);
+  if (a >= 0.0 && b >= 0.0) { m = min(a, b); }
+  let c = stepOf(fp[o - st], fp[o], fl); let d = stepOf(fp[o], fp[o + st], fl);
+  if (c >= 0.0 && d >= 0.0) { m = max(m, min(c, d)); }
+  sums[2u * o + 1u] = vec4f(0.0, 0.0, 0.0, m);
+}`;
+
+// ---- an edge's step and so much of its ripple as brings the power to the open area's (popSurface2): the share from
+// the surface step's own sums, kept on the card
+export const WGSL_EDGE = `
+struct U { n: u32, slot: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read> emq: array<vec2f>;
+@group(0) @binding(4) var<storage, read> kept: array<vec4f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x; let e = emq[o];
+  if (e.x == 1.0 && e.y == 0.0) { return; }
+  let eA = kept[2u * u.slot].w; let eB = kept[2u * u.slot + 1u].x; let eC = kept[2u * u.slot + 1u].y;
+  var al = 0.0;
+  // (the smaller root, written so that 32 bits keep it where the edges already hold the power: eC over the sum, not a difference)
+  if (eA > 0.0) { let disc = eB * eB - eA * eC; if (disc > 0.0) { if (eB >= 0.0) { al = -eC / (eB + sqrt(disc)); } else { al = eC / (sqrt(disc) - eB); } } else { al = -eB / eA; } }
+  let f = e.x + al * e.y;
+  fs[o] = fs[o] * f; fp[o] = fp[o] * f;
+}`;
+
+// ---- a whole field by one number
+export const WGSL_SCALE = `
+struct U { n: u32, p0: u32, f: f32, p1: f32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
+}`;

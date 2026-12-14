@@ -1,6 +1,7 @@
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../jekray/src/io/merge.js';
 import { track } from '../../../jekray/src/io/usage.js';
-import { EXPERIMENTAL, expRead, expWrite } from '../../../jekray/src/core/exp-list.js';
+import { expRead, expWrite } from '../../../jekray/src/core/exp-list.js';
+import { expWindow } from '../../../jekray/src/ui/exp-window.js';
 import { APPS, FILE_APP, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
 import { h } from '../../../jekray/src/ui/dom.js';
 import { SORTS, countOf, folderCounts, folderFits, folderKids, runOf, sortBenches } from '../core/files.js';
@@ -1057,34 +1058,9 @@ export function spaceAccountExtra(signedIn) {
 }
 
 /* ---------- Experimental features, for every app ----------
-   The one place they are switched on and off (core/exp-list.js keeps them in this browser, and each app follows the
-   store as it changes): the apps not yet validated (JEKion), shown here and on the site only while ticked, then
-   JEKray's features. For a signed-in account (a free one is enough), as they always were. */
+   The one place every app's are switched on and off (core/exp-list.js keeps them in this browser, and each app
+   follows the store as it changes): the window is the apps' own too (jekray/src/ui/exp-window.js), here listing
+   everything. For a signed-in account (a free one is enough), as they always were. */
 export function showExperimental() {
-  let dlg = document.getElementById('homeExpDialog');
-  if (dlg) dlg.remove();
-  const S = expRead(), signedIn = !!account;
-  const save = () => { expWrite(S.on, S.picks); track('experimental', S.on ? 'on' : 'off'); fillHome(); };
-  const master = h('input', { type: 'checkbox', id: 'homeExpOn' });
-  master.checked = S.on; master.disabled = !signedIn;
-  const row = f => {
-    const t = h('input', { type: 'checkbox', 'data-exp': f.key });
-    t.checked = S.picks[f.key] !== false;
-    t.addEventListener('change', () => { S.picks[f.key] = t.checked; save(); });
-    return h('li', null, h('label', { class: 'rt-exppick' }, t, h('span', null, h('b', null, f.name), ': ', f.what)));
-  };
-  const apps = EXPERIMENTAL.filter(f => f.app), feats = EXPERIMENTAL.filter(f => !f.app);
-  const list = h('div', { class: 'rt-explist' + (S.on ? '' : ' off') },
-    apps.length ? h('h3', null, 'Apps') : null, apps.length ? h('ul', null, ...apps.map(row)) : null,
-    feats.length ? h('h3', null, 'In JEKray') : null, feats.length ? h('ul', null, ...feats.map(row)) : null);
-  master.addEventListener('change', () => { S.on = master.checked; list.classList.toggle('off', !S.on); save(); toast(S.on ? 'Experimental features on, in every app' : 'Experimental features off'); });
-  dlg = h('dialog', { class: 'rt-dialog rt-expdialog', id: 'homeExpDialog', 'aria-labelledby': 'homeExpTitle' },
-    h('h2', { id: 'homeExpTitle' }, 'Experimental features'),
-    h('p', null, 'Apps and features still being built and checked. They may change, or give wrong answers: nothing made with them is validated yet. Tick the ones you want; the switch turns them all on or off together, in every app, in this browser.'),
-    signedIn ? null : h('p', { class: 'rt-exppro' }, h('b', null, 'For signed-in accounts. '), 'Sign in, top right: a free account is enough.'),
-    h('label', { class: 'rt-expmaster' + (signedIn ? '' : ' rt-off') }, master, 'Turn on experimental features'),
-    list,
-    h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn primary', onclick: () => dlg.close() }, 'Done')));
-  document.body.append(dlg);
-  dlg.showModal();
+  expWindow({ id: 'homeExp', signedIn: !!account, toast, changed: S => { expWrite(S.on, S.picks); track('experimental', S.on ? 'on' : 'off'); fillHome(); } });
 }

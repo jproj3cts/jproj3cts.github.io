@@ -2395,6 +2395,62 @@ const TESTS = [
     },
   },
 
+  { group: 'The 2D field on the graphics card' },
+  {
+    name: 'A Michelson’s field on the card is the processor’s',
+    why: 'the example’s 2D field on a 128 grid, run on the processor and on the graphics card (WebGPU; the software renderer here): the drawn slices’ worst difference as a share of each slice’s brightest, the two dark-port groups aside; every leg on the card, none left with its samples',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('michelson'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }   // (a browser with no WebGPU has nothing to check; the suite’s own must have one)
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 10) || r.legs !== 0 || !r.notes || r.dark !== 2) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'A stop’s field goes to the processor and back',
+    why: 'Young’s double slit: the card has no pass for a stop, so that surface is brought back, done on the processor and put on the card again; the slices agree as before',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('youngs-double-slit'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 0) || !r.notes) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'A cavity’s field stays on the processor',
+    why: 'the Fabry-Perot example asked for on the card: its solve works on whole fields, so the run is the processor’s (no reads from the card, every leg with its samples) and the slices are the same to the last bit',
+    want: 0, tol: 0, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('fabry-perot'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }
+      if (r.reads !== 0 || r.legs !== r.segs[1]) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'View offers where the field is worked out',
+    why: 'with the choice set, View shows the processor, the graphics card and whichever is quicker, the one chosen ticked; without it none of the three',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), st = () => ['Cpu', 'Card', 'Auto'].map(k => doc.getElementById('btnFieldOn' + k));
+      const hid = st().every(b => b.hidden) ? 'hidden' : 'shown';
+      J.fieldOn('card');
+      const s = st().some(b => b.hidden) ? 'some hidden' : st().map(b => b.id.slice(10).toLowerCase() + ':' + b.getAttribute('aria-checked')).join(' ');
+      J.fieldOn(null);
+      return s + ' | ' + hid === 'cpu:false card:true auto:false | hidden' ? 1 : 0;
+    },
+  },
   { group: 'Diffraction and MTF' },
   {
     name: 'The Airy ring lands where it should',
@@ -7434,7 +7490,7 @@ const TESTS = [
   },
   {
     name: 'The tab on the bench\u2019s left edge brings the Bench panel out on the left and puts it away; a part\u2019s panel opens on the right beside it and closes with its \u00d7',
-    why: 'the Bench panel (its own column, left of the bench) comes out and goes with the tab; a part selected opens its panel on the right and the Bench panel stays; the part\u2019s \u00d7 puts it down, the Bench panel still out; the tab puts the Bench panel away with a part selected, the part kept; a pinned panel\u2019s \u00d7 unpins it (1 when all hold)',
+    why: 'the Bench panel comes out and goes with the tab. A selected part opens its panel on the right with its name and type in the heading and its name in the Name field. Closing the part panel leaves the Bench panel open, hiding the Bench panel keeps the selection, and closing a pinned panel unpins it (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const doc = document.getElementById('rig').contentDocument, P = doc.getElementById('panel'), B = doc.getElementById('benchPanel');
@@ -7447,7 +7503,9 @@ const TESTS = [
       const shut = !shown(B) && P.parentElement.classList.contains('rt-nopanel') && !tab.classList.contains('open');
       tab.click();
       J.select('Laser');
-      const both = shown(B) && shown(P) && /Laser/.test(P.querySelector('h2').textContent) && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
+      const name = [...P.querySelectorAll('label')].find(label => label.textContent === 'Name');
+      const both = shown(B) && shown(P) && [...P.querySelectorAll('h2 > span')].map(x => x.textContent).join('|') === 'Laser|Source' && name?.control?.value === 'Laser'
+        && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
       P.querySelector('.rt-mainclose').click();
       const putDown = !shown(P) && !J.sel().length && shown(B);
       J.select('Laser'); tab.click();
@@ -8601,6 +8659,24 @@ const TESTS = [
       return 1;
     },
   },  { group: 'The bar: menus and command search' },
+  {
+    name: 'Help \u203a Experimental features opens a window here with JEKray\u2019s own: no apps, a search box that narrows the list, the row picked described beside it',
+    why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201cdegenerate\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const D = rigDoc();
+      D.getElementById('btnExp').click();
+      const dlg = D.getElementById('expWinDialog');
+      if (!dlg || !dlg.open) return 0;
+      const keys = () => [...dlg.querySelectorAll('#expWinList li:not([hidden])')].map(x => x.dataset.key);
+      const all = keys(), filters = [...dlg.querySelectorAll('.rt-expfilter')].map(x => x.textContent).join();
+      const find = D.getElementById('expWinFind');
+      find.value = 'degenerate'; find.dispatchEvent(new (rigWin().Event)('input'));
+      const one = keys(), about = dlg.querySelector('#expWinAbout h3').textContent, more = !!D.getElementById('expWinMore');
+      dlg.close();
+      return all.includes('pic') && all.includes('mods') && !all.includes('jekion') && !all.includes('jekrf') && filters === 'All,On' && one.join() === 'cavx' && /degenerate/.test(about) && more ? 1 : 0;
+    },
+  },
   {
     name: 'What’s new shows each version’s highlights and its latest changes, with the rest on the release notes page',
     why: 'the page carries the newest version’s highlights and its latest 20 changes only (it carried all 282, 140 KB of every visit); Help › What’s new lists the highlights, then “The latest 20 of N changes” folded beneath, with a link to all N on the docs’ release notes page. A version with fewer than 20 shows them all and no link. 1 when all hold',
@@ -9767,7 +9843,202 @@ const TESTS = [
       const ok = q => q && Math.abs(Math.abs(q.nx * m - q.ny * m) - 1) < 1e-9 && Math.abs(q.x - 50) < 1e-9 && Math.abs(q.tan - 1) < 1e-9;
       return i >= 0 && j >= 0 && ok(J.segPlanes(i).p1) && ok(J.segPlanes(j).p0) ? 1 : 0;
     },
-  },  { group: 'Modules' },
+  },
+  { group: 'Custom components' },
+  {
+    name: 'Custom component needs both switches to add or edit, but a saved block still runs with them off',
+    why: 'The picker and panel follow the switches. An existing block doubles 3 V with the switches off and keeps its function.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const W = rigWin(), D = rigDoc(), picker = D.getElementById('picker');
+      const customDC = { input: 'V', output: 'V', body: 'let result = 2 * voltageV;', returnName: 'result' };
+      const offered = () => {
+        const search = picker.querySelector('input[type="search"]');
+        search.value = 'custom component';
+        search.dispatchEvent(new W.Event('input'));
+        return !!picker.querySelector('[data-add="elec:custom"]');
+      };
+      const editor = () => D.querySelector('#panel .rt-custom-dc-body');
+      try {
+        J.experimental(false, { customDC: true });
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom');
+        D.getElementById('btnAddPart').click();
+        if (offered() || editor() || !D.querySelector('[data-readout="elec"]') || J.elec.signal('Custom', 0).dc !== 6) return 0;
+        J.experimental(true, { customDC: false });
+        if (offered() || editor()) return 0;
+        J.experimental(true, { customDC: true });
+        if (!offered() || editor()?.value !== customDC.body) return 0;
+        J.experimental(false);
+        const saved = J.serialize();
+        return !offered() && !editor() && saved.elements.find(e => e.kind === 'custom').customDC.body === customDC.body
+          && saved.fibres.length === 1 && J.elec.signal('Custom', 0).dc === 6 ? 1 : 0;
+      } finally {
+        if (!picker.hidden) picker.querySelector('.rt-pclose').click();
+        J.experimental(false, { customDC: true });
+      }
+    },
+  },
+  {
+    name: 'A custom component is placed before it is configured in the part panel',
+    why: 'Add part places a block with empty fields. The header follows the input type. A user-written body converts 8 V to 8 mA, and an if statement caps high inputs. A second block reads the current. The body and return variable survive save/reopen (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc();
+      const source = elecPart('dc', 'Supply', { x: -30, v: 8 });
+      J.load(elecBench([source]));
+      await new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.experimental(true, { customDC: true });
+      try {
+        const add = D.getElementById('btnAddPart');
+        if (!add) throw new Error('Add part button missing');
+        add.click();
+        const search = D.querySelector('#picker input[type="search"]');
+        if (!search) throw new Error('Part picker search missing');
+        search.value = 'custom component';
+        search.dispatchEvent(new W.Event('input'));
+        const tile = D.querySelector('#picker [data-add="elec:custom"]');
+        if (!tile) throw new Error('Custom component missing from picker: ' + D.querySelector('#picker .rt-pbody').textContent);
+        tile.click();
+        const part = J.serialize().elements.find(e => e.kind === 'custom');
+        if (!part) throw new Error('Custom component was not added immediately');
+        const panel = D.getElementById('panel');
+        const pick = name => panel.querySelector('[data-custom-dc="' + name + '"]');
+        const returnName = () => panel.querySelector('.rt-custom-dc-return');
+        const body = () => panel.querySelector('.rt-custom-dc-body');
+        const header = () => panel.querySelector('.rt-custom-dc-function > code');
+        const status = () => panel.querySelector('.rt-custom-dc output').textContent;
+        const click = text => [...panel.querySelectorAll('.rt-custom-dc button')].find(b => b.textContent === text).click();
+        const enter = (field, value) => { field.value = value; field.dispatchEvent(new W.Event('input')); };
+        const blank = pick('input').value === '' && pick('output').value === '' && returnName().value === '' && body().value === ''
+          && header().textContent === 'function compute() {' && part.customDC.input === null && part.customDC.output === null
+          && part.customDC.body === '' && part.customDC.returnName === ''
+          && J.portCount(part.name) === 2 && J.elec.signal(part.name, 0) == null && !D.querySelector('dialog[open]');
+        const input = pick('input'), output = pick('output');
+        input.value = 'A';
+        input.dispatchEvent(new W.Event('change'));
+        const currentHeader = header().textContent === 'function compute(currentA) {';
+        input.value = 'V';
+        input.dispatchEvent(new W.Event('change'));
+        output.value = 'A';
+        output.dispatchEvent(new W.Event('change'));
+        const functionFields = Array.from(panel.querySelectorAll('.rt-custom-dc-function code'));
+        const template = currentHeader && header().textContent === 'function compute(voltageV) {'
+          && functionFields[1].textContent === 'return (' && functionFields.every(node => !node.isContentEditable)
+          && panel.querySelector('.rt-custom-dc-syntax').textContent.includes('if (output > 5)');
+        click('Test');
+        const missing = /Choose a variable/.test(status());
+        enter(returnName(), 'converted');
+        enter(body(), 'if (voltageV > 0) { let converted = voltageV; }');
+        click('Apply');
+        const outOfScope = /not defined at the return line/.test(status()) && part.customDC.body === '';
+        const program = 'const conductance = 0.001;\nlet converted = voltageV * conductance;\nif (converted > 0.012) {\n  converted = 0.012;\n}';
+        enter(body(), program);
+        click('Test');
+        const tested = status() === 'Output 0.008 A';
+        enter(panel.querySelector('.rt-custom-dc-test input'), '20');
+        click('Test');
+        const limited = status() === 'Output 0.012 A';
+        click('Apply');
+        const next = elecPart('custom', 'Current reader', { x: 30, customDC: { input: 'A', output: 'V', body: 'let result = currentA * 500;', returnName: 'result' } });
+        const configured = J.serialize().elements.find(e => e.id === part.id);
+        J.load(elecBench([source, configured, next], [['Supply', 0, part.id, 0], [part.id, 1, next.id, 0]]));
+        const signal = () => J.elec.signal(next.name, 0).dc;
+        const connected = signal() === 4 && J.elec.signal(part.name, 0).unit === 'A';
+        J.load(JSON.parse(JSON.stringify(J.serialize())));
+        J.setParam('Supply', 'v', 10);
+        const restored = signal() === 5;
+        if (!J.select(part.name)) throw new Error('Could not select the custom component');
+        const persisted = body().value === program && returnName().value === 'converted';
+        enter(body(), program.replace('0.001;', '0.0005;'));
+        click('Apply');
+        const edited = signal();
+        const unset = pick('output');
+        unset.value = '';
+        unset.dispatchEvent(new W.Event('change'));
+        click('Apply');
+        const inactive = J.elec.signal(part.name, 0) == null && J.elec.signal(next.name, 0) == null && J.serialize().fibres.length === 2;
+        if (!(blank && template && missing && outOfScope && tested && limited && connected && restored && persisted && edited === 2.5 && inactive)) throw new Error(JSON.stringify({
+          blank, template, missing, outOfScope, tested, limited, connected, restored, persisted, edited, inactive,
+        }));
+        return 1;
+      } finally { J.experimental(false); }
+    },
+  },
+  {
+    name: 'A custom component reports invalid inputs and unset or non-finite return variables',
+    why: 'a unit mismatch, division by zero or unset variable produces a note and leaves the output unavailable',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc();
+      const check = async (input, body, text) => {
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 8 }),
+          elecPart('custom', 'Custom', { customDC: { input, output: 'V', body, returnName: 'result' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom');
+        await new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+        return J.elec.signal('Custom', 0) == null && D.querySelector('[data-readout="elec"]').textContent.includes(text);
+      };
+      const units = await check('A', 'let result = currentA * 500;', 'Input expects current');
+      const finite = await check('V', 'let result = 1 / (voltageV - 8);', 'Return a finite number');
+      const unset = await check('V', 'let result; if (voltageV > 8) { result = 5; }', 'needs a value at the return line');
+      return units && finite && unset ? 1 : 0;
+    },
+  },
+  {
+    name: 'A custom component puts tones and noise through its function: a gain doubles them, a squarer makes DC and the second harmonic, a limiter clips',
+    why: 'a 1 kHz sine of 3 V amplitude on a 1 V level. Through 2x: DC 2 V, a 6 V tone at 1 kHz and nothing else, and noise density doubled (its power four times). Through x squared: DC 1 + 9/2 = 5.5 V, 6 V at 1 kHz and 4.5 V at 2 kHz, as (1 + 3 cos)² gives. Through a limiter at 2 V: nothing above 2 V in its waveform, odd and even harmonics both present, DC below 1 V (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const run = body => {
+        J.load(elecBench([elecPart('sig', 'Gen', { x: -60, f: 1000, amp: 3, offset: 1 }), elecPart('noise', 'N', { x: -60, y: 20 }), elecPart('sum', 'Sum', { x: -30 }),
+          elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body, returnName: 'out' } })], [['Gen', 0, 'Sum', 0], ['N', 0, 'Sum', 1], ['Sum', 2, 'Custom', 0]]));
+        return { inp: J.elec.signal('Sum', 0), out: J.elec.signal('Custom', 0) };
+      };
+      const amp = (S, f) => { const t = S.tones.find(t => Math.abs(t.f - f) < 1e-6 * f); return t ? t.amp : 0; };
+      const near = (a, b, tol) => Math.abs(a - b) <= (tol || 1e-9) * Math.max(1, Math.abs(b));
+      const g = run('let out = 2 * voltageV;'), a0 = amp(g.inp, 1000);
+      const gain = near(g.out.dc, 2 * g.inp.dc) && near(amp(g.out, 1000), 2 * a0) && g.out.tones.length === 1 && near(g.out.psd(1000), 4 * g.inp.psd(1000), 1e-6) && g.inp.psd(1000) > 0;
+      const q = run('let out = voltageV * voltageV;'), d = q.inp.dc;
+      const square = near(q.out.dc, d * d + a0 * a0 / 2) && near(amp(q.out, 1000), 2 * d * a0) && near(amp(q.out, 2000), a0 * a0 / 2) && q.out.tones.length === 2;
+      const c = run('let out = voltageV;\nif (out > 2) {\n  out = 2;\n}');
+      // its waveform over a period, from its tones: never above the limit (to the ripple of 99 harmonics)
+      let top = -Infinity;
+      for (let i = 0; i < 2000; i++) { const th = 2 * Math.PI * i / 2000; let v = c.out.dc; for (const t of c.out.tones) { const a = Math.round(t.f / 1000) * th; v += t.amp * Math.cos(a + t.ph); } top = Math.max(top, v); }
+      const clip = top < 2.05 && top > 1.9 && c.out.dc < c.inp.dc - 0.1 && amp(c.out, 2000) > 0.01 && amp(c.out, 3000) > 0.01 && c.out.psd(1000) < c.inp.psd(1000) && c.out.psd(1000) > 0;
+      if (!(gain && square && clip)) throw new Error(JSON.stringify({ gain, square, clip, top, dc: [g.inp.dc, g.out.dc, q.out.dc, c.out.dc], a0, tones: [g.out.tones.length, q.out.tones.length, c.out.tones.length] }));
+      return 1;
+    },
+  },
+  {
+    name: 'A custom component keeps what is typed and not applied, and a body too long to run is kept and said to be too long',
+    why: 'text typed in the editor without Apply is still there after another part is selected and this one again, marked as not applied, the block still running its old function; Revert puts the old text back. A bench whose body is 3000 characters opens with all of it, the block giving no output and saying it is too long, and saves with all of it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), panel = D.getElementById('panel');
+      const frames = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.experimental(true, { customDC: true });
+      try {
+        const body0 = 'let out = 2 * voltageV;';
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body: body0, returnName: 'out' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom'); await frames();
+        const area = () => panel.querySelector('.rt-custom-dc-body');
+        area().value = 'let out = 5 * voltageV;'; area().dispatchEvent(new W.Event('input', { bubbles: true }));
+        J.select('Supply'); await frames();
+        J.select('Custom'); await frames();
+        const kept = area().value === 'let out = 5 * voltageV;' && !panel.querySelector('.rt-custom-dc-pending').hidden && J.elec.signal('Custom', 0).dc === 6 && J.byName('Custom').customDC.body === body0;
+        [...panel.querySelectorAll('.rt-custom-dc .rt-btn')].find(b => b.textContent === 'Revert').click();
+        const reverted = area().value === body0 && panel.querySelector('.rt-custom-dc-pending').hidden;
+        const long = 'let out = voltageV;' + ' '.repeat(10) + '// ' + 'x'.repeat(3000);
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body: long, returnName: 'out' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom'); await frames();
+        const saved = J.serialize().elements.find(e => e.kind === 'custom').customDC.body;
+        const tooLong = saved === long && J.elec.signal('Custom', 0) == null && /Use at most 2048 characters/.test(D.querySelector('[data-readout="elec"]').textContent) && area().value === long;
+        if (!(kept && reverted && tooLong)) throw new Error(JSON.stringify({ kept, reverted, tooLong, savedLen: saved.length }));
+        return 1;
+      } finally { J.experimental(false); }
+    },
+  },
+  { group: 'Modules' },
   {
     name: 'A module’s plate focuses as the delay it gives says',
     why: 'a module plate whose delay is −r²/(2fλ) waves (a thin lens, f = 100 mm, in the masks’ sign: a delay that falls away from the axis converges), sampled 256 × 256 across 20 mm and read between samples by a cubic: the system’s focal length, in mm',
@@ -14263,7 +14534,7 @@ const TESTS = [
   },
   {
     name: 'A sweep with no Steps plays on its automatic fixed steps: only those values, its second cycle traces and solves nothing, its particle’s light added all at once',
-    why: 'the reader’s page: a lens swept in y at 0.5 Hz with Steps blank (automatic: about 30 a second, 60 a cycle) before a fused-silica sphere (Mie), the field shown; then the same lens with the field off and no particle (nothing rendered ahead). Every value the lens takes while it plays is one of the cycle’s 60 fixed steps (as stepValue gives them); the particle’s light is held until every step’s answer is in, then shown at every frame; and over a cycle after that nothing is traced or solved on the page (each step’s trace and answer kept). Before, a sweep with no Steps took a new value at every frame: traced each frame, its particle solved live and lagging (1 when all hold)',
+    why: 'the reader’s page: a lens swept in y at 0.5 Hz with Steps blank (automatic: 24 a cycle) before a fused-silica sphere (Mie), the field shown; then the same lens with the field off and no particle (nothing rendered ahead). Every value the lens takes while it plays is one of the cycle’s 24 fixed steps (as stepValue gives them); the particle’s light is held until every step’s answer is in, then shown at every frame; and over a cycle after that nothing is traced or solved on the page (each step’s trace and answer kept). Before, a sweep with no Steps took a new value at every frame: traced each frame, its particle solved live and lagging (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -14282,8 +14553,8 @@ const TESTS = [
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.layers); i++) await wait(100);
         const J = W.JEKray, raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
         J.load(mk(true)); await wait(1200);
-        // the fixed steps: 60 a cycle at 0.5 Hz (30 a second), the sweep's own sine through them
-        const n = 60, fixed = Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2);
+        // the fixed steps: 24 a cycle, the sweep's own sine through them
+        const n = 24, fixed = Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2);
         const onStep = y => fixed.some(v => Math.abs(v - y) < 1e-12);
         J.sweepPlay('Lens', 'y');
         let frames = 0, off = 0, heldSeen = 0, scatBad = 0, scatAt = null, gap = 0; const ys = new Set(), t0 = performance.now();
@@ -14378,7 +14649,7 @@ const TESTS = [
   },
   {
     name: 'A slow sweep of a 2D field plays a coarse preview first, under a box that says it can be wrong and carries the bar; the full field takes its place and is what a fresh step gives; stopped part way, nothing of the preview is kept',
-    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam on a 256 grid through a lens swept in y over 10 steps onto a screen, the bench showing the field. With the preview made whatever the time (J.sweepPreview(0)): while the full pass runs the field playing is the preview’s (frames marked), the box at the top of the bench is up with its warning, the full render’s step and its bar, and the bar at the foot is not; once every step is in, no frame is marked, the box is gone, and every kept trace, bench field and screen field is the same as worked out again (J.sweepAudit). Played again and paused while the preview plays: no marked frame is left and the box is gone. With the preview off (J.sweepPreview(false)) the render never makes one. A source on a 128 grid, the preview’s own, never makes one either. 1 when all hold',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam on a 256 grid through a lens swept in y over 10 steps onto a screen, the bench showing the field. With the preview made whatever the time (J.sweepPreview(0)): while the full pass runs the field playing is the preview’s (frames marked), fewer of them as the full steps come in and take their places, the box at the top of the bench is up with its warning, the full render’s step and its bar, and the bar at the foot is not; once every step is in, no frame is marked, the box is gone, and every kept trace, bench field and screen field is the same as worked out again (J.sweepAudit). Played again and paused while the preview plays: no marked frame is left and the box is gone. With the preview off (J.sweepPreview(false)) the render never makes one. A source on a 128 grid, the preview’s own, never makes one either. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -14398,10 +14669,10 @@ const TESTS = [
         const settle = async () => { await wait(300); for (let i = 0; i < 1800 && (J.layers().rendering || J.layers().fieldHeld || J.activity().bench); i++) await wait(100); };
         // a render watched to its end: what was seen while the preview played
         const watch = async stopAt => {
-          const seen = { playing: 0, marked: 0, box: false, warn: false, step: false, bar: false, foot: false };
+          const seen = { playing: 0, marked: 0, least: Infinity, box: false, warn: false, step: false, bar: false, foot: false };
           for (let i = 0; i < 3000; i++) {
             const s = J.sweepPreview();
-            if (s.job === 'playing') { seen.playing++; seen.marked = Math.max(seen.marked, s.marked); const b = box();
+            if (s.job === 'playing') { seen.playing++; seen.marked = Math.max(seen.marked, s.marked); seen.least = Math.min(seen.least, s.marked); const b = box();
               if (b) { seen.box = true; seen.warn = seen.warn || /may be wrong/.test(b.textContent); seen.step = seen.step || /step \d+ of \d+/.test(b.textContent); seen.bar = seen.bar || !!b.querySelector('.rt-act-bar'); }
               if (J.activity().bench) seen.foot = true;
               if (stopAt && seen.playing >= stopAt && b) { J.sweepPause(); break; } }
@@ -14416,7 +14687,7 @@ const TESTS = [
         const end = J.sweepPreview(), au = J.sweepAudit(); J.sweepPause();
         const whole = !!au && au.bad.length === 0 && ['trace', 'bench', 'screens'].every(n => au.layers[n] && au.layers[n].kept === au.steps && au.layers[n].same === au.steps && au.layers[n].numbers > 0);
         res.first = { seen: a, end, boxGone: !box(), whole, steps: au && au.steps, bad: au ? au.bad.slice(0, 3) : null };
-        if (!(a.playing > 0 && a.marked > 0 && a.box && a.warn && a.step && a.bar && !a.foot && end.marked === 0 && !end.preview && !box() && whole && au.steps === 10)) ok = false;
+        if (!(a.playing > 0 && a.marked > 0 && a.least < a.marked && a.box && a.warn && a.step && a.bar && !a.foot && end.marked === 0 && !end.preview && !box() && whole && au.steps === 10)) ok = false;
         // stopped while the preview plays
         J.load(bench(256, 0.5)); await settle();
         J.sweepPlay('Lens', 'y'); const b = await watch(2); await wait(400);
@@ -14477,6 +14748,45 @@ const TESTS = [
     },
   },
   {
+    name: 'A sweep of a 2D field keeps each step without its legs’ samples: every step fits, each is what a fresh run gives, and the 3D view opened on a paused step still gets its field',
+    why: 'the page as a reader has it (workers on), in a frame of its own. A Gaussian beam as a 2D field on a 256 grid through a lens swept in y over 10 steps onto a screen. A step used to keep every leg’s whole field (four arrays of 256 × 256 doubles a leg here, 2.1 MB a leg, six legs), nine tenths of what it kept, which nothing on the page reads: the slices are drawn already, the screen’s field is kept on its own, a close-up and the 3D view’s volume are worked out by workers. Each step is now kept with its legs’ grids and pilots alone. Passes if all 10 steps are kept, a step’s bench frame is under 4 MB (its drawn slices are 2.1 MB; with the six legs’ fields it was 14.7 MB), the audit finds the trace, the bench (with the slices drawn) and the screen at every step equal to a fresh run, and the 3D view opened after a pause renders a volume with no error on the page.',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
+      const bench = { format: 'jekray', version: 1, light: { rays: true, envelope: false, field: true, scale: 'lin', byPower: true }, elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0: 0.4, popModel: '2d', popN: 256 },
+        { type: 'lens', id: 'L', name: 'Lens', x: -10, y: 0, angle: 0, f: 40, length: 20, sweeps: { y: { min: -1, max: 1, freq: 1, phase: 0, wave: 'ramp', steps: 10 } } },
+        { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] };
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:900px;height:600px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?layers';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.sweepAudit); i++) await wait(100);
+        const J = W.JEKray, errs = [];
+        W.addEventListener('error', e => errs.push(String(e.message))); W.addEventListener('unhandledrejection', e => errs.push(String(e.reason)));
+        const rendered = async ms => { let seen = false; for (let t = 0; t < ms && !seen; t += 50) { seen = J.layers().rendering; if (!seen) await wait(50); } for (let i = 0; i < 1800 && (J.layers().rendering || J.layers().fieldHeld); i++) await wait(100); return seen; };
+        const whole = (a, names) => !!a && a.bad.length === 0 && names.every(n => a.layers[n] && a.layers[n].kept === a.steps && a.layers[n].same === a.steps && a.layers[n].numbers > 0);
+        J.sweepPreview(false);
+        J.load(bench); await wait(800);
+        J.sweepPlay('Lens', 'y');
+        const r1 = await rendered(4000); await wait(600);
+        const fb = J.frameBudget(), g = J.stepInfo(), a = J.sweepAudit(), drawn = J.layers().fieldDrawn;
+        const per = g.layers.bench.bytes / Math.max(1, g.layers.bench.run);
+        J.sweepPause(); await wait(300);
+        await J.view3d.set(true);
+        // (the 3D volume comes from a worker: a second or so, and up to a minute on a busy CI runner)
+        let vol = 0; for (let i = 0; i < 600 && !vol; i++) { await wait(100); vol = J.stepInfo().layers.vol.size; }
+        await J.view3d.set(false); await wait(300);
+        const back = J.layers().fieldDrawn;
+        const res = { r1, steps: g.run && g.run.steps, kept: g.layers.bench.run, per: Math.round(per), frames: fb.frames, audit: whole(a, ['trace', 'bench', 'screens']), numbers: a && a.layers.bench && a.layers.bench.numbers, drawn, vol, back, errs: errs.slice(0, 3), bad: a ? a.bad.slice(0, 3) : null };
+        console.log('sweep store: slim steps', JSON.stringify(res));
+        return r1 && res.steps === 10 && res.kept === 10 && per > 0 && per < 4e6 && res.audit && res.numbers > 10000 && drawn && vol > 0 && back && !errs.length ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'A sweep’s Steps, From and To are taken when the edit is finished, not at each key; a sine’s steps down are its steps up; a rod’s tilt past 180° comes round',
     why: 'three things the sweeps’ steps rest on. In the panel of a lens swept in y, digits typed into Steps, From and To (input events) change nothing of the sweep; Enter or leaving the box (change) takes them: each change of a sweep’s steps starts what is worked out ahead for them again, and at every digit that discarded a long render. A sine over 12 steps visits 7 states, the step on the way down the very number of the one on the way up, and a ramp 12. A rod’s Axis tilt up set to 200° is −160° (the same axis), so a sweep from 0 to 360° turns it right round where it stopped at 180°. 1 when all hold',
     want: 1, tol: 0, unit: '',
@@ -14489,7 +14799,7 @@ const TESTS = [
       try {
         J.select('Lens');
         const line = doc.querySelector('#panel .rt-sweep-line'); if (line) line.click();
-        const box = doc.querySelector('#panel .rt-sweep'), ins = box ? [...box.querySelectorAll('.rt-sweep-range input')] : [];
+        const box = doc.querySelector('#panel .rt-sweep'), ins = box ? [...box.querySelectorAll('.rt-sweep-pt .rt-pt-row > input')].slice(0, 3) : [];
         const sw = () => Object.assign({}, J.byName('Lens').sweeps.y);
         const type = (inp, v, ev) => { inp.value = v; inp.dispatchEvent(new (rigWin().Event)(ev, { bubbles: true })); };
         // From, To, Steps, in that order
@@ -14832,6 +15142,59 @@ const TESTS = [
     },
   },
   { group: 'Part panels as tables' },
+  {
+    name: 'Part panels use one divider at section and tab boundaries',
+    why: 'a plane and curved mirror, lens, screen and lock-in keep borders between settings and let the next heading or tab strip supply the boundary divider. The last visible surface row changes when the mirror is curved.',
+    want: 0, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), W = rigWin(), panel = doc.getElementById('panel'), failures = [];
+      const part = (type, kind) => {
+        J.load({ format: 'jekray', version: 1, elements: [{ id: 'P', name: 'Part', type, kind, x: 0, y: 0, angle: 0 }] });
+        J.select('Part');
+      };
+      const heading = name => [...panel.querySelectorAll(':scope > .rt-sec > h3')].find(h => h.textContent.trim() === name);
+      const rows = name => [...heading(name).nextElementSibling.querySelectorAll(':scope > .rt-pt > .rt-pt-row:not([hidden])')];
+      const border = (el, edge) => el ? W.getComputedStyle(el).getPropertyValue('border-' + edge + '-width') : 'missing';
+      const expect = (label, el, edge, width) => {
+        const actual = border(el, edge);
+        if (actual !== width) failures.push(label + ' (' + actual + ')');
+      };
+
+      part('mirror');
+      const tabs = panel.querySelector(':scope > .rt-tabs');
+      expect('position interior row', rows('Position')[0], 'bottom', '1px');
+      expect('position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('tab strip top', tabs, 'top', '1px');
+      expect('tab strip bottom', tabs, 'bottom', '1px');
+      expect('active tab underline', tabs.querySelector('.rt-tab.on'), 'bottom', '2px');
+      expect('surface heading below tabs', heading('Surface'), 'top', '0px');
+      expect('plane mirror surface final row', rows('Surface').at(-1), 'bottom', '0px');
+      expect('coating heading', heading('Coating'), 'top', '1px');
+      expect('coating final row', rows('Coating').at(-1), 'bottom', '0px');
+
+      const radius = rows('Surface').find(row => row.querySelector('label')?.textContent === 'Radius (mm)').querySelector('input');
+      radius.value = '200';
+      radius.dispatchEvent(new W.Event('input', { bubbles: true }));
+      radius.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const surface = rows('Surface'), last = surface.at(-1);
+      if (last?.querySelector('.rt-pt-name').textContent !== 'Focal length') failures.push('curved mirror focal length');
+      expect('curved mirror surface final row', last, 'bottom', '0px');
+      expect('curved mirror surface penultimate row', surface.at(-2), 'bottom', '1px');
+
+      part('lens');
+      expect('lens position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('lens heading', heading('Lens'), 'top', '1px');
+      part('screen');
+      expect('screen position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('screen heading below tabs', heading('Screen'), 'top', '0px');
+      part('elec', 'lockin');
+      expect('lock-in position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('lock-in heading', heading('Lock-in amplifier'), 'top', '1px');
+      expect('lock-in interior row', rows('Lock-in amplifier')[0], 'bottom', '1px');
+      if (failures.length) console.log('panel dividers', failures.join(', '));
+      return failures.length;
+    },
+  },
   {
     name: 'Every part’s panel is a table: no list of boxes left, its name and place rows of one, each label keeping its words',
     why: 'a part’s settings are rows of a table (name, value, unit, sweep), not boxed inputs. Each of the 26 free-space types, 8 fibre kinds, 8 circuit kinds and 4 photonic kinds is put on a bench and selected: its panel has no old list of settings left (no .rt-rows or grid2 of fields outside a sweep’s own controls), has table rows, a Name row and X, Y and Angle rows whose labels still read "X (mm)" and so on (the unit kept in the label, out of sight), and Duplicate and Delete the same size at its foot. How many parts fail (0).',

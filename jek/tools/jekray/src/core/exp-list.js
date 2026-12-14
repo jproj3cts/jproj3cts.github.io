@@ -5,8 +5,10 @@ import { TEST_MODE } from './constants.js';
    New features start here, off until someone switches them on, then move to beta (a Beta badge on their examples),
    then into the tool proper. Apps not yet validated are here too (app: true): JEKsuite shows them only to someone who has
    switched them on, and the site not at all until they are ready. The switch and each feature's tick are kept in this
-   browser (one store for every app on the site) and set in one place, JEKsuite's account menu; each app follows
-   them, as they change, from the store (ui/experimental.js in JEKray, the storage event).
+   browser (one store for every app on the site) and set in JEKsuite's account menu, every app's, or in an app's own
+   window of its features (JEKray's Help menu; both are ui/exp-window.js); each app follows them, as they change,
+   from the store (ui/experimental.js in JEKray, the storage event). A feature of another app than JEKray says so
+   (in: 'JEKfilm'), and is listed under it.
    ========================================================================== */
 export const EXPERIMENTAL = [
   { key: 'jekrf', app: true, name: 'JEKrf', what: 'RF and millimetre-wave quasi-optics: feed horns, RF lenses and mirrors on a bench of their own (.jekrf), and the RF designer, whose designs (.rfd) the benches use. Not yet fully validated, so treat its numbers as a guide. Shown in JEKsuite while this is ticked.' },

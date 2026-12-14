@@ -155,6 +155,7 @@
   "ui/readouts.js",
   "ui/optimise.js",
   "ui/dom.js",
+  "ui/exp-window.js",
   "ui/panel.js",
   "ui/panels.js",
   "ui/pro.js",

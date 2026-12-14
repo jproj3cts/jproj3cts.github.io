@@ -8574,6 +8574,24 @@ const TESTS = [
     },
   },  { group: 'The bar: menus and command search' },
   {
+    name: 'Help \u203a Experimental features opens a window here with JEKray\u2019s own: no apps, a search box that narrows the list, the row picked described beside it',
+    why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201ccavit\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const D = rigDoc();
+      D.getElementById('btnExp').click();
+      const dlg = D.getElementById('expWinDialog');
+      if (!dlg || !dlg.open) return 0;
+      const keys = () => [...dlg.querySelectorAll('#expWinList li:not([hidden])')].map(x => x.dataset.key);
+      const all = keys(), filters = [...dlg.querySelectorAll('.rt-expfilter')].map(x => x.textContent).join();
+      const find = D.getElementById('expWinFind');
+      find.value = 'cavit'; find.dispatchEvent(new (rigWin().Event)('input'));
+      const one = keys(), about = dlg.querySelector('#expWinAbout h3').textContent, more = !!D.getElementById('expWinMore');
+      dlg.close();
+      return all.includes('pic') && all.includes('mods') && !all.includes('jekion') && !all.includes('jekrf') && filters === 'All,On' && one.join() === 'cavx' && /degenerate/.test(about) && more ? 1 : 0;
+    },
+  },
+  {
     name: 'What’s new shows each version’s highlights and its latest changes, with the rest on the release notes page',
     why: 'the page carries the newest version’s highlights and its latest 20 changes only (it carried all 282, 140 KB of every visit); Help › What’s new lists the highlights, then “The latest 20 of N changes” folded beneath, with a link to all N on the docs’ release notes page. A version with fewer than 20 shows them all and no link. 1 when all hold',
     want: 1, tol: 0, unit: '',

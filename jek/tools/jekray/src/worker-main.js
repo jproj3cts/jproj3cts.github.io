@@ -155,6 +155,7 @@ import './ui/parts/registry.js';
 import './ui/readouts.js';
 import './ui/optimise.js';
 import './ui/dom.js';
+import './ui/exp-window.js';
 import './ui/panel.js';
 import './ui/panels.js';
 import './ui/pro.js';

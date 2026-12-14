@@ -6,6 +6,7 @@ import './../../jekray/src/core/src-tag.js';
 import './../../jekray/src/io/merge.js';
 import './../../jekray/src/io/usage.js';
 import './../../jekray/src/ui/dom.js';
+import './../../jekray/src/ui/exp-window.js';
 import './ui/dom.js';
 import './../../jekray/src/io/account.js';
 import './../../jekray/src/io/my-files.js';

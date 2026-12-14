@@ -5,7 +5,7 @@ import { fieldDec, getEl, lightOf } from '../state/elements.js';
 import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene } from '../engines/trace.js';
 import { STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete, stepRunBegin, stepStore, stepSwap } from '../engines/sweep-store.js';
 import { H, W, requestRender, setDrawHeld } from './render.js';
-import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
+import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { modDelta } from '../engines/mods.js';
 import { mcJob, tick, updateSweepButtons } from './optimise.js';
@@ -35,7 +35,6 @@ export function setClockT(v) { return (clockT = v); }
 export let animFrame = null, animLast = null;
 export function setAnimLast(v) { return (animLast = v); }
 export function setAnimFrame(v) { return (animFrame = v); }
-export const advOpen = new Set();          // which sweeps have Advanced expanded
 
 export const WAVES = { sine: 'Sine', triangle: 'Triangle', ramp: 'Ramp (sawtooth)' };
 function waveShape(wave, u) {
@@ -79,7 +78,7 @@ export function sweepDefault(path, v) {
   else if (!v) { lo = 0; hi = 1; }
   else { lo = v * 0.5; hi = v * 1.5; if (lo > hi) [lo, hi] = [hi, lo]; }
   if (['rays', 'width', 'divergence', 'length', 'diameter', 'size', 'thickness'].includes(last) || path.startsWith('gaps')) lo = Math.max(last === 'rays' ? 1 : 0, lo);
-  return { min: +lo.toPrecision(6), max: +hi.toPrecision(6), freq: 0.25, phase: 0, wave: 'sine' };
+  return { min: +lo.toPrecision(6), max: +hi.toPrecision(6), freq: 0.5, phase: 0, wave: 'sine' };
 }
 export const sweepKey = (el, path) => el.id + '|' + path;
 export const isPlaying = (el, path) => playing.has(sweepKey(el, path));
@@ -336,12 +335,11 @@ export function syncPhases() {
    then plays by stepping between those samples, so every step finds its field ready, on
    whichever screen is opened. Whatever was not rendered (a change to the bench) is simply
    worked out live, as it always was. */
-export const FIELD_FRAMES = 24;               // samples per cycle at the least, unless a sweep sets its steps
-/* the samples a cycle a sweep's field is rendered at, unless it sets its own steps: enough to play at about 15
-   a second (a slow sweep needs more of them to glide rather than step; each step is a field to render, and 30 a
-   second made slow fields take twice as long: a sweep's own Steps asks for more), from FIELD_FRAMES to SWEEP_STEPS_MAX. A sweep with
-   no Steps set plays on these steps whether or not the field is rendered (ui/optimise.js tick) */
-export const fieldFramesOf = sw => (sw && sw.steps) || clamp(Math.round(15 / ((sw && sw.freq) || 1)), FIELD_FRAMES, SWEEP_STEPS_MAX);
+export const FIELD_FRAMES = 24;               // samples per cycle, unless a sweep sets its steps
+/* the samples a cycle a sweep's field is rendered at: FIELD_FRAMES, unless it sets its own Steps (each step is a field
+   to render, so the count is kept low; a slow sweep that should glide asks for more with its Steps). A sweep with no
+   Steps set plays on these steps whether or not the field is rendered (ui/optimise.js tick) */
+export const fieldFramesOf = sw => (sw && sw.steps) || FIELD_FRAMES;
 const FIELD_KEEP = 400;                // rendered fields kept, oldest dropped first
 /* (the frames are layers of the sweeps' one store, engines/sweep-store.js, where every step's kept things are, and which
    keeps them within the budget) */

@@ -9838,6 +9838,56 @@ const TESTS = [
     },
   },
   {
+    name: 'A cover’s walls take the light that misses their holes; the holes follow a change by hand and hold otherwise',
+    why: 'A covered box is traced as an enclosure. With its holes placed the light reaches the camera as with no box. With a hole taken away every ray ends on that wall. A source moved 8 mm without a change by hand (as a sweep moves it) sends its beam onto the wall beside the hole; after a change by hand the hole is placed again where the beam now is.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const bench = boxes => ({ format: 'jekray', version: 1, name: 'Boxes', elements: [{ type: 'source', id: 'S', name: 'Laser', x: -120, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 },
+        { type: 'lens', id: 'L1', name: 'Lens A', x: -40, y: 0, angle: 0, f: 50 }, { type: 'mirror', id: 'M1', name: 'Fold A', x: 0, y: 0, angle: 135 },
+        { type: 'mirror', id: 'M2', name: 'Fold B', x: 0, y: 40, angle: -45 }, { type: 'screen', id: 'C', name: 'Camera', x: 120, y: 40, angle: 180, length: 20 }], fibres: [], boxes });
+      const box = () => [{ id: 'bx1', name: 'Periscope', members: ['L1', 'M1', 'M2'], collapsed: true }];
+      const hits = () => { J.trace(); return J.hitsOn('Camera').length; }, b = () => J.boxes.list()[0];
+      J.load(bench([])); const plain = hits();
+      J.load(bench(box())); const through = hits(), placed = JSON.parse(JSON.stringify(b().holes)), wall = b().wall;
+      const sides = placed.map(q => q.side).join(), inAt = placed[0].at + wall.y;
+      // the way in taken away: the rays end on that wall, where it stands
+      b().holes = placed.slice(1); const shut = hits();
+      const ends = J.lastTrace().rays.every(r => Math.abs(r.pts[r.pts.length - 2] - (wall.x - wall.w / 2)) < 1e-6);
+      // the source moved as a sweep moves it: the holes held, the beam on the wall
+      b().holes = placed; J.byName('Laser').y = 8; const held = hits(), same = JSON.stringify(b().holes) === JSON.stringify(placed);
+      // and after a change by hand: placed again, 8 mm along
+      J.boxes.edited(); const again = hits(), moved = b().holes[0].at + b().wall.y;
+      return plain > 0 && through === plain && sides === '0,1' && Math.abs(inAt) < 1e-6 && placed.every(q => q.r > 3 && q.r < 6 && Math.abs(q.z - 75) < 1e-6)
+        && shut === 0 && ends && held === 0 && same && again > 0 && Math.abs(moved - 8) < 1e-6 ? 1 : 0;
+    },
+  },
+  {
+    name: 'A Gaussian beam loses at a hole what falls on the wall, a wall with no hole takes it all, and the lid is a wall too',
+    why: 'A beam’s hole is twice its 1/e² radius there and a 3 mm rim, so the beam it was placed for passes whole. With the source moved by the hole’s radius and the hole held, the beam’s middle is on the rim and about half its power goes on. With no hole the beam ends at the wall. A beam sent up by a tipped mirror leaves through a hole in the lid, and ends at the lid’s height when that hole is taken away.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const g = boxes => ({ format: 'jekray', version: 1, name: 'G', elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -120, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, z0: 0, rays: 1, width: 4 },
+        { type: 'lens', id: 'L1', name: 'Lens A', x: 0, y: 0, angle: 0, f: 200 }, { type: 'screen', id: 'C', name: 'Camera', x: 150, y: 0, angle: 180, length: 30 }], fibres: [], boxes });
+      const box = m => [{ id: 'bx1', name: 'G', members: m, collapsed: true }], b = () => J.boxes.list()[0];
+      // the power of the beam just inside the first wall, and how far the light gets
+      const inside = () => { J.trace(); const x = b() ? b().wall.x - b().wall.w / 2 : -40, B = J.beams().filter(q => Math.abs(q.x0 - x) < 1e-6 && q.dx > 0.99); return B.length ? B[0].w : 0; };
+      const reach = () => Math.max(...J.beams().map(q => q.x0));
+      J.load(g(box(['L1']))); const whole = inside(), hole = b().holes[0], first = J.beams().filter(q => q.x0 === -120)[0].w;
+      const w = 1 * Math.sqrt(1 + Math.pow((120 + (b().wall.x - b().wall.w / 2)) * 633e-6 / Math.PI, 2));
+      J.byName('Laser').y = hole.r; const half = inside();
+      J.byName('Laser').y = 0; b().holes = []; J.trace(); const none = reach(), wallX = b().wall.x - b().wall.w / 2;
+      // up through the lid
+      const up = boxes => ({ format: 'jekray', version: 1, name: 'Up', elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 7, angle: 0, wavelength: 633, rays: 3, width: 1 },
+        { type: 'mirror', id: 'M1', name: 'Up', x: 10, y: 7, angle: 180, tip: 30, length: 25 }, { type: 'lens', id: 'L1', name: 'Lens A', x: -30, y: -20, angle: 0, f: 50 }], fibres: [], boxes });
+      const tops = () => { J.trace(); return Math.min(...J.lastTrace().rays.map(r => (r.zs ? Math.max(...r.zs) : 75))); };
+      J.load(up(box(['M1', 'L1']))); const out = tops(), lid = b().holes.filter(q => q.side === 4).length, top = b().wall.top;
+      b().holes = b().holes.filter(q => q.side !== 4); const stopped = tops();
+      return whole > 0 && Math.abs(whole - first) < 1e-9 && Math.abs(hole.r - (2 * w + 3)) < 0.01 && half > 0.4 * whole && half < 0.6 * whole
+        && Math.abs(none - -120) < 1e-6 && wallX > -120 && lid === 1 && out > 1000 && Math.abs(stopped - top) < 1e-6 ? 1 : 0;
+    },
+  },
+  {
     name: 'A box is picked and turned as one, and its menu follows the experimental switch',
     why: 'A box’s members are a group: one of them stands for them all, and turning the box by its panel turns its frame with its parts, as one step of Undo. Making a box and Box from my files are offered only with Boxes switched on; a bench’s boxes are drawn either way.',
     want: 1, tol: 0, unit: '',

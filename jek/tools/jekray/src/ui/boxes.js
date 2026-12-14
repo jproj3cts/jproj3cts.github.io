@@ -1,9 +1,9 @@
-import { BOX_FLOOR_T, bxHoles, bxMake, bxMembers, bxNorm, bxOuterPorts, bxOwner, bxSetFloor, bxTurned } from '../core/boxes.js';
+import { BOX_FLOOR_T, bxMake, bxMembers, bxNorm, bxOuterPorts, bxOwner, bxSetFloor, bxTurned, setBxDue } from '../core/boxes.js';
 import { frame, toWorld } from '../core/mask.js';
 import { mateSpread } from '../core/mates.js';
 import { hooks, installHooks } from '../core/hooks.js';
-import { BEAM_Z, PAGE_MODE } from '../core/constants.js';
-import { lastTrace } from '../engines/trace.js';
+import { PAGE_MODE } from '../core/constants.js';
+import { zOf } from '../engines/trace.js';
 import { V, project } from '../state/project.js';
 import { FIBRE_COLOUR, NET_3D } from '../state/elements.js';
 import { ELEC_YELLOW } from '../engines/elec.js';
@@ -15,6 +15,7 @@ import { panelInto, propTable, renderPanel } from './panel.js';
 import { benchBg, bodyOutline, getCss, requestRender, selInk, selection, setSelection, sx, sy } from './render.js';
 import { designPro, proMark } from './pro.js';
 import { exp } from './experimental.js';
+import { playing, sweepJob } from './sweeps.js';
 import { h } from './dom.js';
 
 /* ==========================================================================
@@ -60,20 +61,19 @@ function boxPortProxy(e, i) {
   const r = boxFrame(b);
   return (r && boxPortMap(b, r).find(p => p.element.id === e.id && p.port === i)) || null;
 }
-/* the holes a covered box's walls have, where the light crosses them (core/boxes.js bxHoles): worked out once for a
-   trace and a frame */
-const boxHoleMemo = new WeakMap();
-function boxHoles(b, r) {
-  const rays = lastTrace.rays || [];
-  let memo = boxHoleMemo.get(rays);
-  if (!memo || memo.size > 60) boxHoleMemo.set(rays, memo = new Map());
-  const key = [b.id, project.tab, r.a, r.x0, r.x1, r.y0, r.y1].join('|');
-  if (!memo.has(key)) memo.set(key, bxHoles(r, rays.filter(q => q.bench === project.tab && q.pts).map(q => {
-    const path = []; for (let i = 0; i + 1 < q.pts.length; i += 2) path.push([...r.local(q.pts[i], q.pts[i + 1]), q.zs ? q.zs[i >> 1] : BEAM_Z]);
-    return path;
-  })));
-  return memo.get(key);
+/* a cover's walls as the trace meets them (core/boxes.js): put round the box's parts as they stand, its lid over the
+   tallest of them. Kept with the box, and put again after each change made by hand */
+function boxWallOf(b) {
+  const members = boxShown(b), r = members.length ? boxFrame(b) : null; if (!r) return null;
+  const mid = r.world((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2), fix = v => +v.toFixed(4);
+  return { x: fix(mid.x), y: fix(mid.y), w: fix(r.x1 - r.x0), d: fix(r.y1 - r.y0), top: fix(Math.max(b.floor + 30, ...members.map(e => (boxNet(e) ? b.floor + 12 : zOf(e) + 15)))) };
 }
+function boxWalls(all) {
+  // (a box on another tab keeps the walls it has: its frame is worked out on its own tab)
+  for (const b of boxList()) if (all || !b.wall) { const w = boxWallOf(b); if (w) b.wall = w; }
+}
+/* the holes its walls have (placed by the trace, engines/trace.js placeBoxHoles), along the frame as it is drawn */
+const boxHoles = (b, r) => (b.holes || []).map(q => Object.assign({}, q, { at: q.at + (q.side === 2 || q.side === 3 || q.side === 4 ? (r.x0 + r.x1) / 2 : (r.y0 + r.y1) / 2), ...(q.side === 4 ? { v: q.v + (r.y0 + r.y1) / 2 } : {}) }));
 const boxInnerWire = f => { const a = boxOf(f.a[0]), b = boxOf(f.b[0]); return !!a && a === b && boxCovered(a); };
 
 /* (the bench's canvas keeps its own fillText, which places a part's label clear of the light: a box's words go where
@@ -97,6 +97,7 @@ function boxDraw(ctx) {
     ctx.restore();
     // where the light goes in and comes out: a gap in that wall
     if (covered) for (const hole of boxHoles(b, r)) {
+      if (hole.side === 4) continue;                       // (the lid's: seen from above in 3D)
       const along = hole.side < 2, wall = [r.x0, r.x1, r.y0, r.y1][hole.side], lo = along ? r.y0 : r.x0, hi = along ? r.y1 : r.x1;
       const a = Math.max(lo, hole.at - hole.r), z = Math.min(hi, hole.at + hole.r), p0 = along ? r.world(wall, a) : r.world(a, wall), p1 = along ? r.world(wall, z) : r.world(z, wall);
       ctx.beginPath(); ctx.moveTo(sx(p0.x), sy(p0.y)); ctx.lineTo(sx(p1.x), sy(p1.y)); ctx.strokeStyle = benchBg(); ctx.lineWidth = 5; ctx.stroke();
@@ -208,12 +209,15 @@ export function wireBoxes() {
   if (PAGE_MODE !== 'ray') return;
   installHooks({
     // (after any change: a part deleted or moved to another tab leaves its box; a box left empty goes)
-    boxChanged: () => { if (project && project.boxes && project.boxes.length) project.boxes = bxNorm(project.boxes, project); },
+    // and its covers' walls are put round its parts again, their holes due to be placed again: unless a sweep is playing
+    // or being rendered, when the bench is part way through its cycle and the covers stay as they were made
+    boxChanged: () => { if (project && project.boxes && project.boxes.length) { project.boxes = bxNorm(project.boxes, project); if (!playing.size && !sweepJob) { boxWalls(true); setBxDue(true); } } },
+    boxWalls: () => boxWalls(false),
     boxDraw, boxPanel, boxHit, boxTurnDraw, boxTurnAt,
     boxHidden: e => { const b = boxOf(e); return !!(b && boxCovered(b)); },
     boxGroup: e => { const b = boxOf(e); return b ? bxMembers(project, b).filter(x => !x.suppressed && x.bench === e.bench) : null; },
     boxPort: boxPortProxy, boxPortVisible: (e, i) => { const b = boxOf(e); return !b || !boxCovered(b) || !!boxPortProxy(e, i); }, boxWireHidden: boxInnerWire,
-    boxFrames: () => boxList().map(b => { const members = boxShown(b), r = members.length ? boxFrame(b) : null, covered = boxCovered(b); return r ? Object.assign({ id: b.id, name: b.name, members, covered, floor: b.floor || 0, holes: covered ? boxHoles(b, r) : [], ports: covered ? boxPortMap(b, r) : [] }, r) : null; }).filter(Boolean),
+    boxFrames: () => boxList().map(b => { const members = boxShown(b), r = members.length ? boxFrame(b) : null, covered = boxCovered(b); return r ? Object.assign({ id: b.id, name: b.name, members, covered, floor: b.floor || 0, top: (b.wall || boxWallOf(b)).top, holes: covered ? boxHoles(b, r) : [], ports: covered ? boxPortMap(b, r) : [] }, r) : null; }).filter(Boolean),
     boxTurned: (list, degs) => { const ids = new Set(list.map(e => e.id)); for (const b of boxList()) if (b.members.every(id => ids.has(id))) bxTurned(b, degs); },
     boxFloor: e => { const b = boxOf(e); return b ? b.floor || 0 : 0; },
     boxMenu: (list, at) => {

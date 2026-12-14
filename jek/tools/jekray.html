@@ -2856,7 +2856,7 @@ const hooks = {
   boxChanged() {}, boxDraw() {}, boxPanel: () => false,
   boxHidden: () => false, boxHit: () => null, boxGroup: () => null, boxMenu: () => [],
   boxPort: () => null, boxPortVisible: () => true, boxWireHidden: () => false,
-  boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0,
+  boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0, boxWalls() {},
   boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
   requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
@@ -2930,6 +2930,15 @@ function bxSrc(src, members) {
   for (const id of members) if (typeof m[id] === 'string') map[id] = m[id].slice(0, 80);
   return { src: { id: src.id, v: Math.max(1, Math.round(bxNum(src.v, 1))), name: String(src.name || '').slice(0, 120), map } };
 }
+/* a cover's walls and holes, as a bench may keep them: wall { x, y, w, d, top } (its middle on the bench, its size along
+   and across its own axes, the height of its lid), holes [{ side, at, v, z, r }] */
+function bxCover(b) {
+  const w = b.wall, fin = v => typeof v === 'number' && isFinite(v), out = {};
+  if (w && typeof w === 'object' && ['x', 'y', 'w', 'd', 'top'].every(k => fin(w[k])) && w.w > 0 && w.d > 0) out.wall = { x: w.x, y: w.y, w: w.w, d: w.d, top: w.top };
+  if (Array.isArray(b.holes)) out.holes = b.holes.filter(q => q && [0, 1, 2, 3, 4].includes(q.side) && fin(q.at) && fin(q.z) && fin(q.r) && q.r > 0)
+    .slice(0, 64).map(q => ({ side: q.side, at: q.at, ...(q.side === 4 ? { v: fin(q.v) ? q.v : 0 } : {}), z: q.z, r: q.r }));
+  return out;
+}
 /* the boxes as a bench may keep them: each with at least one part still on the bench, a part in one box only (the
    first that names it), on one tab (its first member's) */
 function bxNorm(list, doc) {
@@ -2941,7 +2950,7 @@ function bxNorm(list, doc) {
     if (!members.length) continue;
     for (const id of members) taken.add(id);
     out.push({ id: typeof b.id === 'string' && b.id ? b.id.slice(0, 80) : bxId(), name: String(b.name || 'Box').slice(0, 120), members,
-      collapsed: b.collapsed !== false, angle: bxAngle(bxNum(b.angle, 0)), floor: Math.max(0, Math.min(1000, bxNum(b.floor, 0))), ...bxSrc(b.src, members) });
+      collapsed: b.collapsed !== false, angle: bxAngle(bxNum(b.angle, 0)), floor: Math.max(0, Math.min(1000, bxNum(b.floor, 0))), ...bxSrc(b.src, members), ...bxCover(b) });
   }
   return out;
 }
@@ -2982,35 +2991,86 @@ function bxPasteRecords(doc, records, idMap) {
 /* turned as one by so many degrees (the page turns the parts; the box's frame goes with them) */
 const bxTurned = (box, degs) => { box.angle = bxAngle(box.angle + degs); };
 
-/* ---------- the holes in a cover ----------
-   A cover is drawn, never traced: the light goes on through the box's parts as it does uncovered. Where it crosses a
-   wall the cover is drawn with a hole, so the picture is of a box the light can get into and out of.
-   frame { x0, x1, y0, y1 } in the box's own axes; paths: the rays, each a list of [u, v, z] in those axes.
-   → [{ side (0: x0, 1: x1, 2: y0, 3: y1), at (along that wall), z, r }]: crossings closer than a hole's rim are one hole */
-function bxHoles(f, paths, rim = 3) {
-  const hits = [[], [], [], []];
-  const cut = (side, a0, a1, wall, b0, b1, lo, hi, z0, z1) => {
+/* ---------- the cover: walls the light meets, and the holes in them ----------
+   A covered box is an enclosure: four walls and a lid, each a plate that takes the light that lands on it, with a round
+   hole where a beam is meant to go through. The trace meets them as it meets a stop (bxWallParts: each wall is a stop
+   whose plate is the wall and whose openings are its holes), so rays end on a wall, a beam loses what falls outside a
+   hole, and the diffracted field has the hole as its mask.
+   The holes are placed for the light as it is when the bench is edited by hand: the bench is traced with the covers
+   off, and a hole is made where each beam crosses a wall (bxHoles), kept with the box. They stay where they are while
+   a sweep, a script or the optimiser runs, so a beam steered off its hole meets the wall.
+   Along a wall a hole is at `at` from the wall's middle, in the box's own axes (side 0: the wall at -w/2, 1: at +w/2,
+   both along its depth; 2: at -d/2, 3: at +d/2, both along its width; 4: the lid, at (at, v)), at height z. */
+const BOX_RIM = 3;                                    // mm: a hole's rim round the light it is made for
+/* frame { w, d, floor, top } about the box's middle; paths: the light with the covers off, each a list of
+   [u, v, z, reach] in the box's axes (reach: how far the light spreads about that point: a beam's width, 0 for a ray) */
+function bxHoles(f, paths, rim = BOX_RIM) {
+  const hits = [[], [], [], [], []], hw = f.w / 2, hd = f.d / 2;
+  const cut = (side, a0, a1, wall, b0, b1, half, z0, z1, e0, e1) => {
     if ((a0 - wall) * (a1 - wall) >= 0) return;
-    const t = (wall - a0) / (a1 - a0), b = b0 + t * (b1 - b0);
-    if (b > lo && b < hi) hits[side].push([b, z0 + t * (z1 - z0)]);
+    const t = (wall - a0) / (a1 - a0), b = b0 + t * (b1 - b0), z = z0 + t * (z1 - z0);
+    if (Math.abs(b) < half && z > f.floor && z < f.top) hits[side].push({ b, c: z, e: e0 + t * (e1 - e0) });
   };
   for (const p of paths) for (let i = 1; i < p.length; i++) {
-    const [u0, v0, z0] = p[i - 1], [u1, v1, z1] = p[i];
-    if (![u0, v0, z0, u1, v1, z1].every(Number.isFinite)) continue;
-    cut(0, u0, u1, f.x0, v0, v1, f.y0, f.y1, z0, z1); cut(1, u0, u1, f.x1, v0, v1, f.y0, f.y1, z0, z1);
-    cut(2, v0, v1, f.y0, u0, u1, f.x0, f.x1, z0, z1); cut(3, v0, v1, f.y1, u0, u1, f.x0, f.x1, z0, z1);
+    const [u0, v0, z0, e0 = 0] = p[i - 1], [u1, v1, z1, e1 = 0] = p[i];
+    if (![u0, v0, z0, u1, v1, z1, e0, e1].every(Number.isFinite)) continue;
+    cut(0, u0, u1, -hw, v0, v1, hd, z0, z1, e0, e1); cut(1, u0, u1, hw, v0, v1, hd, z0, z1, e0, e1);
+    cut(2, v0, v1, -hd, u0, u1, hw, z0, z1, e0, e1); cut(3, v0, v1, hd, u0, u1, hw, z0, z1, e0, e1);
+    if ((z0 - f.top) * (z1 - f.top) < 0) {                   // up or down through the lid
+      const t = (f.top - z0) / (z1 - z0), u = u0 + t * (u1 - u0), v = v0 + t * (v1 - v0);
+      if (Math.abs(u) < hw && Math.abs(v) < hd) hits[4].push({ b: u, c: v, e: e0 + t * (e1 - e0) });
+    }
   }
+  // crossings whose discs (each its reach and a rim) overlap are one hole, round them all
   const out = [];
   hits.forEach((list, side) => {
-    list.sort((a, b) => a[0] - b[0]);
-    let g = null;
-    for (const [b, z] of list) {
-      if (g && b - g.hi <= 2 * rim) { g.hi = b; g.z0 = Math.min(g.z0, z); g.z1 = Math.max(g.z1, z); }
-      else out.push(g = { side, lo: b, hi: b, z0: z, z1: z });
+    const groups = [];
+    for (const h of list.sort((p, q) => p.b - q.b)) {
+      const g = groups.find(k => h.b - h.e - rim <= k.b1 + rim && h.c - h.e - rim <= k.c1 + rim && h.c + h.e + rim >= k.c0 - rim);
+      if (g) { g.b0 = Math.min(g.b0, h.b - h.e); g.b1 = Math.max(g.b1, h.b + h.e); g.c0 = Math.min(g.c0, h.c - h.e); g.c1 = Math.max(g.c1, h.c + h.e); g.hits.push(h); }
+      else groups.push({ b0: h.b - h.e, b1: h.b + h.e, c0: h.c - h.e, c1: h.c + h.e, hits: [h] });
+    }
+    for (const g of groups) {
+      const at = (g.b0 + g.b1) / 2, c = (g.c0 + g.c1) / 2, r = Math.max(...g.hits.map(h => Math.hypot(h.b - at, h.c - c) + h.e)) + rim, fix = v => +v.toFixed(4);
+      out.push(side === 4 ? { side, at: fix(at), v: fix(c), z: f.top, r: fix(r) } : { side, at: fix(at), z: fix(c), r: fix(r) });
     }
   });
-  return out.map(g => ({ side: g.side, at: (g.lo + g.hi) / 2, z: (g.z0 + g.z1) / 2, r: Math.max(g.hi - g.lo, g.z1 - g.z0) / 2 + rim }));
+  return out;
 }
+/* a covered box's walls and lid as the trace meets them: stops, each a plate (a wall: `wall.len` long, `outer` high)
+   with its holes as openings ([u along it, v up it from its middle, r]). Not parts of the bench: made for each trace
+   from the box's record, on its bench tab. */
+function bxWallParts(doc) {
+  const out = [], byId = new Map(bxParts(doc).map(e => [e.id, e]));
+  for (const b of doc.boxes || []) {
+    const W = b.wall, first = b.members.map(id => byId.get(id)).find(Boolean);
+    if (!b.collapsed || !W || !first || !(W.top > b.floor)) continue;
+    const a = b.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), at = (u, v) => ({ x: W.x + c * u - s * v, y: W.y + s * u + c * v });
+    const tall = W.top - b.floor, mid = (b.floor + W.top) / 2, holes = b.holes || [];
+    const part = (side, pos, angle, len, outer, z, tip, open) => out.push({ id: b.id + ':wall' + side, type: 'stop', name: b.name, bench: first.bench, ...pos, angle, z, ...(tip ? { tip } : {}),
+      shape: 'wall', aperture: 0, outer, offset: 0, height: 0, sep: 0, pitch: 1, count: 2, side: 1, box: b.id, wall: { len, holes: open } });
+    // (a wall's own axis runs to the left of its normal: along the box's depth for the two walls across its width,
+    // against its width for the two along it)
+    const side = k => holes.filter(q => q.side === k);
+    part(0, at(-W.w / 2, 0), b.angle, W.d, tall, mid, 0, side(0).map(q => [q.at, q.z - mid, q.r]));
+    part(1, at(W.w / 2, 0), b.angle, W.d, tall, mid, 0, side(1).map(q => [q.at, q.z - mid, q.r]));
+    part(2, at(0, -W.d / 2), b.angle + 90, W.w, tall, mid, 0, side(2).map(q => [-q.at, q.z - mid, q.r]));
+    part(3, at(0, W.d / 2), b.angle + 90, W.w, tall, mid, 0, side(3).map(q => [-q.at, q.z - mid, q.r]));
+    // the lid: a plate lying flat, its own axis along the box's depth, the other against its width
+    part(4, at(0, 0), b.angle, W.d, W.w, W.top, 90, side(4).map(q => [q.v, -q.at, q.r]));
+  }
+  return out;
+}
+/* is a wall open at (u along it, v up it)? Through one of its holes, or past its edge */
+const bxWallOpen = (el, u, v) => Math.abs(u) > el.wall.len / 2 || Math.abs(v) > el.outer / 2 || el.wall.holes.some(([hu, hv, r]) => (u - hu) * (u - hu) + (v - hv) * (v - hv) < r * r);
+/* and how far inside an opening (positive) or onto the plate (negative) that point is: the field's mask */
+const bxWallMargin = el => (u, v) => Math.max(Math.abs(u) - el.wall.len / 2, Math.abs(v) - el.outer / 2, ...el.wall.holes.map(([hu, hv, r]) => r - Math.hypot(u - hu, v - hv)));
+/* what of the boxes the light depends on: the covered ones' walls and holes */
+const bxLightKey = doc => JSON.stringify((doc.boxes || []).filter(b => b.collapsed && b.wall).map(b => [b.id, b.wall, b.angle, b.floor, b.holes || null]));
+/* the holes are placed again after a change made by hand (the page says so: setBxDue), and for a covered box that has none yet */
+let bxDueNow = false;
+const setBxDue = on => { bxDueNow = !!on; };
+const bxDue = doc => (doc.boxes || []).some(b => b.collapsed && b.wall && (bxDueNow || !Array.isArray(b.holes)));
 
 /* ---------- a Box saved by itself (a .jekbox: the cloud folders' tool 'jekbox') ----------
    What a copy of its parts carries (the page's clipboard form: elements, the fibres and wires among them, mates), with
@@ -14038,6 +14098,8 @@ function elementSurfaces(el) {
   if (el.type === 'link') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'link' })];
   if (el.type === 'chopper') return ELEC.chopSurfaces(el);                                    // ELEC hook: shut, a beam block
   if (el.type === 'stop') {
+    // a box's wall (core/boxes.js bxWallParts): the whole plate, open at its holes
+    if (el.wall) return [makeSurf(el, 0, 0, 0, 0, [], el.wall.len / 2, { kind: 'absorb', open: (u, v) => bxWallOpen(el, u, v) })];
     return stopBlades(el).map(([lo, hi]) => makeSurf(el, 0, 0, 0, 0, [], (hi - lo) / 2,
       { kind: 'absorb', lf: { x: 0, y: (lo + hi) / 2, a: 0 } }));
   }
@@ -16604,7 +16666,7 @@ const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() + '|' + 
 /* the bench's key without the particles' answers' count: what a kept trace is filed under (traceStore), whose particles'
    answers are looked up again when it is taken */
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
-const traceKeyRest = () => project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
+const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
   JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.steerKey();   // (and where the steering mirrors' drives put them)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
@@ -16639,10 +16701,52 @@ function scatPics(T) {
     F.lobe = el && el.scatShape3d && F.lobeKept ? F.lobeKept : undefined;
   }
 }
+/* The holes in the covers (core/boxes.js): placed for the light as it is with the covers off, when the bench has been
+   edited by hand since they were last placed (the page says so) or a covered box has none yet. The bench is traced
+   with no walls, and each covered box gets a hole where a beam crosses a wall of it: every ray and beam carrying at
+   least a hundredth of its source's strongest (fainter light, a ghost, gets none and ends on the wall), a ray's hole
+   round where it crosses, a beam's twice its 1/e² radius there. The trace that follows meets the walls. */
+let coversOff = false, openKept = null;
+const HOLE_MIN = 0.01;
+function placeBoxHoles() {
+  if (!project.boxes || !project.boxes.length) return;
+  hooks.boxWalls();                              // (on the page: each cover's walls put round its parts as they stand)
+  if (!bxDue(project)) return;
+  setBxDue(false);
+  coversOff = true;
+  let T;
+  try {
+    const key = traceKeyBase();
+    if (!openKept || openKept.key !== key) { traceSceneRaw(); openKept = { key, rays: lastTrace.rays || [], beams: lastTrace.beams || [] }; lastTraceKey = null; }
+    T = openKept;
+  } finally { coversOff = false; }
+  const top = new Map(), note = (id, w) => { if (!(top.get(id) >= w)) top.set(id, w); };
+  for (const r of T.rays) note('r' + r.src, r.w);
+  for (const b of T.beams) note('b' + b.src, b.w);
+  const byId = new Map(project.elements.map(e => [e.id, e]));
+  for (const b of project.boxes) {
+    const W = b.wall, first = b.members.map(id => byId.get(id)).find(Boolean);
+    if (!b.collapsed || !W || !first) continue;
+    const a = b.angle * deg, c = Math.cos(a), s = Math.sin(a), loc = (x, y) => [c * (x - W.x) + s * (y - W.y), -s * (x - W.x) + c * (y - W.y)], paths = [];
+    for (const r of T.rays) {
+      if (r.bench !== first.bench || !r.pts || !(r.w >= HOLE_MIN * top.get('r' + r.src))) continue;
+      const path = []; for (let i = 0; i + 1 < r.pts.length; i += 2) path.push([...loc(r.pts[i], r.pts[i + 1]), r.zs ? r.zs[i >> 1] : BEAM_Z, 0]);
+      paths.push(path);
+    }
+    for (const g of T.beams) {
+      if (g.bench !== first.bench || !(g.len > 0) || !isFinite(g.len) || !(g.w >= HOLE_MIN * top.get('b' + g.src))) continue;
+      const M2 = m2Env(byId.get(g.src)), w0 = beamAt(g.qr, g.qi, g.n, g.nm, M2), w1 = beamAt(g.qr + g.len, g.qi, g.n, g.nm, M2), z0 = g.z0 === undefined ? BEAM_Z : g.z0;
+      if (!w0 || !w1) continue;
+      paths.push([[...loc(g.x0, g.y0), z0, 2 * w0.w], [...loc(g.x0 + g.dx * g.len, g.y0 + g.dy * g.len), z0 + (g.uz || 0) * g.len, 2 * w1.w]]);
+    }
+    b.holes = bxHoles({ w: W.w, d: W.d, floor: b.floor, top: W.top }, paths);
+  }
+}
 function traceScene() {
   for (const e of project.elements) if (isLaserLike(e)) syncLine(e);
   applySpins();                                  // a group turned about its pivot by its spin, first
   applyHolders();                                // and a mounted optic's holder brought to where the optic stands
+  placeBoxHoles();
   const key = traceKeyNow();
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return; }
   // a sweep playing round again: each step's trace kept from the cycle before (with the sources it made: a fibre tip's
@@ -16805,7 +16909,7 @@ function rayPattern(src, n) {
 }
 const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, 2000); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => project.elements.some(e => e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -16946,6 +17050,7 @@ function intersectTip(s, px, py, h0, dx, dy, u, tmin) {
   if (!H) return null;
   const { t, y, z } = H;
   if (inHole(s, y, z)) return null;
+  if (s.open && s.open(y, z)) return null;                 // a plate with openings (a box's lid): through one, or past its edge
   // a face with an outline of its own (a corner cube's). Where its faces meet, a ray meets two or three of them at one
   // point: each is met in turn from the last with no way between them (see tMin), and a face the ray is already
   // leaving is not met again there
@@ -17088,8 +17193,10 @@ function traceSceneAsPosed() {
   for (const b of project.benches) { surfsBy.set(b.id, []); segsBy.set(b.id, []); }
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
-  for (const el of project.elements) {
+  // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
+  for (const el of coversOff ? project.elements : project.elements.concat(bxWallParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
+    if (!surfs) continue;
     const f = frame(el);
     const ss = elementSurfaces(el);
     // a part tipped out of the plane: each surface met in its tipped frame (see intersectTip)
@@ -17103,8 +17210,8 @@ function traceSceneAsPosed() {
     // reference, not light: it passes the blades, and the stop becomes a mask on the field,
     // so a slit or knife edge anywhere across the beam still leaves a field behind it.
     if (el.type === 'stop') {
-      const ir = makeSurf(el, 0, 0, 0, 0, [], el.outer / 2, { kind: 'iris' });
-      ir.f = f; ir.maskMargin = stopMargin(el); if (el.tip || el.roll) { ir.tilt = true; ir.tip = (el.tip || 0) * deg; ir.roll = (el.roll || 0) * deg; ir.ef = f; } surfs.push(ir);
+      const ir = makeSurf(el, 0, 0, 0, 0, [], el.wall ? el.wall.len / 2 : el.outer / 2, { kind: 'iris' });
+      ir.f = f; ir.maskMargin = el.wall ? bxWallMargin(el) : stopMargin(el); if (el.tip || el.roll) { ir.tilt = true; ir.tip = (el.tip || 0) * deg; ir.roll = (el.roll || 0) * deg; ir.ef = f; } surfs.push(ir);
     }
   }
   for (const L of surfsBy.values()) nestGlass(L);
@@ -17392,6 +17499,8 @@ function traceSceneAsPosed() {
             : intersectSurf(forced ? extendedSurf(s) : s, lx, ly, ldx, ldy, tMin(s));
           // out of the plane: light passing above or below the part misses it (a tipped one has been checked)
           if (anyZ && tt !== null && !forced && !zb && s.kind !== 'iris' && !s.tilt) { const hz = zh + uz * tt - zOf(s.el); if (hz !== 0 && !zInside(s, ly + ldy * tt, hz)) tt = null; }
+          // a plate with openings anywhere on it (a box's wall): through one, the ray goes on
+          if (tt !== null && s.open && !s.tilt && s.open(ly + ldy * tt, zh + (uz || 0) * tt - zOf(s.el))) tt = null;
           if (tt !== null && tt < best) { best = tt; hit = zb ? (zoneS.wraps ? zoneS.wraps.get(s) : zoneS.wrap) : s; hitSeg = wallHit; }      // at a step's wall the ray ends, as at a rim
           // a beam's reference ray through a hole in a face: the face's rings still take the beam (stackZones)
           if (zsplits && tt === null && !zb && s.hole > 0 && !s.tilt && s.stack !== undefined) {
@@ -17685,9 +17794,13 @@ function traceSceneAsPosed() {
           if (isQ && !pls && !(hole > 0)) {
             const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
             qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
+            // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do
+            if (m.wall && through <= SPLIT_MIN) { pts.length -= 2; break; }
           }
-          evt = Object.assign(passEv(), { mask: { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2,
-            ext: stopExtent(m), slits: stopSlitLike(m) } });
+          // (a wall's mask is told as the hole nearest the beam: a round opening there, for the field's sampling)
+          const near = m.wall ? m.wall.holes.reduce((b, q) => (!b || Math.hypot(q[0] - ly, q[1] - hS) < Math.hypot(b[0] - ly, b[1] - hS) ? q : b), null) || [ly, hS, 1e-3] : null;
+          evt = Object.assign(passEv(), { mask: near ? { shape: 'round', a: near[2], o: near[0], h: 0, side: 1, b: m.wall.len / 2, ext: near[2], slits: false }
+            : { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2, ext: stopExtent(m), slits: stopSlitLike(m) } });
           pts.length -= 2; last = s; continue;
         }
         if (s.kind === 'mask') {
@@ -28588,7 +28701,7 @@ const V3D = (() => {
       }
       if (b.covered) {
         // its cover: four walls and a lid, each wall with a hole where the light crosses it (b.holes, core/boxes.js)
-        const top = Math.max(b.floor + 30, ...b.members.map(e => (NET_3D.has(e.type) ? b.floor + 12 : zOf(e) + 15)), ...b.holes.map(q => q.z + q.r + 3));
+        const top = b.top;
         const tall = top - b.floor, t = 2, black = new T.MeshStandardMaterial({ color: col(BOX_INK), roughness: 0.85, metalness: 0, side: T.DoubleSide }), cover = new T.Group();
         const wall = (side, len) => {
           const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(len, 0); sh.lineTo(len, tall); sh.lineTo(0, tall); sh.closePath();
@@ -28604,14 +28717,16 @@ const V3D = (() => {
           cover.add(mesh(g, black));
         };
         wall(0, d); wall(1, d); wall(2, w); wall(3, w);
-        const lid = mesh(new T.BoxGeometry(w, d, t), black); lid.position.z = tall - t / 2; cover.add(lid);
+        const lidShape = new T.Shape(); lidShape.moveTo(-w / 2, -d / 2); lidShape.lineTo(w / 2, -d / 2); lidShape.lineTo(w / 2, d / 2); lidShape.lineTo(-w / 2, d / 2); lidShape.closePath();
+        for (const q of b.holes) if (q.side === 4) { const hole = new T.Path(); hole.absarc(q.at - (b.x0 + b.x1) / 2, q.v - (b.y0 + b.y1) / 2, q.r, 0, Math.PI * 2, true); lidShape.holes.push(hole); }
+        const lid = mesh(new T.ExtrudeGeometry(lidShape, { depth: t, bevelEnabled: false, curveSegments: 20 }), black); lid.position.z = tall - t; cover.add(lid);
         // its connectors: each unconnected port of its parts as a bulkhead fitting on the side the bench draws it on
         for (const q of b.ports) {
           const [u, v] = b.local(q.x, q.y), fit = mesh(new T.CylinderGeometry(1.6, 1.6, 5, 16), new T.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.35, metalness: 0.8 }));
           fit.rotation.z = Math.PI / 2; fit.position.set(u - (b.x0 + b.x1) / 2 + (q.side ? 1 : -1) * 1.5, v - (b.y0 + b.y1) / 2, portZ(q.element) - b.floor); fit.userData.boxPort = true;
           cover.add(fit);
         }
-        cover.userData.dims = { width: w, depth: d, height: tall, holes: cover.children.reduce((n, o) => n + ((o.geometry.parameters.shapes || {}).holes || []).length, 0), ports: b.ports.length };
+        cover.userData.dims = { width: w, depth: d, height: tall, holes: b.holes.length, ports: b.ports.length };
         put(cover, b.floor, 'cover');
         cover.traverse(o => { o.userData.id = b.members[0].id; });
       }
@@ -68406,7 +68521,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Boxes</b> (experimental; Help › Experimental features, needs JEKrayPro). Select parts, right-click and <b>Put in a box…</b>: they are picked, moved, turned and copied as one. Covered, the box is drawn closed, with its parts’ unconnected ports on its sides, a hole where a beam crosses a wall and, in 3D, a connector for each port; the light still goes through its parts as before. A box has a <b>Floor</b>, a 12.7 mm breadboard of its own at a height above the table: fibre, circuit and chip parts stand on it and its free-space parts rise with it, so an uncovered box with its floor raised is a second bench. <b>Save to my files</b> keeps a box in your cloud folders as a Box, <b>Box from my files…</b> (right-click the bench) puts a copy on any bench, and when the Box is saved again each bench that uses it is offered the new version, never changed unasked.","<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","A sweep’s settings are a table, as a part’s are: From, To, Steps, Frequency, Phase and Waveform a row each with the unit in its own column, the period worked out beside the frequency, and no Advanced fold-out. A new sweep runs at 0.5 Hz (it was 0.25), and a sweep with no Steps set takes 24 steps a cycle whatever its rate (it took about 15 a second, 60 at 0.25 Hz), so a field is rendered for fewer of them; a slow sweep that should glide asks for more with its own <b>Steps</b>.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes about three times sooner and a 1024 grid about five times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and most lenses, and up to about one in a thousand on the worst bench so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","<b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list.","A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit.","The 2D diffracted field takes a further 10 to 15% less time. Most rows of a field’s grid hold no light at all, about seven in ten on the examples. The step along the beam, the slices drawn along it and the check of how full the grid is now pass over a row that is all zeros. The Michelson example’s field in 2D goes from 1.25 s to 1.13 s on a 512 grid. The numbers are the same to the last bit.","The 2D diffracted field takes 10 to 20% less time. Only a few percent of a field’s samples carry light, yet at each surface every sample was interpolated from its sixteen neighbours before it was found dark. A sample whose neighbours are all dark is now left out at once. The Michelson example’s field in 2D goes from 1.58 s to 1.34 s on a 512 grid. The numbers are the same to the last bit.","Sweeps take 15 steps a second by default (at least 24 a cycle), where they took 30 (at least 48). Each step is a field to work out where the field is shown, so a slow field’s render takes about half as long; the Michelson example’s sweep goes from 76 steps to 38. A sweep’s own <b>Steps</b> asks for more where it should look smoother. The low-resolution preview of a slow field is now filled in as the full render comes: every eighth step first, then the steps between, each taking its preview’s place while the sweep plays. The box at the top of the bench stays until the last step is in.","A sweep of a 2D diffracted field shows every step. Each step used to keep the whole field of every leg of the beam, about nine tenths of what it held, though nothing on the page reads it; a sweep too large for memory was rendered at only some of its steps, each shown until the next. A step now keeps what is drawn and read: the Michelson example worked out in 2D on a 512 grid shows all 76 of its steps where it showed 5, in 565 MB where 5 took 836 MB. Rendering every step takes longer than rendering a few. A close-up or the 3D view opened on a paused step works its field out then.","The 2D diffracted field is quicker where its light is tilted or uneven: the check of how steep the field’s phase runs before each surface is now in the compiled kernels, both axes in one pass. The Michelson example’s field in 2D takes 13 to 19% less time; a bench of smooth beams gains a few percent. The numbers are the same to the last bit.","A sweep that tips or rolls a mounted optic plays smoothly. Three faults are mended. Half the rendered field of such a sweep was kept where the page never looked for it, so those steps were worked out again as it played, which made it stutter and the field flicker. The mount’s pieces and the optic’s own body were drawn from scratch at every step, most of each frame’s time; each pose is now drawn once and kept. On a bench with a tipped mirror and beam splitter on kinematic mounts, the sweep draws about four times as many frames.","Ticking <b>Show the diffracted field</b> while a sweep plays on rays now renders the field for its steps and adds it; before, it never appeared. Opening the 3D view as a sweep plays its field renders the 3D field for its steps, and going back to 2D plays on at once.","A note at the top of the bench (a warning, a confirmation) sits under the parts rail; it was behind it.","A sweep of a slow 2D field shows a <b>preview</b> first. Where a source’s field is worked out in 2D on a grid finer than 128 points and the cycle would take more than about 3 seconds, every step is first worked out on a 128-point grid and played, under a box at the top of the bench that says it is a preview and can be wrong, with the full field’s step, time left and bar. The full field takes its place in one go once every step is in. On the vortex beams example with 24 steps the field plays after 2.3 s in place of 11.6 s.","A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.","A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.","Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.","A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],368],
+  ["1.1","12 October 2026",["<b>Boxes</b> (experimental; Help › Experimental features, needs JEKrayPro). Select parts, right-click and <b>Put in a box…</b>: they are picked, moved, turned and copied as one. Covered, the box is an enclosure the light meets: walls and a lid that take what lands on them, with a round hole placed where each beam goes through (placed again when you change the bench by hand, held while a sweep plays, so a beam steered off its hole is clipped), its parts’ unconnected ports on its sides and, in 3D, a connector for each. A box has a <b>Floor</b>, a 12.7 mm breadboard of its own at a height above the table: fibre, circuit and chip parts stand on it and its free-space parts rise with it, so an uncovered box with its floor raised is a second bench. <b>Save to my files</b> keeps a box in your cloud folders as a Box, <b>Box from my files…</b> (right-click the bench) puts a copy on any bench, and when the Box is saved again each bench that uses it is offered the new version, never changed unasked.","<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","A sweep’s settings are a table, as a part’s are: From, To, Steps, Frequency, Phase and Waveform a row each with the unit in its own column, the period worked out beside the frequency, and no Advanced fold-out. A new sweep runs at 0.5 Hz (it was 0.25), and a sweep with no Steps set takes 24 steps a cycle whatever its rate (it took about 15 a second, 60 at 0.25 Hz), so a field is rendered for fewer of them; a slow sweep that should glide asks for more with its own <b>Steps</b>.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes about three times sooner and a 1024 grid about five times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and most lenses, and up to about one in a thousand on the worst bench so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","<b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list.","A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit.","The 2D diffracted field takes a further 10 to 15% less time. Most rows of a field’s grid hold no light at all, about seven in ten on the examples. The step along the beam, the slices drawn along it and the check of how full the grid is now pass over a row that is all zeros. The Michelson example’s field in 2D goes from 1.25 s to 1.13 s on a 512 grid. The numbers are the same to the last bit.","The 2D diffracted field takes 10 to 20% less time. Only a few percent of a field’s samples carry light, yet at each surface every sample was interpolated from its sixteen neighbours before it was found dark. A sample whose neighbours are all dark is now left out at once. The Michelson example’s field in 2D goes from 1.58 s to 1.34 s on a 512 grid. The numbers are the same to the last bit.","Sweeps take 15 steps a second by default (at least 24 a cycle), where they took 30 (at least 48). Each step is a field to work out where the field is shown, so a slow field’s render takes about half as long; the Michelson example’s sweep goes from 76 steps to 38. A sweep’s own <b>Steps</b> asks for more where it should look smoother. The low-resolution preview of a slow field is now filled in as the full render comes: every eighth step first, then the steps between, each taking its preview’s place while the sweep plays. The box at the top of the bench stays until the last step is in.","A sweep of a 2D diffracted field shows every step. Each step used to keep the whole field of every leg of the beam, about nine tenths of what it held, though nothing on the page reads it; a sweep too large for memory was rendered at only some of its steps, each shown until the next. A step now keeps what is drawn and read: the Michelson example worked out in 2D on a 512 grid shows all 76 of its steps where it showed 5, in 565 MB where 5 took 836 MB. Rendering every step takes longer than rendering a few. A close-up or the 3D view opened on a paused step works its field out then.","The 2D diffracted field is quicker where its light is tilted or uneven: the check of how steep the field’s phase runs before each surface is now in the compiled kernels, both axes in one pass. The Michelson example’s field in 2D takes 13 to 19% less time; a bench of smooth beams gains a few percent. The numbers are the same to the last bit.","A sweep that tips or rolls a mounted optic plays smoothly. Three faults are mended. Half the rendered field of such a sweep was kept where the page never looked for it, so those steps were worked out again as it played, which made it stutter and the field flicker. The mount’s pieces and the optic’s own body were drawn from scratch at every step, most of each frame’s time; each pose is now drawn once and kept. On a bench with a tipped mirror and beam splitter on kinematic mounts, the sweep draws about four times as many frames.","Ticking <b>Show the diffracted field</b> while a sweep plays on rays now renders the field for its steps and adds it; before, it never appeared. Opening the 3D view as a sweep plays its field renders the 3D field for its steps, and going back to 2D plays on at once.","A note at the top of the bench (a warning, a confirmation) sits under the parts rail; it was behind it.","A sweep of a slow 2D field shows a <b>preview</b> first. Where a source’s field is worked out in 2D on a grid finer than 128 points and the cycle would take more than about 3 seconds, every step is first worked out on a 128-point grid and played, under a box at the top of the bench that says it is a preview and can be wrong, with the full field’s step, time left and bar. The full field takes its place in one go once every step is in. On the vortex beams example with 24 steps the field plays after 2.3 s in place of 11.6 s.","A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.","A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.","Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.","A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],368],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -71936,20 +72051,19 @@ function boxPortProxy(e, i) {
   const r = boxFrame(b);
   return (r && boxPortMap(b, r).find(p => p.element.id === e.id && p.port === i)) || null;
 }
-/* the holes a covered box's walls have, where the light crosses them (core/boxes.js bxHoles): worked out once for a
-   trace and a frame */
-const boxHoleMemo = new WeakMap();
-function boxHoles(b, r) {
-  const rays = lastTrace.rays || [];
-  let memo = boxHoleMemo.get(rays);
-  if (!memo || memo.size > 60) boxHoleMemo.set(rays, memo = new Map());
-  const key = [b.id, project.tab, r.a, r.x0, r.x1, r.y0, r.y1].join('|');
-  if (!memo.has(key)) memo.set(key, bxHoles(r, rays.filter(q => q.bench === project.tab && q.pts).map(q => {
-    const path = []; for (let i = 0; i + 1 < q.pts.length; i += 2) path.push([...r.local(q.pts[i], q.pts[i + 1]), q.zs ? q.zs[i >> 1] : BEAM_Z]);
-    return path;
-  })));
-  return memo.get(key);
+/* a cover's walls as the trace meets them (core/boxes.js): put round the box's parts as they stand, its lid over the
+   tallest of them. Kept with the box, and put again after each change made by hand */
+function boxWallOf(b) {
+  const members = boxShown(b), r = members.length ? boxFrame(b) : null; if (!r) return null;
+  const mid = r.world((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2), fix = v => +v.toFixed(4);
+  return { x: fix(mid.x), y: fix(mid.y), w: fix(r.x1 - r.x0), d: fix(r.y1 - r.y0), top: fix(Math.max(b.floor + 30, ...members.map(e => (boxNet(e) ? b.floor + 12 : zOf(e) + 15)))) };
 }
+function boxWalls(all) {
+  // (a box on another tab keeps the walls it has: its frame is worked out on its own tab)
+  for (const b of boxList()) if (all || !b.wall) { const w = boxWallOf(b); if (w) b.wall = w; }
+}
+/* the holes its walls have (placed by the trace, engines/trace.js placeBoxHoles), along the frame as it is drawn */
+const boxHoles = (b, r) => (b.holes || []).map(q => Object.assign({}, q, { at: q.at + (q.side === 2 || q.side === 3 || q.side === 4 ? (r.x0 + r.x1) / 2 : (r.y0 + r.y1) / 2), ...(q.side === 4 ? { v: q.v + (r.y0 + r.y1) / 2 } : {}) }));
 const boxInnerWire = f => { const a = boxOf(f.a[0]), b = boxOf(f.b[0]); return !!a && a === b && boxCovered(a); };
 
 /* (the bench's canvas keeps its own fillText, which places a part's label clear of the light: a box's words go where
@@ -71973,6 +72087,7 @@ function boxDraw(ctx) {
     ctx.restore();
     // where the light goes in and comes out: a gap in that wall
     if (covered) for (const hole of boxHoles(b, r)) {
+      if (hole.side === 4) continue;                       // (the lid's: seen from above in 3D)
       const along = hole.side < 2, wall = [r.x0, r.x1, r.y0, r.y1][hole.side], lo = along ? r.y0 : r.x0, hi = along ? r.y1 : r.x1;
       const a = Math.max(lo, hole.at - hole.r), z = Math.min(hi, hole.at + hole.r), p0 = along ? r.world(wall, a) : r.world(a, wall), p1 = along ? r.world(wall, z) : r.world(z, wall);
       ctx.beginPath(); ctx.moveTo(sx(p0.x), sy(p0.y)); ctx.lineTo(sx(p1.x), sy(p1.y)); ctx.strokeStyle = benchBg(); ctx.lineWidth = 5; ctx.stroke();
@@ -72084,12 +72199,15 @@ function wireBoxes() {
   if (PAGE_MODE !== 'ray') return;
   installHooks({
     // (after any change: a part deleted or moved to another tab leaves its box; a box left empty goes)
-    boxChanged: () => { if (project && project.boxes && project.boxes.length) project.boxes = bxNorm(project.boxes, project); },
+    // and its covers' walls are put round its parts again, their holes due to be placed again: unless a sweep is playing
+    // or being rendered, when the bench is part way through its cycle and the covers stay as they were made
+    boxChanged: () => { if (project && project.boxes && project.boxes.length) { project.boxes = bxNorm(project.boxes, project); if (!playing.size && !sweepJob) { boxWalls(true); setBxDue(true); } } },
+    boxWalls: () => boxWalls(false),
     boxDraw, boxPanel, boxHit, boxTurnDraw, boxTurnAt,
     boxHidden: e => { const b = boxOf(e); return !!(b && boxCovered(b)); },
     boxGroup: e => { const b = boxOf(e); return b ? bxMembers(project, b).filter(x => !x.suppressed && x.bench === e.bench) : null; },
     boxPort: boxPortProxy, boxPortVisible: (e, i) => { const b = boxOf(e); return !b || !boxCovered(b) || !!boxPortProxy(e, i); }, boxWireHidden: boxInnerWire,
-    boxFrames: () => boxList().map(b => { const members = boxShown(b), r = members.length ? boxFrame(b) : null, covered = boxCovered(b); return r ? Object.assign({ id: b.id, name: b.name, members, covered, floor: b.floor || 0, holes: covered ? boxHoles(b, r) : [], ports: covered ? boxPortMap(b, r) : [] }, r) : null; }).filter(Boolean),
+    boxFrames: () => boxList().map(b => { const members = boxShown(b), r = members.length ? boxFrame(b) : null, covered = boxCovered(b); return r ? Object.assign({ id: b.id, name: b.name, members, covered, floor: b.floor || 0, top: (b.wall || boxWallOf(b)).top, holes: covered ? boxHoles(b, r) : [], ports: covered ? boxPortMap(b, r) : [] }, r) : null; }).filter(Boolean),
     boxTurned: (list, degs) => { const ids = new Set(list.map(e => e.id)); for (const b of boxList()) if (b.members.every(id => ids.has(id))) bxTurned(b, degs); },
     boxFloor: e => { const b = boxOf(e); return b ? b.floor || 0 : 0; },
     boxMenu: (list, at) => {
@@ -72340,7 +72458,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     view3d: V3D.api,
     mates: MATE3D_API,
     // the boxes (ui/boxes.js, io/box-files.js): the bench's records, as drawn, and what the tests drive
-    boxes: { list: () => project.boxes || [], frames: () => hooks.boxFrames(), hit: (x, y) => hooks.boxHit(x, y), group: name => (hooks.boxGroup(scriptCalls().byName(name)) || []).map(e => e.name), hidden: name => hooks.boxHidden(scriptCalls().byName(name)), menu: (names, at) => hooks.boxMenu(names && names.map(n => scriptCalls().byName(n)), at).filter(r => r && r.label).map(r => r.label), ...boxTestKit },
+    boxes: { list: () => project.boxes || [], frames: () => hooks.boxFrames(), hit: (x, y) => hooks.boxHit(x, y), edited: () => hooks.boxChanged(), group: name => (hooks.boxGroup(scriptCalls().byName(name)) || []).map(e => e.name), hidden: name => hooks.boxHidden(scriptCalls().byName(name)), menu: (names, at) => hooks.boxMenu(names && names.map(n => scriptCalls().byName(n)), at).filter(r => r && r.label).map(r => r.label), ...boxTestKit },
     ...scriptCalls(),        // the calls a script is given (ui/script-calls.js), as the script worker has them too
     // on the page, a change made by J.set or J.setFibre is drawn, and its panel follows
     set(name, props) { const el = scriptCalls().set.call(this, name, props); renderPanel(); requestRender(); return el; },

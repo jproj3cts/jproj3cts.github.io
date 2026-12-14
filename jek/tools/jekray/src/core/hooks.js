@@ -12,7 +12,7 @@ export const hooks = {
   boxChanged() {}, boxDraw() {}, boxPanel: () => false,
   boxHidden: () => false, boxHit: () => null, boxGroup: () => null, boxMenu: () => [],
   boxPort: () => null, boxPortVisible: () => true, boxWireHidden: () => false,
-  boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0,
+  boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0, boxWalls() {},
   boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
   requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},

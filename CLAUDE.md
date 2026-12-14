@@ -90,8 +90,13 @@ through `core/hooks.js`.
   anyone): a box is a record in the bench file, `project.boxes` `{ id, name, members, collapsed, angle, floor, src? }`
   (`core/boxes.js`, kept by `bxNorm`), its members a group (`groupOf` asks `hooks.boxGroup`). The page's side is
   `ui/boxes.js`, reached only through the `box…` hooks: the cover over the light in 2D with its ports on its sides and
-  a hole where rays cross a wall (`bxHoles`), in 3D walls with those holes, a connector a port and the floor's
-  breadboard (`view3d.js`, `hooks.boxFrames`). The cover and floor are drawn, never traced. The floor is a height:
+  its holes, in 3D walls with those holes, a connector a port and the floor's breadboard (`view3d.js`,
+  `hooks.boxFrames`). A covered box is traced as an enclosure: `bxWallParts` gives the trace four walls and a lid as
+  stops whose plate is the wall (`el.wall`: `open` on the absorbing face for rays, `bxWallMargin` as the iris's mask for
+  beams and the field), from the box's `wall` (put round its parts by the page after each change by hand) and `holes`.
+  The holes are placed by `placeBoxHoles` in `engines/trace.js`: the bench traced with the covers off, a hole where
+  each ray or beam of at least a hundredth of its source's strongest crosses (`bxHoles`), when `bxDue` (the page's
+  `changed()` sets it, never while a sweep plays or renders). The floor is not traced. The floor is a height:
   network parts stand on it (`hooks.boxFloor`), free-space parts' own `z` moves with it (`bxSetFloor`). A box saved by
   itself is a `.jekbox`, the cloud's tool `jekbox` (`io/box-files.js`: Save to my files, Box from my files… through
   `pickCloudFile({ tool })`, a newer version offered in the box's panel and taken by `boxSwap`, which keeps the ids of

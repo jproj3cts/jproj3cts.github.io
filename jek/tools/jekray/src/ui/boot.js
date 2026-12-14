@@ -226,7 +226,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     view3d: V3D.api,
     mates: MATE3D_API,
     // the boxes (ui/boxes.js, io/box-files.js): the bench's records, as drawn, and what the tests drive
-    boxes: { list: () => project.boxes || [], frames: () => hooks.boxFrames(), hit: (x, y) => hooks.boxHit(x, y), group: name => (hooks.boxGroup(scriptCalls().byName(name)) || []).map(e => e.name), hidden: name => hooks.boxHidden(scriptCalls().byName(name)), menu: (names, at) => hooks.boxMenu(names && names.map(n => scriptCalls().byName(n)), at).filter(r => r && r.label).map(r => r.label), ...boxTestKit },
+    boxes: { list: () => project.boxes || [], frames: () => hooks.boxFrames(), hit: (x, y) => hooks.boxHit(x, y), edited: () => hooks.boxChanged(), group: name => (hooks.boxGroup(scriptCalls().byName(name)) || []).map(e => e.name), hidden: name => hooks.boxHidden(scriptCalls().byName(name)), menu: (names, at) => hooks.boxMenu(names && names.map(n => scriptCalls().byName(n)), at).filter(r => r && r.label).map(r => r.label), ...boxTestKit },
     ...scriptCalls(),        // the calls a script is given (ui/script-calls.js), as the script worker has them too
     // on the page, a change made by J.set or J.setFibre is drawn, and its panel follows
     set(name, props) { const el = scriptCalls().set.call(this, name, props); renderPanel(); requestRender(); return el; },

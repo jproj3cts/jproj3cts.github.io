@@ -28,15 +28,26 @@ parts are on one bench tab. Click the box for its panel.
 **Unbox** takes the box away and leaves its parts where they are. Right-clicking a box also offers **Cover the box** or
 **Uncover the box**.
 
-Selecting a covered box lifts its cover while it is selected, so its parts can be seen and set.
-
 ## The cover
 
-A covered box shows each unconnected port of its parts on the side that port faces, named for its part. Fibres and wires
-from outside plug into those. Fibres and wires between two parts of the box are out of sight.
+A covered box is an enclosure: four walls and a lid, standing on the box's floor. The light meets them as it meets any
+other part. A ray that lands on a wall ends there. A Gaussian beam loses the part of it that falls on the wall, and the
+diffracted field has the hole's edge as its mask, as it has an iris's.
 
-Where a beam crosses a wall of the cover, the wall is drawn with a hole. In 3D the cover is four walls and a lid on the
-box's floor, with the holes cut in the walls and a connector for each port.
+Each wall has a round hole where a beam goes through it. The holes are placed for you:
+
+- When you change the bench by hand, JEKray traces it with the covers off and puts a hole where each beam crosses a
+  wall or the lid. A ray's hole is round the rays that cross there, with a 3 mm rim. A Gaussian beam's hole is twice
+  its 1/e² radius there, with a 3 mm rim, so the beam it is made for passes whole.
+- Light weaker than a hundredth of its source's strongest beam gets no hole. A ghost reflection ends on the wall.
+- While a sweep plays or is rendered, and while a script or the optimiser runs, the holes stay where they are. A beam
+  that a sweep steers off its hole is clipped by the wall or stopped by it.
+
+A covered box also shows each unconnected port of its parts on the side that port faces, named for its part. Fibres and
+wires from outside plug into those. Fibres and wires between two parts of the box are out of sight. In 3D each port is a
+connector on the cover.
+
+Selecting a covered box lifts its cover on the screen so its parts can be set. The walls stay in the trace.
 
 ## The floor
 
@@ -66,8 +77,11 @@ Opening a Box from JEKsuite puts it on a new bench in JEKray, where its panel sa
 
 ## Assumptions
 
-- **The cover is drawn and is not traced.** It does not block, scatter or absorb light. Light that would hit a real
-  enclosure's wall passes through, and the hole drawn there shows where it crosses.
-- **The floor is drawn and is not traced.** A raised breadboard does not block a beam that passes under or through it.
-- **A hole is sized from the rays that cross the wall**, with a 3 mm rim, and is round in 3D. It is not the beam's
-  1/e² diameter.
+- **A wall is a thin plate that absorbs all the light that lands on it.** It does not scatter or reflect.
+- **A hole is round.** Light that crosses a wall at a slant gets a round hole wide enough for it, not an ellipse.
+- **The floor is not traced**, as the table is not: a beam that passes under a raised floor, or through it, is not
+  stopped by it.
+- **The walls stand where the box's parts were when the bench was last changed by hand.** A sweep that moves a part of
+  the box does not move its walls.
+- **A box made outside the page** (a script in Node) has no walls until the bench is opened in JEKray, which puts them
+  round its parts.

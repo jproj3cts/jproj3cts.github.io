@@ -989,7 +989,7 @@ export const V3D = (() => {
       }
       if (b.covered) {
         // its cover: four walls and a lid, each wall with a hole where the light crosses it (b.holes, core/boxes.js)
-        const top = Math.max(b.floor + 30, ...b.members.map(e => (NET_3D.has(e.type) ? b.floor + 12 : zOf(e) + 15)), ...b.holes.map(q => q.z + q.r + 3));
+        const top = b.top;
         const tall = top - b.floor, t = 2, black = new T.MeshStandardMaterial({ color: col(BOX_INK), roughness: 0.85, metalness: 0, side: T.DoubleSide }), cover = new T.Group();
         const wall = (side, len) => {
           const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(len, 0); sh.lineTo(len, tall); sh.lineTo(0, tall); sh.closePath();
@@ -1005,14 +1005,16 @@ export const V3D = (() => {
           cover.add(mesh(g, black));
         };
         wall(0, d); wall(1, d); wall(2, w); wall(3, w);
-        const lid = mesh(new T.BoxGeometry(w, d, t), black); lid.position.z = tall - t / 2; cover.add(lid);
+        const lidShape = new T.Shape(); lidShape.moveTo(-w / 2, -d / 2); lidShape.lineTo(w / 2, -d / 2); lidShape.lineTo(w / 2, d / 2); lidShape.lineTo(-w / 2, d / 2); lidShape.closePath();
+        for (const q of b.holes) if (q.side === 4) { const hole = new T.Path(); hole.absarc(q.at - (b.x0 + b.x1) / 2, q.v - (b.y0 + b.y1) / 2, q.r, 0, Math.PI * 2, true); lidShape.holes.push(hole); }
+        const lid = mesh(new T.ExtrudeGeometry(lidShape, { depth: t, bevelEnabled: false, curveSegments: 20 }), black); lid.position.z = tall - t; cover.add(lid);
         // its connectors: each unconnected port of its parts as a bulkhead fitting on the side the bench draws it on
         for (const q of b.ports) {
           const [u, v] = b.local(q.x, q.y), fit = mesh(new T.CylinderGeometry(1.6, 1.6, 5, 16), new T.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.35, metalness: 0.8 }));
           fit.rotation.z = Math.PI / 2; fit.position.set(u - (b.x0 + b.x1) / 2 + (q.side ? 1 : -1) * 1.5, v - (b.y0 + b.y1) / 2, portZ(q.element) - b.floor); fit.userData.boxPort = true;
           cover.add(fit);
         }
-        cover.userData.dims = { width: w, depth: d, height: tall, holes: cover.children.reduce((n, o) => n + ((o.geometry.parameters.shapes || {}).holes || []).length, 0), ports: b.ports.length };
+        cover.userData.dims = { width: w, depth: d, height: tall, holes: b.holes.length, ports: b.ports.length };
         put(cover, b.floor, 'cover');
         cover.traverse(o => { o.userData.id = b.members[0].id; });
       }

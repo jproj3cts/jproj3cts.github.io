@@ -1,3 +1,5 @@
+import { wasmSpare } from '../engines/field-wasm.js';
+
 /* ==========================================================================
    The discrete dipole approximation: a particle of any shape as point dipoles on a cubic
    lattice, each polarised by the incident field and by every other dipole's field
@@ -13,7 +15,8 @@
    lattice of these dipoles carries a wave of the material's own index, with the radiative
    reaction -(2/3) i (kd)^3. The equations (1/alpha) p_j - sum_{k != j} G_jk p_k = E_inc,j
    are solved by BiCGStab; the product is the direct one, O(N^2), each pair's tensor read from
-   a table by the pair's lattice offset.
+   a table by the pair's lattice offset, or a convolution by FFT (ddaConv); both also in the
+   WebAssembly kernels, which run where they are in.
    Pure: nothing of the bench here.
    ========================================================================== */
 
@@ -163,6 +166,88 @@ function fft3(re, im, P, inv) {
   pass(pz, Mx * My, c => c, Mx * My);
 }
 const pow2 = n => { let m = 1; while (m < n) m <<= 1; return m; };
+/* ---------- The sums in WebAssembly ----------
+   The same sums in Rust (wasm/src/lib.rs: dda_fft3, dda_conv, dda_direct), each operation in the JavaScript's order, so
+   the dipoles come out the same to the last bit. The boxes stay in the module's memory from one product to the next
+   (a second copy of the module, with memory of its own: wasmSpare), laid out for one lattice at a time: another
+   lattice's product lays it out again. Where the module is not in, or has no room, the JavaScript below runs. */
+const DDA_W = { owner: null, L: null };
+/* (tests) which of the sums the module has been given */
+const DDA_WAYS = new Set();
+export const ddaWasmWays = () => DDA_WAYS;
+function ddaLay(W, owner, bytes) {
+  // the memory laid out for this owner: each of `bytes` (a name to a byte count) given its place, or null if there is no room
+  if (DDA_W.owner === owner) return DDA_W.L;
+  DDA_W.owner = null;
+  W.X.mem_reset(W.base);
+  const L = {};
+  for (const [name, n] of Object.entries(bytes)) { L[name] = W.X.mem_alloc(n); if (!L[name]) return null; }
+  DDA_W.owner = owner; DDA_W.L = L; L.fresh = true;
+  return L;
+}
+function ddaConvW(W, lat, tab) {
+  const { nx, ny, nz } = lat, Mx = pow2(2 * nx - 1), My = pow2(2 * ny - 1), Mz = pow2(2 * nz - 1), M = Mx * My * Mz, N = lat.N, owner = {};
+  const Mm = Math.max(Mx, My, Mz), X = W.X;
+  if (Mm < 2) return null;
+  const lay = () => {
+    const L = ddaLay(W, owner, { p: 48 * N, out: 48 * N, at: 4 * N, fwd: 16 * 9, inv: 16 * 9, tabs: 6 * (8 * Mm + 4 * Mm), K: 96 * M, X: 48 * M, Y: 16 * M });
+    if (!L || !L.fresh) return L;
+    L.fresh = false;
+    const buf = W.mem.buffer, f64 = (q, n) => new Float64Array(buf, q, n), i32 = (q, n) => new Int32Array(buf, q, n), u32 = (q, n) => new Uint32Array(buf, q, n);
+    // the six plans (each way, each axis), as fftPlan makes them
+    let o = L.tabs;
+    [[L.fwd, false], [L.inv, true]].forEach(([at, inv]) => [Mx, My, Mz].forEach((n, a) => {
+      const P = fftPlan(n, inv), h = n / 2 || 1;
+      f64(o, h).set(P.cos); f64(o + 8 * Mm / 2, h).set(P.sin); i32(o + 8 * Mm, n).set(P.rev);
+      u32(at + 12 * a, 3).set([o, o + 8 * Mm / 2, o + 8 * Mm]);
+      o += 12 * Mm;
+    }));
+    const A = i32(L.at, N);
+    for (let j = 0; j < N; j++) A[j] = lat.ix[j] + Mx * (lat.iy[j] + My * lat.iz[j]);
+    // the tensor's six components on the box, transformed
+    for (let t = 0; t < 6; t++) {
+      const re = f64(L.K + 16 * M * t, M), im = f64(L.K + 16 * M * t + 8 * M, M);
+      re.fill(0); im.fill(0);
+      for (let c = 1 - nz; c < nz; c++) for (let b = 1 - ny; b < ny; b++) for (let a = 1 - nx; a < nx; a++) {
+        if (!a && !b && !c) continue;
+        const q = 12 * (((c + nz - 1) * tab.sy + (b + ny - 1)) * tab.sx + (a + nx - 1)), g = ((a + Mx) % Mx) + Mx * (((b + My) % My) + My * ((c + Mz) % Mz));
+        re[g] = tab.T[q + 2 * t]; im[g] = tab.T[q + 2 * t + 1];
+      }
+      X.dda_fft3(L.K + 16 * M * t, L.K + 16 * M * t + 8 * M, Mx, My, Mz, L.fwd);
+    }
+    return L;
+  };
+  if (!lay()) return null;
+  return (p, out) => {
+    const L = lay();
+    if (!L) return null;
+    new Float64Array(W.mem.buffer, L.p, 6 * N).set(p);
+    X.dda_conv(L.p, L.out, N, L.at, Mx, My, Mz, L.K, L.X, L.Y, L.fwd, L.inv);
+    DDA_WAYS.add('convolution');
+    out.set(new Float64Array(W.mem.buffer, L.out, 6 * N));
+    return out;
+  };
+}
+function ddaDirectW(W, lat, tab, lin, c0, ir, ii) {
+  const N = lat.N, owner = {}, T = tab.T;
+  const lay = () => {
+    const L = ddaLay(W, owner, { p: 48 * N, out: 48 * N, lin: 4 * N, T: 8 * T.length });
+    if (!L || !L.fresh) return L;
+    L.fresh = false;
+    new Float64Array(W.mem.buffer, L.T, T.length).set(T); new Int32Array(W.mem.buffer, L.lin, N).set(lin);
+    return L;
+  };
+  if (!lay()) return null;
+  return (p, out) => {
+    const L = lay();
+    if (!L) return null;
+    new Float64Array(W.mem.buffer, L.p, 6 * N).set(p);
+    W.X.dda_direct(L.T, L.lin, c0, N, L.p, L.out, ir, ii);
+    DDA_WAYS.add('direct sum');
+    out.set(new Float64Array(W.mem.buffer, L.out, 6 * N));
+    return out;
+  };
+}
 function ddaConv(lat, tab) {
   const { nx, ny, nz } = lat, Mx = pow2(2 * nx - 1), My = pow2(2 * ny - 1), Mz = pow2(2 * nz - 1), M = Mx * My * Mz, N = lat.N;
   if (!tab.K) {
@@ -212,13 +297,22 @@ export function ddaSolver(lat, k, alpha, opts) {
   const a2 = alpha[0] * alpha[0] + alpha[1] * alpha[1], ir = alpha[0] / a2, ii = -alpha[1] / a2;     // 1 / alpha
   // (by FFT where it is the quicker: the direct sum costs about N^2 pairs, the convolution about 32 of them a point of its box)
   const box = pow2(2 * lat.nx - 1) * pow2(2 * lat.ny - 1) * pow2(2 * lat.nz - 1), fftFrom = opts && opts.fftFrom;
-  const conv = (fftFrom ? N >= fftFrom : N >= DDA_FFT_N && N * N > 32 * box) ? ddaConv(lat, tab) : null;
+  const byFft = fftFrom ? N >= fftFrom : N >= DDA_FFT_N && N * N > 32 * box;
+  // (in the WebAssembly kernels where they are in, and for as long as they have room: the JavaScript's own is made
+  // only when it is first wanted)
+  const W = opts && opts.noWasm ? null : wasmSpare();
+  let convW = byFft && W ? ddaConvW(W, lat, tab) : null, convJ = null, directW = !byFft && W ? ddaDirectW(W, lat, tab, lin, c0, ir, ii) : null;
+  const conv = byFft ? (p, out) => {
+    if (convW) { if (convW(p, out)) return out; convW = null; }
+    return (convJ || (convJ = ddaConv(lat, tab)))(p, out);
+  } : null;
   // out = (1/alpha) p - sum G p
   const apply = conv ? (p, out) => {
     conv(p, out);
     for (let q = 0; q < 6 * N; q += 2) { const pr = p[q], pi = p[q + 1]; out[q] = ir * pr - ii * pi - out[q]; out[q + 1] = ir * pi + ii * pr - out[q + 1]; }
     return out;
   } : (p, out) => {
+    if (directW) { if (directW(p, out)) return out; directW = null; }
     for (let j = 0; j < N; j++) {
       const lj = lin[j] + c0;
       let xr = 0, xi = 0, yr = 0, yi = 0, zr = 0, zi = 0;
@@ -311,6 +405,29 @@ export function ddaFar(lat, k, p, dirs, out) {
   const ax = grid ? new Float64Array(2 * nx) : null, ay = grid ? new Float64Array(2 * ny) : null, az = grid ? new Float64Array(2 * nz) : null;
   // (positions as ddaLattice puts them: x and y about nx / 2, z about nz / 2)
   const along = (t, m, u, c0) => { for (let a = 0; a < m; a++) { const ph = -k * u * ((a + 0.5 - c0 / 2) * d); t[2 * a] = Math.cos(ph); t[2 * a + 1] = Math.sin(ph); } };
+  // (in the WebAssembly kernels where they are in: every direction's three tables made here, as below, and the sums
+  // over the dipoles taken there, in the same order)
+  const W = grid ? wasmSpare() : null;
+  if (W && n) {
+    const X = W.X, mark = X.mem_mark(), per = 2 * (nx + ny + nz);
+    const at = [48 * N, 4 * N, 4 * N, 4 * N, 8 * per * n, 24 * n, 48 * n].map(b => X.mem_alloc(b));
+    if (at.every(q => q)) {
+      const buf = W.mem.buffer, T = new Float64Array(buf, at[4], per * n);
+      new Float64Array(buf, at[0], 6 * N).set(p.subarray ? p.subarray(0, 6 * N) : p);
+      new Int32Array(buf, at[1], N).set(lat.ix); new Int32Array(buf, at[2], N).set(lat.iy); new Int32Array(buf, at[3], N).set(lat.iz);
+      new Float64Array(buf, at[5], 3 * n).set(dirs);
+      for (let i = 0; i < n; i++) {
+        along(ax, nx, dirs[3 * i], nx); along(ay, ny, dirs[3 * i + 1], nx); along(az, nz, dirs[3 * i + 2], nz);
+        T.set(ax, i * per); T.set(ay, i * per + 2 * nx); T.set(az, i * per + 2 * nx + 2 * ny);
+      }
+      X.dda_far(at[0], at[1], at[2], at[3], N, at[4], n, nx, ny, nz, at[5], k2, at[6]);
+      F.set(new Float64Array(W.mem.buffer, at[6], 6 * n));
+      X.mem_reset(mark);
+      DDA_WAYS.add('far field');
+      return F;
+    }
+    X.mem_reset(mark);
+  }
   for (let i = 0; i < n; i++) {
     const ux = dirs[3 * i], uy = dirs[3 * i + 1], uz = dirs[3 * i + 2];
     let xr = 0, xi = 0, yr = 0, yi = 0, zr = 0, zi = 0;

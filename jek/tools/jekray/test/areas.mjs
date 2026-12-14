@@ -15,7 +15,7 @@ export const AREAS = {
       'src/core/geometry.js', 'src/core/sag.js', 'src/core/coatings.js', 'src/core/metals.js', 'src/core/coatdesign.js', 'src/core/face-pol.js', 'src/core/glass.js', 'src/core/glass-catalog.js', 'src/core/glass-thermal.js',
       'src/core/maths.js', 'src/core/numeric.js', 'src/core/special.js', 'src/core/format.js', 'src/core/colour.js', 'src/core/part-colours.js', 'src/core/freeform.js', 'src/core/diffractive.js', 'src/core/gradient.js', 'src/core/mask.js', 'src/core/traps.js',
       'src/parts/', 'src/ui/parts/', 'src/ui/render.js', 'src/ui/panel.js', 'src/ui/panels.js', 'src/ui/pointer.js', 'src/ui/picker.js', 'src/ui/rail.js', 'src/ui/actions.js', 'src/ui/readouts.js',
-      'src/ui/plots.js', 'src/ui/sweeps.js', 'src/ui/sweep-audit.js', 'src/ui/steer.js', 'src/engines/sweep-store.js', 'src/ui/instruments.js', 'src/ui/optimise.js', 'src/ui/heavy.js', 'src/ui/tours.js', 'src/ui/commands.js', 'src/ui/part-uses.js', 'src/io/figure.js', 'src/io/pdf.js', 'src/io/recent.js', 'src/ui/news.js', 'src/ui/experimental.js', 'src/ui/coat-workspace.js', 'src/io/film-coats.js'],
+      'src/ui/plots.js', 'src/ui/sweeps.js', 'src/ui/sweep-audit.js', 'src/ui/steer.js', 'src/engines/sweep-store.js', 'src/ui/instruments.js', 'src/ui/optimise.js', 'src/ui/heavy.js', 'src/ui/tours.js', 'src/ui/commands.js', 'src/ui/part-uses.js', 'src/io/figure.js', 'src/io/pdf.js', 'src/io/recent.js', 'src/ui/news.js', 'src/ui/experimental.js', 'src/ui/exp-window.js', 'src/ui/coat-workspace.js', 'src/io/film-coats.js'],
     node: ['engines.test.mjs', 'trace-store.test.mjs', 'sweep-store.test.mjs', 'frames-budget.test.mjs', 'part-colours.test.mjs', 'physics-reels.test.mjs', 'physics-mirror-kinds.test.mjs', 'physics-reel-bugs.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-diffraction.test.mjs', 'demos.test.mjs', 'parts.test.mjs', 'numeric.test.mjs', 'face-pol.test.mjs', 'coatdesign.test.mjs', 'physics-metal-films.test.mjs', 'zoned.test.mjs', 'grin.test.mjs', 'cyl-roll.test.mjs', 'phosphor.test.mjs', 'phosphor-line.test.mjs', 'pro-gate.test.mjs', 'optimise-stress.test.mjs', 'suppress.test.mjs'],
     demos: true,
     browser: ['Materials and dispersion', 'Paraxial optics', 'Geometric tracing', 'Fresnel, coatings and polarisation', 'Thin-film coatings', 'Optical path and interference', 'Gaussian beams',
@@ -24,9 +24,9 @@ export const AREAS = {
   },
   field: {
     what: 'the diffracted field: propagation, the close-up, vector focusing, coherence and the 3D field volume',
-    src: ['src/engines/field.js', 'src/engines/field2d.js', 'src/engines/diffraction.js', 'src/engines/closeup.js', 'src/engines/vector-focus.js', 'src/engines/volume.js', 'src/engines/phase-screen.js',
+    src: ['src/engines/field.js', 'src/engines/field2d.js', 'src/engines/field-wasm.js', 'src/engines/field-wasm-bin.js', 'wasm.mjs', 'wasm/', 'src/engines/diffraction.js', 'src/engines/closeup.js', 'src/engines/vector-focus.js', 'src/engines/volume.js', 'src/engines/phase-screen.js',
       'src/core/beams-hom.js', 'src/core/coherence.js', 'src/ui/closeup.js'],
-    node: ['demos.test.mjs', 'sweep-field.test.mjs', 'frames-budget.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-diffraction.test.mjs'],
+    node: ['demos.test.mjs', 'sweep-field.test.mjs', 'field-wasm.test.mjs', 'frames-budget.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-diffraction.test.mjs'],
     browser: ['Physical optics propagation', 'Aberrations and the 2D field', 'Diffraction and MTF', 'The field on a screen', 'Interference', 'Close-up: standing waves',
       'Double slits, slit combs and hard-edged masks', 'Polarisation across the field', 'Vector focusing at high NA', 'Coherence and beam quality', 'Higher-order beams and phase masks',
       'The close-up', 'Dipole traps', 'The field in 3D', 'Off-axis apertures, near and far', 'Stops and masks on the field'],
@@ -55,9 +55,9 @@ export const AREAS = {
   },
   view3d: {
     what: 'the 3D view, STL objects, mates and the field drawn in 3D',
-    src: ['src/ui/view3d.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/step.js', 'src/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
+    src: ['src/ui/view3d.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/holders.js', 'src/core/step.js', 'src/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
       'src/core/mates.js', 'src/ui/mate3d.js'],
-    node: ['zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs'],
+    node: ['zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
     browser: ['The 3D view', 'STL objects', 'The field in 3D', 'Mates and groups in 3D'],   // The 3D view is two groups of that name
   },
   'lens-design': {

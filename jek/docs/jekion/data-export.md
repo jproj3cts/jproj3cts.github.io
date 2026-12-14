@@ -22,4 +22,4 @@ Every file carries the bench's name, JEKion's version, the date, the units and t
 
 ## Who may
 
-Every format, several kinds at once and **Export everything** need a free account. A script's `J.save` writes the same files ([scripting](/jek/docs/jekion/scripting/)).
+**File › Export data…** needs JEKrayPro, in every format. A script's `J.save` writes the same files ([scripting](/jek/docs/jekion/scripting/)).

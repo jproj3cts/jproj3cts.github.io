@@ -1,7 +1,7 @@
 import { MOD_COLOURS } from '../../core/modulators.js';
 import { V, deg } from '../../state/project.js';
 import { frame, toWorld } from '../../core/mask.js';
-import { ctx, pathLocal, selInk, sx, sy } from '../render.js';
+import { ctx, pathLocal, selInk, sx, sy, PLATE_HALF, plateFill } from '../render.js';
 import { hitThin } from './hits.js';
 import { panel, param, selectField, readRow } from '../panel.js';
 import { h } from '../dom.js';
@@ -15,12 +15,12 @@ export function drawJones(el, sel) {
   const L = el.length / 2, k = 1 / V().scale;
   if (el.mod) {                                       // a mod's polarisation plate: a plate in its colour, no axis to show
     const col = MOD_COLOURS[el.mod.colour || 'grey'];
-    pathLocal(f, [[-1.2 * k, -L], [1.2 * k, -L], [1.2 * k, L], [-1.2 * k, L]], true);
-    ctx.fillStyle = col + '38'; ctx.fill(); ctx.strokeStyle = sel ? selInk() : col; ctx.lineWidth = sel ? 2.5 : 1.6; ctx.stroke();
+    pathLocal(f, [[-PLATE_HALF * k, -L], [PLATE_HALF * k, -L], [PLATE_HALF * k, L], [-PLATE_HALF * k, L]], true);
+    ctx.fillStyle = plateFill(col); ctx.fill(); ctx.strokeStyle = sel ? selInk() : col; ctx.lineWidth = sel ? 2.5 : 1.1; ctx.stroke();
     return;
   }
-  pathLocal(f, [[-0.6 * k * 2, -L], [1.2 * k, -L], [1.2 * k, L], [-1.2 * k, L]], true);
-  ctx.fillStyle = el.type === 'polariser' ? 'rgba(157,107,255,0.22)' : 'rgba(115,185,202,0.18)';
+  pathLocal(f, [[-PLATE_HALF * k, -L], [PLATE_HALF * k, -L], [PLATE_HALF * k, L], [-PLATE_HALF * k, L]], true);
+  ctx.fillStyle = plateFill(el.type === 'polariser' ? '#b79bff' : '#73b9ca');
   ctx.fill();
   if (el.grid) {
     // a wire grid: its wires, as ticks along the plate (upright wires seen end on as dots)
@@ -30,7 +30,7 @@ export function drawJones(el, sel) {
     if (!up) { pathLocal(f, [[0, -L], [0, L]]); ctx.lineWidth = 2; ctx.stroke(); }
   }
   ctx.strokeStyle = sel ? selInk() : (el.type === 'polariser' ? '#b79bff' : '#73b9ca');
-  ctx.lineWidth = sel ? 2.5 : 1.6;
+  ctx.lineWidth = sel ? 2.5 : 1.1;
   ctx.stroke();
   // a badge showing where the axis sits in the polarisation plane
   const [bx, by] = toWorld(f, 0, L + 9 * k);

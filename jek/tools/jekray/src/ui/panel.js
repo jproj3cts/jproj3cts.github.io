@@ -4,14 +4,15 @@ import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
-import { V, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
-import { getEl, normElementBase, selected, NET_3D } from '../state/elements.js';
+import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
+import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
+import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
-import { tippable } from '../engines/trace.js';
-import { H, requestRender, selFibre, selection, setSelFibreId, sy } from './render.js';
-import { drawBarShown } from './drawings.js';
+import { tippable, zOf } from '../engines/trace.js';
+import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, sy } from './render.js';
+import { drawBarShown, ungroupEls } from './drawings.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import {
   WAVES, advOpen, fieldFramesOf, sweepEdited, sweepShowsField, sweepSnap, isPlaying, jobHas, pause, play, swPool,
@@ -26,7 +27,7 @@ import { coloursRows, fibreLinkPanel, groupPanel, rfHornPanel } from './panels.j
 import { assumedBox } from './plots.js';
 import { renderOverview, setBenchTab } from './panel-cavity.js';
 import { cavitiesOf } from '../engines/cavity.js';
-import { changed, duplicate, removeEl, suppressEls, toast } from './actions.js';
+import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toast } from './actions.js';
 import { checkpoint, selectEl, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from './dom.js';
@@ -140,6 +141,8 @@ export function numInput(id, get, onValue, opts = {}) {
 /* A number's input, its sweep button (∿) and, when it is swept, its sweep: folded to one line,
    or open to edit (one sweep open at a time) */
 const sweepOpen = new Set();
+/* a sweep's editor open in its part's panel, the next time that is drawn (the Bench panel's list of sweeps) */
+export function showSweep(el, path) { sweepOpen.clear(); sweepOpen.add(sweepKey(el, path)); }
 function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path), open = !!sw && sweepOpen.has(key);
@@ -314,14 +317,15 @@ const ANGLE_MEANS = { particle: 'the way a rod’s or spheroid’s axis points o
   stl: 'turns it about its centre', draw: 'turns it about its x, y', fcomp: 'turns it about its centre', pic: 'turns it about its centre', elec: 'turns it about its centre' };
 const angleMeans = el => el.type === 'source' && el.lamp ? (el.lampFlat ? 'the way its first ray goes' : 'the way a lying cylinder points') : ANGLE_MEANS[el.type] || 'its normal: 0 or 180 for light along x';
 /* a sweep's play button */
-export function sweepPlay(el, path, label) {
-  const btn = h('button', { class: 'rt-play', type: 'button' });
+export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a triangle or two bars, for a list's row)
+  const btn = h('button', { class: 'rt-play' + (icon ? ' rt-play-icon' : ''), type: 'button' });
   const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
   // while it plays (the field still filling in), Pause: it stops the sweep and the render; rendering before it plays, Cancel
   btn.addEventListener('click', () => isPlaying(el, path) ? pause(el, path) : rendering() ? sweepJob.cancel() : play(el, path));
   bindSync(btn, () => {
     const on = isPlaying(el, path);
-    btn.textContent = on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
+    btn.textContent = icon ? (on ? '\u275a\u275a' : rendering() ? '\u00d7' : '\u25b6') : on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
+    if (icon) btn.title = on ? 'Pause' : rendering() ? 'Cancel' : 'Play';
     btn.setAttribute('aria-pressed', on ? 'true' : 'false');
     btn.setAttribute('aria-label', (on ? 'Pause ' : 'Play ') + label + ' sweep');
   });
@@ -373,9 +377,9 @@ function sweepControls(el, path, sw, label) {
       // rendering or playing: worked out again at the new steps, then played on (not left working it out live)
       sweepEdited(el, path, 'steps');
     }, { blank: null, commit: true });
-    // (blank: the automatic count, about 30 a second at its rate, shown as the placeholder)
+    // (blank: the automatic count, about 15 a second at its rate, shown as the placeholder)
     bindSync(inp, () => { inp.placeholder = 'auto (' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + ')'; });
-    range.append(h('div', { class: 'rt-f', title: 'The positions it steps through a cycle. Blank: automatic, enough to look smooth at its rate (about 30 a second); every cycle comes back to the same ones, so each is worked out once' }, h('label', { for: id }, 'Steps'), inp));
+    range.append(h('div', { class: 'rt-f', title: 'The positions it steps through a cycle. Blank: automatic, enough to look smooth at its rate (about 15 a second; more for a smoother sweep, each a field to work out where the field is shown); every cycle comes back to the same ones, so each is worked out once' }, h('label', { for: id }, 'Steps'), inp));
   }
   // the diffracted field: rendered ahead for the steps when the bench shows it (Light › Show the diffracted field), the
   // sweep playing meanwhile without it, added once every step's is there (ui/sweeps.js: a sweep plays in layers)
@@ -480,7 +484,8 @@ export function routeField(F) {
 }
 export function syncPanel() {
   // skip the input the person is typing in or dragging; buttons always refresh
-  for (const box of [mainPanel, ...pinBoxes.values()])
+  // (the Bench panel too: its list of sweeps has their play buttons)
+  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values()])) if (box)
     for (const r of box._refs || []) if (document.activeElement !== r.node || r.node.tagName === 'BUTTON') r.sync();
 }
 
@@ -780,10 +785,87 @@ function suppressedPanel(el) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => suppressEls([el], false) }, 'Unsuppress'),
       h('button', { class: 'rt-btn danger', type: 'button', onclick: () => removeEl(el) }, 'Delete')));
 }
+/* A mounted optic's holder, in the optic's panel (its last section): a row for each body that holds it, opened on its
+   own to seat the optic in it or change it, and the way to take the optic out again. */
+/* A stock holder put under an optic, or taken away (core/holders.js): its pieces are bodies grouped with the optic,
+   so it is a mounted optic as one with imported hardware is. One step for Undo. */
+function setStockHolder(o, style) {
+  checkpoint();
+  const was = holderOf(o), old = was ? was.bodies.filter(b => b.stock) : [];
+  if (old.length) dropParts(new Set(old.map(b => b.id)));
+  if (style) {
+    holderHold(o, style);
+    const made = holderBodies(o, zOf(o), style, { imperial: project.hardware === 'imperial' });
+    if (!made) toast(o.name + ' has no holder to stand in at this height');
+    else { if (!o.group) o.group = 'g' + uid().slice(1); for (const m of made) project.elements.push(normElement(Object.assign(m, { bench: o.bench, group: o.group }))); }
+  }
+  if (!style) delete o.held;
+  applyHolders();           // (its holder's settings, o.held, are there for its panel)
+  const now = holderOf(o);
+  if (!now && o.group && !project.elements.some(e => e !== o && e.group === o.group && e.bench === o.bench)) delete o.group;
+  setSelection(now ? [o, ...now.bodies] : [o]);
+  changed(true);
+}
+/* the Holder section of an optic's panel: the stock holder chosen for it (none until chosen), and the bodies that hold
+   it, stock or imported. H: the mounted optic it is, or null */
+const HOLDS = { fixed: () => 'This holder holds it level: its tip and roll stay at 0. Its Angle is the post turned in its holder.',
+  kin: o => (holderKind(o) === 'ring'
+    ? 'This holder tips it and tilts it, up to ' + kinLimit(o) + '° either way each, on its two adjusters, about the ball at the plate’s corner. Its Angle is Post + Tilt: typed there, a change within the adjuster’s reach is the Tilt, and a larger one puts the holder down again facing the new way.'
+    : 'This holder tips it and rolls it, up to ' + KIN_TIP + '° either way each, on its two adjusters, about the ball at the plate’s corner. Its Angle is the post turned in its holder.'),
+  turn: () => 'This holder lets it turn about its own axis (its roll), the ring turning with it. Its tip stays at 0. Its Angle is the post turned in its holder.' };
+function holderSection(o, H) {
+  const styles = holderStyles(o), rows = [], st = H && H.bodies.find(b => b.stock), has = st ? st.stock.style : '';
+  if (styles.length) {
+    const sel = h('select', { title: 'A mount, post and base made to this part\u2019s size and height. They are bodies on the bench: light that meets them stops there.',
+      onchange: () => setStockHolder(o, sel.value) }, h('option', { value: '' }, 'None'), ...styles.map(([v, t]) => h('option', { value: v }, t)));
+    sel.value = has;
+    rows.push({ name: 'Stock holder', title: 'Hardware drawn and traced under this part, without importing a file', cell: sel });
+  }
+  if (H) {
+    for (const b of H.bodies) rows.push({ name: b.name, title: 'A body that holds ' + o.name + ': it moves and turns with it',
+      cell: h('button', { class: 'rt-btn', type: 'button', title: 'Pick this body on its own: to move it against the optic, or change it. Ctrl+click on the bench does the same.', onclick: () => selectEl(b) }, 'Open') });
+    if (H.bodies.some(b => !b.stock)) rows.push({ name: 'Together', title: 'The optic and its holder are picked, moved, turned, copied and deleted as one part',
+      cell: h('button', { class: 'rt-btn', type: 'button', title: 'Make them separate parts again (Ctrl+Shift+G)', onclick: () => ungroupEls([o, ...H.bodies]) }, 'Take out of its holder') });
+  }
+  if (st) {
+    // what the holder is set to, worked out from the optic's own angle, tip and roll: how far it is tilted from the
+    // way the holder faces, and how far each adjuster has been turned to put it there
+    // how it is set, as the hardware is: the post turned in its post holder (the optic goes round the post), the
+    // mount's adjusters, the base lying on the table; and how far each adjuster has been turned to put it there
+    const mount = H.bodies.find(b => b.stock && b.stock.piece === 'mount'), pose = () => (mount && mount.stock.pose) || { tilt: 0, tip: 0, roll: 0 };
+    const fig = v => { const t = (+v).toFixed(2); return t === '-0.00' ? '0.00' : t; }, lim = kinLimit(o);
+    if (o.held) {
+      rows.push({ name: 'Post', path: 'held.post', unit: '°', title: 'The way the post is turned in its post holder. The mount and ' + o.name + ' go round the post; the base stays where it lies.' });
+      if (typeof o.held.tilt === 'number') rows.push({ name: 'Tilt', path: 'held.tilt', unit: '°', dflt: 0, opts: { min: -lim, max: lim }, title: 'The mount’s tilt adjuster: ' + o.name + ' turned about the ball, up to ' + lim + '° either way. Its Angle is Post + Tilt.' });
+    }
+    if (has === 'kin' && mount && mount.stock.pivot) {
+      for (const b of H.bodies) if (b.stock && b.stock.adj) rows.push({ name: (b.name.startsWith(o.name + ' ') ? b.name.slice(o.name.length + 1) : b.name).replace(/^./, c => c.toUpperCase()), unit: 'turns',
+        read: () => fig(adjTurn(adjTravel(b.stock.adj, !!b.stock.up, pose())) / 360), title: 'How far this adjuster is turned from its middle (a 1/4"-80 screw: 0.3175 mm a turn)' });
+    }
+    const base = H.bodies.find(b => b.stock && b.stock.piece === 'base'), post = H.bodies.find(b => b.stock && b.stock.piece === 'post');
+    if (base && o.held) rows.push({ name: 'Base', path: 'held.base', unit: '°', title: 'The way the base lies on the table, about the post. Turning the post does not move it. Pick the base on its own to turn it by its handle.' });
+    if (post && post.stock.len && base && base.stock.hold) {
+      // the lengths of post and post holder it stands on: another chosen, it is made again and reaches other heights
+      const pickLen = (b, k) => v => { b.stock[k] = +v; b.stock.pick = true; };
+      rows.push({ name: 'Post length', choose: postLens(project.hardware === 'imperial').map(l => [String(l), l + ' mm']), get: () => String(post.stock.len), set: pickLen(post, 'len'), title: 'The post’s length. It slides in its holder: a longer post reaches higher.' });
+      rows.push({ name: 'Post holder', choose: [...holdLens(project.hardware === 'imperial')].reverse().map(l => [String(l), l + ' mm']), get: () => String(base.stock.hold), set: pickLen(base, 'hold'), title: 'The post holder’s length' });
+      rows.push({ name: 'Keep these lengths', tick: () => !!(o.held && o.held.keep), set: on => { if (on) o.held.keep = true; else delete o.held.keep; },
+        title: 'Off: set higher or lower than this post reaches, ' + o.name + ' is given another post and post holder that reach it. On: it stops at the end of the reach.' });
+      rows.push({ name: 'Height reach', unit: 'mm', read: () => { const r = post.stock.reach; return r ? (+r[0].toFixed(1)) + ' to ' + (+r[1].toFixed(1)) : null; },
+        title: 'How low and how high ' + o.name + ' goes on this post in this holder (its Z): the post’s foot on the holder’s floor, and at the thumbscrew that grips it' });
+    }
+  }
+  if (!rows.length) return;
+  panel.append(h('h3', H ? null : { 'data-shut': '' }, 'Holder'), propTable(o, rows));
+  if (has) panel.append(h('p', { class: 'rt-note' }, HOLDS[has](o)));
+}
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;
   panel.replaceChildren();
-  if (el && panel === mainPanel && extraSel.size && selection().length > 1) {
+  // a mounted optic picked whole is one part: its optic's panel, with its holder a section of it
+  const held = el && panel === mainPanel && extraSel.size ? heldWhole(selection()) : null;
+  if (held) el = held.optic;
+  else if (el && panel === mainPanel && extraSel.size && selection().length > 1) {
     const A = asmOfSelection(selection());                // an assembly picked whole shows as one
     if (A) { assemblyPanel(A); sectionise(panel, 'assembly'); return; }
     groupPanel(selection()); return;
@@ -878,6 +960,7 @@ function renderPanelBody(el) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { selectOne(null); setBenchTab('cavity'); renderPanel(); requestRender(); } }, 'Show')));
   }
 
+  { const H = held || (el.group && panel === mainPanel ? holderOf(el) : null); if (H ? H.optic === el : panel === mainPanel && !el.group) holderSection(el, H && H.optic === el ? H : null); }
   if (asTable) tabulate(panel, el);
   sectionise(panel, el.type);
   // (a table panel's: the three the same size, a third of the row each; the design's button keeps its words for a screen
@@ -885,8 +968,8 @@ function renderPanelBody(el) {
   if (dz && asTable) { dz.dataset.short = /^Open/.test(dz.textContent) ? 'Open design\u2026' : 'Design\u2026'; }
   panel.append(h('div', { class: 'rt-actions' + (asTable ? ' rt-actions-even' : '') },
     dz && asTable ? dz : null,
-    h('button', { class: 'rt-btn', 'data-keep': '', onclick: () => duplicate(el) }, 'Duplicate'),
-    h('button', { class: 'rt-btn danger', onclick: () => removeEl(el) }, 'Delete'),
+    h('button', { class: 'rt-btn', 'data-keep': '', onclick: () => (held ? duplicateSel() : duplicate(el)) }, 'Duplicate'),
+    h('button', { class: 'rt-btn danger', onclick: () => (held ? removeEls(selection()) : removeEl(el)) }, 'Delete'),
   ));
   // locked: every field, sweep and button that would change the part is shown but can't be used
   if (locked) for (const n of panel.querySelectorAll('input, select, textarea, button')) {

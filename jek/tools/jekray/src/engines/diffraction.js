@@ -14,7 +14,8 @@ import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
 import { cdft, cmulPhase, field2I, fieldComps, interp2, popStats2 } from './field2d.js';
 import { popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
-import { besselJ01 } from '../core/special.js';
+import { besselJ0, besselJ01, quadFactors, sinCosTo } from '../core/special.js';
+import { fieldWasm } from './field-wasm.js';
 
 /* ---------- Diffraction ----------
    The rays arriving at a screen sample the converging wavefront: each one carries a
@@ -438,7 +439,60 @@ export function screenDom(el, R) {
   const dom = hits.reduce((x, y) => y.st.power * segW(y.sg) * (y.Pl || 1) > x.st.power * segW(x.sg) * (x.Pl || 1) ? y : x);
   return { dom, len: dom.sg.b.len3 || dom.sg.b.len };
 }
-export function popDiffraction(el, R) {
+/* The ideal behind a screen's Strehl ratio, for its strongest arrival sg, len from its last surface: the on-axis
+   irradiance the same path would give with every surface's aberration taken out. It is a field run of its own down
+   the whole chain (the twin), as long as the real one where the field is 2D: so it is worked out only where the
+   ratio is wanted (popDiffraction's opts.noStrehl leaves it out, popStrehlFill puts it in). 0: no focus to compare. */
+function strehlIdeal(sg, len) {
+  // the same path with every surface's aberration taken out, leaving the last surface and brought to a perfect
+  // focus on the screen. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
+  // rather than adding up.
+  const chain = new Set();
+  for (let i = sg.i; i >= 0; i = lastTrace.beams[i].parent) chain.add(i);
+  const twin = popRun(lastTrace.beams, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
+  const P0 = twin.F0;
+  const kk = 2 * Math.PI * P0.n / P0.lam0;
+  let Ar = 0, Ai = 0, Aw = 0;                  // Aw: the coherent sums of other components, as power
+  const addPh = (re, im, ph, wgt) => { const c = Math.cos(ph), s = Math.sin(ph); Ar += (re * c - im * s) * wgt; Ai += (re * s + im * c) * wgt; };
+  if (twin.eng === '2d') {
+    // put the reference back and take the pilot's own curvature off, in each direction; each
+    // polarisation component focuses on its own, so each is summed on its own
+    const N = P0.N, ref = st2 => popInside(st2.z, st2.zR) ? 0 : -kk / (2 * st2.z), cur = st2 => 0.5 * kk * popInvR([st2.z, st2.zR]);
+    const bx = ref(P0.ax) + cur(P0.ax), by = ref(P0.ay) + cur(P0.ay), wgt = P0.ax.d * P0.ay.d;
+    // (the phase is an x part and a y part: each sample's factor is the product of its two axes', quadFactors)
+    const [cx, sx] = quadFactors(N, bx, P0.ax.d), [cy, sy] = quadFactors(N, by, P0.ay.d);
+    for (const [kr, ki] of fieldComps(P0)) {
+      Ar = 0; Ai = 0;
+      const RE = P0[kr], IM = P0[ki];
+      for (let j = 0; j < N; j++) {
+        const cj = cy[j], sj = sy[j], row = j * N;
+        for (let i = 0; i < N; i++) {
+          const c = cx[i] * cj - sx[i] * sj, sn = sx[i] * cj + cx[i] * sj, re = RE[row + i], im = IM[row + i];
+          Ar += (re * c - im * sn) * wgt; Ai += (re * sn + im * c) * wgt;
+        }
+      }
+      Aw += Ar * Ar + Ai * Ai;
+    }
+    Ar = Math.sqrt(Aw); Ai = 0;
+  } else {
+    const Q = qdht(P0.re.length), r = popRadii(Q, P0.R), V = Q.S / (2 * Math.PI * P0.R);
+    const b = (P0.sphere ? -kk / (2 * P0.z) : 0) + 0.5 * kk * popInvR([P0.z, P0.zR]);
+    for (let i = 0; i < Q.N; i++) addPh(P0.re[i], P0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
+  }
+  const lamT = P0.lam0 / P0.n;
+  let Iideal = (Ar * Ar + Ai * Ai) / (lamT * len) ** 2;
+  // A field whose parts cancel on the axis (four lobes behind crossed polarisers, a vortex)
+  // has no focus to compare against: when its best on-axis sum is nothing beside its total
+  // amplitude, the Strehl ratio has no meaning
+  {
+    let absSum = 0;
+    if (twin.eng === '2d') { for (const [kr, ki] of fieldComps(P0)) for (let i = 0; i < P0[kr].length; i++) absSum += Math.hypot(P0[kr][i], P0[ki][i]); absSum *= P0.ax.d * P0.ay.d; }
+    else { const Q = qdht(P0.re.length), V = Q.S / (2 * Math.PI * P0.R); for (let i = 0; i < Q.N; i++) absSum += Math.hypot(P0.re[i], P0.im[i]) * Q.inv[i] / (Math.PI * V * V); }
+    if (Ar * Ar + Ai * Ai < 1e-6 * absSum * absSum) Iideal = 0;
+  }
+  return Iideal;
+}
+export function popDiffraction(el, R, opts) {
   const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
   if (!arr.length) return null;
@@ -460,46 +514,10 @@ export function popDiffraction(el, R) {
   // the other modes of the dominant arrival's beam, when its M^2 is above 1
   const sibs = hits.filter(h2 => h2 !== dom && h2.sg.b === sg.b && h2.sg.eng === '2d' && sg.eng === '2d');
 
-  // The ideal: the same path with every surface's aberration taken out, leaving the last
-  // surface and brought to a perfect focus on the screen. Its on-axis sum is coherent, so
-  // the ripples of a band-limited edge cancel as they should rather than adding up.
-  const chain = new Set();
-  for (let i = sg.i; i >= 0; i = lastTrace.beams[i].parent) chain.add(i);
-  const twin = popRun(lastTrace.beams, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
-  const P0 = twin.F0;
-  const kk = 2 * Math.PI * P0.n / P0.lam0;
-  let Ar = 0, Ai = 0, Aw = 0;                  // Aw: the coherent sums of other components, as power
-  const addPh = (re, im, ph, wgt) => { const c = Math.cos(ph), s = Math.sin(ph); Ar += (re * c - im * s) * wgt; Ai += (re * s + im * c) * wgt; };
-  if (twin.eng === '2d') {
-    // put the reference back and take the pilot's own curvature off, in each direction; each
-    // polarisation component focuses on its own, so each is summed on its own
-    const N = P0.N, ref = st2 => popInside(st2.z, st2.zR) ? 0 : -kk / (2 * st2.z), cur = st2 => 0.5 * kk * popInvR([st2.z, st2.zR]);
-    const bx = ref(P0.ax) + cur(P0.ax), by = ref(P0.ay) + cur(P0.ay), wgt = P0.ax.d * P0.ay.d;
-    for (const [kr, ki] of fieldComps(P0)) {
-      Ar = 0; Ai = 0;
-      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-        const x = (i - N / 2) * P0.ax.d, y = (j - N / 2) * P0.ay.d, o = j * N + i;
-        addPh(P0[kr][o], P0[ki][o], bx * x * x + by * y * y, wgt);
-      }
-      Aw += Ar * Ar + Ai * Ai;
-    }
-    Ar = Math.sqrt(Aw); Ai = 0;
-  } else {
-    const Q = qdht(P0.re.length), r = popRadii(Q, P0.R), V = Q.S / (2 * Math.PI * P0.R);
-    const b = (P0.sphere ? -kk / (2 * P0.z) : 0) + 0.5 * kk * popInvR([P0.z, P0.zR]);
-    for (let i = 0; i < Q.N; i++) addPh(P0.re[i], P0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
-  }
-  const lamT = P0.lam0 / P0.n;
-  let Iideal = (Ar * Ar + Ai * Ai) / (lamT * len) ** 2;
-  // A field whose parts cancel on the axis (four lobes behind crossed polarisers, a vortex)
-  // has no focus to compare against: when its best on-axis sum is nothing beside its total
-  // amplitude, the Strehl ratio has no meaning
-  {
-    let absSum = 0;
-    if (twin.eng === '2d') { for (const [kr, ki] of fieldComps(P0)) for (let i = 0; i < P0[kr].length; i++) absSum += Math.hypot(P0[kr][i], P0[ki][i]); absSum *= P0.ax.d * P0.ay.d; }
-    else { const Q = qdht(P0.re.length), V = Q.S / (2 * Math.PI * P0.R); for (let i = 0; i < Q.N; i++) absSum += Math.hypot(P0.re[i], P0.im[i]) * Q.inv[i] / (Math.PI * V * V); }
-    if (Ar * Ar + Ai * Ai < 1e-6 * absSum * absSum) Iideal = 0;
-  }
+  // (the ideal behind the Strehl ratio: strehlIdeal, left out where opts.noStrehl says the ratio is not wanted yet)
+  const noStrehl = !!(opts && opts.noStrehl);
+  const Iideal = noStrehl ? 0 : strehlIdeal(sg, len);
+  const kk = 2 * Math.PI * sg.F0.n / sg.F0.lam0, lamT = sg.F0.lam0 / sg.F0.n;
   // The actual field's on-axis value by the same direct sum, against what the transforms
   // gave: the ratio calibrates the propagated peak, so both sides share one numerics
   let calib = 1;
@@ -510,11 +528,17 @@ export function popDiffraction(el, R) {
     if (sg.eng === '2d') {
       const N = A0.N, ref = st2 => popInside(st2.z, st2.zR) ? 0 : -kk / (2 * st2.z), q2 = -kk / (2 * len);
       const bx = ref(A0.ax) + q2, by = ref(A0.ay) + q2, wgt = A0.ax.d * A0.ay.d;
+      // (the phase is an x part and a y part: each sample's factor is the product of its two axes', quadFactors)
+      const [cx, sx] = quadFactors(N, bx, A0.ax.d), [cy, sy] = quadFactors(N, by, A0.ay.d);
       for (const [kr, ki] of fieldComps(A0)) {
         Er = 0; Ei = 0;
-        for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-          const x = (i - N / 2) * A0.ax.d, y = (j - N / 2) * A0.ay.d, o = j * N + i;
-          add(A0[kr][o], A0[ki][o], bx * x * x + by * y * y, wgt);
+        const RE = A0[kr], IM = A0[ki];
+        for (let j = 0; j < N; j++) {
+          const cj = cy[j], sj = sy[j], row = j * N;
+          for (let i = 0; i < N; i++) {
+            const c = cx[i] * cj - sx[i] * sj, sn = sx[i] * cj + cx[i] * sj, re = RE[row + i], im = IM[row + i];
+            Er += (re * c - im * sn) * wgt; Ei += (re * sn + im * c) * wgt;
+          }
         }
         Ew += Er * Er + Ei * Ei;
       }
@@ -592,7 +616,7 @@ export function popDiffraction(el, R) {
     for (let q = 0; q < nF; q++) {
       const nu = fmax * q / (nF - 1);
       let s = 0;
-      for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ01(2 * Math.PI * nu * r[i])[0];
+      for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ0(2 * Math.PI * nu * r[i]);
       freq[q] = nu; mtf[q] = q ? Math.abs(s / (m0 || 1)) * sg.repr : 1;
     }
     mtfY = mtf;
@@ -629,10 +653,18 @@ export function popDiffraction(el, R) {
     const rMax = Math.min(N / 2 * Math.min(dx, dy), airy ? 16 * airy : 4 * Math.max(wx, wy));
     const sum = new Float64Array(nR), cnt = new Float64Array(nR), pw = new Float64Array(nR);
     let tot = 0;
-    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
-      const v = I[j * N + i]; tot += v;
-      const r = Math.hypot((i - ix) * dx, (j - iy) * dy), b = Math.round(r / rMax * (nR - 1));
-      if (b < nR) { sum[b] += v; cnt[b]++; pw[b] += v; }
+    // (a sample further along either axis than the last ring, with a ring to spare for rounding, is in none: its
+    // distance from the peak is not worked out)
+    const outX = new Uint8Array(N), far = d => Math.abs(d) / rMax * (nR - 1) >= nR + 1;
+    for (let i = 0; i < N; i++) outX[i] = far((i - ix) * dx) ? 1 : 0;
+    for (let j = 0; j < N; j++) {
+      const outY = far((j - iy) * dy);
+      for (let i = 0; i < N; i++) {
+        const v = I[j * N + i]; tot += v;
+        if (outY || outX[i]) continue;
+        const r = Math.hypot((i - ix) * dx, (j - iy) * dy), b = Math.round(r / rMax * (nR - 1));
+        if (b < nR) { sum[b] += v; cnt[b]++; pw[b] += v; }
+      }
     }
     let acc = 0, last = I[ip];
     tot /= sg.repr;
@@ -731,8 +763,6 @@ export function popDiffraction(el, R) {
   // the page could not draw)
   const MNc = coherent ? Math.max(256, Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_N, MN = Number.isFinite(MNc) ? MNc : MAP_N;
   const map = new Float32Array(MN * MN), inc = new Float32Array(MN * MN), pm = polMaps(MN);
-  // each arrival's complex field at a point on the screen
-  const fieldAt = h2 => segFieldAt(h2, sYx, sYy);
   // Stokes parameters over the whole spot, from the fields as they add at each point:
   // S1 = |Ep|^2 - |Es|^2 (in the bench plane against out of it), S2 at 45 degrees, S3 the
   // circular part, positive right-handed as the tracer counts it. Launches add as Stokes.
@@ -743,20 +773,23 @@ export function popDiffraction(el, R) {
   const xr = new Float32Array(MN * MN), xi = new Float32Array(MN * MN), cross = new Float32Array(MN * MN);
   let xKey = null;
   const flush = () => { for (let i = 0; i < MN * MN; i++) { if (xr[i] || xi[i]) cross[i] += Math.hypot(xr[i], xi[i]); xr[i] = 0; xi[i] = 0; } };
+  // (the pixels in the WebAssembly kernels where they are in, and there is room for the map: the same steps in the same
+  // order, field-wasm.js; its maps are read back between launches, where the cross terms are taken, and at the end)
+  const WK = fieldWasm(), WM = WK && WK.screenMap(MN), e4 = [0, 0, 0, 0];
   for (const [vk, L2] of vLaunches) {
     const base = String(vk).split('~')[0];
-    if (xKey !== null && base !== xKey) flush();
+    if (xKey !== null && base !== xKey) { if (WM) WM.cross(cross); else flush(); }
     xKey = base;
-    const parts = L2.map((h2, i) => ({ f: fieldAt(h2), c: (L2.cs ? L2.cs[i] : 1) * h2.lw }));
+    const parts = L2.map((h2, i) => ({ D: mapPart(h2, sYx, sYy), c: (L2.cs ? L2.cs[i] : 1) * h2.lw }));
+    if (WM) { WM.launch(parts, cU, cV, H, L2 === domL, stokes); continue; }
     for (let jv = 0; jv < MN; jv++) {
       const v = cV + ((jv + 0.5) / MN * 2 - 1) * H;
       for (let iu = 0; iu < MN; iu++) {
         const u = cU + ((iu + 0.5) / MN * 2 - 1) * H;
         let sr = 0, si = 0, pr = 0, pi = 0, ii = 0, Xr = 0, Xi = 0;
         for (const P of parts) {
-          const e = P.f(u, v);
-          if (!e) continue;
-          const c = P.c, e0 = c * e[0], e1 = c * e[1], e2 = c * e[2], e3 = c * e[3];
+          if (!mapFieldTo(P.D, u, v, e4)) continue;
+          const c = P.c, e0 = c * e4[0], e1 = c * e4[1], e2 = c * e4[2], e3 = c * e4[3];
           Xr += e0 * sr + e1 * si + e2 * pr + e3 * pi; Xi += e1 * sr - e0 * si + e3 * pr - e2 * pi;
           sr += e0; si += e1; pr += e2; pi += e3;
           ii += e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
@@ -770,7 +803,8 @@ export function popDiffraction(el, R) {
       }
     }
   }
-  flush();
+  if (WM) { WM.cross(cross); WM.end(map, inc, pm); }
+  else flush();
   // how much the fields added up to, and how deep the fringes run where the beams are
   let sC = 0, sI = 0, iMax = 0;
   for (let i = 0; i < MN * MN; i++) { sC += map[i]; sI += inc[i]; iMax = Math.max(iMax, inc[i]); }
@@ -789,12 +823,12 @@ export function popDiffraction(el, R) {
   const power = interference === null ? powerInc : powerInc * interference;
   const Dout = {
     symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff,
-    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, peak: peak * segW(sg) * dom.lw * dom.lw, power, powerInc, interference, visibility, fine,
+    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peak * segW(sg) * dom.lw * dom.lw, power, powerInc, interference, visibility, fine,
     coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
     dop: stokes[0] > 0 ? Math.hypot(stokes[1], stokes[2], stokes[3]) / stokes[0] : null,
-    curved: !!el.R, steep: [...R.notes.steep], coarse: [...R.notes.coarse], clipped: [...R.notes.clipped], fan: !!sg.b.fan,
+    curved: !!el.R, steep: [...R.notes.steep], coarse: [...R.notes.coarse], full: [...(R.notes.full || [])], clipped: [...R.notes.clipped], fan: !!sg.b.fan,
     rho, psf, ee, freq, mtf, mtfY, cutX, cutY,
     mtf50: fall(mtf), mtf50Y: fall(mtfY),
     fwhm: fwhmX && fwhmY ? Math.sqrt(fwhmX * fwhmY) : null, fwhmX, fwhmY,
@@ -802,13 +836,46 @@ export function popDiffraction(el, R) {
     map: { v: map, inc, n: MN, u0: cU - H, u1: cU + H, v0: cV - H, v1: cV + H },
   };
   pm.done(Dout.map);
-  if (el.trap && el.trap !== 'none') { try { Dout.trap = trapSolve(el, R, dom, len); } catch (err) { Dout.trap = { error: String(err && err.message || err) }; } }
+  // (a sweep's step for a screen whose Trap tab is not open: the trap, which only that tab shows, left for later,
+  // popTrapOf; the figures marked trapLeft)
+  if (el.trap && el.trap !== 'none') { if (opts && opts.noTrap) Dout.trapLeft = true; else Dout.trap = trapTry(el, R, dom, len); }
   vfApply(el, Dout, hits, vLaunches, R, sYx, sYy);
   return diffFns(Dout);
 }
 /* A screen's MTF at any frequency, from its sampled curves: past the last sample, nothing
    where a pupil sets a cut-off, else the last value. Kept apart from the figures, so they
    can come back from the field worker as plain data and get these again. */
+/* A screen's Strehl ratio put into figures made without it (opts.noStrehl: a sweep's steps, rendered ahead), from the
+   same run or one like it; and from the ideal alone, worked out elsewhere (a worker: popStrehlIdeal there). */
+function trapTry(el, R, dom, len) { try { return trapSolve(el, R, dom, len); } catch (err) { return { error: String(err && err.message || err) }; } }
+/* A screen's trap put into figures made without it (opts.noTrap), from the same run or one like it */
+export function popTrapOf(el, R) { const S = screenDom(el, R); return S ? trapTry(el, R, S.dom, S.len) : null; }
+export function popTrapSet(D, T) { if (D && D.trapLeft) { if (T) D.trap = T; delete D.trapLeft; } return D; }
+export function popStrehlIdeal(el, R) { const S = screenDom(el, R); return S ? strehlIdeal(S.dom.sg, S.len) : 0; }
+/* The same from the trace alone, where one beam only arrives at the screen: that beam is the strongest arrival whatever
+   its field, so the ideal (a run of its own, the twin) needs no run of the real field first, and a second worker can be
+   on it while the first carries the real one. null where several arrive (the real fields say which is strongest), or
+   the twin's run does not hold the beam: then popStrehlIdeal, after a run. J: popScreenPrep's. */
+export function popStrehlLone(el, J) {
+  const B = lastTrace.beams || [], a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
+  let lone = -1, n = 0;
+  B.forEach((b, i) => { if (b.endEl === el.id && b.dx * nX + b.dy * nY < 0 && J.keep.has(i)) { lone = i; n++; } });
+  if (n !== 1) return null;
+  const b = B[lone], src = J.srcs.find(e => e.id === b.src);
+  if (!src) return null;
+  const chain = new Set();
+  for (let i = lone; i >= 0; i = B[i].parent) chain.add(i);
+  // (the twin must be in its own run, as strehlIdeal would find it there: that run is kept, so asking costs it once)
+  if (!popRun(B, [src], { keep: chain, paraxial: true }).segs.some(s2 => s2.i === lone)) return null;
+  return strehlIdeal({ i: lone, src }, b.len3 || b.len);
+}
+export function popStrehlSet(D, Iideal) {
+  if (!D || !D.strehlLeft) return D;
+  D.strehl = Iideal > 0 && D.strehlK !== null && D.strehlK !== undefined ? D.strehlK / Iideal : null;
+  delete D.strehlLeft; delete D.strehlK;
+  return D;
+}
+export const popStrehlFill = (el, R, D) => (D && D.strehlLeft ? popStrehlSet(D, popStrehlIdeal(el, R)) : D);
 export function diffFns(D) {
   if (!D) return D;
   const at = (ys, nu) => {
@@ -820,6 +887,59 @@ export function diffFns(D) {
   };
   D.mtfAt = nu => at(D.mtf, nu); D.mtfAtY = nu => at(D.mtfY, nu);
   return D;
+}
+
+/* What segFieldAt reads of an arrival, laid out for a screen's map, which asks for it at every pixel: the numbers
+   segFieldAt keeps in its closure. mapFieldTo is segFieldAt's reading written into o with nothing made on the way, and
+   with one sine and cosine (sinCosTo) and a plain root for the radius, so the compiled loop (screen_map) can give the
+   same bits; the two readings agree to the last digit or two. */
+export function mapPart(h2, sYx, sYy) {
+  const G = h2.G, two = h2.sg.eng === '2d', k = 2 * Math.PI * G.n / G.lam0, b = h2.sg.b, cz = sYx * b.dx + sYy * b.dy;
+  const hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
+  return { two, k, cz, x: two ? null : popRadii(qdht(G.re.length), G.R), re: G.re, im: G.im, re2: two ? G.re2 || null : null, im2: two ? G.im2 || null : null,
+    N: two ? G.N : 0, dx: two ? G.ax.d : 1, dy: two ? G.ay.d : 1,
+    bR: two ? 0 : (G.sphere ? -k / (2 * G.z) : 0), bx: two ? (popInside(G.ax.z, G.ax.zR) ? 0 : -k / (2 * G.ax.z)) : 0, by: two ? (popInside(G.ay.z, G.ay.zR) ? 0 : -k / (2 * G.ay.z)) : 0,
+    J: popJ(b), g: b.par ? -1 : 1, ly: h2.ly, lz: h2.lz || 0, tip: h2.vs ? 1 : 0, hx, ez: (h2.vs || 0) * hx, lcz: h2.ldy3 || cz, p: h2.p };
+}
+const mapSC = [0, 0];
+export function mapFieldTo(D, u, v, o) {
+  const s = u - D.ly, dv = v - D.lz, x = s * D.p, y = D.tip ? D.hx * dv - D.ez * D.lcz * s : dv;
+  let ph = D.tip ? -D.k * (s * D.cz * D.hx + dv * D.ez) : -D.k * s * D.cz;
+  const J = D.J;
+  if (D.two) {
+    const N = D.N, fx = x / D.dx + N / 2, fy = y / D.dy + N / 2, i0 = Math.floor(fx), j0 = Math.floor(fy);
+    if (i0 < 0 || j0 < 0 || i0 >= N - 1 || j0 >= N - 1) return false;
+    const tx = fx - i0, ty = fy - j0, q = j0 * N + i0;
+    const w00 = (1 - tx) * (1 - ty), w10 = tx * (1 - ty), w01 = (1 - tx) * ty, w11 = tx * ty;
+    ph += D.bx * x * x + D.by * y * y;
+    sinCosTo(ph, mapSC);
+    const sn = mapSC[0], c = mapSC[1], RE = D.re, IM = D.im;
+    const a = w00 * RE[q] + w10 * RE[q + 1] + w01 * RE[q + N] + w11 * RE[q + N + 1], b = w00 * IM[q] + w10 * IM[q + 1] + w01 * IM[q + N] + w11 * IM[q + N + 1];
+    const S0 = a * c - b * sn, S1 = a * sn + b * c;
+    if (!D.re2) { o[0] = S0 * J[0] - S1 * J[1]; o[1] = S0 * J[1] + S1 * J[0]; o[2] = S0 * J[2] - S1 * J[3]; o[3] = S0 * J[3] + S1 * J[2]; return true; }
+    const R2 = D.re2, I2 = D.im2;
+    const a2 = w00 * R2[q] + w10 * R2[q + 1] + w01 * R2[q + N] + w11 * R2[q + N + 1], b2 = w00 * I2[q] + w10 * I2[q + 1] + w01 * I2[q + N] + w11 * I2[q + N + 1];
+    o[0] = S0; o[1] = S1; o[2] = D.g * (a2 * c - b2 * sn); o[3] = D.g * (a2 * sn + b2 * c);
+    return true;
+  }
+  const r = D.x, n = r.length, q = Math.sqrt(x * x + y * y);
+  let ur = 0, ui = 0;
+  if (q <= r[0]) { ur = D.re[0]; ui = D.im[0]; }
+  else if (q < r[n - 1]) {
+    let lo = D.seat | 0, hi = lo + 1;
+    if (!(hi < n && r[lo] <= q && q < r[hi])) {
+      lo = 0; hi = n - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (r[mid] <= q) lo = mid; else hi = mid; }
+      D.seat = lo;
+    }
+    const t = (q - r[lo]) / (r[hi] - r[lo]);
+    ur = D.re[lo] + (D.re[hi] - D.re[lo]) * t; ui = D.im[lo] + (D.im[hi] - D.im[lo]) * t;
+  } else return false;
+  ph += D.bR * q * q;
+  sinCosTo(ph, mapSC);
+  const sn = mapSC[0], c = mapSC[1], er = ur * c - ui * sn, ei = ur * sn + ui * c;
+  o[0] = er * J[0] - ei * J[1]; o[1] = er * J[1] + ei * J[0]; o[2] = er * J[2] - ei * J[3]; o[3] = er * J[3] + ei * J[2];
+  return true;
 }
 
 /* One arrival's complex field at a point on a screen or diode (u along it, v out of the

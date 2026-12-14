@@ -13,7 +13,7 @@ import {
 import { detectorReading, fibreCoupling } from '../engines/fibre-face.js';
 import { syncPanel } from './panel.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
-import { blockedPct, diffraction } from '../engines/pd-cavity.js';
+import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { changed } from './actions.js';
@@ -61,7 +61,7 @@ export const METRICS = [
   { key: 'bwaist', fam: 'gauss', on: 'screen', label: 'Distance to the waist', fmt: fmtLen, goals: ['match', 'min'], absolute: true, get: st => st.beam ? st.beam.waistDist : null },
   { key: 'bw0', fam: 'gauss', on: 'screen', label: 'Waist radius', fmt: fmtLen, goals: ['match', 'min', 'max'], get: st => st.beam ? st.beam.w0 : null },
   { key: 'strehl', fam: 'field', on: 'screen', label: 'Strehl ratio', fmt: plainTxt, goals: ['max', 'match'],
-    getEl: el => { const D = diffraction(el); return D && D.strehl !== null ? D.strehl : null; } },
+    getEl: el => { const v = strehlOf(el); return v !== null && v !== undefined ? v : null; } },
   { key: 'mtf', fam: 'field', on: 'screen', label: 'MTF at the quoted frequency', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => { const D = diffraction(el); return D ? D.mtfAt(el.mtfFreq) : null; } },
   { key: 'mtf50', fam: 'field', on: 'screen', label: 'Frequency where MTF falls to 0.5 (lp/mm)', fmt: plainTxt, goals: ['max', 'match'],
@@ -513,7 +513,7 @@ export function tick(t) {
     const sw = el && el.sweeps && el.sweeps[p.path];
     if (!sw || getPath(el, p.path) === undefined) { playing.delete(k); continue; }
     // every sweep plays on a fixed set of steps a cycle: its own Steps, or with none set the automatic count (fieldFramesOf:
-    // about 30 a second at its rate, at least FIELD_FRAMES), the same points its field is rendered at. The step by its
+    // about 15 a second at its rate, at least FIELD_FRAMES), the same points its field is rendered at. The step by its
     // number in the cycle, as stepValue has it, so each cycle comes back to the very same values: each step's trace, 3D
     // light and particle's answer are kept and found again, and the rays match the field rendered for the step
     const n = fieldFramesOf(sw), own = P ? 0 : Math.round(clockT * n * sw.freq);

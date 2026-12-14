@@ -14,7 +14,7 @@ import { popKeyOf, popRun } from './beam-tree.js';
 import { trapBeams, trapLegAt, trapMedium, trapSolve } from './diffraction.js';
 import { beamFrame } from './phase-screen.js';
 import { stepClaim, stepKeep, stepMaps, stepTouch } from './sweep-store.js';
-import { cavUnchecked, cavitySolve, cavityModes, cavityPlan } from './scatter-cavity.js';
+import { cavExperimental, cavUnchecked, cavitySolve, cavityModes, cavityPlan } from './scatter-cavity.js';
 import { PUP_FRESNEL, pupApplyChains, pupChains, pupGmres, pupGrid, pupLock, pupMapAt, pupReturns, pupilPlan } from './scatter-pupil.js';
 
 /* ---------- The light a particle scatters ----------
@@ -87,7 +87,7 @@ export function particleDom(el, R) {
 export function scatterPrep(el) {
   if (!el || el.type !== 'particle') return null;
   const job = particlePrep(el);
-  return job ? { keep: job.keep, srcs: job.srcs, key: job.key + '|scat' + JSON.stringify(scatFields(el)) } : null;
+  return job ? { keep: job.keep, srcs: job.srcs, key: job.key + '|scat' + JSON.stringify(scatFields(el)) + (cavExperimental() ? '' : '|cavx0') } : null;
 }
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 /* a frame with ez along a unit vector: [ex, ey, ez], ex in the bench plane where it can be */
@@ -376,6 +376,9 @@ export function* scatterGen(el, R, opts) {
   // ring, clipped, turned or misaligned cavity) the light that comes back is taken once, flagged (returnPlan).
   const t0c = Date.now(), plan = cavityPlan(TB, [C[0], C[1], C[2] + zRef]);
   let cavK = null, cavL = -1;
+  // (the solves still being checked are an experimental feature: off, their cavities are not solved, and say so)
+  const cavX = cavExperimental();
+  if (plan && !cavX && (plan.why === 'degenerate' || plan.why === 'unstable' || (!plan.why && cavUnchecked(plan.c, null)))) { if (!plan.why) plan.why = 'near'; flags.push('cavHeld'); }
   if (plan && !plan.why) {
     const field = (q, Pw) => { const W = scatterWaves([q], [Pw[0], Pw[1], Pw[2] - zRef], nMed, 0, zRef).launches[0]; return W && W.n ? W.E : [0, 0, 0, 0, 0, 0]; };
     cavK = cavityModes(plan, field, nm, nMed);
@@ -385,7 +388,7 @@ export function* scatterGen(el, R, opts) {
   // A degenerate cavity (or one near it) is solved in the pupil instead (engines/scatter-pupil.js): the particle's light as
   // directions over the mirrors' caps, each traced round to its return
   let pup = null, pupL = -1, pupWhy = null;
-  if (plan && (plan.why === 'degenerate' || plan.why === 'unstable')) {
+  if (plan && cavX && (plan.why === 'degenerate' || plan.why === 'unstable')) {
     const Cw = [C[0], C[1], C[2] + zRef], PP = pupilPlan(TB, Cw, nMed, nm, el);
     if (PP && !PP.why) {
       // the empty cavity's waves at the particle: forward (towards the far mirror: the light let in and the loop's leg) and back

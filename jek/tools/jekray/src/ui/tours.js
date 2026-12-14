@@ -17,7 +17,8 @@ import {
 } from './optimise.js';
 import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
-import { showNotes, showRayLook, showUsingBench } from './panel-cavity.js';
+import { designPro } from './pro.js';
+import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { keepStudy } from '../engines/data-export.js';
@@ -143,7 +144,7 @@ function tourShow() {
        h('button', { class: 'rt-btn', type: 'button', onclick: () => { tour.i++; tourShow(); } }, 'Skip step')];
   if (out) track('prompt', 'tour.shown');
   // signed out, the end of a tour offers a free account too, one click each way (counted as 'prompt' tour.<way>)
-  const join = out ? h('div', { class: 'rt-landacct' }, h('p', null, h('b', null, 'Keep going with a free account:'), ' export images and data, part packs and the experimental features. One click.'),
+  const join = out ? h('div', { class: 'rt-landacct' }, h('p', null, h('b', null, 'Keep going with a free account:'), ' save files, export images, part packs and the experimental features. One click.'),
     h('div', { class: 'rt-actions' }, ...signInRow('tour', endTour))) : null;
   c.replaceChildren(h('button', { class: 'rt-wx', type: 'button', title: 'End the tour', 'aria-label': 'End the tour', onclick: endTour }, '\u00d7'),
     h('div', { class: 'rt-coachhead' }, h('h3', null, T.title), h('span', null, st.final ? 'Done' : 'Step ' + (i + 1) + ' of ' + (T.steps.length - 1))),
@@ -277,6 +278,7 @@ export function wireTours() {
 
   document.getElementById('btnShowPanel').addEventListener('click', () => { setPanelClosed(false); renderPanel(); requestRender(); });
   document.getElementById('btnRayLook').addEventListener('click', showRayLook);
+  wireBenchSettings();
   expMenuShown();
   document.getElementById('btnUsing').addEventListener('click', showUsingBench);
   document.getElementById('btnNotes').addEventListener('click', showNotes);
@@ -377,6 +379,7 @@ export function wireTours() {
     const famBox = document.getElementById('tolFam');
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     document.getElementById('btnTol').addEventListener('click', () => {
+      if (!designPro('tolerance the bench')) return;
       varsBox.replaceChildren();
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: true, 'data-k': el.id + '|' + path });
@@ -393,6 +396,7 @@ export function wireTours() {
     });
     document.getElementById('tolClose').addEventListener('click', () => { running = false; dlg.close(); });
     document.getElementById('tolSensRun').addEventListener('click', () => {
+      if (!designPro('tolerance the bench')) return;
       if (running) return;
       const vars = pickedVars();
       const target = getEl(targetSel.value), key = metricSel.value;
@@ -422,6 +426,7 @@ export function wireTours() {
         ' added in quadrature, which is the realistic figure.';
     });
     document.getElementById('tolRun').addEventListener('click', () => {
+      if (!designPro('tolerance the bench')) return;
       if (running) return;
       const vars = pickedVars();
       const target = getEl(targetSel.value);
@@ -500,6 +505,7 @@ export function wireTours() {
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow(termsBox.children.length)); relabel(); });
     document.getElementById('btnOptimise').addEventListener('click', () => {
+      if (!designPro('optimise the bench')) return;
       varsBox.replaceChildren();
       allSweeps().forEach(([el, path], i) => {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
@@ -516,6 +522,7 @@ export function wireTours() {
     stopBtn.addEventListener('click', stop);
     const f = v => +(+v).toPrecision(6);
     runBtn.addEventListener('click', () => {
+      if (!designPro('optimise the bench')) return;
       if (job) return;
       const vars = [...varsBox.querySelectorAll('input:checked')].map(cb => { const [id, path] = cb.dataset.k.split('|'); return [getEl(id), path]; }).filter(([el, path]) => el && el.sweeps[path]);
       const terms = [...termsBox.children].map(r => r._read());

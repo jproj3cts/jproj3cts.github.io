@@ -34,7 +34,7 @@ r_s = \frac{n_1\cos\theta_i - n_2\cos\theta_t}{n_1\cos\theta_i + n_2\cos\theta_t
 r_p = \frac{n_1\cos\theta_t - n_2\cos\theta_i}{n_2\cos\theta_i + n_1\cos\theta_t}
 $$
 
-in the parity convention for p (see [Concepts](/jek/docs/jekray/concepts/#polarisation)). The reflected light becomes a branch of its own, so ghosts and back-reflections can be followed (**Follow weak reflections** on the Bench panel). Its loss always counts against the transmitted light.
+in the parity convention for p (see [Concepts](/jek/docs/jekray/concepts/#polarisation)). The reflected light becomes a branch of its own, so ghosts and back-reflections can be followed (**Follow weak reflections** in **Tools › Bench settings**). Its loss always counts against the transmitted light.
 
 ### Coatings
 
@@ -317,13 +317,17 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
 
 **Tipping.** Any free-space part can also be tipped out of the plane by its **Tip** $$\tau$$, about its own across axis (see [Mirror](/jek/docs/jekray/free-space/mirror/#tip)). The ray is taken into the part's tipped frame, and on into each face's own frame (a cube's or a prism's face), where the part is as it was; it is met there in 3D and bent by the face's normal, turned back out to the bench. So a tipped plate shifts a beam up as a turned one shifts it across, and a tipped lens shows the astigmatism and coma of a lens met at an angle. A tipped source sends its light up at $$\tau$$. A part can also be rolled about its own axis (the way it faces) by its **Roll** $$\rho$$, right-handed, after the tip: a cylindrical lens rolled $$90°$$ is one curved out of the plane, and a [Dove prism](/jek/docs/jekray/free-space/prism/) rolled $$\rho$$ turns the image by $$2\rho$$. A rolled source turns its pattern of rays and its polarisation with it.
 
+**On the 2D bench** a part tipped or rolled is drawn as its body seen from above (the body the 3D view shows): a tipped plate is an ellipse, a tipped cube shows its top and a side. A level part keeps its usual drawing, which is already its view from above. A fibre port, a chopper and a cylindrical lens keep their level drawing when tipped, with the tip written under the name. Every part's lines are in one ink, near white on the dark bench and near black on the light one (on a solid body, whichever shows against it); a part's colour is in its fill, and a part given its own **line colour** keeps it. The lines are drawn over the light. Each body throws a soft shadow on the plate (an exported figure has none).
+
 **Straight up and down.** Distances are taken along the ray in 3D, so a ray sent straight up or down is followed like any other: two mirrors tipped $$45°$$, one over the other, make a periscope. Where the light goes straight up its frame for $$s$$ and $$p$$ is taken from the bench's $$x$$ instead (there is no "up" across it), so a periscope that turns the beam turns its polarisation, as a real one does. With every part at the beam height and upright, and every source a line, none of this runs, and the bench traces exactly as it did.
 
 ## Limits
 
 <div class="dx-warn" markdown="1">
 - Parts sit at heights and can be tipped and rolled, but are placed on the bench plane. The Gaussian beam and the diffracted field follow heights, tips and rolls (see [beams through turned optics](#beams-through-turned-optics) and [the field out of the plane](#the-field-out-of-the-plane)). A tipped lens has no edge for light to meet between its faces. A crystal's faces keep the ray's own polarisation frame.
-- A cavity's steady-state field takes the loop's axis as closed out of the plane: a cavity whose tipped mirror walks the beam up and down is solved as if it did not.
+- A cavity's built-up field is as good as its round trip on the grid. For a beam matched to the mode, the light through a two-mirror cavity on its lock is within 0.1% of the Airy value at a finesse of 3,000 and 0.5% at 30,000. A beam of the wrong size reads low: with 57% of it in the mode, the transmitted light is 5% low in the round field and 17% low in the 2D field, while the reflected light is right. A cavity whose higher modes come round in step with its lowest (a confocal one) at a finesse of 30,000 is 4% out.
+- Mirrors that each pass 0.005% or less leave the transmitted reference ray too weak to follow, so a screen behind such a cavity reads nothing. The cavity's panel still gives its mode, finesse and scan.
+- A ring cavity whose path leaves the bench plane turns its image each round trip. The cavity's panel takes that into its mode. Its built-up field has not been checked against a reference.
 - The round field assumes a figure of revolution about the axis. Off-axis and tilted cases use the 2D field, which is paraxial in free space and slower.
 - Rays and fields agree at the beam's centre by construction. Far from it, the Gaussian beam's paraxial model and the exact rays can differ, as they should.
 - Light from separate sources never interferes. Two paths of one launch interfere as far as the source's coherence allows.

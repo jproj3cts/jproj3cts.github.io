@@ -77,6 +77,12 @@ The corner is $$d/\sqrt2$$ behind the middle of an opening of diameter $$d$$, wh
 
 Because the mirrors are real, the rest follows as it does on the bench. Light far enough off the axis meets only one or two of them before it leaves, and goes elsewhere. **Each mirror reflects** sets one face's reflectance, so three faces at 90 % return 72.9 %, and what a face does not reflect is lost. The polarisation is carried through the three reflections in 3D, as through any tipped mirror: off ideal mirrors a linear polarisation comes back as it went in. The Gaussian beam and the diffracted field follow the three reflections too. A ray into the corner itself, or along the line where two faces meet, meets those faces one after another at that point. The backs of the mirrors absorb.
 
+## On the bench
+
+The 2D bench draws the mirror as it is seen from above: a body behind the reflecting face, with the face marked. Level, the face is edge-on and shows as the bright line along the front of the body. Tipped up, the face comes into sight as an ellipse and is filled; tipped down, the back shows. An elliptical outline and a hole through the middle are drawn as they are. A click on the body selects the mirror, as a click on the face does.
+
+The body is a quarter as thick as the mirror is wide, between 2 mm and 10 mm, the same as in the 3D view. It is for the drawing only: the light meets the face, and nothing behind it. A film beam splitter has no body and is drawn as its line.
+
 ## In the parts list
 
 The Mirrors group lists the plain mirror and the kinds most often wanted. Each is this same mirror begun with its kind's settings, so any of them can be made into any other in its panel. A partly reflecting mirror (a plate beam splitter, an output coupler) is any of them with its **Reflectance** below 100 %.

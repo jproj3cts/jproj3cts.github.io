@@ -217,6 +217,8 @@ export function polMaps(MN) {
       s1[o] += pr * pr + pi * pi - sr * sr - si * si; s2[o] += 2 * (pr * sr + pi * si); s3[o] += -2 * (pi * sr - pr * si);
       if (dom) { E[4 * o] = sr; E[4 * o + 1] = si; E[4 * o + 2] = pr; E[4 * o + 3] = pi; }
     },
+    /* the sums as a kernel made them (screen_map), in place of add() pixel by pixel */
+    take(a1, a2, a3, aE) { s1.set(a1); s2.set(a2); s3.set(a3); E.set(aE); },
     done(map) {
       let k = 0, best = -1;
       for (let o = 0; o < n; o++) { const I = E[4 * o] ** 2 + E[4 * o + 1] ** 2 + E[4 * o + 2] ** 2 + E[4 * o + 3] ** 2; if (I > best) { best = I; k = o; } }
@@ -237,6 +239,13 @@ export function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
   if (mode === 'off') return;
   const pupils = new Map();
   for (const h2 of hits) {
+    // (An arrival too far from its focus to count at any aperture above VF_NA is passed over before its pupil is built,
+    // which is the costly part: a ray traced for each of its samples. "Near" below narrows as the aperture grows, so
+    // one not near at VF_NA itself is near at none above it.)
+    if (mode !== 'on') {
+      const F = h2.sg.F0, Rf = -0.5 * ((F.ax ? F.ax.z : F.z) + (F.ax ? F.ay.z : F.z)), lamM = F.lam0 / F.n;
+      if (!(Rf > 0) || !(Math.abs(h2.sg.b.len - Rf) < 25 * lamM / Math.max(VF_NA * VF_NA, 1e-6))) continue;
+    }
     const P = vfPupil(h2.sg, R);
     if (!P) continue;
     const near = Math.abs(h2.sg.b.len - P.Rf) < 25 * P.lamM / Math.max(P.NA * P.NA, 1e-6);   // within a few depths of focus

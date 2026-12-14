@@ -9,7 +9,7 @@ import { lensSystem, lensToImage, paraC, traceRay } from './lens-engine.js';
 import { commitDesign, designPrescription, surfSag, surfaceParts, mcClone } from './lens-design.js';
 import { grMatrix } from '../core/gradient.js';
 import { GRIN_LINE, grinLoss, grinSlab, normGrin } from '../core/grin.js';
-import { besselJ01 } from '../core/special.js';
+import { besselJ0 } from '../core/special.js';
 import { cdiv, randn, seededRng, solveLinear } from '../core/numeric.js';
 
 /* ==========================================================================
@@ -483,7 +483,7 @@ export function rfPattern(ap, lam, th1, n) {
     const r = (i + 0.5) * dr, ph = isFinite(ap.R) ? -Math.PI * r * r / (lam * ap.R) : 0, amp = Math.exp(-r * r / (ap.w * ap.w)) * r * dr;
     rs.push(r); er.push(amp * Math.cos(ph)); ei.push(amp * Math.sin(ph));
   }
-  const E = s => { let re = 0, im = 0; for (let i = 0; i < M; i++) { const J = besselJ01(k * rs[i] * s)[0]; re += er[i] * J; im += ei[i] * J; } return re * re + im * im; };
+  const E = s => { let re = 0, im = 0; for (let i = 0; i < M; i++) { const J = besselJ0(k * rs[i] * s); re += er[i] * J; im += ei[i] * J; } return re * re + im * im; };
   const p0 = E(0), th = [], db = [];
   for (let j = 0; j < n; j++) {
     const t = th1 * j / (n - 1), c = Math.cos(t * Math.PI / 180), ob = (1 + c) / 2;

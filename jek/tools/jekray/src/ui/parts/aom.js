@@ -1,4 +1,5 @@
 import { ctx, drawPlate, pathLocal } from '../render.js';
+import { frame } from '../../core/mask.js';
 import { hitSlab } from './hits.js';
 import { panel, param, selectField, readRow } from '../panel.js';
 import { h } from '../dom.js';
@@ -10,16 +11,16 @@ import { readoutBox } from '../panels.js';
 export const modHalf = el => el.type === 'aom' ? 4 : 6;
 /* a modulator: a crystal block; an AOM's transducer along one side with its sound waves, an EOM's electrodes above and below */
 export function drawModulator(el, sel) {
-  const aom = el.type === 'aom', { f, L } = drawPlate(el, sel, aom ? '#9ad0ff' : '#c6a8ff', aom ? 'rgba(154,208,255,0.16)' : 'rgba(198,168,255,0.16)', modHalf(el));
-  const t = modHalf(el);
-  ctx.save();
-  if (aom) {
-    pathLocal(f, [[-3, L], [3, L], [3, L + 3], [-3, L + 3]], true); ctx.fillStyle = '#9ad0ff'; ctx.fill();
-    ctx.strokeStyle = 'rgba(154,208,255,0.45)'; ctx.lineWidth = 1;
-    for (let i = 1; i < 5; i++) { const y = L - i * 2 * L / 5; pathLocal(f, [[-t, y], [t, y]]); ctx.stroke(); }
-  } else {
-    for (const y of [L, -L]) { pathLocal(f, [[-t, y], [t, y]]); ctx.strokeStyle = '#e8c547'; ctx.lineWidth = 3; ctx.stroke(); }
+  if (el.type === 'aom') {
+    // (its crystal and the transducer on its side are its body, drawn from above; here the sound wave in the crystal)
+    const f = frame(el), L = el.length / 2;
+    ctx.strokeStyle = 'rgba(154,208,255,0.5)'; ctx.lineWidth = 0.8;
+    for (let i = 1; i < 5; i++) { const y = L - i * 2 * L / 5; pathLocal(f, [[-4, y], [4, y]]); ctx.stroke(); }
+    return;
   }
+  const { f, L } = drawPlate(el, sel, '#c6a8ff', 'rgba(198,168,255,0.16)', modHalf(el)), t = modHalf(el);
+  ctx.save();
+  for (const y of [L, -L]) { pathLocal(f, [[-t, y], [t, y]]); ctx.strokeStyle = '#e8c547'; ctx.lineWidth = 3; ctx.stroke(); }
   ctx.restore();
 }
 

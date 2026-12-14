@@ -7,7 +7,8 @@ import { h } from './dom.js';
 import { saveFile, toast, typingIn } from './actions.js';
 import { shareBase, shareHash } from '../io/share.js';
 import { openProjectData } from '../io/open.js';
-import { exp, expOn, expWhy } from './experimental.js';
+import { exp, expOn, expWhy, setExperimental } from './experimental.js';
+import { expWindow } from './exp-window.js';
 import { readSnaps } from '../io/autosave.js';
 import { openDemo, startTour } from './tours.js';
 import { API_BASE } from '../io/account.js';
@@ -205,11 +206,11 @@ export function wireNews() {
   }
 
   {
-    // the switch and the ticks are set in one place for every app, JEKsuite's account menu: this opens it there
-    document.getElementById('btnExp').addEventListener('click', () => {
-      const w = window.open('/jek/tools/jeksuite.html#experimental', 'jeksuite');
-      if (w) w.focus();
-    });
+    // JEKray's own experimental features, in a window here (ui/exp-window.js); every app's are in JEKsuite's account
+    // menu, a button away. The switch and the ticks are one store's either way.
+    document.getElementById('btnExp').addEventListener('click', () => expWindow({ id: 'expWin', only: 'JEKray', signedIn: !expWhy(), toast,
+      changed: S => setExperimental(S.on, S.picks),
+      more: { label: 'Every app\u2019s, in JEKsuite\u2026', go: () => { const w = window.open('/jek/tools/jeksuite.html#experimental', 'jeksuite'); if (w) w.focus(); } } }));
     document.getElementById('expDot').hidden = !(expOn && !expWhy());
   }
 

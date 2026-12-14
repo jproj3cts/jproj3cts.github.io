@@ -27,3 +27,16 @@ test('every page has front matter Jekyll can read', () => {
   }
   assert.deepEqual(bad, []);
 });
+
+// The nav's Menu button (phones), Sign in and the cart's count are put in by cart.js and account.js: a page with the
+// nav but not them has no menu at all on a phone (three app pages went out that way once).
+test('every page with the site nav loads the scripts that make its Menu, Sign in and cart', () => {
+  const bad = [];
+  for (const f of files) {
+    if (f.startsWith('_includes/') || !f.endsWith('.html')) continue;
+    const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    if (!text.includes('{% include site-nav.html %}')) continue;
+    for (const js of ['cart.js', 'account.js']) if (!text.includes(`/jek/assets/js/${js}`)) bad.push(`${f}: no ${js}`);
+  }
+  assert.deepEqual(bad, []);
+});

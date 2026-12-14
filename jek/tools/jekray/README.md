@@ -15,6 +15,7 @@ The tool is served as one page, `jek/tools/jekray.html`. That page is built from
   - `worker/`: the field worker's side, and the dev page's worker entry.
 
 The first five of those are layers. `core/`, `state/`, `parts/`, `engines/` and `worker/` know nothing of the page: they import nothing from `ui/`, `io/` or `page/`, and when an engine has something to tell the page (redraw, rebuild a panel, run a mod in its sandbox, ask the field worker) it calls `core/hooks.js`, whose entries do nothing until `ui/boot.js` installs the page's own. The lint refuses an import the other way. The electronics and the photonic circuits are split the same way: their signals and scattering in `engines/elec.js` and `engines/pic.js` (`ELEC`, `PIC`), their symbols, panels and instruments in `ui/elec.js` and `ui/pic.js` (`ELEC_UI`, `PIC_UI`).
+- `wasm/`: Rust for the 2D field's array kernels, built by `wasm.mjs` into `src/engines/field-wasm-bin.js` (committed; `wasm/README.md`). The JavaScript in `engines/field2d.js` is the reference and runs wherever the module does not.
 - `vendor/`: acorn and acorn-walk (MIT), the parser the build's lint reads the modules with.
 - `test/node/`: tests that run in Node, with no browser. The browser suite is `jek/tools/jekray-tests.html`.
 

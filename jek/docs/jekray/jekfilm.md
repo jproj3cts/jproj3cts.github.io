@@ -44,7 +44,7 @@ The table lists the stack from the incident medium down to the substrate: each l
 
 ## Tolerance
 
-How the coating fares as made. Give each layer's thickness error σ, as a share of the layer or in nanometres, and the number of runs, then **Run**: each run puts a normal error of that σ on every layer, the same runs each time (a fixed seed). The table gives the merit and the band's mean and largest reflectance as designed (nominal), in the middle run (median) and in the run nine in ten do better than (90th percentile); the plot draws the reflectance as designed, the median, and the 5th and 95th percentiles at each wavelength. The settings are kept with the coating. Tolerancing needs a free account.
+How the coating fares as made. Give each layer's thickness error σ, as a share of the layer or in nanometres, and the number of runs, then **Run**: each run puts a normal error of that σ on every layer, the same runs each time (a fixed seed). The table gives the merit and the band's mean and largest reflectance as designed (nominal), in the middle run (median) and in the run nine in ten do better than (90th percentile); the plot draws the reflectance as designed, the median, and the 5th and 95th percentiles at each wavelength. The settings are kept with the coating. Tolerancing needs [JEKrayPro](/jek/products/design-software/jekray/#pricing), as the optimiser does.
 
 **Yield**, under it, counts the same runs against the limits set in **Make it**: the share that meet every limit, and for each limit what it requires, what the design gives, the value nine runs in ten do as well as or better than, and the share of runs that meet it. It is judged over the band and all the angles, as Make it judges them, so its figures can differ from the tolerance table's, which are at the smallest angle only. Change a limit in Make it and the yield is worked out again from the same runs. The coating specification gives the yield with the tolerance run.
 
@@ -67,7 +67,7 @@ The coating you are working on is kept in this browser as you go, signed in or n
 
 **Share** (top right, or **File › Copy a share link…**; on a narrow screen only the File menu has it) copies a short link, jeksys.net/f/ and ten letters, that opens the coating as it is now. Making one is JEKrayPro's; anyone with the link can open it, without an account. What opens is a copy: changes to it do not reach yours, and changes to yours after sharing are not in the link.
 
-**File › Export data…** writes the coating's numbers as three tables with their units: the reflectance across the band (at the smallest and largest angles judged, and the target), against the angle at λ₀ (Rs and Rp), and the layers (material, n and k at λ₀, thickness, QWOT). As CSV (a zip of one file a table), JSON, Excel, NumPy (.npz) or MATLAB (.mat), with a free account.
+**File › Export data…** writes the coating's numbers as three tables with their units: the reflectance across the band (at the smallest and largest angles judged, and the target), against the angle at λ₀ (Rs and Rp), and the layers (material, n and k at λ₀, thickness, QWOT). As CSV (a zip of one file a table), JSON, Excel, NumPy (.npz) or MATLAB (.mat), with [JEKrayPro](/jek/products/design-software/jekray/#pricing).
 
 ## On a JEKray bench
 

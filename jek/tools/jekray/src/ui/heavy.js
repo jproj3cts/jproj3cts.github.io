@@ -12,7 +12,7 @@ import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob 
 import { syncPanel } from './panel.js';
 import { h } from './dom.js';
 import {
-  POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, POP_SLICES, popKeyOf, popRoundEv, popRunGen, popSources,
+  POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, popKeyOf, popPerFor, popRoundEv, popRunGen, popSources,
   popState
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
@@ -128,8 +128,7 @@ export function schedulePop() {
       if (est.ms > HEAVY_MS && !heavy.go.has(key)) { heavyShow(key, est, true); popState.timer = null; return; }
       if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
       // slices per segment from a rough count of the segments to come
-      const n = lastTrace.beams.filter(b => srcs.some(e => e.id === b.src)).length;
-      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, per: clamp(Math.floor(POP_SLICES / Math.max(1, n)), 6, 48) }) };
+      popState.job = { key, t0: performance.now(), raw: est.raw, gen: popRunGen(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) };
       showActivityNow();
       popState.timer = setTimeout(step, 30);    // a frame for the bar to show before the first slice
       return;
@@ -233,7 +232,15 @@ function drawPopOn(c, R) {
       if (tB <= tA) continue;
       if (tB - tA < minW && k < last) { from = tA; continue; }
       from = null;
-      c.drawImage(D.cv, 3 * k + 1, 0, 1, POP_ROWS, tA, -D.Ys[k], tB - tA, 2 * D.Ys[k]);
+      const Y = D.Ys[k], Yi = D.Yi ? D.Yi[k] : 0.5 * Y;
+      if (Math.abs(Yi - 0.5 * Y) <= 1e-9 * Y) c.drawImage(D.cv, 3 * k + 1, 0, 1, POP_ROWS, tA, -Y, tB - tA, 2 * Y);
+      else {
+        // (rows not even across the slice: a quarter of them each side, half over the narrow middle; see popSlices)
+        const q = POP_ROWS / 4;
+        c.drawImage(D.cv, 3 * k + 1, 0, 1, q, tA, -Y, tB - tA, Y - Yi);
+        c.drawImage(D.cv, 3 * k + 1, q, 1, 2 * q, tA, -Yi, tB - tA, 2 * Yi);
+        c.drawImage(D.cv, 3 * k + 1, 3 * q, 1, q, tA, Yi, tB - tA, Y - Yi);
+      }
     }
     c.restore();
   }
@@ -276,6 +283,8 @@ export function popNote(el) {
   if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow: use more points.';
   const co = [...R.notes.coarse].map(name);
   if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: use more points.';
+  const fu = [...(R.notes.full || [])].map(name);
+  if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: use more points.';
   if (R.truncated) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches were left out.';
   return t;
 }

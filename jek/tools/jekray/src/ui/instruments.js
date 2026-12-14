@@ -99,7 +99,9 @@ export const INST = (() => {
     const tr = chans.map(q => {
       if (!q.S) return null;
       // (with the last row before the span, for the level at its left edge)
-      const all = sweepRecord(q.key, q.S), from = Math.max(0, all.findIndex(r => r.T >= t0 - 1e-9) - 1), H = all.findIndex(r => r.T >= t0 - 1e-9) < 0 ? all.slice(-1) : all.slice(from);
+      // (not when a row stands on the edge itself: the two would share a time)
+      const all = sweepRecord(q.key, q.S), i0 = all.findIndex(r => r.T >= t0 - 1e-9), onEdge = i0 >= 0 && all[i0].T - t0 <= 1e-9;
+      const H = i0 < 0 ? all.slice(-1) : all.slice(Math.max(0, onEdge ? i0 : i0 - 1));
       // the tones drawn: the strongest four of the reading now, each by its frequency through the rows
       const top = q.S.tones.filter(x => x.f > 0).map(x => [x.f, Math.hypot(x.re, x.im)]).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]).sort((a, b) => a - b);
       const rows = H.map(r => [Math.max(0, r.T - t0), r.dc, ...top.map(f => { const m = r.tones.find(x => Math.abs(x[0] - f) <= 1e-9 * f); return m ? m[1] : 0; })]);

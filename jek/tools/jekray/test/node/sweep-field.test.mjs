@@ -80,3 +80,248 @@ test('a 3D volume’s segments carry their beams’ colours, and segments added 
   assert.deepEqual(m.segs[0].rgb, [0.75, 0, 0.25]);
   assert.equal(m.segs[0].I[0], 2);
 });
+
+test('a screen’s figures made without the Strehl ratio (a sweep’s steps) are the same figures, and the ratio put in later is the same ratio', async () => {
+  // (the ideal behind the ratio is the whole field run over again, so a step rendered ahead leaves it out: noStrehl)
+  const { engine } = await import('../../headless.mjs'); const E2 = await engine();
+  const { popRun } = await import('../../src/engines/beam-tree.js');
+  const { popDiffraction, popScreenPrep, popStrehlFill, popStrehlIdeal, popStrehlSet } = await import('../../src/engines/diffraction.js');
+  const { strehlOf, popScreenCache } = await import('../../src/engines/pd-cavity.js');
+  for (const round of [true, false]) {
+    E2.EL.loadProject({ format: 'jekray', version: 1, elements: [
+      { type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, popN: 256, rays: 3, width: 6, ...(round ? {} : { popModel: '2d' }) },
+      { type: 'lens', id: 'L', name: 'L1', x: 0, y: round ? 0 : 0.8, angle: 0, diameter: 12.7, surfaces: [{ R: 51.5 }, { R: null }], gaps: [4], materials: [{ glass: 'N-BK7' }] },
+      { type: 'screen', id: 'C', name: 'Sc', x: 100, y: 0, angle: 180, length: 10 }] });
+    E2.TRACE.setLastTraceKey(null); E2.TRACE.traceScene(); popScreenCache.clear();
+    const el = E2.EL.getEl('C'), J = popScreenPrep(el), run = () => popRun(E2.TRACE.lastTrace.beams, J.srcs, { keep: J.keep });
+    const full = popDiffraction(el, run()), bare = popDiffraction(el, run(), { noStrehl: true });
+    assert.ok(full.strehl > 0 && full.strehl <= 1.0001, 'a ratio to compare: ' + full.strehl);
+    assert.equal(bare.strehl, null); assert.equal(bare.strehlLeft, true);
+    for (const k of Object.keys(full)) if (typeof full[k] !== 'function' && !/^strehl/.test(k)) assert.deepEqual(bare[k], full[k], k + ' is the same without it');
+    // put in from the same run, and from the ideal alone as a worker sends it
+    const twin = Object.assign({}, bare), I = popStrehlIdeal(el, run());
+    assert.equal(popStrehlFill(el, run(), bare).strehl, full.strehl); assert.equal(bare.strehlLeft, undefined);
+    assert.equal(popStrehlSet(twin, I).strehl, full.strehl);
+    assert.equal(strehlOf(el), full.strehl, 'and asked of the bench as it stands');
+  }
+});
+
+test('a screen’s figures made without its trap (a sweep’s steps, its Trap tab shut) are the same figures, and the trap put in later is the same trap', async () => {
+  const fs = await import('node:fs');
+  const E = await engine();
+  const DIF = await import('../../src/engines/diffraction.js'), BT = await import('../../src/engines/beam-tree.js'), PD = await import('../../src/engines/pd-cavity.js');
+  for (const demo of ['dipole-trap', 'optical-lattice']) {
+    const B = await openBench(JSON.parse(fs.readFileSync(new URL('../../../demos/' + demo + '.jekray', import.meta.url), 'utf8'))); B.trace();
+    const scr = E.ST.project.elements.find(e => e.type === 'screen' && e.trap && e.trap !== 'none');
+    assert.ok(scr, demo + ' has a screen with a trap');
+    const J = DIF.popScreenPrep(scr), run = () => BT.popRun(E.TRACE.lastTrace.beams, J.srcs, { keep: J.keep });
+    const full = DIF.popDiffraction(scr, run()), lite = DIF.popDiffraction(scr, run(), { noTrap: true });
+    assert.ok(full.trap && !full.trap.error, 'a trap');
+    assert.equal(lite.trapLeft, true); assert.equal(lite.trap, undefined);
+    const plain = D => JSON.stringify(D, (k, v) => k === 'trap' || k === 'trapLeft' ? undefined : ArrayBuffer.isView(v) ? Array.from(v) : v);
+    assert.equal(plain(lite), plain(full), demo + ': everything but the trap the same');
+    DIF.popTrapSet(lite, DIF.popTrapOf(scr, run()));
+    assert.equal(lite.trapLeft, undefined);
+    assert.equal(JSON.stringify(lite.trap), JSON.stringify(full.trap), demo + ': the trap put in later');
+    // and asked for on the spot, from figures kept without it
+    PD.popScreenCache.set(scr.id, { key: J.key, D: DIF.popDiffraction(scr, run(), { noTrap: true }) });
+    assert.equal(JSON.stringify(PD.trapOf(scr)), JSON.stringify(full.trap));
+  }
+});
+
+test('the slices drawn of a group whose light a change leaves alone are kept, and are the slices a fresh run draws', async () => {
+  const { B, E, BT, el } = await setup();
+  if (!globalThis.ImageData) globalThis.ImageData = class { constructor(a, b) { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } };
+  const C = BT.popSliceCache, wipe = () => { C.map.clear(); C.bytes = 0; BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0; };
+  const draw = () => { B.trace(); C.hits = C.misses = 0; const R = BT.popRun(E.TRACE.lastTrace.beams, BT.popSources(), { draw: true });
+    return R.segs.filter(sg => sg.draw).map(sg => ({ i: sg.i, ts: sg.draw.ts, Ys: sg.draw.Ys, lin: Array.from(sg.draw.lin), gs: Array.from(sg.draw.gs), alpha: sg.draw.alpha, dec: sg.draw.dec, members: sg.draw.members })); };
+  wipe();
+  const first = draw(), groups = first.length;
+  assert.ok(groups >= 3 && C.hits === 0 && C.misses === groups, 'a first run slices every group: ' + groups + ', ' + C.misses);
+  // the same bench again: every group from what was kept, the same to the last bit, in arrays of its own
+  const again = draw();
+  assert.equal(C.hits, groups);
+  assert.deepEqual(again, first);
+  // the mirror past the splitter moved: the light before it is drawn as kept, the light after it sliced again
+  el('Mirror in').x = 70;
+  const moved = draw();
+  assert.ok(C.hits >= 1 && C.misses >= 1 && C.hits + C.misses === moved.length, 'some kept, some sliced: ' + C.hits + ', ' + C.misses);
+  wipe();
+  assert.deepEqual(draw(), moved, 'as a run with nothing kept draws them');
+  // the intensity scale is how they are drawn: the kept slices, shown to the new scale
+  E.ST.project.light.scale = 'log';
+  const log = draw();
+  assert.equal(C.misses, 0);
+  assert.ok(log.every((g, k) => g.dec !== moved[k].dec) && log.every((g, k) => assert.deepEqual(g.lin, moved[k].lin) || true));
+});
+
+test('the ideal behind a Strehl ratio from the trace alone, where one beam arrives, is the ideal found after a run of the real field', async () => {
+  // (a still bench asks a second worker for it while the first carries the real field: popStrehlLone)
+  const fs = await import('node:fs');
+  const { engine } = await import('../../headless.mjs'); const E2 = await engine();
+  const { popRun, popStepCache } = await import('../../src/engines/beam-tree.js');
+  const { popScreenPrep, popStrehlIdeal, popStrehlLone } = await import('../../src/engines/diffraction.js');
+  let lone = 0, many = 0;
+  for (const demo of ['dipole-trap', 'poissons-spot', 'youngs-double-slit', 'bessel-beam', 'mach-zehnder', 'michelson']) {
+    E2.EL.loadProject(JSON.parse(fs.readFileSync(new URL('../../../demos/' + demo + '.jekray', import.meta.url), 'utf8')));
+    E2.TRACE.setLastTraceKey(null); E2.TRACE.traceScene();
+    for (const el of E2.ST.project.elements.filter(e => e.type === 'screen')) {
+      const J = popScreenPrep(el); if (!J) continue;
+      popStepCache.map.clear(); popStepCache.bytes = 0;                    // as a worker that has run nothing of the real field
+      const quick = popStrehlLone(el, J);
+      const full = popStrehlIdeal(el, popRun(E2.TRACE.lastTrace.beams, J.srcs, { keep: J.keep }));
+      if (quick === null) { many++; continue; }
+      lone++;
+      assert.ok(Object.is(quick, full), demo + ', ' + el.name + ': ' + quick + ' against ' + full);
+    }
+  }
+  assert.ok(lone >= 4 && many >= 2, 'screens with one arrival and with several were both tried: ' + lone + ', ' + many);
+});
+
+test('the slices drawn along the beams keep to the scene’s budget wherever the run is drawn, the workers included', async () => {
+  const fs = await import('node:fs');
+  const BT = await import('../../src/engines/beam-tree.js');
+  // the budget shared out: the most for a few beams, fewer each for many, never under six
+  const beams = n => Array.from({ length: n }, () => ({ src: 's' })).concat([{ src: 'other' }]);
+  assert.equal(BT.popPerFor(beams(10), [{ id: 's' }]), 48);
+  assert.equal(BT.popPerFor(beams(100), [{ id: 's' }]), 18);
+  assert.equal(BT.popPerFor(beams(1000), [{ id: 's' }]), 6);
+  // every run that draws is given it: the page's, a sweep's and the workers' (which drew every segment at the most)
+  for (const f of ['src/worker/main.js', 'src/ui/heavy.js', 'src/ui/sweeps.js']) {
+    const text = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
+    const draws = text.match(/popRun(Gen)?\([^\n]*?\{ draw: true[^}]*\}/g) || [];
+    assert.ok(draws.length > 0, f + ' draws a run');
+    for (const d of draws) assert.ok(/per: popPerFor\(/.test(d), f + ' draws with the budget: ' + d);
+  }
+});
+
+test('a tight focus drawn with wide stray light on the same path keeps rows of the picture on the focus', async () => {
+  const fs = await import('node:fs');
+  const B = await openBench(JSON.parse(fs.readFileSync(new URL('../../../demos/levitated-trap.jekray', import.meta.url), 'utf8'))); B.trace();
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js');
+  const beams = E.TRACE.lastTrace.beams, srcs = BT.popSources();
+  const R = BT.popRun(beams, srcs, { draw: true, per: BT.popPerFor(beams, srcs) });
+  // the trap's focus is at the origin, its waist 1.3 um; light 0.9 mm and 4 mm wide runs with it through the lens pair
+  let seen = 0;
+  for (const sg of R.segs) {
+    const b = sg.b, D = sg.draw;
+    if (!D || D.members < 2) continue;
+    const tp = -b.x0 * b.dx - b.y0 * b.dy, off = Math.abs(b.x0 * b.dy - b.y0 * b.dx);
+    if (tp < 0.5 || tp > b.len - 0.5 || off > 1e-3 || popWaist(sg) > 0.01) continue;
+    seen++;
+    let k = 0; for (let j = 0; j < D.ts.length; j++) if (Math.abs(D.ts[j] - tp) < Math.abs(D.ts[k] - tp)) k = j;
+    const col = D.lin.subarray(k * 192, (k + 1) * 192), peak = Math.max(...col), lit = [...col].filter(v => v > 0.5 * peak).length;
+    assert.ok(D.Ys[k] > 1, 'the slice is still drawn out to the stray light, millimetres wide: ' + D.Ys[k]);
+    assert.ok(D.Yi[k] < 0.01, 'half its rows are on the focus, microns wide: ' + D.Yi[k]);
+    assert.ok(lit >= 12, 'the focus is ' + lit + ' rows across at half its height (it was 2 to 4)');
+    // and the bright rows span the waist: a 1.3 um waist is 1.5 um across at half height
+    const span = lit * 2 * D.Yi[k] / 96;
+    assert.ok(span > 0.8e-3 && span < 3e-3, 'which is ' + (span * 1000).toFixed(2) + ' um across');
+  }
+  assert.ok(seen >= 2, 'both trap beams were found: ' + seen);
+  function popWaist(sg) { const F = sg.F0, lam = F.lam0 / F.n; return Math.sqrt(lam * F.zR / Math.PI); }
+});
+
+test('a preview’s coarse run holds a finer 2D grid to its own, leaves a round beam alone, and leaves nothing a full run takes up', async () => {
+  // (a sweep's first pass, ui/sweeps.js renderOnPool: setPopCoarse(n) for the run, its fields kept under keys of their own)
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js');
+  // (a lens off the axis makes any beam's field 2D; on it, a round beam's stays radial)
+  const bench = (model, y = 0.3) => ({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: true, scale: 'lin', byPower: true }, elements: [
+    Object.assign({ type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 1064, power: 100, rays: 7, width: 2, gauss: true, w0: 0.4, popN: 256 }, model),
+    { type: 'lens', id: 'L', name: 'Lens', x: -10, y, angle: 0, f: 40, length: 20 },
+    { type: 'screen', id: 'D', name: 'Screen', x: 30, y: 0, angle: 180, length: 20 }] });
+  const wipe = () => { BT.popStepCache.map.clear(); BT.popStepCache.bytes = 0; BT.popSliceCache.map.clear(); BT.popSliceCache.bytes = 0; };
+  const run = () => { const beams = E.TRACE.lastTrace.beams, srcs = BT.popSources(); return BT.popRun(beams, srcs, { draw: true, per: BT.popPerFor(beams, srcs) }); };
+  const grids = R => [...new Set(R.segs.map(s => s.F0 && s.F0.N).filter(Boolean))];
+  const same = (A, B) => A.segs.length === B.segs.length && A.segs.every((s, i) => { const t = B.segs[i]; if (!s.F0 !== !t.F0) return false; if (!s.F0) return true;
+    return s.F0.N === t.F0.N && ['re', 'im'].every(k => s.F0[k].length === t.F0[k].length && s.F0[k].every((v, j) => v === t.F0[k][j])); });
+  try {
+    const B = await openBench(bench({ popModel: '2d' })); B.trace();
+    wipe(); const fresh = run();
+    assert.deepEqual(grids(fresh), [256], 'the full run: the source’s grid');
+    wipe(); BT.setPopCoarse(128); const coarse = run();
+    assert.equal(BT.popCoarseHit(), 256, 'the source’s grid was held');
+    assert.deepEqual(grids(coarse), [128], 'the coarse run: the preview’s grid');
+    BT.setPopCoarse(0);
+    const after = run();          // (the caches hold the coarse run's fields: the full one takes none of them)
+    assert.equal(BT.popCoarseHit(), 0);
+    assert.ok(same(after, fresh), 'the full run after a coarse one is the full run');
+    // a grid no finer than the preview's is its own
+    BT.setPopCoarse(512); wipe(); const wide = run();
+    assert.equal(BT.popCoarseHit(), 0, 'no source held');
+    assert.ok(same(wide, fresh));
+    BT.setPopCoarse(0);
+    // a round beam's field is radial: nothing to hold
+    const B2 = await openBench(bench({}, 0)); B2.trace();
+    wipe(); const r0 = run(); wipe(); BT.setPopCoarse(128); const r1 = run();
+    assert.equal(BT.popCoarseHit(), 0, 'a round beam is not held');
+    assert.ok(same(r0, r1), 'and its run is the full one');
+  } finally { BT.setPopCoarse(0); wipe(); }
+});
+
+test('the field’s key is the same whichever order a part’s settings stand in: a tip set by a sweep’s step, and one the bench was loaded with', async () => {
+  // (norm leaves a tip of 0 out, so one set later comes last among the part's settings; loaded set, it comes where norm
+  // puts it. The page and a worker loaded at another step of the sweep wrote one light as two keys, and half a
+  // rendered sweep's frames were kept under keys the page never asked for.)
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js');
+  const bench = tip => ({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: true }, elements: [
+    { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2, gauss: true, w0: 0.5 },
+    Object.assign({ type: 'mirror', id: 'M', name: 'Mirror', x: 0, y: 0, angle: 45, diameter: 25.4 }, tip ? { tip } : {}),
+    { type: 'screen', id: 'D', name: 'Screen', x: 0, y: 60, angle: 270, length: 30 }] });
+  const key = () => { E.TRACE.setLastTraceKey(null); E.TRACE.traceScene(); return BT.popKeyOf(E.TRACE.lastTrace.beams, BT.popSources()); };
+  await openBench(bench(2)); const loaded = key(), M1 = E.ST.project.elements.find(e => e.id === 'M');
+  await openBench(bench(0)); const M2 = E.ST.project.elements.find(e => e.id === 'M'); M2.tip = 2; const set = key();
+  assert.notDeepEqual(Object.keys(M1), Object.keys(M2), 'the settings stand in two orders (else this checks nothing)');
+  assert.equal(set, loaded, 'one light, one key');
+  M2.tip = 1;
+  assert.notEqual(key(), loaded, 'another tip is another key');
+});
+
+test('a body’s view from above is kept for each pose it has stood in: a sweep’s steps come back to views already made', async () => {
+  const TV = await import('../../src/core/topview.js');
+  // a wedge, six triangles' worth of a prism
+  const T = new Float32Array([0, 0, 0, 10, 0, 0, 0, 10, 0, 0, 0, 5, 10, 0, 5, 0, 10, 5, 0, 0, 0, 10, 0, 0, 10, 0, 5, 0, 0, 0, 10, 0, 5, 0, 0, 5]);
+  const a = TV.trisTopView('wedge', T, 0, 0), b = TV.trisTopView('wedge', T, 3, 0), c = TV.trisTopView('wedge', T, -3, 1);
+  assert.notEqual(a, b); assert.notEqual(b, c);
+  for (let k = 0; k < 3; k++) {
+    assert.equal(TV.trisTopView('wedge', T, 0, 0), a, 'level again: the view made before');
+    assert.equal(TV.trisTopView('wedge', T, 3, 0), b);
+    assert.equal(TV.trisTopView('wedge', T, -3, 1), c);
+  }
+  const T2 = T.slice(); T2[2] = 1;
+  assert.notEqual(TV.trisTopView('wedge', T2, 0, 0), a, 'another shape under the same name: its own view');
+  // (and no more than its keep, however many poses)
+  for (let k = 0; k < 2000; k++) TV.trisTopView('wedge', T, k / 100, 0);
+  assert.ok(TV.topViewCache.size <= 1500, 'kept: ' + TV.topViewCache.size);
+});
+
+test('a sweep’s step is kept without its 2D legs’ samples: the grid, pilots and drawn slices stay, a round leg stays whole, and the page’s unpacking gives such a leg no light to ask for', async () => {
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js'), W = await import('../../src/worker/main.js'), PW = await import('../../src/page/workers.js');
+  const fs = await import('node:fs'), demo = name => JSON.parse(fs.readFileSync(new URL('../../../demos/' + name + '.jekray', import.meta.url), 'utf8'));
+  const d = demo('michelson');
+  for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+  const B = await openBench(d); B.trace(); E.ST.project.light.field = true;
+  const beams = E.TRACE.lastTrace.beams, srcs = BT.popSources();
+  const views = o => Object.values(o || {}).filter(v => ArrayBuffer.isView(v)).reduce((a, v) => a + v.byteLength, 0);
+  const R = BT.popRun(beams, srcs, {}), whole = R.segs.reduce((a, sg) => a + views(sg.F0), 0);
+  assert.ok(R.segs.length > 4 && R.segs.every(sg => sg.eng === '2d') && whole > 1e6, 'a 2D run with its samples: ' + whole + ' bytes');
+  const was = R.segs.map(sg => ({ F0: sg.F0, ax: sg.F0.ax, ay: sg.F0.ay, N: sg.F0.N, n: sg.F0.n, lam0: sg.F0.lam0 }));
+  // as a worker sends a sweep's step (bare: no drawing in Node), and as the page takes it up
+  const sent = structuredClone(W.fwPackRun(R, [], true, true));
+  assert.equal(sent.segs.reduce((a, sg) => a + views(sg.F0), 0), 0, 'no samples are sent');
+  sent.segs.forEach((sg, q) => { assert.ok(sg.F0.slim, 'marked'); assert.deepEqual([sg.F0.N, sg.F0.n, sg.F0.lam0, sg.F0.ax, sg.F0.ay], [was[q].N, was[q].n, was[q].lam0, was[q].ax, was[q].ay], 'its grid and pilots as they were'); });
+  assert.ok(R.segs.every((sg, q) => sg.F0 === was[q].F0 && sg.leg), 'the worker’s own run is left whole');
+  const got = PW.fwUnpackRun(sent, beams);
+  assert.ok(got.slim && got.segs.every(sg => sg.leg === null && sg.b === beams[sg.i] && sg.src && sg.src.id), 'unpacked: slim, each leg with its beam and source and no light');
+  // sent whole where it is not a sweep's step
+  const full = PW.fwUnpackRun(structuredClone(W.fwPackRun(R, [], true)), beams);
+  assert.ok(!full.slim && full.segs.every(sg => sg.leg && views(sg.F0) > 0), 'a run asked for whole comes whole');
+  // in place, as the page does for a step it renders itself; twice over changes nothing more
+  const R2 = BT.popRun(beams, srcs, {});
+  BT.runSlim(R2); BT.runSlim(R2);
+  assert.ok(R2.slim && R2.segs.every(sg => sg.F0.slim && sg.leg === null && views(sg.F0) === 0), 'made slim in place');
+  // a round leg is a line of samples: kept
+  const B3 = await openBench(demo('michelson')); B3.trace(); E.ST.project.light.field = true;
+  const b3 = E.TRACE.lastTrace.beams, R3 = BT.runSlim(BT.popRun(b3, BT.popSources(), {}));
+  assert.ok(R3.segs.length && R3.segs.every(sg => sg.eng !== '2d' && sg.leg && views(sg.F0) > 0) && !R3.slim, 'round legs are left as they are');
+});

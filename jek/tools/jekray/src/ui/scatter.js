@@ -6,6 +6,7 @@ import { particleOf } from '../core/traps.js';
 import { V, deg } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { modDelta } from '../engines/mods.js';
+import { cavExperimental } from '../engines/scatter-cavity.js';
 import { SCAT_NHARD, SCAT_NMAX, particleTrapNow, scatCache, scatFind, scatKeep, scatStore, scatterNow, scatterPrep, scatterRun, setScatMode, trapKeep, trapKeyOf, trapKept } from '../engines/scatter.js';
 import { popRun } from '../engines/beam-tree.js';
 import { lastTrace, lastTraceMs, offerTrace } from '../engines/trace.js';
@@ -197,7 +198,7 @@ function scatPump() {
     // (one asked for live: still wanted only if the bench still asks for it)
     if (!w || (!q.proj && (!scatterPrep(el) || scatterPrep(el).key !== q.key))) { if (q.resolve) q.resolve(null); syncPanel(); scatPump(); return; }
     SCW.job = Object.assign(q, { id: ++SCW.seq, t0: performance.now(), prog: null });
-    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace }, proj: q.proj || fwProject(), mods: modDelta(w) });
+    w.postMessage({ id: SCW.job.id, kind: q.kind, args: { id: q.elId, sets: q.sets || null, trap: false, trace: !!q.trace, cavx: cavExperimental() }, proj: q.proj || fwProject(), mods: modDelta(w) });
     syncPanel();
   }, SCW.queue[0].proj ? 0 : 120);
 }
@@ -382,11 +383,13 @@ const FLAG_TEXT = {
   fresnel: 'The cavity\u2019s Fresnel number (its mirrors\u2019 radius squared over the wavelength times their spacing) is under 10: the returns are taken as rays with their phase and the rims as hard edges, which diffraction at the rims makes rough here.',
   pupilFar: 'This cavity is further from the one that re-images its light than the solve has been checked: checked to 0.2 rad of round-trip Gouy phase from it (50 µm short of concentric with 90% mirrors), the light at the particle is 2 to 7% out at 0.4 rad and 28% at 0.6 rad.',
   modeNear: 'This cavity’s transverse modes step by under 1 rad a round trip, and only those up to order 12 are kept: the part of the light at the particle that is off resonance is not to be trusted here (it has been found with the wrong sign). The shift and widening come from the resonant part.',
+  cavHeld: 'A solve for a cavity like this one is an experimental feature, off here: \u201cParticles in degenerate cavities\u201d, switched on from the account menu in JEKsuite. With it on the cavity is solved, and what has and has not been checked is said beside the answer.',
   cavity: 'Scattering inside a cavity is not modelled: the light here comes back to the particle more than once, and these readings take its scattered light back to it once only.',
 };
 /* why a cavity's modes do not take a particle's light (engines/scatter-cavity.js) */
 const CAV_WHY = {
   degenerate: 'the cavity is degenerate or near it (its transverse modes up to six orders above the lowest resonate within three linewidths of it): they share resonances, so they are not solved one by one.',
+  near: 'the cavity\u2019s transverse modes step by under 1 rad a round trip, where the solve in its modes has been found out.',
   unstable: 'the cavity is not stable, so it has no Hermite-Gauss modes to solve in.',
   ring: 'a ring cavity: the light the particle sends back would run round the other way, which the trace does not follow.',
   legs: 'only a two-mirror cavity with the particle on its axis is solved in its modes.',

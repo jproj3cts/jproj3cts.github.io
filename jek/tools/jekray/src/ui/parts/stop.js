@@ -1,23 +1,19 @@
 import { fmtNum } from '../../core/format.js';
 import { V } from '../../state/project.js';
 import { STOP_SHAPES, frame, stopBlades, stopSlitLike } from '../../core/mask.js';
-import { ctx, pathLocal, selInk } from '../render.js';
+import { ctx, pathLocal, selInk, PLATE_HALF } from '../render.js';
 import { panel, param, selectField, readRow } from '../panel.js';
 import { h } from '../dom.js';
 
 /* Stop on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stop.js */
 
 function drawStop(el, sel) {
-  const f = frame(el), blades = stopBlades(el), b = el.outer / 2;
-  ctx.strokeStyle = sel ? selInk() : '#9aa4ab';
-  ctx.lineWidth = sel ? 5 : 4;
-  ctx.lineCap = 'butt';
-  for (const [lo, hi] of blades) { pathLocal(f, [[0, lo], [0, hi]]); ctx.stroke(); }
-  // a tick at each blade edge inside the plate: the opening between them is open
-  ctx.strokeStyle = 'rgba(154,164,171,0.6)'; ctx.lineWidth = 1;
-  const k = 4 / V().scale;
-  for (const [lo, hi] of blades) for (const e of [lo, hi]) if (Math.abs(Math.abs(e) - b) > 1e-6) {
-    pathLocal(f, [[-k, e], [k, e]]); ctx.stroke();
+  // its blades as the solid plates they are, at least a few pixels thick; the opening is the gap between them
+  const f = frame(el), blades = stopBlades(el), t = Math.max(0.75, PLATE_HALF / V().scale);
+  for (const [lo, hi] of blades) {
+    pathLocal(f, [[-t, lo], [t, lo], [t, hi], [-t, hi]], true);
+    ctx.fillStyle = '#3a4147'; ctx.fill();
+    ctx.strokeStyle = sel ? selInk() : '#9aa4ab'; ctx.lineWidth = sel ? 2.2 : 1.1; ctx.stroke();
   }
 }
 

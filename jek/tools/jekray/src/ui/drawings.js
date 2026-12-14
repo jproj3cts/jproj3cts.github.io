@@ -1,7 +1,7 @@
 import { EMBED, IN_WORKER, clamp, mkCanvas } from '../core/constants.js';
 import { DRAW_DASH, DRAW_FONTS, DRAW_SHAPES, hexColour, normDraw } from '../state/drawings.js';
 import { V, deg, extraSel, nextName, project, selectOne, selectedId, typeLabel, uid } from '../state/project.js';
-import { getEl, normElement, selected, srcBody } from '../state/elements.js';
+import { getEl, holderOf, normElement, selected, srcBody } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal, toWorld, toWorldDir } from '../core/mask.js';
 import { exporting } from '../engines/trace.js';
@@ -683,7 +683,8 @@ export function groupEls(list) {
   checkpoint();
   const g = 'g' + uid().slice(1);
   for (const e of list) e.group = g;
-  toast('Grouped ' + list.length);
+  const H = holderOf(list[0]);
+  toast(H ? H.optic.name + ' and its holder are one part now: pick it, move it and turn it as the optic. Ctrl+click picks one piece.' : 'Grouped ' + list.length);
   changed(true);
 }
 export function ungroupEls(list) {

@@ -2,14 +2,14 @@
 layout: docs
 title: Scripting and headless use
 permalink: /jek/docs/jekray/scripting/
-description: "Drive JEKray from a script: the Scripts editor on the bench (with a free account), in JavaScript or Python, the window.JEKray object in the page, the same engine in Node without a browser, and a command line that traces a bench file and prints its readouts or sweeps a parameter to a table."
+description: "Drive JEKray from a script: the Scripts editor on the bench (with JEKrayPro), in JavaScript or Python, the window.JEKray object in the page, the same engine in Node without a browser, and a command line that traces a bench file and prints its readouts or sweeps a parameter to a table."
 ---
 
-<p class="dx-lead">Everything the bench works out can be asked for from a script: on the bench, in the <strong>Scripts</strong> editor (with a free account), in JavaScript or Python; in the page, through the <code>JEKray</code> object the tool puts on <code>window</code>; outside it, through the same engine running in Node, with no browser; and from the command line, which traces a bench file and prints what its panels would show. A design can sit in a repository with a check that runs it, and a parameter study can be a loop.</p>
+<p class="dx-lead">Everything the bench works out can be asked for from a script: on the bench, in the <strong>Scripts</strong> editor (with <a href="/jek/products/design-software/jekray/#pricing">JEKrayPro</a>), in JavaScript or Python; in the page, through the <code>JEKray</code> object the tool puts on <code>window</code>; outside it, through the same engine running in Node, with no browser; and from the command line, which traces a bench file and prints what its panels would show. A design can sit in a repository with a check that runs it, and a parameter study can be a loop.</p>
 
 ## On the bench: Scripts
 
-**Tools › Scripts…** opens an editor beside the bench. Running a script needs a free account. A script is JavaScript or [Python](#python), chosen for each script in the menu beside its name, given `J`, the bench, and `log()`. Choose **Run** (or Ctrl+Enter): the `log()` lines appear below as the script writes them, then what the script returned: rows (an array of objects) as a table, anything else as JSON. **Save as** under it keeps a table, an array or an object of named ones as CSV, JSON, Excel, NumPy or MATLAB; `save()` keeps whatever the script makes as a file of its own ([Saving files](#saving-files)). What the script changed is applied to the bench when it ends, as one step, so one **Undo** puts it back. Scripts are kept in this browser by name, each with its language; **Save as a file** and **Open a file…** move them as `.js` or `.py` files, and **Start from an example…** gives four to begin with, in either language: read a screen, sweep a part to a table, check a figure, list every part.
+**Tools › Scripts…** opens an editor beside the bench. Running a script needs JEKrayPro. A script is JavaScript or [Python](#python), chosen for each script in the menu beside its name, given `J`, the bench, and `log()`. Choose **Run** (or Ctrl+Enter): the `log()` lines appear below as the script writes them, then what the script returned: rows (an array of objects) as a table, anything else as JSON. **Save as** under it keeps a table, an array or an object of named ones as CSV, JSON, Excel, NumPy or MATLAB; `save()` keeps whatever the script makes as a file of its own ([Saving files](#saving-files)). What the script changed is applied to the bench when it ends, as one step, so one **Undo** puts it back. Scripts are kept in this browser by name, each with its language; **Save as a file** and **Open a file…** move them as `.js` or `.py` files, and **Start from an example…** gives four to begin with, in either language: read a screen, sweep a part to a table, check a figure, list every part.
 
 `J` has the calls in the table below, taking parts by name, and these besides:
 
@@ -19,6 +19,7 @@ description: "Drive JEKray from a script: the Scripts editor on the bench (with 
 | `J.element(name)` | A part's settings, as a copy. |
 | `J.get(name, path)`, `J.set(name, path, value)` | A parameter read, or set and the bench traced again. |
 | `J.set(name, { x: 20, diameter: 25 })` | Several of a part's fields at once, checked as a file's are (clamped, filled in), then traced; its id, type and tab stay. Returns the part. |
+| `J.set(name, { post: 30, tilt: 1.5, base: 90 })` | For a part in a [stock holder](/jek/docs/jekray/free-space/stl/#a-stock-holder): its post turned in the post holder, its mount's tilt adjuster and the way its base lies, in degrees. By path they are `held.post`, `held.tilt` and `held.base`. Setting `angle` instead is the tilt adjuster as far as it reaches, and beyond that puts the holder down facing the new way. |
 | `J.suppress(name, on)` | A part suppressed (`on` true, the default) or unsuppressed, as the bench's right-click **Suppress** does: out of the bench and the light, the fibres plugged into it unplugged at its end, until unsuppressed; then traced. `J.set(name, { suppressed: true })` does the same. `J.elements()` lists the parts in play; `J.element(name)` still finds a suppressed one. Returns whether it is suppressed. |
 | `J.range(a, b, n)` | n values from a to b. |
 | `J.sweep(name, path, values, read)` | Each value set, `read(value)` called, and the parameter put back: rows of the value and what was read. |
@@ -111,11 +112,11 @@ BenchError: No part is called "Lens 2"
 
 **NumPy** is there: `import numpy` fetches it from this site the first time a script imports it (3.0 MB, once). Beyond NumPy, **only Python's standard library** is available (math, statistics, json, csv, re, itertools, fractions, datetime and the rest; not tkinter or turtle): an import of anything else stops with *No module named …: only the standard library and NumPy are available on the bench*. There are no threads or subprocesses, no files but the script's own memory, and `input()` reads nothing. `J.sweepPlay` needs the page: run the script on the page (no Stop) to use it, and there `await J.sweepPlay('Lens', 'x')` waits for a sweep's play, the one call that takes time.
 
-A Python script needs the same free account as a JavaScript one, and is as much your own code in your own browser: through Pyodide's `js` module it can reach what a JavaScript one can (the worker, or the page when it is run there).
+A Python script needs JEKrayPro as a JavaScript one does, and is as much your own code in your own browser: through Pyodide's `js` module it can reach what a JavaScript one can (the worker, or the page when it is run there).
 
 ## In the page
 
-The page exposes `window.JEKray` (the old name `JEKray2D` still works). Its functions take parts by **name**, as the panels show them, and return plain numbers and objects: what the panel would show, without the words. They hand back data rather than downloading files, so the free account the page's own exports ask for is not asked for here; nor does anything in Node below need an account. The stable set:
+The page exposes `window.JEKray` (the old name `JEKray2D` still works). Its functions take parts by **name**, as the panels show them, and return plain numbers and objects: what the panel would show, without the words. They hand back data rather than downloading files, so the account the page's own exports ask for is not asked for here; nor does anything in Node below need an account. The stable set:
 
 | Call | What it does |
 |---|---|
@@ -125,7 +126,7 @@ The page exposes `window.JEKray` (the old name `JEKray2D` still works). Its func
 | `JEKray.select(name)` | Selects a part, so its panel is open; `select(null)` clears the selection. |
 | `await JEKray.settled(ms)` | Waits until the page has caught up with the bench: the trace is current, nothing is being worked out in the background (the field, a cavity, a particle's scattering) and the bench and the readouts have been drawn since. `true` when so, `false` if `ms` (30 s unless given) pass first. Use it after a change and before reading a readout or taking a picture. |
 | `JEKray.stats(name)` | A screen's spot: count, centroid, rms, full width, power (see below: not mW). |
-| `JEKray.detector(name)` | A photodetector's or receiving horn's reading: mW, volts, SNR. |
+| `JEKray.detector(name)` | A photodetector's or receiving horn's reading: mW, volts, SNR. `null` when no detector has that name. |
 | `JEKray.spectrometer(name)` | A spectrometer's reading: the peak and its width (nm), the resolution, the power through its entrance, counts, saturation, SNR and the lines that get in. |
 | `JEKray.scatter(name)` | The light a Particle part scatters (its Scattering tab), worked out now: the model used, cross-sections (m²), efficiencies, the powers in the light as it is (W), the forward, back and collected shares, the pattern on its two cuts and over the sphere (W/sr), and the far field's amplitude. `null` without a particle or a beam. |
 | `JEKray.mie(x, mr, mi, angles)` | Lorenz–Mie for a sphere of size parameter x and relative index mr + i·mi: Qext, Qsca, Qabs, Qback, g, and S1, S2 at the angles (degrees). |

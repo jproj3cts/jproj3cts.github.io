@@ -14506,7 +14506,7 @@ const TESTS = [
   },
   {
     name: 'A sweep with no Steps plays on its automatic fixed steps: only those values, its second cycle traces and solves nothing, its particle’s light added all at once',
-    why: 'the reader’s page: a lens swept in y at 0.5 Hz with Steps blank (automatic: about 30 a second, 60 a cycle) before a fused-silica sphere (Mie), the field shown; then the same lens with the field off and no particle (nothing rendered ahead). Every value the lens takes while it plays is one of the cycle’s 60 fixed steps (as stepValue gives them); the particle’s light is held until every step’s answer is in, then shown at every frame; and over a cycle after that nothing is traced or solved on the page (each step’s trace and answer kept). Before, a sweep with no Steps took a new value at every frame: traced each frame, its particle solved live and lagging (1 when all hold)',
+    why: 'the reader’s page: a lens swept in y at 0.5 Hz with Steps blank (automatic: 24 a cycle) before a fused-silica sphere (Mie), the field shown; then the same lens with the field off and no particle (nothing rendered ahead). Every value the lens takes while it plays is one of the cycle’s 24 fixed steps (as stepValue gives them); the particle’s light is held until every step’s answer is in, then shown at every frame; and over a cycle after that nothing is traced or solved on the page (each step’s trace and answer kept). Before, a sweep with no Steps took a new value at every frame: traced each frame, its particle solved live and lagging (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -14525,8 +14525,8 @@ const TESTS = [
         for (let i = 0; i < 300 && !(W.JEKray && W.JEKray.load && W.JEKray.layers); i++) await wait(100);
         const J = W.JEKray, raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
         J.load(mk(true)); await wait(1200);
-        // the fixed steps: 60 a cycle at 0.5 Hz (30 a second), the sweep's own sine through them
-        const n = 60, fixed = Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2);
+        // the fixed steps: 24 a cycle, the sweep's own sine through them
+        const n = 24, fixed = Array.from({ length: n }, (_, i) => sw.min + (sw.max - sw.min) * (1 - Math.cos(2 * Math.PI * i / n)) / 2);
         const onStep = y => fixed.some(v => Math.abs(v - y) < 1e-12);
         J.sweepPlay('Lens', 'y');
         let frames = 0, off = 0, heldSeen = 0, scatBad = 0, scatAt = null, gap = 0; const ys = new Set(), t0 = performance.now();
@@ -14770,7 +14770,7 @@ const TESTS = [
       try {
         J.select('Lens');
         const line = doc.querySelector('#panel .rt-sweep-line'); if (line) line.click();
-        const box = doc.querySelector('#panel .rt-sweep'), ins = box ? [...box.querySelectorAll('.rt-sweep-range input')] : [];
+        const box = doc.querySelector('#panel .rt-sweep'), ins = box ? [...box.querySelectorAll('.rt-sweep-pt .rt-pt-row > input')].slice(0, 3) : [];
         const sw = () => Object.assign({}, J.byName('Lens').sweeps.y);
         const type = (inp, v, ev) => { inp.value = v; inp.dispatchEvent(new (rigWin().Event)(ev, { bubbles: true })); };
         // From, To, Steps, in that order

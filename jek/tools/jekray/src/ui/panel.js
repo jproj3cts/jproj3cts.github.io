@@ -879,12 +879,11 @@ function renderPanelBody(el) {
 
   if (el.suppressed) { suppressedPanel(el); return; }
   const asTable = tablePart(el);
-  // Readout tabs have no Name row, so their titles also identify the component by name.
+  // (a readout tab, Rays, Diffraction, Pulse…, starts with its own view: no Name row there)
   const onSub = asTable && (el.type === 'spectrometer' ? (vs(el).specTab || 'spectrum') === 'spectrum' : !!vs(el).screenTab && vs(el).screenTab !== 'params');
   const type = typeLabel(el);
-  const title = onSub
-    ? h('h2', { class: 'rt-part-title' }, h('span', null, el.name), h('span', { class: 'kind' }, type))
-    : h('h2', { class: 'rt-part-title' }, h('span', { class: 'rt-part-type' }, type));
+  // the part's name and its type on every tab: a pinned panel, and a phone's short sheet, are told apart by it
+  const title = h('h2', { class: 'rt-part-title' }, h('span', null, el.name), h('span', { class: 'kind' }, type));
   // a part of a designed assembly: locked against a stray edit, the padlock beside the title opening it
   const des = asmOf(el), designed = !!(des && des.design), locked = designed && des.lock === true;
   if (designed) {
@@ -901,7 +900,7 @@ function renderPanelBody(el) {
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
   if (!onSub) {
-    const nameF = textField('Name', () => el.name, v => { el.name = v; }, { wide: true });
+    const nameF = textField('Name', () => el.name, v => { el.name = v; title.firstChild.textContent = v; }, { wide: true });
     if (asTable) {
       nameF.className = 'rt-pt-row rt-pt-text rt-part-name-row';
       nameF.querySelector('label').className = 'rt-pt-name';

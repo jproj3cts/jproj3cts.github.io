@@ -7406,7 +7406,7 @@ const TESTS = [
   },
   {
     name: 'The tab on the bench\u2019s left edge brings the Bench panel out on the left and puts it away; a part\u2019s panel opens on the right beside it and closes with its \u00d7',
-    why: 'the Bench panel comes out and goes with the tab. A selected part opens its panel on the right with its type in the heading and its name in the Name field. Closing the part panel leaves the Bench panel open, hiding the Bench panel keeps the selection, and closing a pinned panel unpins it (1 when all hold)',
+    why: 'the Bench panel comes out and goes with the tab. A selected part opens its panel on the right with its name and type in the heading and its name in the Name field. Closing the part panel leaves the Bench panel open, hiding the Bench panel keeps the selection, and closing a pinned panel unpins it (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const doc = document.getElementById('rig').contentDocument, P = doc.getElementById('panel'), B = doc.getElementById('benchPanel');
@@ -7420,7 +7420,7 @@ const TESTS = [
       tab.click();
       J.select('Laser');
       const name = [...P.querySelectorAll('label')].find(label => label.textContent === 'Name');
-      const both = shown(B) && shown(P) && P.querySelector('h2 > span')?.textContent === 'Source' && name?.control?.value === 'Laser'
+      const both = shown(B) && shown(P) && [...P.querySelectorAll('h2 > span')].map(x => x.textContent).join('|') === 'Laser|Source' && name?.control?.value === 'Laser'
         && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
       P.querySelector('.rt-mainclose').click();
       const putDown = !shown(P) && !J.sel().length && shown(B);

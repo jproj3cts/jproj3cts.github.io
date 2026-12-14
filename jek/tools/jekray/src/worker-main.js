@@ -13,6 +13,7 @@ import './core/glass-thermal.js';
 import './core/glass.js';
 import './core/crystals.js';
 import './core/cells.js';
+import './core/ccd.js';
 import './core/mie.js';
 import './core/dda.js';
 import './core/linmemo.js';

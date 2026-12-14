@@ -14,9 +14,9 @@ import { randn, seededRng } from './numeric.js';
    quantum efficiency is the pixel's colour's curve (bayerAt), and the picture is put together from its neighbours
    (ccdDemosaic). */
 
-const H_C = 6.62607015e-34 * 299792458;                // J m
+const CCD_HC = 6.62607015e-34 * 299792458;                // J m
 /* photons in a joule of light at this wavelength */
-export const ccdPhotons = nm => nm * 1e-9 / H_C;
+export const ccdPhotons = nm => nm * 1e-9 / CCD_HC;
 
 /* a curve [[nm, value], ...] (rising in nm) read at a wavelength: straight between its points, nothing outside them */
 export function ccdCurve(tab, nm) {

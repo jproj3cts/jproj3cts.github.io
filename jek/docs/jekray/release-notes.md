@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 360 changes</p>
+<p class="note">12 October 2026, 361 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The 2D diffracted field takes a further 10 to 15% less time. Most rows of a field’s grid hold no light at all, about seven in ten on the examples. The step along the beam, the slices drawn along it and the check of how full the grid is now pass over a row that is all zeros. The Michelson example’s field in 2D goes from 1.25 s to 1.13 s on a 512 grid. The numbers are the same to the last bit.</li>
 <li>The 2D diffracted field takes 10 to 20% less time. Only a few percent of a field’s samples carry light, yet at each surface every sample was interpolated from its sixteen neighbours before it was found dark. A sample whose neighbours are all dark is now left out at once. The Michelson example’s field in 2D goes from 1.58 s to 1.34 s on a 512 grid. The numbers are the same to the last bit.</li>
 <li>Sweeps take 15 steps a second by default (at least 24 a cycle), where they took 30 (at least 48). Each step is a field to work out where the field is shown, so a slow field’s render takes about half as long; the Michelson example’s sweep goes from 76 steps to 38. A sweep’s own <b>Steps</b> asks for more where it should look smoother. The low-resolution preview of a slow field is now filled in as the full render comes: every eighth step first, then the steps between, each taking its preview’s place while the sweep plays. The box at the top of the bench stays until the last step is in.</li>
 <li>A sweep of a 2D diffracted field shows every step. Each step used to keep the whole field of every leg of the beam, about nine tenths of what it held, though nothing on the page reads it; a sweep too large for memory was rendered at only some of its steps, each shown until the next. A step now keeps what is drawn and read: the Michelson example worked out in 2D on a 512 grid shows all 76 of its steps where it showed 5, in 565 MB where 5 took 836 MB. Rendering every step takes longer than rendering a few. A close-up or the 3D view opened on a paused step works its field out then.</li>

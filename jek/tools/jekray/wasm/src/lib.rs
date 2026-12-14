@@ -142,6 +142,19 @@ pub unsafe extern "C" fn fft_line(re: *mut f64, im: *mut f64, n: usize, tw: *con
     }
 }
 
+/// Whether a line of n has nothing in it: every real and imaginary part a zero. Most of a field's lines are (a
+/// surface writes true zeros where there is no light), and a line of zeros through a plan's steps, or added into a
+/// sum, is zeros still: such a line is left as it is. A line with light is given up on at its first number.
+#[inline(always)]
+unsafe fn line_empty(r: *const f64, q: *const f64, n: usize) -> bool {
+    for i in 0..n {
+        if *r.add(i) != 0.0 || *q.add(i) != 0.0 {
+            return false;
+        }
+    }
+    true
+}
+
 /// axisApply over every line of a block (field2Axis): `rows` lines of n, each taken through the plan's steps in turn.
 /// A step is three doubles: its kind (0 a centred transform, 1 the line reversed, 2 each sample times a phase factor),
 /// then the transform's sign, or where the factor's cosines and sines are.
@@ -150,6 +163,9 @@ pub unsafe extern "C" fn axis_apply(re: *mut f64, im: *mut f64, n: usize, rows: 
     for j in 0..rows {
         let r = re.add(j * n);
         let q = im.add(j * n);
+        if line_empty(r, q, n) {
+            continue;
+        }
         for o in 0..nops {
             let kind = *ops.add(3 * o) as u32;
             let a = *ops.add(3 * o + 1);
@@ -197,10 +213,15 @@ pub unsafe extern "C" fn cut_lines(re: *const f64, im: *const f64, n: usize, h: 
     for j in 0..n {
         let ur = re.add(j * n);
         let ui = im.add(j * n);
+        let empty = line_empty(ur, ui, n);
         for k in 0..t {
             let a = *h.add(k * 2 * n + j);
             let b = *h.add(k * 2 * n + n + j);
             if a == 0.0 && b == 0.0 {
+                continue;
+            }
+            // (a line of zeros adds nothing, under weights that are numbers)
+            if empty && a - a == 0.0 && b - b == 0.0 {
                 continue;
             }
             let gr = out.add(k * 2 * n);
@@ -412,6 +433,11 @@ pub unsafe extern "C" fn fill_sums(r: *const f64, q: *const f64, n: usize, hop: 
     }
     let mut j = hop >> 1;
     while j < n {
+        // (a row of zeros has no spectrum to add)
+        if line_empty(r.add(j * n), q.add(j * n), n) {
+            j += hop;
+            continue;
+        }
         for i in 0..n {
             let g = if i & 1 != 0 { -1.0 } else { 1.0 };
             let o = j * n + i;
@@ -428,11 +454,18 @@ pub unsafe extern "C" fn fill_sums(r: *const f64, q: *const f64, n: usize, hop: 
     }
     let mut i = hop >> 1;
     while i < n {
+        let mut any = false;
         for j in 0..n {
             let g = if j & 1 != 0 { -1.0 } else { 1.0 };
             let o = j * n + i;
             *a.add(j) = *r.add(o) * g;
             *b.add(j) = *q.add(o) * g;
+            any |= *a.add(j) != 0.0 || *b.add(j) != 0.0;
+        }
+        // (nor has a column of zeros)
+        if !any {
+            i += hop;
+            continue;
         }
         fft(a, b, n, tw, rev, -1.0);
         for j in 0..n {

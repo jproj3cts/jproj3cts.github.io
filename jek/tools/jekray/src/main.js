@@ -264,6 +264,6 @@ import './../../jekfilm/src/core/film-tol.js';
 import './../../jekfilm/src/core/film-make.js';
 import './../../jekfilm/src/core/film.js';
 import './../../jekfilm/src/io/film-pages.js';
-import './io/boxes-store.js';
 import './ui/boxes.js';
+import './io/box-files.js';
 import './ui/boot.js';

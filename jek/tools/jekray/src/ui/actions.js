@@ -72,8 +72,9 @@ export function moveEls(list, dx, dy) {
 /* turned by deg about their middle: each element's own angle too, and the shapes of the
    fibres between them */
 export function rotateEls(list, degs, record = true) {
+  // (a box turns whole: its other members with the ones picked, and its frame with them)
   const boxes = list.map(e => hooks.boxGroup(e)).filter(Boolean);
-  if (boxes.some(m => m.some(e => e.locked))) { toast('Unlock all box components before rotating the box.'); return; }
+  if (boxes.some(m => m.some(e => e.locked))) { toast('Unlock every part of the box before turning it.'); return; }
   list = [...new Set([...list, ...boxes.flat()])];
   const free = mateSpread(list).filter(e => !e.locked);
   if (!free.length) return;
@@ -86,10 +87,11 @@ export function rotateEls(list, degs, record = true) {
     [n.x, n.y] = rot(n.x, n.y);
     for (const k of ['h1', 'h2']) n[k] = [n[k][0] * c - n[k][1] * sn, n[k][0] * sn + n[k][1] * c];
   }
+  hooks.boxTurned(free, degs);
   changed(true);
 }
 export function removeEls(list) {
-  if (!list.length || !hooks.boxCanRemove(list)) return;
+  if (!list.length) return;
   checkpoint();
   const ids = new Set(list.map(e => e.id));
   for (const e of list) stopSweepsFor(e);
@@ -184,7 +186,7 @@ export function pasteClip(clip, at) {
     for (const n of G.path || []) { n.x += dx; n.y += dy; }
     project.fibres.push(G);
   }
-  bxPasteRecords(project, clip.boxes, map, clip.elements);
+  bxPasteRecords(project, clip.boxes, map);
   setSelection(made);
   changed(true);
   return true;
@@ -243,7 +245,7 @@ export function showCtxMenu(x, y, items) {
 export function benchMenu(X, Y, hit, at, in3d) {
   const paste = { label: 'Paste here', key: 'Ctrl+V', off: !clipMem, fn: () => pasteClip(clipMem, at) };
   if (!hit) {
-    showCtxMenu(X, Y, [paste, '-',
+    showCtxMenu(X, Y, [paste, ...hooks.boxMenu(null, at), '-',
       { label: 'Select all on this tab', key: 'Ctrl+A', fn: () => setSelection(project.elements.filter(onTab)) },
       { label: 'Zoom to fit', key: in3d ? 'F' : null, fn: in3d ? () => V3D.fit(null, true) : fitView }, ...(in3d ? [] : [{ label: measureMode ? 'Stop measuring' : 'Measure', key: 'M', fn: () => setMeasure(!measureMode) },
         // a figure's notes, without going to the Draw palette (drawings are 2D only)

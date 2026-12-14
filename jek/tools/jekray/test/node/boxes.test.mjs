@@ -1,113 +1,91 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bxCapture, bxPlace, bxClone, bxSync, bxRefresh, bxRotation, bxOverrides, bxImpact, bxOuterPorts, bxCopyRecords, bxPasteRecords } from '../../src/core/boxes.js';
-const raw = () => ({ format: 'jekray', version: 1, tab: 'b1', name: 'ABCD', elements: ['A','B','C','D'].map((id,i) => ({ id, name:id, type:'waveplate', x:i*20, y:0, angle:0, bench:'b1', retard:0.25, axis:45 })), fibres:[], boxes:[] });
-const empty = () => ({ ...raw(), elements:[] });
-const template = () => bxCapture(raw(), ['A','B','C','D'], 'BoxA');
-const member = (doc, box, id) => doc.elements.find(e=>e.id===box.map[id]);
+import { BOX_FLOOR_T, BOX_FORMAT, bxCopyRecords, bxFile, bxFileOk, bxHoles, bxMake, bxMembers, bxNorm, bxOuterPorts, bxOwner, bxPasteRecords, bxSetFloor, bxTurned } from '../../src/core/boxes.js';
+import { BEAM_Z } from '../../src/core/constants.js';
 
-test('BoxA follows identity, not matching component contents or names', () => {
-  const a=template(), b=bxCapture(raw(), ['A','B','C','D'], 'BoxB'), docs=[empty(),empty(),empty(),raw()];
-  bxPlace(docs[0],a); bxPlace(docs[1],a); bxPlace(docs[2],b);
-  const rows=docs.map((data,i)=>({id:String(i+1),name:'Experiment '+(i+1),data}));
-  assert.deepEqual(bxImpact(rows,a.id).map(e=>e.id),['1','2']);
-  const next=bxClone(a);next.revision=2;next.elements[1].axis=12;
-  docs.forEach(d=>assert.equal(bxSync(d,[next]).errors.length,0));
-  assert.deepEqual(docs.map(d=>d.elements.find(e=>e.name==='B').axis),[12,12,45,45]);
-  assert.deepEqual(docs.map(d=>d.boxes[0]?.revision||0),[2,2,1,0]);
+/* Boxes (core/boxes.js): what a bench keeps of a box, its floor, the ports and holes its cover shows, copying, and the
+   file a box saved by itself is. */
+const doc = () => ({ elements: [
+  { id: 'A', type: 'lens', x: 0, y: 0, angle: 0, bench: 'b1' }, { id: 'B', type: 'mirror', x: 20, y: 0, angle: 0, bench: 'b1', z: 50 },
+  { id: 'C', type: 'fcomp', x: 40, y: 0, angle: 0, bench: 'b1' }, { id: 'D', type: 'fcomp', x: 60, y: 0, angle: 0, bench: 'b1' },
+  { id: 'E', type: 'lens', x: 0, y: 0, angle: 0, bench: 'b2' }], suppressed: [], fibres: [{ a: ['C', 1], b: ['D', 0] }], boxes: [] });
+const net = e => e.type === 'fcomp';
+
+test('a box is made of parts not in one already, on one tab, covered, with its floor on the table', () => {
+  const d = doc(), b = bxMake(d, ['A', 'B', 'E'], 'Front end');
+  assert.deepEqual(b.members, ['A', 'B']);
+  assert.deepEqual([b.name, b.collapsed, b.angle, b.floor], ['Front end', true, 0, 0]);
+  assert.equal(bxOwner(d, 'A'), b);
+  assert.equal(bxOwner(d, d.elements[2]), null);
+  assert.throws(() => bxMake(d, ['A', 'B'], 'Again'), /not in a box already/);
+  assert.deepEqual(bxMake(d, ['B', 'C'], 'Next').members, ['C']);
 });
-test('an instance override persists through template changes and round trips; a new instance gets defaults', () => {
-  const t=template(), d=empty(), b=bxPlace(d,t); member(d,b,'B').axis=21;
-  const next=bxClone(t);next.revision=2;next.elements[1].axis=75;next.elements[2].retard=0.5;
-  const copy=bxClone(d);assert.equal(bxSync(copy,[next]).errors.length,0);
-  assert.equal(member(copy,copy.boxes[0],'B').axis,21);assert.equal(member(copy,copy.boxes[0],'C').retard,0.5);
-  const fresh=bxPlace(copy,next);assert.equal(member(copy,fresh,'B').axis,75);assert.equal(t.elements[1].axis,45);
-  bxRefresh(copy,copy.boxes[0],next,null,true);assert.equal(member(copy,copy.boxes[0],'B').axis,75);
+test('what a bench keeps: missing parts dropped, a part in one box only, a box left empty gone, values clamped', () => {
+  const d = doc();
+  const kept = bxNorm([{ id: 'x', name: 'One', members: ['A', 'gone', 'A', 'C'], angle: 540, floor: -5, collapsed: false },
+    { name: 'Two', members: ['C', 'D'], floor: 5000 }, { name: 'Three', members: ['A'] }, { members: 'no' }, null,
+    { name: 'Tabs', members: ['B', 'E'] }], d);
+  assert.deepEqual(kept.map(b => b.members), [['A', 'C'], ['D'], ['B']]);
+  assert.deepEqual([kept[0].id, kept[0].angle, kept[0].floor, kept[0].collapsed], ['x', -180, 0, false]);
+  assert.deepEqual([kept[1].floor, kept[1].collapsed], [1000, true]);
+  assert.match(kept[1].id, /^bx-/);
+  assert.deepEqual(bxNorm(undefined, d), []);
+  // where it came from is kept, for its members only
+  const src = bxNorm([{ members: ['A', 'B'], src: { id: 'bench_1', v: 3, name: 'Saved', map: { A: 'a0', B: 'b0', Z: 'z0' } } }, { members: ['C'], src: { id: 'bad id!' } }], d);
+  assert.deepEqual(src[0].src, { id: 'bench_1', v: 3, name: 'Saved', map: { A: 'a0', B: 'b0' } });
+  assert.equal(src[1].src, undefined);
 });
-test('moving and rotating the entire box preserves pose when its template gains a component', () => {
-  const t=template(),d=empty(),b=bxPlace(d,t,{x:100,y:30});
-  d.elements.forEach(e=>{const x=e.x;e.x=-e.y+40;e.y=x+50;e.angle=90;});
-  const before=bxClone(d.elements),n=bxClone(t);n.revision=2;n.elements.push({...n.elements[3],id:'E',name:'E',x:80});
-  bxRefresh(d,b,n); before.forEach(e=>{const v=d.elements.find(v=>v.id===e.id);assert.ok(Math.hypot(v.x-e.x,v.y-e.y)<1e-8);assert.equal(v.angle,90);});
-  assert.equal(new Set(d.elements.map(e=>e.id)).size,5);assert.equal(bxOverrides(d,b).E,undefined);
+test('the floor: free-space parts rise and fall with it, network parts stand on it', () => {
+  const d = doc(), b = bxMake(d, ['A', 'B', 'C'], 'Raised');
+  assert.equal(BOX_FLOOR_T, 12.7);
+  assert.equal(bxSetFloor(d, b, 40, net), 40);
+  assert.deepEqual(d.elements.slice(0, 3).map(e => e.z), [BEAM_Z + 40, 90, undefined]);
+  assert.equal(bxSetFloor(d, b, 25, net), -15);
+  assert.deepEqual([b.floor, d.elements[0].z, d.elements[1].z], [25, BEAM_Z + 25, 75]);
+  assert.equal(bxSetFloor(d, b, 25, net), 0);
+  bxSetFloor(d, b, 99999, net); assert.equal(b.floor, 1000);
+  bxSetFloor(d, b, 0, net); assert.deepEqual([d.elements[0].z, d.elements[1].z], [BEAM_Z, 50]);
 });
-test('adjusting the first component does not move the other components on template update', () => {
-  const t=template(),d=empty(),b=bxPlace(d,t);const previous=bxClone(d.elements);
-  member(d,b,'A').x+=7;member(d,b,'A').angle=20;
-  const n=bxClone(t);n.revision=2;n.elements[1].axis=80;bxRefresh(d,b,n);
-  assert.equal(member(d,b,'A').x,previous[0].x+7);assert.equal(member(d,b,'A').angle,20);
-  ['B','C','D'].forEach((id,i)=>{assert.equal(member(d,b,id).x,previous[i+1].x);assert.equal(member(d,b,id).angle,0);});
+test('a covered box shows the ports no fibre inside it uses', () => {
+  const d = doc(), b = bxMake(d, ['C', 'D'], 'Net'), ports = () => [{}, {}];
+  assert.deepEqual(bxOuterPorts(d, b, ports).map(p => p.element.id + p.port), ['C0', 'D1']);
+  d.fibres.push({ a: ['D', 1], b: ['A', 0] });                   // to a part outside: still an outer port
+  assert.equal(bxOuterPorts(d, b, ports).length, 2);
 });
-test('external ports stay available; internal connections and external connection IDs survive update', () => {
-  const r=raw(); r.fibres=[{id:'inside',a:['A',1],b:['B',0]}];const t=bxCapture(r,['A','B'],'Fibre box'),d=empty(),b=bxPlace(d,t);
-  d.elements.push({id:'outside',type:'waveplate',x:90,y:0}); d.fibres.push({id:'outside-link',a:[b.map.B,1],b:['outside',0]});
-  const ports=()=>[{elec:''},{elec:''}];assert.deepEqual(bxOuterPorts(d,b,ports).map(p=>[p.element.name,p.port]),[['A',0],['B',1]]);
-  const ext=bxClone(d.fibres[1]),n=bxClone(t);n.revision=2;n.elements[0].axis=0;bxRefresh(d,b,n,ports);
-  assert.deepEqual(d.fibres.find(f=>f.id==='outside-link'),ext);assert.equal(d.fibres.length,2);
+test('copied whole, a box goes with its parts; pasted, it is a box of the copies', () => {
+  const d = doc(), b = bxMake(d, ['A', 'B'], 'Pair'); b.floor = 10; bxTurned(b, 200);
+  assert.equal(b.angle, -160);
+  assert.deepEqual(bxCopyRecords(d, ['A']), []);
+  const recs = bxCopyRecords(d, ['A', 'B', 'C']);
+  assert.equal(recs.length, 1);
+  d.elements.push({ id: 'A2', bench: 'b1' }, { id: 'B2', bench: 'b1' });
+  bxPasteRecords(d, recs, new Map([['A', 'A2'], ['B', 'B2']]));
+  assert.deepEqual(d.boxes.map(x => x.members), [['A', 'B'], ['A2', 'B2']]);
+  assert.notEqual(d.boxes[1].id, b.id);
+  assert.deepEqual([d.boxes[1].floor, d.boxes[1].angle], [10, -160]);
+  bxPasteRecords(d, recs, new Map([['A', 'A3']]));               // not every part pasted: no box
+  assert.equal(d.boxes.length, 2);
 });
-test('deleting a connected component is rejected without partially changing the document', () => {
-  const t=template(),d=empty(),b=bxPlace(d,t);d.elements.push({id:'outside',x:100,y:0,type:'waveplate'});d.fibres=[{id:'link',a:[b.map.B,0],b:['outside',0]}];
-  const before=bxClone(d),n=bxClone(t);n.revision=2;n.elements=n.elements.filter(e=>e.id!=='B');
-  assert.throws(()=>bxRefresh(d,b,n,()=>[{}]),/external port/);assert.deepEqual(d,before);
+test('the holes in a cover: where rays cross its walls, crossings close together one hole', () => {
+  const f = { x0: -10, x1: 10, y0: -10, y1: 10 };
+  const holes = bxHoles(f, [[[-50, 0, 75], [0, 0, 75], [0, 50, 75]], [[-50, 1, 76], [0, 1, 76], [0.5, 50, 76]], [[-50, 30, 75], [50, 30, 75]], [[-5, 0, 75], [5, 0, 75]]]);
+  assert.deepEqual(holes.map(q => q.side), [0, 3]);
+  assert.ok(Math.abs(holes[0].at - 0.5) < 1e-9 && Math.abs(holes[0].z - 75.5) < 1e-9 && Math.abs(holes[0].r - 3.5) < 1e-9);
+  assert.ok(holes[1].at > 0 && holes[1].at < 0.1);
+  // two beams well apart on one wall: two holes; a ray that only touches a wall's line outside the box: none
+  assert.equal(bxHoles(f, [[[-50, -6, 75], [0, -6, 75]], [[-50, 6, 75], [0, 6, 75]]]).length, 2);
+  assert.deepEqual(bxHoles(f, [[[-50, 30, 75], [50, 30, 75]], [[NaN, 0, 0], [0, 0, 0]]]), []);
 });
-test('deleting an unconnected component and adding one propagates only to linked instances', () => {
-  const t=template(),d=empty(),b=bxPlace(d,t);const n=bxClone(t);n.revision=2;n.elements=n.elements.filter(e=>e.id!=='B');n.elements.push({...n.elements[0],id:'E',name:'E'});
-  bxRefresh(d,b,n);assert.deepEqual(d.elements.map(e=>e.name),['A','C','D','E']);assert.equal(b.map.B,undefined);
-});
-test('two instances of the same template have distinct global IDs and separate overrides', () => {
-  const t=template(),d=empty(),a=bxPlace(d,t),b=bxPlace(d,t,{x:100,y:0});member(d,a,'B').axis=5;
-  const n=bxClone(t);n.revision=2;n.elements[1].axis=65;bxSync(d,[n]);assert.equal(member(d,a,'B').axis,5);assert.equal(member(d,b,'B').axis,65);
-  assert.equal(new Set(d.elements.map(e=>e.id)).size,8);
-});
-test('copy/paste carries template identity but assigns a new instance identity', () => {
-  const t=template(),d=empty(),b=bxPlace(d,t);member(d,b,'B').axis=10;
-  const ids=d.elements.map(e=>e.id),records=bxCopyRecords(d,ids),map=new Map(ids.map(id=>[id,'copy-'+id]));
-  d.elements.push(...d.elements.map(e=>({...e,id:map.get(e.id),x:e.x+200})));
-  bxPasteRecords(d,records,map);assert.equal(d.boxes.length,2);assert.notEqual(d.boxes[1].instanceId,b.instanceId);assert.equal(d.boxes[1].templateId,t.id);assert.equal(bxOverrides(d,d.boxes[1]).B.axis.value,10);
-});
-test('real JEK ray and screen results are identical before and after boxing and reload', async () => {
-  const {engine,openBench}=await import('../../headless.mjs'); const E=await engine();
-  const doc={...empty(),elements:[{id:'s',name:'Laser',type:'source',x:-60,y:0,angle:0,rays:7,width:2,wavelength:633,pol:'p'}, {id:'q',name:'QWP',type:'waveplate',x:-20,y:0,angle:0,axis:45,retard:0.25},{id:'p',name:'Polariser',type:'polariser',x:20,y:0,angle:0,axis:0},{id:'d',name:'Screen',type:'screen',x:60,y:0,angle:0,length:30}]};
-  const bench=await openBench(doc),trace=bench.trace(),screen=bench.screen('Screen'),normal=E.EL.serialize();
-  const t=bxCapture(normal,normal.elements.map(e=>e.id),'Optical box'); const boxed={...normal,elements:[],fibres:[],boxes:[]};
-  const cx=t.elements.reduce((n,e)=>n+e.x,0)/t.elements.length,cy=t.elements.reduce((n,e)=>n+e.y,0)/t.elements.length;bxPlace(boxed,t,{x:cx,y:cy},normal.tab);
-  const after=await openBench(boxed);assert.deepEqual(after.trace(),trace);assert.deepEqual(after.screen('Screen'),screen);
-  const reload=await openBench(E.EL.serialize());assert.deepEqual(reload.trace(),trace);assert.equal(E.ST.project.boxes.length,1);
-});
-test('copying a box preserves relative geometry overrides when the template is later updated', () => {
-  const t=template(),d=empty(),b=bxPlace(d,t);member(d,b,'A').x+=5;member(d,b,'B').axis=18;
-  const originals=bxClone(d.elements),ids=d.elements.map(e=>e.id),records=bxCopyRecords(d,ids),map=new Map(ids.map(id=>[id,'copy-'+id]));
-  d.elements.push(...d.elements.map(e=>({...e,id:map.get(e.id),x:e.x+200})));
-  bxPasteRecords(d,records,map,originals);const c=d.boxes[1];assert.equal(bxOverrides(d,c).A.x.delta,5);
-  const n=bxClone(t);n.revision=2;n.elements[2].axis=15;const previous=member(d,c,'A').x;bxSync(d,[n]);assert.equal(member(d,c,'A').x,previous);assert.equal(member(d,c,'B').axis,18);
-});
-test('implicit beam height and explicit 75 mm remain coplanar after normalization and template updates', () => {
-  const t=template(); t.elements[0].z=75;
-  const d=empty(),b=bxPlace(d,t); delete member(d,b,'A').z; // JEK normalizes the default by omitting z.
-  assert.deepEqual(bxOverrides(d,b),{});
-  const n=bxClone(t);n.revision=2;n.elements[1].axis=73;n.elements.push({...n.elements[2],id:'E',name:'E',x:90});
-  bxRefresh(d,b,n);assert.deepEqual(d.elements.map(e=>e.z??75),[75,75,75,75,75]);
-});
-test('a lifted box keeps all old and newly added components at the lifted plane', () => {
-  const t=template();t.elements[0].z=75;t.elements[2].z=75;
-  const d=empty(),b=bxPlace(d,t);d.elements.forEach(e=>{e.z=95;});
-  const n=bxClone(t);n.revision=2;n.elements.push({...n.elements[1],id:'E',name:'E',x:90});
-  bxRefresh(d,b,n);assert.deepEqual(d.elements.map(e=>e.z??75),[95,95,95,95,95]);
-  assert.deepEqual(bxOverrides(d,b),{});
-});
-test('explicit zero height and an individual height override are not replaced by the default plane', () => {
-  const t=template(),d=empty(),b=bxPlace(d,t);member(d,b,'B').z=0;member(d,b,'C').z=85;
-  const n=bxClone(t);n.revision=2;n.elements[2].axis=20;bxRefresh(d,b,n);
-  assert.deepEqual(d.elements.map(e=>e.z??75),[75,0,85,75]);
-  const copy=bxClone(d);n.revision=3;bxRefresh(copy,copy.boxes[0],n);
-  assert.deepEqual(copy.elements.map(e=>e.z??75),[75,0,85,75]);
-});
-test('a 37 degree rigid rotation and cover preference persist through template update and JSON reload', () => {
-  const t=template(),d=empty(),b=bxPlace(d,t);b.collapsed=false;
-  const a=37*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
-  d.elements.forEach(e=>{const x=e.x,y=e.y;e.x=c*x-s*y;e.y=s*x+c*y;e.angle=37;});
-  assert.ok(Math.abs(bxRotation(d,b)-37)<1e-9);assert.deepEqual(bxOverrides(d,b),{});
-  const n=bxClone(t);n.revision=2;n.elements[1].axis=62;bxRefresh(d,b,n);
-  const copy=bxClone(d);assert.ok(Math.abs(bxRotation(copy,copy.boxes[0])-37)<1e-9);assert.equal(copy.boxes[0].collapsed,false);
-  const second=bxPlace(copy,n);assert.equal(bxRotation(copy,second),0);assert.equal(second.collapsed,true);
+test('a box saved by itself: its parts and what joins them, its record without where it came from', () => {
+  const d = doc(), b = bxMake(d, ['C', 'D'], 'Net'); b.src = { id: 'old', v: 2, name: 'Net', map: {} };
+  const clip = { format: 'jekray-clip', elements: [d.elements[2], d.elements[3]], fibres: d.fibres, boxes: [b] };
+  const file = bxFile(clip, b);
+  assert.equal(file.format, BOX_FORMAT);
+  assert.deepEqual([file.name, file.elements.length, file.fibres.length, file.boxes.length], ['Net', 2, 1, 1]);
+  assert.deepEqual(file.boxes[0].members, ['C', 'D']);
+  assert.ok(!('src' in file.boxes[0]));
+  assert.notEqual(file.elements[0], d.elements[2]);
+  assert.ok(bxFileOk(JSON.parse(JSON.stringify(file))));
+  for (const bad of [null, {}, { ...file, format: 'jekray' }, { ...file, elements: [] }, { ...file, boxes: [] }, { ...file, boxes: [b, b] }]) assert.ok(!bxFileOk(bad));
+  assert.deepEqual(bxMembers(d, b).map(e => e.id), ['C', 'D']);
 });

@@ -68,6 +68,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .space-home .jekoptic { --app: #f6cf6e; --app-on: #1a1a1a; --app-ink: #a8740f; }
 .space-home .jekrfd { --app: #e3a33a; --app-on: #1a1a1a; --app-ink: #9a5f0a; }
 .space-home .jekfilm { --app: #c98a1c; --app-on: #fff; --app-ink: #7d5208; }
+.space-home .jekbox { --app: #8c5f10; --app-on: #fff; --app-ink: #6b470a; }
 .space-home .jekrf { --app: var(--jek-orange); --app-on: #1a1a1a; --app-ink: #c4541f; }
 .space-home .jekrfd { --app: #f7a37a; --app-on: #1a1a1a; --app-ink: #b04a18; }
 .space-home .jekion { --app: var(--jek-sky); --app-on: #1a1a1a; --app-ink: #3d93aa; }
@@ -78,6 +79,7 @@ html, body { margin: 0; background: var(--jek-well); }
 :root[data-rt-theme="dark"] .space-home .jekoptic { --app-ink: #f6cf6e; }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #e8ad4c; }
 :root[data-rt-theme="dark"] .space-home .jekfilm { --app-ink: #d99a2b; }
+:root[data-rt-theme="dark"] .space-home .jekbox { --app-ink: #c9963a; }
 :root[data-rt-theme="dark"] .space-home .jekrf { --app-ink: var(--jek-orange); }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #f7a37a; }
 :root[data-rt-theme="dark"] .space-home .jekion { --app-ink: var(--jek-sky); }

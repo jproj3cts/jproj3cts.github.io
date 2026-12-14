@@ -34,7 +34,12 @@ export const thingOf = id => appOf(id).thing || 'bench';
 export const shortOf = id => appOf(id).short || appOf(id).name;
 /* a file in the folders (an .stl, a .zmx…): not an app's, opened by downloading it; listed with the projects */
 export const FILE_APP = { id: 'file', name: 'Files', short: 'File', icon: 'file', thing: 'file' };
-export const appOf = id => (id === 'file' ? FILE_APP : APPS.find(a => a.id === id) || APPS[0]);
+/* a Box saved from a JEKray bench (a .jekbox, the cloud's 'jekbox'): JEKray's, listed with the projects under its own
+   tag; opened, JEKray puts it on a new bench */
+export const BOX_APP = { id: 'jekbox', name: 'JEKray', short: 'Box', url: '/jek/tools/jekray.html', tab: 'jekray', icon: 'cube', thing: 'box' };
+/* what the folders hold that is not an app's own project */
+export const OTHER_KINDS = [BOX_APP, FILE_APP];
+export const appOf = id => (id === 'file' ? FILE_APP : id === 'jekbox' ? BOX_APP : APPS.find(a => a.id === id) || APPS[0]);
 /* an app opened at a hash (#cloud=<id>, #new…), in its own tab */
 export function openApp(id, hash) {
   const a = appOf(id), w = window.open(a.url + (hash ? '#' + hash : a.into ? '#new=' + a.into : ''), a.tab);

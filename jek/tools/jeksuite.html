@@ -2161,19 +2161,11 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
 
 /* Local linked-box test UI */
-.bx-toolbar {display:flex;flex-wrap:wrap;align-items:center;gap:6px;width:100%;padding:7px 0;border-top:1px solid #5c738b55}
-.bx-test-label {font-size:11px;letter-spacing:.07em;color:#1679aa;margin-right:8px}
-.bx-toolbar button,.bx-buttons button {font-size:12px;padding:5px 9px}
-.bx-buttons {display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
-.bx-note {font-size:12px;opacity:.78;line-height:1.5}
-.bx-badge {font-size:12px;background:#18799b22;border:1px solid #508daa66;border-radius:6px;padding:7px}
-.bx-layout {width:100%;height:190px;background:#132333;border-radius:8px;border:1px solid #4e7894;margin:8px 0}
-.bx-layout [role=button] {cursor:pointer}
-.bx-layout [role=button]:focus {outline:2px solid #fff}
-.bx-component {width:100%;margin:8px 0}
-.bx-dialog {width:min(720px,92vw);max-height:85vh;overflow:auto}
-.bx-library-row {border:1px solid #7892a755;border-radius:8px;margin:10px 0;padding:12px}
-.bx-library-row small {display:block;margin-top:5px;opacity:.7}
+/* a box's panel (ui/boxes.js): a number with its unit in the row's value cell; the chosen part's own panel under it */
+.rt-boxnum { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.3rem; }
+.rt-boxnum input { width: 5.5rem; text-align: right; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink); background: transparent; border: 1px solid transparent; border-radius: 2px; }
+.rt-boxnum input:hover, .rt-boxnum input:focus { border-color: var(--jek-line-2); background: var(--rt-surface); outline: none; }
+.rt-boxpart { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--jek-line); }
 /* JEKsuite: on top of JEKray's style.css (its tokens, buttons, dialogs and the My benches page it grew from) */
 html, body { margin: 0; background: var(--jek-well); }
 .space-home { position: fixed; inset: 0; }
@@ -2244,6 +2236,7 @@ html, body { margin: 0; background: var(--jek-well); }
 .space-home .jekoptic { --app: #f6cf6e; --app-on: #1a1a1a; --app-ink: #a8740f; }
 .space-home .jekrfd { --app: #e3a33a; --app-on: #1a1a1a; --app-ink: #9a5f0a; }
 .space-home .jekfilm { --app: #c98a1c; --app-on: #fff; --app-ink: #7d5208; }
+.space-home .jekbox { --app: #8c5f10; --app-on: #fff; --app-ink: #6b470a; }
 .space-home .jekrf { --app: var(--jek-orange); --app-on: #1a1a1a; --app-ink: #c4541f; }
 .space-home .jekrfd { --app: #f7a37a; --app-on: #1a1a1a; --app-ink: #b04a18; }
 .space-home .jekion { --app: var(--jek-sky); --app-on: #1a1a1a; --app-ink: #3d93aa; }
@@ -2254,6 +2247,7 @@ html, body { margin: 0; background: var(--jek-well); }
 :root[data-rt-theme="dark"] .space-home .jekoptic { --app-ink: #f6cf6e; }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #e8ad4c; }
 :root[data-rt-theme="dark"] .space-home .jekfilm { --app-ink: #d99a2b; }
+:root[data-rt-theme="dark"] .space-home .jekbox { --app-ink: #c9963a; }
 :root[data-rt-theme="dark"] .space-home .jekrf { --app-ink: var(--jek-orange); }
 :root[data-rt-theme="dark"] .space-home .jekrfd { --app-ink: #f7a37a; }
 :root[data-rt-theme="dark"] .space-home .jekion { --app-ink: var(--jek-sky); }
@@ -2562,6 +2556,7 @@ const EXPERIMENTAL = [
   { key: 'tryme', name: 'Try me QR code', what: 'while flying through the bench (the bird on the 3D view\u2019s bar), a white box in the bottom right corner with a QR code that opens a copy of the bench on a phone, \u201cTry me!\u201d above it: for a stand or a lecture. The bench travels in the link itself, so a big one can be too much for a QR code.' },
   { key: 'mods', name: 'Modules (parts with code)', what: 'part packs that carry code, run in a sandbox: new plates, polarisation plates, fibre components, electronics blocks and readouts written by anyone, installed from a file or a link (File \u203a Part packs and modules\u2026) after a prompt saying what each adds. Their code cannot reach your account, your files or the internet.' },
   { key: 'raylook', name: 'How the rays look', what: 'a window of settings for how rays are drawn in 2D, for figures and recordings: fading trails as the light changes, a glow round each ray, and the rays\u2019 width (the button under Light in the Bench panel, and View \u203a How the rays look\u2026). Kept with the bench; a bench that has them set is drawn with them whether this is on or not.' },
+  { key: 'boxes', name: 'Boxes', what: 'put parts in a box (right-click a selection): a group under a cover, with only its unconnected ports showing, turned and moved as one, on a floor of its own that can be raised above the table as a second breadboard, and kept in your cloud folders to put on other benches. Needs JEKrayPro. A bench that has boxes is drawn with them whether this is on or not.' },
   { key: 'customDC', name: 'Custom component', what: 'add a block under Circuits and write a function that converts a voltage or a current. Saved blocks keep working when this is off.' },
   { key: 'cavx', name: 'Particles in degenerate cavities', what: 'a Particle between the mirrors of a cavity whose transverse modes share resonances or nearly do (confocal, concentric and the like), or of an unstable one: its returned light followed through every round trip. Checked to 2\u20135% near the cavity that re-images its light and known to be 28% out further from it; the Scattering tab says where each answer stands. A stable cavity away from degeneracy is solved without this.' },
   { key: 'gpu', name: 'Diffracted field on the graphics card', what: 'the 2D diffracted field worked out on the graphics card (WebGPU) for what the bench draws and a sweep plays: on a real card a 512 grid comes about three times sooner, a 1024 grid about five times. View \u203a Field on the processor, on the graphics card, or on whichever is quicker. The card works in 32 bits: flat faces agree with the processor to a few parts in a million, curved ones to about one in a hundred thousand on most benches, and a bench that sits on a threshold (a beam a rim just clips) can be drawn a little differently. Faces the card has no pass for yet (masks, stops, outlines) and benches with a cavity go to the processor. The optimiser, tolerancing, scripts and the data export always use the processor.' },
@@ -2589,12 +2584,15 @@ const expHas = (S, key) => !!S && S.on && (S.picks || {})[key] !== false && EXPE
    import nothing from ui/, io/ or page/.
    ========================================================================== */
 const hooks = {
-  boxLoaded() {}, boxChanged() {}, boxDraw() {}, boxPanel: () => false,
+  // boxes (ui/boxes.js; core/boxes.js): a group under a cover with a floor of its own. What the bench asks of them:
+  // kept right after a change, drawn, a covered one's parts out of sight and its cover met in their place, its members
+  // (picked as one), its menu rows and panel, where a covered one shows a port, a wire inside it hidden, its frame for
+  // the 3D view, its turning handle, its frame turned with its parts, and the floor a part stands on (0: the table)
+  boxChanged() {}, boxDraw() {}, boxPanel: () => false,
   boxHidden: () => false, boxHit: () => null, boxGroup: () => null, boxMenu: () => [],
   boxPort: () => null, boxPortVisible: () => true, boxWireHidden: () => false,
-  boxCanRemove: () => true, boxEditing: () => false,
-  boxFrames: () => [],
-  boxTurnDraw() {}, boxTurnAt: () => null,
+  boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0,
+  boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
   requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
   toast() {}, benchStyleShown() {}, view3dReset() {},
@@ -3190,7 +3188,12 @@ const thingOf = id => appOf(id).thing || 'bench';
 const shortOf = id => appOf(id).short || appOf(id).name;
 /* a file in the folders (an .stl, a .zmx…): not an app's, opened by downloading it; listed with the projects */
 const FILE_APP = { id: 'file', name: 'Files', short: 'File', icon: 'file', thing: 'file' };
-const appOf = id => (id === 'file' ? FILE_APP : APPS.find(a => a.id === id) || APPS[0]);
+/* a Box saved from a JEKray bench (a .jekbox, the cloud's 'jekbox'): JEKray's, listed with the projects under its own
+   tag; opened, JEKray puts it on a new bench */
+const BOX_APP = { id: 'jekbox', name: 'JEKray', short: 'Box', url: '/jek/tools/jekray.html', tab: 'jekray', icon: 'cube', thing: 'box' };
+/* what the folders hold that is not an app's own project */
+const OTHER_KINDS = [BOX_APP, FILE_APP];
+const appOf = id => (id === 'file' ? FILE_APP : id === 'jekbox' ? BOX_APP : APPS.find(a => a.id === id) || APPS[0]);
 /* an app opened at a hash (#cloud=<id>, #new…), in its own tab */
 function openApp(id, hash) {
   const a = appOf(id), w = window.open(a.url + (hash ? '#' + hash : a.into ? '#new=' + a.into : ''), a.tab);
@@ -4140,9 +4143,9 @@ async function readCloudFile(id) {
   return { bytes: await res.arrayBuffer(), version: Number((res.headers.get('ETag') || '').replace(/\D/g, '')) || null };
 }
 /* the kept files' listing: a folder's files of these kinds, and its folders */
-async function listHere(ws, folder) {
+async function listHere(ws, folder, tool = 'file') {
   const [{ folders }, { benches, role, active }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
-    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool: 'file', folder: folder || '' }))]);
+    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool, folder: folder || '' }))]);
   return { folders, files: benches, can: active && ['owner', 'admin', 'editor'].includes(role) };
 }
 /* has a file taken in from the cloud been uploaded again since? (the newer version, or null) */
@@ -4161,10 +4164,12 @@ function folderIcon() {
 /* ---------- the dialog ----------
    pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
    { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
-   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one). */
+   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one).
+   With tool (a kind of project kept in the folders, such as 'jekbox'), the same dialog lists those in place of files
+   and gives { bench } (the list's row: id, name, version); its note and empty are the dialog's words for them. */
 const PICK = { ws: null, folder: null };
 function pickCloudFile(opts = {}) {
-  const kinds = opts.kinds || Object.keys(FILE_KINDS);
+  const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
   if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
@@ -4172,7 +4177,7 @@ function pickCloudFile(opts = {}) {
   return new Promise(done => {
     const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
     const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
-    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
+    const note = h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.note || '' : 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
     let finished = false;
     const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
     dlg.addEventListener('close', () => finish(null));
@@ -4189,6 +4194,7 @@ function pickCloudFile(opts = {}) {
       } catch (err) { hooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
     });
     const take = async (b, btn) => {
+      if (tool !== 'file') { finish({ bench: b }); return; }
       btn.disabled = true;
       try {
         const { bytes, version } = await readCloudFile(b.id);
@@ -4198,7 +4204,7 @@ function pickCloudFile(opts = {}) {
     const fill = async () => {
       list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
       let got;
-      try { got = await listHere(at.ws, at.folder); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
+      try { got = await listHere(at.ws, at.folder, tool); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
       can = got.can;
       const byId = new Map(got.folders.map(f => [f.id, f])), path = [];
       for (let f = byId.get(at.folder); f && path.length < 50; f = byId.get(f.parent_id)) path.unshift(f);
@@ -4210,18 +4216,18 @@ function pickCloudFile(opts = {}) {
       where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
         ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
       const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
-      const files = got.files.filter(b => kinds.includes(fileKind(b.name))).sort((a, b) => a.name.localeCompare(b.name));
+      const files = got.files.filter(b => (tool === 'file' ? kinds.includes(fileKind(b.name)) : b.tool === tool)).sort((a, b) => a.name.localeCompare(b.name));
       list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
         ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
-          h('small', null, ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
-        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
+          h('small', null, tool !== 'file' ? ' version ' + b.version : ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
+        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
       keep.disabled = !can; keep.checked = can;
       // the keyboard starts on the list (the first folder or file), not on the tick box
       const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
       keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
     };
     const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
-    foot.append(keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…'),
+    foot.append(...(tool === 'file' ? [keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…')] : []),
       h('button', { type: 'button', class: 'rt-btn', onclick: () => finish(null) }, 'Cancel'));
     dlg.append(h('h2', { id: 'filePickTitle' }, opts.title || 'Choose a file'), where, list, note, local, foot);
     document.body.append(dlg);
@@ -4279,7 +4285,7 @@ function folderFits(folders, id, into) {
   return !folderPath(folders, into).some(f => f.id === id);
 }
 /* the apps in the order the hub lists them (each with its designers under it): 'app' sorts by it */
-const APP_ORDER = ['jekray', 'jekoptic', 'jekfilm', 'jekrf', 'jekrfd', 'jekion', 'jekcad'];
+const APP_ORDER = ['jekray', 'jekoptic', 'jekfilm', 'jekbox', 'jekrf', 'jekrfd', 'jekion', 'jekcad'];
 const appRank = b => { const i = APP_ORDER.indexOf(b.tool || 'jekray'); return i < 0 ? APP_ORDER.length : i; };
 /* the benches in an order: 'changed' and 'size' largest first, 'name' and 'folder' by the alphabet, 'app' as the hub
    lists the apps; flip
@@ -4414,7 +4420,7 @@ const copyPlaces = (notWs) => (account ? account.workspaces : []).filter(w => w.
 /* A bench's app, where the API's mark is behind what it holds: an API from before an app was made marks that app's
    benches JEKray's. Each bench marked JEKray's is looked at once (its content says its format), what was found is
    kept by its id for the next visit, and the list is drawn again if any turned out to be another app's. */
-const TOOL_KEY = 'jeksuite-tools', TOOL_OF_FORMAT = { jekcad: 'jekcad', jekfilm: 'jekfilm', jekion: 'jekion', jekoptic: 'jekoptic', jekrf: 'jekrf', jekrfd: 'jekrfd' };
+const TOOL_KEY = 'jeksuite-tools', TOOL_OF_FORMAT = { jekcad: 'jekcad', jekfilm: 'jekfilm', jekion: 'jekion', jekoptic: 'jekoptic', jekrf: 'jekrf', jekrfd: 'jekrfd', jekbox: 'jekbox' };
 /* (what was found is kept by the bench's id: 'jekcad' and the like for good, since a bench never changes its app;
    'jekray' with the version it was seen at, as v<n>, so a bench the look failed on, or one saved over since, is
    looked at again. The store is read each time: JEKcad writes to it too, for each part studio it saves or opens.) */
@@ -4658,7 +4664,7 @@ async function fillHome() {
       // (its projects, and its files apart: '3 benches, 1 file')
       const nf = appPage ? 0 : k.apps.file || 0;
       if (cnt) cnt.textContent = [k.n - nf || !nf ? countOf(k.n - nf, thing) : null, nf ? countOf(nf, 'file') : null].filter(Boolean).join(', ');
-      if (dots) dots.replaceChildren(...(appPage ? [] : [...APPS, FILE_APP].filter(a => k.apps[a.id]).map(a => h('i', { class: a.id, title: countOf(k.apps[a.id], (a.parent ? '' : a.name + ' ') + thingOf(a.id)) }))));
+      if (dots) dots.replaceChildren(...(appPage ? [] : [...APPS, ...OTHER_KINDS].filter(a => k.apps[a.id]).map(a => h('i', { class: a.id, title: countOf(k.apps[a.id], (a.parent ? '' : a.name + ' ') + thingOf(a.id)) }))));
       // on an app's page, a folder with none of the app's benches in it (or in the folders inside it) is not shown
       c.hidden = !!appPage && !k.n;
     }
@@ -4945,7 +4951,7 @@ async function fillHome() {
   const chip = (id, label, n) => h('button', { type: 'button', class: 'rt-hchip' + (id ? ' ' + id : ''), 'aria-pressed': String((homeView.only || null) === id), title: id === 'file' ? 'Only the files here' : id ? 'Only the ' + label + ' ' + thingOf(id) + 's here' : 'Every app’s benches here',
     onclick: () => { homeView.only = homeView.only === id ? null : id; keepView(); fillHome(); } }, id ? h('i', { class: id }) : null, label, h('small', null, String(n)));
   const chips = !appPage && (Object.keys(appsHere).length > 1 || homeView.only) ? h('div', { class: 'rt-hchips', id: 'homeChips', role: 'group', 'aria-label': 'The benches of one app' },
-    chip(null, 'All', total), ...[...APPS, FILE_APP].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : shortOf(a.id), appsHere[a.id] || 0))) : null;
+    chip(null, 'All', total), ...[...APPS, ...OTHER_KINDS].filter(a => appsHere[a.id] || homeView.only === a.id).map(a => chip(a.id, a.id === 'file' ? 'Files' : a.id === 'jekbox' ? 'Boxes' : shortOf(a.id), appsHere[a.id] || 0))) : null;
   if (!appPage && homeView.only) benches = benches.filter(b => (b.tool || 'jekray') === homeView.only);
   const team = wsInfo && wsInfo.kind !== 'personal';
   const menuOf = new Map();

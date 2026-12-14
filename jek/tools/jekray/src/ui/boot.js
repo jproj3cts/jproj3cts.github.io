@@ -1,7 +1,8 @@
 import { wireBoxes } from './boxes.js';
+import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
 import { scheduleSave } from '../io/autosave.js';
 import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, STORE_KEY, TEST_MODE } from '../core/constants.js';
-import { installHooks } from '../core/hooks.js';
+import { hooks, installHooks } from '../core/hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
 import { atomLines, gasDamping, sphereAlpha, trapAlpha, trapPhysics, waterViscosity } from '../core/traps.js';
 import { zeemanLines, zeemanStates } from '../core/zeeman.js';
@@ -154,7 +155,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireBoxes(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -224,6 +225,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   window.JEKray = {
     view3d: V3D.api,
     mates: MATE3D_API,
+    // the boxes (ui/boxes.js, io/box-files.js): the bench's records, as drawn, and what the tests drive
+    boxes: { list: () => project.boxes || [], frames: () => hooks.boxFrames(), hit: (x, y) => hooks.boxHit(x, y), group: name => (hooks.boxGroup(scriptCalls().byName(name)) || []).map(e => e.name), hidden: name => hooks.boxHidden(scriptCalls().byName(name)), menu: (names, at) => hooks.boxMenu(names && names.map(n => scriptCalls().byName(n)), at).filter(r => r && r.label).map(r => r.label), ...boxTestKit },
     ...scriptCalls(),        // the calls a script is given (ui/script-calls.js), as the script worker has them too
     // on the page, a change made by J.set or J.setFibre is drawn, and its panel follows
     set(name, props) { const el = scriptCalls().set.call(this, name, props); renderPanel(); requestRender(); return el; },

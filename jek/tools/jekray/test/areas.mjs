@@ -4,9 +4,9 @@
    "shared", means everything is run. The browser groups are named exactly as the suite's `{ group }` rows. */
 export const AREAS = {
   boxes: {
-    what: 'cloud box identities, overrides, ports and placement',
-    src: ['src/core/boxes.js', 'src/io/boxes-store.js', 'src/ui/boxes.js'],
-    node: ['boxes.test.mjs'], browser: [],
+    what: 'boxes: a group under a cover, its ports, its floor',
+    src: ['src/core/boxes.js', 'src/ui/boxes.js', 'src/io/box-files.js'],
+    node: ['boxes.test.mjs'], browser: ['Boxes'],
   },
   build: {
     what: 'the build, the module rules and the committed page',

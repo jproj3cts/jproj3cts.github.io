@@ -11,7 +11,6 @@
 // workspace (or its grace period) and a role of editor or above.
 
 import { licenceFor } from './institutions.js';
-import { prepareContent } from './boxes.js';
 import { planActive, teamSeatActive } from './users.js';
 import { kindOfName } from './files.js';
 import { ApiError, newId, now } from './util.js';
@@ -123,16 +122,19 @@ export async function readJson(req) {
 // Which tool a bench's content is for: a .jekion says format 'jekion', a .coat (a coating from JEKray's Coating
 // designer, once JEKfilm, whose older files are .jekfilm) format
 // 'jekfilm', a .jekcad (a JEKcad part studio) format 'jekcad', a .optic (a design in JEKray's Optics designer) format
-// 'jekoptic', a .jekrf (a JEKrf bench) 'jekrf' and a .rfd (a design in JEKrf's RF designer) 'jekrfd'; anything else
+// 'jekoptic', a .jekrf (a JEKrf bench) 'jekrf', a .rfd (a design in JEKrf's RF designer) 'jekrfd' and a .jekbox (a
+// Box saved from a JEKray bench) 'jekbox'; anything else
 // is JEKray's.
 export const TOOLS = { jekray: { name: 'JEKray', ext: 'jekray' }, jekion: { name: 'JEKion', ext: 'jekion' }, jekfilm: { name: 'Coating designer', ext: 'coat', thing: 'coating', label: 'a coating' }, jekcad: { name: 'JEKcad', ext: 'jekcad', thing: 'part studio' },
   jekoptic: { name: 'Optics designer', ext: 'optic', thing: 'design', label: 'an Optics designer design' }, jekrf: { name: 'JEKrf', ext: 'jekrf' }, jekrfd: { name: 'RF designer', ext: 'rfd', thing: 'design', label: 'an RF designer design' },
+  // a Box saved by itself from a JEKray bench (a .jekbox), to put on other benches
+  jekbox: { name: 'Box', ext: 'jekbox', thing: 'box', label: 'a Box' },
   // a file an app reads in (src/files.js): its name carries its own extension
   file: { name: 'File', ext: null, thing: 'file', label: 'a file' } };
 export function toolOf(content) {
   try {
     const f = JSON.parse(content).format;
-    return f === 'jekion' || f === 'jekfilm' || f === 'jekcad' || f === 'jekoptic' || f === 'jekrf' || f === 'jekrfd' ? f : 'jekray';
+    return f === 'jekion' || f === 'jekfilm' || f === 'jekcad' || f === 'jekoptic' || f === 'jekrf' || f === 'jekrfd' || f === 'jekbox' ? f : 'jekray';
   } catch {
     return 'jekray';
   }
@@ -176,9 +178,7 @@ export async function folderIn(env, ws, folderId) {
 export async function usage(env, ws) {
   const r = await env.DB.prepare(
     `SELECT (SELECT COALESCE(SUM(size_bytes), 0) FROM benches WHERE workspace_id = ?1)
-          + (SELECT COALESCE(SUM(v.size_bytes), 0) FROM bench_versions v JOIN benches b ON b.id = v.bench_id WHERE b.workspace_id = ?1)
-          + (SELECT COALESCE(SUM(length(CAST(content AS BLOB))),0) FROM boxes WHERE workspace_id=?1)
-          + (SELECT COALESCE(SUM(length(CAST(v.content AS BLOB))),0) FROM box_versions v JOIN boxes b ON b.id=v.box_id WHERE b.workspace_id=?1) AS n`,
+          + (SELECT COALESCE(SUM(v.size_bytes), 0) FROM bench_versions v JOIN benches b ON b.id = v.bench_id WHERE b.workspace_id = ?1) AS n`,
   )
     .bind(ws)
     .first();
@@ -290,7 +290,7 @@ export async function create(req, env, user, wsId) {
   const a = await workspaceAccess(env, user, wsId);
   canWrite(a);
   const body = await readJson(req);
-  const content = await prepareContent(env, user, benchContent(body));
+  const content = benchContent(body);
   const name = cleanName(body.name, 'Untitled bench');
   const folder = await folderIn(env, a.ws, body.folder_id);
   await checkQuota(env, a.ws, a.kind, 2 * bytes(content));
@@ -333,7 +333,7 @@ export async function save(req, env, user, benchId) {
   }
   if (a.bench.tool === 'file') throw new ApiError(400, 'not_a_project', 'A file is changed by uploading it again.');
   const body = await readJson(req);
-  const content = await prepareContent(env, user, benchContent(body));
+  const content = benchContent(body);
   const b = a.bench;
   const was = TOOLS[b.tool] ? b.tool : 'jekray', given = toolOf(content);
   if (given !== was) {
@@ -477,7 +477,7 @@ export async function restore(env, user, benchId, v) {
   const a = await benchAccess(env, user, benchId);
   canWrite(a);
   const b = a.bench;
-  const old = await prepareContent(env, user, await versionContent(env, b.id, Number(v)));
+  const old = await versionContent(env, b.id, Number(v));
   const head = await env.DB.prepare('SELECT head_json FROM benches WHERE id = ?').bind(b.id).first();
   const cut = await env.DB.prepare('SELECT 1 FROM bench_versions WHERE bench_id = ? AND version = ?')
     .bind(b.id, b.head_version)
@@ -522,7 +522,6 @@ export async function fork(req, env, user, benchId) {
   if (v === null && !(await env.DB.prepare('SELECT 1 FROM bench_versions WHERE bench_id = ? AND version = ?').bind(src.id, from).first())) {
     await cutVersion(env, src.workspace_id, src.id, from, content, src.updated_by);
   }
-  content = await prepareContent(env, user, content);
   const folder = body.folder_id === undefined && a.ws === src.workspace_id ? src.folder_id : await folderIn(env, a.ws, body.folder_id);
   const name = cleanName(body.name, cleanName(`${src.name} (fork)`));
   await checkQuota(env, a.ws, a.kind, 2 * bytes(content));

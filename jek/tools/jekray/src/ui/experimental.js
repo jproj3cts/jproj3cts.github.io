@@ -81,7 +81,7 @@ export function assignPalette(v) { return (palette = v); }
    the parts in groups, each with its symbol as the bench draws it; and a rail down the bench's left
    edge, a button for each group, its parts in a flyout. Either way a part is clicked to add it at
    the middle of the view, or dragged onto the bench to put it there. */
-export const PALETTE_NAMES = { free: 'Free space', fibre: 'Fibre', elec: 'Circuits', rf: 'RF', pic: 'Photonics', draw: 'Draw' };
+export const PALETTE_NAMES = { free: 'Free space', fibre: 'Fibre', elec: 'Circuits', rf: 'RF', pic: 'Photonic', draw: 'Draw' };
 /* (and its groups the parts' own, PALETTE_GROUPS) */
 export const PART_GROUPS = {
   get free() { return PALETTE_GROUPS.free; },
@@ -92,9 +92,8 @@ export const PART_GROUPS = {
 };
 /* the palettes offered: JEKrf's RF parts and the circuits they feed; JEKray's the rest (the RF parts are JEKrf's: a
    bench holding some still opens and traces in JEKray) */
-export const palettesOn = () => (RFAPP ? ['rf', 'elec'] : Object.keys(PALETTES).filter(p => p !== 'rf'));
-// The Photonics palette offers its parts even when experimental examples are hidden.
-export const partsOf = pal => PALETTES[pal].filter(it => !it[3] || (pal === 'pic' && it[3] === 'pic') || exp(it[3])).map(([key, short, long]) => ({ key, short, long: long || short, pal }));
+export const palettesOn = () => (RFAPP ? ['rf', 'elec'] : Object.keys(PALETTES).filter(p => p !== 'rf' && (p !== 'pic' || exp('pic'))));
+export const partsOf = pal => PALETTES[pal].filter(it => !it[3] || exp(it[3])).map(([key, short, long]) => ({ key, short, long: long || short, pal }));
 // a palette's parts in their groups; any not listed in a group under Other
 export function partGroups(pal) {
   const items = partsOf(pal), by = new Map(items.map(p => [p.key, p])), used = new Set(), out = [];

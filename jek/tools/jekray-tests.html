@@ -4792,30 +4792,6 @@ const TESTS = [
     },
   },
   {
-    name: 'Photonics parts stay available with experimental features off',
-    why: 'the Parts rail and Add part picker offer Photonics with the master switch and the photonic circuits tick off, while the experimental flag stays off',
-    want: 1, tol: 0, unit: '',
-    run: J => {
-      const D = rigDoc(), picker = D.getElementById('picker'), add = D.getElementById('btnAddPart');
-      try {
-        J.experimental(false, { pic: false });
-        if (J.exp('pic') || !J.palettesOn().includes('pic') || !D.querySelector('#rail .rt-rgroup.pic')) return 0;
-        if (picker.hidden) add.click();
-        const tab = picker.querySelector('.rt-ptab.pic');
-        if (picker.hidden || !tab) return 0;
-        tab.click();
-        const parts = [...picker.querySelectorAll('[data-add]')].map(b => b.dataset.add);
-        return parts.includes('pic:gc') && J.palette('pic').every(key => parts.includes(key)) ? 1 : 0;
-      } finally {
-        if (!picker.hidden) {
-          picker.querySelector('.rt-ptab.free')?.click();
-          if (!picker.hidden) add.click();
-        }
-        J.experimental(false, { pic: true });
-      }
-    },
-  },
-  {
     name: 'A 1\u00d7N splitter shares the light equally, less its excess loss',
     why: '1 mW into a 1\u00d74 splitter with 0.5 dB excess loss: 0.25 mW \u00d7 10^(\u22120.05) at each branch: the largest error in mW',
     want: 0, tol: 1e-12, unit: ' mW',
@@ -5217,15 +5193,11 @@ const TESTS = [
       const W = rigWin(), D = rigDoc(), cv = D.getElementById('bench');
       J.load(JSON.parse(getDemo('michelson')));
       J.select(null); J.redraw(); J.trace();
-      const M = J.byName('Fixed mirror'), rays0 = JSON.stringify(J.rays().map(r => r.points));
+      const M = J.byName('Fixed mirror'), rays0 = JSON.stringify(J.rays().map(r => r.points)), svg0 = J.layoutSvg();
       const menu = (el, X, Y) => { el.dispatchEvent(new W.MouseEvent('contextmenu', { clientX: X, clientY: Y, bubbles: true, cancelable: true })); return [...D.querySelectorAll('#ctxMenu button')]; };
       const pick = (items, text) => { const b = items.find(x => x.textContent.trim().startsWith(text)); if (b) b.click(); return !!b; };
       // on the bench: the menu over the mirror
       J.setView({ cx: M.x, cy: M.y, scale: 4 }); J.redraw();
-      // Let panel/toolbar ResizeObserver updates settle before converting the centre to a pointer position.
-      await new Promise(resolve => W.requestAnimationFrame(() => W.requestAnimationFrame(resolve)));
-      J.redraw();
-      const svg0 = J.layoutSvg();
       const r = cv.getBoundingClientRect(), menuOk = pick(menu(cv, r.left + r.width / 2, r.top + r.height / 2), 'Suppress');
       J.trace(); J.redraw();
       const saved = J.serialize().elements.find(e => e.name === 'Fixed mirror').suppressed === true;
@@ -7814,7 +7786,7 @@ const TESTS = [
     },
   },
   {
-    name: 'Fibre components and circuit parts share the default connection plane in 3D, their fibres and wires laid between them',
+    name: 'Fibre components and circuit parts stand on the table in 3D, their fibres and wires laid between them',
     why: 'the fibre Michelson in 3D: every fibre component is drawn (no part left in 2D), each fibre a tube; its top shows its symbol; moved, its body follows (no light changes), and back again; the lock-in bench: its circuit parts and their wires too, a wire rising to a detector at the beam height (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -7826,7 +7798,7 @@ const TESTS = [
         const ok1 = s.kinds.fcomp === nf && s.wires === F.length && s.wireKinds.every(k => k === 'fibre') && body && body.h > 0 && /^data:image\/png/.test(body.top) && body.top.length > 500 && V.blockers().length === 0;
         // moved (no change to the light), its body follows it, and back
         const x0 = fc.x, at0 = V.meshAt(fc.name); J.set(fc.name, { x: x0 + 30 }); const at1 = V.meshAt(fc.name); J.set(fc.name, { x: x0 }); const at2 = V.meshAt(fc.name);
-        const follows = at0 && at1 && Math.abs(at1[0] - at0[0] - 30) < 1e-6 && Math.abs(at2[0] - at0[0]) < 1e-6 && at0[2] === 75;
+        const follows = at0 && at1 && Math.abs(at1[0] - at0[0] - 30) < 1e-6 && Math.abs(at2[0] - at0[0]) < 1e-6 && at0[2] === 0;
         J.load(JSON.parse(getDemo('lockin-absorption'))); await V.set(true);
         const s2 = V.stats(), ne = J.serialize().elements.filter(e => e.type === 'elec').length;
         const ok2 = follows && s2.kinds.elec === ne && s2.wireKinds.filter(k => k === 'wire').length > 0;
@@ -9842,6 +9814,125 @@ const TESTS = [
       const i = at(50 - 6.35, true), j = at(50, true), m = Math.SQRT1_2;
       const ok = q => q && Math.abs(Math.abs(q.nx * m - q.ny * m) - 1) < 1e-9 && Math.abs(q.x - 50) < 1e-9 && Math.abs(q.tan - 1) < 1e-9;
       return i >= 0 && j >= 0 && ok(J.segPlanes(i).p1) && ok(J.segPlanes(j).p0) ? 1 : 0;
+    },
+  },
+  { group: 'Boxes' },
+  {
+    name: 'A covered box hides its parts and changes nothing the light does',
+    why: 'A box is a group under a cover: the trace of the bench is the same covered, uncovered and with no box. Covered, its parts are out of sight, a click on it meets the box, and the cover has a hole where the beam goes in and one where it comes out.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const els = [{ type: 'source', id: 'S', name: 'Laser', x: -120, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 },
+        { type: 'lens', id: 'L1', name: 'Lens A', x: -40, y: 0, angle: 0, f: 50 }, { type: 'mirror', id: 'M1', name: 'Fold A', x: 0, y: 0, angle: 135 },
+        { type: 'mirror', id: 'M2', name: 'Fold B', x: 0, y: 40, angle: -45 }, { type: 'screen', id: 'C', name: 'Camera', x: 120, y: 40, angle: 180, length: 20 }];
+      const bench = boxes => ({ format: 'jekray', version: 1, name: 'Boxes', elements: els, fibres: [], boxes });
+      const box = collapsed => [{ id: 'bx1', name: 'Periscope', members: ['L1', 'M1', 'M2'], collapsed }];
+      const rays = () => { J.trace(); return JSON.stringify(J.lastTrace().rays.map(r => r.pts.map(v => +v.toFixed(6)))); };
+      J.load(bench([])); const plain = rays();
+      J.load(bench(box(false))); const open = rays(), openHidden = J.boxes.hidden('Fold A');
+      J.load(bench(box(true))); const shut = rays(), f = J.boxes.frames()[0];
+      const hit = J.boxes.hit(0, 20), kept = J.serialize().boxes;
+      return plain === open && plain === shut && !openHidden && J.boxes.hidden('Fold A') && !J.boxes.hidden('Camera') && hit && hit.name === 'Lens A'
+        && f.covered && f.holes.length === 2 && f.holes.every(q => Math.abs(q.z - 75) < 1e-6) && kept.length === 1 && kept[0].collapsed === true
+        && !('boxes' in (J.load(bench([])), J.serialize())) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A box is picked and turned as one, and its menu follows the experimental switch',
+    why: 'A box’s members are a group: one of them stands for them all, and turning the box by its panel turns its frame with its parts, as one step of Undo. Making a box and Box from my files are offered only with Boxes switched on; a bench’s boxes are drawn either way.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const W = rigWin();
+      J.experimental(true, { boxes: true });
+      J.load({ format: 'jekray', version: 1, name: 'Boxes', elements: [
+        { type: 'lens', id: 'L1', name: 'Lens A', x: -20, y: 0, angle: 0, f: 50 }, { type: 'lens', id: 'L2', name: 'Lens B', x: 20, y: 0, angle: 0, f: 50 },
+        { type: 'mirror', id: 'M', name: 'Out', x: 80, y: 0, angle: 135 }], fibres: [],
+        boxes: [{ id: 'bx1', name: 'Pair', members: ['L1', 'L2'], collapsed: false }] });
+      const menu = J.boxes.menu(['Lens A']), free = J.boxes.menu(['Out']), bare = J.boxes.menu(null, [0, 0]);
+      const group = J.boxes.group('Lens B').join(), alone = J.boxes.group('Out').length;
+      J.select('Lens A');
+      const row = [...rigDoc().querySelectorAll('#panel input[type="number"]')].find(i => /rotation/i.test(i.getAttribute('aria-label') || ''));
+      if (!row) return 0;
+      row.value = '90'; row.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const a = J.byName('Lens A'), b = J.byName('Lens B'), turned = J.boxes.list()[0].angle, f = J.boxes.frames()[0];
+      const stood = Math.abs(a.x) < 1e-6 && Math.abs(a.y + 20) < 1e-6 && Math.abs(b.y - 20) < 1e-6 && Math.abs(a.angle - 90) < 1e-9 && Math.abs(J.byName('Out').angle - 135) < 1e-9;
+      J.undo();
+      const undone = J.boxes.list()[0].angle === 0 && Math.abs(J.byName('Lens A').x + 20) < 1e-6;
+      J.experimental(false);
+      const off = J.boxes.menu(['Out']).length + J.boxes.menu(null, [0, 0]).length, still = J.boxes.frames().length;
+      return group === 'Lens A,Lens B' && alone === 0 && menu.join() === 'Cover the box,Unbox' && free.join() === 'Put in a box…' && bare.join() === 'Box from my files…'
+        && turned === 90 && f.a === 90 && stood && undone && off === 0 && still === 1 ? 1 : 0;
+    },
+  },
+  {
+    name: 'A box’s floor is a second bench: network parts stand on it in 3D, free-space parts rise with it',
+    why: 'An uncovered box with its floor at 40 mm draws a 12.7 mm breadboard with its top at 40 mm. A fibre component outside any box stays on the table. A covered box’s cover stands on its floor and carries its unconnected ports as connectors.',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const fc = (kind, id, x) => ({ type: 'fcomp', kind, id, name: id, x, y: 0, angle: 0 });
+      // (the 3D view is made over a few frames: its boxes are asked for until they are there)
+      const in3d = async kind => { J.view3d.set(true); for (let i = 0; i < 100; i++) { const o = J.view3d.boxObjects(); if (o.some(q => q.kind === kind)) return o; await new Promise(r => setTimeout(r, 100)); } return []; };
+      const bench = boxes => ({ format: 'jekray', version: 1, name: 'Boxes', elements: [fc('laser', 'Seed', -60), fc('coupler', 'Split', -10), fc('pd', 'Det', 60),
+        { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 60, angle: 0, f: 50 }], fibres: [{ a: ['Seed', 0], b: ['Split', 0] }, { a: ['Split', 2], b: ['Det', 0] }], boxes });
+      J.experimental(true, { boxes: true });
+      J.load(bench([{ id: 'bx1', name: 'Seed laser', members: ['Seed', 'Split', 'L'], collapsed: false, floor: 0 }]));
+      const b = J.boxes.list()[0], z0 = J.byName('Lens').z === undefined ? 75 : J.byName('Lens').z;
+      J.select('Seed');
+      const row = [...rigDoc().querySelectorAll('#panel input[type="number"]')].find(i => /floor/i.test(i.getAttribute('aria-label') || ''));
+      if (!row) return 0;
+      row.value = '40'; row.dispatchEvent(new (rigWin().Event)('change', { bubbles: true }));
+      const lifted = J.byName('Lens').z - z0, floor = J.boxes.list()[0].floor;
+      const open = await in3d('floor');
+      J.load(bench([{ id: 'bx1', name: 'Seed laser', members: ['Seed', 'Split'], collapsed: true, floor: 40 }]));
+      const shut = await in3d('cover'), cover = shut.find(o => o.kind === 'cover');
+      J.view3d.set(false); J.experimental(false);
+      return b && floor === 40 && Math.abs(lifted - 40) < 1e-9 && open.length === 1 && open[0].kind === 'floor' && Math.abs(open[0].height - 12.7) < 1e-9
+        && Math.abs(open[0].z + open[0].height / 2 - 40) < 1e-9 && cover && cover.z === 40 && cover.ports === 3 && shut.some(o => o.kind === 'floor') ? 1 : 0;
+    },
+  },
+  {
+    name: 'A saved Box goes onto a bench as a linked copy, and a newer version takes its parts’ places',
+    why: 'A box’s file (.jekbox) put on a bench makes a box of new parts that remembers which saved part each is. Brought up to a newer file, a part still in the Box keeps its id, so the fibre from outside stays plugged in; a part no longer in it goes; the box keeps its place, rotation and floor.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const fc = (kind, id, x) => ({ type: 'fcomp', kind, id, name: id, x, y: 0, angle: 0 });
+      J.load({ format: 'jekray', version: 1, name: 'Maker', elements: [fc('laser', 'Seed', -60), fc('coupler', 'Split', -10)], fibres: [{ a: ['Seed', 0], b: ['Split', 0] }],
+        boxes: [{ id: 'bx1', name: 'Seed laser', members: ['Seed', 'Split'], collapsed: true }] });
+      const file = JSON.parse(JSON.stringify(J.boxes.file(J.boxes.list()[0])));
+      J.load({ format: 'jekray', version: 1, name: 'User', elements: [fc('pd', 'Det', 200)], fibres: [] });
+      const b = J.boxes.place({ id: 'saved1', version: 1, name: 'Seed laser' }, file, [100, 50]);
+      if (!b || !b.src) return 0;
+      const split = J.project().elements.find(e => e.name === 'Split'), seed = J.project().elements.find(e => e.name === 'Seed');
+      const linked = b.src.id === 'saved1' && b.src.v === 1 && b.src.map[split.id] === 'Split' && split.id !== 'Split' && J.project().fibres.length === 1;
+      J.project().fibres.push({ id: 'out1', a: [split.id, 2], b: [J.byName('Det').id, 0] });
+      // version 2: the laser replaced by a second coupler (Amp), the first moved 5 mm
+      const next = JSON.parse(JSON.stringify(file));
+      next.elements = [Object.assign(fc('coupler', 'Amp', -60), { bench: next.elements[0].bench }), Object.assign({}, next.elements[1], { x: next.elements[1].x + 5 })];
+      next.boxes[0].members = ['Amp', 'Split']; next.fibres = [{ id: 'f9', a: ['Amp', 1], b: ['Split', 0] }];
+      const at = [split.x, split.y];
+      J.boxes.list()[0].floor = 20;
+      J.boxes.swap(J.boxes.list()[0], { id: 'saved1', version: 2, name: 'Seed laser' }, next);
+      const els = J.project().elements, now = J.boxes.list()[0], split2 = els.find(e => e.id === split.id), amp = els.find(e => e.name === 'Amp');
+      const outer = J.project().fibres.find(F => F.id === 'out1'), inner = J.project().fibres.filter(F => F.id !== 'out1');
+      J.undo();
+      const back = J.project().elements.some(e => e.id === seed.id) && J.boxes.list()[0].src.v === 1;
+      return linked && now.src.v === 2 && now.floor === 20 && now.members.length === 2 && now.members.includes(split.id) && amp && now.members.includes(amp.id)
+        && !els.some(e => e.id === seed.id) && split2 && Math.abs(split2.x - at[0]) < 1e-6 && Math.abs(split2.y - at[1]) < 1e-6 && Math.abs(amp.x - (at[0] - 55)) < 1e-6
+        && outer && outer.a[0] === split.id && inner.length === 1 && inner[0].a[0] === amp.id && now.src.map[amp.id] === 'Amp' && back ? 1 : 0;
+    },
+  },
+  {
+    name: 'With Boxes switched on, the Photonic palette is still experimental and network parts outside a box stay on the table',
+    why: 'Boxes change nothing outside a box: chip parts are offered only with their own switch, and a fibre component not in a box has no floor under it.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.experimental(true, { boxes: true, pic: false });
+      const pic = J.exp('pic');
+      J.load({ format: 'jekray', version: 1, name: 'Boxes', elements: [{ type: 'fcomp', kind: 'laser', id: 'Seed', name: 'Seed', x: 0, y: 0, angle: 0 }], fibres: [] });
+      J.view3d.set(true);
+      const none = J.view3d.boxObjects().length, frames = J.boxes.frames().length;
+      J.view3d.set(false); J.experimental(false);
+      return !pic && none === 0 && frames === 0 ? 1 : 0;
     },
   },
   { group: 'Custom components' },

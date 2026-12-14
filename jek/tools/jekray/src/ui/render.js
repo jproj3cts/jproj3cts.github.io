@@ -1330,7 +1330,6 @@ function renderAll(stale) {
   const tops = new Map(), top = e => { if (!tops.has(e)) tops.set(e, bodyTop(e, zOf(e))); return tops.get(e); };
   const els = project.elements.filter(e => onTab(e) && !benchHidden(e)).sort((a, b) => order[a.type] - order[b.type] || (a.type === 'stl' && b.type === 'stl' ? top(a) - top(b) : 0));
   for (const el of els) if (el.type === 'draw' && el.layer === 'under') draw(el);
-  hooks.boxDraw(ctx);
   drawFibres();
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
   // (a particle's scattered field under the rays: laid on paper, over them it would tint the beam's rays)
@@ -1344,6 +1343,8 @@ function renderAll(stale) {
     const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop();
     drawBeams(fieldShown);
   }
+  // (the boxes over the light: under a cover it is out of sight, as the parts are; it shows again at the cover's holes)
+  hooks.boxDraw(ctx);
   // (the parts' outlines over the light)
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle' && el.type !== 'link' && el.type !== 'stl' && !NET_3D.has(el.type)) drawLines(el);
   for (const el of els) if (el.type === 'source') draw(el);
@@ -1593,7 +1594,7 @@ const hnd = v => Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinit
 export function fibreSegs(F, endB, minHandle) {
   const A = getEl(F.a[0]);
   if (!A) return null;
-  const viewPort = minHandle > 0 ? portWorld : boxRenderPort;
+  const viewPort = boxRenderPort;                     // (a covered box's port is on its side, in 2D and in 3D)
   const pa = viewPort(A, F.a[1]);
   let pb = null;
   if (!endB) { const B = getEl(F.b[0]); if (!B) return null; pb = viewPort(B, F.b[1]); }

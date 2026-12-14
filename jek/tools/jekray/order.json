@@ -264,7 +264,7 @@
   "../../jekfilm/src/core/film-make.js",
   "../../jekfilm/src/core/film.js",
   "../../jekfilm/src/io/film-pages.js",
-  "io/boxes-store.js",
   "ui/boxes.js",
+  "io/box-files.js",
   "ui/boot.js"
 ]

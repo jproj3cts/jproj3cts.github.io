@@ -5,12 +5,15 @@
    import nothing from ui/, io/ or page/.
    ========================================================================== */
 export const hooks = {
-  boxLoaded() {}, boxChanged() {}, boxDraw() {}, boxPanel: () => false,
+  // boxes (ui/boxes.js; core/boxes.js): a group under a cover with a floor of its own. What the bench asks of them:
+  // kept right after a change, drawn, a covered one's parts out of sight and its cover met in their place, its members
+  // (picked as one), its menu rows and panel, where a covered one shows a port, a wire inside it hidden, its frame for
+  // the 3D view, its turning handle, its frame turned with its parts, and the floor a part stands on (0: the table)
+  boxChanged() {}, boxDraw() {}, boxPanel: () => false,
   boxHidden: () => false, boxHit: () => null, boxGroup: () => null, boxMenu: () => [],
   boxPort: () => null, boxPortVisible: () => true, boxWireHidden: () => false,
-  boxCanRemove: () => true, boxEditing: () => false,
-  boxFrames: () => [],
-  boxTurnDraw() {}, boxTurnAt: () => null,
+  boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0,
+  boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
   requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
   toast() {}, benchStyleShown() {}, view3dReset() {},

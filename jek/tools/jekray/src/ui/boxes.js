@@ -1,313 +1,227 @@
-import { bxAttach, bxCapture, bxClone, bxId, bxMembers, bxOuterPorts, bxOverrides, bxOwner, bxPlace, bxRefresh, bxRotation, bxSync } from '../core/boxes.js';
+import { BOX_FLOOR_T, bxHoles, bxMake, bxMembers, bxNorm, bxOuterPorts, bxOwner, bxSetFloor, bxTurned } from '../core/boxes.js';
 import { frame, toWorld } from '../core/mask.js';
 import { mateSpread } from '../core/mates.js';
-import { hooks } from '../core/hooks.js';
-import { V, project, selectOne, setHistory, setFuture } from '../state/project.js';
-import { loadProject, serialize } from '../state/elements.js';
+import { hooks, installHooks } from '../core/hooks.js';
+import { BEAM_Z, PAGE_MODE } from '../core/constants.js';
+import { lastTrace } from '../engines/trace.js';
+import { V, project } from '../state/project.js';
+import { FIBRE_COLOUR, NET_3D } from '../state/elements.js';
+import { ELEC_YELLOW } from '../engines/elec.js';
+import { PIC_GREEN } from '../engines/pic.js';
 import { portsOf, portWorld, portName } from '../engines/fibre.js';
-import { bxCanUse, bxRequire, bxWorkspaces, bxList, bxGet, bxCreate, bxUpdate, bxDelete, bxPreview } from '../io/boxes-store.js';
-import { account } from '../io/account.js';
-import { cloudLink, cloudPush } from '../io/cloud.js';
-import { cloud, PAGE_MODE } from '../core/constants.js';
-import { changed, fitView, rotateEls, toast } from './actions.js';
-import { checkpoint, renderBenchTabs } from './tabs.js';
-import { panelInto, renderPanel } from './panel.js';
-import { bodyOutline, selection, setSelection, sx, sy, worldBox, symbolCanvas } from './render.js';
+import { changed, rotateEls, toast } from './actions.js';
+import { checkpoint } from './tabs.js';
+import { panelInto, propTable, renderPanel } from './panel.js';
+import { benchBg, bodyOutline, getCss, requestRender, selInk, selection, setSelection, sx, sy } from './render.js';
+import { designPro, proMark } from './pro.js';
+import { exp } from './experimental.js';
 import { h } from './dom.js';
-import { nameInput } from './tours.js';
 
-/* Cloud box UI. The templates and the individual experiments have separate identities. */
-let boxDraft = null, boxPartChoice = null, boxNestedPanel = false, boxPollTimer = null;
-let boxApplying = false, boxChannel = null, boxToolbar = null, boxLoadedTimer = null;
-const boxTask = fn => Promise.resolve().then(fn).catch(err => { console.error('[Box]', err); toast(err.message || String(err)); });
-const boxButton = (text, fn, id) => h('button', { type: 'button', class: 'rt-btn', id, onclick: () => boxTask(fn) }, text);
-const boxPorts = e => portsOf(e).map(p => ({ elec: p.elec || '', chip: !!p.chip }));
-const boxActive = () => project ? (project.boxes || []).filter(b => bxMembers(project, b).length) : [];
-const boxOf = el => !boxDraft && project && el ? bxOwner(project, el) : null;
-const boxCovered = b => !!b.collapsed && !selection().some(e => Object.values(b.map).includes(e.id));
-function boxSetCover(b) { checkpoint(); b.collapsed = !b.collapsed; changed(true); }
-function boxRotate(b, value) {
-  bxRequire();
-  const target = Number(value); if (!Number.isFinite(target)) throw new Error('Enter a valid rotation in degrees.');
-  const members = bxMembers(project, b); setSelection(members.filter(e => !e.suppressed));
-  rotateEls(members, target - bxRotation(project, b));
-}
-function boxAskRotation(b) { const value = prompt('Box rotation (degrees)', String(+bxRotation(project, b).toFixed(3))); if (value !== null && value.trim()) boxRotate(b, value); }
-// One selected box gets a fixed-size grip outside its frame, in either Cover or Uncover mode.
-function boxTurnGrip() {
-  if (!bxCanUse()) return null;
-  const picked = selection(), b = picked[0] && boxOf(picked[0]);
-  if (!b || picked.some(e => boxOf(e) !== b) || !picked.some(e => e.bench === project.tab)) return null;
-  const members = bxMembers(project, b), body = mateSpread(members);
-  if (body.some(e => e.locked)) return null;
-  const r = boxFrame(b), top = r.world((r.x0+r.x1)/2, r.y1), grip = r.world((r.x0+r.x1)/2, r.y1+32/V().scale);
-  const cx = sx(body.reduce((n,e)=>n+e.x,0)/body.length), cy = sy(body.reduce((n,e)=>n+e.y,0)/body.length);
-  return { b, members, cx, cy, x: sx(grip.x), y: sy(grip.y), ax: sx(top.x), ay: sy(top.y) };
-}
-function boxTurnDraw(ctx) {
-  const g = boxTurnGrip(); if (!g) return;
-  ctx.save(); ctx.strokeStyle = '#1688bd'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(g.ax,g.ay); ctx.lineTo(g.x,g.y); ctx.stroke();
-  ctx.beginPath(); ctx.arc(g.x,g.y,11,0,Math.PI*2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
-  ctx.beginPath(); ctx.arc(g.x,g.y,6,0.4,Math.PI*1.85); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(g.x+6,g.y-5); ctx.lineTo(g.x+7,g.y+1); ctx.lineTo(g.x+1,g.y-1); ctx.stroke();
-  ctx.fillStyle = '#1688bd'; ctx.font = '11px system-ui'; ctx.textAlign = 'center';
-  ctx.fillText('Rotate Box',g.x,g.y-18); ctx.restore();
-}
-function boxTurnAt(px,py) {
-  const g = boxTurnGrip(); if (!g || Math.hypot(px-g.x,py-g.y)>14) return null;
-  return { begin() {
-    setSelection(g.members.filter(e=>!e.suppressed));
-    const start = Math.atan2(g.cy-py,px-g.cx)*180/Math.PI, initial = bxRotation(project,g.b);
-    let previous = start, accumulated = 0;
-    return { move(x,y,shift) {
-      if (Math.hypot(x-g.cx,y-g.cy)<4) return; // At the pivot the mouse has no well-defined angle.
-      const next = Math.atan2(g.cy-y,x-g.cx)*180/Math.PI;
-      accumulated += ((next-previous+540)%360)-180; previous = next;
-      const target = shift ? Math.round((initial+accumulated)/15)*15 : Math.round((initial+accumulated)*10)/10;
-      const delta = ((target-bxRotation(project,g.b)+540)%360+360)%360-180;
-      if (Math.abs(delta)>1e-8) rotateEls(g.members,delta,false);
-    } };
-  } };
-}
-// Bounds in the box's rotating frame, so its cover and exposed ports turn with its real components.
+/* ==========================================================================
+   Boxes on the bench (core/boxes.js has what a box is)
+   A box's members are picked, moved, copied and turned as one, as a group's are (groupOf asks boxGroup). Covered, it
+   is drawn as a closed box with its unconnected ports on its sides and its parts out of sight (until one is selected);
+   uncovered, a frame round them with its name. Its floor is a breadboard of its own at a height (Floor, in its panel):
+   an uncovered box with its floor raised is a second bench. Making a box and changing one are JEKrayPro, behind the
+   experimental switch 'boxes'; a bench that has boxes is drawn with them, and traced as ever, for anyone.
+   ========================================================================== */
+const BOX_WHAT = 'put parts in a box';
+export const BOX_INK = '#1b2327';                            // a cover's colour, 2D and 3D: the page's own dark
+let boxPartChoice = null, boxNested = false;
+const boxNet = e => NET_3D.has(e.type);
+const boxList = () => (project && project.boxes) || [];
+const boxOf = el => (project && el ? bxOwner(project, el) : null);
+const boxShown = b => bxMembers(project, b).filter(e => !e.suppressed && e.bench === project.tab);
+const boxCovered = b => !!b.collapsed && !selection().some(e => b.members.includes(e.id));
+export const boxCan = () => exp('boxes') && designPro(BOX_WHAT);
+
+/* its frame, turned as the box is: bounds in its own axes, so the cover and its ports turn with the parts */
 function boxFrame(b) {
-  const a = bxRotation(project, b), c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180);
+  const a = b.angle || 0, c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180);
   const local = (x, y) => [c * x + s * y, -s * x + c * y], world = (u, v) => ({ x: c * u - s * v, y: s * u + c * v });
-  const points = bxMembers(project, b).flatMap(e => {
+  const points = boxShown(b).flatMap(e => {
     const f = frame(e), outline = bodyOutline(e).map(p => toWorld(f, ...p));
     return outline.concat(portsOf(e).map((_, i) => { const p = portWorld(e, i); return [p.x, p.y]; })).map(p => local(...p));
   }).filter(p => p.every(Number.isFinite));
+  if (!points.length) return null;
   const x0 = Math.min(...points.map(p => p[0])) - 7, x1 = Math.max(...points.map(p => p[0])) + 7;
   const y0 = Math.min(...points.map(p => p[1])) - 7, y1 = Math.max(...points.map(p => p[1])) + 13;
-  return { a, c, s, x0, x1, y0, y1, local, world, corners: [[x0,y0],[x1,y0],[x1,y1],[x0,y1]].map(p => world(...p)) };
+  return { a, c, s, x0, x1, y0, y1, local, world, corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => world(...p)) };
 }
-function boxBounds(b) {
-  const rects = bxMembers(project, b).map(worldBox);
-  return { x0: Math.min(...rects.map(r => r.x0)) - 7, x1: Math.max(...rects.map(r => r.x1)) + 7,
-    y0: Math.min(...rects.map(r => r.y0)) - 7, y1: Math.max(...rects.map(r => r.y1)) + 13 };
-}
-function boxPortMap(b) {
-  const r = boxFrame(b), ps = bxOuterPorts(project, b, portsOf), left = [], right = [];
+/* where a covered box shows each of its outer ports: along its two sides, by the way the port faces */
+function boxPortMap(b, r) {
+  const ps = bxOuterPorts(project, b, portsOf).filter(p => !p.element.suppressed && p.element.bench === project.tab), left = [], right = [];
   for (const p of ps) { const w = portWorld(p.element, p.port); (r.c * w.dx + r.s * w.dy < 0 ? left : right).push(p); }
   return [left, right].flatMap((side, k) => side.map((p, i) => ({ ...p, ...r.world(k ? r.x1 : r.x0,
     r.y1 - 10 - (i + 1) * (r.y1 - r.y0 - 10) / (side.length + 1)), dx: (k ? 1 : -1) * r.c, dy: (k ? 1 : -1) * r.s, side: k })));
 }
-function boxPortProxy(e, i) { const b = boxOf(e); return b && boxCovered(b) ? boxPortMap(b).find(p => p.element.id === e.id && p.port === i) || null : null; }
-function boxInternalWire(f) { const a = boxOf(f.a[0]), b = boxOf(f.b[0]); return a && a === b && boxCovered(a); }
+function boxPortProxy(e, i) {
+  const b = boxOf(e); if (!b || !boxCovered(b)) return null;
+  const r = boxFrame(b);
+  return (r && boxPortMap(b, r).find(p => p.element.id === e.id && p.port === i)) || null;
+}
+/* the holes a covered box's walls have, where the light crosses them (core/boxes.js bxHoles): worked out once for a
+   trace and a frame */
+const boxHoleMemo = new WeakMap();
+function boxHoles(b, r) {
+  const rays = lastTrace.rays || [];
+  let memo = boxHoleMemo.get(rays);
+  if (!memo || memo.size > 60) boxHoleMemo.set(rays, memo = new Map());
+  const key = [b.id, project.tab, r.a, r.x0, r.x1, r.y0, r.y1].join('|');
+  if (!memo.has(key)) memo.set(key, bxHoles(r, rays.filter(q => q.bench === project.tab && q.pts).map(q => {
+    const path = []; for (let i = 0; i + 1 < q.pts.length; i += 2) path.push([...r.local(q.pts[i], q.pts[i + 1]), q.zs ? q.zs[i >> 1] : BEAM_Z]);
+    return path;
+  })));
+  return memo.get(key);
+}
+const boxInnerWire = f => { const a = boxOf(f.a[0]), b = boxOf(f.b[0]); return !!a && a === b && boxCovered(a); };
+
+/* (the bench's canvas keeps its own fillText, which places a part's label clear of the light: a box's words go where
+   they are put) */
+const boxText = (ctx, text, x, y) => Object.getPrototypeOf(ctx).fillText.call(ctx, text, x, y);
 function boxDraw(ctx) {
-  if (boxDraft) return;
-  for (const b of boxActive()) {
-    const members = bxMembers(project, b).filter(e => !e.suppressed); if (!members.some(e => e.bench === project.tab)) continue;
-    const r = boxFrame(b), covered = boxCovered(b), selected = selection().some(e => members.includes(e));
-    ctx.save(); ctx.fillStyle = '#000000'; ctx.strokeStyle = selected ? '#1688bd' : '#777777'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); r.corners.forEach((p, i) => i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y))); ctx.closePath();
-    if (covered) ctx.fill(); ctx.stroke();
-    const title = r.world(r.x0, r.y1); ctx.save(); ctx.translate(sx(title.x), sy(title.y)); ctx.rotate(-r.a * Math.PI / 180);
-    const text = b.name + '  ·  v' + b.revision + '  ·  ' + members.length + ' components'; ctx.font = '12px system-ui';
-    ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, Math.min((r.x1-r.x0)*V().scale, ctx.measureText(text).width+14), 24);
-    ctx.fillStyle = '#ffffff'; Object.getPrototypeOf(ctx).fillText.call(ctx, text, 7, 17); ctx.restore();
-    if (covered) for (const p of boxPortMap(b)) { ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), 4, 0, Math.PI * 2); ctx.fillStyle = '#69d3fd'; ctx.fill(); ctx.font = '10px system-ui'; ctx.fillStyle = '#ffffff'; ctx.textAlign = p.side ? 'right' : 'left'; Object.getPrototypeOf(ctx).fillText.call(ctx, p.element.name + ': ' + portName(p.element, p.port), sx(p.x) + (p.side ? -8 : 8), sy(p.y) - 6); }
+  for (const b of boxList()) {
+    const members = boxShown(b), r = members.length ? boxFrame(b) : null; if (!r) continue;
+    const covered = boxCovered(b), picked = selection().some(e => members.includes(e));
+    ctx.save();
+    ctx.fillStyle = BOX_INK; ctx.strokeStyle = picked ? selInk() : BOX_INK; ctx.lineWidth = 1.5;
+    ctx.beginPath(); r.corners.forEach((p, i) => (i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y)))); ctx.closePath();
+    if (covered) ctx.fill();
+    ctx.stroke();
+    // its name along its top edge, on a strip that is its handle when uncovered
+    const at = r.world(r.x0, r.y1), text = b.name + (b.floor ? '  ·  floor ' + (+b.floor.toFixed(2)) + ' mm' : '');
+    ctx.save(); ctx.translate(sx(at.x), sy(at.y)); ctx.rotate(-r.a * Math.PI / 180);
+    ctx.font = '12px ' + getCss('--jek-sans');
+    ctx.fillStyle = BOX_INK; ctx.fillRect(0, 0, Math.min((r.x1 - r.x0) * V().scale, ctx.measureText(text).width + 14), 22);
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; boxText(ctx, text, 7, 16);
+    ctx.restore();
+    // where the light goes in and comes out: a gap in that wall
+    if (covered) for (const hole of boxHoles(b, r)) {
+      const along = hole.side < 2, wall = [r.x0, r.x1, r.y0, r.y1][hole.side], lo = along ? r.y0 : r.x0, hi = along ? r.y1 : r.x1;
+      const a = Math.max(lo, hole.at - hole.r), z = Math.min(hi, hole.at + hole.r), p0 = along ? r.world(wall, a) : r.world(a, wall), p1 = along ? r.world(wall, z) : r.world(z, wall);
+      ctx.beginPath(); ctx.moveTo(sx(p0.x), sy(p0.y)); ctx.lineTo(sx(p1.x), sy(p1.y)); ctx.strokeStyle = benchBg(); ctx.lineWidth = 5; ctx.stroke();
+    }
+    if (covered) for (const p of boxPortMap(b, r)) {
+      // (a port as the bench draws one: a ring in its kind's colour, filled when something is plugged in)
+      const ink = p.spec.elec ? ELEC_YELLOW : p.element.type === 'pic' ? PIC_GREEN : FIBRE_COLOUR, on = (project.fibres || []).some(F => (F.a[0] === p.element.id && F.a[1] === p.port) || (F.b[0] === p.element.id && F.b[1] === p.port));
+      ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), 4, 0, Math.PI * 2); ctx.fillStyle = on ? ink : BOX_INK; ctx.strokeStyle = ink; ctx.lineWidth = 1.4; ctx.fill(); ctx.stroke();
+      ctx.font = '10px ' + getCss('--jek-mono'); ctx.fillStyle = '#ffffff'; ctx.textAlign = p.side ? 'right' : 'left';
+      boxText(ctx, p.element.name + ': ' + portName(p.element, p.port), sx(p.x) + (p.side ? -8 : 8), sy(p.y) - 6);
+    }
     ctx.restore();
   }
 }
+/* a click on a covered box (anywhere on it), or on an uncovered one's name strip, meets its first part: the box is
+   picked whole (groupOf) */
 function boxHit(x, y) {
-  if (boxDraft) return null;
-  for (const b of boxActive().slice().reverse()) {
-    const members = bxMembers(project, b).filter(e => !e.suppressed); if (!members.some(e => e.bench === project.tab)) continue;
-    const r = boxFrame(b), [u, v] = r.local(x, y);
-    if (u >= r.x0 && u <= r.x1 && v >= r.y0 && v <= r.y1 && (boxCovered(b) || v > r.y1 - Math.max(7, 24 / V().scale))) return members[0];
+  for (const b of boxList().slice().reverse()) {
+    const members = boxShown(b), r = members.length ? boxFrame(b) : null; if (!r) continue;
+    const [u, v] = r.local(x, y);
+    if (u >= r.x0 && u <= r.x1 && v >= r.y0 && v <= r.y1 && (boxCovered(b) || v > r.y1 - Math.max(7, 22 / V().scale))) return members[0];
   }
   return null;
 }
-function boxDiagram(b) {
-  const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
-  svg.setAttribute('viewBox', '0 0 290 190'); svg.setAttribute('class', 'bx-layout'); svg.setAttribute('aria-label', 'Box component layout');
-  const members = bxMembers(project, b), r = boxBounds(b), scale = Math.min(230 / Math.max(1, r.x1 - r.x0), 125 / Math.max(1, r.y1 - r.y0));
-  const xy = e => [145 + (e.x - (r.x0 + r.x1) / 2) * scale, 95 - (e.y - (r.y0 + r.y1) / 2) * scale];
-  for (const f of project.fibres || []) {
-    const a = members.find(e => e.id === f.a[0]), z = members.find(e => e.id === f.b[0]); if (!a || !z) continue;
-    const [x1, y1] = xy(a), [x2, y2] = xy(z), line = document.createElementNS(ns, 'line');
-    for (const [k, v] of Object.entries({ x1, y1, x2, y2, stroke: '#87b3d4' })) line.setAttribute(k, v); svg.append(line);
-  }
-  members.forEach((e, i) => {
-    const [x, y] = xy(e), g = document.createElementNS(ns, 'g'), rect = document.createElementNS(ns, 'rect'), t = document.createElementNS(ns, 'text');
-    g.setAttribute('role', 'button'); g.setAttribute('tabindex', '0'); g.setAttribute('aria-label', 'Edit ' + e.name);
-    for (const [k, v] of Object.entries({ x: x - 12, y: y - 12, width: 24, height: 24, rx: 4, fill: e.id === boxPartChoice ? '#146d96' : '#29445d', stroke: '#80c9ee' })) rect.setAttribute(k, v);
-    t.setAttribute('x', x); t.setAttribute('y', y + 4); t.setAttribute('text-anchor', 'middle'); t.setAttribute('fill', 'white'); t.setAttribute('font-size', '11'); t.textContent = i + 1;
-    const choose = () => { boxPartChoice = e.id; renderPanel(); }; g.addEventListener('click', choose); g.addEventListener('keydown', ev => { if (ev.key === 'Enter') choose(); });
-    const title = document.createElementNS(ns, 'title'); title.textContent = e.name + ' (' + e.type + ')';
-    const icon = document.createElementNS(ns, 'image'), bounds = worldBox(e), half = Math.max(12, (bounds.x1 - bounds.x0) / 2, (bounds.y1 - bounds.y0) / 2);
-    icon.setAttribute('href', symbolCanvas(e, half, half, 3).toDataURL()); icon.setAttribute('x', x - 10); icon.setAttribute('y', y - 10); icon.setAttribute('width', '20'); icon.setAttribute('height', '20');
-    t.setAttribute('y', y + 26); t.setAttribute('font-size', '8'); t.setAttribute('pointer-events','none'); t.textContent = (i + 1) + '. ' + e.name.slice(0, 15);
-    g.append(rect, icon, t, title); svg.append(g);
-  });
-  return svg;
+/* turned as one: by its handle on the bench, its panel or its menu */
+function boxRotate(b, value) {
+  const to = Number(value); if (!Number.isFinite(to)) { toast('Enter the box’s rotation in degrees', true); return; }
+  const d = ((to - (b.angle || 0) + 540) % 360) - 180;
+  if (Math.abs(d) > 1e-9) rotateEls(bxMembers(project, b).filter(e => !e.suppressed), d);
 }
+function boxTurnGrip() {
+  const picked = selection(), b = picked[0] && boxOf(picked[0]);
+  if (!b || picked.some(e => boxOf(e) !== b) || !picked.some(e => e.bench === project.tab)) return null;
+  const members = boxShown(b), body = mateSpread(members), r = members.length ? boxFrame(b) : null;
+  if (!r || !body.length || body.some(e => e.locked)) return null;
+  const top = r.world((r.x0 + r.x1) / 2, r.y1), grip = r.world((r.x0 + r.x1) / 2, r.y1 + 32 / V().scale);
+  const cx = sx(body.reduce((n, e) => n + e.x, 0) / body.length), cy = sy(body.reduce((n, e) => n + e.y, 0) / body.length);
+  return { b, members, cx, cy, x: sx(grip.x), y: sy(grip.y), ax: sx(top.x), ay: sy(top.y) };
+}
+function boxTurnDraw(ctx) {
+  const g = boxTurnGrip(); if (!g) return;
+  ctx.save(); ctx.strokeStyle = selInk(); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(g.ax, g.ay); ctx.lineTo(g.x, g.y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(g.x, g.y, 11, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(g.x, g.y, 6, 0.4, Math.PI * 1.85); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(g.x + 6, g.y - 5); ctx.lineTo(g.x + 7, g.y + 1); ctx.lineTo(g.x + 1, g.y - 1); ctx.stroke();
+  ctx.restore();
+}
+function boxTurnAt(px, py) {
+  const g = boxTurnGrip(); if (!g || Math.hypot(px - g.x, py - g.y) > 14) return null;
+  return { begin() {
+    const start = Math.atan2(g.cy - py, px - g.cx) * 180 / Math.PI, initial = g.b.angle || 0;
+    let previous = start, turned = 0;
+    return { move(x, y, shift) {
+      if (Math.hypot(x - g.cx, y - g.cy) < 4) return;        // (at the pivot the pointer has no angle)
+      const next = Math.atan2(g.cy - y, x - g.cx) * 180 / Math.PI;
+      turned += ((next - previous + 540) % 360) - 180; previous = next;
+      const to = shift ? Math.round((initial + turned) / 15) * 15 : Math.round((initial + turned) * 10) / 10;
+      const d = ((to - (g.b.angle || 0) + 540) % 360) - 180;
+      if (Math.abs(d) > 1e-8) rotateEls(g.members, d, false);
+    } };
+  } };
+}
+/* ---------- making one, and what its menu and panel do ---------- */
+function boxCreate(list) {
+  if (!boxCan()) return;
+  const free = list.filter(e => !boxOf(e));
+  if (!free.length) { toast('Those parts are in a box already'); return; }
+  const name = prompt('Name of the box', 'Box ' + (boxList().length + 1)); if (name === null) return;
+  checkpoint();
+  const b = bxMake(project, free.map(e => e.id), name.trim() || 'Box');
+  setSelection([]); changed(true); requestRender();
+  toast('“' + b.name + '” made of ' + b.members.length + ' part' + (b.members.length === 1 ? '' : 's') + ': click it for its panel');
+}
+const boxEdit = (b, fn) => { if (!boxCan()) { renderPanel(); return; } checkpoint(); fn(); changed(true); requestRender(); };
+const boxUnbox = b => boxEdit(b, () => { project.boxes = boxList().filter(x => x !== b); });
+/* its panel: the box's own settings as a table, then the part of it chosen, with that part's own panel */
 function boxPanel(root, el) {
-  if (boxNestedPanel || boxDraft || !el) return false;
+  if (boxNested || !el) return false;
   const b = boxOf(el); if (!b) return false;
-  if (!bxCanUse()) { root.append(h('h3', {}, b.name), h('p', {}, 'Cloud box editing needs JEKrayPro. This experiment keeps its existing components.'), boxDiagram(b)); return true; }
   const members = bxMembers(project, b), chosen = members.find(e => e.id === boxPartChoice) || members[0]; boxPartChoice = chosen.id;
-  root.append(h('h3', {}, b.name), h('p', { class: 'bx-note' }, 'Box instance · Template v' + b.revision + '. Changes below apply only to this experiment.'),
-    h('p', { id: 'boxOverrideStatus', class: 'bx-badge' }, Object.keys(bxOverrides(project, b)).length + ' component(s) with instance overrides'),
-    h('div', { class: 'bx-buttons' }, boxButton('Edit Box Template', () => boxStartEdit(b.templateId)),
-      boxButton(b.collapsed ? 'Uncover' : 'Cover', () => boxSetCover(b)),
-      boxButton('Reset Instance', () => { const data = bxClone(serialize()), record = data.boxes.find(x => x.instanceId === b.instanceId); bxRefresh(data, record, b.template, boxPorts, true); boxReload(data); setSelection(bxMembers(project, project.boxes.find(x => x.instanceId === b.instanceId))); changed(true); }),
-      boxButton('Save Instance as New Box', () => boxCreateFrom(members, false)),
-      boxButton('Detach from Template', () => { checkpoint(); project.boxes = project.boxes.filter(x => x !== b); changed(true); renderPanel(); })),
-    h('p', { class: 'bx-note' }, b.collapsed ? 'Cover on: contents are visible while selected. Uncover keeps them visible.' : 'Uncovered: contents stay visible when deselected.'),
-    h('p', { class: 'bx-note' }, 'Drag the blue Rotate Box handle on the canvas. Hold Shift to snap to 15°.'),
-    h('label', { class: 'bx-note' }, 'Box rotation (°) ', h('input', { type: 'number', step: '1', value: +bxRotation(project, b).toFixed(3), 'aria-label': 'Box rotation (degrees)', onchange: ev => boxTask(() => boxRotate(b, ev.target.value)) })),
-    h('div', { class: 'bx-buttons' }, boxButton('Rotate −90°', () => boxRotate(b, bxRotation(project, b) - 90)), boxButton('Rotate +90°', () => boxRotate(b, bxRotation(project, b) + 90))), boxDiagram(b));
-  const menu = h('select', { class: 'bx-component', 'aria-label': 'Box component', onchange: ev => { boxPartChoice = ev.target.value; renderPanel(); } }, ...members.map((e, i) => h('option', { value: e.id, selected: e === chosen }, (i + 1) + '. ' + e.name + ' · ' + e.type)));
-  root.append(menu, h('p', { class: 'bx-note' }, 'Component parameters are local overrides. Use Edit Box Template to add or remove components.'));
-  const child = h('div', { class: 'bx-component-panel' }); root.append(child);
-  boxNestedPanel = true; try { panelInto(child, chosen); } finally { boxNestedPanel = false; }
-  for (const btn of child.querySelectorAll('button')) if (/^(delete|remove|duplicate|suppress|ungroup|add holder)/i.test(btn.textContent.trim())) { btn.disabled = true; btn.title = 'Use Edit Box Template for structural changes.'; }
+  const newer = hooks.boxNewer(b);
+  // (a number with its unit beside it, in the row's one value cell)
+  const num = (value, step, unit, set, label) => { const i = h('input', { type: 'number', step, value: String(+(+value).toFixed(3)), 'aria-label': label }); i.addEventListener('change', () => set(i.value)); return h('span', { class: 'rt-boxnum' }, i, h('span', { class: 'rt-pt-unit' }, unit)); };
+  const name = h('input', { type: 'text', value: b.name, maxlength: '120', 'aria-label': 'Name of the box' });
+  name.addEventListener('change', () => boxEdit(b, () => { b.name = name.value.trim().slice(0, 120) || b.name; }));
+  const part = h('select', { 'aria-label': 'Part of the box', onchange: ev => { boxPartChoice = ev.target.value; renderPanel(); } },
+    ...members.map(e => { const o = h('option', { value: e.id }, e.name); o.selected = e === chosen; return o; }));
+  root.append(h('h2', { class: 'rt-part-title' }, h('span', null, b.name), h('span', { class: 'kind' }, 'Box')),
+    propTable(chosen, [
+      { name: 'Name', cell: name },
+      { name: 'Covered', tick: () => !!b.collapsed, set: on => { if (boxCan()) b.collapsed = on; requestRender(); }, title: 'Covered: drawn as a closed box, its unconnected ports on its sides, its parts shown while one is selected. Uncovered: a frame round its parts.' },
+      { name: 'Rotation', cell: num(b.angle || 0, '1', '°', v => boxRotate(b, v), 'Rotation of the box (degrees)'), title: 'The whole box turned about its middle. Its handle on the bench turns it too (Shift: 15° steps).' },
+      { name: 'Floor', cell: num(b.floor || 0, '0.1', 'mm', v => boxEdit(b, () => { bxSetFloor(project, b, Number(v), boxNet); }), 'Height of the box’s floor above the table (mm)'),
+        title: 'The box’s floor: a breadboard of its own, ' + BOX_FLOOR_T + ' mm thick, its top this high above the table. Fibre components, circuit blocks and chip parts stand on it; its free-space parts rise and fall with it. 0: the table itself.' },
+      ...(b.src ? [{ name: 'Saved Box', cell: h('span', null, '“' + b.src.name + '”, version ' + b.src.v + (newer ? ' (version ' + newer + ' is newer)' : '')), title: 'The Box in your cloud folders this one is a copy of. A newer version is offered below, never taken unasked.' }] : []),
+      { name: 'Part', cell: part, title: 'The part of the box whose settings are below' }]),
+    h('p', { class: 'note' }, members.length + ' part' + (members.length === 1 ? '' : 's') + '. They are the bench’s own parts, traced as ever, covered or not.'),
+    h('div', { class: 'rt-actions rt-actions-even' },
+      ...(newer ? [proMark(h('button', { type: 'button', class: 'rt-btn primary', title: 'Replace this box’s parts with version ' + newer + ' of the Box in your folders. The box stays where it is; its fibres and wires to the rest of the bench stay plugged in. One step of Undo.', onclick: () => hooks.boxUpdate(b) }, 'Update to version ' + newer), BOX_WHAT)] : []),
+      proMark(h('button', { type: 'button', class: 'rt-btn', title: b.src ? 'Save this box over the Box in your folders, as its next version. Benches that use it are offered the new version.' : 'Keep this box in your cloud folders, to put on other benches (Box from my files…, in the bench’s right-click menu)', onclick: () => hooks.boxSave(b, false) }, b.src ? 'Save again' : 'Save to my files'), BOX_WHAT),
+      ...(b.src ? [proMark(h('button', { type: 'button', class: 'rt-btn', title: 'Keep this box in your folders as a new Box, apart from the one it came from', onclick: () => hooks.boxSave(b, true) }, 'Save as new'), BOX_WHAT)] : []),
+      proMark(h('button', { type: 'button', class: 'rt-btn', title: 'Take the box away: its parts stay where they are', onclick: () => boxUnbox(b) }, 'Unbox'), BOX_WHAT)));
+  const child = h('div', { class: 'rt-boxpart' }); root.append(child);
+  boxNested = true; try { panelInto(child, chosen); } finally { boxNested = false; }
   return true;
-}
-function boxEmpty(name) { return { format: 'jekray', version: 1, name, elements: [], fibres: [], boxes: [], assemblies: [], mates: [], library: [], mods: [], benches: [{ id: 'b1', name: 'Bench 1', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b1', view: { cx: 0, cy: 0, scale: 4 } }; }
-function boxReload(data) {
-  boxApplying = true;
-  try { loadProject(bxClone(data)); selectOne(null); setHistory([]); setFuture([]); nameInput.value = project.name; renderBenchTabs(); changed(true); fitView(); }
-  finally { boxApplying = false; }
-  boxBar();
-}
-function boxBar() {
-  if (!boxToolbar) return;
-  boxToolbar.replaceChildren(h('strong', { class: 'bx-test-label' }, boxDraft ? 'EDITING BOX TEMPLATE' : 'BOXES · PRO'));
-  if (boxDraft) boxToolbar.append(h('span', {}, boxDraft.name), boxButton('Save Changes', boxSaveDraft, 'boxSaveDraft'), boxButton('Cancel Editing', boxCancelDraft));
-  else boxToolbar.append(boxButton('Create Box', boxStartNew), boxButton('Create Box from Selection', () => boxCreateFrom(selection())), boxButton('My Boxes', () => boxLibraryDialog('personal')), boxButton('Team Boxes', () => boxLibraryDialog('team')));
-  boxToolbar.append(h('span', { class: 'bx-note' }, 'Cloud templates · Save experiments with Save to cloud'));
-}
-async function boxKeepCurrent() {
-  if (cloud?.dirty && !(await cloudPush({ checkpoint: true }))) throw new Error('Save or resolve this experiment’s cloud changes before editing a template.');
-}
-function boxChooseWorkspace(take, kind = null) {
-  bxRequire();
-  const rows = bxWorkspaces().filter(w => (!kind || w.kind === kind) && ['owner', 'admin', 'editor'].includes(w.role));
-  if (!rows.length) throw new Error('No writable workspace is available. Join a team with a plan or activate JEKrayPro.');
-  boxDialog('Save Box To', h('p', {}, 'Choose My Boxes or a team. Members with access can use a team box.'),
-    ...rows.map(w => boxButton(w.kind === 'personal' ? 'My Boxes' : 'Team: ' + w.name, async () => { boxClose(); await take(w.id); })));
-}
-async function boxCreateFrom(list, attach = true) {
-  bxRequire();
-  if (!list.length) throw new Error('Select the components to include first.');
-  const name = prompt('Box name', 'My Laser Box'); if (!name) return;
-  const source = serialize(), ids = list.map(e => e.id), t = bxCapture(source, ids, name);
-  boxChooseWorkspace(async ws => {
-    if (ids.some(id => !project.elements.some(e => e.id === id))) throw new Error('The selection changed. Select it again.');
-    const saved = await bxCreate(ws, t);
-    if (attach) { checkpoint(); bxAttach(project, saved); setSelection([]); changed(true); }
-    boxBroadcast(); toast('Box saved to the cloud.');
-  });
-}
-function boxClose() { const d = document.getElementById('boxDialog'); if (d) { d.close(); d.remove(); } }
-function boxDialog(title, ...nodes) {
-  boxClose(); const d = h('dialog', { id: 'boxDialog', class: 'rt-dialog bx-dialog' }, h('h2', {}, title), ...nodes, h('div', { class: 'bx-buttons' }, boxButton('Close', boxClose)));
-  document.body.append(d); d.addEventListener('cancel', () => d.remove()); d.showModal(); return d;
-}
-async function boxAdd(id) {
-  const t = await bxGet(id), data = bxClone(serialize()), placed = bxPlace(data, t, { x: V().cx, y: V().cy });
-  boxClose(); boxReload(data); const b = project.boxes.find(x => x.instanceId === placed.instanceId);
-  b.baseline = bxClone(bxMembers(project, b)); setSelection([]); changed(true); requestAnimationFrame(() => fitView()); return b.instanceId;
-}
-async function boxLibraryDialog(kind = 'personal', wsId = null) {
-  bxRequire();
-  const spaces = bxWorkspaces().filter(w => w.kind === kind);
-  if (!spaces.length) throw new Error(kind === 'team' ? 'Join a team with an active plan to use Team Boxes.' : 'Activate JEKrayPro to use My Boxes.');
-  const ws = spaces.find(w => w.id === wsId) || spaces[0], s = await bxList(ws.id);
-  const canEdit = ['owner', 'admin', 'editor'].includes(s.role);
-  const picker = h('select', { 'aria-label': 'Box workspace', onchange: ev => boxTask(() => boxLibraryDialog(kind, ev.target.value)) }, ...spaces.map(w => h('option', { value: w.id, selected: w.id === ws.id }, w.kind === 'personal' ? 'My Boxes' : w.name)));
-  const rows = s.templates.map(t => h('div', { class: 'bx-library-row' }, h('strong', {}, t.name + ' · v' + t.revision), h('small', {}, t.elements.length + ' components'),
-    h('div', { class: 'bx-buttons' }, boxButton('Add to Experiment', () => boxAdd(t.id)), canEdit && boxButton('Edit Template', () => boxStartEdit(t.id)),
-      boxButton('Save Copy To…', () => boxChooseWorkspace(async target => { await bxCreate(target, t); toast('Independent box copy saved.'); })),
-      canEdit && boxButton('Delete', async () => { if (boxActive().some(b => b.templateId === t.id)) throw new Error('Detach this box from the current experiment first.'); if (!confirm('Delete this box template?')) return; await bxDelete(t.id); await boxLibraryDialog(kind, ws.id); }))));
-  boxDialog(kind === 'team' ? 'Team Boxes' : 'My Boxes', picker, h('p', {}, 'Templates are saved in this cloud workspace. A copy has its own identity and updates independently.'), ...rows, !rows.length && h('p', {}, 'No saved boxes yet.'));
-}
-async function boxStartNew() {
-  bxRequire(); await boxKeepCurrent(); const name = prompt('New box name', 'My Laser Box'); if (!name) return;
-  boxChooseWorkspace(ws => {
-    boxDraft = { name, workspace: ws, backup: bxClone(serialize()), link: cloud && bxClone(cloud), template: null };
-    cloudLink(null); boxClose(); boxReload(boxEmpty('Editing ' + name));
-  });
-}
-async function boxStartEdit(id) {
-  bxRequire(); await boxKeepCurrent(); const t = await bxGet(id), impact = await bxPreview(id);
-  if (impact.revision !== t.revision) throw new Error('The template changed. Open Edit Template again.');
-  const extra = !cloud && boxActive().some(b => b.templateId === id);
-  boxDialog('Edit Box Template?', h('p', {}, 'Saving in edit mode permanently changes this template and updates every linked cloud experiment. Instance parameter overrides are retained.'),
-    h('h3', {}, 'Affected experiments (' + (impact.experiments.length + impact.hidden + (extra ? 1 : 0)) + ')'),
-    h('ul', {}, ...impact.experiments.map(e => h('li', {}, e.name + ' (' + e.count + ' instance(s))')), extra && h('li', {}, project.name + ' (current, not saved to cloud)')),
-    impact.hidden > 0 && h('p', {}, impact.hidden + ' linked experiment(s) are in workspaces you cannot view. Their names remain private; their box instances will also update.'),
-    h('p', {}, 'Unsaved experiments on other computers cannot be listed. They check the latest template when reopened online.'),
-    boxButton('Enter Edit Mode', () => {
-      boxDraft = { name: t.name, workspace: t.workspaceId, backup: bxClone(serialize()), link: cloud && bxClone(cloud), template: bxClone(t) };
-      cloudLink(null); const data = boxEmpty('Editing ' + t.name);
-      for (const k of ['elements', 'fibres', 'assemblies', 'mates', 'library', 'mods']) data[k] = bxClone(t[k] || []);
-      data.elements.forEach(e => { e.bench = 'b1'; }); boxClose(); boxReload(data);
-    }, 'boxEnterEdit'));
-}
-async function boxSaveDraft() {
-  if (!boxDraft) return;
-  bxRequire(); const draft = boxDraft, old = draft.template, data = serialize();
-  const t = bxCapture(data, data.elements.map(e => e.id), draft.name, old ? old.id : bxId(), old ? old.revision + 1 : 1);
-  let impact;
-  if (old) {
-    impact = await bxPreview(old.id);
-    if (impact.revision !== old.revision) throw new Error('Another user updated this template. Cancel and reopen Edit Template.');
-    if (!confirm('Save permanent changes to ' + t.name + '?\n\nAffected cloud experiments:\n' + (impact.experiments.map(e => '• ' + e.name).join('\n') || '(none visible)') + (impact.hidden ? '\nPlus ' + impact.hidden + ' private experiment(s).' : '') + '\n\nInstance overrides will be retained.')) return;
-  }
-  const restored = bxClone(draft.backup), check = bxSync(restored, [t], boxPorts);
-  if (check.errors.length) throw new Error(check.errors[0].message);
-  const result = old ? await bxUpdate(t, old.revision, impact.token) : { template: await bxCreate(draft.workspace, t), updated: [] };
-  if (!old) bxPlace(restored, result.template, { x: 0, y: 0 }, restored.tab);
-  else for (const b of restored.boxes || []) if (b.templateId === t.id) b.template.workspaceId = result.template.workspaceId;
-  boxDraft = null; boxReload(restored);
-  if (draft.link) {
-    const applied = result.updated?.find(u => u.id === draft.link.id && u.from === draft.link.version);
-    cloudLink({ ...draft.link, version: applied?.version || draft.link.version, dirty: true });
-  }
-  changed(true); boxBroadcast(); toast('Box template saved to the cloud. Linked experiments updated.');
-}
-function boxCancelDraft() {
-  if (!boxDraft || !confirm('Discard unsaved box template changes?')) return;
-  const draft = boxDraft; boxDraft = null; boxReload(draft.backup); cloudLink(draft.link); boxTask(boxCheckUpdates);
-}
-function boxBroadcast() { if (boxChannel) boxChannel.postMessage({ changed: Date.now() }); }
-async function boxCheckUpdates() {
-  if (!project || boxDraft || boxApplying || !account || !boxActive().length) return;
-  const original = project, ids = [...new Set(boxActive().map(b => b.templateId))];
-  const templates = await Promise.all(ids.map(id => bxGet(id)));
-  if (project !== original || boxDraft || boxApplying) return;
-  const data = bxClone(serialize()), result = bxSync(data, templates, boxPorts);
-  if (result.errors.length) throw new Error('Box update requires attention: ' + result.errors[0].message);
-  if (result.changes.length) { boxReload(data); toast('Linked box updated from its cloud template.'); }
-}
-function boxOnChange() {
-  if (!project || boxApplying) return;
-  project.boxes = boxActive();
-  const el = selection()[0], b = boxOf(el), badge = document.getElementById('boxOverrideStatus');
-  if (b && badge) badge.textContent = Object.keys(bxOverrides(project, b)).length + ' component(s) with instance overrides';
 }
 export function wireBoxes() {
   if (PAGE_MODE !== 'ray') return;
-  boxToolbar = h('div', { class: 'bx-toolbar', id: 'boxToolbar' }); document.querySelector('.rt-bar').after(boxToolbar); boxBar();
-  Object.assign(hooks, {
-    boxLoaded: () => { clearTimeout(boxLoadedTimer); boxLoadedTimer = setTimeout(() => boxTask(boxCheckUpdates), 100); }, boxChanged: boxOnChange,
-    boxEditing: () => !!boxDraft, boxDraw, boxPanel, boxTurnDraw, boxTurnAt, boxHidden: e => { const b = boxOf(e); return !!(b && boxCovered(b)); }, boxHit,
-    boxFrames: () => boxDraft ? [] : boxActive().map(b => { const members = bxMembers(project, b).filter(e => !e.suppressed && e.bench === project.tab); return members.length ? { id: b.instanceId, name: b.name, members, covered: boxCovered(b), ...boxFrame(b) } : null; }).filter(Boolean),
-    boxGroup: e => { const b = boxOf(e); return b ? bxMembers(project, b).filter(x => !x.suppressed) : null; },
-    boxMenu: list => { const b = list[0] && boxOf(list[0]); return boxDraft ? [] : [{ label: 'Create Box from Selection', fn: () => boxTask(() => boxCreateFrom(list)) }, ...(b ? [
-      { label: b.collapsed ? 'Uncover' : 'Cover', fn: () => boxSetCover(b) }, { label: 'Rotate Box…', fn: () => boxTask(() => boxAskRotation(b)) },
-      { label: 'Edit Box Template', fn: () => boxTask(() => boxStartEdit(b.templateId)) }] : [])]; },
-    boxPort: boxPortProxy, boxPortVisible: (e, i) => { const b = boxOf(e); return !b || !boxCovered(b) || !!boxPortProxy(e, i); }, boxWireHidden: boxInternalWire,
-    boxCanRemove: list => { const ids = new Set(list.map(e => e.id)); if (!boxDraft && boxActive().some(b => { const m = bxMembers(project, b); return m.some(e => ids.has(e.id)) && !m.every(e => ids.has(e.id)); })) { toast('Use Edit Box Template to remove individual box components.'); return false; } return true; }
+  installHooks({
+    // (after any change: a part deleted or moved to another tab leaves its box; a box left empty goes)
+    boxChanged: () => { if (project && project.boxes && project.boxes.length) project.boxes = bxNorm(project.boxes, project); },
+    boxDraw, boxPanel, boxHit, boxTurnDraw, boxTurnAt,
+    boxHidden: e => { const b = boxOf(e); return !!(b && boxCovered(b)); },
+    boxGroup: e => { const b = boxOf(e); return b ? bxMembers(project, b).filter(x => !x.suppressed && x.bench === e.bench) : null; },
+    boxPort: boxPortProxy, boxPortVisible: (e, i) => { const b = boxOf(e); return !b || !boxCovered(b) || !!boxPortProxy(e, i); }, boxWireHidden: boxInnerWire,
+    boxFrames: () => boxList().map(b => { const members = boxShown(b), r = members.length ? boxFrame(b) : null, covered = boxCovered(b); return r ? Object.assign({ id: b.id, name: b.name, members, covered, floor: b.floor || 0, holes: covered ? boxHoles(b, r) : [], ports: covered ? boxPortMap(b, r) : [] }, r) : null; }).filter(Boolean),
+    boxTurned: (list, degs) => { const ids = new Set(list.map(e => e.id)); for (const b of boxList()) if (b.members.every(id => ids.has(id))) bxTurned(b, degs); },
+    boxFloor: e => { const b = boxOf(e); return b ? b.floor || 0 : 0; },
+    boxMenu: (list, at) => {
+      if (!list) return exp('boxes') ? [{ label: 'Box from my files…', fn: () => hooks.boxInsert(at) }] : [];
+      const b = list[0] && boxOf(list[0]);
+      if (b) return ['-', { label: b.collapsed ? 'Uncover the box' : 'Cover the box', fn: () => boxEdit(b, () => { b.collapsed = !b.collapsed; }) },
+        { label: 'Unbox', fn: () => boxUnbox(b) }];
+      return exp('boxes') ? ['-', { label: list.length > 1 ? 'Put ' + list.length + ' parts in a box…' : 'Put in a box…', fn: () => boxCreate(list) }] : [];
+    },
   });
-  if ('BroadcastChannel' in window) { boxChannel = new BroadcastChannel('jek-cloud-boxes-v1'); boxChannel.onmessage = () => boxTask(boxCheckUpdates); }
-  window.addEventListener('focus', () => boxTask(boxCheckUpdates));
-  window.addEventListener('beforeunload', ev => { if (boxDraft) { ev.preventDefault(); ev.returnValue = ''; } });
-  boxPollTimer = setInterval(() => { if (!document.hidden && account && boxActive().length) boxCheckUpdates().catch(() => {}); }, 30000);
-  setTimeout(() => boxTask(boxCheckUpdates), 150);
 }

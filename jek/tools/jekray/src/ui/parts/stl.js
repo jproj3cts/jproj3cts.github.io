@@ -1,6 +1,7 @@
 import { STL_UNITS, meshHull, meshHullCache } from '../../core/stl.js';
+import { meshTopView } from '../../core/topview.js';
 import { frame } from '../../core/mask.js';
-import { ctx, pathLocal, selInk } from '../render.js';
+import { bodyInk, ctx, paintTopView, pathLocal, selInk } from '../render.js';
 import { inPolygon } from '../pointer.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
@@ -13,14 +14,22 @@ import { acctMark } from '../pro.js';
 
 /* STL object on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stl.js */
 
-/* an STL object from above: its outline, filled as a solid */
+/* an imported body from above, as a drawing of it: what it covers filled (its holes left open), its
+   outline and its sharp edges over that, less what a higher part of it hides (core/topview.js).
+   Lines keep their width on screen; the inner ones fade out as the body gets small. */
 function drawStl(el, sel) {
-  const f = frame(el);
-  pathLocal(f, meshHull(el), true);
-  ctx.fillStyle = (el.colour || '#8a8f96') + 'cc'; ctx.fill();
-  ctx.strokeStyle = sel ? selInk() : 'rgba(0,0,0,0.6)'; ctx.lineWidth = sel ? 2.2 : 1.2; ctx.stroke();
+  const f = frame(el), tv = meshTopView(el);
+  if (!tv || !tv.loops.length) {                        // nothing to see from above (or no shape yet): its hull
+    pathLocal(f, meshHull(el), true);
+    ctx.fillStyle = (el.colour || '#8a8f96') + 'cc'; ctx.fill();
+    ctx.strokeStyle = sel ? selInk() : 'rgba(0,0,0,0.6)'; ctx.lineWidth = sel ? 2.2 : 1.2; ctx.stroke();
+    return;
+  }
+  // lines dark on a light body, light on a dark one (a black anodised mount), so they stand out either way
+  const hex = /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
+  const ink = bodyInk(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
+  paintTopView(f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', tone: 1, sel });
 }
-
 /* An STL object's panel: its units (the file carries none), its size, colour and shape */
 function stlPanel(el) {
   panel.append(h('h3', null, 'STL object'));

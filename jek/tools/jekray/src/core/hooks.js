@@ -18,6 +18,8 @@ export const hooks = {
   fieldHeld: () => false,               // a sweep plays while its field is still rendered: none shown
   scatHeld: () => false,                // a sweep plays while its particles' scattering is still solved: none shown
   frames: () => null,                   // the sweep's rendered frames: { bench, screens, closeup } Maps
+  // the particle-in-cavity solves still being checked (engines/scatter-cavity.js): on where there is no page to say
+  cavExperimental: () => true,
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
   // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)

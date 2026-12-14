@@ -1,5 +1,5 @@
 import { DATA_FORMATS, dfWrite } from '../../../jekray/src/core/datafiles.js';
-import { accountGate, designPro, needMark } from '../../../jekray/src/ui/pro.js';
+import { designPro, needMark } from '../../../jekray/src/ui/pro.js';
 import { track } from '../../../jekray/src/io/usage.js';
 import { h } from '../../../jekray/src/ui/dom.js';
 import { qwot } from '../../../jekray/src/core/coatings.js';
@@ -12,7 +12,7 @@ import { downloadBlob, filmFileName } from './files.js';
 /* ==========================================================================
    File › Export data…: the coating's numbers (the reflectance across the band, against the angle, and the layers) as
    CSV (a zip), JSON, Excel, NumPy or MATLAB, by JEKray's writers (core/datafiles.js). Gated as JEKray's and JEKion's:
-   CSV or JSON needs a free account; Excel, NumPy and MATLAB are JEKrayPro's.
+   Every format is JEKrayPro's.
    ========================================================================== */
 export const FILM_DATA_PRO = new Set(['xlsx', 'npz', 'mat']);
 let filmDataFmt = 'csv';
@@ -35,8 +35,7 @@ export function filmDataSet(f) {
   return { meta: { title: f.name, tool: 'JEKray Coating designer', version: FILM_VERSION, created: new Date().toISOString(), format: 'jekfilm', target: s.target, substrate: subLabelOf(f.spec.sub), substrate_n: s.ns, design_nm: s.design, band_nm: [s.lo, s.hi], angles_deg: [s.theta0, s.theta], polarisation: s.pol }, items };
 }
 export async function filmExportData(fmt) {
-  if (!accountGate('export data')) return false;
-  if (FILM_DATA_PRO.has(fmt) && !designPro('export data as ' + DATA_FORMATS[fmt].label)) return false;
+  if (!designPro(FILM_DATA_PRO.has(fmt) ? 'export data as ' + DATA_FORMATS[fmt].label : 'export data')) return false;
   try {
     const W = await dfWrite(filmDataSet(film), fmt), name = filmFileName(film.name + ' data', W.ext.slice(1));
     downloadBlob(name, new Blob([W.bytes], { type: W.mime }));
@@ -49,7 +48,7 @@ function dataDialog() {
   if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id: 'filmData', 'aria-labelledby': 'filmDataTitle' }); document.body.append(dlg); }
   const box = h('div', { class: 'film-fmts', role: 'radiogroup', 'aria-label': 'Format' }, ...Object.entries(DATA_FORMATS).map(([k, F]) => {
     const b = h('button', { type: 'button', role: 'radio', class: 'rt-btn', 'data-fmt': k, 'aria-checked': String(k === filmDataFmt), onclick: () => { filmDataFmt = k; for (const x of box.children) x.setAttribute('aria-checked', String(x === b)); } }, F.label);
-    return FILM_DATA_PRO.has(k) ? needMark(b, 'pro', 'export data as ' + F.label) : b;
+    return needMark(b, 'pro', FILM_DATA_PRO.has(k) ? 'export data as ' + F.label : 'export data');
   }));
   dlg.replaceChildren(h('h2', { id: 'filmDataTitle' }, 'Export data'),
     h('p', null, 'The reflectance across the band and against the angle, and the layers, as three tables with their units.'), box,

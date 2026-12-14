@@ -40,7 +40,7 @@ export function compileMaskExpr(src) {
     else if (m[2] !== undefined) toks.push({ t: 'id', v: m[2] });
     else toks.push({ t: 'op', v: m[3] });
   }
-  let i = 0;
+  let i = 0, varies = false;
   const peek = () => toks[i], isOp = v => toks[i] && toks[i].t === 'op' && toks[i].v === v;
   const need = v => { if (!isOp(v)) throw new Error('expected \u201c' + v + '\u201d'); i++; };
   const ternary = () => {
@@ -96,6 +96,7 @@ export function compileMaskExpr(src) {
         return F[0] + '(' + args.join(',') + ')';
       }
       if (!Object.hasOwn(MASK_VARS, tk.v)) throw new Error('no variable \u201c' + tk.v + '\u201d');
+      if (tk.v !== 'pi' && tk.v !== 'e') varies = true;
       return '(' + MASK_VARS[tk.v] + ')';
     }
     if (isOp('(')) { i++; const e = ternary(); need(')'); return e; }
@@ -104,7 +105,10 @@ export function compileMaskExpr(src) {
   if (!toks.length) throw new Error('empty');
   const js = ternary();
   if (i < toks.length) throw new Error('unexpected \u201c' + toks[i].v + '\u201d');
-  return new Function('H', '"use strict"; return function (x, y, lam) { return ' + js + '; };')(MASK_H);
+  const f = new Function('H', '"use strict"; return function (x, y, lam) { return ' + js + '; };')(MASK_H);
+  // (a formula with no x, y, r, theta or lambda in it is one number everywhere)
+  f.constant = !varies;
+  return f;
 }
 const maskCache = new Map();
 /* The element's pair (amplitude, delay in waves) as one function, and any error */
@@ -116,6 +120,12 @@ export function maskFns(el) {
   try {
     const A = compileMaskExpr(el.amp), D = compileMaskExpr(el.delay);
     out = { fn: (u, v, lam) => { const a = A(u, v, lam), d = D(u, v, lam); return [isFinite(a) ? a : 0, isFinite(d) ? d : 0]; }, err: null };
+    // the delay alone, the same number: a sample's footprint asks for it nine times and for the amplitude with it once
+    out.fn.delay = (u, v, lam) => { const d = D(u, v, lam); return isFinite(d) ? d : 0; };
+    out.fn.amp = (u, v, lam) => { const a = A(u, v, lam); return isFinite(a) ? a : 0; };
+    // a side that is one number everywhere ('1', '0'): the number, which a footprint then never asks the formula for
+    out.fn.constA = A.constant ? out.fn.amp(0, 0, 1) : null;
+    out.fn.constD = D.constant ? out.fn.delay(0, 0, 1) : null;
   } catch (e) {
     out = { fn: () => [1, 0], err: e.message };
   }
@@ -124,6 +134,26 @@ export function maskFns(el) {
 }
 /* A mask's complex transmission A e^{-2 pi i D} at a point of its plane, as [re, im] */
 function maskT(fn, u, v, lam) { const [A, D] = fn(u, v, lam), ph = -2 * Math.PI * D; return [A * Math.cos(ph), A * Math.sin(ph)]; }
+/* (what a footprint is working on, held here and not in functions made anew for every sample: the formula, the
+   sample's centre, each side's number where it is one number everywhere, and the smooth model of the delay) */
+let fpFn = null, fpU = 0, fpV = 0, fpLam = 0, fpCA = null, fpCD = null, fpD0 = 0, fpGu = 0, fpGv = 0, fpHuu = 0, fpHuv = 0, fpHvv = 0, fpRelR = 0, fpRelI = 0;
+// the delay at (a, b) from the centre: each side asked for alone where the formula gives it so, and not at all where it
+// is one number everywhere (the same numbers as the pair, without the formula's sums)
+const fpD = (a, b) => fpCD !== null ? fpCD : fpFn.delay ? fpFn.delay(fpU + a, fpV + b, fpLam) : fpFn(fpU + a, fpV + b, fpLam)[1];
+// differences are taken modulo whole waves: a delay that wraps (a vortex's cut) is no edge
+const fpWrap = d => d - Math.round(d);
+// the transmission against the smooth model: 1 (times the amplitude) where smooth, the jump across an edge where
+// there is one (left in fpRelR, fpRelI: nothing is made for the samples that turn out smooth, nearly all of them)
+const fpRelOf = (A, Dv, a, b) => {
+  // (a delay that is one number everywhere is its own model: the phase left is -0, whose cosine is 1 and sine -0)
+  if (fpCD !== null) { fpRelR = A; fpRelI = A * -0; return; }
+  const dm = fpD0 + fpGu * a + fpGv * b + 0.5 * (fpHuu * a * a + 2 * fpHuv * a * b + fpHvv * b * b), ph = -2 * Math.PI * (Dv - dm);
+  fpRelR = A * Math.cos(ph); fpRelI = A * Math.sin(ph);
+};
+const fpRel = (a, b) => {
+  if (fpFn.amp) fpRelOf(fpCA !== null ? fpCA : fpFn.amp(fpU + a, fpV + b, fpLam), fpD(a, b), a, b);
+  else { const f = fpFn(fpU + a, fpV + b, fpLam); fpRelOf(f[0], f[1], a, b); }
+};
 /* Where a mask's formula jumps inside a sample, the sample takes the mean transmission over
    its footprint (du by dv about (u, v)), not the value at its centre: a hard edge in the
    formula is then anti-aliased the way a stop's edge is, amplitude and phase alike. A whole
@@ -135,36 +165,87 @@ export function maskFootprint(fn, u, v, du, dv, lam, radial) {
   // edge: a lens-like phase turns fast everywhere yet has none, and the traced path already
   // carries it, so it must pass untouched.
   const e = 1e-3 * Math.min(du, radial ? du : dv);
-  const D = (a, b) => fn(u + a, v + b, lam)[1];
-  // differences are taken modulo whole waves: a delay that wraps (a vortex's cut) is no edge
-  const wrap = d => d - Math.round(d);
-  const d0 = D(0, 0), a1 = wrap(D(e, 0) - d0), a2 = wrap(d0 - D(-e, 0));
-  const b1 = radial ? 0 : wrap(D(0, e) - d0), b2 = radial ? 0 : wrap(d0 - D(0, -e));
-  const gu = (a1 + a2) / (2 * e), gv = (b1 + b2) / (2 * e);
-  const huu = (a1 - a2) / (e * e), hvv = (b1 - b2) / (e * e);
-  const huv = radial ? 0 : (wrap(D(e, e) - d0) - wrap(D(e, -e) - d0) - wrap(D(-e, e) - d0) + wrap(D(-e, -e) - d0)) / (4 * e * e);
-  // the transmission against that smooth model: 1 (times the amplitude) where smooth, the
-  // jump across an edge where there is one
-  const rel = (a, b) => {
-    const [A, Dv] = fn(u + a, v + b, lam);
-    const dm = d0 + gu * a + gv * b + 0.5 * (huu * a * a + 2 * huv * a * b + hvv * b * b), ph = -2 * Math.PI * (Dv - dm);
-    return [A * Math.cos(ph), A * Math.sin(ph)];
-  };
-  const t0 = rel(0, 0), tol = 0.05 * (1 + Math.hypot(t0[0], t0[1]));
-  const probes = radial ? [[0.5 * du, 0], [-0.5 * du, 0]] : [[0.5 * du, 0], [-0.5 * du, 0], [0, 0.5 * dv], [0, -0.5 * dv]];
-  if (!probes.some(([a, b]) => { const t = rel(a, b); return Math.hypot(t[0] - t0[0], t[1] - t0[1]) > tol; })) return null;
+  fpFn = fn; fpU = u; fpV = v; fpLam = lam;
+  fpCD = fn.delay && fn.constD != null ? fn.constD : null; fpCA = fn.amp && fn.constA != null ? fn.constA : null;
+  let A0, d0;
+  if (fn.amp) { A0 = fpCA !== null ? fpCA : fn.amp(u + 0, v + 0, lam); d0 = fpD(0, 0); } else { const f0 = fn(u + 0, v + 0, lam); A0 = f0[0]; d0 = f0[1]; }
+  fpD0 = d0;
+  if (fpCD !== null) { fpGu = fpGv = fpHuu = fpHvv = 0; }
+  else {
+    const a1 = fpWrap(fpD(e, 0) - d0), a2 = fpWrap(d0 - fpD(-e, 0));
+    const b1 = radial ? 0 : fpWrap(fpD(0, e) - d0), b2 = radial ? 0 : fpWrap(d0 - fpD(0, -e));
+    fpGu = (a1 + a2) / (2 * e); fpGv = (b1 + b2) / (2 * e);
+    fpHuu = (a1 - a2) / (e * e); fpHvv = (b1 - b2) / (e * e);
+  }
+  // (the cross term is wanted only off both axes, which is only in the average over a sample that has an edge: worked
+  // out there, not for every sample)
+  fpHuv = 0;
+  fpRelOf(A0, d0, 0, 0);                           // the centre, whose pair is already in hand
+  const t0r = fpRelR, t0i = fpRelI, tol = 0.05 * (1 + Math.hypot(t0r, t0i));
+  const off = (a, b) => { fpRel(a, b); return Math.hypot(fpRelR - t0r, fpRelI - t0i) > tol; };
+  if (!(off(0.5 * du, 0) || off(-0.5 * du, 0) || (!radial && (off(0, 0.5 * dv) || off(0, -0.5 * dv))))) return null;
+  if (!radial && fpCD === null) fpHuv = (fpWrap(fpD(e, e) - d0) - fpWrap(fpD(e, -e) - d0) - fpWrap(fpD(-e, e) - d0) + fpWrap(fpD(-e, -e) - d0)) / (4 * e * e);
   const K = radial ? 64 : 8;          // a ring is one-dimensional, so it can afford a finer average
   let sr = 0, si = 0, sp = 0, n = 0;
   for (let a = 0; a < K; a++) for (let b = 0; b < (radial ? 1 : K); b++) {
     // across a ring, sample at equal areas; across a square, evenly
     const fa = (a + 0.5) / K;
     const du1 = radial ? Math.sqrt(Math.max(0, (u - 0.5 * du) ** 2 + fa * ((u + 0.5 * du) ** 2 - (u - 0.5 * du) ** 2))) - u : (fa - 0.5) * du;
-    const t = rel(du1, radial ? 0 : ((b + 0.5) / K - 0.5) * dv);
-    sr += t[0]; si += t[1]; sp += t[0] * t[0] + t[1] * t[1]; n++;
+    fpRel(du1, radial ? 0 : ((b + 0.5) / K - 0.5) * dv);
+    sr += fpRelR; si += fpRelI; sp += fpRelR * fpRelR + fpRelI * fpRelI; n++;
   }
   // back onto the centre's own phase: the mean relative to the smooth model, times e^{-2 pi i d0}
   const c = Math.cos(-2 * Math.PI * d0), s = Math.sin(-2 * Math.PI * d0), mr = sr / n, mi = si / n;
   return [mr * c - mi * s, mr * s + mi * c, sp / n];
+}
+/* The same for the samples of a grid taken a row at a time (the 2D field's surface step), which mostly asks the formula
+   far less. A sample's check reads the formula half a sample to each side, and its neighbours read it at the same
+   points: so each sample reads its centre, its right and its lower side only, and takes its left and upper from the
+   samples before it (kept in S, from maskRows). With the centre before it that is four points in a line, evenly
+   spaced, each way. Where the delay's third difference along them is under MASK_SMOOTH3 of a wave and the amplitude
+   at each side is within half the check's own tolerance of the centre's, the formula is smooth across the sample,
+   and the answer is maskFootprint's null without its model of the delay (four more readings) being made. A jump
+   anywhere on those lines is a third difference of its own size or twice it, so every sample with one, and its
+   neighbour, goes to maskFootprint as it always did, as does any sample whose neighbours are not there or not in
+   step (the first row and column, a sample after a dark one, a grid that is not even on the mask). A crease (a
+   slope that jumps) that falls midway between a sample and the one before it can pass as smooth here: its phase is
+   continuous, and the sample's centre carries it as it carries any smooth phase. */
+export const MASK_SMOOTH3 = 0.004;
+export function maskRows(N) {
+  // by column, the row above: where its sample was (u, v), its centre's pair and its lower side's; and the sample before in this row
+  return { N, u: new Float64Array(N).fill(NaN), v: new Float64Array(N), a: new Float64Array(N), d: new Float64Array(N), la: new Float64Array(N), ld: new Float64Array(N),
+    pu: NaN, pv: 0, pa: 0, pd: 0, ra: 0, rd: 0, fast: 0, slow: 0 };
+}
+export function maskFootprintRow(S, i, fn, u, v, du, dv, lam, A00, d00) {
+  const cA = fn.amp && fn.constA != null ? fn.constA : null, cD = fn.delay && fn.constD != null ? fn.constD : null;
+  let A0, d0, Ar, dr, Al, dl;
+  if (fn.amp && fn.delay) {
+    // (the centre's pair, where whoever asks has read it there already: the ray through the sample has)
+    if (A00 !== undefined) { A0 = A00; d0 = d00; } else { A0 = cA !== null ? cA : fn.amp(u, v, lam); d0 = cD !== null ? cD : fn.delay(u, v, lam); }
+    Ar = cA !== null ? cA : fn.amp(u + 0.5 * du, v, lam); dr = cD !== null ? cD : fn.delay(u + 0.5 * du, v, lam);
+    Al = cA !== null ? cA : fn.amp(u, v + 0.5 * dv, lam); dl = cD !== null ? cD : fn.delay(u, v + 0.5 * dv, lam);
+  } else {
+    let f = A00 !== undefined ? [A00, d00] : fn(u, v, lam); A0 = f[0]; d0 = f[1];
+    f = fn(u + 0.5 * du, v, lam); Ar = f[0]; dr = f[1];
+    f = fn(u, v + 0.5 * dv, lam); Al = f[0]; dl = f[1];
+  }
+  // the sample before in the row, and the one above: in step with this one (to a thousandth of a sample)?
+  const eu = 1e-3 * du, ev = 1e-3 * dv;
+  const left = Math.abs(u - S.pu - du) <= eu && Math.abs(v - S.pv) <= ev, up = Math.abs(u - S.u[i]) <= eu && Math.abs(v - S.v[i] - dv) <= ev;
+  let smooth = left && up;
+  if (smooth) {
+    const tol = 0.025 * (1 + Math.abs(A0));
+    smooth = Math.abs(Ar - A0) <= tol && Math.abs(S.ra - A0) <= tol && Math.abs(Al - A0) <= tol && Math.abs(S.la[i] - A0) <= tol;
+    if (smooth && cD === null) {
+      const d3u = fpWrap(dr - d0) - 2 * fpWrap(d0 - S.rd) + fpWrap(S.rd - S.pd), d3v = fpWrap(dl - d0) - 2 * fpWrap(d0 - S.ld[i]) + fpWrap(S.ld[i] - S.d[i]);
+      smooth = Math.abs(d3u) < MASK_SMOOTH3 && Math.abs(d3v) < MASK_SMOOTH3;
+    }
+  }
+  S.pu = u; S.pv = v; S.pa = A0; S.pd = d0; S.ra = Ar; S.rd = dr;
+  S.u[i] = u; S.v[i] = v; S.a[i] = A0; S.d[i] = d0; S.la[i] = Al; S.ld[i] = dl;
+  if (smooth) { S.fast++; return null; }
+  S.slow++;
+  return maskFootprint(fn, u, v, du, dv, lam, false);
 }
 /* A mask whose formula jumps inside more than this share of the samples (by the light they
    pass) has detail finer than about four samples: features W samples wide put an edge in

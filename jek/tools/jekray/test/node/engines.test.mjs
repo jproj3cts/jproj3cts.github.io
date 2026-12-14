@@ -38,7 +38,7 @@ test('glass: N-BK7 at the d line, by its Sellmeier terms', () => {
 test('michelson: traced as the page traces it', () => {
   const T = trace('michelson');
   assert.equal(T.beams.length, 19);
-  assert.equal(T.rays.length, 49);                     // hexapolar, 3 across: 7 rays a pass
+  assert.equal(T.rays.length, 70);                     // hexapolar, 3 across: 7 rays a pass (a line begun again wherever the splitter halves it)
   near(metricRaw(byName('Output port'), 'rms'), Math.sqrt(3 / 7), 1e-9, 'rms spot at the output port (7 rays, a ring of 6 about the middle: across, sqrt(3/7) mm)');
   near(metricRaw(byName('Output port'), 'power'), 50, 1e-9, 'power at the output port, %');
 });

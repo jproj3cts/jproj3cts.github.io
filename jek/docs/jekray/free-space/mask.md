@@ -76,7 +76,7 @@ An **ideal lens** of focal length $$f$$ has the delay of a perfect converging sp
 
 ### Sampling
 
-Where the formula jumps inside a grid sample, the sample takes the mean transmission over its footprint, amplitude and phase alike, not the value at its centre. A hard edge is then anti-aliased, as a stop's edge is. A mask whose detail is finer than about four samples is flagged rather than quietly smoothed: raise the source's grid (`popN`) to resolve it.
+Where the formula jumps inside a grid sample, the sample takes the mean transmission over its footprint, amplitude and phase alike, not the value at its centre. A hard edge is then anti-aliased, as a stop's edge is. A crease, where the delay's slope jumps and the delay does not, is carried by the sample's centre as any smooth phase is. A mask whose detail is finer than about four samples is flagged rather than quietly smoothed: raise the source's grid (`popN`) to resolve it.
 
 ## Settings
 

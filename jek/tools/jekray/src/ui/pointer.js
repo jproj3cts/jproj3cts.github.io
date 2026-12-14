@@ -4,7 +4,7 @@ import { selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
-  H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, handlePos, moveGrip, portAt,
+  H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
   halfSize, removeFibre, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
   wy
 } from './render.js';
@@ -16,7 +16,7 @@ import {
 import { mateSpread } from '../core/mates.js';
 import { pkey } from '../engines/fibre.js';
 import { lastTrace } from '../engines/trace.js';
-import { getEl } from '../state/elements.js';
+import { getEl, holderOf, holderPost } from '../state/elements.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { hitSurface } from './parts/hits.js';
@@ -248,11 +248,20 @@ export function wirePointer() {
     if (panNow) { e.preventDefault(); drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: true }; canvas.classList.add('dragging'); return; }
     if (measureMode) { measureDown(px, py, e); return; }
     if (!EMBED && e.button === 0 && drawDown(px, py, e)) return;
-    const sel = selected();
-    if (sel && !extraSel.size && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
+    const sel = handleEl();
+    if (sel && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
+      // its base's own handle, on the wider ring: the base turned about the post, the optic still
+      const B = sel.locked ? null : baseHandlePos(sel);
+      if (B && Math.hypot(px - B.x, py - B.y) < 11) {
+        drag = { mode: 'rotate', el: sel, started: false, pivot: holderPost(sel), base: true, post0: sel.held.base, a0: Math.atan2(-(py - B.cy), px - B.cx) / deg, face0: sel.held.base };
+        return;
+      }
       const [hx, hy] = handlePos(sel);
       if (Math.hypot(px - hx, py - hy) < 11 && !sel.locked) {
-        drag = { mode: 'rotate', el: sel, started: false };
+        // (in a stock holder the handle turns its post in the post holder: round the post's axis, from where it was taken hold of)
+        // (and a holder's base, picked on its own, turns about the post it stands under)
+        const unit = sel.type === 'stl' && sel.stock && sel.stock.unit ? holderOf(sel) : null, pv = unit ? holderPost(unit.optic) : sel.held ? holderPost(sel) : null;
+        drag = { mode: 'rotate', el: sel, started: false, pivot: pv, unit: !!unit, post0: pv && !unit ? sel.held.post : 0, a0: pv ? Math.atan2(-(py - sy(pv.y)), px - sx(pv.x)) / deg : 0, face0: sel.angle || 0 };
         return;
       }
     }
@@ -328,7 +337,8 @@ export function wirePointer() {
     if (!drag) {
       const sel = selected();
       let cls = '';
-      if (sel && !extraSel.size && !sel.locked && sel.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(sel); if (Math.hypot(px - hx, py - hy) < 11) cls = 'rotate'; }
+      const hs = handleEl();
+      if (hs && !hs.locked && hs.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(hs), B = baseHandlePos(hs); if (Math.hypot(px - hx, py - hy) < 11 || (B && Math.hypot(px - B.x, py - B.y) < 11)) cls = 'rotate'; }
       const sd = scaleDrawing();
       if (!cls && (hitTest(px, py) || labelAt(px, py) || (sd && scaleGrips(sd).some(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7)) || (!partsLocked() && (portAt(px, py) || (selFibre() && (fibreGrip(selFibre(), px, py) || fibreAtPx(px, py) === selFibre())))))) cls = 'over';
       canvas.classList.toggle('rotate', cls === 'rotate');
@@ -394,6 +404,14 @@ export function wirePointer() {
     }
     if (drag.mode === 'rotate') {
       if (!drag.started) { checkpoint(); drag.started = true; }
+      if (drag.pivot) {
+        // (Shift: the way it faces to the nearest 15°)
+        let f = drag.face0 + Math.atan2(-(py - sy(drag.pivot.y)), px - sx(drag.pivot.x)) / deg - drag.a0;
+        f = e.shiftKey ? Math.round(f / 15) * 15 : Math.round(f * 10) / 10;
+        if (drag.base) drag.el.held.base = +(((f % 360) + 540) % 360 - 180).toFixed(6);
+        else if (drag.unit) drag.el.angle = +(((f % 360) + 540) % 360 - 180).toFixed(6); else drag.el.held.post = +(drag.post0 + f - drag.face0).toFixed(6);
+        syncPanel(); requestRender(); return;
+      }
       let a = Math.atan2(-(py - sy(drag.el.y)), px - sx(drag.el.x)) / deg;
       a = e.shiftKey ? Math.round(a / 15) * 15 : Math.round(a * 10) / 10;
       drag.el.angle = a;

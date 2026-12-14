@@ -2,7 +2,8 @@ import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
 import { SPEC_L, SPEC_PRESETS, SPEC_SENSORS, SPEC_W, specPresetOf } from '../../parts/spectrometer.js';
 import { specDispersion, specReading, specTrace } from '../../engines/spectrometer.js';
-import { bodyFill, ctx, pathLocal, selInk, sx, sy } from '../render.js';
+import { ctx, pathLocal, sx, sy } from '../render.js';
+import { V } from '../../state/project.js';
 import { bindSync, helpLine, panel, param, renderPanel, selectField, vs, readRow } from '../panel.js';
 import { h } from '../dom.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from '../plots.js';
@@ -11,18 +12,13 @@ import { drawAxes, plotArea, plotCsv, plotSaveRow } from '../plots.js';
    reading: engines/spectrometer.js */
 
 function drawSpectrometer(el, sel) {
+  // (its housing is its body, drawn from above; here a grating's lines inside it, to say what it is, and the entrance:
+  // a slit or a fibre's core, a strip inside the front face drawn at least a millimetre long so it shows)
   const f = frame(el), w = SPEC_W / 2;
-  // the body behind its face, and a grating's lines inside it to say what it is
-  pathLocal(f, [[0, -w], [-SPEC_L, -w], [-SPEC_L, w], [0, w]], true);
-  ctx.fillStyle = bodyFill('#2b3338'); ctx.fill();
-  ctx.strokeStyle = sel ? selInk() : '#9aa4ab'; ctx.lineWidth = sel ? 2.2 : 1.3; ctx.stroke();
-  for (let i = -3; i <= 3; i++) { pathLocal(f, [[-SPEC_L * 0.72 + i * 1.6, -w * 0.45], [-SPEC_L * 0.72 + i * 1.6 + 3, -w * 0.15]]); ctx.strokeStyle = 'rgba(180,200,220,0.35)'; ctx.lineWidth = 1; ctx.stroke(); }
-  // its face, and the entrance: a slit or a fibre's core, drawn at least a millimetre long so it shows
-  pathLocal(f, [[0, -w], [0, w]]);
-  ctx.strokeStyle = '#6b7a83'; ctx.lineWidth = 2.5; ctx.stroke();
-  const e = Math.max(0.6, (el.entrance === 'fibre' ? el.core / 2000 : el.slit / 2000));
-  pathLocal(f, [[0, -e], [0, e]]);
-  ctx.strokeStyle = '#7ee0a1'; ctx.lineWidth = 3.5; ctx.stroke();
+  for (let i = -3; i <= 3; i++) { pathLocal(f, [[-SPEC_L * 0.72 + i * 1.6, -w * 0.45], [-SPEC_L * 0.72 + i * 1.6 + 3, -w * 0.15]]); ctx.strokeStyle = 'rgba(180,200,220,0.45)'; ctx.lineWidth = 1; ctx.stroke(); }
+  const e = Math.max(0.6, (el.entrance === 'fibre' ? el.core / 2000 : el.slit / 2000)), d = Math.max(1, 3 / V().scale);
+  pathLocal(f, [[-d, -e], [0, -e], [0, e], [-d, e]], true);
+  ctx.fillStyle = '#7ee0a1'; ctx.fill();
   const hits = lastTrace.screens[el.id] || [];
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }

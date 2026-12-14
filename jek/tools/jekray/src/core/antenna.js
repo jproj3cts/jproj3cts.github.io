@@ -1,4 +1,4 @@
-import { besselJ01 } from '../core/special.js';
+import { besselJ0 } from '../core/special.js';
 
 /* ---------- Closed forms for a lens antenna, to check the bench's against ----------
    The panels' figures come from the bench's own diffracted field (engines/antenna-field.js). These
@@ -47,7 +47,7 @@ export function lensAntenna({ w, R, a, lam, T, P, gainOnly }) {
   for (let j = 0; j < M; j++) {
     const t = tMax * j / (M - 1), s = Math.sin(t * Math.PI / 180), ob = (1 + Math.cos(t * Math.PI / 180)) / 2;
     let re = 0, im = 0;
-    for (let i = 0; i < N; i++) { const J = besselJ01(k * rs[i] * s)[0] * 2 * Math.PI * rs[i] * dr; re += er[i] * J; im += ei[i] * J; }
+    for (let i = 0; i < N; i++) { const J = besselJ0(k * rs[i] * s) * 2 * Math.PI * rs[i] * dr; re += er[i] * J; im += ei[i] * J; }
     th.push(t); pat.push((re * re + im * im) * ob * ob);
   }
   const peak = pat[0], db = pat.map(v => 10 * Math.log10(Math.max(v, 1e-30) / peak));

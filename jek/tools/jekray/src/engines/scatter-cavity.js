@@ -1,4 +1,5 @@
 import { C_SI } from '../core/cells.js';
+import { hooks } from '../core/hooks.js';
 import { EPS0 } from '../core/traps.js';
 import { Z0_OHM } from '../core/scatter.js';
 import { hermite } from '../core/pulses.js';
@@ -69,6 +70,15 @@ export function cavDegenerate(c) {
    CAV_NMAX are left out and they do not die away there: at 0.70 rad the change of the light at the particle off
    resonance has the wrong sign, at 1.86 rad it agrees with its reference. (1 rad is set between those two and no finer.) */
 export const CAV_FAR_PUPIL = 0.25, CAV_NEAR_MODE = 1;
+/* What is not yet checked well enough to be the tool's own answer is an experimental feature (core/exp-list.js,
+   'cavx'): the pupil solve (a degenerate or unstable cavity) and the mode solve where cavUnchecked flags it (modeNear).
+   With it off such a cavity is not solved: the particle's returned light is taken once, and the Scattering tab says
+   so. The mode solve of a stable cavity away from degeneracy, checked on the validation page, is always on. The page
+   says whether it is on through its hook; a worker is told with each job (setCavExperimental); with neither (Node,
+   the tests) it is on. */
+let cavExpSet = null;
+export function setCavExperimental(on) { cavExpSet = on === null || on === undefined ? null : !!on; }
+export const cavExperimental = () => (cavExpSet !== null ? cavExpSet : hooks.cavExperimental() !== false);
 export function cavUnchecked(c, degen) {
   if (degen) return degen.off > CAV_FAR_PUPIL ? 'pupilFar' : null;
   for (const g of [c.gouy.x, c.gouy.y]) {

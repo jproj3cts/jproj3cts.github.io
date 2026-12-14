@@ -366,7 +366,8 @@ export function diffractionSection(el, more) {
       rows2.push(['Phase of', D.launches > 1 ? 'the strongest beam\u2019s laser' : 'the light'], ['Along', 'its polarisation at its brightest point']);
     }
     if (D.NA) rows2.push(['Numerical aperture', (+D.NA.toPrecision(4)) + ' (f/' + (+(1 / (2 * D.NA)).toPrecision(3)) + ')']);
-    rows2.push(['Strehl ratio', D.strehl === null ? 'n/a' : String(+D.strehl.toPrecision(4))]);
+    // (a sweep's steps are rendered without it: worked out once the sweep is paused, engines/pd-cavity.js strehlLater)
+    rows2.push(['Strehl ratio', D.strehlLeft ? (playing.size ? 'when paused' : 'working it out\u2026') : D.strehl === null ? 'n/a' : String(+D.strehl.toPrecision(4))]);
     rows2.push(['Peak irradiance', (+D.peak.toPrecision(4)) + ' /mm\u00b2 per unit power' + (D.lasers > 1 && D.laser ? ' of ' + D.laser.name : '')]);
     rows2.push(['Power arriving', pctTxt(100 * D.power)]);
     if (D.interference !== null) rows2.push(['Interference', (+(100 * D.interference).toPrecision(4)) + '% of the incoherent sum']);
@@ -402,6 +403,7 @@ export function diffractionSection(el, more) {
     if (el.type === 'mirror') notes.push('The field is the light arriving, on the plane where it meets the mirror: before it reflects, and without the mirror\u2019s curvature.');
     else if (D.curved) notes.push('The screen\u2019s curvature is not included in the field.');
     if (D.coarse.length) notes.push(D.coarse.map(id => (getEl(id) || {}).name).join(', ') + ' has detail finer than three grid samples, so its diffraction here is only roughly right: raise the source\u2019s grid points.');
+    if (D.full && D.full.length) notes.push('After ' + D.full.map(id => (getEl(id) || {}).name).join(', ') + ' the light fills its grid, so the field here can be a few percent out: raise the source\u2019s grid points.');
     if (D.steep.length) notes.push('The wavefront after ' + D.steep.map(id => (getEl(id) || {}).name).join(', ') + ' turns faster than the grid can follow, so the field is carried on without what that surface does beyond focusing: raise the source\u2019s grid points, or narrow the beam there (the grid holds the whole beam, and at most ' + POP_N_MAX + ' points across it).');
     if (vs(el).diffView === 'phase') notes.unshift('The phase of the field across the screen, \u2212\u03c0 to \u03c0 as hue, brightness by its amplitude: taken along the polarisation of its brightest point, whose phase is zero. A beam meeting the screen at an angle shows tilt fringes; a diverging or converging one, rings of its curvature; a vortex, its turns of phase round a dark core.' + (D.launches > 1 ? ' Only the strongest laser\u2019s light has a phase here; the others add to the irradiance alone.' : ''));
     if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation.');

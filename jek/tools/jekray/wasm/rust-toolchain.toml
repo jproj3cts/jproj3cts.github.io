@@ -1,0 +1,5 @@
+# Pinned, so the module built here and the one CI builds are the same bytes.
+[toolchain]
+channel = "1.97.0"
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

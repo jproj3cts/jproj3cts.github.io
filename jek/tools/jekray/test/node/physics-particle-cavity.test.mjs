@@ -135,3 +135,26 @@ test('the particle is solved in the empty cavity’s light; the field run takes 
     say('loaded against empty, through:', (on - off).toExponential(4), 'mW; from the forward wave’s factor', (want / 2).toExponential(4));
   } finally { SCV.setCavDegenCheck(true); }
 });
+
+// The solves still being checked are an experimental feature (core/exp-list.js 'cavx'; on here, where no page says):
+// switched off, a degenerate cavity and one the mode solve is flagged on are not solved and say so, their answers
+// filed apart, while the checked cavity is solved as ever.
+test('with the experimental solves off, only the checked cavity is solved, and the others say why', async () => {
+  try {
+    await open([laser(), ...cavity(25), particle(0, 0, 'mie')]);
+    const keyOn = SC.scatterPrep(getEl('p')).key;
+    SCV.setCavExperimental(false);
+    assert.notEqual(SC.scatterPrep(getEl('p')).key, keyOn, 'the answers with it off are filed apart');
+    let S = SC.scatterNow(getEl('p'));
+    assert.ok(S.cav && S.cav.solved && !S.flags.includes('cavity') && !S.flags.includes('cavHeld'), 'the test cavity: ' + JSON.stringify(S.cav) + ' ' + S.flags);
+    await open([laser(), ...cavity(10), particle(0, 0, 'mie')]);
+    S = SC.scatterNow(getEl('p'));
+    assert.ok(S.cav && !S.cav.solved && S.cav.why === 'degenerate' && !S.cav.method && S.flags.includes('cavHeld') && S.flags.includes('cavity'), 'confocal: ' + JSON.stringify(S.cav) + ' ' + S.flags);
+    await open([laser(), ...cavity(100), particle(0, 0, 'mie')]);
+    S = SC.scatterNow(getEl('p'));
+    assert.ok(S.cav && !S.cav.solved && S.cav.why === 'near' && S.flags.includes('cavHeld') && S.flags.includes('cavity'), 'stepping by 0.9 rad: ' + JSON.stringify(S.cav) + ' ' + S.flags);
+    SCV.setCavExperimental(true);
+    S = SC.scatterNow(getEl('p'));
+    assert.ok(S.cav && S.cav.solved && S.flags.includes('modeNear') && !S.flags.includes('cavHeld'), 'the same, switched on: ' + JSON.stringify(S.cav) + ' ' + S.flags);
+  } finally { SCV.setCavExperimental(null); }
+});

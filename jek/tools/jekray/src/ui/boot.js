@@ -19,17 +19,18 @@ import { stackAmp } from '../core/coatings.js';
 import { VSRC, allSources, demoProject, getEl, loadProject, opticUid, selected, serialize, lightOf } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshHull, parseSTL } from '../core/stl.js';
+import { meshTopView } from '../core/topview.js';
 import { compileMaskExpr, maskFns } from '../core/mask.js';
 import { lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceKeyNow, traceScene, setTraceStoreTest, traceStore, traceStoreHits } from '../engines/trace.js';
 import {
-  beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayPowerShare, rayTops, handlePos, hornShape, requestRender, resize, segPlanes, selection,
+  beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs, rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
   setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount
 } from './render.js';
 import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
 import {
-  fieldFrames, fieldHeld, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing, renderedPeriod, showActivityNow,
-  activityBars, activityNow, frameBytes, framesBytes, setFrameBudget, setSweepHoldLimit, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
+  fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing, renderedPeriod, showActivityNow,
+  activityBars, activityNow, frameBytes, framesBytes, setFrameBudget, setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
 import { stepInfo } from '../engines/sweep-store.js';
@@ -60,7 +61,7 @@ import { popGroupCut, popGroups, popKeyOf, popRun, popSources, popStepCache, seg
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
 import { HEAVY_MS, fieldCost, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
-import { aberCache, aberrations, diffraction, liveScreens, popScreenCache } from '../engines/pd-cavity.js';
+import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { trapReport } from '../engines/screen-stats.js';
 import {
@@ -104,7 +105,7 @@ import { wireTasters } from '../io/tasters.js';
 import { gatherData } from '../engines/data-export.js';
 import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, wireTours } from './tours.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
-import { FW, TW, WORKERS_OK, fieldWorker, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
+import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
 import { setCavDegenCheck } from '../engines/scatter-cavity.js';
 import { scatActivity, scatWork, wireScatter } from './scatter.js';
@@ -122,6 +123,7 @@ import { besselJ01, besselZerosJ0 } from '../core/special.js';
 import { goal, usageDrawn, usageStart, wireUsage } from '../io/usage.js';
 import { fromIgTag, srcTag } from '../core/src-tag.js';
 import { phosphorRead } from './phosphor.js';
+import { fieldWasmStart } from '../engines/field-wasm.js';
 import { renderFrame } from '../io/figure.js';
 import { partHeadline } from './optimise.js';
 import { exerciseLeave, exerciseOn, exerciseOptimise, exerciseSync, exerciseTick, startExercise, wireChallenge } from './challenge.js';
@@ -147,8 +149,9 @@ installHooks({
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
   fieldWorker, fwRequest, fwMismatch, modAsk,
+  cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent();
+wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -240,6 +243,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     activity() { const a = activityNow(), s = scatActivity(); return { bench: a && a.text, scat: s && s.text, scatFrac: s ? s.frac : null }; },
     // (tests) a sweep's long render held: the limit lowered (none: put back), and whether it holds now with the frames drawn so far; the bars as drawn
     sweepHoldLimit(s) { setSweepHoldLimit(s); },
+    // (the tests) a sweep's preview pass: how it stands, and the least full render it is made for (ms; false: none)
+    sweepPreview(ms) { if (ms !== undefined) setSweepPreview(ms); return { preview: !!(fieldRendered && fieldRendered.preview), pending: !!(fieldRendered && fieldRendered.pending), job: sweepJob ? sweepJob.preview || '' : null, marked: [...fieldFrames.bench.values()].filter(v => v && v.preview).length + [...fieldFrames.screens.values()].filter(v => v && v.preview).length }; },
     sweepHold() { return { holding: sweepHolding(), drawn: drawCount }; },
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
     // a particle's scattered light held or launched in the trace on show; frames drawn so far
@@ -281,7 +286,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     packMake(meta, names) { if (names) setSelection(names.map(n => this.byName(n))); return packFromSelection(meta || { id: 'test.pack', name: 'Test' }); },
     materialOptions: el => materialOptions(el.materials ? el.materials[0] : { glass: 'N-BK7' }, el.type === 'lens' && !!el.mmw),
     // the rendered frames kept: how many, and whether a screen's field as the bench is now is among them
-    framesInfo(name) { const el = name && this.byName(name), J = el && popScreenPrep(el); return { live: liveScreens, bench: fieldFrames.bench.size, screens: fieldFrames.screens.size, has: J ? fieldFrames.screens.has(J.key) : null, key: J ? J.key.length + ':' + J.key.slice(0, 120) : null, keys: [...fieldFrames.screens.keys()].slice(0, 3).map(k => k.length + ':' + k.slice(0, 120)), full: J ? J.key : null, all: [...fieldFrames.screens.keys()] }; },
+    framesInfo(name) { const el = name && this.byName(name), J = el && popScreenPrep(el); return { live: liveScreens, shown: fieldReadouts().map(e => e.name), bench: fieldFrames.bench.size, screens: fieldFrames.screens.size, has: J ? fieldFrames.screens.has(J.key) : null, key: J ? J.key.length + ':' + J.key.slice(0, 120) : null, keys: [...fieldFrames.screens.keys()].slice(0, 3).map(k => k.length + ':' + k.slice(0, 120)), full: J ? J.key : null, all: [...fieldFrames.screens.keys()] }; },
     // (tests) the rendered frames' budget lowered (none: put back), every frame dropped first if asked, and what they take now: { bytes, frames, benchBytes, kept } (kept: the
     // steps a render too large for the budget kept, or null when it kept every one)
     frameBudget(b, clear) { if (b !== undefined) setFrameBudget(b); if (clear) for (const m of Object.values(fieldFrames)) m.clear(); return { bytes: framesBytes(), frames: fieldFrames.bench.size, benchBytes: [...fieldFrames.bench.values()].reduce((a, f) => a + frameBytes(f), 0), kept: fieldRendered && fieldRendered.done ? fieldRendered.done.size : null }; },
@@ -310,10 +315,14 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       for (const b of lastTrace.beams || []) if (b.bench === project.tab && !b.fan && !b.pol) put(b.src, powerFade(beamPowerShare(b, lastTrace, top)));
       return out;
     },
+    /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the
+       straight legs counted */
+    rayDensity() { let legs = 0; for (const r of lastTrace.rays) if (r.bench === project.tab) legs += rayLegs(r) + 1; return { legs, density: rayDensity(legs) }; },
     traceInfo() { return { ms: lastTraceMs, current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
     // fibres: join two ports by element name and port number; what a fibre photodiode reads
     connect(a, pa, b, pb, len, loss) { project.fibres = project.fibres || []; project.fibres.push({ id: uid(), a: [this.byName(a).id, pa], b: [this.byName(b).id, pb], len: len ?? 1, loss: loss ?? 0 }); traceScene(); },
     elScreen(name) { const el = this.byName(name); return [sx(el.x), sy(el.y)]; },
+    baseHandleScreen(name) { const B = baseHandlePos(this.byName(name)); return B ? [B.x, B.y] : null; },
     handleScreen(name) { const q = handlePos(this.byName(name)); return Array.isArray(q) ? q : [q.x, q.y]; },
     portScreen(id, i) { const Q = portWorld(getEl(id), i); return [sx(Q.x), sy(Q.y)]; },
     fibrePoint(id, k, t) { const segs = fibreSegs(project.fibres.find(F => F.id === id)); return toScr(bez(segs[k], t)); },
@@ -354,7 +363,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     showTab(name) { const b = project.benches.find(b2 => b2.name === name || b2.id === name); if (b) switchTab(b.id); return project.tab; },
     addTab() { addBench(); return project.tab; },
     // the field worker's state, and a screen's figures as the panels last got them
-    worker() { return { on: !!FW.w, failed: FW.failed, busy: FW.busy ? FW.busy.kind : null, queued: FW.queue.map(j => j.kind), sent: FW.seq }; },
+    worker() { return { on: !!FW.w, failed: FW.failed, busy: FW.busy ? FW.busy.kind : null, queued: FW.queue.map(j => j.kind), sent: FW.seq, all: fwBusy() }; },
     // a phosphor screen's glow now: its peak, the share of its face lit and where across it the glow is centred (mm)
     phosphor(name) { return phosphorRead(this.byName(name)); },
     // the bench drawn again on the next frame, as after any change made on the page
@@ -370,7 +379,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       // asked for a moment after the trace they follow, on timers of their own)
       for (let since = 0; performance.now() - t0 < limit;) {
         requestRender(); await frame(); await new Promise(r => setTimeout(r, 0));
-        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !FW.busy && !FW.queue.length && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
+        const calm = lastTraceKey === traceKeyNow() && !activityNow() && !fwBusy().length && !fwWaiting().length && !TW.full && !scatWork.job && !waiting() && !popState.timer && !popState.job;
         if (!calm) since = 0; else if (!since) since = performance.now(); else if (performance.now() - since >= 320) return true;
       }
       return false;
@@ -394,7 +403,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     trapAlpha, trapPhysics,
     sphereAlpha, gasDamping, waterViscosity,
     // a screen's atom trap, or a Particle part's trap (from its scattering run, as its Trap tab has it)
-    trap(name) { const el = this.byName(name); if (el && el.type === 'particle') { const S = this.scatter(name); return S && S.trapRaw ? trapReport(el, S.trapRaw) : null; } const D = diffraction(el); return D && D.trap ? trapReport(el, D.trap) : null; },
+    trap(name) { const el = this.byName(name); if (el && el.type === 'particle') { const S = this.scatter(name); return S && S.trapRaw ? trapReport(el, S.trapRaw) : null; } const T = el && trapOf(el); return T ? trapReport(el, T) : null; },
     fibreSPM: (F, nm, len, P, Pavg, gdd) => { const r = fibreSPM(Object.assign({ loss: 0, disp: null, gamma: null, ftype: 'smf' }, F), nm, len, Object.assign({ pshape: 'sech2', rep: 80, gdd0: 0 }, P), Pavg, gdd || 0, null); return r && { N: r.N, steps: r.steps, B: r.B, broad: r.broad, peakIn: r.peakIn, half: r.half, d0: r.d0, dd: r.dd, re: Array.from(r.re), im: Array.from(r.im) }; },
     fibreGamma: (F, nm) => fibreGamma(F, nm),
     nlc(name) { const el = this.byName(name); return ((lastTrace.nlc) || []).filter(H => H.id === el.id).map(H => ({ P: H.P, nm: H.nm, q: H.q, r: H.r })); },
@@ -441,6 +450,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // an STL object onto the bench from a file's contents (text, or bytes as an array of numbers): its name
     stl(src, name, x, y, units) { const T = parseSTL(Array.isArray(src) ? new Uint8Array(src) : src), el = stlElement(T, name || 'object.stl', x || 0, y || 0, units); el.bench = project.tab; project.elements.push(el); changed(true); return el.name; },
     stlHull: name => meshHull(project.elements.find(e => e.name === name)),
+    stlTop: name => { const v = meshTopView(project.elements.find(e => e.name === name)); return v && { cell: v.cell, loops: v.loops.map(P => [...P]), edges: v.edges.map(P => [...P]), folds: v.folds.map(P => [...P]) }; },
     // a STEP file onto the bench (its bytes: an ArrayBuffer, a Uint8Array or an array of numbers), read by OpenCascade in its
     // worker as an import is: o.as 'parts' (one object each, grouped; the default) or 'one'. { names, bodies, tris, units, pass, ms }
     async step(src, name, x, y, o) {
@@ -649,7 +659,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     popNotes() {
       const R = popRun(lastTrace.beams, allSources());
       const name = id => (getEl(id) || {}).name;
-      return { clipped: [...R.notes.clipped].map(name), steep: [...R.notes.steep].map(name), coarse: [...R.notes.coarse].map(name), polErr: R.notes.polErr || 0 };
+      return { clipped: [...R.notes.clipped].map(name), steep: [...R.notes.steep].map(name), coarse: [...R.notes.coarse].map(name), full: [...(R.notes.full || [])].map(name), polErr: R.notes.polErr || 0 };
     },
     cavityModes(count) { const [k, v] = [...cavSolved.entries()].pop() || []; if (!v || !v.res) return null; const c = findCavities().find(c2 => c2.id === k);
       return cavModes(v.res, c ? c.fsr : 1, count).map(md => ({ abs: md.abs, loss: md.loss, offset: md.offset, share: md.share })); },

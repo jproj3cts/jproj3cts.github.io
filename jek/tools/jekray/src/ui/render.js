@@ -6,14 +6,16 @@ import { beamAt, m2Env } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { partTint } from '../core/part-colours.js';
 import { DOVE_RATIO, V, deg, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
-import { FIBRE_COLOUR, getEl, lightOf, selected, srcBody } from '../state/elements.js';
+import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshHull } from '../core/stl.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
-import { exporting, lastTrace } from '../engines/trace.js';
+import { exporting, lastTrace, zOf } from '../engines/trace.js';
+import { bodyTop, topView } from '../core/topview.js';
+import { partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
 import { FC_W, SPLIT_P, fcH, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
@@ -100,7 +102,7 @@ export function requestRender() {
    (a colour an older file was saved with is not used). On the light bench the words (names, the
    scale, captions) are drawn dark and the light is laid on in clear colours rather than glowing (white light grey: whiteRuns), so beams stand
    out as they do on the dark. Exports (PNG, SVG, PDF) come out in the theme they were made in. */
-const BENCH_DEFAULT = '#1f2529', BENCH_PAPER = '#f3eee5';
+const BENCH_DEFAULT = '#2c3439', BENCH_PAPER = '#f6f4ef';
 const THEME_KEY = 'jekray-theme';
 // Dark to start with (the tests keep Light, the page they check was made in it); Light or the computer's way once chosen
 const THEME_START = TEST_MODE ? 'light' : 'dark';
@@ -276,7 +278,7 @@ function drawBench() {
       ctx.stroke();
     }
     // the holes: darker anodising on the dark bench, a faint warm grey (smaller) on paper
-    ctx.fillStyle = light ? 'rgba(95,75,45,0.15)' : '#343d44';
+    ctx.fillStyle = light ? 'rgba(95,75,45,0.11)' : '#424d55';
     const r = Math.min(light ? 3.5 : 5, Math.max(1, (light ? 2.2 : 3) * V().scale));
     for (let x = x0; x <= x1; x += pitch) {
       for (let y = y0; y <= y1; y += pitch) {
@@ -638,31 +640,46 @@ function whiteRuns(rays) {
   for (const r of rays) if (r.bench === project.tab) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
   const multi = new Set([...cols].filter(([, c]) => c.size > 1).map(([s]) => s));
   if (!multi.size) return null;
-  // a launch: the rays of one source leaving from one point, one for each colour
-  const launches = new Map();
-  for (const r of rays) {
-    if (r.bench !== project.tab || !multi.has(r.src) || r.pts.length < 4) continue;
-    const k = r.src + '|' + r.pts[0].toFixed(4) + ',' + r.pts[1].toFixed(4) + ',' + r.pts[2].toFixed(3) + ',' + r.pts[3].toFixed(3);
-    let L = launches.get(k); if (!L) launches.set(k, L = []); L.push(r);
-  }
+  // a launch: the lines of one source leaving from one point along one leg, one for each colour. A colour's line may
+  // run on where another's ends (a face splits off a reflection of one colour and none worth keeping of the next, or
+  // dims one enough to start a new line): the longer one is cut there too, and what is left of it launched again
+  // from that point with the lines the others go on as, so it is not drawn in its own colour over their grey
   const tol = 1.3 / V().scale, near = (p, q, i) => Math.abs(p[i] - q[i]) <= tol && Math.abs(p[i + 1] - q[i + 1]) <= tol;
   const out = new Map();
-  for (const L of launches.values()) {
-    const many = new Set(L.map(r => r.colour)).size > 1;
-    // how many segments from the start every colour of the launch still runs together
-    let together = 0;
-    if (many) {
-      const n = Math.min(...L.map(r => r.pts.length));
-      for (let i = 2; i < n; i += 2) { if (L.every(r => near(r.pts, L[0].pts, i - 2) && near(r.pts, L[0].pts, i))) together = i; else break; }
+  let pieces = [];
+  for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts }); }
+  const group = () => {
+    const launches = new Map();
+    for (const q of pieces) {
+      const p = q.p, k = q.r.src + '|' + p[0].toFixed(4) + ',' + p[1].toFixed(4) + ',' + p[2].toFixed(3) + ',' + p[3].toFixed(3);
+      let L = launches.get(k); if (!L) launches.set(k, L = []); L.push(q);
     }
-    L.forEach((r, ri) => {
-      const p = r.pts, runs = [];
-      if (together && ri === 0) runs.push({ pts: p.slice(0, together + 2), colour: PAPER_WHITE_LIGHT });
-      const from = together;                      // the colour's own line from where it parts (the point it leaves the bundle)
-      if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: r.colour });
-      out.set(r, runs);
-    });
+    for (const L of launches.values()) {
+      // how many segments from the start every colour of the launch still runs together
+      L.together = 0; L.n = 0;
+      if (new Set(L.map(q => q.r.colour)).size > 1) {
+        L.n = Math.min(...L.map(q => q.p.length));
+        for (let i = 2; i < L.n; i += 2) { if (L.every(q => near(q.p, L[0].p, i - 2) && near(q.p, L[0].p, i))) L.together = i; else break; }
+      }
+    }
+    return launches;
+  };
+  // the cuts first, until there are none to make (each makes a line shorter: it ends)
+  for (let cutAny = true; cutAny;) {
+    cutAny = false;
+    const next = [];
+    for (const L of group().values()) for (const q of L) {
+      if (L.together && L.together === L.n - 2 && q.p.length - L.together >= 4) { next.push({ r: q.r, p: q.p.slice(0, L.n) }, { r: q.r, p: q.p.slice(L.together) }); cutAny = true; }
+      else next.push(q);
+    }
+    pieces = next;
   }
+  for (const L of group().values()) L.forEach((q, qi) => {
+    const p = q.p, runs = out.get(q.r);
+    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: PAPER_WHITE_LIGHT });
+    const from = L.together;                      // the colour's own line from where it parts (the point it leaves the bundle)
+    if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour });
+  });
   return out;
 }
 /* a ray of a particle's scattered light, where its power would not show it: a step or two of the twelve, by its share of its cone's strongest */
@@ -711,7 +728,7 @@ function drawRaysOn(ctx, rays, shared) {
   // brightness follows each branch's power; one path per colour and brightness keeps it fast
   const groups = new Map();
   let segs = 0;
-  for (const r of rays) if (r.bench === project.tab) segs += r.pts.length >> 1;
+  for (const r of rays) if (r.bench === project.tab) segs += rayLegs(r) + 1;
   const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
   // by power (Light: draw light by its power): each ray's power against the bench's brightest source, faded out below
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
@@ -829,6 +846,21 @@ export function rayTops(rays, tab) {
 /* and all of them thinned where there are many (a dense fan, a cavity's hundreds of passes),
    so the glow adds up to a beam rather than a block */
 export const rayDensity = segs => Math.min(1, Math.max(0.08, Math.sqrt(600 / Math.max(1, segs))));
+/* how many straight legs a ray's line has (two points: one), for that count: a ray bent smoothly through a graded glass
+   is hundreds of short steps but one line on the bench, so steps that carry on within a degree of the last count as
+   the same leg. Kept for the ray. */
+const legCount = new WeakMap();
+export function rayLegs(r) {
+  let n = legCount.get(r);
+  if (n !== undefined) return n;
+  const p = r.pts; n = p.length >= 4 ? 1 : 0;
+  for (let i = 4; i + 1 < p.length; i += 2) {
+    const ax = p[i - 2] - p[i - 4], ay = p[i - 1] - p[i - 3], bx = p[i] - p[i - 2], by = p[i + 1] - p[i - 1], d = ax * bx + ay * by;
+    if (!(d > 0 && Math.abs(ax * by - ay * bx) < 0.0175 * d)) n++;
+  }
+  legCount.set(r, n);
+  return n;
+}
 
 /* A part's outline in its own frame (mm): the body a label sits under and the view fits around.
    Line-like parts are the line across the beam; bodies their rectangle or polygon. */
@@ -884,6 +916,20 @@ function elementExtentPx(el) {
   const s = V().scale;
   if (el.type === 'source') return Math.max(30, srcBody(el).hw * s + 14);
   return Math.max(34, halfSize(el) * s + 20);
+}
+/* the part the turn handle is on: the one part picked, or the optic of a mounted optic picked whole (null: none) */
+export function handleEl() {
+  const el = selected(); if (!el) return null;
+  if (!extraSel.size) return el;
+  const HW = heldWhole(selection()); return HW ? HW.optic : null;
+}
+/* the base's own handle, for a part in a stock holder with a base: on a wider circle about the post it stands on, out
+   along the way the base runs, so the base is turned on the table without picking it. { cx, cy, r, x, y } in px, or null */
+export function baseHandlePos(el) {
+  if (!el || !el.held || typeof el.held.base !== 'number') return null;
+  const H = holderOf(el), P = H && H.bodies.some(b => b.stock && b.stock.piece === 'base') ? holderPost(el) : null; if (!P) return null;
+  const cx = sx(P.x), cy = sy(P.y), r = elementExtentPx(el) + Math.hypot(cx - sx(el.x), cy - sy(el.y)) + 22, a = (el.held.base + 90) * deg;
+  return { cx, cy, r, x: cx + Math.cos(a) * r, y: cy - Math.sin(a) * r };
 }
 export function handlePos(el) {
   const r = elementExtentPx(el);
@@ -943,7 +989,27 @@ function drawLabels() {
     const fs = figure.labelPx, u = fs / 11, lh = 13 * u, gap = 0.5 * fs, placed = [];
     ctx.font = +fs.toFixed(3) + 'px ' + sans;
     const over = (a, b) => Math.max(0, Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)) * Math.max(0, Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y));
-    const cost = (it, x, y) => { const b = { x: x - it.w / 2 - gap, y: y - 10 * u, w: it.w + 2 * gap, h: lh }; let c = 0; for (const o of placed) c += over(b, o); for (const o of taken) c += over(b, o); for (const o of bodies) c += over(b, o); return c; };
+    /* a figure's numbers are kept off the light and the fibres too (a number on a beam reads as part of it): where the
+       rays and the fibres run, in cells half a line across; a place on them counts as taken while a clear one is left */
+    const cell = lh / 2, lit = new Set();
+    if (figure.numbers) {
+      const mark = (ax, ay, bx, by) => {
+        // the part of the line on the canvas (a ray runs far off it)
+        let t0 = 0, t1 = 1;
+        for (const [p, d, lo, hi] of [[ax, bx - ax, -lh, W + lh], [ay, by - ay, -lh, H + lh]]) {
+          if (Math.abs(d) < 1e-12) { if (p < lo || p > hi) return; continue; }
+          const a = (lo - p) / d, b = (hi - p) / d; t0 = Math.max(t0, Math.min(a, b)); t1 = Math.min(t1, Math.max(a, b));
+        }
+        if (t1 < t0) return;
+        const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * (t1 - t0) / (0.5 * cell)));
+        for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; lit.add(Math.floor((ax + (bx - ax) * t) / cell) + ',' + Math.floor((ay + (by - ay) * t) / cell)); }
+      };
+      if (!figure.noLight && lightOf().rays) for (const r of lastTrace.rays || []) { if (r.bench !== project.tab) continue; const q = r.pts; for (let i = 2; i + 1 < q.length; i += 2) mark(sx(q[i - 2]), sy(q[i - 1]), sx(q[i]), sy(q[i + 1])); }
+      for (const F of project.fibres || []) { const A = getEl(F.a[0]), B = getEl(F.b[0]); if (!A || !B || !onTab(A) || !onTab(B)) continue; const q = F.path && F.path.length > 1 ? F.path : [A, B]; for (let i = 1; i < q.length; i++) mark(sx(q[i - 1].x), sy(q[i - 1].y), sx(q[i].x), sy(q[i].y)); }
+    }
+    const onLight = b => { if (!lit.size) return 0; let n = 0; for (let i = Math.floor(b.x / cell); i <= Math.floor((b.x + b.w) / cell); i++) for (let j = Math.floor(b.y / cell); j <= Math.floor((b.y + b.h) / cell); j++) if (lit.has(i + ',' + j)) n++; return n * cell * cell; };
+    let soft = true;                                                   // off once a part has no place clear of the light: then only the parts and names count
+    const cost = (it, x, y) => { const b = { x: x - it.w / 2 - gap, y: y - 10 * u, w: it.w + 2 * gap, h: lh }; let c = 0; for (const o of placed) c += over(b, o); for (const o of taken) c += over(b, o); for (const o of bodies) c += over(b, o); if (soft) c += onLight({ x: x - it.w / 2, y: y - 9 * u, w: it.w, h: 11 * u }); return c; };
     const ring = (it, r) => {
       const bx = it.bx, d = 0.35 * fs + r * lh, cx = bx.x + bx.w / 2, below = bx.y + bx.h + d + 10 * u, above = bx.y - d - 3 * u, mid = bx.y + bx.h / 2 + 3.5 * u, right = bx.x + bx.w + d + gap + it.w / 2, left = bx.x - d - gap - it.w / 2;
       // under and over it, centred or with an end of the name at an end of the part; at either side; at the corners
@@ -966,7 +1032,7 @@ function drawLabels() {
     // does a line cross a box, or another line (so a name's line is not led through a part, a name or another's line)
     const segSeg = (a, b) => { const d = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), A = [a[0], a[1]], B = [a[2], a[3]], C = [b[0], b[1]], D = [b[2], b[3]]; return d(A, B, C) * d(A, B, D) < 0 && d(C, D, A) * d(C, D, B) < 0; };
     const segBox = (l, o) => { const inb = (x, y) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h; if (inb(l[0], l[1]) || inb(l[2], l[3])) return true; const x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h; return [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]].some(e => segSeg(l, e)); };
-    const list = project.elements.filter(e => onTab(e) && !benchHidden(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node')).map(el => { const b = worldBox(el); return { el, w: ctx.measureText(nameOf(el)).width, bx: { x: sx(b.x0), y: sy(b.y1), w: sx(b.x1) - sx(b.x0), h: sy(b.y0) - sy(b.y1) } }; });
+    const list = project.elements.filter(e => onTab(e) && !benchHidden(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node') && !(e.type === 'stl' && e.group && holderOf(e)) && !(figure.unnamed && figure.unnamed.has(e.id))).map(el => { const b = worldBox(el); return { el, w: ctx.measureText(nameOf(el)).width, bx: { x: sx(b.x0), y: sy(b.y1), w: sx(b.x1) - sx(b.x0), h: sy(b.y0) - sy(b.y1) } }; });
     // every name first tried beside its own part (where it was put on the bench, if that is clear at this size), so one
     // name's detour never takes the place beside another part; then those left over, further out
     /* one setting of every name. released: names put somewhere by hand on the bench that are set as the rest are */
@@ -983,14 +1049,16 @@ function drawLabels() {
       // (a part, a name, another name's line); with none clear, the place that lies on least
       let best = null, bc = Infinity, bs = Infinity;
       const own = { x: it.bx.x - 1, y: it.bx.y - 1, w: it.bx.w + 2, h: it.bx.h + 2 };
-      for (let r = 0; r < 7; r++) for (const q of ring(it, r)) {
+      const seek = () => { for (let r = 0; r < 7; r++) for (const q of ring(it, r)) {
         const v = cost(it, q[0], q[1]);
         if (v > 0) { if (bs === Infinity && v < bc - 1e-9) { bc = v; best = q; } continue; }
         const l = leadOf(it, q);
         let sc = 0;
         if (l) { sc = Math.hypot(l[0] - l[2], l[1] - l[3]); for (const o of bodies) if (!(o.x < own.x + own.w && own.x < o.x + o.w && o.y < own.y + own.h && own.y < o.y + o.h) && segBox(l, o)) sc += 40 * lh; for (const o of placed) if (segBox(l, o)) sc += 40 * lh; for (const o of leads) if (segSeg(l, o)) sc += 40 * lh; }
         if (sc < bs) { bs = sc; best = q; bc = 0; }
-      }
+      } };
+      seek();
+      if (bc > 0 && lit.size) { soft = false; best = null; bc = Infinity; bs = Infinity; try { seek(); } finally { soft = true; } }   // nowhere clear of the light: on it, clear of the parts and the names
       if (bc > 0) clash++;
       fix(it, best);
     }
@@ -1015,6 +1083,8 @@ function drawLabels() {
   }
   for (const el of project.elements) {
     if (!onTab(el) || el.type === 'draw' || benchHidden(el)) continue;                   // a drawing has no label; a hidden part none shown
+    if (el.type === 'stl' && el.group && holderOf(el) && !(el.id === selectedId && !extraSel.size)) continue;   // a holder's body is part of its optic: named only when picked alone
+    if (figure && figure.unnamed && figure.unnamed.has(el.id)) continue;       // a figure's hardware, left unnamed
     if (el.type === 'elec' && el.kind === 'node' && !(el.id === selectedId || extraSel.has(el.id))) continue;   // ELEC hook: a node's name only when selected
     // its size on the bench, in mm, as everything drawn there: a figure looks the same at any
     // zoom; on the screen, kept readable (never tiny, never a banner) while the view is worked in
@@ -1108,10 +1178,11 @@ function drawSelection() {
     ctx.strokeStyle = selInk(0.45); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(sx(e.x), sy(e.y), elementExtentPx(e), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
   }
-  const el = selected();
+  // (an optic picked with its holder, as one part, has the optic's own handle: turned by it, its holder goes with it)
+  const HW = extraSel.size ? heldWhole(selection()) : null, el = HW ? HW.optic : selected();
   if (!el || !onTab(el)) return;
   if (el.type === 'draw' || partsLocked()) return;            // a drawing's dashed box and handles; in Draw a part shows by its name's box
-  if (extraSel.size || el.locked) {
+  if ((extraSel.size && !HW) || el.locked) {
     ctx.strokeStyle = selInk(0.7); ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
     ctx.beginPath(); ctx.arc(sx(el.x), sy(el.y), elementExtentPx(el), 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
     return;                              // a group turns from its panel or the menu, not a handle; a locked one not at all
@@ -1130,6 +1201,15 @@ function drawSelection() {
   ctx.beginPath(); ctx.arc(hx, hy, 6.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   ctx.fillStyle = selInk();
   ctx.beginPath(); ctx.arc(cx, cy, 2.5, 0, Math.PI * 2); ctx.fill();
+  // its base's handle: a wider ring about the post, a square knob out along the base, the colour of the turn handle
+  const B = baseHandlePos(el);
+  if (B) {
+    ctx.strokeStyle = selInk(0.3); ctx.lineWidth = 1; ctx.setLineDash([2, 5]);
+    ctx.beginPath(); ctx.arc(B.cx, B.cy, B.r, 0, Math.PI * 2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(B.cx, B.cy); ctx.lineTo(B.x, B.y); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = getCss('--jek-cyan'); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.rect(B.x - 6, B.y - 6, 12, 12); ctx.fill(); ctx.stroke();
+  }
 }
 
 /* an assembly: a dashed box round its parts along its axis (one round each straight run of a folded
@@ -1229,7 +1309,8 @@ export function render() {
   let in3d = false;
   try { V3D.sync(); in3d = V3D.active(); } catch (e) { in3d = false; }
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
-  if (in3d) { updateReadouts(); updateEmpty(); return; }
+  // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
+  if (in3d && !exporting) { updateReadouts(); updateEmpty(); return; }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   // a light bench: the parts as ever, the words dark, the light stronger (see benchLight)
   lightLayer = benchLight(); inBench = true;
@@ -1243,8 +1324,10 @@ export const benchHidden = e => !!e.hide3d && !(e.id === selectedId || extraSel.
 function renderAll(stale) {
   drawBench();
   const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, waveplate: 2, polariser: 2,
-    mask: 2, fibre: 2, detector: 2, faraday: 2, isolator: 2, filter: 2, gain: 2, cell: 1, nlc: 1, link: 2, fcomp: 2, pic: 2, aom: 2, eom: 2, chopper: 2, elec: 2, source: 3, stl: 0, draw: 0, particle: 2 };
-  const els = project.elements.filter(e => onTab(e) && !benchHidden(e)).sort((a, b) => order[a.type] - order[b.type]);
+    mask: 2, fibre: 2, detector: 2, faraday: 2, isolator: 2, filter: 2, gain: 2, cell: 1, nlc: 1, link: 2, fcomp: 2, pic: 2, aom: 2, eom: 2, chopper: 2, elec: 2, source: 3, stl: -1, draw: 0, particle: 2 };
+  // (imported bodies first, the lowest of them first: a mount under the optic it holds, a post under the mount on it)
+  const tops = new Map(), top = e => { if (!tops.has(e)) tops.set(e, bodyTop(e, zOf(e))); return tops.get(e); };
+  const els = project.elements.filter(e => onTab(e) && !benchHidden(e)).sort((a, b) => order[a.type] - order[b.type] || (a.type === 'stl' && b.type === 'stl' ? top(a) - top(b) : 0));
   for (const el of els) if (el.type === 'draw' && el.layer === 'under') draw(el);
   drawFibres();
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
@@ -1259,6 +1342,8 @@ function renderAll(stale) {
     const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop();
     drawBeams(fieldShown);
   }
+  // (the parts' outlines over the light)
+  for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle' && el.type !== 'link' && el.type !== 'stl' && !NET_3D.has(el.type)) drawLines(el);
   for (const el of els) if (el.type === 'source') draw(el);
   for (const el of els) if (el.type === 'draw' && el.layer === 'over') draw(el);
   drawAssemblies();
@@ -1674,7 +1759,7 @@ function drawFibres() {
     tracePath(segs); ctx.strokeStyle = linkInk(F.lineColour || (F.wg ? PIC.GREEN : F.wire ? ELEC.YELLOW : FIBRE_COLOUR)); /* its own colour, when it has one */ ctx.lineWidth = (sel ? 4 : 3) - (F.wg ? 0.8 : F.wire ? 1.4 : 0); ctx.stroke();
     if (F.wire) { if (sel) drawFibreNodes(F, segs); return; }
     const L = lights[i];
-    if (L.colour && L.mw > 1e-9 * top) {
+    if (L.colour && L.mw > 1e-9 * top && !partsBw()) {                         // (in black and white a fibre is a black line, lit or not)
       if (figure && figure.noLight) { if (sel) drawFibreNodes(F, segs); return; }
       const lc = figure && figure.mono ? figure.mono : L.colour;                 // the light in it, in the figure's one ink when its light is
       tracePath(segs); ctx.save(); ctx.globalAlpha = 0.25 + 0.75 * Math.sqrt(L.mw / top); ctx.strokeStyle = lc; ctx.lineWidth = 1.6;
@@ -1742,11 +1827,15 @@ export function removeFibre(F) {
 }
 /* a plate across the beam: a thin one (a filter, a waveplate) a couple of pixels thick at any zoom, as a line
    is; a block (half: its half-thickness, mm, as its 3D model has it) its real size, never under that */
+/* a thin plate seen edge on: wide enough on screen, and filled strongly enough, for its colour to say what it is
+   under an outline in the bench's one ink */
+export const PLATE_HALF = 2;
+export const plateFill = (col, fill) => /^#[0-9a-f]{6}$/i.test(col) ? col + 'd0' : fill;
 export function drawPlate(el, sel, stroke, fill, half) {
-  const f = frame(el), L = el.length / 2, k = 1 / V().scale, t = half ? Math.max(half, 1.2 * k) : 1.2 * k;
+  const f = frame(el), L = el.length / 2, k = 1 / V().scale, t = half ? Math.max(half, PLATE_HALF * k) : PLATE_HALF * k;
   pathLocal(f, [[-t, -L], [t, -L], [t, L], [-t, L]], true);
-  ctx.fillStyle = fill; ctx.fill();
-  ctx.strokeStyle = sel ? selInk() : stroke; ctx.lineWidth = sel ? 2.5 : 1.6; ctx.stroke();
+  ctx.fillStyle = plateFill(stroke, fill); ctx.fill();
+  ctx.strokeStyle = sel ? selInk() : stroke; ctx.lineWidth = sel ? 2.5 : 1.1; ctx.stroke();
   return { f, L, k };
 }
 /* an arrow along the element's axis above it: the direction of a Faraday rotator's field */
@@ -1780,7 +1869,8 @@ const BW_LINE = '#000000', BW_FILL = '#ffffff';
 export const partsBw = () => !!(figure && figure.partsBw);
 // a link's (a fibre's, a wire's, a waveguide's) own colour, black in black and white
 const linkInk = c => partsBw() ? partTint(c, BW_LINE) : c;
-let tintReal = null, tintLine = '', tintFill = '', tintSelInk = null, tintOff = 0, tintRawFill = null, tintRawStroke = null, tintInk = false;
+let tintReal = null, tintLine = '', tintFill = '', tintSelInk = null, tintOff = 0, tintRawFill = null, tintRawStroke = null, tintInk = false, tintBars = false, linesOnly = false;
+const tintNothing = () => {};
 const tintStack = [], tintFns = new Map();
 let tintProxyOf = null, tintProxy = null;
 function tintedText(...a) {
@@ -1791,12 +1881,21 @@ function tintedText(...a) {
 }
 const TINT = {
   get(t, k) {
-    if (k === 'fillText') return tintedText;
+    if (k === 'fillText') return linesOnly ? tintNothing : tintedText;
+    if (linesOnly && (k === 'fillRect' || k === 'drawImage' || k === 'strokeText' || k === 'clearRect')) return tintNothing;
     const v = t[k];
     if (typeof v !== 'function') return v;
     let f = tintFns.get(k);
     if (!f) {
-      f = k === 'save' ? () => { tintStack.push([tintRawFill, tintRawStroke]); t.save(); } : k === 'restore' ? () => { if (tintStack.length) [tintRawFill, tintRawStroke] = tintStack.pop(); t.restore(); } : v.bind(t);
+      f = k === 'stroke' ? (...a) => {                     // a bar drawn as a thick stroke is the part's body, so keeps its own colour under one ink
+        if (linesOnly && t.lineWidth >= 2.4 && tintRawStroke !== tintSelInk) return;      // (and is no line to put over the light)
+        if (tintBars && !tintOff && t.lineWidth >= 2.4 && typeof tintRawStroke === 'string' && tintRawStroke !== tintSelInk) { const keep = t.strokeStyle; t.strokeStyle = tintRawStroke; t.stroke(...a); t.strokeStyle = keep; }
+        else t.stroke(...a);
+      } : k === 'fill' ? (...a) => {                      // what a part fills is its body: it throws a soft shadow on the bench
+        if (linesOnly || (symFillOff && !tintOff)) return;
+        if (tintBars && !tintOff && !figure) { t.save(); benchShadow(t, 3); t.fill(...a); t.restore(); }
+        else t.fill(...a);
+      } : k === 'save' ? () => { tintStack.push([tintRawFill, tintRawStroke]); t.save(); } : k === 'restore' ? () => { if (tintStack.length) [tintRawFill, tintRawStroke] = tintStack.pop(); t.restore(); } : v.bind(t);
       tintFns.set(k, f);
     }
     return f;
@@ -1835,16 +1934,122 @@ export function inkFill(c) {
   tintInk = true;
   try { ctx.fillStyle = c; } finally { tintInk = false; }
 }
+/* One ink for every free-space part's lines: near white on the dark bench, near black on the light one, so a bench
+   reads as one drawing and colour is left to what a part is made of (its fill) and to the light. A body filled solid
+   (a mirror, an imported mount, a housing) takes the ink that shows on it: bodyInk. */
+export const benchInk = () => lightLayer ? '#1d2226' : '#eef1f3';
+export const bodyInk = (r, g, b) => (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.42 ? '255,255,255' : '0,0,0';
+const oneInk = el => !NET_3D.has(el.type) && el.type !== 'draw' && el.type !== 'stl' && el.type !== 'mirror';
+/* A part's lines again, with nothing filled: drawn over the light, so a beam passes under the outline of what it
+   goes through instead of painting over it. The bars that are a part's body (a screen, a mirror's face) stay under. */
+function drawLines(el) {
+  const sel = el.id === selectedId || extraSel.has(el.id);
+  linesOnly = true; tintBars = true;
+  try { tinted(partsBw() ? BW_LINE : el.lineColour || (oneInk(el) ? benchInk() : ''), '', sel ? selInk() : null, () => drawBody(el)); } finally { linesOnly = false; tintBars = false; }
+}
 export function draw(el) {
   if (partsBw() && el.type !== 'draw') { tinted(BW_LINE, BW_FILL, null, () => { drawBody(el); if (el.type !== 'fcomp') ELEC_UI.drawExtras(el); }); return; }
-  if ((el.lineColour || el.fillColour) && el.type !== 'draw') tinted(el.lineColour, el.fillColour, el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el));
+  if ((el.lineColour || el.fillColour) && el.type !== 'draw') tinted(el.lineColour || (oneInk(el) ? benchInk() : ''), el.fillColour, el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el));
+  else if (oneInk(el)) { tintBars = true; try { tinted(benchInk(), '', el.id === selectedId || extraSel.has(el.id) ? selInk() : null, () => drawBody(el)); } finally { tintBars = false; } }
   else drawBody(el);
   if (el.type !== 'fcomp') ELEC_UI.drawExtras(el);                                               // ELEC hook: electrical ports on optical parts
+}
+/* A body's drawing from above (core/topview.js) put on the bench: what it covers filled solid, so it hides what
+   lies under it; its sharp folds, fading out as it gets small; its outline. f: its frame; sc: mm per unit.
+   o: { fill, line, fold: opacity → colour, sel } */
+/* the soft shadow a body throws on the bench, d pixels down: set on a context before the body is filled */
+function benchShadow(c, d) { c.shadowColor = lightLayer ? 'rgba(60,45,20,0.22)' : 'rgba(0,0,0,0.5)'; c.shadowBlur = 2.2 * d; c.shadowOffsetX = 0.6 * d; c.shadowOffsetY = d; }
+export function paintTopView(f, tv, sc, o) {
+  const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
+  const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);
+  const trace = (lines, close) => {
+    ctx.beginPath();
+    for (const P of lines) {
+      for (let i = 0; i < P.length; i += 2) { const x = X(P[i], P[i + 1]), y = Y(P[i], P[i + 1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }
+      if (close) ctx.closePath();
+    }
+  };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  trace(tv.loops, true);
+  if (o.fill) {
+    ctx.fillStyle = o.fill;
+    if (o.shadow !== 0 && !figure) {                    // a soft shadow on the bench under it, so it sits on the bench instead of being printed on it
+      const d = Math.min(7, 2 + 0.05 * Math.max(0, tv.top || 0) * sc * V().scale) * (o.shadow || 1);
+      ctx.save(); benchShadow(ctx, d); ctx.fill(); ctx.restore();
+    } else ctx.fill();
+  }
+  if (o.tone && tv.light) {                             // its faces towards the eye a little lighter, those sloping away darker
+    if (tv.light.length) { trace(tv.light, true); ctx.fillStyle = 'rgba(255,255,255,' + (0.17 * o.tone).toFixed(3) + ')'; ctx.fill(); }
+    if (tv.dark.length) { trace(tv.dark, true); ctx.fillStyle = 'rgba(0,0,0,' + (0.2 * o.tone).toFixed(3) + ')'; ctx.fill(); }
+    trace(tv.loops, true);
+  }
+  if (o.sel) { ctx.strokeStyle = selInk(); ctx.lineWidth = 2.6; ctx.stroke(); }
+  const px = tv.cell * (tv.grid || 1024) * sc * V().scale;           // about its size on screen
+  if (o.fold && px > 40 && tv.folds.length) { trace(tv.folds); ctx.strokeStyle = o.fold(Math.min(1, (px - 40) / 80)); ctx.lineWidth = 0.7; ctx.stroke(); }
+  if (o.line) { trace(tv.edges); ctx.strokeStyle = o.line; ctx.lineWidth = 1.1; ctx.stroke(); }
+  ctx.lineJoin = 'miter'; ctx.lineCap = 'butt';
+}
+
+/* A part's body seen from above, piece by piece, kept for as long as the part stays what it is (every setting but
+   where it stands and what it is called): make() gives its pieces, each { T: triangles, … }. */
+const BODY_KEEP = 300, BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench']);
+export function bodyViews(el, make, grid = 256) {
+  const sig = JSON.stringify(el, (k, v) => BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? v.length : v);
+  // (the latest BODY_KEEP of the ways it has stood: a part a sweep tips comes back to the same poses every cycle, and
+  // with one kept its body was worked out again at every step)
+  let M = BODY_VIEWS.get(el);
+  if (!M) BODY_VIEWS.set(el, M = new Map());
+  let views = M.get(sig);
+  if (views !== undefined) { M.delete(sig); M.set(sig, views); return views; }
+  const pieces = make();
+  views = (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
+  M.set(sig, views);
+  if (M.size > BODY_KEEP) M.delete(M.keys().next().value);
+  return views;
+}
+/* A free-space part is drawn as its body seen from above (core/part-solids.js, the body the 3D view shows), each piece
+   in its colour, its faces toned by which way they point. Level, its symbol is then drawn over the body (the marks
+   that say what it is); tipped or rolled, the body alone, since the symbol is a drawing of it standing level. Glass
+   that is already drawn as its true outline level (a lens, a cube, a prism) keeps that drawing level. A mirror and an
+   imported body draw themselves this way. */
+const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'source', 'lens', 'cube', 'prism', 'crystal']);
+/* level, these are their body alone with a mark or two on it (an active area, an arrow): the body carries the selection
+   and the lines over the light */
+const BODY_ONLY = new Set(['gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);
+/* level, glass already drawn as its true outline: the body gives its tone and shadow, the symbol its lines (its own
+   fills left out, symFillOff) */
+const BODY_GLASS = new Set(['lens', 'cube', 'prism', 'crystal']);
+let symFillOff = false;
+/* a housing (a detector's, a spectrometer's, a laser's), near black in the 3D view: one grey on the bench, which
+   shows on both plates */
+const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
+/* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
+export const overLight = () => linesOnly;
+function drawSolid(el, sel) {
+  // (a fibre port keeps its symbol: its lead is part of it)
+  if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre') return false;
+  const level = !((el.tip || 0) || (el.roll || 0));
+  if (level && !SOLID_LEVEL.has(el.type)) return false;
+  if (level && linesOnly && !BODY_ONLY.has(el.type)) return false;   // (over the light, a level part's lines are its symbol's: its body's would cross the symbol's fills)
+  const own = level && BODY_ONLY.has(el.type), under = level && BODY_GLASS.has(el.type);
+  const all = bodyViews(el, () => partSolids(el)); if (!all) return false;
+  const f = frame(el), views = all.slice().sort((a, b) => a.v.top - b.v.top);
+  for (const { p, v } of views) {
+    const c = HOUSING[p.c] || p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
+    const ink = bodyInk(rgb[0], rgb[1], rgb[2]), I = a => 'rgba(' + ink + ',' + a + ')', C = a => 'rgba(' + rgb.join(',') + ',' + a + ')', bi = benchInk();
+    // (in the bench's own colours unless the part has colours of its own, or the figure is black and white: then in those)
+    (partsBw() || el.lineColour || el.fillColour ? fn => fn() : untinted)(() => paintTopView(f, v, 1, p.glass ? { fill: C(0.34), line: under ? null : bi, fold: a => partTint('rgba(0,0,0,' + (0.5 * a).toFixed(3) + ')', bi), tone: 0.6, sel: sel && (!level || own) }
+      : { fill: c, line: I(0.75), fold: a => I((0.4 * a).toFixed(3)), tone: 1, sel: sel && (!level || own) }));
+  }
+  symFillOff = under;
+  return !level;                                        // level, its symbol is drawn over its body: the marks that say what it is
 }
 function drawBody(el) {
   const sel = el.id === selectedId || extraSel.has(el.id), U = PART_UI[el.type];
   if (!U) return;
-  if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { U.draw(el, sel); } finally { ctx.restore(); } } else U.draw(el, sel);
+  symFillOff = false;
+  if (PART_UI[el.type] && !NET_3D.has(el.type)) { let done = false; if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { done = drawSolid(el, sel); } finally { ctx.restore(); } } else done = drawSolid(el, sel); if (done) return; }
+  try { if (el.hide3d) { ctx.save(); ctx.globalAlpha *= 0.35; try { U.draw(el, sel); } finally { ctx.restore(); } } else U.draw(el, sel); } finally { symFillOff = false; }
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */

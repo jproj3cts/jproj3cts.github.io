@@ -24,7 +24,9 @@
   --jek-cyan:   #0092b2;
 
   /* Surfaces */
-  --jek-sand:   #ebd8c8;   /* page background (lightened from #e4cbb7 for legibility) */
+  --jek-sand:   #fbf9f6;   /* page background: a warm white (the sand, once #e4cbb7 then #ebd8c8, now an accent below) */
+  --jek-sand-band: #f4ebe1;  /* the pale sand of alternate sections (.jek-band) */
+  --jek-sand-deep: #ebd8c8;  /* the full sand, behind the footer's logo */
   --jek-panel:  #fffdfa;   /* card / panel fill */
   --jek-well:   #f6f1ea;   /* recessed areas: notes, diagrams */
   --jek-bar:    #000000;   /* nav + contact bars, matches the rest of the site */
@@ -596,7 +598,12 @@ a.text-overlay:focus-visible { outline: 2px solid var(--jek-sky); outline-offset
    Footer
    -------------------------------------------------------------------------- */
 
+/* black, as the masthead's bar, under the five-colour stripe: the page's bookend, the logo outlined in white */
 footer {
+  background: #000;
+  border-top: var(--jek-stripe, 6px) solid transparent;
+  border-image: linear-gradient(to right, var(--jek-amber) 0 20%, var(--jek-orange) 0 40%, var(--jek-red) 0 60%,
+    var(--jek-sky) 0 80%, var(--jek-cyan) 0) 1;
   flex-shrink: 0;
   width: 100%;
   display: flex;
@@ -612,10 +619,13 @@ footer .bottom-image {
   margin: 1.5rem 0 0.5rem;
 }
 
+footer > a:has(> .bottom-image) { display: block; margin: 1.8rem 0 0.8rem; }
+/* the white line round the logo's own shape is the masthead's (see the logo at the top left) */
+footer > a:has(> .bottom-image) .bottom-image { display: block; margin: 0; max-height: 44px; }
 footer .copyright {
-  margin-bottom: 1.25rem;
+  margin-bottom: 0.4rem;
   font-size: 0.8125rem;
-  color: var(--jek-ink-soft);
+  color: #b9b2aa;
   text-align: center;
 }
 
@@ -637,7 +647,7 @@ main.main-content.jek-flush { padding: 0; text-align: left; align-items: stretch
 .jek-wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding-left: clamp(1rem, 4vw, 2rem); padding-right: clamp(1rem, 4vw, 2rem); box-sizing: border-box; text-align: left; }
 .jek-section { width: 100%; padding-block: 2.5rem; }
 .jek-section > .jek-wrap > h2 { margin: 0 0 1.2rem; font-size: 1.6rem; line-height: 1.15; letter-spacing: -0.01em; color: var(--jek-ink); text-wrap: balance; }
-.jek-band { background: var(--jek-panel); border-top: 1px solid var(--jek-line); border-bottom: 1px solid var(--jek-line); }
+.jek-band { background: var(--jek-sand-band); border-top: 1px solid var(--jek-line); border-bottom: 1px solid var(--jek-line); }
 .jek-eyebrow { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--jek-ink-soft); }
 .jek-lede a { color: var(--jek-cyan-dark); }
 .jek-lede { font-size: 1.05rem; line-height: 1.55; color: var(--jek-ink-soft); max-width: 60ch; margin: 0 0 1.4rem; }
@@ -1883,6 +1893,7 @@ button.buy-button {
 
 @media print {
   .bar6, footer .bar6 { background: #000 !important; -webkit-print-color-adjust: exact; }
+  footer .copyright { color: #555; }
   .calc-card, .diagram-area, .link-section { box-shadow: none; }
 }
 
@@ -2234,3 +2245,88 @@ main.main-content:not(.rt-app) { --jek-ink-soft: #2b2825; }
 /* on a phone the page top is one column: the words, then the picture under them (the even split above is for wider screens) */
 @media (max-width: 860px) { .jek-hero .jek-wrap { grid-template-columns: 1fr; } }
 
+
+/* The logo at the top left, no box: outlined in white round its own shape (as in the footer, so its black bottom
+   stripe shows on the bar), and a little taller than the bar so it hangs over the page below. Its foot is set
+   (--jek-tab below the stripe: a 12px hang, 8px on a phone) and its size changes with the width; its left edge is
+   the content's (--jek-edge: the gutter, or the page column's edge where the screen is wider than the column), and
+   the page starts clear of it. */
+body { --jek-tab: 60px; }
+.top-container { --jek-edge: max(var(--jek-gutter), calc((100% - 1400px) / 2 + var(--jek-gutter))); }
+.text-overlay { top: 0; height: auto; padding: 0; z-index: 40; }
+.text-overlay img { display: block; height: 3.4rem; width: auto; }
+@media (min-width: 0px) {
+  .top-container > a.text-overlay {
+    position: absolute; left: var(--jek-edge); top: var(--jek-stripe);
+    box-sizing: border-box; height: var(--jek-tab); display: flex; align-items: flex-end;
+    padding: 0; background: none; border: 0; border-radius: 0; box-shadow: none;
+  }
+}
+.top-container > a.text-overlay img, footer > a:has(> .bottom-image) .bottom-image {
+  filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)
+    drop-shadow(0.7px 0.7px 0 #fff) drop-shadow(-0.7px -0.7px 0 #fff);
+}
+a.text-overlay:hover { opacity: 1; }
+a.text-overlay:hover img { opacity: 0.9; }
+@media (max-width: 900px) {
+  body { --jek-tab: 56px; }
+  .text-overlay img { height: 2.6rem; }
+}
+/* the nav's links start clear of the logo and Sign in and Cart end at the content's right edge; between a phone and
+   a wide screen, a smaller logo and search so the links stay on one line */
+@media (min-width: 901px) {
+  .top-container .bar6 { padding-left: calc(var(--jek-edge) + 14rem); padding-right: calc(var(--jek-edge) + 12rem); }
+  .top-container .bar6 .nav-right { right: var(--jek-edge); }
+}
+@media (min-width: 901px) and (max-width: 1240px) {
+  .text-overlay img { height: 3.1rem; }
+  .top-container .bar6 { padding-left: calc(var(--jek-edge) + 12.5rem); }
+  .nav-search input { width: 6rem; }
+}
+@media (min-width: 901px) and (max-width: 1040px) {
+  .text-overlay img { height: 2.75rem; }
+  .top-container .bar6 { padding-left: calc(var(--jek-edge) + 10.4rem); }
+  .nav-search input { width: 4.5rem; }
+}
+@media (min-width: 901px) and (max-width: 940px) {
+  .text-overlay img { height: 2.55rem; }
+  .top-container > a.text-overlay { --roll-img: 2.55rem; }
+  .top-container .bar6 { padding-left: calc(var(--jek-edge) + 9.6rem); }
+  .nav-search input { width: 3.25rem; }
+}
+/* the smallest phones: a smaller logo, clear of Sign in */
+@media (max-width: 380px) { .text-overlay img { height: 2.2rem; } }
+/* the page starts clear of the logo: moved down by its hang (var(--jek-tab) less the 48px bar) less the room its
+   first section already leaves, so the first line is about 24px below it (20px on a phone) */
+.top-container ~ main.main-content, .top-container ~ .main-content:not(.jek-flush):not(.rt-app) { margin-top: calc(var(--jek-tab) - 3rem - 0.5rem); }
+@media (max-width: 900px) {
+  .top-container ~ main.main-content, .top-container ~ .main-content:not(.jek-flush):not(.rt-app) { margin-top: calc(var(--jek-tab) - 3rem - 0.25rem); }
+}
+/* the docs: the contents column starts under the logo (it hangs over the column's tint), and on a phone the
+   Contents button is moved down clear of it */
+.top-container ~ .dx-shell .dx-nav { padding-top: calc(var(--jek-tab) - 3rem + 1.1rem); }
+@media (max-width: 820px) { .top-container ~ .dx-shell .dx-navbtn { margin-top: calc(var(--jek-tab) - 3rem + 0.8rem); } }
+
+/* The logo's stripes roll on hover, as a turning drum: a copy of the logo's shape (the image as a mask) filled with
+   the six bands, which move up one full turn and round again while the pointer is on it, and fade back to the logo
+   when it leaves. The bands sit where the logo's own do: 22 to 372 of its 394 pixels, six equal bands. */
+.text-overlay { position: absolute; }
+.text-overlay .jek-roll {
+  position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  -webkit-mask: url(/jek/assets/img/jek-logo.png) center / contain no-repeat; mask: url(/jek/assets/img/jek-logo.png) center / contain no-repeat;
+  --roll-h: calc(var(--roll-img) * 350 / 394);
+  background: repeating-linear-gradient(to bottom, var(--jek-amber) 0 16.667%, var(--jek-orange) 0 33.333%, var(--jek-red) 0 50%,
+    var(--jek-sky) 0 66.667%, var(--jek-cyan) 0 83.333%, #000 0 100%) 0 calc(var(--roll-img) * 22 / 394) / 100% var(--roll-h) repeat-y;
+  transition: opacity 0.35s ease;
+  animation: jek-roll 1.4s linear infinite paused;
+}
+.top-container > a.text-overlay { --roll-img: 3.4rem; }
+.text-overlay .jek-mark { position: relative; display: block; }
+@media (min-width: 901px) and (max-width: 1240px) { .top-container > a.text-overlay { --roll-img: 3.1rem; } }
+@media (min-width: 901px) and (max-width: 1040px) { .top-container > a.text-overlay { --roll-img: 2.75rem; } }
+@media (max-width: 900px) { .top-container > a.text-overlay { --roll-img: 2.6rem; } }
+@media (max-width: 380px) { .top-container > a.text-overlay { --roll-img: 2.2rem; } }
+a.text-overlay:hover .jek-roll, a.text-overlay:focus-visible .jek-roll { opacity: 1; animation-play-state: running; }
+@keyframes jek-roll { to { background-position-y: calc(var(--roll-img) * 22 / 394 - var(--roll-h)); } }
+@media (prefers-reduced-motion: reduce) { .text-overlay .jek-roll { display: none; } }
+a.text-overlay:hover img { opacity: 1; }

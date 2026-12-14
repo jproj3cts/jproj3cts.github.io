@@ -3,7 +3,7 @@ import { project } from '../state/project.js';
 import { getPath, setParam } from '../state/params.js';
 import { lastTrace, setLastTraceKey, traceScene, traceStore, traceStoreHits } from '../engines/trace.js';
 import { stepMaps, stepStore } from '../engines/sweep-store.js';
-import { popKeyOf, popRun, popSources } from '../engines/beam-tree.js';
+import { fieldSlim, popKeyOf, popPerFor, popRun, popSources } from '../engines/beam-tree.js';
 import { popDiffraction, popScreenPrep } from '../engines/diffraction.js';
 import { volData } from '../engines/volume.js';
 import { scatKept, scatterPrep, scatterRun } from '../engines/scatter.js';
@@ -72,15 +72,21 @@ export function sweepAudit(opts = {}) {
       if (srcs.length) {
         const pk = popKeyOf(T.beams, srcs);
         let run = null;
-        const fresh = () => run || (run = popRun(T.beams, srcs, { draw: true }));
-        if (fieldFrames.bench.has(pk)) note('bench', i, auditOf(benchFrame(pk).segs, fresh().segs, ['b', 'src', 'leg', 'draw', '_pw']));
+        const fresh = () => run || (run = popRun(T.beams, srcs, { draw: true, per: popPerFor(T.beams, srcs) }));
+        // (a step kept without its 2D legs' samples, fieldSlim: what it does keep of each leg, and the slices drawn from
+        // the samples, their places and their light, against the fresh run's)
+        if (fieldFrames.bench.has(pk)) {
+          const kept = benchFrame(pk), slim = !!kept.slim;
+          const seg = (sg, cut) => { const o = Object.assign({}, sg, { draw: undefined }); if (cut && sg.F0 && !sg.F0.slim && sg.eng === '2d') o.F0 = fieldSlim(sg.F0); if (slim && sg.draw) o.slices = { ts: sg.draw.ts, Ys: sg.draw.Ys, Yi: sg.draw.Yi, lin: sg.draw.lin, gs: sg.draw.gs }; return o; };
+          note('bench', i, auditOf(kept.segs.map(sg => seg(sg, false)), fresh().segs.map(sg => seg(sg, slim)), ['b', 'src', 'leg', 'draw', '_pw']));
+        }
         const vk = sweepVol.keyAt(pk), box = sweepVol.box();
         // (segment by segment: a volume put together from the workers' shares lists them in another order)
         if (vk && box && stepMaps.vol.has(vk)) note('vol', i, auditOf(auditVol(stepMaps.vol.get(vk)), auditVol(volData(fresh().segs, box.tab, box.bb, null)), ['disp', 'dispL']));
       }
       for (const scr of fieldReadouts()) {
         const J = popScreenPrep(scr);
-        if (J && fieldFrames.screens.has(J.key)) note('screens', i, auditOf(fieldFrames.screens.get(J.key), popDiffraction(scr, popRun(T.beams, J.srcs, { keep: J.keep }))));
+        if (J && fieldFrames.screens.has(J.key)) note('screens', i, auditOf(fieldFrames.screens.get(J.key), popDiffraction(scr, popRun(T.beams, J.srcs, { keep: J.keep })), ['strehl', 'strehlLeft', 'strehlK', 'trap', 'trapLeft']));   // (the steps are kept without their Strehl ratio, and without a trap not on show)
       }
       // (each particle at this step: whether its answer is kept, and how the trace found it)
       for (const el of project.elements) {

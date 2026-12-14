@@ -1,4 +1,5 @@
 import { polyVerts, sagFn } from '../../core/geometry.js';
+import { mirrorThick } from '../../core/part-solids.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { inPolygon } from '../pointer.js';
 
@@ -10,6 +11,8 @@ export const hitPlate = (el, lx, ly, tol, back = 0.4) => lx <= tol + 0.4 && lx >
 /* a part met on its first surface: a mirror, a screen */
 export function hitSurface(el, lx, ly, tol) {
   const s = elementSurfaces(el)[0];
+  // (a mirror's glass behind its face is the mirror too)
+  if (el.type === 'mirror' && !el.film && !el.retro && Math.abs(ly) <= s.semi + tol) { const x = sagFn(s, Math.min(s.semi, Math.abs(ly))); if (lx <= x + tol && lx >= x - mirrorThick(el.length) - tol) return true; }
   return Math.abs(ly) <= s.semi + tol && Math.abs(lx - sagFn(s, Math.min(s.semi, Math.abs(ly)))) <= tol;
 }
 

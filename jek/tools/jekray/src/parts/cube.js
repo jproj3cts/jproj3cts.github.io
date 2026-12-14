@@ -6,7 +6,7 @@ export const CUBE = {
   type: 'cube', label: 'Beam splitter cube',
   picker: [{ key: 'cube', short: 'Beam splitter' }],
   keys: ['cube'],
-  make: (x, y) => ({ type: 'cube', name: nextName('Beam splitter'), x, y, size: 12.7, reflect: 50, material: { glass: 'N-BK7' } }),
+  make: (x, y) => ({ type: 'cube', name: nextName('Beam splitter'), x, y, size: 25.4, reflect: 50, material: { glass: 'N-BK7' } }),
   norm(e, base) {
     return Object.assign(base, {
       size: Math.max(0.1, num(e.size, 12.7)),

@@ -10,7 +10,7 @@ import { m2Of } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
-import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, lightOf, srcBody } from '../state/elements.js';
+import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_YELLOW } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -21,13 +21,13 @@ import { stopBlades } from '../core/mask.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreLight, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayTops,
+  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreLight, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops,
   requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
 , scatFadeOf, SC_FIELD_FADE, scatLevel } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
 import { snapVal } from './pointer.js';
-import { SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepJob, sweepVol } from './sweeps.js';
+import { SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepJob, sweepVol } from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
 import { stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore, stepTouch } from '../engines/sweep-store.js';
 import { renderPanel, syncPanel } from './panel.js';
@@ -197,6 +197,8 @@ export const V3D = (() => {
       D.cv.focus({ preventScroll: true });
     }
     show(); requestRender();
+    // (a sweep playing its field: in 3D each step has a volume too, which its render made only if the view was open)
+    sweepBenchEdited();
   }
 
   /* ---------- the renderer, its scene, camera and view cube ---------- */
@@ -627,7 +629,8 @@ export const V3D = (() => {
           return g;
         }
         const { L: len, hw } = srcBody(el);
-        add(mesh(boxG(-len, 0, -hw, hw, -hw, hw), mat.body(0x2b2622)), mesh(disc(0.6, Math.max(0.6, el.width / 2), 0.3), mat.glow(el.colour || '#ff3030')));
+        add(mesh(disc(len, hw, -len / 2), mat.body(0x2b2622)),                 // (a laser module: a tube, as one is held in a V-clamp)
+           mesh(disc(0.6, Math.max(0.6, el.width / 2), 0.3), mat.glow(el.colour || '#ff3030')));
         return g;
       }
       case 'spectrometer': {
@@ -696,7 +699,9 @@ export const V3D = (() => {
         const M = meshOf(el); if (!M || !M.n) return g;
         const sc = el.scale || 1, P = new Float32Array(9 * M.n);
         for (let i = 0; i < P.length; i++) P[i] = M.T[i] * sc;
-        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3)); geo.computeVertexNormals();
+        const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3));
+        const N = M.n <= 150000 ? creasedNormals(P) : null;                      // (a very large body: each triangle flat, as before)
+        if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
         add(mesh(geo, new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
         return g;
       }
@@ -743,6 +748,33 @@ export const V3D = (() => {
       }
     }
     return null;
+  }
+  /* A body's normals, for its shading: at each corner of each triangle, the triangles round that point that turn less
+     than 40 degrees from this one are averaged (by their area), so a round surface made of flat strips is shaded as
+     round, and an edge sharper than that stays an edge. P: the triangles' corners, nine numbers each. */
+  function creasedNormals(P) {
+    const n = P.length / 9, F = new Float32Array(3 * n), N = new Float32Array(P.length), at = new Map(), cosMax = Math.cos(40 * Math.PI / 180);
+    let lo = Infinity, hi = -Infinity; for (let i = 0; i < P.length; i++) { if (P[i] < lo) lo = P[i]; if (P[i] > hi) hi = P[i]; }
+    const q = 1e5 / Math.max(1e-9, hi - lo), key = i => Math.round((P[i] - lo) * q) + ',' + Math.round((P[i + 1] - lo) * q) + ',' + Math.round((P[i + 2] - lo) * q);
+    for (let f = 0; f < n; f++) {
+      const i = 9 * f, ux = P[i + 3] - P[i], uy = P[i + 4] - P[i + 1], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vy = P[i + 7] - P[i + 1], vz = P[i + 8] - P[i + 2];
+      F[3 * f] = uy * vz - uz * vy; F[3 * f + 1] = uz * vx - ux * vz; F[3 * f + 2] = ux * vy - uy * vx;       // (as long as twice its area)
+      for (let c = 0; c < 3; c++) { const k = key(i + 3 * c); let l = at.get(k); if (!l) at.set(k, l = []); l.push(f); }
+    }
+    const len = f => Math.hypot(F[3 * f], F[3 * f + 1], F[3 * f + 2]);
+    for (let f = 0; f < n; f++) {
+      const lf = len(f);
+      for (let c = 0; c < 3; c++) {
+        let x = 0, y = 0, z = 0;
+        for (const g of at.get(key(9 * f + 3 * c))) {
+          const lg = len(g), d = F[3 * f] * F[3 * g] + F[3 * f + 1] * F[3 * g + 1] + F[3 * f + 2] * F[3 * g + 2];
+          if (g === f || (lf > 0 && lg > 0 && d >= cosMax * lf * lg)) { x += F[3 * g]; y += F[3 * g + 1]; z += F[3 * g + 2]; }
+        }
+        const l = Math.hypot(x, y, z) || 1, o = 9 * f + 3 * c;
+        N[o] = x / l; N[o + 1] = y / l; N[o + 2] = z / l;
+      }
+    }
+    return N;
   }
   /* names that would sit on each other step up, each above the last, so every one can be read */
   function spreadNames(camera) {
@@ -1017,7 +1049,7 @@ export const V3D = (() => {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
     const groups = new Map(), rays = lightOf().rays ? lastTrace.rays || [] : [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
-    let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += r.pts.length >> 1;
+    let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
     const rb = box.isEmpty() ? bb : new T.Box3(new T.Vector3(Math.max(bb.min.x, box.min.x - 40), Math.max(bb.min.y, box.min.y - 40), bb.min.z), new T.Vector3(Math.min(bb.max.x, box.max.x + 40), Math.min(bb.max.y, box.max.y + 40), bb.max.z));
@@ -1653,11 +1685,11 @@ export const V3D = (() => {
   let gzHot = null, dragNow = () => null;       // (dragNow: the drag in hand, as the pointer's wiring has it)
   function gzPaint() {
     if (!R) return;
-    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
+    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll], ['base', R.base]]) if (G && G.mat) G.mat.opacity = gzHot ? (k === gzHot ? 1 : 0.2) : 0.6;
   }
   function highlight() {
     disposeAll(R.groups.sel);
-    R.ring = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
+    R.ring = null; R.base = null; R.lift = null; R.tip = null; R.roll = null; R.moveX = null; R.moveY = null;
     const ids = new Set(noParts() ? [] : selection().map(e => e.id));
     if (!ids.size) { need(); return; }
     // One part selected: arrows to move it along the bench's x and y and up, out of both sides of it
@@ -1668,7 +1700,8 @@ export const V3D = (() => {
     // Several selected (a group, a boxful): the same arrows and rings for them all, at the middle of their box, moving
     // them as one and turning them about that middle (blue about the vertical; green and orange about the bench's y and
     // x, when every one of them can tip)
-    const S = selection(), one = S.length === 1 ? S[0] : null, P = one && R.groups.parts.children.find(q => q.userData.id === one.id);
+    // (a mounted optic picked whole is one part, its optic: its handles are the optic's, and its holder follows it)
+    const S = selection(), HW = S.length > 1 ? heldWhole(S) : null, one = S.length === 1 ? S[0] : HW ? HW.optic : null, P = one && R.groups.parts.children.find(q => q.userData.id === one.id);
     const many = S.length > 1 ? S.filter(e => e.bench === project.tab && R.groups.parts.children.some(q => q.userData.id === e.id)) : [];
     const gid = one ? one.id : many.length > 1 ? 'm:' + many.map(e => e.id).join() : null;
     if (gz.id !== gid) gz = { id: gid, mode: 'move' };
@@ -1714,8 +1747,8 @@ export const V3D = (() => {
         // the rings: one size, square to each other, so they cross where the axes meet the sphere
         // each a thin arc 64 pixels from the part's middle, the part of its circle that faces the eye (150 degrees of it;
         // all of it for a ring seen face on), with a dot to take hold of it by
-        const rad = 64 * px, eye = cam.position.clone().sub(c).normalize();
-        const ring = (n, u, v, color, ang, off, key) => {
+        const rad0 = 64 * px, mid = c, eye = cam.position.clone().sub(c).normalize();
+        const ring = (n, u, v, color, ang, off, key, c = mid, rad = rad0) => {
           if (act && act !== key) return null;
           const face = Math.abs(eye.dot(n)) > 0.9, t0 = Math.atan2(eye.dot(v), eye.dot(u)), half = face ? Math.PI : 75 * deg, N = face ? 96 : 40;
           const at = t => c.clone().addScaledVector(u, rad * Math.cos(t)).addScaledVector(v, rad * Math.sin(t));
@@ -1735,6 +1768,10 @@ export const V3D = (() => {
         const Z = new T.Vector3(0, 0, 1), fw = new T.Vector3(ca, sa, 0), ac = new T.Vector3(-sa, ca, 0);
         if (P) {
           R.ring = ring(Z, new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), BLUE, a, Math.PI / 4, 'ring');
+          // in a stock holder with a base: a second blue ring, wider, about the post and down at the base, its dot out
+          // along the base: it turns the base on the table, the optic still
+          const bp = one.held && typeof one.held.base === 'number' ? holderPost(one) : null, HB = bp ? holderOf(one) : null, bb = HB && HB.bodies.find(q => q.stock && q.stock.piece === 'base');
+          if (bb) R.base = ring(Z, new T.Vector3(1, 0, 0), new T.Vector3(0, 1, 0), BLUE, (one.held.base + 90) * deg, 0, 'base', new T.Vector3(bp.x, bp.y, zOf(bb)), 1.6 * rad0);
           if (tippable(one)) {
             const tp = (one.tip || 0) * deg, f = new T.Vector3(Math.cos(tp) * ca, Math.cos(tp) * sa, Math.sin(tp));
             R.tip = ring(ac, fw, Z, GREEN, tp, Math.PI / 4, 'tip');
@@ -1820,7 +1857,7 @@ export const V3D = (() => {
   function handleUnder(n) {
     const rc = ray.get(); rc.setFromCamera(n, R.camera);
     let best = null, bd = Infinity;
-    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll]]) {
+    for (const [k, G] of [['x', R.moveX], ['y', R.moveY], ['lift', R.lift], ['ring', R.ring], ['tip', R.tip], ['roll', R.roll], ['base', R.base]]) {
       if (!G) continue;
       // a ring's dot before any ring: where a dot sits over another ring, the dot is what is meant
       const hs = rc.intersectObjects(G.hit, false), dot = G.dot && hs.find(h => G.dot.includes(h.object));
@@ -1961,7 +1998,7 @@ export const V3D = (() => {
     const dragBody = d => {
       const body = mateSpread(d.el ? [d.el] : d.els).filter(x => x.bench === project.tab), locked = body.find(x => x.locked);
       if (locked) { toast(locked.name + ' is locked in place'); return false; }
-      const flat = d.mode === 'rot' && d.key !== 'ring' && body.length > 1 && body.find(x => !tippable(x) || NET_3D.has(x.type));
+      const flat = d.mode === 'rot' && d.key !== 'ring' && d.key !== 'base' && body.length > 1 && body.find(x => !tippable(x) || NET_3D.has(x.type));
       if (flat) { toast(flat.name + ' turns only on the table, so these cannot be tipped or rolled together'); return false; }
       d.body = body; d.starts = body.map(poseSnap); d.lead0 = d.el ? poseSnap(d.el) : null;
       return true;
@@ -2001,9 +2038,9 @@ export const V3D = (() => {
           drag = { mode: hk === 'lift' ? 'lift' : 'axis', key: hk, el, els: G.els, multi: G.multi, v0: el ? (hk === 'lift' ? zOf(el) : el[hk]) : 0, x: e.clientX, y: e.clientY, vx, vy, L2, moved: 0, started: false };
           return;
         }
-        if (hk === 'ring' || hk === 'tip' || hk === 'roll') {
+        if (hk === 'ring' || hk === 'tip' || hk === 'roll' || hk === 'base') {
           const G = R[hk], el = G.el && (getEl(G.el.id) || G.el);
-          drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
+          drag = { mode: 'rot', key: hk, G, el, els: G.els, multi: G.multi, v0: !el ? 0 : hk === 'base' ? el.held.base : hk === 'ring' ? el.angle : hk === 'tip' ? el.tip || 0 : el.roll || 0, post0: el && hk === 'ring' && el.held && holderPost(el) ? el.held.post : null, last: ringAngle(G, e), acc: 0, x: e.clientX, y: e.clientY, moved: 0, started: false };
           return;
         }
         const el = !(e.shiftKey && ctrl === 'trackpad') && partAt(e);       // Shift-drag pans, on a trackpad
@@ -2106,7 +2143,10 @@ export const V3D = (() => {
         const el = drag.el;
         if (!el) poseTurn(drag.body, drag.starts, G.n.toArray(), v, G.c.toArray());          // several: about their middle
         else {
-          if (drag.key === 'ring') el.angle = ((v % 360) + 540) % 360 - 180;
+          // (in a stock holder the ring turns its post in the post holder: the optic goes round the post, the base stays)
+          if (drag.key === 'base') el.held.base = ((v % 360) + 540) % 360 - 180;
+          else if (drag.key === 'ring' && drag.post0 !== null) el.held.post = +(drag.post0 + v - drag.v0).toFixed(6);
+          else if (drag.key === 'ring') el.angle = ((v % 360) + 540) % 360 - 180;
           else if (drag.key === 'tip') setTip(el, v);
           else setRoll(el, v);
           poseCarry(el, drag.lead0, drag.body.filter(g => g !== el), drag.starts.filter((s, i) => drag.body[i] !== el));
@@ -2451,7 +2491,7 @@ export const V3D = (() => {
       // a handle's grip on the canvas, css px: an arrow's head, a ring's knob
       handleScreen(k) {
         if (!R) return null; sync();
-        const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll }[k]; if (!G) return null;
+        const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; if (!G) return null;
         const v = (G.grab || G.end).clone().project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h };
       },
       // the middle of the arrow over the selected part, css px
@@ -2534,7 +2574,7 @@ function volLater(bb) {
       // the bench's field run once (the page may have it already), then each worker carries on its share
       // (the render workers load the bench meanwhile)
       for (const W of pool) swAsk(W, proj, {}, 'warm').catch(() => {});
-      const run = popState.key === pk && popState.result ? Promise.resolve(popState.result.segs)
+      const run = popState.key === pk && popState.result && !popState.result.slim ? Promise.resolve(popState.result.segs)
         : fwRequest('run', 'vol-run').then(o => o && o.key === pk ? fwUnpackRun(o.R, beams).segs : null);
       run.then(segs => {
         // (the bench moved on while the run was awaited, another opened over it: its segments are no longer this bench's,
@@ -2569,7 +2609,7 @@ function volLater(bb) {
     }
     return { data: null, busy: true };
   }
-  const segs = popState.key === pk && popState.result ? popState.result.segs : popRun(lastTrace.beams, srcs, {}).segs;
+  const segs = popState.key === pk && popState.result && !popState.result.slim ? popState.result.segs : popRun(lastTrace.beams, srcs, {}).segs;
   return { data: keep(volData(segs, project.tab, bb)), busy: false };
 }
 

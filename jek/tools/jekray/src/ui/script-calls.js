@@ -106,6 +106,8 @@ export function scriptCalls() {
     set(name, props) {
       const el = typeof name === 'string' ? this.byName(name) : name;
       if (!el) throw new Error('No part called ' + name);
+      // (a part in a stock holder: post, tilt and base are its holder's own settings, state/elements.js seatHolder)
+      if (props && el.held) { const hk = ['post', 'tilt', 'base'].filter(k => typeof props[k] === 'number' && isFinite(props[k])); if (hk.length) { props = Object.assign({}, props, { held: Object.assign({}, el.held, props.held) }); for (const k of hk) { props.held[k] = props[k]; delete props[k]; } } }
       const keep = { id: el.id, type: el.type, bench: el.bench }, next = normElement(Object.assign(JSON.parse(JSON.stringify(el)), props || {}, keep));
       for (const k of Object.keys(el)) delete el[k];
       Object.assign(el, next, keep);
@@ -145,7 +147,7 @@ export function scriptCalls() {
     // a receiving horn against frequency, and its link budget (RF)
     rfSweep(name) { return rfSweep(this.byName(name)); },
     linkBudget(name) { return linkBudget(this.byName(name)); },
-    detector(name) { const el = this.byName(name), r = detectorReading(el); return { mw: r.mw, X: r.X, Y: r.Y, scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
+    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = detectorReading(el); return { mw: r.mw, X: r.X, Y: r.Y, scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
     // an RF lens as an antenna, from the bench's field: worked out now and kept for its panel
     lensAntenna(name) {
       traceScene(); const A = antennaNow(this.byName(name), 'ant');

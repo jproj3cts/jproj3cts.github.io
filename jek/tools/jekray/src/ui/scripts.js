@@ -8,7 +8,7 @@ import { playing } from './sweeps.js';
 import { serialize } from '../state/elements.js';
 import { modDelta } from '../engines/mods.js';
 import { accountsOn } from '../io/account.js';
-import { accountGate, acctWhy } from './pro.js';
+import { designPro, designWhy } from './pro.js';
 import { track } from '../io/usage.js';
 import { NUMPY_BYTES, PY_BYTES, PY_DIR, pyReady, pyRun } from './python.js';
 import { WORKERS_OK, newAppWorker } from '../page/workers.js';
@@ -96,8 +96,8 @@ result = R`, 'py'],
 J.elements()`, 'py'],
 ];
 
-// why scripts are not available now ('' when they are): they need a free account; the tests and a build without accounts are not gated
-export const scriptsWhy = () => (TEST_MODE || !accountsOn() ? '' : acctWhy('run scripts'));
+// why scripts are not available now ('' when they are): they are JEKrayPro's; the tests and a build without accounts are not gated
+export const scriptsWhy = () => (TEST_MODE || !accountsOn() ? '' : designWhy('run scripts'));
 
 /* what a script is given: P is the page's window.JEKray (or, in the tests, the same calls made in Node); saves, the
    list its save() calls go into, for the page to make into files when the run ends */
@@ -401,7 +401,7 @@ export function wireScripts() {
     if (on) { const t0 = performance.now(); const tick = () => { clock.textContent = 'Running… ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'; }; tick(); timer = setInterval(tick, 100); }
   };
   const run = async (o = {}) => {
-    if (scriptsWhy()) { accountGate('run scripts'); return; }
+    if (scriptsWhy()) { designPro('run scripts'); return; }
     if (scriptRunning()) return;
     keep();
     out.replaceChildren(logBox = h('div', { id: 'scriptLogs' }), status = h('div', { class: 'rt-script-note', id: 'scriptLoading' }));
@@ -467,10 +467,10 @@ export function wireScripts() {
     showList();
     const why = scriptsWhy();
     gate.hidden = !why;
-    if (why) gate.replaceChildren(h('b', null, 'Scripts need a free account. '), 'Sign in, top right, to run one. ',
-      h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => accountGate('run scripts') }, 'Sign in'));
+    if (why) gate.replaceChildren(h('b', null, 'Scripts need JEKrayPro. '), /^Sign in/.test(why) ? 'Sign in, top right, to run one. ' : 'Subscribe from the account menu, or join a team with a plan, to run one. ',
+      h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => designPro('run scripts') }, /^Sign in/.test(why) ? 'Sign in' : 'See JEKrayPro'));
     if (!scriptRunning()) { runBtn.disabled = !!why; out.replaceChildren(); }
-    if (!why || free > 0) scriptWarm(langOf());
+    if (!why) scriptWarm(langOf());
     dlg.showModal();
     ed.focus();
   });

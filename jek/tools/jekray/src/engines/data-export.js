@@ -7,7 +7,7 @@ import { detectorReading } from './fibre-face.js';
 import { specReading } from './spectrometer.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
 import { antennaNow } from './antenna-field.js';
-import { diffraction, pctOfSources, viaCavity } from './pd-cavity.js';
+import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
 import { screenStats } from './screen-stats.js';
 import { scatterCached } from './scatter.js';
 
@@ -75,7 +75,7 @@ export function readoutsData() {
       }
       const D = diffraction(el);
       if (D) {
-        add(el, 'Strehl ratio', D.strehl, ''); add(el, 'Peak irradiance', D.peak, 'relative'); add(el, 'FWHM', D.fwhm, 'mm');
+        add(el, 'Strehl ratio', D.strehlLeft ? strehlOf(el) : D.strehl, ''); add(el, 'Peak irradiance', D.peak, 'relative'); add(el, 'FWHM', D.fwhm, 'mm');
         add(el, 'FWHM along the screen', D.fwhmX, 'mm'); add(el, 'FWHM out of the plane', D.fwhmY, 'mm');
         add(el, 'Radius holding 50% of the energy', D.ee50, 'mm'); add(el, 'Radius holding 80% of the energy', D.ee80, 'mm');
         add(el, 'MTF falls to 50% at', D.mtf50, 'lp/mm'); add(el, 'Airy radius', D.airy, 'mm'); add(el, 'NA', D.NA, '');

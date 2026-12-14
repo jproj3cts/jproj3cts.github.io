@@ -4,15 +4,15 @@ import { lastTrace, lastTraceMs, setLastTraceKey, traceKeepable, traceKeyRestNow
 import { setParam } from '../state/params.js';
 import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
-import { cavSolved } from '../engines/cavity.js';
+import { cavSolved, findCavities } from '../engines/cavity.js';
 import { popLeg2 } from '../engines/field2d.js';
-import { legAlong, popKeyOf, popRun, popSources } from '../engines/beam-tree.js';
+import { fieldSlim, legAlong, popCoarseHit, popKeyOf, popPerFor, popRun, popSources, setPopCoarse } from '../engines/beam-tree.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
-import { popDiffraction, popScreenPrep } from '../engines/diffraction.js';
+import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep } from '../engines/scatter.js';
 import { detectorField } from '../engines/pd-cavity.js';
-import { cavLoadKey } from '../engines/scatter-cavity.js';
+import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
@@ -56,12 +56,22 @@ export function workerMain() {
       let out = null;
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
-        const R = popRun(lastTrace.beams, srcs, { draw: true });
+        const R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
         bench = { key, R };
-        out = { key, R: fwPackRun(R, transfer), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null };
+        out = { key, R: fwPackRun(R, transfer, false, !!(args && args.slim)), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
-        out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) } : { key: null, D: null };
+        out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
+      } else if (kind === 'strehl') {
+        // the ideal behind a screen's Strehl ratio, for figures made without it
+        const el = getEl(args.id), J = el && popScreenPrep(el);
+        // (one beam arriving: from the trace alone, with no run of the real field; see popStrehlLone)
+        const lone = J ? popStrehlLone(el, J) : null;
+        out = J ? { key: J.key, I: lone !== null ? lone : popStrehlIdeal(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, I: 0 };
+      } else if (kind === 'screentrap') {
+        // a screen's trap, for figures made without it
+        const el = getEl(args.id), J = el && popScreenPrep(el);
+        out = J ? { key: J.key, T: popTrapOf(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : { key: null, T: null };
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
@@ -77,19 +87,34 @@ export function workerMain() {
         // (A field this worker has sent the page already, the same key and the same board for its volume, is not worked
         // out or sent again: a sweep that moves nothing of the beams, a particle turned, has one field for all its steps,
         // and working it out at every step was most of the render. The page says so if it no longer has it: force.)
-        const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = args.vol ? JSON.stringify(args.vol) : '';
+        // (args.coarse: the step's first pass, its 2D fields on a grid of that many points, filed under the keys of the
+        // full ones, which the page asks for after; what was sent is remembered apart for each. Not where a cavity is:
+        // its solve is kept by the trace, and a coarse one would be taken for the full.)
+        const coarse = args.coarse && !findCavities().length ? args.coarse : 0, ck = coarse ? '|coarse' + coarse : '';
+        setPopCoarse(coarse);
+        const tStep = Date.now();
+        const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
-        const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true }) : null;
+        const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : null;
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
-        out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer) } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
+        // (a sweep's step: its 2D legs without their samples, see fieldSlim)
+        out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true) } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
           screens: (args.ids || []).map(id => {
             const el = getEl(id), J = el && popScreenPrep(el);
             if (!J) return null;
-            if (!args.force && sent.screens.get(id) === J.key) return { key: J.key, same: true };
-            sent.screens.set(id, J.key);
-            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) };
+            // (its trap only where its Trap tab is open, args.traps: nothing else shows it, and it is asked for on a pause)
+            const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '') + ck;
+            if (!args.force && sent.screens.get(id) === sk) return { key: J.key, same: true };
+            sent.screens.set(id, sk);
+            // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
+            // the page asks for it once the sweep is paused, kind 'strehl')
+            return { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: true, noTrap: !trap })) };
           }),
           trace: tr };
+        out.ms = Date.now() - tStep;
+        // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
+        if (coarse) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
+        setPopCoarse(0);
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);
@@ -141,6 +166,7 @@ export function workerMain() {
       }
       self.postMessage({ id, ok: true, out, cav: fwPackCavities(before) }, transfer);
     } catch (err) {
+      setPopCoarse(0);
       self.postMessage({ id, ok: false, err: String((err && err.stack) || err) });
     }
   };
@@ -152,6 +178,7 @@ export function workerMain() {
     const { id, kind, proj, args } = m;
     try {
       if (m.mods) modAbsorb(m.mods);
+      if (args && 'cavx' in args) setCavExperimental(args.cavx);
       if (proj && (proj !== lastProj || dirty || m.mods)) { wLoad = JSON.parse(proj).cavLoad || null; loadProject(JSON.parse(proj)); traceScene(); bench = { key: null, R: null }; lastProj = proj; dirty = false; if (wLoad) lastTrace.cavLoad = wLoad; }
       if (args.sets && args.sets.length) { for (const [eid, path, v] of args.sets) { const el = getEl(eid); if (el) setParam(el, path, v); } traceScene(); dirty = true; }
       const el = getEl(args.id), J = el && scatterPrep(el);
@@ -165,11 +192,14 @@ export function workerMain() {
       if (was && (was.S.trapRaw || !args.trap)) { self.postMessage({ id, ok: true, out: { key: J.key, S: was.S, trace: traced() } }); return; }
       const g = scatterGen(el, R, { trap: !!args.trap });
       // (its progress ten times a second, and each new stage as it starts, however short the one before it was; a slice of
-      // about 40 ms at a time, a cancel heard between them)
-      let r = g.next(), t = 0, stage = '', slice = Date.now();
+      // about 40 ms at a time, a cancel heard between them. A stage's last word is sent as the next begins, if it has
+      // not been: a solve done within a tenth of a second still says where its residual ended.)
+      let r = g.next(), t = 0, stage = '', slice = Date.now(), unsent = null;
       while (!r.done) {
         const now = Date.now();
-        if (now - t > 100 || r.value.stage !== stage) { t = now; stage = r.value.stage; self.postMessage({ id, prog: r.value }); }
+        if (r.value.stage !== stage && unsent) self.postMessage({ id, prog: unsent });
+        if (now - t > 100 || r.value.stage !== stage) { t = now; stage = r.value.stage; self.postMessage({ id, prog: r.value }); unsent = null; }
+        else unsent = r.value;
         if (now - slice > 40) { await tick(); slice = Date.now(); if (cancelled.has(id)) { cancelled.delete(id); self.postMessage({ id, ok: true, out: { cancelled: true } }); return; } }
         r = g.next();
       }
@@ -184,7 +214,7 @@ export function workerMain() {
 
 /* A field run as plain data: each segment by its beam's index and its source's id, with its
    starting field; the drawn slices as images. The page puts the rest back (fwUnpackRun). */
-export function fwPackRun(R, transfer, bare) {
+export function fwPackRun(R, transfer, bare, slim) {
   const segs = R.segs.map(sg => {
     let draw = null;
     if (sg.draw && !bare) {
@@ -193,7 +223,7 @@ export function fwPackRun(R, transfer, bare) {
       draw = Object.assign({}, sg.draw, { cv: bm });
       if (sg.draw.lin) transfer.push(sg.draw.lin.buffer, sg.draw.gs.buffer);
     }
-    return { i: sg.i, src: sg.src.id, eng: sg.eng, F0: sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
+    return { i: sg.i, src: sg.src.id, eng: sg.eng, F0: slim && sg.eng === '2d' ? fieldSlim(sg.F0) : sg.F0, root: sg.root, clipped: sg.clipped, repr: sg.repr, boost: sg.boost, mode: sg.mode, coh: sg.coh, draw };
   });
   return { segs, notes: R.notes, truncated: R.truncated, ms: R.ms };
 }

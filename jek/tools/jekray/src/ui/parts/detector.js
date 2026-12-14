@@ -2,9 +2,10 @@ import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 import { DETECTOR_MATERIALS } from '../../core/rf.js';
 import { detR } from '../../state/elements.js';
+import { V } from '../../state/project.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { lastTrace } from '../../engines/trace.js';
-import { bodyFill, ctx, drawHorn, pathLocal, selInk, sx, sy } from '../render.js';
+import { ctx, drawHorn, pathLocal, sx, sy } from '../render.js';
 import { modReadouts } from '../../engines/mods.js';
 import { signalSection } from '../instruments.js';
 import { panel, param, renderPanel, selectField, vs } from '../panel.js';
@@ -16,13 +17,10 @@ import { modReadoutSection } from '../../io/mods.js';
 
 function drawDetector(el, sel) {
   if (el.mmw && !el.mmw.part) return drawHorn(el, sel);
-  const f = frame(el), L = el.length / 2, H = detR(el), pts = [];
-  for (let i = 0; i <= 32; i++) { const a = Math.PI / 2 + Math.PI * i / 32; pts.push([H * Math.cos(a), H * Math.sin(a)]); }
-  pathLocal(f, pts, true);
-  ctx.fillStyle = bodyFill('#2b3338'); ctx.fill();
-  ctx.strokeStyle = sel ? selInk() : '#9aa4ab'; ctx.lineWidth = sel ? 2.2 : 1.3; ctx.stroke();
-  pathLocal(f, [[0, -L], [0, L]]);
-  ctx.strokeStyle = '#7ee0a1'; ctx.lineWidth = 3.5; ctx.stroke();
+  // (its housing is its body, drawn from above; here its active area, a strip inside the front face)
+  const f = frame(el), L = el.length / 2, d = Math.min(detR(el) * 0.35, Math.max(1, 3 / V().scale));
+  pathLocal(f, [[-d, -L], [0, -L], [0, L], [-d, L]], true);
+  ctx.fillStyle = '#7ee0a1'; ctx.fill();
   const hits = lastTrace.screens[el.id] || [];
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }

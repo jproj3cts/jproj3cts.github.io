@@ -41,7 +41,7 @@
   } catch (e) { /* not counted */ }
 })();</script>
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
-<link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261126">
+<link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261206d">
 <link rel="stylesheet" href="jekray/style.css">
 </head>
 <body>
@@ -95,7 +95,7 @@
             </div>
             <button type="button" role="menuitem" id="btnExportFigure" data-icon="image" data-need="account" data-what="export a figure" title="The bench as a figure for a journal (85 or 174 mm, line art), a technical drawing (dimensions, callouts, parts list, title block) or a slide">Export figure…</button>
             <button type="button" role="menuitem" id="btnExportZmx" data-icon="export" data-need="account" data-what="export an element" title="The lenses, windows or mirrors selected, as a prescription other optical design programs read">Export an element (.zmx)</button>
-            <button type="button" role="menuitem" id="btnExportData" data-icon="export" data-need="account" data-what="export data" title="The numbers behind the bench (readouts, plots, screens’ rays and fields, beams, sweeps, the parts) as CSV, JSON, Excel, NumPy or MATLAB files">Export data…</button>
+            <button type="button" role="menuitem" id="btnExportData" data-icon="export" data-need="pro" data-what="export data" title="The numbers behind the bench (readouts, plots, screens’ rays and fields, beams, sweeps, the parts) as CSV, JSON, Excel, NumPy or MATLAB files">Export data…</button>
             <div class="sep"></div>
             <span class="rt-menunote rt-status" id="status" aria-live="polite"></span>
           </div>
@@ -131,6 +131,12 @@
             <button type="button" role="menuitem" data-icon="ruler" id="btnMeasure" title="Measure distances, angles and optical paths (M)">Measure<span class="k">M</span></button>
             <button type="button" role="menuitem" data-icon="parts" id="btnShowPanel" title="The panel of the selection, or of the bench, after its × closed it">Show the side panel</button>
             <button type="button" role="menuitem" data-icon="beam" id="btnRayLook" hidden title="Fading trails, glow and width, for figures and recordings (an experimental feature)">How the rays look…</button>
+            <button type="button" role="menuitem" data-click="btnSideTab" data-icon="parts" title="The Bench panel: every part on the bench, and the count of its rays">Parts list and readout</button>
+            <div class="sep"></div>
+            <button type="button" role="menuitemcheckbox" id="btnLightRays" aria-checked="true" data-icon="check" title="For every source on the bench. Hidden, the light is traced and measured all the same">Show the rays</button>
+            <button type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench">Fade weak rays and beams</button>
+            <button type="button" role="menuitemcheckbox" id="btnLightEnv" aria-checked="true" data-icon="check" title="The Gaussian beams’ 1/e² edge">Show the Gaussian beams’ envelope</button>
+            <button type="button" role="menuitemcheckbox" id="btnLightField" aria-checked="false" data-icon="check" title="The beams’ diffracted field, worked out only while it is shown or a screen reads it">Show the diffracted field (slower)</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="theme" id="themeItem">Theme
               <div class="rt-menu rt-imenu" role="menu" id="themeMenu"></div>
@@ -156,8 +162,8 @@
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnCoatDesign" data-ws="coat" data-icon="new" title="A thin-film coating designed in the Coating designer (in its own tab): an anti-reflection stack, a reflector, a splitter or an edge, kept in the cloud for every face’s Coating list">Coating designer…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnScripts" data-icon="flask" data-need="account" data-what="run scripts" title="JavaScript or Python run against this bench: read screens and detectors, move parts, sweep a parameter to a table">Scripts…</button>
-            <button type="button" role="menuitem" data-click="btnSideTab" data-icon="sliders" title="Light, snapping, notes and the parts list">Bench settings…</button>
+            <button type="button" role="menuitem" id="btnScripts" data-icon="flask" data-need="pro" data-what="run scripts" title="JavaScript or Python run against this bench: read screens and detectors, move parts, sweep a parameter to a table">Scripts…</button>
+            <button type="button" role="menuitem" id="btnBenchSet" data-icon="sliders" title="Snapping, metric or imperial hardware, how far each ray is followed and how the light is drawn">Bench settings…</button>
           </div>
         </div>
         <div class="rt-more rt-phonegone">
@@ -167,8 +173,8 @@
             <button type="button" role="menuitem" id="btnPauseAll" data-icon="pause" disabled><span class="lbl">Pause all</span></button>
             <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set every sweep to phase 0 and restart the shared clock">Sync phases</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" id="btnOptimise" data-icon="target" disabled title="The whole bench: search the swept ranges of one or more values for the best result on one or more goals (a lens design is optimised in its own workspace)">Optimise the bench…</button>
-            <button type="button" role="menuitem" id="btnTol" data-icon="dice" disabled title="The whole bench: Monte Carlo over the swept ranges">Tolerance the bench…</button>
+            <button type="button" role="menuitem" id="btnOptimise" data-need="pro" data-what="optimise the bench" data-icon="target" disabled title="The whole bench: search the swept ranges of one or more values for the best result on one or more goals (a lens design is optimised in its own workspace)">Optimise the bench…</button>
+            <button type="button" role="menuitem" id="btnTol" data-need="pro" data-what="tolerance the bench" data-icon="dice" disabled title="The whole bench: Monte Carlo over the swept ranges">Tolerance the bench…</button>
             <div class="sep"></div>
             <span class="rt-menunote">Sweep a value from its field in the panel (Sweep), then play it here.</span>
           </div>
@@ -193,7 +199,7 @@
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnCite" data-icon="quote">Cite JEKray</button>
             <button type="button" role="menuitem" id="btnBug" data-icon="bug">Report a bug</button>
-            <button type="button" role="menuitem" id="btnExp" data-icon="flask" data-need="account" data-what="use the experimental features" title="Switched on and off for every app in JEKsuite’s account menu (in its own tab)">Experimental features (in JEKsuite)…<span class="rt-dot exp" id="expDot" hidden></span></button>
+            <button type="button" role="menuitem" id="btnExp" data-icon="flask" data-need="account" data-what="use the experimental features" title="JEKray’s features still being built and checked, each switched on or off">Experimental features…<span class="rt-dot exp" id="expDot" hidden></span></button>
             <div class="sep"></div>
             <a role="menuitem" href="/jek/products/design-software/jekray/" data-icon="info">About JEKray</a>
             <a role="menuitem" href="jekray-licence.html" data-icon="pdf">Licence</a>
@@ -279,7 +285,7 @@
         <div class="rt-drawhint" id="drawHint" role="status" hidden></div>
         <div class="rt-menu rt-ctx" id="ctxMenu" role="menu" hidden></div>
         <div class="rt-coords" id="coords"></div>
-        <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench settings" title="Bench settings: light, snapping and the parts list"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
+        <button type="button" class="rt-sidetab" id="btnSideTab" aria-pressed="false" aria-label="Bench panel" title="The bench: its parts list and readout"><svg class="chev" viewBox="0 0 10 16" aria-hidden="true"><path d="M7 3L2.5 8L7 13"/></svg></button>
         <div class="rt-drop">Drop a .zmx, .stl, .jekray or .jekpack file</div>
         <div class="rt-toast" id="toast" role="status"></div>
       </div>

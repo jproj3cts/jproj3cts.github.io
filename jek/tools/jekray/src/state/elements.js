@@ -10,7 +10,8 @@ import { RF } from '../parts/rf.js';
 import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
 import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
-import { loadGen, setLoadGen, sourceLines, tippable } from '../engines/trace.js';
+import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
+import { holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
 import { applyFibre } from '../engines/fibre-face.js';
 import { CONNS, FC, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
@@ -97,6 +98,14 @@ export function normElementBase(e) {
   // and rolled about its own axis (the way it faces, or its optical axis), degrees (see setRoll)
   if (isFinite(e.roll) && e.roll !== null && +e.roll !== 0 && tippable(base)) base.roll = clamp(+(+e.roll).toFixed(6), -180, 180);
   if (typeof e.group === 'string' && e.group) base.group = e.group.slice(0, 40);     // one of a group, picked and moved together
+  // in a stock holder (core/holders.js, seatHolder below): the way its post is turned in its holder, its mount's tilt
+  // adjuster and the way its base lies on the table, degrees (each sweepable); was: the post and tilt it is placed at
+  if (base.group && e.held && typeof e.held === 'object') {
+    const hd = {}; for (const k of ['post', 'tilt', 'base']) if (typeof e.held[k] === 'number' && isFinite(e.held[k])) hd[k] = e.held[k];
+    if (e.held.keep === true) hd.keep = true;                  // its post and post holder stay the lengths they are
+    if (Array.isArray(e.held.was) && e.held.was.length === 2 && e.held.was.every(v => typeof v === 'number' && isFinite(v))) hd.was = e.held.was.slice();
+    if (Object.keys(hd).length) base.held = hd;
+  }
   // the part its group turns about: spin (degrees, sweepable) turns the rest of the group about its x, y; spun is the spin
   // they are placed at now (applySpins brings them round to spin)
   if (base.group && e.pivot === true) { base.pivot = true; base.spin = num(e.spin, 0); base.spun = num(e.spun, base.spin); }
@@ -117,6 +126,12 @@ export function makeElement(kind, x, y) {
   if (kind.startsWith('elec:')) return ELEC.make(kind.slice(5), x, y);                       // ELEC hook (and the chopper, a free-space part made there)
   const P = PART_BY_KEY[kind];
   return P ? normElement(P.make(x, y, kind)) : undefined;
+}
+
+/* a bench saved before the hardware setting, its stock holders on inch posts or post holders (25.4 mm, 38.1 mm: no
+   metric length has a fraction): it stays on imperial hardware, so it opens as it was saved */
+function inchHolders(els) {
+  return (els || []).some(e => e && e.stock && [e.stock.len, e.stock.hold].some(l => typeof l === 'number' && l > 0 && Math.abs(l - Math.round(l)) > 1e-6));
 }
 
 export function demoProject() {
@@ -182,6 +197,230 @@ export function applySpins() {
     }
     p.spun = p.spin || 0;
   }
+}
+/* A mounted optic: a group that is one optical part and the imported bodies that hold it (its mount, its post, its
+   base). To the person it is one part: picked, named, listed and placed as the optic. For any of its members,
+   { optic, bodies }; null for any other part. */
+export function holderOf(el) {
+  if (!el || !el.group) return null;
+  let optic = null; const bodies = [];
+  for (const e of project.elements) {
+    if (e.group !== el.group || e.bench !== el.bench) continue;
+    if (e.type === 'stl') bodies.push(e); else if (optic || e.type === 'draw') return null; else optic = e;
+  }
+  return optic && bodies.length ? { optic, bodies } : null;
+}
+/* a selection that is one mounted optic, whole: { optic, bodies }; else null */
+export function heldWhole(list) {
+  const H = list.length > 1 ? holderOf(list[0]) : null;
+  return H && list.length === H.bodies.length + 1 && list.every(e => e.group === list[0].group) ? H : null;
+}
+/* An optic in a stock holder is held to what the holder lets it do (core/holders.js holderHold), at once: whatever sets
+   its tip or roll (a number typed, a ring dragged in 3D, a script) leaves it within the holder's reach, so nothing
+   between the setting and the next trace (a worker sent the bench, a picture drawn) meets an angle the hardware
+   cannot take. */
+export function holdOptic(el) {
+  const H = el && el.group ? holderOf(el) : null, b = H && H.optic === el ? H.bodies.find(q => q.stock) : null;
+  if (b) holderHold(el, b.stock.style);
+}
+/* The bodies of a mounted optic stand where the optic puts them: moved or turned (by a drag, a number typed, a sweep, a
+   mate), the optic takes its holder with it, each body keeping its place and angle in the holder's own frame. A body
+   moved on its own (picked alone, to seat the optic in it) is taken as its new place there. Done before each trace
+   (engines/trace.js traceScene), as a group's spin is. What each body keeps is not in the file: it is read from where
+   the parts stand when they are first met.
+
+   A holder's frame is its seat: where the optic's middle is, and the way the holder faces, with its adjusters at
+   rest. For every holder but a kinematic one that is the optic as it stands. A kinematic holder (core/holders.js) is
+   posed: its mount keeps the pose it was last put in (stock.pose: the tilt, tip and roll its adjusters give) and its
+   own angle is the way the holder faces, so the seat is the optic's place less what that pose moved it by. The optic's
+   tip (and on a plate lying flat, its roll) is the pose's; on a kinematic mount the optic's angle against the
+   holder's is its tilt, as far as the adjuster reaches.
+
+   An optic in a stock holder is set as the hardware is (its `held`): post, the way its post is turned in its post
+   holder, which swings the mount and the optic round the post's axis; tilt, a kinematic mount's tilt adjuster; base,
+   the way the base lies on the table, which the post's turning does not change. Its angle is post + tilt. held.was is
+   the post and tilt it is placed at, so a change to either is seen and made about the right axis. Its angle set
+   outright is the adjuster's as far as it reaches; beyond that the holder is put down again facing the new way, the
+   optic where it is. Its height is the post sliding in its holder, as far as the post reaches (stock.reach). The optic is then put where the pose swings it to about the mount's ball, the moving plate
+   with it, and each adjuster driven and turned as far as the pose needs. */
+const HELD = new WeakMap(), BASED = new WeakMap();
+const seatWrap = a => ((a % 360) + 540) % 360 - 180, seat6 = v => +v.toFixed(6), seat9 = v => +v.toFixed(9);
+const seatZ = (e, z) => { if (z === BEAM_Z) delete e.z; else e.z = z; };
+const seatTurn = (deg, u, v) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return [u * c - v * s, u * s + v * c]; };
+/* what an optic in a stock holder is placed at: the way its post is turned, its tilt adjuster, and the pose its mount keeps */
+function seatWas(o, stock) {
+  const mount = stock.find(b => b.stock.piece === 'mount'), kin = stock[0].stock.style === 'kin' && mount && mount.stock.pivot && mount.stock.at ? mount : null;
+  const pose = (kin && kin.stock.pose) || { tilt: 0, tip: 0, roll: 0 }, ring = !!kin && stock[0].stock.kind === 'ring';
+  const W = o.held && Array.isArray(o.held.was) ? o.held.was : [kin ? kin.angle || 0 : o.angle || 0, ring ? pose.tilt : 0];
+  return { kin, ring, pose, post: W[0], tilt: ring ? W[1] : 0 };
+}
+/* where the post of an optic's stock holder stands on the bench ({ x, y }): what the optic turns about when its post is
+   turned in its holder. null for a part in no stock holder. */
+export function holderPost(o) {
+  const H = o && o.group ? holderOf(o) : null, stock = H && H.optic === o ? H.bodies.filter(b => b.stock) : [];
+  if (!stock.length) return null;
+  const w = seatWas(o, stock), D = w.kin ? kinShift(w.kin.stock.pivot, w.pose) : [0, 0, 0], ax = stock[0].stock.axis || [0, 0];
+  const [dx, dy] = seatTurn(w.post, ax[0] - D[0], ax[1] - D[1]);
+  return { x: o.x + dx, y: o.y + dy };
+}
+function seatHolder(H) {
+  const o = H.optic, stock = H.bodies.filter(b => b.stock);
+  if (!stock.length) { if (o.held) delete o.held; return { x: o.x, y: o.y, z: zOf(o), angle: o.angle || 0, pose: null }; }
+  const style = H.style = stock[0].stock.style, mount = stock.find(b => b.stock.piece === 'mount');
+  holderHold(o, style);
+  const kind = stock[0].stock.kind, poseNow = tilt => ({ tilt, tip: o.tip || 0, roll: kind === 'ring' ? 0 : o.roll || 0 });
+  const kinOf = m => (style === 'kin' && m && m.stock.pivot && m.stock.at ? m.stock.pivot : null);
+  let P = kinOf(mount);
+  // where it is placed now: the post turned to A0, the tilt adjuster at T0, so its seat is its place less what that pose moved it by
+  const w = seatWas(o, stock), was = w.pose, A0 = w.post, T0 = w.tilt, D0 = P ? kinShift(P, was) : [0, 0, 0], [dx0, dy0] = seatTurn(A0, D0[0], D0[1]);
+  const hd = o.held || (o.held = {}), ax = stock[0].stock.axis || [0, 0], lim = kinLimit(o);
+  if (typeof hd.post !== 'number') hd.post = A0;
+  if (w.ring && typeof hd.tilt !== 'number') hd.tilt = T0;
+  const S0 = [o.x - dx0, o.y - dy0];
+  let sx = S0[0], sy = S0[1], A = A0, tilt = T0, put = false;
+  const direct = Math.abs(seatWrap((o.angle || 0) - (A0 + T0))) > 1e-9;
+  // the post turned in its holder: the mount and the optic swing round the post's axis, the base where it lies
+  if (hd.post !== A0) { A = hd.post; const [px, py] = seatTurn(A0, ax[0], ax[1]), [qx, qy] = seatTurn(A, ax[0], ax[1]); sx += px - qx; sy += py - qy; put = true; }
+  // the tilt adjuster turned, as far as it goes
+  if (w.ring && hd.tilt !== T0) { tilt = Math.max(-lim, Math.min(lim, hd.tilt)); put = true; }
+  else if (direct && hd.post === A0) {
+    // its angle set outright (typed, a script, a mate, an older sweep): the adjuster's as far as it reaches; beyond
+    // that the whole holder is put down again facing the new way, the optic where it is
+    if (!w.ring) A = o.angle || 0;
+    else {
+      tilt = seatWrap((o.angle || 0) - A0);
+      const sw = o.sweeps && o.sweeps.angle, span = sw ? Math.abs(sw.max - sw.min) : 0;
+      // (a sweep of its angle wider than the adjuster's whole reach turns the holder with it; a narrower one that runs
+      // out of reach seats the holder facing the sweep's middle, so the adjuster takes all of it from then on)
+      if (span > 2 * lim) { A = o.angle || 0; tilt = 0; }
+      else if (Math.abs(tilt) > lim + 1e-9) {
+        A = o.angle || 0;
+        if (sw) { const mid = (sw.min + sw.max) / 2; if (Math.abs(seatWrap(A - mid)) <= lim + 1e-9) A = mid; }
+        tilt = seatWrap((o.angle || 0) - A);
+      }
+    }
+    put = true;
+  }
+  tilt = seat9(tilt);
+  hd.post = A; if (w.ring) hd.tilt = tilt; else delete hd.tilt;
+  hd.was = [A, tilt];
+  if (Math.abs(seatWrap((o.angle || 0) - (A + tilt))) > 1e-9) o.angle = seat9(seatWrap(A + tilt));
+  // the base, flat on the table: as it was put down (an older file: as it was drawn), or as its body was turned by hand
+  const basePiece = stock.find(b => b.stock.piece === 'base');
+  if (typeof hd.base !== 'number') hd.base = seat9(A0 + ((basePiece && basePiece.stock.turn) || 0));
+  if (basePiece && BASED.has(basePiece) && BASED.get(basePiece)[1] === hd.base && (basePiece.angle || 0) !== BASED.get(basePiece)[0]) hd.base = basePiece.angle || 0;
+  const S = { x: seat9(sx), y: seat9(sy), z: seat6(zOf(o) - D0[2]), angle: A, pose: P ? poseNow(tilt) : null, shift: D0, was, A0, x0: S0[0], y0: S0[1], put };
+  // made again where the optic changed (its size, its height) or the shapes did: the pieces it has now, the optic left where it is
+  // (its post and post holder the lengths they are: chosen, or the ones it was first made with)
+  const postPiece = stock.find(b => b.stock.piece === 'post'), opts = { post: postPiece && postPiece.stock.len, hold: basePiece && basePiece.stock.hold, pick: stock.some(b => b.stock.pick), imperial: project.hardware === 'imperial' };
+  // set higher or lower than its post reaches in its holder: another post and holder that do reach it are chosen
+  // (held.keep: these lengths stay, and it stops at the end of their reach)
+  const reach0 = (stock.find(b => b.stock.reach) || { stock: {} }).stock.reach, swap = !!reach0 && !opts.pick && !hd.keep && (S.z < reach0[0] - 1e-9 || S.z > reach0[1] + 1e-9);
+  if (swap) opts.post = opts.hold = 0;
+  const key = opts.pick || swap ? '' : holderKey(o, S.z, style, opts);
+  if (stock.some(b => b.stock.key !== key)) {
+    const made = holderBodies(Object.assign({}, o, { x: S.x, y: S.y, angle: S.angle, tip: 0, roll: 0 }), S.z, style, opts) || [];
+    // a piece moved by hand from where it was made (to clear a neighbour) keeps that move, in the holder's frame
+    const moved = new Map();
+    for (const b of stock) if (b.stock.at && b.stock.ride === undefined && !b.stock.adj && !b.stock.unit && b.stock.piece !== 'base' && b.stock.piece !== 'screw') {
+      const [u, v] = seatTurn(-S.A0, b.x - S.x0, b.y - S.y0), du = u - b.stock.at[0], dv = v - b.stock.at[1];
+      if (Math.hypot(du, dv) > 1e-6) moved.set(b, [du, dv]);
+    }
+    const P2 = kinOf(made.find(q => q.stock.piece === 'mount'));
+    if (P2) {
+      if (!S.pose) S.pose = poseNow(0);
+      const D = kinShift(P2, S.pose), d = [D[0] - S.shift[0], D[1] - S.shift[1], D[2] - S.shift[2]], [dx, dy] = seatTurn(S.angle, d[0], d[1]);
+      for (const q of made) { q.x = seat9(q.x - dx); q.y = seat9(q.y - dy); q.z = seat6(q.z - d[2]); }
+      S.x = seat9(S.x - dx); S.y = seat9(S.y - dy); S.z = seat6(S.z - d[2]); S.shift = D; S.was = S.pose; S.A0 = S.angle; S.put = false;
+    } else S.pose = null;
+    for (const b of stock) {
+      const n = made.find(q => q.stock.piece === b.stock.piece);
+      if (!n) { H.drop = (H.drop || []).concat(b); continue; }
+      const mv = moved.get(b), [mx, my] = mv ? seatTurn(S.angle, mv[0], mv[1]) : [0, 0];
+      b.mesh = n.mesh; b.x = seat9(n.x + mx); b.y = seat9(n.y + my); b.angle = n.angle; seatZ(b, n.z); delete b.tip; delete b.roll; b.colour = n.colour;
+      b.stock = Object.assign({}, n.stock); HELD.delete(b);
+    }
+    for (const n of made) if (!stock.some(b => b.stock.piece === n.stock.piece)) {
+      const b = normElement(Object.assign(n, { bench: o.bench, group: o.group }));
+      H.add = (H.add || []).concat(b); H.bodies.push(b);
+    }
+    P = P2;
+  }
+  // as high as its post lets it stand in its holder
+  const reach = (H.bodies.find(b => b.stock && b.stock.reach && !(H.drop || []).includes(b)) || { stock: {} }).stock.reach;     // (a piece its new holder has not, about to go, says nothing)
+  if (reach) { const z = Math.max(reach[0], Math.min(reach[1], S.z)); if (z !== S.z) { S.z = seat6(z); S.put = true; } }
+  // the optic where its seat and its pose put it (swung about the mount's ball); the mount keeps the pose
+  const m = P && S.pose ? H.bodies.find(b => b.stock && b.stock.piece === 'mount') : null, D = m ? kinShift(P, S.pose) : [0, 0, 0], q = S.was;
+  if (S.put || (m && (!q || q.tilt !== S.pose.tilt || q.tip !== S.pose.tip || q.roll !== S.pose.roll || S.A0 !== S.angle))) {
+    const [dx, dy] = seatTurn(S.angle, D[0], D[1]);
+    o.x = seat9(S.x + dx); o.y = seat9(S.y + dy); seatZ(o, seat9(S.z + D[2]));
+  }
+  if (m) m.stock.pose = S.pose;
+  S.base = hd.base; S.axis = (H.bodies.find(b => b.stock && b.stock.axis) || { stock: {} }).stock.axis || [0, 0];
+  return S;
+}
+/* the post holder, its thumbscrew and the base stay on the table: round the post's axis, the way the base lies */
+function seatUnit(b, S) {
+  const [px, py] = seatTurn(S.angle, S.axis[0], S.axis[1]), [ux, uy] = seatTurn(S.base, b.stock.at[0] - S.axis[0], b.stock.at[1] - S.axis[1]);
+  b.x = seat9(S.x + px + ux); b.y = seat9(S.y + py + uy); b.angle = S.base; delete b.tip; delete b.roll;
+  if (typeof b.stock.zabs === 'number') seatZ(b, b.stock.zabs);
+  BASED.set(b, [S.base, S.base]); HELD.delete(b);
+}
+export function applyHolders() {
+  const groups = new Map(), posed = [], stood = new Set();
+  let drop = null, add = null;
+  for (const b of project.elements) {
+    if (b.type !== 'stl' || !b.group) continue;
+    const k = b.group + '|' + b.bench;
+    if (!groups.has(k)) {
+      const H = holderOf(b);
+      if (H) { H.seat = seatHolder(H); if (H.optic.held) stood.add(H.optic); if (H.drop) drop = (drop || []).concat(H.drop); if (H.add) add = (add || []).concat(H.add); }
+      groups.set(k, H);
+    }
+    const H = groups.get(k);
+    if (!H || (H.drop && H.drop.includes(b))) { HELD.delete(b); continue; }
+    const S = H.seat, o = H.optic;
+    if (b.stock && (b.stock.ride !== undefined || b.stock.adj)) { posed.push([b, H]); continue; }
+    if (b.stock && b.stock.unit && b.stock.at) { seatUnit(b, S); continue; }
+    if (!b.stock) {
+      // an imported body keeps its height against the optic's: lifted, the optic takes its holder up with it (a body
+      // lifted on its own, the optic still, is taken as its new height there)
+      const m = HELD.get(b), z = zOf(b);
+      if (m && m.o === o && m.z !== undefined && m.oz !== S.z && m.bz === z) seatZ(b, seat6(S.z + m.z));
+    }
+    if (b.stock) {
+      // its height is the holder's: a stock piece stands as far under (or over) the optic's seat as it was made to,
+      // however the parts were lifted (a lift of the whole holder moves every piece alike, and a post holder made
+      // shorter or longer on the way would be left hanging)
+      if (typeof b.stock.dz !== 'number') b.stock.dz = seat6(zOf(b) - S.z);
+      seatZ(b, seat6(S.z + b.stock.dz));
+    }
+    const m = HELD.get(b);
+    if (!m || m.o !== o || (m.p[0] === S.x && m.p[1] === S.y && m.p[2] === S.angle)) {
+      const [u, v] = seatTurn(-S.angle, b.x - S.x, b.y - S.y);
+      HELD.set(b, { o, p: [S.x, S.y, S.angle], r: [u, v, (b.angle || 0) - S.angle], z: seat6(zOf(b) - S.z), oz: S.z, bz: zOf(b) });
+      continue;
+    }
+    const [dx, dy] = seatTurn(S.angle, m.r[0], m.r[1]);
+    b.x = seat9(S.x + dx); b.y = seat9(S.y + dy);
+    b.angle = seat9(seatWrap(S.angle + m.r[2]));
+    m.p = [S.x, S.y, S.angle]; m.z = seat6(zOf(b) - S.z); m.oz = S.z; m.bz = zOf(b);
+  }
+  if (add) for (const b of add) { project.elements.push(b); const H = groups.get(b.group + '|' + b.bench); if (b.stock.ride !== undefined || b.stock.adj) posed.push([b, H]); else if (b.stock.unit && b.stock.at) seatUnit(b, H.seat); }
+  // a piece that moves with its optic (a kinematic mount's front plate, a rotation mount's ring) stands where the optic
+  // puts it; an adjuster where the pose drives it to, turned as far as that takes
+  for (const [b, H] of posed) {
+    const o = H.optic, S = H.seat, st = b.stock;
+    const q = st.adj ? (S.pose && st.at ? holderAdj(S, st, S.pose) : null)
+      : holderRide(st.piece === 'ring' ? Object.assign({}, o, { tip: 0, roll: (o.roll || 0) + (typeof o.axis === 'number' ? o.axis : 0) }) : o, zOf(o), st.ride, st.side || 0, st.rise || 0);
+    if (!q) continue;
+    b.x = q.x; b.y = q.y; b.angle = q.angle; seatZ(b, q.z);
+    if (q.tip) b.tip = q.tip; else delete b.tip;
+    if (q.roll) b.roll = seat6(seatWrap(q.roll)); else delete b.roll;
+  }
+  if (drop) { const gone = new Set(drop); project.elements = project.elements.filter(e => !gone.has(e)); }
+  // (a part no longer in a stock holder has none of its settings)
+  for (const e of project.elements) if (e.held && !stood.has(e)) delete e.held;
 }
 /* A Lamp's rays (any but a flat point, which keeps the plain fan of rays 360/N apart: engines/trace.js). Its rays in
    all (rays) are spread evenly over the band of directions it shines in: rings of latitude at k/rings of elev above and
@@ -280,7 +519,7 @@ export function serialize() {
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
-    view: project.view, snap: project.snap, maxBounces: project.maxBounces, minPower: project.minPower, ghosts: project.ghosts, light: lightOf(),
+    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ghosts: project.ghosts, light: lightOf(),
     library: project.library || [],
     cavityLock: project.cavityLock || {},
     benches: project.benches, tab: project.tab,
@@ -404,6 +643,7 @@ export function loadProject(data) {
       scale: Math.min(ZOOM_MAX, Math.max(0.05, num(data.view && data.view.scale, 4))),
     },
     snap: num(data.snap, 1),
+    hardware: data.hardware === 'imperial' || (data.hardware === undefined && inchHolders(data.elements)) ? 'imperial' : 'metric',     // the posts and post holders its stock holders stand on: metric (/M) or imperial lengths
     maxBounces: Math.round(Math.min(100000, Math.max(1, num(data.maxBounces, 200)))),
     ghosts: data.ghosts === true,
     light: normLight(data.light, data.elements),

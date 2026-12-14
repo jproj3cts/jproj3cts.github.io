@@ -219,6 +219,8 @@ A cavity is taken as degenerate when, for some q up to 6, the modes q orders abo
 
 ### A degenerate cavity
 
+This solve is an experimental feature, **Particles in degenerate cavities**, switched on from the account menu in JEKsuite. It also covers a cavity the mode solve takes whose transverse modes step by under 1 rad a round trip. With it off, such a cavity is not solved: the particle's returned light is taken once, and the Scattering tab says so. The mode solve above, for a stable cavity away from degeneracy, needs no switch.
+
 In a concentric or confocal cavity, or one near them, the mirrors bring the particle's light back to it re-imaged: a concentric pair after every reflection, a confocal pair after every round trip. So JEKray solves it in the directions themselves. A 64 by 64 grid of directions over each mirror's cap, as the particle sees it, is the basis.
 
 The bench's tracer traces every direction of the grid once round the cavity, during the trace, on the mirrors as they are: their shape, rims, coatings, and where they stand, tipped or rolled. It does the same from beside the particle, a micrometre each way. That gives the cavity's one-pass map: where each direction comes back, the path it took and what the mirrors did to its field. The rim cells are traced across, 4 by 4 rays each, so a cell the rim cuts counts for the share of it that comes back. The map is kept while the cavity and the particle stay where they are, and so are the returns followed through it and the cavity's own light as plane waves. The first solve of a 150 nm sphere by Mie takes about 30 s, half of it following 2.3 million returns; a solve that changes only the particle takes about 6 s.

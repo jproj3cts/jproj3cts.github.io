@@ -1,6 +1,6 @@
 /* Cavity physics against closed forms: a loop's transverse mode spacing when a part is tipped
    (its 4x4 round trip) as when it is not (its 2x2 planes); its free spectral range from the
-   group index, not the phase index; J_n at large argument; an EOM's sidebands at a deep drive. */
+   group index, not the phase index; the light through a matched cavity on its lock at high finesse; J_n at large argument; an EOM's sidebands at a deep drive. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { workerShim } from '../../src/worker/shim.js';
@@ -84,5 +84,25 @@ test('an EOM driven deep keeps its sidebands’ power', () => {
     const sb = eomSidebands({ beta, emode: 'phase', loss: 0, bias: 0 });
     const P = sb.reduce((a, [, c]) => a + c[0] * c[0] + c[1] * c[1], 0);
     assert.ok(Math.abs(P - 1) < 1e-9, 'beta ' + beta + ': power ' + P);
+  }
+});
+
+// A matched two-mirror cavity on its lock passes all of its light when its mirrors are alike (Airy: T1 T2 / (1 - r1 r2)^2 = 1),
+// whatever its finesse. The round trip on the grid is good to a few parts in 10^7, and the build-up multiplies that:
+// 0.1% is asked at a finesse of 3,140 and 0.6% at 31,414, where the resonance is a fifteenth of one sample of the scan.
+test('a matched cavity on its lock passes the Airy value at a finesse of 3,000 and of 30,000', async () => {
+  const PD = await import('../../src/engines/pd-cavity.js'), ST = await import('../../src/state/project.js'), { openBench } = await import('../../headless.mjs');
+  const w0 = Math.sqrt(633e-6 / Math.PI * Math.sqrt(250 * 550));
+  for (const [R, tol] of [[99.9, 1e-3], [99.99, 6e-3]]) {
+    const B = await openBench({ format: 'jekray', version: 1, snap: 0, maxBounces: 40, minPower: 1e-16, ghosts: false, elements: [
+      { type: 'source', id: 'S', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 633, width: 0.5, divergence: 0, rays: 1, gauss: true, w0, z0: 50, pol: 's', popN: 256 },
+      { type: 'mirror', id: 'M1', name: 'M1', x: 0, y: 0, angle: 0, length: 25, reflect: R },
+      { type: 'mirror', id: 'M2', name: 'M2', x: 250, y: 0, angle: 180, length: 25, reflect: R, R: 800 },
+      { type: 'screen', id: 'T', name: 'Trans', x: 300, y: 0, angle: 180, length: 20 }] });
+    B.trace();
+    const c = findCavities()[0], F = Math.PI * (R / 100) ** 0.5 / (1 - R / 100);
+    assert.ok(c && Math.abs(c.finesse / F - 1) < 1e-4, 'finesse ' + (c && c.finesse) + ' against ' + F);
+    const T = PD.diffraction(ST.project.elements.find(e => e.name === 'Trans'));
+    assert.ok(T && Math.abs(T.power - 1) < tol, 'at ' + R + '% mirrors the cavity passes ' + (T && T.power) + ' of its light, against 1 within ' + tol);
   }
 });

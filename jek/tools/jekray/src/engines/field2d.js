@@ -1,10 +1,12 @@
 import { JONES_TYPES, linesPerMm } from '../core/modulators.js';
 import { hermite } from '../core/pulses.js';
-import { MASK_EDGE_SHARE, maskFootprint, maskJumps, maskResets, stopBlades } from '../core/mask.js';
+import { sinCosTo } from '../core/special.js';
+import { MASK_EDGE_SHARE, maskFootprint, maskFootprintRow, maskJumps, maskResets, maskRows, stopBlades } from '../core/mask.js';
 import { SPREAD_M2, popInside, popInvR, popPhiExact, popPhiPar, popW } from './field.js';
-import { jonesOf, polCoeff, polMatrixTo } from './polarisation.js';
+import { jonesOf, polCoeff, polMatrixTo, polUnitTo } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { popClear } from './beam-tree.js';
+import { fieldWasm } from './field-wasm.js';
 
 /* ---------- The separable two-dimensional field ----------
    The Fresnel kernel is a product of an x part and a y part, so each axis keeps its own
@@ -145,7 +147,10 @@ function field2Axis(F, axis, t) {
   const out = Object.assign({}, F);
   // the same steps for every line: planned once
   const P = axisPlan(N, axis === 'x' ? F.ax : F.ay, t, lam, k), st = P.st;
+  const WK = fieldWasm();
   for (const [kr, ki] of fieldComps(F)) {
+    // (the same steps along every line, in the WebAssembly kernels where they are in: field-wasm.js)
+    if (WK) { const o = WK.axis(F[kr], F[ki], N, axis !== 'x', P.ops); out[kr] = o[0]; out[ki] = o[1]; continue; }
     // rows lie in one piece and are moved where they are; columns are first turned into rows
     // (and back after), a block at a time, rather than gathered one by one across the field
     const re = axis === 'x' ? new Float64Array(F[kr]) : transposeSq(F[kr], N), im = axis === 'x' ? new Float64Array(F[ki]) : transposeSq(F[ki], N);
@@ -157,9 +162,19 @@ function field2Axis(F, axis, t) {
 }
 export function field2Propagate(F, t) {
   if (t === 0) return F;
-  const G = field2Axis(field2Axis(F, 'x', t), 'y', t);
   // e^{-ikt}, shared by both axes and both components
   const ph = -2 * Math.PI * F.n / F.lam0 * t, c = Math.cos(ph), s = Math.sin(ph);
+  // (in the WebAssembly kernels the whole step is one call a component: both axes' plans and the phase, the arrays
+  // copied in once and out once; the steps and their order are those below)
+  const WK = fieldWasm();
+  if (WK) {
+    const N = F.N, lam = F.lam0 / F.n, k = 2 * Math.PI * F.n / F.lam0, Px = axisPlan(N, F.ax, t, lam, k), Py = axisPlan(N, F.ay, t, lam, k);
+    const out = Object.assign({}, F);
+    for (const [kr, ki] of fieldComps(F)) { const o = WK.propagate(F[kr], F[ki], N, Px.ops, Py.ops, c, s); out[kr] = o[0]; out[ki] = o[1]; }
+    out.ax = Px.st; out.ay = Py.st;
+    return out;
+  }
+  const G = field2Axis(field2Axis(F, 'x', t), 'y', t);
   for (const [kr, ki] of fieldComps(G)) {
     const R = G[kr], I = G[ki];
     for (let i = 0; i < R.length; i++) { const x = R[i] * c - I[i] * s; I[i] = R[i] * s + I[i] * c; R[i] = x; }
@@ -168,8 +183,20 @@ export function field2Propagate(F, t) {
 }
 /* The steepest phase slope (rad/mm) a 2D field already carries along one axis, where it has
    light: a new grid must sample it as well as whatever the next surface adds */
+let slopeKept = null;                      // the other axis's answer from the kernels' one pass, for the call that follows
 export function field2Slope(F, axis) {
   const N = F.N, d = axis === 'x' ? F.ax.d : F.ay.d;
+  // (in the WebAssembly kernels both axes are one pass over the field: the axis not asked for is kept for the next
+  // call, which is nearly always for it, and handed over once)
+  const WK = fieldWasm();
+  if (WK) {
+    const K = slopeKept;
+    slopeKept = null;
+    if (K && K.re === F.re && K.im === F.im && K.re2 === F.re2 && K.axis === axis && K.d === d) return K.g;
+    const g = WK.slopes(F), other = axis === 'x' ? 'y' : 'x';
+    slopeKept = { re: F.re, im: F.im, re2: F.re2, axis: other, d: other === 'x' ? F.ax.d : F.ay.d, g: g[other === 'x' ? 0 : 1] };
+    return g[axis === 'x' ? 0 : 1];
+  }
   let pk = 0; for (let i = 0; i < N * N; i++) pk = Math.max(pk, field2I(F, i));
   const floor = 1e-8 * pk;
   // A slope the grid must follow runs on over neighbouring steps; one lone big step is a
@@ -185,7 +212,13 @@ export function field2Slope(F, axis) {
         const a = R[o] * R[o] + I[o] * I[o], b = R[o2] * R[o2] + I[o2] * I[o2];
         if (a < floor || b < floor) { last = -1; continue; }
         // the phase step between neighbours, arg(u2 conj u1)
-        const dph = Math.abs(Math.atan2(I[o2] * R[o] - R[o2] * I[o], R[o2] * R[o] + I[o2] * I[o]));
+        const cr = I[o2] * R[o] - R[o2] * I[o], dt = R[o2] * R[o] + I[o2] * I[o];
+        // (A step that cannot raise the answer is not worked out: an angle is no more than its tangent, so where
+        // that, with a margin for rounding, is no steeper than the steepest found so far, neither this pair nor the
+        // next with it (the lesser of the two counts) can be. The bound stands in as the step for the next.)
+        const ub = dt > 0 ? Math.abs(cr) / dt * 1.000001 : Infinity;
+        if (ub / d <= g) { last = ub; continue; }
+        const dph = Math.abs(Math.atan2(cr, dt));
         if (last >= 0) g = Math.max(g, Math.min(dph, last) / d);
         last = dph;
       }
@@ -210,8 +243,10 @@ export function field2Vector(F, J) {
 /* Power and moments on the grid */
 export function popStats2(F) {
   const N = F.N, dx = F.ax.d, dy = F.ay.d;
-  let p = 0, mx = 0, my = 0, mxx = 0, myy = 0, peak = 0;
-  for (let j = 0; j < N; j++) {
+  let p = 0, mx = 0, my = 0, mxx = 0, myy = 0, peak = 0, ps = 0;
+  const WK = fieldWasm();
+  if (WK) [p, mx, my, mxx, myy, peak, ps] = WK.stats(F);
+  else for (let j = 0; j < N; j++) {
     const y = (j - N / 2) * dy;
     for (let i = 0; i < N; i++) {
       const o = j * N + i, I = field2I(F, o), x = (i - N / 2) * dx;
@@ -222,8 +257,7 @@ export function popStats2(F) {
   const cx = mx / (p || 1), cy = my / (p || 1);
   const wx = 2 * Math.sqrt(Math.max(0, mxx / (p || 1) - cx * cx)), wy = 2 * Math.sqrt(Math.max(0, myy / (p || 1) - cy * cy));
   const c = (N / 2) * N + N / 2;
-  let ps = 0;
-  if (F.re2) for (let i = 0; i < N * N; i++) ps += F.re[i] ** 2 + F.im[i] ** 2;
+  if (F.re2 && !WK) for (let i = 0; i < N * N; i++) ps += F.re[i] ** 2 + F.im[i] ** 2;
   return { power: p * dx * dy, w: wx, wx, wy, cx, cy, peak, axis: field2I(F, c), R: N / 2 * dx,
     powerS: F.re2 ? ps * dx * dy : null, powerP: F.re2 ? (p - ps) * dx * dy : null };
 }
@@ -253,10 +287,13 @@ export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
     return [a, ph];
   };
   const [axA, axP] = part(qx, ax, new Set(cs.map(c => c[0]))), [ayA, ayP] = part(qy, ay, new Set(cs.map(c => c[1])));
+  const facs = P => { const c = new Float64Array(N), sn = new Float64Array(N), o = [0, 0]; for (let i = 0; i < N; i++) { sinCosTo(P[i], o); sn[i] = o[0]; c[i] = o[1]; } return [c, sn]; };
+  const [axC, axS] = facs(axP), [ayC, ayS] = facs(ayP);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     let ar = 0, ai = 0;
     for (const [m, n2, cr, ci] of cs) { const v = axA.get(m)[i] * ayA.get(n2)[j]; ar += v * cr; ai += v * ci; }
-    const o = j * N + i, ph = axP[i] + ayP[j], c = Math.cos(ph), sn = Math.sin(ph);
+    // (the phase is an x part and a y part: the sample's factor is the product of its two axes')
+    const o = j * N + i, c = axC[i] * ayC[j] - axS[i] * ayS[j], sn = axS[i] * ayC[j] + axC[i] * ayS[j];
     re[o] = ar * c - ai * sn; im[o] = ar * sn + ai * c;
   }
   const F = { N, re, im, ax, ay, n, lam0 };
@@ -283,6 +320,15 @@ export function popLeg2(F0) {
     for (let n = 0; n < N; n++) { const y = (n - N / 2) * st.d, ph = p0 - k * y * y / (2 * z2); hr[n] = a0 * st.d * Math.cos(ph); hi[n] = a0 * st.d * Math.sin(ph); }
     return [hr, hi];
   };
+  // a cut's sum over the rows: of which field (as it is, or taken to its y waist), under which weights
+  const weights = t => {
+    const z1 = F0.ay.z, z2 = z1 + t;
+    // (held on its own samples from an edge: the row y = 0 has no reference sphere to take off)
+    if ((popInside(z1, F0.ay.zR) && popInside(z2, F0.ay.zR)) || axisHeld(F0.ay, t)) return { base: F0, h: rowAS(F0.ay, t) };
+    const base = yWaist();
+    return { base, h: popInside(z2, F0.ay.zR) ? rowAS(base.ay, z2) : rowWTS(base.ay, z2) };
+  };
+  const ahead = new Map();
   return {
     field: F0,
     at: t => field2Propagate(F0, t),
@@ -292,15 +338,31 @@ export function popLeg2(F0) {
       for (let i = 0; i < N; i++) I[i] = c.re[i] ** 2 + c.im[i] ** 2 + (c.re2 ? c.re2[i] ** 2 + c.im2[i] ** 2 : 0);
       return { x: c.x, I, sym: false, w: c.w, half: c.half };
     },
+    /* Cuts about to be asked for, their sums over the rows worked out together in the WebAssembly kernels: the field
+       is gone over once for all of them, not once a cut. Each is handed to the cutC that asks for it, once. */
+    cutAhead(ts) {
+      const WK = fieldWasm();
+      if (!WK) return;
+      const by = new Map();
+      for (const t of ts) {
+        if (ahead.has(t)) continue;
+        const w = weights(t);
+        ahead.set(t, w);
+        if (!by.has(w.base)) by.set(w.base, []);
+        by.get(w.base).push(w);
+      }
+      for (const [base, ws] of by) {
+        const hs = ws.map(w => w.h), g = WK.cuts(base.re, base.im, N, hs), g2 = base.re2 ? WK.cuts(base.re2, base.im2, N, hs) : null;
+        ws.forEach((w, q) => { w.g = g[q]; w.g2 = g2 && g2[q]; });
+      }
+    },
     cutC(t) {
-      const z1 = F0.ay.z, z2 = z1 + t;
-      let base = F0, h;
-      // (held on its own samples from an edge: the row y = 0 has no reference sphere to take off)
-      if ((popInside(z1, F0.ay.zR) && popInside(z2, F0.ay.zR)) || axisHeld(F0.ay, t)) h = rowAS(F0.ay, t);
-      else { base = yWaist(); h = popInside(z2, F0.ay.zR) ? rowAS(base.ay, z2) : rowWTS(base.ay, z2); }
-      const line = (RE, IM) => {
-        const gr = new Float64Array(N), gi = new Float64Array(N);
-        for (let j = 0; j < N; j++) {
+      const pre = ahead.get(t);
+      if (pre) ahead.delete(t);
+      const { base, h } = pre || weights(t);
+      const line = (RE, IM, got) => {
+        const gr = got ? got[0] : new Float64Array(N), gi = got ? got[1] : new Float64Array(N);
+        if (!got) for (let j = 0; j < N; j++) {
           const a = h[0][j], b = h[1][j];
           if (a === 0 && b === 0) continue;
           const row = j * N;
@@ -315,12 +377,12 @@ export function popLeg2(F0) {
         for (let i = 0; i < N; i++) { const a = gr[i] * c0 - gi[i] * s0; gi[i] = gr[i] * s0 + gi[i] * c0; gr[i] = a; }
         return [gr, gi, st];
       };
-      const [gr, gi, st] = line(base.re, base.im);
+      const [gr, gi, st] = line(base.re, base.im, pre && pre.g);
       const x = new Float64Array(N);
       for (let i = 0; i < N; i++) x[i] = (i - N / 2) * st.d;
       const out = { x, re: gr, im: gi, sym: false, b: popInside(st.z, st.zR) ? 0 : -k / (2 * st.z),
         w: popW(st.z, st.zR, lam), half: N / 2 * st.d, k };
-      if (base.re2) { const [p2r, p2i] = line(base.re2, base.im2); out.re2 = p2r; out.im2 = p2i; }
+      if (base.re2) { const [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); out.re2 = p2r; out.im2 = p2i; }
       return out;
     },
   };
@@ -334,7 +396,67 @@ export function interp2(F, x, y, RE, IM) {
 /* The same, leaving its result in I2R, I2I rather than a new array: the 2D surface step calls
    it for every sample (several times over where it follows the light's direction), and the
    small arrays were a good part of its time */
-let I2R = 0, I2I = 0;
+let I2R = 0, I2I = 0, I2R2 = 0, I2I2 = 0;
+/* Both components of a polarised field at one point, into I2R, I2I and I2R2, I2I2: the weights worked out once for
+   the two, each component's sum the one interp2s makes of it */
+function interp2v(F, x, y) {
+  const N = F.N, fx = x / F.ax.d + N / 2, fy = y / F.ay.d + N / 2;
+  const ix = Math.floor(fx), iy = Math.floor(fy);
+  if (ix < 1 || iy < 1 || ix > N - 3 || iy > N - 3) { I2R = 0; I2I = 0; I2R2 = 0; I2I2 = 0; return; }
+  const RE = F.re, IM = F.im, RE2 = F.re2, IM2 = F.im2;
+  const tx = fx - ix, ty = fy - iy;
+  const x0 = ((-tx + 2) * tx - 1) * tx / 2, x1 = (((3 * tx - 5) * tx) * tx + 2) / 2, x2 = ((-3 * tx + 4) * tx + 1) * tx / 2, x3 = ((tx - 1) * tx * tx) / 2;
+  const y0 = ((-ty + 2) * ty - 1) * ty / 2, y1 = (((3 * ty - 5) * ty) * ty + 2) / 2, y2 = ((-3 * ty + 4) * ty + 1) * ty / 2, y3 = ((ty - 1) * ty * ty) / 2;
+  let r = 0, i = 0, r2 = 0, i2 = 0, o = (iy - 1) * N + ix - 1;
+  for (let b = 0; b < 4; b++, o += N) {
+    let rr = 0, ri = 0, qr = 0, qi = 0;
+    rr += x0 * RE[o]; ri += x0 * IM[o]; qr += x0 * RE2[o]; qi += x0 * IM2[o];
+    rr += x1 * RE[o + 1]; ri += x1 * IM[o + 1]; qr += x1 * RE2[o + 1]; qi += x1 * IM2[o + 1];
+    rr += x2 * RE[o + 2]; ri += x2 * IM[o + 2]; qr += x2 * RE2[o + 2]; qi += x2 * IM2[o + 2];
+    rr += x3 * RE[o + 3]; ri += x3 * IM[o + 3]; qr += x3 * RE2[o + 3]; qi += x3 * IM2[o + 3];
+    const wb = b === 0 ? y0 : b === 1 ? y1 : b === 2 ? y2 : y3;
+    r += wb * rr; i += wb * ri; r2 += wb * qr; i2 += wb * qi;
+  }
+  I2R = r; I2I = i; I2R2 = r2; I2I2 = i2;
+}
+/* The same and its slopes along x and y (per mm), into I2DX and I2DY as [s re, s im, p re, p im]: the interpolant's own
+   derivative, from the same sixteen samples in the same pass (the value is interp2v's to the last bit). The surface step
+   follows a polarised sample's own direction by the slope of its phase, which was four more readings either side. */
+const I2DX = new Float64Array(4), I2DY = new Float64Array(4);
+function interp2g(F, x, y) {
+  const N = F.N, fx = x / F.ax.d + N / 2, fy = y / F.ay.d + N / 2;
+  const ix = Math.floor(fx), iy = Math.floor(fy);
+  if (ix < 1 || iy < 1 || ix > N - 3 || iy > N - 3) { I2R = 0; I2I = 0; I2R2 = 0; I2I2 = 0; I2DX.fill(0); I2DY.fill(0); return; }
+  const RE = F.re, IM = F.im, RE2 = F.re2, IM2 = F.im2;
+  const tx = fx - ix, ty = fy - iy;
+  const x0 = ((-tx + 2) * tx - 1) * tx / 2, x1 = (((3 * tx - 5) * tx) * tx + 2) / 2, x2 = ((-3 * tx + 4) * tx + 1) * tx / 2, x3 = ((tx - 1) * tx * tx) / 2;
+  const y0 = ((-ty + 2) * ty - 1) * ty / 2, y1 = (((3 * ty - 5) * ty) * ty + 2) / 2, y2 = ((-3 * ty + 4) * ty + 1) * ty / 2, y3 = ((ty - 1) * ty * ty) / 2;
+  // each weight's own slope across its cell
+  const u0 = ((-3 * tx + 4) * tx - 1) / 2, u1 = (9 * tx - 10) * tx / 2, u2 = ((-9 * tx + 8) * tx + 1) / 2, u3 = (3 * tx - 2) * tx / 2;
+  const v0 = ((-3 * ty + 4) * ty - 1) / 2, v1 = (9 * ty - 10) * ty / 2, v2 = ((-9 * ty + 8) * ty + 1) / 2, v3 = (3 * ty - 2) * ty / 2;
+  let r = 0, i = 0, r2 = 0, i2 = 0, o = (iy - 1) * N + ix - 1;
+  let ar = 0, ai = 0, ar2 = 0, ai2 = 0, br = 0, bi = 0, br2 = 0, bi2 = 0;
+  for (let b = 0; b < 4; b++, o += N) {
+    const f0 = RE[o], f1 = RE[o + 1], f2 = RE[o + 2], f3 = RE[o + 3], g0 = IM[o], g1 = IM[o + 1], g2 = IM[o + 2], g3 = IM[o + 3];
+    const p0 = RE2[o], p1 = RE2[o + 1], p2 = RE2[o + 2], p3 = RE2[o + 3], q0 = IM2[o], q1 = IM2[o + 1], q2 = IM2[o + 2], q3 = IM2[o + 3];
+    let rr = 0, ri = 0, qr = 0, qi = 0;
+    rr += x0 * f0; ri += x0 * g0; qr += x0 * p0; qi += x0 * q0;
+    rr += x1 * f1; ri += x1 * g1; qr += x1 * p1; qi += x1 * q1;
+    rr += x2 * f2; ri += x2 * g2; qr += x2 * p2; qi += x2 * q2;
+    rr += x3 * f3; ri += x3 * g3; qr += x3 * p3; qi += x3 * q3;
+    const wb = b === 0 ? y0 : b === 1 ? y1 : b === 2 ? y2 : y3, vb = b === 0 ? v0 : b === 1 ? v1 : b === 2 ? v2 : v3;
+    r += wb * rr; i += wb * ri; r2 += wb * qr; i2 += wb * qi;
+    br += vb * rr; bi += vb * ri; br2 += vb * qr; bi2 += vb * qi;
+    ar += wb * (u0 * f0 + u1 * f1 + u2 * f2 + u3 * f3); ai += wb * (u0 * g0 + u1 * g1 + u2 * g2 + u3 * g3);
+    ar2 += wb * (u0 * p0 + u1 * p1 + u2 * p2 + u3 * p3); ai2 += wb * (u0 * q0 + u1 * q1 + u2 * q2 + u3 * q3);
+  }
+  I2R = r; I2I = i; I2R2 = r2; I2I2 = i2;
+  const dx = F.ax.d, dy = F.ay.d;
+  I2DX[0] = ar / dx; I2DX[1] = ai / dx; I2DX[2] = ar2 / dx; I2DX[3] = ai2 / dx;
+  I2DY[0] = br / dy; I2DY[1] = bi / dy; I2DY[2] = br2 / dy; I2DY[3] = bi2 / dy;
+}
+export function interp2Grad(F, x, y) { interp2g(F, x, y); return { v: [I2R, I2I, I2R2, I2I2], dx: Array.from(I2DX), dy: Array.from(I2DY) }; }
+export function interp2Both(F, x, y) { interp2v(F, x, y); return [I2R, I2I, I2R2, I2I2]; }
 function interp2s(F, x, y, RE, IM) {
   RE = RE || F.re; IM = IM || F.im;
   const N = F.N, fx = x / F.ax.d + N / 2, fy = y / F.ay.d + N / 2;
@@ -400,12 +522,53 @@ function edgeStep(t) {
   return edgeTab[i] + q * (edgeTab[i + 1] - edgeTab[i]);
 }
 const edgeRipple = t => { if (t <= -EDGE_J || t >= EDGE_J) return 0; const c = Math.cos(0.5 * Math.PI * t / EDGE_J), c2 = c * c; return c2 * c2 * Math.cos(Math.PI * EDGE_NU * t); };
+/* How much of its grid a field fills: the larger of the share of its width and the share of its band (the detail its
+   samples can carry) that hold all but a thousandth of the light, either way across. A clean beam fills an eighth
+   to a fifth of both. Past FILL_FULL the light is too close to the edge of what the samples hold: against the same
+   bench on 1024 points, the examples' fields from such a leg on are 3% to 6% out, those under it within about 1%. */
+export const FILL_FULL = 0.8;
+function fillHold(m) {
+  const n = m.length, c = n / 2;
+  let tot = 0;
+  for (let i = 0; i < n; i++) tot += m[i];
+  if (!(tot > 0)) return 0;
+  let acc = m[c], k = 0;
+  while (acc < 0.999 * tot && k < c - 1) { k++; acc += m[c - k] + (c + k < n ? m[c + k] : 0); }
+  return (2 * k + 1) / n;
+}
+export function field2Fill(F) {
+  const N = F.N, mx = new Float64Array(N), my = new Float64Array(N), sx = new Float64Array(N), sy = new Float64Array(N), a = new Float64Array(N), b = new Float64Array(N);
+  // (the band from 64 rows and 64 columns spread over the grid: the light's spectrum is no different on the rows between)
+  const hop = Math.max(1, N >> 6);
+  const WK = fieldWasm();
+  for (const [kr, ki] of fieldComps(F)) {
+    const R = F[kr], I = F[ki];
+    if (WK) { WK.fillSums(R, I, N, hop, mx, my, sx, sy); continue; }
+    for (let o = 0; o < N * N; o++) { const p = R[o] * R[o] + I[o] * I[o]; mx[o % N] += p; my[(o / N) | 0] += p; }
+    for (let j = hop >> 1; j < N; j += hop) {
+      // (the sign that puts the zero frequency in the middle of the transform)
+      for (let i = 0; i < N; i++) { const g = i & 1 ? -1 : 1, o = j * N + i; a[i] = R[o] * g; b[i] = I[o] * g; }
+      fft(a, b, -1);
+      for (let i = 0; i < N; i++) sx[i] += a[i] * a[i] + b[i] * b[i];
+    }
+    for (let i = hop >> 1; i < N; i += hop) {
+      for (let j = 0; j < N; j++) { const g = j & 1 ? -1 : 1, o = j * N + i; a[j] = R[o] * g; b[j] = I[o] * g; }
+      fft(a, b, -1);
+      for (let j = 0; j < N; j++) sy[j] += a[j] * a[j] + b[j] * b[j];
+    }
+  }
+  return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
+}
+/* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
+   nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
+const DARK_SAMPLE = 1e-16;
 /* Light a phase mask sends to the outer fifth of what the samples can carry: more than this share is flagged */
 const SPREAD_EDGE = 0.02;
 /* Through one surface. The pilot in each plane goes through the ABCD the traced
    quadratic implies (in the bench plane this is the tracer's own; out of it, it is
    the only way to know); the traced phase less that quadratic is the aberration,
    sampled on the new grid. */
+const surfSC = [0, 0];                       // (sinCosTo's answer, for the surface loop)
 export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   const N = F.N, lam0 = F.lam0, G = Math.sqrt(Math.PI * N);
   // the incoming field's statistics, wanted several times over: it is only read here
@@ -629,7 +792,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   const G3 = ev.din3 && (ev.din3[2] || swapped) ? (() => { const d = ev.din3, l = Math.hypot(d[0], d[1], d[2]), c = [d[0] / l, d[1] / l, d[2] / l], [ex, ey] = beamAxes(c); return { c, ex, ey }; })() : null;
   // phase that turns too fast only matters where there is light
   let peakIn = 0;
-  if (!(pol && pol.fixed && pol.fixed.cache)) for (let i = 0; i < N * N; i++) peakIn = Math.max(peakIn, field2I(F, i));
+  if (!(pol && pol.fixed && pol.fixed.cache)) peakIn = statsIn().peak;     // (the brightest sample, which the statistics already hold)
+  const darkIn = DARK_SAMPLE * peakIn;
   // a mask whose formula jumps inside a sample passes the sample's mean transmission; with its
   // amplitude at that mean its power would fall short, so the whole is rescaled to the mean power
   // (pArea against pAmp, both by the open area: what the edges and masks let through)
@@ -684,26 +848,88 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   // (where it reads the incoming field, its phase and amplitude, its polarisation matrix),
   // so they cost an interpolation and a multiply, not a ray trace, per sample
   const cache = fixed ? fixed.cache : null, record = fixed && !cache ? { ok: new Uint8Array(N * N), c: new Float64Array(2 * N * N), pm: vec ? new Float64Array(8 * N * N) : null, has: new Uint8Array(N * N) } : null;
-  if (cache) {
+  // a polarised field at a surface with its own coefficients: each sample's slope is wanted with it
+  const grad = vec && !!coef && !!tr;
+  // (a mask's edge check, a row at a time: what each sample's neighbours read of the formula, see maskFootprintRow)
+  const maskS = maskFn ? maskRows(N) : null;
+  // (a surface the light only passes, s and p whole and the ray straight on: its matrix the short way, see polUnitTo)
+  const unitPol = grad && coef.unit && ev.mode !== 'R' && !(ev.mode === 'T' && ev.surf && ev.surf.kind === 'refract' && n1 !== n2) && !(ev.surf && ev.surf.kind === 'grating') && eIn.sg === eOut.sg;
+  // (the beam's own axis in, the same for every sample: taken out of the loop)
+  const cInV = eIn && eIn.d ? eIn.d : [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0], cIn0 = cInV[0], cIn1 = cInV[1], cIn2 = cInV[2];
+  // The loop over samples, compiled (wasm/src/lib.rs surface_loop), for a polarised field at every surface the beam tree
+  // carries it through (pol.compiled: a cavity's own passes, replayed or not, stay with the loop below, as does a
+  // field turned a quarter and one that is not polarised). The same sums in the same order as the loop below. What only the page has is called back: a mask's formula, a coating's
+  // coefficients, an outline that is not a circle, the browser's own cos, sin and hypot, and, for a face the compiled
+  // loop has no ray for (stepped, diffractive, tipped or rolled), the trace itself. So the
+  // numbers are this loop's.
+  const TG = tr && !swapped && tr.geo && tr.geo.cyl >= 0 && (!maskFn || tr.geo.fn === maskFn) ? tr.geo : null;
+  const WKS = tr && pol && pol.compiled && !swapped && !record && !cache && vec && (coef || jonesM) ? fieldWasm() : null;
+  let wasmDone = false;
+  if (WKS && WKS.surfaceLoop) {
+    edgeStep(0);
+    const Z3 = [0, 0, 0], eI = eIn, eO = eOut;
+    // (a face with no numbers for its ray: the page's trace, and nothing of the ray's here)
+    const T = TG || { H: Z3, di: Z3, dO: Z3, invRx: 0, invRy: 0, ox: 0, oy: 0, c: 1, s: 0, z: 0, zel: 0, n1: 1, n2: 1, D0: 0, y0: 0, sag0: 0, semi: ev.surf.semi, three: false, bend: 0, flat: true, cyl: 0,
+      margin: ev.surf.maskMargin || null, sagS: new Float64Array(26), sagC: new Float64Array(26), gk: 0, gsign: 1, rk: null };
+    const P = new Float64Array(186), ui = eI.u || [0, 0, 1], uo = eO.u || [0, 0, 1], cI = eI.d || [ev.dIn ? ev.dIn[0] : 0, ev.dIn ? ev.dIn[1] : 0, 0];
+    const xi = T.exi || Z3, yi = T.eyi || Z3, xo = T.exo || Z3, yo = T.eyo || Z3;
+    // a grating treats s and p alike and each keeps its own axis (see the loop below): one matrix for every sample
+    const gratP = coef && ev.surf.kind === 'grating' ? (cc => [cc[0], -cc[1], 0, 0, 0, 0, cc[2], -cc[3]])(coef(1)) : null;
+    const constA = maskFn && maskFn.amp && maskFn.constA != null ? maskFn.constA : NaN, constD = maskFn && maskFn.delay && maskFn.constD != null ? maskFn.constD : NaN;
+    const refr = ev.mode === 'T' && ev.surf.kind === 'refract' && n1 !== n2;
+    const [gX, gY] = G3 ? (swapped ? [G3.ey, G3.ex] : [G3.ex, G3.ey]) : [[0, 0, 0], [0, 0, 0]], gC = G3 ? G3.c : [0, 0, 0];
+    P.set([F.ax.d, F.ay.d, ax.d, ay.d, Ax, Ay, darkIn, peakIn,
+      T.H[0], T.H[1], T.H[2], T.di[0], T.di[1], T.di[2], T.dO[0], T.dO[1], T.dO[2],
+      xi[0], xi[1], xi[2], yi[0], yi[1], yi[2], xo[0], xo[1], xo[2], yo[0], yo[1], yo[2],
+      T.invRx, T.invRy, T.ox, T.oy, T.c, T.s, T.z, T.zel,
+      T.n1, T.n2, T.D0, T.y0, T.sag0,
+      lam0, T.semi, pix, ev.cth, aAx, aAy, k0, k1, k2,
+      bx, by, iRxi, iRyi, iRxo, iRyo, cx, cy, g,
+      sphXi ? 1 : 0, qx[0], sphYi ? 1 : 0, qy[0],
+      eI.v[0], eI.v[1], eI.v[2], ui[0], ui[1], ui[2], eO.v[0], eO.v[1], eO.v[2], uo[0], uo[1], uo[2],
+      cI[0], cI[1], cI[2], eI.sg, eO.sg,
+      constA, constD, isFinite(T.semi) ? 1 : 0,
+      T.three ? 1 : 0, T.bend, T.flat ? 1 : 0, T.cyl, maskFn ? 1 : 0, T.margin ? 1 : 0, traced ? 1 : 0, jonesM || gratP ? 2 : unitPol ? 0 : 1, Ai ? 1 : 0,
+      Ai ? Ai[0] : 0, Ai ? Ai[1] : 0, Ai ? Ai[2] : 0, Ai ? Ai[3] : 0,
+      G3 ? 1 : 0, gC[0], gC[1], gC[2], gX[0], gX[1], gX[2], gY[0], gY[1], gY[2],
+      ev.mode === 'R' ? 1 : 0, refr ? 1 : 0, n1, n2]);
+    if (jonesM || gratP) P.set(jonesM && !coef ? jonesM : gratP || jonesM, 111);
+    P[119] = swapped ? 1 : 0;
+    P.set(T.sagS, 120); P.set(T.sagC, 146);
+    const slits = SM && SM.slits && slitOpen ? slitOpen : null;
+    P.set([TG ? 0 : 1, T.gk, T.gsign, T.rk != null ? 1 : 0, T.rk || 0,
+      SM ? 1 : 0, SM ? (SM.shape === 'disc' ? 1 : SM.shape === 'knife' ? 2 : 0) : 0, SM ? SM.a : 0, SM ? SM.o : 0, SM && isFinite(SM.b) ? SM.b : NaN, SM && SM.h > 0 ? SM.h : 0, SM ? SM.side : 0, slits ? slits.length : -1], 172);
+    const pair = maskFn && !(maskFn.amp && maskFn.delay);
+    const R = WKS.surfaceLoop(P, F, edgeTab, {
+      amp: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[0] : (u, v) => maskFn.amp(u, v, lam0),
+      delay: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[1] : (u, v) => maskFn.delay(u, v, lam0),
+      foot: (u, v, du, dv) => maskFootprint(maskFn, u, v, du, dv, lam0, false),
+      resets: (u0, v0, u1, v1) => maskResets(maskFn, u0, v0, u1, v1, lam0),
+      edge: T.margin || edgeFn, coef, trace: tr, slits }, [re, im, re2, im2]);
+    EM = R.EM; EQ = R.EQ;
+    [pU, pF, pFe, pArea, pAmp, eA, eB, eC] = R.sums;
+    if (R.sums[8]) steep = 1;
+    wasmDone = true;
+  }
+  if (wasmDone) { /* the samples are done */ } else if (cache) {
     for (let j = 0; j < N; j++) {
       let y = (j - N / 2) * ay.d / Ay;
       for (let i = 0; i < N; i++) {
         const o = j * N + i; if (!cache.ok[o]) continue;
         let x = (i - N / 2) * ax.d / Ax;
         if (Ai) { const xo = (i - N / 2) * ax.d, yo = (j - N / 2) * ay.d; x = Ai[0] * xo + Ai[1] * yo; y = Ai[2] * xo + Ai[3] * yo; }
-        interp2s(F, x, y);
+        if (vec) interp2v(F, x, y); else interp2s(F, x, y);
         const ur = I2R, ui = I2I, c = cache.c[2 * o], s = cache.c[2 * o + 1];
         const sR = ur * c - ui * s, sI = ur * s + ui * c;
         if (!vec) { re[o] = sR; im[o] = sI; continue; }
-        interp2s(F, x, y, F.re2, F.im2);
-        const vr = I2R, vi = I2I, pR = vr * c - vi * s, pI = vr * s + vi * c;
+        const vr = I2R2, vi = I2I2, pR = vr * c - vi * s, pI = vr * s + vi * c;
         if (!cache.has[o]) { re[o] = sR; im[o] = sI; re2[o] = pR; im2[o] = pI; continue; }
         const q = cache.pm, b = 8 * o;
         re[o] = q[b] * sR - q[b + 1] * sI + q[b + 2] * pR - q[b + 3] * pI; im[o] = q[b] * sI + q[b + 1] * sR + q[b + 2] * pI + q[b + 3] * pR;
         re2[o] = q[b + 4] * sR - q[b + 5] * sI + q[b + 6] * pR - q[b + 7] * pI; im2[o] = q[b + 4] * sI + q[b + 5] * sR + q[b + 6] * pI + q[b + 7] * pR;
       }
     }
-  } else
+  } else {
   for (let j = 0; j < N; j++) {
     const y0j = (j - N / 2) * ay.d / Ay;
     let prev = null, prevEdge = false, prevUV = null, prevBig = false;
@@ -711,11 +937,14 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       let x = (i - N / 2) * ax.d / Ax, y = y0j;
       if (Ai) { const xo = (i - N / 2) * ax.d, yo = (j - N / 2) * ay.d; x = Ai[0] * xo + Ai[1] * yo; y = Ai[2] * xo + Ai[3] * yo; }
       let edgeHere = false, curUV = null;
-      interp2s(F, x, y);
+      if (grad) interp2g(F, x, y); else if (vec) interp2v(F, x, y); else interp2s(F, x, y);
       const ur = I2R, ui = I2I;
       let vr = 0, vi = 0;
-      if (vec) { interp2s(F, x, y, F.re2, F.im2); vr = I2R; vi = I2I; }
-      if (!record && ur === 0 && ui === 0 && vr === 0 && vi === 0) { prev = null; continue; }
+      if (vec) { vr = I2R2; vi = I2I2; }
+      // (nor is anything worked out for a sample with no light to speak of, under DARK_SAMPLE of the brightest sample's: its
+      // ray, its mask and its polarisation would be the cost of every lit one's, for light that is not there. A cavity's
+      // first pass keeps every sample, for the passes that replay it.)
+      if (!record && ur * ur + ui * ui + vr * vr + vi * vi <= darkIn) { prev = null; continue; }
       pU += ur * ur + ui * ui + vr * vr + vi * vi;
       let m = 1, me = 1, ab = 0, fr = 1, fi = 0, PM = jonesM;
       if (tr) {
@@ -727,17 +956,9 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
           let d0 = r[8], d1 = r[9], d2 = r[10], e0 = r[14], e1 = r[15], e2 = r[16];
           const U0 = ur * ur + ui * ui + vr * vr + vi * vi;
           if (U0 > 1e-12 * peakIn) {
-            // Im(conj(u) du) / |u|^2 over both components, du from the samples either side
-            const hx = 0.5 * ax.d / aAx, hy = 0.5 * ay.d / aAy;
-            const slope = (dx0, dy0, hh) => {
-              interp2s(F, x + dx0, y + dy0); const a0 = I2R, a1 = I2I;
-              interp2s(F, x + dx0, y + dy0, F.re2, F.im2); const a2 = I2R, a3 = I2I;
-              interp2s(F, x - dx0, y - dy0); const b0 = I2R, b1 = I2I;
-              interp2s(F, x - dx0, y - dy0, F.re2, F.im2); const b2 = I2R, b3 = I2I;
-              const t2 = 2 * hh, q0 = (a0 - b0) / t2, q1 = (a1 - b1) / t2, q2 = (a2 - b2) / t2, q3 = (a3 - b3) / t2;
-              return (ur * q1 - ui * q0 + vr * q3 - vi * q2) / U0;
-            };
-            const gx = slope(hx, 0, hx) + (sphXi ? -k1 * x / qx[0] : 0), gy = slope(0, hy, hy) + (sphYi ? -k1 * y / qy[0] : 0);
+            // Im(conj(u) du) / |u|^2 over both components, du the field's slope here (read with it, see interp2g)
+            const gx = (ur * I2DX[1] - ui * I2DX[0] + vr * I2DX[3] - vi * I2DX[2]) / U0 + (sphXi ? -k1 * x / qx[0] : 0);
+            const gy = (ur * I2DY[1] - ui * I2DY[0] + vr * I2DY[3] - vi * I2DY[2]) / U0 + (sphYi ? -k1 * y / qy[0] : 0);
             const tx = -gx / k1, ty = -gy / k1;
             if (G3) {
               // the grid's axes in 3D: the beam's own (turned a quarter if the field was)
@@ -767,7 +988,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
             // turned it in the bench plane
             const cc = coef(1);
             pmS[0] = cc[0]; pmS[1] = -cc[1]; pmS[2] = 0; pmS[3] = 0; pmS[4] = 0; pmS[5] = 0; pmS[6] = cc[2]; pmS[7] = -cc[3];
-          } else polMatrixTo(pmS, coef, d0, d1, d2, r[11], r[12], r[13], e0, e1, e2, eIn, eOut, ...(eIn.d || [ev.dIn[0], ev.dIn[1], 0]), r[6], r[7]);
+          } else if (unitPol) polUnitTo(pmS, d0, d1, d2, eIn, eOut, cIn0, cIn1, cIn2);
+          else polMatrixTo(pmS, coef, d0, d1, d2, r[11], r[12], r[13], e0, e1, e2, eIn, eOut, cIn0, cIn1, cIn2, r[6], r[7]);
           PM = pmS;
         }
         if (!r[4]) { prev = null; continue; }
@@ -789,9 +1011,10 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
         if (coatAt && r[4]) { const c = coatAt(ev.cth, r[6], r[7]), g = Math.hypot(c[0], c[1]) / coatRef; fr *= g; }
         let T2 = fr * fr;
         if (maskFn) {
-          const fp = maskFootprint(maskFn, r[6], r[7], ax.d / (aAx * ev.cth), ay.d / aAy, lam0, false);
+          const fp = maskFootprintRow(maskS, i, maskFn, r[6], r[7], ax.d / (aAx * ev.cth), ay.d / aAy, lam0, r[5], r[17]);
           if (fp) {
-            const ph0 = 2 * Math.PI * maskFn(r[6], r[7], lam0)[1], c0 = Math.cos(ph0), s0 = Math.sin(ph0);
+            sinCosTo(2 * Math.PI * r[17], surfSC);
+            const c0 = surfSC[1], s0 = surfSC[0];
             fr = fp[0] * c0 - fp[1] * s0; fi = fp[0] * s0 + fp[1] * c0; T2 = fp[2];
             if (!traced) { fr = Math.hypot(fr, fi); fi = 0; }
           }
@@ -819,7 +1042,9 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       prevBig = big;
       prev = ab; prevEdge = edgeHere; prevUV = curUV;
       const ph = ab + cx * x * x + cy * y * y, amp = m * g, o = j * N + i;
-      const c0 = Math.cos(ph) * amp, s0 = Math.sin(ph) * amp;
+      // (the sample's phase factor: sinCosTo's sine and cosine, the same steps as the compiled loop's)
+      sinCosTo(ph, surfSC);
+      const c0 = surfSC[1] * amp, s0 = surfSC[0] * amp;
       const c = c0 * fr - s0 * fi, s = c0 * fi + s0 * fr;
       if (record) {
         record.ok[o] = 1; record.c[2 * o] = c; record.c[2 * o + 1] = s;
@@ -834,9 +1059,22 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       re2[o] = q[4] * sR - q[5] * sI + q[6] * pR - q[7] * pI; im2[o] = q[4] * sI + q[5] * sR + q[6] * pI + q[7] * pR;
     }
   }
+  }
   const out = { N, re, im, ax, ay, n: n2, lam0 };
   if (vec) { out.re2 = re2; out.im2 = im2; }
-  const scaleAll = f => { for (const [kr, ki] of fieldComps(out)) { const R = out[kr], I = out[ki]; for (let i = 0; i < N * N; i++) { R[i] *= f; I[i] *= f; } } };
+  // (most rows of a grid hold no light: a row of zeros times a finite number is itself, and is passed over)
+  const scaleAll = f => {
+    const skip = f - f === 0;
+    for (const [kr, ki] of fieldComps(out)) {
+      const R = out[kr], I = out[ki];
+      for (let j = 0; j < N; j++) {
+        const a = j * N, b = a + N;
+        let i = a;
+        if (skip) while (i < b && R[i] === 0 && I[i] === 0) i++;
+        for (; i < b; i++) { R[i] *= f; I[i] *= f; }
+      }
+    }
+  };
   // The edges: each sample takes the step and so much of the ripple as brings the power to the open
   // area's, sum W (m + a q)^2 = sum W cov, W the light on the sample: a quadratic in a, of whose
   // roots the smaller is taken (with no root, the nearest it can come). A cavity's later passes
@@ -863,8 +1101,12 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     const q = axis === 'x' ? qxo : qyo, st = axis === 'x' ? ax : ay, sph = !popInside(q[0], q[1]);
     const b = 0.5 * k2 * (popInvR(q) - (sph ? 1 / q[0] : 0));
     const lr = new Float64Array(N), li = new Float64Array(N), P = new Float64Array(N);
+    const WK = fieldWasm(), fc = WK ? new Float64Array(N) : null, fs = WK ? new Float64Array(N) : null;
+    // (the phase factor is one number for each sample along the line, whichever line: worked out once for the kernels)
+    if (WK) for (let i = 0; i < N; i++) { const x = (i - N / 2) * st.d, ph = b * x * x; fc[i] = Math.cos(ph); fs[i] = Math.sin(ph); }
     for (const [kr, ki] of fieldComps(out)) {
       const R = out[kr], I = out[ki];
+      if (WK) { WK.specPower(R, I, N, axis !== 'x', fc, fs, P); continue; }
       for (let j = 0; j < N; j++) {
         for (let i = 0; i < N; i++) {
           const o = axis === 'x' ? j * N + i : i * N + j, x = (i - N / 2) * st.d, ph = b * x * x, c = Math.cos(ph), s = Math.sin(ph);

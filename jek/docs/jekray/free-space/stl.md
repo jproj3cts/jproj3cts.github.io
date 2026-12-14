@@ -44,7 +44,119 @@ The bench keeps its own copy of the shape, as always. The panel also says which 
 
 A ray is taken into the object's own frame (its facing, then its tip, then its roll, as the 3D view draws it) and met against its triangles exactly (Möller and Trumbore's test), through a bounding-volume tree that keeps a mesh of many thousand triangles quick to trace. The nearest triangle it meets is where it stops. A Gaussian beam whose centre meets the object ends there, and its field with it.
 
-On the 2D bench the object is drawn as its outline seen from above: the convex hull of its vertices, tipped and rolled as it is.
+On the 2D bench the object is drawn as a drawing of it seen from above, tipped and rolled as it is: the area it covers is filled, with any hole through it left open, and its outline and sharp edges are drawn over that. An edge is a line where a face turns away from the eye, or where two faces meet at more than 28°, so a round wall or a fillet carries no lines down it. Whatever lies under a higher part of the same object is left out. Faces that point towards the eye are filled a little lighter and faces that slope steeply away a little darker, so a round bar shows a band along its top. The lines are dark on a light object and light on a dark one. They keep their width as the bench is zoomed, the inner ones fade as the object gets small, and the layout export (SVG, PDF) carries them as lines.
+
+The drawing is made from the triangles the bench keeps, on a grid of 1024 cells along the object's longer side, so a line's end where it passes under something is good to a thousandth of the object's size. Objects are drawn lowest first, by their highest point, each with a solid fill, so an object lying over another covers the lines of the one beneath, and every object is drawn under the optics. Two objects that pass through one another (each higher than the other somewhere) are drawn as if the taller were on top throughout. The pointer picks the object by its convex hull, so a click in a hole still selects it.
+
+## A body as an optic's holder
+
+Group an optic with the bodies that hold it (its mount, its post, its base): pick them together and press **Ctrl+G**. A group that is one optic and one or more imported bodies is a **mounted optic**, and from then on it is one part.
+
+- Clicking any of it picks all of it, and the panel is the optic's own, with a **Holder** section at the end that lists the bodies.
+- It has one row in the parts list and one name on the bench, the optic's.
+- Moving it, typing its position or angle, mating it or sweeping its angle carries the holder with it. Each body keeps its place and angle in the optic's own frame.
+- **Open** beside a body (or Ctrl+click on the bench) picks that body alone, to seat the optic in it or change it. Where you leave it is where it stays against the optic.
+- **Take out of its holder** makes them separate parts again.
+- In a [part pack](/jek/docs/jekray/part-packs/) a mounted optic is one part, named for its optic and placed by it, so it lands where the light is to meet it.
+
+The holder follows the optic's position and angle on the bench, and its height: lift the optic and its bodies rise with it. A body lifted on its own keeps its new height against the optic. Imported bodies do not follow the optic's tip or roll, because a file does not say which of its pieces move.
+
+## A stock holder
+
+An optic stands bare until you give it a holder. In its panel, **Holder › Stock holder** puts one under it without importing a file.
+
+| Optic | Stock holders | What the holder lets it do |
+|---|---|---|
+| Mirror, corner cube, film mirror | **Kinematic mount** (two square plates, two knurled steel adjusters behind) or **Fixed mount** | Kinematic: tip and tilt, up to 4° either way each (3° for an optic over 38 mm), an adjuster for each. Fixed: level |
+| Lens (round), filter, mask, gain medium | **Fixed mount** (a plate with a bore, round above and flat below) or **Kinematic mount** | Fixed: level. Kinematic: tip and tilt, up to 4° either way each |
+| Waveplate, polariser | **Rotation mount** (a round body with a locking screw, and the ring that turns in it, a mark every 2° and a number every 20° round the ring) | Roll freely, the ring turning with the optic's axis and roll; no tip |
+| Cylinder lens | **Rotation mount** with a square bore | Roll freely, the ring turning with it; no tip |
+| Fibre port | **Kinematic mount** or **Fixed mount**, the port through a connector adapter across the mount's bore | Kinematic: tip and tilt, up to 4° either way each. Fixed: level |
+| Beam splitter cube, prism, crystal, grating, nonlinear crystal | **Clamping platform** (a platform under it, an arm over its top from a post at one corner) or **Tilt platform** (that platform on a second plate, with two adjusters) | Clamping: level. Tilt: tip and roll, up to 4° either way each |
+| Acousto-optic and electro-optic modulator | **Tilt platform** or **Clamping platform** | Tilt: tip and roll, up to 4° either way each. Clamping: level |
+| Laser | **V-clamp** or **Kinematic V-mount** (the V-clamp on a second plate, with two adjusters) | V-clamp: level. Kinematic: tip and roll, up to 4° either way each |
+| Faraday rotator, isolator | **V-clamp** (a V-block under the round body, an arm over its top) | Roll freely; no tip |
+| Vapour cell | **V-clamp** | Level |
+| Screen | **Plate holder** (the screen's foot between two jaws, closed by a screw) | Level |
+| Stop or iris, detector | **Post and base** (the post goes into the part's own thread) | Level |
+| Chopper, steering mirror | **Post and base** under the motor's bracket | Level |
+
+A lamp and a spectrometer stand on their own feet and are offered none. A steering mirror's holder stays where it is while the mirror turns and tips on its drive.
+
+A holder limits its optic as the hardware does, and an optic in a stock holder is set the way the hardware is. The **Holder** section of its panel has a row for each thing you can turn or slide:
+
+| Row | What it is |
+|---|---|
+| **Post** | The post turned in its post holder. The mount and the optic go round the post's axis, and the base stays where it lies. On a kinematic mount the post is not under the optic's middle, so the optic's middle moves in an arc as on the bench |
+| **Tilt** | A kinematic mount's tilt adjuster: the optic turned about the ball, as far as the adjuster goes |
+| **Base** | The way the base lies on the table, about the post. Turning the post does not change it |
+| **Post length**, **Post holder** | The lengths of the post and of the post holder it slides in |
+| **Keep these lengths** | On: the optic's Z stops at the end of what this post and holder reach. Off, as a new holder is: another post and holder are chosen when Z goes beyond it |
+| **Height reach** | How low and how high the optic's Z goes on that post in that holder |
+
+The optic's Angle is Post + Tilt. Post, Tilt and Base can each be swept, and a swept one is a variable for the optimiser. In a fixed mount the optic's tip and roll are held at 0.
+
+- **Turning it by its handle.** The turn handle on the bench, and the blue ring in 3D, turn the post. No adjuster moves and the base stays.
+- **Turning the base.** With the optic picked, the bench shows a second handle: a square on a wider dashed ring about the post, out along the base. Drag it and the base turns about the post, with the optic still. Shift turns it in 15° steps. In 3D it is a second blue ring, wider, about the post and down at the base. The base picked on its own (**Open** beside it, or Ctrl+click) turns by its handle the same way.
+- **Typing its Angle, or setting it from a script or a mate.** On a kinematic mount a change within the tilt adjuster's reach is the Tilt. A larger change, or any change on another holder, puts the holder down again facing the new way with the optic where it is. The base keeps the way it lies.
+- **Its height.** The post slides in its holder. Its foot goes no lower than the holder's floor and no higher than the thumbscrew that grips it, and the mount's foot no lower than the holder's top. Set a Z beyond that and the optic is given another post and post holder that reach it, of the lengths Thorlabs make, so its height is not held back. Tick **Keep these lengths** and Z stops at the end of the reach instead. Within the reach nothing is made again: the post slides. When the optic changes size and the lengths it has no longer reach its height, lengths that do are chosen again.
+
+### What the holder lets it do
+
+An adjustable holder moves as the hardware does. Its moving plate rests on three points of the plate that stays still: a ball at one corner and the tips of two adjuster screws, each along one side from the ball. Driving a screw in pushes its side of the plate out, so the plate turns about the line through the ball and the other screw.
+
+- **Kinematic mount.** The plates stand upright. The adjuster under the ball tips the optic; the one beside the ball tilts it left or right. The optic's Tip is the first and its Tilt the second: the front plate and that knob move, and the back plate, post and base stay where they are.
+- **A sweep.** Sweep Post or Tilt from its row in the Holder section. A sweep of the Angle itself, as an older bench may have, is taken on the tilt adjuster if it is narrower than the adjuster's whole reach (the holder first seated facing the sweep's middle if it starts out of reach), and otherwise turns the holder with the optic.
+- **Tilt platform, kinematic V-mount.** The plates lie flat, so the two adjusters tip the part and roll it, up to 4° either way each. Neither turns it on the bench: its Angle is its Post.
+- **Rotation mount.** The ring turns in the body with the optic's roll, and with a waveplate's or polariser's axis. Its marks and numbers turn with it, and the body carries the line they are read against.
+
+Each adjuster drives one axis, so only its knob turns. A screw is a 1/4"-80 thread, 0.3175 mm a turn, and stands 37.8 mm from the ball in a mount for a 25.4 mm optic, so one turn of a knob moves the optic 8.4 mrad (Thorlabs give 8 mrad for the KM100) and 4° takes 8.3 turns. A mount for an optic over 38 mm is the larger one: its screws stand 62.23 mm from the ball, so a turn is 5.1 mrad (Thorlabs give 5 mrad for the KM200), and it goes 3° either way. The knob moves along its screw as it turns. A knob has no mark on it, as the real one has none, so seen from above its turn does not show: the **Holder** section of the optic's panel gives each adjuster's turns from its middle. With both axes set, the tip screw is driven further by 1/cos(tilt), 0.2% at 4°, because its tip meets the tilted plate a little further out.
+
+The plate turns about the ball, which is 18.9 mm across and 18.9 mm up from the optic's middle, so the optic's middle swings as it tips and tilts: about 1 mm along the beam at 3° of tip, and the beam walks across it as on the real mount. The Position in the optic's panel is where its middle is now. An optic with no holder, or in a fixed or rotation mount, tips and turns about its own middle.
+
+Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base. A new holder's base runs out across the optic's axis from the post. Its post and post holder are the pair that stands at the optic's height with the most travel up and down from there.
+
+The posts and post holders are metric or imperial, as the bench's **Hardware** says (in **Tools › Bench settings**, under the snap setting). A new bench is metric. Change it and every stock holder on the bench is given a post and post holder of the other kind that reach its optic, with the optic where it was. A bench saved before the setting that stands on inch posts opens as imperial.
+
+| Piece | Size, mm | Measured from |
+|---|---|---|
+| Post, metric | 12.7 across; 20, 30, 40, 50, 75, 100, 150, 200, 250 or 300 long (TR20/M to TR300/M) | Thorlabs TR series: width measured, lengths from the catalogue |
+| Post, imperial | 12.7 across; 19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4, 203.2, 254 or 304.8 long (TR075 to TR12) | TR series, as above |
+| Post holder, metric | 25.0 across; 20, 30, 40, 50, 75, 100 or 150 long (PH20/M to PH150/M) | PH series: width measured, lengths from the catalogue |
+| Post holder, imperial | 25.0 across; 25.4, 38.1, 50.8, 76.2, 101.6 or 152.4 long (PH1 to PH6) | PH series, as above |
+| Thumbscrew | head 14.4 across, 12.7 below the holder's top | TS25H |
+| Base | 58.42 by 25.4 by 9.53, one slot | BA1S |
+| Fixed mount | 30.48 wide, 10.16 thick, foot 22.1 below the optic's middle | LMR1 |
+| Kinematic mount | front plate 48.64 square, 8.38 thick; back plate 49.91 square, 10.16 thick; 2.53 apart; knobs 14.7 across, 11.43 long, a 5/64" hex socket in each; screws 1/4"-80, 37.8 from the ball | KM100 |
+| Kinematic mount, optics over 38 mm | front plate 74.93 square, 11.43 thick; back plate 76.45 square, 10.16 thick; 3.49 apart; screws 62.23 from the ball | KM200 |
+| Rotation mount | 56.39 across, 15.49 thick; ring 49.5 across, marked every 2° and numbered every 20°; locking screw 4.17 across in the body's top | RSP1 |
+| Clamping platform | platform 48.64 square, 6.35 thick; arm 12.7 wide, 9.91 deep, on a 6 mm post | KM100B, PM4 |
+| Tilt platform | two plates 6.35 thick, one on the other, as the platform; under them a plate 10.16 thick, 2.53 apart, on a kinematic mount's two adjusters | KM100B, KM100 |
+| V-clamp | block 19.05 along the beam, 30.48 wide, 17.27 high, a 90° V | VC1 |
+| Plate holder | body 37.59 long, 22.86 wide, 20.83 high; screw 4.8 across, knob 10.4 across and 10.9 long | FP01 |
+| Fibre adapter | a disc 2.54 thick across the mount's bore | SM1FC2 |
+
+The sizes were measured from the models Thorlabs publish for those parts, for 25.4 mm optics (and the KM200 for 50.8 mm). For an optic of another size the nearer of the two is scaled with it; its bore is the optic's own diameter. The shapes are simplified: no screw holes, no counterbores, and no engraving but the rotation mount's marks and numbers. Three things are not measured: the base's slot (27.9 long from Thorlabs' table, 6.6 wide by eye), where the post holder sits on the base, and how far a mirror's face stands from its plate (1 mm). For the exact part, import the maker's file.
+
+- The pieces are bodies, as imported ones are. Light that meets a mount, the post or the base stops there, and a beam through the optic's own aperture is not touched.
+- They are made to the optic. Change its diameter or its thickness and the pieces are made again to fit.
+- It is a mounted optic like any other: one part to pick, move, turn, copy and delete. **Open** beside a piece picks it alone, for its colour.
+- **None** takes the stock pieces away again.
+
+An optic too low for a post (its mount within 13.53 mm of the breadboard) gets the mount alone. One too low for the shortest post holder gets a post and holder cut to fit, made again at each height. So does one at a height between two pairs' reaches: with metric lengths a Ø25.4 mm mirror in a kinematic mount has such a gap from 61.8 to 64.5 mm.
+
+### Assumptions
+
+- The ball's middle and the two screws' tips lie in one plane, the back of the moving plate. The real mount seats them in a cone, a groove and a flat: the ball in the cone, the first adjuster in a groove that points at the ball, the second on the flat. The pose here is the one those seats give (the groove's line still meets its adjuster at every setting), but the seats and the springs that hold the plates together are not drawn.
+- An adjuster follows its setting at once and has no backlash or play.
+- A tilt platform's three plates are the KM100B's, which lie flat one over the other as drawn. Its adjusters and their places are the KM100's.
+- A rotation mount's ring turns freely, locked or not. Its locking screw stands flush with the body's top (the real one is sunk 1.6 mm).
+- A long body in a V-clamp has one block under its middle, lengthened with it, where two short clamps would be used.
+- A steering mirror's bracket, a chopper's and the plate holder's jaws are plain blocks of about the right size, measured from no model.
+- Metric and imperial hardware differ here only in the lengths of the post and post holder. The thumbscrew, the base and the mounts are drawn from the imperial parts for both.
+- A post holder's bore runs down to the base's top, and the post is gripped as long as its foot is at or below the thumbscrew (12.7 mm below the holder's top). Those two set the height reach; they are not measured from a model.
+- The base slides freely across the table with the optic. Its slot, its bolt and the breadboard's holes do not hold it.
+- The post holder, thumbscrew and base always stand under the post. A mount or post moved by hand across the bench keeps its move when the holder is made again, and its height is always the one the holder gives it. The pieces that move with the optic (a front plate, a ring, the adjusters) always stand where the mount puts them.
 
 ## Why not glass?
 

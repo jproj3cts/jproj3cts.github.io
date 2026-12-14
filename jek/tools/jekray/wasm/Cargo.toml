@@ -1,0 +1,18 @@
+# The diffracted field's array kernels in Rust, compiled to WebAssembly (see README.md here).
+# No dependencies and no standard library: the module is the kernels and nothing else.
+[package]
+name = "jekray-field"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+debug = false

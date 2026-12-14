@@ -2395,6 +2395,62 @@ const TESTS = [
     },
   },
 
+  { group: 'The 2D field on the graphics card' },
+  {
+    name: 'A Michelson’s field on the card is the processor’s',
+    why: 'the example’s 2D field on a 128 grid, run on the processor and on the graphics card (WebGPU; the software renderer here): the drawn slices’ worst difference as a share of each slice’s brightest, the two dark-port groups aside; every leg on the card, none left with its samples',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('michelson'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }   // (a browser with no WebGPU has nothing to check; the suite’s own must have one)
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 10) || r.legs !== 0 || !r.notes || r.dark !== 2) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'A stop’s field goes to the processor and back',
+    why: 'Young’s double slit: the card has no pass for a stop, so that surface is brought back, done on the processor and put on the card again; the slices agree as before',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('youngs-double-slit'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 0) || !r.notes) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'A cavity’s field stays on the processor',
+    why: 'the Fabry-Perot example asked for on the card: its solve works on whole fields, so the run is the processor’s (no reads from the card, every leg with its samples) and the slices are the same to the last bit',
+    want: 0, tol: 0, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('fabry-perot'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }
+      if (r.reads !== 0 || r.legs !== r.segs[1]) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'View offers where the field is worked out',
+    why: 'with the choice set, View shows the processor, the graphics card and whichever is quicker, the one chosen ticked; without it none of the three',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), st = () => ['Cpu', 'Card', 'Auto'].map(k => doc.getElementById('btnFieldOn' + k));
+      const hid = st().every(b => b.hidden) ? 'hidden' : 'shown';
+      J.fieldOn('card');
+      const s = st().some(b => b.hidden) ? 'some hidden' : st().map(b => b.id.slice(10).toLowerCase() + ':' + b.getAttribute('aria-checked')).join(' ');
+      J.fieldOn(null);
+      return s + ' | ' + hid === 'cpu:false card:true auto:false | hidden' ? 1 : 0;
+    },
+  },
   { group: 'Diffraction and MTF' },
   {
     name: 'The Airy ring lands where it should',
@@ -7406,7 +7462,7 @@ const TESTS = [
   },
   {
     name: 'The tab on the bench\u2019s left edge brings the Bench panel out on the left and puts it away; a part\u2019s panel opens on the right beside it and closes with its \u00d7',
-    why: 'the Bench panel (its own column, left of the bench) comes out and goes with the tab; a part selected opens its panel on the right and the Bench panel stays; the part\u2019s \u00d7 puts it down, the Bench panel still out; the tab puts the Bench panel away with a part selected, the part kept; a pinned panel\u2019s \u00d7 unpins it (1 when all hold)',
+    why: 'the Bench panel comes out and goes with the tab. A selected part opens its panel on the right with its name and type in the heading and its name in the Name field. Closing the part panel leaves the Bench panel open, hiding the Bench panel keeps the selection, and closing a pinned panel unpins it (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const doc = document.getElementById('rig').contentDocument, P = doc.getElementById('panel'), B = doc.getElementById('benchPanel');
@@ -7419,7 +7475,9 @@ const TESTS = [
       const shut = !shown(B) && P.parentElement.classList.contains('rt-nopanel') && !tab.classList.contains('open');
       tab.click();
       J.select('Laser');
-      const both = shown(B) && shown(P) && /Laser/.test(P.querySelector('h2').textContent) && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
+      const name = [...P.querySelectorAll('label')].find(label => label.textContent === 'Name');
+      const both = shown(B) && shown(P) && [...P.querySelectorAll('h2 > span')].map(x => x.textContent).join('|') === 'Laser|Source' && name?.control?.value === 'Laser'
+        && P.getBoundingClientRect().left >= doc.getElementById('stage').getBoundingClientRect().right - 1;
       P.querySelector('.rt-mainclose').click();
       const putDown = !shown(P) && !J.sel().length && shown(B);
       J.select('Laser'); tab.click();
@@ -8575,7 +8633,7 @@ const TESTS = [
   },  { group: 'The bar: menus and command search' },
   {
     name: 'Help \u203a Experimental features opens a window here with JEKray\u2019s own: no apps, a search box that narrows the list, the row picked described beside it',
-    why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201ccavit\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',
+    why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201cdegenerate\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const D = rigDoc();
@@ -8585,7 +8643,7 @@ const TESTS = [
       const keys = () => [...dlg.querySelectorAll('#expWinList li:not([hidden])')].map(x => x.dataset.key);
       const all = keys(), filters = [...dlg.querySelectorAll('.rt-expfilter')].map(x => x.textContent).join();
       const find = D.getElementById('expWinFind');
-      find.value = 'cavit'; find.dispatchEvent(new (rigWin().Event)('input'));
+      find.value = 'degenerate'; find.dispatchEvent(new (rigWin().Event)('input'));
       const one = keys(), about = dlg.querySelector('#expWinAbout h3').textContent, more = !!D.getElementById('expWinMore');
       dlg.close();
       return all.includes('pic') && all.includes('mods') && !all.includes('jekion') && !all.includes('jekrf') && filters === 'All,On' && one.join() === 'cavx' && /degenerate/.test(about) && more ? 1 : 0;
@@ -15001,6 +15059,59 @@ const TESTS = [
     },
   },
   { group: 'Part panels as tables' },
+  {
+    name: 'Part panels use one divider at section and tab boundaries',
+    why: 'a plane and curved mirror, lens, screen and lock-in keep borders between settings and let the next heading or tab strip supply the boundary divider. The last visible surface row changes when the mirror is curved.',
+    want: 0, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), W = rigWin(), panel = doc.getElementById('panel'), failures = [];
+      const part = (type, kind) => {
+        J.load({ format: 'jekray', version: 1, elements: [{ id: 'P', name: 'Part', type, kind, x: 0, y: 0, angle: 0 }] });
+        J.select('Part');
+      };
+      const heading = name => [...panel.querySelectorAll(':scope > .rt-sec > h3')].find(h => h.textContent.trim() === name);
+      const rows = name => [...heading(name).nextElementSibling.querySelectorAll(':scope > .rt-pt > .rt-pt-row:not([hidden])')];
+      const border = (el, edge) => el ? W.getComputedStyle(el).getPropertyValue('border-' + edge + '-width') : 'missing';
+      const expect = (label, el, edge, width) => {
+        const actual = border(el, edge);
+        if (actual !== width) failures.push(label + ' (' + actual + ')');
+      };
+
+      part('mirror');
+      const tabs = panel.querySelector(':scope > .rt-tabs');
+      expect('position interior row', rows('Position')[0], 'bottom', '1px');
+      expect('position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('tab strip top', tabs, 'top', '1px');
+      expect('tab strip bottom', tabs, 'bottom', '1px');
+      expect('active tab underline', tabs.querySelector('.rt-tab.on'), 'bottom', '2px');
+      expect('surface heading below tabs', heading('Surface'), 'top', '0px');
+      expect('plane mirror surface final row', rows('Surface').at(-1), 'bottom', '0px');
+      expect('coating heading', heading('Coating'), 'top', '1px');
+      expect('coating final row', rows('Coating').at(-1), 'bottom', '0px');
+
+      const radius = rows('Surface').find(row => row.querySelector('label')?.textContent === 'Radius (mm)').querySelector('input');
+      radius.value = '200';
+      radius.dispatchEvent(new W.Event('input', { bubbles: true }));
+      radius.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const surface = rows('Surface'), last = surface.at(-1);
+      if (last?.querySelector('.rt-pt-name').textContent !== 'Focal length') failures.push('curved mirror focal length');
+      expect('curved mirror surface final row', last, 'bottom', '0px');
+      expect('curved mirror surface penultimate row', surface.at(-2), 'bottom', '1px');
+
+      part('lens');
+      expect('lens position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('lens heading', heading('Lens'), 'top', '1px');
+      part('screen');
+      expect('screen position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('screen heading below tabs', heading('Screen'), 'top', '0px');
+      part('elec', 'lockin');
+      expect('lock-in position final row', rows('Position').at(-1), 'bottom', '0px');
+      expect('lock-in heading', heading('Lock-in amplifier'), 'top', '1px');
+      expect('lock-in interior row', rows('Lock-in amplifier')[0], 'bottom', '1px');
+      if (failures.length) console.log('panel dividers', failures.join(', '));
+      return failures.length;
+    },
+  },
   {
     name: 'Every part’s panel is a table: no list of boxes left, its name and place rows of one, each label keeping its words',
     why: 'a part’s settings are rows of a table (name, value, unit, sweep), not boxed inputs. Each of the 26 free-space types, 8 fibre kinds, 8 circuit kinds and 4 photonic kinds is put on a bench and selected: its panel has no old list of settings left (no .rt-rows or grid2 of fields outside a sweep’s own controls), has table rows, a Name row and X, Y and Angle rows whose labels still read "X (mm)" and so on (the unit kept in the label, out of sight), and Duplicate and Delete the same size at its foot. How many parts fail (0).',

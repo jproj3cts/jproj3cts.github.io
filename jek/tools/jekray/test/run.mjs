@@ -92,7 +92,8 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
   else {
     const { server, port } = await serve(+val('--port') || 8765);
     const page = `http://localhost:${port}/jek/tools/jekray-tests.html`;
-    const b = await pw.chromium.launch();
+    // (WebGPU, on the software renderer Chromium carries: the 2D field's graphics-card path is checked on it)
+    const b = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu'] });
     const errs = [], bad = [], times = {}; let pass = 0, fail = 0;
     // one page working through some groups (null: all of them), in a context of its own
     const runPage = async groups => {

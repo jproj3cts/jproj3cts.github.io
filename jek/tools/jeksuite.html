@@ -564,6 +564,7 @@
   .rt-pt-box { grid-column: 1 / -1; padding: 0.3rem 0 0.4rem; border-bottom: 1px solid var(--jek-line); }
   /* a row of text (the part's name), a choice or anything else: its value across the unit and sweep columns too */
   .rt-panel .rt-pt-row.rt-pt-text > input { grid-column: 2 / -1; font-family: var(--jek-sans); }
+  .rt-panel .rt-part-name-row { border-bottom: 0; }
   .rt-pt-row.rt-pt-choose, .rt-pt-row.rt-pt-cell, .rt-pt-row.rt-pt-tick, .rt-panel .rt-pt > .rt-f.rt-pt-choose, .rt-panel .rt-pt > .rt-f.rt-pt-cell, .rt-panel .rt-pt > .rt-pt-tick { grid-template-columns: auto minmax(0, 1fr); }
   .rt-pt-row.rt-pt-choose .rt-pt-name, .rt-pt-row.rt-pt-cell .rt-pt-name { white-space: nowrap; }
   .rt-panel .rt-pt-row.rt-pt-choose > select, .rt-panel .rt-pt-row.rt-pt-cell > select { box-sizing: border-box; width: 100%; min-width: 0; height: 1.5rem; padding: 0 0.2rem; text-align: right; text-align-last: right; background: transparent; border: 1px solid transparent; border-radius: 2px; color: var(--jek-ink); font-family: var(--jek-sans); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
@@ -722,6 +723,12 @@
   .rt-secbtn:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
   .rt-sec.shut > .rt-secbody { display: none; }
   .rt-sec + .rt-tabs { margin-top: 0.7rem; padding-top: 0.35rem; border-top: 1px solid var(--jek-line); }
+  /* A following heading or tab strip supplies the divider after the last visible table row. */
+  .rt-part-title ~ .rt-sec:has(+ :is(.rt-sec, .rt-tabs)) > .rt-secbody
+    > .rt-pt:nth-last-child(1 of :not([hidden])) > :is(.rt-pt-row, .rt-pt-box, .rt-pt-wide):nth-last-child(1 of :not([hidden])) {
+    border-bottom: 0;
+  }
+  .rt-part-title ~ .rt-tabs + .rt-sec > h3 { border-top: 0; }
   .rt-about h4, .rt-aboutpart h4 { margin: 0.5rem 0 0.2rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
   .rt-aboutpart h4 { font-size: 0.8rem; margin-top: 0.9rem; }
   .rt-aboutpart p { line-height: 1.55; }
@@ -2542,6 +2549,7 @@ const EXPERIMENTAL = [
   { key: 'raylook', name: 'How the rays look', what: 'a window of settings for how rays are drawn in 2D, for figures and recordings: fading trails as the light changes, a glow round each ray, and the rays\u2019 width (the button under Light in the Bench panel, and View \u203a How the rays look\u2026). Kept with the bench; a bench that has them set is drawn with them whether this is on or not.' },
   { key: 'customDC', name: 'Custom component', what: 'add a block under Circuits and write a function to convert a DC voltage or current. It ignores tones and noise. Saved blocks keep working when this is off.' },
   { key: 'cavx', name: 'Particles in degenerate cavities', what: 'a Particle between the mirrors of a cavity whose transverse modes share resonances or nearly do (confocal, concentric and the like), or of an unstable one: its returned light followed through every round trip. Checked to 2\u20135% near the cavity that re-images its light and known to be 28% out further from it; the Scattering tab says where each answer stands. A stable cavity away from degeneracy is solved without this.' },
+  { key: 'gpu', name: 'Diffracted field on the graphics card', what: 'the 2D diffracted field worked out on the graphics card (WebGPU) for what the bench draws and a sweep plays: on a real card a 512 grid comes several times sooner, a 1024 grid about ten times. View \u203a Field on the processor, on the graphics card, or on whichever is quicker. The card works in 32 bits: flat faces agree with the processor to a few parts in a million, curved ones to about one in a hundred thousand on most benches, and a bench that sits on a threshold (a beam a rim just clips) can be drawn a little differently. Faces the card has no pass for yet (masks, stops, outlines) and benches with a cavity go to the processor. The optimiser, tolerancing, scripts and the data export always use the processor.' },
   { key: 'pic', name: 'Photonic circuits', what: 'a set of parts of its own (Add part, and the rail), in green: grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides, TE near 1550 nm, with a spectrum view. Checked against closed forms and SAX on the validation page.' },
 ];
 const EXP_KEY = 'jek-raytracer-experimental', EXP_PICKS = 'jek-raytracer-experimental-picks';

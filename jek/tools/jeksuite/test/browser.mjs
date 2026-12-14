@@ -179,7 +179,7 @@ export async function check(pw, base, shots) {
       await p.waitForSelector('#homeExpDialog[open]', { timeout: 5000 }).catch(() => {});
       const dlg = await p.evaluate(() => ({ apps: [...document.querySelectorAll('#homeExpDialog [data-exp]')].map(x => x.dataset.exp), on: document.getElementById('homeExpOn').checked }));
       // the window's list: the search box and the filters leave the rows that match, and the row picked is described
-      await p.fill('#homeExpFind', 'cavit');
+      await p.fill('#homeExpFind', 'degenerate');
       const found = await p.evaluate(() => ({ rows: [...document.querySelectorAll('#homeExpList li:not([hidden])')].map(x => x.dataset.key), about: document.querySelector('#homeExpAbout h3').textContent }));
       await p.fill('#homeExpFind', 'no such thing');
       const nothing = await p.evaluate(() => ({ rows: document.querySelectorAll('#homeExpList li:not([hidden])').length, note: !document.querySelector('#homeExpDialog .rt-exppane .rt-expnone').hidden }));

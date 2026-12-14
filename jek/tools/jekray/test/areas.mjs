@@ -45,7 +45,7 @@ export const AREAS = {
       'src/ui/parts/fibre.js', 'src/ui/parts/fcomp.js', 'src/ui/parts/link.js', 'src/ui/parts/elec.js', 'src/ui/parts/aom.js', 'src/ui/parts/eom.js', 'src/ui/parts/cell.js', 'src/ui/parts/crystal.js', 'src/ui/parts/nlc.js', 'src/ui/parts/pic.js', 'src/ui/parts/detector.js'],
     node: ['demos.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-fbg.test.mjs', 'suppress.test.mjs', 'arrival-field.test.mjs'],
     browser: ['Gratings, fibres, detectors, crystals, filters and gain', 'Fibre networks', 'Fibre extras', 'Modulators and beat notes', 'Sources split from one laser', 'Short pulses',
-      'Atomic vapour cells', 'Nonlinear crystals', 'Lasers that settle'],
+      'Atomic vapour cells', 'Nonlinear crystals', 'Lasers that settle', 'Custom components'],
   },
   io: {
     what: 'files and links: opening, saving, sharing, lens files, CAD, merging, packs and modules, the AI guide',

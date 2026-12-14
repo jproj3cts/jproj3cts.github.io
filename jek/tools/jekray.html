@@ -937,6 +937,23 @@
   .rt-script-err { color: var(--jek-red); }
   .rt-script-out pre.rt-script-err { white-space: pre; overflow-x: auto; }
   .rt-script-note { color: var(--jek-ink-soft); font-family: inherit; font-size: 0.78rem; }
+  .rt-custom-dc-function { padding: 0.5rem; background: var(--jek-well); border: 1px solid var(--jek-line); border-radius: 3px; font: 0.8125rem/1.45 var(--jek-mono); }
+  .rt-custom-dc-function > code { display: block; font: inherit; color: var(--jek-ink-soft); overflow-wrap: anywhere; }
+  .rt-custom-dc-body, .rt-custom-dc-return { color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; font: inherit; }
+  .rt-custom-dc-body { display: block; width: calc(100% - 2ch); box-sizing: border-box; margin: 0.25rem 0 0.25rem 2ch; padding: 0.35rem; resize: vertical; }
+  .rt-custom-dc-return-line { display: flex; align-items: baseline; gap: 0.25rem; padding-left: 2ch; }
+  .rt-custom-dc-return-line > code { font: inherit; color: var(--jek-ink-soft); white-space: nowrap; }
+  .rt-custom-dc-return { width: 12ch; min-width: 0; padding: 0.1rem 0.25rem; }
+  .rt-custom-dc-syntax { margin: 0.4rem 0 0.65rem; font-size: 0.8125rem; }
+  .rt-custom-dc-syntax summary { cursor: pointer; }
+  .rt-custom-dc-syntax dl { margin: 0.35rem 0; overflow-wrap: anywhere; }
+  .rt-custom-dc-syntax dt { font-weight: 600; }
+  .rt-custom-dc-syntax dd { margin: 0.1rem 0 0.35rem; }
+  .rt-custom-dc-syntax pre { margin: 0.15rem 0; white-space: pre-wrap; font-family: var(--jek-mono); }
+  .rt-custom-dc-test { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+  .rt-custom-dc-test input { width: 5rem; min-width: 0; }
+  .rt-custom-dc output { display: block; }
+  .rt-custom-dc .rt-actions { margin-top: 0.8rem; }
   #scriptRun { min-width: 4.2rem; }
   #scriptTimer { font-variant-numeric: tabular-nums; min-width: 7.5rem; }
   #scriptTimer:empty { display: none; }
@@ -2728,6 +2745,7 @@ const EXPERIMENTAL = [
   { key: 'tryme', name: 'Try me QR code', what: 'while flying through the bench (the bird on the 3D view\u2019s bar), a white box in the bottom right corner with a QR code that opens a copy of the bench on a phone, \u201cTry me!\u201d above it: for a stand or a lecture. The bench travels in the link itself, so a big one can be too much for a QR code.' },
   { key: 'mods', name: 'Modules (parts with code)', what: 'part packs that carry code, run in a sandbox: new plates, polarisation plates, fibre components, electronics blocks and readouts written by anyone, installed from a file or a link (File \u203a Part packs and modules\u2026) after a prompt saying what each adds. Their code cannot reach your account, your files or the internet.' },
   { key: 'raylook', name: 'How the rays look', what: 'a window of settings for how rays are drawn in 2D, for figures and recordings: fading trails as the light changes, a glow round each ray, and the rays\u2019 width (the button under Light in the Bench panel, and View \u203a How the rays look\u2026). Kept with the bench; a bench that has them set is drawn with them whether this is on or not.' },
+  { key: 'customDC', name: 'Custom component', what: 'add a block under Circuits and write a function to convert a DC voltage or current. It ignores tones and noise. Saved blocks keep working when this is off.' },
   { key: 'pic', name: 'Photonic circuits', what: 'a set of parts of its own (Add part, and the rail), in green: grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides, TE near 1550 nm, with a spectrum view. Checked against closed forms and SAX on the validation page.' },
 ];
 const EXP_KEY = 'jek-raytracer-experimental', EXP_PICKS = 'jek-raytracer-experimental-picks';
@@ -11453,13 +11471,14 @@ const ELEC_PART = {
     { key: 'elec:sum', short: 'Summing junction' },
     { key: 'elec:biastee', short: 'Bias tee' },
     { key: 'elec:comp', short: 'Comparator' },
+    { key: 'elec:custom', short: 'Custom component', exp: 'customDC' },
     { key: 'elec:scope', short: 'Oscilloscope' },
     { key: 'elec:spec', short: 'Spectrum analyser' },
     { key: 'elec:lockin', short: 'Lock-in', long: 'Lock-in amplifier' },
     { key: 'elec:daq', short: 'DAQ', long: 'DAQ (analogue-to-digital converter)' },
     { key: 'elec:thru', short: 'Feedthrough', long: 'Electrical feedthrough (to another tab)' }],
   groups: [['Sources', ['elec:dc', 'elec:sig', 'elec:noise']], ['Amplifiers', ['elec:amp', 'elec:tia', 'elec:att']], ['Filters', ['elec:lpf', 'elec:hpf', 'elec:bpf']],
-    ['Signal handling', ['elec:mixer', 'elec:sum', 'elec:biastee', 'elec:comp', 'elec:node', 'elec:thru']], ['Instruments', ['elec:scope', 'elec:spec', 'elec:lockin', 'elec:daq']]],
+    ['Signal handling', ['elec:mixer', 'elec:sum', 'elec:biastee', 'elec:comp', 'elec:custom', 'elec:node', 'elec:thru']], ['Instruments', ['elec:scope', 'elec:spec', 'elec:lockin', 'elec:daq']]],
   norm(e, base) {
     return ELEC.norm(e, base);
   },
@@ -13982,6 +14001,98 @@ const MASK_H = {
   gauss: v => Math.exp(-v * v),
 };
 function compileMaskExpr(src) {
+  const js = numericExprJs(src, MASK_VARS);
+  return new Function('H', '"use strict"; return function (x, y, lam) { return ' + js + '; };')(MASK_H);
+}
+function compileSignalFunction(body, input, returnName) {
+  if (!returnName) throw new Error('Choose a variable to return');
+  if (!/^[A-Za-z_]\w*$/.test(returnName)) throw new Error('Enter one variable name in the return field');
+  // Expressions and statements are parsed before compilation. Author names only resolve to generated slots.
+  const source = body.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, comment => comment.replace(/[^\r\n]/g, ' '));
+  const vars = Object.assign(Object.create(null), { [input]: 'value', pi: 'Math.PI', e: 'Math.E' });
+  const writable = new Set();
+  let pos = 0, nextSlot = 0;
+  const skip = () => { while (/\s/.test(source.charAt(pos))) pos++; };
+  const fail = (message, at = pos) => { throw new Error('Line ' + source.slice(0, at).split('\n').length + ' — ' + message); };
+  const take = pattern => {
+    skip();
+    const token = pattern.exec(source.slice(pos))?.[0] || '';
+    pos += token.length;
+    return token;
+  };
+  const expect = (pattern, message) => { if (!take(pattern)) fail(message); };
+  const identifier = () => take(/^[A-Za-z_]\w*/);
+  const child = scope => Object.assign(Object.create(null), scope);
+  const expression = (end, scope) => {
+    skip();
+    const start = pos;
+    let depth = 0;
+    for (; pos < source.length; pos++) {
+      const c = source[pos];
+      if (c === end && depth === 0) break;
+      if (c === '(') depth++;
+      else if (c === ')' && depth > 0) depth--;
+      else if (';{})'.includes(c)) fail('Expected “' + end + '”');
+    }
+    if (pos === source.length) fail('Expected “' + end + '”');
+    const text = source.slice(start, pos++);
+    try { return numericExprJs(text, scope); }
+    catch (err) { fail(err.message, start); }
+  };
+  const statement = scope => {
+    skip();
+    const start = pos;
+    if (take(/^;/)) return '';
+    if (take(/^\{/)) return '{' + statements(child(scope), true) + '}';
+    const first = identifier();
+    if (first === 'if') {
+      expect(/^\(/, 'Expected “(” after if');
+      const condition = expression(')', scope);
+      const yes = statement(child(scope));
+      const no = take(/^else\b/) ? 'else {' + statement(child(scope)) + '}' : '';
+      return 'if (' + condition + ') {' + yes + '}' + no;
+    }
+    if (first === 'let' || first === 'const') {
+      const name = identifier();
+      if (!name || /^(let|const|if|else|return)$/.test(name)) fail('Expected a variable name');
+      if (Object.hasOwn(scope, name) || Object.hasOwn(MASK_FNS, name)) fail('The name “' + name + '” is already in use');
+      const initialized = take(/^=(?!=)/);
+      if (!initialized) {
+        if (first === 'const') fail('Give “' + name + '” an initial value');
+        expect(/^;/, 'Expected “=” or “;” after “' + name + '”');
+      }
+      const initial = initialized ? ' = ' + expression(';', scope) : '';
+      const slot = 'v' + nextSlot++;
+      scope[name] = slot;
+      if (first === 'let') writable.add(slot);
+      return first + ' ' + slot + initial + ';';
+    }
+    const op = take(/^(?:\*\*=|[+*\/\-%]=|=(?!=))/);
+    if (!first || !op) fail('Use a declaration, an assignment or an if statement in the function body', start);
+    if (!Object.hasOwn(scope, first)) fail('Declare “' + first + '” before assigning it', start);
+    if (!writable.has(scope[first])) fail('“' + first + '” is read-only', start);
+    return scope[first] + op + expression(';', scope) + ';';
+  };
+  const statements = (scope, block) => {
+    const code = [];
+    while (true) {
+      skip();
+      if (block && take(/^\}/)) break;
+      if (pos === source.length) {
+        if (block) fail('Expected “}”');
+        break;
+      }
+      code.push(statement(scope));
+    }
+    return code.join('\n');
+  };
+  const js = statements(vars, false);
+  if (!Object.hasOwn(vars, returnName)) {
+    throw new Error('“' + returnName + '” is not defined at the return line');
+  }
+  return new Function('H', '"use strict"; return function (value) { ' + js + ' return ' + vars[returnName] + '; };')(MASK_H);
+}
+function numericExprJs(src, vars) {
   const toks = [], re = /\s*(?:((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|([A-Za-z_]\w*)|(\*\*|<=|>=|==|!=|&&|\|\||[-+*/^%(),<>!?:]))/y;
   let m, pos = 0;
   const s = String(src).trim();
@@ -14052,8 +14163,8 @@ function compileMaskExpr(src) {
         if (F[1] >= 0 && args.length !== F[1]) throw new Error(tk.v + ' takes ' + F[1] + ' argument' + (F[1] === 1 ? '' : 's'));
         return F[0] + '(' + args.join(',') + ')';
       }
-      if (!Object.hasOwn(MASK_VARS, tk.v)) throw new Error('no variable \u201c' + tk.v + '\u201d');
-      return '(' + MASK_VARS[tk.v] + ')';
+      if (!Object.hasOwn(vars, tk.v)) throw new Error('no variable \u201c' + tk.v + '\u201d');
+      return '(' + vars[tk.v] + ')';
     }
     if (isOp('(')) { i++; const e = ternary(); need(')'); return e; }
     throw new Error('unexpected \u201c' + tk.v + '\u201d');
@@ -14061,7 +14172,7 @@ function compileMaskExpr(src) {
   if (!toks.length) throw new Error('empty');
   const js = ternary();
   if (i < toks.length) throw new Error('unexpected \u201c' + toks[i].v + '\u201d');
-  return new Function('H', '"use strict"; return function (x, y, lam) { return ' + js + '; };')(MASK_H);
+  return js;
 }
 const maskCache = new Map();
 /* The element's pair (amplitude, delay in waves) as one function, and any error */
@@ -23810,6 +23921,11 @@ const DARK = '#2b2617';
 const INK = '#f7e2a6';
 const W_BOX = 14;
 const PITCH = 4.5;
+const CUSTOM_DC_TYPES = {
+  V: { label: 'DC voltage', variable: 'voltageV' },
+  A: { label: 'DC current', variable: 'currentA' },
+};
+const CUSTOM_DC_MAX = 2048;
 const choice = (...v) => v;
 // each part: its label and tag, its inputs and outputs (names), its settings [key, label, default, choices]
 const ELEC_KINDS = {
@@ -23828,6 +23944,7 @@ const ELEC_KINDS = {
   att: { label: 'Attenuator', tag: 'ATT', ins: ['in'], outs: ['out'], params: [['db', 'Attenuation (dB)', 10]] },
   biastee: { label: 'Bias tee', tag: 'BIAS-T', ins: ['rf', 'dc'], outs: ['rf+dc'], params: [['fc', 'Corner (Hz)', 1e4]] },
   comp: { label: 'Comparator', tag: 'COMP', ins: ['in'], outs: ['out'], params: [['thr', 'Threshold (V)', 0], ['vhi', 'Output high (V)', 5], ['vlo', 'Output low (V)', 0]] },
+  custom: { label: 'Custom component', tag: 'f(x)', ins: ['in'], outs: ['out'], params: [] },
   mixer: { label: 'Mixer', tag: '×', ins: ['a', 'b'], outs: ['out'], params: [['k', 'Gain (1/V)', 1]] },
   sum: { label: 'Summing junction', tag: 'Σ', ins: ['a', 'b'], outs: ['out'], params: [['ga', 'Gain, a', 1], ['gb', 'Gain, b', 1]] },
   node: { label: 'Node', tag: '', ins: ['in'], outs: ['out'], params: [] },
@@ -23859,10 +23976,14 @@ const portList = el => {
   if (el.kind === 'node') return [{ x: 0, y: 0, dx: 0, dy: 0, elec: 'io' }];          // one point: a wire in, any number out
   // a feedthrough: one connector, as a node's (a signal wired in on either tab, any number of wires out on both)
   if (el.kind === 'thru') return [{ x: -W_BOX / 2, y: 0, dx: -1, dy: 0, elec: 'io' }];
+  if (el.kind === 'custom') return [
+    { x: -W_BOX / 2, y: 0, dx: -1, dy: 0, elec: 'in', name: 'in (' + (el.customDC.input || 'None') + ')' },
+    { x: W_BOX / 2, y: 0, dx: 1, dy: 0, elec: 'out', name: 'out (' + (el.customDC.output || 'None') + ')' },
+  ];
   return [...K.ins.map((nm, i) => ({ x: -W_BOX / 2, y: -side(K.ins.length, i), dx: -1, dy: 0, elec: 'in' })),
     ...K.outs.map((nm, i) => ({ x: W_BOX / 2, y: -side(K.outs.length, i), dx: 1, dy: 0, elec: 'out' }))];
 };
-const elecNames = el => { const K = ELEC_KINDS[el.kind]; return el.kind === 'node' ? ['node'] : el.kind === 'thru' ? ['connector'] : [...K.ins, ...K.outs]; };
+const elecNames = el => { const K = ELEC_KINDS[el.kind]; return el.kind === 'node' ? ['node'] : el.kind === 'thru' ? ['connector'] : el.kind === 'custom' ? portList(el).map(p => p.name) : [...K.ins, ...K.outs]; };
 /* ---------- the element, as saved ---------- */
 function elecNorm(e, base) {
   // a mod's block (see Mods): a kind of its own, its ports as the part carries them
@@ -23870,6 +23991,24 @@ function elecNorm(e, base) {
   const K = ELEC_KINDS[e.kind];
   if (!K) return null;
   base.kind = e.kind;
+  if (e.kind === 'custom') {
+    const d = e.customDC || {};
+    const input = typeof d.input === 'string' && Object.hasOwn(CUSTOM_DC_TYPES, d.input) ? d.input : null;
+    const output = typeof d.output === 'string' && Object.hasOwn(CUSTOM_DC_TYPES, d.output) ? d.output : null;
+    const text = value => typeof value === 'string' && value.length <= CUSTOM_DC_MAX ? value.trim() : '';
+    let body = text(d.body), returnName = text(d.returnName);
+    if (!Object.hasOwn(d, 'body') && !Object.hasOwn(d, 'returnName')) {
+      const variables = text(d.variables), formula = text(d.formula);
+      body = variables && !variables.endsWith(';') ? variables + ';' : variables;
+      if (formula) {
+        const names = new Set((body + ' ' + formula).match(/[A-Za-z_]\w*/g) || []);
+        returnName = 'result';
+        while (names.has(returnName)) returnName += '_';
+        body += (body ? '\n' : '') + 'let ' + returnName + ' = ' + formula + ';';
+      }
+    }
+    base.customDC = { input, output, body, returnName };
+  }
   if (e.kind === 'thru') base.pair = String(e.pair || 'Feedthrough 1').slice(0, 60);
   for (const [k, , d, opts] of K.params) {
     if (opts) base[k] = opts.some(([v]) => v === e[k]) ? e[k] : d;
@@ -23911,6 +24050,42 @@ const FLO = -2;                                   // 0.01 Hz to 10 GHz, 20 point
 const FG = Float64Array.from({ length: NF }, (_, i) => Math.pow(10, FLO + i / 20));
 const KT = 1.380649e-23 * 295;
 const zero = unit => ({ dc: 0, tones: [], psd: new Float64Array(NF), unit: unit || 'V' });
+const customDcCache = new Map();
+function customDcFunction(d) {
+  if (d.body.length > CUSTOM_DC_MAX) throw new Error('Use at most ' + CUSTOM_DC_MAX + ' characters for the function body');
+  const key = JSON.stringify([d.input, d.body, d.returnName]);
+  if (!customDcCache.has(key)) {
+    if (customDcCache.size >= 128) customDcCache.delete(customDcCache.keys().next().value);
+    try { customDcCache.set(key, compileSignalFunction(d.body, CUSTOM_DC_TYPES[d.input].variable, d.returnName)); }
+    catch (err) { customDcCache.set(key, err); }
+  }
+  const fn = customDcCache.get(key);
+  if (fn instanceof Error) throw fn;
+  return fn;
+}
+function customDcValue(d, value) {
+  const result = customDcFunction(d)(value);
+  if (result === undefined) throw new Error('“' + d.returnName + '” needs a value at the return line');
+  if (!Number.isFinite(result)) throw new Error('Return a finite number in ' + d.output);
+  return result;
+}
+function customDcSignal(d, S, wired, note) {
+  if (!d.input || !d.output) return null;
+  if (!d.returnName) {
+    if (d.body) note('Choose a variable to return.');
+    return null;
+  }
+  if (wired && !S) { note('The input wire carries no signal.'); return null; }
+  const result = zero(d.output);
+  if (!wired) { note('Input is unwired.'); return result; }
+  if (S.unit !== d.input) {
+    note('Input expects ' + CUSTOM_DC_TYPES[d.input].label + ' (' + d.input + '). The wire carries ' + S.unit + '.');
+    return null;
+  }
+  try { result.dc = customDcValue(d, S.dc); }
+  catch (err) { note('Function error: ' + err.message); return null; }
+  return result;
+}
 const elecPsdAt = (S, f) => {
   const x = (Math.log10(Math.max(f, 1e-300)) - FLO) * 20;
   if (x <= 0) return S.psd[0];
@@ -24169,13 +24344,13 @@ function solve(lite) {
   const out = new Map(), warn = new Map(), state = new Map(), lock = new Map();
   const note = (el, msg) => { if (!warn.has(el.id)) warn.set(el.id, []); if (!warn.get(el.id).includes(msg)) warn.get(el.id).push(msg); };
   const byId = new Map(els.map(e => [e.id, e]));
-  const input = (el, i) => {
+  const input = (el, i, allowEmpty = false) => {
     const src = feed.get(pkey(el.id, i));
-    if (!src) return zero();
+    if (!src) return allowEmpty ? null : zero();
     const E = byId.get(src[0]);
     if (!E) return fromOptics(src);
     visit(E);
-    return out.get(pkey(...src)) || zero();
+    return out.get(pkey(...src)) || (allowEmpty ? null : zero());
   };
   // an optical part's output: a chopper's reference, or a photodiode's, which needs the light
   // worked out with every drive on the bench (once, the first time one is asked for)
@@ -24220,7 +24395,7 @@ function solve(lite) {
     if (st === 1) { note(el, 'Part of a loop: loops are not solved yet, so it reads nothing'); return; }
     state.set(el.id, 1);
     const K = ELEC_KINDS[el.kind], nIn = K.ins.length, set = (j, S) => out.set(pkey(el.id, nIn + j), S);
-    const In = K.ins.map((_, i) => input(el, i));
+    const In = K.ins.map((_, i) => input(el, i, el.kind === 'custom'));
     if (K.mod) modBlock(el, K, In, set, m => note(el, m));
     else switch (el.kind) {
       case 'dc': { const S = zero(); S.dc = el.v; set(0, S); break; }
@@ -24244,6 +24419,11 @@ function solve(lite) {
       case 'att': { const g = Math.pow(10, -Math.max(0, el.db) / 20); set(0, through(In[0], () => [g, 0], In[0].unit)); break; }
       case 'biastee': set(0, biasTee(el, In[0], In[1])); break;
       case 'comp': set(0, comparator(el, In[0], m => note(el, m))); break;
+      case 'custom': {
+        const S = customDcSignal(el.customDC, In[0], feed.has(pkey(el.id, 0)), m => note(el, m));
+        if (S) set(0, S);
+        break;
+      }
       case 'daq': { const D = daq(el, In[0], m => note(el, m)); lock.set(el.id, D.info); set(0, D.out); break; }
       case 'sum': set(0, sum(In[0], In[1], el.ga, el.gb)); break;
       case 'node': out.set(pkey(el.id, 0), In[0]); break;     // its one port carries on what it is given
@@ -24260,7 +24440,7 @@ function solve(lite) {
       case 'lockin': { const L = lockin(el, In[0], In[1]); lock.set(el.id, L); set(0, L.outX); set(1, L.outY); if (L.note) note(el, L.note); break; }
       default: K.outs.forEach((_, j) => set(j, zero()));
     }
-    for (let i = 0; i < nIn; i++) if (K.ins.length && !feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru') note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
+    for (let i = 0; i < nIn; i++) if (!feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru' && el.kind !== 'custom') note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
     state.set(el.id, 2);
   };
   if (lite) {
@@ -24735,6 +24915,7 @@ function elecReadout(el) {
   for (const w of R.warn.get(el.id) || []) rows.push(['Note', w]);
   const what = el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
     : el.kind === 'comp' ? 'Its output switches between its two levels as its input crosses the threshold.'
+    : el.kind === 'custom' ? (rows.length ? 'The formula reads the DC level and produces a DC output.' : '')
     : el.kind === 'lockin' ? 'X and Y are rms, as a bench lock-in reads them: a sine of amplitude A in phase gives X = A/√2. Its outputs carry X and Y on.'
     : el.kind === 'scope' || el.kind === 'spec' ? 'What reaches its inputs, in steady state.'
     : 'Steady state: DC, the strongest tones (amplitude and phase of a cosine), and the noise density.';
@@ -28888,6 +29069,12 @@ function drawNode(el, sel) {
 function elecPanelFor(el) {
   const K = ELEC_KINDS[el.kind];
   panel.append(h('h3', null, K.label));
+  if (el.kind === 'custom') {
+    const settings = exp('customDC') ? customDcEditor(el)
+      : h('p', null, 'This component still runs. To edit it, turn on Custom component under Help › Experimental features.');
+    panel.append(settings, readoutBox('elec'));
+    return;
+  }
   const box = h('div', { class: 'rt-rows' });
   for (const [k, label, , opts] of K.params) {
     if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; }));
@@ -28910,6 +29097,88 @@ function elecPanelFor(el) {
     (el.kind === 'node' ? ' A node is one point on the wiring: wire an output into it, then draw as many wires out of it as you like (drag from its centre dot; drag its ring to move it). It hands on what reaches it unchanged. Its name shows only when it is selected.' : el.kind === 'thru' ? ' A feedthrough has one connector: wire an output into it on either tab, and draw as many wires out of it as you like on both.' : '')));
   instrumentSection(el);
   panel.append(readoutBox('elec'));
+}
+let customDcEditorId = 0;
+function customDcEditor(el) {
+  const d = el.customDC, id = 'customDc' + (++customDcEditorId);
+  const select = (name, unit) => {
+    const field = h('select', { id: id + name, 'data-custom-dc': name }, h('option', { value: '' }, 'None'),
+      ...Object.entries(CUSTOM_DC_TYPES).map(([v, t]) => h('option', { value: v }, t.label + ' (' + v + ')')));
+    field.value = unit || '';
+    return field;
+  };
+  const input = select('input', d.input), output = select('output', d.output);
+  const hint = h('p', { id: id + 'hint', class: 'rt-hint' });
+  const body = h('textarea', { id: id + 'body', class: 'rt-custom-dc-body', rows: 6, maxlength: CUSTOM_DC_MAX,
+    spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off' });
+  const returnName = h('input', { id: id + 'return', class: 'rt-custom-dc-return', type: 'text', maxlength: CUSTOM_DC_MAX,
+    spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'variable', 'aria-describedby': hint.id });
+  body.value = d.body;
+  returnName.value = d.returnName;
+  const signature = h('code');
+  const fn = h('div', { class: 'rt-custom-dc-function' },
+    signature, h('label', { class: 'rt-sr', for: body.id }, 'Function body'), body,
+    h('div', { class: 'rt-custom-dc-return-line' }, h('code', null, 'return ('),
+      h('label', { class: 'rt-sr', for: returnName.id }, 'Variable to return'), returnName, h('code', null, ');')),
+    h('code', null, '}'));
+  const example = h('pre');
+  const syntax = h('details', { class: 'rt-custom-dc-syntax' }, h('summary', null, 'Function syntax'),
+    h('dl', null,
+      h('dt', null, 'Arithmetic and powers'), h('dd', null, h('code', null, '+ - * / % ^ **'), ' and parentheses'),
+      h('dt', null, 'Comparisons and logic'), h('dd', null, h('code', null, '< <= > >= == != && || !')),
+      h('dt', null, 'Conditions'), h('dd', null, h('code', null, 'condition ? valueIfTrue : valueIfFalse')),
+      h('dt', null, 'Math functions and constants'), h('dd', null, 'Try ', h('code', null, 'abs, min, max, sqrt, sin, exp, log, pi, e')),
+      h('dt', null, 'Function body'), h('dd', null, 'Use ', h('code', null, 'let'), ' or ', h('code', null, 'const'),
+        ' to declare variables, and ', h('code', null, 'if / else'), ' to choose a calculation. End declarations and assignments with a semicolon.'),
+      h('dt', null, 'Example'), h('dd', null, example, 'Enter ', h('code', null, 'output'), ' at the return line.')));
+  const sampleValue = () => input.value === 'V' ? '8' : input.value === 'A' ? '0.001' : '';
+  const sample = h('input', { id: id + 'sample', type: 'number', step: 'any', value: sampleValue() });
+  const sampleLabel = h('label', { for: sample.id });
+  const status = h('output', { class: 'rt-script-out', role: 'status', 'aria-live': 'polite' });
+  const settings = () => ({ input: input.value || null, output: output.value || null, body: body.value.trim(), returnName: returnName.value.trim() });
+  const report = (message, error) => { status.textContent = message; status.classList.toggle('rt-script-err', !!error); };
+  const test = () => {
+    try {
+      if (!Number.isFinite(sample.valueAsNumber)) throw new Error('Enter a finite test input');
+      const result = customDcValue(settings(), sample.valueAsNumber);
+      report('Output ' + (+result.toPrecision(8)) + ' ' + output.value);
+    } catch (err) { report(err.message, true); }
+  };
+  const testButton = h('button', { type: 'button', class: 'rt-btn', onclick: test }, 'Test');
+  sample.addEventListener('keydown', e => { if (e.key === 'Enter' && !testButton.disabled) { e.preventDefault(); test(); } });
+  const applyButton = h('button', { type: 'button', class: 'rt-btn primary', onclick: () => {
+    const next = settings();
+    if (next.input && next.output && (next.body || next.returnName)) {
+      try { customDcFunction(next); } catch (err) { report(err.message, true); return; }
+    }
+    if (getEl(el.id) === el) { checkpoint(); el.customDC = next; changed(true); }
+  } }, 'Apply');
+  const refresh = () => {
+    const next = settings();
+    const variable = next.input ? CUSTOM_DC_TYPES[next.input].variable : '';
+    signature.textContent = 'function compute(' + variable + ') {';
+    hint.textContent = next.input && next.output
+      ? (next.returnName ? 'The return variable must hold a finite number in ' + next.output + '.' : 'Choose a variable to return.')
+      : 'Choose both signal types to run the function.';
+    example.textContent = 'let output = 2 * ' + (variable || '8') + ';\nif (output > 5) {\n  output = 5;\n}';
+    sampleLabel.textContent = next.input ? 'Test input (' + next.input + ')' : 'Test input';
+    sample.disabled = !next.input || !next.output;
+    testButton.disabled = sample.disabled;
+    applyButton.disabled = d.input === next.input && d.output === next.output && d.body === next.body && d.returnName === next.returnName;
+    report('');
+  };
+  input.addEventListener('change', () => { sample.value = sampleValue(); refresh(); });
+  output.addEventListener('change', refresh);
+  [body, returnName].forEach(field => field.addEventListener('input', refresh));
+  sample.addEventListener('input', () => report(''));
+  refresh();
+  return propTable(el, [
+    { name: 'Input signal', cell: input },
+    { name: 'Output signal', cell: output },
+    { node: h('div', { class: 'rt-custom-dc' }, fn, hint, syntax,
+      h('div', { class: 'rt-custom-dc-test' }, sampleLabel, sample, testButton), status,
+      h('div', { class: 'rt-actions' }, applyButton)) },
+  ]);
 }
 /* a feedthrough's pair: its name, its partner, and a partner made on another tab */
 function thruSection(el) {
@@ -57572,6 +57841,7 @@ function aiReference() {
   for (const [k, K] of Object.entries(ELEC.KINDS)) {
     const ports = k === 'node' ? '0 = the node (one wire in, any number out)' : k === 'thru' ? '0 = its one connector (one wire in, any number out, as a node). Also "pair": a name shared by exactly two electrical feedthroughs on different tabs, which are then one connector: a signal wired into either is on both (wired into both, each side reads the other\u2019s)' : [...K.ins.map((n, i) => i + ' = ' + n + ' (in)'), ...K.outs.map((n, j) => (K.ins.length + j) + ' = ' + n + ' (out)')].join(', ');
     L.push('### kind "' + k + '": ' + K.label, '', '**ports:** ' + ports, '');
+    if (k === 'custom') L.push('Custom component is experimental. To add or edit one, enable it under Help › Experimental features. Set `customDC` to `{"input":"V","output":"V","body":"let output = 2 * voltageV;","returnName":"output"}`. Either unit can be `"V"` (DC voltage) or `"A"` (DC current). A new part starts with both units `null` (None) and empty body and return fields. Use `voltageV` for a voltage input or `currentA` for a current input. The body supports numeric `let` and `const` declarations, assignments and `if/else`. The named variable must hold a finite number at the return line. The input\u2019s tones and noise are ignored.', '');
     if (K.params.length) {
       L.push('| field | default | meaning |', '|---|---|---|');
       for (const [f, label, def, opts] of K.params) L.push('| ' + f + ' | `' + JSON.stringify(def) + '` | ' + mdCell(label) + (opts ? ': ' + opts.map(([v, t]) => JSON.stringify(v) + ' (' + t + ')').join(', ') : '') + ' |');
@@ -59423,6 +59693,7 @@ const PART_USES = {
   'elec:sum': 'add sum combine subtract',
   'elec:biastee': 'bias dc rf combine',
   'elec:comp': 'compare threshold trigger digital',
+  'elec:custom': 'programmable formula function dc voltage current limiter calibration',
   'elec:scope': 'measure view signal time trace oscilloscope waveform',
   'elec:spec': 'spectrum frequency fft measure analyse analyze',
   'elec:lockin': 'lock in demodulate phase sensitive detect weak signal',
@@ -63345,7 +63616,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.","A mirror can be <b>elliptical</b>: give it a <b>Height</b> beside its Width and its outline is an ellipse, as a Newtonian’s diagonal is. The rays, the beam’s power and the diffracted field are cut at the ellipse, the 3D view draws it, and in the Optics designer it is the mirror’s aperture and a secondary’s shadow: a diagonal √2 times as wide as it is high shades a round disc. Its half-height is typed beside its clear radius in the element data, the mesh export has its outline, and the CAD export writes a flat one as an elliptical plate.","<b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.","A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.","The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike.","The <b>Mirrors</b> group of the parts list has the kinds most often wanted, each the mirror begun with its settings: <b>Spherical</b>, <b>Parabolic</b> and <b>Chirped mirror</b>; a <b>Dichroic mirror</b> (a filter that reflects what it blocks) is listed there too.","A <b>Retroreflector</b>: a hollow corner cube, in the Mirrors group, traced as the three mirrors it is. Light reflects off all three and goes back the way it came, at any angle in or out of the bench plane, from the point opposite across its middle, with the path of a plane mirror at its corner; the polarisation, the beam and the diffracted field follow the three reflections.","A <b>Steering mirror</b>: a mirror can be steered by signals, as a galvo or a piezo mirror is. Its <b>turn</b> and <b>tip</b> inputs take wires from the circuits and move it by its <b>Turn</b> (° per V), in the bench plane and out of it. The bench shows it where its drive puts it: a DC level moves the beam, a drive of 5 Hz or slower is played as it moves, and a quicker one leaves the mirror at its mean while the photodetectors follow the scan.","The parts list, tidier: the <b>Lamp</b> and the Circular lamp are one part, a lamp whose <b>Shines</b> setting is every way (3D) or round the bench plane only (2D, fast); the AOM, the EOM and the optical chopper have a group of their own, <b>Modulators</b>; and the fibre tip and collimator are listed under <b>Tabs</b>, with the link plane.","JEKfilm is now JEKray’s <b>Coating designer</b>, listed under JEKray beside the Optics designer. Its coatings save as <b>.coat</b> files, and a .jekfilm saved before still opens. Faces offer designed coatings as before, marked (Coating designer).","<b>JEKrf</b>, for RF and millimetre waves, is an app of its own, built on JEKray: its benches are <b>.jekrf</b> files with the RF and circuits parts, and its <b>RF designer</b> opens in its own tab, each design a <b>.rfd</b> used on JEKrf’s benches as the Optics designer’s are on JEKray’s. JEKray no longer offers the RF parts or the RF designer; a bench with RF parts still opens here. JEKrf is experimental while it is checked.","<b>Experimental features</b> are switched on and off in one place for every app: <b>Experimental features…</b> in JEKsuite’s account menu (Help › Experimental features in JEKray opens it). The apps not yet validated, JEKrf and JEKion, are among them, and JEKsuite and the site list them only while they are on.","The <b>Optics designer</b> is a program of its own, in its own tab, and each design is a file of its own, a <b>.optic</b>: saved, opened and kept in the cloud beside your benches, and listed under JEKray in JEKsuite. <b>Design…</b> on an assembly opens it there; what you change comes back to the bench as you go, as a step of Undo. <b>Use on a bench</b> puts a design on JEKray’s bench with light for it, and a bench whose design has moved on in the cloud offers the newer version.","Changing a sweep’s <b>Steps</b> (or pressing Play) on a bench that is slow to trace no longer holds the page while every step is traced first: on one bench that was 48 seconds for 30 steps, and read as a crash. The steps are seen to in the background, and a field shared by every step is worked out once, not once a step."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],301],
+  ["1.1","12 October 2026",["<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function to convert a DC voltage or current and test it with a sample value.","In the Optics designer, <b>image simulation</b> takes a design folded by a flat mirror (a Newtonian, a star diagonal): it used to refuse any design with a tilt. A lens inserted just after a fold mirror, close beside the tube’s axis, no longer breaks the assembly, and starts half way to the image. The analyses open on the field nearest the axis, and the tolerance settings name mirrors where the design has them.","A mirror can be <b>elliptical</b>: give it a <b>Height</b> beside its Width and its outline is an ellipse, as a Newtonian’s diagonal is. The rays, the beam’s power and the diffracted field are cut at the ellipse, the 3D view draws it, and in the Optics designer it is the mirror’s aperture and a secondary’s shadow: a diagonal √2 times as wide as it is high shades a round disc. Its half-height is typed beside its clear radius in the element data, the mesh export has its outline, and the CAD export writes a flat one as an elliptical plate.","<b>Reflecting telescopes</b> in the Optics designer. A Newtonian’s primary and diagonal, or a Cassegrain’s two mirrors, can be made an assembly: the secondary stands in the light on its way to the primary and used to be refused. Its back is kept in the design as the opaque disc it is, so the spots, the star image, the MTF and the image simulation have its shadow, which follows its clear radius. A mirror’s clear radius and its hole are typed in the element data, <b>Insert a mirror</b> adds a fold or a facing mirror there, and for an object at infinity the MTF is also read as detail on the sky, in arcseconds. Shift- and Ctrl-click in the parts list add to the parts chosen, and a selection that cannot be an assembly always says why.","A bench saved to the cloud asks <b>“Saved somewhere else”</b> far less often. Reloading the page no longer brings it up (the page’s own save as it closed was taken for someone else’s), and two copies that differ only in where the bench was being looked at from are the same bench. Your own save from another tab or device is never asked about: with nothing changed here the newer one opens, and with changes here too yours is saved on top, the other one click away in the bench’s history. The question is kept for a save by someone else.","The <b>3D view’s handles</b> are lighter: thin arrows and rings the same size on the screen however close you are, faint until the pointer is near one, and while you drag only the one in hand is drawn. A ring is the arc of its circle that faces you, with its dot to take hold of. A third click on the part chosen puts the handles away (arrows, rings, neither, and round again), so the part can be looked at with nothing over it.","Steadier over a long session: changing a playing sweep’s range or Steps with the diffracted field shown no longer keeps every earlier set of rendered frames (a couple of dozen changes held 1.5 GB, and the browser closed the page); opening another bench while the 3D field is being worked out no longer stops the 3D field for the rest of the visit. In 3D, a beam’s light no longer shows in patches through the face of the screen it lands on.","Steadier with <b>imported bodies</b> (STEP and STL): a body’s triangles are kept once, not copied into every undo step and every trace kept for a sweep. A bench with several housings could fill the page’s memory after a while of editing, and the page then closed. If the browser takes the 3D view’s graphics away and gives them back (memory short, a graphics driver restarted), the view draws itself again instead of staying blank until the next change.","<b>Files in your cloud folders</b>: the .stl, .step and .zmx files a bench reads in can be kept in its folder in JEKsuite and brought in from there, with <b>File › Import an object from my files…</b> and <b>From my files…</b> in the lens file dialog and an object’s panel. The bench keeps its own copy, as before, and an object says which file and version its shape came from, offering the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now a bench of its own in a My parts folder, to open and copy from.","Fixes from a run of every example bench through its sweeps and of the page through a set of awkward things to do while a sweep plays. A bench with a module part (the vortex example) no longer loses its diffracted field, with an error, when a value is swept with the field shown. The <b>Pause</b> button can be read on the dark theme. A window narrowed to a phone’s width fits the bench to what is left instead of leaving it out of view. A figure too long for its column shows its leading digits and an ellipsis, not a digit cut in half. For scripts on the page, <code>JEKray.settled()</code> waits for the field picture too, and a bench opened with <code>JEKray.load</code> has its sweeps in the Sweeps menu and is kept for a reload.","Fixes from a run through the bugs our recordings of the app turned up. A Gaussian beam through an iris narrower than itself now arrives with only the power the opening lets by (the photodiode read all of it). A polygon prism whose corners were given clockwise refracts as the same prism given the other way round. A particle’s scattered power and its trap’s depth follow the laser’s power at once. In the dark 3D view a green or red beam of many rays stays green or red (overlapping rays added up to yellow). On a phone, a part dropped on the bench lands under your finger. For scripts on the page, <code>select(null)</code> clears the selection and <code>await JEKray.settled()</code> waits until the readouts show the bench as it is.","A part’s panel is a <b>table</b>: a row a setting, with its name, value, unit and sweep in columns. A value is plain text until you point at it, Enter and the arrows move from row to row, and a setting still at a new part’s value is dimmed so what you have changed stands out. Figures worked out from the settings sit among them in italics (a mirror’s focal length, a grating’s groove spacing, a fibre’s acceptance angle), and readouts are rows of the same look, a figure each. A part’s Rays, Diffraction and Pulse tabs start with their plot, with <b>Data</b> beside its PNG and CSV; <b>Design…</b> is at the panel’s foot with Duplicate and Delete. Free-space, fibre, circuit and photonic parts alike.","The <b>Mirrors</b> group of the parts list has the kinds most often wanted, each the mirror begun with its settings: <b>Spherical</b>, <b>Parabolic</b> and <b>Chirped mirror</b>; a <b>Dichroic mirror</b> (a filter that reflects what it blocks) is listed there too.","A <b>Retroreflector</b>: a hollow corner cube, in the Mirrors group, traced as the three mirrors it is. Light reflects off all three and goes back the way it came, at any angle in or out of the bench plane, from the point opposite across its middle, with the path of a plane mirror at its corner; the polarisation, the beam and the diffracted field follow the three reflections.","A <b>Steering mirror</b>: a mirror can be steered by signals, as a galvo or a piezo mirror is. Its <b>turn</b> and <b>tip</b> inputs take wires from the circuits and move it by its <b>Turn</b> (° per V), in the bench plane and out of it. The bench shows it where its drive puts it: a DC level moves the beam, a drive of 5 Hz or slower is played as it moves, and a quicker one leaves the mirror at its mean while the photodetectors follow the scan.","The parts list, tidier: the <b>Lamp</b> and the Circular lamp are one part, a lamp whose <b>Shines</b> setting is every way (3D) or round the bench plane only (2D, fast); the AOM, the EOM and the optical chopper have a group of their own, <b>Modulators</b>; and the fibre tip and collimator are listed under <b>Tabs</b>, with the link plane.","JEKfilm is now JEKray’s <b>Coating designer</b>, listed under JEKray beside the Optics designer. Its coatings save as <b>.coat</b> files, and a .jekfilm saved before still opens. Faces offer designed coatings as before, marked (Coating designer).","<b>JEKrf</b>, for RF and millimetre waves, is an app of its own, built on JEKray: its benches are <b>.jekrf</b> files with the RF and circuits parts, and its <b>RF designer</b> opens in its own tab, each design a <b>.rfd</b> used on JEKrf’s benches as the Optics designer’s are on JEKray’s. JEKray no longer offers the RF parts or the RF designer; a bench with RF parts still opens here. JEKrf is experimental while it is checked.","<b>Experimental features</b> are switched on and off in one place for every app: <b>Experimental features…</b> in JEKsuite’s account menu (Help › Experimental features in JEKray opens it). The apps not yet validated, JEKrf and JEKion, are among them, and JEKsuite and the site list them only while they are on.","The <b>Optics designer</b> is a program of its own, in its own tab, and each design is a file of its own, a <b>.optic</b>: saved, opened and kept in the cloud beside your benches, and listed under JEKray in JEKsuite. <b>Design…</b> on an assembly opens it there; what you change comes back to the bench as you go, as a step of Undo. <b>Use on a bench</b> puts a design on JEKray’s bench with light for it, and a bench whose design has moved on in the cloud offers the newer version."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],302],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

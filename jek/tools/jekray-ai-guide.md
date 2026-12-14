@@ -1032,6 +1032,12 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 | vhi | `5` | Output high (V) |
 | vlo | `0` | Output low (V) |
 
+### kind "custom": Custom component
+
+**ports:** 0 = in (in), 1 = out (out)
+
+Custom component is experimental. To add or edit one, enable it under Help › Experimental features. Set `customDC` to `{"input":"V","output":"V","body":"let output = 2 * voltageV;","returnName":"output"}`. Either unit can be `"V"` (DC voltage) or `"A"` (DC current). A new part starts with both units `null` (None) and empty body and return fields. Use `voltageV` for a voltage input or `currentA` for a current input. The body supports numeric `let` and `const` declarations, assignments and `if/else`. The named variable must hold a finite number at the return line. The input’s tones and noise are ignored.
+
 ### kind "mixer": Mixer
 
 **ports:** 0 = a (in), 1 = b (in), 2 = out (out)

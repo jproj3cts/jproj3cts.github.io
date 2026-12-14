@@ -9539,7 +9539,148 @@ const TESTS = [
       const ok = q => q && Math.abs(Math.abs(q.nx * m - q.ny * m) - 1) < 1e-9 && Math.abs(q.x - 50) < 1e-9 && Math.abs(q.tan - 1) < 1e-9;
       return i >= 0 && j >= 0 && ok(J.segPlanes(i).p1) && ok(J.segPlanes(j).p0) ? 1 : 0;
     },
-  },  { group: 'Modules' },
+  },
+  { group: 'Custom components' },
+  {
+    name: 'Custom component needs both switches to add or edit, but a saved block still runs with them off',
+    why: 'The picker and panel follow the switches. An existing block doubles 3 V with the switches off and keeps its function.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const W = rigWin(), D = rigDoc(), picker = D.getElementById('picker');
+      const customDC = { input: 'V', output: 'V', body: 'let result = 2 * voltageV;', returnName: 'result' };
+      const offered = () => {
+        const search = picker.querySelector('input[type="search"]');
+        search.value = 'custom component';
+        search.dispatchEvent(new W.Event('input'));
+        return !!picker.querySelector('[data-add="elec:custom"]');
+      };
+      const editor = () => D.querySelector('#panel .rt-custom-dc-body');
+      try {
+        J.experimental(false, { customDC: true });
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom');
+        D.getElementById('btnAddPart').click();
+        if (offered() || editor() || !D.querySelector('[data-readout="elec"]') || J.elec.signal('Custom', 0).dc !== 6) return 0;
+        J.experimental(true, { customDC: false });
+        if (offered() || editor()) return 0;
+        J.experimental(true, { customDC: true });
+        if (!offered() || editor()?.value !== customDC.body) return 0;
+        J.experimental(false);
+        const saved = J.serialize();
+        return !offered() && !editor() && saved.elements.find(e => e.kind === 'custom').customDC.body === customDC.body
+          && saved.fibres.length === 1 && J.elec.signal('Custom', 0).dc === 6 ? 1 : 0;
+      } finally {
+        if (!picker.hidden) picker.querySelector('.rt-pclose').click();
+        J.experimental(false, { customDC: true });
+      }
+    },
+  },
+  {
+    name: 'A custom component is placed before it is configured in the part panel',
+    why: 'Add part places a block with empty fields. The header follows the input type. A user-written body converts 8 V to 8 mA, and an if statement caps high inputs. A second block with an older saved formula reads the current. The body and return variable survive save/reopen (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc();
+      const source = elecPart('dc', 'Supply', { x: -30, v: 8 });
+      J.load(elecBench([source]));
+      await new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.experimental(true, { customDC: true });
+      try {
+        const add = D.getElementById('btnAddPart');
+        if (!add) throw new Error('Add part button missing');
+        add.click();
+        const search = D.querySelector('#picker input[type="search"]');
+        if (!search) throw new Error('Part picker search missing');
+        search.value = 'custom component';
+        search.dispatchEvent(new W.Event('input'));
+        const tile = D.querySelector('#picker [data-add="elec:custom"]');
+        if (!tile) throw new Error('Custom component missing from picker: ' + D.querySelector('#picker .rt-pbody').textContent);
+        tile.click();
+        const part = J.serialize().elements.find(e => e.kind === 'custom');
+        if (!part) throw new Error('Custom component was not added immediately');
+        const panel = D.getElementById('panel');
+        const pick = name => panel.querySelector('[data-custom-dc="' + name + '"]');
+        const returnName = () => panel.querySelector('.rt-custom-dc-return');
+        const body = () => panel.querySelector('.rt-custom-dc-body');
+        const header = () => panel.querySelector('.rt-custom-dc-function > code');
+        const status = () => panel.querySelector('.rt-custom-dc output').textContent;
+        const click = text => [...panel.querySelectorAll('.rt-custom-dc button')].find(b => b.textContent === text).click();
+        const enter = (field, value) => { field.value = value; field.dispatchEvent(new W.Event('input')); };
+        const blank = pick('input').value === '' && pick('output').value === '' && returnName().value === '' && body().value === ''
+          && header().textContent === 'function compute() {' && part.customDC.input === null && part.customDC.output === null
+          && part.customDC.body === '' && part.customDC.returnName === ''
+          && J.portCount(part.name) === 2 && J.elec.signal(part.name, 0) == null && !D.querySelector('dialog[open]');
+        const input = pick('input'), output = pick('output');
+        input.value = 'A';
+        input.dispatchEvent(new W.Event('change'));
+        const currentHeader = header().textContent === 'function compute(currentA) {';
+        input.value = 'V';
+        input.dispatchEvent(new W.Event('change'));
+        output.value = 'A';
+        output.dispatchEvent(new W.Event('change'));
+        const functionFields = Array.from(panel.querySelectorAll('.rt-custom-dc-function code'));
+        const template = currentHeader && header().textContent === 'function compute(voltageV) {'
+          && functionFields[1].textContent === 'return (' && functionFields.every(node => !node.isContentEditable)
+          && panel.querySelector('.rt-custom-dc-syntax').textContent.includes('if (output > 5)');
+        click('Test');
+        const missing = /Choose a variable/.test(status());
+        enter(returnName(), 'converted');
+        enter(body(), 'if (voltageV > 0) { let converted = voltageV; }');
+        click('Apply');
+        const outOfScope = /not defined at the return line/.test(status()) && part.customDC.body === '';
+        const program = 'const conductance = 0.001;\nlet converted = voltageV * conductance;\nif (converted > 0.012) {\n  converted = 0.012;\n}';
+        enter(body(), program);
+        click('Test');
+        const tested = status() === 'Output 0.008 A';
+        enter(panel.querySelector('.rt-custom-dc-test input'), '20');
+        click('Test');
+        const limited = status() === 'Output 0.012 A';
+        click('Apply');
+        const next = elecPart('custom', 'Current reader', { x: 30, customDC: { input: 'A', output: 'V', variables: 'let result = 500;', formula: 'currentA * result' } });
+        const configured = J.serialize().elements.find(e => e.id === part.id);
+        J.load(elecBench([source, configured, next], [['Supply', 0, part.id, 0], [part.id, 1, next.id, 0]]));
+        const signal = () => J.elec.signal(next.name, 0).dc;
+        const connected = signal() === 4 && J.elec.signal(part.name, 0).unit === 'A';
+        J.load(JSON.parse(JSON.stringify(J.serialize())));
+        J.setParam('Supply', 'v', 10);
+        const restored = signal() === 5;
+        if (!J.select(part.name)) throw new Error('Could not select the custom component');
+        const persisted = body().value === program && returnName().value === 'converted';
+        enter(body(), program.replace('0.001;', '0.0005;'));
+        click('Apply');
+        const edited = signal();
+        const unset = pick('output');
+        unset.value = '';
+        unset.dispatchEvent(new W.Event('change'));
+        click('Apply');
+        const inactive = J.elec.signal(part.name, 0) == null && J.elec.signal(next.name, 0) == null && J.serialize().fibres.length === 2;
+        if (!(blank && template && missing && outOfScope && tested && limited && connected && restored && persisted && edited === 2.5 && inactive)) throw new Error(JSON.stringify({
+          blank, template, missing, outOfScope, tested, limited, connected, restored, persisted, edited, inactive,
+        }));
+        return 1;
+      } finally { J.experimental(false); }
+    },
+  },
+  {
+    name: 'A custom component reports invalid inputs and unset or non-finite return variables',
+    why: 'a unit mismatch, division by zero or unset variable produces a note and leaves the output unavailable',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc();
+      const check = async (input, body, text) => {
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 8 }),
+          elecPart('custom', 'Custom', { customDC: { input, output: 'V', body, returnName: 'result' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom');
+        await new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+        return J.elec.signal('Custom', 0) == null && D.querySelector('[data-readout="elec"]').textContent.includes(text);
+      };
+      const units = await check('A', 'let result = currentA * 500;', 'Input expects DC current');
+      const finite = await check('V', 'let result = 1 / (voltageV - 8);', 'Return a finite number');
+      const unset = await check('V', 'let result; if (voltageV > 8) { result = 5; }', 'needs a value at the return line');
+      return units && finite && unset ? 1 : 0;
+    },
+  },
+  { group: 'Modules' },
   {
     name: 'A module’s plate focuses as the delay it gives says',
     why: 'a module plate whose delay is −r²/(2fλ) waves (a thin lens, f = 100 mm, in the masks’ sign: a delay that falls away from the axis converges), sampled 256 × 256 across 20 mm and read between samples by a cubic: the system’s focal length, in mm',

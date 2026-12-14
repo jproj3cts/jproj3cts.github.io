@@ -6,16 +6,17 @@ import { frame } from '../core/mask.js';
 import { bodyFill, ctx, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre, selInk, sx, sy, untinted, inkFill } from './render.js';
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import {
-  CHOP_HUB, DARK, ELEC_KINDS, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ, elecExtra,
-  elecNoiseRms, elecPsdAt, inputOf, isDet, isLaser, line, partner, portList, signalOf, solve, ELEC, STEER_SLOW_HZ
+  CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
+  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, inputOf, isDet, isLaser, line, partner, portList, signalOf, solve, ELEC, STEER_SLOW_HZ
 } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
-import { helpLine, bindSync, panel, param, readRow, selectField, textField } from './panel.js';
+import { helpLine, bindSync, panel, param, propTable, readRow, selectField, textField } from './panel.js';
 import { h } from './dom.js';
 import { readoutBox, partnerSection } from './panels.js';
 import { plotSaveRow } from './plots.js';
 import { changed } from './actions.js';
+import { exp } from './experimental.js';
 import { checkpoint } from './tabs.js';
 
 /* ==========================================================================
@@ -161,6 +162,12 @@ function drawNode(el, sel) {
 function elecPanelFor(el) {
   const K = ELEC_KINDS[el.kind];
   panel.append(h('h3', null, K.label));
+  if (el.kind === 'custom') {
+    const settings = exp('customDC') ? customDcEditor(el)
+      : h('p', null, 'This component still runs. To edit it, turn on Custom component under Help › Experimental features.');
+    panel.append(settings, readoutBox('elec'));
+    return;
+  }
   const box = h('div', { class: 'rt-rows' });
   for (const [k, label, , opts] of K.params) {
     if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; }));
@@ -183,6 +190,88 @@ function elecPanelFor(el) {
     (el.kind === 'node' ? ' A node is one point on the wiring: wire an output into it, then draw as many wires out of it as you like (drag from its centre dot; drag its ring to move it). It hands on what reaches it unchanged. Its name shows only when it is selected.' : el.kind === 'thru' ? ' A feedthrough has one connector: wire an output into it on either tab, and draw as many wires out of it as you like on both.' : '')));
   instrumentSection(el);
   panel.append(readoutBox('elec'));
+}
+let customDcEditorId = 0;
+function customDcEditor(el) {
+  const d = el.customDC, id = 'customDc' + (++customDcEditorId);
+  const select = (name, unit) => {
+    const field = h('select', { id: id + name, 'data-custom-dc': name }, h('option', { value: '' }, 'None'),
+      ...Object.entries(CUSTOM_DC_TYPES).map(([v, t]) => h('option', { value: v }, t.label + ' (' + v + ')')));
+    field.value = unit || '';
+    return field;
+  };
+  const input = select('input', d.input), output = select('output', d.output);
+  const hint = h('p', { id: id + 'hint', class: 'rt-hint' });
+  const body = h('textarea', { id: id + 'body', class: 'rt-custom-dc-body', rows: 6, maxlength: CUSTOM_DC_MAX,
+    spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off' });
+  const returnName = h('input', { id: id + 'return', class: 'rt-custom-dc-return', type: 'text', maxlength: CUSTOM_DC_MAX,
+    spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'variable', 'aria-describedby': hint.id });
+  body.value = d.body;
+  returnName.value = d.returnName;
+  const signature = h('code');
+  const fn = h('div', { class: 'rt-custom-dc-function' },
+    signature, h('label', { class: 'rt-sr', for: body.id }, 'Function body'), body,
+    h('div', { class: 'rt-custom-dc-return-line' }, h('code', null, 'return ('),
+      h('label', { class: 'rt-sr', for: returnName.id }, 'Variable to return'), returnName, h('code', null, ');')),
+    h('code', null, '}'));
+  const example = h('pre');
+  const syntax = h('details', { class: 'rt-custom-dc-syntax' }, h('summary', null, 'Function syntax'),
+    h('dl', null,
+      h('dt', null, 'Arithmetic and powers'), h('dd', null, h('code', null, '+ - * / % ^ **'), ' and parentheses'),
+      h('dt', null, 'Comparisons and logic'), h('dd', null, h('code', null, '< <= > >= == != && || !')),
+      h('dt', null, 'Conditions'), h('dd', null, h('code', null, 'condition ? valueIfTrue : valueIfFalse')),
+      h('dt', null, 'Math functions and constants'), h('dd', null, 'Try ', h('code', null, 'abs, min, max, sqrt, sin, exp, log, pi, e')),
+      h('dt', null, 'Function body'), h('dd', null, 'Use ', h('code', null, 'let'), ' or ', h('code', null, 'const'),
+        ' to declare variables, and ', h('code', null, 'if / else'), ' to choose a calculation. End declarations and assignments with a semicolon.'),
+      h('dt', null, 'Example'), h('dd', null, example, 'Enter ', h('code', null, 'output'), ' at the return line.')));
+  const sampleValue = () => input.value === 'V' ? '8' : input.value === 'A' ? '0.001' : '';
+  const sample = h('input', { id: id + 'sample', type: 'number', step: 'any', value: sampleValue() });
+  const sampleLabel = h('label', { for: sample.id });
+  const status = h('output', { class: 'rt-script-out', role: 'status', 'aria-live': 'polite' });
+  const settings = () => ({ input: input.value || null, output: output.value || null, body: body.value.trim(), returnName: returnName.value.trim() });
+  const report = (message, error) => { status.textContent = message; status.classList.toggle('rt-script-err', !!error); };
+  const test = () => {
+    try {
+      if (!Number.isFinite(sample.valueAsNumber)) throw new Error('Enter a finite test input');
+      const result = customDcValue(settings(), sample.valueAsNumber);
+      report('Output ' + (+result.toPrecision(8)) + ' ' + output.value);
+    } catch (err) { report(err.message, true); }
+  };
+  const testButton = h('button', { type: 'button', class: 'rt-btn', onclick: test }, 'Test');
+  sample.addEventListener('keydown', e => { if (e.key === 'Enter' && !testButton.disabled) { e.preventDefault(); test(); } });
+  const applyButton = h('button', { type: 'button', class: 'rt-btn primary', onclick: () => {
+    const next = settings();
+    if (next.input && next.output && (next.body || next.returnName)) {
+      try { customDcFunction(next); } catch (err) { report(err.message, true); return; }
+    }
+    if (getEl(el.id) === el) { checkpoint(); el.customDC = next; changed(true); }
+  } }, 'Apply');
+  const refresh = () => {
+    const next = settings();
+    const variable = next.input ? CUSTOM_DC_TYPES[next.input].variable : '';
+    signature.textContent = 'function compute(' + variable + ') {';
+    hint.textContent = next.input && next.output
+      ? (next.returnName ? 'The return variable must hold a finite number in ' + next.output + '.' : 'Choose a variable to return.')
+      : 'Choose both signal types to run the function.';
+    example.textContent = 'let output = 2 * ' + (variable || '8') + ';\nif (output > 5) {\n  output = 5;\n}';
+    sampleLabel.textContent = next.input ? 'Test input (' + next.input + ')' : 'Test input';
+    sample.disabled = !next.input || !next.output;
+    testButton.disabled = sample.disabled;
+    applyButton.disabled = d.input === next.input && d.output === next.output && d.body === next.body && d.returnName === next.returnName;
+    report('');
+  };
+  input.addEventListener('change', () => { sample.value = sampleValue(); refresh(); });
+  output.addEventListener('change', refresh);
+  [body, returnName].forEach(field => field.addEventListener('input', refresh));
+  sample.addEventListener('input', () => report(''));
+  refresh();
+  return propTable(el, [
+    { name: 'Input signal', cell: input },
+    { name: 'Output signal', cell: output },
+    { node: h('div', { class: 'rt-custom-dc' }, fn, hint, syntax,
+      h('div', { class: 'rt-custom-dc-test' }, sampleLabel, sample, testButton), status,
+      h('div', { class: 'rt-actions' }, applyButton)) },
+  ]);
 }
 /* a feedthrough's pair: its name, its partner, and a partner made on another tab */
 function thruSection(el) {

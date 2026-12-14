@@ -209,8 +209,6 @@ export const V3D = (() => {
     // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
     D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    D.cv.addEventListener('pointerdown', () => { if (R) R.pressed = true; });
-    for (const k of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(k, () => { if (R) R.pressed = false; });
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns
     gl.autoClear = false;
@@ -253,7 +251,7 @@ export const V3D = (() => {
       axes.add(new T.Line(g, new T.LineBasicMaterial({ color: c })));
     }
     cube.add(axes);
-    R = { gl, ratio: gl.getPixelRatio(), scene, camera, sun, hemi, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
+    R = { gl, scene, camera, sun, hemi, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
   const CUBE_PX = 104, CUBE_M = 8;
@@ -266,7 +264,6 @@ export const V3D = (() => {
     R.mid = mid;
     R.w = w; R.h = hgt;
     R.gl.setSize(w, hgt, false);
-    R.probe = []; R.slow = false;                         // (how long a frame takes here: see drawProbe)
     R.camera.aspect = w / hgt; R.camera.updateProjectionMatrix();
     // as in 2D, what is drawn stays where it was on the screen when a panel opens or closes on either side: the view
     // moved by as much as the bench's middle moved
@@ -278,12 +275,6 @@ export const V3D = (() => {
     if (!R || !active()) return;
     R.draws = (R.draws || 0) + 1;
     const { gl, scene, camera } = R;
-    // a slow card (see drawProbe): while the view is being turned, drawn at half the resolution; at rest, in full
-    const t0 = performance.now(), turning = t0 - (R.drawAt || 0) < 250 || !!R.pressed, ratio = R.slow && turning && !TEST_MODE ? R.ratio / 2 : R.ratio;
-    R.drawAt = t0;
-    if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio);
-    clearTimeout(R.restT);
-    if (ratio !== R.ratio) R.restT = setTimeout(function rest() { if (!R) return; if (R.pressed) { R.restT = setTimeout(rest, 260); return; } R.drawAt = 0; need(); }, 260);   // (not while a button is held: a drag that pauses stays as it is)
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
     gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
     // seen from under the table, the breadboard fades so what is on it still shows
@@ -304,16 +295,6 @@ export const V3D = (() => {
     gl.setScissorTest(true); gl.setScissor(c.x, R.h - c.y - c.h, c.w, c.h); gl.setViewport(c.x, R.h - c.y - c.h, c.w, c.h);
     gl.clearDepth(); gl.render(R.cube, R.cubeCam);
     gl.setScissorTest(false); gl.setViewport(0, 0, R.w, R.h);
-    if (R.probe && ratio === R.ratio && !TEST_MODE) drawProbe(t0);
-  }
-  /* How long this card takes over a frame: the first three frames drawn at a size are waited for (gl.finish) and timed.
-     If the quickest takes over 40 ms (a browser with no graphics card, drawing each pixel on the processor), the view
-     is drawn at half the resolution while it is turned. A window of another size is measured afresh (resize). */
-  function drawProbe(t0) {
-    R.gl.getContext().finish();
-    R.probe.push(performance.now() - t0);
-    if (R.probe.length < 3) return;
-    R.slow = Math.min(...R.probe) > 40; R.probe = null;
   }
   // the view cube's camera, looking the way the main one does
   function cubeAim() {
@@ -2284,7 +2265,6 @@ export const V3D = (() => {
     if (!R) return;
     if (!accountGate('save a picture of the 3D view')) return;
     const { gl, scene, camera } = R;
-    if (gl.getPixelRatio() !== R.ratio) gl.setPixelRatio(R.ratio);    // (a picture is always at the full resolution)
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear(); volPass(true); gl.render(scene, camera);
     D.cv.toBlob(b => {
       if (!b) return;

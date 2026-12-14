@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 362 changes</p>
+<p class="note">12 October 2026, 363 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li><b>Experimental features</b> (the account menu in JEKsuite, Help › Experimental features here) is a wider window with a list: every feature a row with its tick and where it is, a search box and filters above (All, Apps, JEKray, On), and the row picked described in full beside the list.</li>
 <li>A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit.</li>
 <li>The 2D diffracted field takes a further 10 to 15% less time. Most rows of a field’s grid hold no light at all, about seven in ten on the examples. The step along the beam, the slices drawn along it and the check of how full the grid is now pass over a row that is all zeros. The Michelson example’s field in 2D goes from 1.25 s to 1.13 s on a 512 grid. The numbers are the same to the last bit.</li>
 <li>The 2D diffracted field takes 10 to 20% less time. Only a few percent of a field’s samples carry light, yet at each surface every sample was interpolated from its sixteen neighbours before it was found dark. A sample whose neighbours are all dark is now left out at once. The Michelson example’s field in 2D goes from 1.58 s to 1.34 s on a 512 grid. The numbers are the same to the last bit.</li>

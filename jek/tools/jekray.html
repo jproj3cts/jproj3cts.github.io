@@ -2261,6 +2261,10 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench">Fade weak rays and beams</button>
             <button type="button" role="menuitemcheckbox" id="btnLightEnv" aria-checked="true" data-icon="check" title="The Gaussian beams’ 1/e² edge">Show the Gaussian beams’ envelope</button>
             <button type="button" role="menuitemcheckbox" id="btnLightField" aria-checked="false" data-icon="check" title="The beams’ diffracted field, worked out only while it is shown or a screen reads it">Show the diffracted field (slower)</button>
+            <div class="sep" id="fieldOnSep" hidden></div>
+            <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">Field on the processor</button>
+            <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the graphics card, for what is drawn and played">Field on the graphics card</button>
+            <button type="button" role="menuitemradio" id="btnFieldOnAuto" aria-checked="false" data-icon="check" hidden title="The graphics card where it is likely quicker: not a software renderer, nor a sweep’s steps on a grid under 512, which the processor’s cores share already">Field on whichever is quicker</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="theme" id="themeItem">Theme
               <div class="rt-menu rt-imenu" role="menu" id="themeMenu"></div>
@@ -2787,6 +2791,7 @@ const EXPERIMENTAL = [
   { key: 'mods', name: 'Modules (parts with code)', what: 'part packs that carry code, run in a sandbox: new plates, polarisation plates, fibre components, electronics blocks and readouts written by anyone, installed from a file or a link (File \u203a Part packs and modules\u2026) after a prompt saying what each adds. Their code cannot reach your account, your files or the internet.' },
   { key: 'raylook', name: 'How the rays look', what: 'a window of settings for how rays are drawn in 2D, for figures and recordings: fading trails as the light changes, a glow round each ray, and the rays\u2019 width (the button under Light in the Bench panel, and View \u203a How the rays look\u2026). Kept with the bench; a bench that has them set is drawn with them whether this is on or not.' },
   { key: 'cavx', name: 'Particles in degenerate cavities', what: 'a Particle between the mirrors of a cavity whose transverse modes share resonances or nearly do (confocal, concentric and the like), or of an unstable one: its returned light followed through every round trip. Checked to 2\u20135% near the cavity that re-images its light and known to be 28% out further from it; the Scattering tab says where each answer stands. A stable cavity away from degeneracy is solved without this.' },
+  { key: 'gpu', name: 'Diffracted field on the graphics card', what: 'the 2D diffracted field worked out on the graphics card (WebGPU) for what the bench draws and a sweep plays: on a real card a 512 grid comes several times sooner, a 1024 grid about ten times. View \u203a Field on the processor, on the graphics card, or on whichever is quicker. The card works in 32 bits: flat faces agree with the processor to a few parts in a million, curved ones to a few in ten thousand so far, and a bench that sits on a threshold (a beam a rim just clips) can be drawn a little differently. Faces the card has no pass for yet (masks, stops, outlines) and benches with a cavity go to the processor. The optimiser, tolerancing, scripts and the data export always use the processor.' },
   { key: 'pic', name: 'Photonic circuits', what: 'a set of parts of its own (Add part, and the rail), in green: grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides, TE near 1550 nm, with a spectrum view. Checked against closed forms and SAX on the validation page.' },
 ];
 const EXP_KEY = 'jek-raytracer-experimental', EXP_PICKS = 'jek-raytracer-experimental-picks';
@@ -23133,7 +23138,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       await prep(sets);
       if (!live()) return;
       const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();
-      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', coarse: cz });
+      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', coarse: cz, card: fieldCardArg() });
       if (!live()) return;
       // (the first coarse step in says whether there is a preview to make: nothing of the bench was held coarse, and
       // its frames are the full ones, rendered once as ever; or the full cycle is quick, and the preview is let be)
@@ -23150,7 +23155,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
         // (one the worker says it has sent before, in an earlier render, that is neither aside nor kept here in full:
         // asked for again)
         const got = (name, k) => asideKeys.has(name + k) || (fieldFrames[name].has(k) && !fieldFrames[name].get(k).preview);
-        if ((o.bench && o.bench.same && !got('bench', o.bench.key)) || o.screens.some(S => S && S.same && !got('screens', S.key))) { o = await swAsk(W, proj, { sets, ids, traps, vol, trace: false, force: true }); if (!live()) return; }
+        if ((o.bench && o.bench.same && !got('bench', o.bench.key)) || o.screens.some(S => S && S.same && !got('screens', S.key))) { o = await swAsk(W, proj, { sets, ids, traps, vol, trace: false, force: true, card: fieldCardArg() }); if (!live()) return; }
         if (o.bench && !o.bench.same) asideKeys.add('bench' + o.bench.key);
         for (const S of o.screens) if (S && !S.same && S.D) asideKeys.add('screens' + S.key);
         const step = stepKeyOf(sets), put = [];
@@ -23171,7 +23176,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       // (a field the worker says it has sent before, the same key: this step's too if it is still kept here; let go
       // meanwhile, it is asked for in full)
       const lost = (o.bench && o.bench.same && !(fieldFrames.bench.has(o.bench.key) && sweepVol.has(o.bench.key))) || o.screens.some(S => S && S.same && !fieldFrames.screens.has(S.key));
-      if (lost) { o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: false, force: true, coarse: cz }); if (!live()) return; }
+      if (lost) { o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: false, force: true, coarse: cz, card: fieldCardArg() }); if (!live()) return; }
       // (a preview's frame is never put over one kept in full from an earlier render: that one is this step's)
       const pv = !!cz && pass === 'coarse' && !!o.coarse, whole = (name, k) => pv && fieldFrames[name].has(k) && !fieldFrames[name].get(k).preview;
       // (each kept as this step's: the swept values it was sent)
@@ -46646,6 +46651,675 @@ const fieldWasmWays = () => wasmWays;
 /* (tests) the kernels switched off or on again; whether they are in */
 function setFieldWasm(on) { wasmKOff = !on; }
 const fieldWasmOn = () => !wasmKOff && !!WASM_K;
+/* The 2D field's steps as WebGPU compute shaders (WGSL), for field-gpu.js. A field on the card is two buffers of
+   [re, im] a sample in 32 bits, its s and p components apart; sums come back sixty-four to one. The surface step is
+   the compiled kernel's loop (wasm/src/lib.rs surface_loop) for a face with a ray of its own. */
+// ---- the step along the beam, a pass at a time: src to dst, along rows (axis 0) or columns (axis 1) ----
+const WGSL_LINE = `
+struct U { n: u32, mode: u32, len: u32, axis: u32, sign: f32, c: f32, s: f32, bits: u32, toff: u32, flag: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> src: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> dst: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tabs: array<vec2f>;
+fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x;
+  var i = g.x; var stride = 1u;
+  if (u.axis == 1u) { i = g.y; stride = u.n; }
+  let base = o - i * stride;
+  if (u.mode == 0u) {            // into bit-reversed order, the odd samples turned over first (the centred transform)
+    let r = reverseBits(i) >> (32u - u.bits);
+    var v = src[base + r * stride]; if ((r & 1u) == 1u) { v = -v; }
+    dst[o] = v; return;
+  }
+  if (u.mode == 2u) { dst[o] = cmul(src[o], tabs[u.toff + i]); return; }             // a plan's phase by sample
+  if (u.mode == 3u) { dst[o] = src[base + ((u.n - i) % u.n) * stride]; return; }      // a plan's reversal
+  if (u.mode == 5u) { dst[o] = cmul(src[o], vec2f(u.c, u.s)); return; }               // the step's own phase
+  let h = u.len / 2u; let pos = i % u.len; let b = base + (i - pos) * stride;        // a butterfly stage
+  let q = pos % h;
+  let w = tabs[q * (u.n / u.len)];
+  let t = cmul(src[b + (q + h) * stride], vec2f(w.x, u.sign * w.y));
+  let a = src[b + q * stride];
+  var v = a - t; if (pos < h) { v = a + t; }
+  if (u.flag == 1u && (i & 1u) == 1u) { v = -v; }                                     // (the last stage: odd samples back)
+  dst[o] = v;
+}`;
+
+// ---- a leg's slices: each cut's weights down the rows, every cut of the leg in one pass ----
+const WGSL_CUTS = `
+struct U { n: u32, t: u32, ooff: u32, pad: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> src: array<vec2f>;
+@group(0) @binding(2) var<storage, read> h: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> dst: array<vec2f>;
+@compute @workgroup_size(64, 1) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.t) { return; }
+  var a = vec2f(0.0);
+  for (var j = 0u; j < u.n; j++) { let f = src[j * u.n + g.x]; let w = h[g.y * u.n + j]; a += vec2f(w.x * f.x - w.y * f.y, w.x * f.y + w.y * f.x); }
+  dst[u.ooff + g.y * u.n + g.x] = a;
+}`;
+
+// ---- power and moments: each sample's eight numbers, then added up sixty-four at a time ----
+const WGSL_STATS = `
+struct U { n: u32, two: u32, dx: f32, dy: f32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> sums: array<vec4f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x; let a = fs[o]; var b = vec2f(0.0); if (u.two == 1u) { b = fp[o]; }
+  let s = dot(a, a); let I = s + dot(b, b);
+  let x = (f32(g.x) - f32(u.n / 2u)) * u.dx; let y = (f32(g.y) - f32(u.n / 2u)) * u.dy;
+  sums[2u * o] = vec4f(I, I * x, I * y, I * x * x); sums[2u * o + 1u] = vec4f(I * y * y, s, 0.0, I);
+}`;
+const WGSL_REDUCE = `
+struct U { count: u32, pad0: u32, pad1: u32, pad2: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> src: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> dst: array<vec4f>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let first = g.x * 64u; if (first >= u.count) { return; }
+  var a = vec4f(0.0); var b = vec4f(0.0); var m = 0.0;
+  for (var k = first; k < min(first + 64u, u.count); k++) { let p = src[2u * k]; let q = src[2u * k + 1u]; a += p; b += vec4f(q.x, q.y, q.z, 0.0); m = max(m, q.w); }
+  dst[2u * g.x] = a; dst[2u * g.x + 1u] = vec4f(b.x, b.y, b.z, m);
+}`;
+
+// ---- the surface step, a sample an invocation: surface_loop of the compiled kernel for a face with a ray of its
+// own (flat, a sphere, a conic, an asphere, a cylinder; a mirror, glass, a grating), no mask, stop or outline.
+// The numbers are the kernel's P with the origin moved to the beam's own point on the face (h), so that 32 bits
+// are spent on the millimetres across the beam and not on where the part stands on the bench; the phases that are a
+// small difference of two large ones are written as the difference.
+const WGSL_SURFACE = `
+@group(0) @binding(0) var<storage, read> P: array<f32>;
+@group(0) @binding(1) var<storage, read> inS: array<vec2f>;
+@group(0) @binding(2) var<storage, read> inP: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> outS: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> outP: array<vec2f>;
+@group(0) @binding(5) var<storage, read_write> emq: array<vec2f>;
+@group(0) @binding(6) var<storage, read_write> sums: array<vec4f>;
+@group(0) @binding(7) var<storage, read> tab: array<f32>;
+const PI = 3.14159265358979;
+fn g(k: u32) -> f32 { return P[k]; }
+fn rawSag(s: u32, y: f32) -> f32 {
+  let c = P[s]; let k = P[s + 1u]; let a2 = P[s + 2u]; let r2 = y * y; var v = 0.0;
+  if (c != 0.0) { v = c * r2 / (1.0 + sqrt(max(0.0, 1.0 - (1.0 + k) * c * c * r2))); }
+  v += a2 * r2;
+  let na = u32(P[s + 3u]); var p = r2 * r2;
+  for (var j = 0u; j < na; j++) { v += P[s + 4u + j] * p; p *= r2; }
+  if (P[s + 14u] != 0.0) { let r = sqrt(r2); var q = r; let no = u32(P[s + 15u]); for (var j = 0u; j < no; j++) { v += P[s + 16u + j] * q; q *= r; } }
+  return v;
+}
+fn rawDsag(s: u32, y: f32) -> f32 {
+  let c = P[s]; let k = P[s + 1u]; let a2 = P[s + 2u]; let y2 = y * y; var v = 0.0;
+  if (c != 0.0) { v = c * y / sqrt(max(1e-12, 1.0 - (1.0 + k) * c * c * y2)); }
+  v += 2.0 * a2 * y;
+  let na = u32(P[s + 3u]); var p = y2 * y;
+  for (var j = 0u; j < na; j++) { v += (4.0 + 2.0 * f32(j)) * P[s + 4u + j] * p; p *= y2; }
+  if (P[s + 14u] != 0.0) { let r = abs(y); let sg = sign(y); var q = 1.0; let no = u32(P[s + 15u]); for (var j = 0u; j < no; j++) { v += (f32(j) + 1.0) * P[s + 16u + j] * q * sg; q *= r; } }
+  return v;
+}
+// the sag and its slopes at (u, lz)
+fn sagAt(u: f32, lz: f32) -> vec3f {
+  let flat = g(86u) != 0.0; let cyl = u32(g(87u));
+  if (cyl == 2u) { return vec3f(rawSag(146u, lz), 0.0, rawDsag(146u, lz)); }
+  if (flat) { return vec3f(0.0); }
+  if (cyl == 1u) { return vec3f(rawSag(120u, u) - g(41u), rawDsag(120u, u), 0.0); }
+  let rho = sqrt(u * u + lz * lz); let sp = rawDsag(120u, rho);
+  if (rho > 0.0) { return vec3f(rawSag(120u, rho) - g(41u), sp * u / rho, sp * lz / rho); }
+  return vec3f(rawSag(120u, rho) - g(41u), 0.0, 0.0);
+}
+fn edgeStep(t: f32) -> f32 {
+  let ntab = u32(g(192u));
+  if (t <= -16.0) { return 0.0; } if (t >= 16.0) { return 1.0; }
+  let f = (t + 16.0) * 128.0; let i = min(floor(f), f32(ntab - 2u)); let q = f - i; let k = u32(i);
+  return tab[k] + q * (tab[k + 1u] - tab[k]);
+}
+fn edgeRipple(t: f32) -> f32 {
+  if (t <= -16.0 || t >= 16.0) { return 0.0; }
+  let c = cos(0.5 * PI * t / 16.0); let c2 = c * c; return c2 * c2 * cos(PI * 0.75 * t);
+}
+// a curved wavefront's phase less its paraboloid's: the small difference itself
+fn phiD(k: f32, irx: f32, iry: f32, x: f32, y: f32) -> f32 {
+  if (irx * iry >= 0.0) {
+    let s = x * x * irx + y * y * iry; let irm = 0.5 * (irx + iry); let a = 1.0 + irm * s;
+    if (a <= 0.0) { return -0.5 * k * s; }
+    let q = 1.0 + sqrt(a); return k * s * irm * s / (2.0 * q * q);
+  }
+  let ax = irx * irx * x * x; let qx = 1.0 + sqrt(1.0 + ax); let ay = iry * iry * y * y; let qy = 1.0 + sqrt(1.0 + ay);
+  return k * irx * x * x * ax / (2.0 * qx * qx) + k * iry * y * y * ay / (2.0 * qy * qy);
+}
+fn orv(a: f32, b: f32) -> f32 { if (a != 0.0) { return a; } return b; }
+fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) gid: vec3u) {
+  let n = u32(g(193u));
+  if (gid.x >= n || gid.y >= n) { return; }
+  let o = gid.y * n + gid.x;
+  outS[o] = vec2f(0.0); outP[o] = vec2f(0.0); emq[o] = vec2f(1.0, 0.0); sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
+  let nh = f32(n / 2u); let nf = f32(n);
+  let fdx = g(0u); let fdy = g(1u); let axd = g(2u); let ayd = g(3u); let axM = g(4u); let ayM = g(5u);
+  var x = (f32(gid.x) - nh) * axd / axM; var y = (f32(gid.y) - nh) * ayd / ayM;
+  if (g(92u) != 0.0) { let xo = (f32(gid.x) - nh) * axd; let yo = (f32(gid.y) - nh) * ayd; x = g(93u) * xo + g(94u) * yo; y = g(95u) * xo + g(96u) * yo; }
+  // the field in at (x, y), and its slopes: sixteen neighbours
+  let fx = x / fdx + nh; let fy = y / fdy + nh; let ixf = floor(fx); let iyf = floor(fy);
+  if (ixf < 1.0 || iyf < 1.0 || ixf > nf - 3.0 || iyf > nf - 3.0) { return; }
+  let tx = fx - ixf; let ty = fy - iyf;
+  let wx = vec4f(((-tx + 2.0) * tx - 1.0) * tx / 2.0, (((3.0 * tx - 5.0) * tx) * tx + 2.0) / 2.0, ((-3.0 * tx + 4.0) * tx + 1.0) * tx / 2.0, ((tx - 1.0) * tx * tx) / 2.0);
+  let wy = vec4f(((-ty + 2.0) * ty - 1.0) * ty / 2.0, (((3.0 * ty - 5.0) * ty) * ty + 2.0) / 2.0, ((-3.0 * ty + 4.0) * ty + 1.0) * ty / 2.0, ((ty - 1.0) * ty * ty) / 2.0);
+  let ux = vec4f(((-3.0 * tx + 4.0) * tx - 1.0) / 2.0, (9.0 * tx - 10.0) * tx / 2.0, ((-9.0 * tx + 8.0) * tx + 1.0) / 2.0, (3.0 * tx - 2.0) * tx / 2.0);
+  let vy = vec4f(((-3.0 * ty + 4.0) * ty - 1.0) / 2.0, (9.0 * ty - 10.0) * ty / 2.0, ((-9.0 * ty + 8.0) * ty + 1.0) / 2.0, (3.0 * ty - 2.0) * ty / 2.0);
+  var us = vec2f(0.0); var up = vec2f(0.0); var dxs = vec2f(0.0); var dxp = vec2f(0.0); var dys = vec2f(0.0); var dyp = vec2f(0.0);
+  var at = (u32(iyf) - 1u) * n + u32(ixf) - 1u;
+  for (var b = 0u; b < 4u; b++) {
+    let s0 = inS[at]; let s1 = inS[at + 1u]; let s2 = inS[at + 2u]; let s3 = inS[at + 3u];
+    let p0 = inP[at]; let p1 = inP[at + 1u]; let p2 = inP[at + 2u]; let p3 = inP[at + 3u];
+    let rs = wx.x * s0 + wx.y * s1 + wx.z * s2 + wx.w * s3; let rp = wx.x * p0 + wx.y * p1 + wx.z * p2 + wx.w * p3;
+    us += wy[b] * rs; up += wy[b] * rp; dys += vy[b] * rs; dyp += vy[b] * rp;
+    dxs += wy[b] * (ux.x * s0 + ux.y * s1 + ux.z * s2 + ux.w * s3); dxp += wy[b] * (ux.x * p0 + ux.y * p1 + ux.z * p2 + ux.w * p3);
+    at += n;
+  }
+  dxs /= fdx; dxp /= fdx; dys /= fdy; dyp /= fdy;
+  let uu = dot(us, us) + dot(up, up);
+  if (uu <= g(6u)) { return; }
+  sums[2u * o] = vec4f(uu, 0.0, 0.0, 0.0);
+  // the sample's ray to the face and on to the plane out (the origin at h)
+  let di = vec3f(g(11u), g(12u), g(13u)); let dO = vec3f(g(14u), g(15u), g(16u));
+  let xi = vec3f(g(17u), g(18u), g(19u)); let yi = vec3f(g(20u), g(21u), g(22u));
+  let xo = vec3f(g(23u), g(24u), g(25u)); let yo = vec3f(g(26u), g(27u), g(28u));
+  let invRx = g(29u); let invRy = g(30u); let fc = g(33u); let fs = g(34u);
+  let threeD = g(84u) != 0.0; let bend = u32(g(85u));
+  var tx_ = x; var ty_ = y; if (g(119u) != 0.0) { tx_ = y; ty_ = x; }
+  var w: vec3f; var d: vec3f;
+  if (threeD) { w = tx_ * xi + ty_ * yi; d = di + tx_ * invRx * xi + ty_ * invRy * yi; }
+  else { w = vec3f(tx_ * -di.y, tx_ * di.x, ty_); d = vec3f(di.x + tx_ * invRx * -di.y, di.y + tx_ * invRx * di.x, ty_ * invRy); }
+  d = normalize(d);
+  // (the face's own origin, taken through the turn in 64 bits beforehand: 194, 195)
+  let px = w.x * fc + w.y * fs + g(194u); let py = -w.x * fs + w.y * fc + g(195u); var pz = w.z; if (threeD) { pz = w.z - g(36u); }
+  let ld = vec3f(d.x * fc + d.y * fs, -d.x * fs + d.y * fc, d.z);
+  var t = 0.0; var ok = true;
+  for (var it = 0; it < 12; it++) {
+    let sg = sagAt(py + t * ld.y + g(40u), pz + t * ld.z);
+    let gq = px + t * ld.x - sg.x; let gp = ld.x - (sg.y * ld.y + sg.z * ld.z);
+    if (!(abs(gp) > 1e-12)) { ok = false; break; }
+    let dt = -gq / gp; t += dt;
+    if (abs(dt) < 2e-7 * (1.0 + abs(t))) { break; }
+  }
+  // (a ray the face is never met by: the sample passed over, as the kernel does)
+  if (!(abs(t) < 1e30)) { return; }
+  let ly = py + t * ld.y; let lz = pz + t * ld.z;
+  let sg = sagAt(ly + g(40u), lz);
+  // the ray on from the face, worked out in the bench's own frame from the ray in (not turned into the face's frame
+  // and back: a ray that goes straight on then leaves as exactly what came, and its path is exactly the planes')
+  var nl = normalize(vec3f(1.0, -sg.y, -sg.z));
+  var nw = vec3f(nl.x * fc - nl.y * fs, nl.x * fs + nl.y * fc, nl.z);
+  var wn = d;
+  if (bend == 3u) {
+    let ey = ld.y + g(173u); let kk = 1.0 - ey * ey - ld.z * ld.z; if (kk < 0.0) { ok = false; }
+    var sx = 1.0; if (ld.x < 0.0) { sx = -1.0; }
+    let e = vec3f(g(174u) * sx * sqrt(max(0.0, kk)), ey, ld.z);
+    wn = vec3f(e.x * fc - e.y * fs, e.x * fs + e.y * fc, e.z);
+  } else if (bend != 0u) {
+    var c = -dot(d, nw); if (c < 0.0) { nw = -nw; nl = -nl; c = -c; }
+    if (bend == 1u) { wn = d + 2.0 * c * nw; }
+    else { let eta = g(37u) / g(38u); let k = 1.0 - eta * eta * (1.0 - c * c); if (k < 0.0) { ok = false; } wn = eta * d + (eta * c - sqrt(max(0.0, k))) * nw; }
+  }
+  let pw = w + t * d;
+  var r1: f32; var r2: f32; var t2: f32; var den: f32; var wdo: f32; var ddo: f32;
+  if (threeD) { den = orv(dot(wn, dO), 1e-30); wdo = tx_ * g(196u) + ty_ * g(197u); ddo = dot(d, dO); t2 = -(wdo + t * ddo) / den; let q = pw + t2 * wn; r1 = dot(q, xo); r2 = dot(q, yo); }
+  else { den = orv(wn.x * dO.x + wn.y * dO.y, 1e-30); wdo = tx_ * g(196u); ddo = d.x * dO.x + d.y * dO.y; t2 = -(wdo + t * ddo) / den; r1 = (pw.x + t2 * wn.x) * -dO.y + (pw.y + t2 * wn.y) * dO.x; r2 = pw.z + t2 * wn.z; }
+  var r0 = t * (g(37u) - g(38u) * ddo / den) - g(38u) * wdo / den;
+  if (g(86u) != 0.0 && u32(g(87u)) != 2u && bend != 3u) {
+    // A flat face: the path is a slope across the beam, the small difference of two long legs. The slope for the
+    // beam's own ray comes worked out in 64 bits (200, 201); only how this sample's ray differs from that one is
+    // worked out here, from the same sums taken for both, so that a plane wave has the 64-bit slope exactly.
+    // (the sample's ray less the beam's own: the small tilt itself, never the difference of two unit vectors)
+    var dlt = vec3f(tx_ * invRx * -di.y, tx_ * invRx * di.x, ty_ * invRy); var d0 = normalize(vec3f(di.x, di.y, 0.0));
+    if (threeD) { dlt = tx_ * invRx * xi + ty_ * invRy * yi; d0 = normalize(di); }
+    let l2 = dot(dlt, dlt); let rt = sqrt(1.0 + l2); let dd = dlt / rt - d0 * (l2 / (rt * (1.0 + rt)));
+    var n0 = vec3f(fc, fs, 0.0); var c0 = -dot(d0, n0); if (c0 < 0.0) { n0 = -n0; c0 = -c0; }
+    var dw = dd;
+    if (bend == 1u) { dw = dd - 2.0 * dot(dd, n0) * n0; }
+    else if (bend == 2u) { let eta = g(37u) / g(38u); let dc = -dot(dd, n0); let k0_ = max(0.0, 1.0 - eta * eta * (1.0 - c0 * c0)); let k1_ = max(0.0, k0_ + eta * eta * dc * (2.0 * c0 + dc));
+      dw = eta * dd + (eta * dc - eta * eta * dc * (2.0 * c0 + dc) / (sqrt(k1_) + sqrt(k0_))) * n0; }
+    var dden = dot(dw, dO); var dddo = dot(dd, dO); if (!threeD) { dden = dw.x * dO.x + dw.y * dO.y; dddo = dd.x * dO.x + dd.y * dO.y; }
+    let dq = g(37u) * dden - g(38u) * dddo; let dl = g(38u) * (dd.x * fc + dd.y * fs);
+    let bxs = g(200u) + g(198u) * dq + g(196u) * dl; let bys = g(201u) + g(199u) * dq + g(197u) * dl;
+    r0 = -(tx_ * bxs + ty_ * bys + g(194u) * (g(37u) * den - g(38u) * ddo)) / (ld.x * den);
+  }
+  if (!(abs(r0) + abs(r1) + abs(r2) < 1e30)) { return; }
+  var r17 = 0.0;
+  if (g(175u) != 0.0) { r17 = g(176u) * ly; r0 += (r17 - g(39u)) * g(42u); }
+  let semi = g(43u);
+  let rho = length(vec2f(ly, lz));
+  let r3 = semi - rho;
+  // the sample's polarisation across the face
+  var pm0 = vec2f(g(111u), g(112u)); var pm1 = vec2f(g(113u), g(114u)); var pm2 = vec2f(g(115u), g(116u)); var pm3 = vec2f(g(117u), g(118u));
+  let polKind = u32(g(91u));
+  if (polKind != 2u) {
+    var dd = d; var ee = wn;
+    let k1 = g(49u); let ci = vec3f(g(76u), g(77u), g(78u));
+    if (uu > 1e-12 * g(7u)) {
+      var gx = (us.x * dxs.y - us.y * dxs.x + up.x * dxp.y - up.y * dxp.x) / uu; if (g(60u) != 0.0) { gx += -k1 * x / g(61u); }
+      var gy = (us.x * dys.y - us.y * dys.x + up.x * dyp.y - up.y * dyp.x) / uu; if (g(62u) != 0.0) { gy += -k1 * y / g(63u); }
+      let sx = -gx / k1; let sy = -gy / k1;
+      if (g(97u) != 0.0) { dd = vec3f(g(98u), g(99u), g(100u)) + sx * vec3f(g(101u), g(102u), g(103u)) + sy * vec3f(g(104u), g(105u), g(106u)); }
+      else { dd = vec3f(ci.x - sx * ci.y, ci.y + sx * ci.x, sy); }
+      dd = normalize(dd);
+      var m = nw; var c = -dot(dd, m); if (c < 0.0) { m = -m; c = -c; }
+      if (g(107u) != 0.0) { ee = dd + 2.0 * c * m; }
+      else if (g(108u) != 0.0) { let eta = g(109u) / g(110u); let kk = 1.0 - eta * eta * (1.0 - c * c); ee = eta * dd + (eta * c - sqrt(max(0.0, kk))) * m; }
+      else { ee = dd; }
+    }
+    let iv = vec3f(g(64u), g(65u), g(66u)); let iu = vec3f(g(67u), g(68u), g(69u));
+    let ov = vec3f(g(70u), g(71u), g(72u)); let ou = vec3f(g(73u), g(74u), g(75u));
+    let cd = orv(dot(ci, dd), 1.0); let bs = iu - (dot(iu, dd) / cd) * ci; let bp = iv - (dot(iv, dd) / cd) * ci;
+    if (polKind == 0u) { pm0 = vec2f(dot(ou, bs), 0.0); pm1 = vec2f(dot(ou, bp), 0.0); pm2 = vec2f(dot(ov, bs), 0.0); pm3 = vec2f(dot(ov, bp), 0.0); }
+    else {
+      var s = cross(dd, nw); let l = length(s);
+      if (l > 1e-9) { s /= l; } else { s = vec3f(0.0, 0.0, 1.0); }
+      if (s.z < 0.0) { s = -s; }
+      let pi_ = cross(s, dd) * g(79u); let po = cross(s, ee) * g(80u);
+      // the face's s and p coefficients by cosine, from the table after the edge's
+      let cf = clamp(abs(dot(dd, nw)), 0.0, 1.0) * 2048.0; let ci0 = min(floor(cf), 2047.0); let cq = cf - ci0; let cb = u32(g(192u)) + 4u * u32(ci0);
+      let cs = vec2f(mix(tab[cb], tab[cb + 4u], cq), -mix(tab[cb + 1u], tab[cb + 5u], cq)); let cp = vec2f(mix(tab[cb + 2u], tab[cb + 6u], cq), -mix(tab[cb + 3u], tab[cb + 7u], cq));
+      let slz = dot(s, ou); let poz = dot(po, ou); let slw = dot(s, ov); let pow_ = dot(po, ov);
+      let sls = dot(s, bs); let pis = dot(pi_, bs); let slp = dot(s, bp); let pip = dot(pi_, bp);
+      pm0 = cs * (slz * sls) + cp * (poz * pis); pm1 = cs * (slz * slp) + cp * (poz * pip);
+      pm2 = cs * (slw * sls) + cp * (pow_ * pis); pm3 = cs * (slw * slp) + cp * (pow_ * pip);
+    }
+  }
+  if (!ok) { return; }
+  // the open share of the sample, and a round rim as the samples can carry it
+  let pus = axd / (g(46u) * g(45u)); let pvs = ayd / g(47u); let pxs = max(pus, pvs);
+  var ramp = g(44u);
+  if (abs(r3) < 2.0 * ramp && rho > 0.0) { ramp = max(1e-12, abs(ly / rho) * pus + abs(lz / rho) * pvs); }
+  let cov = clamp(0.5 + r3 / ramp, 0.0, 1.0);
+  var eM = 1.0; var eQ = 0.0;
+  if (g(83u) != 0.0) {
+    let au = abs(ly) * pus; let av = abs(lz) * pvs;
+    var de = pxs; var dq = pxs; if (rho > 0.0) { de = max(au, av) / rho; dq = (au + av) / rho; }
+    eM = edgeStep((semi - rho) / de) + edgeStep((semi + rho) / de) - 1.0; eQ = edgeRipple((semi - rho) / dq);
+  }
+  if (eM == 0.0 && eQ == 0.0 && cov == 0.0) { return; }
+  if (eM != 1.0 || eQ != 0.0) { emq[o] = vec2f(eM, eQ); }
+  sums[2u * o] = vec4f(uu, uu * cov, uu * cov, uu * eQ * eQ); sums[2u * o + 1u] = vec4f(uu * eM * eQ, uu * (eM * eM - cov), 0.0, 0.0);
+  var ph = g(190u) * x * x + g(191u) * y * y;
+  if (g(90u) != 0.0) {
+    let k2 = g(50u); let irxo = g(55u); let iryo = g(56u); let a1 = axM * x; let a2 = ayM * y;
+    ph += -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
+      + 0.5 * k2 * (irxo * (r1 - a1) * (r1 + a1) + iryo * (r2 - a2) * (r2 + a2));
+  }
+  let tau = ph / (2.0 * PI); let fr = (tau - round(tau)) * 2.0 * PI;
+  let rot = vec2f(cos(fr), sin(fr)) * g(59u);
+  let sv = cm(us, rot); let pv = cm(up, rot);
+  outS[o] = cm(pm0, sv) + cm(pm1, pv); outP[o] = cm(pm2, sv) + cm(pm3, pv);
+}`;
+
+// ---- the steepest phase slope along one axis where there is light (field2Slope): each step counts only as much as
+// the step before it, a lone big step being a vortex's core. The floor is the brightest sample's, from the sums kept.
+const WGSL_SLOPE = `
+struct U { n: u32, axis: u32, slot: u32, pad: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> sums: array<vec4f>;
+@group(0) @binding(4) var<storage, read> kept: array<vec4f>;
+fn stepOf(a: vec2f, b: vec2f, fl: f32) -> f32 {
+  if (dot(a, a) < fl || dot(b, b) < fl) { return -1.0; }
+  return abs(atan2(b.y * a.x - b.x * a.y, b.x * a.x + b.y * a.y));
+}
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x;
+  sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
+  var i = g.x; var j = g.y; var st = 1u;
+  if (u.axis == 1u) { i = g.y; j = g.x; st = u.n; }
+  if (i < 1u || i + 1u >= u.n || j + 1u >= u.n) { return; }
+  let fl = 1e-8 * kept[2u * u.slot + 1u].w;
+  var m = 0.0;
+  let a = stepOf(fs[o - st], fs[o], fl); let b = stepOf(fs[o], fs[o + st], fl);
+  if (a >= 0.0 && b >= 0.0) { m = min(a, b); }
+  let c = stepOf(fp[o - st], fp[o], fl); let d = stepOf(fp[o], fp[o + st], fl);
+  if (c >= 0.0 && d >= 0.0) { m = max(m, min(c, d)); }
+  sums[2u * o + 1u] = vec4f(0.0, 0.0, 0.0, m);
+}`;
+
+// ---- an edge's step and so much of its ripple as brings the power to the open area's (popSurface2): the share from
+// the surface step's own sums, kept on the card
+const WGSL_EDGE = `
+struct U { n: u32, slot: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read> emq: array<vec2f>;
+@group(0) @binding(4) var<storage, read> kept: array<vec4f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x; let e = emq[o];
+  if (e.x == 1.0 && e.y == 0.0) { return; }
+  let eA = kept[2u * u.slot].w; let eB = kept[2u * u.slot + 1u].x; let eC = kept[2u * u.slot + 1u].y;
+  var al = 0.0;
+  // (the smaller root, written so that 32 bits keep it where the edges already hold the power: eC over the sum, not a difference)
+  if (eA > 0.0) { let disc = eB * eB - eA * eC; if (disc > 0.0) { if (eB >= 0.0) { al = -eC / (eB + sqrt(disc)); } else { al = eC / (sqrt(disc) - eB); } } else { al = -eB / eA; } }
+  let f = e.x + al * e.y;
+  fs[o] = fs[o] * f; fp[o] = fp[o] * f;
+}`;
+
+// ---- a whole field by one number
+const WGSL_SCALE = `
+struct U { n: u32, p0: u32, f: f32, p1: f32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  if (g.x >= u.n || g.y >= u.n) { return; }
+  let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
+}`;
+/* ---------- The 2D field on the graphics card (WebGPU) ----------
+   A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
+   in 32 bits, in place of F.re, im, re2, im2. Each step is a compute pass or a few (field-gpu-wgsl.js); nothing comes
+   back but the few sums the engine's next decision needs (a field's power, moments and slopes, a surface's sums) and
+   the cuts the slices are drawn from. A read-back is the only thing that waits, so whatever asks for one is a
+   generator that yields its promise (see popRunCard in beam-tree.js).
+   The buffers a run takes are its own until the run ends (gpuBegin, gpuEnd): then they go back to be used again. */
+
+let GPU = null, gpuStarted = null, gpuOff = false;
+/* (one channel for every turn of a wait: a new one each time is never closed) */
+let turnCh = null;
+const turnQ = [];
+const turn = () => new Promise(r => {
+  if (!turnCh) { turnCh = new MessageChannel(); turnCh.port1.onmessage = () => { const f = turnQ.shift(); if (f) f(); }; }
+  turnQ.push(r); turnCh.port2.postMessage(0);
+});
+
+/* The card found and its passes compiled: true once it can be used. Asked once; a card lost is asked for again. */
+function fieldGpuStart() {
+  if (gpuStarted) return gpuStarted;
+  gpuStarted = (async () => {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.gpu) return false;
+      const ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!ad) return false;
+      const want = {};
+      for (const k of ['maxStorageBufferBindingSize', 'maxBufferSize']) want[k] = Math.min(ad.limits[k], 2 ** 30);
+      const device = await ad.requestDevice({ requiredLimits: want });
+      const info = ad.info || {};
+      const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
+      const [line, cuts, stats, reduce, surface, slope, edge, scale] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], cutAt: 0, reads: 0,
+        limit: want.maxStorageBufferBindingSize,
+        info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
+      device.lost.then(() => { GPU = null; gpuStarted = null; });
+      return true;
+    } catch (err) { GPU = null; return false; }
+  })();
+  return gpuStarted;
+}
+/* the card's engine, or null (not asked for yet, none here, or switched off) */
+const fieldGpu = () => (gpuOff ? null : GPU);
+/* (tests) the card switched off or on again */
+function setFieldGpu(on) { gpuOff = !on; }
+/* what the card is, for the page: { vendor, arch, name, soft } (soft: a software renderer, slower than the processor) */
+const fieldGpuInfo = () => (GPU ? GPU.info : null);
+/* the largest grid the card's buffers hold (the sums are 32 bytes a sample) */
+const fieldGpuMaxN = () => (GPU ? 2 ** Math.floor(Math.log2(Math.sqrt(GPU.limit / 32))) : 0);
+
+const U = () => GPUBufferUsage;
+/* what one grid size keeps: its field buffers, the sums' levels, the transform's table */
+function gpuSizeOf(N) {
+  const G = GPU;
+  let Z = G.sizes.get(N);
+  if (Z) return Z;
+  // (another grid's buffers are let go: a bench's fields are nearly always one size)
+  for (const [n, z] of G.sizes) if (n !== N && !z.out.length) { for (const b of z.all) b.destroy(); G.sizes.delete(n); }
+  const NN = N * N, d = G.device, all = [];
+  const mk = (size, usage) => { const b = d.createBuffer({ size: Math.max(16, Math.ceil(size / 4) * 4), usage }); all.push(b); return b; };
+  const levels = [];
+  for (let c = NN; ; c = Math.ceil(c / 64)) { levels.push({ count: c, buf: mk(32 * c, U().STORAGE | U().COPY_SRC) }); if (c === 1) break; }
+  const tw = new Float32Array(2 * N);
+  for (let i = 0; i < N / 2; i++) { tw[2 * i] = Math.cos(2 * Math.PI * i / N); tw[2 * i + 1] = Math.sin(2 * Math.PI * i / N); }
+  Z = { N, NN, all, mk, pool: [], out: [], levels, tw, bits: Math.log2(N), wg: Math.ceil(N / 16),
+    emq: mk(8 * NN, U().STORAGE), scratch: [mk(8 * NN, U().STORAGE), mk(8 * NN, U().STORAGE)],
+    kept: mk(32 * 256, U().STORAGE | U().COPY_SRC | U().COPY_DST), keptRead: mk(32 * 256, U().MAP_READ | U().COPY_DST),
+    fieldRead: mk(16 * NN, U().MAP_READ | U().COPY_DST), cutsOut: null, cutsRead: null, cutCap: 0, tabs: new Map() };
+  Z.red = levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) }));
+  G.sizes.set(N, Z);
+  return Z;
+}
+/* a small buffer of a pass's numbers, kept by what it holds (the transform's stages are the same every step) */
+function uniform(T) {
+  const G = GPU, by = new Uint8Array(T.buffer, T.byteOffset, T.byteLength);
+  let key = '';
+  for (let i = 0; i < by.length; i++) key += String.fromCharCode(by[i]);
+  let b = G.uni.get(key);
+  if (!b) { b = G.device.createBuffer({ size: Math.max(16, Math.ceil(by.length / 16) * 16), usage: U().UNIFORM | U().COPY_DST }); G.device.queue.writeBuffer(b, 0, by); G.uni.set(key, b); }
+  return b;
+}
+const bind = (p, list) => GPU.device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: list.map((b, k) => ({ binding: k, resource: { buffer: b } })) });
+/* numbers for one pass only, let go when the run ends */
+function tempData(T, usage) {
+  const b = GPU.device.createBuffer({ size: Math.max(16, Math.ceil(T.byteLength / 4) * 4), usage: (usage || U().STORAGE) | U().COPY_DST });
+  GPU.device.queue.writeBuffer(b, 0, T); GPU.temp.push(b);
+  return b;
+}
+const enc = () => GPU.enc || (GPU.enc = GPU.device.createCommandEncoder());
+function pass(pipe, group, x, y) {
+  const ps = enc().beginComputePass();
+  ps.setPipeline(pipe); ps.setBindGroup(0, group); ps.dispatchWorkgroups(x, y === undefined ? 1 : y); ps.end();
+}
+const submit = () => { if (GPU.enc) { GPU.device.queue.submit([GPU.enc.finish()]); GPU.enc = null; } };
+/* a field's pair of buffers, the run's until it ends */
+function take(Z) {
+  const one = () => Z.pool.pop() || Z.mk(8 * Z.NN, U().STORAGE | U().COPY_DST | U().COPY_SRC);
+  const g = { s: one(), p: one(), N: Z.N };
+  Z.out.push(g.s, g.p);
+  return g;
+}
+/* A run's start and end: what it took goes back, its one-pass numbers are let go */
+function gpuBegin() { if (GPU) { GPU.enc = null; GPU.slot = 0; GPU.cutJobs = []; GPU.cutAt = 0; GPU.reads = 0; } }
+function gpuEnd() {
+  const G = GPU;
+  if (!G) return;
+  submit();
+  for (const Z of G.sizes.values()) { Z.pool.push(...Z.out); Z.out = []; }
+  for (const b of G.temp) b.destroy();
+  G.temp = [];
+  if (G.uni.size > 4096) { for (const b of G.uni.values()) b.destroy(); G.uni.clear(); for (const Z of G.sizes.values()) Z.red = Z.levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, Z.levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) })); }
+}
+/* how many times the last run waited for the card */
+const gpuReads = () => (GPU ? GPU.reads : 0);
+
+/* Waiting for a buffer to be read: an empty submit each millisecond meanwhile (Firefox looks for results only at a
+   submit or every 100 ms) */
+async function mapped(b) {
+  const G = GPU;
+  let ok = false, last = -1;
+  const pr = b.mapAsync(GPUMapMode.READ).then(() => { ok = true; });
+  pr.catch(() => { ok = true; });
+  while (!ok) {
+    const t = performance.now();
+    if (t - last >= 1) { G.device.queue.submit([G.device.createCommandEncoder().finish()]); last = t; }
+    await turn();
+  }
+  await pr;
+  G.reads++;
+}
+
+/* A field with its samples in arrays, put on the card */
+function gpuUp(F) {
+  const Z = gpuSizeOf(F.N), g = take(Z), NN = Z.NN, T = new Float32Array(2 * NN);
+  for (const [buf, R, I] of [[g.s, F.re, F.im], [g.p, F.re2, F.im2]]) {
+    for (let i = 0; i < NN; i++) { T[2 * i] = R[i]; T[2 * i + 1] = I[i]; }
+    GPU.device.queue.writeBuffer(buf, 0, T);
+  }
+  const o = {};
+  for (const k in F) if (!ArrayBuffer.isView(F[k])) o[k] = F[k];
+  o.g = g;
+  return o;
+}
+/* A field on the card brought back as arrays (a promise): for a step the card has no pass for */
+async function gpuDown(F) {
+  const Z = gpuSizeOf(F.N), NN = Z.NN;
+  enc().copyBufferToBuffer(F.g.s, 0, Z.fieldRead, 0, 8 * NN); enc().copyBufferToBuffer(F.g.p, 0, Z.fieldRead, 8 * NN, 8 * NN);
+  submit();
+  await mapped(Z.fieldRead);
+  const T = new Float32Array(Z.fieldRead.getMappedRange()), o = Object.assign({}, F);
+  delete o.g;
+  o.re = new Float64Array(NN); o.im = new Float64Array(NN); o.re2 = new Float64Array(NN); o.im2 = new Float64Array(NN);
+  for (let i = 0; i < NN; i++) { o.re[i] = T[2 * i]; o.im[i] = T[2 * i + 1]; o.re2[i] = T[2 * NN + 2 * i]; o.im2[i] = T[2 * NN + 2 * i + 1]; }
+  Z.fieldRead.unmap();
+  return o;
+}
+
+/* The step along the beam: each axis's plan (field2d.js axisPlan: transforms, reversals, phases by sample), then the
+   step's own phase. Returns the new field's buffers. */
+function gpuPropagate(g0, N, opsX, opsY, c, s) {
+  const G = GPU, Z = gpuSizeOf(N), out = take(Z);
+  // the plans' phases by sample, after the transform's own table: one buffer for the step
+  const muls = [...opsX, ...opsY].filter(p => p.op === 'mul'), tabs = new Float32Array(2 * N * (1 + muls.length));
+  tabs.set(Z.tw);
+  muls.forEach((p, k) => { const at = 2 * N * (1 + k); for (let i = 0; i < N; i++) { tabs[at + 2 * i] = p.c[i]; tabs[at + 2 * i + 1] = p.s[i]; } });
+  const tb = tempData(tabs);
+  const ps = [];
+  let nm = 0;
+  [opsX, opsY].forEach((ops, axis) => {
+    for (const p of ops) {
+      if (p.op === 'dft') { ps.push([0, 0, axis, 0, 0, 0, 0, 0]); for (let len = 2; len <= N; len <<= 1) ps.push([1, len, axis, p.sign, 0, 0, 0, len === N ? 1 : 0]); }
+      else if (p.op === 'rev') ps.push([3, 0, axis, 0, 0, 0, 0, 0]);
+      else ps.push([2, 0, axis, 0, 0, 0, N * (1 + nm++), 0]);
+    }
+  });
+  ps.push([5, 0, 0, 0, c, s, 0, 0]);
+  for (const [src, dst] of [[g0.s, out.s], [g0.p, out.p]]) {
+    const e = enc().beginComputePass();
+    e.setPipeline(G.pipes.line);
+    ps.forEach(([mode, len, axis, sign, cc, ss, toff, flag], i) => {
+      const d = new ArrayBuffer(48), u = new Uint32Array(d), f = new Float32Array(d);
+      u[0] = N; u[1] = mode; u[2] = len; u[3] = axis; f[4] = sign; f[5] = cc; f[6] = ss; u[7] = Z.bits; u[8] = toff; u[9] = flag;
+      e.setBindGroup(0, bind(G.pipes.line, [uniform(u), i === 0 ? src : Z.scratch[(i - 1) % 2], i === ps.length - 1 ? dst : Z.scratch[i % 2], tb]));
+      e.dispatchWorkgroups(Z.wg, Z.wg);
+    });
+    e.end();
+  }
+  return out;
+}
+
+/* the sums' levels added up, and the eight numbers left kept in the next place: its number */
+function reduce(Z) {
+  const G = GPU, e = enc().beginComputePass();
+  e.setPipeline(G.pipes.reduce);
+  for (const r of Z.red) { e.setBindGroup(0, r.g); e.dispatchWorkgroups(r.n); }
+  e.end();
+  if (G.slot >= 256) throw new Error('JEKray card: too many sums between reads');
+  enc().copyBufferToBuffer(Z.levels[Z.levels.length - 1].buf, 0, Z.kept, 32 * G.slot, 32);
+  return G.slot++;
+}
+/* The sums kept since the last read, brought back: a promise of a function giving place k's eight numbers */
+async function gpuSums(N) {
+  const G = GPU, Z = gpuSizeOf(N), n = G.slot;
+  G.slot = 0;
+  if (!n) return () => null;
+  enc().copyBufferToBuffer(Z.kept, 0, Z.keptRead, 0, 32 * n);
+  submit();
+  await mapped(Z.keptRead);
+  const T = new Float32Array(Z.keptRead.getMappedRange().slice(0, 32 * n));
+  Z.keptRead.unmap();
+  return k => Array.from(T.subarray(8 * k, 8 * k + 8));
+}
+/* A field's power and moments, queued: the place its sums are kept in ([p, mx, my, mxx, myy, ps, 0, peak]) */
+function gpuStats(g, N, dx, dy) {
+  const G = GPU, Z = gpuSizeOf(N), d = new ArrayBuffer(16);
+  new Uint32Array(d).set([N, 1]); new Float32Array(d).set([dx, dy], 2);
+  pass(G.pipes.stats, bind(G.pipes.stats, [uniform(new Uint8Array(d)), g.s, g.p, Z.levels[0].buf]), Z.wg, Z.wg);
+  return reduce(Z);
+}
+/* A field's steepest phase slope along each axis, queued, where its light is over the floor its statistics (kept in
+   place stat) give: the two places (their eighth number the slope in radians a sample) */
+function gpuSlopes(g, N, stat) {
+  const G = GPU, Z = gpuSizeOf(N);
+  return [0, 1].map(axis => {
+    pass(G.pipes.slope, bind(G.pipes.slope, [uniform(new Uint32Array([N, axis, stat, 0])), g.s, g.p, Z.levels[0].buf, Z.kept]), Z.wg, Z.wg);
+    return reduce(Z);
+  });
+}
+
+/* The surface step for a face the card has a pass for (see gpuSurfaceCan in field2d.js). P and tab are the compiled
+   kernel's (popSurface2), coef the face's coefficients by the cosine of the angle at it (2049 by 4). Queued; returns
+   { g: the field out, sums: the place of [pU, pArea, pAmp, eA, eB, eC] }. With edge, the edges' step and ripple are
+   put on after it from those sums, on the card. */
+function gpuSurface(g0, N, P, tab, coef, edge) {
+  const G = GPU, Z = gpuSizeOf(N), out = take(Z), q = Float64Array.from(P), p32 = new Float32Array(204);
+  // the origin moved to the beam's point on the face, in 64 bits, before anything is rounded to 32
+  q[31] -= q[8]; q[32] -= q[9]; if (q[84]) q[36] -= q[10];
+  q[8] = q[9] = q[10] = 0;
+  p32.set(q.subarray(0, 186));
+  p32[190] = P[90] ? P[57] - P[51] : P[57]; p32[191] = P[90] ? P[58] - P[52] : P[58]; p32[192] = tab.length; p32[193] = N;
+  p32[194] = -(q[31] * q[33] + q[32] * q[34]) - q[35]; p32[195] = q[31] * q[34] - q[32] * q[33];
+  {
+    // a flat face's path slope for the beam's own ray, in 64 bits (see the shader)
+    const fcs = [q[33], q[34], 0], di = q[84] ? [q[11], q[12], q[13]] : [q[11], q[12], 0], dO = [q[14], q[15], q[84] ? q[16] : 0], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const dl = Math.hypot(...di), d0 = di.map(v => v / dl);
+    let n0 = fcs.slice(), c0 = -dot(d0, n0);
+    if (c0 < 0) { n0 = n0.map(v => -v); c0 = -c0; }
+    const eta = q[37] / q[38], w0 = q[85] === 1 ? d0.map((v, k) => v + 2 * c0 * n0[k]) : q[85] === 2 ? d0.map((v, k) => eta * v + (eta * c0 - Math.sqrt(Math.max(0, 1 - eta * eta * (1 - c0 * c0)))) * n0[k]) : d0;
+    const xi = q[84] ? [q[17], q[18], q[19]] : [-q[12], q[11], 0], yi = q[84] ? [q[20], q[21], q[22]] : [0, 0, 1];
+    const a = dot(xi, fcs), b = dot(yi, fcs), Wx = dot(xi, dO), Wy = q[84] ? dot(yi, dO) : 0, K = q[37] * dot(w0, dO) - q[38] * dot(d0, dO), lx0 = dot(d0, fcs);
+    p32[198] = a; p32[199] = b; p32[200] = a * K + q[38] * Wx * lx0; p32[201] = b * K + q[38] * Wy * lx0;
+  }
+  if (q[84]) { p32[196] = q[17] * q[14] + q[18] * q[15] + q[19] * q[16]; p32[197] = q[20] * q[14] + q[21] * q[15] + q[22] * q[16]; } else { p32[196] = -q[12] * q[14] + q[11] * q[15]; p32[197] = 0; }
+  const co = coef || new Float64Array(8), tb = new Float32Array(tab.length + co.length);
+  tb.set(tab); tb.set(co, tab.length);
+  pass(G.pipes.surface, bind(G.pipes.surface, [tempData(p32), g0.s, g0.p, out.s, out.p, Z.emq, Z.levels[0].buf, tempData(tb)]), Z.wg, Z.wg);
+  const sums = reduce(Z);
+  if (edge) pass(G.pipes.edge, bind(G.pipes.edge, [uniform(new Uint32Array([N, sums, 0, 0])), out.s, out.p, Z.emq, Z.kept]), Z.wg, Z.wg);
+  return { g: out, sums };
+}
+/* a field on the card by one number, where it is */
+function gpuScale(g, N, f) {
+  const G = GPU, Z = gpuSizeOf(N), d = new ArrayBuffer(16);
+  new Uint32Array(d).set([N, 0]); new Float32Array(d).set([f, 0], 2);
+  pass(G.pipes.scale, bind(G.pipes.scale, [uniform(new Uint8Array(d)), g.s, g.p]), Z.wg, Z.wg);
+}
+
+/* A leg's cuts (popLeg2's cutAhead): each cut's weights down the rows of the field, queued. give(k, c) is handed cut
+   k's line of component c (0: s, 1: p) as [re, im] when gpuCuts has read them. */
+function gpuCutsAsk(g, N, hs, give) {
+  const G = GPU, t = hs.length, H = new Float32Array(2 * t * N);
+  hs.forEach((h, c) => { for (let j = 0; j < N; j++) { H[2 * (c * N + j)] = h[0][j]; H[2 * (c * N + j) + 1] = h[1][j]; } });
+  G.cutJobs.push({ g, N, t, H, give });
+}
+/* every cut asked for, worked out and read back together (a promise) */
+async function gpuCuts() {
+  const G = GPU, jobs = G.cutJobs;
+  G.cutJobs = [];
+  if (!jobs.length) return;
+  const N = jobs[0].N, Z = gpuSizeOf(N), total = jobs.reduce((a, j) => a + 2 * j.t * N, 0);
+  if (Z.cutCap < total) {
+    if (Z.cutsOut) { Z.cutsOut.destroy(); Z.cutsRead.destroy(); }
+    Z.cutCap = Math.ceil(total * 1.25);
+    Z.cutsOut = Z.mk(8 * Z.cutCap, U().STORAGE | U().COPY_SRC); Z.cutsRead = Z.mk(8 * Z.cutCap, U().MAP_READ | U().COPY_DST);
+  }
+  let at = 0;
+  for (const j of jobs) {
+    const hb = tempData(j.H);
+    j.at = at;
+    for (const src of [j.g.s, j.g.p]) {
+      pass(G.pipes.cuts, bind(G.pipes.cuts, [uniform(new Uint32Array([N, j.t, at, 0])), src, hb, Z.cutsOut]), Math.ceil(N / 64), j.t);
+      at += j.t * N;
+    }
+  }
+  enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);
+  submit();
+  await mapped(Z.cutsRead);
+  const T = new Float32Array(Z.cutsRead.getMappedRange(0, 8 * total));
+  for (const j of jobs) for (let c = 0; c < 2; c++) for (let k = 0; k < j.t; k++) {
+    const re = new Float64Array(N), im = new Float64Array(N), o = 2 * (j.at + (c * j.t + k) * N);
+    for (let i = 0; i < N; i++) { re[i] = T[o + 2 * i]; im[i] = T[o + 2 * i + 1]; }
+    j.give(k, c, [re, im]);
+  }
+  Z.cutsRead.unmap();
+}
 /* ---------- The separable two-dimensional field ----------
    The Fresnel kernel is a product of an x part and a y part, so each axis keeps its own
    pilot (and so its own waist, grid spacing and choice of near- or far-field step): an
@@ -46785,6 +47459,8 @@ function field2Axis(F, axis, t) {
   const out = Object.assign({}, F);
   // the same steps for every line: planned once
   const P = axisPlan(N, axis === 'x' ? F.ax : F.ay, t, lam, k), st = P.st;
+  // (a field on the card: the one axis's plan as a step of its own)
+  if (F.g) { out.g = gpuPropagate(F.g, N, axis === 'x' ? P.ops : [], axis === 'x' ? [] : P.ops, 1, 0); out.ax = axis === 'x' ? st : F.ax; out.ay = axis === 'y' ? st : F.ay; return out; }
   const WK = fieldWasm();
   for (const [kr, ki] of fieldComps(F)) {
     // (the same steps along every line, in the WebAssembly kernels where they are in: field-wasm.js)
@@ -46804,10 +47480,12 @@ function field2Propagate(F, t) {
   const ph = -2 * Math.PI * F.n / F.lam0 * t, c = Math.cos(ph), s = Math.sin(ph);
   // (in the WebAssembly kernels the whole step is one call a component: both axes' plans and the phase, the arrays
   // copied in once and out once; the steps and their order are those below)
-  const WK = fieldWasm();
-  if (WK) {
+  const WK = F.g ? null : fieldWasm();
+  if (WK || F.g) {
     const N = F.N, lam = F.lam0 / F.n, k = 2 * Math.PI * F.n / F.lam0, Px = axisPlan(N, F.ax, t, lam, k), Py = axisPlan(N, F.ay, t, lam, k);
     const out = Object.assign({}, F);
+    // (a field on the card stays there: field-gpu.js)
+    if (F.g) { out.g = gpuPropagate(F.g, N, Px.ops, Py.ops, c, s); out.ax = Px.st; out.ay = Py.st; return out; }
     for (const [kr, ki] of fieldComps(F)) { const o = WK.propagate(F[kr], F[ki], N, Px.ops, Py.ops, c, s); out[kr] = o[0]; out[ki] = o[1]; }
     out.ax = Px.st; out.ay = Py.st;
     return out;
@@ -46892,12 +47570,40 @@ function popStats2(F) {
       if (I > peak) peak = I;
     }
   }
-  const cx = mx / (p || 1), cy = my / (p || 1);
-  const wx = 2 * Math.sqrt(Math.max(0, mxx / (p || 1) - cx * cx)), wy = 2 * Math.sqrt(Math.max(0, myy / (p || 1) - cy * cy));
   const c = (N / 2) * N + N / 2;
   if (F.re2 && !WK) for (let i = 0; i < N * N; i++) ps += F.re[i] ** 2 + F.im[i] ** 2;
-  return { power: p * dx * dy, w: wx, wx, wy, cx, cy, peak, axis: field2I(F, c), R: N / 2 * dx,
-    powerS: F.re2 ? ps * dx * dy : null, powerP: F.re2 ? (p - ps) * dx * dy : null };
+  return statsFrom(F, p, mx, my, mxx, myy, peak, ps, field2I(F, c));
+}
+function statsFrom(F, p, mx, my, mxx, myy, peak, ps, axis) {
+  const N = F.N, dx = F.ax.d, dy = F.ay.d, vec = !!(F.re2 || F.g);
+  const cx = mx / (p || 1), cy = my / (p || 1);
+  const wx = 2 * Math.sqrt(Math.max(0, mxx / (p || 1) - cx * cx)), wy = 2 * Math.sqrt(Math.max(0, myy / (p || 1) - cy * cy));
+  return { power: p * dx * dy, w: wx, wx, wy, cx, cy, peak, axis, R: N / 2 * dx,
+    powerS: vec ? ps * dx * dy : null, powerP: vec ? (p - ps) * dx * dy : null };
+}
+/* A field on the card: its statistics and its steepest slopes, asked for together and read back once (a generator:
+   it yields the read). Kept with the field, which the card never changes. */
+function* cardPre(F) {
+  if (F.gpre) return F.gpre;
+  const st = gpuStats(F.g, F.N, F.ax.d, F.ay.d), [sx, sy] = gpuSlopes(F.g, F.N, st);
+  const at = yield gpuSums(F.N), a = at(st);
+  const pre = { S: statsFrom(F, a[0], a[1], a[2], a[3], a[4], a[7], a[5], NaN), gx: at(sx)[7] / F.ax.d, gy: at(sy)[7] / F.ay.d };
+  Object.defineProperty(F, 'gpre', { value: pre, enumerable: false, writable: true });
+  return pre;
+}
+/* the coefficients a face's coating gives by the cosine of the angle at it, as the card reads them: 2049 by 4, kept
+   with the tracer's event */
+const cardCoefs = new WeakMap();
+function cardCoef(ev, coef) {
+  let T = cardCoefs.get(ev);
+  if (!T) {
+    // (at grazing itself the coefficients have no value: the first entry is taken a quarter of a step in)
+    T = new Float64Array(4 * 2049);
+    for (let i = 0; i <= 2048; i++) T.set(coef(Math.max(i, 0.25) / 2048, 0, 0), 4 * i);
+    for (let i = 0; i < T.length; i++) if (!(T[i] - T[i] === 0)) T[i] = 0;
+    cardCoefs.set(ev, T);
+  }
+  return T;
 }
 
 /* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
@@ -46979,8 +47685,8 @@ function popLeg2(F0) {
     /* Cuts about to be asked for, their sums over the rows worked out together in the WebAssembly kernels: the field
        is gone over once for all of them, not once a cut. Each is handed to the cutC that asks for it, once. */
     cutAhead(ts) {
-      const WK = fieldWasm();
-      if (!WK) return;
+      const WK = F0.g ? null : fieldWasm();
+      if (!WK && !F0.g) return;
       const by = new Map();
       for (const t of ts) {
         if (ahead.has(t)) continue;
@@ -46990,13 +47696,17 @@ function popLeg2(F0) {
         by.get(w.base).push(w);
       }
       for (const [base, ws] of by) {
+        // (on the card: asked for, and handed over when the run reads its cuts, before any is drawn)
+        if (base.g) { gpuCutsAsk(base.g, N, ws.map(w => w.h), (q, c, line) => { if (c) ws[q].g2 = line; else ws[q].g = line; }); continue; }
         const hs = ws.map(w => w.h), g = WK.cuts(base.re, base.im, N, hs), g2 = base.re2 ? WK.cuts(base.re2, base.im2, N, hs) : null;
         ws.forEach((w, q) => { w.g = g[q]; w.g2 = g2 && g2[q]; });
       }
     },
     cutC(t) {
-      const pre = ahead.get(t);
-      if (pre) ahead.delete(t);
+      let pre = ahead.get(t);
+      // (the card's cuts are kept for whoever asks again, each handed a copy: a cut cannot be made afresh here)
+      if (pre && F0.g) pre = Object.assign({}, pre, { g: pre.g && pre.g.map(A => A.slice()), g2: pre.g2 && pre.g2.map(A => A.slice()) });
+      else if (pre) ahead.delete(t);
       const { base, h } = pre || weights(t);
       const line = (RE, IM, got) => {
         const gr = got ? got[0] : new Float64Array(N), gi = got ? got[1] : new Float64Array(N);
@@ -47015,12 +47725,13 @@ function popLeg2(F0) {
         for (let i = 0; i < N; i++) { const a = gr[i] * c0 - gi[i] * s0; gi[i] = gr[i] * s0 + gi[i] * c0; gr[i] = a; }
         return [gr, gi, st];
       };
+      if (base.g && !(pre && pre.g)) throw new Error('JEKray card: a cut not asked for ahead');
       const [gr, gi, st] = line(base.re, base.im, pre && pre.g);
       const x = new Float64Array(N);
       for (let i = 0; i < N; i++) x[i] = (i - N / 2) * st.d;
       const out = { x, re: gr, im: gi, sym: false, b: popInside(st.z, st.zR) ? 0 : -k / (2 * st.z),
         w: popW(st.z, st.zR, lam), half: N / 2 * st.d, k };
-      if (base.re2) { const [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); out.re2 = p2r; out.im2 = p2i; }
+      if (base.re2 || base.g) { const [p2r, p2i] = line(base.re2, base.im2, pre && pre.g2); out.re2 = p2r; out.im2 = p2i; }
       return out;
     },
   };
@@ -47208,9 +47919,21 @@ const SPREAD_EDGE = 0.02;
    sampled on the new grid. */
 const surfSC = [0, 0];                       // (sinCosTo's answer, for the surface loop)
 function popSurface2(F, ev, gain, paraxial, tNext, pol) {
+  const g = popSurface2Gen(F, ev, gain, paraxial, tNext, pol);
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+/* The same as a generator, for a field on the card (F.g): it yields each read-back's promise and is handed what was
+   read. A field in arrays yields nothing. What the card has no pass for (a mask, a stop, an outline, a face traced by
+   the page, a pilot refitted behind an edge) is brought back, done here and put on the card again. */
+function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   const N = F.N, lam0 = F.lam0, G = Math.sqrt(Math.PI * N);
+  // a field on the card: its statistics and slopes read back once
+  const wasCard = !!F.g, pre = wasCard ? yield* cardPre(F) : null;
+  let card = wasCard, kPend = 1, cardS = null, sl = pre;
   // the incoming field's statistics, wanted several times over: it is only read here
-  let statsF = null;
+  let statsF = pre ? pre.S : null;
   const statsIn = () => statsF || (statsF = popStats2(F));
   const n1 = F.n, n2 = ev.n2, k0 = 2 * Math.PI / lam0, k1 = k0 * n1, k2 = k0 * n2;
   const lam1 = lam0 / n1, lam2 = lam0 / n2;
@@ -47227,6 +47950,7 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     if (px[4] && mx[4] && py[4] && my[4]) {
       const a = Math.abs(px[1] - mx[1]) + Math.abs(py[2] - my[2]), b = Math.abs(py[1] - my[1]) + Math.abs(px[2] - mx[2]);
       if (b > a) {
+        if (card) { F = yield gpuDown(F); card = false; statsF = null; sl = null; }
         const T = A => { if (!A) return A; const o = new Float64Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) o[i * N + j] = A[j * N + i]; return o; };
         F = Object.assign(Object.create(Object.getPrototypeOf(F)), F, { re: T(F.re), im: T(F.im), re2: T(F.re2), im2: T(F.im2), ax: F.ay, ay: F.ax });
         [qx, qy] = [qy, qx]; [wix, wiy] = [wiy, wix];
@@ -47324,7 +48048,7 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   // that slope and four times the rate, whichever asks for more.
   const mf2 = ev.mfit && traced ? ev.mfit : null;
   const maskG = (g, su, ku, c) => mf2 ? Math.max(g, 2 * Math.PI * su / c, (2 * Math.PI * su + 4 * ku) / (2 * c)) : g;
-  const gx = replay ? 0 : (maskG(slope(wix, true), mf2 && mf2.su, mf2 && mf2.ku, ev.cth) + field2Slope(F, 'x')) / aAx, gy = replay ? 0 : (maskG(slope(wiy, false), mf2 && mf2.sv, mf2 && mf2.kv, 1) + field2Slope(F, 'y')) / aAy;
+  const gx = replay ? 0 : (maskG(slope(wix, true), mf2 && mf2.su, mf2 && mf2.ku, ev.cth) + (sl ? sl.gx : field2Slope(F, 'x'))) / aAx, gy = replay ? 0 : (maskG(slope(wiy, false), mf2 && mf2.sv, mf2 && mf2.kv, 1) + (sl ? sl.gy : field2Slope(F, 'y'))) / aAy;
   let steep = 0;
   const span = (w, g, hold) => {
     let L = G * w;
@@ -47405,8 +48129,10 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   // them (see axisHeld), if it starts in its pilot's near field
   const heldTo = st => { const C = st.holdC; delete st.holdC; return C !== undefined && N * st.d * st.d >= lam2 * tNext * (1 - 1e-9) && N * st.d / 2 >= (C + lam2 * tNext / (2 * st.d)) * (1 - 1e-9); };
   const asX = fixed ? !!fixed.asx : heldTo(ax), asY = fixed ? !!fixed.asy : heldTo(ay);
-  const re = new Float64Array(N * N), im = new Float64Array(N * N);
-  const vec = !!F.re2, re2 = vec ? new Float64Array(N * N) : null, im2 = vec ? new Float64Array(N * N) : null;
+  const vec = !!(F.re2 || F.g);
+  let re = null, im = null, re2 = null, im2 = null;
+  const arrays = () => { re = new Float64Array(N * N); im = new Float64Array(N * N); re2 = vec ? new Float64Array(N * N) : null; im2 = vec ? new Float64Array(N * N) : null; };
+  if (!card) arrays();
   const pix = Math.max(ax.d / aAx, ay.d / aAy);
   const g = Math.sqrt(1 / (aAx * aAy));
   // Polarisation, sample by sample: the beam's frame either side (p along its in-plane
@@ -47503,6 +48229,9 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   const TG = tr && !swapped && tr.geo && tr.geo.cyl >= 0 && (!maskFn || tr.geo.fn === maskFn) ? tr.geo : null;
   const WKS = tr && pol && pol.compiled && !swapped && !record && !cache && vec && (coef || jonesM) ? fieldWasm() : null;
   let wasmDone = false;
+  // what the card has a pass for: a face with numbers for its ray, no mask, stop or outline, one coating all over
+  const cardLoop = card && !!(WKS && WKS.surfaceLoop) && !!TG && !maskFn && !SM && !TG.margin && !(ev.surf && ev.surf.coatAt) && !!fieldGpu();
+  if (card && !cardLoop) { F = yield gpuDown(F); card = false; arrays(); }
   if (WKS && WKS.surfaceLoop) {
     edgeStep(0);
     const Z3 = [0, 0, 0], eI = eIn, eO = eOut;
@@ -47538,6 +48267,12 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     P.set([TG ? 0 : 1, T.gk, T.gsign, T.rk != null ? 1 : 0, T.rk || 0,
       SM ? 1 : 0, SM ? (SM.shape === 'disc' ? 1 : SM.shape === 'knife' ? 2 : 0) : 0, SM ? SM.a : 0, SM ? SM.o : 0, SM && isFinite(SM.b) ? SM.b : NaN, SM && SM.h > 0 ? SM.h : 0, SM ? SM.side : 0, slits ? slits.length : -1], 172);
     const pair = maskFn && !(maskFn.amp && maskFn.delay);
+    if (card) {
+      const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef) : null, P[83] === 1);
+      const so = gpuStats(Rc.g, N, ax.d, ay.d), at = yield gpuSums(N), sm = at(Rc.sums), a = at(so);
+      [pU, pArea, pAmp, eA, eB, eC] = sm;
+      cardS = [Rc.g, a];
+    } else {
     const R = WKS.surfaceLoop(P, F, edgeTab, {
       amp: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[0] : (u, v) => maskFn.amp(u, v, lam0),
       delay: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[1] : (u, v) => maskFn.delay(u, v, lam0),
@@ -47547,6 +48282,7 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     EM = R.EM; EQ = R.EQ;
     [pU, pF, pFe, pArea, pAmp, eA, eB, eC] = R.sums;
     if (R.sums[8]) steep = 1;
+    }
     wasmDone = true;
   }
   if (wasmDone) { /* the samples are done */ } else if (cache) {
@@ -47698,10 +48434,12 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     }
   }
   }
-  const out = { N, re, im, ax, ay, n: n2, lam0 };
-  if (vec) { out.re2 = re2; out.im2 = im2; }
+  const out = card ? { N, ax, ay, n: n2, lam0, g: cardS[0] } : { N, re, im, ax, ay, n: n2, lam0 };
+  if (vec && !card) { out.re2 = re2; out.im2 = im2; }
   // (most rows of a grid hold no light: a row of zeros times a finite number is itself, and is passed over)
   const scaleAll = f => {
+    // (on the card: the factors gathered, and put on in one pass at the end)
+    if (card) { kPend *= f; return; }
     const skip = f - f === 0;
     for (const [kr, ki] of fieldComps(out)) {
       const R = out[kr], I = out[ki];
@@ -47726,7 +48464,7 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   if (areaScale !== 1) scaleAll(areaScale);
   // cut or not by what the edges and masks let through, not by how much a partial reflector
   // sends this way: the area-weighted power of the light that got past, against what came in
-  const pIn = statsIn().power, S = popStats2(out);
+  const pIn = statsIn().power, S = card ? (a => statsFrom(out, a[0], a[1], a[2], a[3], a[4], a[7], a[5], NaN))(cardS[1]) : popStats2(out);
   const clipped = fixed ? fixed.clipped : pArea * g * g * ax.d * ay.d < pIn * (1 - 1e-4);
   let nxD = null, nyD = null;
   // A surface that cuts nothing loses nothing to its grid: what resampling the input onto
@@ -47779,6 +48517,13 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
     if (spec.x.edge > SPREAD_EDGE || spec.y.edge > SPREAD_EDGE) steep = 1;
   }
   const refitted = fixed ? (fixed.refit !== undefined ? fixed.refit : fixed.clipped) : clipped || spread;
+  if (refitted && card) {
+    // (the card has no pass for the refit: the field is brought back, with the factors it was owed)
+    const L = yield gpuDown(out), k = kPend;
+    out.re = L.re; out.im = L.im; out.re2 = L.re2; out.im2 = L.im2; delete out.g;
+    card = false; kPend = 1;
+    if (k !== 1) scaleAll(k);
+  }
   if (refitted) {
     // refit each pilot to what got through: curvature kept, width from the second moment.
     // Widths about the light's own centre: the pilot decides how fast the light spreads,
@@ -47851,6 +48596,8 @@ function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   }
   if (record) fixed.cache = record;
   if (!replay && pF > 0 && pFe > MASK_EDGE_SHARE * pF) coarse = 1;
+  if (card && kPend !== 1) gpuScale(out.g, N, kPend);
+  if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, decision: null };
   return { field: out, clipped, steep, coarse, polErr, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
 }
 
@@ -47973,6 +48720,8 @@ function popGridOf(src, eng) {
   popCoarseWas = Math.max(popCoarseWas, src.popN);
   return popCoarseN;
 }
+/* the finest grid among these sources' 2D fields */
+const popGridMax = srcs => srcs.reduce((a, s) => Math.max(a, popGridOf(s, '2d') || 0), 0);
 const popStepCache = { map: new Map(), bytes: 0, hits: 0, misses: 0 };
 const fieldBytes = F => F ? ['re', 'im', 're2', 'im2'].reduce((a, k) => a + (F[k] ? F[k].byteLength : 0), 0) : 0;
 function stepGet(k) {
@@ -48048,6 +48797,16 @@ function popRun(beams, srcs, opts = {}) {
   while (!r.done) r = g.next();
   return r.value;
 }
+/* The same with the 2D fields on the graphics card (field-gpu.js), where the run is one the card can take (see
+   popRunGen): a promise. Its legs come back without their samples (slim), as a sweep's steps do. */
+async function popRunCard(beams, srcs, opts = {}) {
+  const g = popRunGen(beams, srcs, Object.assign({}, opts, { card: true }));
+  try {
+    let r = g.next();
+    while (!r.done) r = g.next(r.value && typeof r.value.then === 'function' ? await r.value : undefined);
+    return r.value;
+  } finally { gpuEnd(); }
+}
 function* popRunGen(beams, srcs, opts = {}) {
   let busy = 0, t0 = performance.now();
   const bySrc = new Map(srcs.map(e => [e.id, e]));
@@ -48094,6 +48853,10 @@ function* popRunGen(beams, srcs, opts = {}) {
   // start and at each leg's end, conjugated to the field engine's convention; never in the particle's own run (bare), which
   // needs the empty cavity's light
   const loads = !opts.bare && !opts.paraxial && lastTrace && lastTrace.cavLoad, legLoad = new Map();
+  // On the graphics card (opts.card, by popRunCard alone: its reads are waited for): a run drawn for the bench, with
+  // no cavity in it. A cavity's solve works on whole fields in arrays, and a screen's figures read them.
+  const card = !!opts.card && !!opts.draw && !opts.paraxial && !opts.keep && !loops.length && !loads && !!fieldGpu();
+  if (card) gpuBegin();
   while (todo.length) {
     const job = todo.pop();
     if (repeats.has(job.i)) continue;
@@ -48124,6 +48887,8 @@ function* popRunGen(beams, srcs, opts = {}) {
       if (!job.F && eng === '2d') F0 = field2Vector(F0, b.J);
       if (lk) stepSet(lk, F0, F0);
     }
+    // (a launched field goes onto the card; nothing after it is kept between runs, the card's buffers being the run's)
+    if (card && eng === '2d' && !F0.g && F0.re2 && F0.N <= fieldGpuMaxN()) { F0 = gpuUp(F0); job.fk = null; }
     if (job.F && loopAt.has(job.i) && job.decision) {
       const L = loopAt.get(job.i), key = L.canon + '|' + L.path[0] + '|' + (opts.paraxial ? 'p' : '') + '|' + eng + (job.mode ? '|m' + job.mode : '') + (b.fo ? '|f' + b.fo : '');
       let store = cavRunCache.get(lastTrace); if (!store) { store = new Map(); cavRunCache.set(lastTrace, store); }
@@ -48218,7 +48983,7 @@ function* popRunGen(beams, srcs, opts = {}) {
     let Fend = endKey ? stepGet(endKey) : undefined;
     if (!Fend) { Fend = leg.at(b.len); if (endKey) stepSet(endKey, Fend, Fend); }
     // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
-    if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
+    if (eng === '2d' && !Fend.g && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
       if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
       if (Fend.fill > FILL_FULL) notes.full.add(b.ev.el);
     }
@@ -48231,10 +48996,10 @@ function* popRunGen(beams, srcs, opts = {}) {
       const outKey = sd === null ? null : stepHash(endKey + '|surf|' + sd);
       let out = outKey ? stepGet(outKey) : undefined;
       if (!out) {
-        if (eng === '2d') out = cb.ev ? popSurface2(Fend, cb.ev, gain, opts.paraxial, cb.len, { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
+        if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, cb.len, { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: cb.len,
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
-        if (eng === '2d' && cb.ev && !opts.paraxial) out.fill = field2Fill(out.field);
+        if (eng === '2d' && cb.ev && !opts.paraxial && !out.field.g) out.fill = field2Fill(out.field);
         if (outKey) stepSet(outKey, out, out.field);
       }
       if (out.fill > FILL_FULL && ev.el) notes.full.add(ev.el);
@@ -48242,13 +49007,16 @@ function* popRunGen(beams, srcs, opts = {}) {
       if (out.steep && ev.el) notes.steep.add(ev.el);
       if (out.coarse && ev.el) notes.coarse.add(ev.el);
       if (out.polErr) notes.polErr = Math.max(notes.polErr || 0, out.polErr);
-      if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root && popStats2(out.field).power < 1e-12 * job.root) continue;
+      if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) continue;
       todo.push({ i: c, F: out.field, fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
     }
   }
   if (opts.draw) {
     // branches that run together add as fields, so they are drawn as one
-    for (const item of popGroups(segs)) {
+    const items = popGroups(segs);
+    // (on the card: every group's cuts asked for, and read back together)
+    if (card) { for (const item of items) popSlicesAhead([item], opts.per); yield gpuCuts(); }
+    for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
       if (kept) popSliceDraw(item, kept.ts.slice(), kept.Ys.slice(), kept.lin.slice(), kept.gs.slice(), kept.Yi.slice());
@@ -48261,6 +49029,11 @@ function* popRunGen(beams, srcs, opts = {}) {
     }
   }
   busy += performance.now() - t0;
+  if (card) {
+    // (the card's buffers are the run's alone: the legs are left without their samples, as a sweep's steps are)
+    for (const sg of segs) if (sg.F0 && sg.F0.g) { const o = fieldSlim(sg.F0); delete o.g; sg.F0 = o; sg.leg = null; }
+    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads() } };
+  }
   return { segs, notes, truncated, ms: busy };
 }
 
@@ -49286,11 +50059,8 @@ function popSliceDraw(item, ts, Ys, lin, gs, Yi) {
   // as bright as the light it carries: one pass's share, times what a cavity built it up by
   sg.draw = { ts, Ys, Yi: Yi || Ys.map(Y => 0.5 * Y), cv, lin, gs, rgb, dec: log, alpha: grouped ? 1 : clamp((sg.b.w || 1) * (sg.boost || 1), 0.04, 1), members: item.members.length };
 }
-function popSlices(items, perIn) {
-  const per = perIn || clamp(Math.floor(POP_SLICES / Math.max(1, items.length)), 6, 48);
-  const per2 = Math.min(per, 32);
-  const SUB = 4;                                   // drawn columns per slice gap
-  for (const item of items) {
+/* where a group (or a lone segment) is sliced along its lead */
+function popSliceTimes(item, per, per2) {
     const sg = item.lead, grouped = item.members.length > 1;
     const Fp = sg.eng === '2d' ? { z: sg.F0.ax.z, zR: sg.F0.ax.zR } : sg.F0;
     let ts = popTimes(Fp, sg.b.len, sg.eng === '2d' ? per2 : per);
@@ -49306,11 +50076,27 @@ function popSlices(items, perIn) {
       }
       if (more.length) ts = ts.concat(more).sort((a, b) => a - b).filter((t, i, A) => i === 0 || t - A[i - 1] > 1e-9 * Math.max(1, L.len));
     }
+    return ts;
+}
+// (a 2D leg works out the sums behind all its cuts together: see popLeg2's cutAhead)
+function sliceAhead(item, ts) { if (item.members.length > 1) popGroupAhead(item, ts); else if (item.lead.leg.cutAhead) item.lead.leg.cutAhead(ts); }
+/* The cuts popSlices will ask of these groups, asked of their legs first: for fields on the card, whose cuts are all
+   read back together before any is drawn */
+function popSlicesAhead(items, perIn) {
+  const per = perIn || clamp(Math.floor(POP_SLICES / Math.max(1, items.length)), 6, 48);
+  for (const item of items) sliceAhead(item, popSliceTimes(item, per, Math.min(per, 32)));
+}
+function popSlices(items, perIn) {
+  const per = perIn || clamp(Math.floor(POP_SLICES / Math.max(1, items.length)), 6, 48);
+  const per2 = Math.min(per, 32);
+  const SUB = 4;                                   // drawn columns per slice gap
+  for (const item of items) {
+    const sg = item.lead, grouped = item.members.length > 1;
+    const ts = popSliceTimes(item, per, per2);
     // each slice as a column of normalised values over y / Y, where Y is its drawn half-width;
     // a round field is a radial profile, a 2D one the cut through the bench plane
     const cols = [], Ys = [], gains = [], cuts = [], inners = [];
-    // (a 2D leg works out the sums behind all its cuts together: see popLeg2's cutAhead)
-    if (grouped) popGroupAhead(item, ts); else if (sg.leg.cutAhead) sg.leg.cutAhead(ts);
+    sliceAhead(item, ts);
     for (const t of ts) {
       const { x, I, sym, w, half, gain, inner, dys } = grouped ? popGroupCut(item, t) : sg.leg.cut(t);
       inners.push(inner || 0);
@@ -49493,7 +50279,7 @@ function schedulePop() {
       if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
       const job = { key, t0: performance.now(), raw: est.raw }, beams = lastTrace.beams, rev0 = MODS.rev;
       popState.job = job;
-      fwRequest('bench', 'bench').then(o => {
+      fwRequest('bench', 'bench', { card: fieldCardArg() }).then(o => {
         if (popState.job !== job) return;
         popState.job = null;
         if (!o) { requestRender(); return; }             // abandoned: the next frame asks again if still wanted
@@ -49503,6 +50289,7 @@ function schedulePop() {
         fieldSpeedLearn(performance.now() - job.t0, job.raw);
         if (heavy.key === key) heavyHide();
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
+        fieldCardNote(o);
         requestRender(); syncPanel();
       }).catch(() => { if (popState.job === job) popState.job = null; schedulePop(); });
     }, 60);
@@ -63156,7 +63943,7 @@ let expGate = () => '';
 const expWhy = () => (TEST_MODE ? '' : expGate() || '');
 function setExpGate(fn) { expGate = fn; const dot = document.getElementById('expDot'); if (dot) dot.hidden = !(expOn && !expWhy()); expMenuShown(); }
 /* the menu items that belong to an experimental feature: shown with it */
-function expMenuShown() { const b = document.getElementById('btnRayLook'); if (b) b.hidden = !exp('raylook'); }
+function expMenuShown() { const b = document.getElementById('btnRayLook'); if (b) b.hidden = !exp('raylook'); fieldCardShown(); }
 const exp = key => expOn && !expWhy() && expPicked(key) && EXPERIMENTAL.some(f => f.key === key);
 function setExperimental(on, picks) {
   if (on !== undefined && on !== null && !!on !== expOn) track('experimental', on ? 'on' : 'off');
@@ -63304,6 +64091,49 @@ function partTile(p, onAdd, where) {
   b.addEventListener('click', e => { e.stopPropagation(); onAdd(p.key, e); });
   b.addEventListener('dragstart', e => { e.dataTransfer.setData(PART_DRAG, p.key); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setDragImage(img, 24, 24); });
   return b;
+}
+/* ---------- Where the 2D diffracted field is worked out ----------
+   On the processor (the compiled kernels, in the field workers), on the graphics card (WebGPU, engines/field-gpu.js),
+   or on whichever is likely quicker for the bench: the View menu's three items, shown while the experimental feature
+   'gpu' is on. The card's fields are for what the page draws and plays; the optimiser, tolerancing, scripts and the
+   data export keep to the processor, whose numbers are the ones checked. The choice goes with each request to a field
+   worker (args.card), which falls back to the processor where the card cannot take the run (engines/beam-tree.js). */
+const FIELD_ON_KEY = appStoreKey('jek-raytracer-field-on'), FIELD_ON = ['cpu', 'card', 'auto'];
+let fieldOn = (() => { try { const v = localStorage.getItem(FIELD_ON_KEY); return FIELD_ON.includes(v) ? v : 'auto'; } catch (err) { return 'auto'; } })();
+/* (tests) the choice whatever the experimental switch says */
+let fieldOnTest = null;
+const fieldCardMode = () => fieldOnTest || (!TEST_MODE && exp('gpu') ? fieldOn : 'cpu');
+/* what a field worker is told: 'card', 'auto', or nothing (the processor) */
+const fieldCardArg = () => { const m = fieldCardMode(); return m === 'cpu' ? undefined : m; };
+/* what the last field shown was worked out on: null (the processor), or { reads, name, soft } */
+const fieldCardLast = { card: null, gpu: undefined };
+function fieldCardNote(o) { fieldCardLast.card = (o && o.card) || null; if (o && o.gpu !== undefined) fieldCardLast.gpu = o.gpu; fieldCardShown(); }
+function setFieldOn(v, test) {
+  if (test) fieldOnTest = FIELD_ON.includes(v) ? v : null;
+  else if (!FIELD_ON.includes(v)) return;
+  else { fieldOnTest = null; fieldOn = v; try { localStorage.setItem(FIELD_ON_KEY, v); } catch (err) { /* not kept: fine */ } }
+  // the field as it stands was worked out the other way: asked for again
+  popState.key = ''; popState.job = null;
+  fieldCardShown(); requestRender();
+}
+function fieldCardShown() {
+  const on = !TEST_MODE && exp('gpu'), m = fieldCardMode(), G = fieldCardLast.gpu;
+  for (const k of FIELD_ON) {
+    const b = document.getElementById('btnFieldOn' + k[0].toUpperCase() + k.slice(1));
+    if (!b) continue;
+    b.hidden = !on && !fieldOnTest;
+    b.setAttribute('aria-checked', String(m === k));
+    if (k === 'card') b.title = G === null ? 'This browser has no graphics card it can use (WebGPU): the field stays on the processor' : 'The 2D diffracted field on the graphics card, for what is drawn and played' + (G ? ' (' + [G.vendor, G.arch].filter(Boolean).join(' ') + (G.soft ? ', a software renderer: slower than the processor' : '') + ')' : '');
+  }
+  const sep = document.getElementById('fieldOnSep');
+  if (sep) sep.hidden = !on && !fieldOnTest;
+}
+function wireFieldCard() {
+  for (const k of FIELD_ON) {
+    const b = document.getElementById('btnFieldOn' + k[0].toUpperCase() + k.slice(1));
+    if (b) b.addEventListener('click', () => setFieldOn(k));
+  }
+  fieldCardShown();
 }
 /* ==========================================================================
    STEP import: a .step or .stp file as STL objects
@@ -67024,7 +67854,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list.","A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit.","The 2D diffracted field takes a further 10 to 15% less time. Most rows of a field’s grid hold no light at all, about seven in ten on the examples. The step along the beam, the slices drawn along it and the check of how full the grid is now pass over a row that is all zeros. The Michelson example’s field in 2D goes from 1.25 s to 1.13 s on a 512 grid. The numbers are the same to the last bit.","The 2D diffracted field takes 10 to 20% less time. Only a few percent of a field’s samples carry light, yet at each surface every sample was interpolated from its sixteen neighbours before it was found dark. A sample whose neighbours are all dark is now left out at once. The Michelson example’s field in 2D goes from 1.58 s to 1.34 s on a 512 grid. The numbers are the same to the last bit.","Sweeps take 15 steps a second by default (at least 24 a cycle), where they took 30 (at least 48). Each step is a field to work out where the field is shown, so a slow field’s render takes about half as long; the Michelson example’s sweep goes from 76 steps to 38. A sweep’s own <b>Steps</b> asks for more where it should look smoother. The low-resolution preview of a slow field is now filled in as the full render comes: every eighth step first, then the steps between, each taking its preview’s place while the sweep plays. The box at the top of the bench stays until the last step is in.","A sweep of a 2D diffracted field shows every step. Each step used to keep the whole field of every leg of the beam, about nine tenths of what it held, though nothing on the page reads it; a sweep too large for memory was rendered at only some of its steps, each shown until the next. A step now keeps what is drawn and read: the Michelson example worked out in 2D on a 512 grid shows all 76 of its steps where it showed 5, in 565 MB where 5 took 836 MB. Rendering every step takes longer than rendering a few. A close-up or the 3D view opened on a paused step works its field out then.","The 2D diffracted field is quicker where its light is tilted or uneven: the check of how steep the field’s phase runs before each surface is now in the compiled kernels, both axes in one pass. The Michelson example’s field in 2D takes 13 to 19% less time; a bench of smooth beams gains a few percent. The numbers are the same to the last bit.","A sweep that tips or rolls a mounted optic plays smoothly. Three faults are mended. Half the rendered field of such a sweep was kept where the page never looked for it, so those steps were worked out again as it played, which made it stutter and the field flicker. The mount’s pieces and the optic’s own body were drawn from scratch at every step, most of each frame’s time; each pose is now drawn once and kept. On a bench with a tipped mirror and beam splitter on kinematic mounts, the sweep draws about four times as many frames.","Ticking <b>Show the diffracted field</b> while a sweep plays on rays now renders the field for its steps and adds it; before, it never appeared. Opening the 3D view as a sweep plays its field renders the 3D field for its steps, and going back to 2D plays on at once.","A note at the top of the bench (a warning, a confirmation) sits under the parts rail; it was behind it.","A sweep of a slow 2D field shows a <b>preview</b> first. Where a source’s field is worked out in 2D on a grid finer than 128 points and the cycle would take more than about 3 seconds, every step is first worked out on a 128-point grid and played, under a box at the top of the bench that says it is a preview and can be wrong, with the full field’s step, time left and bar. The full field takes its place in one go once every step is in. On the vortex beams example with 24 steps the field plays after 2.3 s in place of 11.6 s.","A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.","A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.","Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.","A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged.","The diffracted field is drawn along the beams much sooner on a bench of many beams. The slices drawn along each beam are shared out of one budget for the scene; the background workers that draw the field were giving every beam the most, so the PDH lock example was drawn with nine times the slices meant for it. Its picture is now ready in about a seventh of the time, and each slice of beams that run together is worked out with a fifth of the sines, cosines and arctangents (the levitated trap’s picture a quarter sooner). A bench of many beams is drawn with fewer slices than before; the field and every reading are unchanged.","The round (1D) diffracted field is worked out sooner: its transform between the beam and its spread of directions, a table of numbers the size of the grid squared times the field, now runs as compiled WebAssembly, about two and a half times as fast. The dipole trap and optical tweezers examples’ fields take about a third less time and the levitated trap’s a quarter less. The numbers are the same to the last digit.","The 2D diffracted field works out each sample’s sine and cosine together, by one routine of its own, at every surface, about twice as fast as asking the browser for each. Where a phase is an x part and a y part (a screen’s on-axis sum, a source’s launch) it is built from one table an axis. A field’s numbers move by at most a part in ten million million from before, and no longer depend on which browser worked them out.","A large particle’s scattering by the dipole array is solved about three times sooner, and a small one’s by a quarter: its sums over the dipoles (the 3D transforms of the convolution, the direct sum over pairs for a small particle, the far field) now run as compiled WebAssembly, written in Rust, where the browser allows. A sphere of 5,000 dipoles that took 3.3 s takes about 1 s. The dipoles are the same to the last bit as before.","A screen reads a 2D diffracted field sooner, the optical integrator’s three screens in half the time and the vortex beams’ two in two thirds of it: what is worked out for every sample of the grid (the phase factor of the on-axis sum, the weights between samples) is worked out once for both polarisations, and samples outside the last ring of the radial profile are passed over. Every figure is the same to the last bit as before."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],363],
+  ["1.1","12 October 2026",["The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","<b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list.","A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit.","The 2D diffracted field takes a further 10 to 15% less time. Most rows of a field’s grid hold no light at all, about seven in ten on the examples. The step along the beam, the slices drawn along it and the check of how full the grid is now pass over a row that is all zeros. The Michelson example’s field in 2D goes from 1.25 s to 1.13 s on a 512 grid. The numbers are the same to the last bit.","The 2D diffracted field takes 10 to 20% less time. Only a few percent of a field’s samples carry light, yet at each surface every sample was interpolated from its sixteen neighbours before it was found dark. A sample whose neighbours are all dark is now left out at once. The Michelson example’s field in 2D goes from 1.58 s to 1.34 s on a 512 grid. The numbers are the same to the last bit.","Sweeps take 15 steps a second by default (at least 24 a cycle), where they took 30 (at least 48). Each step is a field to work out where the field is shown, so a slow field’s render takes about half as long; the Michelson example’s sweep goes from 76 steps to 38. A sweep’s own <b>Steps</b> asks for more where it should look smoother. The low-resolution preview of a slow field is now filled in as the full render comes: every eighth step first, then the steps between, each taking its preview’s place while the sweep plays. The box at the top of the bench stays until the last step is in.","A sweep of a 2D diffracted field shows every step. Each step used to keep the whole field of every leg of the beam, about nine tenths of what it held, though nothing on the page reads it; a sweep too large for memory was rendered at only some of its steps, each shown until the next. A step now keeps what is drawn and read: the Michelson example worked out in 2D on a 512 grid shows all 76 of its steps where it showed 5, in 565 MB where 5 took 836 MB. Rendering every step takes longer than rendering a few. A close-up or the 3D view opened on a paused step works its field out then.","The 2D diffracted field is quicker where its light is tilted or uneven: the check of how steep the field’s phase runs before each surface is now in the compiled kernels, both axes in one pass. The Michelson example’s field in 2D takes 13 to 19% less time; a bench of smooth beams gains a few percent. The numbers are the same to the last bit.","A sweep that tips or rolls a mounted optic plays smoothly. Three faults are mended. Half the rendered field of such a sweep was kept where the page never looked for it, so those steps were worked out again as it played, which made it stutter and the field flicker. The mount’s pieces and the optic’s own body were drawn from scratch at every step, most of each frame’s time; each pose is now drawn once and kept. On a bench with a tipped mirror and beam splitter on kinematic mounts, the sweep draws about four times as many frames.","Ticking <b>Show the diffracted field</b> while a sweep plays on rays now renders the field for its steps and adds it; before, it never appeared. Opening the 3D view as a sweep plays its field renders the 3D field for its steps, and going back to 2D plays on at once.","A note at the top of the bench (a warning, a confirmation) sits under the parts rail; it was behind it.","A sweep of a slow 2D field shows a <b>preview</b> first. Where a source’s field is worked out in 2D on a grid finer than 128 points and the cycle would take more than about 3 seconds, every step is first worked out on a 128-point grid and played, under a box at the top of the bench that says it is a preview and can be wrong, with the full field’s step, time left and bar. The full field takes its place in one go once every step is in. On the vortex beams example with 24 steps the field plays after 2.3 s in place of 11.6 s.","A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.","A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.","Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.","A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged.","The diffracted field is drawn along the beams much sooner on a bench of many beams. The slices drawn along each beam are shared out of one budget for the scene; the background workers that draw the field were giving every beam the most, so the PDH lock example was drawn with nine times the slices meant for it. Its picture is now ready in about a seventh of the time, and each slice of beams that run together is worked out with a fifth of the sines, cosines and arctangents (the levitated trap’s picture a quarter sooner). A bench of many beams is drawn with fewer slices than before; the field and every reading are unchanged.","The round (1D) diffracted field is worked out sooner: its transform between the beam and its spread of directions, a table of numbers the size of the grid squared times the field, now runs as compiled WebAssembly, about two and a half times as fast. The dipole trap and optical tweezers examples’ fields take about a third less time and the levitated trap’s a quarter less. The numbers are the same to the last digit.","The 2D diffracted field works out each sample’s sine and cosine together, by one routine of its own, at every surface, about twice as fast as asking the browser for each. Where a phase is an x part and a y part (a screen’s on-axis sum, a source’s launch) it is built from one table an axis. A field’s numbers move by at most a part in ten million million from before, and no longer depend on which browser worked them out.","A large particle’s scattering by the dipole array is solved about three times sooner, and a small one’s by a quarter: its sums over the dipoles (the 3D transforms of the convolution, the direct sum over pairs for a small particle, the far field) now run as compiled WebAssembly, written in Rust, where the browser allows. A sphere of 5,000 dipoles that took 3.3 s takes about 1 s. The dipoles are the same to the last bit as before."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],364],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -69911,6 +70741,17 @@ function volOut(R, key, vol, transfer) {
 function stepTrace() {
   return traceKeepable(lastTrace) ? structuredClone({ rest: traceKeyRestNow(), T: lastTrace, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
 }
+/* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
+   likely quicker): a promise. Never for a job that wants the fields themselves (the 3D view's volume). On 'auto' a
+   software renderer is passed over (slower than the processor), and so is a sweep's step on a grid under 512: the
+   steps are spread over the processor's cores already, which a small grid's card does not beat. */
+async function cardFor(args, srcs, step) {
+  const m = args && args.card;
+  if ((m !== 'card' && m !== 'auto') || args.vol || !srcs.length) return false;
+  if (!(await fieldGpuStart())) return false;
+  if (m === 'card') return true;
+  return !fieldGpuInfo().soft && !(step && popGridMax(srcs) < 512);
+}
 function workerMain() {
   let bench = { key: null, R: null }, wLoad = null;
   // what a sweep's steps have been sent of the fields from here (kind 'step'), by key: afresh with each bench loaded
@@ -69919,10 +70760,15 @@ function workerMain() {
   // slices and the worker, with what it keeps (the answers it can combine), stays for the next
   const cancelled = new Set();
   let lastProj = null, dirty = false;
+  // (a job that waits for the graphics card must be done before the next is begun: one at a time, in the order sent)
+  let line = Promise.resolve();
   self.onmessage = e => {
     if (e.data && e.data.cancel !== undefined) { cancelled.add(e.data.cancel); return; }
+    if (e.data.kind === 'scatter' || e.data.kind === 'trap') { particleJob(e.data); return; }
+    line = line.then(() => job(e));
+  };
+  const job = async e => {
     const { id, kind, proj, args } = e.data;
-    if (kind === 'scatter' || kind === 'trap') { particleJob(e.data); return; }
     lastProj = null;
     try {
       // the page's particles solved in a cavity: what the field runs take the cavity's light by (engines/scatter-cavity.js)
@@ -69936,9 +70782,12 @@ function workerMain() {
       let out = null;
       if (kind === 'bench') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
-        const R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
-        bench = { key, R };
-        out = { key, R: fwPackRun(R, transfer, false, !!(args && args.slim)), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null };
+        let R;
+        if (args && args.card) R = (await cardFor(args, srcs, false)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
+        else R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
+        // (a run on the card has no fields to give a close-up or the 3D view: those ask for a run of their own)
+        if (!R.card) bench = { key, R };
+        out = { key, R: fwPackRun(R, transfer, false, !!(args && args.slim) || !!R.card), vol: args && args.vol ? volOut(R, key, args.vol, transfer) : null, card: R.card || null, gpu: args && args.card ? fieldGpuInfo() : undefined };
       } else if (kind === 'screen') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key, D: fwPackD(popDiffraction(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }), { noStrehl: !!(args && args.noStrehl) })) } : { key: null, D: null };
@@ -69975,10 +70824,12 @@ function workerMain() {
         const tStep = Date.now();
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
         const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
-        const R = key && !sameB ? popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : null;
+        let R = null;
+        if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
+        else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
         if (key && !sameB) { sent.bench = key; sent.vol = vk; }
         // (a sweep's step: its 2D legs without their samples, see fieldSlim)
-        out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true) } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
+        out = { bench: sameB ? { key, same: true } : R ? { key, R: fwPackRun(R, transfer, false, true), card: R.card || null } : null, vol: R && args.vol ? volOut(R, key, args.vol, transfer) : null,
           screens: (args.ids || []).map(id => {
             const el = getEl(id), J = el && popScreenPrep(el);
             if (!J) return null;
@@ -70512,7 +71363,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); fieldWasmStart();
+wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -71058,6 +71909,37 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       return { route: P.route, Rf: P.Rf, NA: P.NA, n: P.n, pupilPowerTransverse: pw, inPower: Fin ? (Fin.ax ? popStats2(Fin).power : popStats(Fin).power) : null, len: sg.b.len };
     },
     fieldAt(x, y) { return fieldAtPoint(x, y); },
+    /* (tests) where the 2D field is worked out ('cpu', 'card', 'auto'), whatever the experimental switch says; and what
+       the field last shown was worked out on: { mode, card: null or { reads }, gpu } */
+    fieldOn(v) { setFieldOn(v, true); },
+    /* (tests) the bench's 2D field run on the processor and then on the graphics card: { none } where the browser has no
+       card; else the segments each made, the card's reads (0: the run was the processor's), the legs left with their
+       samples, and how far the drawn slices differ at worst, as a share of each slice's brightest (slices both runs
+       draw at the floor, a dark port, left out and counted in dark) */
+    async fieldCardCheck() {
+      if (!(await fieldGpuStart())) return { none: true };
+      const L = lightOf(), was = L.field;
+      L.field = true; traceScene();
+      const beams = lastTrace.beams, srcs = popSources(), per = popPerFor(beams, srcs);
+      const clear = () => { popStepCache.map.clear(); popStepCache.bytes = 0; popSliceCache.map.clear(); popSliceCache.bytes = 0; };
+      clear(); const A = popRun(beams, srcs, { draw: true, per });
+      clear(); const C = await popRunCard(beams, srcs, { draw: true, per });
+      clear(); L.field = was;
+      const o = { segs: [A.segs.length, C.segs.length], reads: C.card ? C.card.reads : 0, legs: C.segs.filter(sg => sg.leg).length, worst: 0, dark: 0, soft: fieldGpuInfo().soft };
+      for (let i = 0; i < Math.min(A.segs.length, C.segs.length); i++) {
+        const a = A.segs[i].draw, c = C.segs[i].draw;
+        if (!a !== !c || (a && a.lin.length !== c.lin.length)) { o.worst = Infinity; break; }
+        if (!a) continue;
+        if (Math.max(...a.gs) <= 0.0301 && Math.max(...c.gs) <= 0.0301) { o.dark++; continue; }
+        let m = 0, pk = 0;
+        for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(a.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - c.lin[k])); }
+        if (pk > 0) o.worst = Math.max(o.worst, m / pk);
+      }
+      const ids = S => [...S].map(e => e && e.id).sort().join(',');
+      o.notes = ['clipped', 'coarse'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      return o;
+    },
+    fieldCard() { return { mode: fieldCardMode(), card: fieldCardLast.card, gpu: fieldCardLast.gpu, key: popState.key }; },
     beamTree() { return lastTrace.beams.map((b, i) => ({ i, parent: b.parent, x0: +b.x0.toFixed(3), y0: +b.y0.toFixed(3), dx: +b.dx.toFixed(4), dy: +b.dy.toFixed(4), len: +b.len.toFixed(3), w: +b.w.toFixed(4), end: b.endEl && getEl(b.endEl) ? getEl(b.endEl).name : null, ev: b.ev ? (b.ev.bypass ? 'bypass' : b.ev.mode + ':' + (getEl(b.ev.el) || {}).name + ' ly ' + (+b.ev.ly).toFixed(2)) : null })); },
     closeupInfo(x, y, span) { return closeupInfoAt(x, y, span); },
     examples() { return [...new Set(EXAMPLES.flatMap(g => g[2].map(e => e[0])))]; },

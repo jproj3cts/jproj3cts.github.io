@@ -139,6 +139,10 @@
             <button type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench">Fade weak rays and beams</button>
             <button type="button" role="menuitemcheckbox" id="btnLightEnv" aria-checked="true" data-icon="check" title="The Gaussian beams’ 1/e² edge">Show the Gaussian beams’ envelope</button>
             <button type="button" role="menuitemcheckbox" id="btnLightField" aria-checked="false" data-icon="check" title="The beams’ diffracted field, worked out only while it is shown or a screen reads it">Show the diffracted field (slower)</button>
+            <div class="sep" id="fieldOnSep" hidden></div>
+            <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">Field on the processor</button>
+            <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the graphics card, for what is drawn and played">Field on the graphics card</button>
+            <button type="button" role="menuitemradio" id="btnFieldOnAuto" aria-checked="false" data-icon="check" hidden title="The graphics card where it is likely quicker: not a software renderer, nor a sweep’s steps on a grid under 512, which the processor’s cores share already">Field on whichever is quicker</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="theme" id="themeItem">Theme
               <div class="rt-menu rt-imenu" role="menu" id="themeMenu"></div>

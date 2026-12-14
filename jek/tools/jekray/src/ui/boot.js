@@ -57,7 +57,8 @@ import { cavEventABCD, cavModes, cavRunCache, cavSolved, findCavities, laserStat
 import { vfPupil } from '../engines/vector-focus.js';
 import { popScreen } from '../engines/phase-screen.js';
 import { interp2, popGaussian2, popLeg2, popStats2, popSurface2 } from '../engines/field2d.js';
-import { popGroupCut, popGroups, popKeyOf, popRun, popSources, popStepCache, segW, popState } from '../engines/beam-tree.js';
+import { popGroupCut, popGroups, popKeyOf, popPerFor, popRun, popRunCard, popSliceCache, popSources, popStepCache, segW, popState } from '../engines/beam-tree.js';
+import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
 import { HEAVY_MS, fieldCost, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
@@ -128,6 +129,7 @@ import { renderFrame } from '../io/figure.js';
 import { partHeadline } from './optimise.js';
 import { exerciseLeave, exerciseOn, exerciseOptimise, exerciseSync, exerciseTick, startExercise, wireChallenge } from './challenge.js';
 import { CHALLENGES, EXERCISES, exerciseArrival, exerciseById } from '../core/exercises.js';
+import { fieldCardLast, fieldCardMode, setFieldOn, wireFieldCard } from './field-card.js';
 
 /* Recording mode (J.kiosk, ?kiosk): the busy banner, the side panel, the notes (welcome, empty bench,
    sign-in), toasts, the minimap and the coordinates hidden, nothing selected; opts.all hides the parts rail and the
@@ -151,7 +153,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); fieldWasmStart();
+wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -697,6 +699,37 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       return { route: P.route, Rf: P.Rf, NA: P.NA, n: P.n, pupilPowerTransverse: pw, inPower: Fin ? (Fin.ax ? popStats2(Fin).power : popStats(Fin).power) : null, len: sg.b.len };
     },
     fieldAt(x, y) { return fieldAtPoint(x, y); },
+    /* (tests) where the 2D field is worked out ('cpu', 'card', 'auto'), whatever the experimental switch says; and what
+       the field last shown was worked out on: { mode, card: null or { reads }, gpu } */
+    fieldOn(v) { setFieldOn(v, true); },
+    /* (tests) the bench's 2D field run on the processor and then on the graphics card: { none } where the browser has no
+       card; else the segments each made, the card's reads (0: the run was the processor's), the legs left with their
+       samples, and how far the drawn slices differ at worst, as a share of each slice's brightest (slices both runs
+       draw at the floor, a dark port, left out and counted in dark) */
+    async fieldCardCheck() {
+      if (!(await fieldGpuStart())) return { none: true };
+      const L = lightOf(), was = L.field;
+      L.field = true; traceScene();
+      const beams = lastTrace.beams, srcs = popSources(), per = popPerFor(beams, srcs);
+      const clear = () => { popStepCache.map.clear(); popStepCache.bytes = 0; popSliceCache.map.clear(); popSliceCache.bytes = 0; };
+      clear(); const A = popRun(beams, srcs, { draw: true, per });
+      clear(); const C = await popRunCard(beams, srcs, { draw: true, per });
+      clear(); L.field = was;
+      const o = { segs: [A.segs.length, C.segs.length], reads: C.card ? C.card.reads : 0, legs: C.segs.filter(sg => sg.leg).length, worst: 0, dark: 0, soft: fieldGpuInfo().soft };
+      for (let i = 0; i < Math.min(A.segs.length, C.segs.length); i++) {
+        const a = A.segs[i].draw, c = C.segs[i].draw;
+        if (!a !== !c || (a && a.lin.length !== c.lin.length)) { o.worst = Infinity; break; }
+        if (!a) continue;
+        if (Math.max(...a.gs) <= 0.0301 && Math.max(...c.gs) <= 0.0301) { o.dark++; continue; }
+        let m = 0, pk = 0;
+        for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(a.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - c.lin[k])); }
+        if (pk > 0) o.worst = Math.max(o.worst, m / pk);
+      }
+      const ids = S => [...S].map(e => e && e.id).sort().join(',');
+      o.notes = ['clipped', 'coarse'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      return o;
+    },
+    fieldCard() { return { mode: fieldCardMode(), card: fieldCardLast.card, gpu: fieldCardLast.gpu, key: popState.key }; },
     beamTree() { return lastTrace.beams.map((b, i) => ({ i, parent: b.parent, x0: +b.x0.toFixed(3), y0: +b.y0.toFixed(3), dx: +b.dx.toFixed(4), dy: +b.dy.toFixed(4), len: +b.len.toFixed(3), w: +b.w.toFixed(4), end: b.endEl && getEl(b.endEl) ? getEl(b.endEl).name : null, ev: b.ev ? (b.ev.bypass ? 'bypass' : b.ev.mode + ':' + (getEl(b.ev.el) || {}).name + ' ly ' + (+b.ev.ly).toFixed(2)) : null })); },
     closeupInfo(x, y, span) { return closeupInfoAt(x, y, span); },
     examples() { return [...new Set(EXAMPLES.flatMap(g => g[2].map(e => e[0])))]; },

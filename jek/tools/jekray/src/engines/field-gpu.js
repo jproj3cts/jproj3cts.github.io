@@ -1,0 +1,306 @@
+import { WGSL_CUTS, WGSL_EDGE, WGSL_LINE, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_SURFACE } from './field-gpu-wgsl.js';
+
+/* ---------- The 2D field on the graphics card (WebGPU) ----------
+   A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
+   in 32 bits, in place of F.re, im, re2, im2. Each step is a compute pass or a few (field-gpu-wgsl.js); nothing comes
+   back but the few sums the engine's next decision needs (a field's power, moments and slopes, a surface's sums) and
+   the cuts the slices are drawn from. A read-back is the only thing that waits, so whatever asks for one is a
+   generator that yields its promise (see popRunCard in beam-tree.js).
+   The buffers a run takes are its own until the run ends (gpuBegin, gpuEnd): then they go back to be used again. */
+
+let GPU = null, gpuStarted = null, gpuOff = false;
+/* (one channel for every turn of a wait: a new one each time is never closed) */
+let turnCh = null;
+const turnQ = [];
+const turn = () => new Promise(r => {
+  if (!turnCh) { turnCh = new MessageChannel(); turnCh.port1.onmessage = () => { const f = turnQ.shift(); if (f) f(); }; }
+  turnQ.push(r); turnCh.port2.postMessage(0);
+});
+
+/* The card found and its passes compiled: true once it can be used. Asked once; a card lost is asked for again. */
+export function fieldGpuStart() {
+  if (gpuStarted) return gpuStarted;
+  gpuStarted = (async () => {
+    try {
+      if (typeof navigator === 'undefined' || !navigator.gpu) return false;
+      const ad = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+      if (!ad) return false;
+      const want = {};
+      for (const k of ['maxStorageBufferBindingSize', 'maxBufferSize']) want[k] = Math.min(ad.limits[k], 2 ** 30);
+      const device = await ad.requestDevice({ requiredLimits: want });
+      const info = ad.info || {};
+      const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
+      const [line, cuts, stats, reduce, surface, slope, edge, scale] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], cutAt: 0, reads: 0,
+        limit: want.maxStorageBufferBindingSize,
+        info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
+      device.lost.then(() => { GPU = null; gpuStarted = null; });
+      return true;
+    } catch (err) { GPU = null; return false; }
+  })();
+  return gpuStarted;
+}
+/* the card's engine, or null (not asked for yet, none here, or switched off) */
+export const fieldGpu = () => (gpuOff ? null : GPU);
+/* (tests) the card switched off or on again */
+export function setFieldGpu(on) { gpuOff = !on; }
+/* what the card is, for the page: { vendor, arch, name, soft } (soft: a software renderer, slower than the processor) */
+export const fieldGpuInfo = () => (GPU ? GPU.info : null);
+/* the largest grid the card's buffers hold (the sums are 32 bytes a sample) */
+export const fieldGpuMaxN = () => (GPU ? 2 ** Math.floor(Math.log2(Math.sqrt(GPU.limit / 32))) : 0);
+
+const U = () => GPUBufferUsage;
+/* what one grid size keeps: its field buffers, the sums' levels, the transform's table */
+function gpuSizeOf(N) {
+  const G = GPU;
+  let Z = G.sizes.get(N);
+  if (Z) return Z;
+  // (another grid's buffers are let go: a bench's fields are nearly always one size)
+  for (const [n, z] of G.sizes) if (n !== N && !z.out.length) { for (const b of z.all) b.destroy(); G.sizes.delete(n); }
+  const NN = N * N, d = G.device, all = [];
+  const mk = (size, usage) => { const b = d.createBuffer({ size: Math.max(16, Math.ceil(size / 4) * 4), usage }); all.push(b); return b; };
+  const levels = [];
+  for (let c = NN; ; c = Math.ceil(c / 64)) { levels.push({ count: c, buf: mk(32 * c, U().STORAGE | U().COPY_SRC) }); if (c === 1) break; }
+  const tw = new Float32Array(2 * N);
+  for (let i = 0; i < N / 2; i++) { tw[2 * i] = Math.cos(2 * Math.PI * i / N); tw[2 * i + 1] = Math.sin(2 * Math.PI * i / N); }
+  Z = { N, NN, all, mk, pool: [], out: [], levels, tw, bits: Math.log2(N), wg: Math.ceil(N / 16),
+    emq: mk(8 * NN, U().STORAGE), scratch: [mk(8 * NN, U().STORAGE), mk(8 * NN, U().STORAGE)],
+    kept: mk(32 * 256, U().STORAGE | U().COPY_SRC | U().COPY_DST), keptRead: mk(32 * 256, U().MAP_READ | U().COPY_DST),
+    fieldRead: mk(16 * NN, U().MAP_READ | U().COPY_DST), cutsOut: null, cutsRead: null, cutCap: 0, tabs: new Map() };
+  Z.red = levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) }));
+  G.sizes.set(N, Z);
+  return Z;
+}
+/* a small buffer of a pass's numbers, kept by what it holds (the transform's stages are the same every step) */
+function uniform(T) {
+  const G = GPU, by = new Uint8Array(T.buffer, T.byteOffset, T.byteLength);
+  let key = '';
+  for (let i = 0; i < by.length; i++) key += String.fromCharCode(by[i]);
+  let b = G.uni.get(key);
+  if (!b) { b = G.device.createBuffer({ size: Math.max(16, Math.ceil(by.length / 16) * 16), usage: U().UNIFORM | U().COPY_DST }); G.device.queue.writeBuffer(b, 0, by); G.uni.set(key, b); }
+  return b;
+}
+const bind = (p, list) => GPU.device.createBindGroup({ layout: p.getBindGroupLayout(0), entries: list.map((b, k) => ({ binding: k, resource: { buffer: b } })) });
+/* numbers for one pass only, let go when the run ends */
+function tempData(T, usage) {
+  const b = GPU.device.createBuffer({ size: Math.max(16, Math.ceil(T.byteLength / 4) * 4), usage: (usage || U().STORAGE) | U().COPY_DST });
+  GPU.device.queue.writeBuffer(b, 0, T); GPU.temp.push(b);
+  return b;
+}
+const enc = () => GPU.enc || (GPU.enc = GPU.device.createCommandEncoder());
+function pass(pipe, group, x, y) {
+  const ps = enc().beginComputePass();
+  ps.setPipeline(pipe); ps.setBindGroup(0, group); ps.dispatchWorkgroups(x, y === undefined ? 1 : y); ps.end();
+}
+const submit = () => { if (GPU.enc) { GPU.device.queue.submit([GPU.enc.finish()]); GPU.enc = null; } };
+/* a field's pair of buffers, the run's until it ends */
+function take(Z) {
+  const one = () => Z.pool.pop() || Z.mk(8 * Z.NN, U().STORAGE | U().COPY_DST | U().COPY_SRC);
+  const g = { s: one(), p: one(), N: Z.N };
+  Z.out.push(g.s, g.p);
+  return g;
+}
+/* A run's start and end: what it took goes back, its one-pass numbers are let go */
+export function gpuBegin() { if (GPU) { GPU.enc = null; GPU.slot = 0; GPU.cutJobs = []; GPU.cutAt = 0; GPU.reads = 0; } }
+export function gpuEnd() {
+  const G = GPU;
+  if (!G) return;
+  submit();
+  for (const Z of G.sizes.values()) { Z.pool.push(...Z.out); Z.out = []; }
+  for (const b of G.temp) b.destroy();
+  G.temp = [];
+  if (G.uni.size > 4096) { for (const b of G.uni.values()) b.destroy(); G.uni.clear(); for (const Z of G.sizes.values()) Z.red = Z.levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, Z.levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) })); }
+}
+/* how many times the last run waited for the card */
+export const gpuReads = () => (GPU ? GPU.reads : 0);
+
+/* Waiting for a buffer to be read: an empty submit each millisecond meanwhile (Firefox looks for results only at a
+   submit or every 100 ms) */
+async function mapped(b) {
+  const G = GPU;
+  let ok = false, last = -1;
+  const pr = b.mapAsync(GPUMapMode.READ).then(() => { ok = true; });
+  pr.catch(() => { ok = true; });
+  while (!ok) {
+    const t = performance.now();
+    if (t - last >= 1) { G.device.queue.submit([G.device.createCommandEncoder().finish()]); last = t; }
+    await turn();
+  }
+  await pr;
+  G.reads++;
+}
+
+/* A field with its samples in arrays, put on the card */
+export function gpuUp(F) {
+  const Z = gpuSizeOf(F.N), g = take(Z), NN = Z.NN, T = new Float32Array(2 * NN);
+  for (const [buf, R, I] of [[g.s, F.re, F.im], [g.p, F.re2, F.im2]]) {
+    for (let i = 0; i < NN; i++) { T[2 * i] = R[i]; T[2 * i + 1] = I[i]; }
+    GPU.device.queue.writeBuffer(buf, 0, T);
+  }
+  const o = {};
+  for (const k in F) if (!ArrayBuffer.isView(F[k])) o[k] = F[k];
+  o.g = g;
+  return o;
+}
+/* A field on the card brought back as arrays (a promise): for a step the card has no pass for */
+export async function gpuDown(F) {
+  const Z = gpuSizeOf(F.N), NN = Z.NN;
+  enc().copyBufferToBuffer(F.g.s, 0, Z.fieldRead, 0, 8 * NN); enc().copyBufferToBuffer(F.g.p, 0, Z.fieldRead, 8 * NN, 8 * NN);
+  submit();
+  await mapped(Z.fieldRead);
+  const T = new Float32Array(Z.fieldRead.getMappedRange()), o = Object.assign({}, F);
+  delete o.g;
+  o.re = new Float64Array(NN); o.im = new Float64Array(NN); o.re2 = new Float64Array(NN); o.im2 = new Float64Array(NN);
+  for (let i = 0; i < NN; i++) { o.re[i] = T[2 * i]; o.im[i] = T[2 * i + 1]; o.re2[i] = T[2 * NN + 2 * i]; o.im2[i] = T[2 * NN + 2 * i + 1]; }
+  Z.fieldRead.unmap();
+  return o;
+}
+
+/* The step along the beam: each axis's plan (field2d.js axisPlan: transforms, reversals, phases by sample), then the
+   step's own phase. Returns the new field's buffers. */
+export function gpuPropagate(g0, N, opsX, opsY, c, s) {
+  const G = GPU, Z = gpuSizeOf(N), out = take(Z);
+  // the plans' phases by sample, after the transform's own table: one buffer for the step
+  const muls = [...opsX, ...opsY].filter(p => p.op === 'mul'), tabs = new Float32Array(2 * N * (1 + muls.length));
+  tabs.set(Z.tw);
+  muls.forEach((p, k) => { const at = 2 * N * (1 + k); for (let i = 0; i < N; i++) { tabs[at + 2 * i] = p.c[i]; tabs[at + 2 * i + 1] = p.s[i]; } });
+  const tb = tempData(tabs);
+  const ps = [];
+  let nm = 0;
+  [opsX, opsY].forEach((ops, axis) => {
+    for (const p of ops) {
+      if (p.op === 'dft') { ps.push([0, 0, axis, 0, 0, 0, 0, 0]); for (let len = 2; len <= N; len <<= 1) ps.push([1, len, axis, p.sign, 0, 0, 0, len === N ? 1 : 0]); }
+      else if (p.op === 'rev') ps.push([3, 0, axis, 0, 0, 0, 0, 0]);
+      else ps.push([2, 0, axis, 0, 0, 0, N * (1 + nm++), 0]);
+    }
+  });
+  ps.push([5, 0, 0, 0, c, s, 0, 0]);
+  for (const [src, dst] of [[g0.s, out.s], [g0.p, out.p]]) {
+    const e = enc().beginComputePass();
+    e.setPipeline(G.pipes.line);
+    ps.forEach(([mode, len, axis, sign, cc, ss, toff, flag], i) => {
+      const d = new ArrayBuffer(48), u = new Uint32Array(d), f = new Float32Array(d);
+      u[0] = N; u[1] = mode; u[2] = len; u[3] = axis; f[4] = sign; f[5] = cc; f[6] = ss; u[7] = Z.bits; u[8] = toff; u[9] = flag;
+      e.setBindGroup(0, bind(G.pipes.line, [uniform(u), i === 0 ? src : Z.scratch[(i - 1) % 2], i === ps.length - 1 ? dst : Z.scratch[i % 2], tb]));
+      e.dispatchWorkgroups(Z.wg, Z.wg);
+    });
+    e.end();
+  }
+  return out;
+}
+
+/* the sums' levels added up, and the eight numbers left kept in the next place: its number */
+function reduce(Z) {
+  const G = GPU, e = enc().beginComputePass();
+  e.setPipeline(G.pipes.reduce);
+  for (const r of Z.red) { e.setBindGroup(0, r.g); e.dispatchWorkgroups(r.n); }
+  e.end();
+  if (G.slot >= 256) throw new Error('JEKray card: too many sums between reads');
+  enc().copyBufferToBuffer(Z.levels[Z.levels.length - 1].buf, 0, Z.kept, 32 * G.slot, 32);
+  return G.slot++;
+}
+/* The sums kept since the last read, brought back: a promise of a function giving place k's eight numbers */
+export async function gpuSums(N) {
+  const G = GPU, Z = gpuSizeOf(N), n = G.slot;
+  G.slot = 0;
+  if (!n) return () => null;
+  enc().copyBufferToBuffer(Z.kept, 0, Z.keptRead, 0, 32 * n);
+  submit();
+  await mapped(Z.keptRead);
+  const T = new Float32Array(Z.keptRead.getMappedRange().slice(0, 32 * n));
+  Z.keptRead.unmap();
+  return k => Array.from(T.subarray(8 * k, 8 * k + 8));
+}
+/* A field's power and moments, queued: the place its sums are kept in ([p, mx, my, mxx, myy, ps, 0, peak]) */
+export function gpuStats(g, N, dx, dy) {
+  const G = GPU, Z = gpuSizeOf(N), d = new ArrayBuffer(16);
+  new Uint32Array(d).set([N, 1]); new Float32Array(d).set([dx, dy], 2);
+  pass(G.pipes.stats, bind(G.pipes.stats, [uniform(new Uint8Array(d)), g.s, g.p, Z.levels[0].buf]), Z.wg, Z.wg);
+  return reduce(Z);
+}
+/* A field's steepest phase slope along each axis, queued, where its light is over the floor its statistics (kept in
+   place stat) give: the two places (their eighth number the slope in radians a sample) */
+export function gpuSlopes(g, N, stat) {
+  const G = GPU, Z = gpuSizeOf(N);
+  return [0, 1].map(axis => {
+    pass(G.pipes.slope, bind(G.pipes.slope, [uniform(new Uint32Array([N, axis, stat, 0])), g.s, g.p, Z.levels[0].buf, Z.kept]), Z.wg, Z.wg);
+    return reduce(Z);
+  });
+}
+
+/* The surface step for a face the card has a pass for (see gpuSurfaceCan in field2d.js). P and tab are the compiled
+   kernel's (popSurface2), coef the face's coefficients by the cosine of the angle at it (2049 by 4). Queued; returns
+   { g: the field out, sums: the place of [pU, pArea, pAmp, eA, eB, eC] }. With edge, the edges' step and ripple are
+   put on after it from those sums, on the card. */
+export function gpuSurface(g0, N, P, tab, coef, edge) {
+  const G = GPU, Z = gpuSizeOf(N), out = take(Z), q = Float64Array.from(P), p32 = new Float32Array(204);
+  // the origin moved to the beam's point on the face, in 64 bits, before anything is rounded to 32
+  q[31] -= q[8]; q[32] -= q[9]; if (q[84]) q[36] -= q[10];
+  q[8] = q[9] = q[10] = 0;
+  p32.set(q.subarray(0, 186));
+  p32[190] = P[90] ? P[57] - P[51] : P[57]; p32[191] = P[90] ? P[58] - P[52] : P[58]; p32[192] = tab.length; p32[193] = N;
+  p32[194] = -(q[31] * q[33] + q[32] * q[34]) - q[35]; p32[195] = q[31] * q[34] - q[32] * q[33];
+  {
+    // a flat face's path slope for the beam's own ray, in 64 bits (see the shader)
+    const fcs = [q[33], q[34], 0], di = q[84] ? [q[11], q[12], q[13]] : [q[11], q[12], 0], dO = [q[14], q[15], q[84] ? q[16] : 0], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const dl = Math.hypot(...di), d0 = di.map(v => v / dl);
+    let n0 = fcs.slice(), c0 = -dot(d0, n0);
+    if (c0 < 0) { n0 = n0.map(v => -v); c0 = -c0; }
+    const eta = q[37] / q[38], w0 = q[85] === 1 ? d0.map((v, k) => v + 2 * c0 * n0[k]) : q[85] === 2 ? d0.map((v, k) => eta * v + (eta * c0 - Math.sqrt(Math.max(0, 1 - eta * eta * (1 - c0 * c0)))) * n0[k]) : d0;
+    const xi = q[84] ? [q[17], q[18], q[19]] : [-q[12], q[11], 0], yi = q[84] ? [q[20], q[21], q[22]] : [0, 0, 1];
+    const a = dot(xi, fcs), b = dot(yi, fcs), Wx = dot(xi, dO), Wy = q[84] ? dot(yi, dO) : 0, K = q[37] * dot(w0, dO) - q[38] * dot(d0, dO), lx0 = dot(d0, fcs);
+    p32[198] = a; p32[199] = b; p32[200] = a * K + q[38] * Wx * lx0; p32[201] = b * K + q[38] * Wy * lx0;
+  }
+  if (q[84]) { p32[196] = q[17] * q[14] + q[18] * q[15] + q[19] * q[16]; p32[197] = q[20] * q[14] + q[21] * q[15] + q[22] * q[16]; } else { p32[196] = -q[12] * q[14] + q[11] * q[15]; p32[197] = 0; }
+  const co = coef || new Float64Array(8), tb = new Float32Array(tab.length + co.length);
+  tb.set(tab); tb.set(co, tab.length);
+  pass(G.pipes.surface, bind(G.pipes.surface, [tempData(p32), g0.s, g0.p, out.s, out.p, Z.emq, Z.levels[0].buf, tempData(tb)]), Z.wg, Z.wg);
+  const sums = reduce(Z);
+  if (edge) pass(G.pipes.edge, bind(G.pipes.edge, [uniform(new Uint32Array([N, sums, 0, 0])), out.s, out.p, Z.emq, Z.kept]), Z.wg, Z.wg);
+  return { g: out, sums };
+}
+/* a field on the card by one number, where it is */
+export function gpuScale(g, N, f) {
+  const G = GPU, Z = gpuSizeOf(N), d = new ArrayBuffer(16);
+  new Uint32Array(d).set([N, 0]); new Float32Array(d).set([f, 0], 2);
+  pass(G.pipes.scale, bind(G.pipes.scale, [uniform(new Uint8Array(d)), g.s, g.p]), Z.wg, Z.wg);
+}
+
+/* A leg's cuts (popLeg2's cutAhead): each cut's weights down the rows of the field, queued. give(k, c) is handed cut
+   k's line of component c (0: s, 1: p) as [re, im] when gpuCuts has read them. */
+export function gpuCutsAsk(g, N, hs, give) {
+  const G = GPU, t = hs.length, H = new Float32Array(2 * t * N);
+  hs.forEach((h, c) => { for (let j = 0; j < N; j++) { H[2 * (c * N + j)] = h[0][j]; H[2 * (c * N + j) + 1] = h[1][j]; } });
+  G.cutJobs.push({ g, N, t, H, give });
+}
+/* every cut asked for, worked out and read back together (a promise) */
+export async function gpuCuts() {
+  const G = GPU, jobs = G.cutJobs;
+  G.cutJobs = [];
+  if (!jobs.length) return;
+  const N = jobs[0].N, Z = gpuSizeOf(N), total = jobs.reduce((a, j) => a + 2 * j.t * N, 0);
+  if (Z.cutCap < total) {
+    if (Z.cutsOut) { Z.cutsOut.destroy(); Z.cutsRead.destroy(); }
+    Z.cutCap = Math.ceil(total * 1.25);
+    Z.cutsOut = Z.mk(8 * Z.cutCap, U().STORAGE | U().COPY_SRC); Z.cutsRead = Z.mk(8 * Z.cutCap, U().MAP_READ | U().COPY_DST);
+  }
+  let at = 0;
+  for (const j of jobs) {
+    const hb = tempData(j.H);
+    j.at = at;
+    for (const src of [j.g.s, j.g.p]) {
+      pass(G.pipes.cuts, bind(G.pipes.cuts, [uniform(new Uint32Array([N, j.t, at, 0])), src, hb, Z.cutsOut]), Math.ceil(N / 64), j.t);
+      at += j.t * N;
+    }
+  }
+  enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);
+  submit();
+  await mapped(Z.cutsRead);
+  const T = new Float32Array(Z.cutsRead.getMappedRange(0, 8 * total));
+  for (const j of jobs) for (let c = 0; c < 2; c++) for (let k = 0; k < j.t; k++) {
+    const re = new Float64Array(N), im = new Float64Array(N), o = 2 * (j.at + (c * j.t + k) * N);
+    for (let i = 0; i < N; i++) { re[i] = T[o + 2 * i]; im[i] = T[o + 2 * i + 1]; }
+    j.give(k, c, [re, im]);
+  }
+  Z.cutsRead.unmap();
+}

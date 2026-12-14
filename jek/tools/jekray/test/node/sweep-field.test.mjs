@@ -189,7 +189,7 @@ test('the slices drawn along the beams keep to the scene’s budget wherever the
   // every run that draws is given it: the page's, a sweep's and the workers' (which drew every segment at the most)
   for (const f of ['src/worker/main.js', 'src/ui/heavy.js', 'src/ui/sweeps.js']) {
     const text = fs.readFileSync(new URL('../../' + f, import.meta.url), 'utf8');
-    const draws = text.match(/popRun(Gen)?\([^\n]*?\{ draw: true[^}]*\}/g) || [];
+    const draws = text.match(/popRun(Gen|Card)?\([^\n]*?\{ draw: true[^}]*\}/g) || [];
     assert.ok(draws.length > 0, f + ' draws a run');
     for (const d of draws) assert.ok(/per: popPerFor\(/.test(d), f + ' draws with the budget: ' + d);
   }

@@ -18,6 +18,7 @@ import {
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { fieldWorker, fwMismatch, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { fieldCardArg, fieldCardNote } from './field-card.js';
 
 /* ---------- A heavy field, said before it is worked out ----------
    What a field run will cost, from what the tracer made: the Gaussian segments each source's
@@ -101,7 +102,7 @@ export function schedulePop() {
       if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
       const job = { key, t0: performance.now(), raw: est.raw }, beams = lastTrace.beams, rev0 = MODS.rev;
       popState.job = job;
-      fwRequest('bench', 'bench').then(o => {
+      fwRequest('bench', 'bench', { card: fieldCardArg() }).then(o => {
         if (popState.job !== job) return;
         popState.job = null;
         if (!o) { requestRender(); return; }             // abandoned: the next frame asks again if still wanted
@@ -111,6 +112,7 @@ export function schedulePop() {
         fieldSpeedLearn(performance.now() - job.t0, job.raw);
         if (heavy.key === key) heavyHide();
         popState.result = fwUnpackRun(o.R, beams); popState.key = key;
+        fieldCardNote(o);
         requestRender(); syncPanel();
       }).catch(() => { if (popState.job === job) popState.job = null; schedulePop(); });
     }, 60);

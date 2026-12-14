@@ -2395,6 +2395,62 @@ const TESTS = [
     },
   },
 
+  { group: 'The 2D field on the graphics card' },
+  {
+    name: 'A Michelson’s field on the card is the processor’s',
+    why: 'the example’s 2D field on a 128 grid, run on the processor and on the graphics card (WebGPU; the software renderer here): the drawn slices’ worst difference as a share of each slice’s brightest, the two dark-port groups aside; every leg on the card, none left with its samples',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('michelson'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }   // (a browser with no WebGPU has nothing to check; the suite’s own must have one)
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 10) || r.legs !== 0 || !r.notes || r.dark !== 2) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'A stop’s field goes to the processor and back',
+    why: 'Young’s double slit: the card has no pass for a stop, so that surface is brought back, done on the processor and put on the card again; the slices agree as before',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('youngs-double-slit'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 0) || !r.notes) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'A cavity’s field stays on the processor',
+    why: 'the Fabry-Perot example asked for on the card: its solve works on whole fields, so the run is the processor’s (no reads from the card, every leg with its samples) and the slices are the same to the last bit',
+    want: 0, tol: 0, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('fabry-perot'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }
+      if (r.reads !== 0 || r.legs !== r.segs[1]) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'View offers where the field is worked out',
+    why: 'with the choice set, View shows the processor, the graphics card and whichever is quicker, the one chosen ticked; without it none of the three',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), st = () => ['Cpu', 'Card', 'Auto'].map(k => doc.getElementById('btnFieldOn' + k));
+      const hid = st().every(b => b.hidden) ? 'hidden' : 'shown';
+      J.fieldOn('card');
+      const s = st().some(b => b.hidden) ? 'some hidden' : st().map(b => b.id.slice(10).toLowerCase() + ':' + b.getAttribute('aria-checked')).join(' ');
+      J.fieldOn(null);
+      return s + ' | ' + hid === 'cpu:false card:true auto:false | hidden' ? 1 : 0;
+    },
+  },
   { group: 'Diffraction and MTF' },
   {
     name: 'The Airy ring lands where it should',
@@ -8575,7 +8631,7 @@ const TESTS = [
   },  { group: 'The bar: menus and command search' },
   {
     name: 'Help \u203a Experimental features opens a window here with JEKray\u2019s own: no apps, a search box that narrows the list, the row picked described beside it',
-    why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201ccavit\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',
+    why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201cdegenerate\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const D = rigDoc();
@@ -8585,7 +8641,7 @@ const TESTS = [
       const keys = () => [...dlg.querySelectorAll('#expWinList li:not([hidden])')].map(x => x.dataset.key);
       const all = keys(), filters = [...dlg.querySelectorAll('.rt-expfilter')].map(x => x.textContent).join();
       const find = D.getElementById('expWinFind');
-      find.value = 'cavit'; find.dispatchEvent(new (rigWin().Event)('input'));
+      find.value = 'degenerate'; find.dispatchEvent(new (rigWin().Event)('input'));
       const one = keys(), about = dlg.querySelector('#expWinAbout h3').textContent, more = !!D.getElementById('expWinMore');
       dlg.close();
       return all.includes('pic') && all.includes('mods') && !all.includes('jekion') && !all.includes('jekrf') && filters === 'All,On' && one.join() === 'cavx' && /degenerate/.test(about) && more ? 1 : 0;

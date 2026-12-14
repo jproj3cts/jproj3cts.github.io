@@ -1037,7 +1037,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 
 **ports:** 0 = in (in), 1 = out (out)
 
-Custom component is experimental. To add or edit one, enable it under Help › Experimental features. Set `customDC` to `{"input":"V","output":"V","body":"let output = 2 * voltageV;","returnName":"output"}`. Either unit can be `"V"` (DC voltage) or `"A"` (DC current). A new part starts with both units `null` (None) and empty body and return fields. Use `voltageV` for a voltage input or `currentA` for a current input. The body supports numeric `let` and `const` declarations, assignments and `if/else`. The named variable must hold a finite number at the return line. The input’s tones and noise are ignored.
+Custom component is experimental. To add or edit one, enable it under Help › Experimental features. Set `customDC` to `{"input":"V","output":"V","body":"let output = 2 * voltageV;","returnName":"output"}`. Either unit can be `"V"` (a voltage) or `"A"` (a current). A new part starts with both units `null` (None) and empty body and return fields. Use `voltageV` for a voltage input or `currentA` for a current input. The body supports numeric `let` and `const` declarations, assignments and `if/else`. The named variable must hold a finite number at the return line. The body can be at most 2048 characters: a longer one is kept in the file but does not run. The function is applied to the signal as it is in time, so tones on the input come out as the function makes them (their harmonics too), and noise passes by the function’s slope.
 
 ### kind "mixer": Mixer
 

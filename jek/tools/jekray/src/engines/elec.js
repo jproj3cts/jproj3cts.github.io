@@ -26,10 +26,11 @@ export const INK = '#f7e2a6';
 const W_BOX = 14;
 export const PITCH = 4.5;
 export const CUSTOM_DC_TYPES = {
-  V: { label: 'DC voltage', variable: 'voltageV' },
-  A: { label: 'DC current', variable: 'currentA' },
+  V: { label: 'Voltage', variable: 'voltageV' },
+  A: { label: 'Current', variable: 'currentA' },
 };
 export const CUSTOM_DC_MAX = 2048;
+const CUSTOM_DC_KEEP = 100000;   // the most of an over-long body a file may carry (it does not run until shortened)
 const choice = (...v) => v;
 // each part: its label and tag, its inputs and outputs (names), its settings [key, label, default, choices]
 export const ELEC_KINDS = {
@@ -99,19 +100,9 @@ function elecNorm(e, base) {
     const d = e.customDC || {};
     const input = typeof d.input === 'string' && Object.hasOwn(CUSTOM_DC_TYPES, d.input) ? d.input : null;
     const output = typeof d.output === 'string' && Object.hasOwn(CUSTOM_DC_TYPES, d.output) ? d.output : null;
-    const text = value => typeof value === 'string' && value.length <= CUSTOM_DC_MAX ? value.trim() : '';
-    let body = text(d.body), returnName = text(d.returnName);
-    if (!Object.hasOwn(d, 'body') && !Object.hasOwn(d, 'returnName')) {
-      const variables = text(d.variables), formula = text(d.formula);
-      body = variables && !variables.endsWith(';') ? variables + ';' : variables;
-      if (formula) {
-        const names = new Set((body + ' ' + formula).match(/[A-Za-z_]\w*/g) || []);
-        returnName = 'result';
-        while (names.has(returnName)) returnName += '_';
-        body += (body ? '\n' : '') + 'let ' + returnName + ' = ' + formula + ';';
-      }
-    }
-    base.customDC = { input, output, body, returnName };
+    // (a body longer than the editor takes is kept as written: the block then says it is too long, and nothing is lost)
+    const text = (value, most) => typeof value === 'string' ? value.trim().slice(0, most) : '';
+    base.customDC = { input, output, body: text(d.body, CUSTOM_DC_KEEP), returnName: text(d.returnName, 80) };
   }
   if (e.kind === 'thru') base.pair = String(e.pair || 'Feedthrough 1').slice(0, 60);
   for (const [k, , d, opts] of K.params) {
@@ -173,6 +164,14 @@ export function customDcValue(d, value) {
   if (!Number.isFinite(result)) throw new Error('Return a finite number in ' + d.output);
   return result;
 }
+/* A custom component's output: its function applied to the signal as it is in time, a memoryless y = f(x).
+   With no tones, f of the DC level. With tones that share a period (all harmonics of the lowest), the waveform over
+   one period is put through f point by point and the output's DC and harmonics, up to NH, read from it, so a limiter
+   clips and a squarer doubles the frequency as they would. Tones that share no period are read by the DC and the
+   strongest tone, as a comparator's are, with a note. Noise is small beside the signal: it passes by the function's
+   slope, mean-square over the period. */
+const CUSTOM_N = 1024;
+let customTrig = null;
 function customDcSignal(d, S, wired, note) {
   if (!d.input || !d.output) return null;
   if (!d.returnName) {
@@ -183,12 +182,46 @@ function customDcSignal(d, S, wired, note) {
   const result = zero(d.output);
   if (!wired) { note('Input is unwired.'); return result; }
   if (S.unit !== d.input) {
-    note('Input expects ' + CUSTOM_DC_TYPES[d.input].label + ' (' + d.input + '). The wire carries ' + S.unit + '.');
+    note('Input expects ' + CUSTOM_DC_TYPES[d.input].label.toLowerCase() + ' (' + d.input + '). The wire carries ' + S.unit + '.');
     return null;
   }
-  try { result.dc = customDcValue(d, S.dc); }
-  catch (err) { note('Function error: ' + err.message); return null; }
-  return result;
+  try {
+    const f = x => customDcValue(d, x);
+    // the function's slope at x, for the noise: a central difference a millionth of the signal's size wide
+    const size = Math.max(Math.abs(S.dc), ...S.tones.map(t => Math.hypot(t.re, t.im)), 1e-12), hstep = 1e-6 * size;
+    const slope = x => (f(x + hstep) - f(x - hstep)) / (2 * hstep);
+    let T = S.tones, gain2;
+    if (!T.length) { result.dc = f(S.dc); gain2 = slope(S.dc) ** 2; }
+    else {
+      let f0 = T[0].f;
+      if (!T.every(t => Math.abs(t.f / f0 - Math.round(t.f / f0)) < 1e-6) || T.length > 400) {
+        const st = T.reduce((a, t) => (Math.hypot(t.re, t.im) > Math.hypot(a.re, a.im) ? t : a));
+        T = [st]; f0 = st.f;
+        note('Its input has tones that share no period: worked out from its DC and strongest tone (' + fmtHz(f0) + ') alone');
+      }
+      const N = CUSTOM_N;
+      if (!customTrig) { customTrig = { c: new Float64Array(N), s: new Float64Array(N) }; for (let i = 0; i < N; i++) { customTrig.c[i] = Math.cos(2 * Math.PI * i / N); customTrig.s[i] = Math.sin(2 * Math.PI * i / N); } }
+      const C = customTrig.c, Sn = customTrig.s, y = new Float64Array(N);
+      gain2 = 0;
+      for (let i = 0; i < N; i++) {
+        let x = S.dc;
+        for (const t of T) { const m = (Math.round(t.f / f0) * i) % N; x += t.re * C[m] - t.im * Sn[m]; }
+        y[i] = f(x); gain2 += slope(x) ** 2 / N;
+      }
+      // its Fourier series: y(t) = dc + sum re_n cos(n w t) - im_n sin(n w t)
+      const nmax = Math.max(1, Math.min(NH, N / 2 - 1, Math.floor(1e10 / f0)));
+      let dc = 0; for (let i = 0; i < N; i++) dc += y[i] / N;
+      result.dc = dc;
+      for (let n = 1; n <= nmax; n++) {
+        let re = 0, im = 0;
+        for (let i = 0, m = 0; i < N; i++, m = (m + n) % N) { re += y[i] * C[m]; im -= y[i] * Sn[m]; }
+        addTone(result.tones, n * f0, 2 * re / N, 2 * im / N);
+      }
+    }
+    if (!Number.isFinite(gain2)) gain2 = 0;
+    for (let i = 0; i < NF; i++) result.psd[i] = gain2 * S.psd[i];
+  } catch (err) { note('Function error: ' + err.message); return null; }
+  return tidy(result);
 }
 export const elecPsdAt = (S, f) => {
   const x = (Math.log10(Math.max(f, 1e-300)) - FLO) * 20;
@@ -1019,7 +1052,7 @@ function elecReadout(el) {
   for (const w of R.warn.get(el.id) || []) rows.push(['Note', w]);
   const what = el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
     : el.kind === 'comp' ? 'Its output switches between its two levels as its input crosses the threshold.'
-    : el.kind === 'custom' ? (rows.length ? 'The formula reads the DC level and produces a DC output.' : '')
+    : el.kind === 'custom' ? (rows.length ? 'Its function applied to the signal: DC, the tones it makes of the input’s (its harmonics too), and the noise by its slope.' : '')
     : el.kind === 'lockin' ? 'X and Y are rms, as a bench lock-in reads them: a sine of amplitude A in phase gives X = A/√2. Its outputs carry X and Y on.'
     : el.kind === 'scope' || el.kind === 'spec' ? 'What reaches its inputs, in steady state.'
     : 'Steady state: DC, the strongest tones (amplitude and phase of a cosine), and the noise density.';

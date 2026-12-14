@@ -9853,7 +9853,7 @@ const TESTS = [
   },
   {
     name: 'A custom component is placed before it is configured in the part panel',
-    why: 'Add part places a block with empty fields. The header follows the input type. A user-written body converts 8 V to 8 mA, and an if statement caps high inputs. A second block with an older saved formula reads the current. The body and return variable survive save/reopen (1 when all hold)',
+    why: 'Add part places a block with empty fields. The header follows the input type. A user-written body converts 8 V to 8 mA, and an if statement caps high inputs. A second block reads the current. The body and return variable survive save/reopen (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc();
@@ -9912,7 +9912,7 @@ const TESTS = [
         click('Test');
         const limited = status() === 'Output 0.012 A';
         click('Apply');
-        const next = elecPart('custom', 'Current reader', { x: 30, customDC: { input: 'A', output: 'V', variables: 'let result = 500;', formula: 'currentA * result' } });
+        const next = elecPart('custom', 'Current reader', { x: 30, customDC: { input: 'A', output: 'V', body: 'let result = currentA * 500;', returnName: 'result' } });
         const configured = J.serialize().elements.find(e => e.id === part.id);
         J.load(elecBench([source, configured, next], [['Supply', 0, part.id, 0], [part.id, 1, next.id, 0]]));
         const signal = () => J.elec.signal(next.name, 0).dc;
@@ -9950,10 +9950,64 @@ const TESTS = [
         await new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
         return J.elec.signal('Custom', 0) == null && D.querySelector('[data-readout="elec"]').textContent.includes(text);
       };
-      const units = await check('A', 'let result = currentA * 500;', 'Input expects DC current');
+      const units = await check('A', 'let result = currentA * 500;', 'Input expects current');
       const finite = await check('V', 'let result = 1 / (voltageV - 8);', 'Return a finite number');
       const unset = await check('V', 'let result; if (voltageV > 8) { result = 5; }', 'needs a value at the return line');
       return units && finite && unset ? 1 : 0;
+    },
+  },
+  {
+    name: 'A custom component puts tones and noise through its function: a gain doubles them, a squarer makes DC and the second harmonic, a limiter clips',
+    why: 'a 1 kHz sine of 3 V amplitude on a 1 V level. Through 2x: DC 2 V, a 6 V tone at 1 kHz and nothing else, and noise density doubled (its power four times). Through x squared: DC 1 + 9/2 = 5.5 V, 6 V at 1 kHz and 4.5 V at 2 kHz, as (1 + 3 cos)² gives. Through a limiter at 2 V: nothing above 2 V in its waveform, odd and even harmonics both present, DC below 1 V (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const run = body => {
+        J.load(elecBench([elecPart('sig', 'Gen', { x: -60, f: 1000, amp: 3, offset: 1 }), elecPart('noise', 'N', { x: -60, y: 20 }), elecPart('sum', 'Sum', { x: -30 }),
+          elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body, returnName: 'out' } })], [['Gen', 0, 'Sum', 0], ['N', 0, 'Sum', 1], ['Sum', 2, 'Custom', 0]]));
+        return { inp: J.elec.signal('Sum', 0), out: J.elec.signal('Custom', 0) };
+      };
+      const amp = (S, f) => { const t = S.tones.find(t => Math.abs(t.f - f) < 1e-6 * f); return t ? t.amp : 0; };
+      const near = (a, b, tol) => Math.abs(a - b) <= (tol || 1e-9) * Math.max(1, Math.abs(b));
+      const g = run('let out = 2 * voltageV;'), a0 = amp(g.inp, 1000);
+      const gain = near(g.out.dc, 2 * g.inp.dc) && near(amp(g.out, 1000), 2 * a0) && g.out.tones.length === 1 && near(g.out.psd(1000), 4 * g.inp.psd(1000), 1e-6) && g.inp.psd(1000) > 0;
+      const q = run('let out = voltageV * voltageV;'), d = q.inp.dc;
+      const square = near(q.out.dc, d * d + a0 * a0 / 2) && near(amp(q.out, 1000), 2 * d * a0) && near(amp(q.out, 2000), a0 * a0 / 2) && q.out.tones.length === 2;
+      const c = run('let out = voltageV;\nif (out > 2) {\n  out = 2;\n}');
+      // its waveform over a period, from its tones: never above the limit (to the ripple of 99 harmonics)
+      let top = -Infinity;
+      for (let i = 0; i < 2000; i++) { const th = 2 * Math.PI * i / 2000; let v = c.out.dc; for (const t of c.out.tones) { const a = Math.round(t.f / 1000) * th; v += t.amp * Math.cos(a + t.ph); } top = Math.max(top, v); }
+      const clip = top < 2.05 && top > 1.9 && c.out.dc < c.inp.dc - 0.1 && amp(c.out, 2000) > 0.01 && amp(c.out, 3000) > 0.01 && c.out.psd(1000) < c.inp.psd(1000) && c.out.psd(1000) > 0;
+      if (!(gain && square && clip)) throw new Error(JSON.stringify({ gain, square, clip, top, dc: [g.inp.dc, g.out.dc, q.out.dc, c.out.dc], a0, tones: [g.out.tones.length, q.out.tones.length, c.out.tones.length] }));
+      return 1;
+    },
+  },
+  {
+    name: 'A custom component keeps what is typed and not applied, and a body too long to run is kept and said to be too long',
+    why: 'text typed in the editor without Apply is still there after another part is selected and this one again, marked as not applied, the block still running its old function; Revert puts the old text back. A bench whose body is 3000 characters opens with all of it, the block giving no output and saying it is too long, and saves with all of it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), panel = D.getElementById('panel');
+      const frames = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.experimental(true, { customDC: true });
+      try {
+        const body0 = 'let out = 2 * voltageV;';
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body: body0, returnName: 'out' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom'); await frames();
+        const area = () => panel.querySelector('.rt-custom-dc-body');
+        area().value = 'let out = 5 * voltageV;'; area().dispatchEvent(new W.Event('input', { bubbles: true }));
+        J.select('Supply'); await frames();
+        J.select('Custom'); await frames();
+        const kept = area().value === 'let out = 5 * voltageV;' && !panel.querySelector('.rt-custom-dc-pending').hidden && J.elec.signal('Custom', 0).dc === 6 && J.byName('Custom').customDC.body === body0;
+        [...panel.querySelectorAll('.rt-custom-dc .rt-btn')].find(b => b.textContent === 'Revert').click();
+        const reverted = area().value === body0 && panel.querySelector('.rt-custom-dc-pending').hidden;
+        const long = 'let out = voltageV;' + ' '.repeat(10) + '// ' + 'x'.repeat(3000);
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body: long, returnName: 'out' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom'); await frames();
+        const saved = J.serialize().elements.find(e => e.kind === 'custom').customDC.body;
+        const tooLong = saved === long && J.elec.signal('Custom', 0) == null && /Use at most 2048 characters/.test(D.querySelector('[data-readout="elec"]').textContent) && area().value === long;
+        if (!(kept && reverted && tooLong)) throw new Error(JSON.stringify({ kept, reverted, tooLong, savedLen: saved.length }));
+        return 1;
+      } finally { J.experimental(false); }
     },
   },
   { group: 'Modules' },

@@ -192,22 +192,25 @@ function elecPanelFor(el) {
   panel.append(readoutBox('elec'));
 }
 let customDcEditorId = 0;
+/* what has been typed in a block's editor and not applied yet, by the part: the panel is built again whenever
+   something else is selected, and the text is still there on coming back (until the bench is loaded or undone) */
+const customDcDrafts = new WeakMap();
 function customDcEditor(el) {
-  const d = el.customDC, id = 'customDc' + (++customDcEditorId);
+  const d = el.customDC, id = 'customDc' + (++customDcEditorId), draft = customDcDrafts.get(el) || d;
   const select = (name, unit) => {
     const field = h('select', { id: id + name, 'data-custom-dc': name }, h('option', { value: '' }, 'None'),
       ...Object.entries(CUSTOM_DC_TYPES).map(([v, t]) => h('option', { value: v }, t.label + ' (' + v + ')')));
     field.value = unit || '';
     return field;
   };
-  const input = select('input', d.input), output = select('output', d.output);
+  const input = select('input', draft.input), output = select('output', draft.output);
   const hint = h('p', { id: id + 'hint', class: 'rt-hint' });
   const body = h('textarea', { id: id + 'body', class: 'rt-custom-dc-body', rows: 6, maxlength: CUSTOM_DC_MAX,
     spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off' });
   const returnName = h('input', { id: id + 'return', class: 'rt-custom-dc-return', type: 'text', maxlength: CUSTOM_DC_MAX,
     spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'variable', 'aria-describedby': hint.id });
-  body.value = d.body;
-  returnName.value = d.returnName;
+  body.value = draft.body;
+  returnName.value = draft.returnName;
   const signature = h('code');
   const fn = h('div', { class: 'rt-custom-dc-function' },
     signature, h('label', { class: 'rt-sr', for: body.id }, 'Function body'), body,
@@ -244,8 +247,13 @@ function customDcEditor(el) {
     if (next.input && next.output && (next.body || next.returnName)) {
       try { customDcFunction(next); } catch (err) { report(err.message, true); return; }
     }
-    if (getEl(el.id) === el) { checkpoint(); el.customDC = next; changed(true); }
+    if (getEl(el.id) === el) { customDcDrafts.delete(el); checkpoint(); el.customDC = next; changed(true); }
   } }, 'Apply');
+  // (typed and not applied: said so, with a way back to what the block runs)
+  const pending = h('p', { class: 'rt-hint rt-custom-dc-pending', hidden: '' }, 'Not applied yet: the block still runs the function it had.');
+  const revertButton = h('button', { type: 'button', class: 'rt-btn', onclick: () => {
+    input.value = d.input || ''; output.value = d.output || ''; body.value = d.body; returnName.value = d.returnName; sample.value = sampleValue(); refresh();
+  } }, 'Revert');
   const refresh = () => {
     const next = settings();
     const variable = next.input ? CUSTOM_DC_TYPES[next.input].variable : '';
@@ -257,7 +265,10 @@ function customDcEditor(el) {
     sampleLabel.textContent = next.input ? 'Test input (' + next.input + ')' : 'Test input';
     sample.disabled = !next.input || !next.output;
     testButton.disabled = sample.disabled;
-    applyButton.disabled = d.input === next.input && d.output === next.output && d.body === next.body && d.returnName === next.returnName;
+    const same = d.input === next.input && d.output === next.output && d.body === next.body && d.returnName === next.returnName;
+    applyButton.disabled = same; revertButton.disabled = same;
+    if (same) customDcDrafts.delete(el); else customDcDrafts.set(el, next);
+    pending.hidden = same;
     report('');
   };
   input.addEventListener('change', () => { sample.value = sampleValue(); refresh(); });
@@ -270,7 +281,7 @@ function customDcEditor(el) {
     { name: 'Output signal', cell: output },
     { node: h('div', { class: 'rt-custom-dc' }, fn, hint, syntax,
       h('div', { class: 'rt-custom-dc-test' }, sampleLabel, sample, testButton), status,
-      h('div', { class: 'rt-actions' }, applyButton)) },
+      h('div', { class: 'rt-actions' }, applyButton, revertButton), pending) },
   ]);
 }
 /* a feedthrough's pair: its name, its partner, and a partner made on another tab */

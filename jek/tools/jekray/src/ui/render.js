@@ -57,7 +57,7 @@ export function setDPR(v) { return (DPR = v); }
 let benchMid = 0, benchMidView = null;       // where the bench's middle was on the page, and the view it showed, for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
-  DPR = window.devicePixelRatio || 1; PACE.half = false;
+  DPR = window.devicePixelRatio || 1;
   // the bench grown or narrowed (a side panel opened or closed on either side, the window resized): what is drawn
   // stays where it was on the screen, the view moved by as much as the bench's middle moved
   // (only a view already on the screen: one just opened, a file or a link, keeps the place it was saved with)
@@ -605,7 +605,7 @@ function drawRays(stale) {
     // the rays are drawn at twice the resolution and scaled down (on all but the largest
     // screens), so where a fan's lines converge to under a pixel apart the beats between
     // lines and pixels (moiré) average out
-    const ss = rayLayer.ss = !moving && !PACE.on && canvas.width * canvas.height <= 4.5e6 ? 2 : 1;
+    const ss = rayLayer.ss = !moving && canvas.width * canvas.height <= 4.5e6 ? 2 : 1;
     if (cv.width !== canvas.width * ss || cv.height !== canvas.height * ss) { cv.width = canvas.width * ss; cv.height = canvas.height * ss; }
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
@@ -1315,36 +1315,8 @@ export function render() {
   // a light bench: the parts as ever, the words dark, the light stronger (see benchLight)
   lightLayer = benchLight(); inBench = true;
   if (lightLayer) ctx.fillText = inkedText;
-  const t0 = performance.now(), eased = drawEased();
-  // (eased: the canvas itself at half the resolution while the view moves, a quarter of the pixels to fill)
-  if (eased !== PACE.half && !TEST_MODE && !exporting && !figure) {
-    PACE.half = eased; DPR = (window.devicePixelRatio || 1) * (eased ? 0.5 : 1);
-    canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
-  }
   try { renderAll(stale); } finally { if (ctx.fillText === inkedText) delete ctx.fillText; lightLayer = false; inBench = false; }
-  drawPace(performance.now() - t0, eased);
   updateReadouts();
-}
-/* Drawing that keeps up on a slow machine (a browser with no graphics card draws every pixel on the processor, and a
-   wide window is millions of them). Each frame drawn in full is timed; after four running that take over a frame and a
-   half, the bench is eased: while the view moves (a pan, a zoom) it is drawn at half the resolution, a quarter of the
-   pixels, and the bodies throw no soft shadow; the rays' layer is kept at the screen's own resolution, not twice it. The view at rest is drawn in full again, 0.2 s after it stops.
-   Four full frames running that are quick end it; a window of another size starts the count again. */
-const PACE = { slowN: 0, fastN: 0, on: false, half: false, moving: false, view: '', size: '', timer: 0 };
-export const drawSlow = () => PACE.on;
-const drawEased = () => PACE.on && PACE.moving && !exporting && !figure;
-function drawPace(ms, eased) {
-  if (TEST_MODE || exporting || figure) return;
-  const size = W + 'x' + H + '@' + (window.devicePixelRatio || 1), view = V().cx + '|' + V().cy + '|' + V().scale + '|' + project.tab;
-  if (size !== PACE.size) { PACE.size = size; PACE.slowN = PACE.fastN = 0; PACE.on = false; }
-  if (PACE.view && view !== PACE.view) {
-    PACE.moving = true; clearTimeout(PACE.timer);
-    PACE.timer = setTimeout(() => { PACE.moving = false; if (PACE.on) requestRender(); }, 200);
-  }
-  PACE.view = view;
-  if (eased) return;                                   // (an eased frame says nothing of what a full one takes)
-  if (ms > 25) { PACE.slowN++; PACE.fastN = 0; } else if (ms < 10) { PACE.fastN++; PACE.slowN = 0; }
-  if (PACE.slowN >= 4) PACE.on = true; else if (PACE.fastN >= 4) PACE.on = false;
 }
 /* a part hidden (the eye in the parts list, hide3d): not drawn on the bench, 2D or 3D, and its name not shown; the light
    still meets it. Chosen in the list, it is drawn faintly, so the choice can be seen. */
@@ -1986,7 +1958,7 @@ export function draw(el) {
    lies under it; its sharp folds, fading out as it gets small; its outline. f: its frame; sc: mm per unit.
    o: { fill, line, fold: opacity → colour, sel } */
 /* the soft shadow a body throws on the bench, d pixels down: set on a context before the body is filled */
-function benchShadow(c, d) { if (c === ctx && drawEased()) return; c.shadowColor = lightLayer ? 'rgba(60,45,20,0.22)' : 'rgba(0,0,0,0.5)'; c.shadowBlur = 2.2 * d; c.shadowOffsetX = 0.6 * d; c.shadowOffsetY = d; }
+function benchShadow(c, d) { c.shadowColor = lightLayer ? 'rgba(60,45,20,0.22)' : 'rgba(0,0,0,0.5)'; c.shadowBlur = 2.2 * d; c.shadowOffsetX = 0.6 * d; c.shadowOffsetY = d; }
 export function paintTopView(f, tv, sc, o) {
   const [ox, oy] = toWorld(f, 0, 0), [ax, ay] = toWorld(f, 1, 0), [bx, by] = toWorld(f, 0, 1);
   const X = (u, v) => sx(ox + ((ax - ox) * u + (bx - ox) * v) * sc), Y = (u, v) => sy(oy + ((ay - oy) * u + (by - oy) * v) * sc);

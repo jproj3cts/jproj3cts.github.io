@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 364 changes</p>
+<p class="note">12 October 2026, 365 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Panning the bench and turning the 3D view keep up on a computer whose browser has no graphics card to draw with (it then draws every pixel on the processor, and a wide window is millions of them). JEKray times its own frames; where they are slow, the 2D bench leaves out the bodies’ soft shadows and keeps the rays at the screen’s own resolution while the view moves, and the 3D view is drawn at half the resolution while it is turned. Both are drawn in full again a quarter of a second after the view stops. A computer that draws quickly is drawn as before.</li>
 <li>The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.</li>
 <li><b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list.</li>
 <li>A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit.</li>

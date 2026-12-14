@@ -25,6 +25,100 @@ const MASK_H = {
   gauss: v => Math.exp(-v * v),
 };
 export function compileMaskExpr(src) {
+  const { js, constant } = numericExprJs(src, MASK_VARS);
+  const f = new Function('H', '"use strict"; return function (x, y, lam) { return ' + js + '; };')(MASK_H);
+  f.constant = constant;
+  return f;
+}
+export function compileSignalFunction(body, input, returnName) {
+  if (!returnName) throw new Error('Choose a variable to return');
+  if (!/^[A-Za-z_]\w*$/.test(returnName)) throw new Error('Enter one variable name in the return field');
+  // Expressions and statements are parsed before compilation. Author names only resolve to generated slots.
+  const source = body.replace(/\/\*[\s\S]*?\*\/|\/\/[^\r\n]*/g, comment => comment.replace(/[^\r\n]/g, ' '));
+  const vars = Object.assign(Object.create(null), { [input]: 'value', pi: 'Math.PI', e: 'Math.E' });
+  const writable = new Set();
+  let pos = 0, nextSlot = 0;
+  const skip = () => { while (/\s/.test(source.charAt(pos))) pos++; };
+  const fail = (message, at = pos) => { throw new Error('Line ' + source.slice(0, at).split('\n').length + ' — ' + message); };
+  const take = pattern => {
+    skip();
+    const token = pattern.exec(source.slice(pos))?.[0] || '';
+    pos += token.length;
+    return token;
+  };
+  const expect = (pattern, message) => { if (!take(pattern)) fail(message); };
+  const identifier = () => take(/^[A-Za-z_]\w*/);
+  const child = scope => Object.assign(Object.create(null), scope);
+  const expression = (end, scope) => {
+    skip();
+    const start = pos;
+    let depth = 0;
+    for (; pos < source.length; pos++) {
+      const c = source[pos];
+      if (c === end && depth === 0) break;
+      if (c === '(') depth++;
+      else if (c === ')' && depth > 0) depth--;
+      else if (';{})'.includes(c)) fail('Expected “' + end + '”');
+    }
+    if (pos === source.length) fail('Expected “' + end + '”');
+    const text = source.slice(start, pos++);
+    try { return numericExprJs(text, scope).js; }
+    catch (err) { fail(err.message, start); }
+  };
+  const statement = scope => {
+    skip();
+    const start = pos;
+    if (take(/^;/)) return '';
+    if (take(/^\{/)) return '{' + statements(child(scope), true) + '}';
+    const first = identifier();
+    if (first === 'if') {
+      expect(/^\(/, 'Expected “(” after if');
+      const condition = expression(')', scope);
+      const yes = statement(child(scope));
+      const no = take(/^else\b/) ? 'else {' + statement(child(scope)) + '}' : '';
+      return 'if (' + condition + ') {' + yes + '}' + no;
+    }
+    if (first === 'let' || first === 'const') {
+      const name = identifier();
+      if (!name || /^(let|const|if|else|return)$/.test(name)) fail('Expected a variable name');
+      if (Object.hasOwn(scope, name) || Object.hasOwn(MASK_FNS, name)) fail('The name “' + name + '” is already in use');
+      const initialized = take(/^=(?!=)/);
+      if (!initialized) {
+        if (first === 'const') fail('Give “' + name + '” an initial value');
+        expect(/^;/, 'Expected “=” or “;” after “' + name + '”');
+      }
+      const initial = initialized ? ' = ' + expression(';', scope) : '';
+      const slot = 'v' + nextSlot++;
+      scope[name] = slot;
+      if (first === 'let') writable.add(slot);
+      return first + ' ' + slot + initial + ';';
+    }
+    const op = take(/^(?:\*\*=|[+*\/\-%]=|=(?!=))/);
+    if (!first || !op) fail('Use a declaration, an assignment or an if statement in the function body', start);
+    if (!Object.hasOwn(scope, first)) fail('Declare “' + first + '” before assigning it', start);
+    if (!writable.has(scope[first])) fail('“' + first + '” is read-only', start);
+    return scope[first] + op + expression(';', scope) + ';';
+  };
+  const statements = (scope, block) => {
+    const code = [];
+    while (true) {
+      skip();
+      if (block && take(/^\}/)) break;
+      if (pos === source.length) {
+        if (block) fail('Expected “}”');
+        break;
+      }
+      code.push(statement(scope));
+    }
+    return code.join('\n');
+  };
+  const js = statements(vars, false);
+  if (!Object.hasOwn(vars, returnName)) {
+    throw new Error('“' + returnName + '” is not defined at the return line');
+  }
+  return new Function('H', '"use strict"; return function (value) { ' + js + ' return ' + vars[returnName] + '; };')(MASK_H);
+}
+function numericExprJs(src, vars) {
   const toks = [], re = /\s*(?:((?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)|([A-Za-z_]\w*)|(\*\*|<=|>=|==|!=|&&|\|\||[-+*/^%(),<>!?:]))/y;
   let m, pos = 0;
   const s = String(src).trim();
@@ -95,9 +189,9 @@ export function compileMaskExpr(src) {
         if (F[1] >= 0 && args.length !== F[1]) throw new Error(tk.v + ' takes ' + F[1] + ' argument' + (F[1] === 1 ? '' : 's'));
         return F[0] + '(' + args.join(',') + ')';
       }
-      if (!Object.hasOwn(MASK_VARS, tk.v)) throw new Error('no variable \u201c' + tk.v + '\u201d');
+      if (!Object.hasOwn(vars, tk.v)) throw new Error('no variable \u201c' + tk.v + '\u201d');
       if (tk.v !== 'pi' && tk.v !== 'e') varies = true;
-      return '(' + MASK_VARS[tk.v] + ')';
+      return '(' + vars[tk.v] + ')';
     }
     if (isOp('(')) { i++; const e = ternary(); need(')'); return e; }
     throw new Error('unexpected \u201c' + tk.v + '\u201d');
@@ -105,10 +199,7 @@ export function compileMaskExpr(src) {
   if (!toks.length) throw new Error('empty');
   const js = ternary();
   if (i < toks.length) throw new Error('unexpected \u201c' + toks[i].v + '\u201d');
-  const f = new Function('H', '"use strict"; return function (x, y, lam) { return ' + js + '; };')(MASK_H);
-  // (a formula with no x, y, r, theta or lambda in it is one number everywhere)
-  f.constant = !varies;
-  return f;
+  return { js, constant: !varies };
 }
 const maskCache = new Map();
 /* The element's pair (amplitude, delay in waves) as one function, and any error */

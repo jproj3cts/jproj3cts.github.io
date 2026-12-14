@@ -62,6 +62,7 @@ A signal generator's waveform (sine, square, triangle or pulse, with a duty cycl
 
 ## Non-linear blocks
 
+- **[Custom component](/jek/docs/jekray/electronics/custom-component/) (experimental).** A function you write converts a voltage or a current, applied to the signal as it is in time.
 - **Comparator.** For a periodic input, the crossings over one period are found and the output's Fourier series is worked out from them exactly, since the output is piecewise constant.
 - **DAQ.** The input is sampled at $$f_s$$. Each tone lands at its alias in $$0$$ to $$f_s/2$$. The noise, with the quantisation's own $$\Delta^2/12$$ for a step $$\Delta$$, folds into that band.
 

@@ -941,6 +941,23 @@
   .rt-script-err { color: var(--jek-red); }
   .rt-script-out pre.rt-script-err { white-space: pre; overflow-x: auto; }
   .rt-script-note { color: var(--jek-ink-soft); font-family: inherit; font-size: 0.78rem; }
+  .rt-custom-dc-function { padding: 0.5rem; background: var(--jek-well); border: 1px solid var(--jek-line); border-radius: 3px; font: 0.8125rem/1.45 var(--jek-mono); }
+  .rt-custom-dc-function > code { display: block; font: inherit; color: var(--jek-ink-soft); overflow-wrap: anywhere; }
+  .rt-custom-dc-body, .rt-custom-dc-return { color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; font: inherit; }
+  .rt-custom-dc-body { display: block; width: calc(100% - 2ch); box-sizing: border-box; margin: 0.25rem 0 0.25rem 2ch; padding: 0.35rem; resize: vertical; }
+  .rt-custom-dc-return-line { display: flex; align-items: baseline; gap: 0.25rem; padding-left: 2ch; }
+  .rt-custom-dc-return-line > code { font: inherit; color: var(--jek-ink-soft); white-space: nowrap; }
+  .rt-custom-dc-return { width: 12ch; min-width: 0; padding: 0.1rem 0.25rem; }
+  .rt-custom-dc-syntax { margin: 0.4rem 0 0.65rem; font-size: 0.8125rem; }
+  .rt-custom-dc-syntax summary { cursor: pointer; }
+  .rt-custom-dc-syntax dl { margin: 0.35rem 0; overflow-wrap: anywhere; }
+  .rt-custom-dc-syntax dt { font-weight: 600; }
+  .rt-custom-dc-syntax dd { margin: 0.1rem 0 0.35rem; }
+  .rt-custom-dc-syntax pre { margin: 0.15rem 0; white-space: pre-wrap; font-family: var(--jek-mono); }
+  .rt-custom-dc-test { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+  .rt-custom-dc-test input { width: 5rem; min-width: 0; }
+  .rt-custom-dc output { display: block; }
+  .rt-custom-dc .rt-actions { margin-top: 0.8rem; }
   #scriptRun { min-width: 4.2rem; }
   #scriptTimer { font-variant-numeric: tabular-nums; min-width: 7.5rem; }
   #scriptTimer:empty { display: none; }

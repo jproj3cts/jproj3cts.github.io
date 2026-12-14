@@ -58,9 +58,10 @@ test('every palette is built the same way: its rows the parts’ own picker entr
     assert.deepEqual([...keys].sort(), [...grouped].sort(), pal + ': every part in a group (none left to Other), every grouped key a part');
     for (const k of keys) assert.ok(makeElement(k, 0, 0), pal + ' ' + k + ' makes a part');
   }
-  // the counts as they stand, and the photonic parts an experimental feature
-  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 40, fibre: 32, elec: 19, rf: 12, pic: 8 });
-  assert.ok(PALETTES.pic.every(r => r[3] === 'pic') && PALETTES.elec.every(r => !r[3]));
+  // the counts as they stand, and the experimental parts in each palette
+  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 40, fibre: 32, elec: 20, rf: 12, pic: 8 });
+  assert.ok(PALETTES.pic.every(r => r[3] === 'pic'));
+  assert.deepEqual(PALETTES.elec.filter(r => r[3]).map(r => [r[0], r[3]]), [['elec:custom', 'customDC']]);
   // one Lamp entry (the flat one is its Shines setting; its old key still makes one), the modulators a group of their
   // own, and the fibre tip and collimator with the link plane
   const freeKeys = PALETTES.free.map(r => r[0]), groupOf = k => PALETTE_GROUPS.free.find(([, ks]) => ks.includes(k))[0];

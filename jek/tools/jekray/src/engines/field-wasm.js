@@ -201,8 +201,8 @@ function wasmTake(instance) {
       P.set(f64(pp, N)); done();
     },
     /* the surface step's loop over samples under a polarised field (see popSurface2, which lays out P and gives the
-       surface's callbacks): the field out, the edges' step and ripple by sample, and the loop's sums */
-    surfaceLoop(P, F, tab, cb) {
+       surface's callbacks): the field out (written into the four arrays of into), the edges' step and ripple by sample, and the loop's sums */
+    surfaceLoop(P, F, tab, cb, into) {
       const N = F.N, NN = N * N, pp = put(P), a = put(F.re), b = put(F.im), c = put(F.re2), d = put(F.im2);
       const o = [room(NN), room(NN), room(NN), room(NN), room(NN), room(NN)], rows = room(9 * N + ((N + 3) >> 2) ** 2), pt = put(tab), res = room(10), ps = put(cb.slits || [0]);
       // (tests: which of the loop's ways have been taken)
@@ -211,7 +211,8 @@ function wasmTake(instance) {
       WASM_MASK = cb;
       try { X.surface_loop(pp, N, a, b, c, d, o[0], o[1], o[2], o[3], o[4], o[5], rows, pt, tab.length, res, ps); } finally { WASM_MASK = null; }
       const take = p => Float64Array.from(f64(p, NN)), R = Array.from(f64(res, 10));
-      const out = { re: take(o[0]), im: take(o[1]), re2: take(o[2]), im2: take(o[3]), EM: R[9] ? take(o[4]) : null, EQ: R[9] ? take(o[5]) : null, sums: R };
+      into.forEach((A, k) => A.set(f64(o[k], NN)));
+      const out = { EM: R[9] ? take(o[4]) : null, EQ: R[9] ? take(o[5]) : null, sums: R };
       done();
       return out;
     },

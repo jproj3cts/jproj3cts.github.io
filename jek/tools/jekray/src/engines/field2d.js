@@ -905,8 +905,8 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
       delay: !maskFn ? null : pair ? (u, v) => maskFn(u, v, lam0)[1] : (u, v) => maskFn.delay(u, v, lam0),
       foot: (u, v, du, dv) => maskFootprint(maskFn, u, v, du, dv, lam0, false),
       resets: (u0, v0, u1, v1) => maskResets(maskFn, u0, v0, u1, v1, lam0),
-      edge: T.margin || edgeFn, coef, trace: tr, slits });
-    re.set(R.re); im.set(R.im); re2.set(R.re2); im2.set(R.im2); EM = R.EM; EQ = R.EQ;
+      edge: T.margin || edgeFn, coef, trace: tr, slits }, [re, im, re2, im2]);
+    EM = R.EM; EQ = R.EQ;
     [pU, pF, pFe, pArea, pAmp, eA, eB, eC] = R.sums;
     if (R.sums[8]) steep = 1;
     wasmDone = true;
@@ -1062,7 +1062,19 @@ export function popSurface2(F, ev, gain, paraxial, tNext, pol) {
   }
   const out = { N, re, im, ax, ay, n: n2, lam0 };
   if (vec) { out.re2 = re2; out.im2 = im2; }
-  const scaleAll = f => { for (const [kr, ki] of fieldComps(out)) { const R = out[kr], I = out[ki]; for (let i = 0; i < N * N; i++) { R[i] *= f; I[i] *= f; } } };
+  // (most rows of a grid hold no light: a row of zeros times a finite number is itself, and is passed over)
+  const scaleAll = f => {
+    const skip = f - f === 0;
+    for (const [kr, ki] of fieldComps(out)) {
+      const R = out[kr], I = out[ki];
+      for (let j = 0; j < N; j++) {
+        const a = j * N, b = a + N;
+        let i = a;
+        if (skip) while (i < b && R[i] === 0 && I[i] === 0) i++;
+        for (; i < b; i++) { R[i] *= f; I[i] *= f; }
+      }
+    }
+  };
   // The edges: each sample takes the step and so much of the ripple as brings the power to the open
   // area's, sum W (m + a q)^2 = sum W cov, W the light on the sample: a quadratic in a, of whose
   // roots the smaller is taken (with no root, the nearest it can come). A cavity's later passes

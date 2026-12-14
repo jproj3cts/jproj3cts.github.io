@@ -584,7 +584,7 @@ function drawTrail() {
 function drawRays(stale) {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
   const rays = stale && TW.rays ? TW.rays : lastTrace.rays;
-  if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
+  if ((rays.length < RAY_LAYER_MIN && !PACE.on) || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
   // while the view is moving (a pan or a zoom), the layer drawn a moment ago is moved and
@@ -593,7 +593,9 @@ function drawRays(stale) {
     const v0 = rayLayer.view, k = V().scale / v0.scale;
     ctx.save();
     ctx.globalCompositeOperation = glowOp();
-    ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * (W / 2 * (1 - k) + (v0.cx - V().cx) * V().scale), DPR * (H / 2 * (1 - k) - (v0.cy - V().cy) * V().scale));
+    // (on a slow machine a pan moves the layer by whole pixels: copied as it is, not smoothed between them)
+    const whole = PACE.on && k === 1 ? Math.round : x => x;
+    ctx.setTransform(DPR * k, 0, 0, DPR * k, whole(DPR * (W / 2 * (1 - k) + (v0.cx - V().cx) * V().scale)), whole(DPR * (H / 2 * (1 - k) - (v0.cy - V().cy) * V().scale)));
     ctx.drawImage(rayLayer.cv, 0, 0, rayLayer.cv.width / (DPR * rayLayer.ss), rayLayer.cv.height / (DPR * rayLayer.ss));
     ctx.restore();
     clearTimeout(rayLayer.timer);
@@ -1322,8 +1324,8 @@ export function render() {
 }
 /* Drawing that keeps up on a slow machine (a browser with no graphics card draws every pixel on the processor, and a
    wide window is millions of them). Each frame drawn in full is timed; after four running that take over a frame and a
-   half, the bench is eased: while the view moves (a pan, a zoom) the bodies throw no soft shadow, and the rays' layer
-   is kept at the screen's own resolution, not twice it. The view at rest is drawn in full again, 0.2 s after it stops.
+   half, the bench is eased: while the view moves (a pan, a zoom) the bodies throw no soft shadow, and the rays, however
+   few, are drawn once on a layer at the screen's own resolution (not twice it) that is moved with the view. The view at rest is drawn in full again, 0.2 s after it stops.
    Four full frames running that are quick end it; a window of another size starts the count again. */
 const PACE = { slowN: 0, fastN: 0, on: false, moving: false, view: '', size: '', timer: 0 };
 export const drawSlow = () => PACE.on;

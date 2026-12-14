@@ -19177,7 +19177,7 @@ function drawTrail() {
 function drawRays(stale) {
   if (figure && figure.noLight) return;                                  // a figure with the light left out
   const rays = stale && TW.rays ? TW.rays : lastTrace.rays;
-  if (rays.length < RAY_LAYER_MIN || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
+  if ((rays.length < RAY_LAYER_MIN && !PACE.on) || exporting || typeof document.createElement !== 'function') { drawRaysOn(ctx, rays); return; }
   // (while sweeps play the rays change every frame: drawn at the screen's own resolution then, and finer once they stop)
   const moving = hooks.playing(), frameKey = [W, H, DPR, project.tab, lightLayer, byPowerOn(), lightOf().rayWidth || 0, !!lightOf().glow, moving].join('|'), key = [V().cx, V().cy, V().scale, frameKey].join('|');
   // while the view is moving (a pan or a zoom), the layer drawn a moment ago is moved and
@@ -19186,7 +19186,9 @@ function drawRays(stale) {
     const v0 = rayLayer.view, k = V().scale / v0.scale;
     ctx.save();
     ctx.globalCompositeOperation = glowOp();
-    ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * (W / 2 * (1 - k) + (v0.cx - V().cx) * V().scale), DPR * (H / 2 * (1 - k) - (v0.cy - V().cy) * V().scale));
+    // (on a slow machine a pan moves the layer by whole pixels: copied as it is, not smoothed between them)
+    const whole = PACE.on && k === 1 ? Math.round : x => x;
+    ctx.setTransform(DPR * k, 0, 0, DPR * k, whole(DPR * (W / 2 * (1 - k) + (v0.cx - V().cx) * V().scale)), whole(DPR * (H / 2 * (1 - k) - (v0.cy - V().cy) * V().scale)));
     ctx.drawImage(rayLayer.cv, 0, 0, rayLayer.cv.width / (DPR * rayLayer.ss), rayLayer.cv.height / (DPR * rayLayer.ss));
     ctx.restore();
     clearTimeout(rayLayer.timer);
@@ -19915,8 +19917,8 @@ function render() {
 }
 /* Drawing that keeps up on a slow machine (a browser with no graphics card draws every pixel on the processor, and a
    wide window is millions of them). Each frame drawn in full is timed; after four running that take over a frame and a
-   half, the bench is eased: while the view moves (a pan, a zoom) the bodies throw no soft shadow, and the rays' layer
-   is kept at the screen's own resolution, not twice it. The view at rest is drawn in full again, 0.2 s after it stops.
+   half, the bench is eased: while the view moves (a pan, a zoom) the bodies throw no soft shadow, and the rays, however
+   few, are drawn once on a layer at the screen's own resolution (not twice it) that is moved with the view. The view at rest is drawn in full again, 0.2 s after it stops.
    Four full frames running that are quick end it; a window of another size starts the count again. */
 const PACE = { slowN: 0, fastN: 0, on: false, moving: false, view: '', size: '', timer: 0 };
 const drawSlow = () => PACE.on;
@@ -27463,6 +27465,8 @@ const V3D = (() => {
     // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
     D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+    D.cv.addEventListener('pointerdown', () => { if (R) R.pressed = true; });
+    for (const k of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(k, () => { if (R) R.pressed = false; });
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns
     gl.autoClear = false;
@@ -27531,11 +27535,11 @@ const V3D = (() => {
     R.draws = (R.draws || 0) + 1;
     const { gl, scene, camera } = R;
     // a slow card (see drawProbe): while the view is being turned, drawn at half the resolution; at rest, in full
-    const t0 = performance.now(), turning = t0 - (R.drawAt || 0) < 250, ratio = R.slow && turning && !TEST_MODE ? R.ratio / 2 : R.ratio;
+    const t0 = performance.now(), turning = t0 - (R.drawAt || 0) < 250 || !!R.pressed, ratio = R.slow && turning && !TEST_MODE ? R.ratio / 2 : R.ratio;
     R.drawAt = t0;
     if (gl.getPixelRatio() !== ratio) gl.setPixelRatio(ratio);
     clearTimeout(R.restT);
-    if (ratio !== R.ratio) R.restT = setTimeout(() => { if (R) { R.drawAt = 0; need(); } }, 260);
+    if (ratio !== R.ratio) R.restT = setTimeout(function rest() { if (!R) return; if (R.pressed) { R.restT = setTimeout(rest, 260); return; } R.drawAt = 0; need(); }, 260);   // (not while a button is held: a drag that pauses stays as it is)
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
     gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
     // seen from under the table, the breadboard fades so what is on it still shows

@@ -1,3 +1,4 @@
+import { hooks } from '../core/hooks.js';
 import { EMBED, IN_WORKER, clamp, mkCanvas } from '../core/constants.js';
 import { DRAW_DASH, DRAW_FONTS, DRAW_SHAPES, hexColour, normDraw } from '../state/drawings.js';
 import { V, deg, extraSel, nextName, project, selectOne, selectedId, typeLabel, uid } from '../state/project.js';
@@ -677,7 +678,7 @@ export function flipEls(list, axis) {
 }
 
 /* ---------- groups: picked, moved and copied as one; Ctrl+click picks one of a group ---------- */
-export const groupOf = el => el.group ? project.elements.filter(e => e.group === el.group && e.bench === el.bench) : [el];
+export const groupOf = el => hooks.boxGroup(el) || (el.group ? project.elements.filter(e => e.group === el.group && e.bench === el.bench) : [el]);
 export function groupEls(list) {
   if (list.length < 2) return;
   checkpoint();

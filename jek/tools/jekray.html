@@ -2190,6 +2190,13 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-fplist > p { margin: 0.75rem; }
 .rt-filepick .rt-actions { align-items: center; }
 .rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
+
+/* Local linked-box test UI */
+/* a box's panel (ui/boxes.js): a number with its unit in the row's value cell; the chosen part's own panel under it */
+.rt-boxnum { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.3rem; }
+.rt-boxnum input { width: 5.5rem; text-align: right; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink); background: transparent; border: 1px solid transparent; border-radius: 2px; }
+.rt-boxnum input:hover, .rt-boxnum input:focus { border-color: var(--jek-line-2); background: var(--rt-surface); outline: none; }
+.rt-boxpart { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--jek-line); }
 </style>
 </head>
 <body>
@@ -2814,6 +2821,7 @@ const EXPERIMENTAL = [
   { key: 'tryme', name: 'Try me QR code', what: 'while flying through the bench (the bird on the 3D view\u2019s bar), a white box in the bottom right corner with a QR code that opens a copy of the bench on a phone, \u201cTry me!\u201d above it: for a stand or a lecture. The bench travels in the link itself, so a big one can be too much for a QR code.' },
   { key: 'mods', name: 'Modules (parts with code)', what: 'part packs that carry code, run in a sandbox: new plates, polarisation plates, fibre components, electronics blocks and readouts written by anyone, installed from a file or a link (File \u203a Part packs and modules\u2026) after a prompt saying what each adds. Their code cannot reach your account, your files or the internet.' },
   { key: 'raylook', name: 'How the rays look', what: 'a window of settings for how rays are drawn in 2D, for figures and recordings: fading trails as the light changes, a glow round each ray, and the rays\u2019 width (the button under Light in the Bench panel, and View \u203a How the rays look\u2026). Kept with the bench; a bench that has them set is drawn with them whether this is on or not.' },
+  { key: 'boxes', name: 'Boxes', what: 'put parts in a box (right-click a selection): a group under a cover, with only its unconnected ports showing, turned and moved as one, on a floor of its own that can be raised above the table as a second breadboard, and kept in your cloud folders to put on other benches. Needs JEKrayPro. A bench that has boxes is drawn with them whether this is on or not.' },
   { key: 'customDC', name: 'Custom component', what: 'add a block under Circuits and write a function that converts a voltage or a current. Saved blocks keep working when this is off.' },
   { key: 'cavx', name: 'Particles in degenerate cavities', what: 'a Particle between the mirrors of a cavity whose transverse modes share resonances or nearly do (confocal, concentric and the like), or of an unstable one: its returned light followed through every round trip. Checked to 2\u20135% near the cavity that re-images its light and known to be 28% out further from it; the Scattering tab says where each answer stands. A stable cavity away from degeneracy is solved without this.' },
   { key: 'gpu', name: 'Diffracted field on the graphics card', what: 'the 2D diffracted field worked out on the graphics card (WebGPU) for what the bench draws and a sweep plays: on a real card a 512 grid comes about three times sooner, a 1024 grid about five times. View \u203a Field on the processor, on the graphics card, or on whichever is quicker. The card works in 32 bits: flat faces agree with the processor to a few parts in a million, curved ones to about one in a hundred thousand on most benches, and a bench that sits on a threshold (a beam a rim just clips) can be drawn a little differently. Faces the card has no pass for yet (masks, stops, outlines) and benches with a cavity go to the processor. The optimiser, tolerancing, scripts and the data export always use the processor.' },
@@ -2841,6 +2849,15 @@ const expHas = (S, key) => !!S && S.on && (S.picks || {})[key] !== false && EXPE
    import nothing from ui/, io/ or page/.
    ========================================================================== */
 const hooks = {
+  // boxes (ui/boxes.js; core/boxes.js): a group under a cover with a floor of its own. What the bench asks of them:
+  // kept right after a change, drawn, a covered one's parts out of sight and its cover met in their place, its members
+  // (picked as one), its menu rows and panel, where a covered one shows a port, a wire inside it hidden, its frame for
+  // the 3D view, its turning handle, its frame turned with its parts, and the floor a part stands on (0: the table)
+  boxChanged() {}, boxDraw() {}, boxPanel: () => false,
+  boxHidden: () => false, boxHit: () => null, boxGroup: () => null, boxMenu: () => [],
+  boxPort: () => null, boxPortVisible: () => true, boxWireHidden: () => false,
+  boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0, boxWalls() {},
+  boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
   requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
   toast() {}, benchStyleShown() {}, view3dReset() {},
@@ -2886,6 +2903,187 @@ const hooks = {
   modAsk: () => Promise.reject(new Error('no modules here')),
 };
 function installHooks(h) { return Object.assign(hooks, h); }
+/* ==========================================================================
+   Boxes: a group of parts under a cover, kept with the bench
+   A Box is a group with more to it: its members are picked, moved, copied and turned as one (as a group's are), it can
+   be covered (drawn as a closed box with only its unconnected ports on its sides), and it has a floor, a breadboard of
+   its own at a height above the table: the parts of a fibre network, a circuit or a chip in it stand on that floor,
+   and its free-space parts rise and fall with it. Nothing about the light is approximated: the members are the bench's
+   own parts, traced as ever, covered or not.
+   A box as the bench keeps it: { id, name, members: [part ids], collapsed, angle, floor } and, for one that came from
+   the cloud folders or was saved to them, src { id, v, name, map }: the saved Box, the version this copy is, and which
+   of the saved Box's parts each member is (map: member id -> the saved part's id), so a newer version can take the
+   members' places, their fibres and wires to the rest of the bench kept.
+   Plain operations on a document ({ elements, suppressed, fibres, boxes }), shared by the page and the tests.
+   ========================================================================== */
+const BOX_FLOOR_T = 12.7;                            // the floor's thickness, mm: a breadboard's
+const bxClone = x => JSON.parse(JSON.stringify(x));
+const bxId = () => 'bx-' + globalThis.crypto.randomUUID();
+const bxParts = doc => [...(doc.elements || []), ...(doc.suppressed || [])];
+const bxAngle = a => ((a + 180) % 360 + 360) % 360 - 180;
+const bxNum = (v, d) => (typeof v === 'number' && isFinite(v) ? v : d);
+
+/* where a box came from, as a bench may keep it (nothing for a box of the bench's own) */
+function bxSrc(src, members) {
+  if (!src || typeof src !== 'object' || typeof src.id !== 'string' || !/^[A-Za-z0-9_-]{1,80}$/.test(src.id)) return {};
+  const map = {}, m = src.map && typeof src.map === 'object' ? src.map : {};
+  for (const id of members) if (typeof m[id] === 'string') map[id] = m[id].slice(0, 80);
+  return { src: { id: src.id, v: Math.max(1, Math.round(bxNum(src.v, 1))), name: String(src.name || '').slice(0, 120), map } };
+}
+/* a cover's walls and holes, as a bench may keep them: wall { x, y, w, d, top } (its middle on the bench, its size along
+   and across its own axes, the height of its lid), holes [{ side, at, v, z, r }] */
+function bxCover(b) {
+  const w = b.wall, fin = v => typeof v === 'number' && isFinite(v), out = {};
+  if (w && typeof w === 'object' && ['x', 'y', 'w', 'd', 'top'].every(k => fin(w[k])) && w.w > 0 && w.d > 0) out.wall = { x: w.x, y: w.y, w: w.w, d: w.d, top: w.top };
+  if (Array.isArray(b.holes)) out.holes = b.holes.filter(q => q && [0, 1, 2, 3, 4].includes(q.side) && fin(q.at) && fin(q.z) && fin(q.r) && q.r > 0)
+    .slice(0, 64).map(q => ({ side: q.side, at: q.at, ...(q.side === 4 ? { v: fin(q.v) ? q.v : 0 } : {}), z: q.z, r: q.r }));
+  return out;
+}
+/* the boxes as a bench may keep them: each with at least one part still on the bench, a part in one box only (the
+   first that names it), on one tab (its first member's) */
+function bxNorm(list, doc) {
+  const byId = new Map(bxParts(doc).map(e => [e.id, e])), taken = new Set(), out = [];
+  for (const b of Array.isArray(list) ? list : []) {
+    if (!b || typeof b !== 'object' || !Array.isArray(b.members)) continue;
+    const first = b.members.map(id => byId.get(id)).find(Boolean);
+    const members = [...new Set(b.members)].filter(id => typeof id === 'string' && byId.has(id) && !taken.has(id) && byId.get(id).bench === first.bench);
+    if (!members.length) continue;
+    for (const id of members) taken.add(id);
+    out.push({ id: typeof b.id === 'string' && b.id ? b.id.slice(0, 80) : bxId(), name: String(b.name || 'Box').slice(0, 120), members,
+      collapsed: b.collapsed !== false, angle: bxAngle(bxNum(b.angle, 0)), floor: Math.max(0, Math.min(1000, bxNum(b.floor, 0))), ...bxSrc(b.src, members), ...bxCover(b) });
+  }
+  return out;
+}
+const bxMembers = (doc, box) => { const ids = new Set(box.members); return bxParts(doc).filter(e => ids.has(e.id)); };
+const bxOwner = (doc, el) => { const id = typeof el === 'string' ? el : el && el.id; return (doc.boxes || []).find(b => b.members.includes(id)) || null; };
+/* a box made of these parts (those not in a box already, on the first one's tab): added to the document, returned */
+function bxMake(doc, ids, name) {
+  const want = new Set(ids), free = bxParts(doc).filter(e => want.has(e.id) && !bxOwner(doc, e));
+  const members = free.filter(e => e.bench === (free[0] || {}).bench).map(e => e.id);
+  if (!members.length) throw new Error('Select parts that are not in a box already.');
+  const b = { id: bxId(), name: String(name || 'Box').slice(0, 120), members, collapsed: true, angle: 0, floor: 0 };
+  doc.boxes = (doc.boxes || []).concat(b);
+  return b;
+}
+/* its floor put at a height: a part that stands on a floor (net(e): a fibre component, a circuit block, a chip part)
+   follows it by itself; the free-space parts, each at its own height above the table, go up or down by as much */
+function bxSetFloor(doc, box, z, net) {
+  const to = Math.max(0, Math.min(1000, bxNum(z, 0))), dz = to - box.floor;
+  if (!dz) return 0;
+  for (const e of bxMembers(doc, box)) if (!net(e)) e.z = Math.max(0, (e.z === undefined ? BEAM_Z : e.z) + dz);
+  box.floor = to;
+  return dz;
+}
+/* the ports a covered box shows: its members' ports that no fibre or wire inside the box uses */
+function bxOuterPorts(doc, box, ports) {
+  const ids = new Set(box.members), inner = new Set((doc.fibres || []).filter(f => ids.has(f.a[0]) && ids.has(f.b[0])).flatMap(f => [f.a.join('#'), f.b.join('#')]));
+  return bxMembers(doc, box).flatMap(e => ports(e).map((p, i) => ({ element: e, port: i, spec: p })).filter(p => !inner.has(e.id + '#' + p.port)));
+}
+/* copied with its parts (only a box whose every member is copied), and pasted with them under their new ids */
+const bxCopyRecords = (doc, ids) => { const s = new Set(ids); return bxClone((doc.boxes || []).filter(b => b.members.every(id => s.has(id)))); };
+function bxPasteRecords(doc, records, idMap) {
+  for (const b of Array.isArray(records) ? records : []) {
+    if (!b || !Array.isArray(b.members) || !b.members.every(id => idMap.has(id))) continue;
+    doc.boxes = (doc.boxes || []).concat(Object.assign(bxClone(b), { id: bxId(), members: b.members.map(id => idMap.get(id)) }));
+  }
+  doc.boxes = bxNorm(doc.boxes, doc);
+}
+/* turned as one by so many degrees (the page turns the parts; the box's frame goes with them) */
+const bxTurned = (box, degs) => { box.angle = bxAngle(box.angle + degs); };
+
+/* ---------- the cover: walls the light meets, and the holes in them ----------
+   A covered box is an enclosure: four walls and a lid, each a plate that takes the light that lands on it, with a round
+   hole where a beam is meant to go through. The trace meets them as it meets a stop (bxWallParts: each wall is a stop
+   whose plate is the wall and whose openings are its holes), so rays end on a wall, a beam loses what falls outside a
+   hole, and the diffracted field has the hole as its mask.
+   The holes are placed for the light as it is when the bench is edited by hand: the bench is traced with the covers
+   off, and a hole is made where each beam crosses a wall (bxHoles), kept with the box. They stay where they are while
+   a sweep, a script or the optimiser runs, so a beam steered off its hole meets the wall.
+   Along a wall a hole is at `at` from the wall's middle, in the box's own axes (side 0: the wall at -w/2, 1: at +w/2,
+   both along its depth; 2: at -d/2, 3: at +d/2, both along its width; 4: the lid, at (at, v)), at height z. */
+const BOX_RIM = 3;                                    // mm: a hole's rim round the light it is made for
+/* frame { w, d, floor, top } about the box's middle; paths: the light with the covers off, each a list of
+   [u, v, z, reach] in the box's axes (reach: how far the light spreads about that point: a beam's width, 0 for a ray) */
+function bxHoles(f, paths, rim = BOX_RIM) {
+  const hits = [[], [], [], [], []], hw = f.w / 2, hd = f.d / 2;
+  const cut = (side, a0, a1, wall, b0, b1, half, z0, z1, e0, e1) => {
+    if ((a0 - wall) * (a1 - wall) >= 0) return;
+    const t = (wall - a0) / (a1 - a0), b = b0 + t * (b1 - b0), z = z0 + t * (z1 - z0);
+    if (Math.abs(b) < half && z > f.floor && z < f.top) hits[side].push({ b, c: z, e: e0 + t * (e1 - e0) });
+  };
+  for (const p of paths) for (let i = 1; i < p.length; i++) {
+    const [u0, v0, z0, e0 = 0] = p[i - 1], [u1, v1, z1, e1 = 0] = p[i];
+    if (![u0, v0, z0, u1, v1, z1, e0, e1].every(Number.isFinite)) continue;
+    cut(0, u0, u1, -hw, v0, v1, hd, z0, z1, e0, e1); cut(1, u0, u1, hw, v0, v1, hd, z0, z1, e0, e1);
+    cut(2, v0, v1, -hd, u0, u1, hw, z0, z1, e0, e1); cut(3, v0, v1, hd, u0, u1, hw, z0, z1, e0, e1);
+    if ((z0 - f.top) * (z1 - f.top) < 0) {                   // up or down through the lid
+      const t = (f.top - z0) / (z1 - z0), u = u0 + t * (u1 - u0), v = v0 + t * (v1 - v0);
+      if (Math.abs(u) < hw && Math.abs(v) < hd) hits[4].push({ b: u, c: v, e: e0 + t * (e1 - e0) });
+    }
+  }
+  // crossings whose discs (each its reach and a rim) overlap are one hole, round them all
+  const out = [];
+  hits.forEach((list, side) => {
+    const groups = [];
+    for (const h of list.sort((p, q) => p.b - q.b)) {
+      const g = groups.find(k => h.b - h.e - rim <= k.b1 + rim && h.c - h.e - rim <= k.c1 + rim && h.c + h.e + rim >= k.c0 - rim);
+      if (g) { g.b0 = Math.min(g.b0, h.b - h.e); g.b1 = Math.max(g.b1, h.b + h.e); g.c0 = Math.min(g.c0, h.c - h.e); g.c1 = Math.max(g.c1, h.c + h.e); g.hits.push(h); }
+      else groups.push({ b0: h.b - h.e, b1: h.b + h.e, c0: h.c - h.e, c1: h.c + h.e, hits: [h] });
+    }
+    for (const g of groups) {
+      const at = (g.b0 + g.b1) / 2, c = (g.c0 + g.c1) / 2, r = Math.max(...g.hits.map(h => Math.hypot(h.b - at, h.c - c) + h.e)) + rim, fix = v => +v.toFixed(4);
+      out.push(side === 4 ? { side, at: fix(at), v: fix(c), z: f.top, r: fix(r) } : { side, at: fix(at), z: fix(c), r: fix(r) });
+    }
+  });
+  return out;
+}
+/* a covered box's walls and lid as the trace meets them: stops, each a plate (a wall: `wall.len` long, `outer` high)
+   with its holes as openings ([u along it, v up it from its middle, r]). Not parts of the bench: made for each trace
+   from the box's record, on its bench tab. */
+function bxWallParts(doc) {
+  const out = [], byId = new Map(bxParts(doc).map(e => [e.id, e]));
+  for (const b of doc.boxes || []) {
+    const W = b.wall, first = b.members.map(id => byId.get(id)).find(Boolean);
+    if (!b.collapsed || !W || !first || !(W.top > b.floor)) continue;
+    const a = b.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), at = (u, v) => ({ x: W.x + c * u - s * v, y: W.y + s * u + c * v });
+    const tall = W.top - b.floor, mid = (b.floor + W.top) / 2, holes = b.holes || [];
+    const part = (side, pos, angle, len, outer, z, tip, open) => out.push({ id: b.id + ':wall' + side, type: 'stop', name: b.name, bench: first.bench, ...pos, angle, z, ...(tip ? { tip } : {}),
+      shape: 'wall', aperture: 0, outer, offset: 0, height: 0, sep: 0, pitch: 1, count: 2, side: 1, box: b.id, wall: { len, holes: open } });
+    // (a wall's own axis runs to the left of its normal: along the box's depth for the two walls across its width,
+    // against its width for the two along it)
+    const side = k => holes.filter(q => q.side === k);
+    part(0, at(-W.w / 2, 0), b.angle, W.d, tall, mid, 0, side(0).map(q => [q.at, q.z - mid, q.r]));
+    part(1, at(W.w / 2, 0), b.angle, W.d, tall, mid, 0, side(1).map(q => [q.at, q.z - mid, q.r]));
+    part(2, at(0, -W.d / 2), b.angle + 90, W.w, tall, mid, 0, side(2).map(q => [-q.at, q.z - mid, q.r]));
+    part(3, at(0, W.d / 2), b.angle + 90, W.w, tall, mid, 0, side(3).map(q => [-q.at, q.z - mid, q.r]));
+    // the lid: a plate lying flat, its own axis along the box's depth, the other against its width
+    part(4, at(0, 0), b.angle, W.d, W.w, W.top, 90, side(4).map(q => [q.v, -q.at, q.r]));
+  }
+  return out;
+}
+/* is a wall open at (u along it, v up it)? Through one of its holes, or past its edge */
+const bxWallOpen = (el, u, v) => Math.abs(u) > el.wall.len / 2 || Math.abs(v) > el.outer / 2 || el.wall.holes.some(([hu, hv, r]) => (u - hu) * (u - hu) + (v - hv) * (v - hv) < r * r);
+/* and how far inside an opening (positive) or onto the plate (negative) that point is: the field's mask */
+const bxWallMargin = el => (u, v) => Math.max(Math.abs(u) - el.wall.len / 2, Math.abs(v) - el.outer / 2, ...el.wall.holes.map(([hu, hv, r]) => r - Math.hypot(u - hu, v - hv)));
+/* what of the boxes the light depends on: the covered ones' walls and holes */
+const bxLightKey = doc => JSON.stringify((doc.boxes || []).filter(b => b.collapsed && b.wall).map(b => [b.id, b.wall, b.angle, b.floor, b.holes || null]));
+/* the holes are placed again after a change made by hand (the page says so: setBxDue), and for a covered box that has none yet */
+let bxDueNow = false;
+const setBxDue = on => { bxDueNow = !!on; };
+const bxDue = doc => (doc.boxes || []).some(b => b.collapsed && b.wall && (bxDueNow || !Array.isArray(b.holes)));
+
+/* ---------- a Box saved by itself (a .jekbox: the cloud folders' tool 'jekbox') ----------
+   What a copy of its parts carries (the page's clipboard form: elements, the fibres and wires among them, mates), with
+   the box's own record. Put on a bench, its parts are that bench's own from then on: a copy, as a coating on a face is. */
+const BOX_FORMAT = 'jekbox';
+function bxFile(clip, box) {
+  const here = new Set(clip.elements.map(e => e.id)), { src, ...own } = bxClone(box);
+  return Object.assign({}, bxClone(clip), { format: BOX_FORMAT, version: 1, name: box.name, boxes: [Object.assign(own, { members: own.members.filter(id => here.has(id)) })] });
+}
+function bxFileOk(d) {
+  return !!d && d.format === BOX_FORMAT && Array.isArray(d.elements) && d.elements.length > 0 && Array.isArray(d.boxes) && d.boxes.length === 1
+    && Array.isArray(d.boxes[0].members) && d.elements.every(e => e && typeof e.id === 'string');
+}
 
 
 function polyFit(xs, ys, deg) {
@@ -13094,6 +13292,8 @@ function serialize() {
   return {
     format: PAGE_FORMAT, version: VERSION,
     name: project.name,
+    // (its boxes, when it has any: core/boxes.js)
+    ...(project.boxes && project.boxes.length ? { boxes: bxClone(project.boxes) } : {}),
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
@@ -13262,6 +13462,7 @@ function loadProject(data) {
   if (typeof st.bg === 'string' && /^#[0-9a-f]{6}$/i.test(st.bg)) p.style.bg = st.bg.toLowerCase();
   if (st.holes === false) p.style.holes = false;
   hooks.benchStyleShown();      // after the page is set up, on first load
+  p.boxes = bxNorm(data.boxes, p);
   return p;
 }
 
@@ -13897,6 +14098,8 @@ function elementSurfaces(el) {
   if (el.type === 'link') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'link' })];
   if (el.type === 'chopper') return ELEC.chopSurfaces(el);                                    // ELEC hook: shut, a beam block
   if (el.type === 'stop') {
+    // a box's wall (core/boxes.js bxWallParts): the whole plate, open at its holes
+    if (el.wall) return [makeSurf(el, 0, 0, 0, 0, [], el.wall.len / 2, { kind: 'absorb', open: (u, v) => bxWallOpen(el, u, v) })];
     return stopBlades(el).map(([lo, hi]) => makeSurf(el, 0, 0, 0, 0, [], (hi - lo) / 2,
       { kind: 'absorb', lf: { x: 0, y: (lo + hi) / 2, a: 0 } }));
   }
@@ -16463,7 +16666,7 @@ const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() + '|' + 
 /* the bench's key without the particles' answers' count: what a kept trace is filed under (traceStore), whose particles'
    answers are looked up again when it is taken */
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
-const traceKeyRest = () => project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
+const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
   JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.steerKey();   // (and where the steering mirrors' drives put them)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
@@ -16498,10 +16701,52 @@ function scatPics(T) {
     F.lobe = el && el.scatShape3d && F.lobeKept ? F.lobeKept : undefined;
   }
 }
+/* The holes in the covers (core/boxes.js): placed for the light as it is with the covers off, when the bench has been
+   edited by hand since they were last placed (the page says so) or a covered box has none yet. The bench is traced
+   with no walls, and each covered box gets a hole where a beam crosses a wall of it: every ray and beam carrying at
+   least a hundredth of its source's strongest (fainter light, a ghost, gets none and ends on the wall), a ray's hole
+   round where it crosses, a beam's twice its 1/e² radius there. The trace that follows meets the walls. */
+let coversOff = false, openKept = null;
+const HOLE_MIN = 0.01;
+function placeBoxHoles() {
+  if (!project.boxes || !project.boxes.length) return;
+  hooks.boxWalls();                              // (on the page: each cover's walls put round its parts as they stand)
+  if (!bxDue(project)) return;
+  setBxDue(false);
+  coversOff = true;
+  let T;
+  try {
+    const key = traceKeyBase();
+    if (!openKept || openKept.key !== key) { traceSceneRaw(); openKept = { key, rays: lastTrace.rays || [], beams: lastTrace.beams || [] }; lastTraceKey = null; }
+    T = openKept;
+  } finally { coversOff = false; }
+  const top = new Map(), note = (id, w) => { if (!(top.get(id) >= w)) top.set(id, w); };
+  for (const r of T.rays) note('r' + r.src, r.w);
+  for (const b of T.beams) note('b' + b.src, b.w);
+  const byId = new Map(project.elements.map(e => [e.id, e]));
+  for (const b of project.boxes) {
+    const W = b.wall, first = b.members.map(id => byId.get(id)).find(Boolean);
+    if (!b.collapsed || !W || !first) continue;
+    const a = b.angle * deg, c = Math.cos(a), s = Math.sin(a), loc = (x, y) => [c * (x - W.x) + s * (y - W.y), -s * (x - W.x) + c * (y - W.y)], paths = [];
+    for (const r of T.rays) {
+      if (r.bench !== first.bench || !r.pts || !(r.w >= HOLE_MIN * top.get('r' + r.src))) continue;
+      const path = []; for (let i = 0; i + 1 < r.pts.length; i += 2) path.push([...loc(r.pts[i], r.pts[i + 1]), r.zs ? r.zs[i >> 1] : BEAM_Z, 0]);
+      paths.push(path);
+    }
+    for (const g of T.beams) {
+      if (g.bench !== first.bench || !(g.len > 0) || !isFinite(g.len) || !(g.w >= HOLE_MIN * top.get('b' + g.src))) continue;
+      const M2 = m2Env(byId.get(g.src)), w0 = beamAt(g.qr, g.qi, g.n, g.nm, M2), w1 = beamAt(g.qr + g.len, g.qi, g.n, g.nm, M2), z0 = g.z0 === undefined ? BEAM_Z : g.z0;
+      if (!w0 || !w1) continue;
+      paths.push([[...loc(g.x0, g.y0), z0, 2 * w0.w], [...loc(g.x0 + g.dx * g.len, g.y0 + g.dy * g.len), z0 + (g.uz || 0) * g.len, 2 * w1.w]]);
+    }
+    b.holes = bxHoles({ w: W.w, d: W.d, floor: b.floor, top: W.top }, paths);
+  }
+}
 function traceScene() {
   for (const e of project.elements) if (isLaserLike(e)) syncLine(e);
   applySpins();                                  // a group turned about its pivot by its spin, first
   applyHolders();                                // and a mounted optic's holder brought to where the optic stands
+  placeBoxHoles();
   const key = traceKeyNow();
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return; }
   // a sweep playing round again: each step's trace kept from the cycle before (with the sources it made: a fibre tip's
@@ -16664,7 +16909,7 @@ function rayPattern(src, n) {
 }
 const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, 2000); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => project.elements.some(e => e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -16805,6 +17050,7 @@ function intersectTip(s, px, py, h0, dx, dy, u, tmin) {
   if (!H) return null;
   const { t, y, z } = H;
   if (inHole(s, y, z)) return null;
+  if (s.open && s.open(y, z)) return null;                 // a plate with openings (a box's lid): through one, or past its edge
   // a face with an outline of its own (a corner cube's). Where its faces meet, a ray meets two or three of them at one
   // point: each is met in turn from the last with no way between them (see tMin), and a face the ray is already
   // leaving is not met again there
@@ -16947,8 +17193,10 @@ function traceSceneAsPosed() {
   for (const b of project.benches) { surfsBy.set(b.id, []); segsBy.set(b.id, []); }
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
-  for (const el of project.elements) {
+  // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
+  for (const el of coversOff ? project.elements : project.elements.concat(bxWallParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
+    if (!surfs) continue;
     const f = frame(el);
     const ss = elementSurfaces(el);
     // a part tipped out of the plane: each surface met in its tipped frame (see intersectTip)
@@ -16962,8 +17210,8 @@ function traceSceneAsPosed() {
     // reference, not light: it passes the blades, and the stop becomes a mask on the field,
     // so a slit or knife edge anywhere across the beam still leaves a field behind it.
     if (el.type === 'stop') {
-      const ir = makeSurf(el, 0, 0, 0, 0, [], el.outer / 2, { kind: 'iris' });
-      ir.f = f; ir.maskMargin = stopMargin(el); if (el.tip || el.roll) { ir.tilt = true; ir.tip = (el.tip || 0) * deg; ir.roll = (el.roll || 0) * deg; ir.ef = f; } surfs.push(ir);
+      const ir = makeSurf(el, 0, 0, 0, 0, [], el.wall ? el.wall.len / 2 : el.outer / 2, { kind: 'iris' });
+      ir.f = f; ir.maskMargin = el.wall ? bxWallMargin(el) : stopMargin(el); if (el.tip || el.roll) { ir.tilt = true; ir.tip = (el.tip || 0) * deg; ir.roll = (el.roll || 0) * deg; ir.ef = f; } surfs.push(ir);
     }
   }
   for (const L of surfsBy.values()) nestGlass(L);
@@ -17251,6 +17499,8 @@ function traceSceneAsPosed() {
             : intersectSurf(forced ? extendedSurf(s) : s, lx, ly, ldx, ldy, tMin(s));
           // out of the plane: light passing above or below the part misses it (a tipped one has been checked)
           if (anyZ && tt !== null && !forced && !zb && s.kind !== 'iris' && !s.tilt) { const hz = zh + uz * tt - zOf(s.el); if (hz !== 0 && !zInside(s, ly + ldy * tt, hz)) tt = null; }
+          // a plate with openings anywhere on it (a box's wall): through one, the ray goes on
+          if (tt !== null && s.open && !s.tilt && s.open(ly + ldy * tt, zh + (uz || 0) * tt - zOf(s.el))) tt = null;
           if (tt !== null && tt < best) { best = tt; hit = zb ? (zoneS.wraps ? zoneS.wraps.get(s) : zoneS.wrap) : s; hitSeg = wallHit; }      // at a step's wall the ray ends, as at a rim
           // a beam's reference ray through a hole in a face: the face's rings still take the beam (stackZones)
           if (zsplits && tt === null && !zb && s.hole > 0 && !s.tilt && s.stack !== undefined) {
@@ -17544,9 +17794,13 @@ function traceSceneAsPosed() {
           if (isQ && !pls && !(hole > 0)) {
             const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
             qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
+            // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do
+            if (m.wall && through <= SPLIT_MIN) { pts.length -= 2; break; }
           }
-          evt = Object.assign(passEv(), { mask: { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2,
-            ext: stopExtent(m), slits: stopSlitLike(m) } });
+          // (a wall's mask is told as the hole nearest the beam: a round opening there, for the field's sampling)
+          const near = m.wall ? m.wall.holes.reduce((b, q) => (!b || Math.hypot(q[0] - ly, q[1] - hS) < Math.hypot(b[0] - ly, b[1] - hS) ? q : b), null) || [ly, hS, 1e-3] : null;
+          evt = Object.assign(passEv(), { mask: near ? { shape: 'round', a: near[2], o: near[0], h: 0, side: 1, b: m.wall.len / 2, ext: near[2], slits: false }
+            : { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2, ext: stopExtent(m), slits: stopSlitLike(m) } });
           pts.length -= 2; last = s; continue;
         }
         if (s.kind === 'mask') {
@@ -19630,6 +19884,7 @@ function elementExtentPx(el) {
 /* the part the turn handle is on: the one part picked, or the optic of a mounted optic picked whole (null: none) */
 function handleEl() {
   const el = selected(); if (!el) return null;
+  if (hooks.boxGroup(el)) return null; // Box rotation is a rigid operation via its panel, menu or R key.
   if (!extraSel.size) return el;
   const HW = heldWhole(selection()); return HW ? HW.optic : null;
 }
@@ -20030,7 +20285,7 @@ function render() {
 }
 /* a part hidden (the eye in the parts list, hide3d): not drawn on the bench, 2D or 3D, and its name not shown; the light
    still meets it. Chosen in the list, it is drawn faintly, so the choice can be seen. */
-const benchHidden = e => !!e.hide3d && !(e.id === selectedId || extraSel.has(e.id));
+const benchHidden = e => hooks.boxHidden(e) || (!!e.hide3d && !(e.id === selectedId || extraSel.has(e.id)));
 function renderAll(stale) {
   drawBench();
   const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, waveplate: 2, polariser: 2,
@@ -20052,6 +20307,8 @@ function renderAll(stale) {
     const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop();
     drawBeams(fieldShown);
   }
+  // (the boxes over the light: under a cover it is out of sight, as the parts are; it shows again at the cover's holes)
+  hooks.boxDraw(ctx);
   // (the parts' outlines over the light)
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle' && el.type !== 'link' && el.type !== 'stl' && !NET_3D.has(el.type)) drawLines(el);
   for (const el of els) if (el.type === 'source') draw(el);
@@ -20072,7 +20329,7 @@ function renderAll(stale) {
     ctx.save(); ctx.strokeStyle = lightLayer ? 'rgba(0,120,147,0.85)' : 'rgba(127,220,255,0.85)'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
     ctx.beginPath(); for (const [x0, y0, x1, y1] of guides) { ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); } ctx.stroke(); ctx.restore();
   }
-  if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.exerciseTick(); }
+  if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.boxTurnDraw(ctx); hooks.exerciseTick(); }
   if (!figure) drawScaleBar();
   if (exporting && !thumbing && !figure) drawCredit();
 }
@@ -20271,7 +20528,7 @@ function drawPortsNow(el) {
   ELEC_UI.drawExtras(el);                                                                       // ELEC hook
   ps.forEach((P, i) => {
     if (P.elec) return;
-    const Q = portWorld(el, i), X = sx(Q.x), Y = sy(Q.y), on = used.has(pkey(el.id, i));
+    const Q = boxRenderPort(el, i), X = sx(Q.x), Y = sy(Q.y), on = used.has(pkey(el.id, i));
     ctx.beginPath(); ctx.arc(X, Y, r, 0, 2 * Math.PI);
     ctx.strokeStyle = FIBRE_COLOUR; ctx.lineWidth = 1.4;                  // (the ring's colour first: a joined port's fill is the same ink)
     ctx.fillStyle = on ? FIBRE_COLOUR : portFill(); ctx.fill(); ctx.stroke();
@@ -20289,6 +20546,7 @@ function drawPortsNow(el) {
   });
 }
 const portsInUse = () => new Set((project.fibres || []).flatMap(F => [pkey(...F.a), pkey(...F.b)]));
+function boxRenderPort(el, i) { return hooks.boxPort(el, i) || portWorld(el, i); }
 /* A fibre's path, in bench coordinates: cubic segments from port to port through its nodes.
    It leaves each port along the port's direction, ta and tb mm (or a length that suits the
    span); each node has an in handle h1 and an out handle h2, offsets from it, as in a
@@ -20300,9 +20558,10 @@ const hnd = v => Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinit
 function fibreSegs(F, endB, minHandle) {
   const A = getEl(F.a[0]);
   if (!A) return null;
-  const pa = portWorld(A, F.a[1]);
+  const viewPort = boxRenderPort;                     // (a covered box's port is on its side, in 2D and in 3D)
+  const pa = viewPort(A, F.a[1]);
   let pb = null;
-  if (!endB) { const B = getEl(F.b[0]); if (!B) return null; pb = portWorld(B, F.b[1]); }
+  if (!endB) { const B = getEl(F.b[0]); if (!B) return null; pb = viewPort(B, F.b[1]); }
   if (F.route === 'square') return squareSegs(F, pa, pb, endB);
   const nodes = F.path || [], s0 = V().scale;
   const P = [[pa.x, pa.y], ...nodes.map(n => [n.x, n.y]), endB || [pb.x, pb.y]];
@@ -20446,7 +20705,7 @@ function moveGrip(F, g, X, Y, free) {
     }
     return;
   }
-  const end = g.type === 'ta' ? F.a : F.b, el = getEl(end[0]), P = portWorld(el, end[1]);
+  const end = g.type === 'ta' ? F.a : F.b, el = getEl(end[0]), P = boxRenderPort(el, end[1]);
   F[g.type] = Math.max(0, (X - P.x) * P.dx + (Y - P.y) * P.dy);     // along the port's own direction
 }
 const bez = (C, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * C[0][k] + 3 * u * u * t * C[1][k] + 3 * u * t * t * C[2][k] + t * t * t * C[3][k]); };
@@ -20459,7 +20718,7 @@ function fibreLight(F) {
   return { mw, colour: K ? wavelengthColour(K.nm) : null };
 }
 function drawFibres() {
-  const list = (project.fibres || []).filter(F => { const A = getEl(F.a[0]), B = getEl(F.b[0]); return A && B && onTab(A) && onTab(B); });
+  const list = (project.fibres || []).filter(F => { const A = getEl(F.a[0]), B = getEl(F.b[0]); return A && B && onTab(A) && onTab(B) && !hooks.boxWireHidden(F); });
   const lights = list.map(F => F.wire ? { mw: 0 } : fibreLight(F)), top = Math.max(1e-30, ...lights.map(l => l.mw));
   list.forEach((F, i) => {
     const segs = fibreSegs(F);
@@ -20512,7 +20771,7 @@ function portAt(px, py) {
   for (const el of project.elements) {
     if (!onTab(el) || (el.type !== 'fcomp' && el.type !== 'fibre' && el.type !== 'pic' && el.type !== 'elec' && !ELEC.extra(el).length)) continue;   // ELEC hook
     const ps = portsOf(el), n = ps.length;
-    for (let i = 0; i < n; i++) { const Q = portWorld(el, i), r = ps[i].elec === 'io' ? 5 : 8; if (Math.hypot(sx(Q.x) - px, sy(Q.y) - py) <= r) return [el.id, i]; }
+    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; if (Math.hypot(sx(Q.x) - px, sy(Q.y) - py) <= r) return [el.id, i]; }
   }
   return null;
 }
@@ -20520,7 +20779,7 @@ function fibreAtPx(px, py) {
   let best = null, bd = 6;
   for (const F of project.fibres || []) {
     const A = getEl(F.a[0]), B = getEl(F.b[0]);
-    if (!A || !B || !onTab(A)) continue;
+    if (!A || !B || !onTab(A) || hooks.boxWireHidden(F)) continue;
     const q = fibreNearest(F, px, py);
     if (q && q.d < bd) { bd = q.d; best = F; }
   }
@@ -21432,7 +21691,7 @@ function flipEls(list, axis) {
 }
 
 /* ---------- groups: picked, moved and copied as one; Ctrl+click picks one of a group ---------- */
-const groupOf = el => el.group ? project.elements.filter(e => e.group === el.group && e.bench === el.bench) : [el];
+const groupOf = el => hooks.boxGroup(el) || (el.group ? project.elements.filter(e => e.group === el.group && e.bench === el.bench) : [el]);
 function groupEls(list) {
   if (list.length < 2) return;
   checkpoint();
@@ -21802,11 +22061,12 @@ function drawPanel(el) {
 function hitTest(px, py) {
   const tol = 7 / V().scale;
   const x = wx(px), y = wy(py);
+  const boxHit = hooks.boxHit(x, y); if (boxHit) return boxHit;
   // a drawing over the light is met first, one under it last; the parts in their own order (PART_UI)
   const rank = e => e.type === 'draw' ? (e.layer === 'over' ? -1 : 9) : PART_UI[e.type] ? PART_UI[e.type].rank : 9;
   const at = new Map(project.elements.map((e, i) => [e, i]));
   // in the Draw palette only drawings are picked on the bench (a part by its name, for moving that)
-  const els = project.elements.filter(e => onTab(e) && !e.hide3d && (!partsLocked() || e.type === 'draw')).sort((a, b) => rank(a) - rank(b) || (a.type === 'draw' && b.type === 'draw' ? at.get(b) - at.get(a) : 0));
+  const els = project.elements.filter(e => onTab(e) && !e.hide3d && !hooks.boxHidden(e) && (!partsLocked() || e.type === 'draw')).sort((a, b) => rank(a) - rank(b) || (a.type === 'draw' && b.type === 'draw' ? at.get(b) - at.get(a) : 0));
   for (const el of els) {
     const f = frame(el);
     const [lx, ly] = toLocal(f, x, y);
@@ -22008,6 +22268,8 @@ function wirePointer() {
     if (panNow) { e.preventDefault(); drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: true }; canvas.classList.add('dragging'); return; }
     if (measureMode) { measureDown(px, py, e); return; }
     if (!EMBED && e.button === 0 && drawDown(px, py, e)) return;
+    const boxTurn = !partsLocked() && e.button === 0 && hooks.boxTurnAt(px,py);
+    if (boxTurn) { drag = {mode:'rotate',boxTurn:boxTurn.begin(),px0:px,py0:py,started:false}; canvas.classList.add('rotate'); return; }
     const sel = handleEl();
     if (sel && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
       // its base's own handle, on the wider ring: the base turned about the post, the optic still
@@ -22096,7 +22358,7 @@ function wirePointer() {
     if (drag && DRAW_DRAGS.has(drag.mode)) { drawMove(px, py, e); return; }
     if (!drag) {
       const sel = selected();
-      let cls = '';
+      let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
       const hs = handleEl();
       if (hs && !hs.locked && hs.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(hs), B = baseHandlePos(hs); if (Math.hypot(px - hx, py - hy) < 11 || (B && Math.hypot(px - B.x, py - B.y) < 11)) cls = 'rotate'; }
       const sd = scaleDrawing();
@@ -22163,6 +22425,10 @@ function wirePointer() {
       return;
     }
     if (drag.mode === 'rotate') {
+      if (drag.boxTurn) {
+        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; }
+        drag.boxTurn.move(px,py,e.shiftKey); return;
+      }
       if (!drag.started) { checkpoint(); drag.started = true; }
       if (drag.pivot) {
         // (Shift: the way it faces to the nearest 15°)
@@ -27524,7 +27790,8 @@ const V3D = (() => {
   const blockers = id => project.elements.filter(e => e.bench === id && !FREE_3D.has(e.type) && !NET_3D.has(e.type));
   const shown3 = e => (FREE_3D.has(e.type) || NET_3D.has(e.type)) && e.type !== 'draw';
   // where a part sits: free space at its height (the beam's, as a rule), a network's parts on the table
-  const z3 = el => NET_3D.has(el.type) ? 0 : zOf(el);
+  // (a network's part stands on the table, or on the floor of the box it is in: ui/boxes.js)
+  const z3 = el => NET_3D.has(el.type) ? hooks.boxFloor(el) : zOf(el);
   const eligible = () => true;
   const tabState = () => st.get(project.tab) || null;
   // (a feature of the tool proper: always there for a tab it can show)
@@ -27756,7 +28023,7 @@ const V3D = (() => {
 
   /* ---------- keeping up with the bench ---------- */
   // what the network's parts and their fibres look like on this tab (moving them changes no light, so not the trace)
-  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
+  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
   function sync() {
     init();
     // a tab not yet shown either way opens in 2D (3D, once chosen, stays for the visit; a share link made in 3D opens there)
@@ -27880,7 +28147,7 @@ const V3D = (() => {
     return g;
   }
   /* where a fibre, wire or waveguide leaves a part, in 3D: at the part's height (a network's part's, half way up its body) */
-  function portZ(el) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); return el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2; }
+  function portZ(el) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
   /* the fibres, wires and waveguides of this tab, as tubes along their routes on the bench; between two ends they
      lie on the table (a waveguide stays at its chips' height), rising to each port; a fibre carrying light glows its colour */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of
@@ -27890,7 +28157,7 @@ const V3D = (() => {
     for (const o of [...G.children]) G.remove(o);
     const kept = R.wireCache || (R.wireCache = new Map()), usedW = new Set();
     const on = new Set(project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d).map(e => e.id));
-    const list = (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]));
+    const list = (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]) && !hooks.boxWireHidden(F));
     const lights = list.map(F => F.wire || F.wg ? { mw: 0 } : fibreLight(F)), topMw = Math.max(1e-30, ...lights.map(l => l.mw));
     list.forEach((F, i) => {
       let segs = null; try { segs = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (e) { segs = null; }
@@ -28391,10 +28658,11 @@ const V3D = (() => {
     const lc = stepMaps.light3d;
     if (!traceStoreOn() && lc.size) stepDropLayer('light3d');
     // the parts and their names are taken down but kept: one whose model is unchanged goes back up
-    for (const g of [G.parts, G.names]) for (const o of [...g.children]) g.remove(o);
+    for (const g of [G.parts, G.names]) for (const o of [...g.children]) { g.remove(o); if (o.userData.box) disposeObj(o); }
     const parts = R.partCache || (R.partCache = new Map()), labels = R.labelCache || (R.labelCache = new Map()), used = new Set(), usedL = new Set();
     const els = project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d), box = new T.Box3();
     for (const el of els) {
+      if (hooks.boxHidden(el)) continue;                   // under its box's cover
       const k0 = shapeKey(el), k = k0 === null ? null : k0 + '|' + benchLight(), c = parts.get(el.id);   // a part made again in the other theme
       let p = null;
       if (c && k !== null && c.k === k) p = c.obj;
@@ -28422,6 +28690,47 @@ const V3D = (() => {
       }
     }
     for (const [id, c] of parts) if (!used.has(id)) { disposeObj(c.obj); parts.delete(id); }
+    // the boxes (ui/boxes.js): each one's floor, a breadboard of its own when it is raised above the table, and a covered
+    // one's cover, from its floor to over its tallest part. Both are only drawn: its parts are on the bench as ever.
+    for (const b of hooks.boxFrames()) {
+      const mid = b.world((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2), w = b.x1 - b.x0, d = b.y1 - b.y0;
+      const put = (o, z, kind) => { o.position.set(mid.x, mid.y, z); o.rotation.z = b.a * deg; o.userData.id = b.members[0].id; o.userData.box = b.id; o.userData.boxKind = kind; G.parts.add(o); };
+      if (b.floor > 0) {
+        const t = Math.min(BOX_FLOOR_T, b.floor), paper = new T.Color(benchBg()).getHSL({}).l > 0.5;
+        put(mesh(new T.BoxGeometry(w, d, t), new T.MeshStandardMaterial({ color: col(paper ? '#cbc0ac' : benchBg()), roughness: paper ? 0.9 : 0.7, metalness: paper ? 0.05 : 0.25 })), b.floor - t / 2, 'floor');
+      }
+      if (b.covered) {
+        // its cover: four walls and a lid, each wall with a hole where the light crosses it (b.holes, core/boxes.js)
+        const top = b.top;
+        const tall = top - b.floor, t = 2, black = new T.MeshStandardMaterial({ color: col(BOX_INK), roughness: 0.85, metalness: 0, side: T.DoubleSide }), cover = new T.Group();
+        const wall = (side, len) => {
+          const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(len, 0); sh.lineTo(len, tall); sh.lineTo(0, tall); sh.closePath();
+          for (const q of b.holes) {
+            if (q.side !== side) continue;
+            const x = q.at - (side < 2 ? b.y0 : b.x0), y = q.z - b.floor, rr = Math.min(q.r, x - 0.5, len - x - 0.5, y - 0.5, tall - y - 0.5);
+            if (rr > 0.5) { const hole = new T.Path(); hole.absarc(x, y, rr, 0, Math.PI * 2, true); sh.holes.push(hole); }
+          }
+          const g = new T.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 20 });
+          g.rotateX(Math.PI / 2);                          // the wall stood up: along x, its thickness from y = 0 to -t
+          if (side < 2) { g.rotateZ(Math.PI / 2); g.translate(side ? w / 2 - t : -w / 2, -d / 2, 0); }       // along y, thickness from x = 0 to t
+          else g.translate(-w / 2, side === 2 ? -d / 2 + t : d / 2, 0);
+          cover.add(mesh(g, black));
+        };
+        wall(0, d); wall(1, d); wall(2, w); wall(3, w);
+        const lidShape = new T.Shape(); lidShape.moveTo(-w / 2, -d / 2); lidShape.lineTo(w / 2, -d / 2); lidShape.lineTo(w / 2, d / 2); lidShape.lineTo(-w / 2, d / 2); lidShape.closePath();
+        for (const q of b.holes) if (q.side === 4) { const hole = new T.Path(); hole.absarc(q.at - (b.x0 + b.x1) / 2, q.v - (b.y0 + b.y1) / 2, q.r, 0, Math.PI * 2, true); lidShape.holes.push(hole); }
+        const lid = mesh(new T.ExtrudeGeometry(lidShape, { depth: t, bevelEnabled: false, curveSegments: 20 }), black); lid.position.z = tall - t; cover.add(lid);
+        // its connectors: each unconnected port of its parts as a bulkhead fitting on the side the bench draws it on
+        for (const q of b.ports) {
+          const [u, v] = b.local(q.x, q.y), fit = mesh(new T.CylinderGeometry(1.6, 1.6, 5, 16), new T.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.35, metalness: 0.8 }));
+          fit.rotation.z = Math.PI / 2; fit.position.set(u - (b.x0 + b.x1) / 2 + (q.side ? 1 : -1) * 1.5, v - (b.y0 + b.y1) / 2, portZ(q.element) - b.floor); fit.userData.boxPort = true;
+          cover.add(fit);
+        }
+        cover.userData.dims = { width: w, depth: d, height: tall, holes: b.holes.length, ports: b.ports.length };
+        put(cover, b.floor, 'cover');
+        cover.traverse(o => { o.userData.id = b.members[0].id; });
+      }
+    }
     wires(G.wires);
     for (const [lk, sp] of labels) if (!usedL.has(lk)) { disposeObj(sp); sp.material.map && sp.material.map.dispose(); labels.delete(lk); }
     G.parts.updateMatrixWorld(true);
@@ -29927,6 +30236,8 @@ const V3D = (() => {
       fibreAt(px, py) { if (!R) return null; sync(); const b = D.cv.getBoundingClientRect(); const F = fibreAt({ clientX: b.left + px, clientY: b.top + py }); return F ? F.id : null; },
       pickAt(px, py) { if (!R) return null; sync(); const b = D.cv.getBoundingClientRect(); const hit = pick({ clientX: b.left + px, clientY: b.top + py }, true); return hit ? (getEl(hit.object.userData.id) || {}).name || null : null; },
       // a part's model's size along the bench's x, y and up, mm
+      // the boxes as drawn: each floor slab and cover, with where it is (the Boxes checks)
+      boxObjects() { if (!R) return []; sync(); return R.groups.parts.children.filter(o => o.userData.box).map(o => { const g = o.userData.dims || { width: o.geometry.parameters.width, depth: o.geometry.parameters.height, height: o.geometry.parameters.depth, holes: 0 }; return { id: o.userData.box, kind: o.userData.boxKind, z: o.position.z, ...g, angle: o.rotation.z / deg }; }); },
       partSize(name) { const el = project.elements.find(e => e.name === name); if (!el || !R) return null; sync(); const p = R.groups.parts.children.find(q => q.userData.id === el.id); if (!p) return null; const s = new T.Box3().setFromObject(p).getSize(new T.Vector3()); return s.toArray(); },
       // what a press at a canvas point would take hold of: 'lift', 'ring', a part's name, or null
       handleAt(px, py) {
@@ -35432,6 +35743,7 @@ function holderSection(o, H) {
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;
   panel.replaceChildren();
+  if (panel === mainPanel && hooks.boxPanel(panel, el)) return;
   // a mounted optic picked whole is one part: its optic's panel, with its holder a section of it
   const held = el && panel === mainPanel && extraSel.size ? heldWhole(selection()) : null;
   if (held) el = held.optic;
@@ -60546,6 +60858,7 @@ const partsMeta = ids => Object.fromEntries([...ids].map(getEl).filter(Boolean).
    ========================================================================== */
 
 function changed(rebuildPanel) {
+  hooks.boxChanged();
   if (rebuildPanel) renderPanel(); else syncPanel();
   sweepBenchEdited();                                    // a field sweep's frames kept unless the light changed
   updateSweepButtons();
@@ -60582,10 +60895,14 @@ function moveEls(list, dx, dy) {
 }
 /* turned by deg about their middle: each element's own angle too, and the shapes of the
    fibres between them */
-function rotateEls(list, degs) {
+function rotateEls(list, degs, record = true) {
+  // (a box turns whole: its other members with the ones picked, and its frame with them)
+  const boxes = list.map(e => hooks.boxGroup(e)).filter(Boolean);
+  if (boxes.some(m => m.some(e => e.locked))) { toast('Unlock every part of the box before turning it.'); return; }
+  list = [...new Set([...list, ...boxes.flat()])];
   const free = mateSpread(list).filter(e => !e.locked);
   if (!free.length) return;
-  checkpoint();
+  if (record) checkpoint(); // A continuous canvas rotation records one checkpoint at the start of the drag.
   const cx = free.reduce((a, e) => a + e.x, 0) / free.length, cy = free.reduce((a, e) => a + e.y, 0) / free.length;
   const r = degs * deg, c = Math.cos(r), sn = Math.sin(r), rot = (x, y) => [cx + (x - cx) * c - (y - cy) * sn, cy + (x - cx) * sn + (y - cy) * c];
   for (const e of free) { if (free.length > 1) [e.x, e.y] = rot(e.x, e.y); e.angle = ((e.angle + degs) % 360 + 540) % 360 - 180; }
@@ -60594,6 +60911,7 @@ function rotateEls(list, degs) {
     [n.x, n.y] = rot(n.x, n.y);
     for (const k of ['h1', 'h2']) n[k] = [n[k][0] * c - n[k][1] * sn, n[k][0] * sn + n[k][1] * c];
   }
+  hooks.boxTurned(free, degs);
   changed(true);
 }
 function removeEls(list) {
@@ -60652,7 +60970,7 @@ function clipOf(list) {
   const ids = new Set(list.map(e => e.id));
   const asms = (project.assemblies || []).filter(a => list.some(e => e.group === a.id) && project.elements.filter(e => e.group === a.id).every(e => ids.has(e.id)));
   const mates = liveMates().filter(m => ids.has(m.a.el) && ids.has(m.b.el));
-  return { format: 'jekray-clip', version: 1, from: project.tab, elements: JSON.parse(JSON.stringify(list)), ...(asms.length ? { assemblies: JSON.parse(JSON.stringify(asms)) } : {}),
+  return { format: 'jekray-clip', version: 1, from: project.tab, boxes: bxCopyRecords(project, [...ids]), elements: JSON.parse(JSON.stringify(list)), ...(asms.length ? { assemblies: JSON.parse(JSON.stringify(asms)) } : {}),
     ...(mates.length ? { mates: JSON.parse(JSON.stringify(mates)) } : {}),
     fibres: JSON.parse(JSON.stringify((project.fibres || []).filter(F => ids.has(F.a[0]) && ids.has(F.b[0])))) };
 }
@@ -60692,6 +61010,7 @@ function pasteClip(clip, at) {
     for (const n of G.path || []) { n.x += dx; n.y += dy; }
     project.fibres.push(G);
   }
+  bxPasteRecords(project, clip.boxes, map);
   setSelection(made);
   changed(true);
   return true;
@@ -60750,7 +61069,7 @@ function showCtxMenu(x, y, items) {
 function benchMenu(X, Y, hit, at, in3d) {
   const paste = { label: 'Paste here', key: 'Ctrl+V', off: !clipMem, fn: () => pasteClip(clipMem, at) };
   if (!hit) {
-    showCtxMenu(X, Y, [paste, '-',
+    showCtxMenu(X, Y, [paste, ...hooks.boxMenu(null, at), '-',
       { label: 'Select all on this tab', key: 'Ctrl+A', fn: () => setSelection(project.elements.filter(onTab)) },
       { label: 'Zoom to fit', key: in3d ? 'F' : null, fn: in3d ? () => V3D.fit(null, true) : fitView }, ...(in3d ? [] : [{ label: measureMode ? 'Stop measuring' : 'Measure', key: 'M', fn: () => setMeasure(!measureMode) },
         // a figure's notes, without going to the Draw palette (drawings are 2D only)
@@ -60784,7 +61103,7 @@ function benchMenu(X, Y, hit, at, in3d) {
     // out of the bench and the light until unsuppressed: the parts list keeps it, struck through
     { label: n > 1 ? 'Suppress ' + n + ' parts' : 'Suppress', fn: () => suppressEls(list, true) }, '-',
     ...project.benches.filter(b => !list.every(x => x.bench === b.id)).map(b => ({ label: 'Move to ' + b.name, fn: () => moveToTab(list, b.id) })),
-    { label: 'Zoom to selection', key: 'Z', fn: in3d ? () => V3D.zoomSel() : zoomToSelection }]);
+    { label: 'Zoom to selection', key: 'Z', fn: in3d ? () => V3D.zoomSel() : zoomToSelection }, ...hooks.boxMenu(list)]);
 }
 
 /* ---------- Zoom to the selection, and the minimap ---------- */
@@ -61319,12 +61638,13 @@ const MESH_POOL = new Map(), MESH_REF = '\u0001';
 const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string' || v.data.length < 512) return v; const mark = meshMark(v); MESH_POOL.set(mark, v.data); return Object.assign({}, v, { data: MESH_REF + mark }); };
 const snapshot = () => {
   if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
-  return JSON.stringify({ e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
+  return JSON.stringify({ boxes: project.boxes || [], e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
 };
 
 function restore(str) {
   const S = JSON.parse(str), views = new Map(project.benches.map(b => [b.id, b.view]));
   for (const e of S.e) if (e.mesh && typeof e.mesh.data === 'string' && e.mesh.data[0] === MESH_REF) { const d = MESH_POOL.get(e.mesh.data.slice(1)); if (d !== undefined) e.mesh.data = d; }
+  project.boxes = S.boxes || [];
   project.elements = S.e;
   project.fibres = S.f || [];
   partitionParts(project);                 // the suppressed parts kept apart again (state/project.js)
@@ -66550,9 +66870,9 @@ async function readCloudFile(id) {
   return { bytes: await res.arrayBuffer(), version: Number((res.headers.get('ETag') || '').replace(/\D/g, '')) || null };
 }
 /* the kept files' listing: a folder's files of these kinds, and its folders */
-async function listHere(ws, folder) {
+async function listHere(ws, folder, tool = 'file') {
   const [{ folders }, { benches, role, active }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
-    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool: 'file', folder: folder || '' }))]);
+    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool, folder: folder || '' }))]);
   return { folders, files: benches, can: active && ['owner', 'admin', 'editor'].includes(role) };
 }
 /* has a file taken in from the cloud been uploaded again since? (the newer version, or null) */
@@ -66571,10 +66891,12 @@ function folderIcon() {
 /* ---------- the dialog ----------
    pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
    { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
-   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one). */
+   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one).
+   With tool (a kind of project kept in the folders, such as 'jekbox'), the same dialog lists those in place of files
+   and gives { bench } (the list's row: id, name, version); its note and empty are the dialog's words for them. */
 const PICK = { ws: null, folder: null };
 function pickCloudFile(opts = {}) {
-  const kinds = opts.kinds || Object.keys(FILE_KINDS);
+  const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
   if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
@@ -66582,7 +66904,7 @@ function pickCloudFile(opts = {}) {
   return new Promise(done => {
     const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
     const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
-    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
+    const note = h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.note || '' : 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
     let finished = false;
     const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
     dlg.addEventListener('close', () => finish(null));
@@ -66599,6 +66921,7 @@ function pickCloudFile(opts = {}) {
       } catch (err) { hooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
     });
     const take = async (b, btn) => {
+      if (tool !== 'file') { finish({ bench: b }); return; }
       btn.disabled = true;
       try {
         const { bytes, version } = await readCloudFile(b.id);
@@ -66608,7 +66931,7 @@ function pickCloudFile(opts = {}) {
     const fill = async () => {
       list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
       let got;
-      try { got = await listHere(at.ws, at.folder); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
+      try { got = await listHere(at.ws, at.folder, tool); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
       can = got.can;
       const byId = new Map(got.folders.map(f => [f.id, f])), path = [];
       for (let f = byId.get(at.folder); f && path.length < 50; f = byId.get(f.parent_id)) path.unshift(f);
@@ -66620,18 +66943,18 @@ function pickCloudFile(opts = {}) {
       where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
         ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
       const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
-      const files = got.files.filter(b => kinds.includes(fileKind(b.name))).sort((a, b) => a.name.localeCompare(b.name));
+      const files = got.files.filter(b => (tool === 'file' ? kinds.includes(fileKind(b.name)) : b.tool === tool)).sort((a, b) => a.name.localeCompare(b.name));
       list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
         ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
-          h('small', null, ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
-        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
+          h('small', null, tool !== 'file' ? ' version ' + b.version : ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
+        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
       keep.disabled = !can; keep.checked = can;
       // the keyboard starts on the list (the first folder or file), not on the tick box
       const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
       keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
     };
     const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
-    foot.append(keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…'),
+    foot.append(...(tool === 'file' ? [keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…')] : []),
       h('button', { type: 'button', class: 'rt-btn', onclick: () => finish(null) }, 'Cancel'));
     dlg.append(h('h2', { id: 'filePickTitle' }, opts.title || 'Choose a file'), where, list, note, local, foot);
     document.body.append(dlg);
@@ -67167,6 +67490,8 @@ async function cloudOpen(id, version) {
   // a coating, by its mark or by its content (one saved by an API from before JEKfilm is marked JEKray's)
   const fmt = (() => { try { return JSON.parse(b.content).format; } catch (err) { return null; } })();
   if (meta.tool === 'jekfilm' || fmt === 'jekfilm') { openInJekfilm(meta, version); toast('“' + meta.name + '” is a coating: opened in the Coating designer'); return; }
+  // a Box saved by itself (io/box-files.js): put on a new bench, as a box
+  if (meta.tool === 'jekbox' || fmt === 'jekbox') { if (PAGE_MODE !== 'ray') { window.open(modePage('ray') + '#cloud=' + meta.id, MODE_TABS.ray); return; } hooks.boxOpened(meta, JSON.parse(b.content)); return; }
   // a part studio, by its mark or its content (one saved by an API from before JEKcad is marked JEKray's)
   if (meta.tool === 'jekcad' || fmt === 'jekcad') { openInJekcad(meta, version); toast('“' + meta.name + '” is a JEKcad part studio: opened in JEKcad'); return; }
   // a design opens in its designer, a JEKrf bench in JEKrf, a JEKray bench in JEKray: in that program's tab when it
@@ -68196,7 +68521,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","A sweep’s settings are a table, as a part’s are: From, To, Steps, Frequency, Phase and Waveform a row each with the unit in its own column, the period worked out beside the frequency, and no Advanced fold-out. A new sweep runs at 0.5 Hz (it was 0.25), and a sweep with no Steps set takes 24 steps a cycle whatever its rate (it took about 15 a second, 60 at 0.25 Hz), so a field is rendered for fewer of them; a slow sweep that should glide asks for more with its own <b>Steps</b>.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes about three times sooner and a 1024 grid about five times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and most lenses, and up to about one in a thousand on the worst bench so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","<b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list.","A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit.","The 2D diffracted field takes a further 10 to 15% less time. Most rows of a field’s grid hold no light at all, about seven in ten on the examples. The step along the beam, the slices drawn along it and the check of how full the grid is now pass over a row that is all zeros. The Michelson example’s field in 2D goes from 1.25 s to 1.13 s on a 512 grid. The numbers are the same to the last bit.","The 2D diffracted field takes 10 to 20% less time. Only a few percent of a field’s samples carry light, yet at each surface every sample was interpolated from its sixteen neighbours before it was found dark. A sample whose neighbours are all dark is now left out at once. The Michelson example’s field in 2D goes from 1.58 s to 1.34 s on a 512 grid. The numbers are the same to the last bit.","Sweeps take 15 steps a second by default (at least 24 a cycle), where they took 30 (at least 48). Each step is a field to work out where the field is shown, so a slow field’s render takes about half as long; the Michelson example’s sweep goes from 76 steps to 38. A sweep’s own <b>Steps</b> asks for more where it should look smoother. The low-resolution preview of a slow field is now filled in as the full render comes: every eighth step first, then the steps between, each taking its preview’s place while the sweep plays. The box at the top of the bench stays until the last step is in.","A sweep of a 2D diffracted field shows every step. Each step used to keep the whole field of every leg of the beam, about nine tenths of what it held, though nothing on the page reads it; a sweep too large for memory was rendered at only some of its steps, each shown until the next. A step now keeps what is drawn and read: the Michelson example worked out in 2D on a 512 grid shows all 76 of its steps where it showed 5, in 565 MB where 5 took 836 MB. Rendering every step takes longer than rendering a few. A close-up or the 3D view opened on a paused step works its field out then.","The 2D diffracted field is quicker where its light is tilted or uneven: the check of how steep the field’s phase runs before each surface is now in the compiled kernels, both axes in one pass. The Michelson example’s field in 2D takes 13 to 19% less time; a bench of smooth beams gains a few percent. The numbers are the same to the last bit.","A sweep that tips or rolls a mounted optic plays smoothly. Three faults are mended. Half the rendered field of such a sweep was kept where the page never looked for it, so those steps were worked out again as it played, which made it stutter and the field flicker. The mount’s pieces and the optic’s own body were drawn from scratch at every step, most of each frame’s time; each pose is now drawn once and kept. On a bench with a tipped mirror and beam splitter on kinematic mounts, the sweep draws about four times as many frames.","Ticking <b>Show the diffracted field</b> while a sweep plays on rays now renders the field for its steps and adds it; before, it never appeared. Opening the 3D view as a sweep plays its field renders the 3D field for its steps, and going back to 2D plays on at once.","A note at the top of the bench (a warning, a confirmation) sits under the parts rail; it was behind it.","A sweep of a slow 2D field shows a <b>preview</b> first. Where a source’s field is worked out in 2D on a grid finer than 128 points and the cycle would take more than about 3 seconds, every step is first worked out on a 128-point grid and played, under a box at the top of the bench that says it is a preview and can be wrong, with the full field’s step, time left and bar. The full field takes its place in one go once every step is in. On the vortex beams example with 24 steps the field plays after 2.3 s in place of 11.6 s.","A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.","A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.","Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.","A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged.","The diffracted field is drawn along the beams much sooner on a bench of many beams. The slices drawn along each beam are shared out of one budget for the scene; the background workers that draw the field were giving every beam the most, so the PDH lock example was drawn with nine times the slices meant for it. Its picture is now ready in about a seventh of the time, and each slice of beams that run together is worked out with a fifth of the sines, cosines and arctangents (the levitated trap’s picture a quarter sooner). A bench of many beams is drawn with fewer slices than before; the field and every reading are unchanged."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],367],
+  ["1.1","12 October 2026",["<b>Boxes</b> (experimental; Help › Experimental features, needs JEKrayPro). Select parts, right-click and <b>Put in a box…</b>: they are picked, moved, turned and copied as one. Covered, the box is an enclosure the light meets: walls and a lid that take what lands on them, with a round hole placed where each beam goes through (placed again when you change the bench by hand, held while a sweep plays, so a beam steered off its hole is clipped), its parts’ unconnected ports on its sides and, in 3D, a connector for each. A box has a <b>Floor</b>, a 12.7 mm breadboard of its own at a height above the table: fibre, circuit and chip parts stand on it and its free-space parts rise with it, so an uncovered box with its floor raised is a second bench. <b>Save to my files</b> keeps a box in your cloud folders as a Box, <b>Box from my files…</b> (right-click the bench) puts a copy on any bench, and when the Box is saved again each bench that uses it is offered the new version, never changed unasked.","<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","A sweep’s settings are a table, as a part’s are: From, To, Steps, Frequency, Phase and Waveform a row each with the unit in its own column, the period worked out beside the frequency, and no Advanced fold-out. A new sweep runs at 0.5 Hz (it was 0.25), and a sweep with no Steps set takes 24 steps a cycle whatever its rate (it took about 15 a second, 60 at 0.25 Hz), so a field is rendered for fewer of them; a slow sweep that should glide asks for more with its own <b>Steps</b>.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes about three times sooner and a 1024 grid about five times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and most lenses, and up to about one in a thousand on the worst bench so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","<b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list.","A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit.","The 2D diffracted field takes a further 10 to 15% less time. Most rows of a field’s grid hold no light at all, about seven in ten on the examples. The step along the beam, the slices drawn along it and the check of how full the grid is now pass over a row that is all zeros. The Michelson example’s field in 2D goes from 1.25 s to 1.13 s on a 512 grid. The numbers are the same to the last bit.","The 2D diffracted field takes 10 to 20% less time. Only a few percent of a field’s samples carry light, yet at each surface every sample was interpolated from its sixteen neighbours before it was found dark. A sample whose neighbours are all dark is now left out at once. The Michelson example’s field in 2D goes from 1.58 s to 1.34 s on a 512 grid. The numbers are the same to the last bit.","Sweeps take 15 steps a second by default (at least 24 a cycle), where they took 30 (at least 48). Each step is a field to work out where the field is shown, so a slow field’s render takes about half as long; the Michelson example’s sweep goes from 76 steps to 38. A sweep’s own <b>Steps</b> asks for more where it should look smoother. The low-resolution preview of a slow field is now filled in as the full render comes: every eighth step first, then the steps between, each taking its preview’s place while the sweep plays. The box at the top of the bench stays until the last step is in.","A sweep of a 2D diffracted field shows every step. Each step used to keep the whole field of every leg of the beam, about nine tenths of what it held, though nothing on the page reads it; a sweep too large for memory was rendered at only some of its steps, each shown until the next. A step now keeps what is drawn and read: the Michelson example worked out in 2D on a 512 grid shows all 76 of its steps where it showed 5, in 565 MB where 5 took 836 MB. Rendering every step takes longer than rendering a few. A close-up or the 3D view opened on a paused step works its field out then.","The 2D diffracted field is quicker where its light is tilted or uneven: the check of how steep the field’s phase runs before each surface is now in the compiled kernels, both axes in one pass. The Michelson example’s field in 2D takes 13 to 19% less time; a bench of smooth beams gains a few percent. The numbers are the same to the last bit.","A sweep that tips or rolls a mounted optic plays smoothly. Three faults are mended. Half the rendered field of such a sweep was kept where the page never looked for it, so those steps were worked out again as it played, which made it stutter and the field flicker. The mount’s pieces and the optic’s own body were drawn from scratch at every step, most of each frame’s time; each pose is now drawn once and kept. On a bench with a tipped mirror and beam splitter on kinematic mounts, the sweep draws about four times as many frames.","Ticking <b>Show the diffracted field</b> while a sweep plays on rays now renders the field for its steps and adds it; before, it never appeared. Opening the 3D view as a sweep plays its field renders the 3D field for its steps, and going back to 2D plays on at once.","A note at the top of the bench (a warning, a confirmation) sits under the parts rail; it was behind it.","A sweep of a slow 2D field shows a <b>preview</b> first. Where a source’s field is worked out in 2D on a grid finer than 128 points and the cycle would take more than about 3 seconds, every step is first worked out on a 128-point grid and played, under a box at the top of the bench that says it is a preview and can be wrong, with the full field’s step, time left and bar. The full field takes its place in one go once every step is in. On the vortex beams example with 24 steps the field plays after 2.3 s in place of 11.6 s.","A Particle in a degenerate cavity (confocal, concentric and near them), an unstable one, or one whose transverse modes step by under 1 rad a round trip is now an <b>experimental feature</b>, “Particles in degenerate cavities”, switched on from the account menu in JEKsuite: those solves agree with their references to 2–5% in places and are known to be out in others. With it off the Scattering tab says the cavity is not solved. A stable cavity away from degeneracy, checked on the validation page, is solved as before.","A screen where several beams meet is read sooner: the sum of every arrival’s field at each pixel of its map now runs as compiled WebAssembly. The grating spectrometer’s and the Czerny-Turner’s screens take about half the time and the PDH lock’s two fifths less. A dark fringe’s leftover light, already nothing but rounding, moves in its last digits; every other number is the same.","Beams that run together are drawn a little sooner: the slice through them, every beam’s field added at each row, now runs as compiled WebAssembly. The levitated trap’s picture takes a sixth less time; the picture is the same to the last bit.","A tight focus is drawn as a focus where faint, wide light shares its path. Beams that run together are drawn as one picture, its rows spread evenly over the widest of them: in the levitated trap example the 1.3 µm waist sat in two of the picture’s 192 rows beside stray light millimetres wide, and from about 5 µm to 20 µm to the scale bar the focus was drawn as bars across the bench. Half the rows now cover the narrowest beam that carries a twentieth or more of the light, and the focus is drawn as the cone it is. The field and every reading are unchanged."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],368],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -69612,7 +69937,7 @@ function startNewBench() { if (project.elements.length) keepSnapshot('Before New
 function newProject() {
   pauseAll();
   checkpoint();
-  project.elements = []; project.fibres = []; project.suppressed = []; project.parked = [];
+  project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
   project.benches = [{ id: 'b1', name: 'Bench 1', view: project.view }]; project.tab = 'b1';
   ensureBenches(project); renderBenchTabs();
   project.name = 'Untitled bench';
@@ -71683,6 +72008,363 @@ function filmSpecRecs(f, o) {
   }
   return [p1.g, p2.g];
 }
+/* ==========================================================================
+   Boxes on the bench (core/boxes.js has what a box is)
+   A box's members are picked, moved, copied and turned as one, as a group's are (groupOf asks boxGroup). Covered, it
+   is drawn as a closed box with its unconnected ports on its sides and its parts out of sight (until one is selected);
+   uncovered, a frame round them with its name. Its floor is a breadboard of its own at a height (Floor, in its panel):
+   an uncovered box with its floor raised is a second bench. Making a box and changing one are JEKrayPro, behind the
+   experimental switch 'boxes'; a bench that has boxes is drawn with them, and traced as ever, for anyone.
+   ========================================================================== */
+const BOX_WHAT = 'put parts in a box';
+const BOX_INK = '#1b2327';                            // a cover's colour, 2D and 3D: the page's own dark
+let boxPartChoice = null, boxNested = false;
+const boxNet = e => NET_3D.has(e.type);
+const boxList = () => (project && project.boxes) || [];
+const boxOf = el => (project && el ? bxOwner(project, el) : null);
+const boxShown = b => bxMembers(project, b).filter(e => !e.suppressed && e.bench === project.tab);
+const boxCovered = b => !!b.collapsed && !selection().some(e => b.members.includes(e.id));
+const boxCan = () => exp('boxes') && designPro(BOX_WHAT);
+
+/* its frame, turned as the box is: bounds in its own axes, so the cover and its ports turn with the parts */
+function boxFrame(b) {
+  const a = b.angle || 0, c = Math.cos(a * Math.PI / 180), s = Math.sin(a * Math.PI / 180);
+  const local = (x, y) => [c * x + s * y, -s * x + c * y], world = (u, v) => ({ x: c * u - s * v, y: s * u + c * v });
+  const points = boxShown(b).flatMap(e => {
+    const f = frame(e), outline = bodyOutline(e).map(p => toWorld(f, ...p));
+    return outline.concat(portsOf(e).map((_, i) => { const p = portWorld(e, i); return [p.x, p.y]; })).map(p => local(...p));
+  }).filter(p => p.every(Number.isFinite));
+  if (!points.length) return null;
+  const x0 = Math.min(...points.map(p => p[0])) - 7, x1 = Math.max(...points.map(p => p[0])) + 7;
+  const y0 = Math.min(...points.map(p => p[1])) - 7, y1 = Math.max(...points.map(p => p[1])) + 13;
+  return { a, c, s, x0, x1, y0, y1, local, world, corners: [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].map(p => world(...p)) };
+}
+/* where a covered box shows each of its outer ports: along its two sides, by the way the port faces */
+function boxPortMap(b, r) {
+  const ps = bxOuterPorts(project, b, portsOf).filter(p => !p.element.suppressed && p.element.bench === project.tab), left = [], right = [];
+  for (const p of ps) { const w = portWorld(p.element, p.port); (r.c * w.dx + r.s * w.dy < 0 ? left : right).push(p); }
+  return [left, right].flatMap((side, k) => side.map((p, i) => ({ ...p, ...r.world(k ? r.x1 : r.x0,
+    r.y1 - 10 - (i + 1) * (r.y1 - r.y0 - 10) / (side.length + 1)), dx: (k ? 1 : -1) * r.c, dy: (k ? 1 : -1) * r.s, side: k })));
+}
+function boxPortProxy(e, i) {
+  const b = boxOf(e); if (!b || !boxCovered(b)) return null;
+  const r = boxFrame(b);
+  return (r && boxPortMap(b, r).find(p => p.element.id === e.id && p.port === i)) || null;
+}
+/* a cover's walls as the trace meets them (core/boxes.js): put round the box's parts as they stand, its lid over the
+   tallest of them. Kept with the box, and put again after each change made by hand */
+function boxWallOf(b) {
+  const members = boxShown(b), r = members.length ? boxFrame(b) : null; if (!r) return null;
+  const mid = r.world((r.x0 + r.x1) / 2, (r.y0 + r.y1) / 2), fix = v => +v.toFixed(4);
+  return { x: fix(mid.x), y: fix(mid.y), w: fix(r.x1 - r.x0), d: fix(r.y1 - r.y0), top: fix(Math.max(b.floor + 30, ...members.map(e => (boxNet(e) ? b.floor + 12 : zOf(e) + 15)))) };
+}
+function boxWalls(all) {
+  // (a box on another tab keeps the walls it has: its frame is worked out on its own tab)
+  for (const b of boxList()) if (all || !b.wall) { const w = boxWallOf(b); if (w) b.wall = w; }
+}
+/* the holes its walls have (placed by the trace, engines/trace.js placeBoxHoles), along the frame as it is drawn */
+const boxHoles = (b, r) => (b.holes || []).map(q => Object.assign({}, q, { at: q.at + (q.side === 2 || q.side === 3 || q.side === 4 ? (r.x0 + r.x1) / 2 : (r.y0 + r.y1) / 2), ...(q.side === 4 ? { v: q.v + (r.y0 + r.y1) / 2 } : {}) }));
+const boxInnerWire = f => { const a = boxOf(f.a[0]), b = boxOf(f.b[0]); return !!a && a === b && boxCovered(a); };
+
+/* (the bench's canvas keeps its own fillText, which places a part's label clear of the light: a box's words go where
+   they are put) */
+const boxText = (ctx, text, x, y) => Object.getPrototypeOf(ctx).fillText.call(ctx, text, x, y);
+function boxDraw(ctx) {
+  for (const b of boxList()) {
+    const members = boxShown(b), r = members.length ? boxFrame(b) : null; if (!r) continue;
+    const covered = boxCovered(b), picked = selection().some(e => members.includes(e));
+    ctx.save();
+    ctx.fillStyle = BOX_INK; ctx.strokeStyle = picked ? selInk() : BOX_INK; ctx.lineWidth = 1.5;
+    ctx.beginPath(); r.corners.forEach((p, i) => (i ? ctx.lineTo(sx(p.x), sy(p.y)) : ctx.moveTo(sx(p.x), sy(p.y)))); ctx.closePath();
+    if (covered) ctx.fill();
+    ctx.stroke();
+    // its name along its top edge, on a strip that is its handle when uncovered
+    const at = r.world(r.x0, r.y1), text = b.name + (b.floor ? '  ·  floor ' + (+b.floor.toFixed(2)) + ' mm' : '');
+    ctx.save(); ctx.translate(sx(at.x), sy(at.y)); ctx.rotate(-r.a * Math.PI / 180);
+    ctx.font = '12px ' + getCss('--jek-sans');
+    ctx.fillStyle = BOX_INK; ctx.fillRect(0, 0, Math.min((r.x1 - r.x0) * V().scale, ctx.measureText(text).width + 14), 22);
+    ctx.fillStyle = '#ffffff'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; boxText(ctx, text, 7, 16);
+    ctx.restore();
+    // where the light goes in and comes out: a gap in that wall
+    if (covered) for (const hole of boxHoles(b, r)) {
+      if (hole.side === 4) continue;                       // (the lid's: seen from above in 3D)
+      const along = hole.side < 2, wall = [r.x0, r.x1, r.y0, r.y1][hole.side], lo = along ? r.y0 : r.x0, hi = along ? r.y1 : r.x1;
+      const a = Math.max(lo, hole.at - hole.r), z = Math.min(hi, hole.at + hole.r), p0 = along ? r.world(wall, a) : r.world(a, wall), p1 = along ? r.world(wall, z) : r.world(z, wall);
+      ctx.beginPath(); ctx.moveTo(sx(p0.x), sy(p0.y)); ctx.lineTo(sx(p1.x), sy(p1.y)); ctx.strokeStyle = benchBg(); ctx.lineWidth = 5; ctx.stroke();
+    }
+    if (covered) for (const p of boxPortMap(b, r)) {
+      // (a port as the bench draws one: a ring in its kind's colour, filled when something is plugged in)
+      const ink = p.spec.elec ? ELEC_YELLOW : p.element.type === 'pic' ? PIC_GREEN : FIBRE_COLOUR, on = (project.fibres || []).some(F => (F.a[0] === p.element.id && F.a[1] === p.port) || (F.b[0] === p.element.id && F.b[1] === p.port));
+      ctx.beginPath(); ctx.arc(sx(p.x), sy(p.y), 4, 0, Math.PI * 2); ctx.fillStyle = on ? ink : BOX_INK; ctx.strokeStyle = ink; ctx.lineWidth = 1.4; ctx.fill(); ctx.stroke();
+      ctx.font = '10px ' + getCss('--jek-mono'); ctx.fillStyle = '#ffffff'; ctx.textAlign = p.side ? 'right' : 'left';
+      boxText(ctx, p.element.name + ': ' + portName(p.element, p.port), sx(p.x) + (p.side ? -8 : 8), sy(p.y) - 6);
+    }
+    ctx.restore();
+  }
+}
+/* a click on a covered box (anywhere on it), or on an uncovered one's name strip, meets its first part: the box is
+   picked whole (groupOf) */
+function boxHit(x, y) {
+  for (const b of boxList().slice().reverse()) {
+    const members = boxShown(b), r = members.length ? boxFrame(b) : null; if (!r) continue;
+    const [u, v] = r.local(x, y);
+    if (u >= r.x0 && u <= r.x1 && v >= r.y0 && v <= r.y1 && (boxCovered(b) || v > r.y1 - Math.max(7, 22 / V().scale))) return members[0];
+  }
+  return null;
+}
+/* turned as one: by its handle on the bench, its panel or its menu */
+function boxRotate(b, value) {
+  const to = Number(value); if (!Number.isFinite(to)) { toast('Enter the box’s rotation in degrees', true); return; }
+  const d = ((to - (b.angle || 0) + 540) % 360) - 180;
+  if (Math.abs(d) > 1e-9) rotateEls(bxMembers(project, b).filter(e => !e.suppressed), d);
+}
+function boxTurnGrip() {
+  const picked = selection(), b = picked[0] && boxOf(picked[0]);
+  if (!b || picked.some(e => boxOf(e) !== b) || !picked.some(e => e.bench === project.tab)) return null;
+  const members = boxShown(b), body = mateSpread(members), r = members.length ? boxFrame(b) : null;
+  if (!r || !body.length || body.some(e => e.locked)) return null;
+  const top = r.world((r.x0 + r.x1) / 2, r.y1), grip = r.world((r.x0 + r.x1) / 2, r.y1 + 32 / V().scale);
+  const cx = sx(body.reduce((n, e) => n + e.x, 0) / body.length), cy = sy(body.reduce((n, e) => n + e.y, 0) / body.length);
+  return { b, members, cx, cy, x: sx(grip.x), y: sy(grip.y), ax: sx(top.x), ay: sy(top.y) };
+}
+function boxTurnDraw(ctx) {
+  const g = boxTurnGrip(); if (!g) return;
+  ctx.save(); ctx.strokeStyle = selInk(); ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(g.ax, g.ay); ctx.lineTo(g.x, g.y); ctx.stroke();
+  ctx.beginPath(); ctx.arc(g.x, g.y, 11, 0, Math.PI * 2); ctx.fillStyle = '#ffffff'; ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.arc(g.x, g.y, 6, 0.4, Math.PI * 1.85); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(g.x + 6, g.y - 5); ctx.lineTo(g.x + 7, g.y + 1); ctx.lineTo(g.x + 1, g.y - 1); ctx.stroke();
+  ctx.restore();
+}
+function boxTurnAt(px, py) {
+  const g = boxTurnGrip(); if (!g || Math.hypot(px - g.x, py - g.y) > 14) return null;
+  return { begin() {
+    const start = Math.atan2(g.cy - py, px - g.cx) * 180 / Math.PI, initial = g.b.angle || 0;
+    let previous = start, turned = 0;
+    return { move(x, y, shift) {
+      if (Math.hypot(x - g.cx, y - g.cy) < 4) return;        // (at the pivot the pointer has no angle)
+      const next = Math.atan2(g.cy - y, x - g.cx) * 180 / Math.PI;
+      turned += ((next - previous + 540) % 360) - 180; previous = next;
+      const to = shift ? Math.round((initial + turned) / 15) * 15 : Math.round((initial + turned) * 10) / 10;
+      const d = ((to - (g.b.angle || 0) + 540) % 360) - 180;
+      if (Math.abs(d) > 1e-8) rotateEls(g.members, d, false);
+    } };
+  } };
+}
+/* ---------- making one, and what its menu and panel do ---------- */
+function boxCreate(list) {
+  if (!boxCan()) return;
+  const free = list.filter(e => !boxOf(e));
+  if (!free.length) { toast('Those parts are in a box already'); return; }
+  const name = prompt('Name of the box', 'Box ' + (boxList().length + 1)); if (name === null) return;
+  checkpoint();
+  const b = bxMake(project, free.map(e => e.id), name.trim() || 'Box');
+  setSelection([]); changed(true); requestRender();
+  toast('“' + b.name + '” made of ' + b.members.length + ' part' + (b.members.length === 1 ? '' : 's') + ': click it for its panel');
+}
+const boxEdit = (b, fn) => { if (!boxCan()) { renderPanel(); return; } checkpoint(); fn(); changed(true); requestRender(); };
+const boxUnbox = b => boxEdit(b, () => { project.boxes = boxList().filter(x => x !== b); });
+/* its panel: the box's own settings as a table, then the part of it chosen, with that part's own panel */
+function boxPanel(root, el) {
+  if (boxNested || !el) return false;
+  const b = boxOf(el); if (!b) return false;
+  const members = bxMembers(project, b), chosen = members.find(e => e.id === boxPartChoice) || members[0]; boxPartChoice = chosen.id;
+  const newer = hooks.boxNewer(b);
+  // (a number with its unit beside it, in the row's one value cell)
+  const num = (value, step, unit, set, label) => { const i = h('input', { type: 'number', step, value: String(+(+value).toFixed(3)), 'aria-label': label }); i.addEventListener('change', () => set(i.value)); return h('span', { class: 'rt-boxnum' }, i, h('span', { class: 'rt-pt-unit' }, unit)); };
+  const name = h('input', { type: 'text', value: b.name, maxlength: '120', 'aria-label': 'Name of the box' });
+  name.addEventListener('change', () => boxEdit(b, () => { b.name = name.value.trim().slice(0, 120) || b.name; }));
+  const part = h('select', { 'aria-label': 'Part of the box', onchange: ev => { boxPartChoice = ev.target.value; renderPanel(); } },
+    ...members.map(e => { const o = h('option', { value: e.id }, e.name); o.selected = e === chosen; return o; }));
+  root.append(h('h2', { class: 'rt-part-title' }, h('span', null, b.name), h('span', { class: 'kind' }, 'Box')),
+    propTable(chosen, [
+      { name: 'Name', cell: name },
+      { name: 'Covered', tick: () => !!b.collapsed, set: on => { if (boxCan()) b.collapsed = on; requestRender(); }, title: 'Covered: drawn as a closed box, its unconnected ports on its sides, its parts shown while one is selected. Uncovered: a frame round its parts.' },
+      { name: 'Rotation', cell: num(b.angle || 0, '1', '°', v => boxRotate(b, v), 'Rotation of the box (degrees)'), title: 'The whole box turned about its middle. Its handle on the bench turns it too (Shift: 15° steps).' },
+      { name: 'Floor', cell: num(b.floor || 0, '0.1', 'mm', v => boxEdit(b, () => { bxSetFloor(project, b, Number(v), boxNet); }), 'Height of the box’s floor above the table (mm)'),
+        title: 'The box’s floor: a breadboard of its own, ' + BOX_FLOOR_T + ' mm thick, its top this high above the table. Fibre components, circuit blocks and chip parts stand on it; its free-space parts rise and fall with it. 0: the table itself.' },
+      ...(b.src ? [{ name: 'Saved Box', cell: h('span', null, '“' + b.src.name + '”, version ' + b.src.v + (newer ? ' (version ' + newer + ' is newer)' : '')), title: 'The Box in your cloud folders this one is a copy of. A newer version is offered below, never taken unasked.' }] : []),
+      { name: 'Part', cell: part, title: 'The part of the box whose settings are below' }]),
+    h('p', { class: 'note' }, members.length + ' part' + (members.length === 1 ? '' : 's') + '. They are the bench’s own parts, traced as ever, covered or not.'),
+    h('div', { class: 'rt-actions rt-actions-even' },
+      ...(newer ? [proMark(h('button', { type: 'button', class: 'rt-btn primary', title: 'Replace this box’s parts with version ' + newer + ' of the Box in your folders. The box stays where it is; its fibres and wires to the rest of the bench stay plugged in. One step of Undo.', onclick: () => hooks.boxUpdate(b) }, 'Update to version ' + newer), BOX_WHAT)] : []),
+      proMark(h('button', { type: 'button', class: 'rt-btn', title: b.src ? 'Save this box over the Box in your folders, as its next version. Benches that use it are offered the new version.' : 'Keep this box in your cloud folders, to put on other benches (Box from my files…, in the bench’s right-click menu)', onclick: () => hooks.boxSave(b, false) }, b.src ? 'Save again' : 'Save to my files'), BOX_WHAT),
+      ...(b.src ? [proMark(h('button', { type: 'button', class: 'rt-btn', title: 'Keep this box in your folders as a new Box, apart from the one it came from', onclick: () => hooks.boxSave(b, true) }, 'Save as new'), BOX_WHAT)] : []),
+      proMark(h('button', { type: 'button', class: 'rt-btn', title: 'Take the box away: its parts stay where they are', onclick: () => boxUnbox(b) }, 'Unbox'), BOX_WHAT)));
+  const child = h('div', { class: 'rt-boxpart' }); root.append(child);
+  boxNested = true; try { panelInto(child, chosen); } finally { boxNested = false; }
+  return true;
+}
+function wireBoxes() {
+  if (PAGE_MODE !== 'ray') return;
+  installHooks({
+    // (after any change: a part deleted or moved to another tab leaves its box; a box left empty goes)
+    // and its covers' walls are put round its parts again, their holes due to be placed again: unless a sweep is playing
+    // or being rendered, when the bench is part way through its cycle and the covers stay as they were made
+    boxChanged: () => { if (project && project.boxes && project.boxes.length) { project.boxes = bxNorm(project.boxes, project); if (!playing.size && !sweepJob) { boxWalls(true); setBxDue(true); } } },
+    boxWalls: () => boxWalls(false),
+    boxDraw, boxPanel, boxHit, boxTurnDraw, boxTurnAt,
+    boxHidden: e => { const b = boxOf(e); return !!(b && boxCovered(b)); },
+    boxGroup: e => { const b = boxOf(e); return b ? bxMembers(project, b).filter(x => !x.suppressed && x.bench === e.bench) : null; },
+    boxPort: boxPortProxy, boxPortVisible: (e, i) => { const b = boxOf(e); return !b || !boxCovered(b) || !!boxPortProxy(e, i); }, boxWireHidden: boxInnerWire,
+    boxFrames: () => boxList().map(b => { const members = boxShown(b), r = members.length ? boxFrame(b) : null, covered = boxCovered(b); return r ? Object.assign({ id: b.id, name: b.name, members, covered, floor: b.floor || 0, top: (b.wall || boxWallOf(b)).top, holes: covered ? boxHoles(b, r) : [], ports: covered ? boxPortMap(b, r) : [] }, r) : null; }).filter(Boolean),
+    boxTurned: (list, degs) => { const ids = new Set(list.map(e => e.id)); for (const b of boxList()) if (b.members.every(id => ids.has(id))) bxTurned(b, degs); },
+    boxFloor: e => { const b = boxOf(e); return b ? b.floor || 0 : 0; },
+    boxMenu: (list, at) => {
+      if (!list) return exp('boxes') ? [{ label: 'Box from my files…', fn: () => hooks.boxInsert(at) }] : [];
+      const b = list[0] && boxOf(list[0]);
+      if (b) return ['-', { label: b.collapsed ? 'Uncover the box' : 'Cover the box', fn: () => boxEdit(b, () => { b.collapsed = !b.collapsed; }) },
+        { label: 'Unbox', fn: () => boxUnbox(b) }];
+      return exp('boxes') ? ['-', { label: list.length > 1 ? 'Put ' + list.length + ' parts in a box…' : 'Put in a box…', fn: () => boxCreate(list) }] : [];
+    },
+  });
+}
+/* ==========================================================================
+   Boxes kept in the cloud folders
+   A box saved by itself is a .jekbox (core/boxes.js bxFile), kept in the folders as a project of its own kind (the
+   API's tool 'jekbox'), so the same box can go on many benches. A bench that takes one in keeps a copy of its parts,
+   as a face keeps a copy of its coating, and where they came from (the box's src: the saved Box, the version, which
+   saved part each member is). When the saved Box has been saved again since, the box's panel offers the newer version:
+   never taken unasked, so a saved bench does not change by itself. Updated, each part that is still in the Box keeps
+   its id, so its fibres and wires to the rest of the bench stay plugged in.
+   ========================================================================== */
+const boxSeen = new Map();                                   // a saved Box's newest version, as last asked: id → version
+const boxTold = new Set();                                   // 'id@version' already said this visit
+const JSON_HEAD = { 'Content-Type': 'application/json' };
+const boxFetch = async id => {
+  const m = await api('/v1/benches/' + id), d = JSON.parse(m.content);
+  if (!bxFileOk(d)) throw new Error('“' + m.name + '” is not a Box');
+  boxSeen.set(m.id, m.version);
+  return { meta: m, file: d };
+};
+/* the newer version of a box's saved Box, if there is one (asked once a visit for each; the panel redrawn when it is
+   known) */
+function boxNewer(b) {
+  if (!b.src || !account) return null;
+  if (!boxSeen.has(b.src.id)) {
+    boxSeen.set(b.src.id, 0);
+    api('/v1/benches/' + b.src.id).then(m => { boxSeen.set(m.id, m.version); if (m.version > b.src.v) boxTell(); hooks.renderPanel(); }, () => { /* gone, or not ours: the copy stays */ });
+  }
+  return boxSeen.get(b.src.id) > b.src.v ? boxSeen.get(b.src.id) : null;
+}
+/* said once for each newer version: the box's panel has the offer */
+function boxTell() {
+  const stale = (project.boxes || []).filter(b => b.src && boxSeen.get(b.src.id) > b.src.v && !boxTold.has(b.src.id + '@' + boxSeen.get(b.src.id)));
+  for (const b of stale) boxTold.add(b.src.id + '@' + boxSeen.get(b.src.id));
+  if (stale.length) toast('“' + stale[0].name + '”' + (stale.length > 1 ? ' and ' + (stale.length - 1) + ' more' : '') + ' has a newer version in your folders: the box’s panel offers it');
+}
+/* a box saved to the folders: again over the Box it came from, or (anew, or its first time) as a new Box beside the
+   bench's own project, at the top of My benches for a bench not in the cloud */
+async function boxSave(b, anew) {
+  if (!boxCan()) return;
+  if (!account) { toast('Sign in to keep a Box in your cloud folders', true); return; }
+  const members = bxMembers(project, b).filter(e => project.elements.includes(e));
+  const content = JSON.stringify(bxFile(clipOf(members), b));
+  try {
+    let m;
+    if (b.src && !anew) m = await api('/v1/benches/' + b.src.id, { method: 'PUT', headers: { ...JSON_HEAD, 'If-Match': '"' + b.src.v + '"' }, body: JSON.stringify({ content, name: b.name, checkpoint: true }) });
+    else {
+      const own = account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0], here = cloud && filmFolder.benchId === cloud.id && filmFolder.ws;
+      m = await api('/v1/workspaces/' + (here ? filmFolder.ws : own.id) + '/benches', { method: 'POST', headers: JSON_HEAD, body: JSON.stringify({ name: b.name, content, ...(here && filmFolder.folder ? { folder_id: filmFolder.folder } : {}) }) });
+    }
+    b.src = { id: m.id, v: m.version, name: m.name, map: Object.fromEntries(members.map(e => [e.id, e.id])) };
+    boxSeen.set(m.id, m.version);
+    changed(true);
+    toast('“' + m.name + '” saved to your folders' + (m.version > 1 ? ', version ' + m.version : ': put it on any bench with Box from my files…'));
+  } catch (err) {
+    toast(err.status === 409 ? 'A newer version of “' + b.name + '” is in your folders. Update to it, or save this one as a new Box.'
+      : err.status === 402 ? 'Keeping a Box in your folders needs JEKrayPro.' : 'The Box was not saved: ' + err.message, true);
+    if (err.status === 409 && b.src) boxSeen.set(b.src.id, err.version || b.src.v + 1);
+  }
+  hooks.renderPanel();
+}
+/* a saved Box's parts put on the bench as a box, linked to it */
+function boxPlace(meta, file, at) {
+  const saved = file.boxes[0], ids = new Set(saved.members);
+  const clip = Object.assign({}, file, { format: 'jekray-clip', from: null, elements: file.elements.filter(e => ids.has(e.id)) });
+  if (!pasteClip(clip, at)) return null;
+  const b = selection()[0] && bxOwner(project, selection()[0]);
+  if (!b) return null;
+  b.name = meta.name || b.name;
+  if (b.members.length === saved.members.length) b.src = { id: meta.id, v: meta.version, name: meta.name, map: Object.fromEntries(b.members.map((id, i) => [id, saved.members[i]])) };
+  setSelection([]);
+  changed(true);
+  return b;
+}
+/* Box from my files…: one chosen in the folders, put where the menu was opened */
+async function boxInsert(at) {
+  if (!boxCan()) return;
+  const got = await pickCloudFile({ tool: 'jekbox', title: 'Box from my files', note: 'Shows the Boxes saved in this folder. A box is saved from its panel on a bench.',
+    empty: 'No Boxes here. Save one from a box’s panel: Save to my files.', ...(cloud && filmFolder.benchId === cloud.id && filmFolder.ws ? { ws: filmFolder.ws, folder: filmFolder.folder } : {}) });
+  if (!got || !got.bench) return;
+  try {
+    const { meta, file } = await boxFetch(got.bench.id), b = boxPlace(meta, file, at);
+    if (b) toast('“' + b.name + '” is on the bench: a copy, linked to the Box in your folders');
+  } catch (err) { toast('Could not fetch the Box: ' + err.message, true); }
+}
+/* a saved Box opened from JEKsuite (#cloud=<id>): on a new bench of its own, where its panel saves it again */
+function boxOpened(meta, file) {
+  if (!bxFileOk(file)) { toast('“' + meta.name + '” is not a Box', true); return; }
+  startNewBench();
+  const b = boxPlace(meta, file, null);
+  if (b) { b.collapsed = false; changed(true); fitView(); toast('“' + b.name + '” is a Box from your folders, on a new bench. Its panel saves it again.'); }
+}
+/* the box brought up to its saved Box's newest version, as one step of Undo: its parts replaced where the box stands
+   (turned as it is turned, on its floor), a part still in the Box under the id it had */
+async function boxUpdate(b) {
+  if (!boxCan() || !b.src) return;
+  try { const { meta, file } = await boxFetch(b.src.id); boxSwap(b, meta, file); } catch (err) { toast('Could not fetch the Box: ' + err.message, true); }
+}
+function boxSwap(b, meta, file) {
+  const saved = file.boxes[0], wanted = new Set(saved.members), fresh = file.elements.filter(e => wanted.has(e.id));
+  const old = bxMembers(project, b), oldIds = new Set(old.map(e => e.id)), localOf = new Map(Object.entries(b.src.map || {}).filter(([l]) => oldIds.has(l)).map(([l, f]) => [f, l]));
+  // where it goes: a part that stays (the first) stays where it is; with none, the box's middle
+  const mid = list => ({ x: list.reduce((n, e) => n + e.x, 0) / list.length, y: list.reduce((n, e) => n + e.y, 0) / list.length });
+  const stay = fresh.find(e => localOf.has(e.id)), from = stay ? { x: stay.x, y: stay.y } : mid(fresh), to = stay ? (({ x, y }) => ({ x, y }))(old.find(e => e.id === localOf.get(stay.id))) : mid(old);
+  const turn = (b.angle || 0) - (Number(saved.angle) || 0), c = Math.cos(turn * deg), s = Math.sin(turn * deg), dz = (b.floor || 0) - (Number(saved.floor) || 0);
+  const put = (x, y) => [to.x + (x - from.x) * c - (y - from.y) * s, to.y + (x - from.x) * s + (y - from.y) * c];
+  checkpoint();
+  const kept = new Set(fresh.map(f => localOf.get(f.id)).filter(Boolean)), gone = old.filter(e => !kept.has(e.id));
+  const record = { ...b, members: b.members.slice() }, at = project.boxes.indexOf(b), bench = old[0].bench;
+  // (a part no longer in the Box goes, with whatever was plugged into it or followed it)
+  if (gone.length) { for (const e of gone) stopSweepsFor(e); dropParts(new Set(gone.map(e => e.id))); }
+  const map = new Map(), made = [], goneIds = new Set(gone.map(e => e.id));
+  for (const f of fresh) {
+    const e = normElement(Object.assign({}, f, { id: undefined, bench, locked: false }));
+    if (!e) continue;
+    const keep = localOf.get(f.id), was = keep && !goneIds.has(keep) ? project.elements.findIndex(x => x.id === keep) : -1;
+    e.id = was >= 0 ? keep : uid();
+    if (project.elements.some((x, i) => i !== was && x.name === e.name)) e.name = nextName(String(f.name).replace(/\s+\d+$/, ''));
+    [e.x, e.y] = put(e.x, e.y).map(v => +v.toFixed(4)); e.angle = ((e.angle + turn) % 360 + 540) % 360 - 180;
+    if (!NET_3D.has(e.type) && dz) e.z = Math.max(0, (e.z === undefined ? BEAM_Z : e.z) + dz);
+    if (was >= 0) project.elements[was] = e; else project.elements.push(e);
+    map.set(f.id, e.id); made.push(e);
+  }
+  // the fibres, wires and mates among its parts: the saved Box's, in place of the ones it had
+  const ids = new Set(made.map(e => e.id)), inside = F => ids.has(F.a[0]) && ids.has(F.b[0]);
+  project.fibres = (project.fibres || []).filter(F => !inside(F));
+  for (const F of file.fibres || []) {
+    if (!map.has(F.a[0]) || !map.has(F.b[0])) continue;
+    const G = JSON.parse(JSON.stringify(F));
+    G.id = uid(); G.a[0] = map.get(F.a[0]); G.b[0] = map.get(F.b[0]);
+    for (const n of G.path || []) { [n.x, n.y] = put(n.x, n.y); for (const k of ['h1', 'h2']) if (n[k]) n[k] = [n[k][0] * c - n[k][1] * s, n[k][0] * s + n[k][1] * c]; }
+    project.fibres.push(G);
+  }
+  project.mates = (project.mates || []).filter(m => !(ids.has(m.a.el) && ids.has(m.b.el))).concat(matesCopied(normMates(file.mates, fresh), map));
+  // (removing parts may have taken the box's record with them: it goes back where it was, with its new members)
+  const next = Object.assign(record, { members: made.map(e => e.id), src: { id: meta.id, v: meta.version, name: meta.name, map: Object.fromEntries([...map].map(([f, l]) => [l, f])) } });
+  project.boxes = (project.boxes || []).filter(x => x.id !== b.id); project.boxes.splice(Math.min(Math.max(at, 0), project.boxes.length), 0, next);
+  setSelection([]);
+  changed(true);
+  toast('“' + next.name + '” is now version ' + meta.version + ' of the Box in your folders');
+}
+/* (for the tests: a box as its file, a file put on the bench, a box brought up to a file) */
+const boxTestKit = { file: b => bxFile(clipOf(bxMembers(project, b).filter(e => project.elements.includes(e))), b), place: boxPlace, swap: boxSwap };
+function wireBoxFiles() {
+  installHooks({ boxSave, boxUpdate, boxNewer, boxInsert, boxOpened });
+  // a bench opened with boxes from the folders: asked once the account is known, said if any has moved on
+  Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { for (const b of project.boxes || []) boxNewer(b); }); });
+}
 /* Recording mode (J.kiosk, ?kiosk): the busy banner, the side panel, the notes (welcome, empty bench,
    sign-in), toasts, the minimap and the coordinates hidden, nothing selected; opts.all hides the parts rail and the
    bench tabs too. The bench fills what is left. */
@@ -71705,7 +72387,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -71775,6 +72457,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   window.JEKray = {
     view3d: V3D.api,
     mates: MATE3D_API,
+    // the boxes (ui/boxes.js, io/box-files.js): the bench's records, as drawn, and what the tests drive
+    boxes: { list: () => project.boxes || [], frames: () => hooks.boxFrames(), hit: (x, y) => hooks.boxHit(x, y), edited: () => hooks.boxChanged(), group: name => (hooks.boxGroup(scriptCalls().byName(name)) || []).map(e => e.name), hidden: name => hooks.boxHidden(scriptCalls().byName(name)), menu: (names, at) => hooks.boxMenu(names && names.map(n => scriptCalls().byName(n)), at).filter(r => r && r.label).map(r => r.label), ...boxTestKit },
     ...scriptCalls(),        // the calls a script is given (ui/script-calls.js), as the script worker has them too
     // on the page, a change made by J.set or J.setFibre is drawn, and its panel follows
     set(name, props) { const el = scriptCalls().set.call(this, name, props); renderPanel(); requestRender(); return el; },

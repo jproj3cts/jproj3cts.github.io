@@ -2159,6 +2159,13 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-fplist > p { margin: 0.75rem; }
 .rt-filepick .rt-actions { align-items: center; }
 .rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
+
+/* Local linked-box test UI */
+/* a box's panel (ui/boxes.js): a number with its unit in the row's value cell; the chosen part's own panel under it */
+.rt-boxnum { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.3rem; }
+.rt-boxnum input { width: 5.5rem; text-align: right; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink); background: transparent; border: 1px solid transparent; border-radius: 2px; }
+.rt-boxnum input:hover, .rt-boxnum input:focus { border-color: var(--jek-line-2); background: var(--rt-surface); outline: none; }
+.rt-boxpart { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--jek-line); }
   /* JEKion: what it adds to JEKray's style (which it shares, loaded before this) */
   .ion-simbar { position: absolute; left: 50%; bottom: 2.6rem; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 0.6rem; max-width: calc(100% - 2rem);
     padding: 0.35rem 0.8rem; font-size: 0.8125rem; color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 2px; pointer-events: none; white-space: nowrap; }
@@ -2652,6 +2659,15 @@ function mkCanvas(w, h) {
    import nothing from ui/, io/ or page/.
    ========================================================================== */
 const hooks = {
+  // boxes (ui/boxes.js; core/boxes.js): a group under a cover with a floor of its own. What the bench asks of them:
+  // kept right after a change, drawn, a covered one's parts out of sight and its cover met in their place, its members
+  // (picked as one), its menu rows and panel, where a covered one shows a port, a wire inside it hidden, its frame for
+  // the 3D view, its turning handle, its frame turned with its parts, and the floor a part stands on (0: the table)
+  boxChanged() {}, boxDraw() {}, boxPanel: () => false,
+  boxHidden: () => false, boxHit: () => null, boxGroup: () => null, boxMenu: () => [],
+  boxPort: () => null, boxPortVisible: () => true, boxWireHidden: () => false,
+  boxFrames: () => [], boxTurnDraw() {}, boxTurnAt: () => null, boxTurned() {}, boxFloor: () => 0, boxWalls() {},
+  boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
   requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
   toast() {}, benchStyleShown() {}, view3dReset() {},

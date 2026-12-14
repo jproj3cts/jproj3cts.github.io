@@ -42,9 +42,9 @@ export async function readCloudFile(id) {
   return { bytes: await res.arrayBuffer(), version: Number((res.headers.get('ETag') || '').replace(/\D/g, '')) || null };
 }
 /* the kept files' listing: a folder's files of these kinds, and its folders */
-async function listHere(ws, folder) {
+async function listHere(ws, folder, tool = 'file') {
   const [{ folders }, { benches, role, active }] = await Promise.all([api('/v1/workspaces/' + ws + '/folders'),
-    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool: 'file', folder: folder || '' }))]);
+    api('/v1/workspaces/' + ws + '/benches?' + new URLSearchParams({ tool, folder: folder || '' }))]);
   return { folders, files: benches, can: active && ['owner', 'admin', 'editor'].includes(role) };
 }
 /* has a file taken in from the cloud been uploaded again since? (the newer version, or null) */
@@ -63,10 +63,12 @@ function folderIcon() {
 /* ---------- the dialog ----------
    pickCloudFile({ kinds, title, ws, folder }) → { file: File, src: { id, v, name } } for a file from the folders, or
    { file: File, src: null } for one from this computer (kept in the folder shown as well, when the person can and
-   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one). */
+   leaves its box ticked), or null. ws and folder: where it opens (the project's own folder, when it has one).
+   With tool (a kind of project kept in the folders, such as 'jekbox'), the same dialog lists those in place of files
+   and gives { bench } (the list's row: id, name, version); its note and empty are the dialog's words for them. */
 const PICK = { ws: null, folder: null };
 export function pickCloudFile(opts = {}) {
-  const kinds = opts.kinds || Object.keys(FILE_KINDS);
+  const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
   if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
@@ -74,7 +76,7 @@ export function pickCloudFile(opts = {}) {
   return new Promise(done => {
     const dlg = h('dialog', { class: 'rt-dialog rt-wide rt-filepick', id: 'filePickDialog', 'aria-labelledby': 'filePickTitle' });
     const where = h('div', { class: 'rt-fpwhere' }), list = h('div', { class: 'rt-fplist', role: 'list' }), foot = h('div', { class: 'rt-actions' });
-    const note = h('p', { class: 'rt-subsmall' }, 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
+    const note = h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.note || '' : 'Shows ' + kinds.map(k => FILE_KINDS[k].label.replace(/sh$/, 'she') + 's').join(', ').replace(/, ([^,]*)$/, ' and $1') + '.');
     let finished = false;
     const finish = v => { if (finished) return; finished = true; Object.assign(PICK, { ws: at.ws, folder: at.folder }); dlg.close(); dlg.remove(); done(v); };
     dlg.addEventListener('close', () => finish(null));
@@ -91,6 +93,7 @@ export function pickCloudFile(opts = {}) {
       } catch (err) { hooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
     });
     const take = async (b, btn) => {
+      if (tool !== 'file') { finish({ bench: b }); return; }
       btn.disabled = true;
       try {
         const { bytes, version } = await readCloudFile(b.id);
@@ -100,7 +103,7 @@ export function pickCloudFile(opts = {}) {
     const fill = async () => {
       list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
       let got;
-      try { got = await listHere(at.ws, at.folder); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
+      try { got = await listHere(at.ws, at.folder, tool); } catch (err) { list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Your folders could not be reached: ' + err.message)); return; }
       can = got.can;
       const byId = new Map(got.folders.map(f => [f.id, f])), path = [];
       for (let f = byId.get(at.folder); f && path.length < 50; f = byId.get(f.parent_id)) path.unshift(f);
@@ -112,18 +115,18 @@ export function pickCloudFile(opts = {}) {
       where.replaceChildren(...[wsSel, h('button', { type: 'button', class: 'rt-link', onclick: go(null) }, top),
         ...path.flatMap((f, i) => [' › ', i === path.length - 1 ? h('b', null, f.name) : h('button', { type: 'button', class: 'rt-link', onclick: go(f.id) }, f.name)])].filter(Boolean));
       const sub = got.folders.filter(f => (f.parent_id || null) === (at.folder || null)).sort((a, b) => a.name.localeCompare(b.name));
-      const files = got.files.filter(b => kinds.includes(fileKind(b.name))).sort((a, b) => a.name.localeCompare(b.name));
+      const files = got.files.filter(b => (tool === 'file' ? kinds.includes(fileKind(b.name)) : b.tool === tool)).sort((a, b) => a.name.localeCompare(b.name));
       list.replaceChildren(...sub.map(f => h('button', { type: 'button', class: 'rt-fprow folder', role: 'listitem', onclick: go(f.id) }, folderIcon(), f.name)),
         ...files.map(b => { const btn = h('button', { type: 'button', class: 'rt-fprow', role: 'listitem', 'data-file': b.id, onclick: () => take(b, btn) }, b.name,
-          h('small', null, ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
-        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
+          h('small', null, tool !== 'file' ? ' version ' + b.version : ' ' + FILE_KINDS[fileKind(b.name)].label + ' · ' + (b.size_bytes < 1048576 ? Math.max(1, Math.round(b.size_bytes / 1024)) + ' KB' : (b.size_bytes / 1048576).toFixed(1) + ' MB'))); return btn; }),
+        ...(sub.length || files.length ? [] : [h('p', { class: 'rt-subsmall' }, tool !== 'file' ? opts.empty || 'Nothing here.' : 'Nothing of these kinds here. Upload one from this computer below, or keep files in your folders from JEKsuite.')]));
       keep.disabled = !can; keep.checked = can;
       // the keyboard starts on the list (the first folder or file), not on the tick box
       const first = list.querySelector('button'); if (first && dlg.contains(document.activeElement) && document.activeElement === keep) first.focus();
       keepRow.title = can ? '' : 'Keeping files in your folders needs JEKrayPro';
     };
     const keepRow = h('label', { class: 'rt-fpkeep' }, keep, ' Keep it in this folder too');
-    foot.append(keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…'),
+    foot.append(...(tool === 'file' ? [keepRow, h('button', { type: 'button', class: 'rt-btn', onclick: () => local.click() }, 'From this computer…')] : []),
       h('button', { type: 'button', class: 'rt-btn', onclick: () => finish(null) }, 'Cancel'));
     dlg.append(h('h2', { id: 'filePickTitle' }, opts.title || 'Choose a file'), where, list, note, local, foot);
     document.body.append(dlg);

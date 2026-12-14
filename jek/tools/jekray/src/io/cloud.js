@@ -359,6 +359,8 @@ async function cloudOpen(id, version) {
   // a coating, by its mark or by its content (one saved by an API from before JEKfilm is marked JEKray's)
   const fmt = (() => { try { return JSON.parse(b.content).format; } catch (err) { return null; } })();
   if (meta.tool === 'jekfilm' || fmt === 'jekfilm') { openInJekfilm(meta, version); toast('“' + meta.name + '” is a coating: opened in the Coating designer'); return; }
+  // a Box saved by itself (io/box-files.js): put on a new bench, as a box
+  if (meta.tool === 'jekbox' || fmt === 'jekbox') { if (PAGE_MODE !== 'ray') { window.open(modePage('ray') + '#cloud=' + meta.id, MODE_TABS.ray); return; } hooks.boxOpened(meta, JSON.parse(b.content)); return; }
   // a part studio, by its mark or its content (one saved by an API from before JEKcad is marked JEKray's)
   if (meta.tool === 'jekcad' || fmt === 'jekcad') { openInJekcad(meta, version); toast('“' + meta.name + '” is a JEKcad part studio: opened in JEKcad'); return; }
   // a design opens in its designer, a JEKrf bench in JEKrf, a JEKray bench in JEKray: in that program's tab when it

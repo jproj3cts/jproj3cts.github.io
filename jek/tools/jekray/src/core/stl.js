@@ -1,3 +1,4 @@
+import { bxWallOpen } from './boxes.js';
 import { STL_KEEP } from './constants.js';
 import { ffList } from './freeform.js';
 import { CRYSTALS, bireMat } from './crystals.js';
@@ -309,6 +310,8 @@ export function elementSurfaces(el) {
   if (el.type === 'link') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'link' })];
   if (el.type === 'chopper') return ELEC.chopSurfaces(el);                                    // ELEC hook: shut, a beam block
   if (el.type === 'stop') {
+    // a box's wall (core/boxes.js bxWallParts): the whole plate, open at its holes
+    if (el.wall) return [makeSurf(el, 0, 0, 0, 0, [], el.wall.len / 2, { kind: 'absorb', open: (u, v) => bxWallOpen(el, u, v) })];
     return stopBlades(el).map(([lo, hi]) => makeSurf(el, 0, 0, 0, 0, [], (hi - lo) / 2,
       { kind: 'absorb', lf: { x: 0, y: (lo + hi) / 2, a: 0 } }));
   }

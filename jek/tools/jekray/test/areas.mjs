@@ -3,6 +3,11 @@
    the browser suite (jekray-tests.html) that do. A source file may be in several areas; one in none, or in
    "shared", means everything is run. The browser groups are named exactly as the suite's `{ group }` rows. */
 export const AREAS = {
+  boxes: {
+    what: 'boxes: a group under a cover, its ports, its floor',
+    src: ['src/core/boxes.js', 'src/ui/boxes.js', 'src/io/box-files.js'],
+    node: ['boxes.test.mjs'], browser: ['Boxes'],
+  },
   build: {
     what: 'the build, the module rules and the committed page',
     src: ['build.mjs', 'news.mjs', 'src/ui/news-data.js', 'thumbs.mjs', 'src/main.js', 'src/worker-main.js', 'src/worker/', 'src/page/', '../jekray.html', '../jekray-dev.html', 'package.json', 'docs.mjs'],

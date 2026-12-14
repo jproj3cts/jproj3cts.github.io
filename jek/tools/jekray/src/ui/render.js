@@ -920,6 +920,7 @@ function elementExtentPx(el) {
 /* the part the turn handle is on: the one part picked, or the optic of a mounted optic picked whole (null: none) */
 export function handleEl() {
   const el = selected(); if (!el) return null;
+  if (hooks.boxGroup(el)) return null; // Box rotation is a rigid operation via its panel, menu or R key.
   if (!extraSel.size) return el;
   const HW = heldWhole(selection()); return HW ? HW.optic : null;
 }
@@ -1320,7 +1321,7 @@ export function render() {
 }
 /* a part hidden (the eye in the parts list, hide3d): not drawn on the bench, 2D or 3D, and its name not shown; the light
    still meets it. Chosen in the list, it is drawn faintly, so the choice can be seen. */
-export const benchHidden = e => !!e.hide3d && !(e.id === selectedId || extraSel.has(e.id));
+export const benchHidden = e => hooks.boxHidden(e) || (!!e.hide3d && !(e.id === selectedId || extraSel.has(e.id)));
 function renderAll(stale) {
   drawBench();
   const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, waveplate: 2, polariser: 2,
@@ -1342,6 +1343,8 @@ function renderAll(stale) {
     const fieldShown = closeupOn ? new Set(popSources().map(e => e.id)) : drawPop();
     drawBeams(fieldShown);
   }
+  // (the boxes over the light: under a cover it is out of sight, as the parts are; it shows again at the cover's holes)
+  hooks.boxDraw(ctx);
   // (the parts' outlines over the light)
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle' && el.type !== 'link' && el.type !== 'stl' && !NET_3D.has(el.type)) drawLines(el);
   for (const el of els) if (el.type === 'source') draw(el);
@@ -1362,7 +1365,7 @@ function renderAll(stale) {
     ctx.save(); ctx.strokeStyle = lightLayer ? 'rgba(0,120,147,0.85)' : 'rgba(127,220,255,0.85)'; ctx.lineWidth = 1; ctx.setLineDash([5, 4]);
     ctx.beginPath(); for (const [x0, y0, x1, y1] of guides) { ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); } ctx.stroke(); ctx.restore();
   }
-  if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.exerciseTick(); }
+  if (!exporting) { hooks.exerciseDraw(ctx); drawMinimap(); drawSelection(); drawToolOverlay(); hooks.boxTurnDraw(ctx); hooks.exerciseTick(); }
   if (!figure) drawScaleBar();
   if (exporting && !thumbing && !figure) drawCredit();
 }
@@ -1561,7 +1564,7 @@ function drawPortsNow(el) {
   ELEC_UI.drawExtras(el);                                                                       // ELEC hook
   ps.forEach((P, i) => {
     if (P.elec) return;
-    const Q = portWorld(el, i), X = sx(Q.x), Y = sy(Q.y), on = used.has(pkey(el.id, i));
+    const Q = boxRenderPort(el, i), X = sx(Q.x), Y = sy(Q.y), on = used.has(pkey(el.id, i));
     ctx.beginPath(); ctx.arc(X, Y, r, 0, 2 * Math.PI);
     ctx.strokeStyle = FIBRE_COLOUR; ctx.lineWidth = 1.4;                  // (the ring's colour first: a joined port's fill is the same ink)
     ctx.fillStyle = on ? FIBRE_COLOUR : portFill(); ctx.fill(); ctx.stroke();
@@ -1579,6 +1582,7 @@ function drawPortsNow(el) {
   });
 }
 export const portsInUse = () => new Set((project.fibres || []).flatMap(F => [pkey(...F.a), pkey(...F.b)]));
+function boxRenderPort(el, i) { return hooks.boxPort(el, i) || portWorld(el, i); }
 /* A fibre's path, in bench coordinates: cubic segments from port to port through its nodes.
    It leaves each port along the port's direction, ta and tb mm (or a length that suits the
    span); each node has an in handle h1 and an out handle h2, offsets from it, as in a
@@ -1590,9 +1594,10 @@ const hnd = v => Array.isArray(v) && v.length === 2 && isFinite(v[0]) && isFinit
 export function fibreSegs(F, endB, minHandle) {
   const A = getEl(F.a[0]);
   if (!A) return null;
-  const pa = portWorld(A, F.a[1]);
+  const viewPort = boxRenderPort;                     // (a covered box's port is on its side, in 2D and in 3D)
+  const pa = viewPort(A, F.a[1]);
   let pb = null;
-  if (!endB) { const B = getEl(F.b[0]); if (!B) return null; pb = portWorld(B, F.b[1]); }
+  if (!endB) { const B = getEl(F.b[0]); if (!B) return null; pb = viewPort(B, F.b[1]); }
   if (F.route === 'square') return squareSegs(F, pa, pb, endB);
   const nodes = F.path || [], s0 = V().scale;
   const P = [[pa.x, pa.y], ...nodes.map(n => [n.x, n.y]), endB || [pb.x, pb.y]];
@@ -1736,7 +1741,7 @@ export function moveGrip(F, g, X, Y, free) {
     }
     return;
   }
-  const end = g.type === 'ta' ? F.a : F.b, el = getEl(end[0]), P = portWorld(el, end[1]);
+  const end = g.type === 'ta' ? F.a : F.b, el = getEl(end[0]), P = boxRenderPort(el, end[1]);
   F[g.type] = Math.max(0, (X - P.x) * P.dx + (Y - P.y) * P.dy);     // along the port's own direction
 }
 export const bez = (C, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * C[0][k] + 3 * u * u * t * C[1][k] + 3 * u * t * t * C[2][k] + t * t * t * C[3][k]); };
@@ -1749,7 +1754,7 @@ export function fibreLight(F) {
   return { mw, colour: K ? wavelengthColour(K.nm) : null };
 }
 function drawFibres() {
-  const list = (project.fibres || []).filter(F => { const A = getEl(F.a[0]), B = getEl(F.b[0]); return A && B && onTab(A) && onTab(B); });
+  const list = (project.fibres || []).filter(F => { const A = getEl(F.a[0]), B = getEl(F.b[0]); return A && B && onTab(A) && onTab(B) && !hooks.boxWireHidden(F); });
   const lights = list.map(F => F.wire ? { mw: 0 } : fibreLight(F)), top = Math.max(1e-30, ...lights.map(l => l.mw));
   list.forEach((F, i) => {
     const segs = fibreSegs(F);
@@ -1802,7 +1807,7 @@ export function portAt(px, py) {
   for (const el of project.elements) {
     if (!onTab(el) || (el.type !== 'fcomp' && el.type !== 'fibre' && el.type !== 'pic' && el.type !== 'elec' && !ELEC.extra(el).length)) continue;   // ELEC hook
     const ps = portsOf(el), n = ps.length;
-    for (let i = 0; i < n; i++) { const Q = portWorld(el, i), r = ps[i].elec === 'io' ? 5 : 8; if (Math.hypot(sx(Q.x) - px, sy(Q.y) - py) <= r) return [el.id, i]; }
+    for (let i = 0; i < n; i++) { if (!hooks.boxPortVisible(el, i)) continue; const Q = boxRenderPort(el, i), r = ps[i].elec === 'io' ? 5 : 8; if (Math.hypot(sx(Q.x) - px, sy(Q.y) - py) <= r) return [el.id, i]; }
   }
   return null;
 }
@@ -1810,7 +1815,7 @@ export function fibreAtPx(px, py) {
   let best = null, bd = 6;
   for (const F of project.fibres || []) {
     const A = getEl(F.a[0]), B = getEl(F.b[0]);
-    if (!A || !B || !onTab(A)) continue;
+    if (!A || !B || !onTab(A) || hooks.boxWireHidden(F)) continue;
     const q = fibreNearest(F, px, py);
     if (q && q.d < bd) { bd = q.d; best = F; }
   }

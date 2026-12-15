@@ -1,5 +1,6 @@
 import { clamp } from '../core/constants.js';
-import { nextName, num } from '../state/project.js';
+import { nextName, normCoat, num } from '../state/project.js';
+import { protectedCoat } from '../core/coatings.js';
 import { RF_METALS } from '../core/rf.js';
 import { normF } from '../core/freeform.js';
 
@@ -24,7 +25,8 @@ export const MIRROR = {
   keys: ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'retro'],
   // the general mirror, and the same mirror begun as the kinds most often wanted: each is only its settings, so any can
   // be made into any other in its panel. A curved one faces a beam along +x; a flat one folds it.
-  make: (x, y, kind) => Object.assign({ type: 'mirror', x, y, length: 25.4 }, MIRROR_KINDS[kind] ? MIRROR_KINDS[kind]() : { name: nextName('Mirror'), angle: 135 }),
+  // (a new one protected silver, the usual lab mirror; a chirped mirror is a dielectric stack, its reflectance set by hand)
+  make: (x, y, kind) => Object.assign({ type: 'mirror', x, y, length: 25.4 }, kind === 'chirped' ? {} : { coat: protectedCoat('Ag') }, MIRROR_KINDS[kind] ? MIRROR_KINDS[kind]() : { name: nextName('Mirror'), angle: 135 }),
   norm(e, base) {
     return Object.assign(base, {
       length: Math.max(0.1, num(e.length, 25)),
@@ -50,6 +52,9 @@ export const MIRROR = {
       ...(num(e.hole, 0) > 0 ? { hole: clamp(num(e.hole, 0), 0, 0.95 * Math.max(0.1, num(e.length, 25))) } : {}),
       // a metal mirror (RF): its conductor, for its loss; a film beam splitter: a dielectric sheet, index and thickness (mm)
       ...(RF_METALS[e.metal] ? { metal: e.metal } : {}),
+      // its coating (core/mirror-coat.js): a protected metal or a dielectric stack on glass, traced from its layers; left out,
+      // the reflectance and transmittance above, set by hand
+      ...(e.coat && typeof e.coat === 'object' && !Array.isArray(e.coat) ? { coat: normCoat(e.coat) } : {}),
       ...(e.film && typeof e.film === 'object' ? { film: { n: clamp(num(e.film.n, 1.73), 1, 20), t: clamp(num(e.film.t, 0.1), 1e-4, 100) } } : {}),
       // its readouts of the light arriving, as a screen's
       mapScale: e.mapScale === 'log' ? 'log' : 'lin',
@@ -66,6 +71,7 @@ export const MIRROR = {
     gdd: 'fs² added to each reflection (a chirped mirror; negative compresses a pulse); 0 for an ordinary mirror.',
     retro: 'true: a retroreflector, a hollow corner cube of three flat mirrors square to one another, traced as three mirrors: light goes back the way it came, from the point opposite across its middle, at any angle in or out of the bench plane. Its length is the diameter of its round opening, the corner length/√2 behind the middle of it; reflect is each mirror’s reflectance (what is not reflected is lost).',
     steer: 'true: a steering mirror (a galvo or piezo mirror), with turn and tip inputs for the electronics.', steerK: 'degrees the mirror turns (in the bench plane) or tips (out of it) for each volt on its turn or tip input (the reflected beam turns twice that); 1 when left out.',
+    coat: 'optional: its coating, as a lens face\u2019s (see Coatings): a protected metal is {"mode": "stack", "layers": [{"n": 1.46, "d": 188.4}, {"metal": "Ag", "d": 150}]}. Its reflectance and what it passes then come from its layers at each wavelength, angle and polarisation, and reflect and transmit are not used. Left out: reflect and transmit, the same at every wavelength. A new mirror is protected silver.',
     metal: 'an RF metal mirror: "Al", "Cu", "Au", "brass", "steel" or "ideal", for its loss by surface resistance.',
     film: 'a film beam splitter (RF): { "n": index, "t": mm thickness } of a dielectric sheet, reflecting by its two faces\u2019 interference; then reflect is ignored.',
     mapScale: '"lin" or "log": the irradiance map of the light arriving (its Diffraction tab, as a screen’s).', vectorFocus: '"auto", "on" or "off": the vector focus model for steep beams arriving.',

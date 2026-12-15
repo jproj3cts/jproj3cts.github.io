@@ -14,7 +14,9 @@ import { antennaHeld, antennaLater } from '../engines/antenna-field.js';
 import { FIBRE_NG } from '../core/coherence.js';
 import { PULSE_SAMPLES, applyPulse, fibreDisp, fibreGDD, fibreGamma, pulseDnu } from '../core/pulses.js';
 import { deg, nextName, normCoat, project, typeLabel } from '../state/project.js';
-import { COAT_MATERIALS, MIRROR_METALS, coatPreset, mirrorR, qwot, stackAmp } from '../core/coatings.js';
+import { COAT_MATERIALS, MIRROR_METALS, PROTECTED, coatPreset, mirrorR, protectedCoat, qwot, stackAmp } from '../core/coatings.js';
+import { MIRROR_SUB, mirrorCoatAmps } from '../core/mirror-coat.js';
+import { cabs2 } from '../core/numeric.js';
 import { filmSubCost } from '../core/coatdesign.js';
 import { METAL_NAMES } from '../core/metals.js';
 import { hooks } from '../core/hooks.js';
@@ -591,6 +593,40 @@ function setCoating(el, holder, v) {
     lo: keep.lo, hi: keep.hi, label: keep.label });     // no src: a stack chosen plainly is this face's own, to edit
   if (v === 'stack' && !holder.coat.layers.length) holder.coat.layers = coatPreset('mgf2', holder.coat.design);
 }
+/* A mirror's coating (core/mirror-coat.js), as rows of its table: the choice, then what it reflects. Set by hand (no
+   coating: its reflectance and what it passes, the same at every wavelength), a protected metal, a dielectric mirror
+   (over a band, or a stack of its own), or a coating from JEKfilm. What the chosen coating takes (its layers, its band)
+   follows the table, as a lens face's does: mirrorCoatDetail. */
+export function mirrorCoatRows(el) {
+  const nm = benchNms()[0], hr = () => normCoat({ mode: 'stack', design: Math.round(nm), label: 'Dielectric mirror', layers: coatPreset('hr', Math.round(nm)) });
+  const prot = () => { const c = el.coat; if (!c || c.src || c.mode !== 'stack') return null; const m = Object.keys(PROTECTED).find(k => PROTECTED[k] === c.label); return m ? 'prot:' + m : null; };
+  const opts = [['hand', 'Set by hand'], ...Object.entries(PROTECTED).map(([m, n]) => ['prot:' + m, n]), ['hr', 'Dielectric HR (over a band)'], ['stack', 'Thin-film stack'],
+    ['design', 'Design a coating\u2026'], ...filmOptions(el.coat ? el : null), ...(hooks.filmFileOn ? [['filmfile', 'A coating from a file (.coat)\u2026']] : [])];
+  const get = () => (!el.coat ? 'hand' : prot() || coatingValue(el, el));
+  const set = v => {
+    if (v === 'hand') { delete el.coat; return; }
+    if (v.startsWith('prot:')) { el.coat = normCoat(protectedCoat(v.slice(5))); return; }
+    if (v === 'stack') { el.coat = hr(); return; }
+    // (a coating to come from elsewhere starts from a dielectric mirror at the bench's wavelength, which it then replaces)
+    if (!el.coat) el.coat = hr();
+    setCoating(el, el, v);
+  };
+  const pc = v => (100 * v >= 99.995 ? '100' : (100 * v).toFixed(100 * v >= 99 ? 2 : 1));
+  const at = c => { const F = mirrorCoatAmps(el.coat, c, nm, false); return [cabs2(F.rs), cabs2(F.rp), cabs2(F.ts), cabs2(F.tp)]; };
+  return [
+    { name: 'Coating', choose: opts, get, set, title: 'What its face is coated with. Set by hand: a reflectance and what it passes, the same at every wavelength and angle. A protected metal or a dielectric mirror: traced from its layers on glass, so what it reflects changes with the wavelength, the angle and the polarisation.' },
+    ...(el.coat ? [
+      { name: 'Reflects, square on', unit: '%', read: () => pc(at(1)[0]), title: 'At the bench\u2019s first wavelength, ' + Math.round(nm) + ' nm, from its layers.' },
+      { name: 'At 45\u00b0, s / p', unit: '%', read: () => { const r = at(Math.SQRT1_2); return pc(r[0]) + ' / ' + pc(r[1]); }, title: 'Light polarised across the plane of incidence (s) and in it (p), met at 45\u00b0, at ' + Math.round(nm) + ' nm.' },
+      { name: 'Passes, square on', unit: '%', read: () => { const r = at(1); return pc((r[2] + r[3]) / 2); }, title: 'What goes through into the glass; the rest of what is not reflected is absorbed in the coating.' },
+    ] : [
+      { name: 'Reflectance', path: 'reflect', unit: '%', dflt: 100 },
+      { name: 'Passes through', path: 'transmit', unit: '%', dflt: null, opts: { placeholder: 'the rest', blank: null }, title: 'What is neither reflected nor passed is absorbed. Blank: all that is not reflected passes.' },
+    ]),
+  ];
+}
+/* what a mirror's chosen coating takes: its layers or its band, and a JEKfilm coating's note */
+export const mirrorCoatDetail = el => (el.coat ? coatingRows(el, el, null, { noSelect: true }) : null);
 /* a surface's coating: its list (unless opts.noSelect: the list is elsewhere) and what the coating chosen takes */
 export function coatingRows(el, holder, label, opts = {}) {
   const box = h('div', null);
@@ -621,6 +657,7 @@ export function coatingRows(el, holder, label, opts = {}) {
 /* the glass behind a face: a lens's first or last surface its outer glass, any other part its material; a cemented
    surface inside a lens has glass on both sides, so none */
 function faceGlass(el, holder) {
+  if (el.type === 'mirror') return MIRROR_SUB;            // (a mirror's coating is on its glass substrate: core/mirror-coat.js)
   if (el.type !== 'lens') return el.material || null;
   const i = el.surfaces.indexOf(holder), m = el.materials || [];
   return i === 0 ? m[0] || null : i === el.surfaces.length - 1 ? m[m.length - 1] || null : null;
@@ -696,7 +733,7 @@ function stackRows(el, holder) {
   const note = h('p', { class: 'note', style: 'margin-top:0.5rem' });
   bindSync(note, () => {
     const nm = refNm();
-    const n2 = refIndex(el.type === 'lens' ? (el.materials[0] || { glass: 'AIR' }) : el.material, nm);
+    const n2 = refIndex(el.type === 'lens' ? (el.materials[0] || { glass: 'AIR' }) : el.type === 'mirror' ? MIRROR_SUB : el.material, nm);
     const rs = stackAmp(coat.layers, 1, n2, 1, nm, 's');
     const R = 100 * (rs[0] * rs[0] + rs[1] * rs[1]);
     note.textContent = 'Layers run from the outside in, and a ray arriving through the glass meets them in reverse. ' +

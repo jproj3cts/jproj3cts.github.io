@@ -2,6 +2,7 @@ import { faceAmps, mirrorAmps } from '../core/face-pol.js';
 import { absorbAt } from '../core/glass.js';
 import { aimRay, lensLaunch, traceRay } from './lens-engine.js';
 import { cabs2, cmul, cross3, dot3, unit3 } from '../core/numeric.js';
+import { mirrorCoatAmps } from '../core/mirror-coat.js';
 
 /* ==========================================================================
    Polarisation through a lens design
@@ -46,7 +47,8 @@ export function polRay(S, P, coats, th, px, py) {
     // the face's amplitudes as the bench takes them (core/face-pol.js); this trace's p is k × s on each side, not the
     // bench's parity convention, so a reflection's p is the bench's turned over
     const c = coats && coats[i];
-    if (r.mirror) { const F = mirrorAmps(c && c.mode === 'mirror' ? c.R / 100 : 1, false); ts = F.rs; tp = [-F.rp[0], -F.rp[1]]; Rs = Rp = cabs2(F.rs); }
+    // (a mirror with a coating of layers, a bench mirror's protected metal or stack: its own amplitudes, core/mirror-coat.js)
+    if (r.mirror) { const F = c && c.mode === 'stack' ? mirrorCoatAmps(c, Math.min(1, c1) || 1, S.nm, false) : mirrorAmps(c && c.mode === 'mirror' ? c.R / 100 : 1, false); ts = F.rs; tp = [-F.rp[0], -F.rp[1]]; Rs = Rp = cabs2(F.rs); }
     else { const F = faceAmps({ coat: c }, r.nIn, r.nOut, Math.min(1, c1), S.nm); ts = F.ts; tp = F.tp; Rs = cabs2(F.rs); Rp = cabs2(F.rp); }
     // the glass after this face, up to the next: its absorption over the ray's path in it
     let a = 1;

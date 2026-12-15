@@ -19,7 +19,9 @@ const { detectorReading } = await import('../../src/engines/fibre-face.js');
 const load = (elements, fibres) => { loadProject({ format: 'jekray', version: 1, name: 'mirrors', elements, fibres: fibres || [], minPower: 1e-6 }); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; };
 const byId = id => ST.project.elements.find(e => e.id === id);
 const src = (o = {}) => Object.assign({ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0, wavelength: 633, width: 8, divergence: 0, rays: 5, gauss: false, pol: 's' }, o);
-const kind = (k, o = {}) => Object.assign(makeElement(k, 100, 0), { id: 'M' }, o);
+// (each with its coating set by hand, the idealised mirror: what is checked here is its shape and how it moves; a real
+// coating's reflectance by angle and polarisation is physics-mirror-coat.test.mjs's)
+const kind = (k, o = {}) => Object.assign(makeElement(k, 100, 0), { id: 'M', coat: undefined }, o);
 // the last leg of each ray that carries light: where it starts and its direction
 const legs = (T, min = 0.01) => T.rays.filter(r => r.w > min && r.pts.length >= 4).map(r => { const p = r.pts, n = p.length; const d = Math.hypot(p[n - 2] - p[n - 4], p[n - 1] - p[n - 3]); return { x: p[n - 4], y: p[n - 3], dx: (p[n - 2] - p[n - 4]) / d, dy: (p[n - 1] - p[n - 3]) / d, w: r.w, n }; });
 // where a leg crosses the line x = X (or y = Y)
@@ -137,7 +139,7 @@ test('a steering mirror turns and tips by its volts: the bench shows it where a 
   for (const a of [a0, a1, a2, a5]) assert.deepEqual(a.rest, [135, undefined], 'the part itself is left at rest');
   assert.deepEqual(a1.pose.map(v => +v.toFixed(9)), [0.1, 0]);
   // the electronics read the same light (worked out from the mirror at rest, with the drive on it)
-  for (const a of [a0, a1, a2]) assert.ok(Math.abs(a.dc / a0.dc - a.mw / a0.mw) < 1e-9, 'the diode’s signal goes with its reading: ' + [a.dc, a.mw]);
+  for (const a of [a0, a1, a2]) assert.ok(Math.abs(a.dc / a0.dc - a.mw / a0.mw) < 1e-9, 'the diode’s signal goes with its reading: ' + [a.dc / a0.dc, a.mw / a0.mw, a.dc, a.mw]);
   assert.equal(a5.dc, 0);
   assert.ok(Math.abs(shown(-0.1).mw - a1.mw) < 1e-9 * a0.mw, 'the other way round the same');
   // its tip input tips it out of the plane: the beam climbs off the diode the same

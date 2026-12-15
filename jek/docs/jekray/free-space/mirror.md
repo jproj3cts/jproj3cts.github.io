@@ -21,7 +21,20 @@ $$
 
 over $$\vert y\vert $$ up to half its length. $$y_0$$ is the off-axis offset: the aperture slides that far along the parent curve, which is how an off-axis parabola is made ($$k = -1$$). $$R$$ is positive when the mirror is concave towards the light it faces, so its focal length is $$R/2$$. Leave $$R$$ blank for a plane mirror.
 
-**Reflectance and what passes.** A mirror reflects its **Reflectance** and passes the rest, unless **Passes through** says otherwise: then what is neither reflected nor passed is absorbed. A black wall is a mirror of reflectance 5 that passes nothing; a mirror of 90 that passes 0 is a hot reflector, the 10 % lost as heat.
+**Coating.** A mirror's face has a coating, and what it reflects comes from that coating's layers on an N-BK7 substrate, met by the same thin-film model as a lens face's coating: at each wavelength, at the angle the light arrives, and for each polarisation with its own amplitude and phase. A new mirror is **protected silver**.
+
+| Coating | Layers, from the outside in | Reflects |
+|---|---|---|
+| Protected silver | Silica 188.4 nm, silver 150 nm | 99.1 % averaged over 450 nm to 2 µm; less in the violet |
+| Protected aluminium | Silica 188.4 nm, aluminium 150 nm | 91.6 % averaged over 450 nm to 2 µm, with a dip near 850 nm |
+| Protected gold | Silica 188.4 nm, gold 150 nm | 96.5 % averaged over 0.8 to 2 µm; poorly below 550 nm |
+| Dielectric HR, Thin-film stack, a JEKfilm coating | Its own | Its own; what it does not reflect passes |
+
+The metals' indices are measured ones (silver and gold from Johnson and Christy, aluminium from Rakić; see [Coatings](/jek/docs/jekray/coating-design/)). The silica is half a wave thick at 550 nm, the usual design for a protected metal: makers do not publish their overcoats, so this is a typical one rather than a particular product's. Each layer can be changed in the panel. At an angle a metal reflects s more than p and shifts them by different phases, so linearly polarised light at 45° to the plane of incidence leaves slightly elliptical. The panel shows what the coating reflects square on and at 45° at the bench's wavelength.
+
+A metal film passes too little to follow (a ten-thousandth or less), so a metal mirror passes nothing, and light reaching it from behind is absorbed. Light from behind a dielectric mirror crosses the glass and meets the coating from inside it.
+
+**Reflectance and what passes.** A mirror with its coating **Set by hand** is the idealised mirror of earlier versions, and a file saved without a coating opens as one. It reflects its **Reflectance** and passes the rest, unless **Passes through** says otherwise: then what is neither reflected nor passed is absorbed. A black wall is a mirror of reflectance 5 that passes nothing; a mirror of 90 that passes 0 is a hot reflector, the 10 % lost as heat.
 
 A mirror can have a **hole through it**: a round hole of that diameter at its middle (up to 95 % of its length), as a scraper or a pick-off mirror has. Light through the hole goes on as if the mirror were not there; the rest is reflected. The hole shows in the bench, the 3D view and the CAD export.
 
@@ -115,7 +128,9 @@ The light that leaves after it is not changed by reading it.
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
-- The reflectance is the same for s and p, and does not depend on wavelength or angle. For a coating that does, use a [lens](/jek/docs/jekray/free-space/lens/) surface with a thin-film stack, or a dichroic filter.
+- A mirror whose coating is set by hand reflects the same for s and p, at every wavelength and angle: an idealisation. A coated mirror's reflectance comes from its layers.
+- A coated mirror's substrate is N-BK7, and its back face is taken as anti-reflection coated (not counted).
+- A metal's index beyond its measured table (silver and gold past 1.94 µm) is its last measured value.
 - The mirror has no thickness: transmitted light passes straight through, without a substrate's refraction.
 - The surface is a perfect conic: no surface figure error or roughness.
 </div>

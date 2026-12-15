@@ -42,7 +42,8 @@ import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
 import { statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
-import { cmul } from '../core/numeric.js';
+import { cabs2, cmul } from '../core/numeric.js';
+import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 
 /* a hole through a face (s.hole): inside it there is no surface, so the light goes on to the next. Nor is a stacked
    surface there where another of its stack is the surface met (stackOrder: a spot set into a face, a primary round a window).
@@ -2015,10 +2016,12 @@ function traceSceneAsPosed() {
         // what a reflecting sheet sends back, s and p: a mirror's reflectance (a metal one's by its
         // surface resistance), a filter's rejection, a film's two faces interfering, a wire grid's
         // pitch and wires (the field along its wires reflected, the other leaked a little)
-        let Rms = 0, Rmp = 0, metalA = 1;
+        let Rms = 0, Rmp = 0, metalA = 1, mF = null;
         if (s.kind === 'filter') Rms = Rmp = 1 - filterT(s.el, nm);
         else if (s.kind === 'grid') { const G = gridCoef(s.el.grid, nm, cosd, Math.abs(((s.el.axis % 180) + 180) % 180 - 90) < 45); if (G.grating) rfNotes.add(s.el.id); const up = Math.abs(((s.el.axis % 180) + 180) % 180 - 90) >= 45; Rms = up ? G.Rpar : G.Rperp; Rmp = up ? G.Rperp : G.Rpar; }
         else if (s.kind === 'mirror' && s.el.film) { const F = filmCoef(s.el.film, nm, cosd); Rms = F.Rs; Rmp = F.Rp; }
+        // a coated mirror: its layers' own amplitudes, s and p, at this angle and wavelength (core/mirror-coat.js)
+        else if (s.kind === 'mirror' && mirrorCoated(s.el)) { mF = mirrorCoatAmps(s.el.coat, Math.min(1, Math.abs(cosd)) || 1, nm, cosd >= 0); Rms = cabs2(mF.rs); Rmp = cabs2(mF.rp); }
         else if (s.kind === 'mirror') { Rms = Rmp = s.el.reflect / 100; if (s.el.metal) metalA = Math.sqrt(metalR(s.el.metal, C_NM_GHZ / nm)); }
         const Rm = (Rms + Rmp) / 2;
         if ((s.kind === 'mirror' || s.kind === 'filter' || s.kind === 'grid') && probe) {
@@ -2035,7 +2038,13 @@ function traceSceneAsPosed() {
           // = 1). With the same sign both ways a cavity would not conserve energy, and its
           // reflected light would not cancel on resonance.
           const sg = cosd >= 0 ? 1 : -1, as = sg * Math.sqrt(Rms) * metalA, ap = sg * Math.sqrt(Rmp) * metalA;
-          if (Rms >= 1 && Rmp >= 1) {
+          if (mF) {
+            // its coating's own reflection and transmission; a metal film passes nothing worth following, and from behind
+            // its light is absorbed in the metal
+            if (cosd >= 0 && coatOpaque(s.el.coat)) break;
+            branch(mF.rs[0], mF.rs[1], mF.rp[0], mF.rp[1], { ts: mF.ts, tp: mF.tp });
+            if (coatOpaque(s.el.coat)) break;
+          } else if (Rms >= 1 && Rmp >= 1) {
             if (cosd >= 0 && s.kind === 'mirror' && !s.el.film) break;           // back of a full mirror absorbs
             ldx -= 2 * cosd * nx; ldy -= 2 * cosd * ny; ldz -= 2 * cosd * nz;
             wentR = true;

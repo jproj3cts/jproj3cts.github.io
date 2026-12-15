@@ -12,7 +12,8 @@ import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
-import { DIODE_FACE, JACKETS, gainGlow, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
+import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
+import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_YELLOW } from '../engines/elec.js';
@@ -637,6 +638,14 @@ export const V3D = (() => {
         // an RF metal mirror is the colour of its metal, through and through; an optical one a coated glass
         const MC = { Al: 0xd9dde2, Cu: 0xc87b4a, Au: 0xd8a650, brass: 0xc9a54a, steel: 0xaeb4b9, ideal: 0xe6eaee };
         const up = s.zr > 0 ? s.zr / s.semi : 1;            // an elliptical one: as high as it is
+        // a coated mirror: a metal film in the colour it reflects; a dielectric one glass with its coating's colour on its face
+        if (mirrorCoated(el)) {
+          if (coatOpaque(el.coat)) { const c = spectrumRgb(nm => lookR(el.coat, MIRROR_SUB, nm, 1)), mm = mat.tinted(new T.Color(...c), 0.16); add(...sagSolid(sg, s.semi, lo - t, false, mm, mat.glass(0xa9d8e6, 0.45), up)); return g; }
+          add(...sagSolid(sg, s.semi, lo - t, false, mat.glass(0xa9d8e6, 0.3), mat.glass(0xa9d8e6, 0.45), up));
+          const look = coatLook(el.coat, MIRROR_SUB);
+          if (look) { const f = sagSolid(sg, s.semi, lo - t, false, coatMat(look), coatMat(look), up)[0]; f.renderOrder = 2; f.userData.texs = [f.material.uniforms.uT.value]; add(f); }
+          return g;
+        }
         if (el.metal && RF_METALS[el.metal]) { const mm = mat.metal(MC[el.metal] || 0xd9dde2, el.metal === 'steel' ? 0.3 : 0.18); add(...sagSolid(sg, s.semi, lo - t, false, mm, mm, up)); return g; }
         add(...sagSolid(sg, s.semi, lo - t, false, R0 ? mat.metal() : Object.assign(mat.metal(0xd8e4ea, 0.05), { transparent: true, opacity: 0.35 + 0.55 * el.reflect / 100 }), mat.glass(0xa9d8e6, 0.45), up));
         return g;

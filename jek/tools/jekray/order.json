@@ -87,6 +87,7 @@
   "core/looks.js",
   "core/coatdesign.js",
   "core/face-pol.js",
+  "core/mirror-coat.js",
   "core/part-make.js",
   "state/elements.js",
   "state/tabs.js",

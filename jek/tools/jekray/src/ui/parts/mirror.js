@@ -14,7 +14,7 @@ import { removeSweeps } from '../plots.js';
 import { ffRows } from './lens.js';
 import { C_NM_GHZ, RF_METALS, filmCoef, metalR } from '../../core/rf.js';
 import { benchNms } from '../../state/elements.js';
-import { readoutBox, readoutTabs } from '../panels.js';
+import { mirrorCoatDetail, mirrorCoatRows, readoutBox, readoutTabs } from '../panels.js';
 
 /* Mirror on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/mirror.js */
 
@@ -98,8 +98,9 @@ function mirrorPanel(el) {
   // (its sections are named by what they hold: a film beam splitter's alone by what it is)
   if (el.film) panel.append(h('h3', null, 'Film beam splitter'));
   if (el.retro) {
-    panel.append(h('h3', null, 'Corner cube'), propTable(el, [{ name: 'Opening', path: 'length', unit: 'mm' }, { name: 'Each mirror reflects', path: 'reflect', unit: '%', dflt: 100 },
+    panel.append(h('h3', null, 'Corner cube'), propTable(el, [{ name: 'Opening', path: 'length', unit: 'mm' }, ...mirrorCoatRows(el).filter(r => r.name !== 'Passes through').map(r => (r.path === 'reflect' ? Object.assign({}, r, { name: 'Each mirror reflects' }) : r)),
       { name: 'Corner depth', read: () => fmtPt(el.length / Math.SQRT2), unit: 'mm', title: 'Where the three mirrors meet: as deep as a cube corner is under the circle its faces just reach, the opening over \u221a2.' }]));
+    { const d = mirrorCoatDetail(el); if (d) panel.append(d); }
     panel.append(h('p', { style: 'margin-top:0.6rem' }, 'A hollow corner cube: three flat mirrors square to one another, meeting at a corner ' + (+(el.length / Math.SQRT2).toPrecision(4)) + ' mm behind the middle of its round opening. Light reflects off all three and goes back the way it came, whatever its angle in or out of the bench plane, leaving from the point opposite across the middle. Light that meets only one or two of the mirrors before leaving goes elsewhere, as on a real one. What a mirror does not reflect is lost.'));
     return;
   }
@@ -128,10 +129,10 @@ function mirrorPanel(el) {
     { name: 'Focus from the mirror', unit: 'mm', read: () => (para() ? fmtPt(Math.abs(f0()) + el.offset * el.offset / (4 * Math.abs(f0()))) : null), title: 'An off-axis parabola’s reflected focal length: from the middle of the mirror to its focus.' },
   ]));
   if (!el.metal) panel.append(h('h3', null, 'Coating'), propTable(el, [
-    { name: 'Reflectance', path: 'reflect', unit: '%', dflt: 100 },
-    { name: 'Passes through', path: 'transmit', unit: '%', dflt: null, opts: { placeholder: 'the rest', blank: null }, title: 'What is neither reflected nor passed is absorbed. Blank: all that is not reflected passes.' },
+    ...mirrorCoatRows(el),
     { name: 'GDD a reflection', path: 'gdd', unit: 'fs²', dflt: 0, title: 'A chirped mirror: the group delay dispersion each reflection adds. Negative compresses a pulse.' },
   ]));
+  if (!el.metal && el.coat) { const d = mirrorCoatDetail(el); if (d) panel.append(d); }
   if (el.metal) panel.append(h('h3', null, 'Metal'), h('div', { class: 'rt-rows' }, selectField('Metal', Object.entries(RF_METALS).map(([k, v]) => [k, v.name]), () => el.metal, v => { el.metal = v; })));
   // its aspheric and freeform terms: added and taken off here, each a row above once it is there
   const termed = !!((el.A && el.A.length) || (el.F && Object.keys(el.F).length));

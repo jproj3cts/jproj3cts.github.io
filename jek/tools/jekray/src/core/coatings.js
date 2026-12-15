@@ -101,6 +101,12 @@ export function stackAmp(layers, n0, ns, ci, nmWave, pol) {
    A mirror-coated face reflects and passes nothing: an ideal mirror reflects all of it; a metal reflects as its
    kind does by wavelength (typical protected coatings: aluminium's dip near 850 nm, silver's fall below 400 nm,
    gold's below 600 nm), the rest absorbed. Reflectance by wavelength in nm, interpolated. */
+/* Protected metal mirrors, as sold: a metal film thick enough to pass nothing (150 nm) under a silica overcoat half a
+   wave thick at 550 nm, the usual design (at its half wave the overcoat leaves the metal's own reflectance; away from it
+   it takes a little, more in the blue). Makers do not publish their overcoats, so this one is a typical design, not a
+   particular product's. Listed from the outside in, as a stack's layers are. */
+export const PROTECTED = { Ag: 'Protected silver', Al: 'Protected aluminium', Au: 'Protected gold' };
+export const protectedCoat = metal => ({ mode: 'stack', design: 550, label: PROTECTED[metal], layers: [{ n: 1.46, d: +(550 / 2 / 1.46).toFixed(1) }, { metal, d: 150 }] });
 export const MIRROR_METALS = { ideal: 'Ideal (100%)', Al: 'Aluminium', Ag: 'Silver', Au: 'Gold' };
 const METAL_R = {
   Al: [[200, 0.92], [400, 0.92], [500, 0.915], [600, 0.91], [700, 0.89], [800, 0.865], [850, 0.86], [900, 0.89], [1000, 0.94], [1200, 0.96], [1550, 0.97], [2000, 0.975], [5000, 0.98], [20000, 0.985]],

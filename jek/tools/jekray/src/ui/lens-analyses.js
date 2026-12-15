@@ -15,6 +15,7 @@ import { helpLine } from './panel.js';
 import { h } from './dom.js';
 import { drawAxes, magma, plotArea, plotCsv, plotSaveRow } from './plots.js';
 import { fmtSig } from '../core/format.js';
+import { mirrorCoated } from '../core/mirror-coat.js';
 
 /* ==========================================================================
    The workspace's Analyses: each view of the design, chosen by a row of chips, with the field
@@ -674,7 +675,7 @@ function seidelView(body, asm, P, F) {
 // each surface's coating, from its part (a lens's faces; any other surface bare)
 function coatsOf(P) {
   // a mirror: its reflectance, as the bench takes it
-  return P.surfaces.map(s => { const e = s.from && getEl(s.from.id); return e && s.mirror ? { mode: 'mirror', R: e.reflect === undefined ? 100 : e.reflect } : e && e.surfaces && e.surfaces[s.from.i] ? e.surfaces[s.from.i].coat || null : null; });
+  return P.surfaces.map(s => { const e = s.from && getEl(s.from.id); return e && s.mirror ? (mirrorCoated(e) ? e.coat : { mode: 'mirror', R: e.reflect === undefined ? 100 : e.reflect }) : e && e.surfaces && e.surfaces[s.from.i] ? e.surfaces[s.from.i].coat || null : null; });
 }
 const coatKey = P => JSON.stringify(coatsOf(P));
 const ghPct = v => v >= 0.01 ? anFmt(100 * v, 3) + '%' : v >= 1e-5 ? anFmt(1e6 * v, 3) + ' ppm' : v > 0 ? v.toExponential(2) : '0';

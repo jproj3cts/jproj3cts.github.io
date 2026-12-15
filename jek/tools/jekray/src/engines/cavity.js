@@ -11,6 +11,7 @@ import { beamAxes, popScreen } from './phase-screen.js';
 import { fft, fieldComps, popLeg2, popSurface2 } from './field2d.js';
 import { popClear } from './beam-tree.js';
 import { solveLinear } from '../core/numeric.js';
+import { mirrorRT } from '../core/mirror-coat.js';
 
 /* ---------- Cavities ----------
    A cavity is found from the light's own path: along the pilot ray's tree of branches, the
@@ -948,9 +949,11 @@ export function laserState(c) {
   // the partly transmitting mirrors round the loop; the walk starts at the most transmitting
   const n = c.surfaces.length, els = c.surfaces.map(getEl);
   out.outs = [];
-  els.forEach((e, j) => { if (e && e.type === 'mirror' && e.reflect < 100) out.outs.push({ j, e, T: e.transmit != null ? e.transmit / 100 : 1 - e.reflect / 100 }); });
+  // (each mirror's reflectance and transmittance at the cavity's wavelength: a coated one's from its layers, core/mirror-coat.js)
+  const RT = els.map(e => (e && e.type === 'mirror' ? mirrorRT(e, nm) : null));
+  els.forEach((e, j) => { if (RT[j] && RT[j].R < 1 && RT[j].T > 1e-6) out.outs.push({ j, e, T: RT[j].T }); });
   const oc = out.outs.length ? out.outs.reduce((a, b) => b.T > a.T ? b : a) : null, j0 = oc ? oc.j : 0;
-  const Rof = (j, Roc) => { const e = els[j]; return e && e.type === 'mirror' ? (oc && j === oc.j && Roc !== undefined ? Roc : Math.min(1, e.reflect / 100)) : 1; };
+  const Rof = (j, Roc) => { const e = els[j]; return e && e.type === 'mirror' ? (oc && j === oc.j && Roc !== undefined ? Roc : RT[j].R) : 1; };
   const rest = (lnPassive - els.reduce((a, e, j) => a + Math.log(Rof(j)), 0)) / n;
   const byId = new Map(G.map(g => [g.e.id, g]));
   // the loop walked from the output coupler with power X on it and gains Gv: the power arriving

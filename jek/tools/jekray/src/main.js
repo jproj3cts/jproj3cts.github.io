@@ -87,6 +87,7 @@ import './core/coatings.js';
 import './core/looks.js';
 import './core/coatdesign.js';
 import './core/face-pol.js';
+import './core/mirror-coat.js';
 import './core/part-make.js';
 import './state/elements.js';
 import './state/tabs.js';

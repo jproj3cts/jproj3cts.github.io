@@ -454,11 +454,46 @@ export const V3D = (() => {
      pin and a black boot down onto the coax; a fibre's (PC, APC, a flat cleave) a steel connector body over the ferrule
      and a boot in the colour connectors are coded by, green for APC and blue for PC. A splice has none. Built at the
      port, as the route's straight lead leaves it. */
-  const COAX = 0x1c1e21, BOOTS = { apc: 0x2f9a55, pc: 0x2f6fd0, flat: 0x8a9096 };
+  const COAX = 0x1c1e21, BOOT_BLACK = 0x17191c, BOOTS = { apc: 0x2f9a55, pc: 0x2f6fd0, flat: 0x8a9096 };
+  /* How a cable lies: straight out of each end for CABLE_LEAD mm (past its boot), and bent nowhere tighter than CABLE_BEND
+     mm (about what jacketed patch cable and thin coax allow), so a fibre never seems to leave a part at a kink. Its path
+     (points [x, y, z]) taken at even steps and smoothed between its straight ends until its tightest bend is no tighter;
+     returns the points as vectors. Drawn only: a fibre's own bend loss is its Bend setting's (core/bend.js). */
+  const CABLE_LEAD = 10, CABLE_BEND = 15;
+  function bendLimit(path, pinLen, Rmin) {
+    const L = [0];
+    for (let k = 1; k < path.length; k++) L.push(L[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1], path[k][2] - path[k - 1][2]));
+    const tot = L[L.length - 1], n = Math.max(8, Math.min(1200, Math.round(tot / 0.8)));
+    if (!(tot > 0)) return path.map(p => new T.Vector3(...p));
+    let P = [], j = 0;
+    for (let i = 0; i <= n; i++) {
+      const s = tot * i / n; while (j < L.length - 2 && L[j + 1] < s) j++;
+      const t = L[j + 1] > L[j] ? (s - L[j]) / (L[j + 1] - L[j]) : 0, a = path[j], b = path[j + 1];
+      P.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]);
+    }
+    const pin = Math.min(Math.floor(n / 2) - 1, Math.ceil(pinLen / (tot / n)));
+    const worst = () => {
+      let k = 0;
+      for (let i = Math.max(1, pin); i < n - Math.max(1, pin) + 1 && i < n; i++) {
+        const a = [P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]], b = [P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1], P[i + 1][2] - P[i][2]];
+        const la = Math.hypot(...a), lb = Math.hypot(...b);
+        if (!(la > 1e-9 && lb > 1e-9)) continue;
+        const c = Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (la * lb)));
+        k = Math.max(k, Math.acos(c) / (0.5 * (la + lb)));
+      }
+      return k;
+    };
+    if (pin >= 1) for (let it = 0; it < 600; it++) {
+      if (it % 8 === 0 && worst() <= 1 / Rmin) break;
+      const Q = P.map(p => p.slice());
+      for (let i = pin + 1; i < n - pin; i++) for (let c = 0; c < 3; c++) Q[i][c] = 0.5 * P[i][c] + 0.25 * (P[i - 1][c] + P[i + 1][c]);
+      P = Q;
+    }
+    return P.map(p => new T.Vector3(...p));
+  }
   function cableEnd(F, el, port, d, r) {
     if (F.wg || !d || !NET_3D.has(el.type)) return null;
     const wire = !!F.wire;
-    if (!wire && !BOOTS[F.conn]) return null;
     let q; try { q = portWorld(el, port); } catch (err) { return null; }
     const z = portZ(el), len = wire ? NET_PIN : NET_FERRULE, g = new T.Group();
     // along local +x from the port's face
@@ -466,10 +501,11 @@ export const V3D = (() => {
     if (wire) {
       piece(0, len + 0.6, 1.05, 1.05, mat.metal(0xd4d7da, 0.28));                    // the nut, over the pin
       piece(len + 0.6, len + 3.6, 0.75, r * 1.08, mat.matte(COAX));                    // the boot, tapering to the cable
-    } else {
+    } else if (BOOTS[F.conn]) {
       piece(0, len + 0.8, 1.7, 1.7, mat.metal(0xc4ccd2, 0.32));                       // the connector body, over the ferrule
       piece(len + 0.8, len + 7, 1.25, r * 1.1, mat.matte(BOOTS[F.conn]));             // the boot
-    }
+    } else piece(0, len + 5, 1.45, r * 1.15, mat.matte(BOOT_BLACK));                 // a pigtail's strain relief, out of the part
+
     g.rotation.z = Math.atan2(d[1], d[0]); g.position.set(q.x, q.y, z);
     return g;
   }
@@ -525,7 +561,8 @@ export const V3D = (() => {
       const sA = segs[0], sB = segs[segs.length - 1];
       const dA = portDir(A, F.a[1]) || unit(sA[1], sA[0]) || unit(sA[3], sA[0]), dB = portDir(B, F.b[1]) || unit(sB[2], sB[3]) || unit(sB[0], sB[3]);
       const runLen = run.reduce((acc, q, k) => k ? acc + Math.hypot(q[0] - run[k - 1][0], q[1] - run[k - 1][1]) : 0, 0);
-      const lead = Math.min(4 * r + 3, runLen / 4);
+      // (a cable leaves its boot straight for CABLE_LEAD mm before it may bend; a waveguide its short stub)
+      const lead = Math.min(F.wg ? 4 * r + 3 : CABLE_LEAD, runLen / 4);
       // a network part's end: exactly at the tip of its ferrule or pin
       const tipOf = (el, port, d) => { if (!NET_3D.has(el.type) || !d) return null; try { const q = portWorld(el, port), len = (el.type === 'elec' ? 0 : portsOfOptic(el).length) > port ? NET_FERRULE : NET_PIN; return [q.x + d[0] * len, q.y + d[1] * len]; } catch (err) { return null; } };
       const straight = (pts, d, E0) => {
@@ -540,15 +577,17 @@ export const V3D = (() => {
       // its height along it: a long run lies on the table, rising to each port over a smooth bend; a short one (or a
       // waveguide, between chips) runs from port to port, sagging a little in the middle as a cable does
       const zT = r + 0.05;
-      const rise = dz => Math.max(15, dz * 0.8), lies = !F.wg && S > rise(zA - zT) + rise(zB - zT) + 10;
+      // (each end level along its straight lead, out of its boot, before it falls to the table)
+      const lv = F.wg ? 0 : lead, rise = dz => Math.max(15, dz * 0.8), lies = !F.wg && S > rise(zA - zT) + rise(zB - zT) + 10 + 2 * lv;
       const zAt = s0 => {
         const u = s0 / S;
         // level at both ends (a smooth step between the ports' heights, the sag a sine squared), so each end stays square to its port
         if (!lies) { const sm = u * u * (3 - 2 * u), sn = Math.sin(Math.PI * u); return Math.max(zT, zA + (zB - zA) * sm - Math.min(S * 0.08, Math.max(0, Math.min(zA, zB) - zT)) * sn * sn); }
         const f = (d, dz) => { const L2 = rise(dz); return d >= L2 ? 0 : 0.5 * (1 + Math.cos(Math.PI * d / L2)); };
-        return zT + (zA - zT) * f(s0, zA - zT) + (zB - zT) * f(S - s0, zB - zT);
+        return zT + (zA - zT) * f(Math.max(0, s0 - lv), zA - zT) + (zB - zT) * f(Math.max(0, S - s0 - lv), zB - zT);
       };
-      const pts = run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k])));
+      // and nowhere bent tighter than a cable may be (CABLE_BEND), its straight leads kept
+      const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bendLimit(run.map(([x, y], k) => [x, y, zAt(sAt[k])]), lead, CABLE_BEND);
       const picked = selFibre() === F;
       const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + (F.conn || '') + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
       let c = kept.get(F.id);
@@ -556,9 +595,9 @@ export const V3D = (() => {
         if (c) { disposeObj(c.obj); for (const o of c.ends || []) disposeObj(o); }
         // (a wire is black coax, a satin jacket; a fibre its jacket's colour)
         const m = new T.MeshStandardMaterial({ color: col(F.lineColour || (F.wg ? PIC_GREEN : F.wire ? COAX : JACKETS[F.ftype] || FIBRE_COLOUR)), roughness: F.wire ? 0.45 : 0.6, metalness: 0 });
-        c = { gk, obj: mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), Math.min(600, Math.max(32, Math.round(S * 1.5))), r, 12, false), m) };
+        c = { gk, obj: mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), Math.min(800, Math.max(32, Math.round(S * 2))), r, 12, false), m) };
         c.obj.userData.fibre = F.id; kept.set(F.id, c);
-        // its connectors: a wire's at each pin, a fibre's (PC, APC or a flat cleave; not a splice) at each ferrule
+        // its ends: a wire's connector at each pin; a fibre's boot where it leaves a part, with a connector (PC, APC, a flat cleave) when it has one
         c.ends = [[A, F.a[1], dA], [B, F.b[1], dB]].map(([el, port, d]) => cableEnd(F, el, port, d, r)).filter(Boolean);
         for (const o of c.ends) o.userData.fibre = F.id;
       }
@@ -2726,7 +2765,7 @@ export const V3D = (() => {
         let meshes = 0; R.groups.parts.traverse(o => { if (o.isMesh) meshes++; });
         const b = contentBox();
         const progs = (R.gl.info && R.gl.info.programs) || [];
-        return { programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.length, wireKinds: R.groups.wires.children.map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
+        return { programs: progs.reduce((m, q) => Math.max(m, q.id || 0), 0), parts: R.groups.parts.children.length, kinds, meshes, wires: R.groups.wires.children.filter(o => o.geometry).length, wireKinds: R.groups.wires.children.filter(o => o.geometry).map(o => { const F = (project.fibres || []).find(f => f.id === o.userData.fibre); return F ? (F.wg ? 'wg' : F.wire ? 'wire' : 'fibre') : '?'; }), rays: R.nRays || 0, beams: R.nBeams || 0, names: R.groups.names.children.length, outlined: R.groups.sel.children.length,
           box: { min: b.min.toArray(), max: b.max.toArray() }, board: R.boardBox ? { min: R.boardBox.min.toArray(), max: R.boardBox.max.toArray() } : null };
       },
       camera: () => R ? { p: R.camera.position.toArray(), t: R.target.toArray(), up: new T.Vector3(0, 1, 0).applyQuaternion(R.camera.quaternion).toArray() } : null,

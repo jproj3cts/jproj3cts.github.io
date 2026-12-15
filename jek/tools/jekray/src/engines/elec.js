@@ -79,7 +79,18 @@ export const NODE_R = 1.2;
 export const NODE_PORT = 4;                          // a node's ring (mm) and its port at the centre (px)
 /* a part's real size (core/net-size.js): an instrument's case, its symbol scaled into it; a block its symbol's */
 export const elecFit = el => netFit(el, W_BOX, boxH(ELEC_KINDS[el.kind]));
-export const portList = el => { const P = portList0(el), F = el.kind === 'node' ? null : elecFit(el); return F && F.T ? P.map(p => netPlace(F, W_BOX, p)) : P; };
+export const portList = el => {
+  const P = portList0(el), F = el.kind === 'node' ? null : elecFit(el);
+  if (!(F && F.T)) return P;
+  // an instrument's connectors on its front panel, as a benchtop one's are: in a row towards its right, inputs then outputs,
+  // the last FRONT_PORT_END of the way out from the middle (the keys to their left)
+  if (F.T.style === 'case') {
+    const n = P.length, step = Math.min(0.16, 0.5 / Math.max(1, n - 1));
+    return P.map((p, i) => Object.assign({}, p, { x: F.len / 2 * (FRONT_PORT_END - (n - 1 - i) * step), y: -F.depth / 2, dx: 0, dy: -1 }));
+  }
+  return P.map(p => netPlace(F, W_BOX, p));
+};
+const FRONT_PORT_END = 0.76;
 const portList0 = el => {
   const K = ELEC_KINDS[el.kind];
   if (el.kind === 'node') return [{ x: 0, y: 0, dx: 0, dy: 0, elec: 'io' }];          // one point: a wire in, any number out

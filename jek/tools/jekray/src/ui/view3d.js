@@ -13,7 +13,7 @@ import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId, typeLabel } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
-import { netSize } from '../core/net-size.js';
+import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
@@ -320,7 +320,10 @@ export const V3D = (() => {
 
   /* ---------- keeping up with the bench ---------- */
   // what the network's parts and their fibres look like on this tab (moving them changes no light, so not the trace)
-  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
+  // (what a part's model shows of its settings: an instrument's figures on its screen, an attenuator's loss on its band, a
+  // generator's waveform on its plate)
+  const netLook = e => [(instrFront(e).lines || []).join(), e.db, e.wave];
+  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
   function sync() {
     init();
     // a tab not yet shown either way opens in 2D (3D, once chosen, stays for the visit; a share link made in 3D opens there)
@@ -440,7 +443,15 @@ export const V3D = (() => {
   }
   function netPart(el, g) {
     const add = (...o) => { for (const x of o) g.add(x); };
-    if (el.type === 'elec' && el.kind === 'node') { add(mesh(new T.CylinderGeometry(1.2, 1.2, 6, 16).rotateX(Math.PI / 2).translate(0, 0, 3), mat.metal(0xd8a650, 0.3))); return g; }
+    // a circuit's node: a BNC tee, its body across and its third arm up, nickel-plated (its wires meet at its middle)
+    if (el.type === 'elec' && el.kind === 'node') {
+      const nk = mat.metal(0xc8ced2, 0.28), zc = NET_H.elec / 2;
+      add(mesh(new T.CylinderGeometry(4.2, 4.2, 22, 24).rotateZ(Math.PI / 2).translate(0, 0, zc), nk));
+      add(mesh(new T.CylinderGeometry(4.2, 4.2, 10, 24).rotateX(Math.PI / 2).translate(0, 0, zc + 5), nk));
+      for (const sx of [-1, 1]) add(mesh(new T.CylinderGeometry(4.8, 4.8, 3, 24).rotateZ(Math.PI / 2).translate(sx * 9.5, 0, zc), nk));   // its bayonet collars
+      add(mesh(new T.CylinderGeometry(4.8, 4.8, 3, 24).rotateX(Math.PI / 2).translate(0, 0, zc + 8.5), nk));
+      return g;
+    }
     const { P, hx, hy, h } = netBox(el), nOpt = el.type === 'elec' ? 0 : portsOfOptic(el).length;
     const side = el.type === 'pic' ? 0x2f3d33 : el.type === 'elec' ? 0x3a3a32 : 0x3a2f36, z0 = el.type === 'pic' ? 1.5 : 0;
     if (el.type === 'pic') add(mesh(boxG(-hx - 1, hx + 1, -hy - 1, hy + 1, 0, z0), mat.body(0x8a7a5a)));
@@ -523,6 +534,26 @@ export const V3D = (() => {
         for (const sx of [-1, 1]) { const up = new T.CylinderGeometry(0.45, 0.45, neck + 1, 8); up.rotateX(Math.PI / 2); up.translate(sx * 3, 0, (neck + 1) / 2); pad.add(mesh(up, fibreM())); }
         add(pad);
       });
+      return 'done';
+    }
+    if (style === 'inline') {
+      // a coaxial part as the catalogues sell it: a steel barrel with its printed band (its kind, or an attenuator's loss),
+      // a gold SMA at each end (its hex nut, then its threaded barrel); a feedthrough a nickel barrel through its bulkhead
+      // flange, a hex nut against it
+      const L = Z.L, R0 = Z.D / 2, e = Math.min(6, L * 0.24), along = (geo, x) => { geo.rotateZ(Math.PI / 2); geo.translate(x, 0, zc); return geo; };
+      const gold = mat.metal(0xd8b25a, 0.28), nickel = mat.metal(0xc8ced2, 0.28);
+      if (el.kind === 'thru') {
+        piece(along(new T.CylinderGeometry(R0 * 0.42, R0 * 0.42, L, 24), 0), nickel);
+        piece(along(new T.CylinderGeometry(R0 * 0.62, R0 * 0.62, L * 0.18, 6), -L * 0.07), nickel);
+        piece(boxG(0, 1.6, -R0, R0, zc - R0, zc + R0), mat.anodised());                               // its flange
+      } else {
+        const t = bandTexture(el), o = piece(along(new T.CylinderGeometry(R0 * 0.86, R0 * 0.86, L - 2 * e, 32), 0), new T.MeshStandardMaterial({ map: t, color: 0xffffff, metalness: 0.55, roughness: 0.32 }));
+        o.userData.texs = [t];
+        for (const sx of [-1, 1]) {
+          piece(along(new T.CylinderGeometry(R0, R0, e * 0.6, 6), sx * (L / 2 - e + e * 0.3)), gold);           // its nut
+          piece(along(new T.CylinderGeometry(R0 * 0.62, R0 * 0.62, e * 0.4, 20), sx * (L / 2 - e * 0.2)), gold);  // its thread
+        }
+      }
       return 'done';
     }
     if (style === 'tube') {
@@ -609,7 +640,8 @@ export const V3D = (() => {
         piece(at(new T.CylinderGeometry(1.25, 1.25, NET_FERRULE + 2, 14), NET_FERRULE + 2), mat.matte(0xece8de));
         return;
       }
-      const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec';
+      // (a BNC on a detector, a laser, a stretcher, an instrument or the DAQ; an SMA on a modulator or a circuit module)
+      const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec' && (instr || el.kind === 'daq');
       if (bnc) {
         piece(at(new T.CylinderGeometry(4.6, 4.6, 9, 24), 9), mat.metal(0xd0d4d8, 0.28));
         const ins = new T.CylinderGeometry(2.2, 2.2, 0.6, 16); piece(at(ins, 9.3), mat.matte(0xeeeae0));
@@ -625,10 +657,10 @@ export const V3D = (() => {
     const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#9aa2a8'); g.addColorStop(0.5, '#c7cdd1'); g.addColorStop(1, '#9aa2a8'); c.fillStyle = g; c.fillRect(0, 0, W, H2);
     c.fillStyle = '#efece4'; c.fillRect(0, H2 * 0.22, W, H2 * 0.56);
     c.fillStyle = '#1d1f22'; c.font = '700 44px Helvetica, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    const tag = { iso: 'ISO', pol: 'POL', pbs: 'PBS', fm: 'FRM', depol: 'DEPOL', circ: 'CIR' }[el.kind] || '';
+    const tag = el.type === 'elec' ? (el.kind === 'att' ? +(+el.db).toPrecision(3) + ' dB' : { lpf: 'LPF', hpf: 'HPF', bpf: 'BPF' }[el.kind] || '') : { iso: 'ISO', pol: 'POL', pbs: 'PBS', fm: 'FRM', depol: 'DEPOL', circ: 'CIR' }[el.kind] || '';
     for (const x of [W * 0.25, W * 0.75]) {
       c.save(); c.translate(x, H2 * 0.4); c.rotate(Math.PI / 2); c.fillText(tag, 0, 0); c.restore();
-      if (el.kind === 'iso') { c.beginPath(); c.moveTo(x, H2 * 0.74); c.lineTo(x - 18, H2 * 0.64); c.lineTo(x + 18, H2 * 0.64); c.closePath(); c.fill(); c.fillRect(x - 4, H2 * 0.54, 8, H2 * 0.1); }
+      if (el.type === 'fcomp' && el.kind === 'iso') { c.beginPath(); c.moveTo(x, H2 * 0.74); c.lineTo(x - 18, H2 * 0.64); c.lineTo(x + 18, H2 * 0.64); c.closePath(); c.fill(); c.fillRect(x - 4, H2 * 0.54, 8, H2 * 0.1); }
     }
     const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
@@ -638,8 +670,8 @@ export const V3D = (() => {
     const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const c = cv.getContext('2d');
     const g = c.createLinearGradient(0, 0, W, Hh); g.addColorStop(0, '#dadde0'); g.addColorStop(0.55, '#c4c8cc'); g.addColorStop(1, '#d3d6d9'); c.fillStyle = g; c.fillRect(0, 0, W, Hh);
     c.globalAlpha = 0.08; c.strokeStyle = '#fff'; for (let y = 0; y < Hh; y += 2) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); } c.globalAlpha = 1;
-    // the red line near its front edge (the canvas's bottom is the part's -y)
-    c.fillStyle = '#c8282c'; c.fillRect(0, Hh - Math.max(2, 0.06 * Hh), W, Math.max(1.5, 0.018 * Hh));
+    // the line near its front edge in its family's colour (the canvas's bottom is the part's -y)
+    c.fillStyle = netAccent(el); c.fillRect(0, Hh - Math.max(2, 0.06 * Hh), W, Math.max(1.5, 0.018 * Hh));   // (red for a fibre part, amber for an electronic one)
     // its name, small, at the top left
     const fs = Math.max(9, Math.min(Hh * 0.11, W * 0.06)); c.fillStyle = '#2a2b2e'; c.font = '700 ' + fs + 'px ' + 'Helvetica, Arial, sans-serif'; c.textBaseline = 'top';
     c.fillText(typeLabel(el).toUpperCase(), fs * 0.6, fs * 0.5);
@@ -650,26 +682,49 @@ export const V3D = (() => {
     c.restore();
     const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
-  // an instrument's front: a black band with its screen and legends, a red line under it, and the silver key panel below
+  /* what an instrument's front shows: a trace (t across 0 to 1, its height 0 to 1) or its settings as figures, and the
+     names of its controls */
+  const fmtHz = f => f >= 1e9 ? +(f / 1e9).toPrecision(4) + ' GHz' : f >= 1e6 ? +(f / 1e6).toPrecision(4) + ' MHz' : f >= 1e3 ? +(f / 1e3).toPrecision(4) + ' kHz' : +(+f).toPrecision(4) + ' Hz';
+  const peaks = t => Math.exp(-Math.pow((t - 0.35) * 18, 2)) + 0.45 * Math.exp(-Math.pow((t - 0.62) * 24, 2)) + 0.06;
+  function instrFront(el) {
+    const k = el.type + ':' + el.kind, n = (v, d) => (isFinite(v) ? +v : d);
+    switch (k) {
+      case 'elec:scope': return { trace: t => 0.5 + 0.38 * Math.sin(t * Math.PI * 5), words: ['CH1', 'CH2', 'TIME', 'VOLTS', 'TRIG', 'AUTO', 'RUN', 'STOP'] };
+      case 'elec:spec': return { trace: peaks, words: ['FREQ', 'SPAN', 'AMPL', 'RBW', 'MKR', 'PEAK', 'AVG', 'SAVE'] };
+      case 'fcomp:osa': return { trace: peaks, words: ['CENTER', 'SPAN', 'RES', 'REF', 'SWEEP', 'PEAK', 'AVG', 'SAVE'] };
+      case 'elec:lockin': return { lines: ['\u03c4 ' + +n(el.tau, 0.1).toPrecision(3) + ' s', '\u03c6 ' + +n(el.phase, 0).toPrecision(4) + '\u00b0'], words: ['SENS', 'TIME C', 'PHASE', 'REF', 'AUTO', 'OFFSET', 'EXPAND', 'SAVE'] };
+      case 'elec:sig': return { lines: [fmtHz(n(el.f, 1000)), +n(el.amp, 1).toPrecision(4) + ' V'], words: ['FREQ', 'AMPL', 'OFFSET', 'WAVE', 'MOD', 'SWEEP', 'BURST', 'OUTPUT'] };
+      case 'elec:dc': return { lines: [n(el.v, 1).toFixed(3) + ' V', 'OUT ON'], words: ['V SET', 'I SET', 'OVP', 'OCP', 'OUTPUT', 'LOCK', 'RECALL', 'STORE'] };
+      case 'elec:noise': return { lines: [+n(el.psd, 100).toPrecision(3) + ' nV/\u221aHz', 'BW ' + fmtHz(n(el.bw, 1e6))], words: ['LEVEL', 'BW', 'OUTPUT', 'LOCAL', 'MENU', 'RECALL', 'STORE', 'SAVE'] };
+      case 'fcomp:laser': return { lines: [n(el.wavelength, 1550).toFixed(2) + ' nm', +n(el.power, 1).toPrecision(3) + ' mW'], words: ['\u03bb', 'POWER', 'MOD', 'ENABLE', 'CAL', 'LOCAL', 'MENU', 'SAVE'] };
+      case 'fcomp:amp': return { lines: ['G ' + +n(el.g0, 20).toPrecision(3) + ' dB', 'P ' + +n(el.psat, 17).toPrecision(3) + ' dBm'], words: ['PUMP', 'GAIN', 'MODE', 'ENABLE', 'ALARM', 'LOCAL', 'MENU', 'SAVE'] };
+      default: return { trace: t => 0.5 + 0.02 * Math.sin(t * 40), words: ['MODE', 'RUN', 'CAL', 'SCALE', 'TRIG', 'AVG', 'MARK', 'SAVE'] };
+    }
+  }
+  // an instrument's front: a black band with its screen and legends, a line in its family's colour under it, and the
+  // silver key panel below
   function frontTexture(el, w, hh) {
     const ppm = Math.max(2, Math.min(10, 1000 / Math.max(w, hh))), W = Math.round(w * ppm), H2 = Math.round(hh * ppm), c = (() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H2; return cv.getContext('2d'); })();
     const band = Math.round(H2 * 0.52);
     c.fillStyle = '#17181b'; c.fillRect(0, 0, W, band);
     const g = c.createLinearGradient(0, band, 0, H2); g.addColorStop(0, '#d8dbde'); g.addColorStop(1, '#bfc3c7'); c.fillStyle = g; c.fillRect(0, band, W, H2 - band);
-    c.fillStyle = '#c8282c'; c.fillRect(0, band, W, Math.max(2, H2 * 0.012));
+    c.fillStyle = netAccent(el); c.fillRect(0, band, W, Math.max(2, H2 * 0.012));
     // the screen: a silver-grey surround, the grey-green glass, a dot-matrix trace of what the instrument shows
     const sx0 = W * 0.06, sy0 = band * 0.16, sw = W * 0.5, sh = band * 0.7;
     c.fillStyle = '#8e9195'; c.fillRect(sx0 - 6, sy0 - 6, sw + 12, sh + 12); c.fillStyle = '#a4ad97'; c.fillRect(sx0, sy0, sw, sh);
-    c.fillStyle = 'rgba(40,48,38,0.75)'; const dot = Math.max(2, Math.round(sw / 96));
-    for (let x = 0; x < sw - dot; x += dot) {
-      const t = x / sw, kind = el.kind;
-      const v = kind === 'osa' || kind === 'spec' ? Math.exp(-Math.pow((t - 0.35) * 18, 2)) + 0.45 * Math.exp(-Math.pow((t - 0.62) * 24, 2)) + 0.06
-        : kind === 'scope' || kind === 'sig' || kind === 'lockin' ? 0.5 + 0.38 * Math.sin(t * Math.PI * 5) : 0.5 + 0.02 * Math.sin(t * 40);
+    c.fillStyle = 'rgba(40,48,38,0.78)'; const dot = Math.max(2, Math.round(sw / 96)), F = instrFront(el);
+    if (F.trace) for (let x = 0; x < sw - dot; x += dot) {
+      const t = x / sw, v = F.trace(t);
       c.fillRect(sx0 + x, sy0 + sh * (0.92 - 0.8 * v), dot - 1, dot - 1);
+    } else {
+      // an instrument that shows numbers: its settings as they are, in large figures
+      c.textBaseline = 'middle'; c.textAlign = 'right';
+      F.lines.forEach((t, i) => { c.font = '700 ' + Math.round(sh * 0.3) + 'px "Courier New", monospace'; c.fillText(t, sx0 + sw * 0.95, sy0 + sh * (0.3 + 0.42 * i)); });
+      c.textAlign = 'left';
     }
-    // legends: small words over the band, in white, blue and green, as an instrument's printed panel has
+    // legends: small words over the band, in white, blue and green, as an instrument's printed panel has: its own controls
     c.textBaseline = 'middle'; const fs = Math.max(8, band * 0.07); c.font = '600 ' + fs + 'px Helvetica, Arial, sans-serif';
-    const words = ['MODE', 'RUN', 'CAL', 'SCALE', 'TRIG', 'AVG', 'MARK', 'SAVE'], lx0 = sx0 + sw + W * 0.05, lw = W - lx0 - W * 0.04;
+    const words = F.words, lx0 = sx0 + sw + W * 0.05, lw = W - lx0 - W * 0.04;
     words.forEach((t, i) => { c.fillStyle = i % 4 === 2 ? '#5aa9e6' : i % 4 === 3 ? '#7ccf6e' : '#e8e8e8'; c.fillText(t, lx0 + (i % 2) * lw / 2, sy0 + (Math.floor(i / 2) + 0.5) * sh / 4); });
     // its name across the top of the band
     c.fillStyle = '#ececec'; c.font = '700 ' + Math.max(9, band * 0.09) + 'px Helvetica, Arial, sans-serif'; c.textBaseline = 'top'; c.fillText(typeLabel(el).toUpperCase(), sx0, band * 0.02 + 2);

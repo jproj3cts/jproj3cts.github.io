@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 375 changes</p>
+<p class="note">12 October 2026, 376 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.</li>
 <li>Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.</li>
 <li>In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.</li>
 <li><b>Cables</b>: wires are thinner and a deeper gold on the bench. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm.</li>

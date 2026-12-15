@@ -2,7 +2,8 @@
    Fibre components and instruments at their real size
    Each kind's body: its length along its ports' axis (L, mm), its depth across the bench (D) and its height (H), and
    how it is built (style): a 'tube' (a fused coupler, an inline isolator: a cylinder D across, its fibres leaving its
-   ends as pigtails), a 'box' (a module), a 'case' (a benchtop instrument), or 'paddles' (a paddle polarisation
+   ends as pigtails), an 'inline' part (a coaxial filter or attenuator: a barrel D across with an SMA at each end, or a
+   bulkhead feedthrough), a 'box' (a module), a 'case' (a benchtop instrument), or 'paddles' (a paddle polarisation
    controller), and where a real one's fibres leave it otherwise than its symbol's do, its ports (as the symbol's, sides
    [x, y] of a 14 by 9 box). These are typical figures for each kind, not any one product's (the docs say so). A kind not listed
    keeps the schematic symbol's size (core blocks of the electronics, a mod's component).
@@ -44,11 +45,27 @@ export const NET_SIZE = {
     dc: { L: 210, D: 280, H: 100, style: 'case' },         // a bench DC supply
     noise: { L: 210, D: 250, H: 90, style: 'case' },       // a noise source
     daq: { L: 140, D: 90, H: 25, style: 'box' },           // a USB DAQ
+    amp: { L: 50, D: 25, H: 18, style: 'box' },            // a connectorised amplifier
+    tia: { L: 60, D: 40, H: 25, style: 'box' },            // a transimpedance amplifier module
+    comp: { L: 50, D: 30, H: 18, style: 'box' },           // a comparator board in its box
+    sum: { L: 45, D: 30, H: 15, style: 'box' },            // a summing box
+    custom: { L: 60, D: 40, H: 20, style: 'box' },         // a module of one's own
+    mixer: { L: 35, D: 30, H: 15, style: 'box' },          // a connectorised mixer (L, R and I ports)
+    biastee: { L: 35, D: 30, H: 15, style: 'box' },        // a bias tee
+    lpf: { L: 40, D: 10, H: 10, style: 'inline' },         // an inline coaxial low-pass filter
+    hpf: { L: 40, D: 10, H: 10, style: 'inline' },         // an inline coaxial high-pass filter
+    bpf: { L: 45, D: 10, H: 10, style: 'inline' },         // an inline coaxial band-pass filter
+    att: { L: 25, D: 9, H: 9, style: 'inline' },           // an inline coaxial attenuator
+    thru: { L: 20, D: 14, H: 14, style: 'inline' },        // a bulkhead coaxial feedthrough
   },
 };
 /* a tube's fibres leave its ends as pigtails this long before their ports */
 export const PIGTAIL = 6;
 export const netSize = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.kind]) || null;
+/* each family's line across a boxed part's plate and an instrument's front: red for the fibre parts and instruments, amber
+   for the electronics (the bench's own colours for them: a fibre's ports rose, a wire's gold) */
+export const NET_ACCENT = { fcomp: '#c8282c', elec: '#d0861e' };
+export const netAccent = el => NET_ACCENT[el && el.type] || NET_ACCENT.fcomp;
 /* A part's place on the bench from its schematic symbol (w by h, mm): the symbol drawn k times its size inside the real
    body (k at least 1: a slim part keeps its symbol at its size, a large one fills its case with it), the footprint
    (len by depth) the body's, or the symbol's where that is larger, and a port at schematic (x, y) moved to the body's

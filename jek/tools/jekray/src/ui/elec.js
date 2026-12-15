@@ -26,7 +26,7 @@ import { checkpoint } from './tabs.js';
 
 // a mod's block: a box as tall as its ports need, its tag in it
 const modSym = K => { const hh = boxH(K) / 2 - 0.5;
-  return { L: () => 4.2, R: () => 4.2, draw(c) { c.beginPath(); c.rect(-4.2, -hh, 8.4, 2 * hh); c.fillStyle = bodyFill('#2b2a22'); c.fill(); c.stroke();
+  return { L: () => 4.2, R: () => 4.2, draw(c) { c.beginPath(); c.rect(-4.2, -hh, 8.4, 2 * hh); if (!onPlate) { c.fillStyle = bodyFill('#2b2a22'); c.fill(); } c.stroke();
     c.save(); c.fillStyle = c.strokeStyle; c.font = '2.2px ' + getCss('--jek-mono'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(K.tag || 'MODULE').slice(0, 8), 0, 0); c.restore(); } }; };
 /* ---------- the parts as schematic symbols ----------
    Drawn in the part's own frame, in mm, y down (u across, v down the page at angle 0).
@@ -94,7 +94,7 @@ const SYM = {
   // a bulkhead plate with a coaxial connector through it
   thru: { L: () => 3, R: () => 3, draw(c) {
     c.lineWidth *= 2.2; line(c, 0, -4.2, 0, 4.2); c.lineWidth /= 2.2;
-    c.beginPath(); c.arc(0, 0, 2.4, 0, 2 * Math.PI); c.fillStyle = bodyFill(DARK); c.fill(); c.stroke();
+    c.beginPath(); c.arc(0, 0, 2.4, 0, 2 * Math.PI); if (!onPlate) { c.fillStyle = bodyFill(DARK); c.fill(); } c.stroke();
     c.beginPath(); c.arc(0, 0, 0.7, 0, 2 * Math.PI); c.fillStyle = c.strokeStyle; c.fill();
   } },
   daq: { L: () => 4.6, R: () => 4.6, draw(c) {
@@ -110,8 +110,12 @@ const SYM = {
     });
   } },
 };
-const poly = (c, P) => { c.beginPath(); P.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v)); c.closePath(); c.fillStyle = bodyFill(DARK); c.fill(); c.stroke(); };
-const rect = (c, a, b) => { c.beginPath(); c.rect(-a, -b, 2 * a, 2 * b); c.fillStyle = bodyFill(DARK); c.fill(); c.stroke(); };
+const poly = (c, P) => { c.beginPath(); P.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v)); c.closePath(); if (!onPlate) { c.fillStyle = bodyFill(DARK); c.fill(); } c.stroke(); };
+// (on a part's silver plate a box or a triangle is its outline alone: filled, a box read as a hole in the plate, and a
+// comparator's step was lost in its triangle)
+const rect = (c, a, b) => { c.beginPath(); c.rect(-a, -b, 2 * a, 2 * b); if (!onPlate) { c.fillStyle = bodyFill(DARK); c.fill(); } c.stroke(); };
+let onPlate = false;
+const plated = (c, el, G) => { onPlate = true; try { G.draw(c, el); } finally { onPlate = false; } };
 /* a filter: its box, and a sketch of its response, gain (up) against frequency (across) */
 function filterBox(c, g) {
   rect(c, 3.6, 3.6);
@@ -121,7 +125,7 @@ function filterBox(c, g) {
   });
 }
 /* an instrument's or block's symbol alone, in its own frame (14 mm wide): its label plate in 3D */
-export function elecSymbol(c, el) { const K = ELEC_KINDS[el.kind]; if (!K) return; (SYM[el.kind] || modSym(K)).draw(c, el); }
+export function elecSymbol(c, el) { const K = ELEC_KINDS[el.kind]; if (!K) return; plated(c, el, SYM[el.kind] || modSym(K)); }
 function elecDraw(el, sel) {
   if (el.kind === 'node') return drawNode(el, sel);
   const K = ELEC_KINDS[el.kind], G = SYM[el.kind] || modSym(K), s = V().scale, ports = portList(el);   // a mod's block: a box with its tag
@@ -133,7 +137,7 @@ function elecDraw(el, sel) {
   const F = elecFit(el);
   if (F.T) {
     c.restore();
-    drawNetBody(el, F, sel, ELEC_YELLOW, boxH(K), cc => { FLIP = Math.cos(el.angle * deg) < -1e-6; G.draw(cc, el); FLIP = false; }, ports);
+    drawNetBody(el, F, sel, ELEC_YELLOW, boxH(K), cc => { FLIP = Math.cos(el.angle * deg) < -1e-6; plated(cc, el, G); FLIP = false; }, ports);
   } else {
     // the leads, from each port in to the symbol
     for (const P of ports) { const v = -P.y; line(c, P.x, v, P.x < 0 ? -G.L(v) : G.R(v), v); }

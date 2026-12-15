@@ -19,11 +19,14 @@ test('a fused coupler: a 55 mm tube, its ports a pigtail beyond each end, its sy
   assert.equal(Math.abs(P[0].y - P[1].y), 4.5);
 });
 
-test('an instrument: its case’s length and depth, its symbol scaled up into it, its ports on its sides (an OSA’s on its front)', () => {
+test('an instrument: its case’s length and depth, its symbol scaled up into it, its ports on its front panel (an OSA’s too)', () => {
   const el = mk({ type: 'elec', kind: 'scope', name: 'S', x: 0, y: 0 }), F = elecFit(el), T = NET_SIZE.elec.scope;
   assert.ok(F.k > 10, String(F.k));
   assert.equal(F.len, T.L); assert.equal(F.depth, T.D);
-  for (const p of portList(el)) assert.equal(Math.abs(p.x), T.L / 2);
+  // (its inputs along its front, right of its screen, inside its ends, leaving across the case)
+  for (const p of portList(el)) {
+    assert.ok(p.x > 0 && p.x < T.L / 2, String(p.x)); assert.equal(p.y, -T.D / 2); assert.deepEqual([p.dx, p.dy], [0, -1]);
+  }
   const o = mk({ type: 'fcomp', kind: 'osa', name: 'O', x: 0, y: 0 });
   assert.equal(fcFit(o).len, NET_SIZE.fcomp.osa.L);
   // (its input on its front panel: across the case at its place along it, out at the front edge)
@@ -32,16 +35,19 @@ test('an instrument: its case’s length and depth, its symbol scaled up into it
   assert.equal(Math.abs(fcPortsOf(o)[0].y), NET_SIZE.fcomp.osa.D / 2);
 });
 
-test('a kind without a real size keeps its symbol’s: a circuit block, a node', () => {
+test('a circuit block at its real size: an inline filter a 40 mm barrel, its connectors its ends; a node keeps its symbol’s', () => {
   const a = mk({ type: 'elec', kind: 'lpf', name: 'F', x: 0, y: 0 });
-  assert.equal(elecFit(a).k, 1); assert.equal(elecFit(a).len, 14);
-  assert.deepEqual(portList(a).map(p => Math.abs(p.x)), [7, 7]);
+  assert.equal(NET_SIZE.elec.lpf.style, 'inline');
+  assert.equal(elecFit(a).len, NET_SIZE.elec.lpf.L);
+  assert.deepEqual(portList(a).map(p => Math.abs(p.x)), [20, 20]);
+  const n = mk({ type: 'elec', kind: 'node', name: 'N', x: 0, y: 0 });
+  assert.equal(NET_SIZE.elec.node, undefined); assert.equal(elecFit(n).k, 1);
 });
 
 test('every size listed is a positive body with a style the 3D view builds', () => {
   for (const [type, kinds] of Object.entries(NET_SIZE)) for (const [k, T] of Object.entries(kinds)) {
     assert.ok(T.L > 0 && T.D > 0 && T.H > 0, type + ' ' + k);
-    assert.ok(['tube', 'box', 'case', 'paddles'].includes(T.style), type + ' ' + k);
+    assert.ok(['tube', 'inline', 'box', 'case', 'paddles'].includes(T.style), type + ' ' + k);
   }
   assert.ok(FC_W > 0);
 });

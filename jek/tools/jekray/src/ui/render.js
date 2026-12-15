@@ -20,6 +20,7 @@ import { partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
 import { SPLIT_P, fcDepth, fcFit, fcH, fcLen, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
+import { netAccent } from '../core/net-size.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from './view3d.js';
@@ -1418,6 +1419,21 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
     }
     if (k !== 'thru' && k !== 'term') { c.fillStyle = bodyFill('#1c1f23'); c.fillRect(-hl, -hd, e, D); c.fillRect(hl - e, -hd, e, D); }
     if (tag && s > 2.2 && !(figure && figure.tidy)) { c.fillStyle = ink; c.font = px(clamp(1.5 * s, 8, 11)) + 'px ' + getCss('--jek-mono'); c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(tag, 0, -hd - px(3)); }
+  } else if (T.style === 'inline') {
+    // a coaxial part as the catalogues sell it (as in 3D): a steel barrel with a gold SMA nut at each end and a printed band
+    // with its kind (or its loss); a feedthrough a nickel barrel through its bulkhead flange, a hex nut against it
+    const e = Math.min(6, L * 0.24), gold = bodyFill('#d8b25a'), hex = (x0, w, d) => { c.beginPath(); c.moveTo(x0, -d / 2 + d * 0.25); c.lineTo(x0 + w * 0.15, -d / 2); c.lineTo(x0 + w * 0.85, -d / 2); c.lineTo(x0 + w, -d / 2 + d * 0.25); c.lineTo(x0 + w, d / 2 - d * 0.25); c.lineTo(x0 + w * 0.85, d / 2); c.lineTo(x0 + w * 0.15, d / 2); c.lineTo(x0, d / 2 - d * 0.25); c.closePath(); c.fill(); c.strokeStyle = edge; c.lineWidth = px(0.9); c.stroke(); };
+    if (el.kind === 'thru') {
+      box(-hl, -hd * 0.45, L, hd * 0.9, '#c9ced2', edge, D * 0.1);
+      c.fillStyle = bodyFill('#c4ccd2'); hex(-L * 0.18, L * 0.22, D * 0.82);
+      box(-0.9, -hd, 1.8, D, '#1c1f23', edge);                                                // the panel it goes through
+    } else {
+      box(-hl + e, -hd * 0.86, L - 2 * e, D * 0.86, '#b9c0c5', edge, D * 0.15);
+      const bl = (L - 2 * e) * 0.7; c.fillStyle = bodyFill('#efece4'); c.fillRect(-bl / 2, -hd * 0.86, bl, D * 0.86);
+      c.fillStyle = gold; hex(-hl, e, D); hex(hl - e, e, D);
+      const word = el.kind === 'att' ? +(+el.db).toPrecision(3) + ' dB' : { lpf: 'LPF', hpf: 'HPF', bpf: 'BPF' }[el.kind] || '';
+      c.fillStyle = '#1d1f22'; c.font = '700 ' + Math.min(D * 0.5, bl / Math.max(3, word.length) * 1.5) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(word, 0, 0.05);
+    }
   } else if (T.style === 'paddles') {
     // seen from above as in 3D: the base, its end clamps, the fibre along its axis through a bearing under each paddle, and
     // each paddle a disc on a neck tipped about the fibre: upright a thin bar over the fibre, leaning out to one side as it
@@ -1437,14 +1453,14 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
     });
   } else {
     // as in 3D, in the manner of a classic instrument: a black body with rounded corners, a brushed silver plate inset on
-    // its top with a red line along its front (+y on the page is its -y), its symbol in dark ink on the plate
+    // its top with a line along its front in its family's colour (+y on the page is its -y), its symbol in dark ink on the plate
     const caseLike = T.style === 'case', m = Math.max(1.2, Math.min(L, D) * 0.04), r = Math.min(Math.min(L, D) * 0.12, 6);
     box(-hl, -hd, L, D, '#16181b', edge, r);
     // (brushed on the bench; flat silver in an exported figure, whose drawing has no gradients)
     const g = c.createLinearGradient ? c.createLinearGradient(-hl, -hd, hl, hd) : null;
     if (g) { g.addColorStop(0, '#dadde0'); g.addColorStop(0.55, '#c4c8cc'); g.addColorStop(1, '#d3d6d9'); }
     c.fillStyle = partsBw() ? BW_FILL : g || '#cfd2d6'; c.beginPath(); const pr = Math.max(0.4, r - m * 0.6); if (c.roundRect) c.roundRect(-hl + m, -hd + m, L - 2 * m, D - 2 * m, pr); else c.rect(-hl + m, -hd + m, L - 2 * m, D - 2 * m); c.fill();   // (its corners rounded as the body's)
-    if (!partsBw()) { c.fillStyle = '#c8282c'; c.fillRect(-hl + m, hd - m - Math.max(0.6, D * 0.06), L - 2 * m, Math.max(0.4, D * 0.02)); }
+    if (!partsBw()) { c.fillStyle = netAccent(el); c.fillRect(-hl + m, hd - m - Math.max(0.6, D * 0.06), L - 2 * m, Math.max(0.4, D * 0.02)); }   // (red for a fibre part, amber for an electronic one)
     if (caseLike) { const kw = (L - 2 * m) / 8; c.fillStyle = bodyFill('#2b2e33'); for (let q = 0; q < 8; q++) c.fillRect(-hl + m + (q + 0.2) * kw, hd - 0.4, kw * 0.6, 0.8); }   // (its keys' tops, seen over its front edge)
     // its connectors on its edges: a fibre's bulkhead, square; an electrical one's, round
     for (const p of ports) { c.fillStyle = bodyFill('#c4ccd2'); c.strokeStyle = edge; c.lineWidth = px(0.8); const ux = p.dx || 0, uy = p.dy || 0, x = p.x + ux * 1.25, y = -(p.y + uy * 1.25); c.beginPath(); if (p.elec) c.arc(x, y, Math.min(3, D * 0.08), 0, 2 * Math.PI); else c.rect(x - 1.25 - Math.abs(uy) * 1.5, y - 1.25 - Math.abs(ux) * 1.5, 2.5 + Math.abs(uy) * 3, 2.5 + Math.abs(ux) * 3); c.fill(); c.stroke(); }
@@ -1456,7 +1472,10 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
 export const FSYM = (() => {
   const ln = (c, a, b, d, e) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
   const shape = (c, P, close = true) => { c.beginPath(); P.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v)); if (close) { c.closePath(); c.fillStyle = bodyFill('#2b3338'); c.fill(); } c.stroke(); };
-  const box = (c, a, b) => shape(c, [[-a, -b], [a, -b], [a, b], [-a, b]]);
+  // (on a part's silver plate a box is its outline alone: filled, it read as a hole in the plate)
+  let onPlate = false;
+  const box = (c, a, b) => { if (!onPlate) return shape(c, [[-a, -b], [a, -b], [a, b], [-a, b]]); c.beginPath(); c.rect(-a, -b, 2 * a, 2 * b); c.stroke(); };
+  const plated = (c, el, G) => { onPlate = true; try { G.draw(c, el); } finally { onPlate = false; } };
   const arrow = (c, a, b, d, e, h = 0.9) => { ln(c, a, b, d, e); const t = Math.atan2(e - b, d - a); shape(c, [[d - h * Math.cos(t - 0.45), e - h * Math.sin(t - 0.45)], [d, e], [d - h * Math.cos(t + 0.45), e - h * Math.sin(t + 0.45)]], false); };
   const hatch = (c, u, v0, v1, n) => { for (let i = 0; i < n; i++) { const v = v0 + (v1 - v0) * (i + 0.5) / n; ln(c, u, v, u + 1.1, v - 1.1); } };
   const fmtNm = nm => (+nm.toPrecision(6)) + ' nm';
@@ -1601,7 +1620,7 @@ export const FSYM = (() => {
     c.strokeStyle = sel ? selInk() : FIBRE_COLOUR; c.lineWidth = (sel ? 2.2 : 1.5) / s; c.lineJoin = 'round'; c.lineCap = 'round';
     // at its real size (core/net-size.js): drawn from above as what it is (drawNetBody), its symbol a badge on it
     const F = fcFit(el);
-    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => G.draw(cc, el), portsOf(el), G.val ? G.val(el)[0] : ''); }
+    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => plated(cc, el, G), portsOf(el), G.val ? G.val(el)[0] : ''); }
     else { G.draw(c, el); c.restore(); }
     if (G.val && s > 2.5 && !(figure && figure.tidy) && !(F.T && F.T.style === 'tube')) {                  // (on a figure the value goes with the part's name: figName)
       const [t, v0] = G.val(el), v = F.T ? F.depth / 2 + 2.5 : v0, f = frame(el), [x, y] = toWorld(f, 0, -v);
@@ -1611,7 +1630,7 @@ export const FSYM = (() => {
     return true;
   }
   // (symbol: the bare symbol in its own frame, 14 mm wide, on a context set up by the caller: a part's label plate in 3D)
-  return { draw, symbol: (c, el) => { const G = S[el.kind]; if (G) G.draw(c, el); return !!G; }, val: el => { const G = S[el.kind]; return G && G.val ? G.val(el)[0] : ''; } };
+  return { draw, symbol: (c, el) => { const G = S[el.kind]; if (G) plated(c, el, G); return !!G; }, val: el => { const G = S[el.kind]; return G && G.val ? G.val(el)[0] : ''; } };
 })();
 /* a part's name on a figure: with the value its symbol carries on the bench (a laser's wavelength, an amplifier's gain, a
    modulator's frequency), which at a figure's size no longer sits clear beside the symbol */

@@ -1,5 +1,6 @@
 import { hitSlab } from './hits.js';
-import { panel, param, readRow } from '../panel.js';
+import { panel, param, readRow, selectField } from '../panel.js';
+import { GAIN_HOSTS } from '../../parts/gain.js';
 import { h } from '../dom.js';
 import { readoutBox } from '../panels.js';
 
@@ -8,6 +9,8 @@ import { readoutBox } from '../panels.js';
 function gainPanel(el) {
   panel.append(h('h3', null, 'Gain medium'));
   panel.append(h('div', { class: 'rt-rows' },
+    // a crystal chosen fills in its line and saturation; a figure changed by hand after is kept (the crystal still names the body)
+    selectField('Crystal', Object.entries(GAIN_HOSTS).map(([k, v]) => [k, v.name]), () => el.host, v => { el.host = v; const H = GAIN_HOSTS[v]; if (H.centre) { el.centre = H.centre; el.fwhm = H.fwhm; el.isat = H.isat; } }, { wide: true, title: 'A laser crystal sets the line centre, the line width and the saturation intensity to its own, and gives the part its colour in the 3D view.' }),
     param('Gain a pass (×)', el, 'g0'), param('Line centre (nm)', el, 'centre'),
     param('FWHM (nm)', el, 'fwhm'), param('Saturation intensity (kW/cm\u00b2)', el, 'isat', { wide: true }),
     param('Diameter (mm)', el, 'length'),

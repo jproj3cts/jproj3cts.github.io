@@ -43,6 +43,16 @@ The saturation intensity is a property of the medium: 2.9 kW/cm² for Nd:YAG, ab
 
 {% include jekray_params.html group="free" key="gain" %}
 
+**Crystal** sets the line centre, the line width and the saturation intensity to a laser crystal's own, and gives the part that crystal's colour in the 3D view. A figure changed afterwards is kept.
+
+| Crystal | Line centre (nm) | Width (nm) | Saturation intensity (kW/cm²) | Colour |
+|---|---|---|---|---|
+| Nd:YAG | 1064 | 0.6 | 2.9 | pale lilac |
+| Ti:sapphire | 800 | 180 | 200 | pink-red |
+| Yb:YAG | 1030 | 9 | 9.7 | clear |
+
+The saturation intensity is hν/(στ) from the emission cross-section and the upper-state lifetime (Ti:sapphire 41 × 10⁻²⁰ cm² and 3.2 µs; Yb:YAG 2.1 × 10⁻²⁰ cm² and 0.95 ms). Ti:sapphire's gain is far from a Lorentzian of this width in its wings, and Yb:YAG's lower level is partly filled at room temperature, which this part leaves out.
+
 ## Assumptions
 
 <div class="dx-warn" markdown="1">

@@ -11,6 +11,7 @@ import { m2Of } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
+import { GAIN_HOSTS } from '../parts/gain.js';
 import { DIODE_FACE, JACKETS, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -713,7 +714,7 @@ export const V3D = (() => {
         add(mesh(disc(1.5, L), mat.glass(el.mod ? parseInt(MOD_COLOURS[el.mod.colour || 'grey'].slice(1), 16) : 0xd8b35a, 0.45))); return g;
       case 'gain': {
         // pumped, it fluoresces at its line: the more gain a pass, the brighter
-        const m = mat.glass(0xff6a3d, 0.45), lit = Math.log(Math.max(1, el.g0 || 1)) / Math.LN10;
+        const GH = GAIN_HOSTS[el.host], m = GH && GH.colour ? mat.glass(GH.colour, GH.opacity) : mat.glass(0xff6a3d, 0.45), lit = Math.log(Math.max(1, el.g0 || 1)) / Math.LN10;
         if (lit > 0) { m.emissive = col(wavelengthColour(el.centre)); m.emissiveIntensity = Math.min(0.9, 0.15 + 0.6 * lit); }
         add(mesh(disc(4, L), m)); return g;
       }

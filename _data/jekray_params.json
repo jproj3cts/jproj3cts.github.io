@@ -1120,6 +1120,11 @@
      "k": "fwhm",
      "def": "30",
      "meaning": "nm line width."
+    },
+    {
+     "k": "host",
+     "def": "\"custom\"",
+     "meaning": "the laser crystal it is: \"custom\" (the figures as set), \"ndyag\", \"tisa\" (Ti:sapphire) or \"ybyag\". Choosing one in the panel sets centre, fwhm and isat to that crystal’s; in a file, give them too."
     }
    ]
   },

@@ -521,6 +521,7 @@ A thin gain medium with a Lorentzian gain line that saturates: in a cavity above
 | isat | `2.9` | kW/cm² saturation intensity (Nd:YAG 2.9, Ti:sapphire 200, Yb:YAG 10); 0: no saturation. Above threshold the cavity settles at the power where the saturated gain balances the loss, and the output leaves each partly transmitting mirror as a beam. |
 | centre | `1064` | nm line centre. |
 | fwhm | `30` | nm line width. |
+| host | `"custom"` | the laser crystal it is: "custom" (the figures as set), "ndyag", "tisa" (Ti:sapphire) or "ybyag". Choosing one in the panel sets centre, fwhm and isat to that crystal’s; in a file, give them too. |
 
 ### "cell": Vapour cell
 

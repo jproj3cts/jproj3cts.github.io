@@ -1389,7 +1389,7 @@ function drawCredit() {
    v down the page (u across): leads run in from the ports, and a value (a ratio, a loss, a
    shift) sits beside the symbol where it says something. The box is still what is clicked. */
 /* A fibre component or an instrument at its real size (core/net-size.js), drawn from above as what it is: a 'tube' a steel
-   tube with black ends and its pigtails curving out to its ports; 'paddles' a base with its end holders, the fibre along
+   tube with black ends and its pigtails curving out to its ports; 'paddles' a base with its end clamps, the fibre along
    it and each paddle seen from above (upright a thin bar, turned towards flat an ellipse, by its setting); a 'case' an
    instrument, grey, its front panel along its -y side and its symbol as a badge on top; a 'box' a module, dark, its
    symbol as a badge. F is its fit (size, footprint), H0 its symbol's own height, ink the palette's colour, sym(c) draws
@@ -1419,12 +1419,21 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
     if (k !== 'thru' && k !== 'term') { c.fillStyle = bodyFill('#1c1f23'); c.fillRect(-hl, -hd, e, D); c.fillRect(hl - e, -hd, e, D); }
     if (tag && s > 2.2 && !(figure && figure.tidy)) { c.fillStyle = ink; c.font = px(clamp(1.5 * s, 8, 11)) + 'px ' + getCss('--jek-mono'); c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(tag, 0, -hd - px(3)); }
   } else if (T.style === 'paddles') {
+    // seen from above as in 3D: the base, its end clamps, the fibre along its axis through a bearing under each paddle, and
+    // each paddle a disc on a neck tipped about the fibre: upright a thin bar over the fibre, leaning out to one side as it
+    // turns (its centre (neck + R) sin a out, a disc tipped by a seen as an ellipse R |sin a| across)
     box(-hl, -hd, L, D, '#262b30', edge, 3);
     for (const sg of [-1, 1]) box(sg > 0 ? hl - 10 : -hl, -6, 10, 12, '#1c1f23', null);
     c.strokeStyle = jacket; c.lineWidth = px(sel ? 2.4 : 1.8); c.beginPath(); c.moveTo(-hl, 0); c.lineTo(hl, 0); c.stroke();
     [el.a1, el.a2, el.a3].forEach((a, k) => {
-      const R = 28, ry = R * Math.abs(Math.sin((a || 0) * deg)) + 2.5;
-      c.beginPath(); c.ellipse((k - 1) * 60, 0, R, ry, 0, 0, 2 * Math.PI); c.fillStyle = bodyFill('#2f5f9e'); c.fill(); c.strokeStyle = edge; c.lineWidth = px(sel ? 2 : 1); c.stroke();
+      const R = 28, neck = 8, th = 5, x0 = (k - 1) * 60, sn = Math.sin((a || 0) * deg), cs = Math.abs(Math.cos((a || 0) * deg));
+      const cy = (neck + R) * sn, ry = R * Math.abs(sn) + th / 2 * cs, blue = bodyFill('#2f5f9e');
+      box(x0 - 7, -8, 14, 16, '#1c1f23', null);                                              // the bearing's block
+      c.fillStyle = bodyFill('#b4bbc0'); c.fillRect(x0 - 6, -6, 12, 12);                      // its bearing, round the fibre
+      c.fillStyle = blue; c.fillRect(x0 - 6, Math.min(0, (neck + 2) * sn) - th / 2 * cs, 12, Math.abs((neck + 2) * sn) + th * cs);   // the neck
+      c.beginPath(); c.ellipse(x0, cy, R, ry, 0, 0, 2 * Math.PI); c.fillStyle = blue; c.fill(); c.strokeStyle = edge; c.lineWidth = px(sel ? 2 : 1); c.stroke();
+      // the fibre round its rim, seen as the rim is
+      c.beginPath(); c.ellipse(x0, cy, R - 0.6, Math.max(0.3, ry - th / 2 * cs - 0.3), 0, 0, 2 * Math.PI); c.strokeStyle = jacket; c.lineWidth = px(1); c.stroke();
     });
   } else {
     // as in 3D, in the manner of a classic instrument: a black body with rounded corners, a brushed silver plate inset on

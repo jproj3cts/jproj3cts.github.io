@@ -25,7 +25,7 @@ export const NET_SIZE = {
     circ: { L: 50, D: 5.5, H: 5.5, style: 'tube', ports: [[-1, 0.5], [1, 0], [-1, -0.5]] },   // an inline circulator: ports 1 and 3 out of one end, 2 the other
     iso: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline isolator
     voa: { L: 35, D: 10, H: 8, style: 'box' },             // an inline variable attenuator
-    pc: { L: 216, D: 40, H: 72, style: 'paddles' },        // a three-paddle polarisation controller (paddles 56 mm across)
+    pc: { L: 216, D: 40, H: 80, style: 'paddles', axisZ: 14 },   // a three-paddle polarisation controller (paddles 56 mm across on 8 mm necks, the fibre 14 mm up)
     pol: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline polariser
     fm: { L: 30, D: 5.5, H: 5.5, style: 'tube' },          // a Faraday mirror
     fbg: { L: 40, D: 3, H: 3, style: 'tube' },             // a Bragg grating in its protective sleeve

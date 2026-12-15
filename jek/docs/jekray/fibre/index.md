@@ -78,7 +78,7 @@ symmetric in both directions. The quarter-wave on the light crossing over is wha
 | Faraday mirror | 30 × 5.5 × 5.5 | Tube |
 | Fibre mirror, Bragg grating, terminator | 30, 40, 20 × 3 × 3 | Tube |
 | Mating sleeve (feedthrough) | 20 × 10 × 10 | Tube |
-| Paddle polarisation controller | 216 × 40 × 72 | Base and three paddles 56 mm across |
+| Paddle polarisation controller | 216 × 40 × 80 | Base, the fibre 14 mm up through a bearing under each of three paddles, each a disc 56 mm across tipped about the fibre |
 | Attenuator | 35 × 10 × 8 | Module |
 | Optical switch | 30 × 13 × 9 | Module |
 | Fibre photodetector | 70 × 40 × 25 | Module |

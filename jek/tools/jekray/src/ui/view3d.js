@@ -486,8 +486,9 @@ export const V3D = (() => {
     return grp;
   }
   /* Fibre and circuit parts drawn as the things they are, at their real size (core/net-size.js), by their style:
-     - 'paddles': a paddle polarisation controller: a base, a holder at each end, and three paddles 56 mm across turning
-       about the fibre, each to its own setting (a1, a2, a3, as the trace turns its waveplates), a loop of fibre on each;
+     - 'paddles': a paddle polarisation controller: a base, a clamp at each end, the fibre along its axis through a bearing
+       under each of three paddles, each a disc 56 mm across on a neck tipped about the fibre to its own setting (a1, a2,
+       a3, as the trace turns its waveplates), the fibre wound round its rim;
      - 'tube': a fused coupler, an inline isolator...: a steel tube D across on the table, black at its ends, its pigtails
        out to the ports (a port with nothing joined to it capped);
      - 'case': a benchtop instrument: a grey case on feet, a dark front panel on its -y face, a screen where it has one,
@@ -500,17 +501,28 @@ export const V3D = (() => {
     const Z = netSize(el), style = Z && Z.style, zc = h / 2, piece = (geo, m) => { const o = mesh(geo, m); add(o); return o; };
     const fibreM = () => new T.MeshStandardMaterial({ color: col(JACKETS.smf), roughness: 0.6, metalness: 0 });
     if (style === 'paddles') {
-      const R = 28, base = 4;
+      // as a manual paddle controller is made: the fibre runs straight along an axis Z.axisZ up, through a bearing block
+      // under each paddle; each paddle is a flat disc on a short neck rising from its bearing, the fibre wound round the
+      // groove in its rim, and turning it tips the disc about the fibre (rotation.x, as the trace turns its waveplate)
+      const R = 28, base = 4, za = Z.axisZ || zc, neck = 8, thick = 5;
       piece(boxG(-hx, hx, -hy, hy, 0, base), mat.anodised());
-      // the fibre's holders at each end, up to the fibre's height
-      for (const sx of [-1, 1]) piece(boxG(sx > 0 ? hx - 10 : -hx, sx > 0 ? hx : -hx + 10, -6, 6, base, zc + 5), mat.anodised());
+      // the fibre's clamps at each end, just over the fibre
+      for (const sx of [-1, 1]) piece(boxG(sx > 0 ? hx - 10 : -hx, sx > 0 ? hx : -hx + 10, -6, 6, base, za + 4), mat.anodised());
+      const run = new T.CylinderGeometry(0.45, 0.45, 2 * hx - 20, 10); run.rotateZ(Math.PI / 2); run.translate(0, 0, za); piece(run, fibreM());
       [el.a1, el.a2, el.a3].forEach((a, k) => {
-        const pad = new T.Group(); pad.position.set((k - 1) * 60, 0, zc); pad.rotation.x = (a || 0) * deg;
-        pad.add(mesh(new T.CylinderGeometry(R, R, 5, 48), mat.matte(0x2f5f9e)));
-        const loop = new T.TorusGeometry(R * 0.62, 0.45, 8, 48); loop.rotateX(Math.PI / 2); loop.translate(0, 2.9, 0); pad.add(mesh(loop, fibreM()));
+        const x0 = (k - 1) * 60;
+        piece(boxG(x0 - 7, x0 + 7, -8, 8, base, za - 3), mat.anodised());                                     // the bearing's block
+        const brg = new T.CylinderGeometry(6, 6, 12, 28); brg.rotateZ(Math.PI / 2); brg.translate(x0, 0, za); piece(brg, mat.metal(0xb4bbc0, 0.35));
+        const pad = new T.Group(); pad.position.set(x0, 0, za); pad.rotation.x = (a || 0) * deg;
+        const blue = mat.matte(0x2f5f9e);
+        pad.add(mesh(boxG(-6, 6, -thick / 2, thick / 2, 5, neck + 2), blue));                                   // its neck, out of the bearing
+        const disc = new T.CylinderGeometry(R, R, thick, 56); disc.translate(0, 0, neck + R); pad.add(mesh(disc, blue));
+        const hub = new T.CylinderGeometry(4, 4, thick + 1, 20); hub.translate(0, 0, neck + R); pad.add(mesh(hub, mat.metal(0xc2c8cc, 0.3)));   // its pivot screw
+        // the fibre: up the neck from the axis, round the groove in the rim (two turns, side by side), and down again
+        for (const sy of [-0.6, 0.6]) { const loop = new T.TorusGeometry(R - 0.2, 0.45, 8, 64); loop.rotateX(Math.PI / 2); loop.translate(0, sy, neck + R); pad.add(mesh(loop, fibreM())); }
+        for (const sx of [-1, 1]) { const up = new T.CylinderGeometry(0.45, 0.45, neck + 1, 8); up.rotateX(Math.PI / 2); up.translate(sx * 3, 0, (neck + 1) / 2); pad.add(mesh(up, fibreM())); }
         add(pad);
       });
-      const run = new T.CylinderGeometry(0.45, 0.45, 2 * hx - 20, 10); run.rotateZ(Math.PI / 2); run.translate(0, 0, zc); piece(run, fibreM());
       return 'done';
     }
     if (style === 'tube') {
@@ -775,7 +787,7 @@ export const V3D = (() => {
   /* where a fibre, wire or waveguide leaves a part, in 3D: at the part's height (a network's part's, half way up its body) */
   // (an instrument's connectors on its front are at its bottom right, NET_FRONT_Z of its height up, beside its keys)
   const NET_FRONT_Z = 0.26;
-  function portZ(el, port) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); if (port !== undefined && netStyle(el) === 'case' && (B.P[port] || {}).dy) return hooks.boxFloor(el) + B.h * NET_FRONT_Z; return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
+  function portZ(el, port) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); if (port !== undefined && netStyle(el) === 'case' && (B.P[port] || {}).dy) return hooks.boxFloor(el) + B.h * NET_FRONT_Z; if (netStyle(el) === 'paddles' && netSize(el).axisZ) return hooks.boxFloor(el) + netSize(el).axisZ; return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
   /* the fibres, wires and waveguides of this tab, as tubes along their routes on the bench; between two ends they
      lie on the table (a waveguide stays at its chips' height), rising to each port */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of

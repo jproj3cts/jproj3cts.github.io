@@ -162,7 +162,8 @@ function endPointer(e) {
       else {
         project.fibres = project.fibres || [];
         const G = { id: uid(), a, b, wire: true, path: [] };
-        if (d.square) Object.assign(G, { route: 'square', path: pkey(...a) === pkey(...d.from) ? d.corners : d.corners.slice().reverse() });   // its corners from its output
+        // laid square, as a schematic's wires are: its own corners when given them, else elbows of its own (its panel's Route makes it curved)
+        Object.assign(G, { route: 'square', path: d.square ? (pkey(...a) === pkey(...d.from) ? d.corners : d.corners.slice().reverse()) : [] });   // its corners from its output
         project.fibres.push(G); setSelFibreId(G.id); selectOne(null);
       }
       changed(true);

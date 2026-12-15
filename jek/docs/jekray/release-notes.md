@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 372 changes</p>
+<p class="note">12 October 2026, 373 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li><b>Cables</b>: wires are thinner and a deeper gold on the bench, and a new wire is laid square, going round a part rather than through it. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC.</li>
 <li>A mirror has a <b>Coating</b>: protected silver (a new mirror’s), protected aluminium or protected gold, a dielectric mirror, or a coating from the Coating designer. What it reflects comes from the coating’s layers at each wavelength, angle and polarisation, so a metal mirror at 45° reflects s and p differently and turns linear polarisation slightly elliptical. <b>Set by hand</b> keeps the old mirror, the same at every wavelength, and benches saved before open with it. A lens face coated with silver, aluminium or gold is now the same protected metal, from its layers.</li>
 <li>Parts in the <b>3D view</b> look like what they are made of, worked out from the figures the light is traced with. A grating spreads the room’s light into colours by its lines per mm. A face with a layer stack or a band coating shows the colour it reflects, moving to the blue as you turn it. Gold, silver and aluminium coatings, silicon, germanium and zinc selenide optics, filters and dichroics have their own colours, and a silicon photodiode its blue-violet face. A vapour cell glows along each beam by the light its atoms absorb, a doubling crystal shows the harmonic coming up along its length, and a gain medium glows by its gain where its line is visible. Fibres have their jackets’ colours, on the bench as well (yellow single-mode, orange multimode, blue polarisation-maintaining), a gain medium can be set as <b>Nd:YAG</b>, <b>Ti:sapphire</b> or <b>Yb:YAG</b> (its panel’s Crystal), which fills in its line and gives it the crystal’s colour, and stock holders are black anodised with steel posts and adjusters.</li>
 <li>The parts rail’s <b>Sources and detectors</b> group is now three: <b>Sources</b> (laser, lamp), <b>Screens</b> (screen, phosphor screen) and <b>Detectors</b> (photodetector, spectrometer, CCD sensor, line sensor).</li>

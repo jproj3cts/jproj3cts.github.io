@@ -27,12 +27,19 @@ test('agf formula 4, Sellmeier 2: n² - 1 = A + B1 λ²/(λ² - λ1²) + B2/(λ�
   assert.ok(Math.abs(GL.agfIndex(4, [0.1, 1.15, 0, 0, 0], 0.6) - Math.sqrt(2.25)) < 1e-14);
 });
 
-test('a mirror coating reflects -√R for s and p, as a mirror element does, and beyond the critical angle too', () => {
-  const coat = { mode: 'mirror', metal: 'Al' }, R = C.mirrorR(coat, 633), M = FP.mirrorAmps(R, false);
+test('a mirror coating reflects and passes nothing: an ideal one -1 for s and p at any angle, a metal from its layers, beyond the critical angle too', () => {
+  const ideal = { mode: 'mirror', metal: 'ideal' }, M = FP.mirrorAmps(1, false);
   for (const [n1, n2, deg] of [[1, 1.5, 0], [1, 1.5, 30], [1.5, 1, 0], [1.5, 1, 60]]) {
-    const F = FP.faceAmps({ coat }, n1, n2, Math.cos(deg * Math.PI / 180), 633);
+    const F = FP.faceAmps({ coat: ideal }, n1, n2, Math.cos(deg * Math.PI / 180), 633);
     assert.ok(near(F.rs, M.rs) && near(F.rp, M.rp) && a2(F.ts) === 0 && a2(F.tp) === 0 && F.tir, n1 + '→' + n2 + ' ' + deg + '°: ' + JSON.stringify(F));
   }
+  // a metal (protected aluminium): its reflectance square on from the air the table's; s and p alike there and apart at an
+  // angle; nothing passed; past the glass's critical angle the metal still takes its share, so less comes back than TIR's all
+  const coat = { mode: 'mirror', metal: 'Al' }, R = C.mirrorR(coat, 633);
+  const sq = FP.faceAmps({ coat }, 1, 1.5, 1, 633), o = FP.faceAmps({ coat }, 1, 1.5, Math.cos(Math.PI / 3), 633), tirF = FP.faceAmps({ coat }, 1.5, 1, Math.cos(Math.PI / 3), 633);
+  assert.ok(Math.abs(a2(sq.rs) - R) < 1e-9 && near(sq.rs, sq.rp) && sq.tir && a2(sq.ts) === 0, JSON.stringify(sq));
+  assert.ok(a2(o.rs) > a2(o.rp) + 0.01, JSON.stringify(o));
+  assert.ok(tirF.tir && a2(tirF.rs) < 0.99 && a2(tirF.rs) > 0.8 && a2(tirF.ts) === 0, JSON.stringify(tirF));
   // an HR stack square on is nearly -1 too
   const H = FP.faceAmps({ coat: { mode: 'stack', layers: C.coatPreset('hr', 633) } }, 1, 1.5, 1, 633);
   assert.ok(H.rs[0] < -0.99 && Math.abs(H.rs[1]) < 1e-9, JSON.stringify(H.rs));

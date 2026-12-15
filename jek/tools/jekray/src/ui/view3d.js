@@ -16,7 +16,7 @@ import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
-import { ELEC, ELEC_YELLOW } from '../engines/elec.js';
+import { ELEC } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner } from '../state/tabs.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
@@ -450,6 +450,29 @@ export const V3D = (() => {
     });
     return g;
   }
+  /* A cable's connector where it meets a part, along the port's way out d: a wire's a nickel-plated coupling nut over the
+     pin and a black boot down onto the coax; a fibre's (PC, APC, a flat cleave) a steel connector body over the ferrule
+     and a boot in the colour connectors are coded by, green for APC and blue for PC. A splice has none. Built at the
+     port, as the route's straight lead leaves it. */
+  const COAX = 0x1c1e21, BOOTS = { apc: 0x2f9a55, pc: 0x2f6fd0, flat: 0x8a9096 };
+  function cableEnd(F, el, port, d, r) {
+    if (F.wg || !d || !NET_3D.has(el.type)) return null;
+    const wire = !!F.wire;
+    if (!wire && !BOOTS[F.conn]) return null;
+    let q; try { q = portWorld(el, port); } catch (err) { return null; }
+    const z = portZ(el), len = wire ? NET_PIN : NET_FERRULE, g = new T.Group();
+    // along local +x from the port's face
+    const piece = (x0, x1, r0, r1, m) => { const c = new T.CylinderGeometry(r1, r0, x1 - x0, 20); c.rotateZ(-Math.PI / 2); c.translate((x0 + x1) / 2, 0, 0); g.add(mesh(c, m)); };
+    if (wire) {
+      piece(0, len + 0.6, 1.05, 1.05, mat.metal(0xd4d7da, 0.28));                    // the nut, over the pin
+      piece(len + 0.6, len + 3.6, 0.75, r * 1.08, mat.matte(COAX));                    // the boot, tapering to the cable
+    } else {
+      piece(0, len + 0.8, 1.7, 1.7, mat.metal(0xc4ccd2, 0.32));                       // the connector body, over the ferrule
+      piece(len + 0.8, len + 7, 1.25, r * 1.1, mat.matte(BOOTS[F.conn]));             // the boot
+    }
+    g.rotation.z = Math.atan2(d[1], d[0]); g.position.set(q.x, q.y, z);
+    return g;
+  }
   /* where a fibre, wire or waveguide leaves a part, in 3D: at the part's height (a network's part's, half way up its body) */
   function portZ(el) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
   /* the fibres, wires and waveguides of this tab, as tubes along their routes on the bench; between two ends they
@@ -528,20 +551,24 @@ export const V3D = (() => {
       };
       const pts = run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k])));
       const L = lights[i], lit = !!L.colour && L.mw > 1e-9 * topMw, picked = selFibre() === F;
-      const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
+      const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + (F.conn || '') + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
       let c = kept.get(F.id);
       if (!c || c.gk !== gk) {
-        if (c) disposeObj(c.obj);
-        const m = new T.MeshStandardMaterial({ color: col(F.lineColour || (F.wg ? PIC_GREEN : F.wire ? ELEC_YELLOW : JACKETS[F.ftype] || FIBRE_COLOUR)), roughness: 0.6, metalness: 0 });
+        if (c) { disposeObj(c.obj); for (const o of c.ends || []) disposeObj(o); }
+        // (a wire is black coax, a satin jacket; a fibre its jacket's colour)
+        const m = new T.MeshStandardMaterial({ color: col(F.lineColour || (F.wg ? PIC_GREEN : F.wire ? COAX : JACKETS[F.ftype] || FIBRE_COLOUR)), roughness: F.wire ? 0.45 : 0.6, metalness: 0 });
         c = { gk, obj: mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), Math.min(600, Math.max(32, Math.round(S * 1.5))), r, 12, false), m) };
         c.obj.userData.fibre = F.id; kept.set(F.id, c);
+        // its connectors: a wire's at each pin, a fibre's (PC, APC or a flat cleave; not a splice) at each ferrule
+        c.ends = [[A, F.a[1], dA], [B, F.b[1], dB]].map(([el, port, d]) => cableEnd(F, el, port, d, r)).filter(Boolean);
+        for (const o of c.ends) o.userData.fibre = F.id;
       }
       // the selected one lit cyan, as the bench marks a selection
       const m = c.obj.material;
       m.emissive.set(picked ? 0x1fb6d4 : lit ? L.colour : 0x000000); m.emissiveIntensity = picked ? 0.8 : lit ? 0.1 + 0.3 * Math.sqrt(L.mw / topMw) : 0;   // (gentle: the jacket's colour still reads)
-      usedW.add(F.id); G.add(c.obj);
+      usedW.add(F.id); G.add(c.obj); for (const o of c.ends || []) G.add(o);
     });
-    for (const [id, c] of kept) if (!usedW.has(id)) { disposeObj(c.obj); kept.delete(id); }
+    for (const [id, c] of kept) if (!usedW.has(id)) { disposeObj(c.obj); for (const o of c.ends || []) disposeObj(o); kept.delete(id); }
   }
   /* one part, in its own frame: x along its axis (where it points), y across in the bench
      plane, z up. Returns a group, or null for a part with nothing to show */
@@ -2726,7 +2753,7 @@ export const V3D = (() => {
       // what pointing at a canvas point reads (css px from its top left): the beam's line and the scattered field's
       readAt(px, py) { if (!R) return null; sync(); const b = D.cv.getBoundingClientRect(), e = { clientX: b.left + px, clientY: b.top + py }, q = scatUnder(e), r = R.vol ? volUnder(e) : null; readVol(e); return { beam: r && { L: r.L }, scat: q && { L: q.L, I: q.I, p: q.p }, text: D.vread ? D.vread.textContent : null }; },
       drawMs(n = 5) { if (!R || !active()) return null; sync(); draw(); const g = R.gl.getContext(); g.finish(); const t0 = performance.now(); for (let i = 0; i < n; i++) draw(); g.finish(); return (performance.now() - t0) / n; },
-      wireIds: () => (R ? R.groups.wires.children.map(o => o.geometry.id) : []),
+      wireIds: () => (R ? R.groups.wires.children.filter(o => o.geometry).map(o => o.geometry.id) : []),   // (the tubes; a cable's connectors are groups of their own)
       sync: () => { if (R) sync(); },
       fieldAt(px, py) { if (!R) return null; sync(); const b = D.cv.getBoundingClientRect(), r = volUnder({ clientX: b.left + px, clientY: b.top + py }); return r && { I: r.I * 100, L: r.L, p: r.p }; },
       view: name => { if (R) sync(); fit(name, false); return R ? { p: R.camera.position.toArray(), t: R.target.toArray() } : null; },

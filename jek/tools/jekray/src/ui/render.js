@@ -1640,6 +1640,8 @@ function elbows(p, q, a0, a1) {
   if (a0 === 'h') { const m = (p[0] + q[0]) / 2; return [[m, p[1]], [m, q[1]], q]; }
   const m = (p[1] + q[1]) / 2; return [[p[0], m], [q[0], m], q];
 }
+/* a wire on the bench: a cable, thinner than a fibre and a deeper gold than the circuit parts' own yellow (still theirs) */
+const WIRE_INK = '#cf9f34';
 export function squarePts(F, pa, pb, endB) {
   const nodes = F.path || [], st = SQUARE_STUB;
   const dirA = Math.hypot(pa.dx, pa.dy) > 1e-9, dirB = pb && Math.hypot(pb.dx, pb.dy) > 1e-9;
@@ -1647,7 +1649,19 @@ export function squarePts(F, pa, pb, endB) {
   const end = pb ? [pb.x, pb.y] : endB, e0 = dirB ? [pb.x + pb.dx * st, pb.y + pb.dy * st] : end;
   const out = [{ p: [pa.x, pa.y], span: 0 }];
   if (dirA) out.push({ p: s0, span: 0 });
-  const way = [...nodes.map(n => [n.x, n.y]), e0];
+  // a link whose far end lies behind its port (back across its own part) first steps out to the side, clear of the part,
+  // and so at the far end: it goes round a part, never through it
+  const side = (from, d, t, el) => {
+    const v = [t[0] - from[0], t[1] - from[1]];
+    if (v[0] * d[0] + v[1] * d[1] >= -1e-9) return null;
+    let p = [-d[1], d[0]]; if (v[0] * p[0] + v[1] * p[1] < 0) p = [-p[0], -p[1]];
+    const c = (el ? halfSize(el) : 5) + st;
+    return [from[0] + p[0] * c, from[1] + p[1] * c];
+  };
+  const pts0 = nodes.map(n => [n.x, n.y]), dA = dirA ? [pa.dx / Math.hypot(pa.dx, pa.dy), pa.dy / Math.hypot(pa.dx, pa.dy)] : null, dB = dirB ? [pb.dx / Math.hypot(pb.dx, pb.dy), pb.dy / Math.hypot(pb.dx, pb.dy)] : null;
+  const sA = dA ? side(s0, dA, pts0.length ? pts0[0] : e0, getEl(F.a[0])) : null;
+  const sB = dB ? side(e0, dB, pts0.length ? pts0[pts0.length - 1] : sA || s0, getEl(F.b[0])) : null;
+  const way = [...(sA ? [sA] : []), ...pts0, ...(sB ? [sB] : []), e0];
   let at = s0, ax = dirA ? axisOf(pa.dx, pa.dy) : 'h';
   way.forEach((q, i) => {
     const last = i === way.length - 1, a1 = last && dirB ? axisOf(pb.dx, pb.dy) : null;
@@ -1763,7 +1777,7 @@ function drawFibres() {
     if (!segs) return;
     const sel = F.id === selFibreId;
     // PIC hook: waveguides in green; ELEC hook: wires in yellow, thinner
-    tracePath(segs); ctx.strokeStyle = linkInk(F.lineColour || (F.wg ? PIC.GREEN : F.wire ? ELEC.YELLOW : JACKETS[F.ftype] || FIBRE_COLOUR)); /* its own colour, when it has one */ ctx.lineWidth = (sel ? 4 : 3) - (F.wg ? 0.8 : F.wire ? 1.4 : 0); ctx.stroke();
+    tracePath(segs); ctx.strokeStyle = linkInk(F.lineColour || (F.wg ? PIC.GREEN : F.wire ? WIRE_INK : JACKETS[F.ftype] || FIBRE_COLOUR)); /* its own colour, when it has one */ ctx.lineWidth = (sel ? 4 : 3) - (F.wg ? 0.8 : F.wire ? 1.9 : 0); ctx.stroke();
     if (F.wire) { if (sel) drawFibreNodes(F, segs); return; }
     const L = lights[i];
     if (L.colour && L.mw > 1e-9 * top && !partsBw()) {                         // (in black and white a fibre is a black line, lit or not)

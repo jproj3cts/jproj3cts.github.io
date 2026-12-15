@@ -432,7 +432,8 @@ export const V3D = (() => {
   const NET_H = { fcomp: 10, elec: 14, pic: 3 }, NET_FERRULE = 4, NET_PIN = 3;
   function netBox(el) {
     const P = portsOf(el), hs = halfSize(el);
-    const hx = Math.max(3, ...P.map(q => Math.abs(q.x)), el.type === 'elec' ? hs - 1 : 0), hy = Math.max(2.5, hs - 1, ...P.map(q => Math.abs(q.y)));
+    // (a part at its real size its body's own length, wherever its ports are: on its front, a laser's)
+    const Tz = netSize(el), hx = Math.max(3, ...P.map(q => Math.abs(q.x)), el.type === 'elec' ? hs - 1 : 0, Tz && Tz.style !== 'tube' ? Tz.L / 2 : 0), hy = Math.max(2.5, hs - 1, ...P.map(q => Math.abs(q.y)));
     // (its real height, core/net-size.js; a kind without one its symbol's box's)
     const T = netSize(el);
     return { P, hx, hy, h: T ? T.H : NET_H[el.type] || 10 };

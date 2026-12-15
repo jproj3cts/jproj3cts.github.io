@@ -7808,6 +7808,25 @@ const TESTS = [
     },
   },
   {
+    name: 'Some fibre and circuit parts are drawn as what they are in 3D: paddles, a fused coupler, an instrument case, a spool',
+    why: 'a laser, a polarisation controller, a 2×2 coupler with one port left free, an OSA and a scope, and a 5 km fibre: each part is drawn where it stands, the controller and the coupler without a box, the instrument in its case, and the long fibre with its spool (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const V = J.view3d;
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'Laser', x: -120, y: 0 }, { type: 'fcomp', kind: 'pc', id: 'PC', name: 'PC', x: -60, y: 0, a1: 20 },
+          { type: 'fcomp', kind: 'coupler', id: 'C', name: 'Coupler', x: 0, y: 0 }, { type: 'fcomp', kind: 'osa', id: 'O', name: 'OSA', x: 70, y: 25 }, { type: 'elec', kind: 'scope', id: 'S', name: 'Scope', x: 130, y: -25 }],
+          fibres: [{ a: ['L', 0], b: ['PC', 0], len: 2 }, { a: ['PC', 1], b: ['C', 0], len: 5000 }, { a: ['C', 2], b: ['O', 0], len: 1 }] });
+        await V.set(true);
+        const s = V.stats(), at = ['Laser', 'PC', 'Coupler', 'OSA', 'Scope'].map(n => V.meshAt(n));
+        const shapes = ['Laser', 'PC', 'Coupler', 'OSA', 'Scope'].map(n => V.netShapeOf(n)).join(), spools = V.spools();
+        const ok = at.every(Boolean) && s.wires === 3 && shapes === 'case,paddles,tube,case,case' && spools === 1 && V.blockers().length === 0;
+        if (!ok) console.log('shaped parts', JSON.stringify({ at, s: { wires: s.wires, kinds: s.kinds }, shapes, spools }));
+        return ok ? 1 : 0;
+      } finally { await V.set(false); }
+    },
+  },
+  {
     name: 'The Bench panel lists each bench’s parts on a tab of its own, as a CAD feature list (headings by kind, one line a part, the selected marked)',
     why: 'the Czerny–Turner, two benches: a tab for each, the one on show first and chosen, its count in its name; the list shows only the chosen bench’s parts, and the other tab shows the other’s (1 when all hold)',
     want: 1, tol: 0, unit: '',

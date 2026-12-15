@@ -264,3 +264,17 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   deviceMemo (via detectorReading), instead of returning null.
 - Expected: null (or a clear "no part named …" error), like `J.byName` for a missing name, so scripts can try names.
 - Reproduce: open `#demo=lockin-absorption`, run `JEKray.trace(); JEKray.detector('Detector')` in the console.
+
+## RB-26: No source a CCD reads ray by ray can aim its rays into a lens: lamps spread at most 501 rays over 360°
+- Status: open. Found 15 Dec 2026 (8:00 run, jek-insta chal/afocus.cjs, a DSLR phase-detect autofocus reel).
+- Area: CCD sensor reading (parts/ccd.js) and sources (parts/source.js `rays` clamp 1–501).
+- What happens: to image a scene through a lens and two side-by-side separator lenses onto a line CCD, each scene
+  point must send a cone of rays into the lens. A fan source (divergence a few degrees) does, but the CCD reads it as a
+  diffracted field from its pilot beam, so the two separator lenses' images are not formed ray by ray. A Lamp is read
+  ray by ray, but a circular (flat) lamp spreads its rays evenly over 360° and is capped at 501, so an f/2 lens 19 cm
+  away catches about 13 of them; the rest light the whole bench. The reel needed 56 point lamps (bars of lights) and a
+  box of four Stops round them to get a usable line-sensor trace.
+- Expected: either a lamp whose rays can be limited to a cone toward a part (an aim and spread, as a fan has), or the
+  CCD reading a fan source's rays as rays (or a choice between the two).
+- Reproduce: in jek-insta, `node chal/afpat.mjs` (the 56-lamp bench and its line-sensor halves vs lens position);
+  chal/afocus.cjs builds the bench.

@@ -1471,7 +1471,9 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
 }
 export const FSYM = (() => {
   const ln = (c, a, b, d, e) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
-  const shape = (c, P, close = true) => { c.beginPath(); P.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v)); if (close) { c.closePath(); c.fillStyle = bodyFill('#2b3338'); c.fill(); } c.stroke(); };
+  const shape = (c, P, close = true) => { c.beginPath(); P.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v)); if (close) { c.closePath(); dark(c); } c.stroke(); };
+  // a symbol's dark body, filled on the bench and left as its outline on a part's silver plate
+  const dark = c => { if (!onPlate) { dark(c); } };
   // (on a part's silver plate a box is its outline alone: filled, it read as a hole in the plate)
   let onPlate = false;
   const box = (c, a, b) => { if (!onPlate) return shape(c, [[-a, -b], [a, -b], [a, b], [-a, b]]); c.beginPath(); c.rect(-a, -b, 2 * a, 2 * b); c.stroke(); };
@@ -1511,7 +1513,7 @@ export const FSYM = (() => {
     }, val: el => ['λ ' + fmtNm(el.centre), 4.2] },
     circ: { draw(c) {
       ln(c, -7, 0, -2.6, 0); ln(c, 2.6, 0, 7, 0); ln(c, 0, 2.6, 0, 4.5);
-      c.beginPath(); c.arc(0, 0, 2.6, 0, 2 * Math.PI); c.fillStyle = bodyFill('#2b3338'); c.fill(); c.stroke();
+      c.beginPath(); c.arc(0, 0, 2.6, 0, 2 * Math.PI); dark(c); c.stroke();
       c.beginPath(); c.arc(0, 0, 1.5, Math.PI * 0.85, Math.PI * 2.15); c.stroke();
       const a = Math.PI * 2.15; arrow(c, 1.5 * Math.cos(a - 0.3), 1.5 * Math.sin(a - 0.3), 1.5 * Math.cos(a), 1.5 * Math.sin(a), 0.7);
     } },
@@ -1568,7 +1570,7 @@ export const FSYM = (() => {
     }, val: el => [(+el.delay.toPrecision(4)) + ' ps', 4.6] },
     stretch: { draw(c) {
       // fibre wound round a piezo drum
-      ln(c, -7, 0, -2.6, 0); ln(c, 2.6, 0, 7, 0); c.beginPath(); c.arc(0, 0, 2.6, 0, 2 * Math.PI); c.fillStyle = bodyFill('#2b3338'); c.fill(); c.stroke();
+      ln(c, -7, 0, -2.6, 0); ln(c, 2.6, 0, 7, 0); c.beginPath(); c.arc(0, 0, 2.6, 0, 2 * Math.PI); dark(c); c.stroke();
       c.beginPath(); c.arc(0, 0, 1.4, 0, 2 * Math.PI); c.stroke();
     }, val: el => [(+el.phase.toPrecision(3)) + '\u00b0', 4.6] },
     tbf: { draw(c) {
@@ -1579,13 +1581,13 @@ export const FSYM = (() => {
     depol: { draw(c) {
       // two crystals, their axes crossed at 45 degrees
       ln(c, -7, 0, -3.4, 0); ln(c, 3.4, 0, 7, 0);
-      c.beginPath(); c.rect(-3.4, -2.4, 2.6, 4.8); c.fillStyle = bodyFill('#2b3338'); c.fill(); c.stroke(); c.beginPath(); c.rect(-0.4, -2.4, 3.8, 4.8); c.fill(); c.stroke();
+      c.beginPath(); c.rect(-3.4, -2.4, 2.6, 4.8); dark(c); c.stroke(); c.beginPath(); c.rect(-0.4, -2.4, 3.8, 4.8); dark(c); c.stroke();
       ln(c, -2.9, 1.9, -1.3, -1.9); ln(c, 0.4, 0, 2.6, 0); ln(c, 1.5, -1.9, 1.5, 1.9);
     }, val: el => [(+el.dgd.toPrecision(3)) + ' ps', 4.6] },
     star: { draw(c, el) {
       // every input fanned into a mixing region and out to every output
       const M = el.ins, N = el.outs, h = Math.max(M, N) * SPLIT_P / 2;
-      c.beginPath(); c.rect(-1.6, -h * 0.6 - 0.6, 3.2, 1.2 * h + 1.2); c.fillStyle = bodyFill('#2b3338'); c.fill(); c.stroke();
+      c.beginPath(); c.rect(-1.6, -h * 0.6 - 0.6, 3.2, 1.2 * h + 1.2); dark(c); c.stroke();
       for (let i = 0; i < M; i++) { const v = -((M - 1) / 2 - i) * SPLIT_P; c.beginPath(); c.moveTo(-7, v); c.bezierCurveTo(-4, v, -3.5, v * 0.6, -1.6, v * 0.6); c.stroke(); }
       for (let j = 0; j < N; j++) { const v = -((N - 1) / 2 - j) * SPLIT_P; c.beginPath(); c.moveTo(7, v); c.bezierCurveTo(4, v, 3.5, v * 0.6, 1.6, v * 0.6); c.stroke(); }
     }, val: el => [el.ins + '\u00d7' + el.outs, -(fcH(el) / 2 + 1.4)] },
@@ -1594,7 +1596,7 @@ export const FSYM = (() => {
       c.beginPath(); c.moveTo(-3.6, 2.4); for (const [u, h] of [[-1.8, 3.8], [0.6, 2.2], [2.2, 1.2]]) { c.lineTo(u - 0.5, 2.4); c.lineTo(u, 2.4 - h); c.lineTo(u + 0.5, 2.4); } c.lineTo(3.6, 2.4); c.stroke();
     } },
     thru: { draw(c) {
-      ln(c, -3, 0, 7, 0); c.beginPath(); c.rect(-0.6, -3.6, 1.2, 7.2); c.fillStyle = bodyFill('#2b3338'); c.fill(); c.stroke(); hatch(c, -2, -3.6, 3.6, 5);
+      ln(c, -3, 0, 7, 0); c.beginPath(); c.rect(-0.6, -3.6, 1.2, 7.2); dark(c); c.stroke(); hatch(c, -2, -3.6, 3.6, 5);
     }, val: el => [el.pair, 4.6] },
     amp: { draw(c, el) {
       ln(c, -7, 0, -3.4, 0); ln(c, 3.4, 0, 7, 0);

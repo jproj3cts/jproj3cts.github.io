@@ -9037,9 +9037,10 @@ const TESTS = [
       const d = JSON.parse(getDemo('fibre-michelson'));
       const names = ['Fibre laser 1', 'Polarisation controller 1', 'Circulator 1', 'Fibre photodetector 1', 'Spectrum analyser 1', 'Lock-in amplifier 1', 'Fibre EOM 1', 'Oscilloscope 1'];
       d.elements.forEach((e, i) => { e.name = names[i % names.length]; if (i % 3 === 0) e.label = { dx: -6, dy: -8, s: 2.2 }; if (i % 3 === 1) e.label = { dx: 3, dy: 4, s: 0.7 }; });
-      const x0 = Math.min(...d.elements.map(e => e.x));
-      d.elements.push({ type: 'lens', name: 'Asphere 1', x: x0, y: -60, angle: 0, f: 20, length: 12 }, { type: 'lens', name: 'Asphere 2', x: x0 + 9, y: -60, angle: 0, f: 20, length: 12 },
-        { type: 'mirror', name: 'Mirror 1', x: x0 + 18, y: -60, angle: 180, length: 12 }, { type: 'screen', name: 'Detector 2', x: x0 + 27, y: -60, angle: 180, length: 12 });
+      // (the four close optics clear below the bench: its parts are their real size, a laser's case 28 cm deep)
+      const x0 = Math.min(...d.elements.map(e => e.x)), y0 = Math.min(...d.elements.map(e => e.y)) - 220;
+      d.elements.push({ type: 'lens', name: 'Asphere 1', x: x0, y: y0, angle: 0, f: 20, length: 12 }, { type: 'lens', name: 'Asphere 2', x: x0 + 9, y: y0, angle: 0, f: 20, length: 12 },
+        { type: 'mirror', name: 'Mirror 1', x: x0 + 18, y: y0, angle: 180, length: 12 }, { type: 'screen', name: 'Detector 2', x: x0 + 27, y: y0, angle: 180, length: 12 });
       J.load(d);
       const all = [...names, 'Asphere 1', 'Asphere 2', 'Mirror 1', 'Detector 2'];
       const fig = o => { try { W.localStorage.setItem('jek-rt-figure', JSON.stringify({ preset: 'journal', journal: o })); } catch (err) { /* fine */ }

@@ -146,7 +146,7 @@ function elecDraw(el, sel) {
     const Q = portWorld(el, i), X = sx(Q.x), Y = sy(Q.y), on = used.has(pkey(el.id, i));
     c.beginPath(); c.arc(X, Y, r, 0, 2 * Math.PI);
     c.strokeStyle = ELEC_YELLOW; c.lineWidth = 1.4; c.fillStyle = on || P.elec === 'out' ? ELEC_YELLOW : portFill(); c.fill(); c.stroke();
-    if (named(P, i) && s > 2.2 && !(figure && figure.ports === false)) {
+    if (named(P, i) && (s > 2.2 || (figure && figure.ports === true)) && !(figure && figure.ports === false)) {   // (a figure that asks for them names them at any scale)
       // the name just outside the port, away from the part, upright whatever the part's angle
       c.save(); c.font = fs + 'px ' + getCss('--jek-mono'); c.fillStyle = INK;
       const ox = Q.dx, oy = -Q.dy, out = r + 3;
@@ -344,7 +344,7 @@ function elecDrawExtras(el) {
     ctx.strokeStyle = ELEC_YELLOW; ctx.lineWidth = 1.4; ctx.fillStyle = on || P.elec === 'out' ? ELEC_YELLOW : portFill(); ctx.fill(); ctx.stroke();
     keepOffLabel({ x: sx(Q.x) - r - 1, y: sy(Q.y) - r - 1, w: 2 * r + 2, h: 2 * r + 2 });                      // the part's name keeps off the port
     // its name beside it, outside the part, upright
-    if (V().scale > 2.2 && !(figure && figure.ports === false)) {
+    if ((V().scale > 2.2 || (figure && figure.ports === true)) && !(figure && figure.ports === false)) {
       ctx.save(); ctx.font = clamp(1.7 * V().scale, 8, 11) + 'px ' + getCss('--jek-mono'); ctx.fillStyle = INK;
       const side = Math.abs(Q.dx) > 0.3, X = sx(Q.x), Y = sy(Q.y);
       ctx.textAlign = side ? (Q.dx > 0 ? 'left' : 'right') : 'left'; ctx.textBaseline = side ? 'bottom' : 'middle';

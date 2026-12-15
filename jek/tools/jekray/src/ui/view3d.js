@@ -619,28 +619,33 @@ export const V3D = (() => {
     plate.receiveShadow = true; plate.userData.texs = [tex]; add(plate);
     if (instr) {
       // its front, on its -y face, laid out as its kind of instrument is (instrPanel): its picture, then what stands out of it
-      const Wm = 2 * (hx - m), Hm = h - 2 * m, X = fx => -hx + m + fx * Wm, Z = fy => h - m - fy * Hm;
+      const Wm = 2 * (hx - m), Hm = h - 2 * m, X = fx => -hx + m + fx * Wm, Z = fy => h - m - fy * Hm, FY = -hy - 0.2;
       const names = el.type === 'elec' ? (ELEC_KINDS[el.kind] ? [...ELEC_KINDS[el.kind].ins, ...ELEC_KINDS[el.kind].outs] : []) : [];
       const optName = (i, nO) => nO > 1 ? ['input', 'output'][i] || '' : el.kind === 'osa' ? 'input' : 'output';
       const ports = P.map((q, i) => q.dy ? { fx: (q.x + hx - m) / Wm, fy: (h - m - h * NET_FRONT_Z) / Hm, name: el.type === 'elec' ? names[i] : i < nOpt ? optName(i, nOpt) : q.name, x: q.x } : null).filter(Boolean);
       const L = instrPanel(el, ports);
       const ft = frontTexture(el, Wm, Hm, L, ports), front = new T.Mesh(new T.PlaneGeometry(Wm, Hm), new T.MeshStandardMaterial({ map: ft, color: 0xffffff, metalness: 0.35, roughness: 0.45 }));
-      front.rotation.x = Math.PI / 2; front.position.set(0, -hy - 0.2, h / 2); front.userData.texs = [ft]; add(front);
+      front.rotation.x = Math.PI / 2; front.position.set(0, FY, h / 2); front.userData.texs = [ft]; add(front);
       // (nothing built over a connector: a key or knob that would stand on one is left off)
       const clear = (x, z, rx, rz) => !ports.some(p => Math.abs(p.x - x) < rx + 6 && Math.abs(h * NET_FRONT_Z - z) < rz + 6);
-      const kd = Math.min(0.4 * u, 2.5) + 0.2, plastic = c0 => new T.MeshStandardMaterial({ color: col(c0), roughness: 0.55, metalness: 0.05 });
+      const kd = Math.min(0.3 * u, 2), plastic = c0 => new T.MeshStandardMaterial({ color: col(c0), roughness: 0.55, metalness: 0.05 });
+      // a key: its cap a box whose face shows its own part of the front's picture (its colour and its name), its sides its colour
+      const capMat = new T.MeshStandardMaterial({ map: ft, color: 0xffffff, roughness: 0.5, metalness: 0.04 });
       for (const K of L.keys) {
         const x = X(K.x), z = Z(K.y), w = K.w * Wm, hh = K.h * Hm;
-        if (!K.icon && K.color !== KEY.green && !clear(x, z, w / 2, hh / 2)) continue;
-        piece(boxG(x - w / 2, x + w / 2, -hy - kd, -hy, z - hh / 2, z + hh / 2), plastic(K.color));
+        if (!K.port && !clear(x, z, w / 2, hh / 2)) continue;
+        const geo = boxG(x - w / 2, x + w / 2, FY - kd, FY, z - hh / 2, z + hh / 2), pos = geo.attributes.position, uv = geo.attributes.uv;
+        for (let i = 12; i < 16; i++) uv.setXY(i, (pos.getX(i) + hx - m) / Wm, (pos.getZ(i) - m) / Hm);   // (its -y face: a box's fourth)
+        const side = plastic(K.color);
+        piece(geo, [side, side, side, capMat, side, side]);
       }
       for (const K of L.knobs) {
-        const x = X(K.x), z = Z(K.y), r = K.r * Hm, at = (geo, y0, len) => { geo.translate(x, -hy - y0 - len / 2, z); return geo; };
+        const x = X(K.x), z = Z(K.y), r = K.r * Hm, at = (geo, y0, len) => { geo.translate(x, FY - y0 - len / 2, z); return geo; };
         if (!clear(x, z, r, r)) continue;
         if (K.keyswitch) {
           piece(at(new T.CylinderGeometry(r, r, 2, 24), 0, 2), mat.metal(0xc9ced2, 0.3));
           piece(at(new T.CylinderGeometry(r * 0.7, r * 0.7, 1.5, 24), 2, 1.5), mat.metal(0xd8b25a, 0.3));
-          piece(boxG(x - r * 0.08, x + r * 0.08, -hy - 3.7, -hy - 3.4, z - r * 0.45, z + r * 0.45), mat.matte(0x111214));
+          piece(boxG(x - r * 0.08, x + r * 0.08, FY - 3.7, FY - 3.4, z - r * 0.45, z + r * 0.45), mat.matte(0x111214));
           continue;
         }
         if (K.button) { piece(at(new T.CylinderGeometry(r, r, Math.min(4, r * 0.4), 28), 0, Math.min(4, r * 0.4)), plastic(K.button)); continue; }
@@ -648,12 +653,18 @@ export const V3D = (() => {
         piece(at(new T.CylinderGeometry(r, r * 1.04, skirt, 32), 0, skirt), plastic(0x1d1f22));
         piece(at(new T.CylinderGeometry(r * 0.8, r * 0.84, capL, 32), skirt, capL), K.dimple ? mat.metal(0x8d9298, 0.35) : plastic(0x2c2f33));
         // its pointer: a white line across its face from its middle (a tuning knob's finger dimple instead)
-        const fy = -hy - skirt - capL - 0.05;
+        const fy = FY - skirt - capL - 0.05;
         if (K.dimple) piece(at(new T.CylinderGeometry(r * 0.16, r * 0.16, 0.6, 16), skirt + capL, 0.6).translate(r * 0.45, 0, r * 0.2), mat.matte(0x3a3d41));
         else piece(boxG(x - r * 0.05, x + r * 0.05, fy - 0.1, fy, z + r * 0.2, z + r * 0.78), mat.matte(0xf2f2f2));
       }
+      // a slide switch's ribbed black slider in its slot, at its first position or its second
+      for (const S of L.slides) {
+        const sw = 0.09 * Hm * 1.6, x = X(S.x) + (S.on ? -1 : 1) * sw * 0.25, z = Z(S.y), bw = sw * 0.5, bh = 0.036 * Hm * 1.25, ink = mat.matte(0x1b1c1e);
+        piece(boxG(x - bw / 2, x + bw / 2, FY - 1.2, FY, z - bh / 2, z + bh / 2), ink);
+        for (let i = 0; i < 5; i++) { const rx = x - bw * 0.36 + i * bw * 0.18; piece(boxG(rx - bw * 0.03, rx + bw * 0.03, FY - 1.8, FY - 1.2, z - bh * 0.42, z + bh * 0.42), ink); }
+      }
       // binding posts beside a DC supply's output: its negative and its ground
-      for (const B of L.posts) { const x = X(B.x), z = h * NET_FRONT_Z; postAt(piece, x, -hy, z, B.color); }
+      for (const B of L.posts) postAt(piece, X(B.x), FY, h * NET_FRONT_Z, B.color);
       // feet
       for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, 1.6 * u, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), -0.8 * u); piece(f, mat.matte(0x101113)); }
     }
@@ -711,94 +722,108 @@ export const V3D = (() => {
     c.restore();
     const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
-  /* An instrument's front panel, laid out as its kind of instrument is (none of them any one product): a black band above
-     with its screen or displays, a line in its family's colour, the silver panel below with its keys, knobs and
-     connectors. A layout is in fractions of the front, x from its left, y from its top: screens and printing go on its
-     picture (frontTexture), keys, knobs and posts are built standing out of it (netHousing). What a screen shows is the
-     part's own settings where it shows figures; a trace is a picture of the kind of thing the instrument shows. */
+  /* An instrument's front panel, laid out as its kind of instrument is (none of them any one product), in the style of a
+     1980s graphics calculator's face: a black band above with grey-green LCDs in light frames and a printed table of
+     its functions, a line in its family's colour, the silver panel below with a strip of slide switches across its top
+     and its keys in engraved cells, each key's name on its cap. A layout is in fractions of the front, x from its left,
+     y from its top: screens and printing go on its picture (frontTexture), keys, knobs, sliders and posts are built
+     standing out of it (netHousing), a key's cap showing its part of the picture. What a screen shows is the part's own
+     settings where it shows figures; a trace is a picture of the kind of thing the instrument shows. */
   const fmtHz = f => f >= 1e9 ? +(f / 1e9).toPrecision(4) + ' GHz' : f >= 1e6 ? +(f / 1e6).toPrecision(4) + ' MHz' : f >= 1e3 ? +(f / 1e3).toPrecision(4) + ' kHz' : +(+f).toPrecision(4) + ' Hz';
   const fmtS = s => s >= 1 ? +(+s).toPrecision(3) + ' s' : s >= 1e-3 ? +(s * 1e3).toPrecision(3) + ' ms' : +(s * 1e6).toPrecision(3) + ' µs';
   const hashN = i => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s); };   // a fixed scatter for a trace's noise
-  const KEY = { dark: 0x2b2e33, grey: 0x5c6066, light: 0xe9e6de, orange: 0xe98a2b, yellow: 0xe9c234, cyan: 0x3fbfe0, red: 0xd9452e, green: 0x3dae5a, blue: 0x3d7fd0 };
+  const KEY = { dark: 0x2a2c30, grey: 0x6a6e74, light: 0xecebe6, orange: 0xe8892c, yellow: 0xe9b92c, red: 0xd6452f, green: 0x3fa85a, blue: 0x3d7fd0, cyan: 0x3fbfe0 };
+  const LCD_INK = '#262d23';
   function instrPanel(el, ports) {
-    const n = (v, d) => (isFinite(v) ? +v : d), L = { band: 0.5, screens: [], keys: [], knobs: [], posts: [], leds: [], text: [], draw: [] };
-    const key = (x, y, w, h, color, t, o) => L.keys.push(Object.assign({ x, y, w, h, color: color === undefined ? KEY.dark : color, t }, o));
-    const keys = (x0, x1, y, w, h, list, color, o) => list.forEach((t, i) => key(x0 + (i + 0.5) * (x1 - x0) / list.length, y, w, h, Array.isArray(color) ? color[i] : color, t, o));
-    const pad = (x0, y0, x1, y1, cols, labels, color) => labels.forEach((t, i) => { const r = Math.floor(i / cols), cI = i % cols, rows = Math.ceil(labels.length / cols); key(x0 + (cI + 0.5) * (x1 - x0) / cols, y0 + (r + 0.5) * (y1 - y0) / rows, (x1 - x0) / cols * 0.66, (y1 - y0) / rows * 0.58, color, t, { inside: true }); });
+    const n = (v, d) => (isFinite(v) ? +v : d), L = { band: 0.5, screens: [], keys: [], knobs: [], posts: [], leds: [], text: [], cells: [], slides: [], strip: null };
+    const key = (x, y, w, h, color, t, o) => L.keys.push(Object.assign({ x, y, w, h, color: color === undefined ? KEY.light : color, t }, o));
+    const keys = (x0, x1, y, w, h, list, color, o) => list.forEach((t, i) => key(x0 + (i + 0.5) * (x1 - x0) / list.length, y, w, h, typeof color === 'function' ? color(t, i) : color, t, o));
+    // keys in a grid of engraved cells; color(label, i) picks each key's
+    const pad = (x0, y0, x1, y1, cols, labels, color, o) => {
+      const rows = Math.ceil(labels.length / cols), cw = (x1 - x0) / cols, ch = (y1 - y0) / rows;
+      L.cells.push({ x0, y0, x1, y1, cols, rows });
+      labels.forEach((t, i) => { const r = Math.floor(i / cols), cI = i % cols; key(x0 + (cI + 0.5) * cw, y0 + (r + 0.55) * ch, cw * 0.66, ch * 0.5, typeof color === 'function' ? color(t, i) : color, t, o); });
+    };
     const knob = (x, y, r, o) => L.knobs.push(Object.assign({ x, y, r }, o));
     const led = (x, y, color, on, t) => L.leds.push({ x, y, color, on, t });
     const text = (x, y, t, o) => L.text.push(Object.assign({ x, y, t }, o));
     const screen = (x, y, w, h, kind, o) => L.screens.push(Object.assign({ x, y, w, h, kind }, o));
-    const power = () => key(0.045, 0.88, 0.04, 0.08, KEY.dark, 'POWER');
+    // the strip of slide switches across the top of the silver panel, from x0 to x1: POWER first
+    const strip = (x0, x1, more) => { L.strip = { x0, x1 }; [['POWER', 'ON', 'OFF', true]].concat(more || []).forEach(([t, a, b, on], i, all) => L.slides.push({ x: x0 + (i + 0.5) * (x1 - x0) / all.length, y: L.band + 0.078, t, a, b, on })); };
+    const digits = (t) => /^[0-9.−+\/×]+$/.test(t) ? KEY.dark : t === 'DEL' || t === 'AC' ? KEY.orange : t === 'EXE' || t === 'ENTER' ? KEY.grey : KEY.light;
     const k = el.type + ':' + el.kind;
     switch (k) {
       case 'elec:scope': {
         L.band = 0.62;
-        screen(0.035, 0.08, 0.52, 0.48, 'dso', { traces: [[t => 0.62 + 0.22 * Math.sin(t * Math.PI * 6), '#f2d33b'], [t => 0.3 + 0.1 * (Math.sin(t * Math.PI * 6 + 1) > 0 ? 1 : -1), '#43c7e8']], top: ['CH1 500mV', 'CH2 200mV', 'T ' + fmtS(n(el.span, 0.005) / 10 || 5e-4)] });
-        for (let i = 0; i < 5; i++) key(0.592, 0.13 + i * 0.09, 0.03, 0.05, KEY.grey);
+        screen(0.035, 0.08, 0.5, 0.38, 'dso', { traces: [t => 0.6 + 0.24 * Math.sin(t * Math.PI * 6), t => 0.26 + 0.1 * (Math.sin(t * Math.PI * 6 + 1) > 0 ? 1 : -1)], top: ['CH1 500mV', 'CH2 200mV', 'T ' + fmtS(n(el.span, 0.005) / 10 || 5e-4)],
+          table: [['CH1', 'CH2', 'MATH', 'REF', 'TRIG', 'MEAS', 'CURS', 'ACQ'], ['AUTO', 'RUN', 'STOP', 'SINGLE', 'SAVE', 'UTIL', 'HELP', 'DISP']] });
+        for (let i = 0; i < 5; i++) key(0.585, 0.12 + i * 0.085, 0.03, 0.05, KEY.light);
         text(0.735, 0.06, 'VERTICAL', { size: 0.035 }); text(0.915, 0.06, 'HORIZONTAL', { size: 0.035 });
-        knob(0.68, 0.21, 0.06, { ring: '#f2d33b', t: 'VOLTS/DIV' }); knob(0.79, 0.21, 0.06, { ring: '#43c7e8', t: 'VOLTS/DIV' }); knob(0.915, 0.22, 0.075, { t: 'TIME/DIV' });
-        key(0.68, 0.36, 0.045, 0.05, KEY.yellow, 'CH1'); key(0.79, 0.36, 0.045, 0.05, KEY.cyan, 'CH2');
-        knob(0.68, 0.48, 0.035, { t: '' }); knob(0.79, 0.48, 0.035, { t: '' }); knob(0.915, 0.47, 0.045, { t: 'TRIG LEVEL' });
-        power(); key(0.12, 0.74, 0.05, 0.07, KEY.green, 'RUN'); key(0.19, 0.74, 0.05, 0.07, KEY.orange, 'AUTO');
-        keys(0.25, 0.66, 0.74, 0.05, 0.06, ['MEASURE', 'CURSOR', 'ACQUIRE', 'DISPLAY', 'SAVE'], KEY.light);
-        keys(0.25, 0.66, 0.88, 0.05, 0.06, ['MATH', 'REF', 'TRIG', 'FORCE', 'HELP'], KEY.dark);
+        knob(0.68, 0.21, 0.06, { ring: '#e9b92c', t: 'VOLTS/DIV' }); knob(0.79, 0.21, 0.06, { ring: '#3fbfe0', t: 'VOLTS/DIV' }); knob(0.915, 0.22, 0.075, { t: 'TIME/DIV' });
+        key(0.68, 0.36, 0.05, 0.055, KEY.yellow, 'CH1'); key(0.79, 0.36, 0.05, 0.055, KEY.cyan, 'CH2');
+        knob(0.68, 0.49, 0.035, {}); knob(0.79, 0.49, 0.035, {}); knob(0.915, 0.48, 0.045, { t: 'TRIG LEVEL' });
+        strip(0.04, 0.4, [['PROBE', '×1', '×10', true]]);
+        pad(0.04, 0.73, 0.68, 0.98, 6, ['SHIFT', 'LOCAL', 'MEASURE', 'CURSOR', 'ACQUIRE', 'DISPLAY', 'RUN', 'AUTO', 'SINGLE', 'SAVE', 'UTILITY', 'HELP'],
+          (t, i) => t === 'SHIFT' ? KEY.yellow : t === 'LOCAL' ? KEY.red : t === 'RUN' ? KEY.green : t === 'AUTO' ? KEY.orange : i >= 6 ? KEY.dark : KEY.light);
         break;
       }
       case 'elec:spec': case 'fcomp:osa': {
         const osa = k === 'fcomp:osa';
         L.band = 0.62;
-        screen(0.035, 0.08, 0.5, 0.48, osa ? 'osa' : 'spec', osa
+        screen(0.035, 0.08, 0.48, 0.38, osa ? 'osa' : 'spec', Object.assign(osa
           ? { top: ['REF -10.0 dBm', '10 dB/D'], bottom: ['CTR ' + n(el.center || el.wavelength, 1550).toFixed(2) + ' nm', 'SPAN 10.0 nm'] }
-          : { top: ['REF 0 dBm', 'MKR -12 dBm'], bottom: ['START ' + fmtHz(n(el.fmin, 10)), 'STOP ' + fmtHz(n(el.fmax, 1e6))] });
-        for (let i = 0; i < 6; i++) key(0.567, 0.12 + i * 0.075, 0.03, 0.045, KEY.grey);
-        pad(0.62, 0.17, 0.77, 0.56, 3, ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '−'], KEY.dark);
-        if (osa) keys(0.79, 0.98, 0.12, 0.035, 0.045, ['SGL', 'RPT', 'STOP'], [KEY.light, KEY.green, KEY.red], { below: true });
-        else ['GHz', 'MHz', 'kHz', 'Hz'].forEach((t, i) => key(0.815, 0.22 + i * 0.1, 0.035, 0.055, KEY.grey, t, { inside: true }));
-        knob(osa ? 0.885 : 0.91, 0.36, osa ? 0.1 : 0.115, { dimple: true, t: '' });
-        power();
-        keys(0.1, 0.8, 0.75, 0.055, 0.065, osa ? ['CENTER', 'SPAN', 'LEVEL', 'SETUP', 'ANALYSIS', 'TRACE', 'MARKER', 'PEAK'] : ['FREQ', 'SPAN', 'AMPL', 'BW', 'TRACE', 'MKR', 'PEAK', 'MEAS'], KEY.light);
-        text(0.45, 0.89, osa ? 'OPTICAL SPECTRUM 600 – 1700 nm' : '9 kHz – 3 GHz', { size: 0.03 });
+          : { top: ['REF 0 dBm', 'MKR -12 dBm'], bottom: ['START ' + fmtHz(n(el.fmin, 10)), 'STOP ' + fmtHz(n(el.fmax, 1e6))] },
+        { table: osa ? [['CENTER', 'SPAN', 'LEVEL', 'RES', 'SENS', 'AVG', 'MKR', 'PEAK'], ['SWEEP', 'TRACE', 'MEMORY', 'FILE', 'ANALYS', 'SETUP', 'COPY', 'LOCAL']] : [['FREQ', 'SPAN', 'AMPL', 'RBW', 'VBW', 'SWT', 'MKR', 'PEAK'], ['TRACE', 'DET', 'AVG', 'MEAS', 'LIMIT', 'FILE', 'PRESET', 'LOCAL']] }));
+        for (let i = 0; i < 6; i++) key(0.555, 0.12 + i * 0.07, 0.03, 0.045, KEY.light);
+        pad(0.6, 0.12, 0.8, 0.58, 4, osa ? ['7', '8', '9', 'DEL', '4', '5', '6', 'AC', '1', '2', '3', 'nm', '0', '.', '−', 'ENTER'] : ['7', '8', '9', 'DEL', '4', '5', '6', 'AC', '1', '2', '3', 'GHz', '0', '.', '−', 'MHz'], digits);
+        if (osa) keys(0.83, 0.98, 0.1, 0.04, 0.05, ['SGL', 'RPT', 'STOP'], [KEY.light, KEY.green, KEY.red]);
+        knob(0.9, osa ? 0.37 : 0.34, 0.1, { dimple: true });
+        strip(0.04, 0.4, [osa ? ['LIGHT', 'INT', 'EXT', true] : ['ATTEN', 'AUTO', 'MAN', true]]);
+        pad(0.04, 0.73, 0.8, 0.98, 8, osa ? ['SHIFT', 'PRESET', 'CENTER', 'SPAN', 'LEVEL', 'SETUP', 'ANALYS', 'TRACE', 'AUTO', 'MARKER', 'PEAK', 'SEARCH', 'MEMORY', 'FILE', 'COPY', 'LOCAL'] : ['SHIFT', 'PRESET', 'FREQ', 'SPAN', 'AMPL', 'BW', 'TRACE', 'DET', 'MKR', 'PEAK', 'MEAS', 'LIMIT', 'SAVE', 'FILE', 'ESC', 'LOCAL'],
+          (t, i) => t === 'SHIFT' ? KEY.yellow : t === 'PRESET' ? KEY.red : i >= 8 ? KEY.dark : KEY.light);
         break;
       }
       case 'elec:lockin': {
         L.band = 0.5;
         const tau = n(el.tau, 0.1), sl = { 1: 6, 2: 12, 3: 18, 4: 24 }[n(el.slope, 2)] || 12;
         [['CH1  TIME CONSTANT', fmtS(tau)], ['CH2  PHASE', n(el.phase, 0).toFixed(2) + '°'], ['REFERENCE  HARMONIC', String(Math.round(n(el.harm, 1)))]]
-          .forEach(([h, v], i) => screen(0.03 + i * 0.2, 0.14, 0.175, 0.28, 'lcd', { head: h, lines: [v], bar: i < 2 ? [0.55, 0.3][i] : 0 }));
-        [['SENSITIVITY', 0.66], ['TIME CONSTANT', 0.79]].forEach(([t, x]) => { text(x, 0.08, t, { size: 0.045 }); key(x - 0.025, 0.2, 0.03, 0.08, KEY.grey, '▼', { inside: true }); key(x + 0.025, 0.2, 0.03, 0.08, KEY.grey, '▲', { inside: true }); });
-        text(0.66, 0.33, 'SLOPE ' + sl + ' dB/oct', { size: 0.04 }); key(0.66, 0.42, 0.04, 0.07, KEY.grey);
-        text(0.79, 0.33, 'PHASE', { size: 0.045 }); key(0.765, 0.42, 0.03, 0.07, KEY.grey, '+90', { inside: true }); key(0.815, 0.42, 0.03, 0.07, KEY.grey, '−90', { inside: true });
-        knob(0.92, 0.25, 0.13, { dimple: true, t: '' });
-        power();
+          .forEach(([h, v], i) => screen(0.03 + i * 0.2, 0.14, 0.175, 0.26, 'lcd', { head: h, lines: [v], bar: i < 2 ? [0.55, 0.3][i] : 0 }));
+        [['SENSITIVITY', 0.66], ['TIME CONSTANT', 0.79]].forEach(([t, x]) => { text(x, 0.08, t, { size: 0.042 }); key(x - 0.025, 0.2, 0.035, 0.08, KEY.dark, '▼'); key(x + 0.025, 0.2, 0.035, 0.08, KEY.dark, '▲'); });
+        text(0.66, 0.33, 'SLOPE ' + sl + ' dB/oct', { size: 0.038 }); key(0.66, 0.42, 0.045, 0.07, KEY.light, 'SLOPE');
+        text(0.79, 0.33, 'PHASE', { size: 0.042 }); key(0.765, 0.42, 0.035, 0.07, KEY.light, '+90'); key(0.815, 0.42, 0.035, 0.07, KEY.light, '−90');
+        knob(0.92, 0.25, 0.13, { dimple: true });
+        strip(0.03, 0.3, [['REF', 'INT', 'EXT', false]]);
         [['INPUT', ['A', 'A−B', 'I']], ['COUPLE', ['AC', 'DC']], ['RESERVE', ['HIGH', 'NORM', 'LOW']], ['AUTO', ['GAIN', 'PHASE']]].reduce((x, [g, list]) => {
-          text(x + list.length * 0.045 / 2, 0.6, g, { size: 0.045 });
-          list.forEach((t, i) => { key(x + 0.022 + i * 0.045, 0.8, 0.028, 0.08, KEY.light); led(x + 0.022 + i * 0.045, 0.71, '#e33', i === 0, t); });
-          return x + list.length * 0.045 + 0.02;
-        }, 0.07);
+          const x1 = x + list.length * 0.047;
+          L.cells.push({ x0: x, y0: 0.64, x1, y1: 0.97, cols: list.length, rows: 1 });
+          text((x + x1) / 2, 0.68, g, { size: 0.04 });
+          list.forEach((t, i) => { const cx = x + (i + 0.5) * 0.047; key(cx, 0.88, 0.034, 0.09, g === 'AUTO' ? (i ? KEY.orange : KEY.yellow) : KEY.light, t); led(cx, 0.76, '#e33', i === 0, ''); });
+          return x1 + 0.015;
+        }, 0.035);
         break;
       }
       case 'elec:sig': {
         L.band = 0.55;
         const wave = el.wave || 'sine';
-        screen(0.03, 0.09, 0.42, 0.41, 'tft', { wave, lines: ['FREQ ' + fmtHz(n(el.f, 1000)), 'AMPL ' + +n(el.amp, 1).toPrecision(4) + ' Vpp', 'OFST ' + +n(el.offset, 0).toPrecision(3) + ' V'] });
-        for (let i = 0; i < 4; i++) key(0.475, 0.13 + i * 0.1, 0.03, 0.055, KEY.grey);
-        pad(0.53, 0.07, 0.71, 0.52, 3, ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '+/−'], KEY.dark);
-        knob(0.84, 0.24, 0.13, { dimple: true, t: '' }); key(0.79, 0.46, 0.04, 0.06, KEY.grey, '◀', { inside: true }); key(0.89, 0.46, 0.04, 0.06, KEY.grey, '▶', { inside: true });
-        power();
-        ['sine', 'square', 'triangle', 'pulse', 'noise', 'arb'].forEach((w, i) => key(0.12 + i * 0.07, 0.7, 0.05, 0.07, w === wave ? KEY.blue : KEY.light, null, { icon: w }));
-        keys(0.12, 0.54, 0.87, 0.05, 0.06, ['MOD', 'SWEEP', 'BURST', 'UTILITY', 'STORE', 'HELP'].slice(0, 4), KEY.dark);
-        ports.forEach(p => key(p.fx, 0.64, 0.05, 0.045, KEY.green, (p.name || '').toUpperCase(), { port: true }));   // an output's lit key over its connector
+        screen(0.03, 0.08, 0.4, 0.31, 'tft', { wave, lines: ['FREQ ' + fmtHz(n(el.f, 1000)), 'AMPL ' + +n(el.amp, 1).toPrecision(4) + ' Vpp', 'OFST ' + +n(el.offset, 0).toPrecision(3) + ' V'], table: [['FREQ', 'AMPL', 'OFST', 'PHAS', 'DUTY', 'SYNC', 'TRIG', 'LOCAL']] });
+        for (let i = 0; i < 4; i++) key(0.46, 0.12 + i * 0.085, 0.03, 0.05, KEY.light);
+        pad(0.5, 0.06, 0.74, 0.53, 4, ['7', '8', '9', 'DEL', '4', '5', '6', 'AC', '1', '2', '3', '×', '0', '.', '−', 'EXE'], digits);
+        knob(0.87, 0.24, 0.12, { dimple: true }); key(0.83, 0.46, 0.04, 0.06, KEY.dark, '◀'); key(0.91, 0.46, 0.04, 0.06, KEY.dark, '▶');
+        strip(0.03, 0.36, [['TRIG', 'INT', 'EXT', true]]);
+        L.cells.push({ x0: 0.03, y0: 0.68, x1: 0.6, y1: 0.98, cols: 6, rows: 2 });
+        ['sine', 'square', 'triangle', 'pulse', 'noise', 'arb'].forEach((w, i) => { const x = 0.03 + (i + 0.5) * 0.095; key(x, 0.775, 0.06, 0.07, KEY.light, null, { icon: w }); if (w === wave) led(x, 0.71, '#e33', true, ''); });
+        ['SHIFT', 'MOD', 'SWEEP', 'BURST', 'STORE', 'UTILITY'].forEach((t, i) => key(0.03 + (i + 0.5) * 0.095, 0.915, 0.06, 0.07, i ? KEY.dark : KEY.yellow, t));
+        ports.forEach(p => key(p.fx, 0.635, 0.055, 0.05, KEY.green, (p.name || '').toUpperCase(), { port: true }));   // an output's lit key over its connector
         break;
       }
       case 'elec:dc': {
         L.band = 0.5;
-        screen(0.05, 0.1, 0.5, 0.32, 'led', { digits: n(el.v, 1).toFixed(3), unit: 'V' });
-        led(0.66, 0.16, '#3dd36a', true, 'CV'); led(0.66, 0.3, '#e33', false, 'CC'); led(0.8, 0.16, '#3dd36a', true, 'OUTPUT'); led(0.8, 0.3, '#e33', false, 'OVP');
-        text(0.9, 0.24, '0 – 30 V', { size: 0.045, align: 'left' });
-        power();
-        knob(0.2, 0.76, 0.13, { t: 'VOLTAGE', ticks: 11 }); knob(0.44, 0.76, 0.13, { t: 'CURRENT', ticks: 11 });
-        key(0.55, 0.72, 0.06, 0.08, KEY.green, 'OUTPUT');
+        screen(0.05, 0.1, 0.5, 0.3, 'seg', { digits: n(el.v, 1).toFixed(3), unit: 'V' });
+        led(0.66, 0.16, '#3dd36a', true, 'CV'); led(0.66, 0.3, '#e33', false, 'CC'); led(0.79, 0.16, '#3dd36a', true, 'OUTPUT'); led(0.79, 0.3, '#e33', false, 'OVP');
+        text(0.91, 0.24, '0 – 30 V', { size: 0.045 });
+        strip(0.03, 0.5, [['MODE', 'INDEP', 'TRACK', true]]);
+        knob(0.16, 0.81, 0.11, { t: 'VOLTAGE', ticks: 11 }); knob(0.38, 0.81, 0.11, { t: 'CURRENT', ticks: 11 });
+        key(0.56, 0.8, 0.07, 0.09, KEY.green, 'OUTPUT');
         const fx = (ports[0] || { fx: 0.88 }).fx;
         L.posts.push({ x: fx - 0.09, color: 0x1a1a1c, t: '−' }, { x: fx - 0.18, color: 0x2f9a55, t: 'GND' });
         L.postT = [{ x: fx, t: '+' }];
@@ -806,38 +831,39 @@ export const V3D = (() => {
       }
       case 'elec:noise': {
         L.band = 0.5;
-        screen(0.05, 0.12, 0.38, 0.3, 'lcd', { lines: [+n(el.psd, 100).toPrecision(3) + ' nV/√Hz', 'BW ' + fmtHz(n(el.bw, 1e6))] });
-        screen(0.5, 0.08, 0.2, 0.36, 'meter', { v: 0.62 });
+        screen(0.05, 0.1, 0.38, 0.3, 'lcd', { lines: [+n(el.psd, 100).toPrecision(3) + ' nV/√Hz', 'BW ' + fmtHz(n(el.bw, 1e6))] });
+        screen(0.5, 0.08, 0.2, 0.34, 'meter', { v: 0.62 });
         led(0.8, 0.18, '#3dd36a', true, 'OUTPUT'); led(0.8, 0.32, '#e33', false, 'OVERLOAD');
-        power();
-        knob(0.2, 0.76, 0.14, { t: 'LEVEL', ticks: 11 }); knob(0.45, 0.76, 0.11, { t: 'BANDWIDTH', ticks: 5, marks: ['10k', '100k', '1M', '10M', '100M'], pointer: true });
-        key(0.64, 0.72, 0.06, 0.08, KEY.orange, 'ON / OFF');
+        strip(0.03, 0.5, [['FILTER', 'ON', 'OFF', true]]);
+        knob(0.16, 0.81, 0.12, { t: 'LEVEL', ticks: 11 }); knob(0.4, 0.81, 0.1, { t: 'BANDWIDTH', ticks: 5, marks: ['10k', '100k', '1M', '10M', '100M'] });
+        key(0.6, 0.8, 0.07, 0.09, KEY.orange, 'ON/OFF');
         break;
       }
       case 'fcomp:laser': case 'fcomp:amp': {
         const amp = k === 'fcomp:amp';
         L.band = 0.5;
-        screen(0.05, 0.12, amp ? 0.27 : 0.36, 0.3, 'vfd', { lines: amp ? ['G ' + +n(el.g0, 20).toPrecision(3) + ' dB', 'Psat ' + +n(el.psat, 17).toPrecision(3) + ' dBm'] : [n(el.wavelength, 1550).toFixed(2) + ' nm', +n(el.power, 1).toPrecision(3) + ' mW'] });
-        const lx = amp ? 0.4 : 0.5;
+        screen(0.05, 0.1, amp ? 0.27 : 0.34, 0.24, 'lcd', { lines: amp ? ['G ' + +n(el.g0, 20).toPrecision(3) + ' dB', 'Psat ' + +n(el.psat, 17).toPrecision(3) + ' dBm'] : [n(el.wavelength, 1550).toFixed(2) + ' nm', +n(el.power, 1).toPrecision(3) + ' mW'],
+          table: [amp ? ['PUMP', 'GAIN', 'MODE', 'ALARM', 'LOCAL'] : ['λ', 'POWER', 'MOD', 'CAL', 'LOCAL']] });
+        const lx = amp ? 0.4 : 0.48;
         (amp ? [['PUMP', '#3dd36a', true], ['SIGNAL', '#3dd36a', true], ['ALARM', '#e33', false]] : [['POWER', '#3dd36a', true], ['EMISSION', '#f2a531', true], ['FAULT', '#e33', false]])
-          .forEach(([t, c0, on], i) => led(lx + i * 0.1, 0.24, c0, on, t));
-        L.laserSign = { x: amp ? 0.9 : 0.88, y: 0.25 };
-        power();
-        knob(0.12, 0.76, 0.06, { keyswitch: true, t: 'KEY' });
-        knob(amp ? 0.22 : 0.24, 0.76, 0.08, { button: KEY.green, t: 'ENABLE' });
-        if (amp) { keys(0.3, 0.48, 0.76, 0.035, 0.07, ['ACC', 'APC', 'AGC'], KEY.light); knob(0.6, 0.76, 0.12, { t: 'PUMP', ticks: 11 }); }
-        else knob(0.4, 0.76, 0.11, { t: 'POWER', ticks: 11 });
+          .forEach(([t, c0, on], i) => led(lx + i * 0.1, 0.22, c0, on, t));
+        L.laserSign = { x: amp ? 0.9 : 0.86, y: 0.24 };
+        strip(0.03, 0.3);
+        knob(0.08, 0.82, 0.06, { keyswitch: true, t: 'KEY' });
+        knob(0.19, 0.82, 0.075, { button: KEY.green, t: 'ENABLE' });
+        if (amp) { pad(0.27, 0.68, 0.47, 0.98, 3, ['ACC', 'APC', 'AGC'], (t, i) => i ? KEY.light : KEY.yellow); knob(0.58, 0.82, 0.11, { t: 'PUMP', ticks: 11 }); }
+        else { pad(0.27, 0.68, 0.43, 0.98, 2, ['λ', 'P'], KEY.light); knob(0.52, 0.82, 0.1, { t: 'POWER', ticks: 11 }); }
         break;
       }
       default: {
         L.band = 0.52;
-        screen(0.06, 0.08, 0.5, 0.36, 'lcd', { lines: [''] });
-        power(); keys(0.1, 0.6, 0.75, 0.05, 0.07, ['MODE', 'RUN', 'CAL', 'SCALE', 'SAVE'], KEY.light);
+        screen(0.06, 0.08, 0.5, 0.34, 'lcd', { lines: [''] });
+        strip(0.03, 0.3); pad(0.06, 0.66, 0.6, 0.98, 5, ['SHIFT', 'MODE', 'RUN', 'CAL', 'SAVE'], (t, i) => i ? KEY.light : KEY.yellow);
       }
     }
     return L;
   }
-  // a seven-segment figure, as an LED display's: each digit's lit segments over its unlit ones, right-aligned at x
+  // a seven-segment figure, as an LCD's: each digit's dark segments over its faint unlit ones, right-aligned at xr
   const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g', ' ': '' };
   function seg7(c, s, xr, y, hh, on, off) {
     const w = hh * 0.55, t = hh * 0.12, gap = hh * 0.2, chars = [...s].filter(ch => ch !== '.'), dots = new Set();
@@ -849,13 +875,10 @@ export const V3D = (() => {
     };
     chars.forEach((ch, i) => seg(xr - (chars.length - i) * (w + gap), ch, i));
   }
+  const waveAt = (w, t, i) => w === 'sine' ? Math.sin(t * 2 * Math.PI) : w === 'square' ? (t < 0.5 ? 1 : -1) : w === 'triangle' ? 1 - 4 * Math.abs(t - 0.5) : w === 'pulse' ? (t > 0.2 && t < 0.35 ? 1 : -1) : w === 'noise' ? 2 * hashN(i) - 1 : Math.sin(t * 6) * (1 - t);
   function waveIcon(c, w, x, y, ww, hh) {
     c.beginPath();
-    for (let i = 0; i <= 40; i++) {
-      const t = i / 40, v = w === 'sine' ? Math.sin(t * 2 * Math.PI) : w === 'square' ? (t < 0.5 ? 1 : -1) : w === 'triangle' ? 1 - 4 * Math.abs(t - 0.5) : w === 'pulse' ? (t > 0.2 && t < 0.35 ? 1 : -1) : w === 'noise' ? 2 * hashN(i) - 1 : Math.sin(t * 6) * (1 - t);
-      const px = x + t * ww, py = y + hh / 2 - v * hh / 2;
-      i ? c.lineTo(px, py) : c.moveTo(px, py);
-    }
+    for (let i = 0; i <= 40; i++) { const t = i / 40, px = x + t * ww, py = y + hh / 2 - waveAt(w, t, i) * hh / 2; i ? c.lineTo(px, py) : c.moveTo(px, py); }
     c.stroke();
   }
   function laserSign(c, x, y, s) {
@@ -866,70 +889,120 @@ export const V3D = (() => {
     c.beginPath(); c.moveTo(0, s * 0.08); c.lineTo(s * 0.32, s * 0.08); c.stroke();
     c.restore();
   }
-  // a screen's picture inside its rectangle (px)
+  const rrect = (c, x, y, w, hh, r) => { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + hh, r); c.arcTo(x + w, y + hh, x, y + hh, r); c.arcTo(x, y + hh, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); };
+  // a screen inside its light frame: grey-green glass, what it shows in dark dot-matrix ink (px)
   function drawInstrScreen(c, S, X, Y, Wp, Hp) {
-    const bg = { dso: '#0a0c10', spec: '#0b1420', osa: '#eef2f5', lcd: '#a4ad97', led: '#170605', vfd: '#05090a', tft: '#0f2238', meter: '#efe9d8' }[S.kind] || '#a4ad97';
-    c.fillStyle = '#5b5e62'; c.fillRect(X - Hp * 0.04, Y - Hp * 0.04, Wp + Hp * 0.08, Hp * 1.08); c.fillStyle = bg; c.fillRect(X, Y, Wp, Hp);
-    const font = (f, px, wgt) => { c.font = (wgt || 700) + ' ' + Math.round(px) + 'px ' + f; };
-    const grid = (gx, gy, x0, y0, w, h, colr) => { c.strokeStyle = colr; c.lineWidth = 1; c.setLineDash([2, 3]); for (let i = 0; i <= gx; i++) { c.beginPath(); c.moveTo(x0 + i * w / gx, y0); c.lineTo(x0 + i * w / gx, y0 + h); c.stroke(); } for (let j = 0; j <= gy; j++) { c.beginPath(); c.moveTo(x0, y0 + j * h / gy); c.lineTo(x0 + w, y0 + j * h / gy); c.stroke(); } c.setLineDash([]); };
-    const plot = (f, x0, y0, w, h, colr, lw) => { c.strokeStyle = colr; c.lineWidth = lw; c.beginPath(); for (let i = 0; i <= 200; i++) { const t = i / 200, px = x0 + t * w, py = y0 + h * (1 - f(t, i)); i ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); };
-    const lw = Math.max(1.5, Hp / 90);
-    if (S.kind === 'dso' || S.kind === 'spec' || S.kind === 'osa') {
-      const gx = X + Wp * 0.04, gy = Y + Hp * 0.12, gw = Wp * 0.92, gh = Hp * 0.74;
-      grid(10, 8, gx, gy, gw, gh, S.kind === 'osa' ? '#c3ccd5' : '#3a4250');
-      if (S.kind === 'dso') S.traces.forEach(([f, colr]) => plot(f, gx, gy, gw, gh, colr, lw * 1.2));
-      else if (S.kind === 'spec') { plot((t, i) => 0.12 + 0.05 * hashN(i) + 0.75 * Math.exp(-Math.pow((t - 0.32) * 40, 2)) + 0.4 * Math.exp(-Math.pow((t - 0.64) * 40, 2)), gx, gy, gw, gh, '#f2d33b', lw); c.fillStyle = '#7ee87e'; const mx = gx + gw * 0.32, my = gy + gh * (1 - 0.88); c.beginPath(); c.moveTo(mx, my - lw * 5); c.lineTo(mx + lw * 3, my - lw * 8); c.lineTo(mx - lw * 3, my - lw * 8); c.closePath(); c.fill(); }
-      else plot((t, i) => 0.1 + 0.04 * hashN(i) + 0.82 * Math.exp(-Math.pow((t - 0.5) * 60, 2)) + 0.12 * Math.exp(-Math.pow((t - 0.5) * 8, 2)), gx, gy, gw, gh, '#1d4fbf', lw);
-      const tc = S.kind === 'osa' ? '#24303c' : '#d8dde3'; c.fillStyle = tc; font('Helvetica, Arial, sans-serif', Hp * 0.065); c.textBaseline = 'middle';
-      (S.top || []).forEach((t, i, a) => { c.textAlign = 'left'; c.fillText(t, gx + i * gw / a.length, Y + Hp * 0.06); });
-      (S.bottom || []).forEach((t, i) => { c.textAlign = i ? 'right' : 'left'; c.fillText(t, i ? gx + gw : gx, Y + Hp * 0.94); });
-      c.textAlign = 'left';
-    } else if (S.kind === 'led') {
-      seg7(c, S.digits, X + Wp * 0.8, Y + Hp * 0.16, Hp * 0.68, '#ff3b2a', '#3a0d0a');
-      c.fillStyle = '#ff3b2a'; font('Helvetica, Arial, sans-serif', Hp * 0.3); c.textBaseline = 'middle'; c.fillText(S.unit, X + Wp * 0.85, Y + Hp * 0.55);
-    } else if (S.kind === 'meter') {
-      const cx = X + Wp / 2, cy = Y + Hp * 0.92, R = Math.min(Wp * 0.42, Hp * 0.72);
+    const fr = Hp * 0.07;
+    c.fillStyle = '#a9acb0'; rrect(c, X - fr, Y - fr, Wp + 2 * fr, Hp + 2 * fr, fr * 0.6); c.fill();
+    c.fillStyle = '#34363a'; c.fillRect(X - 2, Y - 2, Wp + 4, Hp + 4);
+    if (S.kind === 'meter') {
+      c.fillStyle = '#efe9d8'; c.fillRect(X, Y, Wp, Hp);
+      const cx = X + Wp / 2, cy = Y + Hp * 0.92, R = Math.min(Wp * 0.42, Hp * 0.72), lw = Math.max(1.5, Hp / 90);
       c.strokeStyle = '#2a2a2a'; c.lineWidth = lw; c.beginPath(); c.arc(cx, cy, R, -Math.PI * 0.8, -Math.PI * 0.2); c.stroke();
       for (let i = 0; i <= 10; i++) { const a = -Math.PI * 0.8 + i * Math.PI * 0.06, r2 = i % 5 ? R * 0.92 : R * 0.86; c.beginPath(); c.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke(); }
       c.strokeStyle = '#c33'; c.beginPath(); c.arc(cx, cy, R, -Math.PI * 0.32, -Math.PI * 0.2); c.stroke();
       const a = -Math.PI * 0.8 + S.v * Math.PI * 0.6; c.strokeStyle = '#111'; c.lineWidth = lw * 0.8; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R * 1.02, cy + Math.sin(a) * R * 1.02); c.stroke();
-      c.fillStyle = '#2a2a2a'; font('Helvetica, Arial, sans-serif', Hp * 0.12); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('dB', cx, cy - R * 0.4); c.textAlign = 'left';
+      c.fillStyle = '#2a2a2a'; c.font = '700 ' + Math.round(Hp * 0.12) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('dB', cx, cy - R * 0.4); c.textAlign = 'left';
+      return;
+    }
+    const g = c.createLinearGradient(X, Y, X + Wp, Y + Hp); g.addColorStop(0, '#aab39d'); g.addColorStop(1, '#9ca58f'); c.fillStyle = g; c.fillRect(X, Y, Wp, Hp);
+    const font = px => { c.font = '700 ' + Math.round(px) + 'px "Courier New", monospace'; };
+    const dot = Math.max(2, Math.round(Hp / 70));
+    // a dot-matrix trace: a dot at every column, the run between columns filled, as an LCD draws a graph
+    const plot = (f, x0, y0, w, h, alpha) => {
+      c.fillStyle = LCD_INK; c.globalAlpha = alpha || 1; let prev = null;
+      for (let x = 0; x <= w - dot; x += dot) {
+        const t = x / w, y = Math.round((y0 + h * (1 - f(t, Math.round(x / dot)))) / dot) * dot;
+        const lo = prev === null ? y : Math.min(prev, y), hi = prev === null ? y : Math.max(prev, y);
+        for (let yy = lo; yy <= hi; yy += dot) c.fillRect(x0 + x, yy, dot - 1, dot - 1);
+        prev = y;
+      }
+      c.globalAlpha = 1;
+    };
+    const axes = (x0, y0, w, h) => { c.fillStyle = LCD_INK; c.globalAlpha = 0.35; for (let i = 0; i <= 10; i++) for (let j = 0; j <= 8; j++) c.fillRect(x0 + i * w / 10, y0 + j * h / 8, dot - 1, dot - 1); for (let x = 0; x < w; x += dot * 3) c.fillRect(x0 + x, y0 + h / 2, dot - 1, dot - 1); for (let y = 0; y < h; y += dot * 3) c.fillRect(x0 + w / 2, y0 + y, dot - 1, dot - 1); c.globalAlpha = 1; };
+    c.textBaseline = 'middle';
+    if (S.kind === 'dso' || S.kind === 'spec' || S.kind === 'osa') {
+      const gx = X + Wp * 0.04, gy = Y + Hp * 0.14, gw = Wp * 0.92, gh = Hp * 0.7;
+      axes(gx, gy, gw, gh);
+      if (S.kind === 'dso') S.traces.forEach((f, i) => plot(f, gx, gy, gw, gh, i ? 0.6 : 1));
+      else if (S.kind === 'spec') plot((t, i) => 0.1 + 0.05 * hashN(i) + 0.75 * Math.exp(-Math.pow((t - 0.32) * 40, 2)) + 0.4 * Math.exp(-Math.pow((t - 0.64) * 40, 2)), gx, gy, gw, gh);
+      else plot((t, i) => 0.1 + 0.04 * hashN(i) + 0.82 * Math.exp(-Math.pow((t - 0.5) * 60, 2)) + 0.12 * Math.exp(-Math.pow((t - 0.5) * 8, 2)), gx, gy, gw, gh);
+      c.fillStyle = LCD_INK; font(Hp * 0.075);
+      (S.top || []).forEach((t, i, a) => { c.textAlign = 'left'; c.fillText(t, gx + i * gw / a.length, Y + Hp * 0.07); });
+      (S.bottom || []).forEach((t, i) => { c.textAlign = i ? 'right' : 'left'; c.fillText(t, i ? gx + gw : gx, Y + Hp * 0.93); });
+    } else if (S.kind === 'seg') {
+      seg7(c, S.digits, X + Wp * 0.82, Y + Hp * 0.16, Hp * 0.68, LCD_INK, 'rgba(38,45,35,0.07)');
+      c.fillStyle = LCD_INK; c.font = '700 ' + Math.round(Hp * 0.3) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'left'; c.fillText(S.unit, X + Wp * 0.86, Y + Hp * 0.6);
     } else {
-      const ink = { lcd: '#232a20', vfd: '#5ff2d2', tft: '#f4f6f8' }[S.kind] || '#222';
-      if (S.kind === 'tft') { c.strokeStyle = '#f2d33b'; c.lineWidth = lw * 1.2; waveIcon(c, S.wave, X + Wp * 0.06, Y + Hp * 0.1, Wp * 0.88, Hp * 0.38); c.fillStyle = '#1c3a5a'; c.fillRect(X, Y + Hp * 0.56, Wp, Hp * 0.44); }
-      if (S.kind === 'vfd') { c.shadowColor = ink; c.shadowBlur = Hp * 0.05; }
-      c.fillStyle = ink; c.textBaseline = 'middle';
-      if (S.head) { font('Helvetica, Arial, sans-serif', Hp * 0.12); c.textAlign = 'left'; c.fillText(S.head, X + Wp * 0.05, Y + Hp * 0.13); }
-      const lines = S.lines || [], big = S.kind === 'tft' ? Hp * 0.12 : Hp * (lines.length > 1 ? 0.28 : 0.34);
-      font('"Courier New", monospace', big); c.textAlign = 'right';
-      lines.forEach((t, i) => {
-        const y = S.kind === 'tft' ? Y + Hp * (0.64 + i * 0.13) : S.head ? Y + Hp * 0.48 : Y + Hp * (lines.length > 1 ? 0.3 + 0.42 * i : 0.5);
-        c.fillText(t, X + Wp * 0.95, y);
+      if (S.kind === 'tft') plot((t, i) => 0.5 + 0.42 * waveAt(S.wave, (t * 2) % 1, i), X + Wp * 0.05, Y + Hp * 0.06, Wp * 0.9, Hp * 0.4);
+      c.fillStyle = LCD_INK;
+      if (S.head) { c.font = '700 ' + Math.round(Hp * 0.11) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'left'; c.fillText(S.head, X + Wp * 0.05, Y + Hp * 0.13); }
+      const lines = S.lines || [];
+      font(S.kind === 'tft' ? Hp * 0.13 : Hp * (lines.length > 1 ? 0.3 : 0.34)); c.textAlign = 'right';
+      lines.forEach((t, i) => c.fillText(t, X + Wp * 0.95, S.kind === 'tft' ? Y + Hp * (0.6 + i * 0.14) : S.head ? Y + Hp * 0.47 : Y + Hp * (lines.length > 1 ? 0.3 + 0.42 * i : 0.5)));
+      if (S.bar) for (let i = 0; i < 20; i++) { c.globalAlpha = i / 20 < S.bar ? 1 : 0.12; c.fillRect(X + Wp * (0.05 + i * 0.045), Y + Hp * 0.76, Wp * 0.032, Hp * 0.12); }
+      c.globalAlpha = 1;
+    }
+    c.textAlign = 'left';
+    // the printed table of its functions under it: small names in white, blue and green between thin lines
+    if (S.table) {
+      const ty = Y + Hp + fr * 1.6, rh = Math.max(9, Hp * 0.12);
+      c.font = '700 ' + Math.round(rh * 0.62) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'center';
+      S.table.forEach((row, r) => {
+        c.fillStyle = '#4c4f54'; c.fillRect(X - fr, ty + r * rh, Wp + 2 * fr, 1);
+        row.forEach((t, i) => { c.fillStyle = (i + r) % 5 === 2 ? '#5aa9e6' : (i + 2 * r) % 7 === 4 ? '#7ccf6e' : '#e6e6e6'; c.fillText(t, X - fr + (i + 0.5) * (Wp + 2 * fr) / row.length, ty + (r + 0.55) * rh); });
       });
-      c.shadowBlur = 0;
-      if (S.bar) { c.fillStyle = '#232a20'; for (let i = 0; i < 20; i++) { c.globalAlpha = i / 20 < S.bar ? 1 : 0.15; c.fillRect(X + Wp * (0.05 + i * 0.045), Y + Hp * 0.76, Wp * 0.032, Hp * 0.12); } c.globalAlpha = 1; }
+      c.fillStyle = '#4c4f54'; c.fillRect(X - fr, ty + S.table.length * rh, Wp + 2 * fr, 1);
       c.textAlign = 'left';
     }
   }
-  // the front's picture: the band, the line, the silver panel, the screens, and the printing round the keys and knobs
+  // the front's picture: the band, the line, the silver panel and its strip, the screens, the cells, each key's cap and
+  // the printing round the knobs
   function frontTexture(el, w, hh, L, ports) {
-    const ppm = Math.max(2, Math.min(10, 1200 / Math.max(w, hh))), W = Math.round(w * ppm), H2 = Math.round(hh * ppm), c = (() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H2; return cv.getContext('2d'); })();
-    const band = Math.round(H2 * L.band), sans = 'Helvetica, Arial, sans-serif';
+    const ppm = Math.max(2, Math.min(10, 1400 / Math.max(w, hh))), W = Math.round(w * ppm), H2 = Math.round(hh * ppm), c = (() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H2; return cv.getContext('2d'); })();
+    const band = Math.round(H2 * L.band), sans = 'Helvetica, Arial, sans-serif', hex = v => '#' + v.toString(16).padStart(6, '0');
     c.fillStyle = '#17181b'; c.fillRect(0, 0, W, band);
-    const g = c.createLinearGradient(0, band, 0, H2); g.addColorStop(0, '#d8dbde'); g.addColorStop(1, '#bfc3c7'); c.fillStyle = g; c.fillRect(0, band, W, H2 - band);
+    const g = c.createLinearGradient(0, band, W, H2); g.addColorStop(0, '#dadcdf'); g.addColorStop(0.6, '#c6c9cd'); g.addColorStop(1, '#d2d4d7'); c.fillStyle = g; c.fillRect(0, band, W, H2 - band);
+    c.globalAlpha = 0.07; c.fillStyle = '#fff'; for (let y = band; y < H2; y += 3) c.fillRect(0, y, W, 1); c.globalAlpha = 1;   // (brushed)
     c.fillStyle = netAccent(el); c.fillRect(0, band, W, Math.max(2, H2 * 0.012));
     const inkAt = y => (y < L.band ? '#e8e8e8' : '#2a2b2e'), fpx = f => Math.max(7, f * H2);
+    // the strip of slide switches: a recessed grey band with each switch's slot and its two positions' names
+    if (L.strip) {
+      const x0 = L.strip.x0 * W, x1 = L.strip.x1 * W, y0 = (L.band + 0.016) * H2, y1 = (L.band + 0.112) * H2;
+      c.fillStyle = '#b9bcc0'; c.fillRect(x0, y0, x1 - x0, y1 - y0); c.strokeStyle = '#9a9da1'; c.lineWidth = 1; c.strokeRect(x0 + 0.5, y0 + 0.5, x1 - x0 - 1, y1 - y0 - 1);
+      for (const S of L.slides) {
+        const sw = 0.09 * H2 * 1.6, sh = 0.036 * H2, x = S.x * W, y = S.y * H2;
+        c.fillStyle = '#1b1c1e'; c.fillRect(x - sw / 2, y - sh / 2, sw, sh);
+        c.fillStyle = '#2a2b2e'; c.font = '700 ' + fpx(0.026) + 'px ' + sans; c.textBaseline = 'middle';
+        c.textAlign = 'right'; c.fillText(S.a + ' •', x - sw / 2 - 3, y); c.textAlign = 'left'; c.fillText('• ' + S.b, x + sw / 2 + 3, y);
+        c.textAlign = 'center'; c.font = '700 ' + fpx(0.024) + 'px ' + sans; c.fillText(S.t, x, y0 + 0.02 * H2);
+      }
+    }
     for (const S of L.screens) drawInstrScreen(c, S, S.x * W, S.y * H2, S.w * W, S.h * H2);
     // its name across the top of the band
     c.fillStyle = '#ececec'; c.font = '700 ' + fpx(0.045) + 'px ' + sans; c.textBaseline = 'top'; c.textAlign = 'left'; c.fillText(typeLabel(el).toUpperCase(), (L.screens[0] ? L.screens[0].x : 0.04) * W, H2 * 0.012 + 2);
     c.textBaseline = 'middle';
+    // engraved cells round a group of keys: a darker field with thin lines between its cells
+    for (const C of L.cells) {
+      const x0 = C.x0 * W, y0 = C.y0 * H2, cw = (C.x1 - C.x0) * W, ch = (C.y1 - C.y0) * H2;
+      c.fillStyle = C.y0 < L.band ? '#222326' : 'rgba(120,124,130,0.16)'; c.fillRect(x0, y0, cw, ch);
+      c.strokeStyle = C.y0 < L.band ? '#3a3c40' : 'rgba(70,74,80,0.45)'; c.lineWidth = 1;
+      for (let i = 0; i <= C.cols; i++) { c.beginPath(); c.moveTo(x0 + i * cw / C.cols + 0.5, y0); c.lineTo(x0 + i * cw / C.cols + 0.5, y0 + ch); c.stroke(); }
+      for (let j = 0; j <= C.rows; j++) { c.beginPath(); c.moveTo(x0, y0 + j * ch / C.rows + 0.5); c.lineTo(x0 + cw, y0 + j * ch / C.rows + 0.5); c.stroke(); }
+    }
     for (const T0 of L.text) { if (!T0.t) continue; c.fillStyle = T0.color || inkAt(T0.y); c.font = '700 ' + fpx(T0.size || 0.04) + 'px ' + sans; c.textAlign = T0.align || 'center'; c.fillText(T0.t, T0.x * W, T0.y * H2); }
-    // keys' names: over a key (under it for the band's), or on it for a keypad's; a waveform key's its icon
+    // each key: its black base round it, its cap in its colour with its name on it (or its waveform)
     for (const K of L.keys) {
-      if (K.icon) { c.strokeStyle = inkAt(K.y); c.lineWidth = Math.max(1.5, H2 * 0.006); waveIcon(c, K.icon, (K.x - K.w / 2) * W, (K.y - K.h / 2 - 0.08) * H2, K.w * W, 0.05 * H2); continue; }
-      if (!K.t || K.inside) continue;
-      c.fillStyle = inkAt(K.y); c.font = '600 ' + fpx(0.032) + 'px ' + sans; c.textAlign = 'center';
-      c.fillText(K.t, K.x * W, (K.below ? K.y + K.h / 2 + 0.035 : K.y - K.h / 2 - 0.03) * H2);
+      const x = (K.x - K.w / 2) * W, y = (K.y - K.h / 2) * H2, kw = K.w * W, kh = K.h * H2, b = Math.min(kw, kh) * 0.16;
+      c.fillStyle = '#0e0f10'; rrect(c, x - b, y - b * 0.7, kw + 2 * b, kh + 1.9 * b, b * 1.2); c.fill();
+      c.fillStyle = hex(K.color); rrect(c, x, y, kw, kh, b); c.fill();
+      c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x + b, y + 1, kw - 2 * b, Math.max(1, kh * 0.08));
+      const light = [KEY.light, KEY.yellow, KEY.cyan, KEY.orange, KEY.green].includes(K.color), ink = light ? '#1b1c1e' : '#f2f2f2';
+      if (K.icon) { c.strokeStyle = ink; c.lineWidth = Math.max(1.5, kh * 0.07); waveIcon(c, K.icon, x + kw * 0.15, y + kh * 0.25, kw * 0.7, kh * 0.5); continue; }
+      if (!K.t) continue;
+      let fs = Math.min(kh * 0.55, fpx(0.04)); c.font = '700 ' + fs + 'px ' + sans;
+      const tw = c.measureText(K.t).width; if (tw > kw * 0.86) fs *= kw * 0.86 / tw;
+      c.font = '700 ' + fs + 'px ' + sans; c.fillStyle = ink; c.textAlign = 'center'; c.fillText(K.t, x + kw / 2, y + kh / 2 + 0.5);
     }
     for (const K of L.knobs) {
       const r = K.r * H2, x = K.x * W, y = K.y * H2;
@@ -940,12 +1013,12 @@ export const V3D = (() => {
       if (K.t) { c.fillStyle = inkAt(K.y); c.font = '700 ' + fpx(0.032) + 'px ' + sans; c.textAlign = 'center'; c.fillText(K.t, x, y - r * (K.ticks || K.marks ? 1.55 : 1.35) - (K.marks ? 0.02 * H2 : 0)); }
     }
     for (const D of L.leds) {
-      const x = D.x * W, y = D.y * H2, r = Math.max(2, H2 * 0.014);
+      const x = D.x * W, y = D.y * H2, r = Math.max(2, H2 * 0.012);
       c.fillStyle = D.on ? D.color : '#3a3c40'; if (D.on) { c.shadowColor = D.color; c.shadowBlur = r * 2; } c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.fill(); c.shadowBlur = 0;
       if (D.t) { c.fillStyle = inkAt(D.y); c.font = '600 ' + fpx(0.03) + 'px ' + sans; c.textAlign = 'center'; c.fillText(D.t, x, y + (D.y < L.band ? r + 0.035 * H2 : -r - 0.03 * H2)); }
     }
     for (const P0 of L.posts.concat(L.postT || [])) if (P0.t) { c.fillStyle = '#2a2b2e'; c.font = '700 ' + fpx(0.045) + 'px ' + sans; c.textAlign = 'center'; c.fillText(P0.t, P0.x * W, (ports[0] ? ports[0].fy : 0.74) * H2 - 0.13 * H2); }
-    if (L.laserSign) laserSign(c, L.laserSign.x * W, L.laserSign.y * H2, H2 * 0.22);
+    if (L.laserSign) laserSign(c, L.laserSign.x * W, L.laserSign.y * H2, H2 * 0.2);
     // each connector's name over it
     if (!L.postT) for (const p of ports) if (p.name && !L.keys.some(K => K.port && Math.abs(K.x - p.fx) < 0.01)) { const y = Math.max(L.band + 0.05, p.fy - 0.11); c.fillStyle = '#2a2b2e'; c.font = '700 ' + fpx(0.032) + 'px ' + sans; c.textAlign = 'center'; c.fillText(p.name.toUpperCase(), p.fx * W, y * H2); }
     c.textAlign = 'left';

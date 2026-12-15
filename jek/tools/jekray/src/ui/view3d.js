@@ -637,7 +637,7 @@ export const V3D = (() => {
       case 'ccd': {
         // the chip on its carrier
         const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2;
-        add(mesh(boxG(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), mat.body(0x2b3338)), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)));
+        add(mesh(boxG(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), mat.body(0x2b3338)), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz));
         return g;
       }
       case 'spectrometer': {
@@ -1471,6 +1471,65 @@ export const V3D = (() => {
      light enters a part it joins the volume's. A tube narrower than SF_RIB mm is drawn that wide with the same light in it
      (a thread under a pixel would flicker); a solid part in front hides it (the depth pass). */
   const SF_RIB = 0.08;
+  /* A sensor's chip face. Its pixels are a grating of their own pitch: room light of wavelength l leaves it where
+     sin(out) + sin(in) = m l / pitch along each of its two axes, so each colour goes its own way and the face shimmers
+     as the view turns (the sheen of a real chip). Here: for each of a few lights overhead, and each axis, the
+     wavelengths that reach the eye by the orders that fit in the visible, added as colours. Where a pixel is wide
+     enough on the page to see, the grid itself is drawn, each pixel under a colour mosaic in its filter's colour. */
+  const CCD_VS = `
+    varying vec3 vP, vN, vA, vB; varying vec2 vUv;
+    void main() {
+      vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz;
+      mat3 m = mat3(modelMatrix);
+      vN = normalize(m * vec3(1.0, 0.0, 0.0)); vA = normalize(m * vec3(0.0, 1.0, 0.0)); vB = normalize(m * vec3(0.0, 0.0, 1.0));
+      gl_Position = projectionMatrix * viewMatrix * w;
+    }`;
+  const CCD_FS = `
+    uniform vec2 uN; uniform vec2 uPitch; uniform float uBayer; uniform vec4 uPat;
+    varying vec3 vP, vN, vA, vB; varying vec2 vUv;
+    // a wavelength (nm) as a colour: three bumps, red, green and blue
+    vec3 hue(float l) { vec3 d = (vec3(l) - vec3(610.0, 540.0, 455.0)) / vec3(45.0, 40.0, 30.0); return exp(-0.5 * d * d) * step(380.0, l) * step(l, 780.0); }
+    // what one axis of the grating sends to the eye: s the sines' sum along it, p its pitch (nm)
+    vec3 orders(float s, float p) {
+      float q = abs(s) * p; if (q < 380.0) return vec3(0.0);
+      float m0 = max(1.0, ceil(q / 780.0)); vec3 c = vec3(0.0);
+      for (int k = 0; k < 8; k++) { float m = m0 + float(k); c += hue(q / m) / m; }
+      return c * m0;
+    }
+    vec3 filt(float k) { return k < 0.5 ? vec3(0.85, 0.18, 0.16) : k < 1.5 ? vec3(0.2, 0.75, 0.25) : vec3(0.18, 0.3, 0.9); }
+    void main() {
+      vec3 V = normalize(cameraPosition - vP), N = normalize(vN);
+      if (dot(V, N) < 0.0) discard;
+      vec3 sheen = vec3(0.0);
+      for (int i = 0; i < 5; i++) {
+        // the lights: one overhead and four round it
+        float a = 1.5708 * float(i); vec3 L = i == 4 ? vec3(0.0, 0.0, 1.0) : normalize(vec3(0.6 * cos(a + 0.5), 0.6 * sin(a + 0.5), 0.8));
+        float f = max(0.0, dot(L, N)) + 0.15;
+        sheen += f * (orders(dot(L, vA) + dot(V, vA), uPitch.x) + orders(dot(L, vB) + dot(V, vB), uPitch.y));
+      }
+      vec3 base = vec3(0.10, 0.12, 0.2) * (0.6 + 0.4 * dot(V, N));
+      vec3 col = base + 0.16 * sheen;
+      // the pixels themselves, where one is wide enough on the page to see
+      vec2 g = vUv * uN, w = fwidth(g);
+      float seen = 1.0 - smoothstep(0.12, 0.35, max(w.x, w.y));
+      if (seen > 0.0) {
+        vec2 c = floor(g), e = abs(fract(g) - 0.5);
+        float line = max(smoothstep(0.5 - 1.5 * w.x, 0.5 - 0.5 * w.x, e.x), smoothstep(0.5 - 1.5 * w.y, 0.5 - 0.5 * w.y, e.y));
+        vec3 cell = base * 2.6;
+        if (uBayer > 0.5) { float k = mod(c.x, 2.0) + 2.0 * mod(uN.y - 1.0 - c.y, 2.0); cell = 0.55 * filt(k < 0.5 ? uPat.x : k < 1.5 ? uPat.y : k < 2.5 ? uPat.z : uPat.w); }
+        col = mix(col, mix(cell + 0.08 * sheen, vec3(0.02), line), seen);
+      }
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+  function ccdFace(el, hw, hz) {
+    const geo = new T.BufferGeometry(), x = 0.02, ny = el.line ? 1 : el.ny;
+    geo.setAttribute('position', new T.Float32BufferAttribute([x, -hw, -hz, x, hw, -hz, x, hw, hz, x, -hw, hz], 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+    const pat = (el.bayer && el.bayer !== 'none' ? el.bayer : 'GGGG').split('').map(ch => 'RGB'.indexOf(ch));
+    return new T.Mesh(geo, new T.ShaderMaterial({ vertexShader: CCD_VS, fragmentShader: CCD_FS, side: T.DoubleSide, toneMapped: false,
+      uniforms: { uN: { value: new T.Vector2(el.nx, ny) }, uPitch: { value: new T.Vector2(el.pitch * 1000, (el.line ? el.pixH : el.pitch) * 1000) }, uBayer: { value: el.bayer && el.bayer !== 'none' ? 1 : 0 }, uPat: { value: new T.Vector4(...pat) } } }));
+  }
   const RIB_VS = `
     attribute vec3 aQ; attribute float aSide, aV, aW; varying float vV, vU;
     void main() {

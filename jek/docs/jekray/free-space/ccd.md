@@ -56,6 +56,10 @@ The **Frame** tab shows one exposure. **Seed** picks the noise: the same seed gi
 
 **Colour mosaic** puts a Bayer pattern of red, green and blue filters over the pixels, named by its top-left four pixels row by row (RGGB, BGGR, GRBG, GBRG). Each filter is a Gaussian passband, of a centre, a width (FWHM) and a peak transmission that you set, over the sensor's own quantum efficiency. The frame is still one count a pixel; **Show › Colour** puts the picture together, each pixel taking the two colours it lacks from the mean of its nearest neighbours that have them.
 
+### In the 3D view
+
+The chip's face shows its pixels where they are wide enough on the page to see, at their true number and pitch, each in its filter's colour under a mosaic. Finer pixels show as the coloured sheen of a real chip: the pixels are a grating of their own pitch, which sends each colour of the room's light its own way, so the colours shift as the view turns and differ with the pitch.
+
 ### Quantum efficiency
 
 **Sensor** picks a typical curve by wavelength (silicon, InGaAs, extended InGaAs: the same curves as the [spectrometer](/jek/docs/jekray/free-space/spectrometer/)'s), or **Flat**, one figure at every wavelength.

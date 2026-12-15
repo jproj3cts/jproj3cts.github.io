@@ -28546,16 +28546,18 @@ const V3D = (() => {
     }
     if (el.type === 'fcomp' && NET_TUBE.has(el.kind)) {
       // the tube between the pigtails' ends, and each pigtail from its end of the tube to its port
-      const L = Math.max(5, 2 * hx - 14), tube = new T.CylinderGeometry(1.5, 1.5, L, 24); tube.rotateZ(Math.PI / 2); tube.translate(0, 0, zc);
+      const L = Math.max(5, 2 * hx - 14), tube = new T.CylinderGeometry(1.9, 1.9, L, 24); tube.rotateZ(Math.PI / 2); tube.translate(0, 0, zc);
       piece(tube, mat.metal(0x9aa2a8, 0.35));
-      for (const sx of [-1, 1]) { const cap = new T.CylinderGeometry(1.2, 1.6, 1.2, 20); cap.rotateZ(sx * Math.PI / 2); cap.translate(sx * (L / 2 + 0.6), 0, zc); piece(cap, mat.matte(0x23262a)); }
+      for (const sx of [-1, 1]) { const cap = new T.CylinderGeometry(1.3, 1.9, 1.6, 20); cap.rotateZ(sx * Math.PI / 2); cap.translate(sx * (L / 2 + 0.8), 0, zc); piece(cap, mat.matte(BOOT_BLACK)); }
       P.forEach((q, i) => {
         if (i >= nOpt) return;
-        // an S out of the tube and into the port, level at both ends; a port with nothing joined to it capped
-        const sx = Math.sign(q.x || 1), from = new T.Vector3(sx * (L / 2 + 1.2), 0, zc), to = new T.Vector3(q.x, q.y, zc), k = Math.abs(to.x - from.x) * 0.45;
-        piece(new T.TubeGeometry(new T.CubicBezierCurve3(from, new T.Vector3(from.x + sx * k, 0, zc), new T.Vector3(to.x - sx * k, q.y, zc), to), 16, 0.45, 8, false), fibreM());
+        // an S out of the tube to where the fibre joined there begins (the port's ferrule's length out), level at both ends and as
+        // thick as that fibre, so the pigtail runs on into it; a port with nothing joined to it capped
+        const sx = Math.sign(q.x || 1), dl = Math.hypot(q.dx || 0, q.dy || 0) || 1, ux = (q.dx || sx) / dl, uy = (q.dy || 0) / dl;
+        const from = new T.Vector3(sx * (L / 2 + 1.6), 0, zc), to = new T.Vector3(q.x + ux * NET_FERRULE, q.y + uy * NET_FERRULE, zc), k = Math.abs(to.x - from.x) * 0.45;
+        piece(new T.TubeGeometry(new T.CubicBezierCurve3(from, new T.Vector3(from.x + sx * k, 0, zc), new T.Vector3(to.x - ux * k, to.y - uy * k, zc), to), 20, 0.9, 12, false), fibreM());
         if (!(project.fibres || []).some(F => (F.a[0] === el.id && F.a[1] === i) || (F.b[0] === el.id && F.b[1] === i))) {
-          const cap = new T.CylinderGeometry(0.75, 0.75, 2.5, 14); cap.rotateZ(-Math.PI / 2); cap.translate(sx * 1.25, 0, 0); cap.translate(q.x, q.y, zc); piece(cap, mat.matte(BOOT_BLACK));
+          const cap = new T.CylinderGeometry(1.1, 1.1, 2.5, 14); cap.rotateZ(-Math.PI / 2); cap.translate(1.25, 0, 0); cap.rotateZ(Math.atan2(uy, ux)); cap.translate(to.x, to.y, zc); piece(cap, mat.matte(BOOT_BLACK));
         }
       });
       return 'done';
@@ -28662,10 +28664,15 @@ const V3D = (() => {
   function cableEnd(F, el, port, d, r) {
     if (F.wg || !d || !NET_3D.has(el.type)) return null;
     const wire = !!F.wire;
+    // (a fused coupler's pigtail is the fibre itself, its strain relief on the tube: no boot where it is spliced on)
+    const tubed = !wire && el.type === 'fcomp' && NET_TUBE.has(el.kind);
+    if (tubed && !BOOTS[F.conn]) return null;
     let q; try { q = portWorld(el, port); } catch (err) { return null; }
     const z = portZ(el), len = wire ? NET_PIN : NET_FERRULE, g = new T.Group();
     // along local +x from the port's face
-    const piece = (x0, x1, r0, r1, m) => { const c = new T.CylinderGeometry(r1, r0, x1 - x0, 20); c.rotateZ(-Math.PI / 2); c.translate((x0 + x1) / 2, 0, 0); g.add(mesh(c, m)); };
+    // (on a fused coupler the connector comes after its pigtail, where the fibre is joined on: at the end of the port's ferrule)
+    const o = tubed ? (el.type === 'elec' ? NET_PIN : NET_FERRULE) : 0;
+    const piece = (x0, x1, r0, r1, m) => { const c = new T.CylinderGeometry(r1, r0, x1 - x0, 20); c.rotateZ(-Math.PI / 2); c.translate(o + (x0 + x1) / 2, 0, 0); g.add(mesh(c, m)); };
     if (wire) {
       piece(0, len + 0.6, 1.05, 1.05, mat.metal(0xd4d7da, 0.28));                    // the nut, over the pin
       piece(len + 0.6, len + 3.6, 0.75, r * 1.08, mat.matte(COAX));                    // the boot, tapering to the cable

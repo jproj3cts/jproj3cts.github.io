@@ -623,7 +623,8 @@ export const V3D = (() => {
       // (each end level along its straight lead, out of its boot, before it falls to the table)
       const lv = F.wg ? 0 : lead, rise = dz => Math.max(15, dz * 0.8), lies = !F.wg && S > rise(zA - zT) + rise(zB - zT) + 10 + 2 * lv;
       const zAt = s0 => {
-        const u = s0 / S;
+        // (u along what lies between its straight leads: level along each lead, as a long one is)
+        const u = S > 2 * lv ? Math.min(1, Math.max(0, (s0 - lv) / (S - 2 * lv))) : s0 / S;
         // level at both ends (a smooth step between the ports' heights, the sag a sine squared), so each end stays square to its port
         if (!lies) { const sm = u * u * (3 - 2 * u), sn = Math.sin(Math.PI * u); return Math.max(zT, zA + (zB - zA) * sm - Math.min(S * 0.08, Math.max(0, Math.min(zA, zB) - zT)) * sn * sn); }
         const f = (d, dz) => { const L2 = rise(dz); return d >= L2 ? 0 : 0.5 * (1 + Math.cos(Math.PI * d / L2)); };

@@ -83,3 +83,20 @@ test('a mirror set by hand is as it was: its reflectance at every wavelength, an
   assert.equal(makeElement('chirped', 0, 0).coat, undefined);
   for (const k of ['spherical', 'parabolic', 'steering', 'retro']) assert.equal(makeElement(k, 0, 0).coat.label, 'Protected silver', k);
 });
+
+test('a lens face coated with a metal is the same protected metal as a mirror part, met from whichever side the light is on', async () => {
+  const { faceAmps } = await import('../../src/core/face-pol.js');
+  const { mirrorR } = await import('../../src/core/coatings.js');
+  for (const m of ['Ag', 'Al', 'Au']) for (const [nm, ci] of [[633, 1], [532, Math.SQRT1_2], [1064, 0.9]]) {
+    const face = faceAmps({ coat: ST.normCoat({ mode: 'mirror', metal: m }) }, 1, 1.5168, ci, nm), part = mirrorCoatAmps(protectedCoat(m), ci, nm, false);
+    for (const k of ['rs', 'rp']) assert.ok(Math.abs(face[k][0] - part[k][0]) < 1e-6 && Math.abs(face[k][1] - part[k][1]) < 1e-6, m + ' ' + nm + ' ' + k);
+    assert.ok(face.tir && cabs2(face.ts) === 0);
+  }
+  // its reflectance square on is the table the panel shows
+  assert.ok(Math.abs(mirrorR({ metal: 'Ag' }, 633) - cabs2(faceAmps({ coat: { mode: 'mirror', metal: 'Ag' } }, 1, 1.52, 1, 633).rs)) < 1e-9);
+  // from inside the glass (a back-silvered face) the light meets the metal itself: silver against glass reflects less than against air
+  const inG = cabs2(faceAmps({ coat: { mode: 'mirror', metal: 'Ag' } }, 1.5168, 1, 1, 633).rs), inA = cabs2(faceAmps({ coat: { mode: 'mirror', metal: 'Ag' } }, 1, 1.5168, 1, 633).rs);
+  assert.ok(inG > 0.95 && inG < inA, inG + ' ' + inA);
+  // an ideal one still reflects all of it
+  assert.equal(cabs2(faceAmps({ coat: { mode: 'mirror', metal: 'ideal' } }, 1, 1.5, 0.5, 633).rs), 1);
+});

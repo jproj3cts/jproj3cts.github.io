@@ -98,27 +98,22 @@ export function stackAmp(layers, n0, ns, ci, nmWave, pol) {
   return [(numR * denR + numI * denI) / dd, (numI * denR - numR * denI) / dd];
 }
 /* ---------- Mirror coatings ----------
-   A mirror-coated face reflects and passes nothing: an ideal mirror reflects all of it; a metal reflects as its
-   kind does by wavelength (typical protected coatings: aluminium's dip near 850 nm, silver's fall below 400 nm,
-   gold's below 600 nm), the rest absorbed. Reflectance by wavelength in nm, interpolated. */
+   A mirror-coated face reflects and passes nothing (the rest absorbed): an ideal mirror reflects all of it, a metal
+   is the protected metal below, its reflectance and phase from its layers (core/face-pol.js faceAmps, met from the
+   side the light comes from). */
 /* Protected metal mirrors, as sold: a metal film thick enough to pass nothing (150 nm) under a silica overcoat half a
    wave thick at 550 nm, the usual design (at its half wave the overcoat leaves the metal's own reflectance; away from it
    it takes a little, more in the blue). Makers do not publish their overcoats, so this one is a typical design, not a
    particular product's. Listed from the outside in, as a stack's layers are. */
 export const PROTECTED = { Ag: 'Protected silver', Al: 'Protected aluminium', Au: 'Protected gold' };
 export const protectedCoat = metal => ({ mode: 'stack', design: 550, label: PROTECTED[metal], layers: [{ n: 1.46, d: +(550 / 2 / 1.46).toFixed(1) }, { metal, d: 150 }] });
-export const MIRROR_METALS = { ideal: 'Ideal (100%)', Al: 'Aluminium', Ag: 'Silver', Au: 'Gold' };
-const METAL_R = {
-  Al: [[200, 0.92], [400, 0.92], [500, 0.915], [600, 0.91], [700, 0.89], [800, 0.865], [850, 0.86], [900, 0.89], [1000, 0.94], [1200, 0.96], [1550, 0.97], [2000, 0.975], [5000, 0.98], [20000, 0.985]],
-  Ag: [[300, 0.15], [320, 0.3], [350, 0.75], [400, 0.93], [450, 0.96], [500, 0.97], [600, 0.98], [700, 0.985], [1000, 0.99], [1550, 0.99], [20000, 0.99]],
-  Au: [[300, 0.3], [400, 0.38], [450, 0.4], [500, 0.5], [550, 0.8], [600, 0.92], [650, 0.95], [700, 0.97], [800, 0.98], [1000, 0.985], [1550, 0.99], [20000, 0.99]],
-};
+export const MIRROR_METALS = { ideal: 'Ideal (100%)', Ag: 'Protected silver', Al: 'Protected aluminium', Au: 'Protected gold' };
+/* a mirror coating's reflectance square on, from the air: its protected metal's layers (on glass, which the opaque
+   metal hides); an ideal one 1 */
 export function mirrorR(coat, nm) {
-  const T = coat && METAL_R[coat.metal];
-  if (!T) return 1;
-  if (nm <= T[0][0]) return T[0][1]; if (nm >= T[T.length - 1][0]) return T[T.length - 1][1];
-  for (let i = 1; i < T.length; i++) if (nm <= T[i][0]) { const [a, ra] = T[i - 1], [b, rb] = T[i]; return ra + (rb - ra) * (nm - a) / (b - a); }
-  return 1;
+  if (!coat || !PROTECTED[coat.metal]) return 1;
+  const a = stackAmp(protectedCoat(coat.metal).layers, 1, 1.52, 1, nm, 's');
+  return a[0] * a[0] + a[1] * a[1];
 }
 /* a surface's reflectance square to it (0 to 1), light going from index n1 into n2 at nm, its coating as the
    bench traces it: bare glass by Fresnel, a stack by its layers (met in reverse from the glass side), a band

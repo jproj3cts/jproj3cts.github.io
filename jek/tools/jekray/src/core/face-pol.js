@@ -1,4 +1,4 @@
-import { filmBC, stackAmp, mirrorR } from './coatings.js';
+import { PROTECTED, filmBC, protectedCoat, stackAmp } from './coatings.js';
 import { cabs2 } from './numeric.js';
 
 /* ==========================================================================
@@ -33,14 +33,20 @@ export function stackT(layers, n0, ns, c0, nm, pol) {
    passes nothing). Each case as the tracer has always traced it, and a coating's stack now passes its own phase. */
 export function faceAmps(face, n1, n2, ci, nm) {
   const coat = face && face.coat, k = 1 - (n1 / n2) * (n1 / n2) * (1 - ci * ci);
-  // a mirror coating: reflected with its reflectance, nothing passed (the rest absorbed), -√R as a mirror is,
-  // beyond the critical angle too (the metal reflects, not the glass)
-  if (coat && coat.mode === 'mirror') { const R = mirrorR(coat, nm), a = -Math.sqrt(R); return { rs: [a, 0], rp: [a, 0], ts: [0, 0], tp: [0, 0], tir: true }; }
+  // a mirror coating: reflected, nothing passed (the rest absorbed), beyond the critical angle too (the metal reflects,
+  // not the glass): an ideal one wholly, -1 as a mirror is; a protected metal: its layers' own amplitudes, s and p, met from the glass (the metal first) or from the air (its overcoat
+  // first), as a mirror part's coating is (core/mirror-coat.js)
+  const cj = a => [a[0], -a[1]];
+  if (coat && coat.mode === 'mirror' && PROTECTED[coat.metal]) {
+    const L = protectedCoat(coat.metal).layers, st = n1 > n2 ? L.slice().reverse() : L;
+    return { rs: cj(stackAmp(st, n1, n2, ci, nm, 's')), rp: cj(stackAmp(st, n1, n2, ci, nm, 'p')), ts: [0, 0], tp: [0, 0], tir: true };
+  }
+  if (coat && coat.mode === 'mirror') return { rs: [-1, 0], rp: [-1, 0], ts: [0, 0], tp: [0, 0], tir: true };
   // a stack: its own amplitudes, met in reverse from the glass (its layers listed from the outside in), conjugated
   // from the matrix's e^{-ikz} to the tracer's e^{+ikL}; beyond the critical angle all of it comes back, a stack of
   // nothing as bare TIR does
   const stack = coat && coat.mode === 'stack' && coat.layers && coat.layers.length ? (n1 > n2 ? coat.layers.slice().reverse() : coat.layers) : null;
-  const cj = a => [a[0], -a[1]], sr = L => [cj(stackAmp(L, n1, n2, ci, nm, 's')), cj(stackAmp(L, n1, n2, ci, nm, 'p'))];
+  const sr = L => [cj(stackAmp(L, n1, n2, ci, nm, 's')), cj(stackAmp(L, n1, n2, ci, nm, 'p'))];
   if (k < 0 && stack) { const [rs, rp] = sr(stack); return { rs, rp, ts: [0, 0], tp: [0, 0], tir: true }; }
   if (k < 0) {
     // total internal reflection: everything comes back, each component with its own phase

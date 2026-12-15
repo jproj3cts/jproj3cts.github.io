@@ -32,11 +32,11 @@ test('a surface keeps its hole, clear radius and coating; a mirror coating refle
   assert.equal(normElement({ type: 'lens', surfaces: [{ R: 10, hole: -3 }, { R: null }], gaps: [2] }).surfaces[0].hole, 0);
   assert.equal(C.mirrorR({ mode: 'mirror', metal: 'ideal' }, 633), 1);
   assert.ok(Math.abs(C.mirrorR({ mode: 'mirror', metal: 'Al' }, 633) - 0.9034) < 0.01, 'Al at 633: ' + C.mirrorR({ mode: 'mirror', metal: 'Al' }, 633));
-  assert.ok(C.mirrorR({ mode: 'mirror', metal: 'Au' }, 1550) > 0.98 && C.mirrorR({ mode: 'mirror', metal: 'Au' }, 450) < 0.5);
+  assert.ok(C.mirrorR({ mode: 'mirror', metal: 'Au' }, 1550) > 0.96 && C.mirrorR({ mode: 'mirror', metal: 'Au' }, 450) < 0.5);   // (protected gold: the silica overcoat takes a little)
   assert.equal(C.coatR({ mode: 'mirror', metal: 'Ag' }, 1, 1.5, 633), C.mirrorR({ mode: 'mirror', metal: 'Ag' }, 633));
   const amp = FP.faceAmps({ coat: { mode: 'mirror', metal: 'Al' } }, 1, 1.5168, 1, 633), R = C.mirrorR({ mode: 'mirror', metal: 'Al' }, 633);
-  // -√R for s and p, as a mirror is
-  assert.ok(Math.abs(amp.rs[0] + Math.sqrt(R)) < 1e-12 && amp.rs[1] === 0 && amp.rp[0] === amp.rs[0] && amp.rp[1] === 0, JSON.stringify(amp));
+  // its power R, s and p alike square on, the field turned over (near -√R: a metal adds a phase of its own)
+  assert.ok(Math.abs(amp.rs[0] ** 2 + amp.rs[1] ** 2 - R) < 1e-9 && Math.abs(amp.rp[0] - amp.rs[0]) < 1e-12 && Math.abs(amp.rp[1] - amp.rs[1]) < 1e-12 && amp.rs[0] < -0.8 * Math.sqrt(R), JSON.stringify(amp));
   assert.ok(amp.ts[0] === 0 && amp.ts[1] === 0 && amp.tp[0] === 0 && amp.tp[1] === 0 && amp.tir, 'nothing passes a mirror');
 });
 

@@ -5,7 +5,7 @@ import { nlcConvert } from './nlc.js';
 /* ==========================================================================
    How a part looks in the 3D view, from what it is made of
    A coated face's colour is its reflectance over the visible, by the same functions the trace reflects light with
-   (coatR, stackAmp, mirrorR); a metal's is its reflectance table's; a doubling crystal's harmonic along its length
+   (coatR, stackAmp, mirrorR); a metal's is its protected coating's; a doubling crystal's harmonic along its length
    is what the same crystal cut shorter would make (nlcConvert). Only a material's body colour is written down
    (BODY_LOOKS: what the stuff looks like to the eye, which the catalogue's infrared index does not say).
    ========================================================================== */

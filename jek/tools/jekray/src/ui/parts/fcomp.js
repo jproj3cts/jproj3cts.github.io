@@ -7,7 +7,7 @@ import { V, nextName, typeLabel } from '../../state/project.js';
 import { benchName } from '../../state/tabs.js';
 import { frame } from '../../core/mask.js';
 import { FSYM, bodyFill, ctx, drawNetBody, drawPorts, getCss, pathLocal, roundRect, selInk, sx, sy } from '../render.js';
-import { FC, fcDepth, fcFit, fcH, fcLen, fcPortsOf, thruPartner } from '../../engines/fibre.js';
+import { FC, fcDepth, fcFit, fcH, fcLen, portsOf, thruPartner } from '../../engines/fibre.js';
 import { osaSection, signalSection } from '../instruments.js';
 import { helpLine, bindSync, coherenceFields, coherenceNote, panel, param, renderPanel, selectField, textField, readRow } from '../panel.js';
 import { h } from '../dom.js';
@@ -21,7 +21,7 @@ function drawFcomp(el, sel) {
   // at its real size, drawn from above as what it is, its tag a badge on it (render.js drawNetBody)
   const Fz = fcFit(el), Kz = FC[el.kind], tagz = typeof Kz.tag === 'function' ? Kz.tag(el) : Kz.tag;
   if (Fz.T) {
-    drawNetBody(el, Fz, sel, FIBRE_COLOUR, fcH(el), cc => { cc.font = '600 3px ' + getCss('--jek-mono'); cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText(tagz, 0, 0); }, fcPortsOf(el), tagz);
+    drawNetBody(el, Fz, sel, FIBRE_COLOUR, fcH(el), cc => { cc.font = '600 3px ' + getCss('--jek-mono'); cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText(tagz, 0, 0); }, portsOf(el), tagz);
     drawPorts(el); return;
   }
   const f = frame(el), K = FC[el.kind], w = fcLen(el) / 2, hh = fcDepth(el) / 2, s = V().scale;

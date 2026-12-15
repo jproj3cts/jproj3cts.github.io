@@ -19,7 +19,7 @@ import { bodyTop, topView } from '../core/topview.js';
 import { partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
-import { SPLIT_P, fcDepth, fcFit, fcH, fcLen, fcPortsOf, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
+import { SPLIT_P, fcDepth, fcFit, fcH, fcLen, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from './view3d.js';
@@ -1401,7 +1401,7 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
   const jacket = partsBw() ? BW_LINE : JACKETS.smf;
   if (T.style === 'tube') {
     c.strokeStyle = jacket; c.lineWidth = px(sel ? 2.4 : 1.8);
-    for (const p of ports) { const sg = Math.sign(p.x || 1), x0 = sg * hl, k = Math.max(0.5, (Math.abs(p.x) - hl) * 0.5); c.beginPath(); c.moveTo(x0, 0); c.bezierCurveTo(x0 + sg * k, 0, p.x - sg * k, -p.y, p.x, -p.y); c.stroke(); }
+    for (const p of ports) { if (p.elec) continue; const sg = Math.sign(p.x || 1), x0 = sg * hl, k = Math.max(0.5, (Math.abs(p.x) - hl) * 0.5); c.beginPath(); c.moveTo(x0, 0); c.bezierCurveTo(x0 + sg * k, 0, p.x - sg * k, -p.y, p.x, -p.y); c.stroke(); }
     // as its kind is made (as in 3D): steel, a printed band with its tag, a clear sleeve, a black cap, a hex sleeve
     const e = Math.min(4, L * 0.1), k = el.kind, band = ['iso', 'pol', 'pbs', 'fm', 'depol', 'circ'].includes(k);
     if (k === 'fbg') { box(-hl, -hd, L, D, null, edge); c.strokeStyle = jacket; c.lineWidth = px(1.6); c.beginPath(); c.moveTo(-hl, 0); c.lineTo(hl, 0); c.stroke(); c.fillStyle = '#b06a2a'; for (let q = -4; q <= 4; q++) c.fillRect(q * L * 0.05 - 0.15, -0.5, 0.3, 1); }
@@ -1427,14 +1427,16 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
       c.beginPath(); c.ellipse((k - 1) * 60, 0, R, ry, 0, 0, 2 * Math.PI); c.fillStyle = bodyFill('#2f5f9e'); c.fill(); c.strokeStyle = edge; c.lineWidth = px(sel ? 2 : 1); c.stroke();
     });
   } else {
-    // as in 3D, in the manner of a classic instrument: a black body with rounded corners, a brushed champagne plate inset on
+    // as in 3D, in the manner of a classic instrument: a black body with rounded corners, a brushed silver plate inset on
     // its top with a red line along its front (+y on the page is its -y), its symbol in dark ink on the plate
     const caseLike = T.style === 'case', m = Math.max(1.2, Math.min(L, D) * 0.04), r = Math.min(Math.min(L, D) * 0.12, 6);
     box(-hl, -hd, L, D, '#16181b', edge, r);
-    const g = c.createLinearGradient(-hl, -hd, hl, hd); g.addColorStop(0, '#dcd6c8'); g.addColorStop(0.55, '#c9c2b2'); g.addColorStop(1, '#d6cfc0');
-    c.fillStyle = partsBw() ? BW_FILL : lightLayer ? g : g; c.beginPath(); c.rect(-hl + m, -hd + m, L - 2 * m, D - 2 * m); c.fill();
+    const g = c.createLinearGradient(-hl, -hd, hl, hd); g.addColorStop(0, '#dadde0'); g.addColorStop(0.55, '#c4c8cc'); g.addColorStop(1, '#d3d6d9');
+    c.fillStyle = partsBw() ? BW_FILL : g; c.beginPath(); const pr = Math.max(0.4, r - m * 0.6); if (c.roundRect) c.roundRect(-hl + m, -hd + m, L - 2 * m, D - 2 * m, pr); else c.rect(-hl + m, -hd + m, L - 2 * m, D - 2 * m); c.fill();   // (its corners rounded as the body's)
     if (!partsBw()) { c.fillStyle = '#c8282c'; c.fillRect(-hl + m, hd - m - Math.max(0.6, D * 0.06), L - 2 * m, Math.max(0.4, D * 0.02)); }
     if (caseLike) { const kw = (L - 2 * m) / 8; c.fillStyle = bodyFill('#2b2e33'); for (let q = 0; q < 8; q++) c.fillRect(-hl + m + (q + 0.2) * kw, hd - 0.4, kw * 0.6, 0.8); }   // (its keys' tops, seen over its front edge)
+    // its connectors on its edges: a fibre's bulkhead, square; an electrical one's, round
+    for (const p of ports) { c.fillStyle = bodyFill('#c4ccd2'); c.strokeStyle = edge; c.lineWidth = px(0.8); const ux = p.dx || 0, uy = p.dy || 0, x = p.x + ux * 1.25, y = -(p.y + uy * 1.25); c.beginPath(); if (p.elec) c.arc(x, y, Math.min(3, D * 0.08), 0, 2 * Math.PI); else c.rect(x - 1.25 - Math.abs(uy) * 1.5, y - 1.25 - Math.abs(ux) * 1.5, 2.5 + Math.abs(uy) * 3, 2.5 + Math.abs(ux) * 3); c.fill(); c.stroke(); }
     const kb = 0.62 * Math.min((L - 2 * m) / 14, (D - 2 * m) * 0.8 / H0);
     c.save(); c.translate(0, -D * 0.04); c.scale(kb, kb); c.strokeStyle = sel ? selInk() : partsBw() ? BW_LINE : '#1d1f22'; c.fillStyle = c.strokeStyle; c.lineWidth = px(1.3) / kb; sym(c); c.restore();
   }
@@ -1588,7 +1590,7 @@ export const FSYM = (() => {
     c.strokeStyle = sel ? selInk() : FIBRE_COLOUR; c.lineWidth = (sel ? 2.2 : 1.5) / s; c.lineJoin = 'round'; c.lineCap = 'round';
     // at its real size (core/net-size.js): drawn from above as what it is (drawNetBody), its symbol a badge on it
     const F = fcFit(el);
-    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => G.draw(cc, el), fcPortsOf(el), G.val ? G.val(el)[0] : ''); }
+    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => G.draw(cc, el), portsOf(el), G.val ? G.val(el)[0] : ''); }
     else { G.draw(c, el); c.restore(); }
     if (G.val && s > 2.5 && !(figure && figure.tidy) && !(F.T && F.T.style === 'tube')) {                  // (on a figure the value goes with the part's name: figName)
       const [t, v0] = G.val(el), v = F.T ? F.depth / 2 + 2.5 : v0, f = frame(el), [x, y] = toWorld(f, 0, -v);

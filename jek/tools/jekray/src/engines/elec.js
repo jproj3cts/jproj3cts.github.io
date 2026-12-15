@@ -717,11 +717,12 @@ export function elecExtra(el) {
     case 'eom': return [{ x: 0, y: el.length / 2 + 2 * k, dx: 0, dy: 1, elec: 'in', name: 'mod' }];
     case 'chopper': return [{ x: 0, y: -(el.length / 2 + CHOP_HUB), dx: 0, dy: -1, elec: 'out', name: 'ref' }];
     case 'fcomp': {
-      // (on its top side, at its real size: core/net-size.js)
-      const ux = fcFit(el).len / FC_W, top = fcDepth(el) / 2;
-      if (el.kind === 'laser') return !el.ext ? [] : [{ x: -FC_W / 4 * ux, y: top, dx: 0, dy: 1, elec: 'in', name: 'mod' }, { x: FC_W / 4 * ux, y: top, dx: 0, dy: 1, elec: 'in', name: 'fm' }];
+      // a part at its real size (core/net-size.js): on its front, its -y side, where they are seen; a symbol on its top side
+      const F = fcFit(el), ux = F.len / FC_W, side = F.T ? -1 : 1, top = side * fcDepth(el) / 2;
+      // (a benchtop laser's two inputs on its front at the bottom right, beside its fibre output)
+      if (el.kind === 'laser') return !el.ext ? [] : [{ x: (F.T ? 0.24 : -0.25) * F.len, y: top, dx: 0, dy: side, elec: 'in', name: 'mod' }, { x: (F.T ? 0.32 : 0.25) * F.len, y: top, dx: 0, dy: side, elec: 'in', name: 'fm' }];
       const n = { pd: ['out', 'out'], aom: ['in', 'rf'], eom: ['in', 'mod'], stretch: ['in', 'drive'] }[el.kind];
-      return n ? [{ x: 0, y: top, dx: 0, dy: 1, elec: n[0], name: n[1] }] : [];
+      return n ? [{ x: 0, y: top, dx: 0, dy: side, elec: n[0], name: n[1] }] : [];
     }
     case 'pic': {                                            // PIC hook: an on-chip photodiode's output, a phase shifter's drive
       const n = { pd: ['out', 'out'], ps: ['in', 'drive'] }[el.kind];

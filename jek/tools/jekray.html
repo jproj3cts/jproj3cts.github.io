@@ -2815,7 +2815,7 @@ function mkCanvas(w, h) {
    ========================================================================== */
 const NET_SIZE = {
   fcomp: {
-    laser: { L: 250, D: 280, H: 100, style: 'case' },      // a benchtop fibre-coupled laser
+    laser: { L: 250, D: 280, H: 100, style: 'case', ports: [[0.84, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
     split: { L: 55, D: 3, H: 3, style: 'tube' },           // a fused 1x2 splitter
     coupler: { L: 55, D: 3, H: 3, style: 'tube' },         // a fused 2x2 coupler
     wdm: { L: 55, D: 3, H: 3, style: 'tube' },             // a fused WDM
@@ -20755,7 +20755,7 @@ function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
   const jacket = partsBw() ? BW_LINE : JACKETS.smf;
   if (T.style === 'tube') {
     c.strokeStyle = jacket; c.lineWidth = px(sel ? 2.4 : 1.8);
-    for (const p of ports) { const sg = Math.sign(p.x || 1), x0 = sg * hl, k = Math.max(0.5, (Math.abs(p.x) - hl) * 0.5); c.beginPath(); c.moveTo(x0, 0); c.bezierCurveTo(x0 + sg * k, 0, p.x - sg * k, -p.y, p.x, -p.y); c.stroke(); }
+    for (const p of ports) { if (p.elec) continue; const sg = Math.sign(p.x || 1), x0 = sg * hl, k = Math.max(0.5, (Math.abs(p.x) - hl) * 0.5); c.beginPath(); c.moveTo(x0, 0); c.bezierCurveTo(x0 + sg * k, 0, p.x - sg * k, -p.y, p.x, -p.y); c.stroke(); }
     // as its kind is made (as in 3D): steel, a printed band with its tag, a clear sleeve, a black cap, a hex sleeve
     const e = Math.min(4, L * 0.1), k = el.kind, band = ['iso', 'pol', 'pbs', 'fm', 'depol', 'circ'].includes(k);
     if (k === 'fbg') { box(-hl, -hd, L, D, null, edge); c.strokeStyle = jacket; c.lineWidth = px(1.6); c.beginPath(); c.moveTo(-hl, 0); c.lineTo(hl, 0); c.stroke(); c.fillStyle = '#b06a2a'; for (let q = -4; q <= 4; q++) c.fillRect(q * L * 0.05 - 0.15, -0.5, 0.3, 1); }
@@ -20781,14 +20781,16 @@ function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
       c.beginPath(); c.ellipse((k - 1) * 60, 0, R, ry, 0, 0, 2 * Math.PI); c.fillStyle = bodyFill('#2f5f9e'); c.fill(); c.strokeStyle = edge; c.lineWidth = px(sel ? 2 : 1); c.stroke();
     });
   } else {
-    // as in 3D, in the manner of a classic instrument: a black body with rounded corners, a brushed champagne plate inset on
+    // as in 3D, in the manner of a classic instrument: a black body with rounded corners, a brushed silver plate inset on
     // its top with a red line along its front (+y on the page is its -y), its symbol in dark ink on the plate
     const caseLike = T.style === 'case', m = Math.max(1.2, Math.min(L, D) * 0.04), r = Math.min(Math.min(L, D) * 0.12, 6);
     box(-hl, -hd, L, D, '#16181b', edge, r);
-    const g = c.createLinearGradient(-hl, -hd, hl, hd); g.addColorStop(0, '#dcd6c8'); g.addColorStop(0.55, '#c9c2b2'); g.addColorStop(1, '#d6cfc0');
-    c.fillStyle = partsBw() ? BW_FILL : lightLayer ? g : g; c.beginPath(); c.rect(-hl + m, -hd + m, L - 2 * m, D - 2 * m); c.fill();
+    const g = c.createLinearGradient(-hl, -hd, hl, hd); g.addColorStop(0, '#dadde0'); g.addColorStop(0.55, '#c4c8cc'); g.addColorStop(1, '#d3d6d9');
+    c.fillStyle = partsBw() ? BW_FILL : g; c.beginPath(); const pr = Math.max(0.4, r - m * 0.6); if (c.roundRect) c.roundRect(-hl + m, -hd + m, L - 2 * m, D - 2 * m, pr); else c.rect(-hl + m, -hd + m, L - 2 * m, D - 2 * m); c.fill();   // (its corners rounded as the body's)
     if (!partsBw()) { c.fillStyle = '#c8282c'; c.fillRect(-hl + m, hd - m - Math.max(0.6, D * 0.06), L - 2 * m, Math.max(0.4, D * 0.02)); }
     if (caseLike) { const kw = (L - 2 * m) / 8; c.fillStyle = bodyFill('#2b2e33'); for (let q = 0; q < 8; q++) c.fillRect(-hl + m + (q + 0.2) * kw, hd - 0.4, kw * 0.6, 0.8); }   // (its keys' tops, seen over its front edge)
+    // its connectors on its edges: a fibre's bulkhead, square; an electrical one's, round
+    for (const p of ports) { c.fillStyle = bodyFill('#c4ccd2'); c.strokeStyle = edge; c.lineWidth = px(0.8); const ux = p.dx || 0, uy = p.dy || 0, x = p.x + ux * 1.25, y = -(p.y + uy * 1.25); c.beginPath(); if (p.elec) c.arc(x, y, Math.min(3, D * 0.08), 0, 2 * Math.PI); else c.rect(x - 1.25 - Math.abs(uy) * 1.5, y - 1.25 - Math.abs(ux) * 1.5, 2.5 + Math.abs(uy) * 3, 2.5 + Math.abs(ux) * 3); c.fill(); c.stroke(); }
     const kb = 0.62 * Math.min((L - 2 * m) / 14, (D - 2 * m) * 0.8 / H0);
     c.save(); c.translate(0, -D * 0.04); c.scale(kb, kb); c.strokeStyle = sel ? selInk() : partsBw() ? BW_LINE : '#1d1f22'; c.fillStyle = c.strokeStyle; c.lineWidth = px(1.3) / kb; sym(c); c.restore();
   }
@@ -20942,7 +20944,7 @@ const FSYM = (() => {
     c.strokeStyle = sel ? selInk() : FIBRE_COLOUR; c.lineWidth = (sel ? 2.2 : 1.5) / s; c.lineJoin = 'round'; c.lineCap = 'round';
     // at its real size (core/net-size.js): drawn from above as what it is (drawNetBody), its symbol a badge on it
     const F = fcFit(el);
-    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => G.draw(cc, el), fcPortsOf(el), G.val ? G.val(el)[0] : ''); }
+    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => G.draw(cc, el), portsOf(el), G.val ? G.val(el)[0] : ''); }
     else { G.draw(c, el); c.restore(); }
     if (G.val && s > 2.5 && !(figure && figure.tidy) && !(F.T && F.T.style === 'tube')) {                  // (on a figure the value goes with the part's name: figName)
       const [t, v0] = G.val(el), v = F.T ? F.depth / 2 + 2.5 : v0, f = frame(el), [x, y] = toWorld(f, 0, -v);
@@ -25545,7 +25547,10 @@ for (const k of Object.keys(FC)) FC[k].portList = fcPorts(FC[k].ports);
 const BAL_PORTS = fcPorts([[-1, 0.5], [-1, -0.5]]);
 /* a component's ports, names and height: most are fixed by their kind, a splitter's by its branches */
 const fcPortsOf = el => {
-  const F = fcFit(el), P = F.T && F.T.ports ? fcPorts(F.T.ports) : FC[el.kind].portsOf ? FC[el.kind].portsOf(el) : FC[el.kind].portList;
+  const F = fcFit(el);
+  // a real part's own ports (core/net-size.js): on its ends, or on its front or back (|x| < 1) at its edge
+  if (F.T && F.T.ports) return F.T.ports.map(([x, y]) => (Math.abs(x) >= 1 ? { x: Math.sign(x) * F.len / 2, y: y * F.k * FC_H / 2, dx: Math.sign(x), dy: 0 } : { x: x * F.len / 2, y: Math.sign(y) * F.depth / 2, dx: 0, dy: Math.sign(y) }));
+  const P = FC[el.kind].portsOf ? FC[el.kind].portsOf(el) : FC[el.kind].portList;
   return F.T ? P.map(p => netPlace(F, FC_W, p)) : P;
 };
 /* its real size on the bench (core/net-size.js): the symbol's scale k, its footprint's length and depth */
@@ -27134,11 +27139,12 @@ function elecExtra(el) {
     case 'eom': return [{ x: 0, y: el.length / 2 + 2 * k, dx: 0, dy: 1, elec: 'in', name: 'mod' }];
     case 'chopper': return [{ x: 0, y: -(el.length / 2 + CHOP_HUB), dx: 0, dy: -1, elec: 'out', name: 'ref' }];
     case 'fcomp': {
-      // (on its top side, at its real size: core/net-size.js)
-      const ux = fcFit(el).len / FC_W, top = fcDepth(el) / 2;
-      if (el.kind === 'laser') return !el.ext ? [] : [{ x: -FC_W / 4 * ux, y: top, dx: 0, dy: 1, elec: 'in', name: 'mod' }, { x: FC_W / 4 * ux, y: top, dx: 0, dy: 1, elec: 'in', name: 'fm' }];
+      // a part at its real size (core/net-size.js): on its front, its -y side, where they are seen; a symbol on its top side
+      const F = fcFit(el), ux = F.len / FC_W, side = F.T ? -1 : 1, top = side * fcDepth(el) / 2;
+      // (a benchtop laser's two inputs on its front at the bottom right, beside its fibre output)
+      if (el.kind === 'laser') return !el.ext ? [] : [{ x: (F.T ? 0.24 : -0.25) * F.len, y: top, dx: 0, dy: side, elec: 'in', name: 'mod' }, { x: (F.T ? 0.32 : 0.25) * F.len, y: top, dx: 0, dy: side, elec: 'in', name: 'fm' }];
       const n = { pd: ['out', 'out'], aom: ['in', 'rf'], eom: ['in', 'mod'], stretch: ['in', 'drive'] }[el.kind];
-      return n ? [{ x: 0, y: top, dx: 0, dy: 1, elec: n[0], name: n[1] }] : [];
+      return n ? [{ x: 0, y: top, dx: 0, dy: side, elec: n[0], name: n[1] }] : [];
     }
     case 'pic': {                                            // PIC hook: an on-chip photodiode's output, a phase shifter's drive
       const n = { pd: ['out', 'out'], ps: ['in', 'drive'] }[el.kind];
@@ -28705,7 +28711,7 @@ const V3D = (() => {
         // ends and as thick as that fibre, so the pigtail runs on into it; a port with nothing joined to it capped
         const sx = Math.sign(q.x || 1), dl = Math.hypot(q.dx || 0, q.dy || 0) || 1, ux = (q.dx || sx) / dl, uy = (q.dy || 0) / dl;
         const from = new T.Vector3(sx * L / 2, 0, zc), to = new T.Vector3(q.x + ux * NET_FERRULE, q.y + uy * NET_FERRULE, zc), k = Math.max(1, Math.abs(to.x - from.x) * 0.45);
-        piece(new T.TubeGeometry(new T.CubicBezierCurve3(from, new T.Vector3(from.x + sx * k, 0, zc), new T.Vector3(to.x - ux * k, to.y - uy * k, zc), to), 20, 0.9, 12, false), fibreM());
+        piece(new T.TubeGeometry(new T.CubicBezierCurve3(from, new T.Vector3(from.x + sx * k, 0, zc), new T.Vector3(to.x - ux * k, to.y - uy * k, zc), to), 20, 0.45, 12, false), fibreM());   // (900 um buffer)
         if (!(project.fibres || []).some(F => (F.a[0] === el.id && F.a[1] === i) || (F.b[0] === el.id && F.b[1] === i))) {
           const cap = new T.CylinderGeometry(1.1, 1.1, 2.5, 14); cap.rotateZ(-Math.PI / 2); cap.translate(1.25, 0, 0); cap.rotateZ(Math.atan2(uy, ux)); cap.translate(to.x, to.y, zc); piece(cap, mat.matte(BOOT_BLACK));
         }
@@ -28714,7 +28720,7 @@ const V3D = (() => {
     }
     return style === 'case' || style === 'box' ? style : null;
   }
-  /* A boxed part's housing, in the manner of a classic instrument: a black body with rounded edges, a brushed champagne
+  /* A boxed part's housing, in the manner of a classic instrument: a black body with rounded edges, a brushed silver
      plate inset on its top with its name and symbol and a thin red line along its front, and its connectors: a fibre's
      ferrule, a BNC for a detector's output or a laser's inputs, an SMA for a modulator's drive. An instrument (instr) has its
      front too: a black band with its grey-green screen and its legends over a red line, and below it a silver panel with
@@ -28730,28 +28736,44 @@ const V3D = (() => {
     const bg = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 10 }); const body = piece(bg, black); body.receiveShadow = false;
     // the top plate, inset
     const m = Math.max(1.2, 1.2 * u), tex = plateTexture(el, 2 * (hx - m), 2 * (hy - m));
-    const plate = new T.Mesh(new T.PlaneGeometry(2 * (hx - m), 2 * (hy - m)).translate(0, 0, h + 0.03), new T.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.45, roughness: 0.42 }));
+    // (its corners rounded as the body's, a little tighter: the plate's own outline, its picture laid across it 0 to 1)
+    const pw = hx - m, pd = hy - m, pr = Math.max(0.4, r - m * 0.6), ps = new T.Shape();
+    ps.moveTo(-pw + pr, -pd); ps.lineTo(pw - pr, -pd); ps.absarc(pw - pr, -pd + pr, pr, -Math.PI / 2, 0, false); ps.lineTo(pw, pd - pr); ps.absarc(pw - pr, pd - pr, pr, 0, Math.PI / 2, false);
+    ps.lineTo(-pw + pr, pd); ps.absarc(-pw + pr, pd - pr, pr, Math.PI / 2, Math.PI, false); ps.lineTo(-pw, -pd + pr); ps.absarc(-pw + pr, -pd + pr, pr, Math.PI, 1.5 * Math.PI, false);
+    const pg = new T.ShapeGeometry(ps, 8), pos = pg.attributes.position, uv = pg.attributes.uv;
+    for (let i = 0; i < pos.count; i++) uv.setXY(i, (pos.getX(i) + pw) / (2 * pw), (pos.getY(i) + pd) / (2 * pd));
+    pg.translate(0, 0, h + 0.03);
+    const plate = new T.Mesh(pg, new T.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.45, roughness: 0.42 }));
     plate.receiveShadow = true; plate.userData.texs = [tex]; add(plate);
     if (instr) {
       // its front, on its -y face
       const ft = frontTexture(el, 2 * (hx - m), h - 2 * m), front = new T.Mesh(new T.PlaneGeometry(2 * (hx - m), h - 2 * m), new T.MeshStandardMaterial({ map: ft, color: 0xffffff, metalness: 0.35, roughness: 0.45 }));
       front.rotation.x = Math.PI / 2; front.position.set(0, -hy - 0.03, h / 2); front.userData.texs = [ft]; add(front);
       // its keys, standing out of the silver panel: rows across its lower part, a few in colour
-      const top = h * 0.5, fw = 2 * (hx - m), cols = Math.max(4, Math.min(10, Math.round(fw / (0.12 * h + 8)))), rows = 3, kw = fw / cols * 0.62, kh = (top - 2 * m) / rows * 0.5;
+      // (keys to the left of any connector on its front)
+      const fronts = P.filter(q => q.dy), right = fronts.length ? Math.min(...fronts.map(q => q.x)) - 12 : hx - m;
+      const top = h * 0.5, fw = right - (-hx + m), cols = Math.max(4, Math.min(10, Math.round(fw / (0.12 * h + 8)))), rows = 3, kw = fw / cols * 0.62, kh = (top - 2 * m) / rows * 0.5;
       const ACC = { '0,0': 0xe9b434, '0,1': 0xd9452e, '2,cols-2': 0xe98a2b, '2,cols-1': 0xe98a2b };
       for (let rI = 0; rI < rows; rI++) for (let cI = 0; cI < cols; cI++) {
         const key = rI + ',' + (cI === cols - 2 ? 'cols-2' : cI === cols - 1 ? 'cols-1' : cI);
         const c0 = ACC[key] || (rI === 0 ? 0xe9e6de : 0x2b2e33);
         const x = -hx + m + (cI + 0.5) * fw / cols, z = m + (rows - rI - 0.5) * (top - 2 * m) / rows;
-        piece(boxG(x - kw / 2, x + kw / 2, -hy - 1.2 * u, -hy, z - kh / 2, z + kh / 2), new T.MeshStandardMaterial({ color: col(c0), roughness: 0.55, metalness: 0.05 }));
+        piece(boxG(x - kw / 2, x + kw / 2, -hy - 0.4 * u, -hy, z - kh / 2, z + kh / 2), new T.MeshStandardMaterial({ color: col(c0), roughness: 0.55, metalness: 0.05 }));
       }
       // feet
       for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, 1.6 * u, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), -0.8 * u); piece(f, mat.matte(0x101113)); }
     }
     // its connectors
     P.forEach((q, i) => {
-      const a = Math.atan2(q.dy || 0, q.dx || 0), z = h / 2, at = (geo, len) => { geo.rotateZ(-Math.PI / 2); geo.translate(len / 2, 0, 0); geo.rotateZ(a); geo.translate(q.x, q.y, z); return geo; };
-      if (i < nOpt) { piece(at(new T.CylinderGeometry(1.25, 1.25, NET_FERRULE, 14), NET_FERRULE), mat.metal(0xcfd8dc, 0.3)); return; }
+      const a = Math.atan2(q.dy || 0, q.dx || 0), z = instr && q.dy ? h * NET_FRONT_Z : h / 2, at = (geo, len) => { geo.rotateZ(-Math.PI / 2); geo.translate(len / 2, 0, 0); geo.rotateZ(a); geo.translate(q.x, q.y, z); return geo; };
+      // a fibre port: a bulkhead connector, its hex nut against the housing, its barrel and the ferrule in it
+      if (i < nOpt) {
+        const sc = Math.min(1, h / 14);
+        piece(at(new T.CylinderGeometry(5.5 * sc, 5.5 * sc, 2.5, 6), 2.5), mat.metal(0xc4ccd2, 0.32));
+        piece(at(new T.CylinderGeometry(4 * sc, 4 * sc, NET_FERRULE + 1.5, 24), NET_FERRULE + 1.5), mat.metal(0xd2d8dc, 0.28));
+        piece(at(new T.CylinderGeometry(1.25, 1.25, NET_FERRULE + 2, 14), NET_FERRULE + 2), mat.matte(0xece8de));
+        return;
+      }
       const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec';
       if (bnc) {
         piece(at(new T.CylinderGeometry(4.6, 4.6, 9, 24), 9), mat.metal(0xd0d4d8, 0.28));
@@ -28775,11 +28797,11 @@ const V3D = (() => {
     }
     const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
-  // a boxed part's top plate: brushed champagne silver, a red line along its front, its name and its symbol in dark ink
+  // a boxed part's top plate: brushed silver, a red line along its front, its name and its symbol in dark ink
   function plateTexture(el, w, d) {
     const ppm = Math.max(2, Math.min(12, 900 / Math.max(w, d))), W = Math.round(w * ppm), Hh = Math.round(d * ppm);
     const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const c = cv.getContext('2d');
-    const g = c.createLinearGradient(0, 0, W, Hh); g.addColorStop(0, '#dcd6c8'); g.addColorStop(0.55, '#c9c2b2'); g.addColorStop(1, '#d6cfc0'); c.fillStyle = g; c.fillRect(0, 0, W, Hh);
+    const g = c.createLinearGradient(0, 0, W, Hh); g.addColorStop(0, '#dadde0'); g.addColorStop(0.55, '#c4c8cc'); g.addColorStop(1, '#d3d6d9'); c.fillStyle = g; c.fillRect(0, 0, W, Hh);
     c.globalAlpha = 0.08; c.strokeStyle = '#fff'; for (let y = 0; y < Hh; y += 2) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); } c.globalAlpha = 1;
     // the red line near its front edge (the canvas's bottom is the part's -y)
     c.fillStyle = '#c8282c'; c.fillRect(0, Hh - Math.max(2, 0.06 * Hh), W, Math.max(1.5, 0.018 * Hh));
@@ -28798,7 +28820,7 @@ const V3D = (() => {
     const ppm = Math.max(2, Math.min(10, 1000 / Math.max(w, hh))), W = Math.round(w * ppm), H2 = Math.round(hh * ppm), c = (() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H2; return cv.getContext('2d'); })();
     const band = Math.round(H2 * 0.52);
     c.fillStyle = '#17181b'; c.fillRect(0, 0, W, band);
-    const g = c.createLinearGradient(0, band, 0, H2); g.addColorStop(0, '#d9d3c4'); g.addColorStop(1, '#c4bdac'); c.fillStyle = g; c.fillRect(0, band, W, H2 - band);
+    const g = c.createLinearGradient(0, band, 0, H2); g.addColorStop(0, '#d8dbde'); g.addColorStop(1, '#bfc3c7'); c.fillStyle = g; c.fillRect(0, band, W, H2 - band);
     c.fillStyle = '#c8282c'; c.fillRect(0, band, W, Math.max(2, H2 * 0.012));
     // the screen: a silver-grey surround, the grey-green glass, a dot-matrix trace of what the instrument shows
     const sx0 = W * 0.06, sy0 = band * 0.16, sw = W * 0.5, sh = band * 0.7;
@@ -28911,7 +28933,7 @@ const V3D = (() => {
     const tubed = !wire && netStyle(el) === 'tube';
     if (tubed && !BOOTS[F.conn]) return null;
     let q; try { q = portWorld(el, port); } catch (err) { return null; }
-    const z = portZ(el), len = wire ? NET_PIN : NET_FERRULE, g = new T.Group();
+    const z = portZ(el, port), len = wire ? NET_PIN : NET_FERRULE, g = new T.Group();
     // along local +x from the port's face
     // (on a fused coupler the connector comes after its pigtail, where the fibre is joined on: at the end of the port's ferrule)
     const o = tubed ? (el.type === 'elec' ? NET_PIN : NET_FERRULE) : 0;
@@ -28928,7 +28950,9 @@ const V3D = (() => {
     return g;
   }
   /* where a fibre, wire or waveguide leaves a part, in 3D: at the part's height (a network's part's, half way up its body) */
-  function portZ(el) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
+  // (an instrument's connectors on its front are at its bottom right, NET_FRONT_Z of its height up, beside its keys)
+  const NET_FRONT_Z = 0.26;
+  function portZ(el, port) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); if (port !== undefined && netStyle(el) === 'case' && (B.P[port] || {}).dy) return hooks.boxFloor(el) + B.h * NET_FRONT_Z; return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
   /* the fibres, wires and waveguides of this tab, as tubes along their routes on the bench; between two ends they
      lie on the table (a waveguide stays at its chips' height), rising to each port */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of
@@ -28947,7 +28971,9 @@ const V3D = (() => {
         const t = k / 16, u = 1 - t, b = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
         xy.push([b[0] * p0[0] + b[1] * c1[0] + b[2] * c2[0] + b[3] * p3[0], b[0] * p0[1] + b[1] * c1[1] + b[2] * c2[1] + b[3] * p3[1]]);
       }
-      const A = getEl(F.a[0]), B = getEl(F.b[0]), zA = portZ(A), zB = portZ(B), r = F.wg ? 0.45 : F.wire ? 0.6 : 0.9;
+      // (each its real thickness: a waveguide's track, coax 2.8 mm across (RG-174), a fibre with connectors a patch cord's 3 mm
+      // jacket, one spliced on 900 um tight buffer, as a component's pigtails are)
+      const A = getEl(F.a[0]), B = getEl(F.b[0]), zA = portZ(A, F.a[1]), zB = portZ(B, F.b[1]), r = F.wg ? 0.45 : F.wire ? 1.4 : BOOTS[F.conn] ? 1.5 : 0.45;
       // its ends: from the end of a component's ferrule or pin (the route begins at the body's face), or from the back of
       // a fibre tip's ferrule (the route begins further back, at the tail the bench draws), straight along the port
       const endOf = (el, port) => {
@@ -34844,7 +34870,7 @@ function drawFcomp(el, sel) {
   // at its real size, drawn from above as what it is, its tag a badge on it (render.js drawNetBody)
   const Fz = fcFit(el), Kz = FC[el.kind], tagz = typeof Kz.tag === 'function' ? Kz.tag(el) : Kz.tag;
   if (Fz.T) {
-    drawNetBody(el, Fz, sel, FIBRE_COLOUR, fcH(el), cc => { cc.font = '600 3px ' + getCss('--jek-mono'); cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText(tagz, 0, 0); }, fcPortsOf(el), tagz);
+    drawNetBody(el, Fz, sel, FIBRE_COLOUR, fcH(el), cc => { cc.font = '600 3px ' + getCss('--jek-mono'); cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText(tagz, 0, 0); }, portsOf(el), tagz);
     drawPorts(el); return;
   }
   const f = frame(el), K = FC[el.kind], w = fcLen(el) / 2, hh = fcDepth(el) / 2, s = V().scale;

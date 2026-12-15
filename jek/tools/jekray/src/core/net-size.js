@@ -9,7 +9,7 @@
    ========================================================================== */
 export const NET_SIZE = {
   fcomp: {
-    laser: { L: 250, D: 280, H: 100, style: 'case' },      // a benchtop fibre-coupled laser
+    laser: { L: 250, D: 280, H: 100, style: 'case', ports: [[0.84, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
     split: { L: 55, D: 3, H: 3, style: 'tube' },           // a fused 1x2 splitter
     coupler: { L: 55, D: 3, H: 3, style: 'tube' },         // a fused 2x2 coupler
     wdm: { L: 55, D: 3, H: 3, style: 'tube' },             // a fused WDM

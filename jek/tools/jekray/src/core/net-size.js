@@ -9,7 +9,7 @@
    ========================================================================== */
 export const NET_SIZE = {
   fcomp: {
-    laser: { L: 250, D: 280, H: 100, style: 'case', ports: [[0.84, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
+    laser: { L: 250, D: 280, H: 100, style: 'case', ports: [[0.74, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
     split: { L: 55, D: 3, H: 3, style: 'tube' },           // a fused 1x2 splitter
     coupler: { L: 55, D: 3, H: 3, style: 'tube' },         // a fused 2x2 coupler
     wdm: { L: 55, D: 3, H: 3, style: 'tube' },             // a fused WDM
@@ -21,7 +21,7 @@ export const NET_SIZE = {
     tbf: { L: 100, D: 60, H: 20, style: 'box' },           // a tunable filter module
     depol: { L: 60, D: 5.5, H: 5.5, style: 'tube' },       // an inline Lyot depolariser
     star: { L: 100, D: 80, H: 10, style: 'box' },          // a star coupler's box
-    osa: { L: 425, D: 460, H: 220, style: 'case', ports: [[0.86, -1]] },   // a benchtop optical spectrum analyser: its input on its front, bottom right
+    osa: { L: 425, D: 460, H: 220, style: 'case', ports: [[0.76, -1]] },   // a benchtop optical spectrum analyser: its input on its front, bottom right
     circ: { L: 50, D: 5.5, H: 5.5, style: 'tube', ports: [[-1, 0.5], [1, 0], [-1, -0.5]] },   // an inline circulator: ports 1 and 3 out of one end, 2 the other
     iso: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline isolator
     voa: { L: 35, D: 10, H: 8, style: 'box' },             // an inline variable attenuator
@@ -32,7 +32,7 @@ export const NET_SIZE = {
     term: { L: 20, D: 3, H: 3, style: 'tube' },            // a fibre terminator
     pd: { L: 70, D: 40, H: 25, style: 'box' },             // a fibre-coupled photodetector
     thru: { L: 20, D: 10, H: 10, style: 'tube' },          // a bulkhead mating sleeve
-    amp: { L: 300, D: 250, H: 90, style: 'case', ports: [[0.7, -1], [0.86, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
+    amp: { L: 300, D: 250, H: 90, style: 'case', ports: [[0.58, -1], [0.74, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
     aom: { L: 70, D: 20, H: 15, style: 'box' },            // a fibre-coupled acousto-optic modulator
     eom: { L: 85, D: 15, H: 10, style: 'box' },            // a fibre-coupled electro-optic modulator
   },

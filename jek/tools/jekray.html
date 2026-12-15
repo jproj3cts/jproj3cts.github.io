@@ -2815,7 +2815,7 @@ function mkCanvas(w, h) {
    ========================================================================== */
 const NET_SIZE = {
   fcomp: {
-    laser: { L: 250, D: 280, H: 100, style: 'case', ports: [[0.84, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
+    laser: { L: 250, D: 280, H: 100, style: 'case', ports: [[0.74, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
     split: { L: 55, D: 3, H: 3, style: 'tube' },           // a fused 1x2 splitter
     coupler: { L: 55, D: 3, H: 3, style: 'tube' },         // a fused 2x2 coupler
     wdm: { L: 55, D: 3, H: 3, style: 'tube' },             // a fused WDM
@@ -2827,7 +2827,7 @@ const NET_SIZE = {
     tbf: { L: 100, D: 60, H: 20, style: 'box' },           // a tunable filter module
     depol: { L: 60, D: 5.5, H: 5.5, style: 'tube' },       // an inline Lyot depolariser
     star: { L: 100, D: 80, H: 10, style: 'box' },          // a star coupler's box
-    osa: { L: 425, D: 460, H: 220, style: 'case', ports: [[0.86, -1]] },   // a benchtop optical spectrum analyser: its input on its front, bottom right
+    osa: { L: 425, D: 460, H: 220, style: 'case', ports: [[0.76, -1]] },   // a benchtop optical spectrum analyser: its input on its front, bottom right
     circ: { L: 50, D: 5.5, H: 5.5, style: 'tube', ports: [[-1, 0.5], [1, 0], [-1, -0.5]] },   // an inline circulator: ports 1 and 3 out of one end, 2 the other
     iso: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline isolator
     voa: { L: 35, D: 10, H: 8, style: 'box' },             // an inline variable attenuator
@@ -2838,7 +2838,7 @@ const NET_SIZE = {
     term: { L: 20, D: 3, H: 3, style: 'tube' },            // a fibre terminator
     pd: { L: 70, D: 40, H: 25, style: 'box' },             // a fibre-coupled photodetector
     thru: { L: 20, D: 10, H: 10, style: 'tube' },          // a bulkhead mating sleeve
-    amp: { L: 300, D: 250, H: 90, style: 'case', ports: [[0.7, -1], [0.86, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
+    amp: { L: 300, D: 250, H: 90, style: 'case', ports: [[0.58, -1], [0.74, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
     aom: { L: 70, D: 20, H: 15, style: 'box' },            // a fibre-coupled acousto-optic modulator
     eom: { L: 85, D: 15, H: 10, style: 'box' },            // a fibre-coupled electro-optic modulator
   },
@@ -20781,7 +20781,7 @@ function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
     c.strokeStyle = jacket; c.lineWidth = px(sel ? 2.4 : 1.8); c.beginPath(); c.moveTo(-hl, 0); c.lineTo(hl, 0); c.stroke();
     [el.a1, el.a2, el.a3].forEach((a, k) => {
       const R = 28, neck = 8, th = 5, x0 = (k - 1) * 60, sn = Math.sin((a || 0) * deg), cs = Math.abs(Math.cos((a || 0) * deg));
-      const cy = (neck + R) * sn, ry = R * Math.abs(sn) + th / 2 * cs, blue = bodyFill('#2f5f9e');
+      const cy = (neck + R) * sn, ry = R * Math.abs(sn) + th / 2 * cs, blue = bodyFill('#141619');   // (black, as the paddles are)
       box(x0 - 7, -8, 14, 16, '#1c1f23', null);                                              // the bearing's block
       c.fillStyle = bodyFill('#b4bbc0'); c.fillRect(x0 - 6, -6, 12, 12);                      // its bearing, round the fibre
       c.fillStyle = blue; c.fillRect(x0 - 6, Math.min(0, (neck + 2) * sn) - th / 2 * cs, 12, Math.abs((neck + 2) * sn) + th * cs);   // the neck
@@ -28703,7 +28703,7 @@ const V3D = (() => {
         piece(boxG(x0 - 7, x0 + 7, -8, 8, base, za - 3), mat.anodised());                                     // the bearing's block
         const brg = new T.CylinderGeometry(6, 6, 12, 28); brg.rotateZ(Math.PI / 2); brg.translate(x0, 0, za); piece(brg, mat.metal(0xb4bbc0, 0.35));
         const pad = new T.Group(); pad.position.set(x0, 0, za); pad.rotation.x = (a || 0) * deg;
-        const blue = mat.matte(0x2f5f9e);
+        const blue = mat.matte(0x141619);
         pad.add(mesh(boxG(-6, 6, -thick / 2, thick / 2, 5, neck + 2), blue));                                   // its neck, out of the bearing
         const disc = new T.CylinderGeometry(R, R, thick, 56); disc.translate(0, 0, neck + R); pad.add(mesh(disc, blue));
         const hub = new T.CylinderGeometry(4, 4, thick + 1, 20); hub.translate(0, 0, neck + R); pad.add(mesh(hub, mat.metal(0xc2c8cc, 0.3)));   // its pivot screw

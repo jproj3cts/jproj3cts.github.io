@@ -514,7 +514,7 @@ export const V3D = (() => {
         piece(boxG(x0 - 7, x0 + 7, -8, 8, base, za - 3), mat.anodised());                                     // the bearing's block
         const brg = new T.CylinderGeometry(6, 6, 12, 28); brg.rotateZ(Math.PI / 2); brg.translate(x0, 0, za); piece(brg, mat.metal(0xb4bbc0, 0.35));
         const pad = new T.Group(); pad.position.set(x0, 0, za); pad.rotation.x = (a || 0) * deg;
-        const blue = mat.matte(0x2f5f9e);
+        const blue = mat.matte(0x141619);
         pad.add(mesh(boxG(-6, 6, -thick / 2, thick / 2, 5, neck + 2), blue));                                   // its neck, out of the bearing
         const disc = new T.CylinderGeometry(R, R, thick, 56); disc.translate(0, 0, neck + R); pad.add(mesh(disc, blue));
         const hub = new T.CylinderGeometry(4, 4, thick + 1, 20); hub.translate(0, 0, neck + R); pad.add(mesh(hub, mat.metal(0xc2c8cc, 0.3)));   // its pivot screw

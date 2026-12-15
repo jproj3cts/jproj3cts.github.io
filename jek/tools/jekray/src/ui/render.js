@@ -1427,7 +1427,7 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
     c.strokeStyle = jacket; c.lineWidth = px(sel ? 2.4 : 1.8); c.beginPath(); c.moveTo(-hl, 0); c.lineTo(hl, 0); c.stroke();
     [el.a1, el.a2, el.a3].forEach((a, k) => {
       const R = 28, neck = 8, th = 5, x0 = (k - 1) * 60, sn = Math.sin((a || 0) * deg), cs = Math.abs(Math.cos((a || 0) * deg));
-      const cy = (neck + R) * sn, ry = R * Math.abs(sn) + th / 2 * cs, blue = bodyFill('#2f5f9e');
+      const cy = (neck + R) * sn, ry = R * Math.abs(sn) + th / 2 * cs, blue = bodyFill('#141619');   // (black, as the paddles are)
       box(x0 - 7, -8, 14, 16, '#1c1f23', null);                                              // the bearing's block
       c.fillStyle = bodyFill('#b4bbc0'); c.fillRect(x0 - 6, -6, 12, 12);                      // its bearing, round the fibre
       c.fillStyle = blue; c.fillRect(x0 - 6, Math.min(0, (neck + 2) * sn) - th / 2 * cs, 12, Math.abs((neck + 2) * sn) + th * cs);   // the neck

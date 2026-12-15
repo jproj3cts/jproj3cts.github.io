@@ -50,7 +50,7 @@ export const TYPE_LABEL = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].la
 export const FREE_PARTS = [SOURCE, MIRROR, LENS, CUBE, PRISM, WAVEPLATE, POLARISER, STOP, MASK, SCREEN, GRATING, CRYSTAL, FILTER, FARADAY, ISOLATOR, GAIN, CELL, NLC_PART, PARTICLE, FIBRE, DETECTOR, SPECTROMETER, CCD, CHOPPER, AOM, EOM, LINK];
 export const FREE_GROUPS = [['Sources', ['source', 'lamp']],
   ['Screens', ['screen', 'phosphor']],
-  ['Detectors', ['detector', 'spectrometer', 'ccd', 'ccdline']],
+  ['Detectors', ['detector', 'photodiode', 'spectrometer', 'ccd', 'ccdline']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
   ['Splitting and polarisation', ['cube', 'waveplate', 'polariser', 'crystal', 'faraday', 'isolator']],

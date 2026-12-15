@@ -27,7 +27,7 @@ const doc = els => ({ format: 'jekray', version: 1, name: 't', maxBounces: 20, m
 // (the laser stands 20 mm back with its waist at the bench's origin, where the particle is put: a laser's body beside the particle would shade it)
 const laser = (o = {}) => Object.assign({ id: 'laser', type: 'source', name: 'Laser', x: -20, y: 0, wavelength: NM, gauss: true, w0: 0.05, z0: o.x === undefined ? 20 : 0, rays: 0, traceRays: false, power: 100, pol: 'p' }, o);
 const particle = (o = {}) => Object.assign({ id: 'p', type: 'particle', name: 'Particle', x: 0.001, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, o);
-const det = (o = {}) => Object.assign({ id: 'det', type: 'detector', name: 'Detector', x: 100, y: 0, angle: 180, length: 10 }, o);
+const det = (o = {}) => Object.assign({ id: 'det', type: 'detector', name: 'Detector', x: 100, y: 0, angle: 180, length: 10, diode: true }, o);   // (a bare photodiode: a face alone, as the far field is checked against)
 const ideal = (id, x, y, angle, f, dia) => ({ id, type: 'mask', name: id, x, y, angle, length: dia, amp: '1', delay: '-(sqrt(r^2+' + f * f + ')-' + f + ')/lambda', preset: 'custom' });
 const open = async els => { const B = await openBench(doc(els)); B.trace(); return B; };
 const S_of = id => SC.scatCache.get(id).S;

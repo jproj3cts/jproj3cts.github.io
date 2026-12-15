@@ -123,7 +123,8 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "diode": true
     },
     {
       "id": "d2",
@@ -144,7 +145,8 @@
       "demodF": 0,
       "demodPhase": 0,
       "absorb": true,
-      "sweeps": {}
+      "sweeps": {},
+      "diode": true
     }
   ],
   "fibres": [],

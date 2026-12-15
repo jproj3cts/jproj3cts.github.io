@@ -15,8 +15,9 @@ import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
+import { DET_HOUSING, detHoused } from '../core/det-housing.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
-import { FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
+import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { fcDepth, fcH, fcLen, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -368,7 +369,7 @@ export const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : ''); };   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (el.type === 'detector' && !el.mmw ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : ''); };   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -1186,6 +1187,13 @@ export const V3D = (() => {
   }
   // a wire's end at a BNC: its jack's face, the way the plug goes on (or up, a tee's top arm) and its height
   function jackEnd(F, el, port, arm) {
+    // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
+    if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
+      const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
+      if (detHoused(el)) return { up: true, face: at(DET_HOUSING.front - DET_HOUSING.d + 9, 11), z: zOf(el) + DET_HOUSING.top };
+      if (el.diode) return { face: at(-18, 0), d: [-c, -s], z: zOf(el) };
+      return null;
+    }
     if (!F.wire || !NET_3D.has(el.type)) return null;
     const z = portZ(el, port);
     if (el.type === 'elec' && el.kind === 'node') {
@@ -1465,9 +1473,42 @@ export const V3D = (() => {
         return g;
       }
       case 'detector': {
-        const H = detR(el);
         // its chip: a silicon diode's blue-violet film; any other a dark polished grey
-        add(mesh(disc(H * 1.4, H, -H * 0.7), mat.body(0x2b3338)), mesh(disc(0.4, L, 0.2), new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide })));
+        const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
+        const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), z0 = zOf(el), level = !el.tip && !el.roll;
+        // (a 12.7 mm post from under it to the table, in its post holder, when it stands level)
+        const post = zb => { if (!level || !(z0 + zb > 2)) return; const h = z0 + zb; add(mesh(new T.CylinderGeometry(6.35, 6.35, h, 32).rotateX(Math.PI / 2).translate(0, 0, zb - h / 2), mat.metal(0xc9ced2, 0.25))); const hh = Math.min(h, 40); add(mesh(new T.CylinderGeometry(9.5, 9.5, hh, 32).rotateX(Math.PI / 2).translate(0, 0, -z0 + hh / 2), black)); };
+        if (detHoused(el)) {
+          // an amplified photodetector: its housing (core/det-housing.js, as the trace meets it), black anodised
+          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h;
+          add(mesh(boxG(x0, D.front, -D.w / 2, D.w / 2, zbot, zt), black));
+          // the threaded ring of its mount on the front, round a bore down to the diode, set back in it
+          add(mesh(lathe([[D.front, D.bore], [D.front + 3, D.bore], [D.front + 3, D.bore + 2.3], [D.front, D.bore + 2.3]]), black));
+          add(mesh(disc(0.05, D.bore + 2.5, D.front + 0.02), mat.matte(0x101214)));
+          add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
+          add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));   // the diode's can round it
+          // on top: its BNC output (a jack, as an instrument's) and its power jack; on its side its gain knob and its LED
+          const jack = (x, y) => { const up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateX(Math.PI / 2); c.translate(x, y, zt + (a + b) / 2); return c; };
+            add(mesh(up(6.4, 0, 2.4, 6), nickel), mesh(up(5.3, 2.4, 3.6), nickel), mesh(up(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
+              mesh(up(3.3, 3.6, 10.6), mat.matte(0xeeeae0)), mesh(up(0.75, 10.6, 10.7, 12), mat.matte(0x1c1d1f)));
+            const st = new T.CylinderGeometry(0.75, 0.75, 11.8, 12); st.rotateZ(Math.PI / 2); st.translate(x, y, zt + 9.6); add(mesh(st, nickel)); };
+          jack(x0 + 9, 11);
+          add(mesh(new T.CylinderGeometry(4, 4, 6, 24).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 3), mat.metal(0xc9ced2, 0.3)), mesh(new T.CylinderGeometry(1.2, 1.2, 0.2, 12).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 6.05), mat.matte(0x111214)));
+          const knob = new T.CylinderGeometry(6, 6.3, 7, 32); knob.translate(0, -D.w / 2 - 3.5, 0); knob.translate(x0 + D.d / 2, 0, zbot + 18); add(mesh(knob, mat.matte(0x1a1c1f)));
+          add(mesh(boxG(x0 + D.d / 2 - 0.4, x0 + D.d / 2 + 0.4, -D.w / 2 - 7.05, -D.w / 2 - 7, zbot + 19, zbot + 23.5), mat.matte(0xf2f2f2)));
+          add(mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.5, 1).translate(x0 + D.d / 2, -D.w / 2, zbot + 34), mat.glow('#3fd36b')));
+          post(zbot);
+          return g;
+        }
+        // a bare photodiode: its can in a small round mount, a BNC on its back for the photocurrent
+        const R = Math.max(9, L + 5);
+        add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
+        add(mesh(lathe([[-4, Math.max(L + 1, 2.5)], [-4, 4.7], [0.6, 4.7], [0.6, Math.max(L + 1, 2.5)]]), nickel));
+        add(mesh(lathe([[-18, 0], [-18, R], [-4, R], [-4, 0]]), black));
+        const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(-18 - (a + b) / 2, 0, 0); return c; };
+        add(mesh(bk(6.4, 0, 2.4, 6), nickel), mesh(bk(5.3, 2.4, 3.6), nickel), mesh(bk(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
+          mesh(bk(3.3, 3.6, 10.6), mat.matte(0xeeeae0)));
+        post(-R);
         return g;
       }
       case 'fibre': {

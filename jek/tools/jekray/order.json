@@ -4,6 +4,7 @@
   "core/exp-list.js",
   "core/hooks.js",
   "core/boxes.js",
+  "core/det-housing.js",
   "core/maths.js",
   "core/numeric.js",
   "core/special.js",

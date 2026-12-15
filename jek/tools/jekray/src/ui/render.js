@@ -7,6 +7,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { partTint } from '../core/part-colours.js';
 import { DOVE_RATIO, V, deg, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
+import { DET_HOUSING, detHoused } from '../core/det-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
@@ -879,6 +880,7 @@ export function bodyOutline(el) {
   if (el.type === 'fcomp') return rect(-fcLen(el) / 2, fcLen(el) / 2, r);
   if (el.type === 'elec' && el.kind !== 'node') { const F = ELEC.fit(el); return rect(-F.len / 2, F.len / 2, r); }
   if (el.type === 'elec' || el.type === 'pic') return rect(-7, 7, r);
+  if (detHoused(el)) return rect(DET_HOUSING.front - DET_HOUSING.d, DET_HOUSING.front, DET_HOUSING.w / 2);   // an amplified one's housing, its real size
   if (el.type === 'detector') { const o = []; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + Math.PI * i / 8; o.push([r * Math.cos(a), r * Math.sin(a)]); } return o; }
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
@@ -909,6 +911,7 @@ export function halfSize(el) {
   if (el.type === 'cube') return el.size / Math.SQRT2;
   if (el.type === 'prism') return el.shape === 'window' ? Math.hypot(el.size, el.thickness) / 2 : el.shape === 'dove' ? el.size * DOVE_RATIO / 2 : el.size * 0.72;
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
+  if (detHoused(el)) return DET_HOUSING.w / 2;
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);

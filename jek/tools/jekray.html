@@ -2838,6 +2838,7 @@ const NET_SIZE = {
     fbg: { L: 40, D: 4.5, H: 4.5, style: 'tube' },             // a Bragg grating in its protective sleeve
     term: { L: 20, D: 3, H: 3, style: 'tube' },            // a fibre terminator
     pd: { L: 70, D: 40, H: 25, style: 'box' },             // a fibre-coupled photodetector
+    pdiode: { L: 34, D: 24, H: 18, style: 'box' },         // a fibre-coupled photodiode (bare: its photocurrent out), a small box
     thru: { L: 20, D: 10, H: 10, style: 'tube' },          // a bulkhead mating sleeve
     amp: { L: 300, D: 250, H: 90, style: 'case', ports: [[0.58, -1], [0.74, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
     aom: { L: 70, D: 20, H: 15, style: 'box' },            // a fibre-coupled acousto-optic modulator
@@ -2867,7 +2868,7 @@ const NET_SIZE = {
 };
 /* a tube's fibres leave its ends as pigtails this long before their ports */
 const PIGTAIL = 6;
-const netSize = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.kind]) || null;
+const netSize = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.type === 'fcomp' && el.kind === 'pd' && el.diode && !el.balanced ? 'pdiode' : el.kind]) || null;
 /* each family's line across a boxed part's plate and an instrument's front: red for the fibre parts and instruments, amber
    for the electronics (the bench's own colours for them: a fibre's ports rose, a wire's gold) */
 const NET_ACCENT = { fcomp: '#c8282c', elec: '#d0861e' };
@@ -3168,6 +3169,36 @@ function bxFile(clip, box) {
 function bxFileOk(d) {
   return !!d && d.format === BOX_FORMAT && Array.isArray(d.elements) && d.elements.length > 0 && Array.isArray(d.boxes) && d.boxes.length === 1
     && Array.isArray(d.boxes[0].members) && d.elements.every(e => e && typeof e.id === 'string');
+}
+/* An amplified photodetector's housing (a free-space Photodetector; a bare Photodiode has none): a closed box round
+   the diode (standing upright: it does not take the detector's own tip or roll), of typical figures for an amplified detector (mm): 50 across, 70 tall, 22 deep behind the diode's face,
+   the diode's centre 20 below its top, behind a bore 25.4 across (an SM1 lens tube's thread round it). The trace meets it as it meets a covered Box's walls (core/boxes.js): seven
+   stops (the front in two), each a plate with shape 'wall', the front one open over the bore (or the diode, if that is wider), so light
+   that misses the bore stops on the housing and what passes it meets the diode as a bare one would. Not parts of the bench: made for each trace from the detector's record. */
+const DET_HOUSING = { w: 50, h: 70, d: 22, top: 20, front: 0.3, bore: 12.7 };
+const detHoused = el => el.type === 'detector' && !el.diode && !el.mmw && !(el.length > 2 * DET_HOUSING.bore);   // (a diode wider than the bore is a bare large-area one)
+function detHousingParts(doc) {
+  const out = [], H = DET_HOUSING;
+  for (const el of doc.elements || []) {
+    if (!detHoused(el)) continue;
+    const a = el.angle * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), z = el.z !== undefined ? el.z : 75;
+    // (u along the way the face points, v across it)
+    const at = (u, v) => ({ x: el.x + c * u - s * v, y: el.y + s * u + c * v });
+    const mid = z + H.top - H.h / 2, xc = H.front - H.d / 2;
+    const part = (k, pos, angle, len, outer, zz, tip, holes) => out.push({ id: el.id + ':housing' + k, type: 'stop', name: el.name, bench: el.bench, ...pos, angle, z: zz,
+      ...(tip ? { tip } : {}), shape: 'wall', aperture: 0, outer, offset: 0, height: 0, sep: 0, pitch: 1, count: 2, side: 1,
+      housing: el.id, wall: { len, holes } });
+    // the front in two: round the bore, centred on it (so a beam down the bore meets it square on, and its field stays
+    // round), and the rest of it below
+    part(0, at(H.front, 0), el.angle, H.w, 2 * H.top, z, 0, [[0, 0, Math.max(H.bore, el.length / 2)]]);
+    part(6, at(H.front, 0), el.angle, H.w, H.h - 2 * H.top, z - H.h / 2, 0, []);
+    part(1, at(H.front - H.d, 0), el.angle, H.w, H.h, mid, 0, []);                                          // the back
+    part(2, at(xc, -H.w / 2), el.angle + 90, H.d, H.h, mid, 0, []);                                         // the sides
+    part(3, at(xc, H.w / 2), el.angle + 90, H.d, H.h, mid, 0, []);
+    part(4, at(xc, 0), el.angle, H.d, H.w, mid + H.h / 2, 90, []);                                           // its top and bottom
+    part(5, at(xc, 0), el.angle, H.d, H.w, mid - H.h / 2, 90, []);
+  }
+  return out;
 }
 
 
@@ -11755,12 +11786,14 @@ const FIBRE = {
     coll: 'mm: the focal length of a collimating lens on the tip (0, the default, for a bare tip). With one, a single-mode tip sends out a collimated beam of 1/e² radius λf/(π w), w the fibre mode, and takes in by that beam\'s mode.' },
   },
 };
-/* Photodetector: A free-space photodiode with an amplifier: DC, beat notes, RF spectrum, oscilloscope trace and a mixer output. */
+/* Photodetector: a free-space photodiode with an amplifier in its housing (core/det-housing.js), a voltage out: DC, beat
+   notes, RF spectrum, oscilloscope trace and a mixer output. Photodiode: the same diode bare (diode: true), its
+   photocurrent out, no amplifier and no housing. Each is the one or the other, as it was put on the bench. */
 const DETECTOR = {
   type: 'detector', label: 'Photodetector',
-  picker: [{ key: 'detector', short: 'Photodetector' }],
-  keys: ['detector'],
-  make: (x, y) => ({ type: 'detector', name: nextName('Detector'), x, y, angle: 180 }),
+  picker: [{ key: 'detector', short: 'Photodetector', long: 'Photodetector (amplified, in its housing: a voltage out)' }, { key: 'photodiode', short: 'Photodiode', long: 'Photodiode (bare: its photocurrent out)' }],
+  keys: ['detector', 'photodiode'],
+  make: (x, y, kind) => kind === 'photodiode' ? { type: 'detector', diode: true, name: nextName('Photodiode'), x, y, angle: 180 } : { type: 'detector', name: nextName('Detector'), x, y, angle: 180 },
   norm(e, base) {
     return Object.assign(base, {
       length: Math.max(0.01, num(e.length, 3.6)),      // active area's diameter
@@ -12065,7 +12098,8 @@ const FCOMP = {
     { key: 'combiner', short: 'Combiner', long: 'Combiner (N×1)' },
     { key: 'fibre', short: 'Fibre tip', long: 'Fibre tip (to free space)' },
     { key: 'collimator', short: 'Collimator', long: 'Fibre collimator (to free space)' },
-    { key: 'pd', short: 'Photodetector', long: 'Fibre photodetector' },
+    { key: 'pd', short: 'Photodetector', long: 'Fibre photodetector (amplified: a voltage out)' },
+    { key: 'pdiode', short: 'Photodiode', long: 'Fibre photodiode (pigtailed: its photocurrent out)' },
     { key: 'bpd', short: 'Balanced detector', long: 'Balanced photodetector' },
     { key: 'pbs', short: 'PBS', long: 'Polarisation beam splitter / combiner' },
     { key: 'fmir', short: 'Mirror', long: 'Fibre mirror (partial reflector)' },
@@ -12092,15 +12126,17 @@ const FCOMP = {
     { key: 'thru', short: 'Feedthrough', long: 'Feedthrough (to another tab)' }],
   groups: [['Sources', ['laser', 'led']], ['Splitting and routing', ['coupler', 'splitter', 'combiner', 'star', 'switch', 'circ', 'iso']],
     ['Polarisation', ['pc', 'pol', 'pbs', 'depol']], ['Filters and spectra', ['wdm', 'fbg', 'tbf', 'voa', 'delay']],
-    ['Amplifiers and modulators', ['amp', 'soa', 'faom', 'feom', 'stretch']], ['Detection', ['pd', 'bpd', 'osa']],
+    ['Amplifiers and modulators', ['amp', 'soa', 'faom', 'feom', 'stretch']], ['Detection', ['pd', 'pdiode', 'bpd', 'osa']],
     ['Ends and links', ['fibre', 'collimator', 'fmir', 'fm', 'term', 'thru']]],
-  keys: ['splitter', 'combiner', 'led', 'bpd', 'soa', 'pbs', 'fmir', 'switch', 'delay', 'stretch', 'tbf', 'osa', 'depol', 'star', 'fcomp', 'laser', 'coupler', 'wdm', 'circ', 'iso', 'voa', 'pc', 'pol', 'fm', 'fbg', 'term', 'pd', 'thru', 'amp', 'faom', 'feom'],
+  keys: ['splitter', 'combiner', 'led', 'bpd', 'pdiode', 'soa', 'pbs', 'fmir', 'switch', 'delay', 'stretch', 'tbf', 'osa', 'depol', 'star', 'fcomp', 'laser', 'coupler', 'wdm', 'circ', 'iso', 'voa', 'pc', 'pol', 'fm', 'fbg', 'term', 'pd', 'thru', 'amp', 'faom', 'feom'],
   make(x, y, kind) {
     switch (kind) {
       case 'splitter': case 'combiner':
         return { type: 'fcomp', kind: 'split', combine: kind === 'combiner', name: nextName(kind === 'combiner' ? 'Combiner' : 'Splitter'), x, y, angle: 0, ways: 4 };
       case 'led':
         return { type: 'fcomp', kind: 'laser', led: true, name: nextName('LED'), x, y, angle: 0, wavelength: 1550, bw: 40, power: 0.1, pol: 'unpolarised' };
+      case 'pdiode':
+        return { type: 'fcomp', kind: 'pd', diode: true, material: 'ingaas', name: nextName('Photodiode'), x, y, angle: 0 };
       case 'bpd':
         return { type: 'fcomp', kind: 'pd', balanced: true, material: 'ingaas', name: nextName('Balanced detector'), x, y, angle: 0 };
       case 'soa':
@@ -12435,7 +12471,7 @@ const TYPE_LABEL = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].label]));
 const FREE_PARTS = [SOURCE, MIRROR, LENS, CUBE, PRISM, WAVEPLATE, POLARISER, STOP, MASK, SCREEN, GRATING, CRYSTAL, FILTER, FARADAY, ISOLATOR, GAIN, CELL, NLC_PART, PARTICLE, FIBRE, DETECTOR, SPECTROMETER, CCD, CHOPPER, AOM, EOM, LINK];
 const FREE_GROUPS = [['Sources', ['source', 'lamp']],
   ['Screens', ['screen', 'phosphor']],
-  ['Detectors', ['detector', 'spectrometer', 'ccd', 'ccdline']],
+  ['Detectors', ['detector', 'photodiode', 'spectrometer', 'ccd', 'ccdline']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
   ['Splitting and polarisation', ['cube', 'waveplate', 'polariser', 'crystal', 'faraday', 'isolator']],
@@ -14905,7 +14941,12 @@ function partSolids(el) {
     case 'eom': { const hz = Math.max(1.5, L * 0.5); return [piece(boxTris(-6, 6, -L, L, -hz, hz), '#c6a8ff', true), piece(boxTris(-6, 6, -L, L, hz, hz + 0.6), '#e8c547'), piece(boxTris(-6, 6, -L, L, -hz - 0.6, -hz), '#e8c547')]; }
     case 'cell': return [piece(discTris(el.cellLen, L), '#c79bff', true)];
     case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); return [piece(boxTris(-H, H, -L, L, -hz, hz), '#78c8a0', true)]; }
-    case 'detector': { const H = detR(el); return [piece(discTris(H * 1.4, H, -H * 0.7), '#2b3338'), piece(discTris(0.4, L, 0.2), '#3f9a63')]; }
+    case 'detector': {
+      // an amplified one in its housing, the threaded ring of its mount on the front; a bare one in its small round mount
+      if (detHoused(el)) { const D = DET_HOUSING; return [piece(boxTris(D.front - D.d, D.front, -D.w / 2, D.w / 2, D.top - D.h, D.top), '#2b3338'), piece(discTris(3, 15, D.front + 1.5), '#2b3338'), piece(discTris(0.4, Math.max(L, 0.5), -0.2), '#3f9a63')]; }
+      const R = Math.max(9, L + 5);
+      return [piece(discTris(14, R, -11), '#2b3338'), piece(discTris(4.6, 4.7, -1.7), '#c4ccd2'), piece(discTris(0.4, Math.max(L, 0.5), 0.2), '#3f9a63')];
+    }
     case 'fibre': { const r = Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
     case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2; return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
@@ -17313,7 +17354,7 @@ function rayPattern(src, n) {
 }
 const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, 2000); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -17598,7 +17639,8 @@ function traceSceneAsPosed() {
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
-  for (const el of coversOff ? project.elements : project.elements.concat(bxWallParts(project))) {
+  // (and each amplified photodetector's housing: core/det-housing.js)
+  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
@@ -18180,6 +18222,12 @@ function traceSceneAsPosed() {
         }
         if (s.kind === 'iris') {
           const m = s.el;
+          // a wall's plate the beam passes well clear of, above or below it or past its end (a photodetector's housing, a
+          // box's wall, met by the chief ray's line on the bench): nothing of it, so no event, which would cut its field
+          if (isQ && m.wall && !(hole > 0)) {
+            const bwW = 3 * beamAt(qr, qi, nCur, nm, m2Env(src)).w;
+            if (Math.abs(hS) - m.outer / 2 > bwW || Math.abs(ly) - m.wall.len / 2 > bwW) { pts.length -= 2; last = s; continue; }
+          }
           // light that went round an element has a hole in its middle: a round stop whose opening
           // lies inside the hole lets none of it through; only what passes outside the stop's
           // outer edge goes on, and if that is next to nothing the branch ends here
@@ -18201,9 +18249,10 @@ function traceSceneAsPosed() {
             // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do
             if (m.wall && through <= SPLIT_MIN) { pts.length -= 2; break; }
           }
-          // (a wall's mask is told as the hole nearest the beam: a round opening there, for the field's sampling)
+          // (a wall's mask is told as the hole nearest the beam: a round opening there, across the plate (o) and up it
+          // (ov, from the plate's centre, where the field's samples are measured from), for the field's sampling)
           const near = m.wall ? m.wall.holes.reduce((b, q) => (!b || Math.hypot(q[0] - ly, q[1] - hS) < Math.hypot(b[0] - ly, b[1] - hS) ? q : b), null) || [ly, hS, 1e-3] : null;
-          evt = Object.assign(passEv(), { mask: near ? { shape: 'round', a: near[2], o: near[0], h: 0, side: 1, b: m.wall.len / 2, ext: near[2], slits: false }
+          evt = Object.assign(passEv(), { mask: near ? { shape: 'round', a: near[2], o: near[0], ov: near[1], h: 0, side: 1, b: m.wall.len / 2, ext: near[2], slits: false }
             : { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2, ext: stopExtent(m), slits: stopSlitLike(m) } });
           pts.length -= 2; last = s; continue;
         }
@@ -20255,6 +20304,7 @@ function bodyOutline(el) {
   if (el.type === 'fcomp') return rect(-fcLen(el) / 2, fcLen(el) / 2, r);
   if (el.type === 'elec' && el.kind !== 'node') { const F = ELEC.fit(el); return rect(-F.len / 2, F.len / 2, r); }
   if (el.type === 'elec' || el.type === 'pic') return rect(-7, 7, r);
+  if (detHoused(el)) return rect(DET_HOUSING.front - DET_HOUSING.d, DET_HOUSING.front, DET_HOUSING.w / 2);   // an amplified one's housing, its real size
   if (el.type === 'detector') { const o = []; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + Math.PI * i / 8; o.push([r * Math.cos(a), r * Math.sin(a)]); } return o; }
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
@@ -20285,6 +20335,7 @@ function halfSize(el) {
   if (el.type === 'cube') return el.size / Math.SQRT2;
   if (el.type === 'prism') return el.shape === 'window' ? Math.hypot(el.size, el.thickness) / 2 : el.shape === 'dove' ? el.size * DOVE_RATIO / 2 : el.size * 0.72;
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
+  if (detHoused(el)) return DET_HOUSING.w / 2;
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);
@@ -27275,6 +27326,9 @@ function elecExtra(el) {
   switch (el.type) {
     case 'detector':                                         // at the back of its semicircle; a receiving horn's at its connector
       if (el.mmw && !el.mmw.part) return [{ x: hornGeom(el).back, y: 0, dx: -1, dy: 0, elec: 'out', name: el.mmw.rx === 'mixer' ? 'IF' : 'out' }];
+      // (an amplified one's BNC is on its housing's top, toward the back; a bare photodiode's on the back of its mount)
+      if (detHoused(el)) return [{ x: DET_HOUSING.front - DET_HOUSING.d + 9, y: 11, dx: -1, dy: 0, elec: 'out', name: 'out' }];
+      if (el.diode) return [{ x: -30, y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
       return [{ x: -detR(el), y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
     case 'source': {                                         // power and frequency modulation, on its back, when under external control
       if (el.mmw && !el.mmw.part) {                          // a feed horn: an upconverter's IF in, or its modulation inputs, at its connector
@@ -28702,7 +28756,7 @@ const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : ''); };   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (el.type === 'detector' && !el.mmw ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : ''); };   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -29520,6 +29574,13 @@ const V3D = (() => {
   }
   // a wire's end at a BNC: its jack's face, the way the plug goes on (or up, a tee's top arm) and its height
   function jackEnd(F, el, port, arm) {
+    // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
+    if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
+      const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
+      if (detHoused(el)) return { up: true, face: at(DET_HOUSING.front - DET_HOUSING.d + 9, 11), z: zOf(el) + DET_HOUSING.top };
+      if (el.diode) return { face: at(-18, 0), d: [-c, -s], z: zOf(el) };
+      return null;
+    }
     if (!F.wire || !NET_3D.has(el.type)) return null;
     const z = portZ(el, port);
     if (el.type === 'elec' && el.kind === 'node') {
@@ -29799,9 +29860,42 @@ const V3D = (() => {
         return g;
       }
       case 'detector': {
-        const H = detR(el);
         // its chip: a silicon diode's blue-violet film; any other a dark polished grey
-        add(mesh(disc(H * 1.4, H, -H * 0.7), mat.body(0x2b3338)), mesh(disc(0.4, L, 0.2), new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide })));
+        const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
+        const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), z0 = zOf(el), level = !el.tip && !el.roll;
+        // (a 12.7 mm post from under it to the table, in its post holder, when it stands level)
+        const post = zb => { if (!level || !(z0 + zb > 2)) return; const h = z0 + zb; add(mesh(new T.CylinderGeometry(6.35, 6.35, h, 32).rotateX(Math.PI / 2).translate(0, 0, zb - h / 2), mat.metal(0xc9ced2, 0.25))); const hh = Math.min(h, 40); add(mesh(new T.CylinderGeometry(9.5, 9.5, hh, 32).rotateX(Math.PI / 2).translate(0, 0, -z0 + hh / 2), black)); };
+        if (detHoused(el)) {
+          // an amplified photodetector: its housing (core/det-housing.js, as the trace meets it), black anodised
+          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h;
+          add(mesh(boxG(x0, D.front, -D.w / 2, D.w / 2, zbot, zt), black));
+          // the threaded ring of its mount on the front, round a bore down to the diode, set back in it
+          add(mesh(lathe([[D.front, D.bore], [D.front + 3, D.bore], [D.front + 3, D.bore + 2.3], [D.front, D.bore + 2.3]]), black));
+          add(mesh(disc(0.05, D.bore + 2.5, D.front + 0.02), mat.matte(0x101214)));
+          add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
+          add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));   // the diode's can round it
+          // on top: its BNC output (a jack, as an instrument's) and its power jack; on its side its gain knob and its LED
+          const jack = (x, y) => { const up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateX(Math.PI / 2); c.translate(x, y, zt + (a + b) / 2); return c; };
+            add(mesh(up(6.4, 0, 2.4, 6), nickel), mesh(up(5.3, 2.4, 3.6), nickel), mesh(up(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
+              mesh(up(3.3, 3.6, 10.6), mat.matte(0xeeeae0)), mesh(up(0.75, 10.6, 10.7, 12), mat.matte(0x1c1d1f)));
+            const st = new T.CylinderGeometry(0.75, 0.75, 11.8, 12); st.rotateZ(Math.PI / 2); st.translate(x, y, zt + 9.6); add(mesh(st, nickel)); };
+          jack(x0 + 9, 11);
+          add(mesh(new T.CylinderGeometry(4, 4, 6, 24).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 3), mat.metal(0xc9ced2, 0.3)), mesh(new T.CylinderGeometry(1.2, 1.2, 0.2, 12).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 6.05), mat.matte(0x111214)));
+          const knob = new T.CylinderGeometry(6, 6.3, 7, 32); knob.translate(0, -D.w / 2 - 3.5, 0); knob.translate(x0 + D.d / 2, 0, zbot + 18); add(mesh(knob, mat.matte(0x1a1c1f)));
+          add(mesh(boxG(x0 + D.d / 2 - 0.4, x0 + D.d / 2 + 0.4, -D.w / 2 - 7.05, -D.w / 2 - 7, zbot + 19, zbot + 23.5), mat.matte(0xf2f2f2)));
+          add(mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.5, 1).translate(x0 + D.d / 2, -D.w / 2, zbot + 34), mat.glow('#3fd36b')));
+          post(zbot);
+          return g;
+        }
+        // a bare photodiode: its can in a small round mount, a BNC on its back for the photocurrent
+        const R = Math.max(9, L + 5);
+        add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
+        add(mesh(lathe([[-4, Math.max(L + 1, 2.5)], [-4, 4.7], [0.6, 4.7], [0.6, Math.max(L + 1, 2.5)]]), nickel));
+        add(mesh(lathe([[-18, 0], [-18, R], [-4, R], [-4, 0]]), black));
+        const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(-18 - (a + b) / 2, 0, 0); return c; };
+        add(mesh(bk(6.4, 0, 2.4, 6), nickel), mesh(bk(5.3, 2.4, 3.6), nickel), mesh(bk(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
+          mesh(bk(3.3, 3.6, 10.6), mat.matte(0xeeeae0)));
+        post(-R);
         return g;
       }
       case 'fibre': {
@@ -33137,7 +33231,8 @@ function elecOpticPanel(el) {
   const rows = h('div', { class: 'rt-rows' });
   let what = '';
   if (isDet(el)) {
-    rows.append(selectField('Output', [['tia', 'Voltage, amplified'], ['diode', 'Photocurrent, no amplifier']],
+    // (a free-space or fibre one is a Photodiode or a Photodetector, as it was put on the bench; a chip's chooses)
+    if (el.type === 'pic') rows.append(selectField('Output', [['tia', 'Voltage, amplified'], ['diode', 'Photocurrent, no amplifier']],
       () => el.diode ? 'diode' : 'tia', v => { if (v === 'diode') el.diode = true; else delete el.diode; }, { wide: true }));
     if (el.type === 'detector') rows.append(selectField('Read the light from', [['rays', 'The trace (fast)'], ['field', 'The diffracted field (slow)']],
       () => el.fieldSample ? 'field' : 'rays', v => { if (v === 'field') el.fieldSample = true; else delete el.fieldSample; }, { wide: true }));
@@ -34801,7 +34896,9 @@ function detectorPanel(el) {
   panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Integrates the light over the active area: Gaussian beams as fields, so beams of one launch interfere on it and a beam larger than the diode is clipped; ray fans ray by ray. Set each source’s power in its own panel. Noise is shot noise on the photocurrent and dark current, the gain resistor’s Johnson noise and the amplifier’s input current noise, over the noise bandwidth: the bandwidth is a single pole, so white noise counts over π/2 times it.'));
 }
 
-const hitDetector = (el, lx, ly, tol) => lx <= tol && Math.hypot(lx, ly) <= detR(el) + tol;   // its semicircle
+// its semicircle; an amplified one's housing
+const hitDetector = (el, lx, ly, tol) => detHoused(el) ? lx <= DET_HOUSING.front + tol && lx >= DET_HOUSING.front - DET_HOUSING.d - tol && Math.abs(ly) <= DET_HOUSING.w / 2 + tol
+  : lx <= tol && Math.hypot(lx, ly) <= detR(el) + tol;
 
 const DETECTOR_UI = {
   draw: drawDetector, hit: hitDetector, panel: detectorPanel, rank: 1,
@@ -50715,7 +50812,7 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
         slitsAt(u, i);
         if (SM.h > 0) { const t1 = (v + SM.h) / pvS, t2 = (v - SM.h) / pvS, mv = edgeStep(t1) - edgeStep(t2); eQ = eQ * mv + eM * (edgeRipple(t1) + edgeRipple(t2)); eM *= mv; }
       } else if (SM.shape === 'knife') { const t = -SM.side * (u - SM.o) / puS; eM = edgeStep(t); eQ = edgeRipple(t); }
-      else roundEdge(u, v, SM.a, SM.o);
+      else roundEdge(u, v - (SM.ov || 0), SM.a, SM.o);
       // and the light that passes outside the plate
       if (Math.hypot(u, v) > SM.b - EDGE_K * pxS) { const open = eM, q = eQ; roundEdge(u, v, SM.b, 0); const past = 1 - eM; eM = open + past - open * past; eQ += q; }
       return;
@@ -50748,7 +50845,7 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // loop has no ray for (stepped, diffractive, tipped or rolled), the trace itself. So the
   // numbers are this loop's.
   const TG = tr && !swapped && tr.geo && tr.geo.cyl >= 0 && (!maskFn || tr.geo.fn === maskFn) ? tr.geo : null;
-  const WKS = tr && pol && pol.compiled && !swapped && !record && !cache && vec && (coef || jonesM) ? fieldWasm() : null;
+  const WKS = tr && !(ev.mask && ev.mask.ov) && pol && pol.compiled && !swapped && !record && !cache && vec && (coef || jonesM) ? fieldWasm() : null;
   let wasmDone = false;
   // what the card has a pass for: a face with numbers for its ray, no mask, stop or outline, one coating all over
   const cardLoop = card && !!(WKS && WKS.surfaceLoop) && !!TG && !maskFn && !SM && !TG.margin && !(ev.surf && ev.surf.coatAt) && !!fieldGpu();
@@ -51205,7 +51302,7 @@ function popRoundEv(ev) {
   if (ev.mask) {
     const M = ev.mask;
     if (M.shape !== 'round' && M.shape !== 'disc') return false;
-    if (Math.abs(ev.ly - M.o) > 1e-9 * Math.max(1, M.a)) return false;
+    if (Math.abs(ev.ly - M.o) > 1e-9 * Math.max(1, M.a) || M.ov) return false;
     return Math.abs(ev.cth - 1) < 1e-9;
   }
   if (ev.surf && ev.surf.maskFn && !popMaskRound(ev)) return false;
@@ -66501,7 +66598,8 @@ const PART_USES = {
   particle: 'scatter scattering sphere nanoparticle rod bead dust levitate tweezers mie rayleigh dipole collect position',
   fibre: 'fibre fiber coupling launch end face tip connect free space',
   collimator: 'fibre fiber collimate launch couple out to free space connect',
-  detector: USE_DETECT,
+  detector: USE_DETECT + ' amplified transimpedance voltage housing',
+  photodiode: USE_DETECT + ' bare current no amplifier',
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
   ccdline: 'linear line array sensor pixels row scan camera counts noise exposure profile',
   spectrometer: 'spectrum measure wavelength colour spectral analyse analyze',
@@ -66515,7 +66613,8 @@ const PART_USES = {
   coupler: USE_SPLIT + ' 50 50 tap fused 2x2',
   splitter: USE_SPLIT + ' fan out 1xn distribute',
   combiner: 'combine merge join nx1 add',
-  pd: USE_DETECT,
+  pd: USE_DETECT + ' amplified transimpedance voltage',
+  pdiode: USE_DETECT + ' pigtailed bare current no amplifier',
   bpd: USE_DETECT + ' balanced differential subtract noise cancel heterodyne',
   pbs: USE_SPLIT + ' ' + USE_POL,
   fmir: 'reflect mirror partial reflector end loop back',
@@ -70527,7 +70626,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.","Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.","Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.","In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.","<b>Cables</b>: wires are thinner and a deeper gold on the bench. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm.","A mirror has a <b>Coating</b>: protected silver (a new mirror’s), protected aluminium or protected gold, a dielectric mirror, or a coating from the Coating designer. What it reflects comes from the coating’s layers at each wavelength, angle and polarisation, so a metal mirror at 45° reflects s and p differently and turns linear polarisation slightly elliptical. <b>Set by hand</b> keeps the old mirror, the same at every wavelength, and benches saved before open with it. A lens face coated with silver, aluminium or gold is now the same protected metal, from its layers.","Parts in the <b>3D view</b> look like what they are made of, worked out from the figures the light is traced with. A grating spreads the room’s light into colours by its lines per mm. A face with a layer stack or a band coating shows the colour it reflects, moving to the blue as you turn it. Gold, silver and aluminium coatings, silicon, germanium and zinc selenide optics, filters and dichroics have their own colours, and a silicon photodiode its blue-violet face. A vapour cell glows along each beam by the light its atoms absorb, a doubling crystal shows the harmonic coming up along its length, and a gain medium glows by its gain where its line is visible. Fibres have their jackets’ colours, on the bench as well (yellow single-mode, orange multimode, blue polarisation-maintaining), a gain medium can be set as <b>Nd:YAG</b>, <b>Ti:sapphire</b> or <b>Yb:YAG</b> (its panel’s Crystal), which fills in its line and gives it the crystal’s colour, and stock holders are black anodised with steel posts and adjusters.","The parts rail’s <b>Sources and detectors</b> group is now three: <b>Sources</b> (laser, lamp), <b>Screens</b> (screen, phosphor screen) and <b>Detectors</b> (photodetector, spectrometer, CCD sensor, line sensor).","A new free-space part, the <b>CCD sensor</b>, as a grid of pixels (a camera’s) or a <b>Line sensor</b>, one row of them. It takes each beam’s diffracted field on its face, added up over each pixel’s sensitive area, and gives one exposure as counts: photons to electrons at the quantum efficiency for each wavelength, shot noise, dark current, the full well (anti-blooming), read noise, gain, offset and bit depth. A seed repeats a frame; Noise off gives the mean one. A Bayer mosaic gives a colour sensor and its picture. Its Frame tab shows the exposure, and the optimiser, scripts (<code>J.ccd</code>) and File › Export data read it. In the 3D view its face shows its pixels where they are large enough to see, and the coloured sheen of a real chip (its pixels diffracting the room’s light, by their pitch) where they are finer. The settings a new one starts with are a generic sensor’s.","<b>Boxes</b> (experimental; Help › Experimental features, needs JEKrayPro). Select parts, right-click and <b>Put in a box…</b>: they are picked, moved, turned and copied as one. Covered, the box is an enclosure the light meets: walls and a lid that take what lands on them, with a round hole placed where each beam goes through (placed again when you change the bench by hand, held while a sweep plays, so a beam steered off its hole is clipped), its parts’ unconnected ports on its sides and, in 3D, a connector for each. A box has a <b>Floor</b>, a 12.7 mm breadboard of its own at a height above the table: fibre, circuit and chip parts stand on it and its free-space parts rise with it, so an uncovered box with its floor raised is a second bench. <b>Save to my files</b> keeps a box in your cloud folders as a Box, <b>Box from my files…</b> (right-click the bench) puts a copy on any bench, and when the Box is saved again each bench that uses it is offered the new version, never changed unasked.","<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","A sweep’s settings are a table, as a part’s are: From, To, Steps, Frequency, Phase and Waveform a row each with the unit in its own column, the period worked out beside the frequency, and no Advanced fold-out. A new sweep runs at 0.5 Hz (it was 0.25), and a sweep with no Steps set takes 24 steps a cycle whatever its rate (it took about 15 a second, 60 at 0.25 Hz), so a field is rendered for fewer of them; a slow sweep that should glide asks for more with its own <b>Steps</b>.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes about three times sooner and a 1024 grid about five times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and most lenses, and up to about one in a thousand on the worst bench so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","<b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list.","A 2D field passes a surface a little sooner: the surface step’s result is copied once where it was copied twice, and the rescaling after a surface passes over the dark start of each row. The Michelson and Mach-Zehnder examples’ fields in 2D take 4 to 8% less time on a 512 grid or finer; a bench of smooth beams gains nothing to speak of. The numbers are the same to the last bit."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],381],
+  ["1.1","12 October 2026",["The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.","Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.","Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.","In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.","<b>Cables</b>: wires are thinner and a deeper gold on the bench. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm.","A mirror has a <b>Coating</b>: protected silver (a new mirror’s), protected aluminium or protected gold, a dielectric mirror, or a coating from the Coating designer. What it reflects comes from the coating’s layers at each wavelength, angle and polarisation, so a metal mirror at 45° reflects s and p differently and turns linear polarisation slightly elliptical. <b>Set by hand</b> keeps the old mirror, the same at every wavelength, and benches saved before open with it. A lens face coated with silver, aluminium or gold is now the same protected metal, from its layers.","Parts in the <b>3D view</b> look like what they are made of, worked out from the figures the light is traced with. A grating spreads the room’s light into colours by its lines per mm. A face with a layer stack or a band coating shows the colour it reflects, moving to the blue as you turn it. Gold, silver and aluminium coatings, silicon, germanium and zinc selenide optics, filters and dichroics have their own colours, and a silicon photodiode its blue-violet face. A vapour cell glows along each beam by the light its atoms absorb, a doubling crystal shows the harmonic coming up along its length, and a gain medium glows by its gain where its line is visible. Fibres have their jackets’ colours, on the bench as well (yellow single-mode, orange multimode, blue polarisation-maintaining), a gain medium can be set as <b>Nd:YAG</b>, <b>Ti:sapphire</b> or <b>Yb:YAG</b> (its panel’s Crystal), which fills in its line and gives it the crystal’s colour, and stock holders are black anodised with steel posts and adjusters.","The parts rail’s <b>Sources and detectors</b> group is now three: <b>Sources</b> (laser, lamp), <b>Screens</b> (screen, phosphor screen) and <b>Detectors</b> (photodetector, spectrometer, CCD sensor, line sensor).","A new free-space part, the <b>CCD sensor</b>, as a grid of pixels (a camera’s) or a <b>Line sensor</b>, one row of them. It takes each beam’s diffracted field on its face, added up over each pixel’s sensitive area, and gives one exposure as counts: photons to electrons at the quantum efficiency for each wavelength, shot noise, dark current, the full well (anti-blooming), read noise, gain, offset and bit depth. A seed repeats a frame; Noise off gives the mean one. A Bayer mosaic gives a colour sensor and its picture. Its Frame tab shows the exposure, and the optimiser, scripts (<code>J.ccd</code>) and File › Export data read it. In the 3D view its face shows its pixels where they are large enough to see, and the coloured sheen of a real chip (its pixels diffracting the room’s light, by their pitch) where they are finer. The settings a new one starts with are a generic sensor’s.","<b>Boxes</b> (experimental; Help › Experimental features, needs JEKrayPro). Select parts, right-click and <b>Put in a box…</b>: they are picked, moved, turned and copied as one. Covered, the box is an enclosure the light meets: walls and a lid that take what lands on them, with a round hole placed where each beam goes through (placed again when you change the bench by hand, held while a sweep plays, so a beam steered off its hole is clipped), its parts’ unconnected ports on its sides and, in 3D, a connector for each. A box has a <b>Floor</b>, a 12.7 mm breadboard of its own at a height above the table: fibre, circuit and chip parts stand on it and its free-space parts rise with it, so an uncovered box with its floor raised is a second bench. <b>Save to my files</b> keeps a box in your cloud folders as a Box, <b>Box from my files…</b> (right-click the bench) puts a copy on any bench, and when the Box is saved again each bench that uses it is offered the new version, never changed unasked.","<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","A sweep’s settings are a table, as a part’s are: From, To, Steps, Frequency, Phase and Waveform a row each with the unit in its own column, the period worked out beside the frequency, and no Advanced fold-out. A new sweep runs at 0.5 Hz (it was 0.25), and a sweep with no Steps set takes 24 steps a cycle whatever its rate (it took about 15 a second, 60 at 0.25 Hz), so a field is rendered for fewer of them; a slow sweep that should glide asks for more with its own <b>Steps</b>.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes about three times sooner and a 1024 grid about five times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and most lenses, and up to about one in a thousand on the worst bench so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","<b>Help › Experimental features</b> opens a window here, listing JEKray’s own; it used to send you to JEKsuite, whose account menu still has every app’s (a button in the window goes there). Both are a wider window with a list: every feature a row with its tick, a search box and filters above, and the row picked described in full beside the list."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],382],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

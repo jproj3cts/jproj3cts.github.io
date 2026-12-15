@@ -101,7 +101,7 @@ export function popRoundEv(ev) {
   if (ev.mask) {
     const M = ev.mask;
     if (M.shape !== 'round' && M.shape !== 'disc') return false;
-    if (Math.abs(ev.ly - M.o) > 1e-9 * Math.max(1, M.a)) return false;
+    if (Math.abs(ev.ly - M.o) > 1e-9 * Math.max(1, M.a) || M.ov) return false;
     return Math.abs(ev.cth - 1) < 1e-9;
   }
   if (ev.surf && ev.surf.maskFn && !popMaskRound(ev)) return false;

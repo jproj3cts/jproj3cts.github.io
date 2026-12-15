@@ -1,7 +1,8 @@
 import { lensStacks, lensSurfaces, polyVerts, rawSag } from './geometry.js';
 import { crystalGeom, elementSurfaces } from './stl.js';
 import { stopBlades } from './mask.js';
-import { detR, srcBody } from '../state/elements.js';
+import { srcBody } from '../state/elements.js';
+import { DET_HOUSING, detHoused } from './det-housing.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from './freeform.js';
@@ -118,7 +119,12 @@ export function partSolids(el) {
     case 'eom': { const hz = Math.max(1.5, L * 0.5); return [piece(boxTris(-6, 6, -L, L, -hz, hz), '#c6a8ff', true), piece(boxTris(-6, 6, -L, L, hz, hz + 0.6), '#e8c547'), piece(boxTris(-6, 6, -L, L, -hz - 0.6, -hz), '#e8c547')]; }
     case 'cell': return [piece(discTris(el.cellLen, L), '#c79bff', true)];
     case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); return [piece(boxTris(-H, H, -L, L, -hz, hz), '#78c8a0', true)]; }
-    case 'detector': { const H = detR(el); return [piece(discTris(H * 1.4, H, -H * 0.7), '#2b3338'), piece(discTris(0.4, L, 0.2), '#3f9a63')]; }
+    case 'detector': {
+      // an amplified one in its housing, the threaded ring of its mount on the front; a bare one in its small round mount
+      if (detHoused(el)) { const D = DET_HOUSING; return [piece(boxTris(D.front - D.d, D.front, -D.w / 2, D.w / 2, D.top - D.h, D.top), '#2b3338'), piece(discTris(3, 15, D.front + 1.5), '#2b3338'), piece(discTris(0.4, Math.max(L, 0.5), -0.2), '#3f9a63')]; }
+      const R = Math.max(9, L + 5);
+      return [piece(discTris(14, R, -11), '#2b3338'), piece(discTris(4.6, 4.7, -1.7), '#c4ccd2'), piece(discTris(0.4, Math.max(L, 0.5), 0.2), '#3f9a63')];
+    }
     case 'fibre': { const r = Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
     case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2; return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }

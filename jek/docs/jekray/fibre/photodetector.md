@@ -7,7 +7,7 @@ description: "The JEKray fibre photodetector, balanced photodetector and bare ph
 element: { palette: Fibre, type: fcomp, kind: pd }
 ---
 
-<p class="dx-lead">A fibre-coupled photodetector: a photodiode with an amplifier, reading the power that arrives, its beat notes and its noise. It also comes as a balanced photodetector, two diodes with the second's current taken from the first's, and as a bare photodiode with no amplifier.</p>
+<p class="dx-lead">A fibre-coupled photodetector: a photodiode with an amplifier, reading the power that arrives, its beat notes and its noise. It also comes as a balanced photodetector, two diodes with the second's current taken from the first's. The fibre <b>Photodiode</b>, beside it in the Detection group, is a bare one with no amplifier, in a small housing (34 × 24 × 18 mm).</p>
 
 ## Ports
 
@@ -33,7 +33,7 @@ $$
 H(f) = \frac{1}{\sqrt{1 + (f/B)^2}}, \qquad \arg H = -\arctan(f/B).
 $$
 
-A **bare photodiode** has no amplifier: its output is the photocurrent itself, in amps, for a transimpedance amplifier or a scope in the [electronics](/jek/docs/jekray/electronics/).
+A **Photodiode** has no amplifier: its output is the photocurrent itself, in amps, for a transimpedance amplifier or a scope in the [electronics](/jek/docs/jekray/electronics/). Each part is the one or the other, as it was put on the bench.
 
 ### Beat notes
 

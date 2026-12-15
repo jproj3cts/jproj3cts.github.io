@@ -92,7 +92,7 @@ test('B3: a gentle Gaussian tipped up 30 deg scatters and traps as the level one
 const FF = await import('../../src/engines/fibre-face.js');
 const SE = await import('../../src/state/elements.js');
 test('B6: a detector beyond the particle reads the same, level or tipped up 30 deg', async () => {
-  const det = tip => { const c = Math.cos(tip * Math.PI / 180), s = Math.sin(tip * Math.PI / 180); return { id: 'det', type: 'detector', name: 'D', x: -20 + 50 * c, y: 0, z: 75 + 50 * s, angle: 180, length: 10, ...(tip ? { tip: -tip } : {}) }; };
+  const det = tip => { const c = Math.cos(tip * Math.PI / 180), s = Math.sin(tip * Math.PI / 180); return { id: 'det', type: 'detector', name: 'D', x: -20 + 50 * c, y: 0, z: 75 + 50 * s, angle: 180, length: 10, diode: true, ...(tip ? { tip: -tip } : {}) }; };   // (bare: a face alone, tipped as it is)
   const read = async tip => { const B = await openBench(doc(tipped(tip, [det(tip)]))); B.trace(); return FF.detectorReading(SE.getEl('det')); };
   const A = await read(0), R = await read(30), rel = (a, b) => Math.abs(a / b - 1);
   assert.ok(A.scat && A.scat.cones > 0 && R.scat && R.scat.cones > 0, 'the scattered light reaches both: ' + JSON.stringify([A.scat, R.scat]));

@@ -13,6 +13,7 @@ import {
 import { detectorReading, rfCoupling } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
 import { netFit, netPlace } from '../core/net-size.js';
+import { DET_HOUSING, detHoused } from '../core/det-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal } from './detector.js';
 import { diffCache } from './diffraction.js';
@@ -708,6 +709,9 @@ export function elecExtra(el) {
   switch (el.type) {
     case 'detector':                                         // at the back of its semicircle; a receiving horn's at its connector
       if (el.mmw && !el.mmw.part) return [{ x: hornGeom(el).back, y: 0, dx: -1, dy: 0, elec: 'out', name: el.mmw.rx === 'mixer' ? 'IF' : 'out' }];
+      // (an amplified one's BNC is on its housing's top, toward the back; a bare photodiode's on the back of its mount)
+      if (detHoused(el)) return [{ x: DET_HOUSING.front - DET_HOUSING.d + 9, y: 11, dx: -1, dy: 0, elec: 'out', name: 'out' }];
+      if (el.diode) return [{ x: -30, y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
       return [{ x: -detR(el), y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
     case 'source': {                                         // power and frequency modulation, on its back, when under external control
       if (el.mmw && !el.mmw.part) {                          // a feed horn: an upconverter's IF in, or its modulation inputs, at its connector

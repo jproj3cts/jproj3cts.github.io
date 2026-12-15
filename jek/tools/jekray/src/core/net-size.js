@@ -32,6 +32,7 @@ export const NET_SIZE = {
     fbg: { L: 40, D: 4.5, H: 4.5, style: 'tube' },             // a Bragg grating in its protective sleeve
     term: { L: 20, D: 3, H: 3, style: 'tube' },            // a fibre terminator
     pd: { L: 70, D: 40, H: 25, style: 'box' },             // a fibre-coupled photodetector
+    pdiode: { L: 34, D: 24, H: 18, style: 'box' },         // a fibre-coupled photodiode (bare: its photocurrent out), a small box
     thru: { L: 20, D: 10, H: 10, style: 'tube' },          // a bulkhead mating sleeve
     amp: { L: 300, D: 250, H: 90, style: 'case', ports: [[0.58, -1], [0.74, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
     aom: { L: 70, D: 20, H: 15, style: 'box' },            // a fibre-coupled acousto-optic modulator
@@ -61,7 +62,7 @@ export const NET_SIZE = {
 };
 /* a tube's fibres leave its ends as pigtails this long before their ports */
 export const PIGTAIL = 6;
-export const netSize = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.kind]) || null;
+export const netSize = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.type === 'fcomp' && el.kind === 'pd' && el.diode && !el.balanced ? 'pdiode' : el.kind]) || null;
 /* each family's line across a boxed part's plate and an instrument's front: red for the fibre parts and instruments, amber
    for the electronics (the bench's own colours for them: a fibre's ports rose, a wire's gold) */
 export const NET_ACCENT = { fcomp: '#c8282c', elec: '#d0861e' };

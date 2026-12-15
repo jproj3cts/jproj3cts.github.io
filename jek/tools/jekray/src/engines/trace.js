@@ -1,4 +1,5 @@
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
+import { detHoused, detHousingParts } from '../core/det-housing.js';
 import { BEAM_Z, EPS, FAR, IN_WORKER, TEST_MODE, TRACE_BUDGET, clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';
@@ -717,7 +718,7 @@ export function rayPattern(src, n) {
 }
 export const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, 2000); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => detHoused(e) || e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -1002,7 +1003,8 @@ function traceSceneAsPosed() {
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
   // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
-  for (const el of coversOff ? project.elements : project.elements.concat(bxWallParts(project))) {
+  // (and each amplified photodetector's housing: core/det-housing.js)
+  for (const el of (coversOff ? project.elements : project.elements.concat(bxWallParts(project))).concat(detHousingParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
     if (!surfs) continue;
     const f = frame(el);
@@ -1584,6 +1586,12 @@ function traceSceneAsPosed() {
         }
         if (s.kind === 'iris') {
           const m = s.el;
+          // a wall's plate the beam passes well clear of, above or below it or past its end (a photodetector's housing, a
+          // box's wall, met by the chief ray's line on the bench): nothing of it, so no event, which would cut its field
+          if (isQ && m.wall && !(hole > 0)) {
+            const bwW = 3 * beamAt(qr, qi, nCur, nm, m2Env(src)).w;
+            if (Math.abs(hS) - m.outer / 2 > bwW || Math.abs(ly) - m.wall.len / 2 > bwW) { pts.length -= 2; last = s; continue; }
+          }
           // light that went round an element has a hole in its middle: a round stop whose opening
           // lies inside the hole lets none of it through; only what passes outside the stop's
           // outer edge goes on, and if that is next to nothing the branch ends here
@@ -1605,9 +1613,10 @@ function traceSceneAsPosed() {
             // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do
             if (m.wall && through <= SPLIT_MIN) { pts.length -= 2; break; }
           }
-          // (a wall's mask is told as the hole nearest the beam: a round opening there, for the field's sampling)
+          // (a wall's mask is told as the hole nearest the beam: a round opening there, across the plate (o) and up it
+          // (ov, from the plate's centre, where the field's samples are measured from), for the field's sampling)
           const near = m.wall ? m.wall.holes.reduce((b, q) => (!b || Math.hypot(q[0] - ly, q[1] - hS) < Math.hypot(b[0] - ly, b[1] - hS) ? q : b), null) || [ly, hS, 1e-3] : null;
-          evt = Object.assign(passEv(), { mask: near ? { shape: 'round', a: near[2], o: near[0], h: 0, side: 1, b: m.wall.len / 2, ext: near[2], slits: false }
+          evt = Object.assign(passEv(), { mask: near ? { shape: 'round', a: near[2], o: near[0], ov: near[1], h: 0, side: 1, b: m.wall.len / 2, ext: near[2], slits: false }
             : { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2, ext: stopExtent(m), slits: stopSlitLike(m) } });
           pts.length -= 2; last = s; continue;
         }

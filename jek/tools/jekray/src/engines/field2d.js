@@ -893,7 +893,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
         slitsAt(u, i);
         if (SM.h > 0) { const t1 = (v + SM.h) / pvS, t2 = (v - SM.h) / pvS, mv = edgeStep(t1) - edgeStep(t2); eQ = eQ * mv + eM * (edgeRipple(t1) + edgeRipple(t2)); eM *= mv; }
       } else if (SM.shape === 'knife') { const t = -SM.side * (u - SM.o) / puS; eM = edgeStep(t); eQ = edgeRipple(t); }
-      else roundEdge(u, v, SM.a, SM.o);
+      else roundEdge(u, v - (SM.ov || 0), SM.a, SM.o);
       // and the light that passes outside the plate
       if (Math.hypot(u, v) > SM.b - EDGE_K * pxS) { const open = eM, q = eQ; roundEdge(u, v, SM.b, 0); const past = 1 - eM; eM = open + past - open * past; eQ += q; }
       return;
@@ -926,7 +926,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   // loop has no ray for (stepped, diffractive, tipped or rolled), the trace itself. So the
   // numbers are this loop's.
   const TG = tr && !swapped && tr.geo && tr.geo.cyl >= 0 && (!maskFn || tr.geo.fn === maskFn) ? tr.geo : null;
-  const WKS = tr && pol && pol.compiled && !swapped && !record && !cache && vec && (coef || jonesM) ? fieldWasm() : null;
+  const WKS = tr && !(ev.mask && ev.mask.ov) && pol && pol.compiled && !swapped && !record && !cache && vec && (coef || jonesM) ? fieldWasm() : null;
   let wasmDone = false;
   // what the card has a pass for: a face with numbers for its ray, no mask, stop or outline, one coating all over
   const cardLoop = card && !!(WKS && WKS.surfaceLoop) && !!TG && !maskFn && !SM && !TG.margin && !(ev.surf && ev.surf.coatAt) && !!fieldGpu();

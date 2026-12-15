@@ -18,7 +18,7 @@ const doc = (els, light) => ({ format: 'jekray', version: 1, name: 't', maxBounc
   elements: els.map(e => Object.assign({ bench: 'b1', angle: 0 }, e)) });
 const laser = () => ({ id: 'laser', type: 'source', name: 'Laser', x: -20, y: 0, wavelength: NM, gauss: true, w0: 0.05, z0: 20, rays: 0, traceRays: false, power: 100, pol: 's' });
 const particle = (o = {}) => Object.assign({ id: 'p', type: 'particle', name: 'Particle', x: 0.001, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum', scatField: true }, o);
-const det = (o = {}) => Object.assign({ id: 'det', type: 'detector', name: 'Detector', x: 20, y: 0, angle: 180, length: 10 }, o);
+const det = (o = {}) => Object.assign({ id: 'det', type: 'detector', name: 'Detector', x: 20, y: 0, angle: 180, length: 10, diode: true }, o);   // (a bare photodiode: a face alone)
 const open = async (els, light) => { const B = await openBench(doc(els, light)); B.trace(); return B; };
 const fieldOf = () => (TR.lastTrace.scat.fans.find(F => F.part === 'p') || {}).field;
 const rel = (a, b) => Math.abs(a - b) / Math.abs(b);

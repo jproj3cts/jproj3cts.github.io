@@ -16,7 +16,8 @@ export const FCOMP = {
     { key: 'combiner', short: 'Combiner', long: 'Combiner (N×1)' },
     { key: 'fibre', short: 'Fibre tip', long: 'Fibre tip (to free space)' },
     { key: 'collimator', short: 'Collimator', long: 'Fibre collimator (to free space)' },
-    { key: 'pd', short: 'Photodetector', long: 'Fibre photodetector' },
+    { key: 'pd', short: 'Photodetector', long: 'Fibre photodetector (amplified: a voltage out)' },
+    { key: 'pdiode', short: 'Photodiode', long: 'Fibre photodiode (pigtailed: its photocurrent out)' },
     { key: 'bpd', short: 'Balanced detector', long: 'Balanced photodetector' },
     { key: 'pbs', short: 'PBS', long: 'Polarisation beam splitter / combiner' },
     { key: 'fmir', short: 'Mirror', long: 'Fibre mirror (partial reflector)' },
@@ -43,15 +44,17 @@ export const FCOMP = {
     { key: 'thru', short: 'Feedthrough', long: 'Feedthrough (to another tab)' }],
   groups: [['Sources', ['laser', 'led']], ['Splitting and routing', ['coupler', 'splitter', 'combiner', 'star', 'switch', 'circ', 'iso']],
     ['Polarisation', ['pc', 'pol', 'pbs', 'depol']], ['Filters and spectra', ['wdm', 'fbg', 'tbf', 'voa', 'delay']],
-    ['Amplifiers and modulators', ['amp', 'soa', 'faom', 'feom', 'stretch']], ['Detection', ['pd', 'bpd', 'osa']],
+    ['Amplifiers and modulators', ['amp', 'soa', 'faom', 'feom', 'stretch']], ['Detection', ['pd', 'pdiode', 'bpd', 'osa']],
     ['Ends and links', ['fibre', 'collimator', 'fmir', 'fm', 'term', 'thru']]],
-  keys: ['splitter', 'combiner', 'led', 'bpd', 'soa', 'pbs', 'fmir', 'switch', 'delay', 'stretch', 'tbf', 'osa', 'depol', 'star', 'fcomp', 'laser', 'coupler', 'wdm', 'circ', 'iso', 'voa', 'pc', 'pol', 'fm', 'fbg', 'term', 'pd', 'thru', 'amp', 'faom', 'feom'],
+  keys: ['splitter', 'combiner', 'led', 'bpd', 'pdiode', 'soa', 'pbs', 'fmir', 'switch', 'delay', 'stretch', 'tbf', 'osa', 'depol', 'star', 'fcomp', 'laser', 'coupler', 'wdm', 'circ', 'iso', 'voa', 'pc', 'pol', 'fm', 'fbg', 'term', 'pd', 'thru', 'amp', 'faom', 'feom'],
   make(x, y, kind) {
     switch (kind) {
       case 'splitter': case 'combiner':
         return { type: 'fcomp', kind: 'split', combine: kind === 'combiner', name: nextName(kind === 'combiner' ? 'Combiner' : 'Splitter'), x, y, angle: 0, ways: 4 };
       case 'led':
         return { type: 'fcomp', kind: 'laser', led: true, name: nextName('LED'), x, y, angle: 0, wavelength: 1550, bw: 40, power: 0.1, pol: 'unpolarised' };
+      case 'pdiode':
+        return { type: 'fcomp', kind: 'pd', diode: true, material: 'ingaas', name: nextName('Photodiode'), x, y, angle: 0 };
       case 'bpd':
         return { type: 'fcomp', kind: 'pd', balanced: true, material: 'ingaas', name: nextName('Balanced detector'), x, y, angle: 0 };
       case 'soa':

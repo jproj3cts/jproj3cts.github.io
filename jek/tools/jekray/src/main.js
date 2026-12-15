@@ -4,6 +4,7 @@ import './core/net-size.js';
 import './core/exp-list.js';
 import './core/hooks.js';
 import './core/boxes.js';
+import './core/det-housing.js';
 import './core/maths.js';
 import './core/numeric.js';
 import './core/special.js';

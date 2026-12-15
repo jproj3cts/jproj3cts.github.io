@@ -7,7 +7,14 @@ description: The JEKray free-space photodetector, a photodiode with a transimped
 element: { palette: Free space, type: detector }
 ---
 
-<p class="dx-lead">A free-space photodiode with a transimpedance amplifier. It takes in all of the light on its active area, and reads out the photocurrent, the output voltage, the beat notes in the light, the noise, and a demodulated signal such as a Pound–Drever–Hall error.</p>
+<p class="dx-lead">A free-space photodiode with a transimpedance amplifier in its housing, a voltage out. It takes in all of the light on its active area, and reads out the photocurrent, the output voltage, the beat notes in the light, the noise, and a demodulated signal such as a Pound–Drever–Hall error. The <b>Photodiode</b>, beside it in the Detectors group, is the same diode bare: its photocurrent out, no amplifier and no housing.</p>
+
+## Photodetector and Photodiode
+
+Each is the one or the other, as it was put on the bench; the panel names which.
+
+- The **Photodetector** stands in its housing, at a typical amplified detector's size: 50 mm across, 70 mm tall and 22 mm deep behind the diode's face, the diode's centre 20 mm below its top, with the threaded ring of its mount on the front round a bore 25.4 mm across (an SM1 lens tube's thread). The trace meets the housing as a closed box, the front open only over the bore, so light that misses the bore stops on the housing rather than passing through it, and what comes down the bore meets the diode as it would a bare one (the same plates as a covered [box](/jek/docs/jekray/boxes/)'s walls). Its BNC output is on the top, toward the back; on its post, as one is mounted.
+- The **Photodiode** is the diode in a small round mount, with a BNC on its back. Its output is the photocurrent, in amps, for a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) or a scope. It has no housing in the trace: light beside it goes on.
 
 ## The model
 
@@ -37,7 +44,7 @@ with the responsivity $$\mathcal R$$ (A/W) taken from a typical curve for the di
 
 ### The amplifier
 
-A transimpedance amplifier of gain $$G$$ (V/A) turns the current into a voltage, $$V = G I$$, up to its output limit, where it saturates and says so. Its bandwidth $$B$$ is a single pole: a beat note at frequency $$f$$ passes with the factor $$1/(1 + i f/B)$$. Without the amplifier, a bare photodiode, the output is the current itself.
+A Photodetector's transimpedance amplifier of gain $$G$$ (V/A) turns the current into a voltage, $$V = G I$$, up to its output limit, where it saturates and says so. Its bandwidth $$B$$ is a single pole: a beat note at frequency $$f$$ passes with the factor $$1/(1 + i f/B)$$. A Photodiode has no amplifier: its output is the current itself, through the same single pole of its own bandwidth.
 
 ### Beat notes
 
@@ -83,6 +90,7 @@ The diode's output is also an electrical port, which can be wired to the [electr
 - The responsivity curves are typical ones for each material, not a particular part's.
 - The amplifier is linear up to its output limit, a single pole in frequency.
 - The diode absorbs everything on its area; it does not reflect.
+- A Photodetector's housing is a box of typical size, absorbing everything that lands on it. It stands upright: tipping or rolling the detector turns the diode but not its housing. A diode set wider than the bore (25.4 mm) is a bare large-area one, with no housing. Its BNC, power jack and gain knob are drawn, not traced.
 </div>
 
 ## Related

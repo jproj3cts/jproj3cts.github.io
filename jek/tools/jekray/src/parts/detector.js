@@ -1,12 +1,14 @@
 import { DETECTOR_MATERIALS } from '../core/rf.js';
 import { nextName, num } from '../state/project.js';
 
-/* Photodetector: A free-space photodiode with an amplifier: DC, beat notes, RF spectrum, oscilloscope trace and a mixer output. */
+/* Photodetector: a free-space photodiode with an amplifier in its housing (core/det-housing.js), a voltage out: DC, beat
+   notes, RF spectrum, oscilloscope trace and a mixer output. Photodiode: the same diode bare (diode: true), its
+   photocurrent out, no amplifier and no housing. Each is the one or the other, as it was put on the bench. */
 export const DETECTOR = {
   type: 'detector', label: 'Photodetector',
-  picker: [{ key: 'detector', short: 'Photodetector' }],
-  keys: ['detector'],
-  make: (x, y) => ({ type: 'detector', name: nextName('Detector'), x, y, angle: 180 }),
+  picker: [{ key: 'detector', short: 'Photodetector', long: 'Photodetector (amplified, in its housing: a voltage out)' }, { key: 'photodiode', short: 'Photodiode', long: 'Photodiode (bare: its photocurrent out)' }],
+  keys: ['detector', 'photodiode'],
+  make: (x, y, kind) => kind === 'photodiode' ? { type: 'detector', diode: true, name: nextName('Photodiode'), x, y, angle: 180 } : { type: 'detector', name: nextName('Detector'), x, y, angle: 180 },
   norm(e, base) {
     return Object.assign(base, {
       length: Math.max(0.01, num(e.length, 3.6)),      // active area's diameter

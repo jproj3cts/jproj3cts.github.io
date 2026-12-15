@@ -84,6 +84,7 @@
   "state/packs.js",
   "core/metals.js",
   "core/coatings.js",
+  "core/looks.js",
   "core/coatdesign.js",
   "core/face-pol.js",
   "core/part-make.js",

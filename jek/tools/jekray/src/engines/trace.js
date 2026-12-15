@@ -1751,13 +1751,13 @@ function traceSceneAsPosed() {
           // how intense, for the next pass; it takes the beam's mean transmission and the
           // phase on its axis, and hands the field the rest, point by point, as a mask would.
           const nu = C_SI * 1e9 / nm + (fo || 0), ldir = [ldx, ldy], sec = 1 / Math.max(0.05, Math.abs(cosd));
-          let bw = 0, Iw = 0;
+          let bw = 0, Iw = 0, hit = null;   // (hit: this beam's record, which takes the share it gets through, T, for the 3D view's fluorescence)
           if (isQ && w > 0) {
             // a higher-order mode: the Gaussian it is built on, and its Hermite-Gauss sum for the shape
             const hm = isHigherMode(src), comps = hm ? srcModes(src)[0].c : null;
             bw = beamAt(qr, qi, nCur, nm, hm ? 1 : m2Env(src)).w;
             const Pw = w * qShare * Math.max(0, lmw) * 1e-3;
-            if (bw > 0 && Pw > 0) { Iw = 2 * Pw / (Math.PI * (bw * 1e-3) ** 2); cellHits.push({ id: s.el.id, dir: ldir, sec, nu, I: Iw, P: Pw, w: bw, ly, src: src.id, comps, circ: circShares(pr, pi, sr, si, (par ? -1 : 1) * Math.sign(ldx || 1)) }); }
+            if (bw > 0 && Pw > 0) { Iw = 2 * Pw / (Math.PI * (bw * 1e-3) ** 2); cellHits.push({ id: s.el.id, dir: ldir, sec, nu, I: Iw, P: Pw, w: bw, ly, src: src.id, comps, circ: circShares(pr, pi, sr, si, (par ? -1 : 1) * Math.sign(ldx || 1)) }); hit = cellHits[cellHits.length - 1]; }
           }
           if (cellPolar(s.el)) {
             // the two hands of circular light about the field, each through its own lines: the
@@ -1774,6 +1774,7 @@ function traceSceneAsPosed() {
               return { c0, T: num / den };
             };
             const [hp, hm] = plans.map(hand);
+            if (hit) hit.T = hit.circ ? clamp(hit.circ[0] * hp.T + hit.circ[1] * hm.T, 0, 1) : 0.5 * (hp.T + hm.T);
             const tq = h2 => [Math.sqrt(h2.T) * Math.cos(h2.c0.ph), Math.sqrt(h2.T) * Math.sin(h2.c0.ph)];
             const M = cellJones(tq(hp), tq(hm), py);
             if (isQ) {
@@ -1817,6 +1818,7 @@ function traceSceneAsPosed() {
               sp.maskFn = (u, v) => { const r = evalPlan(plan, u, v); return [r.amp / sq, (r.ph - ph0) / (2 * Math.PI)]; };
               Object.defineProperty(evt, 'surf', { value: sp, enumerable: false, configurable: true });
             } else evt = passEv();
+            if (hit) hit.T = Tm;
             cr = Math.sqrt(Tm) * Math.cos(c0.ph); ci = Math.sqrt(Tm) * Math.sin(c0.ph);
           } else {
             const r = evalPlan(plan, ly, 0);

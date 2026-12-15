@@ -84,6 +84,7 @@ import './state/project.js';
 import './state/packs.js';
 import './core/metals.js';
 import './core/coatings.js';
+import './core/looks.js';
 import './core/coatdesign.js';
 import './core/face-pol.js';
 import './core/part-make.js';

@@ -11,6 +11,7 @@ import { m2Of } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
+import { DIODE_FACE, JACKETS, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_YELLOW } from '../engines/elec.js';
@@ -18,7 +19,10 @@ import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner } from '../state/tabs.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshOf } from '../core/stl.js';
-import { stopBlades } from '../core/mask.js';
+import { frame, stopBlades, toWorld } from '../core/mask.js';
+import { filterT } from '../core/crystals.js';
+import { wavelengthColour } from '../core/colour.js';
+import { C_SI } from '../core/cells.js';
 import { hooks } from '../core/hooks.js';
 import { BOX_FLOOR_T } from '../core/boxes.js';
 import { BOX_INK } from './boxes.js';
@@ -376,6 +380,15 @@ export const V3D = (() => {
     glow: c => new T.MeshStandardMaterial({ color: col(c), emissive: col(c), emissiveIntensity: 0.7, roughness: 0.4, side: T.DoubleSide }),
     // a Lamp's body: a whole surface lit, not a laser's pin-point face, so gentler: pale (its light mixed with white),
     // a soft glow of its colour, frosted, so it has a shape and lights the scene without glaring
+    // a material with a look of its own (core/looks.js bodyLook: silicon a grey mirror, zinc selenide yellow), else glass
+    of: (m, c, o) => { const B = bodyLook(m); return !B ? mat.glass(c, o) : B.metal ? mat.tinted(B.colour, 0.3) : mat.glass(B.colour, B.opacity); },
+    // a polished surface with a colour of its own (gold, a silicon lens): mostly a mirror, but lit by the lamps too, so its
+    // colour shows where it faces the dark
+    tinted: (c, r = 0.25) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.6, roughness: r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1.4 }),
+    // a black-anodised part: dyed oxide on aluminium, a dark satin that still catches the light
+    anodised: () => new T.MeshStandardMaterial({ color: paperBody3(0x1c2024), metalness: 0.75, roughness: 0.42, side: T.DoubleSide, envMapIntensity: benchLight() ? 2 : 1.3 }),
+    // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
+    steel: () => new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }),
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
@@ -513,11 +526,11 @@ export const V3D = (() => {
       };
       const pts = run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k])));
       const L = lights[i], lit = !!L.colour && L.mw > 1e-9 * topMw, picked = selFibre() === F;
-      const gk = F.id + '|' + r + '|' + benchLight() + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
+      const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
       let c = kept.get(F.id);
       if (!c || c.gk !== gk) {
         if (c) disposeObj(c.obj);
-        const m = new T.MeshStandardMaterial({ color: col(F.wg ? PIC_GREEN : F.wire ? ELEC_YELLOW : FIBRE_COLOUR), roughness: 0.6, metalness: 0 });
+        const m = new T.MeshStandardMaterial({ color: col(F.lineColour || (F.wg ? PIC_GREEN : F.wire ? ELEC_YELLOW : JACKETS[F.ftype] || FIBRE_COLOUR)), roughness: 0.6, metalness: 0 });
         c = { gk, obj: mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), Math.min(600, Math.max(32, Math.round(S * 1.5))), r, 12, false), m) };
         c.obj.userData.fibre = F.id; kept.set(F.id, c);
       }
@@ -556,7 +569,7 @@ export const V3D = (() => {
         const ss = lensSurfaces(el), stacks = lensStacks(ss);
         for (let i = 0; i < stacks.length - 1; i++) {
           if (el.materials[stacks[i].last] && el.materials[stacks[i].last].glass === 'AIR') continue;
-          const A = stacks[i], B = stacks[i + 1], a = A.members[0], b = B.members[0], m = el.mmw ? mat.glass(0xf4f4ee, 0.88) : mat.glass();   // an RF lens: white plastic
+          const A = stacks[i], B = stacks[i + 1], a = A.members[0], b = B.members[0], m = el.mmw ? mat.glass(0xf4f4ee, 0.88) : mat.of(el.materials[stacks[i].last]);   // an RF lens: white plastic
           if (el.cyl === 'plane') {                         // curved in the bench plane, straight up and down
             const out = surfPoints(a, 48).concat(surfPoints(b, 48, true));
             add(mesh(upright(out, 2 * Math.max(a.semi, b.semi)), m));
@@ -578,7 +591,20 @@ export const V3D = (() => {
           const r0 = s.hole || 0, r1 = s.semi, off = (s.stack === 0 ? -1 : stacks[stacks.length - 1].first === s.stack ? 1 : 0) * 0.04;
           if (r1 <= r0) return;
           const pts = []; for (let k = 0; k <= 32; k++) { const r = r0 + (r1 - r0) * k / 32; pts.push([s.z + sagFn(s, r) + off, r]); }
-          add(mesh(lathe(pts), mat.metal(0xe3e8ec, 0.1)));
+          // (the metal it is coated with in that metal's colour: what its reflectance table reflects of white)
+          const mt = el.surfaces[i] && el.surfaces[i].coat && el.surfaces[i].coat.metal, mc = mt && mt !== 'ideal' ? new T.Color(...metalRgb(mt)) : 0xe3e8ec;
+          const shell = mesh(lathe(pts), mt && mt !== 'ideal' ? mat.tinted(mc, 0.22) : mat.metal(mc, 0.1)); shell.receiveShadow = false;   // (no shadow of the glass it lies on)
+          add(shell);
+        });
+        // a face whose coating has a colour: its shell
+        if (!el.cyl && !el.mmw) ss.forEach((s, i) => {
+          const sd = el.surfaces[i], gm = [el.materials[i], el.materials[i - 1]].find(q => q && q.glass !== 'AIR');
+          const look = sd && !s.silver && gm ? coatLook(sd.coat, gm) : null;
+          if (!look) return;
+          const r0 = s.hole || 0, r1 = s.semi, off = (s.stack === 0 ? -1 : stacks[stacks.length - 1].first === s.stack ? 1 : 0) * 0.03;
+          if (r1 <= r0 || !off) return;
+          const pts = []; for (let k = 0; k <= 32; k++) { const r = r0 + (r1 - r0) * k / 32; pts.push([s.z + sagFn(s, r) + off, r]); }
+          add(coatShell(lathe(pts), look));
         });
         // a made-to-order RF lens's flange: a ring out from the rim, as thick as set along the axis and centred on
         // the rim's middle, with its bolt holes on the circle through its middle (render.js drawMount draws the same in 2D)
@@ -653,7 +679,8 @@ export const V3D = (() => {
       }
       case 'detector': {
         const H = detR(el);
-        add(mesh(disc(H * 1.4, H, -H * 0.7), mat.body(0x2b3338)), mesh(disc(0.4, L, 0.2), mat.glow('#3f9a63')));
+        // its chip: a silicon diode's blue-violet film; any other a dark polished grey
+        add(mesh(disc(H * 1.4, H, -H * 0.7), mat.body(0x2b3338)), mesh(disc(0.4, L, 0.2), new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide })));
         return g;
       }
       case 'fibre': {
@@ -674,10 +701,22 @@ export const V3D = (() => {
         add(mesh(bar, mat.matte(pol ? 0x6b4fd0 : 0x2f7d8f)));
         return g;
       }
-      case 'filter': add(mesh(disc(2, L), mat.glass(filterColour(el), 0.5))); return g;
+      case 'filter': {
+        // the colour of what it passes, by its own transmission; a dichroic's faces show what it sends back
+        if (el.mod || el.ftype === 'nd') { add(mesh(disc(2, L), mat.glass(filterColour(el), 0.5))); return g; }
+        const pass = spectrumRgb(nm => filterT(el, nm)), top = Math.max(0.05, ...pass);
+        add(mesh(disc(2, L), mat.glass(new T.Color(...pass.map(v => 0.15 + 0.85 * v / top)), 0.5)));
+        if (el.reflect) { const back = spectrumRgb(nm => 1 - filterT(el, nm)), look = { rgb: back, steps: 1, top: Math.max(...back) }; for (const x of [-1.03, 1.03]) add(coatShell(disc(0.01, L, x), look)); }
+        return g;
+      }
       case 'mask': if (el.grin) { const Dg = grinDesign(el.grin, el.length); add(mesh(disc(isFinite(Dg.tTot) ? Dg.tTot : 2, L), mat.glass(0xf2f2ec, 0.55))); return g; }
         add(mesh(disc(1.5, L), mat.glass(el.mod ? parseInt(MOD_COLOURS[el.mod.colour || 'grey'].slice(1), 16) : 0xd8b35a, 0.45))); return g;
-      case 'gain': add(mesh(disc(4, L), mat.glass(0xff6a3d, 0.45))); return g;
+      case 'gain': {
+        // pumped, it fluoresces at its line: the more gain a pass, the brighter
+        const m = mat.glass(0xff6a3d, 0.45), lit = Math.log(Math.max(1, el.g0 || 1)) / Math.LN10;
+        if (lit > 0) { m.emissive = col(wavelengthColour(el.centre)); m.emissiveIntensity = Math.min(0.9, 0.15 + 0.6 * lit); }
+        add(mesh(disc(4, L), m)); return g;
+      }
       case 'faraday': case 'isolator': {
         add(mesh(disc(Math.max(8, L * 1.4), L), mat.metal(0xff9f6b, 0.35)));
         const cone = new T.ConeGeometry(1.6, 4, 16); cone.rotateZ(-Math.PI / 2); cone.translate(0, 0, L + 3);
@@ -699,12 +738,15 @@ export const V3D = (() => {
       }
       case 'cube': {
         const a = el.size / 2;
-        add(mesh(boxG(-a, a, -a, a, -a, a), mat.glass()));
+        add(mesh(boxG(-a, a, -a, a, -a, a), mat.of(el.material)));
+        // its outer faces' coating, where that has a colour
+        const look = coatLook(el.coat, el.material);
+        if (look) for (let k = 0; k < 4; k++) { const f = new T.PlaneGeometry(el.size, el.size); f.rotateY(Math.PI / 2); f.translate(a + 0.03, 0, 0); f.rotateZ(k * Math.PI / 2); add(coatShell(f, look)); }
         const p = new T.PlaneGeometry(el.size * Math.SQRT2, el.size); p.rotateX(Math.PI / 2); p.rotateZ(Math.PI / 4);
         add(mesh(p, Object.assign(mat.metal(0xd8e4ea, 0.1), { transparent: true, opacity: 0.3 + 0.5 * (el.reflect || 50) / 100 })));
         return g;
       }
-      case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.glass())); return g;
+      case 'prism': add(mesh(upright(polyVerts(el), el.size), mat.of(el.material))); return g;
       case 'stl': {
         // its own triangles, at its scale, in its own frame (the group turns it as the trace does)
         const M = meshOf(el); if (!M || !M.n) return g;
@@ -713,6 +755,13 @@ export const V3D = (() => {
         const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(P, 3));
         const N = M.n <= 150000 ? creasedNormals(P) : null;                      // (a very large body: each triangle flat, as before)
         if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
+        // a stock holder's piece: black anodised, or ground steel (its posts, adjusters and screws)
+        if (el.stock && (el.colour === '#2b3338' || el.colour === '#b9c0c6')) {
+          const steel = el.colour === '#b9c0c6';
+          if (steel) { const uv = new Float32Array(6 * M.n); for (let i = 0; i < 3 * M.n; i++) { uv[2 * i] = Math.atan2(P[3 * i + 1], P[3 * i]) / (2 * Math.PI); uv[2 * i + 1] = P[3 * i + 2] * 0.01; } geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
+          add(mesh(geo, steel ? mat.steel() : mat.anodised()));
+          return g;
+        }
         add(mesh(geo, new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
         return g;
       }
@@ -720,6 +769,8 @@ export const V3D = (() => {
       case 'grating': {
         const refl = el.mode === 'reflect';
         add(mesh(boxG(refl ? -6 : -1.5, 0, -L, L, -L, L), refl ? mat.metal(0xb7a2e6, 0.25) : mat.glass(0xc9a6ff, 0.35)));
+        // its ruled face: the room's light spread into colours by its own lines (grooves up and down, so along the bench)
+        add(sheenFace(L, L, 0.02, { n: [2 * L * el.lpmm, 1], pitch: [1e6 / el.lpmm, 0], base: refl ? [0.42, 0.43, 0.47] : [0, 0, 0], cell: refl ? [0.55, 0.56, 0.6] : [0, 0, 0], two: !refl, glass: !refl, gain: refl ? 0.45 : 0.3 }));
         return g;
       }
       case 'aom': add(mesh(boxG(-4, 4, -L, L, -L * 0.6, L * 0.6), mat.glass(0x9ad0ff, 0.35)), mesh(boxG(-3, 3, L, L + 3, -L * 0.6, L * 0.6), mat.metal(0x8fb8e0, 0.3))); return g;
@@ -730,12 +781,12 @@ export const V3D = (() => {
       }
       case 'cell': {
         const H = el.cellLen / 2, tube = new T.CylinderGeometry(L, L, 2 * H, 48, 1, true); tube.rotateZ(-Math.PI / 2);
-        add(mesh(tube, mat.glass(0xc79bff, 0.28)), mesh(disc(1.2, L, -H), mat.glass(0x73b9ca, 0.4)), mesh(disc(1.2, L, H), mat.glass(0x73b9ca, 0.4)));
+        add(mesh(tube, mat.glass(0xd6c4f2, 0.16)), mesh(disc(1.2, L, -H), mat.glass(0x73b9ca, 0.4)), mesh(disc(1.2, L, H), mat.glass(0x73b9ca, 0.4)));
         const stem = new T.CylinderGeometry(2.5, 2.5, Math.min(8, L * 0.5), 24); stem.rotateX(Math.PI / 2); stem.translate(0, 0, L + Math.min(8, L * 0.5) / 2);   // its stem up, where the metal sits
         add(mesh(stem, mat.glass(0xc79bff, 0.35)));
         return g;
       }
-      case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); add(mesh(boxG(-H, H, -L, L, -hz, hz), mat.glass(0x78c8a0, 0.4))); return g; }
+      case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); add(mesh(boxG(-H, H, -L, L, -hz, hz), mat.glass(0xdcebe6, 0.2))); return g; }   // lithium niobate and KTP are clear: the light in it shows
       case 'link': {
         const p = new T.PlaneGeometry(2 * L, 2 * L); p.rotateY(Math.PI / 2);
         add(new T.Mesh(p, new T.MeshBasicMaterial({ color: 0x7fdcff, transparent: true, opacity: 0.12, side: T.DoubleSide, depthWrite: false })));
@@ -1230,6 +1281,7 @@ export const V3D = (() => {
     if (lightOf().field && R.vol) volMeshes(G);
     scatVolMeshes(G);
     scatLobeMeshes(G);
+    glowMeshes(G, blend);
     if (G.children.some(o => o.userData.vol || o.userData.scatVol)) volQuad(G);
   }
   // a segment's planes as the renderer's clipping planes (the world is the bench's frame, in mm)
@@ -1531,7 +1583,7 @@ export const V3D = (() => {
       gl_Position = projectionMatrix * viewMatrix * w;
     }`;
   const CCD_FS = `
-    uniform vec2 uN; uniform vec2 uPitch; uniform float uBayer; uniform vec4 uPat; uniform vec3 uL[7]; uniform float uW[7];
+    uniform vec2 uN; uniform vec2 uPitch; uniform vec3 uBase, uCell; uniform float uTwo, uGain; uniform float uBayer; uniform vec4 uPat; uniform vec3 uL[7]; uniform float uW[7];
     varying vec3 vP, vN, vA, vB; varying vec2 vUv;
     // a wavelength (nm) as a colour: three bumps, red, green and blue
     vec3 hue(float l) { vec3 d = (vec3(l) - vec3(610.0, 540.0, 455.0)) / vec3(45.0, 40.0, 30.0); return exp(-0.5 * d * d) * step(380.0, l) * step(l, 780.0); }
@@ -1546,7 +1598,7 @@ export const V3D = (() => {
     vec3 filt(float k) { return k < 0.5 ? vec3(0.85, 0.18, 0.16) : k < 1.5 ? vec3(0.2, 0.75, 0.25) : vec3(0.18, 0.3, 0.9); }
     void main() {
       vec3 V = normalize(cameraPosition - vP), N = normalize(vN);
-      if (dot(V, N) < 0.0) discard;
+      if (dot(V, N) < 0.0) { if (uTwo < 0.5) discard; N = -N; }
       vec3 sheen = vec3(0.0);
       for (int i = 0; i < 7; i++) {
         // the view's own lights: its sun, and the lamps of the room round it
@@ -1554,15 +1606,16 @@ export const V3D = (() => {
         float f = uW[i] * (max(0.0, dot(L, N)) + 0.15);
         sheen += f * (orders(dot(L, vA) + dot(V, vA), uPitch.x) + orders(dot(L, vB) + dot(V, vB), uPitch.y));
       }
-      vec3 base = vec3(0.10, 0.12, 0.2) * (0.6 + 0.4 * dot(V, N));
-      vec3 col = base + 0.3 * sheen;
+      float face = 0.6 + 0.4 * dot(V, N);
+      vec3 base = uBase * face;
+      vec3 col = base + uGain * sheen;
       // the pixels themselves, where one is wide enough on the page to see
       vec2 g = vUv * uN, w = fwidth(g);
       float seen = 1.0 - smoothstep(0.12, 0.35, max(w.x, w.y));
       if (seen > 0.0) {
         vec2 c = floor(g), e = abs(fract(g) - 0.5);
         float line = max(smoothstep(0.5 - 1.5 * w.x, 0.5 - 0.5 * w.x, e.x), smoothstep(0.5 - 1.5 * w.y, 0.5 - 0.5 * w.y, e.y));
-        vec3 cell = base * 2.6;
+        vec3 cell = uCell * face;
         if (uBayer > 0.5) { float k = mod(c.x, 2.0) + 2.0 * mod(uN.y - 1.0 - c.y, 2.0); cell = 0.55 * filt(k < 0.5 ? uPat.x : k < 1.5 ? uPat.y : k < 2.5 ? uPat.z : uPat.w); }
         col = mix(col, mix(cell + 0.08 * sheen, vec3(0.02), line), seen);
       }
@@ -1571,15 +1624,91 @@ export const V3D = (() => {
   /* the 3D view's lights as the chip sees them, each a direction and a weight: its sun (where the scene puts it, see
      the sun's place below) and the six lamps of the room it is lit by (three.js's RoomEnvironment, turned to be z up) */
   const CCD_LIGHTS = [[-0.45, -0.75, 2.2, 1.6], [-16.1, -8.2, 14.4, 0.2], [-16.1, 8.2, 18, 0.2], [14.9, 1.8, 12.2, 0.07], [-0.46, -14.5, 8.9, 0.17], [3.2, 12.5, 11.5, 0.08], [0, 0, 20, 0.4]];
-  function ccdFace(el, hw, hz) {
-    const geo = new T.BufferGeometry(), x = 0.02, ny = el.line ? 1 : el.ny;
+  /* a ruled face at x, hw by hz half across: n its lines each way, pitch their spacing (nm; 0: none that way), base
+     its own colour and cell a ruled cell's seen close; two: seen from behind as well; gain: how bright the sheen;
+     glass: the sheen alone, added to what is behind it (a transmission grating) */
+  function sheenFace(hw, hz, x, o) {
+    const geo = new T.BufferGeometry();
     geo.setAttribute('position', new T.Float32BufferAttribute([x, -hw, -hz, x, hw, -hz, x, hw, hz, x, -hw, hz], 3));
     geo.setAttribute('uv', new T.Float32BufferAttribute([0, 0, 1, 0, 1, 1, 0, 1], 2));
     geo.setIndex([0, 1, 2, 0, 2, 3]);
-    const pat = (el.bayer && el.bayer !== 'none' ? el.bayer : 'GGGG').split('').map(ch => 'RGB'.indexOf(ch));
-    return new T.Mesh(geo, new T.ShaderMaterial({ vertexShader: CCD_VS, fragmentShader: CCD_FS, side: T.DoubleSide, toneMapped: false,
-      uniforms: { uN: { value: new T.Vector2(el.nx, ny) }, uPitch: { value: new T.Vector2(el.pitch * 1000, (el.line ? el.pixH : el.pitch) * 1000) }, uBayer: { value: el.bayer && el.bayer !== 'none' ? 1 : 0 }, uPat: { value: new T.Vector4(...pat) },
-        uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } }));
+    return new T.Mesh(geo, new T.ShaderMaterial(Object.assign({ vertexShader: CCD_VS, fragmentShader: CCD_FS, side: T.DoubleSide, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
+      uniforms: { uN: { value: new T.Vector2(...o.n) }, uPitch: { value: new T.Vector2(...o.pitch) }, uBase: { value: new T.Vector3(...o.base) }, uCell: { value: new T.Vector3(...(o.cell || o.base)) }, uTwo: { value: o.two ? 1 : 0 }, uGain: { value: o.gain || 0.3 },
+        uBayer: { value: o.pat ? 1 : 0 }, uPat: { value: new T.Vector4(...(o.pat || [1, 1, 1, 1])) },
+        uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } },
+      o.glass ? { transparent: true, blending: T.AdditiveBlending, depthWrite: false } : {})));
+  }
+  function ccdFace(el, hw, hz) {
+    const on = el.bayer && el.bayer !== 'none';
+    return sheenFace(hw, hz, 0.02, { n: [el.nx, el.line ? 1 : el.ny], pitch: [el.pitch * 1000, (el.line ? el.pixH : el.pitch) * 1000], base: [0.10, 0.12, 0.2], cell: [0.26, 0.312, 0.52],
+      pat: on ? el.bayer.split('').map(ch => 'RGB'.indexOf(ch)) : null });
+  }
+  /* A coated face's own colour: a shell just outside the glass that shows what the coating reflects of the room, by
+     the reflectance the trace uses (core/looks.js coatLook), looked up at the angle the face is seen at, so a layer
+     stack's colour moves as the view turns, as the real coating's does. The more it reflects, the less is seen through it. */
+  const COAT_VS = `
+    varying vec3 vP, vN;
+    void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
+  const COAT_FS = `
+    uniform sampler2D uT; uniform float uSteps; uniform vec3 uL[7]; uniform float uW[7];
+    varying vec3 vP, vN;
+    void main() {
+      vec3 V = normalize(cameraPosition - vP), N = normalize(vN);
+      float c = dot(V, N); if (c < 0.0) { N = -N; c = -c; }
+      vec3 Rc = texture2D(uT, vec2(((1.0 - c) * uSteps + 0.5) / uSteps, 0.5)).rgb;
+      float room = 0.5;
+      for (int i = 0; i < 7; i++) room += 1.2 * uW[i] * pow(max(0.0, dot(N, normalize(uL[i] + V))), 30.0);
+      gl_FragColor = vec4(min(vec3(1.0), Rc * room), clamp(1.3 * max(Rc.r, max(Rc.g, Rc.b)), 0.0, 0.9));
+    }`;
+  function coatMat(look) {
+    const tex = new T.DataTexture(new Float32Array(look.rgb.flatMap((v, i) => i % 3 === 2 ? [v, 1] : [v])), look.steps, 1, T.RGBAFormat, T.FloatType);
+    tex.magFilter = tex.minFilter = T.LinearFilter; tex.needsUpdate = true;
+    return new T.ShaderMaterial({ vertexShader: COAT_VS, fragmentShader: COAT_FS, side: T.DoubleSide, toneMapped: false, transparent: true, depthWrite: false,
+      uniforms: { uT: { value: tex }, uSteps: { value: look.steps }, uL: { value: CCD_LIGHTS.map(l => new T.Vector3(l[0], l[1], l[2]).normalize()) }, uW: { value: CCD_LIGHTS.map(l => l[3]) } } });
+  }
+  const coatShell = (geo, look) => { const o = new T.Mesh(geo, coatMat(look)); o.userData.texs = [o.material.uniforms.uT.value]; o.renderOrder = 2; return o; };
+  /* Light a part gives out along a beam through it, each from what the trace worked out for that beam.
+     A vapour cell: the atoms send back out, in every direction, the light they take from the beam, so the beam's path
+     through the vapour glows at the line's colour, by the power absorbed (the trace's transmission for that beam,
+     lastTrace.cells), brightest where the beam comes in when the vapour is thick. A doubling crystal: the harmonic
+     grows along the crystal (core/looks.js shgAlong), so its colour comes up partway through and joins the beam that
+     leaves. Each a soft tube about the beam, see-through, brighter where there is more light. */
+  function glowTube(G, blend, pts, colour) {
+    // pts: [x, y, z, radius, alpha] along it
+    if (pts.length < 2 || !pts.some(q => q[4] > 0.004)) return;
+    const nt = 14, pos = [], rgba = [], idx = [], c = col(colour);
+    const d = [0, 1, 2].map(k => pts[pts.length - 1][k] - pts[0][k]), dl = Math.hypot(...d) || 1, e = d.map(v => v / dl);
+    const hl = Math.hypot(e[0], e[1]), n = hl > 1e-9 ? [-e[1] / hl, e[0] / hl, 0] : [1, 0, 0], v = [e[1] * n[2] - e[2] * n[1], e[2] * n[0] - e[0] * n[2], e[0] * n[1] - e[1] * n[0]];
+    for (const q of pts) for (let j = 0; j < nt; j++) { const a = 2 * Math.PI * j / nt, cu = Math.cos(a) * q[3], cv = Math.sin(a) * q[3]; pos.push(q[0] + n[0] * cu + v[0] * cv, q[1] + n[1] * cu + v[1] * cv, q[2] + n[2] * cu + v[2] * cv); rgba.push(c.r, c.g, c.b, Math.min(0.8, q[4])); }
+    for (let s2 = 0; s2 < pts.length - 1; s2++) for (let j = 0; j < nt; j++) { const a = s2 * nt + j, b = s2 * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new T.Float32BufferAttribute(rgba, 4)); geo.setIndex(idx);
+    G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: blend, side: T.DoubleSide, depthWrite: false })));
+  }
+  function glowMeshes(G, blend) {
+    if (!lightOf().envelope) return;
+    // (a beam's shares along one path, its two polarisations, are one beam here)
+    const seen = new Map();
+    for (const h of lastTrace.cells || []) { if (!(h.T >= 0 && h.T < 1 && h.P > 0)) continue; const k = [h.id, h.src, h.nu, h.ly.toFixed(4), h.dir[0].toFixed(5), h.dir[1].toFixed(5)].join(); const o = seen.get(k); if (o) { o.T = (o.T * o.P + h.T * h.P) / (o.P + h.P); o.P += h.P; } else seen.set(k, Object.assign({}, h)); }
+    const cells = [...seen.values()], top = Math.max(1e-30, ...cells.map(h => h.P));
+    for (const h of cells) {
+      const el = getEl(h.id);
+      if (!el || (el.bench || project.tab) !== project.tab || !(Math.abs(h.dir[0]) > 1e-6)) continue;
+      const f = frame(el), H = el.cellLen / 2, n = 16, aL = -Math.log(Math.max(1e-6, h.T)), lost = 1 - h.T, sg = h.dir[0] > 0 ? 1 : -1;
+      const nm = C_SI * 1e9 / h.nu, lit = 0.45 * Math.sqrt(h.P * lost / top), z = zOf(el), pts = [];
+      for (let k = 0; k <= n; k++) {
+        const u = k / n, lx = sg * H * (2 * u - 1), [x, y] = toWorld(f, lx, h.ly + lx * h.dir[1] / h.dir[0]);
+        pts.push([x, y, z, h.w, lit * (aL > 1e-9 ? aL * Math.exp(-aL * u) / lost : 1)]);
+      }
+      // (soft: three shells about the beam, each wider and fainter, none past the glass)
+      for (const [k, a] of [[1, 0.5], [2, 0.3], [3.2, 0.2]]) glowTube(G, blend, pts.map(q => [q[0], q[1], q[2], Math.min(el.length / 2 - 0.5, k * q[3]), a * q[4]]), wavelengthColour(nm));
+    }
+    for (const h of lastTrace.nlc || []) {
+      const el = getEl(h.id), P2 = el && shgAlong(el, h);
+      if (!P2 || (h.bench || project.tab) !== project.tab) continue;
+      const Lp = el.nlLen / (h.cth > 0 ? h.cth : 1), n = P2.length - 1, most = Math.max(...P2), z = h.z === undefined ? zOf(el) : h.z;
+      const b = beamAt(h.q[0], h.q[1], h.n, h.nm, 1), r = Math.max(0.03, (b && b.w > 0 ? b.w : 0.1) / Math.SQRT2);
+      glowTube(G, blend, P2.map((p, k) => { const t = Lp * (k / n - 0.5); return [h.x + h.dir[0] * t, h.y + h.dir[1] * t, z, r, 0.45 * Math.sqrt(Math.max(0, p) / most)]; }), wavelengthColour(h.nm / 2));
+    }
   }
   const RIB_VS = `
     attribute vec3 aQ; attribute float aSide, aV, aW; varying float vV, vU;

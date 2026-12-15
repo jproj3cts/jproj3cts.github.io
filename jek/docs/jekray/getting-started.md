@@ -71,7 +71,25 @@ Choose between them with the mouse icon in the bar (in 3D), pressed for a trackp
 
 Drag a ring by its dot or anywhere on it; Shift turns in 15° steps and Alt a tenth as fast. Click the part a third time for its arrows again. Two mirrors tipped 45°, one over the other, make a periscope; a tipped source sends its light up at that angle. A tipped or rolled part shows by how much under its name in 2D.
 
-The 3D view is a view of the same bench: select a part and its panel opens as usual, and anything changed there shows at once. Free-space parts are drawn at their height. Fibre components, circuit parts and chips stand on the table, each a box with its symbol from the bench on its top, a ferrule out of each fibre port and a pin out of each electrical one; their fibres (pink, glowing the colour of the light they carry), wires (yellow) and waveguides (green) follow their routes on the bench, lying on the table and rising to each port. Such a part moves across the table as any part does, but does not lift or tip. Drawings show in 2D only. The parts' names are off to start with: **View › Names in 3D** shows them. The diffracted field is drawn there by its brightness alone, in one ramp of colours; **View › True colour field in 3D** draws it in the light's own colours instead, each wavelength's field in its colour and added where they overlap, so white light through a prism fans out from red to blue. It is kept with the bench.
+The 3D view is a view of the same bench: select a part and its panel opens as usual, and anything changed there shows at once. Free-space parts are drawn at their height. Fibre components, circuit parts and chips stand on the table, each a box with its symbol from the bench on its top, a ferrule out of each fibre port and a pin out of each electrical one; their fibres (in their jacket's colour, yellow for single-mode, orange for multimode and blue for polarisation-maintaining, or a fibre's own line colour, glowing the colour of the light they carry), wires (yellow) and waveguides (green) follow their routes on the bench, lying on the table and rising to each port. Such a part moves across the table as any part does, but does not lift or tip. Drawings show in 2D only. The parts' names are off to start with: **View › Names in 3D** shows them. The diffracted field is drawn there by its brightness alone, in one ramp of colours; **View › True colour field in 3D** draws it in the light's own colours instead, each wavelength's field in its colour and added where they overlap, so white light through a prism fans out from red to blue. It is kept with the bench.
+
+**What parts look like in 3D** follows from what they are made of, by the same figures the light is traced with.
+
+| Part | What is drawn | From |
+|---|---|---|
+| Grating | The room's light spread into colours across its face, changing as the view turns | Its lines per mm: the grating equation for each of the view's lights |
+| A face with a layer stack or a band coating (lens, beam splitter cube) | The colour the coating reflects, which moves towards the blue as the face is seen at a steeper angle | The coating's reflectance across the visible, at the angle it is seen at |
+| A mirror-coated lens face | Gold, silver or aluminium | The metal's reflectance by wavelength |
+| Filter, dichroic mirror | Glass the colour of what it passes; a dichroic's faces the colour of what it sends back | Its transmission |
+| Silicon and germanium optics | Grey mirrors (they pass only the infrared) | The material |
+| Zinc selenide, calcium fluoride | Clear yellow-orange; water-clear | The material |
+| Photodetector | A silicon diode's blue-violet face; any other dark grey | Its material |
+| Vapour cell | A glow along each beam through it, in the line's colour, brightest where a beam enters a thick vapour | The share of that beam the atoms absorb |
+| Nonlinear crystal | The harmonic's colour coming up along the crystal and joining the beam that leaves | The harmonic made by the crystal up to each depth |
+| Gain medium | A glow at its line's colour, brighter with more gain | Its small-signal gain |
+| Stock holders | Black anodised mounts and bases, ground steel posts, adjusters and screws | |
+
+The colours of the room's light are those of the 3D view's own lamps, so they are a guide to the eye and no measurement: read a coating's reflectance in its panel, and a cell's absorption from a detector.
 
 **A part's settings are a table.** Each setting is a row: its name, its value, its unit and its sweep button. A value reads as plain text until you point at it or click it, when it becomes a box to type in; Enter and the up and down arrows move from row to row. A setting still at a new part's value is dimmed, so what you have changed stands out. A choice shows what is chosen, with its list behind it, and a setting that is on or off has its tick at the right. Hold the pointer over a name for what it means.
 

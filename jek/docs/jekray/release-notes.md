@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 377 changes</p>
+<p class="note">12 October 2026, 378 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.</li>
 <li>Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.</li>
 <li>Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.</li>
 <li>Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.</li>

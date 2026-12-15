@@ -2593,6 +2593,50 @@ export const V3D = (() => {
     D.vread.textContent = !r && !q ? 'Point at the light to read it' : [r ? fmtLine(r.L) + '; brightest ' + fmtIrr(r.I) + ' at ' + at(r) : '',
       q ? 'Scattered: ' + fmtLine(q.L) + '; brightest ' + fmtIrr(q.I) + ' at ' + at(q) : ''].filter(Boolean).join(' \u00b7 ');
   }
+  /* A breadboard's holes seen with their depth, by the table top's own shader: each pixel finds the hole it is in (on the
+     25 mm grid, centred on the bench's multiples of PITCH), follows the line of sight down into that hole's cylinder (one
+     quadratic: where it leaves the circle) and shows the wall it meets, darker the deeper and lit on the side facing the
+     light, with an M6 thread's 1 mm rings, or the dark bottom past HOLE_D; a thin bright chamfer round its rim. Drawn
+     only: the top stays flat. Where a hole is a pixel or two across it fades back to the painted hole, so a far grid does
+     not shimmer. */
+  const HOLE_R = 3.125, HOLE_D = 10, HOLE_CH = 0.45;
+  function holeDepth(m, paper, bg) {
+    const B = new T.Color(bg);                                // (the table's own colour, linear, under the painted hole)
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;')
+        .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vHoleW;
+const vec3 HBG = vec3(${B.r.toFixed(4)}, ${B.g.toFixed(4)}, ${B.b.toFixed(4)});
+const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.toFixed(1)}, HC = ${HOLE_CH.toFixed(2)};`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+{
+  vec2 p = vHoleW.xy - floor(vHoleW.xy / HP + 0.5) * HP;   // from the nearest hole's centre (mm)
+  float q = length(p), px = length(fwidth(vHoleW.xy));    // (how many mm a pixel spans here)
+  float near = 1.0 - smoothstep(HR * 0.18, HR * 0.55, px);
+  if (near > 0.0 && q < HR + HC) {
+    vec3 base = HBG, sh;
+    vec3 V = normalize(vHoleW - cameraPosition);            // the line of sight, into the table (V.z < 0)
+    vec2 L2 = normalize(vec2(-0.45, 0.6));                  // (the side its light comes from, across the table)
+    if (q >= HR) {
+      // the chamfer: a narrow bevel round the rim, catching the light on its far side
+      float f = dot(-p / max(q, 1e-4), L2);
+      sh = base * (1.0 + ${paper ? '0.18' : '0.6'} * f);
+    } else {
+      vec2 d = V.xy; float a = dot(d, d), b = dot(p, d), c = q * q - HR * HR;
+      float t = a > 1e-8 ? (-b + sqrt(max(b * b - a * c, 0.0))) / a : 1e9, z = -t * V.z;   // where it leaves the circle, how deep
+      if (z < HD) {
+        vec2 n = -normalize(p + t * d);                     // the wall's face, looking into the hole
+        float lit = 0.55 + 0.75 * max(dot(n, L2), 0.0), ring = 0.74 + 0.26 * sin(z * 6.2832);   // (its thread: 1 mm a turn)
+        sh = base * mix(${paper ? '1.0, 0.45' : '1.45, 0.12'}, pow(clamp(z / HD, 0.0, 1.0), 0.6)) * lit * ring;
+      } else sh = base * ${paper ? '0.36' : '0.07'};
+    }
+    diffuseColor.rgb = mix(diffuseColor.rgb, sh, near);
+  }
+}`);
+    };
+    m.customProgramCacheKey = () => 'holes' + (paper ? 'p' : 'd') + B.getHexString();
+  }
   /* the breadboard under it all, its holes on the bench's 25 mm grid */
   function board(box) {
     // round the parts, with room to spare, out to whole holes
@@ -2615,6 +2659,7 @@ export const V3D = (() => {
       const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = t.wrapT = T.RepeatWrapping;
       t.repeat.set((x1 - x0) / PITCH, (y1 - y0) / PITCH); t.anisotropy = 8;
       top = new T.MeshStandardMaterial({ color: 0xffffff, map: t, roughness: paper ? 0.9 : 0.7, metalness: paper ? 0.05 : 0.25 });
+      holeDepth(top, paper, bg);
     }
     const m = new T.Mesh(boxG(x0, x1, y0, y1, -BOARD_T, 0), [side, side, side, side, top, side]);
     m.receiveShadow = true;

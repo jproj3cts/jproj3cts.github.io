@@ -27159,7 +27159,7 @@ function elecExtra(el) {
       // a part at its real size (core/net-size.js): on its front, its -y side, where they are seen; a symbol on its top side
       const F = fcFit(el), ux = F.len / FC_W, side = F.T ? -1 : 1, top = side * fcDepth(el) / 2;
       // (a benchtop laser's two inputs on its front at the bottom right, beside its fibre output)
-      if (el.kind === 'laser') return !el.ext ? [] : [{ x: (F.T ? 0.24 : -0.25) * F.len, y: top, dx: 0, dy: side, elec: 'in', name: 'mod' }, { x: (F.T ? 0.32 : 0.25) * F.len, y: top, dx: 0, dy: side, elec: 'in', name: 'fm' }];
+      if (el.kind === 'laser') return !el.ext ? [] : [{ x: (F.T ? 0.13 : -0.25) * F.len, y: top, dx: 0, dy: side, elec: 'in', name: 'mod' }, { x: (F.T ? 0.22 : 0.25) * F.len, y: top, dx: 0, dy: side, elec: 'in', name: 'fm' }];
       const n = { pd: ['out', 'out'], aom: ['in', 'rf'], eom: ['in', 'mod'], stretch: ['in', 'drive'] }[el.kind];
       return n ? [{ x: 0, y: top, dx: 0, dy: side, elec: n[0], name: n[1] }] : [];
     }

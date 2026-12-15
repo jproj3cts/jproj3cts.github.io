@@ -45,6 +45,8 @@ export const PART_USES = {
   fibre: 'fibre fiber coupling launch end face tip connect free space',
   collimator: 'fibre fiber collimate launch couple out to free space connect',
   detector: USE_DETECT,
+  ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
+  ccdline: 'linear line array sensor pixels row scan camera counts noise exposure profile',
   spectrometer: 'spectrum measure wavelength colour spectral analyse analyze',
   chopper: 'chop modulate on off pulse lock in reference wheel',
   aom: 'modulate shift frequency deflect switch acousto optic diffract pulse',

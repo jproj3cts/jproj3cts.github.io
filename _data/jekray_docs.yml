@@ -27,6 +27,8 @@
       url: /jek/docs/jekray/free-space/scattering/
     - title: Spectrometer
       url: /jek/docs/jekray/free-space/spectrometer/
+    - title: CCD sensor
+      url: /jek/docs/jekray/free-space/ccd/
     - title: Fibre tip
       url: /jek/docs/jekray/free-space/fibre-tip/
     - title: Mirror

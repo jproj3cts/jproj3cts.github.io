@@ -11,7 +11,7 @@ export const AREAS = {
   },
   bench: {
     what: 'the bench tracer and what every part does to a ray: geometry, coatings, glasses, parts and their panels',
-    src: ['src/core/ccd.js', 'src/engines/trace.js', 'src/engines/beam-tree.js', 'src/engines/screen-stats.js', 'src/engines/detector.js', 'src/engines/polarisation.js', 'src/engines/phase-screen.js', 'src/engines/phosphor.js', 'src/ui/phosphor.js',
+    src: ['src/core/ccd.js', 'src/engines/ccd.js', 'src/parts/ccd.js', 'src/ui/parts/ccd.js', 'src/engines/trace.js', 'src/engines/beam-tree.js', 'src/engines/screen-stats.js', 'src/engines/detector.js', 'src/engines/polarisation.js', 'src/engines/phase-screen.js', 'src/engines/phosphor.js', 'src/ui/phosphor.js',
       'src/core/geometry.js', 'src/core/sag.js', 'src/core/coatings.js', 'src/core/metals.js', 'src/core/coatdesign.js', 'src/core/face-pol.js', 'src/core/glass.js', 'src/core/glass-catalog.js', 'src/core/glass-thermal.js',
       'src/core/maths.js', 'src/core/numeric.js', 'src/core/special.js', 'src/core/format.js', 'src/core/colour.js', 'src/core/part-colours.js', 'src/core/freeform.js', 'src/core/diffractive.js', 'src/core/gradient.js', 'src/core/mask.js', 'src/core/traps.js',
       'src/parts/', 'src/ui/parts/', 'src/ui/render.js', 'src/ui/panel.js', 'src/ui/panels.js', 'src/ui/pointer.js', 'src/ui/picker.js', 'src/ui/rail.js', 'src/ui/actions.js', 'src/ui/readouts.js',

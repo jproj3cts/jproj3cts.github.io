@@ -1,0 +1,70 @@
+import { clamp } from '../core/constants.js';
+import { nextName, num } from '../state/project.js';
+import { SPEC_SENSORS } from './spectrometer.js';
+
+export const CCD_MOST = 2 ** 22;                  // pixels at most (2048 by 2048): each is kept as a number or four
+export const CCD_BAYER = ['RGGB', 'BGGR', 'GRBG', 'GBRG'];
+/* mm: the sensitive area's width along the bench and its height out of it (a line sensor: one row of tall pixels) */
+export const ccdRows = el => (el.line ? 1 : el.ny);
+export const ccdWidth = el => el.nx * el.pitch * 1e-3;
+export const ccdHeight = el => ccdRows(el) * (el.line ? el.pixH : el.pitch) * 1e-3;
+
+/* CCD sensor: a grid of pixels (or one line of them) that turns the light landing on each into counts: photons to
+   electrons at the quantum efficiency, with shot noise, dark current, the full well, read noise and the converter. The
+   chain itself is core/ccd.js; the light on each pixel, engines/ccd.js. The defaults are a generic sensor, not a real one. */
+export const CCD = {
+  type: 'ccd', label: 'CCD sensor',
+  picker: [{ key: 'ccd', short: 'CCD sensor', long: 'CCD sensor (a grid of pixels: a camera)' }, { key: 'ccdline', short: 'Line sensor', long: 'Linear CCD sensor (one row of pixels)' }],
+  keys: ['ccd', 'ccdline'],
+  make: (x, y, kind) => kind === 'ccdline'
+    ? { type: 'ccd', name: nextName('Line sensor'), x, y, angle: 180, line: true, nx: 2048, pitch: 14, pixH: 200, well: 60000, read: 30, dark: 50, bits: 16 }
+    : { type: 'ccd', name: nextName('CCD'), x, y, angle: 180 },
+  norm(e, base) {
+    const line = e.line === true;
+    const nx = Math.round(clamp(num(e.nx, 1024), 1, 8192)), pitch = clamp(num(e.pitch, 5), 0.5, 1000);
+    const o = Object.assign(base, {
+      ...(line ? { line: true } : {}),
+      nx, ny: line ? 1 : Math.round(clamp(num(e.ny, 1024), 1, Math.min(8192, Math.floor(CCD_MOST / nx)))),
+      pitch,                                                       // µm: pixel to pixel, along the bench (and up it, an area sensor)
+      pixH: clamp(num(e.pixH, 200), 0.5, 10000),                   // µm: a line sensor's pixel height
+      fill: clamp(num(e.fill, 100), 1, 100),                       // %: the part of each pixel's area that is sensitive
+      sensor: SPEC_SENSORS[e.sensor] || e.sensor === 'flat' ? e.sensor : 'si',
+      qe: clamp(num(e.qe, 50), 0, 100),                            // %: the flat sensor's quantum efficiency
+      exposure: clamp(num(e.exposure, 1), 1e-6, 3.6e6),            // ms
+      well: clamp(num(e.well, 20000), 1, 1e9),                     // electrons a pixel holds
+      read: clamp(num(e.read, 10), 0, 1e6),                        // electrons rms, each read
+      dark: clamp(num(e.dark, 1), 0, 1e9),                         // electrons a second, each pixel
+      gain: clamp(num(e.gain, 0), 0, 1e6),                         // electrons a count (0: the well on the converter's range)
+      bits: Math.round(clamp(num(e.bits, 12), 1, 16)),
+      offset: Math.round(clamp(num(e.offset, 50), 0, 65535)),      // counts with no light
+      noise: e.noise !== false,                                    // false: the mean frame, no noise drawn
+      seed: Math.round(clamp(num(e.seed, 1), 0, 1e9)),
+      bayer: !line && CCD_BAYER.includes(e.bayer) ? e.bayer : 'none',
+      fR: clamp(num(e.fR, 600), 200, 2000), fG: clamp(num(e.fG, 540), 200, 2000), fB: clamp(num(e.fB, 460), 200, 2000),   // nm: the colour filters' centres
+      fW: clamp(num(e.fW, 90), 1, 1000),                           // nm: their full width at half maximum
+      fT: clamp(num(e.fT, 90), 0, 100),                            // %: their peak transmission
+      view: ['counts', 'log', 'colour'].includes(e.view) ? e.view : 'counts',
+      absorb: true,
+    });
+    o.length = ccdWidth(o);                                        // its face on the bench is its pixels' own width
+    return o;
+  },
+  zSquare: true,
+  guide: {
+    what: 'A CCD sensor: a grid of pixels (line: true, one row) that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.',
+    angle: 'the direction its face points: towards the light it records.',
+    fields: {
+      line: 'true: a linear sensor, one row of nx pixels each pixH tall.', nx: 'pixels along the bench.', ny: 'pixel rows out of the bench plane (1 on a line sensor).',
+      pitch: 'µm: pixel pitch (pixels are square on an area sensor).', pixH: 'µm: a line sensor’s pixel height.', fill: '%: the sensitive part of each pixel’s area, a rectangle at its middle.',
+      length: 'mm: the sensor’s width, nx × pitch (worked out; set nx and pitch).',
+      sensor: '"si", "ingaas", "ingaasx" (quantum efficiency curves by wavelength) or "flat" (qe at every wavelength).', qe: '%: the flat sensor’s quantum efficiency.',
+      exposure: 'ms: how long the pixels gather light.', well: 'electrons a pixel holds; more is drained away (no blooming).', read: 'electrons rms: read noise.', dark: 'electrons a second per pixel: dark current.',
+      gain: 'electrons a count; 0 puts the full well on the converter’s last count.', bits: 'the converter’s bit depth.', offset: 'counts read with no light.',
+      noise: 'false gives the mean frame: no shot, dark or read noise drawn.', seed: 'the noise’s seed: one seed, one frame.',
+      bayer: '"none" (monochrome) or a colour mosaic: "RGGB", "BGGR", "GRBG", "GBRG" (the top-left 2×2, row by row).', fR: 'nm: the red filter’s centre.', fG: 'nm: the green filter’s centre.', fB: 'nm: the blue filter’s centre.',
+      fW: 'nm: the colour filters’ width (FWHM), each a Gaussian passband.', fT: '%: the colour filters’ peak transmission.', view: '"counts", "log" or "colour" (the demosaiced picture of a Bayer sensor): how the frame is shown.',
+    },
+  },
+};
+/* a sensor after a setting of it is changed: every field in range again, its width following its pixels */
+export const ccdSettle = el => CCD.norm(el, el);

@@ -405,6 +405,39 @@ A free-space spectrometer: the light through its entrance (a slit, or a fibre co
 | dark | `50` | electrons per second per pixel. |
 | preset | `"compact"` | "compact" (200 to 1100 nm, silicon CCD), "hires" (550 to 650 nm), "fibrevis" (350 to 1000 nm, fibre entrance), "nir" (900 to 1700 nm, InGaAs), "swir" (1000 to 2500 nm, extended InGaAs) or "custom". |
 
+### "ccd": CCD sensor
+
+A CCD sensor: a grid of pixels (line: true, one row) that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.
+
+**angle:** the direction its face points: towards the light it records.
+
+| field | default | meaning |
+|---|---|---|
+| nx | `1024` | pixels along the bench. |
+| ny | `1024` | pixel rows out of the bench plane (1 on a line sensor). |
+| pitch | `5` | µm: pixel pitch (pixels are square on an area sensor). |
+| pixH | `200` | µm: a line sensor’s pixel height. |
+| fill | `100` | %: the sensitive part of each pixel’s area, a rectangle at its middle. |
+| sensor | `"si"` | "si", "ingaas", "ingaasx" (quantum efficiency curves by wavelength) or "flat" (qe at every wavelength). |
+| qe | `50` | %: the flat sensor’s quantum efficiency. |
+| exposure | `1` | ms: how long the pixels gather light. |
+| well | `20000` | electrons a pixel holds; more is drained away (no blooming). |
+| read | `10` | electrons rms: read noise. |
+| dark | `1` | electrons a second per pixel: dark current. |
+| gain | `0` | electrons a count; 0 puts the full well on the converter’s last count. |
+| bits | `12` | the converter’s bit depth. |
+| offset | `50` | counts read with no light. |
+| noise | `true` | false gives the mean frame: no shot, dark or read noise drawn. |
+| seed | `1` | the noise’s seed: one seed, one frame. |
+| bayer | `"none"` | "none" (monochrome) or a colour mosaic: "RGGB", "BGGR", "GRBG", "GBRG" (the top-left 2×2, row by row). |
+| fR | `600` | nm: the red filter’s centre. |
+| fG | `540` | nm: the green filter’s centre. |
+| fB | `460` | nm: the blue filter’s centre. |
+| fW | `90` | nm: the colour filters’ width (FWHM), each a Gaussian passband. |
+| fT | `90` | %: the colour filters’ peak transmission. |
+| view | `"counts"` | "counts", "log" or "colour" (the demosaiced picture of a Bayer sensor): how the frame is shown. |
+| length | `5.12` | mm: the sensor’s width, nx × pitch (worked out; set nx and pitch). |
+
 ### "faraday": Faraday rotator
 
 A Faraday rotator (non-reciprocal).

@@ -880,6 +880,7 @@ export function bodyOutline(el) {
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
   if (el.type === 'spectrometer') return rect(-SPEC_L, 0, SPEC_W / 2);
+  if (el.type === 'ccd') return rect(-1.6, 0, r + 1.5);
   return [[0, -r], [0, r]];
 }
 /* that outline's bounding box on the bench (world mm) */
@@ -1324,7 +1325,7 @@ export const benchHidden = e => !!e.hide3d && !(e.id === selectedId || extraSel.
 function renderAll(stale) {
   drawBench();
   const order = { lens: 0, prism: 0, cube: 0, crystal: 0, mirror: 1, grating: 1, screen: 2, stop: 2, waveplate: 2, polariser: 2,
-    mask: 2, fibre: 2, detector: 2, faraday: 2, isolator: 2, filter: 2, gain: 2, cell: 1, nlc: 1, link: 2, fcomp: 2, pic: 2, aom: 2, eom: 2, chopper: 2, elec: 2, source: 3, stl: -1, draw: 0, particle: 2 };
+    mask: 2, fibre: 2, detector: 2, ccd: 2, faraday: 2, isolator: 2, filter: 2, gain: 2, cell: 1, nlc: 1, link: 2, fcomp: 2, pic: 2, aom: 2, eom: 2, chopper: 2, elec: 2, source: 3, stl: -1, draw: 0, particle: 2 };
   // (imported bodies first, the lowest of them first: a mount under the optic it holds, a post under the mount on it)
   const tops = new Map(), top = e => { if (!tops.has(e)) tops.set(e, bodyTop(e, zOf(e))); return tops.get(e); };
   const els = project.elements.filter(e => onTab(e) && !benchHidden(e)).sort((a, b) => order[a.type] - order[b.type] || (a.type === 'stl' && b.type === 'stl' ? top(a) - top(b) : 0));
@@ -2012,7 +2013,7 @@ export function bodyViews(el, make, grid = 256) {
    that say what it is); tipped or rolled, the body alone, since the symbol is a drawing of it standing level. Glass
    that is already drawn as its true outline level (a lens, a cube, a prism) keeps that drawing level. A mirror and an
    imported body draw themselves this way. */
-const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'source', 'lens', 'cube', 'prism', 'crystal']);
+const SOLID_LEVEL = new Set(['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'aom', 'eom', 'nlc', 'detector', 'spectrometer', 'ccd', 'source', 'lens', 'cube', 'prism', 'crystal']);
 /* level, these are their body alone with a mark or two on it (an active area, an arrow): the body carries the selection
    and the lines over the light */
 const BODY_ONLY = new Set(['gain', 'faraday', 'isolator', 'aom', 'detector', 'spectrometer', 'source']);

@@ -776,12 +776,23 @@ export function popDiffraction(el, R, opts) {
   // (the pixels in the WebAssembly kernels where they are in, and there is room for the map: the same steps in the same
   // order, field-wasm.js; its maps are read back between launches, where the cross terms are taken, and at the end)
   const WK = fieldWasm(), WM = WK && WK.screenMap(MN), e4 = [0, 0, 0, 0];
+  // the same light a wavelength at a time, where more than one arrives (a sensor answers each by its own efficiency):
+  // what each launch added to the map, kept under its wavelength
+  const nms = new Set(hits.map(h2 => h2.sg.b.nm)), bands = nms.size > 1 ? new Map() : null;
+  const seen = bands ? new Float32Array(MN * MN) : null, now = bands && WM ? new Float32Array(MN * MN) : null;
+  const band = L2 => {
+    if (!bands) return;
+    const nm = L2[0].sg.b.nm, cur = WM ? WM.peek(now) : map;
+    if (!bands.has(nm)) bands.set(nm, new Float32Array(MN * MN));
+    const to = bands.get(nm);
+    for (let i = 0; i < MN * MN; i++) { to[i] += cur[i] - seen[i]; seen[i] = cur[i]; }
+  };
   for (const [vk, L2] of vLaunches) {
     const base = String(vk).split('~')[0];
     if (xKey !== null && base !== xKey) { if (WM) WM.cross(cross); else flush(); }
     xKey = base;
     const parts = L2.map((h2, i) => ({ D: mapPart(h2, sYx, sYy), c: (L2.cs ? L2.cs[i] : 1) * h2.lw }));
-    if (WM) { WM.launch(parts, cU, cV, H, L2 === domL, stokes); continue; }
+    if (WM) { WM.launch(parts, cU, cV, H, L2 === domL, stokes); band(L2); continue; }
     for (let jv = 0; jv < MN; jv++) {
       const v = cV + ((jv + 0.5) / MN * 2 - 1) * H;
       for (let iu = 0; iu < MN; iu++) {
@@ -802,6 +813,7 @@ export function popDiffraction(el, R, opts) {
         pm.add(jv * MN + iu, sr, si, pr, pi, L2 === domL);
       }
     }
+    band(L2);
   }
   if (WM) { WM.cross(cross); WM.end(map, inc, pm); }
   else flush();
@@ -833,7 +845,7 @@ export function popDiffraction(el, R, opts) {
     mtf50: fall(mtf), mtf50Y: fall(mtfY),
     fwhm: fwhmX && fwhmY ? Math.sqrt(fwhmX * fwhmY) : null, fwhmX, fwhmY,
     ee50: radiusAt(0.5), ee80: radiusAt(0.8),
-    map: { v: map, inc, n: MN, u0: cU - H, u1: cU + H, v0: cV - H, v1: cV + H },
+    map: { v: map, inc, n: MN, u0: cU - H, u1: cU + H, v0: cV - H, v1: cV + H, ...(bands ? { bands: [...bands].map(([nm, v]) => ({ nm, v })) } : {}) },
   };
   pm.done(Dout.map);
   // (a sweep's step for a screen whose Trap tab is not open: the trap, which only that tab shows, left for later,

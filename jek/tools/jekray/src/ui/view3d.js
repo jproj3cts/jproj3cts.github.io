@@ -1,5 +1,6 @@
 import { particleAz } from '../core/traps.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
+import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
 import { BEAM_Z, TEST_MODE, clamp } from '../core/constants.js';
@@ -631,6 +632,12 @@ export const V3D = (() => {
         const { L: len, hw } = srcBody(el);
         add(mesh(disc(len, hw, -len / 2), mat.body(0x2b2622)),                 // (a laser module: a tube, as one is held in a V-clamp)
            mesh(disc(0.6, Math.max(0.6, el.width / 2), 0.3), mat.glow(el.colour || '#ff3030')));
+        return g;
+      }
+      case 'ccd': {
+        // the chip on its carrier
+        const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2;
+        add(mesh(boxG(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), mat.body(0x2b3338)), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)));
         return g;
       }
       case 'spectrometer': {

@@ -1,0 +1,117 @@
+import { ccdCurve, ccdDemosaic, ccdFrame, ccdMean, ccdNoise } from '../core/ccd.js';
+import { splitRoot } from '../core/coherence.js';
+import { getEl } from '../state/elements.js';
+import { popScreenPrep } from './diffraction.js';
+import { CCD_BAYER, ccdRows } from '../parts/ccd.js';
+import { SPEC_SENSORS } from '../parts/spectrometer.js';
+import { lastTrace, raysLaunched, sourceLines } from './trace.js';
+import { diffraction, diffractionLater } from './pd-cavity.js';
+
+/* A CCD sensor on the bench: the light the bench puts on each pixel, handed to the sensor's chain (core/ccd.js).
+   Beams arrive as the diffracted field on the sensor's face (the screen's own map, engines/diffraction.js, a wavelength
+   at a time), added up over each pixel's sensitive area; a source with no field there (a lamp) arrives ray by ray, each
+   ray's power in the pixel it lands on. Nothing here decides what a pixel reads: the watts go in, the chain gives the counts. */
+
+/* the quantum efficiency curves of a sensor: one, or with a colour mosaic the three behind its filters (each filter a
+   Gaussian passband over the sensor's own curve) */
+const FLAT_NM = [100, 20000];
+function ccdCurves(el) {
+  const s = SPEC_SENSORS[el.sensor];
+  const qe = s ? s.wl.map((w, i) => [w, s.qe[i]]) : FLAT_NM.map(w => [w, el.qe / 100]);
+  if (!CCD_BAYER.includes(el.bayer)) return { qe };
+  const sig = el.fW / (2 * Math.sqrt(2 * Math.LN2)), lo = qe[0][0], hi = qe[qe.length - 1][0];
+  const filt = c => { const t = []; for (let w = Math.max(lo, c - 3 * el.fW); w <= Math.min(hi, c + 3 * el.fW); w += 5) t.push([w, ccdCurve(qe, w) * el.fT / 100 * Math.exp(-0.5 * ((w - c) / sig) ** 2)]); return t; };
+  return { qe, qeRGB: [filt(el.fR), filt(el.fG), filt(el.fB)], bayer: el.bayer };
+}
+/* the sensor as its chain reads it (core/ccd.js: seconds, electrons, counts) */
+export function ccdSensorOf(el) {
+  return { nx: el.nx, ny: ccdRows(el), ...ccdCurves(el), exposure: el.exposure * 1e-3, well: el.well, read: el.read, dark: el.dark, gain: el.gain, bits: el.bits, offset: el.offset };
+}
+/* a pixel's place on the face, mm from the sensor's middle: column i along the bench, row j from the top down */
+export function ccdGrid(el) {
+  const nx = el.nx, ny = ccdRows(el), px = el.pitch * 1e-3, py = (el.line ? el.pixH : el.pitch) * 1e-3, f = Math.sqrt(el.fill / 100);
+  return { nx, ny, px, py, ax: px * f, ay: py * f, u: i => (i + 0.5 - nx / 2) * px, v: j => (ny / 2 - j - 0.5) * py };
+}
+
+/* A map of irradiance (per mm², its cells' middles from u0, v0 a step d apart) added up over each pixel's sensitive
+   area, into W (watts a pixel) times the scale k (watts per map unit). Between the cells' middles the map is read
+   straight (bilinear); a pixel takes as many points across as the map has cells under it, and one at least. */
+export function ccdGather(G, M, v, k, W) {
+  const n = M.n, d = (M.u1 - M.u0) / n, dv = (M.v1 - M.v0) / n;
+  const sx = Math.min(16, Math.max(1, Math.ceil(G.ax / d))), sy = Math.min(16, Math.max(1, Math.ceil(G.ay / dv)));
+  const at = (u, w) => {
+    const x = (u - M.u0) / d - 0.5, y = (w - M.v0) / dv - 0.5;
+    if (x < -0.5 || y < -0.5 || x > n - 0.5 || y > n - 0.5) return 0;
+    const i0 = Math.max(0, Math.min(n - 2, Math.floor(x))), j0 = Math.max(0, Math.min(n - 2, Math.floor(y)));
+    const fx = Math.max(0, Math.min(1, x - i0)), fy = Math.max(0, Math.min(1, y - j0)), o = j0 * n + i0;
+    return n < 2 ? v[0] : (v[o] * (1 - fx) + v[o + 1] * fx) * (1 - fy) + (v[o + n] * (1 - fx) + v[o + n + 1] * fx) * fy;
+  };
+  // only the pixels the map reaches
+  const i0 = Math.max(0, Math.floor((M.u0 - G.ax / 2) / G.px + G.nx / 2)), i1 = Math.min(G.nx - 1, Math.ceil((M.u1 + G.ax / 2) / G.px + G.nx / 2));
+  const j0 = Math.max(0, Math.floor(G.ny / 2 - (M.v1 + G.ay / 2) / G.py)), j1 = Math.min(G.ny - 1, Math.ceil(G.ny / 2 - (M.v0 - G.ay / 2) / G.py));
+  const cell = k * G.ax * G.ay / (sx * sy);
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+    const uc = G.u(i), vc = G.v(j);
+    let s = 0;
+    for (let b = 0; b < sy; b++) for (let a = 0; a < sx; a++) s += at(uc + ((a + 0.5) / sx - 0.5) * G.ax, vc + ((b + 0.5) / sy - 0.5) * G.ay);
+    if (s > 0) W[j * G.nx + i] += s * cell;
+  }
+}
+
+/* The light on the sensor, a wavelength at a time: [{ nm, W }], W the watts on each pixel's sensitive area.
+   D: the field on its face (a screen's figures), or null where only rays arrive. */
+export function ccdBands(el, D) {
+  const G = ccdGrid(el), n = G.nx * G.ny, by = new Map();
+  const band = nm => { if (!by.has(nm)) by.set(nm, new Float64Array(n)); return by.get(nm); };
+  if (D && D.map && D.map.n && D.laser) {
+    // the map is per mm² for each mW of its strongest laser: its watts are that laser's power times it
+    const k = D.laser.mW * 1e-3;
+    if (D.map.bands) for (const b of D.map.bands) ccdGather(G, D.map, b.v, k, band(b.nm));
+    else ccdGather(G, D.map, D.map.v, k, band(D.nm));
+  }
+  // the light of a source with no field here (a lamp) arrives ray by ray: each launched ray carries its share of its
+  // source's power to the pixel it lands on
+  const job = D ? popScreenPrep(el) : null, asField = new Set(job ? job.srcs.map(e => e.id) : []);
+  for (const t of (lastTrace.screens[el.id] || [])) {
+    if (t.chief) continue;
+    const src = getEl(t.id.split(':')[0]);
+    if (!src || asField.has(src.id)) continue;
+    const i = Math.floor(t.y / G.px + G.nx / 2), j = Math.floor(G.ny / 2 - (t.z || 0) / G.py);
+    if (i < 0 || j < 0 || i >= G.nx || j >= G.ny) continue;
+    // (a ray is a point: it lands on the sensitive part of its pixel or beside it)
+    if (Math.abs(t.y - G.u(i)) > G.ax / 2 || Math.abs((t.z || 0) - G.v(j)) > G.ay / 2) continue;
+    band(t.nm)[j * G.nx + i] += t.w * (splitRoot(src).power || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
+  }
+  return [...by].map(([nm, W]) => ({ nm, W }));
+}
+
+/* One exposure: the frame and what it comes to. Kept until the light or the sensor changes. */
+const ccdKept = new WeakMap();
+const CHAIN = ['nx', 'ny', 'line', 'pitch', 'pixH', 'fill', 'sensor', 'qe', 'exposure', 'well', 'read', 'dark', 'gain', 'bits', 'offset', 'noise', 'seed', 'bayer', 'fR', 'fG', 'fB', 'fW', 'fT'];
+function ccdOf(el, D) {
+  const c = ccdKept.get(el), key = JSON.stringify(CHAIN.map(k => el[k]));
+  const hits = lastTrace.screens[el.id] || null;
+  if (c && c.key === key && c.D === D && c.hits === hits) return c.out;
+  const S = ccdSensorOf(el), bands = ccdBands(el, D), mu = ccdMean(S, bands);
+  const F = ccdFrame(S, mu, { noise: el.noise, seed: el.seed }), n = S.nx * S.ny;
+  let watts = 0, sig = 0, peak = 0, at = 0, sum = 0;
+  for (const b of bands) for (let o = 0; o < n; o++) watts += b.W[o];
+  for (let o = 0; o < n; o++) { sig += mu[o]; if (mu[o] > peak) { peak = mu[o]; at = o; } sum += F.counts[o]; }
+  const held = Math.min(S.well, peak + S.dark * S.exposure), noise = ccdNoise(S, Math.min(S.well, peak));
+  const out = {
+    S, nx: S.nx, ny: S.ny, counts: F.counts, e: F.e, mu, gain: F.gain, last: 2 ** S.bits - 1, max: F.max, full: F.full, top: F.top,
+    mW: watts * 1e3, electrons: sig, peak, peakAt: [at % S.nx, Math.floor(at / S.nx)], mean: sum / n,
+    // the brightest pixel's signal against its noise, and the largest signal against the noise in the dark
+    snr: peak > 0 ? Math.min(S.well, peak) / noise : 0, range: S.well / ccdNoise(S, 0), fillOfWell: held / S.well,
+    nms: bands.map(b => b.nm),
+    rgb: S.bayer ? () => out.rgbKept || (out.rgbKept = ccdDemosaic(S, F.counts)) : null,
+  };
+  ccdKept.set(el, { key, D, hits, out });
+  return out;
+}
+/* now (the optimiser, scripts, the export, the tests), and for the panel (the field worked out off the page; busy while it is) */
+export const ccdRead = el => ccdOf(el, diffraction(el));
+export function ccdReadLater(el) {
+  const r = diffractionLater(el);
+  return { C: r.D || !r.busy ? ccdOf(el, r.D) : null, busy: r.busy };
+}

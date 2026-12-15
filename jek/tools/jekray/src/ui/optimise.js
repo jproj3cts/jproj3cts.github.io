@@ -11,6 +11,7 @@ import {
   stepSince, stepValue, sweepHoldTick, sweepJob
 } from './sweeps.js';
 import { detectorReading, fibreCoupling } from '../engines/fibre-face.js';
+import { ccdRead } from '../engines/ccd.js';
 import { syncPanel } from './panel.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
@@ -93,6 +94,10 @@ export const METRICS = [
     getEl: el => detectorReading(el).mw },
   { key: 'dvolt', fam: 'device', on: 'detector', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => detectorReading(el).V },
+  { key: 'cmw', fam: 'device', on: 'ccd', label: 'Light on the pixels (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => ccdRead(el).mW },
+  { key: 'cmax', fam: 'device', on: 'ccd', label: 'Highest count', fmt: plainTxt, goals: ['match', 'max', 'min'], getEl: el => ccdRead(el).max },
+  { key: 'cwell', fam: 'device', on: 'ccd', label: 'Brightest pixel, share of the full well', fmt: pctTxt, goals: ['match', 'max', 'min'], getEl: el => 100 * ccdRead(el).fillOfWell },
+  { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => ccdRead(el).snr },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => detectorReading(el).snr },
   { key: 'pdur', fam: 'pulse', on: 'screen', label: 'Pulse duration (fs)', fmt: v => fmtFs(v), goals: ['min', 'match'], getEl: el => { const R = pulseReport(el); return R && R.dur ? R.dur : null; } },
@@ -118,6 +123,7 @@ export function partHeadline(el) {
   if (!el) return '';
   const v = k => metricRaw(el, k), t = (k, x) => metricText(k, x);
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' mW on it' + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : ''); }
+  if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' mW on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); return r === null ? 'No light reaches it' : 'Spot ' + t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of the light' : ''); }
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
   if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) + ' mW' : ''); }
@@ -125,7 +131,7 @@ export function partHeadline(el) {
   return '';
 }
 export const measurable = () => {                    // screens first: they are what most studies measure
-  const rank = { screen: 0, detector: 0, fibre: 0, mirror: 1, stop: 1, lens: 2 };
+  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, mirror: 1, stop: 1, lens: 2 };
   return project.elements.filter(e => rank[e.type] !== undefined).sort((a, b) => rank[a.type] - rank[b.type]);
 };
 

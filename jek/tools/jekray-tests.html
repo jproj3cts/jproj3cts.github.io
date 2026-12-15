@@ -8046,6 +8046,31 @@ const TESTS = [
       J.select(null);
       return ok ? 1 : 0;
     },
+  },
+  {
+    name: 'A CCD sensor reads a beam as counts: all its light on the pixels, the frame drawn, its settings a table',
+    why: 'a 1 µW beam of radius 0.5 mm on a 640 by 480 sensor of 7.4 µm pixels: 1 µW on the pixels, the brightest pixel at the middle, a 1 ms exposure fills wells (the panel says Saturated) and 1 µs does not; the same seed gives the same frame and another seed another; the Frame tab draws a picture with its Highest count row, the Sensor tab has Pitch and Full well rows and a worked-out Width of 4.736 mm; a line sensor is one row (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const mk = o => ({ format: 'jekray', version: 1, name: 'ccd', elements: [{ type: 'source', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, width: 1, gauss: true, w0: 0.5, z0: 60, pol: 's', rays: 1, power: 1e-3 },
+        Object.assign({ type: 'ccd', name: 'Cam', x: 60, y: 0, angle: 180, nx: 640, ny: 480, pitch: 7.4, exposure: 1 }, o)] });
+      J.load(mk({})); J.trace();
+      const a = J.ccd('Cam', { frame: true });
+      J.load(mk({ exposure: 1e-3 })); const b = J.ccd('Cam', { frame: true }), b2 = J.ccd('Cam', { frame: true });
+      J.load(mk({ exposure: 1e-3, seed: 2 })); const c = J.ccd('Cam', { frame: true });
+      J.load(mk({ line: true, nx: 2048, pitch: 14 })); const d = J.ccd('Cam');
+      J.load(mk({})); J.select('Cam');
+      const doc = rigDoc(), P = doc.getElementById('panel'), labels = [...P.querySelectorAll('label')].map(l => l.textContent), t1 = P.textContent;
+      [...P.querySelectorAll('.rt-tab')].find(t => t.textContent === 'Frame').click();
+      const P2 = doc.getElementById('panel'), cv = P2.querySelector('canvas'), t2 = P2.textContent;
+      const same = b.counts.every((v, i) => v === b2.counts[i]), other = b.counts.some((v, i) => v !== c.counts[i]);
+      const ok = Math.abs(a.mw / 1e-3 - 1) < 2e-3 && Math.abs(a.peakAt[0] - 319.5) <= 2 && Math.abs(a.peakAt[1] - 239.5) <= 2 && a.full > 100 && a.max === 4095
+        && b.full === 0 && b.max < 4095 && b.max > 50 && same && other && d.ny === 1 && d.nx === 2048
+        && labels.includes('Pitch (µm)') && labels.includes('Full well (e⁻)') && /4\.736/.test(t1) && !!cv && cv.width > 100 && /Highest count/.test(t2) && /Saturated/.test(t2);
+      if (!ok) console.log('ccd', JSON.stringify({ mw: a.mw, at: a.peakAt, full: a.full, max: a.max, bfull: b.full, bmax: b.max, same, other, d: [d.nx, d.ny], labels: labels.slice(0, 30), cv: cv && cv.width, sat: /Saturated/.test(t2), w: /4\.736/.test(t1) }));
+      J.select(null);
+      return ok ? 1 : 0;
+    },
   },  {
     name: 'A phosphor screen glows where the light lands and fades after it',
     why: 'a mirror turned 4\u00b0 moves the spot 4 mm across a phosphor screen with a 0.3 s decay: at once the old spot and the new both glow, the glow\u2019s centre between them; 2 s later (nearly 7 decay times) only the new spot is lit (1 when all hold)',
@@ -14973,11 +14998,11 @@ const TESTS = [
   },
   {
     name: 'Every part’s panel is a table: no list of boxes left, its name and place rows of one, each label keeping its words',
-    why: 'a part’s settings are rows of a table (name, value, unit, sweep), not boxed inputs. Each of the 26 free-space types, 8 fibre kinds, 8 circuit kinds and 4 photonic kinds is put on a bench and selected: its panel has no old list of settings left (no .rt-rows or grid2 of fields outside a sweep’s own controls), has table rows, a Name row and X, Y and Angle rows whose labels still read "X (mm)" and so on (the unit kept in the label, out of sight), and Duplicate and Delete the same size at its foot. How many parts fail (0).',
+    why: 'a part’s settings are rows of a table (name, value, unit, sweep), not boxed inputs. Each of the 27 free-space types, 8 fibre kinds, 8 circuit kinds and 4 photonic kinds is put on a bench and selected: its panel has no old list of settings left (no .rt-rows or grid2 of fields outside a sweep’s own controls), has table rows, a Name row and X, Y and Angle rows whose labels still read "X (mm)" and so on (the unit kept in the label, out of sight), and Duplicate and Delete the same size at its foot. How many parts fail (0).',
     want: 0, tol: 0, unit: '',
     run: J => {
       const doc = rigDoc(), bad = [];
-      const free = ['source', 'mirror', 'lens', 'cube', 'prism', 'waveplate', 'polariser', 'stop', 'mask', 'screen', 'grating', 'crystal', 'filter', 'faraday', 'isolator', 'gain', 'cell', 'nlc', 'particle', 'fibre', 'detector', 'spectrometer', 'chopper', 'aom', 'eom', 'link'].map(t => ({ type: t }));
+      const free = ['source', 'mirror', 'lens', 'cube', 'prism', 'waveplate', 'polariser', 'stop', 'mask', 'screen', 'grating', 'crystal', 'filter', 'faraday', 'isolator', 'gain', 'cell', 'nlc', 'particle', 'fibre', 'detector', 'spectrometer', 'ccd', 'chopper', 'aom', 'eom', 'link'].map(t => ({ type: t }));
       const net = [...['laser', 'coupler', 'amp', 'fbg', 'voa', 'pd', 'delay', 'osa'].map(k => ({ type: 'fcomp', kind: k })), ...['dc', 'sig', 'amp', 'lpf', 'mixer', 'scope', 'lockin', 'daq'].map(k => ({ type: 'elec', kind: k })), ...['ring', 'ps', 'gc', 'dc'].map(k => ({ type: 'pic', kind: k }))];
       for (const it of [...free, ...net]) {
         J.load({ format: 'jekray', version: 1, elements: [Object.assign({ id: 'P', name: 'Part', x: 0, y: 0, angle: 0 }, it)] });

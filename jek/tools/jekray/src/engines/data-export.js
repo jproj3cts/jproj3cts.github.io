@@ -5,6 +5,7 @@ import { mirrorFocus } from '../core/assembly.js';
 import { lastTrace, traceScene } from './trace.js';
 import { detectorReading } from './fibre-face.js';
 import { specReading } from './spectrometer.js';
+import { ccdRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
 import { antennaNow } from './antenna-field.js';
 import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
@@ -39,7 +40,7 @@ export function partSettings(el) {
 const col = (name, unit, values, type) => ({ name, unit: unit || '', values, ...(type ? { type } : {}) });
 const isRf = () => benchNms().some(nm => nm > 1e5);
 const isAntenna = el => (el.type === 'lens' && (el.mmw || el.grin) && isRf()) || (el.type === 'mirror' && isRf() && (F => !!F && !F.h)(mirrorFocus(el)));
-const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'particle' || isAntenna(el));
+const readoutParts = () => project.elements.filter(el => el.type === 'screen' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'particle' || isAntenna(el));
 
 /* ---------- Readouts: every screen, detector, spectrometer and antenna on the bench, as one long table ---------- */
 export function readoutsData() {
@@ -121,6 +122,11 @@ export function readoutsData() {
         if (el.quad) { add(el, 'Right less left', r.X, 'mW'); add(el, 'Top less bottom', r.Y, 'mW'); }
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
+    } else if (el.type === 'ccd') {
+      const r = ccdRead(el);
+      add(el, 'Light on its pixels', r.mW, 'mW'); add(el, 'Signal in the brightest pixel', Math.min(r.S.well, r.peak), 'e⁻'); add(el, 'Signal to noise there', r.snr, '');
+      add(el, 'Highest count', r.max, 'counts'); add(el, 'Mean count', r.mean, 'counts'); add(el, 'Pixels at the full well', r.full, ''); add(el, 'Pixels at the last count', r.top, '');
+      add(el, 'Gain', r.gain, 'e⁻/count');
     } else if (el.type === 'spectrometer') {
       const r = specReading(el);
       add(el, 'Peak', r.peak, 'nm'); add(el, 'Peak width (FWHM)', r.fwhm, 'nm'); add(el, 'Resolution', r.R, 'nm');
@@ -181,6 +187,14 @@ export function screensData() {
       items.push({ kind: 'array', name: el.name + ' field along', unit: 'mm', dtype: 'f8', shape: [n], data: Float64Array.from({ length: n }, (_, i) => M.u0 + (i + 0.5) * du), about: 'the field map’s columns: along the screen from its centre' });
       items.push({ kind: 'array', name: el.name + ' field up', unit: 'mm', dtype: 'f8', shape: [n], data: Float64Array.from({ length: n }, (_, j) => M.v0 + (j + 0.5) * dv), about: 'the field map’s rows: out of the bench plane' });
     }
+  }
+  // each sensor's exposure: its counts, a row of the array a row of pixels (the top row first)
+  for (const el of project.elements.filter(e => e.type === 'ccd')) {
+    const r = ccdRead(el);
+    ids.add(el.id);
+    items.push({ kind: 'array', name: el.name + ' frame', unit: 'counts', dtype: 'f8', shape: [r.ny, r.nx], data: r.counts,
+      about: 'one exposure of ' + el.name + ': counts, row j from the top down, column i along the sensor; pixel pitch ' + el.pitch + ' µm' + (el.bayer !== 'none' ? '; colour mosaic ' + el.bayer : '') });
+    items.push({ kind: 'array', name: el.name + ' electrons', unit: 'e⁻', dtype: 'f8', shape: [r.ny, r.nx], data: r.e, about: 'the electrons each pixel of ' + el.name + ' held at the end of the exposure, before the read' });
   }
   return { items, parts: ids };
 }

@@ -804,6 +804,133 @@
     }
    ]
   },
+  "ccd": {
+   "label": "CCD sensor",
+   "what": "A CCD sensor: a grid of pixels (line: true, one row) that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.",
+   "angle": "the direction its face points: towards the light it records.",
+   "fields": [
+    {
+     "k": "nx",
+     "def": "1024",
+     "meaning": "pixels along the bench."
+    },
+    {
+     "k": "ny",
+     "def": "1024",
+     "meaning": "pixel rows out of the bench plane (1 on a line sensor)."
+    },
+    {
+     "k": "pitch",
+     "def": "5",
+     "meaning": "µm: pixel pitch (pixels are square on an area sensor)."
+    },
+    {
+     "k": "pixH",
+     "def": "200",
+     "meaning": "µm: a line sensor’s pixel height."
+    },
+    {
+     "k": "fill",
+     "def": "100",
+     "meaning": "%: the sensitive part of each pixel’s area, a rectangle at its middle."
+    },
+    {
+     "k": "sensor",
+     "def": "\"si\"",
+     "meaning": "\"si\", \"ingaas\", \"ingaasx\" (quantum efficiency curves by wavelength) or \"flat\" (qe at every wavelength)."
+    },
+    {
+     "k": "qe",
+     "def": "50",
+     "meaning": "%: the flat sensor’s quantum efficiency."
+    },
+    {
+     "k": "exposure",
+     "def": "1",
+     "meaning": "ms: how long the pixels gather light."
+    },
+    {
+     "k": "well",
+     "def": "20000",
+     "meaning": "electrons a pixel holds; more is drained away (no blooming)."
+    },
+    {
+     "k": "read",
+     "def": "10",
+     "meaning": "electrons rms: read noise."
+    },
+    {
+     "k": "dark",
+     "def": "1",
+     "meaning": "electrons a second per pixel: dark current."
+    },
+    {
+     "k": "gain",
+     "def": "0",
+     "meaning": "electrons a count; 0 puts the full well on the converter’s last count."
+    },
+    {
+     "k": "bits",
+     "def": "12",
+     "meaning": "the converter’s bit depth."
+    },
+    {
+     "k": "offset",
+     "def": "50",
+     "meaning": "counts read with no light."
+    },
+    {
+     "k": "noise",
+     "def": "true",
+     "meaning": "false gives the mean frame: no shot, dark or read noise drawn."
+    },
+    {
+     "k": "seed",
+     "def": "1",
+     "meaning": "the noise’s seed: one seed, one frame."
+    },
+    {
+     "k": "bayer",
+     "def": "\"none\"",
+     "meaning": "\"none\" (monochrome) or a colour mosaic: \"RGGB\", \"BGGR\", \"GRBG\", \"GBRG\" (the top-left 2×2, row by row)."
+    },
+    {
+     "k": "fR",
+     "def": "600",
+     "meaning": "nm: the red filter’s centre."
+    },
+    {
+     "k": "fG",
+     "def": "540",
+     "meaning": "nm: the green filter’s centre."
+    },
+    {
+     "k": "fB",
+     "def": "460",
+     "meaning": "nm: the blue filter’s centre."
+    },
+    {
+     "k": "fW",
+     "def": "90",
+     "meaning": "nm: the colour filters’ width (FWHM), each a Gaussian passband."
+    },
+    {
+     "k": "fT",
+     "def": "90",
+     "meaning": "%: the colour filters’ peak transmission."
+    },
+    {
+     "k": "view",
+     "def": "\"counts\"",
+     "meaning": "\"counts\", \"log\" or \"colour\" (the demosaiced picture of a Bayer sensor): how the frame is shown."
+    },
+    {
+     "k": "length",
+     "def": "5.12",
+     "meaning": "mm: the sensor’s width, nx × pitch (worked out; set nx and pitch)."
+    }
+   ]
+  },
   "faraday": {
    "label": "Faraday rotator",
    "what": "A Faraday rotator (non-reciprocal).",

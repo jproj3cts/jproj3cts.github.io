@@ -22,8 +22,8 @@ export async function engine() {
     import('./src/engines/fibre-face.js'), import('./src/engines/antenna-field.js'), import('./src/engines/detector.js'), import('./src/engines/cavity.js'),
     import('./src/state/params.js'), import('./src/engines/lens-design.js'), import('./src/engines/rf-design.js'), import('./src/engines/rf-sweep.js'), import('./src/core/horns.js'),
     import('./src/engines/lens-analysis.js'), import('./src/core/assembly.js'), import('./src/io/zmx-export.js'), import('./src/engines/lens-opt.js'), import('./src/engines/lens-engine.js'), import('./src/engines/spectrometer.js')]);
-  const [DX, DF] = await Promise.all([import('./src/engines/data-export.js'), import('./src/core/datafiles.js')]);
-  ENGINE = { ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, DX, DF };
+  const [DX, DF, CCDE] = await Promise.all([import('./src/engines/data-export.js'), import('./src/core/datafiles.js'), import('./src/engines/ccd.js')]);
+  ENGINE = { ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, DX, DF, CCDE };
   return ENGINE;
 }
 const round = (v, p = 6) => (typeof v === 'number' && isFinite(v) ? +v.toPrecision(p) : v);
@@ -65,6 +65,12 @@ export async function openBench(data) {
     detector(name) { ensure(); const el = byName(name), r = E.FF.detectorReading(el); return plain({ mw: r.mw, X: r.X, Y: r.Y, scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, field: r.field }); },
     /* a spectrometer's reading: the peak and its width (nm), the resolution, the power through its entrance (mW) and its share, counts, SNR */
     spectrometer(name) { ensure(); const r = E.SPEC.specReading(byName(name)); return plain({ peak: r.peak, fwhm: r.fwhm, resolution: r.R, mw: r.mw, share: r.share, counts: r.counts, saturated: r.sat, snr: r.snr, lines: r.lines.map(L => ({ nm: L.nm, mw: L.mw })) }); },
+    /* a CCD sensor's exposure: its figures, and with { frame: true } its counts and electrons, row by row from the top */
+    ccd(name, opts) {
+      ensure(); const el = byName(name); if (!el || el.type !== 'ccd') return null; const r = E.CCDE.ccdRead(el);
+      return plain({ nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
+        ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) });
+    },
     /* an RF lens, disc or mirror on its axis as an antenna, from the bench's diffracted field */
     antenna(name) { ensure(); const A = E.ANT.antennaNow(byName(name), 'ant'); return A && plain({ Gdbi: A.Gdbi, Ddbi: A.Ddbi, hpbw: A.hpbw, hpbwY: A.hpbwY, lobe: A.lobe, eta: A.eta, hornDbi: A.hornDbi, focus: A.focus, farField: A.farField, beam: A.beam, feed: A.feed }); },
     /* a lens's paraxial focal lengths at a wavelength (nm; the bench's first source's when left out) */

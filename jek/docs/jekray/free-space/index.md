@@ -343,6 +343,7 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
   <li><a class="free" href="/jek/docs/jekray/free-space/screen/"><b>Screen</b><small>Spots, profiles, PSF and MTF, aberrations, pulses and optical traps.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/detector/"><b>Photodetector</b><small>A photodiode and amplifier: DC, beat notes, noise and demodulation.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/spectrometer/"><b>Spectrometer</b><small>Counts against wavelength through a slit or fibre entrance: resolution, saturation, signal-to-noise.</small></a></li>
+  <li><a class="free" href="/jek/docs/jekray/free-space/ccd/"><b>CCD sensor</b><small>A grid or a line of pixels: one exposure as counts, with shot, dark and read noise, the full well and a colour mosaic.</small></a></li>
   <li><a class="free" href="/jek/docs/jekray/free-space/scattering/"><b>Scattering by a particle</b><small>A sphere by Lorenz–Mie, a rod or spheroid as an array of dipoles, in a tight focus or a wide beam.</small></a></li>
 </ul>
 

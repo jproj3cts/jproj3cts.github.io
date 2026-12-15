@@ -8,6 +8,7 @@ import { frame, toLocal, toWorld } from '../core/mask.js';
 import { onTab } from '../state/tabs.js';
 import { getPath, setParam } from '../state/params.js';
 import { detectorReading, faceArrivals } from '../engines/fibre-face.js';
+import { ccdRead } from '../engines/ccd.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { antennaNow } from '../engines/antenna-field.js';
 import { metricRaw } from './optimise.js';
@@ -147,6 +148,12 @@ export function scriptCalls() {
     // a receiving horn against frequency, and its link budget (RF)
     rfSweep(name) { return rfSweep(this.byName(name)); },
     linkBudget(name) { return linkBudget(this.byName(name)); },
+    /* a CCD sensor's exposure: what it comes to, and with { frame: true } its counts and electrons, row by row from the top */
+    ccd(name, opts) {
+      traceScene(); const el = this.byName(name); if (!el || el.type !== 'ccd') return null; const r = ccdRead(el);
+      return { nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
+        ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) };
+    },
     detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = detectorReading(el); return { mw: r.mw, X: r.X, Y: r.Y, scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
     // an RF lens as an antenna, from the bench's field: worked out now and kept for its panel
     lensAntenna(name) {

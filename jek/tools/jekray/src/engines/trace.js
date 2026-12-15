@@ -1001,7 +1001,7 @@ function traceSceneAsPosed() {
   const emittedBy = {};       // source id -> its rays' launch power, a split source's by its share of its laser
   const blockedSrc = {};      // stop id -> the sources whose rays it stopped
   const blocked = {}, touched = {};          // touched: each part's id to the set of wavelengths (nm) whose light reached it
-  for (const el of project.elements) if (el.type === 'screen' || el.type === 'fibre' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'mirror') { screens[el.id] = []; pulses[el.id] = []; }
+  for (const el of project.elements) if (el.type === 'screen' || el.type === 'fibre' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd' || el.type === 'mirror') { screens[el.id] = []; pulses[el.id] = []; }
   const cellHits = [], nlcHits = [], scHits = {};
   // splits at element edges, at most this many a trace (each part keeps 1% of its beam or more,
   // which bounds them too; a pile of elements on one spot would otherwise split every branch again)
@@ -2303,4 +2303,4 @@ export function paraxial(el, nm) {
 /* A bench whose trace can be done wholly in the worker: one with nothing that carries state
    from trace to trace on this page (fibre networks, lasers, vapour cells, crystals) */
 export const TW_FREE = new Set(['source', 'lens', 'mirror', 'screen', 'stop', 'mask', 'prism', 'cube', 'crystal', 'waveplate', 'polariser', 'grating',
-  'filter', 'faraday', 'isolator', 'detector', 'aom', 'eom', 'link', 'draw']);
+  'filter', 'faraday', 'isolator', 'detector', 'ccd', 'aom', 'eom', 'link', 'draw']);

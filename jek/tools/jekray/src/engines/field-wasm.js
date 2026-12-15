@@ -140,6 +140,7 @@ function wasmTake(instance) {
           wasmWays.add('screen map'); if (parts.some(P => P.D.two)) wasmWays.add('screen map, a 2D field'); if (parts.some(P => P.D.re2)) wasmWays.add('screen map, two fields'); if (parts.some(P => P.D.tip)) wasmWays.add('screen map, a tipped face');
         },
         cross(to) { const xr = f32(at(2), n), xi = f32(at(3), n); for (let i = 0; i < n; i++) { if (xr[i] || xi[i]) to[i] += Math.hypot(xr[i], xi[i]); xr[i] = 0; xi[i] = 0; } },
+        peek(to) { to.set(f32(at(0), n)); return to; },      // the map so far, between launches
         end(map, inc, pm) { map.set(f32(at(0), n)); inc.set(f32(at(1), n)); pm.take(f32(at(4), n), f32(at(5), n), f32(at(6), n), f32(at(7), 4 * n)); done(); },
       };
     },

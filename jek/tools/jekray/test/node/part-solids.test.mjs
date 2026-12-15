@@ -48,7 +48,7 @@ test('a curved face is the face the light meets: the body’s front follows its 
 });
 
 test('every free-space part with a body gives one that can be drawn from above, tipped', () => {
-  const types = ['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'lens', 'cube', 'prism', 'crystal', 'aom', 'eom', 'cell', 'nlc', 'detector', 'spectrometer', 'source'];
+  const types = ['waveplate', 'polariser', 'filter', 'mask', 'gain', 'faraday', 'isolator', 'stop', 'screen', 'grating', 'lens', 'cube', 'prism', 'crystal', 'aom', 'eom', 'cell', 'nlc', 'detector', 'spectrometer', 'ccd', 'source'];
   for (const type of types) {
     const el = normElement({ type, id: 'p', name: 'p', x: 0, y: 0, angle: 0 }), pieces = partSolids(el);
     assert.ok(pieces && pieces.length, type + ' has a body');

@@ -16,7 +16,7 @@ import { boxTris, discTris, mirrorSolid, partSolids } from './part-solids.js';
    tracer. Sizes in mm. */
 const HOLD_LENS = new Set(['lens', 'filter', 'mask', 'gain']), HOLD_TURN = new Set(['waveplate', 'polariser']);
 const HOLD_BLOCK = new Set(['cube', 'prism', 'crystal', 'grating', 'nlc', 'aom', 'eom']);
-const HOLD_VEE = new Set(['faraday', 'isolator', 'cell', 'source']), HOLD_POST = new Set(['stop', 'detector', 'chopper']);
+const HOLD_VEE = new Set(['faraday', 'isolator', 'cell', 'source']), HOLD_POST = new Set(['stop', 'detector', 'ccd', 'chopper']);
 /* The sizes are measured from Thorlabs' own models of their Ø1/2" post range for Ø1" optics (the STEP files on their
    site, read 6 Dec 2026; the files themselves are not kept here): a TR post Ø12.7; a PH post holder Ø25.0, 25.4 to
    101.6 long, its TS25H thumbscrew's head Ø14.4 reaching 22.9 from the axis, 12.7 below the top; a BA1S base 58.42 by

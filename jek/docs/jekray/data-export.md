@@ -27,7 +27,7 @@ The numbers are the ones the panels show, worked out for the bench as it is when
 
 ### Readouts
 
-One table, a row for each reading of every screen, photodetector, spectrometer, receiving horn and RF antenna on the bench, in whichever tab it is on:
+One table, a row for each reading of every screen, photodetector, spectrometer, CCD sensor, receiving horn and RF antenna on the bench, in whichever tab it is on:
 
 | Column | What it is |
 |---|---|
@@ -44,6 +44,8 @@ A screen gives its rays (count, the share of its sources' light, centroid, RMS s
 Each plot in each part's panel, as the **CSV** button under it gives it: one table for each plot, its columns as the plot names them, with their units in the names (*wavelength_nm*, *x (mm)*). A part's panel need not be open: JEKray draws every part's panel out of sight for a moment to read its plots (a screen's Plots, Rays and Pulse tabs among them), in the views each is set to. The Aberrations tab, worked out across the field, is left to its own panel's CSV.
 
 ### Screen data
+
+For each [CCD sensor](/jek/docs/jekray/free-space/ccd/), two arrays, a row of the array a row of pixels from the top down: its **frame** (counts) and its **electrons** (what each pixel held before the read).
 
 For each screen, its **hits**: one row for each ray arriving.
 

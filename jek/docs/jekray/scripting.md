@@ -128,6 +128,7 @@ The page exposes `window.JEKray` (the old name `JEKray2D` still works). Its func
 | `JEKray.stats(name)` | A screen's spot: count, centroid, rms, full width, power (see below: not mW). |
 | `JEKray.detector(name)` | A photodetector's or receiving horn's reading: mW, volts, SNR. `null` when no detector has that name. |
 | `JEKray.spectrometer(name)` | A spectrometer's reading: the peak and its width (nm), the resolution, the power through its entrance, counts, saturation, SNR and the lines that get in. |
+| `JEKray.ccd(name, opts)` | A CCD sensor's exposure: `nx`, `ny`, the light on its pixels (`mw`), the highest and mean count, the gain, the brightest pixel (`peak` electrons, `peakAt` column and row, `snr`) and the pixels at the full well (`full`) and at the last count (`top`). With `{ frame: true }`, `counts` and `electrons` too, row by row from the top. `null` when no CCD sensor has that name. |
 | `JEKray.scatter(name)` | The light a Particle part scatters (its Scattering tab), worked out now: the model used, cross-sections (m²), efficiencies, the powers in the light as it is (W), the forward, back and collected shares, the pattern on its two cuts and over the sphere (W/sr), and the far field's amplitude. `null` without a particle or a beam. |
 | `JEKray.mie(x, mr, mi, angles)` | Lorenz–Mie for a sphere of size parameter x and relative index mr + i·mi: Qext, Qsca, Qabs, Qback, g, and S1, S2 at the angles (degrees). |
 | `JEKray.lensAntenna(name)` | An RF lens, disc or mirror on its axis as an antenna: gain, beamwidth, sidelobe, efficiencies. |
@@ -178,6 +179,7 @@ B.trace();                                   // { rays, rayPower, beams, dropped
 B.screen('Sensor');                          // the spot on a screen (power: the rays' weights, not mW)
 B.detector('PD');                            // a photodetector's reading
 B.spectrometer('Spectrometer');              // a spectrometer's peak, width, counts and SNR
+B.ccd('CCD', { frame: true });               // a CCD sensor's exposure: its figures, counts and electrons
 B.antenna('GRIN lens');                      // an RF lens as an antenna
 B.paraxial('Lens', 633);                     // { efl, bfl }
 B.set('Lens', 'x', 120).screen('Sensor');    // move a part, read again

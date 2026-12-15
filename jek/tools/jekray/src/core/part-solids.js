@@ -3,6 +3,7 @@ import { crystalGeom, elementSurfaces } from './stl.js';
 import { stopBlades } from './mask.js';
 import { detR, srcBody } from '../state/elements.js';
 import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
+import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from './freeform.js';
 
 /* ---------- Optics as solid bodies ----------
@@ -119,6 +120,7 @@ export function partSolids(el) {
     case 'nlc': { const H = el.nlLen / 2, hz = Math.max(0.5, L * 0.3); return [piece(boxTris(-H, H, -L, L, -hz, hz), '#78c8a0', true)]; }
     case 'detector': { const H = detR(el); return [piece(discTris(H * 1.4, H, -H * 0.7), '#2b3338'), piece(discTris(0.4, L, 0.2), '#3f9a63')]; }
     case 'fibre': { const r = Math.max(L, 1.25), len = el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10; return [piece(discTris(len, r, -len / 2), '#cfd8dc')]; }
+    case 'ccd': { const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2; return [piece(boxTris(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), '#2b3338'), piece(boxTris(-0.3, 0, -hw, hw, -hz, hz), '#4a5a86')]; }   // the chip on its carrier
     case 'spectrometer': { const hw = SPEC_W / 2; return [piece(boxTris(-SPEC_L, 0, -hw, hw, -hw, hw), '#2b3338')]; }
     case 'source': { if (el.lamp || el.mmw) return null; const { L: len, hw } = srcBody(el); return [piece(discTris(len, hw, -len / 2), '#2b2622')]; }
   }

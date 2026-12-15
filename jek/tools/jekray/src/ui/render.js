@@ -1850,6 +1850,75 @@ export function moveGrip(F, g, X, Y, free) {
   const end = g.type === 'ta' ? F.a : F.b, el = getEl(end[0]), P = boxRenderPort(el, end[1]);
   F[g.type] = Math.max(0, (X - P.x) * P.dx + (Y - P.y) * P.dy);     // along the port's own direction
 }
+/* Dragging a square link, as a schematic program does it. Its corners are made nodes, every one, as they are drawn,
+   so a run pulled slides across itself with the runs on either side stretching to it, and a corner pulled takes the
+   ends of both its runs with it so they stay straight. A run (or corner) at a port's stub gets a corner of its own
+   there to jog from; the port and its stub stay as they are. squareTake / squareCornerTake start a drag, squareMove
+   follows the pointer, squareTidy drops the corners that no longer turn when it is let go. */
+function squareLine(F) {
+  const A = getEl(F.a[0]), B = getEl(F.b[0]);
+  if (!A || !B) return null;
+  const pa = boxRenderPort(A, F.a[1]), pb = boxRenderPort(B, F.b[1]);
+  const P = squarePts(F, pa, pb).map(q => q.p.slice());
+  return { P, h: Math.hypot(pa.dx, pa.dy) > 1e-9 ? 2 : 1, t: Math.hypot(pb.dx, pb.dy) > 1e-9 ? 2 : 1 };
+}
+const asNodes = pts => pts.map(q => ({ x: q[0], y: q[1], h1: [0, 0], h2: [0, 0] }));
+// the run under a point on screen: which coordinate it slides in (0: x, 1: y), and its two corners, now nodes
+export function squareTake(F, px, py) {
+  const L = squareLine(F);
+  if (!L) return null;
+  const { P, h, t } = L, n = P.length;
+  let k = -1, bd = Infinity;
+  for (let i = 0; i + 1 < n; i++) {
+    const [ax, ay] = toScr(P[i]), [bx, by] = toScr(P[i + 1]), dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
+    const u = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0, d = Math.hypot(ax + u * dx - px, ay + u * dy - py);
+    if (d < bd) { bd = d; k = i; }
+  }
+  if (k < h - 1 || k > n - t - 1) return null;                   // a port's own stub: it stays
+  const ax = Math.abs(P[k][1] - P[k + 1][1]) < 1e-9 ? 1 : 0;       // a level run slides up and down, an upright one across
+  const nodes = P.slice(h, n - t);
+  let u = k - h, v = u + 1;
+  if (v === nodes.length) nodes.push(P[n - t].slice());           // from the far stub: a corner there to jog from
+  if (u < 0) { nodes.unshift(P[h - 1].slice()); u = 0; v = 1; }   // and from the near one
+  F.path = asNodes(nodes);
+  return { run: [u, v], ax, c0: nodes[u][ax] };
+}
+// a corner (node i) taken up: its runs' other ends follow it, each in the coordinate its run keeps
+export function squareCornerTake(F, i) {
+  const L = squareLine(F), q = (F.path || [])[i];
+  if (!L || !q) return null;
+  const { P, h, t } = L, n = P.length, nodes = P.slice(h, n - t);
+  if (!nodes.length) return null;
+  let j = 0;
+  nodes.forEach((p, m) => { if (Math.hypot(p[0] - q.x, p[1] - q.y) < Math.hypot(nodes[j][0] - q.x, nodes[j][1] - q.y)) j = m; });
+  const keeps = (a, b) => Math.abs(a[1] - b[1]) <= Math.abs(a[0] - b[0]) ? 'y' : 'x';
+  const kp = keeps(j > 0 ? nodes[j - 1] : P[h - 1], nodes[j]), kn = keeps(nodes[j], j < nodes.length - 1 ? nodes[j + 1] : P[n - t]);
+  if (j === nodes.length - 1) nodes.push(P[n - t].slice());
+  if (j === 0) { nodes.unshift(P[h - 1].slice()); j = 1; }
+  F.path = asNodes(nodes);
+  return { corner: j, sides: [{ i: j - 1, key: kp }, { i: j + 1, key: kn }] };
+}
+// the drag followed to bench point (X, Y) from where it was taken (w0), each coordinate through snap
+export function squareMove(F, g, X, Y, w0, snap) {
+  const N = F.path || [];
+  if (g.run) { const v = snap(g.c0 + [X, Y][g.ax] - w0[g.ax]), key = g.ax ? 'y' : 'x'; for (const i of g.run) if (N[i]) N[i][key] = v; return; }
+  const c = N[g.corner];
+  if (!c) return;
+  c.x = snap(X); c.y = snap(Y);
+  for (const s of g.sides) if (N[s.i]) N[s.i][s.key] = c[s.key];
+}
+// the corners that no longer turn (on a straight line with both neighbours, or on top of one) taken out
+export function squareTidy(F) {
+  const A = getEl(F.a[0]), B = getEl(F.b[0]), N = F.path;
+  if (!A || !B || !N) return;
+  const end = p => Math.hypot(p.dx, p.dy) > 1e-9 ? [p.x + p.dx * SQUARE_STUB, p.y + p.dy * SQUARE_STUB] : [p.x, p.y];
+  const s0 = end(boxRenderPort(A, F.a[1])), e0 = end(boxRenderPort(B, F.b[1])), ex = 1e-6;
+  for (let i = 0; i < N.length;) {
+    const a = i ? [N[i - 1].x, N[i - 1].y] : s0, b = [N[i].x, N[i].y], c = i < N.length - 1 ? [N[i + 1].x, N[i + 1].y] : e0;
+    const same = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < ex, line = k => Math.abs(a[k] - b[k]) < ex && Math.abs(b[k] - c[k]) < ex;
+    if (same(a, b) || same(b, c) || line(0) || line(1)) { N.splice(i, 1); i = Math.max(0, i - 1); } else i++;
+  }
+}
 export const bez = (C, t) => { const u = 1 - t; return [0, 1].map(k => u * u * u * C[0][k] + 3 * u * u * t * C[1][k] + 3 * u * t * t * C[2][k] + t * t * t * C[3][k]); };
 /* the light a fibre carries, both ways, in mW; and its colour */
 export function fibreLight(F) {
@@ -1867,14 +1936,14 @@ function drawFibres() {
     const sel = F.id === selFibreId;
     // PIC hook: waveguides in green; ELEC hook: wires in yellow, thinner
     // (a fibre is its jacket alone: the light in it is not drawn, its readouts say what it carries)
-    tracePath(segs); ctx.strokeStyle = linkInk(F.lineColour || (F.wg ? PIC.GREEN : F.wire ? WIRE_INK : JACKETS[F.ftype] || FIBRE_COLOUR)); /* its own colour, when it has one */ ctx.lineWidth = (sel ? 4 : 3) - (F.wg ? 0.8 : F.wire ? 1.9 : 0); ctx.stroke();
+    tracePath(segs); ctx.strokeStyle = linkInk(F.lineColour || (F.wg ? PIC.GREEN : F.wire ? WIRE_INK : JACKETS[F.ftype || 'smf'])); /* its own colour, when it has one */ ctx.lineWidth = (sel ? 4 : 3) - (F.wg ? 0.8 : F.wire ? 1.9 : 0); ctx.stroke();
     if (sel) drawFibreNodes(F, segs);
   });
   if (drag && drag.mode === 'fibre' && drag.cur) {
     const el = getEl(drag.from[0]);
     const segs = el && fibreSegs(drag.square ? { a: drag.from, route: 'square', path: drag.corners } : { a: drag.from }, [wx(drag.cur[0]), wy(drag.cur[1])]);
     const wire = !!ELEC.dirOf(drag.from);                                                   // ELEC hook: a wire being drawn
-    if (segs) { tracePath(segs); ctx.setLineDash([6, 4]); ctx.strokeStyle = wire ? ELEC.YELLOW : FIBRE_COLOUR; ctx.lineWidth = wire ? 1.8 : 2.5; ctx.stroke(); ctx.setLineDash([]); }
+    if (segs) { tracePath(segs); ctx.setLineDash([6, 4]); ctx.strokeStyle = wire ? ELEC.YELLOW : linkInk(JACKETS.smf); ctx.lineWidth = wire ? 1.8 : 2.5; ctx.stroke(); ctx.setLineDash([]); }
   }
 }
 /* a selected fibre's nodes (squares) and handles (lines to round knobs), as in a drawing program */

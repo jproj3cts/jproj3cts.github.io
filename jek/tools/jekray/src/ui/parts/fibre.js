@@ -6,13 +6,11 @@ import { bodyFill, ctx, drawPorts, pathLocal, selInk } from '../render.js';
 import { bindSync, panel, param, readRow, selectField } from '../panel.js';
 import { h } from '../dom.js';
 import { fibreMode } from '../../engines/fibre-face.js';
-import { portsOfOptic } from '../../engines/fibre.js';
+import { fibreBody, portsOfOptic } from '../../engines/fibre.js';
 import { anyPulse, pulseSection, pulseSectionEmpty, readoutBox } from '../panels.js';
 
 /* Fibre on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/fibre.js */
 
-/* the ferrule (or a collimator's barrel) behind the face, mm, as its 3D model has it: the same at every zoom */
-const fibreBody = el => el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10;
 function drawFibre(el, sel) {
   const f = frame(el), L = Math.max(el.length / 2, 0.6), k = 1 / V().scale, body = fibreBody(el);
   pathLocal(f, [[-body, -L], [0, -L], [0, L], [-body, L]], true);
@@ -23,10 +21,9 @@ function drawFibre(el, sel) {
     const pts = []; for (let i = 0; i <= 16; i++) { const v = L * 0.85 * (2 * i / 16 - 1); pts.push([-0.3 * L * (1 - (v / L) ** 2), v]); }
     pathLocal(f, pts); ctx.strokeStyle = '#8fd3e8'; ctx.lineWidth = 1.6; ctx.stroke();
   }
-  // the jacketed fibre leaving the back of the ferrule, as far as its port: the port stands off by a length on the
-  // page, not on the bench, so zoomed out (or on a figure) it is far behind the ferrule, and the fibre must reach it
+  // the jacketed fibre leaving the back of the ferrule, as far as its port (a fixed length on the bench)
   const port = portsOfOptic(el)[0];
-  pathLocal(f, [[-body, 0], [Math.min(-body - 10, port ? port.x : 0), 0]]);
+  pathLocal(f, [[-body, 0], [port ? port.x : -body, 0]]);
   ctx.strokeStyle = FIBRE_COLOUR; ctx.lineWidth = 3; ctx.stroke();
   // the core on the face
   pathLocal(f, [[0, -Math.max(el.core * 5e-4, 2 * k)], [0, Math.max(el.core * 5e-4, 2 * k)]]);

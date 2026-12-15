@@ -16,7 +16,7 @@ import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
-import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
+import { FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { fcDepth, fcH, fcLen, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -393,7 +393,7 @@ export const V3D = (() => {
     // colour shows where it faces the dark
     tinted: (c, r = 0.25) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.6, roughness: r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1.4 }),
     // a black-anodised part: dyed oxide on aluminium, a dark satin that still catches the light
-    anodised: () => new T.MeshStandardMaterial({ color: paperBody3(0x1c2024), metalness: 0.75, roughness: 0.42, side: T.DoubleSide, envMapIntensity: benchLight() ? 2 : 1.3 }),
+    anodised: () => new T.MeshStandardMaterial({ color: benchLight() ? 0x24282d : 0x1c2024, metalness: 0.75, roughness: 0.42, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 1.3 }),   // black anodising stays black in either theme: its sheen shows its form
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
     steel: () => new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }),
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
@@ -608,7 +608,9 @@ export const V3D = (() => {
     const sh = new T.Shape(), w = hx - r, d = hy - r;
     sh.moveTo(-w, -hy); sh.lineTo(w, -hy); sh.absarc(w, -d, r, -Math.PI / 2, 0, false); sh.lineTo(hx, d); sh.absarc(w, d, r, 0, Math.PI / 2, false);
     sh.lineTo(-w, hy); sh.absarc(-w, d, r, Math.PI / 2, Math.PI, false); sh.lineTo(-hx, -d); sh.absarc(-w, -d, r, Math.PI, 1.5 * Math.PI, false);
-    const bg = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 10 }); const body = piece(bg, black); body.receiveShadow = false;
+    // (an instrument's case stands on its feet, so its body starts their height above the table)
+    const fh = instr ? Math.min(1.6 * u, 6) : 0;
+    const bg = new T.ExtrudeGeometry(sh, { depth: h - fh, bevelEnabled: false, curveSegments: 10 }); bg.translate(0, 0, fh); const body = piece(bg, black); body.receiveShadow = false;
     // the top plate, inset
     const m = Math.max(1.2, 1.2 * u), tex = plateTexture(el, 2 * (hx - m), 2 * (hy - m));
     // (its corners rounded as the body's, a little tighter: the plate's own outline, its picture laid across it 0 to 1)
@@ -669,7 +671,7 @@ export const V3D = (() => {
       // binding posts beside a DC supply's output: its negative and its ground
       for (const B of L.posts) postAt(piece, X(B.x), FY, h * NET_FRONT_Z, B.color);
       // feet
-      for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, 1.6 * u, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), -0.8 * u); piece(f, mat.matte(0x101113)); }
+      for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, fh, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), fh / 2); piece(f, mat.matte(0x101113)); }
     }
     // its connectors
     P.forEach((q, i) => {
@@ -686,8 +688,16 @@ export const V3D = (() => {
       const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec' && (instr || el.kind === 'daq');
       if (el.type === 'elec' && el.kind === 'dc') { postAt(piece, q.x, q.y, z, 0xc8242a); return; }
       if (bnc) {
-        piece(at(new T.CylinderGeometry(4.6, 4.6, 9, 24), 9), mat.metal(0xd0d4d8, 0.28));
-        const ins = new T.CylinderGeometry(2.2, 2.2, 0.6, 16); piece(at(ins, 9.3), mat.matte(0xeeeae0));
+        // a BNC jack as a bulkhead one is (mm, typical): its hex nut on the panel, a collar, the hollow barrel with the two
+        // bayonet studs that take a plug's quarter turn, and in its mouth the white insulator, set back, round the centre socket
+        const nickel = mat.metal(0xd0d4d8, 0.26), tube = (r, l0, l1, n, open) => { const g = new T.CylinderGeometry(r, r, l1 - l0, n || 28, 1, !!open); g.rotateZ(-Math.PI / 2); g.translate((l0 + l1) / 2, 0, 0); g.rotateZ(a); g.translate(q.x, q.y, z); return g; };
+        piece(tube(6.4, 0, 2.4, 6), nickel);
+        piece(tube(5.3, 2.4, 3.6), nickel);
+        piece(tube(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide }));
+        piece(tube(4.2, 3.6, 3.7), mat.matte(0x2b2d30));
+        piece(tube(3.3, 3.6, 10.6), mat.matte(0xeeeae0));
+        piece(tube(0.75, 10.6, 10.7, 12), mat.matte(0x1c1d1f));
+        const stud = new T.CylinderGeometry(0.75, 0.75, 2 * 4.8 + 2.2, 12); stud.translate(9.6, 0, 0); stud.rotateZ(a); stud.translate(q.x, q.y, z); piece(stud, nickel);
       } else {
         piece(at(new T.CylinderGeometry(3.2, 3.2, 3, 6), 3), mat.metal(0xd8b25a, 0.3));
         piece(at(new T.CylinderGeometry(2.6, 2.6, 7, 20), 7), mat.metal(0xd8b25a, 0.25));
@@ -1224,7 +1234,7 @@ export const V3D = (() => {
       if (!c || c.gk !== gk) {
         if (c) { disposeObj(c.obj); for (const o of c.ends || []) disposeObj(o); }
         // (a wire is black coax, a satin jacket; a fibre its jacket's colour)
-        const m = new T.MeshStandardMaterial({ color: col(F.lineColour || (F.wg ? PIC_GREEN : F.wire ? COAX : JACKETS[F.ftype] || FIBRE_COLOUR)), roughness: F.wire ? 0.45 : 0.6, metalness: 0 });
+        const m = new T.MeshStandardMaterial({ color: col(F.lineColour || (F.wg ? PIC_GREEN : F.wire ? COAX : JACKETS[F.ftype || 'smf'])), roughness: F.wire ? 0.45 : 0.6, metalness: 0 });
         c = { gk, obj: mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), Math.min(800, Math.max(32, Math.round(S * 2))), r, 12, false), m) };
         c.obj.userData.fibre = F.id; kept.set(F.id, c);
         // its ends: a wire's connector at each pin; a fibre's boot where it leaves a part, with a connector (PC, APC, a flat cleave) when it has one
@@ -3213,7 +3223,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       }
       if (el && (e.shiftKey || e.ctrlKey || e.metaKey) && e.pointerType !== 'touch') setSelection(selection().some(x => x.id === el.id) ? selection().filter(x => x.id !== el.id) : selection().concat([el]));
       else if (el) setSelection(groupOf(el).sort((a, b) => (b === el) - (a === el)));
-      else { extraSel.clear(); selectOne(null); }
+      else { extraSel.clear(); selectOne(null); setSelFibreId(null); }   // (a fibre selected too: clicking off it lets it go)
       renderPanel(); requestRender();
     };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);

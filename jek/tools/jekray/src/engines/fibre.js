@@ -5,7 +5,7 @@ import { FIBRE_NG, cohGamma, splitRoot } from '../core/coherence.js';
 import { fibreGDD, fibreSPMLater } from '../core/pulses.js';
 import { fanFromGauss } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
-import { V, deg, project } from '../state/project.js';
+import { deg, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { frame, toWorld, toWorldDir } from '../core/mask.js';
 import { arrivalField, faceArrivals, fanFromFibre, mmShare, tipModeW } from './fibre-face.js';
@@ -328,7 +328,10 @@ export function portsOfOptic(el) {
   if (el.type === 'fibre') { const L = fibreTail(el); return [{ x: -L, y: 0, dx: -1, dy: 0 }]; }
   return [];
 }
-const fibreTail = el => Math.max(8, 30 / V().scale) + Math.max(10, 40 / V().scale);
+/* a fibre tip's ferrule (or a collimator's barrel) behind its face, mm, as its 3D model has it, and its port a short length
+   of jacket behind that: both on the bench, so the same at every zoom */
+export const fibreBody = el => el.coll > 0 ? Math.max(el.coll * 1.4, 10) : 10;
+const fibreTail = el => fibreBody(el) + 8;
 export const portName = (el, p) => (portsOf(el)[p] || {}).name || (el.type === 'fcomp' ? fcNames(el)[p] : el.type === 'pic' ? PIC.names(el)[p] : el.type === 'elec' ? ELEC.names(el)[p] : 'fibre');   // ELEC hook
 export function portWorld(el, p) {
   const P = portsOf(el)[p], f = frame(el);

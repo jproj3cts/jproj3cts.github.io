@@ -6,7 +6,7 @@ import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
   H, W, canvas, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
-  halfSize, removeFibre, requestRender, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
+  halfSize, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
   wy
 } from './render.js';
 import {
@@ -125,9 +125,10 @@ function endPointer(e) {
   setTimeout(() => { if (!midDrag()) fwPump(); }, 0);    // what the drag held back
   if (drag.mode === 'pinch') { if (pointers.size === 0) { drag = null; scheduleSave(); } return; }
   if (DRAW_DRAGS.has(drag.mode)) { drawUp(e); return; }
-  if (drag.mode === 'grip' || drag.mode === 'bend') {
-    const moved = drag.mode === 'grip' && drag.started;
+  if (drag.mode === 'grip' || drag.mode === 'bend' || drag.mode === 'run') {
+    const moved = (drag.mode === 'grip' || drag.mode === 'run') && drag.started, F = drag.F;
     drag = null; canvas.classList.remove('dragging');
+    if (moved && F.route === 'square') squareTidy(F);
     if (moved) changed(); else requestRender();
     return;
   }
@@ -180,7 +181,7 @@ function endPointer(e) {
       if (F) { if (pkey(...F.a) === pkey(...d.from)) F.b = to; else F.a = to; }
       else {
         project.fibres = project.fibres || [];
-        const G = { id: uid(), a: d.from, b: to, len: 1, loss: 0.2 };
+        const G = { id: uid(), a: d.from, b: to, len: 1, loss: 0.2, ftype: 'smf' };   // single-mode, as a fibre loaded without a type is
         if (lk === 'wg') G.wg = PIC.normWg({});
         if (d.square) Object.assign(G, { route: 'square', path: d.corners });
         project.fibres.push(G); setSelFibreId(G.id); selectOne(null);
@@ -289,7 +290,7 @@ export function wirePointer() {
     const fh = hit || partsLocked() ? null : fibreAtPx(px, py);
     if (fh) {
       // the selected fibre's curve: pulled, it gives up a node there to drag
-      if (fh === SF) { drag = { mode: 'bend', F: SF, px0: px, py0: py, started: false }; return; }
+      if (fh === SF) { drag = { mode: SF.route === 'square' ? 'run' : 'bend', F: SF, px0: px, py0: py, started: false }; return; }   // (a square one's run slides)
       setSelFibreId(fh.id); selectOne(null); renderPanel(); requestRender();
       drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: true };
       return;
@@ -369,8 +370,23 @@ export function wirePointer() {
       const i = fibreSplit(drag.F, q.k, clamp(q.t, 0.02, 0.98));
       drag = { mode: 'grip', F: drag.F, g: { type: 'node', i }, started: true, px0: px, py0: py };
     }
+    // a square link's run slid across itself, its neighbours stretching to it
+    if (drag.mode === 'run') {
+      if (!drag.started) {
+        if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
+        checkpoint(); drag.g = squareTake(drag.F, drag.px0, drag.py0); drag.w0 = [wx(drag.px0), wy(drag.py0)]; drag.started = true;
+      }
+      if (drag.g) { squareMove(drag.F, drag.g, wx(px), wy(py), drag.w0, v => snapVal(v, e)); requestRender(); }
+      return;
+    }
     if (drag.mode === 'grip') {
-      if (!drag.started) { if (Math.hypot(px - drag.px0, py - drag.py0) < 2) return; checkpoint(); drag.started = true; }
+      if (!drag.started) {
+        if (Math.hypot(px - drag.px0, py - drag.py0) < 2) return;
+        checkpoint(); drag.started = true;
+        // a square link's corner: its two runs stay straight, so their other ends go with it
+        if (drag.F.route === 'square' && drag.g.type === 'node') drag.sq = squareCornerTake(drag.F, drag.g.i);
+      }
+      if (drag.sq) { squareMove(drag.F, drag.sq, wx(px), wy(py), null, v => snapVal(v, e)); requestRender(); return; }
       moveGrip(drag.F, drag.g, wx(px), wy(py), e.shiftKey);
       requestRender();
       return;

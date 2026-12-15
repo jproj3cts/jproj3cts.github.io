@@ -55,6 +55,13 @@ export const BODY_LOOKS = {
 export const bodyLook = mat => (mat && BODY_LOOKS[mat.glass]) || null;
 /* a silicon photodiode's face: its nitride anti-reflection film leaves the blue-violet it reflects most */
 export const DIODE_FACE = { si: '#3a3f9e' };
+/* the visible part of a Lorentzian line (centre and full width, nm) as a colour: its red, green and blue scaled so the
+   brightest is 1, and how much of it the eye sees (the brightest band's share, three times over, up to 1); null when
+   none of it is visible */
+export function gainGlow(centre, fwhm) {
+  const rgb = spectrumRgb(nm => 1 / (1 + ((nm - centre) / (fwhm / 2)) ** 2)), top = Math.max(...rgb);
+  return top < 0.02 ? null : { rgb: rgb.map(v => v / top), seen: Math.min(1, 3 * top) };
+}
 /* a fibre's jacket by its kind, as patch cables are sold: single-mode yellow, multimode orange, polarisation-
    maintaining blue */
 export const JACKETS = { smf: '#f2c230', random: '#f2c230', mm: '#f08a24', pm: '#2f6fd0' };

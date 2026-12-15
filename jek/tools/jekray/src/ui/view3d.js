@@ -12,7 +12,7 @@ import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
-import { DIODE_FACE, JACKETS, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
+import { DIODE_FACE, JACKETS, gainGlow, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_YELLOW } from '../engines/elec.js';
@@ -537,7 +537,7 @@ export const V3D = (() => {
       }
       // the selected one lit cyan, as the bench marks a selection
       const m = c.obj.material;
-      m.emissive.set(picked ? 0x1fb6d4 : lit ? L.colour : 0x000000); m.emissiveIntensity = picked ? 0.8 : lit ? 0.25 + 0.6 * Math.sqrt(L.mw / topMw) : 0;
+      m.emissive.set(picked ? 0x1fb6d4 : lit ? L.colour : 0x000000); m.emissiveIntensity = picked ? 0.8 : lit ? 0.1 + 0.3 * Math.sqrt(L.mw / topMw) : 0;   // (gentle: the jacket's colour still reads)
       usedW.add(F.id); G.add(c.obj);
     });
     for (const [id, c] of kept) if (!usedW.has(id)) { disposeObj(c.obj); kept.delete(id); }
@@ -713,9 +713,11 @@ export const V3D = (() => {
       case 'mask': if (el.grin) { const Dg = grinDesign(el.grin, el.length); add(mesh(disc(isFinite(Dg.tTot) ? Dg.tTot : 2, L), mat.glass(0xf2f2ec, 0.55))); return g; }
         add(mesh(disc(1.5, L), mat.glass(el.mod ? parseInt(MOD_COLOURS[el.mod.colour || 'grey'].slice(1), 16) : 0xd8b35a, 0.45))); return g;
       case 'gain': {
-        // pumped, it fluoresces at its line: the more gain a pass, the brighter
+        // pumped, it fluoresces across its line: the more gain a pass, the brighter. Only the part of the line the eye sees
+        // shows (Ti:sapphire's red wing; Nd:YAG's 1064 nm none at all), in its colour (core/looks.js gainGlow)
         const GH = GAIN_HOSTS[el.host], m = GH && GH.colour ? mat.glass(GH.colour, GH.opacity) : mat.glass(0xff6a3d, 0.45), lit = Math.log(Math.max(1, el.g0 || 1)) / Math.LN10;
-        if (lit > 0) { m.emissive = col(wavelengthColour(el.centre)); m.emissiveIntensity = Math.min(0.9, 0.15 + 0.6 * lit); }
+        const gl = lit > 0 ? gainGlow(el.centre, el.fwhm) : null;
+        if (gl) { m.emissive = new T.Color(...gl.rgb); m.emissiveIntensity = Math.min(0.9, (0.15 + 0.6 * lit) * gl.seen); }
         add(mesh(disc(4, L), m)); return g;
       }
       case 'faraday': case 'isolator': {

@@ -78,3 +78,13 @@ test('a vapour cell: the trace notes the share of each beam it passes, less on r
   assert.ok(off > 0.999 && off <= 1, String(off));
   assert.ok(on >= 0 && on < 0.99, String(on));
 });
+
+test('a gain medium glows only where its line is visible: Nd:YAG\u2019s 1064 nm not at all, Ti:sapphire\u2019s red wing red', () => {
+  assert.equal(L.gainGlow(1064, 0.6), null);
+  assert.equal(L.gainGlow(1030, 9), null);
+  const t = L.gainGlow(800, 180);
+  // (red the most, blue the least: the Lorentzian's long wing reaches the green, so it is an orange-red)
+  assert.ok(t && t.rgb[0] === 1 && t.rgb[1] < 0.7 && t.rgb[2] < t.rgb[1] && t.seen > 0.2, JSON.stringify(t));
+  const g = L.gainGlow(532, 10);
+  assert.ok(g.rgb[1] === 1 && g.rgb[0] < 0.3 && g.seen > 0.3, JSON.stringify(g));
+});

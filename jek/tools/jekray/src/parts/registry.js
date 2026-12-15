@@ -48,7 +48,9 @@ export const PART_ORDER = ['source', 'mirror', 'lens', 'screen', 'stop', 'cube',
 export const TYPE_LABEL = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].label]));
 /* the free-space palette: its parts in the picker's order, and the rail's groups */
 export const FREE_PARTS = [SOURCE, MIRROR, LENS, CUBE, PRISM, WAVEPLATE, POLARISER, STOP, MASK, SCREEN, GRATING, CRYSTAL, FILTER, FARADAY, ISOLATOR, GAIN, CELL, NLC_PART, PARTICLE, FIBRE, DETECTOR, SPECTROMETER, CCD, CHOPPER, AOM, EOM, LINK];
-export const FREE_GROUPS = [['Sources and detectors', ['source', 'lamp', 'screen', 'phosphor', 'detector', 'spectrometer', 'ccd', 'ccdline']],
+export const FREE_GROUPS = [['Sources', ['source', 'lamp']],
+  ['Screens', ['screen', 'phosphor']],
+  ['Detectors', ['detector', 'spectrometer', 'ccd', 'ccdline']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
   ['Splitting and polarisation', ['cube', 'waveplate', 'polariser', 'crystal', 'faraday', 'isolator']],

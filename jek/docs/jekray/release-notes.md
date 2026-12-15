@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 369 changes</p>
+<p class="note">12 October 2026, 370 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The parts rail’s <b>Sources and detectors</b> group is now three: <b>Sources</b> (laser, lamp), <b>Screens</b> (screen, phosphor screen) and <b>Detectors</b> (photodetector, spectrometer, CCD sensor, line sensor).</li>
 <li>A new free-space part, the <b>CCD sensor</b>, as a grid of pixels (a camera’s) or a <b>Line sensor</b>, one row of them. It takes each beam’s diffracted field on its face, added up over each pixel’s sensitive area, and gives one exposure as counts: photons to electrons at the quantum efficiency for each wavelength, shot noise, dark current, the full well (anti-blooming), read noise, gain, offset and bit depth. A seed repeats a frame; Noise off gives the mean one. A Bayer mosaic gives a colour sensor and its picture. Its Frame tab shows the exposure, and the optimiser, scripts (<code>J.ccd</code>) and File › Export data read it. In the 3D view its face shows its pixels where they are large enough to see, and the coloured sheen of a real chip (its pixels diffracting the room’s light, by their pitch) where they are finer. The settings a new one starts with are a generic sensor’s.</li>
 <li><b>Boxes</b> (experimental; Help › Experimental features, needs JEKrayPro). Select parts, right-click and <b>Put in a box…</b>: they are picked, moved, turned and copied as one. Covered, the box is an enclosure the light meets: walls and a lid that take what lands on them, with a round hole placed where each beam goes through (placed again when you change the bench by hand, held while a sweep plays, so a beam steered off its hole is clipped), its parts’ unconnected ports on its sides and, in 3D, a connector for each. A box has a <b>Floor</b>, a 12.7 mm breadboard of its own at a height above the table: fibre, circuit and chip parts stand on it and its free-space parts rise with it, so an uncovered box with its floor raised is a second bench. <b>Save to my files</b> keeps a box in your cloud folders as a Box, <b>Box from my files…</b> (right-click the bench) puts a copy on any bench, and when the Box is saved again each bench that uses it is offered the new version, never changed unasked.</li>
 <li><b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.</li>

@@ -6,7 +6,7 @@ import { frame } from '../core/mask.js';
 import { bodyFill, ctx, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre, selInk, sx, sy, untinted, inkFill } from './render.js';
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import {
-  CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
+  CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
   customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, inputOf, isDet, isLaser, line, partner, portList, signalOf, solve, ELEC, STEER_SLOW_HZ
 } from '../engines/elec.js';
 import { INST } from './instruments.js';
@@ -127,9 +127,13 @@ function elecDraw(el, sel) {
   c.save();
   c.translate(sx(el.x), sy(el.y)); c.rotate(-el.angle * deg); c.scale(s, s);
   c.strokeStyle = sel ? selInk() : ELEC_YELLOW; c.lineWidth = (sel ? 2.2 : 1.5) / s; c.lineJoin = 'round'; c.lineCap = 'round';
+  // at its real size (core/net-size.js): an instrument's case outlined, its symbol k times larger inside it
+  const F = elecFit(el), k = F.k;
+  if (F.T) { c.save(); c.lineWidth = 1 / s; c.globalAlpha *= 0.7; c.beginPath(); c.rect(-F.T.L / 2, -F.T.D / 2, F.T.L, F.T.D); c.stroke(); c.restore(); }
   // the leads, from each port in to the symbol
-  for (const P of ports) { const v = -P.y; line(c, P.x, v, P.x < 0 ? -G.L(v) : G.R(v), v); }
+  for (const P of ports) { const v = -P.y; line(c, P.x, v, k * (P.x < 0 ? -G.L(v / k) : G.R(v / k)), v); }
   FLIP = Math.cos(el.angle * deg) < -1e-6;
+  c.scale(k, k); c.lineWidth /= k;
   G.draw(c, el);
   FLIP = false;
   c.restore();

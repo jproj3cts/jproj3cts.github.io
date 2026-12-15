@@ -13,9 +13,10 @@ import { RF_METALS, hornLam } from '../core/rf.js';
 import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
+import { netSize } from '../core/net-size.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
-import { portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
+import { fcDepth, fcLen, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner } from '../state/tabs.js';
@@ -363,7 +364,7 @@ export const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (el.type === 'fcomp' && NET_TUBE.has(el.kind) ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : ''); };   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : ''); };   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -431,8 +432,9 @@ export const V3D = (() => {
   function netBox(el) {
     const P = portsOf(el), hs = halfSize(el);
     const hx = Math.max(3, ...P.map(q => Math.abs(q.x)), el.type === 'elec' ? hs - 1 : 0), hy = Math.max(2.5, hs - 1, ...P.map(q => Math.abs(q.y)));
-    // (a polarisation controller stands taller: its paddles turn about the fibre, clear of its base)
-    return { P, hx, hy, h: el.type === 'fcomp' && el.kind === 'pc' ? 2 * (Math.max(3.5, Math.min(9, hy * 1.7)) + 2.4) : NET_H[el.type] || 10 };
+    // (its real height, core/net-size.js; a kind without one its symbol's box's)
+    const T = netSize(el);
+    return { P, hx, hy, h: T ? T.H : NET_H[el.type] || 10 };
   }
   function netPart(el, g) {
     const add = (...o) => { for (const x of o) g.add(x); };
@@ -454,16 +456,24 @@ export const V3D = (() => {
     });
     return g;
   }
-  /* A spool of fibre: two clear flanges and the fibre wound between them in its jacket's colour, lying flat on the table at
-     the middle of the fibre's run; its size grows with the length wound on it (10 m a small spool, 25 km a large one). */
+  /* A spool of fibre at its real size: two flanges and the fibre wound between them in its jacket's colour, lying flat on
+     the table at the middle of the fibre's run (10 m barely covers its barrel, 25 km makes it 24 cm across). */
+  // how far a part reaches from its centre on the bench: a network part its real footprint's corner, any other its half size
+  const partReach = e => { if (e.type === 'fcomp') return Math.hypot(fcLen(e), fcDepth(e)) / 2; if (e.type === 'elec' && e.kind !== 'node') { const Fz = ELEC.fit(e); return Math.hypot(Fz.len, Fz.depth) / 2; } return halfSize(e); };
   function fibreSpool(F, pts, colour) {
     if (pts.length < 2) return null;
-    // (too short a run for a spool to sit on: none)
-    let tot = 0; for (let k = 1; k < pts.length; k++) tot += pts[k].distanceTo(pts[k - 1]);
-    let acc = 0, at = pts[0];
-    for (let k = 1; k < pts.length; k++) { const d = pts[k].distanceTo(pts[k - 1]); if (acc + d >= tot / 2) { at = pts[k - 1].clone().lerp(pts[k], (tot / 2 - acc) / (d || 1)); break; } acc += d; }
-    if (tot < 30) return null;
-    const g = Math.log10(F.len / 10), Rf = Math.min(14, 6 + 2.2 * g, tot / 6), Hw = Math.min(7, 2.5 + 1.2 * g), Rw = Rf * 0.82, Rh = Rf * 0.45, grp = new T.Group();
+    // its real size: bare fibre (250 um) wound side by side on a 75 mm barrel 40 mm wide, as long lengths are spooled, the
+    // winding's volume the length times the fibre's square; flanges 6 mm past the winding (typical figures: the docs say so)
+    const Rb = 37.5, Wd = 40, V = F.len * 1000 * 0.25 * 0.25, Rw = Math.sqrt(V / (Math.PI * Wd) + Rb * Rb), Rf = Rw + 6, Hw = Wd, Rh = Rb * 0.55, grp = new T.Group();
+    // where along the fibre it lies: the point (from a sixth to five sixths of the way) clearest of the parts on the bench
+    const S = [0]; for (let k = 1; k < pts.length; k++) S.push(S[k - 1] + pts[k].distanceTo(pts[k - 1]));
+    const tot = S[S.length - 1], others = project.elements.filter(e => e.bench === project.tab && shown3(e)).map(e => [e.x, e.y, partReach(e)]);
+    const pointAt = s0 => { let k = 1; while (k < S.length - 1 && S[k] < s0) k++; return pts[k - 1].clone().lerp(pts[k], (s0 - S[k - 1]) / ((S[k] - S[k - 1]) || 1)); };
+    let at = pointAt(tot / 2), best = -Infinity;
+    for (let f = 1 / 6; f <= 5 / 6 + 1e-9; f += 1 / 30) {
+      const q = pointAt(tot * f), c = Math.min(Infinity, ...others.map(([x, y, r]) => Math.hypot(q.x - x, q.y - y) - r)) - (f === 0.5 ? 0 : 1e-6);
+      if (c > best) { best = c; at = q; }
+    }
     const cyl = (r0, r1, z0, z1, m) => { const c = new T.CylinderGeometry(r1, r0, z1 - z0, 48); c.rotateX(Math.PI / 2); c.translate(0, 0, (z0 + z1) / 2); grp.add(mesh(c, m)); };
     const flange = mat.matte(0xd9dde0);
     cyl(Rf, Rf, 0, 0.8, flange); cyl(Rf, Rf, 0.8 + Hw, 1.6 + Hw, flange);
@@ -472,46 +482,44 @@ export const V3D = (() => {
     grp.position.set(at.x, at.y, 0); grp.userData.spool = true;
     return grp;
   }
-  /* Fibre and circuit parts drawn as the things they are, in the footprint and with the ports their box has:
-     - a paddle polarisation controller: a low base, three paddles standing on it, each turned to its own setting (a1, a2,
-       a3, as the trace turns its waveplates), a loop of fibre round each, and a block at each end holding the fibre;
-     - a fused coupler, splitter or WDM: a steel tube at the ports' height with its pigtails out to the ports;
-     - a benchtop instrument (a scope, a spectrum analyser, a lock-in, a signal generator, a laser, an OSA...): a grey
-       case on feet with a dark front panel (its -y face), a screen where it has one, and knobs.
+  /* Fibre and circuit parts drawn as the things they are, at their real size (core/net-size.js), by their style:
+     - 'paddles': a paddle polarisation controller: a base, a holder at each end, and three paddles 56 mm across turning
+       about the fibre, each to its own setting (a1, a2, a3, as the trace turns its waveplates), a loop of fibre on each;
+     - 'tube': a fused coupler, an inline isolator...: a steel tube D across on the table, black at its ends, its pigtails
+       out to the ports (a port with nothing joined to it capped);
+     - 'case': a benchtop instrument: a grey case on feet, a dark front panel on its -y face, a screen where it has one,
+       and knobs;
+     - 'box': a module, the box with its symbol on top.
      Returns 'done' when the part is wholly drawn, 'case' when the box is drawn as an instrument's case, else nothing. */
-  const NET_INSTR = { elec: new Set(['scope', 'spec', 'lockin', 'sig', 'dc', 'noise', 'daq']), fcomp: new Set(['laser', 'osa']) };
-  const NET_SCREEN = new Set(['scope', 'spec', 'lockin', 'osa', 'daq']), NET_TUBE = new Set(['coupler', 'split', 'wdm']);
+  const NET_SCREEN = new Set(['scope', 'spec', 'lockin', 'osa', 'daq']);
+  const netStyle = el => { const T = netSize(el); return T ? T.style : null; };
   function netShape(el, add, P, hx, hy, h, nOpt) {
-    const zc = h / 2, piece = (geo, m) => { const o = mesh(geo, m); add(o); return o; };
+    const Z = netSize(el), style = Z && Z.style, zc = h / 2, piece = (geo, m) => { const o = mesh(geo, m); add(o); return o; };
     const fibreM = () => new T.MeshStandardMaterial({ color: col(JACKETS.smf), roughness: 0.6, metalness: 0 });
-    if (el.type === 'fcomp' && el.kind === 'pc') {
-      piece(boxG(-hx, hx, -hy, hy, 0, 1.6), mat.anodised());
-      // the fibre's holders at each end, at the ports' height
-      for (const sx of [-1, 1]) piece(boxG(sx > 0 ? hx - 2.5 : -hx, sx > 0 ? hx : -hx + 2.5, -1.6, 1.6, 1.6, zc + 1.6), mat.anodised());   // (to the fibre's height)
-      // (side by side along the fibre, none reaching its neighbour, as a real controller's are: at this scale each a tall
-      // rounded paddle, narrow along the fibre, its middle on the fibre)
-      const sp = Math.max(2.4, (2 * hx - 6) / 3), Rz = Math.max(3.5, Math.min(9, hy * 1.7)), Rx = Math.min(0.46 * sp, Rz), xs = [-1, 0, 1].map(k => k * sp);
+    if (style === 'paddles') {
+      const R = 28, base = 4;
+      piece(boxG(-hx, hx, -hy, hy, 0, base), mat.anodised());
+      // the fibre's holders at each end, up to the fibre's height
+      for (const sx of [-1, 1]) piece(boxG(sx > 0 ? hx - 10 : -hx, sx > 0 ? hx : -hx + 10, -6, 6, base, zc + 5), mat.anodised());
       [el.a1, el.a2, el.a3].forEach((a, k) => {
-        const pad = new T.Group(); pad.position.set(xs[k], 0, zc); pad.rotation.x = (a || 0) * deg;
-        const disc = new T.CylinderGeometry(Rz, Rz, 0.9, 40); disc.scale(Rx / Rz, 1, 1); pad.add(mesh(disc, mat.matte(0x2f5f9e)));
-        const loop = new T.TorusGeometry(Rz * 0.68, 0.32, 8, 40); loop.rotateX(Math.PI / 2); loop.scale(Rx / Rz, 1, 1); loop.translate(0, 0.65, 0); pad.add(mesh(loop, fibreM()));
+        const pad = new T.Group(); pad.position.set((k - 1) * 60, 0, zc); pad.rotation.x = (a || 0) * deg;
+        pad.add(mesh(new T.CylinderGeometry(R, R, 5, 48), mat.matte(0x2f5f9e)));
+        const loop = new T.TorusGeometry(R * 0.62, 0.45, 8, 48); loop.rotateX(Math.PI / 2); loop.translate(0, 2.9, 0); pad.add(mesh(loop, fibreM()));
         add(pad);
       });
-      // the fibre along the base from holder to holder, under the paddles
-      const run = new T.CylinderGeometry(0.45, 0.45, 2 * hx - 4, 10); run.rotateZ(Math.PI / 2); run.translate(0, 0, zc); piece(run, fibreM());
+      const run = new T.CylinderGeometry(0.45, 0.45, 2 * hx - 20, 10); run.rotateZ(Math.PI / 2); run.translate(0, 0, zc); piece(run, fibreM());
       return 'done';
     }
-    if (el.type === 'fcomp' && NET_TUBE.has(el.kind)) {
-      // the tube between the pigtails' ends, and each pigtail from its end of the tube to its port
-      const L = Math.max(5, 2 * hx - 14), tube = new T.CylinderGeometry(1.9, 1.9, L, 24); tube.rotateZ(Math.PI / 2); tube.translate(0, 0, zc);
+    if (style === 'tube') {
+      const L = Z.L, r = Z.D / 2, tube = new T.CylinderGeometry(r, r, L - 2 * Math.min(4, L * 0.1), 32); tube.rotateZ(Math.PI / 2); tube.translate(0, 0, zc);
       piece(tube, mat.metal(0x9aa2a8, 0.35));
-      for (const sx of [-1, 1]) { const cap = new T.CylinderGeometry(1.3, 1.9, 1.6, 20); cap.rotateZ(sx * Math.PI / 2); cap.translate(sx * (L / 2 + 0.8), 0, zc); piece(cap, mat.matte(BOOT_BLACK)); }
+      for (const sx of [-1, 1]) { const e = Math.min(4, L * 0.1), cap = new T.CylinderGeometry(Math.max(0.6, r * 0.6), r, e, 24); cap.rotateZ(sx * Math.PI / 2); cap.translate(sx * (L / 2 - e / 2), 0, zc); piece(cap, mat.matte(BOOT_BLACK)); }
       P.forEach((q, i) => {
         if (i >= nOpt) return;
-        // an S out of the tube to where the fibre joined there begins (the port's ferrule's length out), level at both ends and as
-        // thick as that fibre, so the pigtail runs on into it; a port with nothing joined to it capped
+        // an S out of the tube's end to where the fibre joined there begins (the port's ferrule's length out), level at both
+        // ends and as thick as that fibre, so the pigtail runs on into it; a port with nothing joined to it capped
         const sx = Math.sign(q.x || 1), dl = Math.hypot(q.dx || 0, q.dy || 0) || 1, ux = (q.dx || sx) / dl, uy = (q.dy || 0) / dl;
-        const from = new T.Vector3(sx * (L / 2 + 1.6), 0, zc), to = new T.Vector3(q.x + ux * NET_FERRULE, q.y + uy * NET_FERRULE, zc), k = Math.abs(to.x - from.x) * 0.45;
+        const from = new T.Vector3(sx * L / 2, 0, zc), to = new T.Vector3(q.x + ux * NET_FERRULE, q.y + uy * NET_FERRULE, zc), k = Math.max(1, Math.abs(to.x - from.x) * 0.45);
         piece(new T.TubeGeometry(new T.CubicBezierCurve3(from, new T.Vector3(from.x + sx * k, 0, zc), new T.Vector3(to.x - ux * k, to.y - uy * k, zc), to), 20, 0.9, 12, false), fibreM());
         if (!(project.fibres || []).some(F => (F.a[0] === el.id && F.a[1] === i) || (F.b[0] === el.id && F.b[1] === i))) {
           const cap = new T.CylinderGeometry(1.1, 1.1, 2.5, 14); cap.rotateZ(-Math.PI / 2); cap.translate(1.25, 0, 0); cap.rotateZ(Math.atan2(uy, ux)); cap.translate(to.x, to.y, zc); piece(cap, mat.matte(BOOT_BLACK));
@@ -519,18 +527,20 @@ export const V3D = (() => {
       });
       return 'done';
     }
-    if (!(NET_INSTR[el.type] && NET_INSTR[el.type].has(el.kind))) return null;
-    // feet, the front panel, a screen, knobs
-    for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(0.9, 0.9, 0.8, 12); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 1.5), fy * (hy - 1.5), -0.4); piece(f, mat.matte(0x1b1d20)); }
-    piece(boxG(-hx + 0.8, hx - 0.8, -hy - 0.25, -hy + 0.05, 1, h - 1), mat.matte(0x1a1d21));
-    const scr = NET_SCREEN.has(el.kind), sw = scr ? (2 * hx - 1.6) * 0.58 : (2 * hx - 1.6) * 0.3;
-    if (scr || el.kind === 'sig' || el.kind === 'dc' || el.kind === 'noise' || el.kind === 'laser') {
+    if (style !== 'case') return null;
+    // feet, the front panel, a screen, knobs: in proportion to the case
+    const u = Math.min(hx, hy, h / 2) / 10;
+    for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, 1.6 * u, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), -0.8 * u); piece(f, mat.matte(0x1b1d20)); }
+    const m = 1.2 * u, top = h - m, bot = m;
+    piece(boxG(-hx + m, hx - m, -hy - 0.4 * u, -hy + 0.05, bot, top), mat.matte(0x1a1d21));
+    const scr = NET_SCREEN.has(el.kind), sw = (2 * hx - 2 * m) * (scr ? 0.58 : 0.3);
+    if (scr || ['sig', 'dc', 'noise', 'laser', 'amp'].includes(el.kind)) {
       const sm = new T.MeshStandardMaterial({ color: col(scr ? 0x0f2f26 : 0x10202e), emissive: col(scr ? 0x1f6b52 : 0x2a5a80), emissiveIntensity: 0.45, roughness: 0.2, metalness: 0 });
-      piece(boxG(-hx + 1.6, -hx + 1.6 + sw, -hy - 0.32, -hy - 0.2, scr ? 2.2 : h * 0.58, h - 2.2), sm);   // (a screen the panel's height; a small display at its top)
+      piece(boxG(-hx + 2 * m, -hx + 2 * m + sw, -hy - 0.55 * u, -hy - 0.35 * u, scr ? bot + m : (bot + top) / 2 + m, top - m), sm);   // (a screen the panel's height; a small display at its top)
     }
-    const kx0 = -hx + 1.6 + sw + 1.6, room = hx - 1.6 - kx0, nk = Math.max(1, Math.min(3, Math.floor(room / 3)));
+    const kx0 = -hx + 2 * m + sw + 2 * m, room = hx - 2 * m - kx0, nk = Math.max(1, Math.min(4, Math.floor(room / (6 * u))));
     for (let k = 0; k < nk; k++) for (const kz of [h * 0.68, h * 0.32]) {
-      const kn = new T.CylinderGeometry(0.55, 0.65, 0.8, 16); kn.translate(0, -0.4, 0); kn.translate(kx0 + (k + 0.5) * room / nk, -hy - 0.25, kz); piece(kn, mat.steel());
+      const kn = new T.CylinderGeometry(1.1 * u, 1.3 * u, 1.6 * u, 20); kn.translate(0, -0.8 * u, 0); kn.translate(kx0 + (k + 0.5) * room / nk, -hy - 0.4 * u, kz); piece(kn, mat.steel());
     }
     return 'case';
   }
@@ -622,7 +632,7 @@ export const V3D = (() => {
     if (F.wg || !d || !NET_3D.has(el.type)) return null;
     const wire = !!F.wire;
     // (a fused coupler's pigtail is the fibre itself, its strain relief on the tube: no boot where it is spliced on)
-    const tubed = !wire && el.type === 'fcomp' && NET_TUBE.has(el.kind);
+    const tubed = !wire && netStyle(el) === 'tube';
     if (tubed && !BOOTS[F.conn]) return null;
     let q; try { q = portWorld(el, port); } catch (err) { return null; }
     const z = portZ(el), len = wire ? NET_PIN : NET_FERRULE, g = new T.Group();
@@ -2986,7 +2996,7 @@ export const V3D = (() => {
       meshAt(name) { const el = project.elements.find(e => e.name === name); if (!el || !R) return null; sync(); const p = R.groups.parts.children.find(q => q.userData.id === el.id); return p ? p.position.toArray() : null; },
       // a network part's body in 3D: its size (mm) and the picture on its top, as a data URL
       // (tests) how a network part is drawn: 'paddles', 'tube', 'case' or 'box'; and the spools on the bench
-      netShapeOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; return el.type === 'fcomp' && el.kind === 'pc' ? 'paddles' : el.type === 'fcomp' && NET_TUBE.has(el.kind) ? 'tube' : NET_INSTR[el.type] && NET_INSTR[el.type].has(el.kind) ? 'case' : 'box'; },
+      netShapeOf(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; return netStyle(el) || 'box'; },
       spools: () => (R ? R.groups.wires.children.filter(o => o.userData.spool).length : 0),
       netBody(name) { const el = project.elements.find(e => e.name === name); if (!el || !NET_3D.has(el.type)) return null; const B = netBox(el); return { hx: B.hx, hy: B.hy, h: B.h, ports: B.P.length, top: symbolCanvas(el, B.hx, B.hy, 14).toDataURL() }; },
       // a screen's particle as drawn: its shape, its drawn half-width and length (mm), and its axis on the bench

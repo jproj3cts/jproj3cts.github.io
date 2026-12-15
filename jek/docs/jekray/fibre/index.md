@@ -66,6 +66,31 @@ $$
 
 symmetric in both directions. The quarter-wave on the light crossing over is what lets two equal arms recombine wholly into one port, as in a real coupler. Each component's page gives its matrices.
 
+**Their size on the bench.** Each component is drawn at a typical real size for its kind, on the bench and in 3D, and its ports are at its ends: a fused coupler is a tube 3 mm across and 55 mm long with its fibres leaving its ends, a benchtop instrument is a case some 30–45 cm wide. On the bench its symbol sits inside its real outline, at its usual size on a slim part and scaled up to fill a large one, with a lead out to each port. These are typical figures for each kind, not any one product's; the size changes nothing in what the component does to the light.
+
+| Component | Length × depth × height (mm) | Built as |
+|---|---|---|
+| Fused coupler, splitter, WDM | 55 × 3 × 3 | Steel tube, pigtails out of its ends |
+| Inline isolator, polariser | 35 × 5.5 × 5.5 | Tube |
+| Inline circulator | 50 × 5.5 × 5.5 | Tube |
+| Polarisation beam splitter | 40 × 5.5 × 5.5 | Tube |
+| Depolariser | 60 × 5.5 × 5.5 | Tube |
+| Faraday mirror | 30 × 5.5 × 5.5 | Tube |
+| Fibre mirror, Bragg grating, terminator | 30, 40, 20 × 3 × 3 | Tube |
+| Mating sleeve (feedthrough) | 20 × 10 × 10 | Tube |
+| Paddle polarisation controller | 216 × 40 × 72 | Base and three paddles 56 mm across |
+| Attenuator | 35 × 10 × 8 | Module |
+| Optical switch | 30 × 13 × 9 | Module |
+| Fibre photodetector | 70 × 40 × 25 | Module |
+| Fibre AOM, EOM | 70 × 20 × 15, 85 × 15 × 10 | Module |
+| Tunable filter, delay line, stretcher, star coupler | 100 × 60 × 20, 150 × 45 × 35, 65 × 65 × 25, 100 × 80 × 10 | Module |
+| Fibre laser, amplifier | 250 × 280 × 100, 300 × 250 × 90 | Benchtop case |
+| Optical spectrum analyser | 425 × 460 × 220 | Benchtop case |
+
+The instruments of the [electronics](/jek/docs/jekray/electronics/) are at their real size the same way: an oscilloscope 320 × 130 × 160, a spectrum analyser 400 × 300 × 180, a lock-in amplifier 430 × 490 × 130, a signal generator 260 × 300 × 105, a DC supply 210 × 280 × 100, a noise source 210 × 250 × 90 and a DAQ 140 × 90 × 25. The circuit blocks (amplifiers, filters, mixers and the like) keep their symbol's size.
+
+A fibre 10 m or longer is drawn in 3D wound on a spool at its real size: bare 250 µm fibre side by side on a 75 mm barrel 40 mm wide, so 100 m barely covers the barrel and 25 km makes it 24 cm across. It lies on the table where its fibre is clearest of other parts.
+
 ## Solving the network
 
 The network is solved by following the light. Every wave leaving a port goes down its fibre (loss, phase, polarisation, delay) to the next component, which scatters it out of its ports. Waves meeting at one port with one delay add as fields. Loops (rings, reflections, circulators) are followed round until what is left is negligible.

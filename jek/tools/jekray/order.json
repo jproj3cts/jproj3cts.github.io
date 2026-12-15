@@ -1,5 +1,6 @@
 [
   "core/constants.js",
+  "core/net-size.js",
   "core/exp-list.js",
   "core/hooks.js",
   "core/boxes.js",

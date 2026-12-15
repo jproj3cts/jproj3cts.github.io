@@ -19,7 +19,7 @@ import { bodyTop, topView } from '../core/topview.js';
 import { partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
-import { FC_W, SPLIT_P, fcH, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
+import { FC_W, SPLIT_P, fcDepth, fcFit, fcH, fcLen, fcPortsOf, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from './view3d.js';
@@ -875,7 +875,8 @@ export function bodyOutline(el) {
   if (el.type === 'stl') return meshHull(el);
   if (el.type === 'cell') return rect(-el.cellLen / 2, el.cellLen / 2, r);
   if (el.type === 'nlc') return rect(-el.nlLen / 2, el.nlLen / 2, r);
-  if (el.type === 'fcomp') return rect(-FC_W / 2, FC_W / 2, r);
+  if (el.type === 'fcomp') return rect(-fcLen(el) / 2, fcLen(el) / 2, r);
+  if (el.type === 'elec' && el.kind !== 'node') { const F = ELEC.fit(el); return rect(-F.len / 2, F.len / 2, r); }
   if (el.type === 'elec' || el.type === 'pic') return rect(-7, 7, r);
   if (el.type === 'detector') { const o = []; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + Math.PI * i / 8; o.push([r * Math.cos(a), r * Math.sin(a)]); } return o; }
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
@@ -894,7 +895,7 @@ export function worldBox(el) {
 
 export function halfSize(el) {
   if (el.type === 'draw') return drawHalf(el);
-  if (el.type === 'fcomp') return fcH(el) / 2 + 1;
+  if (el.type === 'fcomp') return fcDepth(el) / 2 + 1;
   if (el.type === 'pic') return PIC.halfSize(el);                                             // PIC hook
   if (el.type === 'elec') return ELEC.halfSize(el);                                           // ELEC hook
   if (el.type === 'chopper') return el.length / 2 + 5;                                        // ELEC hook
@@ -1119,7 +1120,7 @@ function drawLabels() {
     labelBoxes.set(el.id, { x: X - w / 2, y: Y - 10 * u, w, h: 13 * u, ax: X, ay: Y });
     if (textEdit && textEdit.el === el) continue;                          // being retyped in place
     if (fs < 2) continue;                                                  // too small to read at this zoom
-    if (lead) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = '#6b727a'; ctx.lineWidth = 0.6 * u; ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(lead[0], lead[1]); ctx.lineTo(lead[2], lead[3]); ctx.stroke(); ctx.restore(); }
+    if (lead) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = partsBw() ? BW_LINE : '#6b727a'; ctx.lineWidth = 0.6 * u;   /* (black on a black-and-white figure) */ ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(lead[0], lead[1]); ctx.lineTo(lead[2], lead[3]); ctx.stroke(); ctx.restore(); }
     // a plate of the bench's own colour under the name, so a beam or a part passing under it never runs through the letters
     ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.fillStyle = benchBg(); ctx.globalAlpha = 0.92; ctx.beginPath();
     if (ctx.roundRect) ctx.roundRect(X - w / 2 - 3 * u, Y - 10 * u, w + 6 * u, 13 * u, 3 * u); else ctx.rect(X - w / 2 - 3 * u, Y - 10 * u, w + 6 * u, 13 * u);
@@ -1533,10 +1534,18 @@ export const FSYM = (() => {
     const c = ctx;
     c.save(); c.translate(sx(el.x), sy(el.y)); c.rotate(-el.angle * deg); c.scale(s, s);
     c.strokeStyle = sel ? selInk() : FIBRE_COLOUR; c.lineWidth = (sel ? 2.2 : 1.5) / s; c.lineJoin = 'round'; c.lineCap = 'round';
+    // at its real size (core/net-size.js): its body's outline, the symbol scaled into it, and a lead from each port in to the symbol
+    const F = fcFit(el), k = F.k;
+    if (F.T) {
+      const bl = F.T.L, bd = F.T.D;
+      c.save(); c.lineWidth = 1 / s; c.globalAlpha *= 0.7; c.beginPath(); c.rect(-bl / 2, -bd / 2, bl, bd); c.stroke(); c.restore();
+      for (const p of fcPortsOf(el)) { const xs = p.x * FC_W / F.len * k; if (Math.abs(p.x - xs) > 1e-9) { c.beginPath(); c.moveTo(p.x, -p.y); c.lineTo(xs, -p.y); c.stroke(); } }
+    }
+    c.scale(k, k); c.lineWidth /= k;
     G.draw(c, el);
     c.restore();
     if (G.val && s > 2.5 && !(figure && figure.tidy)) {                  // (on a figure the value goes with the part's name: figName)
-      const [t, v] = G.val(el), f = frame(el), [x, y] = toWorld(f, 0, -v);
+      const [t, v0] = G.val(el), v = v0 * k, f = frame(el), [x, y] = toWorld(f, 0, -v);
       c.save(); c.font = clamp(1.6 * s, 8, 11) + 'px ' + getCss('--jek-mono'); c.fillStyle = el.kind === 'laser' ? wavelengthColour(el.wavelength) : 'rgba(244,199,220,0.9)';
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, sx(x), sy(y)); c.restore();
     }

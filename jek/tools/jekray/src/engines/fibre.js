@@ -15,6 +15,7 @@ import { modS } from './mods.js';
 import { cmul } from '../core/numeric.js';
 import { fibreBendDb } from '../core/bend.js';
 import { fbgAt, fbgBand } from '../core/fbg.js';
+import { netFit, netPlace } from '../core/net-size.js';
 
 /* ==========================================================================
    Fibre subsystems
@@ -287,7 +288,13 @@ export const FC = {
 for (const k of Object.keys(FC)) FC[k].portList = fcPorts(FC[k].ports);
 const BAL_PORTS = fcPorts([[-1, 0.5], [-1, -0.5]]);
 /* a component's ports, names and height: most are fixed by their kind, a splitter's by its branches */
-export const fcPortsOf = el => FC[el.kind].portsOf ? FC[el.kind].portsOf(el) : FC[el.kind].portList;
+export const fcPortsOf = el => {
+  const P = FC[el.kind].portsOf ? FC[el.kind].portsOf(el) : FC[el.kind].portList, F = fcFit(el);
+  return F.T ? P.map(p => netPlace(F, FC_W, p)) : P;
+};
+/* its real size on the bench (core/net-size.js): the symbol's scale k, its footprint's length and depth */
+export const fcFit = el => netFit(el, FC_W, fcH(el));
+export const fcLen = el => fcFit(el).len, fcDepth = el => fcFit(el).depth;
 export const fcNames = el => FC[el.kind].namesOf ? FC[el.kind].namesOf(el) : FC[el.kind].names;
 export const fcH = el => FC[el.kind] && FC[el.kind].hOf ? FC[el.kind].hOf(el) : FC_H;
 /* A fibre laser's field in the fibre, [s re, s im, p re, p im]: s, p, linear at polAngle from s,

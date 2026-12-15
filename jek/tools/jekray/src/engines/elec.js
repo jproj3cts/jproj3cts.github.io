@@ -11,7 +11,8 @@ import {
   traceScene, traceSceneRaw
 } from './trace.js';
 import { detectorReading, rfCoupling } from './fibre-face.js';
-import { FC_H, FC_W, netPower, pkey, portName, portsOf } from './fibre.js';
+import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
+import { netFit, netPlace } from '../core/net-size.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal } from './detector.js';
 import { diffCache } from './diffraction.js';
@@ -76,7 +77,10 @@ export const boxH = K => Math.max(9, rows(K) * PITCH + 2.5);
 const side = (n, i) => (i - (n - 1) / 2) * PITCH;
 export const NODE_R = 1.2;
 export const NODE_PORT = 4;                          // a node's ring (mm) and its port at the centre (px)
-export const portList = el => {
+/* a part's real size (core/net-size.js): an instrument's case, its symbol scaled into it; a block its symbol's */
+export const elecFit = el => netFit(el, W_BOX, boxH(ELEC_KINDS[el.kind]));
+export const portList = el => { const P = portList0(el), F = el.kind === 'node' ? null : elecFit(el); return F && F.T ? P.map(p => netPlace(F, W_BOX, p)) : P; };
+const portList0 = el => {
   const K = ELEC_KINDS[el.kind];
   if (el.kind === 'node') return [{ x: 0, y: 0, dx: 0, dy: 0, elec: 'io' }];          // one point: a wire in, any number out
   // a feedthrough: one connector, as a node's (a signal wired in on either tab, any number of wires out on both)
@@ -118,8 +122,8 @@ const nextPair = () => { const used = new Set(thrus().map(e => e.pair)); let n =
 export function partner(el) { const L = thrus().filter(e => e.pair === el.pair), i = L.indexOf(el); return i === 0 && L.length > 1 ? L[1] : i === 1 ? L[0] : null; }
 export const circ = (r, v) => Math.sqrt(Math.max(0, r * r - v * v));
 export const line = (c, a, b, d, e) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
-const elecHit = (el, lx, ly, tol) => el.kind === 'node' ? Math.hypot(lx, ly) <= Math.max(NODE_R, 12 / V().scale) + tol : Math.abs(lx) <= W_BOX / 2 + tol && Math.abs(ly) <= boxH(ELEC_KINDS[el.kind]) / 2 + tol;
-const elecHalfSize = el => el.kind === 'node' ? NODE_R + 0.5 : boxH(ELEC_KINDS[el.kind]) / 2 + 1;
+const elecHit = (el, lx, ly, tol) => { if (el.kind === 'node') return Math.hypot(lx, ly) <= Math.max(NODE_R, 12 / V().scale) + tol; const F = elecFit(el); return Math.abs(lx) <= F.len / 2 + tol && Math.abs(ly) <= F.depth / 2 + tol; };
+const elecHalfSize = el => el.kind === 'node' ? NODE_R + 0.5 : elecFit(el).depth / 2 + 1;
 /* What a drag between two ports makes: 'wire' between an output and an input, null (and why)
    for any other pairing that has an electrical port in it, undefined if neither is electrical */
 function elecLinkKind(a, b) {
@@ -713,9 +717,11 @@ export function elecExtra(el) {
     case 'eom': return [{ x: 0, y: el.length / 2 + 2 * k, dx: 0, dy: 1, elec: 'in', name: 'mod' }];
     case 'chopper': return [{ x: 0, y: -(el.length / 2 + CHOP_HUB), dx: 0, dy: -1, elec: 'out', name: 'ref' }];
     case 'fcomp': {
-      if (el.kind === 'laser') return !el.ext ? [] : [{ x: -FC_W / 4, y: FC_H / 2, dx: 0, dy: 1, elec: 'in', name: 'mod' }, { x: FC_W / 4, y: FC_H / 2, dx: 0, dy: 1, elec: 'in', name: 'fm' }];
+      // (on its top side, at its real size: core/net-size.js)
+      const ux = fcFit(el).len / FC_W, top = fcDepth(el) / 2;
+      if (el.kind === 'laser') return !el.ext ? [] : [{ x: -FC_W / 4 * ux, y: top, dx: 0, dy: 1, elec: 'in', name: 'mod' }, { x: FC_W / 4 * ux, y: top, dx: 0, dy: 1, elec: 'in', name: 'fm' }];
       const n = { pd: ['out', 'out'], aom: ['in', 'rf'], eom: ['in', 'mod'], stretch: ['in', 'drive'] }[el.kind];
-      return n ? [{ x: 0, y: FC_H / 2, dx: 0, dy: 1, elec: n[0], name: n[1] }] : [];
+      return n ? [{ x: 0, y: top, dx: 0, dy: 1, elec: n[0], name: n[1] }] : [];
     }
     case 'pic': {                                            // PIC hook: an on-chip photodiode's output, a phase shifter's drive
       const n = { pd: ['out', 'out'], ps: ['in', 'drive'] }[el.kind];
@@ -1066,6 +1072,7 @@ export const ELEC = {
   make: elecMake,
   hit: elecHit,
   halfSize: elecHalfSize,
+  fit: el => elecFit(el),
   linkKind: elecLinkKind,
   dirOf: elecDirOf,
   orient: elecOrient,

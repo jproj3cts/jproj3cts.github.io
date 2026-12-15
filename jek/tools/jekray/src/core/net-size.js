@@ -1,0 +1,61 @@
+/* ==========================================================================
+   Fibre components and instruments at their real size
+   Each kind's body: its length along its ports' axis (L, mm), its depth across the bench (D) and its height (H), and
+   how it is built (style): a 'tube' (a fused coupler, an inline isolator: a cylinder D across, its fibres leaving its
+   ends as pigtails), a 'box' (a module), a 'case' (a benchtop instrument), or 'paddles' (a paddle polarisation
+   controller). These are typical figures for each kind, not any one product's (the docs say so). A kind not listed
+   keeps the schematic symbol's size (core blocks of the electronics, a mod's component).
+   ========================================================================== */
+export const NET_SIZE = {
+  fcomp: {
+    laser: { L: 250, D: 280, H: 100, style: 'case' },      // a benchtop fibre-coupled laser
+    split: { L: 55, D: 3, H: 3, style: 'tube' },           // a fused 1x2 splitter
+    coupler: { L: 55, D: 3, H: 3, style: 'tube' },         // a fused 2x2 coupler
+    wdm: { L: 55, D: 3, H: 3, style: 'tube' },             // a fused WDM
+    pbs: { L: 40, D: 5.5, H: 5.5, style: 'tube' },         // an inline polarisation beam splitter
+    fmir: { L: 30, D: 3, H: 3, style: 'tube' },            // a fibre loop mirror in its sleeve
+    switch: { L: 30, D: 13, H: 9, style: 'box' },          // an optomechanical switch
+    delay: { L: 150, D: 45, H: 35, style: 'box' },         // a motorised delay line
+    stretch: { L: 65, D: 65, H: 25, style: 'box' },        // a piezo fibre stretcher
+    tbf: { L: 100, D: 60, H: 20, style: 'box' },           // a tunable filter module
+    depol: { L: 60, D: 5.5, H: 5.5, style: 'tube' },       // an inline Lyot depolariser
+    star: { L: 100, D: 80, H: 10, style: 'box' },          // a star coupler's box
+    osa: { L: 425, D: 460, H: 220, style: 'case' },        // a benchtop optical spectrum analyser
+    circ: { L: 50, D: 5.5, H: 5.5, style: 'tube' },        // an inline circulator
+    iso: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline isolator
+    voa: { L: 35, D: 10, H: 8, style: 'box' },             // an inline variable attenuator
+    pc: { L: 216, D: 40, H: 72, style: 'paddles' },        // a three-paddle polarisation controller (paddles 56 mm across)
+    pol: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline polariser
+    fm: { L: 30, D: 5.5, H: 5.5, style: 'tube' },          // a Faraday mirror
+    fbg: { L: 40, D: 3, H: 3, style: 'tube' },             // a Bragg grating in its protective sleeve
+    term: { L: 20, D: 3, H: 3, style: 'tube' },            // a fibre terminator
+    pd: { L: 70, D: 40, H: 25, style: 'box' },             // a fibre-coupled photodetector
+    thru: { L: 20, D: 10, H: 10, style: 'tube' },          // a bulkhead mating sleeve
+    amp: { L: 300, D: 250, H: 90, style: 'case' },         // a benchtop fibre amplifier
+    aom: { L: 70, D: 20, H: 15, style: 'box' },            // a fibre-coupled acousto-optic modulator
+    eom: { L: 85, D: 15, H: 10, style: 'box' },            // a fibre-coupled electro-optic modulator
+  },
+  elec: {
+    scope: { L: 320, D: 130, H: 160, style: 'case' },      // a bench oscilloscope
+    spec: { L: 400, D: 300, H: 180, style: 'case' },       // an RF spectrum analyser
+    lockin: { L: 430, D: 490, H: 130, style: 'case' },     // a lock-in amplifier (19-inch)
+    sig: { L: 260, D: 300, H: 105, style: 'case' },        // a function generator
+    dc: { L: 210, D: 280, H: 100, style: 'case' },         // a bench DC supply
+    noise: { L: 210, D: 250, H: 90, style: 'case' },       // a noise source
+    daq: { L: 140, D: 90, H: 25, style: 'box' },           // a USB DAQ
+  },
+};
+/* a tube's fibres leave its ends as pigtails this long before their ports */
+export const PIGTAIL = 6;
+export const netSize = el => (el && NET_SIZE[el.type] && NET_SIZE[el.type][el.kind]) || null;
+/* A part's place on the bench from its schematic symbol (w by h, mm): the symbol drawn k times its size inside the real
+   body (k at least 1: a slim part keeps its symbol at its size, a large one fills its case with it), the footprint
+   (len by depth) the body's, or the symbol's where that is larger, and a port at schematic (x, y) moved to the body's
+   ends along x and scaled with the symbol across. */
+export function netFit(el, w, h) {
+  const T = netSize(el);
+  if (!T) return { k: 1, len: w, depth: h, T: null };
+  const k = Math.max(1, Math.min(T.L / w, T.D / h));
+  return { k, len: Math.max(w * k, T.L + (T.style === 'tube' ? 2 * PIGTAIL : 0)), depth: Math.max(h * k, T.D), T };
+}
+export const netPlace = (F, w, p) => Object.assign({}, p, { x: p.x * F.len / w, y: p.y * F.k });

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 374 changes</p>
+<p class="note">12 October 2026, 375 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.</li>
 <li>In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.</li>
 <li><b>Cables</b>: wires are thinner and a deeper gold on the bench, and a new wire is laid square, going round a part rather than through it. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm.</li>
 <li>A mirror has a <b>Coating</b>: protected silver (a new mirror’s), protected aluminium or protected gold, a dielectric mirror, or a coating from the Coating designer. What it reflects comes from the coating’s layers at each wavelength, angle and polarisation, so a metal mirror at 45° reflects s and p differently and turns linear polarisation slightly elliptical. <b>Set by hand</b> keeps the old mirror, the same at every wavelength, and benches saved before open with it. A lens face coated with silver, aluminium or gold is now the same protected metal, from its layers.</li>

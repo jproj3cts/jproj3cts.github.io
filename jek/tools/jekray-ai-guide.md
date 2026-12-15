@@ -1245,8 +1245,8 @@ A fibre network on the bench: a fibre laser, a coupler and two fibre tips, each 
   "name": "Two launches from one laser",
   "minPower": 0.0001,
   "elements": [
-    {"type":"fcomp","kind":"laser","id":"laser","name":"Laser","x":-190,"y":125,"angle":0,"coh":3000,"cmode":"line"},
-    {"type":"fcomp","kind":"coupler","id":"splitter","name":"Splitter","x":-140,"y":125,"angle":0},
+    {"type":"fcomp","kind":"laser","id":"laser","name":"Laser","x":-303.2,"y":145.4,"angle":0,"coh":3000,"cmode":"line"},
+    {"type":"fcomp","kind":"coupler","id":"splitter","name":"Splitter","x":-88.8,"y":156,"angle":0},
     {"type":"fibre","id":"launch-a","name":"Launch A","x":-110.6,"y":0,"angle":0,"core":9,"na":0.14,"emitPattern":"hex"},
     {"type":"lens","id":"collimator-a","name":"Collimator A","x":-60,"y":0,"angle":0,"surfaces":[{"R":51.5,"hole":0},{"R":-51.5,"hole":0}],"gaps":[3.6],"materials":[{"glass":"N-BK7"}]},
     {"type":"fibre","id":"launch-b","name":"Launch B","x":0,"y":110.6,"angle":-90,"core":9,"na":0.14,"emitPattern":"hex"},
@@ -1257,8 +1257,8 @@ A fibre network on the bench: a fibre laser, a coupler and two fibre tips, each 
   ],
   "fibres": [
     {"a":["laser",0],"b":["splitter",0],"len":1},
-    {"a":["splitter",3],"b":["launch-a",0],"len":1,"path":[{"x":-150,"y":40}]},
-    {"a":["splitter",2],"b":["launch-b",0],"len":1.5,"path":[{"x":-40,"y":140}]}
+    {"a":["splitter",3],"b":["launch-a",0],"len":1},
+    {"a":["splitter",2],"b":["launch-b",0],"len":1.5}
   ]
 }
 ```

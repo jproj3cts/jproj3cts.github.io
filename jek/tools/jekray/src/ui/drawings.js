@@ -11,7 +11,8 @@ import {
   setSelFibreId, stage, sx, sy, wx, wy
 } from './render.js';
 import { drag, hitTest, inPolygon, setDrag, snapVal } from './pointer.js';
-import { FC_W, fcH } from '../engines/fibre.js';
+import { fcDepth, fcLen } from '../engines/fibre.js';
+import { elecFit } from '../engines/elec.js';
 import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, renderPanel, setFid, syncPanel, vs } from './panel.js';
 import { h } from './dom.js';
 import { changed, moveEls, rotateEls, toast } from './actions.js';
@@ -732,7 +733,8 @@ function worldBoxOf(e) {
   // a laser's body and a fibre component's box as they are drawn; the rest, the circle round them
   let R = null;
   if (e.type === 'source') { const { L, hw } = srcBody(e); R = [-L, -hw, 0, hw]; }
-  else if (e.type === 'fcomp') R = [-FC_W / 2, -fcH(e) / 2, FC_W / 2, fcH(e) / 2];
+  else if (e.type === 'fcomp') R = [-fcLen(e) / 2, -fcDepth(e) / 2, fcLen(e) / 2, fcDepth(e) / 2];   // (its real size: core/net-size.js)
+  else if (e.type === 'elec' && e.kind !== 'node') { const F = elecFit(e); R = [-F.len / 2, -F.depth / 2, F.len / 2, F.depth / 2]; }
   if (R) {
     const f = frame(e), P = [[R[0], R[1]], [R[2], R[1]], [R[2], R[3]], [R[0], R[3]]].map(p => toWorld(f, p[0], p[1]));
     return [Math.min(...P.map(p => p[0])), Math.min(...P.map(p => p[1])), Math.max(...P.map(p => p[0])), Math.max(...P.map(p => p[1]))];

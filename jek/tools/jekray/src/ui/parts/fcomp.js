@@ -7,7 +7,7 @@ import { V, nextName, typeLabel } from '../../state/project.js';
 import { benchName } from '../../state/tabs.js';
 import { frame } from '../../core/mask.js';
 import { FSYM, bodyFill, ctx, drawPorts, getCss, pathLocal, roundRect, selInk, sx, sy } from '../render.js';
-import { FC, FC_W, fcH, thruPartner } from '../../engines/fibre.js';
+import { FC, fcDepth, fcLen, thruPartner } from '../../engines/fibre.js';
 import { osaSection, signalSection } from '../instruments.js';
 import { helpLine, bindSync, coherenceFields, coherenceNote, panel, param, renderPanel, selectField, textField, readRow } from '../panel.js';
 import { h } from '../dom.js';
@@ -17,13 +17,13 @@ import { pulseLine, pulseToggle, readoutBox, partnerSection } from '../panels.js
 
 function drawFcomp(el, sel) {
   if (FSYM.draw(el, sel)) { drawPorts(el); return; }
-  const f = frame(el), K = FC[el.kind], w = FC_W / 2, hh = fcH(el) / 2, s = V().scale;
+  const f = frame(el), K = FC[el.kind], w = fcLen(el) / 2, hh = fcDepth(el) / 2, s = V().scale;
   const laser = el.kind === 'laser';
   pathLocal(f, roundRect(w, hh, 1.6), true);
   ctx.fillStyle = bodyFill(laser ? 'rgba(0,0,0,0.35)' : '#2b373d'); ctx.fill();
   ctx.strokeStyle = sel ? selInk() : laser ? wavelengthColour(el.wavelength) : '#9fb1b8'; ctx.lineWidth = sel ? 2.4 : 1.4; ctx.stroke();
   const tag = typeof K.tag === 'function' ? K.tag(el) : K.tag, fs = clamp(2.6 * s, 7, 14);
-  if (fs * tag.length * 0.62 < FC_W * s) {
+  if (fs * tag.length * 0.62 < 2 * w * s) {
     ctx.save(); ctx.fillStyle = laser ? wavelengthColour(el.wavelength) : 'rgba(255,255,255,0.8)'; ctx.font = '600 ' + fs + 'px ' + getCss('--jek-mono');
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(tag, sx(el.x), sy(el.y)); ctx.restore();
   }
@@ -126,7 +126,7 @@ function fcompPanel(el) {
   panel.append(h('p', { style: 'margin-top:0.6rem' }, notes[el.kind]));
 }
 
-const hitFcomp = (el, lx, ly, tol) => Math.abs(lx) <= FC_W / 2 + tol && Math.abs(ly) <= fcH(el) / 2 + tol;
+const hitFcomp = (el, lx, ly, tol) => Math.abs(lx) <= fcLen(el) / 2 + tol && Math.abs(ly) <= fcDepth(el) / 2 + tol;   // (its real size: core/net-size.js)
 
 export const FCOMP_UI = {
   draw: drawFcomp, hit: hitFcomp, panel: fcompPanel, rank: 1, noModPanel: true,

@@ -7808,14 +7808,15 @@ const TESTS = [
     },
   },
   {
-    name: 'Some fibre and circuit parts are drawn as what they are in 3D: paddles, a fused coupler, an instrument case, a spool',
+    name: 'Fibre and circuit parts are drawn as what they are in 3D at their real size: paddles, a fused coupler, an instrument case, a spool',
     why: 'a laser, a polarisation controller, a 2×2 coupler with one port left free, an OSA and a scope, and a 5 km fibre: each part is drawn where it stands, the controller and the coupler without a box, the instrument in its case, and the long fibre with its spool (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const V = J.view3d;
       try {
-        J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'Laser', x: -120, y: 0 }, { type: 'fcomp', kind: 'pc', id: 'PC', name: 'PC', x: -60, y: 0, a1: 20 },
-          { type: 'fcomp', kind: 'coupler', id: 'C', name: 'Coupler', x: 0, y: 0 }, { type: 'fcomp', kind: 'osa', id: 'O', name: 'OSA', x: 70, y: 25 }, { type: 'elec', kind: 'scope', id: 'S', name: 'Scope', x: 130, y: -25 }],
+        // (spaced for their real sizes: a 25 cm laser, a 22 cm controller, a 55 mm coupler, a 43 cm OSA, a 32 cm scope)
+        J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'laser', id: 'L', name: 'Laser', x: -500, y: 0 }, { type: 'fcomp', kind: 'pc', id: 'PC', name: 'PC', x: -200, y: 0, a1: 20 },
+          { type: 'fcomp', kind: 'coupler', id: 'C', name: 'Coupler', x: 100, y: 0 }, { type: 'fcomp', kind: 'osa', id: 'O', name: 'OSA', x: 450, y: 300 }, { type: 'elec', kind: 'scope', id: 'S', name: 'Scope', x: 450, y: -250 }],
           fibres: [{ a: ['L', 0], b: ['PC', 0], len: 2 }, { a: ['PC', 1], b: ['C', 0], len: 5000 }, { a: ['C', 2], b: ['O', 0], len: 1 }] });
         await V.set(true);
         const s = V.stats(), at = ['Laser', 'PC', 'Coupler', 'OSA', 'Scope'].map(n => V.meshAt(n));
@@ -7862,6 +7863,8 @@ const TESTS = [
       const V = J.view3d, raf = () => new Promise(r => requestAnimationFrame(() => r())), doc = rigDoc();
       try {
         await V.set(true); await raf(); await raf();
+        // (looking at Launch A from in front and above: the laser at its real size makes the whole bench's view too wide to see a fibre)
+        const LA = J.project().elements.find(e => e.id === 'LaunchA'); V.look([LA.x - 60, LA.y - 140, 140], [LA.x - 60, LA.y, 20]); await raf(); await raf();
         const cv = doc.querySelector('canvas.rt-v3d'), W = cv.clientWidth, H = cv.clientHeight;
         const find = () => { for (let y = 8; y < H; y += 6) for (let x = 8; x < W; x += 6) { const id = V.fibreAt(x, y), F = id && J.project().fibres.find(g => g.id === id); if (F && F.b[0] === 'LaunchA') return { x, y, F }; } return null; };
         let at = find();

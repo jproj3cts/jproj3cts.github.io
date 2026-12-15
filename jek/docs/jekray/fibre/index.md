@@ -66,13 +66,13 @@ $$
 
 symmetric in both directions. The quarter-wave on the light crossing over is what lets two equal arms recombine wholly into one port, as in a real coupler. Each component's page gives its matrices.
 
-**Their size on the bench.** Each component is drawn at a typical real size for its kind, on the bench and in 3D, and its ports are at its ends: a fused coupler is a tube 3 mm across and 55 mm long with its fibres leaving its ends, a benchtop instrument is a case some 30–45 cm wide. On the bench its symbol sits inside its real outline, at its usual size on a slim part and scaled up to fill a large one, with a lead out to each port. These are typical figures for each kind, not any one product's; the size changes nothing in what the component does to the light.
+**Their size on the bench.** Each component is drawn at a typical real size for its kind, on the bench and in 3D, and its ports are at its ends: a fused coupler is a tube 3 mm across and 55 mm long with its fibres leaving its ends, a benchtop instrument is a case some 30–45 cm wide. On the bench and in 3D it is drawn as the thing it is: an inline part as a steel tube (an isolator, polariser or circulator with its printed band, an isolator's arrow the way the light may go; a Bragg grating in a clear sleeve), a module or an instrument as a black housing with a champagne plate on its top carrying its name and symbol, and an instrument's front with its screen, legends and keys. These are typical figures for each kind, not any one product's; the size changes nothing in what the component does to the light.
 
 | Component | Length × depth × height (mm) | Built as |
 |---|---|---|
 | Fused coupler, splitter, WDM | 55 × 3 × 3 | Steel tube, pigtails out of its ends |
 | Inline isolator, polariser | 35 × 5.5 × 5.5 | Tube |
-| Inline circulator | 50 × 5.5 × 5.5 | Tube |
+| Inline circulator | 50 × 5.5 × 5.5 | Tube, ports 1 and 3 out of one end and 2 out of the other |
 | Polarisation beam splitter | 40 × 5.5 × 5.5 | Tube |
 | Depolariser | 60 × 5.5 × 5.5 | Tube |
 | Faraday mirror | 30 × 5.5 × 5.5 | Tube |

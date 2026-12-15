@@ -10,13 +10,14 @@ import { MOD_COLOURS } from '../core/modulators.js';
 import { m2Of } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
-import { deg, extraSel, project, selectOne, selectedId } from '../state/project.js';
+import { deg, extraSel, project, selectOne, selectedId, typeLabel } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netSize } from '../core/net-size.js';
+import { elecSymbol } from './elec.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
-import { fcDepth, fcLen, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
+import { fcDepth, fcH, fcLen, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner } from '../state/tabs.js';
@@ -34,7 +35,7 @@ import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
   beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops,
   requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
-, scatFadeOf, SC_FIELD_FADE, scatLevel } from './render.js';
+, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
 import { snapVal } from './pointer.js';
@@ -445,7 +446,8 @@ export const V3D = (() => {
     // some parts as what they are (netShape): a paddle polarisation controller, a fused coupler's tube, a benchtop instrument
     const shaped = netShape(el, add, P, hx, hy, h, nOpt);
     if (shaped === 'done') return g;
-    const body = mesh(boxG(-hx, hx, -hy, hy, z0, h), mat.body(shaped ? 0x6e7479 : side)); body.receiveShadow = false; add(body);     // (its own sides unshaded by it: no stripes)
+    if (shaped === 'case' || shaped === 'box') { netHousing(el, add, P, hx, hy, h, nOpt, shaped === 'case'); return g; }
+    const body = mesh(boxG(-hx, hx, -hy, hy, z0, h), mat.body(side)); body.receiveShadow = false; add(body);     // (its own sides unshaded by it: no stripes)
     const tex = new T.CanvasTexture(symbolCanvas(el, hx, hy, 14)); tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
     const top = new T.Mesh(new T.PlaneGeometry(2 * hx, 2 * hy).translate(0, 0, h + 0.02), new T.MeshStandardMaterial({ map: tex, color: 0xc8c8c8, roughness: 0.85, metalness: 0 }));
     top.receiveShadow = true; top.userData.texs = [tex]; add(top);
@@ -511,9 +513,20 @@ export const V3D = (() => {
       return 'done';
     }
     if (style === 'tube') {
-      const L = Z.L, r = Z.D / 2, tube = new T.CylinderGeometry(r, r, L - 2 * Math.min(4, L * 0.1), 32); tube.rotateZ(Math.PI / 2); tube.translate(0, 0, zc);
-      piece(tube, mat.metal(0x9aa2a8, 0.35));
-      for (const sx of [-1, 1]) { const e = Math.min(4, L * 0.1), cap = new T.CylinderGeometry(Math.max(0.6, r * 0.6), r, e, 24); cap.rotateZ(sx * Math.PI / 2); cap.translate(sx * (L / 2 - e / 2), 0, zc); piece(cap, mat.matte(BOOT_BLACK)); }
+      // as the catalogues' are: a fused coupler a bare steel tube; an isolator, polariser, PBS, Faraday mirror, depolariser or
+      // circulator a steel housing with its printed band (an isolator's arrow the way the light may go); a Bragg grating the
+      // fibre in a clear recoat sleeve; a terminator a short black cap; a feedthrough a hex mating sleeve
+      const L = Z.L, r = Z.D / 2, e = Math.min(4, L * 0.1), body = new T.CylinderGeometry(r, r, L - 2 * e, el.kind === 'thru' ? 6 : 32); body.rotateZ(Math.PI / 2); body.translate(0, 0, zc);
+      if (el.kind === 'fbg') {
+        piece(body, new T.MeshStandardMaterial({ color: 0xe8f0f2, transparent: true, opacity: 0.35, roughness: 0.15, metalness: 0, depthWrite: false }));
+        const core = new T.CylinderGeometry(0.45, 0.45, L, 10); core.rotateZ(Math.PI / 2); core.translate(0, 0, zc); piece(core, fibreM());
+        for (let k = -4; k <= 4; k++) { const g2 = new T.CylinderGeometry(0.5, 0.5, 0.25, 10); g2.rotateZ(Math.PI / 2); g2.translate(k * L * 0.05, 0, zc); piece(g2, mat.matte(0xb06a2a)); }   // (the grating's planes, drawn where it is written)
+      } else if (el.kind === 'term') piece(body, mat.matte(BOOT_BLACK));
+      else if (el.kind === 'thru') { piece(body, mat.metal(0xc2c8cc, 0.3)); for (const sx of [-1, 1]) { const th = new T.CylinderGeometry(r * 0.62, r * 0.62, e * 2, 20); th.rotateZ(Math.PI / 2); th.translate(sx * (L / 2 - e), 0, zc); piece(th, mat.metal(0xb4bbc0, 0.45)); } }
+      else if (['iso', 'pol', 'pbs', 'fm', 'depol', 'circ'].includes(el.kind)) { const t = bandTexture(el); const m2 = new T.MeshStandardMaterial({ map: t, color: 0xffffff, metalness: 0.55, roughness: 0.32 }); const o = piece(body, m2); o.userData.texs = [t]; }
+      else piece(body, mat.metal(0x9aa2a8, 0.35));
+      if (el.kind !== 'thru' && el.kind !== 'term') for (const sx of [-1, 1]) { const cap = new T.CylinderGeometry(Math.max(0.6, r * 0.6), r, e, 24); cap.rotateZ(sx * Math.PI / 2); cap.translate(sx * (L / 2 - e / 2), 0, zc); piece(cap, mat.matte(BOOT_BLACK)); }
+      if (el.kind === 'term') { const ring = new T.CylinderGeometry(r * 1.05, r * 1.05, e, 24); ring.rotateZ(Math.PI / 2); ring.translate(-L / 2 + e / 2, 0, zc); piece(ring, mat.metal(0xc2c8cc, 0.3)); }
       P.forEach((q, i) => {
         if (i >= nOpt) return;
         // an S out of the tube's end to where the fibre joined there begins (the port's ferrule's length out), level at both
@@ -527,22 +540,113 @@ export const V3D = (() => {
       });
       return 'done';
     }
-    if (style !== 'case') return null;
-    // feet, the front panel, a screen, knobs: in proportion to the case
-    const u = Math.min(hx, hy, h / 2) / 10;
-    for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, 1.6 * u, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), -0.8 * u); piece(f, mat.matte(0x1b1d20)); }
-    const m = 1.2 * u, top = h - m, bot = m;
-    piece(boxG(-hx + m, hx - m, -hy - 0.4 * u, -hy + 0.05, bot, top), mat.matte(0x1a1d21));
-    const scr = NET_SCREEN.has(el.kind), sw = (2 * hx - 2 * m) * (scr ? 0.58 : 0.3);
-    if (scr || ['sig', 'dc', 'noise', 'laser', 'amp'].includes(el.kind)) {
-      const sm = new T.MeshStandardMaterial({ color: col(scr ? 0x0f2f26 : 0x10202e), emissive: col(scr ? 0x1f6b52 : 0x2a5a80), emissiveIntensity: 0.45, roughness: 0.2, metalness: 0 });
-      piece(boxG(-hx + 2 * m, -hx + 2 * m + sw, -hy - 0.55 * u, -hy - 0.35 * u, scr ? bot + m : (bot + top) / 2 + m, top - m), sm);   // (a screen the panel's height; a small display at its top)
+    return style === 'case' || style === 'box' ? style : null;
+  }
+  /* A boxed part's housing, in the manner of a classic instrument: a black body with rounded edges, a brushed champagne
+     plate inset on its top with its name and symbol and a thin red line along its front, and its connectors: a fibre's
+     ferrule, a BNC for a detector's output or a laser's inputs, an SMA for a modulator's drive. An instrument (instr) has its
+     front too: a black band with its grey-green screen and its legends over a red line, and below it a silver panel with
+     rows of keys (a few in yellow, red and orange) and two slide switches. */
+  const NET_INK = 0x16181b, SILVER = 0xcdc6b6;
+  function netHousing(el, add, P, hx, hy, h, nOpt, instr) {
+    const piece = (geo, m) => { const o = mesh(geo, m); add(o); return o; }, u = Math.min(hx, hy, h) / 10, r = Math.min(2.5 * u, 6);
+    const black = new T.MeshStandardMaterial({ color: col(NET_INK), metalness: 0.25, roughness: 0.5, side: T.DoubleSide });
+    // the body, its edges rounded
+    const sh = new T.Shape(), w = hx - r, d = hy - r;
+    sh.moveTo(-w, -hy); sh.lineTo(w, -hy); sh.absarc(w, -d, r, -Math.PI / 2, 0, false); sh.lineTo(hx, d); sh.absarc(w, d, r, 0, Math.PI / 2, false);
+    sh.lineTo(-w, hy); sh.absarc(-w, d, r, Math.PI / 2, Math.PI, false); sh.lineTo(-hx, -d); sh.absarc(-w, -d, r, Math.PI, 1.5 * Math.PI, false);
+    const bg = new T.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false, curveSegments: 10 }); const body = piece(bg, black); body.receiveShadow = false;
+    // the top plate, inset
+    const m = Math.max(1.2, 1.2 * u), tex = plateTexture(el, 2 * (hx - m), 2 * (hy - m));
+    const plate = new T.Mesh(new T.PlaneGeometry(2 * (hx - m), 2 * (hy - m)).translate(0, 0, h + 0.03), new T.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.45, roughness: 0.42 }));
+    plate.receiveShadow = true; plate.userData.texs = [tex]; add(plate);
+    if (instr) {
+      // its front, on its -y face
+      const ft = frontTexture(el, 2 * (hx - m), h - 2 * m), front = new T.Mesh(new T.PlaneGeometry(2 * (hx - m), h - 2 * m), new T.MeshStandardMaterial({ map: ft, color: 0xffffff, metalness: 0.35, roughness: 0.45 }));
+      front.rotation.x = Math.PI / 2; front.position.set(0, -hy - 0.03, h / 2); front.userData.texs = [ft]; add(front);
+      // its keys, standing out of the silver panel: rows across its lower part, a few in colour
+      const top = h * 0.5, fw = 2 * (hx - m), cols = Math.max(4, Math.min(10, Math.round(fw / (0.12 * h + 8)))), rows = 3, kw = fw / cols * 0.62, kh = (top - 2 * m) / rows * 0.5;
+      const ACC = { '0,0': 0xe9b434, '0,1': 0xd9452e, '2,cols-2': 0xe98a2b, '2,cols-1': 0xe98a2b };
+      for (let rI = 0; rI < rows; rI++) for (let cI = 0; cI < cols; cI++) {
+        const key = rI + ',' + (cI === cols - 2 ? 'cols-2' : cI === cols - 1 ? 'cols-1' : cI);
+        const c0 = ACC[key] || (rI === 0 ? 0xe9e6de : 0x2b2e33);
+        const x = -hx + m + (cI + 0.5) * fw / cols, z = m + (rows - rI - 0.5) * (top - 2 * m) / rows;
+        piece(boxG(x - kw / 2, x + kw / 2, -hy - 1.2 * u, -hy, z - kh / 2, z + kh / 2), new T.MeshStandardMaterial({ color: col(c0), roughness: 0.55, metalness: 0.05 }));
+      }
+      // feet
+      for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, 1.6 * u, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), -0.8 * u); piece(f, mat.matte(0x101113)); }
     }
-    const kx0 = -hx + 2 * m + sw + 2 * m, room = hx - 2 * m - kx0, nk = Math.max(1, Math.min(4, Math.floor(room / (6 * u))));
-    for (let k = 0; k < nk; k++) for (const kz of [h * 0.68, h * 0.32]) {
-      const kn = new T.CylinderGeometry(1.1 * u, 1.3 * u, 1.6 * u, 20); kn.translate(0, -0.8 * u, 0); kn.translate(kx0 + (k + 0.5) * room / nk, -hy - 0.4 * u, kz); piece(kn, mat.steel());
+    // its connectors
+    P.forEach((q, i) => {
+      const a = Math.atan2(q.dy || 0, q.dx || 0), z = h / 2, at = (geo, len) => { geo.rotateZ(-Math.PI / 2); geo.translate(len / 2, 0, 0); geo.rotateZ(a); geo.translate(q.x, q.y, z); return geo; };
+      if (i < nOpt) { piece(at(new T.CylinderGeometry(1.25, 1.25, NET_FERRULE, 14), NET_FERRULE), mat.metal(0xcfd8dc, 0.3)); return; }
+      const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec';
+      if (bnc) {
+        piece(at(new T.CylinderGeometry(4.6, 4.6, 9, 24), 9), mat.metal(0xd0d4d8, 0.28));
+        const ins = new T.CylinderGeometry(2.2, 2.2, 0.6, 16); piece(at(ins, 9.3), mat.matte(0xeeeae0));
+      } else {
+        piece(at(new T.CylinderGeometry(3.2, 3.2, 3, 6), 3), mat.metal(0xd8b25a, 0.3));
+        piece(at(new T.CylinderGeometry(2.6, 2.6, 7, 20), 7), mat.metal(0xd8b25a, 0.25));
+      }
+    });
+  }
+  // an inline part's printed band round its steel housing: its tag, and an isolator's arrow the way the light may go
+  function bandTexture(el) {
+    const W = 256, H2 = 512, cv = document.createElement('canvas'); cv.width = W; cv.height = H2; const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, W, 0); g.addColorStop(0, '#9aa2a8'); g.addColorStop(0.5, '#c7cdd1'); g.addColorStop(1, '#9aa2a8'); c.fillStyle = g; c.fillRect(0, 0, W, H2);
+    c.fillStyle = '#efece4'; c.fillRect(0, H2 * 0.22, W, H2 * 0.56);
+    c.fillStyle = '#1d1f22'; c.font = '700 44px Helvetica, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    const tag = { iso: 'ISO', pol: 'POL', pbs: 'PBS', fm: 'FRM', depol: 'DEPOL', circ: 'CIR' }[el.kind] || '';
+    for (const x of [W * 0.25, W * 0.75]) {
+      c.save(); c.translate(x, H2 * 0.4); c.rotate(Math.PI / 2); c.fillText(tag, 0, 0); c.restore();
+      if (el.kind === 'iso') { c.beginPath(); c.moveTo(x, H2 * 0.74); c.lineTo(x - 18, H2 * 0.64); c.lineTo(x + 18, H2 * 0.64); c.closePath(); c.fill(); c.fillRect(x - 4, H2 * 0.54, 8, H2 * 0.1); }
     }
-    return 'case';
+    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  // a boxed part's top plate: brushed champagne silver, a red line along its front, its name and its symbol in dark ink
+  function plateTexture(el, w, d) {
+    const ppm = Math.max(2, Math.min(12, 900 / Math.max(w, d))), W = Math.round(w * ppm), Hh = Math.round(d * ppm);
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = Hh; const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, W, Hh); g.addColorStop(0, '#dcd6c8'); g.addColorStop(0.55, '#c9c2b2'); g.addColorStop(1, '#d6cfc0'); c.fillStyle = g; c.fillRect(0, 0, W, Hh);
+    c.globalAlpha = 0.08; c.strokeStyle = '#fff'; for (let y = 0; y < Hh; y += 2) { c.beginPath(); c.moveTo(0, y + 0.5); c.lineTo(W, y + 0.5); c.stroke(); } c.globalAlpha = 1;
+    // the red line near its front edge (the canvas's bottom is the part's -y)
+    c.fillStyle = '#c8282c'; c.fillRect(0, Hh - Math.max(2, 0.06 * Hh), W, Math.max(1.5, 0.018 * Hh));
+    // its name, small, at the top left
+    const fs = Math.max(9, Math.min(Hh * 0.11, W * 0.06)); c.fillStyle = '#2a2b2e'; c.font = '700 ' + fs + 'px ' + 'Helvetica, Arial, sans-serif'; c.textBaseline = 'top';
+    c.fillText(typeLabel(el).toUpperCase(), fs * 0.6, fs * 0.5);
+    // its symbol, in dark ink, as large as fits under the name
+    const fw = 14, fh = el.type === 'fcomp' ? fcH(el) : 9, k = Math.min(W * 0.62 / fw, (Hh * 0.62 - fs) / fh);
+    c.save(); c.translate(W / 2, Hh * 0.55); c.scale(k, k); c.strokeStyle = '#1d1f22'; c.fillStyle = '#1d1f22'; c.lineWidth = 1.4 / k * Math.max(1, ppm / 6); c.lineJoin = 'round'; c.lineCap = 'round';
+    try { if (el.type === 'fcomp') FSYM.symbol(c, el); else elecSymbol(c, el); } catch (err) { /* a symbol that cannot be drawn alone: the plate plain */ }
+    c.restore();
+    const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  // an instrument's front: a black band with its screen and legends, a red line under it, and the silver key panel below
+  function frontTexture(el, w, hh) {
+    const ppm = Math.max(2, Math.min(10, 1000 / Math.max(w, hh))), W = Math.round(w * ppm), H2 = Math.round(hh * ppm), c = (() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H2; return cv.getContext('2d'); })();
+    const band = Math.round(H2 * 0.52);
+    c.fillStyle = '#17181b'; c.fillRect(0, 0, W, band);
+    const g = c.createLinearGradient(0, band, 0, H2); g.addColorStop(0, '#d9d3c4'); g.addColorStop(1, '#c4bdac'); c.fillStyle = g; c.fillRect(0, band, W, H2 - band);
+    c.fillStyle = '#c8282c'; c.fillRect(0, band, W, Math.max(2, H2 * 0.012));
+    // the screen: a silver-grey surround, the grey-green glass, a dot-matrix trace of what the instrument shows
+    const sx0 = W * 0.06, sy0 = band * 0.16, sw = W * 0.5, sh = band * 0.7;
+    c.fillStyle = '#8e9195'; c.fillRect(sx0 - 6, sy0 - 6, sw + 12, sh + 12); c.fillStyle = '#a4ad97'; c.fillRect(sx0, sy0, sw, sh);
+    c.fillStyle = 'rgba(40,48,38,0.75)'; const dot = Math.max(2, Math.round(sw / 96));
+    for (let x = 0; x < sw - dot; x += dot) {
+      const t = x / sw, kind = el.kind;
+      const v = kind === 'osa' || kind === 'spec' ? Math.exp(-Math.pow((t - 0.35) * 18, 2)) + 0.45 * Math.exp(-Math.pow((t - 0.62) * 24, 2)) + 0.06
+        : kind === 'scope' || kind === 'sig' || kind === 'lockin' ? 0.5 + 0.38 * Math.sin(t * Math.PI * 5) : 0.5 + 0.02 * Math.sin(t * 40);
+      c.fillRect(sx0 + x, sy0 + sh * (0.92 - 0.8 * v), dot - 1, dot - 1);
+    }
+    // legends: small words over the band, in white, blue and green, as an instrument's printed panel has
+    c.textBaseline = 'middle'; const fs = Math.max(8, band * 0.07); c.font = '600 ' + fs + 'px Helvetica, Arial, sans-serif';
+    const words = ['MODE', 'RUN', 'CAL', 'SCALE', 'TRIG', 'AVG', 'MARK', 'SAVE'], lx0 = sx0 + sw + W * 0.05, lw = W - lx0 - W * 0.04;
+    words.forEach((t, i) => { c.fillStyle = i % 4 === 2 ? '#5aa9e6' : i % 4 === 3 ? '#7ccf6e' : '#e8e8e8'; c.fillText(t, lx0 + (i % 2) * lw / 2, sy0 + (Math.floor(i / 2) + 0.5) * sh / 4); });
+    // its name across the top of the band
+    c.fillStyle = '#ececec'; c.font = '700 ' + Math.max(9, band * 0.09) + 'px Helvetica, Arial, sans-serif'; c.textBaseline = 'top'; c.fillText(typeLabel(el).toUpperCase(), sx0, band * 0.02 + 2);
+    // two slide switches in the silver panel's top left
+    for (let i = 0; i < 2; i++) { const x = W * (0.08 + i * 0.16), y = band + (H2 - band) * 0.12; c.fillStyle = '#26282b'; c.fillRect(x, y, W * 0.1, (H2 - band) * 0.07); c.fillStyle = '#5c5f63'; c.fillRect(x + i * W * 0.05, y, W * 0.05, (H2 - band) * 0.07); }
+    const t = new T.CanvasTexture(c.canvas); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   /* A cable's connector where it meets a part, along the port's way out d: a wire's a nickel-plated coupling nut over the
      pin and a black boot down onto the coax; a fibre's (PC, APC, a flat cleave) a steel connector body over the ferrule

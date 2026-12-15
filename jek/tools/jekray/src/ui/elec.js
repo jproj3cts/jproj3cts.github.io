@@ -120,6 +120,8 @@ function filterBox(c, g) {
     c.beginPath(); for (let i = 0; i <= 30; i++) { const f = i / 30, u = -2.4 + 4.8 * f, v = -1.2 - g(f); i ? c.lineTo(u, v) : c.moveTo(u, v); } c.stroke();
   });
 }
+/* an instrument's or block's symbol alone, in its own frame (14 mm wide): its label plate in 3D */
+export function elecSymbol(c, el) { const K = ELEC_KINDS[el.kind]; if (!K) return; (SYM[el.kind] || modSym(K)).draw(c, el); }
 function elecDraw(el, sel) {
   if (el.kind === 'node') return drawNode(el, sel);
   const K = ELEC_KINDS[el.kind], G = SYM[el.kind] || modSym(K), s = V().scale, ports = portList(el);   // a mod's block: a box with its tag
@@ -131,7 +133,7 @@ function elecDraw(el, sel) {
   const F = elecFit(el);
   if (F.T) {
     c.restore();
-    drawNetBody(el, F, sel, ELEC_YELLOW, boxH(K), cc => { cc.strokeStyle = sel ? selInk() : ELEC_YELLOW; FLIP = Math.cos(el.angle * deg) < -1e-6; G.draw(cc, el); FLIP = false; }, ports);
+    drawNetBody(el, F, sel, ELEC_YELLOW, boxH(K), cc => { FLIP = Math.cos(el.angle * deg) < -1e-6; G.draw(cc, el); FLIP = false; }, ports);
   } else {
     // the leads, from each port in to the symbol
     for (const P of ports) { const v = -P.y; line(c, P.x, v, P.x < 0 ? -G.L(v) : G.R(v), v); }

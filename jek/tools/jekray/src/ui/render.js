@@ -1402,8 +1402,21 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
   if (T.style === 'tube') {
     c.strokeStyle = jacket; c.lineWidth = px(sel ? 2.4 : 1.8);
     for (const p of ports) { const sg = Math.sign(p.x || 1), x0 = sg * hl, k = Math.max(0.5, (Math.abs(p.x) - hl) * 0.5); c.beginPath(); c.moveTo(x0, 0); c.bezierCurveTo(x0 + sg * k, 0, p.x - sg * k, -p.y, p.x, -p.y); c.stroke(); }
-    box(-hl, -hd, L, D, '#9aa3a9', edge);
-    const e = Math.min(4, L * 0.1); c.fillStyle = bodyFill('#1c1f23'); c.fillRect(-hl, -hd, e, D); c.fillRect(hl - e, -hd, e, D);
+    // as its kind is made (as in 3D): steel, a printed band with its tag, a clear sleeve, a black cap, a hex sleeve
+    const e = Math.min(4, L * 0.1), k = el.kind, band = ['iso', 'pol', 'pbs', 'fm', 'depol', 'circ'].includes(k);
+    if (k === 'fbg') { box(-hl, -hd, L, D, null, edge); c.strokeStyle = jacket; c.lineWidth = px(1.6); c.beginPath(); c.moveTo(-hl, 0); c.lineTo(hl, 0); c.stroke(); c.fillStyle = '#b06a2a'; for (let q = -4; q <= 4; q++) c.fillRect(q * L * 0.05 - 0.15, -0.5, 0.3, 1); }
+    else if (k === 'term') box(-hl, -hd, L, D, '#1c1f23', edge, D / 2);
+    else if (k === 'thru') { c.beginPath(); c.moveTo(-hl, 0); c.lineTo(-hl + e, -hd); c.lineTo(hl - e, -hd); c.lineTo(hl, 0); c.lineTo(hl - e, hd); c.lineTo(-hl + e, hd); c.closePath(); c.fillStyle = bodyFill('#b9c0c5'); c.fill(); c.strokeStyle = edge; c.lineWidth = px(1.1); c.stroke(); }
+    else {
+      box(-hl, -hd, L, D, '#9aa3a9', edge);
+      if (band) {
+        const bl = L * 0.56; c.fillStyle = bodyFill('#efece4'); c.fillRect(-bl / 2, -hd, bl, D);
+        c.fillStyle = '#1d1f22'; c.font = '700 ' + (D * 0.62) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        c.fillText({ iso: 'ISO', pol: 'POL', pbs: 'PBS', fm: 'FRM', depol: 'DEPOL', circ: 'CIR' }[k], k === 'iso' ? -bl * 0.15 : 0, 0.05);
+        if (k === 'iso') { const ax = bl * 0.3; c.beginPath(); c.moveTo(ax + D * 0.45, 0); c.lineTo(ax - D * 0.2, -D * 0.32); c.lineTo(ax - D * 0.2, D * 0.32); c.closePath(); c.fill(); }
+      }
+    }
+    if (k !== 'thru' && k !== 'term') { c.fillStyle = bodyFill('#1c1f23'); c.fillRect(-hl, -hd, e, D); c.fillRect(hl - e, -hd, e, D); }
     if (tag && s > 2.2 && !(figure && figure.tidy)) { c.fillStyle = ink; c.font = px(clamp(1.5 * s, 8, 11)) + 'px ' + getCss('--jek-mono'); c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(tag, 0, -hd - px(3)); }
   } else if (T.style === 'paddles') {
     box(-hl, -hd, L, D, '#262b30', edge, 3);
@@ -1414,12 +1427,16 @@ export function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
       c.beginPath(); c.ellipse((k - 1) * 60, 0, R, ry, 0, 0, 2 * Math.PI); c.fillStyle = bodyFill('#2f5f9e'); c.fill(); c.strokeStyle = edge; c.lineWidth = px(sel ? 2 : 1); c.stroke();
     });
   } else {
-    const caseLike = T.style === 'case', panel = caseLike ? Math.min(D * 0.12, 30) : 0;
-    box(-hl, -hd, L, D, caseLike ? '#50565d' : '#2b373d', edge, Math.min(4, L * 0.04));
-    if (panel) box(-hl, hd - panel, L, panel, '#1b1e22', null);
-    // the symbol as a badge, as large as fits with room round it
-    const kb = (caseLike ? 0.5 : 0.7) * Math.min(L / 14, (D - panel) / H0);
-    c.save(); c.translate(0, -panel / 2); c.scale(kb, kb); c.strokeStyle = sel ? selInk() : ink; c.lineWidth = px(1.3) / kb; sym(c); c.restore();
+    // as in 3D, in the manner of a classic instrument: a black body with rounded corners, a brushed champagne plate inset on
+    // its top with a red line along its front (+y on the page is its -y), its symbol in dark ink on the plate
+    const caseLike = T.style === 'case', m = Math.max(1.2, Math.min(L, D) * 0.04), r = Math.min(Math.min(L, D) * 0.12, 6);
+    box(-hl, -hd, L, D, '#16181b', edge, r);
+    const g = c.createLinearGradient(-hl, -hd, hl, hd); g.addColorStop(0, '#dcd6c8'); g.addColorStop(0.55, '#c9c2b2'); g.addColorStop(1, '#d6cfc0');
+    c.fillStyle = partsBw() ? BW_FILL : lightLayer ? g : g; c.beginPath(); c.rect(-hl + m, -hd + m, L - 2 * m, D - 2 * m); c.fill();
+    if (!partsBw()) { c.fillStyle = '#c8282c'; c.fillRect(-hl + m, hd - m - Math.max(0.6, D * 0.06), L - 2 * m, Math.max(0.4, D * 0.02)); }
+    if (caseLike) { const kw = (L - 2 * m) / 8; c.fillStyle = bodyFill('#2b2e33'); for (let q = 0; q < 8; q++) c.fillRect(-hl + m + (q + 0.2) * kw, hd - 0.4, kw * 0.6, 0.8); }   // (its keys' tops, seen over its front edge)
+    const kb = 0.62 * Math.min((L - 2 * m) / 14, (D - 2 * m) * 0.8 / H0);
+    c.save(); c.translate(0, -D * 0.04); c.scale(kb, kb); c.strokeStyle = sel ? selInk() : partsBw() ? BW_LINE : '#1d1f22'; c.fillStyle = c.strokeStyle; c.lineWidth = px(1.3) / kb; sym(c); c.restore();
   }
   c.restore();
 }
@@ -1571,7 +1588,7 @@ export const FSYM = (() => {
     c.strokeStyle = sel ? selInk() : FIBRE_COLOUR; c.lineWidth = (sel ? 2.2 : 1.5) / s; c.lineJoin = 'round'; c.lineCap = 'round';
     // at its real size (core/net-size.js): drawn from above as what it is (drawNetBody), its symbol a badge on it
     const F = fcFit(el);
-    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => { cc.strokeStyle = sel ? selInk() : FIBRE_COLOUR; G.draw(cc, el); }, fcPortsOf(el), G.val ? G.val(el)[0] : ''); }
+    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => G.draw(cc, el), fcPortsOf(el), G.val ? G.val(el)[0] : ''); }
     else { G.draw(c, el); c.restore(); }
     if (G.val && s > 2.5 && !(figure && figure.tidy) && !(F.T && F.T.style === 'tube')) {                  // (on a figure the value goes with the part's name: figName)
       const [t, v0] = G.val(el), v = F.T ? F.depth / 2 + 2.5 : v0, f = frame(el), [x, y] = toWorld(f, 0, -v);
@@ -1580,7 +1597,8 @@ export const FSYM = (() => {
     }
     return true;
   }
-  return { draw, val: el => { const G = S[el.kind]; return G && G.val ? G.val(el)[0] : ''; } };
+  // (symbol: the bare symbol in its own frame, 14 mm wide, on a context set up by the caller: a part's label plate in 3D)
+  return { draw, symbol: (c, el) => { const G = S[el.kind]; if (G) G.draw(c, el); return !!G; }, val: el => { const G = S[el.kind]; return G && G.val ? G.val(el)[0] : ''; } };
 })();
 /* a part's name on a figure: with the value its symbol carries on the bench (a laser's wavelength, an amplifier's gain, a
    modulator's frequency), which at a figure's size no longer sits clear beside the symbol */

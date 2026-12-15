@@ -3,7 +3,8 @@
    Each kind's body: its length along its ports' axis (L, mm), its depth across the bench (D) and its height (H), and
    how it is built (style): a 'tube' (a fused coupler, an inline isolator: a cylinder D across, its fibres leaving its
    ends as pigtails), a 'box' (a module), a 'case' (a benchtop instrument), or 'paddles' (a paddle polarisation
-   controller). These are typical figures for each kind, not any one product's (the docs say so). A kind not listed
+   controller), and where a real one's fibres leave it otherwise than its symbol's do, its ports (as the symbol's, sides
+   [x, y] of a 14 by 9 box). These are typical figures for each kind, not any one product's (the docs say so). A kind not listed
    keeps the schematic symbol's size (core blocks of the electronics, a mod's component).
    ========================================================================== */
 export const NET_SIZE = {
@@ -21,7 +22,7 @@ export const NET_SIZE = {
     depol: { L: 60, D: 5.5, H: 5.5, style: 'tube' },       // an inline Lyot depolariser
     star: { L: 100, D: 80, H: 10, style: 'box' },          // a star coupler's box
     osa: { L: 425, D: 460, H: 220, style: 'case' },        // a benchtop optical spectrum analyser
-    circ: { L: 50, D: 5.5, H: 5.5, style: 'tube' },        // an inline circulator
+    circ: { L: 50, D: 5.5, H: 5.5, style: 'tube', ports: [[-1, 0.5], [1, 0], [-1, -0.5]] },   // an inline circulator: ports 1 and 3 out of one end, 2 the other
     iso: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline isolator
     voa: { L: 35, D: 10, H: 8, style: 'box' },             // an inline variable attenuator
     pc: { L: 216, D: 40, H: 72, style: 'paddles' },        // a three-paddle polarisation controller (paddles 56 mm across)

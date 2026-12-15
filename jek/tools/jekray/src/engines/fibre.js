@@ -289,7 +289,7 @@ for (const k of Object.keys(FC)) FC[k].portList = fcPorts(FC[k].ports);
 const BAL_PORTS = fcPorts([[-1, 0.5], [-1, -0.5]]);
 /* a component's ports, names and height: most are fixed by their kind, a splitter's by its branches */
 export const fcPortsOf = el => {
-  const P = FC[el.kind].portsOf ? FC[el.kind].portsOf(el) : FC[el.kind].portList, F = fcFit(el);
+  const F = fcFit(el), P = F.T && F.T.ports ? fcPorts(F.T.ports) : FC[el.kind].portsOf ? FC[el.kind].portsOf(el) : FC[el.kind].portList;
   return F.T ? P.map(p => netPlace(F, FC_W, p)) : P;
 };
 /* its real size on the bench (core/net-size.js): the symbol's scale k, its footprint's length and depth */

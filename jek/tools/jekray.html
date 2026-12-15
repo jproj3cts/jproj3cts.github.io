@@ -20785,8 +20785,10 @@ function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
     // its top with a red line along its front (+y on the page is its -y), its symbol in dark ink on the plate
     const caseLike = T.style === 'case', m = Math.max(1.2, Math.min(L, D) * 0.04), r = Math.min(Math.min(L, D) * 0.12, 6);
     box(-hl, -hd, L, D, '#16181b', edge, r);
-    const g = c.createLinearGradient(-hl, -hd, hl, hd); g.addColorStop(0, '#dadde0'); g.addColorStop(0.55, '#c4c8cc'); g.addColorStop(1, '#d3d6d9');
-    c.fillStyle = partsBw() ? BW_FILL : g; c.beginPath(); const pr = Math.max(0.4, r - m * 0.6); if (c.roundRect) c.roundRect(-hl + m, -hd + m, L - 2 * m, D - 2 * m, pr); else c.rect(-hl + m, -hd + m, L - 2 * m, D - 2 * m); c.fill();   // (its corners rounded as the body's)
+    // (brushed on the bench; flat silver in an exported figure, whose drawing has no gradients)
+    const g = c.createLinearGradient ? c.createLinearGradient(-hl, -hd, hl, hd) : null;
+    if (g) { g.addColorStop(0, '#dadde0'); g.addColorStop(0.55, '#c4c8cc'); g.addColorStop(1, '#d3d6d9'); }
+    c.fillStyle = partsBw() ? BW_FILL : g || '#cfd2d6'; c.beginPath(); const pr = Math.max(0.4, r - m * 0.6); if (c.roundRect) c.roundRect(-hl + m, -hd + m, L - 2 * m, D - 2 * m, pr); else c.rect(-hl + m, -hd + m, L - 2 * m, D - 2 * m); c.fill();   // (its corners rounded as the body's)
     if (!partsBw()) { c.fillStyle = '#c8282c'; c.fillRect(-hl + m, hd - m - Math.max(0.6, D * 0.06), L - 2 * m, Math.max(0.4, D * 0.02)); }
     if (caseLike) { const kw = (L - 2 * m) / 8; c.fillStyle = bodyFill('#2b2e33'); for (let q = 0; q < 8; q++) c.fillRect(-hl + m + (q + 0.2) * kw, hd - 0.4, kw * 0.6, 0.8); }   // (its keys' tops, seen over its front edge)
     // its connectors on its edges: a fibre's bulkhead, square; an electrical one's, round

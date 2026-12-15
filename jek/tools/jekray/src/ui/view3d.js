@@ -18,7 +18,7 @@ import { elecSymbol } from './elec.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FIBRE_COLOUR, FREE_3D, NET_3D, detR, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { fcDepth, fcH, fcLen, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
-import { ELEC } from '../engines/elec.js';
+import { ELEC, ELEC_KINDS } from '../engines/elec.js';
 import { PIC_GREEN } from '../engines/pic.js';
 import { benchName, curBench, linkPartner } from '../state/tabs.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
@@ -322,7 +322,7 @@ export const V3D = (() => {
   // what the network's parts and their fibres look like on this tab (moving them changes no light, so not the trace)
   // (what a part's model shows of its settings: an instrument's figures on its screen, an attenuator's loss on its band, a
   // generator's waveform on its plate)
-  const netLook = e => [(instrFront(e).lines || []).join(), e.db, e.wave];
+  const netLook = e => { if (netStyle(e) !== 'case') return [e.db]; const L = instrPanel(e, []); return [JSON.stringify(L.screens.map(S => [S.lines, S.digits, S.top, S.bottom, S.head, S.wave])), L.keys.map(K => K.color).join()]; };
   const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle, netLook(e)]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
   function sync() {
     init();
@@ -592,6 +592,12 @@ export const V3D = (() => {
      front too: a black band with its grey-green screen and its legends over a red line, and below it a silver panel with
      rows of keys (a few in yellow, red and orange) and two slide switches. */
   const NET_INK = 0x16181b, SILVER = 0xcdc6b6;
+  // a binding post standing out of a front at (x, y0, z): its coloured insulated collar and its nickel stud
+  function postAt(piece, x, y0, z, c0) {
+    const g1 = new T.CylinderGeometry(5, 5.4, 9, 6); g1.translate(x, y0 - 4.5, z); piece(g1, new T.MeshStandardMaterial({ color: col(c0), roughness: 0.4, metalness: 0.05 }));
+    const g2 = new T.CylinderGeometry(3.6, 3.6, 5, 24); g2.translate(x, y0 - 11.5, z); piece(g2, new T.MeshStandardMaterial({ color: col(c0), roughness: 0.4, metalness: 0.05 }));
+    const g3 = new T.CylinderGeometry(1.6, 1.6, 3, 16); g3.translate(x, y0 - 15.5, z); piece(g3, mat.metal(0xd0d4d8, 0.28));
+  }
   function netHousing(el, add, P, hx, hy, h, nOpt, instr) {
     const piece = (geo, m) => { const o = mesh(geo, m); add(o); return o; }, u = Math.min(hx, hy, h) / 10, r = Math.min(2.5 * u, 6);
     const black = new T.MeshStandardMaterial({ color: col(NET_INK), metalness: 0.25, roughness: 0.5, side: T.DoubleSide });
@@ -612,20 +618,42 @@ export const V3D = (() => {
     const plate = new T.Mesh(pg, new T.MeshStandardMaterial({ map: tex, color: 0xffffff, metalness: 0.45, roughness: 0.42 }));
     plate.receiveShadow = true; plate.userData.texs = [tex]; add(plate);
     if (instr) {
-      // its front, on its -y face
-      const ft = frontTexture(el, 2 * (hx - m), h - 2 * m), front = new T.Mesh(new T.PlaneGeometry(2 * (hx - m), h - 2 * m), new T.MeshStandardMaterial({ map: ft, color: 0xffffff, metalness: 0.35, roughness: 0.45 }));
-      front.rotation.x = Math.PI / 2; front.position.set(0, -hy - 0.03, h / 2); front.userData.texs = [ft]; add(front);
-      // its keys, standing out of the silver panel: rows across its lower part, a few in colour
-      // (keys to the left of any connector on its front)
-      const fronts = P.filter(q => q.dy), right = fronts.length ? Math.min(...fronts.map(q => q.x)) - 12 : hx - m;
-      const top = h * 0.5, fw = right - (-hx + m), cols = Math.max(4, Math.min(10, Math.round(fw / (0.12 * h + 8)))), rows = 3, kw = fw / cols * 0.62, kh = (top - 2 * m) / rows * 0.5;
-      const ACC = { '0,0': 0xe9b434, '0,1': 0xd9452e, '2,cols-2': 0xe98a2b, '2,cols-1': 0xe98a2b };
-      for (let rI = 0; rI < rows; rI++) for (let cI = 0; cI < cols; cI++) {
-        const key = rI + ',' + (cI === cols - 2 ? 'cols-2' : cI === cols - 1 ? 'cols-1' : cI);
-        const c0 = ACC[key] || (rI === 0 ? 0xe9e6de : 0x2b2e33);
-        const x = -hx + m + (cI + 0.5) * fw / cols, z = m + (rows - rI - 0.5) * (top - 2 * m) / rows;
-        piece(boxG(x - kw / 2, x + kw / 2, -hy - 0.4 * u, -hy, z - kh / 2, z + kh / 2), new T.MeshStandardMaterial({ color: col(c0), roughness: 0.55, metalness: 0.05 }));
+      // its front, on its -y face, laid out as its kind of instrument is (instrPanel): its picture, then what stands out of it
+      const Wm = 2 * (hx - m), Hm = h - 2 * m, X = fx => -hx + m + fx * Wm, Z = fy => h - m - fy * Hm;
+      const names = el.type === 'elec' ? (ELEC_KINDS[el.kind] ? [...ELEC_KINDS[el.kind].ins, ...ELEC_KINDS[el.kind].outs] : []) : [];
+      const optName = (i, nO) => nO > 1 ? ['input', 'output'][i] || '' : el.kind === 'osa' ? 'input' : 'output';
+      const ports = P.map((q, i) => q.dy ? { fx: (q.x + hx - m) / Wm, fy: (h - m - h * NET_FRONT_Z) / Hm, name: el.type === 'elec' ? names[i] : i < nOpt ? optName(i, nOpt) : q.name, x: q.x } : null).filter(Boolean);
+      const L = instrPanel(el, ports);
+      const ft = frontTexture(el, Wm, Hm, L, ports), front = new T.Mesh(new T.PlaneGeometry(Wm, Hm), new T.MeshStandardMaterial({ map: ft, color: 0xffffff, metalness: 0.35, roughness: 0.45 }));
+      front.rotation.x = Math.PI / 2; front.position.set(0, -hy - 0.2, h / 2); front.userData.texs = [ft]; add(front);
+      // (nothing built over a connector: a key or knob that would stand on one is left off)
+      const clear = (x, z, rx, rz) => !ports.some(p => Math.abs(p.x - x) < rx + 6 && Math.abs(h * NET_FRONT_Z - z) < rz + 6);
+      const kd = Math.min(0.4 * u, 2.5) + 0.2, plastic = c0 => new T.MeshStandardMaterial({ color: col(c0), roughness: 0.55, metalness: 0.05 });
+      for (const K of L.keys) {
+        const x = X(K.x), z = Z(K.y), w = K.w * Wm, hh = K.h * Hm;
+        if (!K.icon && K.color !== KEY.green && !clear(x, z, w / 2, hh / 2)) continue;
+        piece(boxG(x - w / 2, x + w / 2, -hy - kd, -hy, z - hh / 2, z + hh / 2), plastic(K.color));
       }
+      for (const K of L.knobs) {
+        const x = X(K.x), z = Z(K.y), r = K.r * Hm, at = (geo, y0, len) => { geo.translate(x, -hy - y0 - len / 2, z); return geo; };
+        if (!clear(x, z, r, r)) continue;
+        if (K.keyswitch) {
+          piece(at(new T.CylinderGeometry(r, r, 2, 24), 0, 2), mat.metal(0xc9ced2, 0.3));
+          piece(at(new T.CylinderGeometry(r * 0.7, r * 0.7, 1.5, 24), 2, 1.5), mat.metal(0xd8b25a, 0.3));
+          piece(boxG(x - r * 0.08, x + r * 0.08, -hy - 3.7, -hy - 3.4, z - r * 0.45, z + r * 0.45), mat.matte(0x111214));
+          continue;
+        }
+        if (K.button) { piece(at(new T.CylinderGeometry(r, r, Math.min(4, r * 0.4), 28), 0, Math.min(4, r * 0.4)), plastic(K.button)); continue; }
+        const skirt = Math.max(1, r * 0.22), capL = Math.max(2, r * 0.55);
+        piece(at(new T.CylinderGeometry(r, r * 1.04, skirt, 32), 0, skirt), plastic(0x1d1f22));
+        piece(at(new T.CylinderGeometry(r * 0.8, r * 0.84, capL, 32), skirt, capL), K.dimple ? mat.metal(0x8d9298, 0.35) : plastic(0x2c2f33));
+        // its pointer: a white line across its face from its middle (a tuning knob's finger dimple instead)
+        const fy = -hy - skirt - capL - 0.05;
+        if (K.dimple) piece(at(new T.CylinderGeometry(r * 0.16, r * 0.16, 0.6, 16), skirt + capL, 0.6).translate(r * 0.45, 0, r * 0.2), mat.matte(0x3a3d41));
+        else piece(boxG(x - r * 0.05, x + r * 0.05, fy - 0.1, fy, z + r * 0.2, z + r * 0.78), mat.matte(0xf2f2f2));
+      }
+      // binding posts beside a DC supply's output: its negative and its ground
+      for (const B of L.posts) { const x = X(B.x), z = h * NET_FRONT_Z; postAt(piece, x, -hy, z, B.color); }
       // feet
       for (const fx of [-1, 1]) for (const fy of [-1, 1]) { const f = new T.CylinderGeometry(1.8 * u, 1.8 * u, 1.6 * u, 16); f.rotateX(Math.PI / 2); f.translate(fx * (hx - 3 * u), fy * (hy - 3 * u), -0.8 * u); piece(f, mat.matte(0x101113)); }
     }
@@ -642,6 +670,7 @@ export const V3D = (() => {
       }
       // (a BNC on a detector, a laser, a stretcher, an instrument or the DAQ; an SMA on a modulator or a circuit module)
       const bnc = el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') || el.type === 'elec' && (instr || el.kind === 'daq');
+      if (el.type === 'elec' && el.kind === 'dc') { postAt(piece, q.x, q.y, z, 0xc8242a); return; }
       if (bnc) {
         piece(at(new T.CylinderGeometry(4.6, 4.6, 9, 24), 9), mat.metal(0xd0d4d8, 0.28));
         const ins = new T.CylinderGeometry(2.2, 2.2, 0.6, 16); piece(at(ins, 9.3), mat.matte(0xeeeae0));
@@ -682,54 +711,244 @@ export const V3D = (() => {
     c.restore();
     const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
-  /* what an instrument's front shows: a trace (t across 0 to 1, its height 0 to 1) or its settings as figures, and the
-     names of its controls */
+  /* An instrument's front panel, laid out as its kind of instrument is (none of them any one product): a black band above
+     with its screen or displays, a line in its family's colour, the silver panel below with its keys, knobs and
+     connectors. A layout is in fractions of the front, x from its left, y from its top: screens and printing go on its
+     picture (frontTexture), keys, knobs and posts are built standing out of it (netHousing). What a screen shows is the
+     part's own settings where it shows figures; a trace is a picture of the kind of thing the instrument shows. */
   const fmtHz = f => f >= 1e9 ? +(f / 1e9).toPrecision(4) + ' GHz' : f >= 1e6 ? +(f / 1e6).toPrecision(4) + ' MHz' : f >= 1e3 ? +(f / 1e3).toPrecision(4) + ' kHz' : +(+f).toPrecision(4) + ' Hz';
-  const peaks = t => Math.exp(-Math.pow((t - 0.35) * 18, 2)) + 0.45 * Math.exp(-Math.pow((t - 0.62) * 24, 2)) + 0.06;
-  function instrFront(el) {
-    const k = el.type + ':' + el.kind, n = (v, d) => (isFinite(v) ? +v : d);
+  const fmtS = s => s >= 1 ? +(+s).toPrecision(3) + ' s' : s >= 1e-3 ? +(s * 1e3).toPrecision(3) + ' ms' : +(s * 1e6).toPrecision(3) + ' µs';
+  const hashN = i => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s); };   // a fixed scatter for a trace's noise
+  const KEY = { dark: 0x2b2e33, grey: 0x5c6066, light: 0xe9e6de, orange: 0xe98a2b, yellow: 0xe9c234, cyan: 0x3fbfe0, red: 0xd9452e, green: 0x3dae5a, blue: 0x3d7fd0 };
+  function instrPanel(el, ports) {
+    const n = (v, d) => (isFinite(v) ? +v : d), L = { band: 0.5, screens: [], keys: [], knobs: [], posts: [], leds: [], text: [], draw: [] };
+    const key = (x, y, w, h, color, t, o) => L.keys.push(Object.assign({ x, y, w, h, color: color === undefined ? KEY.dark : color, t }, o));
+    const keys = (x0, x1, y, w, h, list, color, o) => list.forEach((t, i) => key(x0 + (i + 0.5) * (x1 - x0) / list.length, y, w, h, Array.isArray(color) ? color[i] : color, t, o));
+    const pad = (x0, y0, x1, y1, cols, labels, color) => labels.forEach((t, i) => { const r = Math.floor(i / cols), cI = i % cols, rows = Math.ceil(labels.length / cols); key(x0 + (cI + 0.5) * (x1 - x0) / cols, y0 + (r + 0.5) * (y1 - y0) / rows, (x1 - x0) / cols * 0.66, (y1 - y0) / rows * 0.58, color, t, { inside: true }); });
+    const knob = (x, y, r, o) => L.knobs.push(Object.assign({ x, y, r }, o));
+    const led = (x, y, color, on, t) => L.leds.push({ x, y, color, on, t });
+    const text = (x, y, t, o) => L.text.push(Object.assign({ x, y, t }, o));
+    const screen = (x, y, w, h, kind, o) => L.screens.push(Object.assign({ x, y, w, h, kind }, o));
+    const power = () => key(0.045, 0.88, 0.04, 0.08, KEY.dark, 'POWER');
+    const k = el.type + ':' + el.kind;
     switch (k) {
-      case 'elec:scope': return { trace: t => 0.5 + 0.38 * Math.sin(t * Math.PI * 5), words: ['CH1', 'CH2', 'TIME', 'VOLTS', 'TRIG', 'AUTO', 'RUN', 'STOP'] };
-      case 'elec:spec': return { trace: peaks, words: ['FREQ', 'SPAN', 'AMPL', 'RBW', 'MKR', 'PEAK', 'AVG', 'SAVE'] };
-      case 'fcomp:osa': return { trace: peaks, words: ['CENTER', 'SPAN', 'RES', 'REF', 'SWEEP', 'PEAK', 'AVG', 'SAVE'] };
-      case 'elec:lockin': return { lines: ['\u03c4 ' + +n(el.tau, 0.1).toPrecision(3) + ' s', '\u03c6 ' + +n(el.phase, 0).toPrecision(4) + '\u00b0'], words: ['SENS', 'TIME C', 'PHASE', 'REF', 'AUTO', 'OFFSET', 'EXPAND', 'SAVE'] };
-      case 'elec:sig': return { lines: [fmtHz(n(el.f, 1000)), +n(el.amp, 1).toPrecision(4) + ' V'], words: ['FREQ', 'AMPL', 'OFFSET', 'WAVE', 'MOD', 'SWEEP', 'BURST', 'OUTPUT'] };
-      case 'elec:dc': return { lines: [n(el.v, 1).toFixed(3) + ' V', 'OUT ON'], words: ['V SET', 'I SET', 'OVP', 'OCP', 'OUTPUT', 'LOCK', 'RECALL', 'STORE'] };
-      case 'elec:noise': return { lines: [+n(el.psd, 100).toPrecision(3) + ' nV/\u221aHz', 'BW ' + fmtHz(n(el.bw, 1e6))], words: ['LEVEL', 'BW', 'OUTPUT', 'LOCAL', 'MENU', 'RECALL', 'STORE', 'SAVE'] };
-      case 'fcomp:laser': return { lines: [n(el.wavelength, 1550).toFixed(2) + ' nm', +n(el.power, 1).toPrecision(3) + ' mW'], words: ['\u03bb', 'POWER', 'MOD', 'ENABLE', 'CAL', 'LOCAL', 'MENU', 'SAVE'] };
-      case 'fcomp:amp': return { lines: ['G ' + +n(el.g0, 20).toPrecision(3) + ' dB', 'P ' + +n(el.psat, 17).toPrecision(3) + ' dBm'], words: ['PUMP', 'GAIN', 'MODE', 'ENABLE', 'ALARM', 'LOCAL', 'MENU', 'SAVE'] };
-      default: return { trace: t => 0.5 + 0.02 * Math.sin(t * 40), words: ['MODE', 'RUN', 'CAL', 'SCALE', 'TRIG', 'AVG', 'MARK', 'SAVE'] };
+      case 'elec:scope': {
+        L.band = 0.62;
+        screen(0.035, 0.08, 0.52, 0.48, 'dso', { traces: [[t => 0.62 + 0.22 * Math.sin(t * Math.PI * 6), '#f2d33b'], [t => 0.3 + 0.1 * (Math.sin(t * Math.PI * 6 + 1) > 0 ? 1 : -1), '#43c7e8']], top: ['CH1 500mV', 'CH2 200mV', 'T ' + fmtS(n(el.span, 0.005) / 10 || 5e-4)] });
+        for (let i = 0; i < 5; i++) key(0.592, 0.13 + i * 0.09, 0.03, 0.05, KEY.grey);
+        text(0.735, 0.06, 'VERTICAL', { size: 0.035 }); text(0.915, 0.06, 'HORIZONTAL', { size: 0.035 });
+        knob(0.68, 0.21, 0.06, { ring: '#f2d33b', t: 'VOLTS/DIV' }); knob(0.79, 0.21, 0.06, { ring: '#43c7e8', t: 'VOLTS/DIV' }); knob(0.915, 0.22, 0.075, { t: 'TIME/DIV' });
+        key(0.68, 0.36, 0.045, 0.05, KEY.yellow, 'CH1'); key(0.79, 0.36, 0.045, 0.05, KEY.cyan, 'CH2');
+        knob(0.68, 0.48, 0.035, { t: '' }); knob(0.79, 0.48, 0.035, { t: '' }); knob(0.915, 0.47, 0.045, { t: 'TRIG LEVEL' });
+        power(); key(0.12, 0.74, 0.05, 0.07, KEY.green, 'RUN'); key(0.19, 0.74, 0.05, 0.07, KEY.orange, 'AUTO');
+        keys(0.25, 0.66, 0.74, 0.05, 0.06, ['MEASURE', 'CURSOR', 'ACQUIRE', 'DISPLAY', 'SAVE'], KEY.light);
+        keys(0.25, 0.66, 0.88, 0.05, 0.06, ['MATH', 'REF', 'TRIG', 'FORCE', 'HELP'], KEY.dark);
+        break;
+      }
+      case 'elec:spec': case 'fcomp:osa': {
+        const osa = k === 'fcomp:osa';
+        L.band = 0.62;
+        screen(0.035, 0.08, 0.5, 0.48, osa ? 'osa' : 'spec', osa
+          ? { top: ['REF -10.0 dBm', '10 dB/D'], bottom: ['CTR ' + n(el.center || el.wavelength, 1550).toFixed(2) + ' nm', 'SPAN 10.0 nm'] }
+          : { top: ['REF 0 dBm', 'MKR -12 dBm'], bottom: ['START ' + fmtHz(n(el.fmin, 10)), 'STOP ' + fmtHz(n(el.fmax, 1e6))] });
+        for (let i = 0; i < 6; i++) key(0.567, 0.12 + i * 0.075, 0.03, 0.045, KEY.grey);
+        pad(0.62, 0.17, 0.77, 0.56, 3, ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '−'], KEY.dark);
+        if (osa) keys(0.79, 0.98, 0.12, 0.035, 0.045, ['SGL', 'RPT', 'STOP'], [KEY.light, KEY.green, KEY.red], { below: true });
+        else ['GHz', 'MHz', 'kHz', 'Hz'].forEach((t, i) => key(0.815, 0.22 + i * 0.1, 0.035, 0.055, KEY.grey, t, { inside: true }));
+        knob(osa ? 0.885 : 0.91, 0.36, osa ? 0.1 : 0.115, { dimple: true, t: '' });
+        power();
+        keys(0.1, 0.8, 0.75, 0.055, 0.065, osa ? ['CENTER', 'SPAN', 'LEVEL', 'SETUP', 'ANALYSIS', 'TRACE', 'MARKER', 'PEAK'] : ['FREQ', 'SPAN', 'AMPL', 'BW', 'TRACE', 'MKR', 'PEAK', 'MEAS'], KEY.light);
+        text(0.45, 0.89, osa ? 'OPTICAL SPECTRUM 600 – 1700 nm' : '9 kHz – 3 GHz', { size: 0.03 });
+        break;
+      }
+      case 'elec:lockin': {
+        L.band = 0.5;
+        const tau = n(el.tau, 0.1), sl = { 1: 6, 2: 12, 3: 18, 4: 24 }[n(el.slope, 2)] || 12;
+        [['CH1  TIME CONSTANT', fmtS(tau)], ['CH2  PHASE', n(el.phase, 0).toFixed(2) + '°'], ['REFERENCE  HARMONIC', String(Math.round(n(el.harm, 1)))]]
+          .forEach(([h, v], i) => screen(0.03 + i * 0.2, 0.14, 0.175, 0.28, 'lcd', { head: h, lines: [v], bar: i < 2 ? [0.55, 0.3][i] : 0 }));
+        [['SENSITIVITY', 0.66], ['TIME CONSTANT', 0.79]].forEach(([t, x]) => { text(x, 0.08, t, { size: 0.045 }); key(x - 0.025, 0.2, 0.03, 0.08, KEY.grey, '▼', { inside: true }); key(x + 0.025, 0.2, 0.03, 0.08, KEY.grey, '▲', { inside: true }); });
+        text(0.66, 0.33, 'SLOPE ' + sl + ' dB/oct', { size: 0.04 }); key(0.66, 0.42, 0.04, 0.07, KEY.grey);
+        text(0.79, 0.33, 'PHASE', { size: 0.045 }); key(0.765, 0.42, 0.03, 0.07, KEY.grey, '+90', { inside: true }); key(0.815, 0.42, 0.03, 0.07, KEY.grey, '−90', { inside: true });
+        knob(0.92, 0.25, 0.13, { dimple: true, t: '' });
+        power();
+        [['INPUT', ['A', 'A−B', 'I']], ['COUPLE', ['AC', 'DC']], ['RESERVE', ['HIGH', 'NORM', 'LOW']], ['AUTO', ['GAIN', 'PHASE']]].reduce((x, [g, list]) => {
+          text(x + list.length * 0.045 / 2, 0.6, g, { size: 0.045 });
+          list.forEach((t, i) => { key(x + 0.022 + i * 0.045, 0.8, 0.028, 0.08, KEY.light); led(x + 0.022 + i * 0.045, 0.71, '#e33', i === 0, t); });
+          return x + list.length * 0.045 + 0.02;
+        }, 0.07);
+        break;
+      }
+      case 'elec:sig': {
+        L.band = 0.55;
+        const wave = el.wave || 'sine';
+        screen(0.03, 0.09, 0.42, 0.41, 'tft', { wave, lines: ['FREQ ' + fmtHz(n(el.f, 1000)), 'AMPL ' + +n(el.amp, 1).toPrecision(4) + ' Vpp', 'OFST ' + +n(el.offset, 0).toPrecision(3) + ' V'] });
+        for (let i = 0; i < 4; i++) key(0.475, 0.13 + i * 0.1, 0.03, 0.055, KEY.grey);
+        pad(0.53, 0.07, 0.71, 0.52, 3, ['7', '8', '9', '4', '5', '6', '1', '2', '3', '0', '.', '+/−'], KEY.dark);
+        knob(0.84, 0.24, 0.13, { dimple: true, t: '' }); key(0.79, 0.46, 0.04, 0.06, KEY.grey, '◀', { inside: true }); key(0.89, 0.46, 0.04, 0.06, KEY.grey, '▶', { inside: true });
+        power();
+        ['sine', 'square', 'triangle', 'pulse', 'noise', 'arb'].forEach((w, i) => key(0.12 + i * 0.07, 0.7, 0.05, 0.07, w === wave ? KEY.blue : KEY.light, null, { icon: w }));
+        keys(0.12, 0.54, 0.87, 0.05, 0.06, ['MOD', 'SWEEP', 'BURST', 'UTILITY', 'STORE', 'HELP'].slice(0, 4), KEY.dark);
+        ports.forEach(p => key(p.fx, 0.64, 0.05, 0.045, KEY.green, (p.name || '').toUpperCase(), { port: true }));   // an output's lit key over its connector
+        break;
+      }
+      case 'elec:dc': {
+        L.band = 0.5;
+        screen(0.05, 0.1, 0.5, 0.32, 'led', { digits: n(el.v, 1).toFixed(3), unit: 'V' });
+        led(0.66, 0.16, '#3dd36a', true, 'CV'); led(0.66, 0.3, '#e33', false, 'CC'); led(0.8, 0.16, '#3dd36a', true, 'OUTPUT'); led(0.8, 0.3, '#e33', false, 'OVP');
+        text(0.9, 0.24, '0 – 30 V', { size: 0.045, align: 'left' });
+        power();
+        knob(0.2, 0.76, 0.13, { t: 'VOLTAGE', ticks: 11 }); knob(0.44, 0.76, 0.13, { t: 'CURRENT', ticks: 11 });
+        key(0.55, 0.72, 0.06, 0.08, KEY.green, 'OUTPUT');
+        const fx = (ports[0] || { fx: 0.88 }).fx;
+        L.posts.push({ x: fx - 0.09, color: 0x1a1a1c, t: '−' }, { x: fx - 0.18, color: 0x2f9a55, t: 'GND' });
+        L.postT = [{ x: fx, t: '+' }];
+        break;
+      }
+      case 'elec:noise': {
+        L.band = 0.5;
+        screen(0.05, 0.12, 0.38, 0.3, 'lcd', { lines: [+n(el.psd, 100).toPrecision(3) + ' nV/√Hz', 'BW ' + fmtHz(n(el.bw, 1e6))] });
+        screen(0.5, 0.08, 0.2, 0.36, 'meter', { v: 0.62 });
+        led(0.8, 0.18, '#3dd36a', true, 'OUTPUT'); led(0.8, 0.32, '#e33', false, 'OVERLOAD');
+        power();
+        knob(0.2, 0.76, 0.14, { t: 'LEVEL', ticks: 11 }); knob(0.45, 0.76, 0.11, { t: 'BANDWIDTH', ticks: 5, marks: ['10k', '100k', '1M', '10M', '100M'], pointer: true });
+        key(0.64, 0.72, 0.06, 0.08, KEY.orange, 'ON / OFF');
+        break;
+      }
+      case 'fcomp:laser': case 'fcomp:amp': {
+        const amp = k === 'fcomp:amp';
+        L.band = 0.5;
+        screen(0.05, 0.12, amp ? 0.27 : 0.36, 0.3, 'vfd', { lines: amp ? ['G ' + +n(el.g0, 20).toPrecision(3) + ' dB', 'Psat ' + +n(el.psat, 17).toPrecision(3) + ' dBm'] : [n(el.wavelength, 1550).toFixed(2) + ' nm', +n(el.power, 1).toPrecision(3) + ' mW'] });
+        const lx = amp ? 0.4 : 0.5;
+        (amp ? [['PUMP', '#3dd36a', true], ['SIGNAL', '#3dd36a', true], ['ALARM', '#e33', false]] : [['POWER', '#3dd36a', true], ['EMISSION', '#f2a531', true], ['FAULT', '#e33', false]])
+          .forEach(([t, c0, on], i) => led(lx + i * 0.1, 0.24, c0, on, t));
+        L.laserSign = { x: amp ? 0.9 : 0.88, y: 0.25 };
+        power();
+        knob(0.12, 0.76, 0.06, { keyswitch: true, t: 'KEY' });
+        knob(amp ? 0.22 : 0.24, 0.76, 0.08, { button: KEY.green, t: 'ENABLE' });
+        if (amp) { keys(0.3, 0.48, 0.76, 0.035, 0.07, ['ACC', 'APC', 'AGC'], KEY.light); knob(0.6, 0.76, 0.12, { t: 'PUMP', ticks: 11 }); }
+        else knob(0.4, 0.76, 0.11, { t: 'POWER', ticks: 11 });
+        break;
+      }
+      default: {
+        L.band = 0.52;
+        screen(0.06, 0.08, 0.5, 0.36, 'lcd', { lines: [''] });
+        power(); keys(0.1, 0.6, 0.75, 0.05, 0.07, ['MODE', 'RUN', 'CAL', 'SCALE', 'SAVE'], KEY.light);
+      }
+    }
+    return L;
+  }
+  // a seven-segment figure, as an LED display's: each digit's lit segments over its unlit ones, right-aligned at x
+  const SEG = { 0: 'abcdef', 1: 'bc', 2: 'abged', 3: 'abgcd', 4: 'fgbc', 5: 'afgcd', 6: 'afgedc', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg', '-': 'g', ' ': '' };
+  function seg7(c, s, xr, y, hh, on, off) {
+    const w = hh * 0.55, t = hh * 0.12, gap = hh * 0.2, chars = [...s].filter(ch => ch !== '.'), dots = new Set();
+    [...s].reduce((i, ch) => { if (ch === '.') { dots.add(i - 1); return i; } return i + 1; }, 0);
+    const seg = (x0, ch, i) => {
+      const P = { a: [x0, y, w, t], d: [x0, y + hh - t, w, t], g: [x0, y + (hh - t) / 2, w, t], f: [x0, y, t, hh / 2], b: [x0 + w - t, y, t, hh / 2], e: [x0, y + hh / 2, t, hh / 2], c: [x0 + w - t, y + hh / 2, t, hh / 2] };
+      for (const sname of 'abcdefg') { c.fillStyle = SEG[ch] && SEG[ch].includes(sname) ? on : off; const [a, b, cw, chh] = P[sname]; c.fillRect(a + 1, b + 1, cw - 2, chh - 2); }
+      c.fillStyle = dots.has(i) ? on : off; c.fillRect(x0 + w + t * 0.4, y + hh - t, t, t);
+    };
+    chars.forEach((ch, i) => seg(xr - (chars.length - i) * (w + gap), ch, i));
+  }
+  function waveIcon(c, w, x, y, ww, hh) {
+    c.beginPath();
+    for (let i = 0; i <= 40; i++) {
+      const t = i / 40, v = w === 'sine' ? Math.sin(t * 2 * Math.PI) : w === 'square' ? (t < 0.5 ? 1 : -1) : w === 'triangle' ? 1 - 4 * Math.abs(t - 0.5) : w === 'pulse' ? (t > 0.2 && t < 0.35 ? 1 : -1) : w === 'noise' ? 2 * hashN(i) - 1 : Math.sin(t * 6) * (1 - t);
+      const px = x + t * ww, py = y + hh / 2 - v * hh / 2;
+      i ? c.lineTo(px, py) : c.moveTo(px, py);
+    }
+    c.stroke();
+  }
+  function laserSign(c, x, y, s) {
+    c.save(); c.translate(x, y);
+    c.fillStyle = '#f5c518'; c.strokeStyle = '#111'; c.lineWidth = s * 0.06; c.beginPath(); c.moveTo(0, -s * 0.55); c.lineTo(s * 0.55, s * 0.4); c.lineTo(-s * 0.55, s * 0.4); c.closePath(); c.fill(); c.stroke();
+    c.fillStyle = '#111'; c.beginPath(); c.arc(0, s * 0.08, s * 0.07, 0, 2 * Math.PI); c.fill(); c.lineWidth = s * 0.03;
+    for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; c.beginPath(); c.moveTo(Math.cos(a) * s * 0.1, s * 0.08 + Math.sin(a) * s * 0.1); c.lineTo(Math.cos(a) * s * (i % 2 ? 0.17 : 0.24), s * 0.08 + Math.sin(a) * s * (i % 2 ? 0.17 : 0.24)); c.stroke(); }
+    c.beginPath(); c.moveTo(0, s * 0.08); c.lineTo(s * 0.32, s * 0.08); c.stroke();
+    c.restore();
+  }
+  // a screen's picture inside its rectangle (px)
+  function drawInstrScreen(c, S, X, Y, Wp, Hp) {
+    const bg = { dso: '#0a0c10', spec: '#0b1420', osa: '#eef2f5', lcd: '#a4ad97', led: '#170605', vfd: '#05090a', tft: '#0f2238', meter: '#efe9d8' }[S.kind] || '#a4ad97';
+    c.fillStyle = '#5b5e62'; c.fillRect(X - Hp * 0.04, Y - Hp * 0.04, Wp + Hp * 0.08, Hp * 1.08); c.fillStyle = bg; c.fillRect(X, Y, Wp, Hp);
+    const font = (f, px, wgt) => { c.font = (wgt || 700) + ' ' + Math.round(px) + 'px ' + f; };
+    const grid = (gx, gy, x0, y0, w, h, colr) => { c.strokeStyle = colr; c.lineWidth = 1; c.setLineDash([2, 3]); for (let i = 0; i <= gx; i++) { c.beginPath(); c.moveTo(x0 + i * w / gx, y0); c.lineTo(x0 + i * w / gx, y0 + h); c.stroke(); } for (let j = 0; j <= gy; j++) { c.beginPath(); c.moveTo(x0, y0 + j * h / gy); c.lineTo(x0 + w, y0 + j * h / gy); c.stroke(); } c.setLineDash([]); };
+    const plot = (f, x0, y0, w, h, colr, lw) => { c.strokeStyle = colr; c.lineWidth = lw; c.beginPath(); for (let i = 0; i <= 200; i++) { const t = i / 200, px = x0 + t * w, py = y0 + h * (1 - f(t, i)); i ? c.lineTo(px, py) : c.moveTo(px, py); } c.stroke(); };
+    const lw = Math.max(1.5, Hp / 90);
+    if (S.kind === 'dso' || S.kind === 'spec' || S.kind === 'osa') {
+      const gx = X + Wp * 0.04, gy = Y + Hp * 0.12, gw = Wp * 0.92, gh = Hp * 0.74;
+      grid(10, 8, gx, gy, gw, gh, S.kind === 'osa' ? '#c3ccd5' : '#3a4250');
+      if (S.kind === 'dso') S.traces.forEach(([f, colr]) => plot(f, gx, gy, gw, gh, colr, lw * 1.2));
+      else if (S.kind === 'spec') { plot((t, i) => 0.12 + 0.05 * hashN(i) + 0.75 * Math.exp(-Math.pow((t - 0.32) * 40, 2)) + 0.4 * Math.exp(-Math.pow((t - 0.64) * 40, 2)), gx, gy, gw, gh, '#f2d33b', lw); c.fillStyle = '#7ee87e'; const mx = gx + gw * 0.32, my = gy + gh * (1 - 0.88); c.beginPath(); c.moveTo(mx, my - lw * 5); c.lineTo(mx + lw * 3, my - lw * 8); c.lineTo(mx - lw * 3, my - lw * 8); c.closePath(); c.fill(); }
+      else plot((t, i) => 0.1 + 0.04 * hashN(i) + 0.82 * Math.exp(-Math.pow((t - 0.5) * 60, 2)) + 0.12 * Math.exp(-Math.pow((t - 0.5) * 8, 2)), gx, gy, gw, gh, '#1d4fbf', lw);
+      const tc = S.kind === 'osa' ? '#24303c' : '#d8dde3'; c.fillStyle = tc; font('Helvetica, Arial, sans-serif', Hp * 0.065); c.textBaseline = 'middle';
+      (S.top || []).forEach((t, i, a) => { c.textAlign = 'left'; c.fillText(t, gx + i * gw / a.length, Y + Hp * 0.06); });
+      (S.bottom || []).forEach((t, i) => { c.textAlign = i ? 'right' : 'left'; c.fillText(t, i ? gx + gw : gx, Y + Hp * 0.94); });
+      c.textAlign = 'left';
+    } else if (S.kind === 'led') {
+      seg7(c, S.digits, X + Wp * 0.8, Y + Hp * 0.16, Hp * 0.68, '#ff3b2a', '#3a0d0a');
+      c.fillStyle = '#ff3b2a'; font('Helvetica, Arial, sans-serif', Hp * 0.3); c.textBaseline = 'middle'; c.fillText(S.unit, X + Wp * 0.85, Y + Hp * 0.55);
+    } else if (S.kind === 'meter') {
+      const cx = X + Wp / 2, cy = Y + Hp * 0.92, R = Math.min(Wp * 0.42, Hp * 0.72);
+      c.strokeStyle = '#2a2a2a'; c.lineWidth = lw; c.beginPath(); c.arc(cx, cy, R, -Math.PI * 0.8, -Math.PI * 0.2); c.stroke();
+      for (let i = 0; i <= 10; i++) { const a = -Math.PI * 0.8 + i * Math.PI * 0.06, r2 = i % 5 ? R * 0.92 : R * 0.86; c.beginPath(); c.moveTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.stroke(); }
+      c.strokeStyle = '#c33'; c.beginPath(); c.arc(cx, cy, R, -Math.PI * 0.32, -Math.PI * 0.2); c.stroke();
+      const a = -Math.PI * 0.8 + S.v * Math.PI * 0.6; c.strokeStyle = '#111'; c.lineWidth = lw * 0.8; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(a) * R * 1.02, cy + Math.sin(a) * R * 1.02); c.stroke();
+      c.fillStyle = '#2a2a2a'; font('Helvetica, Arial, sans-serif', Hp * 0.12); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('dB', cx, cy - R * 0.4); c.textAlign = 'left';
+    } else {
+      const ink = { lcd: '#232a20', vfd: '#5ff2d2', tft: '#f4f6f8' }[S.kind] || '#222';
+      if (S.kind === 'tft') { c.strokeStyle = '#f2d33b'; c.lineWidth = lw * 1.2; waveIcon(c, S.wave, X + Wp * 0.06, Y + Hp * 0.1, Wp * 0.88, Hp * 0.38); c.fillStyle = '#1c3a5a'; c.fillRect(X, Y + Hp * 0.56, Wp, Hp * 0.44); }
+      if (S.kind === 'vfd') { c.shadowColor = ink; c.shadowBlur = Hp * 0.05; }
+      c.fillStyle = ink; c.textBaseline = 'middle';
+      if (S.head) { font('Helvetica, Arial, sans-serif', Hp * 0.12); c.textAlign = 'left'; c.fillText(S.head, X + Wp * 0.05, Y + Hp * 0.13); }
+      const lines = S.lines || [], big = S.kind === 'tft' ? Hp * 0.12 : Hp * (lines.length > 1 ? 0.28 : 0.34);
+      font('"Courier New", monospace', big); c.textAlign = 'right';
+      lines.forEach((t, i) => {
+        const y = S.kind === 'tft' ? Y + Hp * (0.64 + i * 0.13) : S.head ? Y + Hp * 0.48 : Y + Hp * (lines.length > 1 ? 0.3 + 0.42 * i : 0.5);
+        c.fillText(t, X + Wp * 0.95, y);
+      });
+      c.shadowBlur = 0;
+      if (S.bar) { c.fillStyle = '#232a20'; for (let i = 0; i < 20; i++) { c.globalAlpha = i / 20 < S.bar ? 1 : 0.15; c.fillRect(X + Wp * (0.05 + i * 0.045), Y + Hp * 0.76, Wp * 0.032, Hp * 0.12); } c.globalAlpha = 1; }
+      c.textAlign = 'left';
     }
   }
-  // an instrument's front: a black band with its screen and legends, a line in its family's colour under it, and the
-  // silver key panel below
-  function frontTexture(el, w, hh) {
-    const ppm = Math.max(2, Math.min(10, 1000 / Math.max(w, hh))), W = Math.round(w * ppm), H2 = Math.round(hh * ppm), c = (() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H2; return cv.getContext('2d'); })();
-    const band = Math.round(H2 * 0.52);
+  // the front's picture: the band, the line, the silver panel, the screens, and the printing round the keys and knobs
+  function frontTexture(el, w, hh, L, ports) {
+    const ppm = Math.max(2, Math.min(10, 1200 / Math.max(w, hh))), W = Math.round(w * ppm), H2 = Math.round(hh * ppm), c = (() => { const cv = document.createElement('canvas'); cv.width = W; cv.height = H2; return cv.getContext('2d'); })();
+    const band = Math.round(H2 * L.band), sans = 'Helvetica, Arial, sans-serif';
     c.fillStyle = '#17181b'; c.fillRect(0, 0, W, band);
     const g = c.createLinearGradient(0, band, 0, H2); g.addColorStop(0, '#d8dbde'); g.addColorStop(1, '#bfc3c7'); c.fillStyle = g; c.fillRect(0, band, W, H2 - band);
     c.fillStyle = netAccent(el); c.fillRect(0, band, W, Math.max(2, H2 * 0.012));
-    // the screen: a silver-grey surround, the grey-green glass, a dot-matrix trace of what the instrument shows
-    const sx0 = W * 0.06, sy0 = band * 0.16, sw = W * 0.5, sh = band * 0.7;
-    c.fillStyle = '#8e9195'; c.fillRect(sx0 - 6, sy0 - 6, sw + 12, sh + 12); c.fillStyle = '#a4ad97'; c.fillRect(sx0, sy0, sw, sh);
-    c.fillStyle = 'rgba(40,48,38,0.78)'; const dot = Math.max(2, Math.round(sw / 96)), F = instrFront(el);
-    if (F.trace) for (let x = 0; x < sw - dot; x += dot) {
-      const t = x / sw, v = F.trace(t);
-      c.fillRect(sx0 + x, sy0 + sh * (0.92 - 0.8 * v), dot - 1, dot - 1);
-    } else {
-      // an instrument that shows numbers: its settings as they are, in large figures
-      c.textBaseline = 'middle'; c.textAlign = 'right';
-      F.lines.forEach((t, i) => { c.font = '700 ' + Math.round(sh * 0.3) + 'px "Courier New", monospace'; c.fillText(t, sx0 + sw * 0.95, sy0 + sh * (0.3 + 0.42 * i)); });
-      c.textAlign = 'left';
-    }
-    // legends: small words over the band, in white, blue and green, as an instrument's printed panel has: its own controls
-    c.textBaseline = 'middle'; const fs = Math.max(8, band * 0.07); c.font = '600 ' + fs + 'px Helvetica, Arial, sans-serif';
-    const words = F.words, lx0 = sx0 + sw + W * 0.05, lw = W - lx0 - W * 0.04;
-    words.forEach((t, i) => { c.fillStyle = i % 4 === 2 ? '#5aa9e6' : i % 4 === 3 ? '#7ccf6e' : '#e8e8e8'; c.fillText(t, lx0 + (i % 2) * lw / 2, sy0 + (Math.floor(i / 2) + 0.5) * sh / 4); });
+    const inkAt = y => (y < L.band ? '#e8e8e8' : '#2a2b2e'), fpx = f => Math.max(7, f * H2);
+    for (const S of L.screens) drawInstrScreen(c, S, S.x * W, S.y * H2, S.w * W, S.h * H2);
     // its name across the top of the band
-    c.fillStyle = '#ececec'; c.font = '700 ' + Math.max(9, band * 0.09) + 'px Helvetica, Arial, sans-serif'; c.textBaseline = 'top'; c.fillText(typeLabel(el).toUpperCase(), sx0, band * 0.02 + 2);
-    // two slide switches in the silver panel's top left
-    for (let i = 0; i < 2; i++) { const x = W * (0.08 + i * 0.16), y = band + (H2 - band) * 0.12; c.fillStyle = '#26282b'; c.fillRect(x, y, W * 0.1, (H2 - band) * 0.07); c.fillStyle = '#5c5f63'; c.fillRect(x + i * W * 0.05, y, W * 0.05, (H2 - band) * 0.07); }
+    c.fillStyle = '#ececec'; c.font = '700 ' + fpx(0.045) + 'px ' + sans; c.textBaseline = 'top'; c.textAlign = 'left'; c.fillText(typeLabel(el).toUpperCase(), (L.screens[0] ? L.screens[0].x : 0.04) * W, H2 * 0.012 + 2);
+    c.textBaseline = 'middle';
+    for (const T0 of L.text) { if (!T0.t) continue; c.fillStyle = T0.color || inkAt(T0.y); c.font = '700 ' + fpx(T0.size || 0.04) + 'px ' + sans; c.textAlign = T0.align || 'center'; c.fillText(T0.t, T0.x * W, T0.y * H2); }
+    // keys' names: over a key (under it for the band's), or on it for a keypad's; a waveform key's its icon
+    for (const K of L.keys) {
+      if (K.icon) { c.strokeStyle = inkAt(K.y); c.lineWidth = Math.max(1.5, H2 * 0.006); waveIcon(c, K.icon, (K.x - K.w / 2) * W, (K.y - K.h / 2 - 0.08) * H2, K.w * W, 0.05 * H2); continue; }
+      if (!K.t || K.inside) continue;
+      c.fillStyle = inkAt(K.y); c.font = '600 ' + fpx(0.032) + 'px ' + sans; c.textAlign = 'center';
+      c.fillText(K.t, K.x * W, (K.below ? K.y + K.h / 2 + 0.035 : K.y - K.h / 2 - 0.03) * H2);
+    }
+    for (const K of L.knobs) {
+      const r = K.r * H2, x = K.x * W, y = K.y * H2;
+      if (K.ring) { c.fillStyle = K.ring; c.beginPath(); c.arc(x, y, r * 1.18, 0, 2 * Math.PI); c.fill(); }
+      if (K.button) { c.fillStyle = '#26282b'; c.beginPath(); c.arc(x, y, r * 1.22, 0, 2 * Math.PI); c.fill(); }
+      if (K.ticks) { c.strokeStyle = inkAt(K.y); c.lineWidth = Math.max(1, H2 * 0.004); for (let i = 0; i < K.ticks; i++) { const a = Math.PI * (0.75 + 1.5 * i / (K.ticks - 1)); c.beginPath(); c.moveTo(x + Math.cos(a) * r * 1.15, y + Math.sin(a) * r * 1.15); c.lineTo(x + Math.cos(a) * r * 1.32, y + Math.sin(a) * r * 1.32); c.stroke(); } }
+      if (K.marks) { c.fillStyle = inkAt(K.y); c.font = '600 ' + fpx(0.026) + 'px ' + sans; c.textAlign = 'center'; K.marks.forEach((t, i) => { const a = Math.PI * (0.75 + 1.5 * i / (K.marks.length - 1)); c.fillText(t, x + Math.cos(a) * r * 1.6, y + Math.sin(a) * r * 1.6); }); }
+      if (K.t) { c.fillStyle = inkAt(K.y); c.font = '700 ' + fpx(0.032) + 'px ' + sans; c.textAlign = 'center'; c.fillText(K.t, x, y - r * (K.ticks || K.marks ? 1.55 : 1.35) - (K.marks ? 0.02 * H2 : 0)); }
+    }
+    for (const D of L.leds) {
+      const x = D.x * W, y = D.y * H2, r = Math.max(2, H2 * 0.014);
+      c.fillStyle = D.on ? D.color : '#3a3c40'; if (D.on) { c.shadowColor = D.color; c.shadowBlur = r * 2; } c.beginPath(); c.arc(x, y, r, 0, 2 * Math.PI); c.fill(); c.shadowBlur = 0;
+      if (D.t) { c.fillStyle = inkAt(D.y); c.font = '600 ' + fpx(0.03) + 'px ' + sans; c.textAlign = 'center'; c.fillText(D.t, x, y + (D.y < L.band ? r + 0.035 * H2 : -r - 0.03 * H2)); }
+    }
+    for (const P0 of L.posts.concat(L.postT || [])) if (P0.t) { c.fillStyle = '#2a2b2e'; c.font = '700 ' + fpx(0.045) + 'px ' + sans; c.textAlign = 'center'; c.fillText(P0.t, P0.x * W, (ports[0] ? ports[0].fy : 0.74) * H2 - 0.13 * H2); }
+    if (L.laserSign) laserSign(c, L.laserSign.x * W, L.laserSign.y * H2, H2 * 0.22);
+    // each connector's name over it
+    if (!L.postT) for (const p of ports) if (p.name && !L.keys.some(K => K.port && Math.abs(K.x - p.fx) < 0.01)) { const y = Math.max(L.band + 0.05, p.fy - 0.11); c.fillStyle = '#2a2b2e'; c.font = '700 ' + fpx(0.032) + 'px ' + sans; c.textAlign = 'center'; c.fillText(p.name.toUpperCase(), p.fx * W, y * H2); }
+    c.textAlign = 'left';
     const t = new T.CanvasTexture(c.canvas); t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4; return t;
   }
   /* A cable's connector where it meets a part, along the port's way out d: a wire's a nickel-plated coupling nut over the

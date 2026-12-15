@@ -7869,7 +7869,7 @@ const TESTS = [
         const LA = J.project().elements.find(e => e.id === 'LaunchA'); V.look([LA.x - 60, LA.y - 140, 140], [LA.x - 60, LA.y, 20]); await raf(); await raf();
         const cv = doc.querySelector('canvas.rt-v3d'), W = cv.clientWidth, H = cv.clientHeight;
         // (the middle of what shows of it: clear of the parts at its ends, which a click there would pick)
-        const find = () => { const hits = []; for (let y = 8; y < H; y += 6) for (let x = 8; x < W; x += 6) { const id = V.fibreAt(x, y), F = id && J.project().fibres.find(g => g.id === id); if (F && F.b[0] === 'LaunchA') hits.push({ x, y, F }); } if (!hits.length) return null; hits.sort((a, b) => a.x - b.x); const mid = hits.slice(hits.length >> 2, Math.max((hits.length >> 2) + 1, (3 * hits.length) >> 2)); return mid.reduce((a, b) => (b.y > a.y ? b : a)); };   // (and of that, the nearest, lying on the table)
+        const find = () => { const hits = []; for (let y = 8; y < H; y += 12) for (let x = 8; x < W; x += 6) { const id = V.fibreAt(x, y), F = id && J.project().fibres.find(g => g.id === id); if (F && F.b[0] === 'LaunchA') hits.push({ x, y, F }); } if (!hits.length) return null; hits.sort((a, b) => a.x - b.x); const mid = hits.slice(hits.length >> 2, Math.max((hits.length >> 2) + 1, (3 * hits.length) >> 2)); return mid.reduce((a, b) => (b.y > a.y ? b : a)); };   // (and of that, the nearest, lying on the table)
         let at = find();
         if (!at) return 0;
         V.pointer('pointerdown', at.x, at.y); V.pointer('pointerup', at.x, at.y, { buttons: 0 }); await raf(); await raf();

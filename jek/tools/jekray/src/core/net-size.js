@@ -6,11 +6,12 @@
    bulkhead feedthrough), a 'box' (a module), a 'case' (a benchtop instrument), or 'paddles' (a paddle polarisation
    controller), and where a real one's fibres leave it otherwise than its symbol's do, its ports (as the symbol's, sides
    [x, y] of a 14 by 9 box). These are typical figures for each kind, not any one product's (the docs say so). A kind not listed
-   keeps the schematic symbol's size (core blocks of the electronics, a mod's component).
+   keeps the schematic symbol's size (core blocks of the electronics, a mod's component). Every benchtop instrument ('case')
+   is 300 deep, so a row of them stands flush front and back.
    ========================================================================== */
 export const NET_SIZE = {
   fcomp: {
-    laser: { L: 250, D: 280, H: 100, style: 'case', ports: [[0.74, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
+    laser: { L: 250, D: 300, H: 100, style: 'case', ports: [[0.74, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
     split: { L: 55, D: 5, H: 5, style: 'tube' },           // a fused 1x2 splitter
     coupler: { L: 55, D: 5, H: 5, style: 'tube' },         // a fused 2x2 coupler
     wdm: { L: 55, D: 5, H: 5, style: 'tube' },             // a fused WDM
@@ -22,7 +23,7 @@ export const NET_SIZE = {
     tbf: { L: 100, D: 60, H: 20, style: 'box' },           // a tunable filter module
     depol: { L: 60, D: 5.5, H: 5.5, style: 'tube' },       // an inline Lyot depolariser
     star: { L: 100, D: 80, H: 10, style: 'box' },          // a star coupler's box
-    osa: { L: 425, D: 460, H: 220, style: 'case', ports: [[0.76, -1]] },   // a benchtop optical spectrum analyser: its input on its front, bottom right
+    osa: { L: 425, D: 300, H: 220, style: 'case', ports: [[0.76, -1]] },   // a benchtop optical spectrum analyser: its input on its front, bottom right
     circ: { L: 50, D: 5.5, H: 5.5, style: 'tube', ports: [[-1, 0.5], [1, 0], [-1, -0.5]] },   // an inline circulator: ports 1 and 3 out of one end, 2 the other
     iso: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline isolator
     voa: { L: 35, D: 10, H: 8, style: 'box' },             // an inline variable attenuator
@@ -34,17 +35,17 @@ export const NET_SIZE = {
     pd: { L: 70, D: 40, H: 25, style: 'box' },             // a fibre-coupled photodetector
     pdiode: { L: 34, D: 24, H: 18, style: 'box' },         // a fibre-coupled photodiode (bare: its photocurrent out), a small box
     thru: { L: 20, D: 10, H: 10, style: 'tube' },          // a bulkhead mating sleeve
-    amp: { L: 300, D: 250, H: 90, style: 'case', ports: [[0.58, -1], [0.74, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
+    amp: { L: 300, D: 300, H: 90, style: 'case', ports: [[0.58, -1], [0.74, -1]] },   // a benchtop fibre amplifier: its input and output on its front, bottom right
     aom: { L: 70, D: 20, H: 15, style: 'box' },            // a fibre-coupled acousto-optic modulator
     eom: { L: 85, D: 15, H: 10, style: 'box' },            // a fibre-coupled electro-optic modulator
   },
   elec: {
-    scope: { L: 320, D: 130, H: 160, style: 'case' },      // a bench oscilloscope
+    scope: { L: 320, D: 300, H: 160, style: 'case' },      // a bench oscilloscope
     spec: { L: 400, D: 300, H: 180, style: 'case' },       // an RF spectrum analyser
-    lockin: { L: 430, D: 490, H: 130, style: 'case' },     // a lock-in amplifier (19-inch)
+    lockin: { L: 430, D: 300, H: 130, style: 'case' },     // a lock-in amplifier (19-inch)
     sig: { L: 260, D: 300, H: 105, style: 'case' },        // a function generator
-    dc: { L: 210, D: 280, H: 100, style: 'case' },         // a bench DC supply
-    noise: { L: 210, D: 250, H: 90, style: 'case' },       // a noise source
+    dc: { L: 210, D: 300, H: 100, style: 'case' },         // a bench DC supply
+    noise: { L: 210, D: 300, H: 90, style: 'case' },       // a noise source
     daq: { L: 140, D: 90, H: 25, style: 'box' },           // a USB DAQ
     amp: { L: 50, D: 25, H: 18, style: 'box' },            // a connectorised amplifier
     tia: { L: 60, D: 40, H: 25, style: 'box' },            // a transimpedance amplifier module

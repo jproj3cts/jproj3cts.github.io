@@ -89,7 +89,9 @@ export const V3D = (() => {
   const shown3 = e => (FREE_3D.has(e.type) || NET_3D.has(e.type)) && e.type !== 'draw';
   // where a part sits: free space at its height (the beam's, as a rule), a network's parts on the table
   // (a network's part stands on the table, or on the floor of the box it is in: ui/boxes.js)
-  const z3 = el => NET_3D.has(el.type) ? hooks.boxFloor(el) : zOf(el);
+  // a network part's base: its box's floor, and its own lift above it
+  const netFloor = el => hooks.boxFloor(el) + (el.lift || 0);
+  const z3 = el => NET_3D.has(el.type) ? netFloor(el) : zOf(el);
   const eligible = () => true;
   const tabState = () => st.get(project.tab) || null;
   // (a feature of the tool proper: always there for a tab it can show)
@@ -1148,7 +1150,7 @@ export const V3D = (() => {
   /* where a fibre, wire or waveguide leaves a part, in 3D: at the part's height (a network's part's, half way up its body) */
   // (an instrument's connectors on its front are at its bottom right, NET_FRONT_Z of its height up, beside its keys)
   const NET_FRONT_Z = 0.26;
-  function portZ(el, port) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); if (port !== undefined && netStyle(el) === 'case' && (B.P[port] || {}).dy) return hooks.boxFloor(el) + B.h * NET_FRONT_Z; if (netStyle(el) === 'paddles' && netSize(el).axisZ) return hooks.boxFloor(el) + netSize(el).axisZ; return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
+  function portZ(el, port) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); if (port !== undefined && netStyle(el) === 'case' && (B.P[port] || {}).dy) return netFloor(el) + B.h * NET_FRONT_Z; if (netStyle(el) === 'paddles' && netSize(el).axisZ) return netFloor(el) + netSize(el).axisZ; return netFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
   /* the fibres, wires and waveguides of this tab, as tubes along their routes on the bench; between two ends they
      lie on the table (a waveguide stays at its chips' height), rising to each port */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of

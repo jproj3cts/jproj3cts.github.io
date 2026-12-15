@@ -4764,6 +4764,7 @@ const TESTS = [
         if (k === 'collimator') return !(el.type === 'fibre' && el.coll > 0);
         if (k === 'led') return !(el.kind === 'laser' && el.led);
         if (k === 'bpd') return !(el.kind === 'pd' && el.balanced);
+        if (k === 'pdiode') return !(el.kind === 'pd' && el.diode && !el.balanced);
         if (k === 'soa') return !(el.kind === 'amp' && el.soa);
         if (k === 'splitter' || k === 'combiner') return !(el.kind === 'split' && el.combine === (k === 'combiner'));
         return el.type !== 'fcomp' || el.kind !== ({ faom: 'aom', feom: 'eom' }[k] || k) || !!el.led;
@@ -5159,7 +5160,7 @@ const TESTS = [
         { type: 'eom', name: 'E', x: -60, y: 0, angle: 0, fm: 20, beta: 0.5 },
         { type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25, reflect: 99 },
         { type: 'mirror', name: 'M2', x: 250 + dx, y: 0, angle: 180, length: 25, reflect: 99.9, R: 500 },
-        { type: 'detector', name: 'D', x: -40, y: 0, angle: 0, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9, demodF: 20 }], { maxBounces: 40, minPower: 1e-6 });
+        { type: 'detector', name: 'D', x: -40, y: 0, angle: 0, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9, demodF: 20, diode: true }], { maxBounces: 40, minPower: 1e-6 });
       const wrap = x => x - 2 * Math.PI * Math.round(x / (2 * Math.PI));
       const psi = dx => { J.load(mk(dx)); J.setCavityLock('built'); J.pdSignal('D'); const C = J.shownCavity(); return -wrap(C.delta - C.dLock); };
       const dx = (0.004 - psi(0)) / (4 * Math.PI / 1064e-6);
@@ -14272,7 +14273,7 @@ const TESTS = [
       const L = (name, x, y, angle, len) => ({ type: 'mask', name, x, y, angle, length: len, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' });
       const els = o => [src({ name: 'L', x: -30, wavelength: 1550, gauss: true, w0: 1.5, z0: 0, width: 3, rays: 1, pol: 'p', power: 100, popN: 256 }), L('Obj', 0, 0, 0, 5.333),
         Object.assign({ type: 'particle', name: 'P', x: 2, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, o), L('Col', 4, 0, 0, 5.333),
-        { type: 'detector', name: 'D', x: 10, y: 0, angle: 180, length: 8, quad: true }, { type: 'detector', name: 'Side', x: 2, y: 3, angle: 270, length: 2 }];
+        { type: 'detector', diode: true, name: 'D', x: 10, y: 0, angle: 180, length: 8, quad: true }, { type: 'detector', diode: true, name: 'Side', x: 2, y: 3, angle: 270, length: 2 }];
       J.load(bench('particle light', els({}), { minPower: 1e-6 }));
       const R = J.scattered('P'), S = J.scatter('P'), d = J.detector('D'), s = J.detector('Side');
       const row = n => R.rows.find(r => r.name === n);
@@ -14296,7 +14297,7 @@ const TESTS = [
     run: async J => {
       const L = (name, x, len) => ({ type: 'mask', name, x, y: 0, angle: 0, length: len, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' });
       const at = y => { J.load(bench('particle place', [src({ name: 'L', x: -30, wavelength: 1550, gauss: true, w0: 1.5, z0: 0, width: 3, rays: 1, pol: 's', power: 100, popN: 256 }), L('Obj', 0, 5.333),
-        { type: 'particle', name: 'P', x: 2, y, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, L('Col', 4, 5.333), { type: 'detector', name: 'D', x: 10, y: 0, angle: 180, length: 8, quad: true }], { minPower: 1e-6 })); return J.detector('D'); };
+        { type: 'particle', name: 'P', x: 2, y, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, L('Col', 4, 5.333), { type: 'detector', diode: true, name: 'D', x: 10, y: 0, angle: 180, length: 8, quad: true }], { minPower: 1e-6 })); return J.detector('D'); };
       const a = at(2e-5), b = at(-2e-5), c = at(1e-5);
       const ok = Math.abs(a.X) > 1e-6 && Math.abs(a.X + b.X) < 0.02 * Math.abs(a.X) && Math.abs(c.X / a.X - 0.5) < 0.03 && Math.abs(a.Y) < 1e-3 * Math.abs(a.X);
       if (!ok) console.log('particle place', JSON.stringify({ a: [a.X, a.Y], b: [b.X, b.Y], c: [c.X, c.Y] }));
@@ -14311,7 +14312,7 @@ const TESTS = [
       const frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r))), doc = rigDoc(), cv = doc.getElementById('bench');
       const els = fan => [src({ name: 'L', x: -30, wavelength: 1550, gauss: true, w0: 0.5, z0: 0, width: 1.6, rays: 1, pol: 'p', power: 100, popN: 256 }),
         { type: 'particle', name: 'P', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum', scatFan: fan },
-        { type: 'detector', name: 'High', x: 0, y: 12, z: 87, angle: 270, tip: -45, length: 6 }];
+        { type: 'detector', diode: true, name: 'High', x: 0, y: 12, z: 87, angle: 270, tip: -45, length: 6 }];
       // the bench's pixels in a square 8 mm across about the particle
       const shot = async fan => {
         J.load(bench('particle picture', els(fan), { minPower: 1e-6, view: { cx: 0, cy: 0, scale: 30 }, light: { rays: true, envelope: true, field: false, byPower: true } })); await frame(); await frame();
@@ -14352,7 +14353,7 @@ const TESTS = [
       const frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r))), doc = rigDoc(), cv = doc.getElementById('bench');
       const els = sf => [src({ name: 'L', x: -30, wavelength: 1550, gauss: true, w0: 0.5, z0: 0, width: 1.6, rays: 1, pol: 's', power: 100, popN: 256 }),
         Object.assign({ type: 'particle', name: 'P', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum', scatFan: false }, sf === undefined ? {} : { scatField: sf }),
-        { type: 'detector', name: 'D', x: 6, y: 0, angle: 180, length: 4 }];
+        { type: 'detector', diode: true, name: 'D', x: 6, y: 0, angle: 180, length: 4 }];
       const load = sf => J.load(bench('particle field', els(sf), { minPower: 1e-6, view: { cx: 0, cy: 0, scale: 30 }, light: { rays: true, envelope: true, field: false, byPower: true } }));
       // the bench's pixels in a square 8 mm across about the particle (240 css px at 30 px/mm)
       const shot = async sf => {
@@ -14395,7 +14396,7 @@ const TESTS = [
       const els = (sf, fan) => [src({ name: 'L', x: -30, wavelength: 1550, gauss: true, w0: 0.5, z0: 0, width: 1.6, rays: 1, pol: 's', power: 100, popN: 256 }),
         { type: 'particle', name: 'P', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum', scatFan: fan, scatField: sf, scatLight: sf !== null },
         { type: 'mask', name: 'Lens', x: 4, y: 0, angle: 0, length: 8, amp: '1', delay: '-(sqrt(r^2+16)-4)/lambda', preset: 'custom' },
-        { type: 'detector', name: 'D', x: 8, y: 0, angle: 180, length: 8 }];
+        { type: 'detector', diode: true, name: 'D', x: 8, y: 0, angle: 180, length: 8 }];
       const load = (sf, fan) => J.load(bench('particle rays', els(sf, fan), { minPower: 1e-6, view: { cx: -10, cy: 0, scale: 12 }, light: { rays: true, envelope: true, field: false, byPower: true } }));
       // the bench's pixels over a box of the bench (mm)
       const box = async (x0, x1, y0, y1) => {
@@ -14464,7 +14465,7 @@ const TESTS = [
       const els = (sf, light) => [src({ name: 'L', x: -30, wavelength: 1550, gauss: true, w0: 0.5, z0: 0, width: 1.6, rays: 1, pol: 's', power: 100, popN: 256 }),
         { type: 'particle', name: 'P', x: 0, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum', scatFan: false, scatField: sf, scatLight: light },
         { type: 'mask', name: 'Lens', x: 0, y: 5, angle: 90, length: 8, amp: '1', delay: '-(sqrt(r^2+25)-5)/lambda', preset: 'custom' },
-        { type: 'detector', name: 'D', x: 0, y: 11, angle: 270, length: 10 }];
+        { type: 'detector', diode: true, name: 'D', x: 0, y: 11, angle: 270, length: 10 }];
       const load = (sf, light) => J.load(bench('particle through', els(sf, light), { minPower: 1e-6, view: { cx: -10, cy: 0, scale: 12 }, light: { rays: true, envelope: true, field: false, byPower: true } }));
       const box = (x0, x1, y0, y1) => {
         const r = cv.getBoundingClientRect(), k = cv.width / r.width, px = x => (r.width / 2 + (x + 10) * 12) * k, py = y => (r.height / 2 - y * 12) * k;
@@ -15942,7 +15943,7 @@ function pdhBench(beta) {
     ...(beta ? [{ type: 'eom', name: 'E', x: -60, y: 0, angle: 0, fm: 20, beta }] : []),
     { type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25, reflect: 99 },
     { type: 'mirror', name: 'M2', x: 250, y: 0, angle: 180, length: 25, reflect: 99.9, R: 500 },
-    { type: 'detector', name: 'D', x: -40, y: 0, angle: 0, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9, demodF: 20 }], { maxBounces: 40, minPower: 1e-4 });
+    { type: 'detector', name: 'D', x: -40, y: 0, angle: 0, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9, demodF: 20, diode: true }], { maxBounces: 40, minPower: 1e-4 });
 }
 
 /* Fibre networks: components by name, fibres as [from, port, to, port, length m, loss dB/km] */

@@ -51,3 +51,13 @@ test('every size listed is a positive body with a style the 3D view builds', () 
   }
   assert.ok(FC_W > 0);
 });
+
+test('every benchtop instrument is one depth, and a network part keeps its lift (its base above the table) only when set', async () => {
+  const cases = Object.values(NET_SIZE).flatMap(o => Object.values(o)).filter(T => T.style === 'case');
+  assert.ok(cases.length > 5 && cases.every(T => T.D === cases[0].D), 'depths ' + cases.map(T => T.D));
+  const { normElement } = await import('../../src/state/elements.js');
+  assert.equal(normElement({ type: 'elec', kind: 'scope', lift: 120 }).lift, 120);
+  assert.equal(normElement({ type: 'fcomp', kind: 'iso', lift: 0 }).lift, undefined);
+  assert.equal(normElement({ type: 'fcomp', kind: 'iso', lift: -5 }).lift, undefined);   // (clamped to the table)
+  assert.equal(normElement({ type: 'mirror', lift: 50 }).lift, undefined);                 // (a free-space part has its z)
+});

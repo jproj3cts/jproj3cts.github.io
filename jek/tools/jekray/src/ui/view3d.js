@@ -31,7 +31,7 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreLight, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops,
+  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops,
   requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
 , scatFadeOf, SC_FIELD_FADE, scatLevel } from './render.js';
 import { groupOf } from './drawings.js';
@@ -476,7 +476,7 @@ export const V3D = (() => {
   /* where a fibre, wire or waveguide leaves a part, in 3D: at the part's height (a network's part's, half way up its body) */
   function portZ(el) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
   /* the fibres, wires and waveguides of this tab, as tubes along their routes on the bench; between two ends they
-     lie on the table (a waveguide stays at its chips' height), rising to each port; a fibre carrying light glows its colour */
+     lie on the table (a waveguide stays at its chips' height), rising to each port */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of
      them: made again for each, they cost an orbit its frames), its colour and glow set afresh */
   const FIBRE_HANDLE_3D = 6;          // mm: a route's own handles at their shortest in 3D, whatever the 2D zoom
@@ -485,7 +485,6 @@ export const V3D = (() => {
     const kept = R.wireCache || (R.wireCache = new Map()), usedW = new Set();
     const on = new Set(project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d).map(e => e.id));
     const list = (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]) && !hooks.boxWireHidden(F));
-    const lights = list.map(F => F.wire || F.wg ? { mw: 0 } : fibreLight(F)), topMw = Math.max(1e-30, ...lights.map(l => l.mw));
     list.forEach((F, i) => {
       let segs = null; try { segs = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (e) { segs = null; }
       if (!segs || !segs.length) return;
@@ -550,7 +549,7 @@ export const V3D = (() => {
         return zT + (zA - zT) * f(s0, zA - zT) + (zB - zT) * f(S - s0, zB - zT);
       };
       const pts = run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k])));
-      const L = lights[i], lit = !!L.colour && L.mw > 1e-9 * topMw, picked = selFibre() === F;
+      const picked = selFibre() === F;
       const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + (F.conn || '') + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
       let c = kept.get(F.id);
       if (!c || c.gk !== gk) {
@@ -565,7 +564,7 @@ export const V3D = (() => {
       }
       // the selected one lit cyan, as the bench marks a selection
       const m = c.obj.material;
-      m.emissive.set(picked ? 0x1fb6d4 : lit ? L.colour : 0x000000); m.emissiveIntensity = picked ? 0.8 : lit ? 0.1 + 0.3 * Math.sqrt(L.mw / topMw) : 0;   // (gentle: the jacket's colour still reads)
+      m.emissive.set(picked ? 0x1fb6d4 : 0x000000); m.emissiveIntensity = picked ? 0.8 : 0;   // (the light in it is not drawn)
       usedW.add(F.id); G.add(c.obj); for (const o of c.ends || []) G.add(o);
     });
     for (const [id, c] of kept) if (!usedW.has(id)) { disposeObj(c.obj); for (const o of c.ends || []) disposeObj(o); kept.delete(id); }

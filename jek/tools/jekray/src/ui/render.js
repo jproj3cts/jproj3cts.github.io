@@ -1771,20 +1771,12 @@ export function fibreLight(F) {
 }
 function drawFibres() {
   const list = (project.fibres || []).filter(F => { const A = getEl(F.a[0]), B = getEl(F.b[0]); return A && B && onTab(A) && onTab(B) && !hooks.boxWireHidden(F); });
-  const lights = list.map(F => F.wire ? { mw: 0 } : fibreLight(F)), top = Math.max(1e-30, ...lights.map(l => l.mw));
-  list.forEach((F, i) => {
+  list.forEach(F => {
     const segs = fibreSegs(F);
     if (!segs) return;
     const sel = F.id === selFibreId;
     // PIC hook: waveguides in green; ELEC hook: wires in yellow, thinner
-    // the light a fibre carries, as a glow about it, under its jacket: the jacket keeps its own colour (as in 3D) and the
-    // light shows round it (in black and white a fibre is a black line, lit or not; a figure may leave the light out)
-    const L = F.wire || F.wg ? null : lights[i];
-    if (L && L.colour && L.mw > 1e-9 * top && !partsBw() && !(figure && figure.noLight)) {
-      const lc = figure && figure.mono ? figure.mono : L.colour;                 // the light in it, in the figure's one ink when its light is
-      tracePath(segs); ctx.save(); ctx.globalAlpha = 0.2 + 0.5 * Math.sqrt(L.mw / top); ctx.strokeStyle = lc; ctx.lineWidth = sel ? 6.5 : 5.5;
-      ctx.shadowColor = lc; ctx.shadowBlur = 8; ctx.stroke(); ctx.restore();
-    }
+    // (a fibre is its jacket alone: the light in it is not drawn, its readouts say what it carries)
     tracePath(segs); ctx.strokeStyle = linkInk(F.lineColour || (F.wg ? PIC.GREEN : F.wire ? WIRE_INK : JACKETS[F.ftype] || FIBRE_COLOUR)); /* its own colour, when it has one */ ctx.lineWidth = (sel ? 4 : 3) - (F.wg ? 0.8 : F.wire ? 1.9 : 0); ctx.stroke();
     if (sel) drawFibreNodes(F, segs);
   });

@@ -19,14 +19,17 @@ test('a fused coupler: a 55 mm tube, its ports a pigtail beyond each end, its sy
   assert.equal(Math.abs(P[0].y - P[1].y), 4.5);
 });
 
-test('an instrument: its case’s length and depth, its symbol scaled up into it, its ports on its sides', () => {
+test('an instrument: its case’s length and depth, its symbol scaled up into it, its ports on its sides (an OSA’s on its front)', () => {
   const el = mk({ type: 'elec', kind: 'scope', name: 'S', x: 0, y: 0 }), F = elecFit(el), T = NET_SIZE.elec.scope;
   assert.ok(F.k > 10, String(F.k));
   assert.equal(F.len, T.L); assert.equal(F.depth, T.D);
   for (const p of portList(el)) assert.equal(Math.abs(p.x), T.L / 2);
   const o = mk({ type: 'fcomp', kind: 'osa', name: 'O', x: 0, y: 0 });
   assert.equal(fcFit(o).len, NET_SIZE.fcomp.osa.L);
-  assert.equal(fcPortsOf(o)[0].x, -NET_SIZE.fcomp.osa.L / 2);
+  // (its input on its front panel: across the case at its place along it, out at the front edge)
+  const [fx, fy] = NET_SIZE.fcomp.osa.ports[0];
+  assert.equal(fcPortsOf(o)[0].x, fx * NET_SIZE.fcomp.osa.L / 2);
+  assert.equal(Math.abs(fcPortsOf(o)[0].y), NET_SIZE.fcomp.osa.D / 2);
 });
 
 test('a kind without a real size keeps its symbol’s: a circuit block, a node', () => {

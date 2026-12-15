@@ -6,17 +6,24 @@ import { wavelengthColour } from '../../core/colour.js';
 import { V, nextName, typeLabel } from '../../state/project.js';
 import { benchName } from '../../state/tabs.js';
 import { frame } from '../../core/mask.js';
-import { FSYM, bodyFill, ctx, drawPorts, getCss, pathLocal, roundRect, selInk, sx, sy } from '../render.js';
-import { FC, fcDepth, fcLen, thruPartner } from '../../engines/fibre.js';
+import { FSYM, bodyFill, ctx, drawNetBody, drawPorts, getCss, pathLocal, roundRect, selInk, sx, sy } from '../render.js';
+import { FC, fcDepth, fcFit, fcH, fcLen, fcPortsOf, thruPartner } from '../../engines/fibre.js';
 import { osaSection, signalSection } from '../instruments.js';
 import { helpLine, bindSync, coherenceFields, coherenceNote, panel, param, renderPanel, selectField, textField, readRow } from '../panel.js';
 import { h } from '../dom.js';
 import { pulseLine, pulseToggle, readoutBox, partnerSection } from '../panels.js';
+import { FIBRE_COLOUR } from '../../state/elements.js';
 
 /* Fibre component on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/fcomp.js */
 
 function drawFcomp(el, sel) {
   if (FSYM.draw(el, sel)) { drawPorts(el); return; }
+  // at its real size, drawn from above as what it is, its tag a badge on it (render.js drawNetBody)
+  const Fz = fcFit(el), Kz = FC[el.kind], tagz = typeof Kz.tag === 'function' ? Kz.tag(el) : Kz.tag;
+  if (Fz.T) {
+    drawNetBody(el, Fz, sel, FIBRE_COLOUR, fcH(el), cc => { cc.fillStyle = sel ? selInk() : FIBRE_COLOUR; cc.font = '600 3px ' + getCss('--jek-mono'); cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText(tagz, 0, 0); }, fcPortsOf(el), tagz);
+    drawPorts(el); return;
+  }
   const f = frame(el), K = FC[el.kind], w = fcLen(el) / 2, hh = fcDepth(el) / 2, s = V().scale;
   const laser = el.kind === 'laser';
   pathLocal(f, roundRect(w, hh, 1.6), true);

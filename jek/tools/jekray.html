@@ -20741,6 +20741,41 @@ function drawCredit() {
 /* Fibre components as schematic symbols, in rose, drawn in the part's own frame in mm with
    v down the page (u across): leads run in from the ports, and a value (a ratio, a loss, a
    shift) sits beside the symbol where it says something. The box is still what is clicked. */
+/* A fibre component or an instrument at its real size (core/net-size.js), drawn from above as what it is: a 'tube' a steel
+   tube with black ends and its pigtails curving out to its ports; 'paddles' a base with its end holders, the fibre along
+   it and each paddle seen from above (upright a thin bar, turned towards flat an ellipse, by its setting); a 'case' an
+   instrument, grey, its front panel along its -y side and its symbol as a badge on top; a 'box' a module, dark, its
+   symbol as a badge. F is its fit (size, footprint), H0 its symbol's own height, ink the palette's colour, sym(c) draws
+   the symbol in its own frame (14 mm wide), ports its ports, tag a few words to show by a slim tube. */
+function drawNetBody(el, F, sel, ink, H0, sym, ports, tag) {
+  const T = F.T, s = V().scale, c = ctx, L = T.L, D = T.D, hl = L / 2, hd = D / 2, edge = sel ? selInk() : ink, px = v => v / s;
+  c.save(); c.translate(sx(el.x), sy(el.y)); c.rotate(-el.angle * deg); c.scale(s, s); c.lineJoin = 'round'; c.lineCap = 'round';
+  const box = (x, y, w, h, fill, line, r = 0) => { c.beginPath(); if (r && c.roundRect) c.roundRect(x, y, w, h, r); else c.rect(x, y, w, h); if (fill) { c.fillStyle = bodyFill(fill); c.fill(); } if (line) { c.strokeStyle = line; c.lineWidth = px(sel ? 2 : 1.1); c.stroke(); } };
+  const jacket = partsBw() ? BW_LINE : JACKETS.smf;
+  if (T.style === 'tube') {
+    c.strokeStyle = jacket; c.lineWidth = px(sel ? 2.4 : 1.8);
+    for (const p of ports) { const sg = Math.sign(p.x || 1), x0 = sg * hl, k = Math.max(0.5, (Math.abs(p.x) - hl) * 0.5); c.beginPath(); c.moveTo(x0, 0); c.bezierCurveTo(x0 + sg * k, 0, p.x - sg * k, -p.y, p.x, -p.y); c.stroke(); }
+    box(-hl, -hd, L, D, '#9aa3a9', edge);
+    const e = Math.min(4, L * 0.1); c.fillStyle = bodyFill('#1c1f23'); c.fillRect(-hl, -hd, e, D); c.fillRect(hl - e, -hd, e, D);
+    if (tag && s > 2.2 && !(figure && figure.tidy)) { c.fillStyle = ink; c.font = px(clamp(1.5 * s, 8, 11)) + 'px ' + getCss('--jek-mono'); c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(tag, 0, -hd - px(3)); }
+  } else if (T.style === 'paddles') {
+    box(-hl, -hd, L, D, '#262b30', edge, 3);
+    for (const sg of [-1, 1]) box(sg > 0 ? hl - 10 : -hl, -6, 10, 12, '#1c1f23', null);
+    c.strokeStyle = jacket; c.lineWidth = px(sel ? 2.4 : 1.8); c.beginPath(); c.moveTo(-hl, 0); c.lineTo(hl, 0); c.stroke();
+    [el.a1, el.a2, el.a3].forEach((a, k) => {
+      const R = 28, ry = R * Math.abs(Math.sin((a || 0) * deg)) + 2.5;
+      c.beginPath(); c.ellipse((k - 1) * 60, 0, R, ry, 0, 0, 2 * Math.PI); c.fillStyle = bodyFill('#2f5f9e'); c.fill(); c.strokeStyle = edge; c.lineWidth = px(sel ? 2 : 1); c.stroke();
+    });
+  } else {
+    const caseLike = T.style === 'case', panel = caseLike ? Math.min(D * 0.12, 30) : 0;
+    box(-hl, -hd, L, D, caseLike ? '#50565d' : '#2b373d', edge, Math.min(4, L * 0.04));
+    if (panel) box(-hl, hd - panel, L, panel, '#1b1e22', null);
+    // the symbol as a badge, as large as fits with room round it
+    const kb = (caseLike ? 0.5 : 0.7) * Math.min(L / 14, (D - panel) / H0);
+    c.save(); c.translate(0, -panel / 2); c.scale(kb, kb); c.strokeStyle = sel ? selInk() : ink; c.lineWidth = px(1.3) / kb; sym(c); c.restore();
+  }
+  c.restore();
+}
 const FSYM = (() => {
   const ln = (c, a, b, d, e) => { c.beginPath(); c.moveTo(a, b); c.lineTo(d, e); c.stroke(); };
   const shape = (c, P, close = true) => { c.beginPath(); P.forEach(([u, v], i) => i ? c.lineTo(u, v) : c.moveTo(u, v)); if (close) { c.closePath(); c.fillStyle = bodyFill('#2b3338'); c.fill(); } c.stroke(); };
@@ -20887,18 +20922,12 @@ const FSYM = (() => {
     const c = ctx;
     c.save(); c.translate(sx(el.x), sy(el.y)); c.rotate(-el.angle * deg); c.scale(s, s);
     c.strokeStyle = sel ? selInk() : FIBRE_COLOUR; c.lineWidth = (sel ? 2.2 : 1.5) / s; c.lineJoin = 'round'; c.lineCap = 'round';
-    // at its real size (core/net-size.js): its body's outline, the symbol scaled into it, and a lead from each port in to the symbol
-    const F = fcFit(el), k = F.k;
-    if (F.T) {
-      const bl = F.T.L, bd = F.T.D;
-      c.save(); c.lineWidth = 1 / s; c.globalAlpha *= 0.7; c.beginPath(); c.rect(-bl / 2, -bd / 2, bl, bd); c.stroke(); c.restore();
-      for (const p of fcPortsOf(el)) { const xs = p.x * FC_W / F.len * k; if (Math.abs(p.x - xs) > 1e-9) { c.beginPath(); c.moveTo(p.x, -p.y); c.lineTo(xs, -p.y); c.stroke(); } }
-    }
-    c.scale(k, k); c.lineWidth /= k;
-    G.draw(c, el);
-    c.restore();
-    if (G.val && s > 2.5 && !(figure && figure.tidy)) {                  // (on a figure the value goes with the part's name: figName)
-      const [t, v0] = G.val(el), v = v0 * k, f = frame(el), [x, y] = toWorld(f, 0, -v);
+    // at its real size (core/net-size.js): drawn from above as what it is (drawNetBody), its symbol a badge on it
+    const F = fcFit(el);
+    if (F.T) { c.restore(); drawNetBody(el, F, sel, FIBRE_COLOUR, fcH(el), cc => { cc.strokeStyle = sel ? selInk() : FIBRE_COLOUR; G.draw(cc, el); }, fcPortsOf(el), G.val ? G.val(el)[0] : ''); }
+    else { G.draw(c, el); c.restore(); }
+    if (G.val && s > 2.5 && !(figure && figure.tidy) && !(F.T && F.T.style === 'tube')) {                  // (on a figure the value goes with the part's name: figName)
+      const [t, v0] = G.val(el), v = F.T ? F.depth / 2 + 2.5 : v0, f = frame(el), [x, y] = toWorld(f, 0, -v);
       c.save(); c.font = clamp(1.6 * s, 8, 11) + 'px ' + getCss('--jek-mono'); c.fillStyle = el.kind === 'laser' ? wavelengthColour(el.wavelength) : 'rgba(244,199,220,0.9)';
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, sx(x), sy(y)); c.restore();
     }
@@ -32051,16 +32080,19 @@ function elecDraw(el, sel) {
   c.save();
   c.translate(sx(el.x), sy(el.y)); c.rotate(-el.angle * deg); c.scale(s, s);
   c.strokeStyle = sel ? selInk() : ELEC_YELLOW; c.lineWidth = (sel ? 2.2 : 1.5) / s; c.lineJoin = 'round'; c.lineCap = 'round';
-  // at its real size (core/net-size.js): an instrument's case outlined, its symbol k times larger inside it
-  const F = elecFit(el), k = F.k;
-  if (F.T) { c.save(); c.lineWidth = 1 / s; c.globalAlpha *= 0.7; c.beginPath(); c.rect(-F.T.L / 2, -F.T.D / 2, F.T.L, F.T.D); c.stroke(); c.restore(); }
-  // the leads, from each port in to the symbol
-  for (const P of ports) { const v = -P.y; line(c, P.x, v, k * (P.x < 0 ? -G.L(v / k) : G.R(v / k)), v); }
-  FLIP = Math.cos(el.angle * deg) < -1e-6;
-  c.scale(k, k); c.lineWidth /= k;
-  G.draw(c, el);
-  FLIP = false;
-  c.restore();
+  // at its real size (core/net-size.js): an instrument drawn from above, its case and front panel, its symbol a badge on it
+  const F = elecFit(el);
+  if (F.T) {
+    c.restore();
+    drawNetBody(el, F, sel, ELEC_YELLOW, boxH(K), cc => { cc.strokeStyle = sel ? selInk() : ELEC_YELLOW; FLIP = Math.cos(el.angle * deg) < -1e-6; G.draw(cc, el); FLIP = false; }, ports);
+  } else {
+    // the leads, from each port in to the symbol
+    for (const P of ports) { const v = -P.y; line(c, P.x, v, P.x < 0 ? -G.L(v) : G.R(v), v); }
+    FLIP = Math.cos(el.angle * deg) < -1e-6;
+    G.draw(c, el);
+    FLIP = false;
+    c.restore();
+  }
   const used = portsInUse(), r = portR(1.0), names = [...K.ins, ...K.outs];
   // which ports are named on the bench: any on a side with more than one, and any not plainly "in" or "out"
   const named = (P, i) => (P.elec === 'in' ? K.ins.length : K.outs.length) > 1 || !['in', 'out'].includes(names[i]);
@@ -34685,6 +34717,12 @@ const DRAW_UI = {
 
 function drawFcomp(el, sel) {
   if (FSYM.draw(el, sel)) { drawPorts(el); return; }
+  // at its real size, drawn from above as what it is, its tag a badge on it (render.js drawNetBody)
+  const Fz = fcFit(el), Kz = FC[el.kind], tagz = typeof Kz.tag === 'function' ? Kz.tag(el) : Kz.tag;
+  if (Fz.T) {
+    drawNetBody(el, Fz, sel, FIBRE_COLOUR, fcH(el), cc => { cc.fillStyle = sel ? selInk() : FIBRE_COLOUR; cc.font = '600 3px ' + getCss('--jek-mono'); cc.textAlign = 'center'; cc.textBaseline = 'middle'; cc.fillText(tagz, 0, 0); }, fcPortsOf(el), tagz);
+    drawPorts(el); return;
+  }
   const f = frame(el), K = FC[el.kind], w = fcLen(el) / 2, hh = fcDepth(el) / 2, s = V().scale;
   const laser = el.kind === 'laser';
   pathLocal(f, roundRect(w, hh, 1.6), true);

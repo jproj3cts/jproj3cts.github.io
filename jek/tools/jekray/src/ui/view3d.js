@@ -456,41 +456,84 @@ export const V3D = (() => {
      port, as the route's straight lead leaves it. */
   const COAX = 0x1c1e21, BOOT_BLACK = 0x17191c, BOOTS = { apc: 0x2f9a55, pc: 0x2f6fd0, flat: 0x8a9096 };
   /* How a cable lies: straight out of each end for CABLE_LEAD mm (past its boot), and bent nowhere tighter than CABLE_BEND
-     mm (about what jacketed patch cable and thin coax allow), so a fibre never seems to leave a part at a kink. Its path
-     (points [x, y, z]) taken at even steps and smoothed between its straight ends until its tightest bend is no tighter;
-     returns the points as vectors. Drawn only: a fibre's own bend loss is its Bend setting's (core/bend.js). */
+     mm (about what jacketed patch cable and thin coax allow), so a fibre never seems to leave a part at a kink. As a stiff
+     cable does: its path (points [x, y, z]) taken at even steps, then the shape that bends least while keeping near its
+     route, its straight ends held fixed (two points each, so it leaves each in that end's own direction), found as one
+     banded solve a coordinate; made stiffer, step by step, until its tightest bend is no tighter. Returns the points as
+     vectors. Drawn only: a fibre's own bend loss is its Bend setting's (core/bend.js). */
   const CABLE_LEAD = 10, CABLE_BEND = 15;
+  // the tightest bend of a path at even steps: 1 / its least radius
+  function sharpest(P, from, to) {
+    let k = 0;
+    for (let i = Math.max(1, from); i <= Math.min(P.length - 2, to); i++) {
+      const a = [0, 1, 2].map(c => P[i][c] - P[i - 1][c]), b = [0, 1, 2].map(c => P[i + 1][c] - P[i][c]), la = Math.hypot(...a), lb = Math.hypot(...b);
+      if (!(la > 1e-9 && lb > 1e-9)) continue;
+      const c = Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (la * lb)));
+      k = Math.max(k, Math.acos(c) / (0.5 * (la + lb)));
+    }
+    return k;
+  }
+  // (I + lam D'D) x = o on the free points, D the second difference along the whole path, the held points on the right;
+  // its height never below the table (zMin): a point that would sink is held on the table and the height solved again
+  function stiffPath(O, f0, f1, lam, zMin) {
+    const m = f1 - f0 + 1, out = O.map(p => p.slice()), onTable = new Uint8Array(m);
+    for (let c = 0, pass = 0; c < 3; c++) {
+      const A = Array.from({ length: m }, () => new Float64Array(5)), b = new Float64Array(m);   // A[r][2 + d]: row r, column r + d
+      for (let r = 0; r < m; r++) { A[r][2] = 1; b[r] = O[f0 + r][c]; if (c === 2 && onTable[r]) { A[r][2] += 1e9; b[r] += 1e9 * zMin; } }
+      for (let i = 1; i < O.length - 1; i++) {
+        const idx = [i - 1, i, i + 1], co = [1, -2, 1];
+        for (let p = 0; p < 3; p++) {
+          const g = idx[p], r = g - f0;
+          if (r < 0 || r >= m) continue;
+          for (let q = 0; q < 3; q++) {
+            const h = idx[q], s2 = h - f0, v = lam * co[p] * co[q];
+            if (s2 >= 0 && s2 < m) A[r][2 + s2 - r] += v; else b[r] -= v * O[h][c];
+          }
+        }
+      }
+      // symmetric, banded, positive: eliminated without pivoting
+      for (let r = 0; r < m; r++) {
+        for (let d = 1; d <= 2 && r + d < m; d++) {
+          const f = A[r + d][2 - d] / A[r][2];
+          if (!f) continue;
+          for (let e = 0; e <= 2 && r + e < m; e++) A[r + d][2 - d + e] -= f * A[r][2 + e];
+          b[r + d] -= f * b[r];
+        }
+      }
+      for (let r = m - 1; r >= 0; r--) { let v = b[r]; for (let e = 1; e <= 2 && r + e < m; e++) v -= A[r][2 + e] * out[f0 + r + e][c]; out[f0 + r][c] = v / A[r][2]; }
+      if (c === 2 && pass < 8) {
+        let more = false;
+        for (let r = 0; r < m; r++) if (!onTable[r] && out[f0 + r][2] < zMin - 1e-6) { onTable[r] = 1; more = true; }
+        if (more) { pass++; c--; }
+      }
+    }
+    return out;
+  }
   function bendLimit(path, pinLen, Rmin) {
     const L = [0];
     for (let k = 1; k < path.length; k++) L.push(L[k - 1] + Math.hypot(path[k][0] - path[k - 1][0], path[k][1] - path[k - 1][1], path[k][2] - path[k - 1][2]));
     const tot = L[L.length - 1], n = Math.max(8, Math.min(1200, Math.round(tot / 0.8)));
     if (!(tot > 0)) return path.map(p => new T.Vector3(...p));
-    let P = [], j = 0;
+    const O = []; let j = 0;
     for (let i = 0; i <= n; i++) {
       const s = tot * i / n; while (j < L.length - 2 && L[j + 1] < s) j++;
       const t = L[j + 1] > L[j] ? (s - L[j]) / (L[j + 1] - L[j]) : 0, a = path[j], b = path[j + 1];
-      P.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]);
+      O.push([a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]), a[2] + t * (b[2] - a[2])]);
     }
-    const pin = Math.min(Math.floor(n / 2) - 1, Math.ceil(pinLen / (tot / n)));
-    const worst = () => {
-      let k = 0;
-      for (let i = Math.max(1, pin); i < n - Math.max(1, pin) + 1 && i < n; i++) {
-        const a = [P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1], P[i][2] - P[i - 1][2]], b = [P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1], P[i + 1][2] - P[i][2]];
-        const la = Math.hypot(...a), lb = Math.hypot(...b);
-        if (!(la > 1e-9 && lb > 1e-9)) continue;
-        const c = Math.max(-1, Math.min(1, (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (la * lb)));
-        k = Math.max(k, Math.acos(c) / (0.5 * (la + lb)));
+    // (held: the points on the straight lead, none past its end)
+    const h = tot / n, pin = Math.max(1, Math.min(Math.floor(n / 2) - 2, Math.floor(pinLen / h + 1e-9))), f0 = pin + 1, f1 = n - pin - 1, zMin = Math.min(...path.map(p => p[2]));
+    let P = O;
+    if (f1 - f0 >= 2 && sharpest(O, pin, n - pin) > 1 / Rmin) {
+      // stiffer by a factor each step (the length over which it bends, (lam)^(1/4) steps, a quarter longer) until it is enough
+      // (no stiffer than bends over four times the radius: where the route leaves too little room, it does what it can and still follows the route)
+      for (let ell = 2, most = Math.min(4 * n, 4 * Rmin / h); ell <= most * 1.25; ell *= 1.25) {
+        P = stiffPath(O, f0, f1, Math.pow(ell, 4), zMin);
+        if (sharpest(P, pin, n - pin) <= 1 / Rmin) break;
       }
-      return k;
-    };
-    if (pin >= 1) for (let it = 0; it < 600; it++) {
-      if (it % 8 === 0 && worst() <= 1 / Rmin) break;
-      const Q = P.map(p => p.slice());
-      for (let i = pin + 1; i < n - pin; i++) for (let c = 0; c < 3; c++) Q[i][c] = 0.5 * P[i][c] + 0.25 * (P[i - 1][c] + P[i + 1][c]);
-      P = Q;
     }
     return P.map(p => new T.Vector3(...p));
   }
+
   function cableEnd(F, el, port, d, r) {
     if (F.wg || !d || !NET_3D.has(el.type)) return null;
     const wire = !!F.wire;

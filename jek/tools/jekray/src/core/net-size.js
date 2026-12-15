@@ -10,12 +10,12 @@
 export const NET_SIZE = {
   fcomp: {
     laser: { L: 250, D: 280, H: 100, style: 'case', ports: [[0.74, -1]] },   // a benchtop fibre-coupled laser: its output on its front, bottom right
-    split: { L: 55, D: 3, H: 3, style: 'tube' },           // a fused 1x2 splitter
-    coupler: { L: 55, D: 3, H: 3, style: 'tube' },         // a fused 2x2 coupler
-    wdm: { L: 55, D: 3, H: 3, style: 'tube' },             // a fused WDM
+    split: { L: 55, D: 5, H: 5, style: 'tube' },           // a fused 1x2 splitter
+    coupler: { L: 55, D: 5, H: 5, style: 'tube' },         // a fused 2x2 coupler
+    wdm: { L: 55, D: 5, H: 5, style: 'tube' },             // a fused WDM
     pbs: { L: 40, D: 5.5, H: 5.5, style: 'tube' },         // an inline polarisation beam splitter
-    fmir: { L: 30, D: 3, H: 3, style: 'tube' },            // a fibre loop mirror in its sleeve
-    switch: { L: 30, D: 13, H: 9, style: 'box' },          // an optomechanical switch
+    fmir: { L: 30, D: 4.5, H: 4.5, style: 'tube' },            // a fibre loop mirror in its sleeve
+    switch: { L: 60, D: 35, H: 15, style: 'box' },         // an optomechanical switch with connectors
     delay: { L: 150, D: 45, H: 35, style: 'box' },         // a motorised delay line
     stretch: { L: 65, D: 65, H: 25, style: 'box' },        // a piezo fibre stretcher
     tbf: { L: 100, D: 60, H: 20, style: 'box' },           // a tunable filter module
@@ -28,7 +28,7 @@ export const NET_SIZE = {
     pc: { L: 216, D: 40, H: 80, style: 'paddles', axisZ: 14 },   // a three-paddle polarisation controller (paddles 56 mm across on 8 mm necks, the fibre 14 mm up)
     pol: { L: 35, D: 5.5, H: 5.5, style: 'tube' },         // an inline polariser
     fm: { L: 30, D: 5.5, H: 5.5, style: 'tube' },          // a Faraday mirror
-    fbg: { L: 40, D: 3, H: 3, style: 'tube' },             // a Bragg grating in its protective sleeve
+    fbg: { L: 40, D: 4.5, H: 4.5, style: 'tube' },             // a Bragg grating in its protective sleeve
     term: { L: 20, D: 3, H: 3, style: 'tube' },            // a fibre terminator
     pd: { L: 70, D: 40, H: 25, style: 'box' },             // a fibre-coupled photodetector
     thru: { L: 20, D: 10, H: 10, style: 'tube' },          // a bulkhead mating sleeve
@@ -57,6 +57,12 @@ export function netFit(el, w, h) {
   const T = netSize(el);
   if (!T) return { k: 1, len: w, depth: h, T: null };
   const k = Math.max(1, Math.min(T.L / w, T.D / h));
-  return { k, len: Math.max(w * k, T.L + (T.style === 'tube' ? 2 * PIGTAIL : 0)), depth: Math.max(h * k, T.D), T };
+  return { k, h, len: Math.max(w * k, T.L + (T.style === 'tube' ? 2 * PIGTAIL : 0)), depth: Math.max(h * k, T.D), T };
 }
-export const netPlace = (F, w, p) => Object.assign({}, p, { x: p.x * F.len / w, y: p.y * F.k });
+/* (a box's or a case's ports on its ends spread across it no further than PORT_SPREAD of the way from its middle to its
+   sides, so each connector stands clear of the corner) */
+export const PORT_SPREAD = 0.62;
+export const netPlace = (F, w, p) => {
+  const ends = F.T && F.T.style !== 'tube' && F.T.style !== 'paddles' && Math.abs(p.dx || 0) > 0.5;
+  return Object.assign({}, p, { x: p.x * F.len / w, y: p.y * (ends ? Math.min(F.k, PORT_SPREAD * F.depth / F.h) : F.k) });
+};

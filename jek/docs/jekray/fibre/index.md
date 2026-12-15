@@ -70,17 +70,18 @@ symmetric in both directions. The quarter-wave on the light crossing over is wha
 
 | Component | Length × depth × height (mm) | Built as |
 |---|---|---|
-| Fused coupler, splitter, WDM | 55 × 3 × 3 | Steel tube, pigtails out of its ends |
+| Fused coupler, splitter, WDM | 55 × 5 × 5 | Steel tube, pigtails out of its ends |
 | Inline isolator, polariser | 35 × 5.5 × 5.5 | Tube |
 | Inline circulator | 50 × 5.5 × 5.5 | Tube, ports 1 and 3 out of one end and 2 out of the other |
 | Polarisation beam splitter | 40 × 5.5 × 5.5 | Tube |
 | Depolariser | 60 × 5.5 × 5.5 | Tube |
 | Faraday mirror | 30 × 5.5 × 5.5 | Tube |
-| Fibre mirror, Bragg grating, terminator | 30, 40, 20 × 3 × 3 | Tube |
+| Fibre mirror, Bragg grating | 30, 40 × 4.5 × 4.5 | Tube |
+| Terminator | 20 × 3 × 3 | Black cap |
 | Mating sleeve (feedthrough) | 20 × 10 × 10 | Tube |
 | Paddle polarisation controller | 216 × 40 × 80 | Base, the fibre 14 mm up through a bearing under each of three paddles, each a disc 56 mm across tipped about the fibre |
 | Attenuator | 35 × 10 × 8 | Module |
-| Optical switch | 30 × 13 × 9 | Module |
+| Optical switch | 60 × 35 × 15 | Module |
 | Fibre photodetector | 70 × 40 × 25 | Module |
 | Fibre AOM, EOM | 70 × 20 × 15, 85 × 15 × 10 | Module |
 | Tunable filter, delay line, stretcher, star coupler | 100 × 60 × 20, 150 × 45 × 35, 65 × 65 × 25, 100 × 80 × 10 | Module |

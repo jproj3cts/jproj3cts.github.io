@@ -28474,7 +28474,8 @@ const V3D = (() => {
   function netBox(el) {
     const P = portsOf(el), hs = halfSize(el);
     const hx = Math.max(3, ...P.map(q => Math.abs(q.x)), el.type === 'elec' ? hs - 1 : 0), hy = Math.max(2.5, hs - 1, ...P.map(q => Math.abs(q.y)));
-    return { P, hx, hy, h: NET_H[el.type] || 10 };
+    // (a polarisation controller stands taller: its paddles turn about the fibre, clear of its base)
+    return { P, hx, hy, h: el.type === 'fcomp' && el.kind === 'pc' ? 2 * (Math.max(3.5, Math.min(9, hy * 1.7)) + 2.4) : NET_H[el.type] || 10 };
   }
   function netPart(el, g) {
     const add = (...o) => { for (const x of o) g.add(x); };
@@ -28529,12 +28530,14 @@ const V3D = (() => {
     if (el.type === 'fcomp' && el.kind === 'pc') {
       piece(boxG(-hx, hx, -hy, hy, 0, 1.6), mat.anodised());
       // the fibre's holders at each end, at the ports' height
-      for (const sx of [-1, 1]) piece(boxG(sx > 0 ? hx - 2.5 : -hx, sx > 0 ? hx : -hx + 2.5, -1.6, 1.6, 1.6, zc + 1.6), mat.anodised());
-      const R = Math.max(3, Math.min(hy * 1.6, 9)), xs = [-1, 0, 1].map(k => k * Math.max(2.5, (hx - 3) * 0.55));
+      for (const sx of [-1, 1]) piece(boxG(sx > 0 ? hx - 2.5 : -hx, sx > 0 ? hx : -hx + 2.5, -1.6, 1.6, 1.6, zc + 1.6), mat.anodised());   // (to the fibre's height)
+      // (side by side along the fibre, none reaching its neighbour, as a real controller's are: at this scale each a tall
+      // rounded paddle, narrow along the fibre, its middle on the fibre)
+      const sp = Math.max(2.4, (2 * hx - 6) / 3), Rz = Math.max(3.5, Math.min(9, hy * 1.7)), Rx = Math.min(0.46 * sp, Rz), xs = [-1, 0, 1].map(k => k * sp);
       [el.a1, el.a2, el.a3].forEach((a, k) => {
-        const pad = new T.Group(); pad.position.set(xs[k], 0, 1.6 + R); pad.rotation.x = (a || 0) * deg;
-        const disc = new T.CylinderGeometry(R, R, 1.2, 40); pad.add(mesh(disc, mat.matte(0x2f5f9e)));
-        const loop = new T.TorusGeometry(R * 0.62, 0.45, 8, 40); loop.rotateX(Math.PI / 2); loop.translate(0, 0.9, 0); pad.add(mesh(loop, fibreM()));
+        const pad = new T.Group(); pad.position.set(xs[k], 0, zc); pad.rotation.x = (a || 0) * deg;
+        const disc = new T.CylinderGeometry(Rz, Rz, 0.9, 40); disc.scale(Rx / Rz, 1, 1); pad.add(mesh(disc, mat.matte(0x2f5f9e)));
+        const loop = new T.TorusGeometry(Rz * 0.68, 0.32, 8, 40); loop.rotateX(Math.PI / 2); loop.scale(Rx / Rz, 1, 1); loop.translate(0, 0.65, 0); pad.add(mesh(loop, fibreM()));
         add(pad);
       });
       // the fibre along the base from holder to holder, under the paddles
@@ -28564,11 +28567,11 @@ const V3D = (() => {
     const scr = NET_SCREEN.has(el.kind), sw = scr ? (2 * hx - 1.6) * 0.58 : (2 * hx - 1.6) * 0.3;
     if (scr || el.kind === 'sig' || el.kind === 'dc' || el.kind === 'noise' || el.kind === 'laser') {
       const sm = new T.MeshStandardMaterial({ color: col(scr ? 0x0f2f26 : 0x10202e), emissive: col(scr ? 0x1f6b52 : 0x2a5a80), emissiveIntensity: 0.45, roughness: 0.2, metalness: 0 });
-      piece(boxG(-hx + 1.6, -hx + 1.6 + sw, -hy - 0.32, -hy - 0.2, 2.2, h - 2.2 - (scr ? 0 : (h - 4.4) * 0.45)), sm);
+      piece(boxG(-hx + 1.6, -hx + 1.6 + sw, -hy - 0.32, -hy - 0.2, scr ? 2.2 : h * 0.58, h - 2.2), sm);   // (a screen the panel's height; a small display at its top)
     }
     const kx0 = -hx + 1.6 + sw + 1.6, room = hx - 1.6 - kx0, nk = Math.max(1, Math.min(3, Math.floor(room / 3)));
     for (let k = 0; k < nk; k++) for (const kz of [h * 0.68, h * 0.32]) {
-      const kn = new T.CylinderGeometry(0.85, 0.95, 1, 16); kn.translate(0, -0.5, 0); kn.translate(kx0 + (k + 0.5) * room / nk, -hy - 0.25, kz); piece(kn, mat.steel());
+      const kn = new T.CylinderGeometry(0.55, 0.65, 0.8, 16); kn.translate(0, -0.4, 0); kn.translate(kx0 + (k + 0.5) * room / nk, -hy - 0.25, kz); piece(kn, mat.steel());
     }
     return 'case';
   }

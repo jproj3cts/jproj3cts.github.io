@@ -93,7 +93,7 @@ export const portList = el => {
 const FRONT_PORT_END = 0.76;
 const portList0 = el => {
   const K = ELEC_KINDS[el.kind];
-  if (el.kind === 'node') return [{ x: 0, y: 0, dx: 0, dy: 0, elec: 'io' }];          // one point: a wire in, any number out
+  if (el.kind === 'node') return [{ x: 0, y: 0, dx: 0, dy: 0, elec: 'io' }];          // one point: a wire in, two out (a BNC tee: three cables)
   // a feedthrough: one connector, as a node's (a signal wired in on either tab, any number of wires out on both)
   if (el.kind === 'thru') return [{ x: -W_BOX / 2, y: 0, dx: -1, dy: 0, elec: 'io' }];
   if (el.kind === 'custom') return [

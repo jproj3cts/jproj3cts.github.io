@@ -158,6 +158,9 @@ function endPointer(e) {
       const [a, b] = ELEC.orient(d.from, to);
       const taken = (project.fibres || []).some(G => G !== F && G.wire && pkey(...G.b) === pkey(...b));
       if (taken) { toast('That input already has a wire: an input takes one', true); requestRender(); return; }
+      // a node is a BNC tee: three arms, a cable on each
+      const full = q => { const N = getEl(q[0]); return N && N.type === 'elec' && N.kind === 'node' && (project.fibres || []).filter(G => G !== F && G.wire && (pkey(...G.a) === pkey(...q) || pkey(...G.b) === pkey(...q))).length >= 3; };
+      if (full(a) || full(b)) { toast('A node is a BNC tee: it takes three cables, one on each arm', true); requestRender(); return; }
       checkpoint();
       if (F) { F.a = a; F.b = b; }
       else {

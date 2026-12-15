@@ -1153,11 +1153,71 @@ export const V3D = (() => {
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of
      them: made again for each, they cost an orbit its frames), its colour and glow set afresh */
   const FIBRE_HANDLE_3D = 6;          // mm: a route's own handles at their shortest in 3D, whatever the 2D zoom
+  /* A cable's BNC plug where a wire meets a BNC: an instrument's, a detector's or a laser's jack, or an arm of a circuit's
+     node, a BNC tee (three arms: a cable on each, the two along it to the cables heading most that way, the third on top).
+     A jack's face is where its barrel starts (its tip 12 mm out); the plug's coupling nut goes over the barrel and the
+     cable leaves its boot BNC_PLUG from the face. */
+  const BNC_PLUG = 23, TEE_ARM = 11, TEE_TOP = 10, TEE_BEND = 9;
+  const bncJack = (el, port) => el.type === 'fcomp' && (el.kind === 'pd' || el.kind === 'laser' || el.kind === 'stretch') && port >= portsOfOptic(el).length
+    || el.type === 'elec' && el.kind !== 'node' && (netStyle(el) === 'case' || el.kind === 'daq');
+  function teeArms(list) {
+    const arms = new Map();
+    for (const el of project.elements) {
+      if (el.type !== 'elec' || el.kind !== 'node' || el.bench !== project.tab) continue;
+      const a = el.angle * deg, ax = [Math.cos(a), Math.sin(a)], free = new Set([1, -1, 0]), ends = [];
+      for (const F of list) for (const e of ['a', 'b']) {
+        if (!F.wire || F[e][0] !== el.id) continue;
+        let S = null; try { S = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (err) { S = null; }
+        if (!S || !S.length) continue;
+        // (the way the cable heads off the tee: its route's first handle, or its first run's far end)
+        const C = e === 'a' ? S[0] : S[S.length - 1], p = e === 'a' ? C[0] : C[3];
+        const q = [e === 'a' ? C[1] : C[2], e === 'a' ? C[3] : C[0]].find(v => Math.hypot(v[0] - p[0], v[1] - p[1]) > 1e-6);
+        const l = q ? Math.hypot(q[0] - p[0], q[1] - p[1]) : 0;
+        ends.push({ key: F.id + e, dot: l ? ((q[0] - p[0]) * ax[0] + (q[1] - p[1]) * ax[1]) / l : 0 });
+      }
+      ends.sort((u, v) => Math.abs(v.dot) - Math.abs(u.dot));
+      for (const E of ends) {
+        const want = E.dot >= 0 ? 1 : -1, s = [want, 0, -want].find(k => free.has(k));
+        if (s === undefined) continue;                       // (a fourth, from an old bench: to the tee's middle, as before)
+        free.delete(s); arms.set(E.key, s);
+      }
+    }
+    return arms;
+  }
+  // a wire's end at a BNC: its jack's face, the way the plug goes on (or up, a tee's top arm) and its height
+  function jackEnd(F, el, port, arm) {
+    if (!F.wire || !NET_3D.has(el.type)) return null;
+    const z = portZ(el, port);
+    if (el.type === 'elec' && el.kind === 'node') {
+      if (arm === undefined) return null;
+      if (arm === 0) return { up: true, face: [el.x, el.y], z: z + TEE_TOP - 12 };
+      const a = el.angle * deg, d = [Math.cos(a) * arm, Math.sin(a) * arm];
+      return { face: [el.x + d[0] * (TEE_ARM - 12), el.y + d[1] * (TEE_ARM - 12)], d, z };
+    }
+    if (!bncJack(el, port)) return null;
+    let q; try { q = portWorld(el, port); } catch (err) { return null; }
+    const l = Math.hypot(q.dx, q.dy);
+    return l > 1e-9 ? { face: [q.x, q.y], d: [q.dx / l, q.dy / l], z } : null;
+  }
+  // the plug: its knurled coupling nut over the jack's barrel, its body, the crimp ferrule and the boot down onto the coax
+  function bncPlug(j, r) {
+    const g = new T.Group(), nickel = mat.metal(0xcfd3d7, 0.3);
+    const piece = (x0, x1, r0, r1, m, n) => { const c = new T.CylinderGeometry(r1, r0, x1 - x0, n || 24); c.rotateZ(-Math.PI / 2); c.translate((x0 + x1) / 2, 0, 0); g.add(mesh(c, m)); };
+    piece(5, 13, 5.6, 5.6, mat.metal(0xc3c8cc, 0.45), 40);
+    for (let k = 0; k < 4; k++) piece(5.6 + k * 2, 6.4 + k * 2, 5.75, 5.75, nickel, 40);          // its knurled bands
+    piece(13, 17, 4.3, 4.3, nickel);
+    piece(17, 19, 3.2, 3.2, nickel);
+    piece(19, BNC_PLUG, 3, r * 1.1, mat.matte(COAX));
+    if (j.up) g.rotation.y = -Math.PI / 2; else g.rotation.z = Math.atan2(j.d[1], j.d[0]);
+    g.position.set(j.face[0], j.face[1], j.z);
+    return g;
+  }
   function wires(G) {
     for (const o of [...G.children]) G.remove(o);
     const kept = R.wireCache || (R.wireCache = new Map()), usedW = new Set();
     const on = new Set(project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d).map(e => e.id));
     const list = (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]) && !hooks.boxWireHidden(F));
+    const arms = teeArms(list);
     list.forEach((F, i) => {
       let segs = null; try { segs = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (e) { segs = null; }
       if (!segs || !segs.length) return;
@@ -1168,7 +1228,7 @@ export const V3D = (() => {
       }
       // (each its real thickness: a waveguide's track, coax 2.8 mm across (RG-174), a fibre with connectors a patch cord's 3 mm
       // jacket, one spliced on 900 um tight buffer, as a component's pigtails are)
-      const A = getEl(F.a[0]), B = getEl(F.b[0]), zA = portZ(A, F.a[1]), zB = portZ(B, F.b[1]), r = F.wg ? 0.45 : F.wire ? 1.4 : BOOTS[F.conn] ? 1.5 : 0.45;
+      const A = getEl(F.a[0]), B = getEl(F.b[0]), r = F.wg ? 0.45 : F.wire ? 1.4 : BOOTS[F.conn] ? 1.5 : 0.45;
       // its ends: from the end of a component's ferrule or pin (the route begins at the body's face), or from the back of
       // a fibre tip's ferrule (the route begins further back, at the tail the bench draws), straight along the port
       const endOf = (el, port) => {
@@ -1186,7 +1246,12 @@ export const V3D = (() => {
         }
         return pts.slice(-1);
       };
-      const eA = endOf(A, F.a[1]), eB = endOf(B, F.b[1]);
+      // (a wire at a BNC leaves its plug's boot: from there, at the jack's height, or above a tee's top arm)
+      const jA = jackEnd(F, A, F.a[1], arms.get(F.id + 'a')), jB = jackEnd(F, B, F.b[1], arms.get(F.id + 'b'));
+      const zA = jA ? (jA.up ? jA.z + BNC_PLUG + TEE_BEND : jA.z) : portZ(A, F.a[1]), zB = jB ? (jB.up ? jB.z + BNC_PLUG + TEE_BEND : jB.z) : portZ(B, F.b[1]);
+      const plugOut = (j, d) => j.up ? (d ? [j.face[0] + d[0] * TEE_BEND, j.face[1] + d[1] * TEE_BEND] : j.face) : [j.face[0] + j.d[0] * BNC_PLUG, j.face[1] + j.d[1] * BNC_PLUG];
+      const fromJack = (j, p) => ({ trim: j.up ? TEE_BEND : Math.hypot(plugOut(j)[0] - p[0], plugOut(j)[1] - p[1]) });
+      const eA = jA ? fromJack(jA, segs[0][0]) : endOf(A, F.a[1]), eB = jB ? fromJack(jB, segs[segs.length - 1][3]) : endOf(B, F.b[1]);
       let run = xy;
       if (eA.trim) run = cut(run, eA.trim);
       if (eB.trim) run = cut(run.slice().reverse(), eB.trim).reverse();
@@ -1198,7 +1263,7 @@ export const V3D = (() => {
       // (the way the port points, as its ferrule or pin is drawn; else the way the route sets off)
       const portDir = (el, port) => { try { const q = portWorld(el, port), l = Math.hypot(q.dx, q.dy); return l > 1e-9 ? [q.dx / l, q.dy / l] : null; } catch (err) { return null; } };
       const sA = segs[0], sB = segs[segs.length - 1];
-      const dA = portDir(A, F.a[1]) || unit(sA[1], sA[0]) || unit(sA[3], sA[0]), dB = portDir(B, F.b[1]) || unit(sB[2], sB[3]) || unit(sB[0], sB[3]);
+      const dA = (jA && jA.d) || portDir(A, F.a[1]) || unit(sA[1], sA[0]) || unit(sA[3], sA[0]), dB = (jB && jB.d) || portDir(B, F.b[1]) || unit(sB[2], sB[3]) || unit(sB[0], sB[3]);
       const runLen = run.reduce((acc, q, k) => k ? acc + Math.hypot(q[0] - run[k - 1][0], q[1] - run[k - 1][1]) : 0, 0);
       // (a cable leaves its boot straight for CABLE_LEAD mm before it may bend; a waveguide its short stub)
       const lead = Math.min(F.wg ? 4 * r + 3 : CABLE_LEAD, runLen / 4);
@@ -1210,7 +1275,7 @@ export const V3D = (() => {
         let k = 1; while (k < pts.length - 1 && Math.hypot(pts[k][0] - E[0], pts[k][1] - E[1]) < lead * 1.5) k++;
         return [E, [E[0] + d[0] * lead, E[1] + d[1] * lead], ...pts.slice(k)];
       };
-      if (lead > 0.5) { run = straight(run, dA, tipOf(A, F.a[1], dA)); run = straight(run.slice().reverse(), dB, tipOf(B, F.b[1], dB)).reverse(); }
+      if (lead > 0.5) { run = straight(run, dA, jA ? plugOut(jA, dA) : tipOf(A, F.a[1], dA)); run = straight(run.slice().reverse(), dB, jB ? plugOut(jB, dB) : tipOf(B, F.b[1], dB)).reverse(); }
       const sAt = [0]; for (let k = 1; k < run.length; k++) sAt.push(sAt[k - 1] + Math.hypot(run[k][0] - run[k - 1][0], run[k][1] - run[k - 1][1]));
       const S = sAt[sAt.length - 1]; if (!(S > 0.05) || run.length < 2) return;
       // its height along it: a long run lies on the table, rising to each port over a smooth bend; a short one (or a
@@ -1228,6 +1293,11 @@ export const V3D = (() => {
       };
       // and nowhere bent tighter than a cable may be (CABLE_BEND), its straight leads kept
       const pts = F.wg ? run.map(([x, y], k) => new T.Vector3(x, y, zAt(sAt[k]))) : bendLimit(run.map(([x, y], k) => [x, y, zAt(sAt[k])]), lead, CABLE_BEND);
+      // (off a tee's top arm: up out of its plug first, then over)
+      // (a quarter turn of TEE_BEND radius, from straight up to the way it heads)
+      const overTop = (j, d) => [0.85, 0.6, 0.3, 0].map(t => { const u = t * Math.PI / 2, k = TEE_BEND * (1 - Math.cos(u)); return new T.Vector3(j.face[0] + (d ? d[0] * k : 0), j.face[1] + (d ? d[1] * k : 0), j.z + BNC_PLUG + TEE_BEND * Math.sin(u)); });
+      if (jA && jA.up) pts.unshift(...overTop(jA, dA).reverse());
+      if (jB && jB.up) pts.push(...overTop(jB, dB));
       const picked = selFibre() === F;
       const gk = F.id + '|' + r + '|' + benchLight() + '|' + (F.lineColour || F.ftype || '') + '|' + (F.conn || '') + '|' + (F.len >= 10 ? Math.round(Math.log10(F.len) * 20) : 0) + '|' + pts.map(v => v.x.toFixed(3) + ',' + v.y.toFixed(3) + ',' + v.z.toFixed(3)).join(' ');
       let c = kept.get(F.id);
@@ -1238,7 +1308,7 @@ export const V3D = (() => {
         c = { gk, obj: mesh(new T.TubeGeometry(new T.CatmullRomCurve3(pts, false, 'centripetal'), Math.min(800, Math.max(32, Math.round(S * 2))), r, 12, false), m) };
         c.obj.userData.fibre = F.id; kept.set(F.id, c);
         // its ends: a wire's connector at each pin; a fibre's boot where it leaves a part, with a connector (PC, APC, a flat cleave) when it has one
-        c.ends = [[A, F.a[1], dA], [B, F.b[1], dB]].map(([el, port, d]) => cableEnd(F, el, port, d, r)).filter(Boolean);
+        c.ends = [[A, F.a[1], dA, jA], [B, F.b[1], dB, jB]].map(([el, port, d, j]) => j ? bncPlug(j, r) : cableEnd(F, el, port, d, r)).filter(Boolean);
         // a long fibre (10 m or more) is wound on a spool, lying on the table half way along it, wider and taller the longer it is
         if (!F.wire && !F.wg && F.len >= 10) { const sp = fibreSpool(F, pts, m.color); if (sp) c.ends.push(sp); }
         for (const o of c.ends) o.userData.fibre = F.id;

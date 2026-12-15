@@ -858,6 +858,7 @@ function holderSection(o, H) {
 function renderPanelBody(el) {
   const scroll = panel.scrollTop;
   panel.replaceChildren();
+  if (panel === mainPanel && hooks.boxPanel(panel, el)) return;
   // a mounted optic picked whole is one part: its optic's panel, with its holder a section of it
   const held = el && panel === mainPanel && extraSel.size ? heldWhole(selection()) : null;
   if (held) el = held.optic;

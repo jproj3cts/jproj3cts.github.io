@@ -1,3 +1,4 @@
+import { hooks } from '../core/hooks.js';
 import { EMBED, LOCKED, ZOOM_MAX, clamp } from '../core/constants.js';
 import { V, deg, extraSel, project, selectOne, selectedId, suppressedPart, uid } from '../state/project.js';
 import { selected } from '../state/elements.js';
@@ -42,11 +43,12 @@ import { openDesign } from '../io/designs.js';
 export function hitTest(px, py) {
   const tol = 7 / V().scale;
   const x = wx(px), y = wy(py);
+  const boxHit = hooks.boxHit(x, y); if (boxHit) return boxHit;
   // a drawing over the light is met first, one under it last; the parts in their own order (PART_UI)
   const rank = e => e.type === 'draw' ? (e.layer === 'over' ? -1 : 9) : PART_UI[e.type] ? PART_UI[e.type].rank : 9;
   const at = new Map(project.elements.map((e, i) => [e, i]));
   // in the Draw palette only drawings are picked on the bench (a part by its name, for moving that)
-  const els = project.elements.filter(e => onTab(e) && !e.hide3d && (!partsLocked() || e.type === 'draw')).sort((a, b) => rank(a) - rank(b) || (a.type === 'draw' && b.type === 'draw' ? at.get(b) - at.get(a) : 0));
+  const els = project.elements.filter(e => onTab(e) && !e.hide3d && !hooks.boxHidden(e) && (!partsLocked() || e.type === 'draw')).sort((a, b) => rank(a) - rank(b) || (a.type === 'draw' && b.type === 'draw' ? at.get(b) - at.get(a) : 0));
   for (const el of els) {
     const f = frame(el);
     const [lx, ly] = toLocal(f, x, y);
@@ -248,6 +250,8 @@ export function wirePointer() {
     if (panNow) { e.preventDefault(); drag = { mode: 'pan', px0: px, py0: py, cx0: V().cx, cy0: V().cy, moved: true }; canvas.classList.add('dragging'); return; }
     if (measureMode) { measureDown(px, py, e); return; }
     if (!EMBED && e.button === 0 && drawDown(px, py, e)) return;
+    const boxTurn = !partsLocked() && e.button === 0 && hooks.boxTurnAt(px,py);
+    if (boxTurn) { drag = {mode:'rotate',boxTurn:boxTurn.begin(),px0:px,py0:py,started:false}; canvas.classList.add('rotate'); return; }
     const sel = handleEl();
     if (sel && onTab(sel) && sel.type !== 'draw' && !partsLocked()) {
       // its base's own handle, on the wider ring: the base turned about the post, the optic still
@@ -336,7 +340,7 @@ export function wirePointer() {
     if (drag && DRAW_DRAGS.has(drag.mode)) { drawMove(px, py, e); return; }
     if (!drag) {
       const sel = selected();
-      let cls = '';
+      let cls = !partsLocked() && hooks.boxTurnAt(px,py) ? 'rotate' : '';
       const hs = handleEl();
       if (hs && !hs.locked && hs.type !== 'draw' && !partsLocked()) { const [hx, hy] = handlePos(hs), B = baseHandlePos(hs); if (Math.hypot(px - hx, py - hy) < 11 || (B && Math.hypot(px - B.x, py - B.y) < 11)) cls = 'rotate'; }
       const sd = scaleDrawing();
@@ -403,6 +407,10 @@ export function wirePointer() {
       return;
     }
     if (drag.mode === 'rotate') {
+      if (drag.boxTurn) {
+        if (!drag.started) { if (Math.hypot(px-drag.px0,py-drag.py0)<3) return; checkpoint(); drag.started=true; }
+        drag.boxTurn.move(px,py,e.shiftKey); return;
+      }
       if (!drag.started) { checkpoint(); drag.started = true; }
       if (drag.pivot) {
         // (Shift: the way it faces to the nearest 15°)

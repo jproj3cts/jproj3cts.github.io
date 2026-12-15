@@ -562,4 +562,19 @@ describe('the tools', () => {
     expect((await json(await put(s, r.id, 1, JSON.stringify({ format: 'jekrf', version: 1, name: 'Optics', elements: [] })))).status).toBe(400);
     expect((await json(await put(s, b.id, 1, JSON.stringify({ format: 'jekrf', version: 1, name: 'Horns 2', elements: [] })))).status).toBe(200);
   });
+  it('a Box saved from a JEKray bench is a kind of its own: listed by it, saved again as a Box only', async () => {
+    const s = await pro('Boxer');
+    const box = (name) => JSON.stringify({ format: 'jekbox', version: 1, name, elements: [{ id: 'e1', type: 'lens' }], fibres: [], boxes: [{ id: 'bx1', name, members: ['e1'] }] });
+    const r = await make(s, 'A bench');
+    const b = await make(s, 'Seed laser', { content: box('Seed laser') });
+    expect(b.tool).toBe('jekbox');
+    const boxes = (await json(await call(`/v1/workspaces/${s.workspaceId}/benches?tool=jekbox`, { token: s.token }))).body.benches;
+    expect(boxes.map((x) => [x.id, x.tool, x.version])).toEqual([[b.id, 'jekbox', 1]]);
+    const again = await json(await put(s, b.id, 1, box('Seed laser 2')));
+    expect([again.status, again.body.version]).toEqual([200, 2]);
+    const over = await json(await put(s, b.id, 2, JSON.stringify({ format: 'jekray', version: 1, name: 'x', elements: [] })));
+    expect(over.status).toBe(400);
+    expect(over.body.error.message).toMatch(/a Box: a \.jekray cannot/);
+    expect((await json(await put(s, r.id, 1, box('Not a bench')))).status).toBe(400);
+  });
 });

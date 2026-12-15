@@ -9840,7 +9840,371 @@ const TESTS = [
       const ok = q => q && Math.abs(Math.abs(q.nx * m - q.ny * m) - 1) < 1e-9 && Math.abs(q.x - 50) < 1e-9 && Math.abs(q.tan - 1) < 1e-9;
       return i >= 0 && j >= 0 && ok(J.segPlanes(i).p1) && ok(J.segPlanes(j).p0) ? 1 : 0;
     },
-  },  { group: 'Modules' },
+  },
+  { group: 'Boxes' },
+  {
+    name: 'A covered box hides its parts and changes nothing the light does',
+    why: 'A box is a group under a cover: the trace of the bench is the same covered, uncovered and with no box. Covered, its parts are out of sight, a click on it meets the box, and the cover has a hole where the beam goes in and one where it comes out.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const els = [{ type: 'source', id: 'S', name: 'Laser', x: -120, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 },
+        { type: 'lens', id: 'L1', name: 'Lens A', x: -40, y: 0, angle: 0, f: 50 }, { type: 'mirror', id: 'M1', name: 'Fold A', x: 0, y: 0, angle: 135 },
+        { type: 'mirror', id: 'M2', name: 'Fold B', x: 0, y: 40, angle: -45 }, { type: 'screen', id: 'C', name: 'Camera', x: 120, y: 40, angle: 180, length: 20 }];
+      const bench = boxes => ({ format: 'jekray', version: 1, name: 'Boxes', elements: els, fibres: [], boxes });
+      const box = collapsed => [{ id: 'bx1', name: 'Periscope', members: ['L1', 'M1', 'M2'], collapsed }];
+      const rays = () => { J.trace(); return JSON.stringify(J.lastTrace().rays.map(r => r.pts.map(v => +v.toFixed(6)))); };
+      J.load(bench([])); const plain = rays();
+      J.load(bench(box(false))); const open = rays(), openHidden = J.boxes.hidden('Fold A');
+      J.load(bench(box(true))); const shut = rays(), f = J.boxes.frames()[0];
+      const hit = J.boxes.hit(0, 20), kept = J.serialize().boxes;
+      return plain === open && plain === shut && !openHidden && J.boxes.hidden('Fold A') && !J.boxes.hidden('Camera') && hit && hit.name === 'Lens A'
+        && f.covered && f.holes.length === 2 && f.holes.every(q => Math.abs(q.z - 75) < 1e-6) && kept.length === 1 && kept[0].collapsed === true
+        && !('boxes' in (J.load(bench([])), J.serialize())) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A cover’s walls take the light that misses their holes; the holes follow a change by hand and hold otherwise',
+    why: 'A covered box is traced as an enclosure. With its holes placed the light reaches the camera as with no box. With a hole taken away every ray ends on that wall. A source moved 8 mm without a change by hand (as a sweep moves it) sends its beam onto the wall beside the hole; after a change by hand the hole is placed again where the beam now is.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const bench = boxes => ({ format: 'jekray', version: 1, name: 'Boxes', elements: [{ type: 'source', id: 'S', name: 'Laser', x: -120, y: 0, angle: 0, wavelength: 633, rays: 5, width: 2 },
+        { type: 'lens', id: 'L1', name: 'Lens A', x: -40, y: 0, angle: 0, f: 50 }, { type: 'mirror', id: 'M1', name: 'Fold A', x: 0, y: 0, angle: 135 },
+        { type: 'mirror', id: 'M2', name: 'Fold B', x: 0, y: 40, angle: -45 }, { type: 'screen', id: 'C', name: 'Camera', x: 120, y: 40, angle: 180, length: 20 }], fibres: [], boxes });
+      const box = () => [{ id: 'bx1', name: 'Periscope', members: ['L1', 'M1', 'M2'], collapsed: true }];
+      const hits = () => { J.trace(); return J.hitsOn('Camera').length; }, b = () => J.boxes.list()[0];
+      J.load(bench([])); const plain = hits();
+      J.load(bench(box())); const through = hits(), placed = JSON.parse(JSON.stringify(b().holes)), wall = b().wall;
+      const sides = placed.map(q => q.side).join(), inAt = placed[0].at + wall.y;
+      // the way in taken away: the rays end on that wall, where it stands
+      b().holes = placed.slice(1); const shut = hits();
+      const ends = J.lastTrace().rays.every(r => Math.abs(r.pts[r.pts.length - 2] - (wall.x - wall.w / 2)) < 1e-6);
+      // the source moved as a sweep moves it: the holes held, the beam on the wall
+      b().holes = placed; J.byName('Laser').y = 8; const held = hits(), same = JSON.stringify(b().holes) === JSON.stringify(placed);
+      // and after a change by hand: placed again, 8 mm along
+      J.boxes.edited(); const again = hits(), moved = b().holes[0].at + b().wall.y;
+      return plain > 0 && through === plain && sides === '0,1' && Math.abs(inAt) < 1e-6 && placed.every(q => q.r > 3 && q.r < 6 && Math.abs(q.z - 75) < 1e-6)
+        && shut === 0 && ends && held === 0 && same && again > 0 && Math.abs(moved - 8) < 1e-6 ? 1 : 0;
+    },
+  },
+  {
+    name: 'A Gaussian beam loses at a hole what falls on the wall, a wall with no hole takes it all, and the lid is a wall too',
+    why: 'A beam’s hole is twice its 1/e² radius there and a 3 mm rim, so the beam it was placed for passes whole. With the source moved by the hole’s radius and the hole held, the beam’s middle is on the rim and about half its power goes on. With no hole the beam ends at the wall. A beam sent up by a tipped mirror leaves through a hole in the lid, and ends at the lid’s height when that hole is taken away.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const g = boxes => ({ format: 'jekray', version: 1, name: 'G', elements: [
+        { type: 'source', id: 'S', name: 'Laser', x: -120, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, z0: 0, rays: 1, width: 4 },
+        { type: 'lens', id: 'L1', name: 'Lens A', x: 0, y: 0, angle: 0, f: 200 }, { type: 'screen', id: 'C', name: 'Camera', x: 150, y: 0, angle: 180, length: 30 }], fibres: [], boxes });
+      const box = m => [{ id: 'bx1', name: 'G', members: m, collapsed: true }], b = () => J.boxes.list()[0];
+      // the power of the beam just inside the first wall, and how far the light gets
+      const inside = () => { J.trace(); const x = b() ? b().wall.x - b().wall.w / 2 : -40, B = J.beams().filter(q => Math.abs(q.x0 - x) < 1e-6 && q.dx > 0.99); return B.length ? B[0].w : 0; };
+      const reach = () => Math.max(...J.beams().map(q => q.x0));
+      J.load(g(box(['L1']))); const whole = inside(), hole = b().holes[0], first = J.beams().filter(q => q.x0 === -120)[0].w;
+      const w = 1 * Math.sqrt(1 + Math.pow((120 + (b().wall.x - b().wall.w / 2)) * 633e-6 / Math.PI, 2));
+      J.byName('Laser').y = hole.r; const half = inside();
+      J.byName('Laser').y = 0; b().holes = []; J.trace(); const none = reach(), wallX = b().wall.x - b().wall.w / 2;
+      // up through the lid
+      const up = boxes => ({ format: 'jekray', version: 1, name: 'Up', elements: [{ type: 'source', id: 'S', name: 'Laser', x: -100, y: 7, angle: 0, wavelength: 633, rays: 3, width: 1 },
+        { type: 'mirror', id: 'M1', name: 'Up', x: 10, y: 7, angle: 180, tip: 30, length: 25 }, { type: 'lens', id: 'L1', name: 'Lens A', x: -30, y: -20, angle: 0, f: 50 }], fibres: [], boxes });
+      const tops = () => { J.trace(); return Math.min(...J.lastTrace().rays.map(r => (r.zs ? Math.max(...r.zs) : 75))); };
+      J.load(up(box(['M1', 'L1']))); const out = tops(), lid = b().holes.filter(q => q.side === 4).length, top = b().wall.top;
+      b().holes = b().holes.filter(q => q.side !== 4); const stopped = tops();
+      return whole > 0 && Math.abs(whole - first) < 1e-9 && Math.abs(hole.r - (2 * w + 3)) < 0.01 && half > 0.4 * whole && half < 0.6 * whole
+        && Math.abs(none - -120) < 1e-6 && wallX > -120 && lid === 1 && out > 1000 && Math.abs(stopped - top) < 1e-6 ? 1 : 0;
+    },
+  },
+  {
+    name: 'A box is picked and turned as one, and its menu follows the experimental switch',
+    why: 'A box’s members are a group: one of them stands for them all, and turning the box by its panel turns its frame with its parts, as one step of Undo. Making a box and Box from my files are offered only with Boxes switched on; a bench’s boxes are drawn either way.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const W = rigWin();
+      J.experimental(true, { boxes: true });
+      J.load({ format: 'jekray', version: 1, name: 'Boxes', elements: [
+        { type: 'lens', id: 'L1', name: 'Lens A', x: -20, y: 0, angle: 0, f: 50 }, { type: 'lens', id: 'L2', name: 'Lens B', x: 20, y: 0, angle: 0, f: 50 },
+        { type: 'mirror', id: 'M', name: 'Out', x: 80, y: 0, angle: 135 }], fibres: [],
+        boxes: [{ id: 'bx1', name: 'Pair', members: ['L1', 'L2'], collapsed: false }] });
+      const menu = J.boxes.menu(['Lens A']), free = J.boxes.menu(['Out']), bare = J.boxes.menu(null, [0, 0]);
+      const group = J.boxes.group('Lens B').join(), alone = J.boxes.group('Out').length;
+      J.select('Lens A');
+      const row = [...rigDoc().querySelectorAll('#panel input[type="number"]')].find(i => /rotation/i.test(i.getAttribute('aria-label') || ''));
+      if (!row) return 0;
+      row.value = '90'; row.dispatchEvent(new W.Event('change', { bubbles: true }));
+      const a = J.byName('Lens A'), b = J.byName('Lens B'), turned = J.boxes.list()[0].angle, f = J.boxes.frames()[0];
+      const stood = Math.abs(a.x) < 1e-6 && Math.abs(a.y + 20) < 1e-6 && Math.abs(b.y - 20) < 1e-6 && Math.abs(a.angle - 90) < 1e-9 && Math.abs(J.byName('Out').angle - 135) < 1e-9;
+      J.undo();
+      const undone = J.boxes.list()[0].angle === 0 && Math.abs(J.byName('Lens A').x + 20) < 1e-6;
+      J.experimental(false);
+      const off = J.boxes.menu(['Out']).length + J.boxes.menu(null, [0, 0]).length, still = J.boxes.frames().length;
+      return group === 'Lens A,Lens B' && alone === 0 && menu.join() === 'Cover the box,Unbox' && free.join() === 'Put in a box…' && bare.join() === 'Box from my files…'
+        && turned === 90 && f.a === 90 && stood && undone && off === 0 && still === 1 ? 1 : 0;
+    },
+  },
+  {
+    name: 'A box’s floor is a second bench: network parts stand on it in 3D, free-space parts rise with it',
+    why: 'An uncovered box with its floor at 40 mm draws a 12.7 mm breadboard with its top at 40 mm. A fibre component outside any box stays on the table. A covered box’s cover stands on its floor and carries its unconnected ports as connectors.',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const fc = (kind, id, x) => ({ type: 'fcomp', kind, id, name: id, x, y: 0, angle: 0 });
+      // (the 3D view is made over a few frames: its boxes are asked for until they are there)
+      const in3d = async kind => { J.view3d.set(true); for (let i = 0; i < 100; i++) { const o = J.view3d.boxObjects(); if (o.some(q => q.kind === kind)) return o; await new Promise(r => setTimeout(r, 100)); } return []; };
+      const bench = boxes => ({ format: 'jekray', version: 1, name: 'Boxes', elements: [fc('laser', 'Seed', -60), fc('coupler', 'Split', -10), fc('pd', 'Det', 60),
+        { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 60, angle: 0, f: 50 }], fibres: [{ a: ['Seed', 0], b: ['Split', 0] }, { a: ['Split', 2], b: ['Det', 0] }], boxes });
+      J.experimental(true, { boxes: true });
+      J.load(bench([{ id: 'bx1', name: 'Seed laser', members: ['Seed', 'Split', 'L'], collapsed: false, floor: 0 }]));
+      const b = J.boxes.list()[0], z0 = J.byName('Lens').z === undefined ? 75 : J.byName('Lens').z;
+      J.select('Seed');
+      const row = [...rigDoc().querySelectorAll('#panel input[type="number"]')].find(i => /floor/i.test(i.getAttribute('aria-label') || ''));
+      if (!row) return 0;
+      row.value = '40'; row.dispatchEvent(new (rigWin().Event)('change', { bubbles: true }));
+      const lifted = J.byName('Lens').z - z0, floor = J.boxes.list()[0].floor;
+      const open = await in3d('floor');
+      J.load(bench([{ id: 'bx1', name: 'Seed laser', members: ['Seed', 'Split'], collapsed: true, floor: 40 }]));
+      const shut = await in3d('cover'), cover = shut.find(o => o.kind === 'cover');
+      J.view3d.set(false); J.experimental(false);
+      return b && floor === 40 && Math.abs(lifted - 40) < 1e-9 && open.length === 1 && open[0].kind === 'floor' && Math.abs(open[0].height - 12.7) < 1e-9
+        && Math.abs(open[0].z + open[0].height / 2 - 40) < 1e-9 && cover && cover.z === 40 && cover.ports === 3 && shut.some(o => o.kind === 'floor') ? 1 : 0;
+    },
+  },
+  {
+    name: 'A saved Box goes onto a bench as a linked copy, and a newer version takes its parts’ places',
+    why: 'A box’s file (.jekbox) put on a bench makes a box of new parts that remembers which saved part each is. Brought up to a newer file, a part still in the Box keeps its id, so the fibre from outside stays plugged in; a part no longer in it goes; the box keeps its place, rotation and floor.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const fc = (kind, id, x) => ({ type: 'fcomp', kind, id, name: id, x, y: 0, angle: 0 });
+      J.load({ format: 'jekray', version: 1, name: 'Maker', elements: [fc('laser', 'Seed', -60), fc('coupler', 'Split', -10)], fibres: [{ a: ['Seed', 0], b: ['Split', 0] }],
+        boxes: [{ id: 'bx1', name: 'Seed laser', members: ['Seed', 'Split'], collapsed: true }] });
+      const file = JSON.parse(JSON.stringify(J.boxes.file(J.boxes.list()[0])));
+      J.load({ format: 'jekray', version: 1, name: 'User', elements: [fc('pd', 'Det', 200)], fibres: [] });
+      const b = J.boxes.place({ id: 'saved1', version: 1, name: 'Seed laser' }, file, [100, 50]);
+      if (!b || !b.src) return 0;
+      const split = J.project().elements.find(e => e.name === 'Split'), seed = J.project().elements.find(e => e.name === 'Seed');
+      const linked = b.src.id === 'saved1' && b.src.v === 1 && b.src.map[split.id] === 'Split' && split.id !== 'Split' && J.project().fibres.length === 1;
+      J.project().fibres.push({ id: 'out1', a: [split.id, 2], b: [J.byName('Det').id, 0] });
+      // version 2: the laser replaced by a second coupler (Amp), the first moved 5 mm
+      const next = JSON.parse(JSON.stringify(file));
+      next.elements = [Object.assign(fc('coupler', 'Amp', -60), { bench: next.elements[0].bench }), Object.assign({}, next.elements[1], { x: next.elements[1].x + 5 })];
+      next.boxes[0].members = ['Amp', 'Split']; next.fibres = [{ id: 'f9', a: ['Amp', 1], b: ['Split', 0] }];
+      const at = [split.x, split.y];
+      J.boxes.list()[0].floor = 20;
+      J.boxes.swap(J.boxes.list()[0], { id: 'saved1', version: 2, name: 'Seed laser' }, next);
+      const els = J.project().elements, now = J.boxes.list()[0], split2 = els.find(e => e.id === split.id), amp = els.find(e => e.name === 'Amp');
+      const outer = J.project().fibres.find(F => F.id === 'out1'), inner = J.project().fibres.filter(F => F.id !== 'out1');
+      J.undo();
+      const back = J.project().elements.some(e => e.id === seed.id) && J.boxes.list()[0].src.v === 1;
+      return linked && now.src.v === 2 && now.floor === 20 && now.members.length === 2 && now.members.includes(split.id) && amp && now.members.includes(amp.id)
+        && !els.some(e => e.id === seed.id) && split2 && Math.abs(split2.x - at[0]) < 1e-6 && Math.abs(split2.y - at[1]) < 1e-6 && Math.abs(amp.x - (at[0] - 55)) < 1e-6
+        && outer && outer.a[0] === split.id && inner.length === 1 && inner[0].a[0] === amp.id && now.src.map[amp.id] === 'Amp' && back ? 1 : 0;
+    },
+  },
+  {
+    name: 'With Boxes switched on, the Photonic palette is still experimental and network parts outside a box stay on the table',
+    why: 'Boxes change nothing outside a box: chip parts are offered only with their own switch, and a fibre component not in a box has no floor under it.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.experimental(true, { boxes: true, pic: false });
+      const pic = J.exp('pic');
+      J.load({ format: 'jekray', version: 1, name: 'Boxes', elements: [{ type: 'fcomp', kind: 'laser', id: 'Seed', name: 'Seed', x: 0, y: 0, angle: 0 }], fibres: [] });
+      J.view3d.set(true);
+      const none = J.view3d.boxObjects().length, frames = J.boxes.frames().length;
+      J.view3d.set(false); J.experimental(false);
+      return !pic && none === 0 && frames === 0 ? 1 : 0;
+    },
+  },
+  { group: 'Custom components' },
+  {
+    name: 'Custom component needs both switches to add or edit, but a saved block still runs with them off',
+    why: 'The picker and panel follow the switches. An existing block doubles 3 V with the switches off and keeps its function.',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const W = rigWin(), D = rigDoc(), picker = D.getElementById('picker');
+      const customDC = { input: 'V', output: 'V', body: 'let result = 2 * voltageV;', returnName: 'result' };
+      const offered = () => {
+        const search = picker.querySelector('input[type="search"]');
+        search.value = 'custom component';
+        search.dispatchEvent(new W.Event('input'));
+        return !!picker.querySelector('[data-add="elec:custom"]');
+      };
+      const editor = () => D.querySelector('#panel .rt-custom-dc-body');
+      try {
+        J.experimental(false, { customDC: true });
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom');
+        D.getElementById('btnAddPart').click();
+        if (offered() || editor() || !D.querySelector('[data-readout="elec"]') || J.elec.signal('Custom', 0).dc !== 6) return 0;
+        J.experimental(true, { customDC: false });
+        if (offered() || editor()) return 0;
+        J.experimental(true, { customDC: true });
+        if (!offered() || editor()?.value !== customDC.body) return 0;
+        J.experimental(false);
+        const saved = J.serialize();
+        return !offered() && !editor() && saved.elements.find(e => e.kind === 'custom').customDC.body === customDC.body
+          && saved.fibres.length === 1 && J.elec.signal('Custom', 0).dc === 6 ? 1 : 0;
+      } finally {
+        if (!picker.hidden) picker.querySelector('.rt-pclose').click();
+        J.experimental(false, { customDC: true });
+      }
+    },
+  },
+  {
+    name: 'A custom component is placed before it is configured in the part panel',
+    why: 'Add part places a block with empty fields. The header follows the input type. A user-written body converts 8 V to 8 mA, and an if statement caps high inputs. A second block reads the current. The body and return variable survive save/reopen (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc();
+      const source = elecPart('dc', 'Supply', { x: -30, v: 8 });
+      J.load(elecBench([source]));
+      await new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.experimental(true, { customDC: true });
+      try {
+        const add = D.getElementById('btnAddPart');
+        if (!add) throw new Error('Add part button missing');
+        add.click();
+        const search = D.querySelector('#picker input[type="search"]');
+        if (!search) throw new Error('Part picker search missing');
+        search.value = 'custom component';
+        search.dispatchEvent(new W.Event('input'));
+        const tile = D.querySelector('#picker [data-add="elec:custom"]');
+        if (!tile) throw new Error('Custom component missing from picker: ' + D.querySelector('#picker .rt-pbody').textContent);
+        tile.click();
+        const part = J.serialize().elements.find(e => e.kind === 'custom');
+        if (!part) throw new Error('Custom component was not added immediately');
+        const panel = D.getElementById('panel');
+        const pick = name => panel.querySelector('[data-custom-dc="' + name + '"]');
+        const returnName = () => panel.querySelector('.rt-custom-dc-return');
+        const body = () => panel.querySelector('.rt-custom-dc-body');
+        const header = () => panel.querySelector('.rt-custom-dc-function > code');
+        const status = () => panel.querySelector('.rt-custom-dc output').textContent;
+        const click = text => [...panel.querySelectorAll('.rt-custom-dc button')].find(b => b.textContent === text).click();
+        const enter = (field, value) => { field.value = value; field.dispatchEvent(new W.Event('input')); };
+        const blank = pick('input').value === '' && pick('output').value === '' && returnName().value === '' && body().value === ''
+          && header().textContent === 'function compute() {' && part.customDC.input === null && part.customDC.output === null
+          && part.customDC.body === '' && part.customDC.returnName === ''
+          && J.portCount(part.name) === 2 && J.elec.signal(part.name, 0) == null && !D.querySelector('dialog[open]');
+        const input = pick('input'), output = pick('output');
+        input.value = 'A';
+        input.dispatchEvent(new W.Event('change'));
+        const currentHeader = header().textContent === 'function compute(currentA) {';
+        input.value = 'V';
+        input.dispatchEvent(new W.Event('change'));
+        output.value = 'A';
+        output.dispatchEvent(new W.Event('change'));
+        const functionFields = Array.from(panel.querySelectorAll('.rt-custom-dc-function code'));
+        const template = currentHeader && header().textContent === 'function compute(voltageV) {'
+          && functionFields[1].textContent === 'return (' && functionFields.every(node => !node.isContentEditable)
+          && panel.querySelector('.rt-custom-dc-syntax').textContent.includes('if (output > 5)');
+        click('Test');
+        const missing = /Choose a variable/.test(status());
+        enter(returnName(), 'converted');
+        enter(body(), 'if (voltageV > 0) { let converted = voltageV; }');
+        click('Apply');
+        const outOfScope = /not defined at the return line/.test(status()) && part.customDC.body === '';
+        const program = 'const conductance = 0.001;\nlet converted = voltageV * conductance;\nif (converted > 0.012) {\n  converted = 0.012;\n}';
+        enter(body(), program);
+        click('Test');
+        const tested = status() === 'Output 0.008 A';
+        enter(panel.querySelector('.rt-custom-dc-test input'), '20');
+        click('Test');
+        const limited = status() === 'Output 0.012 A';
+        click('Apply');
+        const next = elecPart('custom', 'Current reader', { x: 30, customDC: { input: 'A', output: 'V', body: 'let result = currentA * 500;', returnName: 'result' } });
+        const configured = J.serialize().elements.find(e => e.id === part.id);
+        J.load(elecBench([source, configured, next], [['Supply', 0, part.id, 0], [part.id, 1, next.id, 0]]));
+        const signal = () => J.elec.signal(next.name, 0).dc;
+        const connected = signal() === 4 && J.elec.signal(part.name, 0).unit === 'A';
+        J.load(JSON.parse(JSON.stringify(J.serialize())));
+        J.setParam('Supply', 'v', 10);
+        const restored = signal() === 5;
+        if (!J.select(part.name)) throw new Error('Could not select the custom component');
+        const persisted = body().value === program && returnName().value === 'converted';
+        enter(body(), program.replace('0.001;', '0.0005;'));
+        click('Apply');
+        const edited = signal();
+        const unset = pick('output');
+        unset.value = '';
+        unset.dispatchEvent(new W.Event('change'));
+        click('Apply');
+        const inactive = J.elec.signal(part.name, 0) == null && J.elec.signal(next.name, 0) == null && J.serialize().fibres.length === 2;
+        if (!(blank && template && missing && outOfScope && tested && limited && connected && restored && persisted && edited === 2.5 && inactive)) throw new Error(JSON.stringify({
+          blank, template, missing, outOfScope, tested, limited, connected, restored, persisted, edited, inactive,
+        }));
+        return 1;
+      } finally { J.experimental(false); }
+    },
+  },
+  {
+    name: 'A custom component reports invalid inputs and unset or non-finite return variables',
+    why: 'a unit mismatch, division by zero or unset variable produces a note and leaves the output unavailable',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc();
+      const check = async (input, body, text) => {
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 8 }),
+          elecPart('custom', 'Custom', { customDC: { input, output: 'V', body, returnName: 'result' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom');
+        await new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+        return J.elec.signal('Custom', 0) == null && D.querySelector('[data-readout="elec"]').textContent.includes(text);
+      };
+      const units = await check('A', 'let result = currentA * 500;', 'Input expects current');
+      const finite = await check('V', 'let result = 1 / (voltageV - 8);', 'Return a finite number');
+      const unset = await check('V', 'let result; if (voltageV > 8) { result = 5; }', 'needs a value at the return line');
+      return units && finite && unset ? 1 : 0;
+    },
+  },
+  {
+    name: 'A custom component puts tones and noise through its function: a gain doubles them, a squarer makes DC and the second harmonic, a limiter clips',
+    why: 'a 1 kHz sine of 3 V amplitude on a 1 V level. Through 2x: DC 2 V, a 6 V tone at 1 kHz and nothing else, and noise density doubled (its power four times). Through x squared: DC 1 + 9/2 = 5.5 V, 6 V at 1 kHz and 4.5 V at 2 kHz, as (1 + 3 cos)² gives. Through a limiter at 2 V: nothing above 2 V in its waveform, odd and even harmonics both present, DC below 1 V (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const run = body => {
+        J.load(elecBench([elecPart('sig', 'Gen', { x: -60, f: 1000, amp: 3, offset: 1 }), elecPart('noise', 'N', { x: -60, y: 20 }), elecPart('sum', 'Sum', { x: -30 }),
+          elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body, returnName: 'out' } })], [['Gen', 0, 'Sum', 0], ['N', 0, 'Sum', 1], ['Sum', 2, 'Custom', 0]]));
+        return { inp: J.elec.signal('Sum', 0), out: J.elec.signal('Custom', 0) };
+      };
+      const amp = (S, f) => { const t = S.tones.find(t => Math.abs(t.f - f) < 1e-6 * f); return t ? t.amp : 0; };
+      const near = (a, b, tol) => Math.abs(a - b) <= (tol || 1e-9) * Math.max(1, Math.abs(b));
+      const g = run('let out = 2 * voltageV;'), a0 = amp(g.inp, 1000);
+      const gain = near(g.out.dc, 2 * g.inp.dc) && near(amp(g.out, 1000), 2 * a0) && g.out.tones.length === 1 && near(g.out.psd(1000), 4 * g.inp.psd(1000), 1e-6) && g.inp.psd(1000) > 0;
+      const q = run('let out = voltageV * voltageV;'), d = q.inp.dc;
+      const square = near(q.out.dc, d * d + a0 * a0 / 2) && near(amp(q.out, 1000), 2 * d * a0) && near(amp(q.out, 2000), a0 * a0 / 2) && q.out.tones.length === 2;
+      const c = run('let out = voltageV;\nif (out > 2) {\n  out = 2;\n}');
+      // its waveform over a period, from its tones: never above the limit (to the ripple of 99 harmonics)
+      let top = -Infinity;
+      for (let i = 0; i < 2000; i++) { const th = 2 * Math.PI * i / 2000; let v = c.out.dc; for (const t of c.out.tones) { const a = Math.round(t.f / 1000) * th; v += t.amp * Math.cos(a + t.ph); } top = Math.max(top, v); }
+      const clip = top < 2.05 && top > 1.9 && c.out.dc < c.inp.dc - 0.1 && amp(c.out, 2000) > 0.01 && amp(c.out, 3000) > 0.01 && c.out.psd(1000) < c.inp.psd(1000) && c.out.psd(1000) > 0;
+      if (!(gain && square && clip)) throw new Error(JSON.stringify({ gain, square, clip, top, dc: [g.inp.dc, g.out.dc, q.out.dc, c.out.dc], a0, tones: [g.out.tones.length, q.out.tones.length, c.out.tones.length] }));
+      return 1;
+    },
+  },
+  {
+    name: 'A custom component keeps what is typed and not applied, and a body too long to run is kept and said to be too long',
+    why: 'text typed in the editor without Apply is still there after another part is selected and this one again, marked as not applied, the block still running its old function; Revert puts the old text back. A bench whose body is 3000 characters opens with all of it, the block giving no output and saying it is too long, and saves with all of it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), panel = D.getElementById('panel');
+      const frames = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.experimental(true, { customDC: true });
+      try {
+        const body0 = 'let out = 2 * voltageV;';
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body: body0, returnName: 'out' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom'); await frames();
+        const area = () => panel.querySelector('.rt-custom-dc-body');
+        area().value = 'let out = 5 * voltageV;'; area().dispatchEvent(new W.Event('input', { bubbles: true }));
+        J.select('Supply'); await frames();
+        J.select('Custom'); await frames();
+        const kept = area().value === 'let out = 5 * voltageV;' && !panel.querySelector('.rt-custom-dc-pending').hidden && J.elec.signal('Custom', 0).dc === 6 && J.byName('Custom').customDC.body === body0;
+        [...panel.querySelectorAll('.rt-custom-dc .rt-btn')].find(b => b.textContent === 'Revert').click();
+        const reverted = area().value === body0 && panel.querySelector('.rt-custom-dc-pending').hidden;
+        const long = 'let out = voltageV;' + ' '.repeat(10) + '// ' + 'x'.repeat(3000);
+        J.load(elecBench([elecPart('dc', 'Supply', { x: -30, v: 3 }), elecPart('custom', 'Custom', { customDC: { input: 'V', output: 'V', body: long, returnName: 'out' } })], [['Supply', 0, 'Custom', 0]]));
+        J.select('Custom'); await frames();
+        const saved = J.serialize().elements.find(e => e.kind === 'custom').customDC.body;
+        const tooLong = saved === long && J.elec.signal('Custom', 0) == null && /Use at most 2048 characters/.test(D.querySelector('[data-readout="elec"]').textContent) && area().value === long;
+        if (!(kept && reverted && tooLong)) throw new Error(JSON.stringify({ kept, reverted, tooLong, savedLen: saved.length }));
+        return 1;
+      } finally { J.experimental(false); }
+    },
+  },
+  { group: 'Modules' },
   {
     name: 'A module’s plate focuses as the delay it gives says',
     why: 'a module plate whose delay is −r²/(2fλ) waves (a thin lens, f = 100 mm, in the masks’ sign: a delay that falls away from the axis converges), sampled 256 × 256 across 20 mm and read between samples by a cubic: the system’s focal length, in mm',
@@ -14578,7 +14942,8 @@ const TESTS = [
         const per = g.layers.bench.bytes / Math.max(1, g.layers.bench.run);
         J.sweepPause(); await wait(300);
         await J.view3d.set(true);
-        let vol = 0; for (let i = 0; i < 150 && !vol; i++) { await wait(100); vol = J.stepInfo().layers.vol.size; }
+        // (the 3D volume comes from a worker: a second or so, and up to a minute on a busy CI runner)
+        let vol = 0; for (let i = 0; i < 600 && !vol; i++) { await wait(100); vol = J.stepInfo().layers.vol.size; }
         await J.view3d.set(false); await wait(300);
         const back = J.layers().fieldDrawn;
         const res = { r1, steps: g.run && g.run.steps, kept: g.layers.bench.run, per: Math.round(per), frames: fb.frames, audit: whole(a, ['trace', 'bench', 'screens']), numbers: a && a.layers.bench && a.layers.bench.numbers, drawn, vol, back, errs: errs.slice(0, 3), bad: a ? a.bad.slice(0, 3) : null };

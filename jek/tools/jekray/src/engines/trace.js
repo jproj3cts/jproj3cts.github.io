@@ -1,3 +1,4 @@
+import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { BEAM_Z, EPS, FAR, IN_WORKER, TEST_MODE, TRACE_BUDGET, clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';
@@ -472,7 +473,7 @@ export const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() +
 /* the bench's key without the particles' answers' count: what a kept trace is filed under (traceStore), whose particles'
    answers are looked up again when it is taken */
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
-const traceKeyRest = () => project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
+const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
   JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.steerKey();   // (and where the steering mirrors' drives put them)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
@@ -507,10 +508,52 @@ export function scatPics(T) {
     F.lobe = el && el.scatShape3d && F.lobeKept ? F.lobeKept : undefined;
   }
 }
+/* The holes in the covers (core/boxes.js): placed for the light as it is with the covers off, when the bench has been
+   edited by hand since they were last placed (the page says so) or a covered box has none yet. The bench is traced
+   with no walls, and each covered box gets a hole where a beam crosses a wall of it: every ray and beam carrying at
+   least a hundredth of its source's strongest (fainter light, a ghost, gets none and ends on the wall), a ray's hole
+   round where it crosses, a beam's twice its 1/e² radius there. The trace that follows meets the walls. */
+let coversOff = false, openKept = null;
+const HOLE_MIN = 0.01;
+function placeBoxHoles() {
+  if (!project.boxes || !project.boxes.length) return;
+  hooks.boxWalls();                              // (on the page: each cover's walls put round its parts as they stand)
+  if (!bxDue(project)) return;
+  setBxDue(false);
+  coversOff = true;
+  let T;
+  try {
+    const key = traceKeyBase();
+    if (!openKept || openKept.key !== key) { traceSceneRaw(); openKept = { key, rays: lastTrace.rays || [], beams: lastTrace.beams || [] }; lastTraceKey = null; }
+    T = openKept;
+  } finally { coversOff = false; }
+  const top = new Map(), note = (id, w) => { if (!(top.get(id) >= w)) top.set(id, w); };
+  for (const r of T.rays) note('r' + r.src, r.w);
+  for (const b of T.beams) note('b' + b.src, b.w);
+  const byId = new Map(project.elements.map(e => [e.id, e]));
+  for (const b of project.boxes) {
+    const W = b.wall, first = b.members.map(id => byId.get(id)).find(Boolean);
+    if (!b.collapsed || !W || !first) continue;
+    const a = b.angle * deg, c = Math.cos(a), s = Math.sin(a), loc = (x, y) => [c * (x - W.x) + s * (y - W.y), -s * (x - W.x) + c * (y - W.y)], paths = [];
+    for (const r of T.rays) {
+      if (r.bench !== first.bench || !r.pts || !(r.w >= HOLE_MIN * top.get('r' + r.src))) continue;
+      const path = []; for (let i = 0; i + 1 < r.pts.length; i += 2) path.push([...loc(r.pts[i], r.pts[i + 1]), r.zs ? r.zs[i >> 1] : BEAM_Z, 0]);
+      paths.push(path);
+    }
+    for (const g of T.beams) {
+      if (g.bench !== first.bench || !(g.len > 0) || !isFinite(g.len) || !(g.w >= HOLE_MIN * top.get('b' + g.src))) continue;
+      const M2 = m2Env(byId.get(g.src)), w0 = beamAt(g.qr, g.qi, g.n, g.nm, M2), w1 = beamAt(g.qr + g.len, g.qi, g.n, g.nm, M2), z0 = g.z0 === undefined ? BEAM_Z : g.z0;
+      if (!w0 || !w1) continue;
+      paths.push([[...loc(g.x0, g.y0), z0, 2 * w0.w], [...loc(g.x0 + g.dx * g.len, g.y0 + g.dy * g.len), z0 + (g.uz || 0) * g.len, 2 * w1.w]]);
+    }
+    b.holes = bxHoles({ w: W.w, d: W.d, floor: b.floor, top: W.top }, paths);
+  }
+}
 export function traceScene() {
   for (const e of project.elements) if (isLaserLike(e)) syncLine(e);
   applySpins();                                  // a group turned about its pivot by its spin, first
   applyHolders();                                // and a mounted optic's holder brought to where the optic stands
+  placeBoxHoles();
   const key = traceKeyNow();
   if (key === lastTraceKey && lastTrace.beams && traceHasPics(lastTrace)) { scatPics(lastTrace); return; }
   // a sweep playing round again: each step's trace kept from the cycle before (with the sources it made: a fibre tip's
@@ -673,7 +716,7 @@ export function rayPattern(src, n) {
 }
 export const zOf = el => el && el.z !== undefined ? el.z : BEAM_Z;
 export function setZ(el, z) { if (!isFinite(z)) return; z = clamp(+z, 0, 2000); if (Math.abs(z - BEAM_Z) < 1e-9) delete el.z; else el.z = +z.toFixed(4); }
-const anyHeights = () => project.elements.some(e => e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
+const anyHeights = () => (!coversOff && (project.boxes || []).some(b => b.collapsed && b.wall)) || project.elements.some(e => e.type === 'stl' || e.retro || (e.z !== undefined && e.z !== BEAM_Z) || e.tip || e.roll || (e.type === 'source' && ((e.pattern && e.pattern !== 'line') || lampEmits(e))) || (e.type === 'fibre' && e.emitPattern) || (e.type === 'particle' && e.scatLight !== false));
 // a mirror tipped out of the plane: degrees, up positive; kept only when not 0
 export const tippable = el => FREE_3D.has(el.type) && el.type !== 'draw' && el.type !== 'link';
 // rolled about its own axis: degrees, right-handed about the way it faces; kept only when not 0
@@ -814,6 +857,7 @@ function intersectTip(s, px, py, h0, dx, dy, u, tmin) {
   if (!H) return null;
   const { t, y, z } = H;
   if (inHole(s, y, z)) return null;
+  if (s.open && s.open(y, z)) return null;                 // a plate with openings (a box's lid): through one, or past its edge
   // a face with an outline of its own (a corner cube's). Where its faces meet, a ray meets two or three of them at one
   // point: each is met in turn from the last with no way between them (see tMin), and a face the ray is already
   // leaving is not met again there
@@ -956,8 +1000,10 @@ function traceSceneAsPosed() {
   for (const b of project.benches) { surfsBy.set(b.id, []); segsBy.set(b.id, []); }
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
-  for (const el of project.elements) {
+  // (with the bench's parts, the walls and lids of its covered boxes: core/boxes.js)
+  for (const el of coversOff ? project.elements : project.elements.concat(bxWallParts(project))) {
     const surfs = surfsBy.get(el.bench), segs = segsBy.get(el.bench);
+    if (!surfs) continue;
     const f = frame(el);
     const ss = elementSurfaces(el);
     // a part tipped out of the plane: each surface met in its tipped frame (see intersectTip)
@@ -971,8 +1017,8 @@ function traceSceneAsPosed() {
     // reference, not light: it passes the blades, and the stop becomes a mask on the field,
     // so a slit or knife edge anywhere across the beam still leaves a field behind it.
     if (el.type === 'stop') {
-      const ir = makeSurf(el, 0, 0, 0, 0, [], el.outer / 2, { kind: 'iris' });
-      ir.f = f; ir.maskMargin = stopMargin(el); if (el.tip || el.roll) { ir.tilt = true; ir.tip = (el.tip || 0) * deg; ir.roll = (el.roll || 0) * deg; ir.ef = f; } surfs.push(ir);
+      const ir = makeSurf(el, 0, 0, 0, 0, [], el.wall ? el.wall.len / 2 : el.outer / 2, { kind: 'iris' });
+      ir.f = f; ir.maskMargin = el.wall ? bxWallMargin(el) : stopMargin(el); if (el.tip || el.roll) { ir.tilt = true; ir.tip = (el.tip || 0) * deg; ir.roll = (el.roll || 0) * deg; ir.ef = f; } surfs.push(ir);
     }
   }
   for (const L of surfsBy.values()) nestGlass(L);
@@ -1260,6 +1306,8 @@ function traceSceneAsPosed() {
             : intersectSurf(forced ? extendedSurf(s) : s, lx, ly, ldx, ldy, tMin(s));
           // out of the plane: light passing above or below the part misses it (a tipped one has been checked)
           if (anyZ && tt !== null && !forced && !zb && s.kind !== 'iris' && !s.tilt) { const hz = zh + uz * tt - zOf(s.el); if (hz !== 0 && !zInside(s, ly + ldy * tt, hz)) tt = null; }
+          // a plate with openings anywhere on it (a box's wall): through one, the ray goes on
+          if (tt !== null && s.open && !s.tilt && s.open(ly + ldy * tt, zh + (uz || 0) * tt - zOf(s.el))) tt = null;
           if (tt !== null && tt < best) { best = tt; hit = zb ? (zoneS.wraps ? zoneS.wraps.get(s) : zoneS.wrap) : s; hitSeg = wallHit; }      // at a step's wall the ray ends, as at a rim
           // a beam's reference ray through a hole in a face: the face's rings still take the beam (stackZones)
           if (zsplits && tt === null && !zb && s.hole > 0 && !s.tilt && s.stack !== undefined) {
@@ -1553,9 +1601,13 @@ function traceSceneAsPosed() {
           if (isQ && !pls && !(hole > 0)) {
             const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
             qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
+            // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do
+            if (m.wall && through <= SPLIT_MIN) { pts.length -= 2; break; }
           }
-          evt = Object.assign(passEv(), { mask: { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2,
-            ext: stopExtent(m), slits: stopSlitLike(m) } });
+          // (a wall's mask is told as the hole nearest the beam: a round opening there, for the field's sampling)
+          const near = m.wall ? m.wall.holes.reduce((b, q) => (!b || Math.hypot(q[0] - ly, q[1] - hS) < Math.hypot(b[0] - ly, b[1] - hS) ? q : b), null) || [ly, hS, 1e-3] : null;
+          evt = Object.assign(passEv(), { mask: near ? { shape: 'round', a: near[2], o: near[0], h: 0, side: 1, b: m.wall.len / 2, ext: near[2], slits: false }
+            : { shape: m.shape, a: m.aperture / 2, o: m.offset, h: m.height / 2, side: m.side, b: m.outer / 2, ext: stopExtent(m), slits: stopSlitLike(m) } });
           pts.length -= 2; last = s; continue;
         }
         if (s.kind === 'mask') {

@@ -1,3 +1,4 @@
+import { bxClone, bxNorm } from '../core/boxes.js';
 import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, ZOOM_MAX, clamp } from '../core/constants.js';
 import { keptAssemblies, normAssemblies } from '../core/assembly.js';
 import { keptMates, normMates } from '../core/mates.js';
@@ -516,6 +517,8 @@ export function serialize() {
   return {
     format: PAGE_FORMAT, version: VERSION,
     name: project.name,
+    // (its boxes, when it has any: core/boxes.js)
+    ...(project.boxes && project.boxes.length ? { boxes: bxClone(project.boxes) } : {}),
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
@@ -684,6 +687,7 @@ export function loadProject(data) {
   if (typeof st.bg === 'string' && /^#[0-9a-f]{6}$/i.test(st.bg)) p.style.bg = st.bg.toLowerCase();
   if (st.holes === false) p.style.holes = false;
   hooks.benchStyleShown();      // after the page is set up, on first load
+  p.boxes = bxNorm(data.boxes, p);
   return p;
 }
 

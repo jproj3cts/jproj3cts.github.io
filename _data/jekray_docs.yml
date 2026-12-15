@@ -10,6 +10,8 @@
   url: /jek/docs/jekray/getting-started/
 - title: Concepts
   url: /jek/docs/jekray/concepts/
+- title: Boxes
+  url: /jek/docs/jekray/boxes/
 - title: Free-space optics
   url: /jek/docs/jekray/free-space/
   cat: free
@@ -161,6 +163,8 @@
       url: /jek/docs/jekray/electronics/bias-tee/
     - title: Comparator
       url: /jek/docs/jekray/electronics/comparator/
+    - title: Custom component
+      url: /jek/docs/jekray/electronics/custom-component/
     - title: Node
       url: /jek/docs/jekray/electronics/node/
     - title: Oscilloscope

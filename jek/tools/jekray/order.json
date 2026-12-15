@@ -2,6 +2,7 @@
   "core/constants.js",
   "core/exp-list.js",
   "core/hooks.js",
+  "core/boxes.js",
   "core/maths.js",
   "core/numeric.js",
   "core/special.js",
@@ -267,5 +268,7 @@
   "../../jekfilm/src/core/film-make.js",
   "../../jekfilm/src/core/film.js",
   "../../jekfilm/src/io/film-pages.js",
+  "ui/boxes.js",
+  "io/box-files.js",
   "ui/boot.js"
 ]

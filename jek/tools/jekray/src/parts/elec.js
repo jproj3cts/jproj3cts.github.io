@@ -18,13 +18,14 @@ export const ELEC_PART = {
     { key: 'elec:sum', short: 'Summing junction' },
     { key: 'elec:biastee', short: 'Bias tee' },
     { key: 'elec:comp', short: 'Comparator' },
+    { key: 'elec:custom', short: 'Custom component', exp: 'customDC' },
     { key: 'elec:scope', short: 'Oscilloscope' },
     { key: 'elec:spec', short: 'Spectrum analyser' },
     { key: 'elec:lockin', short: 'Lock-in', long: 'Lock-in amplifier' },
     { key: 'elec:daq', short: 'DAQ', long: 'DAQ (analogue-to-digital converter)' },
     { key: 'elec:thru', short: 'Feedthrough', long: 'Electrical feedthrough (to another tab)' }],
   groups: [['Sources', ['elec:dc', 'elec:sig', 'elec:noise']], ['Amplifiers', ['elec:amp', 'elec:tia', 'elec:att']], ['Filters', ['elec:lpf', 'elec:hpf', 'elec:bpf']],
-    ['Signal handling', ['elec:mixer', 'elec:sum', 'elec:biastee', 'elec:comp', 'elec:node', 'elec:thru']], ['Instruments', ['elec:scope', 'elec:spec', 'elec:lockin', 'elec:daq']]],
+    ['Signal handling', ['elec:mixer', 'elec:sum', 'elec:biastee', 'elec:comp', 'elec:custom', 'elec:node', 'elec:thru']], ['Instruments', ['elec:scope', 'elec:spec', 'elec:lockin', 'elec:daq']]],
   norm(e, base) {
     return ELEC.norm(e, base);
   },

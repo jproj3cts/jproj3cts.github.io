@@ -19,6 +19,9 @@ import { benchName, curBench, linkPartner } from '../state/tabs.js';
 import { lensSurfaces, polyVerts, rawSag, sagFn, lensStacks } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshOf } from '../core/stl.js';
 import { stopBlades } from '../core/mask.js';
+import { hooks } from '../core/hooks.js';
+import { BOX_FLOOR_T } from '../core/boxes.js';
+import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
@@ -76,7 +79,8 @@ export const V3D = (() => {
   const blockers = id => project.elements.filter(e => e.bench === id && !FREE_3D.has(e.type) && !NET_3D.has(e.type));
   const shown3 = e => (FREE_3D.has(e.type) || NET_3D.has(e.type)) && e.type !== 'draw';
   // where a part sits: free space at its height (the beam's, as a rule), a network's parts on the table
-  const z3 = el => NET_3D.has(el.type) ? 0 : zOf(el);
+  // (a network's part stands on the table, or on the floor of the box it is in: ui/boxes.js)
+  const z3 = el => NET_3D.has(el.type) ? hooks.boxFloor(el) : zOf(el);
   const eligible = () => true;
   const tabState = () => st.get(project.tab) || null;
   // (a feature of the tool proper: always there for a tab it can show)
@@ -308,7 +312,7 @@ export const V3D = (() => {
 
   /* ---------- keeping up with the bench ---------- */
   // what the network's parts and their fibres look like on this tab (moving them changes no light, so not the trace)
-  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
+  const netKey = () => JSON.stringify([project.elements.filter(e => e.bench === project.tab && NET_3D.has(e.type)).map(e => [e.id, e.x, e.y, e.angle]), hooks.boxFrames().map(b => [b.id, b.covered, b.floor, b.a, b.corners, b.holes, b.ports.map(q => [q.x, q.y])]), (project.fibres || []).map(F => [F.a, F.b, F.path, F.route, F.ta, F.tb]), (selFibre() || {}).id || '']);
   function sync() {
     init();
     // a tab not yet shown either way opens in 2D (3D, once chosen, stays for the visit; a share link made in 3D opens there)
@@ -432,7 +436,7 @@ export const V3D = (() => {
     return g;
   }
   /* where a fibre, wire or waveguide leaves a part, in 3D: at the part's height (a network's part's, half way up its body) */
-  function portZ(el) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); return el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2; }
+  function portZ(el) { if (!NET_3D.has(el.type)) return zOf(el); const B = netBox(el); return hooks.boxFloor(el) + (el.type === 'pic' ? (1.5 + B.h) / 2 : B.h / 2); }
   /* the fibres, wires and waveguides of this tab, as tubes along their routes on the bench; between two ends they
      lie on the table (a waveguide stays at its chips' height), rising to each port; a fibre carrying light glows its colour */
   /* the fibres, cables and waveguides: each tube kept while its route is the same (a sweep's step, a trace, moves none of
@@ -442,7 +446,7 @@ export const V3D = (() => {
     for (const o of [...G.children]) G.remove(o);
     const kept = R.wireCache || (R.wireCache = new Map()), usedW = new Set();
     const on = new Set(project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d).map(e => e.id));
-    const list = (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]));
+    const list = (project.fibres || []).filter(F => on.has(F.a[0]) && on.has(F.b[0]) && !hooks.boxWireHidden(F));
     const lights = list.map(F => F.wire || F.wg ? { mw: 0 } : fibreLight(F)), topMw = Math.max(1e-30, ...lights.map(l => l.mw));
     list.forEach((F, i) => {
       let segs = null; try { segs = fibreSegs(F, null, FIBRE_HANDLE_3D); } catch (e) { segs = null; }
@@ -949,10 +953,11 @@ export const V3D = (() => {
     const lc = stepMaps.light3d;
     if (!traceStoreOn() && lc.size) stepDropLayer('light3d');
     // the parts and their names are taken down but kept: one whose model is unchanged goes back up
-    for (const g of [G.parts, G.names]) for (const o of [...g.children]) g.remove(o);
+    for (const g of [G.parts, G.names]) for (const o of [...g.children]) { g.remove(o); if (o.userData.box) disposeObj(o); }
     const parts = R.partCache || (R.partCache = new Map()), labels = R.labelCache || (R.labelCache = new Map()), used = new Set(), usedL = new Set();
     const els = project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d), box = new T.Box3();
     for (const el of els) {
+      if (hooks.boxHidden(el)) continue;                   // under its box's cover
       const k0 = shapeKey(el), k = k0 === null ? null : k0 + '|' + benchLight(), c = parts.get(el.id);   // a part made again in the other theme
       let p = null;
       if (c && k !== null && c.k === k) p = c.obj;
@@ -980,6 +985,47 @@ export const V3D = (() => {
       }
     }
     for (const [id, c] of parts) if (!used.has(id)) { disposeObj(c.obj); parts.delete(id); }
+    // the boxes (ui/boxes.js): each one's floor, a breadboard of its own when it is raised above the table, and a covered
+    // one's cover, from its floor to over its tallest part. Both are only drawn: its parts are on the bench as ever.
+    for (const b of hooks.boxFrames()) {
+      const mid = b.world((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2), w = b.x1 - b.x0, d = b.y1 - b.y0;
+      const put = (o, z, kind) => { o.position.set(mid.x, mid.y, z); o.rotation.z = b.a * deg; o.userData.id = b.members[0].id; o.userData.box = b.id; o.userData.boxKind = kind; G.parts.add(o); };
+      if (b.floor > 0) {
+        const t = Math.min(BOX_FLOOR_T, b.floor), paper = new T.Color(benchBg()).getHSL({}).l > 0.5;
+        put(mesh(new T.BoxGeometry(w, d, t), new T.MeshStandardMaterial({ color: col(paper ? '#cbc0ac' : benchBg()), roughness: paper ? 0.9 : 0.7, metalness: paper ? 0.05 : 0.25 })), b.floor - t / 2, 'floor');
+      }
+      if (b.covered) {
+        // its cover: four walls and a lid, each wall with a hole where the light crosses it (b.holes, core/boxes.js)
+        const top = b.top;
+        const tall = top - b.floor, t = 2, black = new T.MeshStandardMaterial({ color: col(BOX_INK), roughness: 0.85, metalness: 0, side: T.DoubleSide }), cover = new T.Group();
+        const wall = (side, len) => {
+          const sh = new T.Shape(); sh.moveTo(0, 0); sh.lineTo(len, 0); sh.lineTo(len, tall); sh.lineTo(0, tall); sh.closePath();
+          for (const q of b.holes) {
+            if (q.side !== side) continue;
+            const x = q.at - (side < 2 ? b.y0 : b.x0), y = q.z - b.floor, rr = Math.min(q.r, x - 0.5, len - x - 0.5, y - 0.5, tall - y - 0.5);
+            if (rr > 0.5) { const hole = new T.Path(); hole.absarc(x, y, rr, 0, Math.PI * 2, true); sh.holes.push(hole); }
+          }
+          const g = new T.ExtrudeGeometry(sh, { depth: t, bevelEnabled: false, curveSegments: 20 });
+          g.rotateX(Math.PI / 2);                          // the wall stood up: along x, its thickness from y = 0 to -t
+          if (side < 2) { g.rotateZ(Math.PI / 2); g.translate(side ? w / 2 - t : -w / 2, -d / 2, 0); }       // along y, thickness from x = 0 to t
+          else g.translate(-w / 2, side === 2 ? -d / 2 + t : d / 2, 0);
+          cover.add(mesh(g, black));
+        };
+        wall(0, d); wall(1, d); wall(2, w); wall(3, w);
+        const lidShape = new T.Shape(); lidShape.moveTo(-w / 2, -d / 2); lidShape.lineTo(w / 2, -d / 2); lidShape.lineTo(w / 2, d / 2); lidShape.lineTo(-w / 2, d / 2); lidShape.closePath();
+        for (const q of b.holes) if (q.side === 4) { const hole = new T.Path(); hole.absarc(q.at - (b.x0 + b.x1) / 2, q.v - (b.y0 + b.y1) / 2, q.r, 0, Math.PI * 2, true); lidShape.holes.push(hole); }
+        const lid = mesh(new T.ExtrudeGeometry(lidShape, { depth: t, bevelEnabled: false, curveSegments: 20 }), black); lid.position.z = tall - t; cover.add(lid);
+        // its connectors: each unconnected port of its parts as a bulkhead fitting on the side the bench draws it on
+        for (const q of b.ports) {
+          const [u, v] = b.local(q.x, q.y), fit = mesh(new T.CylinderGeometry(1.6, 1.6, 5, 16), new T.MeshStandardMaterial({ color: 0xb9bcc0, roughness: 0.35, metalness: 0.8 }));
+          fit.rotation.z = Math.PI / 2; fit.position.set(u - (b.x0 + b.x1) / 2 + (q.side ? 1 : -1) * 1.5, v - (b.y0 + b.y1) / 2, portZ(q.element) - b.floor); fit.userData.boxPort = true;
+          cover.add(fit);
+        }
+        cover.userData.dims = { width: w, depth: d, height: tall, holes: b.holes.length, ports: b.ports.length };
+        put(cover, b.floor, 'cover');
+        cover.traverse(o => { o.userData.id = b.members[0].id; });
+      }
+    }
     wires(G.wires);
     for (const [lk, sp] of labels) if (!usedL.has(lk)) { disposeObj(sp); sp.material.map && sp.material.map.dispose(); labels.delete(lk); }
     G.parts.updateMatrixWorld(true);
@@ -2549,6 +2595,8 @@ export const V3D = (() => {
       fibreAt(px, py) { if (!R) return null; sync(); const b = D.cv.getBoundingClientRect(); const F = fibreAt({ clientX: b.left + px, clientY: b.top + py }); return F ? F.id : null; },
       pickAt(px, py) { if (!R) return null; sync(); const b = D.cv.getBoundingClientRect(); const hit = pick({ clientX: b.left + px, clientY: b.top + py }, true); return hit ? (getEl(hit.object.userData.id) || {}).name || null : null; },
       // a part's model's size along the bench's x, y and up, mm
+      // the boxes as drawn: each floor slab and cover, with where it is (the Boxes checks)
+      boxObjects() { if (!R) return []; sync(); return R.groups.parts.children.filter(o => o.userData.box).map(o => { const g = o.userData.dims || { width: o.geometry.parameters.width, depth: o.geometry.parameters.height, height: o.geometry.parameters.depth, holes: 0 }; return { id: o.userData.box, kind: o.userData.boxKind, z: o.position.z, ...g, angle: o.rotation.z / deg }; }); },
       partSize(name) { const el = project.elements.find(e => e.name === name); if (!el || !R) return null; sync(); const p = R.groups.parts.children.find(q => q.userData.id === el.id); if (!p) return null; const s = new T.Box3().setFromObject(p).getSize(new T.Vector3()); return s.toArray(); },
       // what a press at a canvas point would take hold of: 'lift', 'ring', a part's name, or null
       handleAt(px, py) {

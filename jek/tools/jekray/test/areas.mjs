@@ -3,6 +3,11 @@
    the browser suite (jekray-tests.html) that do. A source file may be in several areas; one in none, or in
    "shared", means everything is run. The browser groups are named exactly as the suite's `{ group }` rows. */
 export const AREAS = {
+  boxes: {
+    what: 'boxes: a group under a cover, its ports, its floor',
+    src: ['src/core/boxes.js', 'src/ui/boxes.js', 'src/io/box-files.js'],
+    node: ['boxes.test.mjs'], browser: ['Boxes'],
+  },
   build: {
     what: 'the build, the module rules and the committed page',
     src: ['build.mjs', 'news.mjs', 'src/ui/news-data.js', 'thumbs.mjs', 'src/main.js', 'src/worker-main.js', 'src/worker/', 'src/page/', '../jekray.html', '../jekray-dev.html', 'package.json', 'docs.mjs'],
@@ -45,7 +50,7 @@ export const AREAS = {
       'src/ui/parts/fibre.js', 'src/ui/parts/fcomp.js', 'src/ui/parts/link.js', 'src/ui/parts/elec.js', 'src/ui/parts/aom.js', 'src/ui/parts/eom.js', 'src/ui/parts/cell.js', 'src/ui/parts/crystal.js', 'src/ui/parts/nlc.js', 'src/ui/parts/pic.js', 'src/ui/parts/detector.js'],
     node: ['demos.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-fbg.test.mjs', 'suppress.test.mjs', 'arrival-field.test.mjs'],
     browser: ['Gratings, fibres, detectors, crystals, filters and gain', 'Fibre networks', 'Fibre extras', 'Modulators and beat notes', 'Sources split from one laser', 'Short pulses',
-      'Atomic vapour cells', 'Nonlinear crystals', 'Lasers that settle'],
+      'Atomic vapour cells', 'Nonlinear crystals', 'Lasers that settle', 'Custom components'],
   },
   io: {
     what: 'files and links: opening, saving, sharing, lens files, CAD, merging, packs and modules, the AI guide',

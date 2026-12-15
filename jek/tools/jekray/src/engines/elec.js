@@ -18,12 +18,19 @@ import { diffCache } from './diffraction.js';
 import { detFieldGen, detectorFieldResult, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../core/numeric.js';
+import { compileSignalFunction } from '../core/mask.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
 export const INK = '#f7e2a6';
 const W_BOX = 14;
 export const PITCH = 4.5;
+export const CUSTOM_DC_TYPES = {
+  V: { label: 'Voltage', variable: 'voltageV' },
+  A: { label: 'Current', variable: 'currentA' },
+};
+export const CUSTOM_DC_MAX = 2048;
+const CUSTOM_DC_KEEP = 100000;   // the most of an over-long body a file may carry (it does not run until shortened)
 const choice = (...v) => v;
 // each part: its label and tag, its inputs and outputs (names), its settings [key, label, default, choices]
 export const ELEC_KINDS = {
@@ -42,6 +49,7 @@ export const ELEC_KINDS = {
   att: { label: 'Attenuator', tag: 'ATT', ins: ['in'], outs: ['out'], params: [['db', 'Attenuation (dB)', 10]] },
   biastee: { label: 'Bias tee', tag: 'BIAS-T', ins: ['rf', 'dc'], outs: ['rf+dc'], params: [['fc', 'Corner (Hz)', 1e4]] },
   comp: { label: 'Comparator', tag: 'COMP', ins: ['in'], outs: ['out'], params: [['thr', 'Threshold (V)', 0], ['vhi', 'Output high (V)', 5], ['vlo', 'Output low (V)', 0]] },
+  custom: { label: 'Custom component', tag: 'f(x)', ins: ['in'], outs: ['out'], params: [] },
   mixer: { label: 'Mixer', tag: '×', ins: ['a', 'b'], outs: ['out'], params: [['k', 'Gain (1/V)', 1]] },
   sum: { label: 'Summing junction', tag: 'Σ', ins: ['a', 'b'], outs: ['out'], params: [['ga', 'Gain, a', 1], ['gb', 'Gain, b', 1]] },
   node: { label: 'Node', tag: '', ins: ['in'], outs: ['out'], params: [] },
@@ -73,10 +81,14 @@ export const portList = el => {
   if (el.kind === 'node') return [{ x: 0, y: 0, dx: 0, dy: 0, elec: 'io' }];          // one point: a wire in, any number out
   // a feedthrough: one connector, as a node's (a signal wired in on either tab, any number of wires out on both)
   if (el.kind === 'thru') return [{ x: -W_BOX / 2, y: 0, dx: -1, dy: 0, elec: 'io' }];
+  if (el.kind === 'custom') return [
+    { x: -W_BOX / 2, y: 0, dx: -1, dy: 0, elec: 'in', name: 'in (' + (el.customDC.input || 'None') + ')' },
+    { x: W_BOX / 2, y: 0, dx: 1, dy: 0, elec: 'out', name: 'out (' + (el.customDC.output || 'None') + ')' },
+  ];
   return [...K.ins.map((nm, i) => ({ x: -W_BOX / 2, y: -side(K.ins.length, i), dx: -1, dy: 0, elec: 'in' })),
     ...K.outs.map((nm, i) => ({ x: W_BOX / 2, y: -side(K.outs.length, i), dx: 1, dy: 0, elec: 'out' }))];
 };
-const elecNames = el => { const K = ELEC_KINDS[el.kind]; return el.kind === 'node' ? ['node'] : el.kind === 'thru' ? ['connector'] : [...K.ins, ...K.outs]; };
+const elecNames = el => { const K = ELEC_KINDS[el.kind]; return el.kind === 'node' ? ['node'] : el.kind === 'thru' ? ['connector'] : el.kind === 'custom' ? portList(el).map(p => p.name) : [...K.ins, ...K.outs]; };
 /* ---------- the element, as saved ---------- */
 function elecNorm(e, base) {
   // a mod's block (see Mods): a kind of its own, its ports as the part carries them
@@ -84,6 +96,14 @@ function elecNorm(e, base) {
   const K = ELEC_KINDS[e.kind];
   if (!K) return null;
   base.kind = e.kind;
+  if (e.kind === 'custom') {
+    const d = e.customDC || {};
+    const input = typeof d.input === 'string' && Object.hasOwn(CUSTOM_DC_TYPES, d.input) ? d.input : null;
+    const output = typeof d.output === 'string' && Object.hasOwn(CUSTOM_DC_TYPES, d.output) ? d.output : null;
+    // (a body longer than the editor takes is kept as written: the block then says it is too long, and nothing is lost)
+    const text = (value, most) => typeof value === 'string' ? value.trim().slice(0, most) : '';
+    base.customDC = { input, output, body: text(d.body, CUSTOM_DC_KEEP), returnName: text(d.returnName, 80) };
+  }
   if (e.kind === 'thru') base.pair = String(e.pair || 'Feedthrough 1').slice(0, 60);
   for (const [k, , d, opts] of K.params) {
     if (opts) base[k] = opts.some(([v]) => v === e[k]) ? e[k] : d;
@@ -125,6 +145,84 @@ const FLO = -2;                                   // 0.01 Hz to 10 GHz, 20 point
 const FG = Float64Array.from({ length: NF }, (_, i) => Math.pow(10, FLO + i / 20));
 const KT = 1.380649e-23 * 295;
 const zero = unit => ({ dc: 0, tones: [], psd: new Float64Array(NF), unit: unit || 'V' });
+const customDcCache = new Map();
+export function customDcFunction(d) {
+  if (d.body.length > CUSTOM_DC_MAX) throw new Error('Use at most ' + CUSTOM_DC_MAX + ' characters for the function body');
+  const key = JSON.stringify([d.input, d.body, d.returnName]);
+  if (!customDcCache.has(key)) {
+    if (customDcCache.size >= 128) customDcCache.delete(customDcCache.keys().next().value);
+    try { customDcCache.set(key, compileSignalFunction(d.body, CUSTOM_DC_TYPES[d.input].variable, d.returnName)); }
+    catch (err) { customDcCache.set(key, err); }
+  }
+  const fn = customDcCache.get(key);
+  if (fn instanceof Error) throw fn;
+  return fn;
+}
+export function customDcValue(d, value) {
+  const result = customDcFunction(d)(value);
+  if (result === undefined) throw new Error('“' + d.returnName + '” needs a value at the return line');
+  if (!Number.isFinite(result)) throw new Error('Return a finite number in ' + d.output);
+  return result;
+}
+/* A custom component's output: its function applied to the signal as it is in time, a memoryless y = f(x).
+   With no tones, f of the DC level. With tones that share a period (all harmonics of the lowest), the waveform over
+   one period is put through f point by point and the output's DC and harmonics, up to NH, read from it, so a limiter
+   clips and a squarer doubles the frequency as they would. Tones that share no period are read by the DC and the
+   strongest tone, as a comparator's are, with a note. Noise is small beside the signal: it passes by the function's
+   slope, mean-square over the period. */
+const CUSTOM_N = 1024;
+let customTrig = null;
+function customDcSignal(d, S, wired, note) {
+  if (!d.input || !d.output) return null;
+  if (!d.returnName) {
+    if (d.body) note('Choose a variable to return.');
+    return null;
+  }
+  if (wired && !S) { note('The input wire carries no signal.'); return null; }
+  const result = zero(d.output);
+  if (!wired) { note('Input is unwired.'); return result; }
+  if (S.unit !== d.input) {
+    note('Input expects ' + CUSTOM_DC_TYPES[d.input].label.toLowerCase() + ' (' + d.input + '). The wire carries ' + S.unit + '.');
+    return null;
+  }
+  try {
+    const f = x => customDcValue(d, x);
+    // the function's slope at x, for the noise: a central difference a millionth of the signal's size wide
+    const size = Math.max(Math.abs(S.dc), ...S.tones.map(t => Math.hypot(t.re, t.im)), 1e-12), hstep = 1e-6 * size;
+    const slope = x => (f(x + hstep) - f(x - hstep)) / (2 * hstep);
+    let T = S.tones, gain2;
+    if (!T.length) { result.dc = f(S.dc); gain2 = slope(S.dc) ** 2; }
+    else {
+      let f0 = T[0].f;
+      if (!T.every(t => Math.abs(t.f / f0 - Math.round(t.f / f0)) < 1e-6) || T.length > 400) {
+        const st = T.reduce((a, t) => (Math.hypot(t.re, t.im) > Math.hypot(a.re, a.im) ? t : a));
+        T = [st]; f0 = st.f;
+        note('Its input has tones that share no period: worked out from its DC and strongest tone (' + fmtHz(f0) + ') alone');
+      }
+      const N = CUSTOM_N;
+      if (!customTrig) { customTrig = { c: new Float64Array(N), s: new Float64Array(N) }; for (let i = 0; i < N; i++) { customTrig.c[i] = Math.cos(2 * Math.PI * i / N); customTrig.s[i] = Math.sin(2 * Math.PI * i / N); } }
+      const C = customTrig.c, Sn = customTrig.s, y = new Float64Array(N);
+      gain2 = 0;
+      for (let i = 0; i < N; i++) {
+        let x = S.dc;
+        for (const t of T) { const m = (Math.round(t.f / f0) * i) % N; x += t.re * C[m] - t.im * Sn[m]; }
+        y[i] = f(x); gain2 += slope(x) ** 2 / N;
+      }
+      // its Fourier series: y(t) = dc + sum re_n cos(n w t) - im_n sin(n w t)
+      const nmax = Math.max(1, Math.min(NH, N / 2 - 1, Math.floor(1e10 / f0)));
+      let dc = 0; for (let i = 0; i < N; i++) dc += y[i] / N;
+      result.dc = dc;
+      for (let n = 1; n <= nmax; n++) {
+        let re = 0, im = 0;
+        for (let i = 0, m = 0; i < N; i++, m = (m + n) % N) { re += y[i] * C[m]; im -= y[i] * Sn[m]; }
+        addTone(result.tones, n * f0, 2 * re / N, 2 * im / N);
+      }
+    }
+    if (!Number.isFinite(gain2)) gain2 = 0;
+    for (let i = 0; i < NF; i++) result.psd[i] = gain2 * S.psd[i];
+  } catch (err) { note('Function error: ' + err.message); return null; }
+  return tidy(result);
+}
 export const elecPsdAt = (S, f) => {
   const x = (Math.log10(Math.max(f, 1e-300)) - FLO) * 20;
   if (x <= 0) return S.psd[0];
@@ -383,13 +481,13 @@ export function solve(lite) {
   const out = new Map(), warn = new Map(), state = new Map(), lock = new Map();
   const note = (el, msg) => { if (!warn.has(el.id)) warn.set(el.id, []); if (!warn.get(el.id).includes(msg)) warn.get(el.id).push(msg); };
   const byId = new Map(els.map(e => [e.id, e]));
-  const input = (el, i) => {
+  const input = (el, i, allowEmpty = false) => {
     const src = feed.get(pkey(el.id, i));
-    if (!src) return zero();
+    if (!src) return allowEmpty ? null : zero();
     const E = byId.get(src[0]);
     if (!E) return fromOptics(src);
     visit(E);
-    return out.get(pkey(...src)) || zero();
+    return out.get(pkey(...src)) || (allowEmpty ? null : zero());
   };
   // an optical part's output: a chopper's reference, or a photodiode's, which needs the light
   // worked out with every drive on the bench (once, the first time one is asked for)
@@ -434,7 +532,7 @@ export function solve(lite) {
     if (st === 1) { note(el, 'Part of a loop: loops are not solved yet, so it reads nothing'); return; }
     state.set(el.id, 1);
     const K = ELEC_KINDS[el.kind], nIn = K.ins.length, set = (j, S) => out.set(pkey(el.id, nIn + j), S);
-    const In = K.ins.map((_, i) => input(el, i));
+    const In = K.ins.map((_, i) => input(el, i, el.kind === 'custom'));
     if (K.mod) modBlock(el, K, In, set, m => note(el, m));
     else switch (el.kind) {
       case 'dc': { const S = zero(); S.dc = el.v; set(0, S); break; }
@@ -458,6 +556,11 @@ export function solve(lite) {
       case 'att': { const g = Math.pow(10, -Math.max(0, el.db) / 20); set(0, through(In[0], () => [g, 0], In[0].unit)); break; }
       case 'biastee': set(0, biasTee(el, In[0], In[1])); break;
       case 'comp': set(0, comparator(el, In[0], m => note(el, m))); break;
+      case 'custom': {
+        const S = customDcSignal(el.customDC, In[0], feed.has(pkey(el.id, 0)), m => note(el, m));
+        if (S) set(0, S);
+        break;
+      }
       case 'daq': { const D = daq(el, In[0], m => note(el, m)); lock.set(el.id, D.info); set(0, D.out); break; }
       case 'sum': set(0, sum(In[0], In[1], el.ga, el.gb)); break;
       case 'node': out.set(pkey(el.id, 0), In[0]); break;     // its one port carries on what it is given
@@ -474,7 +577,7 @@ export function solve(lite) {
       case 'lockin': { const L = lockin(el, In[0], In[1]); lock.set(el.id, L); set(0, L.outX); set(1, L.outY); if (L.note) note(el, L.note); break; }
       default: K.outs.forEach((_, j) => set(j, zero()));
     }
-    for (let i = 0; i < nIn; i++) if (K.ins.length && !feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru') note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
+    for (let i = 0; i < nIn; i++) if (!feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru' && el.kind !== 'custom') note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
     state.set(el.id, 2);
   };
   if (lite) {
@@ -949,6 +1052,7 @@ function elecReadout(el) {
   for (const w of R.warn.get(el.id) || []) rows.push(['Note', w]);
   const what = el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
     : el.kind === 'comp' ? 'Its output switches between its two levels as its input crosses the threshold.'
+    : el.kind === 'custom' ? (rows.length ? 'Its function applied to the signal: DC, the tones it makes of the input’s (its harmonics too), and the noise by its slope.' : '')
     : el.kind === 'lockin' ? 'X and Y are rms, as a bench lock-in reads them: a sine of amplitude A in phase gives X = A/√2. Its outputs carry X and Y on.'
     : el.kind === 'scope' || el.kind === 'spec' ? 'What reaches its inputs, in steady state.'
     : 'Steady state: DC, the strongest tones (amplitude and phase of a cosine), and the noise density.';

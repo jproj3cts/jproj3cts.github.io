@@ -122,16 +122,19 @@ export async function readJson(req) {
 // Which tool a bench's content is for: a .jekion says format 'jekion', a .coat (a coating from JEKray's Coating
 // designer, once JEKfilm, whose older files are .jekfilm) format
 // 'jekfilm', a .jekcad (a JEKcad part studio) format 'jekcad', a .optic (a design in JEKray's Optics designer) format
-// 'jekoptic', a .jekrf (a JEKrf bench) 'jekrf' and a .rfd (a design in JEKrf's RF designer) 'jekrfd'; anything else
+// 'jekoptic', a .jekrf (a JEKrf bench) 'jekrf', a .rfd (a design in JEKrf's RF designer) 'jekrfd' and a .jekbox (a
+// Box saved from a JEKray bench) 'jekbox'; anything else
 // is JEKray's.
 export const TOOLS = { jekray: { name: 'JEKray', ext: 'jekray' }, jekion: { name: 'JEKion', ext: 'jekion' }, jekfilm: { name: 'Coating designer', ext: 'coat', thing: 'coating', label: 'a coating' }, jekcad: { name: 'JEKcad', ext: 'jekcad', thing: 'part studio' },
   jekoptic: { name: 'Optics designer', ext: 'optic', thing: 'design', label: 'an Optics designer design' }, jekrf: { name: 'JEKrf', ext: 'jekrf' }, jekrfd: { name: 'RF designer', ext: 'rfd', thing: 'design', label: 'an RF designer design' },
+  // a Box saved by itself from a JEKray bench (a .jekbox), to put on other benches
+  jekbox: { name: 'Box', ext: 'jekbox', thing: 'box', label: 'a Box' },
   // a file an app reads in (src/files.js): its name carries its own extension
   file: { name: 'File', ext: null, thing: 'file', label: 'a file' } };
 export function toolOf(content) {
   try {
     const f = JSON.parse(content).format;
-    return f === 'jekion' || f === 'jekfilm' || f === 'jekcad' || f === 'jekoptic' || f === 'jekrf' || f === 'jekrfd' ? f : 'jekray';
+    return f === 'jekion' || f === 'jekfilm' || f === 'jekcad' || f === 'jekoptic' || f === 'jekrf' || f === 'jekrfd' || f === 'jekbox' ? f : 'jekray';
   } catch {
     return 'jekray';
   }

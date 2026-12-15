@@ -2497,6 +2497,16 @@
     }
    ]
   },
+  "custom": {
+   "label": "Custom component",
+   "ins": [
+    "in"
+   ],
+   "outs": [
+    "out"
+   ],
+   "fields": []
+  },
   "mixer": {
    "label": "Mixer",
    "ins": [

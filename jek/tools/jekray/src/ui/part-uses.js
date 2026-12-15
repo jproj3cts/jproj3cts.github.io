@@ -98,6 +98,7 @@ export const PART_USES = {
   'elec:sum': 'add sum combine subtract',
   'elec:biastee': 'bias dc rf combine',
   'elec:comp': 'compare threshold trigger digital',
+  'elec:custom': 'programmable formula function dc voltage current limiter calibration',
   'elec:scope': 'measure view signal time trace oscilloscope waveform',
   'elec:spec': 'spectrum frequency fft measure analyse analyze',
   'elec:lockin': 'lock in demodulate phase sensitive detect weak signal',

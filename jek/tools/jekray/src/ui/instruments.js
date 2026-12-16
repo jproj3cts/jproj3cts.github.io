@@ -150,7 +150,7 @@ export const INST = (() => {
   }
   const autoSpan = S => { const f = S && S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f); return f && f.length ? 3 / Math.min(...f) : 1e-3; };
   /* one channel over a span: the trace, the band of tones too fast to draw, the noise */
-  function trace(S, span, N) {
+  function trace(S, span, N, t0 = 0) {
     const dt = span / (N - 1), slow = [], fast = [];
     for (const q of S.tones) (q.incoh || q.f * dt >= 0.25 ? fast : slow).push(q);
     // a long series (a square's harmonics) smoothed by Lanczos's sigma factors, so its truncation does not ring
@@ -158,7 +158,7 @@ export const INST = (() => {
     const sg = slow.map(q => { const u = lz ? Math.PI * q.f / lz : 0; return u ? Math.sin(u) / u : 1; });
     const v = new Float64Array(N);
     for (let k = 0; k < N; k++) {
-      const t = k * dt; let x = S.dc;
+      const t = t0 + k * dt; let x = S.dc;
       slow.forEach((q, j) => { const a = 2 * Math.PI * q.f * t; x += sg[j] * (q.re * Math.cos(a) - q.im * Math.sin(a)); });
       v[k] = x;
     }
@@ -168,6 +168,27 @@ export const INST = (() => {
     const edge = q => !q.incoh && f1 > 0 && q.f / f1 <= 200 && Math.abs(q.f / f1 - Math.round(q.f / f1)) < 1e-6;
     const band = fast.filter(q => !edge(q)).reduce((a, q) => a + Math.hypot(q.re, q.im), 0);
     return { v, band, sd: S.psd ? ELEC.noiseRms(S, 1 / span, BW) : 0, unit: S.unit === 'A' ? 'A' : 'V' };
+  }
+  /* where a triggered sweep starts: the first moment, in one period of the slowest tone, at which the signal crosses the
+     level the way asked ('rise' or 'fall'); none (a level it never reaches, or no tone at all) and it runs free, from 0 */
+  const slowest = S => { const f = S ? S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f) : []; return f.length ? Math.min(...f) : 0; };
+  function trigAt(S, how, lev) {
+    const f1 = slowest(S);
+    if (!(how === 'rise' || how === 'fall') || !f1) return { t0: 0, ok: false };
+    const M = 2000, P = 1 / f1, T = trace(S, P, M), sg = how === 'rise' ? 1 : -1;
+    for (let k = 1; k < M; k++) {
+      const a = sg * (T.v[k - 1] - lev), b = sg * (T.v[k] - lev);
+      if (a < 0 && b >= 0) return { t0: (k - 1 + a / (a - b)) * P / (M - 1), ok: true };
+    }
+    return { t0: 0, ok: false };
+  }
+  /* a channel's measurements, as a bench scope's MEASURE shows them: its frequency (its slowest tone's), peak to peak over
+     two of its periods (the band of tones too fast to draw and 2 sigma of noise either side), its mean and its rms */
+  function measure(S) {
+    const f = slowest(S), T = trace(S, f ? 2 / f : 1e-3, 1200);
+    const vpp = Math.max(...T.v) - Math.min(...T.v) + 2 * (T.band + 2 * T.sd);
+    const rms = Math.sqrt(S.dc * S.dc + S.tones.reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0) + T.sd * T.sd);
+    return { f, vpp, mean: S.dc, rms, unit: T.unit };
   }
   /* the scope. chans: [{ S, key, name }] (S null for an open input); st: { mode, span, ch: [{ vdiv, off }] }.
      Returns, per channel, { v, band, sd, unit } as drawn (Normal), or the recorded rows (Roll). */
@@ -185,9 +206,11 @@ export const INST = (() => {
     // (while sweeps play: on their clock, the reading step by step)
     if (roll && playing.size > 0) return sweepRoll(cv, c, w, hgt, chans, st, title);
     const t1 = wallT();
+    // (Normal, triggered: every channel from the moment the first connected one crosses the level)
+    const t0 = roll ? 0 : trigAt(first && first.S, st.trig, st.tlev || 0).t0;
     const tr = chans.map(q => {
       if (!q.S) return null;
-      const T = trace(q.S, span, N);
+      const T = trace(q.S, span, N, t0);
       if (!roll) return T;
       record(q.key, q.S.dc);
       const H = hist.get(q.key), dt = span / (N - 1), slow = q.S.tones.filter(x => !x.incoh && x.f * dt < 0.25);
@@ -374,7 +397,7 @@ export const INST = (() => {
       field('dB per division', blankNum('rtf' + (setFid(fid + 1)), () => st.dbdiv, v => { st.dbdiv = Math.max(0, v); redraw(); })),
       field('Top (dB)', plainNum('rtf' + (setFid(fid + 1)), () => st.ref, v => { st.ref = v; redraw(); })));
   }
-  return { CH, scope, spectrum, record, trace, scopeControls, spectrumControls, autoSpan };
+  return { CH, scope, spectrum, record, trace, trigAt, measure, scopeControls, spectrumControls, autoSpan };
 })();
 
 export function osaSection(el) {

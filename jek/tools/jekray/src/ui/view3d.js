@@ -18,7 +18,7 @@ import { elecSymbol } from './elec.js';
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
-import { fcDepth, fcH, fcLen, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
+import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS, inputOf, solve } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { osaLines, osaSpan, osaTrace } from '../engines/detector.js';
@@ -642,7 +642,7 @@ export const V3D = (() => {
       // a key: its cap a box whose face shows its own part of the front's picture (its colour and its name), its sides its colour
       const capMat = new T.MeshStandardMaterial({ map: ft, color: 0xffffff, roughness: 0.5, metalness: 0.04 });
       // (each control's pieces carry what it does, ctl: the 3D view's pointer presses it, instrAct)
-      const ctlOf = (K, kind, i, x) => K.act ? { id: el.id, act: K.act, dir: K.dir, p: K.p, wave: K.wave, fine: K.fine, kind, k: kind + i, x, travel: kind === 'key' ? kd * 0.7 : kind === 'knob' ? 0.6 : 0 } : null;
+      const ctlOf = (K, kind, i, x) => K.act ? { id: el.id, act: K.act, dir: K.dir, p: K.p, mult: K.mult, wave: K.wave, fine: K.fine, kind, k: kind + i, x, travel: kind === 'key' ? kd * 0.7 : kind === 'knob' ? 0.6 : 0 } : null;
       const tagged = C => (geo, m0) => { const o = piece(geo, m0); if (C) o.userData.ctl = C; return o; };
       L.keys.forEach((K, ki) => {
         const x = X(K.x), z = Z(K.y), w = K.w * Wm, hh = K.h * Hm;
@@ -659,7 +659,7 @@ export const V3D = (() => {
         if (K.keyswitch) {
           piece(at(new T.CylinderGeometry(r, r, 2, 24), 0, 2), mat.metal(0xc9ced2, 0.3));
           piece(at(new T.CylinderGeometry(r * 0.7, r * 0.7, 1.5, 24), 2, 1.5), mat.metal(0xd8b25a, 0.3));
-          piece(boxG(x - r * 0.08, x + r * 0.08, FY - 3.7, FY - 3.4, z - r * 0.45, z + r * 0.45), mat.matte(0x111214));
+          piece(boxG(-r * 0.08, r * 0.08, FY - 3.7, FY - 3.4, -r * 0.45, r * 0.45).rotateY(ang).translate(x, 0, z), mat.matte(0x111214));
           return;
         }
         if (K.button) { piece(at(new T.CylinderGeometry(r, r, Math.min(4, r * 0.4), 28), 0, Math.min(4, r * 0.4)), plastic(K.button)); return; }
@@ -779,72 +779,162 @@ export const V3D = (() => {
   const step13 = (v, dir) => { const e = Math.floor(Math.log10(Math.max(1e-6, v)) + 1e-9), m = v / Math.pow(10, e), i = m < 2 ? 0 : 1, t = i + dir; return +([1, 3][((t % 2) + 2) % 2] * Math.pow(10, e + Math.floor(t / 2))).toPrecision(3); };
   const knobAng = v => v > 0 ? Math.log10(v) * 3 * Math.PI / 6 : 0;      // (a step of a 1-2-5 range a twelfth of a turn)
   const wrap180 = a => { a = ((a + 180) % 360 + 360) % 360 - 180; return +a.toFixed(3); };
-  const sigSelOf = new Map(), sigSel = el => sigSelOf.get(el.id) || 'f';
+  // (the front's own state, not the bench's: which setting its keypad and knob act on, what is typed so far, a screen held)
+  const SEL0 = { sig: 'f', spec: 'ref', osa: 'ref', laser: 'power' };
+  const sigSelOf = new Map(), sigSel = el => sigSelOf.get(el.id) || SEL0[el.kind] || 'f';
+  const entryOf = new Map(), heldOf = new Map();
+  // the light reaching a fibre amplifier's input (mW), and the level under which its alarm calls it lost: a typical one's
+  const AMP_LOS_MW = 1e-3;
+  const ampInput = el => { const N = fibreNetCached(); return N ? netPower(N.inn.get(pkey(el.id, 0)), N.keys) : 0; };
   const sigAng = (el, p) => p === 'f' ? knobAng(el.f) : (el[p] || 0) * 0.5;
+  // a keypad's fields: its name on the screen, the unit its EXE or ENTER means, how a value typed is taken
+  const FIELDS = {
+    sig: { f: ['FREQ', 'Hz'], amp: ['AMPL', 'Vpp'], offset: ['OFST', 'V'], phase: ['PHAS', '°'], duty: ['DUTY', '%'] },
+    spec: { fmin: ['START', 'Hz'], fmax: ['STOP', 'Hz'], ref: ['REF', 'dB'], rbw: ['RBW', 'Hz'] },
+    osa: { ctr: ['CENTER', 'nm'], span: ['SPAN', 'nm'], ref: ['LEVEL', 'dBm'], rbw: ['RES', 'nm'] } };
+  // an OSA's span as it shows it: set, or its automatic one round the light
+  const osaNow = el => osaSpan(el, osaLines(el));
+  // a field's value now, for the screen
+  function fieldNow(el, p) {
+    if (el.kind === 'osa') { const [lo, hi] = osaNow(el); return p === 'ctr' ? (lo + hi) / 2 : p === 'span' ? hi - lo : el[p]; }
+    if (el.kind === 'spec' && (p === 'fmin' || p === 'fmax')) { const L = specRange(el); return p === 'fmin' ? L[0] : L[1]; }
+    return p === 'amp' ? 2 * el.amp : el[p];          // (a generator's amplitude is its peak; its screen, as a bench one's, shows peak to peak)
+  }
+  const fieldText = (el, p) => { const v = fieldNow(el, p), u = FIELDS[el.kind][p][1]; return u === 'Hz' ? fmtHz(v) : (+(+v).toPrecision(5)) + ' ' + u; };
+  // a value typed in taken: as the field allows (no change when it does not)
+  function setField(el, p, v) {
+    if (!isFinite(v)) return false;
+    if (el.kind === 'osa' && (p === 'ctr' || p === 'span')) {
+      const [lo, hi] = osaNow(el), c = p === 'ctr' ? v : (lo + hi) / 2, w = p === 'span' ? v : hi - lo;
+      if (!(w > 0) || c - w / 2 <= 0) return false;
+      el.wmin = +(c - w / 2).toPrecision(8); el.wmax = +(c + w / 2).toPrecision(8); return true;
+    }
+    if ((p === 'f' || p === 'rbw') && !(v > 0)) return false;
+    if ((p === 'amp' || p === 'fmin' || p === 'fmax') && v < 0) return false;
+    if (p === 'duty' && !(v > 0 && v < 100)) return false;
+    el[p] = p === 'phase' ? wrap180(v) : p === 'amp' ? v / 2 : v;
+    return true;
+  }
   // a scope channel's volts a division, as set, or as its automatic scale has it: the trace within three and a half divisions of its offset
   function scopeScale(el, i, T) {
     const set = el['v' + (i + 1) + 'div'];
     if (set > 0) return set;
     const off = el['v' + (i + 1) + 'off'] || 0; let m = 0;
-    if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off));
+    if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off) + T.band + T.sd);
     return ceil125(Math.max(m / 3.5, 1e-6));
   }
   const scopeSpan = (el, ch) => el.span > 0 ? el.span : INST.autoSpan(ch.find(Boolean));
   function scopeShows(el) {
-    const ch = [0, 1].map(i => inputOf(el, i)), span = scopeSpan(el, ch), traces = [], top = [];
+    const ch = [0, 1].map(i => inputOf(el, i)), span = scopeSpan(el, ch), traces = [], bands = [], top = [], bottom = [];
+    // (triggered, in Normal: from where the first connected channel crosses its level, as the panel's trace does)
+    const t0 = el.mode === 'roll' ? 0 : INST.trigAt(ch.find(Boolean), el.trig, el.tlev || 0).t0;
     ch.forEach((S, i) => {
-      if (!S) { traces.push(null); top.push('CH' + (i + 1) + ' —'); return; }
-      const T = INST.trace(S, span, 240), dv = scopeScale(el, i, T), off = el['v' + (i + 1) + 'off'] || 0;
+      if (!S) { traces.push(null); bands.push(0); top.push('CH' + (i + 1) + ' —'); return; }
+      if (el.meas === 'on') { const M = INST.measure(S); bottom.push('CH' + (i + 1) + ' ' + (M.f ? fmtHz(M.f) + ' ' : '') + ELEC.fmtSig(M.vpp, M.unit).replace(/\s+/g, '') + 'pp'); }
+      const T = INST.trace(S, span, 240, t0), dv = scopeScale(el, i, T), off = el['v' + (i + 1) + 'off'] || 0;
       traces.push(Array.from(T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
+      // (tones too fast to draw at its time span, and its noise: a band either side of the trace, as on the panel's)
+      bands.push(r3((T.band + T.sd) / (8 * dv)));
       top.push('CH' + (i + 1) + ' ' + ELEC.fmtSig(dv, T.unit).replace(/\s+/g, ''));
     });
     top.push('T ' + fmtS(span / 10));
-    return { traces, top, bottom: [] };
+    if (el.trig === 'rise' || el.trig === 'fall') top.push((el.trig === 'rise' ? '\u2191' : '\u2193') + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, ''));
+    return { traces, bands, top, bottom };
+  }
+  // a spectrum analyser's span: set, or a decade round its tones
+  function specRange(el) {
+    const S = inputOf(el, 0), fs = S ? S.tones.filter(t => t.f > 0).map(t => t.f) : [];
+    let lo = el.fmin > 0 ? el.fmin : fs.length ? Math.min(...fs) / 3 : 10, hi = el.fmax > 0 ? el.fmax : fs.length ? Math.max(...fs) * 3 : 1e6;
+    if (!(hi > lo)) hi = lo * 10;
+    return [lo, hi];
   }
   function specShows(el) {
     const S = inputOf(el, 0);
     if (!S) return { curve: null, top: ['NO INPUT'], bottom: [] };
-    const tones = S.tones.filter(t => t.f > 0), fs = tones.map(t => t.f);
-    let lo = el.fmin > 0 ? el.fmin : fs.length ? Math.min(...fs) / 3 : 10, hi = el.fmax > 0 ? el.fmax : fs.length ? Math.max(...fs) * 3 : 1e6;
-    if (!(hi > lo)) hi = lo * 10;
+    const tones = S.tones.filter(t => t.f > 0), [lo, hi] = specRange(el);
     const lg = el.scale !== 'linear', N = 200, fAt = j => lg ? lo * Math.pow(hi / lo, j / (N - 1)) : lo + (hi - lo) * j / (N - 1);
     const dbd = el.dbdiv > 0 ? el.dbdiv : 10, top = el.ref || 0, bot = top - 8 * dbd, y = db => r3(Math.max(0, Math.min(1, (db - bot) / (top - bot))));
-    const curve = Array.from({ length: N }, (_, j) => { const p = ELEC.psdAt(S, fAt(j)) * Math.max(1e-9, el.rbw); return y(p > 0 ? 10 * Math.log10(p) : -1e9); });
+    // (in dB at each column: the noise in its resolution bandwidth, and each tone's rms level at its own column)
+    const dB = Array.from({ length: N }, (_, j) => { const p = ELEC.psdAt(S, fAt(j)) * Math.max(1e-9, el.rbw); return p > 0 ? 10 * Math.log10(p) : -1e9; }), fc = Array.from({ length: N }, (_, j) => fAt(j));
     for (const t of tones) {
       if (t.f < lo || t.f > hi) continue;
       const j = Math.round(lg ? (N - 1) * Math.log(t.f / lo) / Math.log(hi / lo) : (N - 1) * (t.f - lo) / (hi - lo)), a = Math.hypot(t.re, t.im) / Math.SQRT2;
-      if (a > 0) curve[j] = Math.max(curve[j], y(20 * Math.log10(a)));
+      if (a > 0 && 20 * Math.log10(a) > dB[j]) { dB[j] = 20 * Math.log10(a); fc[j] = t.f; }
     }
-    return { curve, top: ['REF ' + top + ' dB', dbd + ' dB/'], bottom: ['START ' + fmtHz(lo), 'STOP ' + fmtHz(hi)] };
+    const out = { curve: dB.map(y), top: ['REF ' + top + ' dB', dbd + ' dB/'], bottom: ['START ' + fmtHz(lo), 'STOP ' + fmtHz(hi)] };
+    // its marker on the highest point: the tone's (or the noise's) frequency and level
+    if (el.mkr === 'peak') { const j = dB.indexOf(Math.max(...dB)); if (dB[j] > -1e8) { out.mkr = { t: j / (N - 1), y: out.curve[j] }; out.top.push('MKR ' + fmtHz(fc[j]) + ' ' + dB[j].toFixed(1) + ' dB'); } }
+    return out;
   }
   function osaShows(el) {
     const lines = osaLines(el);
     if (!lines.length) return { curve: null, top: ['NO LIGHT'], bottom: [] };
     const [lo, hi] = osaSpan(el, lines), T = osaTrace(el, lines, lo, hi, 240), top = el.ref, bot = el.ref - 10 * Math.max(0.1, el.dbdiv);
-    return { curve: T.ys.map(p => r3(Math.max(0, Math.min(1, ((p > 0 ? 10 * Math.log10(p) : -1e9) - bot) / (top - bot))))),
+    const out = { curve: T.ys.map(p => r3(Math.max(0, Math.min(1, ((p > 0 ? 10 * Math.log10(p) : -1e9) - bot) / (top - bot))))),
       top: ['REF ' + (+top.toFixed(1)) + ' dBm', el.dbdiv + ' dB/D'], bottom: ['CTR ' + ((lo + hi) / 2).toFixed(2) + ' nm', 'SPAN ' + +(hi - lo).toPrecision(3) + ' nm'] };
+    // its marker on the highest point of its trace: the wavelength and the level there
+    if (el.mkr === 'peak') { const j = T.ys.indexOf(Math.max(...T.ys)); if (T.ys[j] > 0) { out.mkr = { t: j / (T.ys.length - 1), y: out.curve[j] }; out.top.push('MKR ' + T.xs[j].toFixed(2) + ' nm ' + (10 * Math.log10(T.ys[j])).toFixed(1) + ' dBm'); } }
+    return out;
   }
   function lockShows(el) {
     const R = solve().lock.get(el.id);
-    if (!R || !R.ok) return { X: '—', Y: '—', f: 'NO REF', bars: [0, 0] };
+    if (!R || !R.ok) return { over: !!(R && R.over), X: '—', Y: '—', f: 'NO REF', bars: [0, 0] };
     const m = Math.max(Math.abs(R.X), Math.abs(R.Y), 1e-30);
     // (shown as a display of four figures on the range of the larger: what is under its last figure reads 0)
     const sh = v => ELEC.fmtSig(Math.abs(v) < m * 1e-4 ? 0 : v, R.unit);
-    return { X: sh(R.X), Y: sh(R.Y), f: fmtHz(R.fref), bars: [r3(Math.abs(R.X) / m), r3(Math.abs(R.Y) / m)] };
+    return { over: !!R.over, X: sh(R.X), Y: sh(R.Y), f: fmtHz(R.fref), bars: [r3(Math.abs(R.X) / m), r3(Math.abs(R.Y) / m)] };
   }
   // a control used: dir is the way a knob was turned (a key carries its own)
   function instrAct(el, C, dir) {
     const a = C.act, d = C.dir || dir || 1;
-    if (a === 'sel') { sigSelOf.set(el.id, C.p); need(); return; }       // (which setting the knob turns: the front's, not the bench's)
+    // (the front's own state: which setting the keypad and knob act on, what is typed, a screen held; not the bench's)
+    // (the front made again, as the bench's own changes make it)
+    const front = () => { sync(); need(); };
+    if (a === 'sel') { sigSelOf.set(el.id, C.p); entryOf.delete(el.id); front(); return; }
+    if (a === 'digit') { const t = entryOf.get(el.id) || ''; entryOf.set(el.id, C.p === '-' ? (t[0] === '-' ? t.slice(1) : '-' + t) : C.p === '.' && t.includes('.') ? t : (t + C.p).slice(0, 10)); front(); return; }
+    if (a === 'del') { const t = (entryOf.get(el.id) || '').slice(0, -1); if (t) entryOf.set(el.id, t); else entryOf.delete(el.id); front(); return; }
+    if (a === 'run') { if (heldOf.has(el.id)) heldOf.delete(el.id); else heldOf.set(el.id, JSON.parse(JSON.stringify(scopeShows(el)))); front(); return; }
+    if (a === 'unit') {
+      const t = entryOf.get(el.id), u = (FIELDS[el.kind] || {})[sigSel(el)];
+      // (a prefix key means something only for a frequency or a wavelength: kHz on a voltage does nothing)
+      if (!u || (C.mult || 1) !== 1 && u[1] !== 'Hz' && u[1] !== 'nm') return;
+      entryOf.delete(el.id);
+      if (!t || !isFinite(+t)) { front(); return; }
+      checkpoint();
+      if (!setField(el, sigSel(el), +t * (C.mult || 1))) { front(); return; }
+      changed(true); return;
+    }
+    if (a === 'enable' && (el.off || el.keyOff)) return;     // (with its power off or its key turned off, ENABLE does nothing)
     checkpoint();
     switch (a) {
-      case 'power': if (el.off) delete el.off; else el.off = true; break;
+      case 'power': if (el.off) delete el.off; else { el.off = true; heldOf.delete(el.id); entryOf.delete(el.id); } break;
+      // a laser's or amplifier's key: turned off, its emission must be enabled again once it is back on
+      case 'key': if (el.keyOff) delete el.keyOff; else { el.keyOff = true; el.disabled = true; } break;
+      case 'enable': if (el.disabled) delete el.disabled; else el.disabled = true; break;
+      case 'meas': el.meas = el.meas === 'on' ? 'off' : 'on'; break;
+      case 'trig': el.trig = { free: 'rise', rise: 'fall', fall: 'free' }[el.trig] || 'rise'; break;
+      // (the trigger level: a fifth of a division of the channel it watches a click)
+      case 'tlev': { const ch = [0, 1].map(j => inputOf(el, j)), i = ch[0] ? 0 : 1, S = ch[i]; el.tlev = +((el.tlev || 0) + d * 0.2 * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(4); if (el.trig !== 'rise' && el.trig !== 'fall') el.trig = 'rise'; break; }
+      case 'mkr': el.mkr = el.mkr === 'peak' ? 'off' : 'peak'; break;
+      case 'couple': el.couple = C.p; break;
+      // PRESET: its settings back to a new one's
+      case 'preset': { const P = el.type === 'fcomp' ? FC[el.kind].params : ELEC_KINDS[el.kind].params; for (const [k0, , d0] of P) el[k0] = d0; if (el.type === 'fcomp') el.mkr = 'off'; entryOf.delete(el.id); break; }
       case 'v1div': case 'v2div': { const i = +a[1] - 1, ch = [0, 1].map(j => inputOf(el, j)), S = ch[i]; el[a] = step125(scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null), d); break; }
       case 'span': el.span = +(step125(scopeSpan(el, [0, 1].map(j => inputOf(el, j))) / 10, d) * 10).toPrecision(3); break;
       case 'v1off': case 'v2off': { const i = +a[1] - 1, ch = [0, 1].map(j => inputOf(el, j)), S = ch[i]; el[a] = +((el[a] || 0) + d * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(6); break; }
       case 'auto': el.v1div = el.v2div = el.span = el.v1off = el.v2off = 0; break;
       case 'roll': el.mode = el.mode === 'roll' ? 'normal' : 'roll'; break;
       case 'ref': el.ref = (el.ref || 0) + 10 * d; break;
+      // an analyser's tuning knob: the setting picked beside its screen, a step at a time
+      case 'tune': {
+        const p = sigSel(el);
+        if (p === 'ref') el.ref = (el.ref || 0) + 10 * d;
+        else if (p === 'rbw') el.rbw = step125(el.rbw, d);
+        else if (p === 'fmin' || p === 'fmax') el[p] = step125(fieldNow(el, p), d);
+        else if (p === 'span') setField(el, 'span', step125(fieldNow(el, 'span'), d));
+        else if (p === 'ctr') setField(el, 'ctr', fieldNow(el, 'ctr') + d * fieldNow(el, 'span') / 10);
+        break;
+      }
       case 'rbw': case 'res': el.rbw = step125(el.rbw, d); break;
       case 'dbdiv': { const L = [1, 2, 5, 10, 20]; el.dbdiv = L[(L.indexOf(el.dbdiv) + 1) % L.length]; break; }
       case 'scale': el.scale = el.scale === 'linear' ? 'log' : 'linear'; break;
@@ -854,13 +944,21 @@ export const V3D = (() => {
       case 'phase': el.phase = wrap180((el.phase || 0) + (C.fine ? 5 * d : d)); break;
       case 'autophase': { const R = solve().lock.get(el.id); if (R && R.ok) el.phase = wrap180((el.phase || 0) + R.theta); break; }
       case 'harm': el.harm = Math.max(1, Math.round(el.harm || 1) + d); break;
-      case 'adj': { const p = sigSel(el); if (p === 'f') el.f = step125(el.f, d); else el[p] = +((el[p] || 0) + 0.1 * d).toFixed(3); if (p === 'amp') el.amp = Math.max(0, el.amp); break; }
+      case 'adj': {
+        const p = sigSel(el);
+        if (p === 'f') el.f = step125(el.f, d);
+        else if (p === 'phase') el.phase = wrap180((el.phase || 0) + 15 * d);
+        else if (p === 'duty') el.duty = Math.max(5, Math.min(95, (el.duty || 50) + 5 * d));
+        else el[p] = +((el[p] || 0) + 0.1 * d).toFixed(3);
+        if (p === 'amp') el.amp = Math.max(0, el.amp);
+        break;
+      }
       case 'wave': el.wave = C.wave; break;
       case 'volt': el.v = Math.max(-30, Math.min(30, +((el.v || 0) + 0.1 * d).toFixed(3))); break;
       case 'psd': el.psd = step125(el.psd, d); break;
       case 'bw': el.bw = Math.min(1e8, Math.max(1e4, el.bw * Math.pow(10, d))); break;
       case 'g0': el.g0 = Math.max(0, (el.g0 || 0) + d); break;
-      case 'lpower': el.power = step125(el.power, d); break;
+      case 'lpower': if (sigSel(el) === 'wavelength') el.wavelength = +(el.wavelength + 0.1 * d).toFixed(3); else el.power = step125(el.power, d); break;
     }
     changed(true);
   }
@@ -894,6 +992,12 @@ export const V3D = (() => {
     // the strip across the top of the silver panel: the POWER switch, on unless switched off (el.off)
     const strip = (x0, x1) => { L.strip = { x0, x1 }; L.slides.push({ x: (x0 + x1) / 2, y: L.band + 0.078, t: 'POWER', a: 'ON', b: 'OFF', on: !el.off, act: 'power' }); };
     const digits = (t) => /^[0-9.−+\/×]+$/.test(t) ? KEY.dark : t === 'DEL' || t === 'AC' ? KEY.orange : t === 'EXE' || t === 'ENTER' ? KEY.grey : KEY.light;
+    // a keypad: its digits, point and sign type a value, DEL takes back a figure, a unit key (or EXE, ENTER) takes it in
+    const keypad = (x0, y0, x1, y1, labels, units) => pad(x0, y0, x1, y1, 4, labels, digits, t => /^[0-9]$/.test(t) ? { act: 'digit', p: t } : t === '.' ? { act: 'digit', p: '.' }
+      : t === '−' ? { act: 'digit', p: '-' } : t === 'DEL' ? { act: 'del' } : { act: 'unit', mult: units[t] });
+    // the setting picked, as the screen shows it: what is typed so far, or its value
+    const entry = entryOf.get(el.id), sel = sigSel(el), F = FIELDS[el.kind];
+    const active = () => F && F[sel] ? F[sel][0] + ' ' + (entry !== undefined ? entry.replace('-', '−') + '_' : fieldText(el, sel)) : '';
     const on = !el.off, k = el.type + ':' + el.kind;
     L.on = on;
     // (only what does something is on a front: each key, knob and switch has its act, instrAct; nothing is printed or
@@ -901,30 +1005,37 @@ export const V3D = (() => {
     switch (k) {
       case 'elec:scope': {
         L.band = 0.62;
-        const D = on ? scopeShows(el) : null;
-        screen(0.035, 0.08, 0.5, 0.38, 'dso', { off: !on, traces: D ? D.traces : [], top: D ? D.top : [], bottom: D ? D.bottom : [] });
+        // (RUN/STOP: stopped, the screen holds what it showed)
+        const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null;
+        screen(0.035, 0.08, 0.5, 0.38, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], top: D ? (held ? D.top.slice(0, 3).concat(['STOP']) : D.top) : [], bottom: D ? D.bottom : [] });
         text(0.735, 0.06, 'VERTICAL', { size: 0.035 }); text(0.915, 0.06, 'HORIZONTAL', { size: 0.035 });
         knob(0.68, 0.21, 0.06, { ring: '#e9b92c', t: 'VOLTS/DIV', act: 'v1div', ang: knobAng(el.v1div) });
         knob(0.79, 0.21, 0.06, { ring: '#3fbfe0', t: 'VOLTS/DIV', act: 'v2div', ang: knobAng(el.v2div) });
         knob(0.915, 0.22, 0.075, { t: 'TIME/DIV', act: 'span', ang: knobAng(el.span) });
         text(0.68, 0.355, 'CH1', { size: 0.04, color: '#e9b92c' }); text(0.79, 0.355, 'CH2', { size: 0.04, color: '#3fbfe0' });
         knob(0.68, 0.49, 0.035, { t: 'POSITION', act: 'v1off', ang: el.v1off * 0.4 }); knob(0.79, 0.49, 0.035, { t: 'POSITION', act: 'v2off', ang: el.v2off * 0.4 });
+        knob(0.915, 0.49, 0.045, { t: 'TRIG LEVEL', act: 'tlev', ang: Math.max(-2.4, Math.min(2.4, n(el.tlev, 0) * 0.6)) });
         strip(0.04, 0.4);
-        pad(0.04, 0.73, 0.3, 0.98, 2, ['AUTO', 'ROLL'], t => t === 'AUTO' ? KEY.orange : KEY.light, t => ({ act: t === 'AUTO' ? 'auto' : 'roll' }));
-        led(0.235, 0.775, '#3dd36a', on && el.mode === 'roll', '');
+        const lab = ['AUTO', 'ROLL', 'MEASURE', 'TRIG', 'RUN/STOP'], acts = ['auto', 'roll', 'meas', 'trig', 'run'];
+        pad(0.04, 0.73, 0.6, 0.98, 5, lab, t => t === 'AUTO' ? KEY.orange : t === 'RUN/STOP' ? (held ? KEY.red : KEY.green) : KEY.light, (t, i) => ({ act: acts[i] }));
+        [el.mode === 'roll', el.meas === 'on', el.trig === 'rise' || el.trig === 'fall'].forEach((lit, i) => led(0.04 + (i + 1.5) * 0.112, 0.765, '#3dd36a', on && lit, ''));
         break;
       }
       case 'elec:spec': case 'fcomp:osa': {
         const osa = k === 'fcomp:osa';
         L.band = 0.62;
         const D = on ? (osa ? osaShows(el) : specShows(el)) : null;
-        screen(0.035, 0.08, 0.48, 0.38, osa ? 'osa' : 'spec', { off: !on, curve: D ? D.curve : null, top: D ? D.top : [], bottom: D ? D.bottom : [] });
-        text(0.9, 0.06, 'REF LEVEL', { size: 0.035 });
-        knob(0.9, 0.24, 0.1, { dimple: true, act: 'ref', ang: (el.ref || 0) / 10 * 0.5 });
-        keys(0.58, 0.8, 0.14, 0.055, 0.07, osa ? ['RES ▼', 'RES ▲'] : ['RBW ▼', 'RBW ▲'], KEY.dark, (t, i) => ({ act: osa ? 'res' : 'rbw', dir: i ? 1 : -1 }));
-        keys(0.58, 0.8, 0.29, 0.055, 0.07, ['dB/DIV', osa ? 'AUTO' : 'LOG/LIN'], KEY.light, (t, i) => ({ act: i ? (osa ? 'autospan' : 'scale') : 'dbdiv' }));
-        if (!osa) keys(0.58, 0.69, 0.44, 0.055, 0.07, ['AUTO'], KEY.orange, () => ({ act: 'autospan' }));
+        screen(0.035, 0.08, 0.48, 0.38, osa ? 'osa' : 'spec', { off: !on, curve: D ? D.curve : null, top: D ? D.top : [], bottom: D ? D.bottom : [], mkr: D && D.mkr, note: on ? active() : '' });
+        // beside its screen the keys that pick what its keypad and knob set; the keypad; the knob
+        Object.entries(F).forEach(([p, [t]], i) => key(0.555, 0.13 + i * 0.1, 0.05, 0.06, KEY.light, t, { act: 'sel', p }));
+        keypad(0.6, 0.12, 0.8, 0.58, osa ? ['7', '8', '9', 'DEL', '4', '5', '6', 'pm', '1', '2', '3', 'nm', '0', '.', '−', 'ENTER'] : ['7', '8', '9', 'DEL', '4', '5', '6', 'MHz', '1', '2', '3', 'kHz', '0', '.', '−', 'ENTER'],
+          osa ? { pm: 1e-3, nm: 1, ENTER: 1 } : { MHz: 1e6, kHz: 1e3, ENTER: 1 });
+        knob(0.9, 0.34, 0.1, { dimple: true, act: 'tune', ang: (el.ref || 0) / 10 * 0.5 });
         strip(0.04, 0.4);
+        const lab = osa ? ['PRESET', 'RES ▼', 'RES ▲', 'dB/DIV', 'AUTO', 'PEAK'] : ['PRESET', 'RBW ▼', 'RBW ▲', 'dB/DIV', 'LOG/LIN', 'AUTO', 'PEAK'];
+        const act = t => t === 'PRESET' ? { act: 'preset' } : /▼|▲/.test(t) ? { act: osa ? 'res' : 'rbw', dir: /▲/.test(t) ? 1 : -1 } : t === 'dB/DIV' ? { act: 'dbdiv' } : t === 'LOG/LIN' ? { act: 'scale' } : t === 'AUTO' ? { act: 'autospan' } : { act: 'mkr' };
+        pad(0.04, 0.73, 0.04 + lab.length * 0.08, 0.98, lab.length, lab, t => t === 'PRESET' ? KEY.red : t === 'AUTO' ? KEY.orange : /▼|▲/.test(t) ? KEY.dark : KEY.light, act);
+        led(0.04 + (lab.length - 0.5) * 0.08, 0.765, '#3dd36a', on && el.mkr === 'peak', '');
         break;
       }
       case 'elec:lockin': {
@@ -940,16 +1051,24 @@ export const V3D = (() => {
         key(0.79, 0.42, 0.06, 0.07, KEY.orange, 'AUTO', { act: 'autophase' });
         knob(0.92, 0.25, 0.13, { dimple: true, act: 'phase', fine: true, ang: n(el.phase, 0) * deg });
         strip(0.03, 0.3);
+        // its input coupling, AC or DC, and its OVERLOAD light: the input's peak over its full scale
+        L.cells.push({ x0: 0.035, y0: 0.64, x1: 0.129, y1: 0.97, cols: 2, rows: 1 }); text(0.082, 0.68, 'COUPLE', { size: 0.04 });
+        ['ac', 'dc'].forEach((c0, i) => { const cx = 0.035 + (i + 0.5) * 0.047; key(cx, 0.88, 0.034, 0.09, KEY.light, c0.toUpperCase(), { act: 'couple', p: c0 }); led(cx, 0.76, '#e33', on && (el.couple || 'dc') === c0, ''); });
+        led(0.2, 0.8, '#e33', on && !!(R && R.over), 'OVERLOAD');
         text(0.42, 0.7, 'HARMONIC  ' + Math.round(n(el.harm, 1)), { size: 0.04 });
         key(0.395, 0.86, 0.04, 0.09, KEY.dark, '▼', { act: 'harm', dir: -1 }); key(0.445, 0.86, 0.04, 0.09, KEY.dark, '▲', { act: 'harm', dir: 1 });
         break;
       }
       case 'elec:sig': {
         L.band = 0.55;
-        const wave = el.wave || 'sine', sel = sigSel(el);
-        screen(0.03, 0.08, 0.4, 0.31, 'tft', { off: !on, wave, lines: ['FREQ ' + fmtHz(n(el.f, 1000)), 'AMPL ' + +n(el.amp, 1).toPrecision(4) + ' Vpp', 'OFST ' + +n(el.offset, 0).toPrecision(3) + ' V'], mark: ['f', 'amp', 'offset'].indexOf(sel) });
-        ['f', 'amp', 'offset'].forEach((p, i) => { key(0.47, 0.13 + i * 0.1, 0.045, 0.06, KEY.light, ['FREQ', 'AMPL', 'OFST'][i], { act: 'sel', p }); led(0.51, 0.13 + i * 0.1, '#3dd36a', on && sel === p, ''); });
-        knob(0.72, 0.24, 0.12, { dimple: true, act: 'adj', ang: sigAng(el, sel) }); key(0.66, 0.46, 0.04, 0.06, KEY.dark, '◀', { act: 'adj', dir: -1 }); key(0.78, 0.46, 0.04, 0.06, KEY.dark, '▶', { act: 'adj', dir: 1 });
+        const wave = el.wave || 'sine', third = ['offset', 'phase', 'duty'].includes(sel) ? sel : 'offset', mk = sel === 'f' ? 0 : sel === 'amp' ? 1 : 2;
+        const lines = ['FREQ ' + fmtHz(n(el.f, 1000)), 'AMPL ' + +(2 * n(el.amp, 1)).toPrecision(4) + ' Vpp', third === 'offset' ? 'OFST ' + +n(el.offset, 0).toPrecision(3) + ' V' : third === 'phase' ? 'PHAS ' + +n(el.phase, 0).toPrecision(4) + '°' : 'DUTY ' + +n(el.duty, 50).toPrecision(3) + ' %'];
+        if (entry !== undefined) lines[mk] = active();
+        screen(0.03, 0.08, 0.4, 0.31, 'tft', { off: !on, wave, lines, mark: mk });
+        // the keys beside its screen pick what its keypad and knob set
+        ['f', 'amp', 'offset', 'phase', 'duty'].forEach((p, i) => key(0.465, 0.1 + i * 0.08, 0.045, 0.055, KEY.light, F[p][0], { act: 'sel', p }));
+        keypad(0.51, 0.06, 0.75, 0.53, ['7', '8', '9', 'DEL', '4', '5', '6', 'M', '1', '2', '3', 'k', '0', '.', '−', 'EXE'], { M: 1e6, k: 1e3, EXE: 1 });
+        knob(0.87, 0.24, 0.12, { dimple: true, act: 'adj', ang: sigAng(el, sel) }); key(0.83, 0.46, 0.04, 0.06, KEY.dark, '◀', { act: 'adj', dir: -1 }); key(0.91, 0.46, 0.04, 0.06, KEY.dark, '▶', { act: 'adj', dir: 1 });
         strip(0.03, 0.36);
         L.cells.push({ x0: 0.03, y0: 0.68, x1: 0.41, y1: 0.98, cols: 4, rows: 1 });
         ['sine', 'square', 'triangle', 'pulse'].forEach((w, i) => { const x = 0.03 + (i + 0.5) * 0.095; key(x, 0.85, 0.06, 0.08, KEY.light, null, { icon: w, act: 'wave', wave: w }); led(x, 0.73, '#e33', on && w === wave, ''); });
@@ -979,15 +1098,24 @@ export const V3D = (() => {
         break;
       }
       case 'fcomp:laser': case 'fcomp:amp': {
-        const amp = k === 'fcomp:amp';
+        const amp = k === 'fcomp:amp', live = on && fcLive(el);
         L.band = 0.5;
         screen(0.05, 0.1, amp ? 0.27 : 0.34, 0.24, 'lcd', { off: !on, lines: amp ? ['G ' + +n(el.g0, 20).toPrecision(3) + ' dB', 'Psat ' + +n(el.psat, 17).toPrecision(3) + ' dBm'] : [n(el.wavelength, 1550).toFixed(2) + ' nm', +n(el.power, 1).toPrecision(3) + ' mW'] });
         const lx = amp ? 0.4 : 0.48;
-        (amp ? [['PUMP', '#3dd36a'], ['SIGNAL', '#3dd36a']] : [['POWER', '#3dd36a'], ['EMISSION', '#f2a531']]).forEach(([t, c0], i) => led(lx + i * 0.1, 0.22, c0, on, t));
+        // (an amplifier's: pumped; light at its input; its alarm, pumped with its input lost, under a typical -30 dBm)
+        const sig = amp && on ? ampInput(el) >= AMP_LOS_MW : false;
+        (amp ? [['PUMP', '#3dd36a', live], ['SIGNAL', '#3dd36a', sig], ['ALARM', '#e33', live && !sig]] : [['POWER', '#3dd36a', on], ['EMISSION', '#f2a531', live]]).forEach(([t, c0, lit], i) => led(lx + i * 0.1, 0.22, c0, lit, t));
         L.laserSign = { x: amp ? 0.9 : 0.86, y: 0.24 };
         strip(0.03, 0.3);
-        if (amp) knob(0.16, 0.82, 0.11, { t: 'GAIN', ticks: 11, act: 'g0', ang: n(el.g0, 20) * 0.05 });
-        else knob(0.16, 0.82, 0.1, { t: 'POWER', ticks: 11, act: 'lpower', ang: knobAng(n(el.power, 1)) });
+        // its interlock: the key, then ENABLE
+        knob(0.08, 0.82, 0.06, { keyswitch: true, t: 'KEY', act: 'key', ang: el.keyOff ? 0 : Math.PI / 2 });
+        knob(0.19, 0.82, 0.075, { button: KEY.green, t: 'ENABLE', act: 'enable' });
+        if (amp) knob(0.34, 0.82, 0.11, { t: 'GAIN', ticks: 11, act: 'g0', ang: n(el.g0, 20) * 0.05 });
+        else {
+          pad(0.27, 0.68, 0.43, 0.98, 2, ['λ', 'P'], KEY.light, t => ({ act: 'sel', p: t === 'λ' ? 'wavelength' : 'power' }));
+          ['wavelength', 'power'].forEach((p, i) => led(0.27 + (i + 0.5) * 0.08, 0.715, '#3dd36a', on && sel === p, ''));
+          knob(0.52, 0.82, 0.1, { t: sel === 'wavelength' ? 'λ' : 'POWER', ticks: 11, act: 'lpower', ang: sel === 'wavelength' ? (n(el.wavelength, 1550) % 10) * 0.5 - 2.5 : knobAng(n(el.power, 1)) });
+        }
         break;
       }
       default: {
@@ -1066,11 +1194,21 @@ export const V3D = (() => {
       axes(gx, gy, gw, gh);
       // (what it measures: values 0 to 1 up the graticule, at even steps across it)
       const of = A => t => A[Math.min(A.length - 1, Math.round(t * (A.length - 1)))];
-      if (S.kind === 'dso') S.traces.forEach((A, i) => { if (A) plot(of(A), gx, gy, gw, gh, i ? 0.6 : 1); });
+      if (S.kind === 'dso') S.traces.forEach((A, i) => {
+        if (!A) return;
+        // its band: the columns filled between the trace less and plus it, faintly
+        const bd = (S.bands || [])[i] || 0;
+        if (bd > 0.004) { c.fillStyle = LCD_INK; c.globalAlpha = i ? 0.22 : 0.35; for (let x = 0; x <= gw - dot; x += dot) { const v = of(A)(x / gw), y0 = gy + gh * (1 - Math.min(1, v + bd)), y1 = gy + gh * (1 - Math.max(0, v - bd)); for (let yy = Math.round(y0 / dot) * dot; yy <= y1; yy += dot * 2) c.fillRect(gx + x, yy, dot - 1, dot - 1); } c.globalAlpha = 1; }
+        plot(of(A), gx, gy, gw, gh, i ? 0.6 : 1);
+      });
       else if (S.curve) plot(of(S.curve), gx, gy, gw, gh);
       c.fillStyle = LCD_INK; font(Hp * 0.075);
       (S.top || []).forEach((t, i, a) => { c.textAlign = 'left'; c.fillText(t, gx + i * gw / a.length, Y + Hp * 0.07); });
       (S.bottom || []).forEach((t, i) => { c.textAlign = i ? 'right' : 'left'; c.fillText(t, i ? gx + gw : gx, Y + Hp * 0.93); });
+      // a marker: a small triangle over the point it is on
+      if (S.mkr) { const mx = gx + S.mkr.t * gw, my = gy + gh * (1 - S.mkr.y) - dot * 2, a = Hp * 0.035; c.beginPath(); c.moveTo(mx - a, my - 1.6 * a); c.lineTo(mx + a, my - 1.6 * a); c.lineTo(mx, my); c.closePath(); c.fill(); }
+      // the setting its keypad and knob act on, in reverse, in the graticule's top corner
+      if (S.note) { font(Hp * 0.07); c.textAlign = 'left'; const tw = c.measureText(S.note).width, nx = gx + dot, ny = gy + Hp * 0.06; c.fillRect(nx - dot, ny - Hp * 0.045, tw + 2 * dot, Hp * 0.09); c.fillStyle = '#a9b29b'; c.fillText(S.note, nx, ny); c.fillStyle = LCD_INK; }
     } else if (S.kind === 'seg') {
       seg7(c, S.digits, X + Wp * 0.82, Y + Hp * 0.16, Hp * 0.68, LCD_INK, 'rgba(38,45,35,0.07)');
       c.fillStyle = LCD_INK; c.font = '700 ' + Math.round(Hp * 0.3) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'left'; c.fillText(S.unit, X + Wp * 0.86, Y + Hp * 0.6);

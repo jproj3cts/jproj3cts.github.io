@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 384 changes</p>
+<p class="note">12 October 2026, 385 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>More of each instrument’s front works in 3D. The signal generator and both spectrum analysers have their <b>keypads</b> back: pick a setting with the keys beside the screen, type it, and take it with a unit key. The oscilloscope has a <b>trigger</b> (free run, rising or falling edge, at a level), <b>MEASURE</b> (each channel’s frequency and peak-to-peak on its screen) and <b>RUN/STOP</b>. Both analysers have a <b>marker</b> on the highest peak and PRESET. The lock-in has <b>AC or DC coupling</b> and an OVERLOAD light. A fibre laser or amplifier has its <b>key switch and ENABLE</b>, which it needs to emit, and an amplifier shows SIGNAL and ALARM. The new settings are in each part’s panel too, with POWER under Front panel. The generator’s screen now shows its amplitude peak to peak (it said Vpp beside the peak).</li>
 <li>In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.</li>
 <li>Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.</li>
 <li>The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.</li>

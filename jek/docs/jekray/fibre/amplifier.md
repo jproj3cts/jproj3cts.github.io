@@ -55,6 +55,10 @@ $$
 
 An SOA starts with 25 dB of gain, a 10 dBm saturated output, an 8 dB noise figure and a 60 nm band.
 
+### Its interlock and alarm
+
+A benchtop amplifier is pumped only with its POWER on, its **Key** turned on and its pump **enabled**, as a fibre laser's interlock works. Unpumped, it passes no light either way. On its front in 3D the SIGNAL light shows light at its input. ALARM shows the input lost (under −30 dBm) while it is pumped.
+
 ## Settings
 
 {% include jekray_params.html group="fibre" key="amp" %}
@@ -67,6 +71,7 @@ Also *soa*: true for a semiconductor amplifier, with *pdg* (dB, 0.5 to begin wit
 - The gain is flat-topped and set, not worked out from the pump and the dopant's cross-sections; the gain's shape does not change as it saturates.
 - Saturation is on the average power, with no gain dynamics: no transients, and no pattern effects in an SOA.
 - An SOA's gain adds no phase: no chirp or linewidth enhancement, and no four-wave mixing.
+- Loss of input is called under −30 dBm, a typical amplifier's alarm level.
 </div>
 
 ## Related

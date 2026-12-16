@@ -34,6 +34,10 @@ So a line narrower than the resolution peaks at its power, and broadband light s
 
 The trace is in dBm, ten divisions down from a top level set in dBm, at a set number of dB per division. Its span runs between two wavelengths set, or, left at 0, covers every line with three of its widths either side, at least 40 resolution bandwidths across.
 
+### Marker and keypad
+
+**Marker on the highest peak** (its panel's Front panel section, or PEAK in 3D) marks the highest point of its trace on its screen, with that wavelength and level. In 3D the keys beside its screen pick CENTER, SPAN, LEVEL or RES, typed on its keypad and taken with nm, pm or ENTER. Setting the centre keeps the span, and setting the span keeps the centre. PRESET puts its settings back to a new analyser's.
+
 ## Settings
 
 {% include jekray_params.html group="fibre" key="osa" %}

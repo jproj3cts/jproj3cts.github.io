@@ -71,6 +71,7 @@ export const FCOMP = {
     if (!K) return null;
     Object.assign(base, { kind: e.kind });
     for (const [k, , d] of K.params) base[k] = num(e[k], d);
+    if (e.kind === 'osa') base.mkr = e.mkr === 'peak' ? 'peak' : 'off';        // its marker, on the highest peak or none
     if (e.kind === 'laser') { base.pshape = e.pshape === 'gauss' ? 'gauss' : 'sech2'; base.tau = Math.max(0, base.tau); base.rep = Math.max(0.001, base.rep); base.lineshape = e.lineshape === 'gauss' ? 'gauss' : 'lorentz'; base.wavelength = clamp(base.wavelength, 100, 20000); base.power = Math.max(0, base.power); base.coh = Math.max(0, base.coh);
       // its polarisation: s, p, linear at polAngle from s, or circular; a file from before
       // there was a choice gave only the angle, which is s or p when it is one of them

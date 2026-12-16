@@ -2598,6 +2598,21 @@
      "k": "v2off",
      "def": "0",
      "meaning": "Ch2 offset"
+    },
+    {
+     "k": "trig",
+     "def": "\"free\"",
+     "meaning": "Trigger: \"free\" (Free run), \"rise\" (Rising edge), \"fall\" (Falling edge)"
+    },
+    {
+     "k": "tlev",
+     "def": "0",
+     "meaning": "Trigger level (V)"
+    },
+    {
+     "k": "meas",
+     "def": "\"off\"",
+     "meaning": "Measurements: \"off\" (Off), \"on\" (On its screen)"
     }
    ]
   },
@@ -2637,6 +2652,11 @@
      "k": "ref",
      "def": "0",
      "meaning": "Top (dB)"
+    },
+    {
+     "k": "mkr",
+     "def": "\"off\"",
+     "meaning": "Marker: \"off\" (Off), \"peak\" (On the highest peak)"
     }
    ]
   },
@@ -2670,6 +2690,11 @@
      "k": "slope",
      "def": "2",
      "meaning": "Slope: 1 (6 dB/oct), 2 (12 dB/oct), 3 (18 dB/oct), 4 (24 dB/oct)"
+    },
+    {
+     "k": "couple",
+     "def": "\"dc\"",
+     "meaning": "Input coupling: \"dc\" (DC), \"ac\" (AC)"
     }
    ]
   },

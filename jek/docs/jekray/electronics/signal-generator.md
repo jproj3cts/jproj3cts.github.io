@@ -30,6 +30,10 @@ The **sync** output is a square wave from 0 to 5 V, high for the first half of e
 
 Every generator's cycle starts at the same moment, $$t = 0$$, so two generators at one frequency have a fixed phase between them, as if they shared a clock. The oscilloscope's time starts there too.
 
+### Its front in 3D
+
+Its **Amplitude** is the waveform's peak. Its screen in 3D shows it as peak-to-peak, as a bench generator's does, so 1 V reads 2 Vpp. The keys beside the screen pick FREQ, AMPL, OFST, PHAS or DUTY. The keypad types a value in, taken with k or M (for a frequency) or EXE (in Hz, Vpp, V, ° or %), and the knob or the ◀ ▶ keys step the one picked.
+
 ## Settings
 
 {% include jekray_params.html group="elec" key="sig" %}

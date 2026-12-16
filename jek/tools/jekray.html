@@ -12154,6 +12154,7 @@ const FCOMP = {
     if (!K) return null;
     Object.assign(base, { kind: e.kind });
     for (const [k, , d] of K.params) base[k] = num(e[k], d);
+    if (e.kind === 'osa') base.mkr = e.mkr === 'peak' ? 'peak' : 'off';        // its marker, on the highest peak or none
     if (e.kind === 'laser') { base.pshape = e.pshape === 'gauss' ? 'gauss' : 'sech2'; base.tau = Math.max(0, base.tau); base.rep = Math.max(0.001, base.rep); base.lineshape = e.lineshape === 'gauss' ? 'gauss' : 'lorentz'; base.wavelength = clamp(base.wavelength, 100, 20000); base.power = Math.max(0, base.power); base.coh = Math.max(0, base.coh);
       // its polarisation: s, p, linear at polAngle from s, or circular; a file from before
       // there was a choice gave only the angle, which is s or p when it is one of them
@@ -13314,6 +13315,8 @@ function normElementBase(e) {
   if ((e.type === 'fcomp' || e.type === 'elec' || e.type === 'pic') && isFinite(e.lift) && e.lift !== null && +e.lift > 0) base.lift = Math.min(+e.lift, 2000);
   // a benchtop instrument switched off at its POWER switch (kept only when off: every one made is on)
   if (e.off === true && (e.type === 'fcomp' || e.type === 'elec') && NET_SIZE[e.type] && NET_SIZE[e.type][e.kind] && NET_SIZE[e.type][e.kind].style === 'case') base.off = true;
+  // a benchtop laser's or amplifier's interlock: its key turned off, its emission not enabled (engines/fibre.js fcLive)
+  if (e.type === 'fcomp' && (e.kind === 'laser' || e.kind === 'amp') && NET_SIZE.fcomp[e.kind] && NET_SIZE.fcomp[e.kind].style === 'case') for (const k of ['keyOff', 'disabled']) if (e[k] === true) base[k] = true;
   // a free-space part tipped up (+) or down out of the bench plane, degrees (see setTip)
   if (isFinite(e.tip) && e.tip !== null && +e.tip !== 0 && tippable(base)) base.tip = clamp(+(+e.tip).toFixed(6), -90, 90);
   // and rolled about its own axis (the way it faces, or its optical axis), degrees (see setRoll)
@@ -25720,7 +25723,7 @@ const FC = {
     // forward: the saturated gain; back: an isolator's worth. A semiconductor amplifier (soa) has no
     // isolator, so gains both ways, and gains less for p than s by its polarisation-dependent gain
     S: (el, nm) => {
-      if (el.off) return [];                     // switched off: its doped fibre unpumped, taken as dark both ways
+      if (!fcLive(el)) return [];                // switched off, or its pump not enabled: its doped fibre unpumped, taken as dark both ways
       const g = Math.sqrt(ampGain(el, nm));
       if (!el.soa) return [[0, 1, J2.I(g)], [1, 0, J2.I(dBa(el.iso))]];
       const G = [[[g, 0], [0, 0]], [[0, 0], [g * dBa(el.pdg), 0]]];
@@ -25907,7 +25910,7 @@ function fibreNet() {
   // the narrowest band a filter in the fibres passes or reflects, for how finely broadband light is sliced
   const feat = Math.min(Infinity, ...comps.filter(e => e.type === 'fcomp' && (e.kind === 'tbf' || e.kind === 'fbg' || e.kind === 'wdm')).map(e => e.kind === 'fbg' && e.model !== 'band' ? fbgBand(e).fwhm : e.fwhm));
   for (const el of comps) {
-    if (el.type === 'fcomp' && el.kind === 'laser' && !el.off) {        // (switched off at its POWER switch: no light)
+    if (el.type === 'fcomp' && el.kind === 'laser' && fcLive(el)) {     // (switched off, its key turned off or not enabled: no light)
       // unpolarised: s and p halves as launches of their own, so they add as powers
       const halves = el.pol === 'unpolarised' ? [[[Math.SQRT1_2, 0, 0, 0], ''], [[0, 0, Math.SQRT1_2, 0], '~p']] : [[fibreLaserField(el), '']];
       // broadband light across its band, in slices (each its own launch), so what passes and reflects
@@ -25922,7 +25925,7 @@ function fibreNet() {
     if (el.type === 'fibre' && to.has(pkey(el.id, 0))) for (const I of tipInputs(el)) inputs.push(Object.assign(I, { port: [el.id, 0] }));
     // an amplifier's spontaneous emission: broadband light of its own, unpolarised (s and p
     // apart, so they add as powers), out of both ports
-    if (el.type === 'fcomp' && el.kind === 'amp' && !el.off) {
+    if (el.type === 'fcomp' && el.kind === 'amp' && fcLive(el)) {
       const A = ampASE(el);
       A.slices.forEach((S, i) => { if (S.W > 0) for (const [port, dir] of [[1, 'f'], [0, 'b']]) for (const [pol, E] of [['s', [1, 0, 0, 0]], ['p', [0, 0, 1, 0]]]) {
         const id = 'ase~' + el.id + '~' + dir + pol + i;
@@ -26024,6 +26027,9 @@ function fibreNet() {
   return res;
 }
 /* The power in a set of waves of one launch, in mW: pairwise, weighted by gamma */
+/* a benchtop laser or amplifier emits (pumps) only as its front allows: its POWER on, its KEY turned on and its emission
+   ENABLEd, the interlock of a real one (keyOff, disabled; each kept in the file only when set) */
+const fcLive = el => !el.off && !el.keyOff && !el.disabled;
 function netPower(byGroup, keys) {
   let mw = 0;
   if (!byGroup) return 0;
@@ -26681,13 +26687,18 @@ const ELEC_KINDS = {
   node: { label: 'Node', tag: '', ins: ['in'], outs: ['out'], params: [] },
   scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [],
     params: [['mode', 'Mode', 'normal', choice(['normal', 'Normal'], ['roll', 'Roll'])], ['span', 'Time span (s; 0: auto)', 0.005],
-      ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0]] },
+      ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0],
+      // (its trigger: free running, the trace from t = 0 as before; or from where Ch1, Ch2 if Ch1 is open, crosses the level)
+      ['trig', 'Trigger', 'free', choice(['free', 'Free run'], ['rise', 'Rising edge'], ['fall', 'Falling edge'])], ['tlev', 'Trigger level (V)', 0],
+      ['meas', 'Measurements', 'off', choice(['off', 'Off'], ['on', 'On its screen'])]] },
   spec: { label: 'Spectrum analyser', tag: 'SPEC', ins: ['in'], outs: [],
     params: [['scale', 'Frequency axis', 'log', choice(['log', 'Log'], ['linear', 'Linear'])], ['rbw', 'Resolution bandwidth (Hz)', 10],
-      ['fmin', 'From (Hz; 0: auto)', 10], ['fmax', 'To (Hz; 0: auto)', 1e6], ['dbdiv', 'dB per division (0: auto)', 0], ['ref', 'Top (dB)', 0]] },
+      ['fmin', 'From (Hz; 0: auto)', 10], ['fmax', 'To (Hz; 0: auto)', 1e6], ['dbdiv', 'dB per division (0: auto)', 0], ['ref', 'Top (dB)', 0],
+      ['mkr', 'Marker', 'off', choice(['off', 'Off'], ['peak', 'On the highest peak'])]] },
   lockin: { label: 'Lock-in amplifier', tag: 'LOCK-IN', ins: ['signal', 'ref'], outs: ['x', 'y'],
     params: [['harm', 'Harmonic', 1], ['phase', 'Phase (°)', 0], ['tau', 'Time constant (s)', 0.1],
-      ['slope', 'Slope', 2, choice([1, '6 dB/oct'], [2, '12 dB/oct'], [3, '18 dB/oct'], [4, '24 dB/oct'])]] },
+      ['slope', 'Slope', 2, choice([1, '6 dB/oct'], [2, '12 dB/oct'], [3, '18 dB/oct'], [4, '24 dB/oct'])],
+      ['couple', 'Input coupling', 'dc', choice(['dc', 'DC'], ['ac', 'AC'])]] },
   // a bulkhead connector to another tab: what goes in here comes out of its partner's output, and the other way
   // (one connector on the bench, see portList; its ins and outs here as a node's, for the solver)
   thru: { label: 'Electrical feedthrough', tag: '⇄', ins: ['in'], outs: ['out'], params: [] },
@@ -27271,8 +27282,31 @@ function inputOf(el, i) {
    Their noise is the density beside the reference frequency times the filter's equivalent
    noise bandwidth (1/4, 1/8, 3/32 and 5/64 of 1/tau for 6 to 24 dB/oct). */
 const ENBW = [0, 1 / 4, 1 / 8, 3 / 32, 5 / 64];
+/* a signal's peak: the largest of its waveform over one period of its slowest tone, its harmonics summed with Lanczos's
+   sigma factors as the scope draws them (a square's truncated series does not ring); tones that are not its harmonics
+   add their full swing, as they line up with it sooner or later */
+function sigPeak(S) {
+  const co = S.tones.filter(t => !t.incoh && t.f > 0), f1 = co.length ? Math.min(...co.map(t => t.f)) : 0;
+  const harm = f1 ? co.filter(t => t.f / f1 <= 400 && Math.abs(t.f / f1 - Math.round(t.f / f1)) < 1e-6) : [], rest = S.tones.filter(t => !harm.includes(t));
+  const lz = harm.length >= 10 ? Math.min(...harm.map(t => t.f)) + Math.max(...harm.map(t => t.f)) : 0;
+  const sg = harm.map(t => { const u = lz ? Math.PI * t.f / lz : 0; return u ? Math.sin(u) / u : 1; });
+  let pk = Math.abs(S.dc);
+  for (let k = 0; harm.length && k < 1024; k++) {
+    const t = k / (1024 * f1); let x = S.dc;
+    harm.forEach((q, j) => { const a = 2 * Math.PI * q.f * t; x += sg[j] * (q.re * Math.cos(a) - q.im * Math.sin(a)); });
+    pk = Math.max(pk, Math.abs(x));
+  }
+  return pk + rest.reduce((a, t) => a + Math.hypot(t.re, t.im), 0);
+}
+/* a lock-in's AC coupling's corner (Hz) and the input's full scale (V peak, 1 V rms): a typical bench lock-in's */
+const LOCKIN_AC_FC = 0.16, LOCKIN_IN_MAX = 1.414;
 function lockin(el, Sig, Ref) {
+  // AC coupling: a first-order high-pass at its input, before the mixers (its level, and the slowest tones, kept out)
+  if (el.couple === 'ac') Sig = through(Sig, ELEC_FILTER.hpf({ order: 1, fc: LOCKIN_AC_FC }), Sig.unit);
   const res = { outX: zero(Sig.unit), outY: zero(Sig.unit), ok: false };
+  // its input overloaded: the signal's peak, its level and every tone's swing in step, over a typical full scale
+  res.peak = sigPeak(Sig);
+  res.over = res.peak > LOCKIN_IN_MAX;
   const pk = Math.max(0, ...Ref.tones.map(t => Math.hypot(t.re, t.im)));
   const fund = Ref.tones.filter(t => Math.hypot(t.re, t.im) >= 0.1 * pk).sort((a, b) => a.f - b.f)[0];
   if (!fund) { res.note = 'Its reference input carries no tone to lock to'; return res; }
@@ -29036,7 +29070,7 @@ const V3D = (() => {
       // a key: its cap a box whose face shows its own part of the front's picture (its colour and its name), its sides its colour
       const capMat = new T.MeshStandardMaterial({ map: ft, color: 0xffffff, roughness: 0.5, metalness: 0.04 });
       // (each control's pieces carry what it does, ctl: the 3D view's pointer presses it, instrAct)
-      const ctlOf = (K, kind, i, x) => K.act ? { id: el.id, act: K.act, dir: K.dir, p: K.p, wave: K.wave, fine: K.fine, kind, k: kind + i, x, travel: kind === 'key' ? kd * 0.7 : kind === 'knob' ? 0.6 : 0 } : null;
+      const ctlOf = (K, kind, i, x) => K.act ? { id: el.id, act: K.act, dir: K.dir, p: K.p, mult: K.mult, wave: K.wave, fine: K.fine, kind, k: kind + i, x, travel: kind === 'key' ? kd * 0.7 : kind === 'knob' ? 0.6 : 0 } : null;
       const tagged = C => (geo, m0) => { const o = piece(geo, m0); if (C) o.userData.ctl = C; return o; };
       L.keys.forEach((K, ki) => {
         const x = X(K.x), z = Z(K.y), w = K.w * Wm, hh = K.h * Hm;
@@ -29053,7 +29087,7 @@ const V3D = (() => {
         if (K.keyswitch) {
           piece(at(new T.CylinderGeometry(r, r, 2, 24), 0, 2), mat.metal(0xc9ced2, 0.3));
           piece(at(new T.CylinderGeometry(r * 0.7, r * 0.7, 1.5, 24), 2, 1.5), mat.metal(0xd8b25a, 0.3));
-          piece(boxG(x - r * 0.08, x + r * 0.08, FY - 3.7, FY - 3.4, z - r * 0.45, z + r * 0.45), mat.matte(0x111214));
+          piece(boxG(-r * 0.08, r * 0.08, FY - 3.7, FY - 3.4, -r * 0.45, r * 0.45).rotateY(ang).translate(x, 0, z), mat.matte(0x111214));
           return;
         }
         if (K.button) { piece(at(new T.CylinderGeometry(r, r, Math.min(4, r * 0.4), 28), 0, Math.min(4, r * 0.4)), plastic(K.button)); return; }
@@ -29173,72 +29207,162 @@ const V3D = (() => {
   const step13 = (v, dir) => { const e = Math.floor(Math.log10(Math.max(1e-6, v)) + 1e-9), m = v / Math.pow(10, e), i = m < 2 ? 0 : 1, t = i + dir; return +([1, 3][((t % 2) + 2) % 2] * Math.pow(10, e + Math.floor(t / 2))).toPrecision(3); };
   const knobAng = v => v > 0 ? Math.log10(v) * 3 * Math.PI / 6 : 0;      // (a step of a 1-2-5 range a twelfth of a turn)
   const wrap180 = a => { a = ((a + 180) % 360 + 360) % 360 - 180; return +a.toFixed(3); };
-  const sigSelOf = new Map(), sigSel = el => sigSelOf.get(el.id) || 'f';
+  // (the front's own state, not the bench's: which setting its keypad and knob act on, what is typed so far, a screen held)
+  const SEL0 = { sig: 'f', spec: 'ref', osa: 'ref', laser: 'power' };
+  const sigSelOf = new Map(), sigSel = el => sigSelOf.get(el.id) || SEL0[el.kind] || 'f';
+  const entryOf = new Map(), heldOf = new Map();
+  // the light reaching a fibre amplifier's input (mW), and the level under which its alarm calls it lost: a typical one's
+  const AMP_LOS_MW = 1e-3;
+  const ampInput = el => { const N = fibreNetCached(); return N ? netPower(N.inn.get(pkey(el.id, 0)), N.keys) : 0; };
   const sigAng = (el, p) => p === 'f' ? knobAng(el.f) : (el[p] || 0) * 0.5;
+  // a keypad's fields: its name on the screen, the unit its EXE or ENTER means, how a value typed is taken
+  const FIELDS = {
+    sig: { f: ['FREQ', 'Hz'], amp: ['AMPL', 'Vpp'], offset: ['OFST', 'V'], phase: ['PHAS', '°'], duty: ['DUTY', '%'] },
+    spec: { fmin: ['START', 'Hz'], fmax: ['STOP', 'Hz'], ref: ['REF', 'dB'], rbw: ['RBW', 'Hz'] },
+    osa: { ctr: ['CENTER', 'nm'], span: ['SPAN', 'nm'], ref: ['LEVEL', 'dBm'], rbw: ['RES', 'nm'] } };
+  // an OSA's span as it shows it: set, or its automatic one round the light
+  const osaNow = el => osaSpan(el, osaLines(el));
+  // a field's value now, for the screen
+  function fieldNow(el, p) {
+    if (el.kind === 'osa') { const [lo, hi] = osaNow(el); return p === 'ctr' ? (lo + hi) / 2 : p === 'span' ? hi - lo : el[p]; }
+    if (el.kind === 'spec' && (p === 'fmin' || p === 'fmax')) { const L = specRange(el); return p === 'fmin' ? L[0] : L[1]; }
+    return p === 'amp' ? 2 * el.amp : el[p];          // (a generator's amplitude is its peak; its screen, as a bench one's, shows peak to peak)
+  }
+  const fieldText = (el, p) => { const v = fieldNow(el, p), u = FIELDS[el.kind][p][1]; return u === 'Hz' ? fmtHz(v) : (+(+v).toPrecision(5)) + ' ' + u; };
+  // a value typed in taken: as the field allows (no change when it does not)
+  function setField(el, p, v) {
+    if (!isFinite(v)) return false;
+    if (el.kind === 'osa' && (p === 'ctr' || p === 'span')) {
+      const [lo, hi] = osaNow(el), c = p === 'ctr' ? v : (lo + hi) / 2, w = p === 'span' ? v : hi - lo;
+      if (!(w > 0) || c - w / 2 <= 0) return false;
+      el.wmin = +(c - w / 2).toPrecision(8); el.wmax = +(c + w / 2).toPrecision(8); return true;
+    }
+    if ((p === 'f' || p === 'rbw') && !(v > 0)) return false;
+    if ((p === 'amp' || p === 'fmin' || p === 'fmax') && v < 0) return false;
+    if (p === 'duty' && !(v > 0 && v < 100)) return false;
+    el[p] = p === 'phase' ? wrap180(v) : p === 'amp' ? v / 2 : v;
+    return true;
+  }
   // a scope channel's volts a division, as set, or as its automatic scale has it: the trace within three and a half divisions of its offset
   function scopeScale(el, i, T) {
     const set = el['v' + (i + 1) + 'div'];
     if (set > 0) return set;
     const off = el['v' + (i + 1) + 'off'] || 0; let m = 0;
-    if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off));
+    if (T) for (const x of T.v) m = Math.max(m, Math.abs(x - off) + T.band + T.sd);
     return ceil125(Math.max(m / 3.5, 1e-6));
   }
   const scopeSpan = (el, ch) => el.span > 0 ? el.span : INST.autoSpan(ch.find(Boolean));
   function scopeShows(el) {
-    const ch = [0, 1].map(i => inputOf(el, i)), span = scopeSpan(el, ch), traces = [], top = [];
+    const ch = [0, 1].map(i => inputOf(el, i)), span = scopeSpan(el, ch), traces = [], bands = [], top = [], bottom = [];
+    // (triggered, in Normal: from where the first connected channel crosses its level, as the panel's trace does)
+    const t0 = el.mode === 'roll' ? 0 : INST.trigAt(ch.find(Boolean), el.trig, el.tlev || 0).t0;
     ch.forEach((S, i) => {
-      if (!S) { traces.push(null); top.push('CH' + (i + 1) + ' —'); return; }
-      const T = INST.trace(S, span, 240), dv = scopeScale(el, i, T), off = el['v' + (i + 1) + 'off'] || 0;
+      if (!S) { traces.push(null); bands.push(0); top.push('CH' + (i + 1) + ' —'); return; }
+      if (el.meas === 'on') { const M = INST.measure(S); bottom.push('CH' + (i + 1) + ' ' + (M.f ? fmtHz(M.f) + ' ' : '') + ELEC.fmtSig(M.vpp, M.unit).replace(/\s+/g, '') + 'pp'); }
+      const T = INST.trace(S, span, 240, t0), dv = scopeScale(el, i, T), off = el['v' + (i + 1) + 'off'] || 0;
       traces.push(Array.from(T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
+      // (tones too fast to draw at its time span, and its noise: a band either side of the trace, as on the panel's)
+      bands.push(r3((T.band + T.sd) / (8 * dv)));
       top.push('CH' + (i + 1) + ' ' + ELEC.fmtSig(dv, T.unit).replace(/\s+/g, ''));
     });
     top.push('T ' + fmtS(span / 10));
-    return { traces, top, bottom: [] };
+    if (el.trig === 'rise' || el.trig === 'fall') top.push((el.trig === 'rise' ? '\u2191' : '\u2193') + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, ''));
+    return { traces, bands, top, bottom };
+  }
+  // a spectrum analyser's span: set, or a decade round its tones
+  function specRange(el) {
+    const S = inputOf(el, 0), fs = S ? S.tones.filter(t => t.f > 0).map(t => t.f) : [];
+    let lo = el.fmin > 0 ? el.fmin : fs.length ? Math.min(...fs) / 3 : 10, hi = el.fmax > 0 ? el.fmax : fs.length ? Math.max(...fs) * 3 : 1e6;
+    if (!(hi > lo)) hi = lo * 10;
+    return [lo, hi];
   }
   function specShows(el) {
     const S = inputOf(el, 0);
     if (!S) return { curve: null, top: ['NO INPUT'], bottom: [] };
-    const tones = S.tones.filter(t => t.f > 0), fs = tones.map(t => t.f);
-    let lo = el.fmin > 0 ? el.fmin : fs.length ? Math.min(...fs) / 3 : 10, hi = el.fmax > 0 ? el.fmax : fs.length ? Math.max(...fs) * 3 : 1e6;
-    if (!(hi > lo)) hi = lo * 10;
+    const tones = S.tones.filter(t => t.f > 0), [lo, hi] = specRange(el);
     const lg = el.scale !== 'linear', N = 200, fAt = j => lg ? lo * Math.pow(hi / lo, j / (N - 1)) : lo + (hi - lo) * j / (N - 1);
     const dbd = el.dbdiv > 0 ? el.dbdiv : 10, top = el.ref || 0, bot = top - 8 * dbd, y = db => r3(Math.max(0, Math.min(1, (db - bot) / (top - bot))));
-    const curve = Array.from({ length: N }, (_, j) => { const p = ELEC.psdAt(S, fAt(j)) * Math.max(1e-9, el.rbw); return y(p > 0 ? 10 * Math.log10(p) : -1e9); });
+    // (in dB at each column: the noise in its resolution bandwidth, and each tone's rms level at its own column)
+    const dB = Array.from({ length: N }, (_, j) => { const p = ELEC.psdAt(S, fAt(j)) * Math.max(1e-9, el.rbw); return p > 0 ? 10 * Math.log10(p) : -1e9; }), fc = Array.from({ length: N }, (_, j) => fAt(j));
     for (const t of tones) {
       if (t.f < lo || t.f > hi) continue;
       const j = Math.round(lg ? (N - 1) * Math.log(t.f / lo) / Math.log(hi / lo) : (N - 1) * (t.f - lo) / (hi - lo)), a = Math.hypot(t.re, t.im) / Math.SQRT2;
-      if (a > 0) curve[j] = Math.max(curve[j], y(20 * Math.log10(a)));
+      if (a > 0 && 20 * Math.log10(a) > dB[j]) { dB[j] = 20 * Math.log10(a); fc[j] = t.f; }
     }
-    return { curve, top: ['REF ' + top + ' dB', dbd + ' dB/'], bottom: ['START ' + fmtHz(lo), 'STOP ' + fmtHz(hi)] };
+    const out = { curve: dB.map(y), top: ['REF ' + top + ' dB', dbd + ' dB/'], bottom: ['START ' + fmtHz(lo), 'STOP ' + fmtHz(hi)] };
+    // its marker on the highest point: the tone's (or the noise's) frequency and level
+    if (el.mkr === 'peak') { const j = dB.indexOf(Math.max(...dB)); if (dB[j] > -1e8) { out.mkr = { t: j / (N - 1), y: out.curve[j] }; out.top.push('MKR ' + fmtHz(fc[j]) + ' ' + dB[j].toFixed(1) + ' dB'); } }
+    return out;
   }
   function osaShows(el) {
     const lines = osaLines(el);
     if (!lines.length) return { curve: null, top: ['NO LIGHT'], bottom: [] };
     const [lo, hi] = osaSpan(el, lines), T = osaTrace(el, lines, lo, hi, 240), top = el.ref, bot = el.ref - 10 * Math.max(0.1, el.dbdiv);
-    return { curve: T.ys.map(p => r3(Math.max(0, Math.min(1, ((p > 0 ? 10 * Math.log10(p) : -1e9) - bot) / (top - bot))))),
+    const out = { curve: T.ys.map(p => r3(Math.max(0, Math.min(1, ((p > 0 ? 10 * Math.log10(p) : -1e9) - bot) / (top - bot))))),
       top: ['REF ' + (+top.toFixed(1)) + ' dBm', el.dbdiv + ' dB/D'], bottom: ['CTR ' + ((lo + hi) / 2).toFixed(2) + ' nm', 'SPAN ' + +(hi - lo).toPrecision(3) + ' nm'] };
+    // its marker on the highest point of its trace: the wavelength and the level there
+    if (el.mkr === 'peak') { const j = T.ys.indexOf(Math.max(...T.ys)); if (T.ys[j] > 0) { out.mkr = { t: j / (T.ys.length - 1), y: out.curve[j] }; out.top.push('MKR ' + T.xs[j].toFixed(2) + ' nm ' + (10 * Math.log10(T.ys[j])).toFixed(1) + ' dBm'); } }
+    return out;
   }
   function lockShows(el) {
     const R = solve().lock.get(el.id);
-    if (!R || !R.ok) return { X: '—', Y: '—', f: 'NO REF', bars: [0, 0] };
+    if (!R || !R.ok) return { over: !!(R && R.over), X: '—', Y: '—', f: 'NO REF', bars: [0, 0] };
     const m = Math.max(Math.abs(R.X), Math.abs(R.Y), 1e-30);
     // (shown as a display of four figures on the range of the larger: what is under its last figure reads 0)
     const sh = v => ELEC.fmtSig(Math.abs(v) < m * 1e-4 ? 0 : v, R.unit);
-    return { X: sh(R.X), Y: sh(R.Y), f: fmtHz(R.fref), bars: [r3(Math.abs(R.X) / m), r3(Math.abs(R.Y) / m)] };
+    return { over: !!R.over, X: sh(R.X), Y: sh(R.Y), f: fmtHz(R.fref), bars: [r3(Math.abs(R.X) / m), r3(Math.abs(R.Y) / m)] };
   }
   // a control used: dir is the way a knob was turned (a key carries its own)
   function instrAct(el, C, dir) {
     const a = C.act, d = C.dir || dir || 1;
-    if (a === 'sel') { sigSelOf.set(el.id, C.p); need(); return; }       // (which setting the knob turns: the front's, not the bench's)
+    // (the front's own state: which setting the keypad and knob act on, what is typed, a screen held; not the bench's)
+    // (the front made again, as the bench's own changes make it)
+    const front = () => { sync(); need(); };
+    if (a === 'sel') { sigSelOf.set(el.id, C.p); entryOf.delete(el.id); front(); return; }
+    if (a === 'digit') { const t = entryOf.get(el.id) || ''; entryOf.set(el.id, C.p === '-' ? (t[0] === '-' ? t.slice(1) : '-' + t) : C.p === '.' && t.includes('.') ? t : (t + C.p).slice(0, 10)); front(); return; }
+    if (a === 'del') { const t = (entryOf.get(el.id) || '').slice(0, -1); if (t) entryOf.set(el.id, t); else entryOf.delete(el.id); front(); return; }
+    if (a === 'run') { if (heldOf.has(el.id)) heldOf.delete(el.id); else heldOf.set(el.id, JSON.parse(JSON.stringify(scopeShows(el)))); front(); return; }
+    if (a === 'unit') {
+      const t = entryOf.get(el.id), u = (FIELDS[el.kind] || {})[sigSel(el)];
+      // (a prefix key means something only for a frequency or a wavelength: kHz on a voltage does nothing)
+      if (!u || (C.mult || 1) !== 1 && u[1] !== 'Hz' && u[1] !== 'nm') return;
+      entryOf.delete(el.id);
+      if (!t || !isFinite(+t)) { front(); return; }
+      checkpoint();
+      if (!setField(el, sigSel(el), +t * (C.mult || 1))) { front(); return; }
+      changed(true); return;
+    }
+    if (a === 'enable' && (el.off || el.keyOff)) return;     // (with its power off or its key turned off, ENABLE does nothing)
     checkpoint();
     switch (a) {
-      case 'power': if (el.off) delete el.off; else el.off = true; break;
+      case 'power': if (el.off) delete el.off; else { el.off = true; heldOf.delete(el.id); entryOf.delete(el.id); } break;
+      // a laser's or amplifier's key: turned off, its emission must be enabled again once it is back on
+      case 'key': if (el.keyOff) delete el.keyOff; else { el.keyOff = true; el.disabled = true; } break;
+      case 'enable': if (el.disabled) delete el.disabled; else el.disabled = true; break;
+      case 'meas': el.meas = el.meas === 'on' ? 'off' : 'on'; break;
+      case 'trig': el.trig = { free: 'rise', rise: 'fall', fall: 'free' }[el.trig] || 'rise'; break;
+      // (the trigger level: a fifth of a division of the channel it watches a click)
+      case 'tlev': { const ch = [0, 1].map(j => inputOf(el, j)), i = ch[0] ? 0 : 1, S = ch[i]; el.tlev = +((el.tlev || 0) + d * 0.2 * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(4); if (el.trig !== 'rise' && el.trig !== 'fall') el.trig = 'rise'; break; }
+      case 'mkr': el.mkr = el.mkr === 'peak' ? 'off' : 'peak'; break;
+      case 'couple': el.couple = C.p; break;
+      // PRESET: its settings back to a new one's
+      case 'preset': { const P = el.type === 'fcomp' ? FC[el.kind].params : ELEC_KINDS[el.kind].params; for (const [k0, , d0] of P) el[k0] = d0; if (el.type === 'fcomp') el.mkr = 'off'; entryOf.delete(el.id); break; }
       case 'v1div': case 'v2div': { const i = +a[1] - 1, ch = [0, 1].map(j => inputOf(el, j)), S = ch[i]; el[a] = step125(scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null), d); break; }
       case 'span': el.span = +(step125(scopeSpan(el, [0, 1].map(j => inputOf(el, j))) / 10, d) * 10).toPrecision(3); break;
       case 'v1off': case 'v2off': { const i = +a[1] - 1, ch = [0, 1].map(j => inputOf(el, j)), S = ch[i]; el[a] = +((el[a] || 0) + d * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(6); break; }
       case 'auto': el.v1div = el.v2div = el.span = el.v1off = el.v2off = 0; break;
       case 'roll': el.mode = el.mode === 'roll' ? 'normal' : 'roll'; break;
       case 'ref': el.ref = (el.ref || 0) + 10 * d; break;
+      // an analyser's tuning knob: the setting picked beside its screen, a step at a time
+      case 'tune': {
+        const p = sigSel(el);
+        if (p === 'ref') el.ref = (el.ref || 0) + 10 * d;
+        else if (p === 'rbw') el.rbw = step125(el.rbw, d);
+        else if (p === 'fmin' || p === 'fmax') el[p] = step125(fieldNow(el, p), d);
+        else if (p === 'span') setField(el, 'span', step125(fieldNow(el, 'span'), d));
+        else if (p === 'ctr') setField(el, 'ctr', fieldNow(el, 'ctr') + d * fieldNow(el, 'span') / 10);
+        break;
+      }
       case 'rbw': case 'res': el.rbw = step125(el.rbw, d); break;
       case 'dbdiv': { const L = [1, 2, 5, 10, 20]; el.dbdiv = L[(L.indexOf(el.dbdiv) + 1) % L.length]; break; }
       case 'scale': el.scale = el.scale === 'linear' ? 'log' : 'linear'; break;
@@ -29248,13 +29372,21 @@ const V3D = (() => {
       case 'phase': el.phase = wrap180((el.phase || 0) + (C.fine ? 5 * d : d)); break;
       case 'autophase': { const R = solve().lock.get(el.id); if (R && R.ok) el.phase = wrap180((el.phase || 0) + R.theta); break; }
       case 'harm': el.harm = Math.max(1, Math.round(el.harm || 1) + d); break;
-      case 'adj': { const p = sigSel(el); if (p === 'f') el.f = step125(el.f, d); else el[p] = +((el[p] || 0) + 0.1 * d).toFixed(3); if (p === 'amp') el.amp = Math.max(0, el.amp); break; }
+      case 'adj': {
+        const p = sigSel(el);
+        if (p === 'f') el.f = step125(el.f, d);
+        else if (p === 'phase') el.phase = wrap180((el.phase || 0) + 15 * d);
+        else if (p === 'duty') el.duty = Math.max(5, Math.min(95, (el.duty || 50) + 5 * d));
+        else el[p] = +((el[p] || 0) + 0.1 * d).toFixed(3);
+        if (p === 'amp') el.amp = Math.max(0, el.amp);
+        break;
+      }
       case 'wave': el.wave = C.wave; break;
       case 'volt': el.v = Math.max(-30, Math.min(30, +((el.v || 0) + 0.1 * d).toFixed(3))); break;
       case 'psd': el.psd = step125(el.psd, d); break;
       case 'bw': el.bw = Math.min(1e8, Math.max(1e4, el.bw * Math.pow(10, d))); break;
       case 'g0': el.g0 = Math.max(0, (el.g0 || 0) + d); break;
-      case 'lpower': el.power = step125(el.power, d); break;
+      case 'lpower': if (sigSel(el) === 'wavelength') el.wavelength = +(el.wavelength + 0.1 * d).toFixed(3); else el.power = step125(el.power, d); break;
     }
     changed(true);
   }
@@ -29288,6 +29420,12 @@ const V3D = (() => {
     // the strip across the top of the silver panel: the POWER switch, on unless switched off (el.off)
     const strip = (x0, x1) => { L.strip = { x0, x1 }; L.slides.push({ x: (x0 + x1) / 2, y: L.band + 0.078, t: 'POWER', a: 'ON', b: 'OFF', on: !el.off, act: 'power' }); };
     const digits = (t) => /^[0-9.−+\/×]+$/.test(t) ? KEY.dark : t === 'DEL' || t === 'AC' ? KEY.orange : t === 'EXE' || t === 'ENTER' ? KEY.grey : KEY.light;
+    // a keypad: its digits, point and sign type a value, DEL takes back a figure, a unit key (or EXE, ENTER) takes it in
+    const keypad = (x0, y0, x1, y1, labels, units) => pad(x0, y0, x1, y1, 4, labels, digits, t => /^[0-9]$/.test(t) ? { act: 'digit', p: t } : t === '.' ? { act: 'digit', p: '.' }
+      : t === '−' ? { act: 'digit', p: '-' } : t === 'DEL' ? { act: 'del' } : { act: 'unit', mult: units[t] });
+    // the setting picked, as the screen shows it: what is typed so far, or its value
+    const entry = entryOf.get(el.id), sel = sigSel(el), F = FIELDS[el.kind];
+    const active = () => F && F[sel] ? F[sel][0] + ' ' + (entry !== undefined ? entry.replace('-', '−') + '_' : fieldText(el, sel)) : '';
     const on = !el.off, k = el.type + ':' + el.kind;
     L.on = on;
     // (only what does something is on a front: each key, knob and switch has its act, instrAct; nothing is printed or
@@ -29295,30 +29433,37 @@ const V3D = (() => {
     switch (k) {
       case 'elec:scope': {
         L.band = 0.62;
-        const D = on ? scopeShows(el) : null;
-        screen(0.035, 0.08, 0.5, 0.38, 'dso', { off: !on, traces: D ? D.traces : [], top: D ? D.top : [], bottom: D ? D.bottom : [] });
+        // (RUN/STOP: stopped, the screen holds what it showed)
+        const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null;
+        screen(0.035, 0.08, 0.5, 0.38, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], top: D ? (held ? D.top.slice(0, 3).concat(['STOP']) : D.top) : [], bottom: D ? D.bottom : [] });
         text(0.735, 0.06, 'VERTICAL', { size: 0.035 }); text(0.915, 0.06, 'HORIZONTAL', { size: 0.035 });
         knob(0.68, 0.21, 0.06, { ring: '#e9b92c', t: 'VOLTS/DIV', act: 'v1div', ang: knobAng(el.v1div) });
         knob(0.79, 0.21, 0.06, { ring: '#3fbfe0', t: 'VOLTS/DIV', act: 'v2div', ang: knobAng(el.v2div) });
         knob(0.915, 0.22, 0.075, { t: 'TIME/DIV', act: 'span', ang: knobAng(el.span) });
         text(0.68, 0.355, 'CH1', { size: 0.04, color: '#e9b92c' }); text(0.79, 0.355, 'CH2', { size: 0.04, color: '#3fbfe0' });
         knob(0.68, 0.49, 0.035, { t: 'POSITION', act: 'v1off', ang: el.v1off * 0.4 }); knob(0.79, 0.49, 0.035, { t: 'POSITION', act: 'v2off', ang: el.v2off * 0.4 });
+        knob(0.915, 0.49, 0.045, { t: 'TRIG LEVEL', act: 'tlev', ang: Math.max(-2.4, Math.min(2.4, n(el.tlev, 0) * 0.6)) });
         strip(0.04, 0.4);
-        pad(0.04, 0.73, 0.3, 0.98, 2, ['AUTO', 'ROLL'], t => t === 'AUTO' ? KEY.orange : KEY.light, t => ({ act: t === 'AUTO' ? 'auto' : 'roll' }));
-        led(0.235, 0.775, '#3dd36a', on && el.mode === 'roll', '');
+        const lab = ['AUTO', 'ROLL', 'MEASURE', 'TRIG', 'RUN/STOP'], acts = ['auto', 'roll', 'meas', 'trig', 'run'];
+        pad(0.04, 0.73, 0.6, 0.98, 5, lab, t => t === 'AUTO' ? KEY.orange : t === 'RUN/STOP' ? (held ? KEY.red : KEY.green) : KEY.light, (t, i) => ({ act: acts[i] }));
+        [el.mode === 'roll', el.meas === 'on', el.trig === 'rise' || el.trig === 'fall'].forEach((lit, i) => led(0.04 + (i + 1.5) * 0.112, 0.765, '#3dd36a', on && lit, ''));
         break;
       }
       case 'elec:spec': case 'fcomp:osa': {
         const osa = k === 'fcomp:osa';
         L.band = 0.62;
         const D = on ? (osa ? osaShows(el) : specShows(el)) : null;
-        screen(0.035, 0.08, 0.48, 0.38, osa ? 'osa' : 'spec', { off: !on, curve: D ? D.curve : null, top: D ? D.top : [], bottom: D ? D.bottom : [] });
-        text(0.9, 0.06, 'REF LEVEL', { size: 0.035 });
-        knob(0.9, 0.24, 0.1, { dimple: true, act: 'ref', ang: (el.ref || 0) / 10 * 0.5 });
-        keys(0.58, 0.8, 0.14, 0.055, 0.07, osa ? ['RES ▼', 'RES ▲'] : ['RBW ▼', 'RBW ▲'], KEY.dark, (t, i) => ({ act: osa ? 'res' : 'rbw', dir: i ? 1 : -1 }));
-        keys(0.58, 0.8, 0.29, 0.055, 0.07, ['dB/DIV', osa ? 'AUTO' : 'LOG/LIN'], KEY.light, (t, i) => ({ act: i ? (osa ? 'autospan' : 'scale') : 'dbdiv' }));
-        if (!osa) keys(0.58, 0.69, 0.44, 0.055, 0.07, ['AUTO'], KEY.orange, () => ({ act: 'autospan' }));
+        screen(0.035, 0.08, 0.48, 0.38, osa ? 'osa' : 'spec', { off: !on, curve: D ? D.curve : null, top: D ? D.top : [], bottom: D ? D.bottom : [], mkr: D && D.mkr, note: on ? active() : '' });
+        // beside its screen the keys that pick what its keypad and knob set; the keypad; the knob
+        Object.entries(F).forEach(([p, [t]], i) => key(0.555, 0.13 + i * 0.1, 0.05, 0.06, KEY.light, t, { act: 'sel', p }));
+        keypad(0.6, 0.12, 0.8, 0.58, osa ? ['7', '8', '9', 'DEL', '4', '5', '6', 'pm', '1', '2', '3', 'nm', '0', '.', '−', 'ENTER'] : ['7', '8', '9', 'DEL', '4', '5', '6', 'MHz', '1', '2', '3', 'kHz', '0', '.', '−', 'ENTER'],
+          osa ? { pm: 1e-3, nm: 1, ENTER: 1 } : { MHz: 1e6, kHz: 1e3, ENTER: 1 });
+        knob(0.9, 0.34, 0.1, { dimple: true, act: 'tune', ang: (el.ref || 0) / 10 * 0.5 });
         strip(0.04, 0.4);
+        const lab = osa ? ['PRESET', 'RES ▼', 'RES ▲', 'dB/DIV', 'AUTO', 'PEAK'] : ['PRESET', 'RBW ▼', 'RBW ▲', 'dB/DIV', 'LOG/LIN', 'AUTO', 'PEAK'];
+        const act = t => t === 'PRESET' ? { act: 'preset' } : /▼|▲/.test(t) ? { act: osa ? 'res' : 'rbw', dir: /▲/.test(t) ? 1 : -1 } : t === 'dB/DIV' ? { act: 'dbdiv' } : t === 'LOG/LIN' ? { act: 'scale' } : t === 'AUTO' ? { act: 'autospan' } : { act: 'mkr' };
+        pad(0.04, 0.73, 0.04 + lab.length * 0.08, 0.98, lab.length, lab, t => t === 'PRESET' ? KEY.red : t === 'AUTO' ? KEY.orange : /▼|▲/.test(t) ? KEY.dark : KEY.light, act);
+        led(0.04 + (lab.length - 0.5) * 0.08, 0.765, '#3dd36a', on && el.mkr === 'peak', '');
         break;
       }
       case 'elec:lockin': {
@@ -29334,16 +29479,24 @@ const V3D = (() => {
         key(0.79, 0.42, 0.06, 0.07, KEY.orange, 'AUTO', { act: 'autophase' });
         knob(0.92, 0.25, 0.13, { dimple: true, act: 'phase', fine: true, ang: n(el.phase, 0) * deg });
         strip(0.03, 0.3);
+        // its input coupling, AC or DC, and its OVERLOAD light: the input's peak over its full scale
+        L.cells.push({ x0: 0.035, y0: 0.64, x1: 0.129, y1: 0.97, cols: 2, rows: 1 }); text(0.082, 0.68, 'COUPLE', { size: 0.04 });
+        ['ac', 'dc'].forEach((c0, i) => { const cx = 0.035 + (i + 0.5) * 0.047; key(cx, 0.88, 0.034, 0.09, KEY.light, c0.toUpperCase(), { act: 'couple', p: c0 }); led(cx, 0.76, '#e33', on && (el.couple || 'dc') === c0, ''); });
+        led(0.2, 0.8, '#e33', on && !!(R && R.over), 'OVERLOAD');
         text(0.42, 0.7, 'HARMONIC  ' + Math.round(n(el.harm, 1)), { size: 0.04 });
         key(0.395, 0.86, 0.04, 0.09, KEY.dark, '▼', { act: 'harm', dir: -1 }); key(0.445, 0.86, 0.04, 0.09, KEY.dark, '▲', { act: 'harm', dir: 1 });
         break;
       }
       case 'elec:sig': {
         L.band = 0.55;
-        const wave = el.wave || 'sine', sel = sigSel(el);
-        screen(0.03, 0.08, 0.4, 0.31, 'tft', { off: !on, wave, lines: ['FREQ ' + fmtHz(n(el.f, 1000)), 'AMPL ' + +n(el.amp, 1).toPrecision(4) + ' Vpp', 'OFST ' + +n(el.offset, 0).toPrecision(3) + ' V'], mark: ['f', 'amp', 'offset'].indexOf(sel) });
-        ['f', 'amp', 'offset'].forEach((p, i) => { key(0.47, 0.13 + i * 0.1, 0.045, 0.06, KEY.light, ['FREQ', 'AMPL', 'OFST'][i], { act: 'sel', p }); led(0.51, 0.13 + i * 0.1, '#3dd36a', on && sel === p, ''); });
-        knob(0.72, 0.24, 0.12, { dimple: true, act: 'adj', ang: sigAng(el, sel) }); key(0.66, 0.46, 0.04, 0.06, KEY.dark, '◀', { act: 'adj', dir: -1 }); key(0.78, 0.46, 0.04, 0.06, KEY.dark, '▶', { act: 'adj', dir: 1 });
+        const wave = el.wave || 'sine', third = ['offset', 'phase', 'duty'].includes(sel) ? sel : 'offset', mk = sel === 'f' ? 0 : sel === 'amp' ? 1 : 2;
+        const lines = ['FREQ ' + fmtHz(n(el.f, 1000)), 'AMPL ' + +(2 * n(el.amp, 1)).toPrecision(4) + ' Vpp', third === 'offset' ? 'OFST ' + +n(el.offset, 0).toPrecision(3) + ' V' : third === 'phase' ? 'PHAS ' + +n(el.phase, 0).toPrecision(4) + '°' : 'DUTY ' + +n(el.duty, 50).toPrecision(3) + ' %'];
+        if (entry !== undefined) lines[mk] = active();
+        screen(0.03, 0.08, 0.4, 0.31, 'tft', { off: !on, wave, lines, mark: mk });
+        // the keys beside its screen pick what its keypad and knob set
+        ['f', 'amp', 'offset', 'phase', 'duty'].forEach((p, i) => key(0.465, 0.1 + i * 0.08, 0.045, 0.055, KEY.light, F[p][0], { act: 'sel', p }));
+        keypad(0.51, 0.06, 0.75, 0.53, ['7', '8', '9', 'DEL', '4', '5', '6', 'M', '1', '2', '3', 'k', '0', '.', '−', 'EXE'], { M: 1e6, k: 1e3, EXE: 1 });
+        knob(0.87, 0.24, 0.12, { dimple: true, act: 'adj', ang: sigAng(el, sel) }); key(0.83, 0.46, 0.04, 0.06, KEY.dark, '◀', { act: 'adj', dir: -1 }); key(0.91, 0.46, 0.04, 0.06, KEY.dark, '▶', { act: 'adj', dir: 1 });
         strip(0.03, 0.36);
         L.cells.push({ x0: 0.03, y0: 0.68, x1: 0.41, y1: 0.98, cols: 4, rows: 1 });
         ['sine', 'square', 'triangle', 'pulse'].forEach((w, i) => { const x = 0.03 + (i + 0.5) * 0.095; key(x, 0.85, 0.06, 0.08, KEY.light, null, { icon: w, act: 'wave', wave: w }); led(x, 0.73, '#e33', on && w === wave, ''); });
@@ -29373,15 +29526,24 @@ const V3D = (() => {
         break;
       }
       case 'fcomp:laser': case 'fcomp:amp': {
-        const amp = k === 'fcomp:amp';
+        const amp = k === 'fcomp:amp', live = on && fcLive(el);
         L.band = 0.5;
         screen(0.05, 0.1, amp ? 0.27 : 0.34, 0.24, 'lcd', { off: !on, lines: amp ? ['G ' + +n(el.g0, 20).toPrecision(3) + ' dB', 'Psat ' + +n(el.psat, 17).toPrecision(3) + ' dBm'] : [n(el.wavelength, 1550).toFixed(2) + ' nm', +n(el.power, 1).toPrecision(3) + ' mW'] });
         const lx = amp ? 0.4 : 0.48;
-        (amp ? [['PUMP', '#3dd36a'], ['SIGNAL', '#3dd36a']] : [['POWER', '#3dd36a'], ['EMISSION', '#f2a531']]).forEach(([t, c0], i) => led(lx + i * 0.1, 0.22, c0, on, t));
+        // (an amplifier's: pumped; light at its input; its alarm, pumped with its input lost, under a typical -30 dBm)
+        const sig = amp && on ? ampInput(el) >= AMP_LOS_MW : false;
+        (amp ? [['PUMP', '#3dd36a', live], ['SIGNAL', '#3dd36a', sig], ['ALARM', '#e33', live && !sig]] : [['POWER', '#3dd36a', on], ['EMISSION', '#f2a531', live]]).forEach(([t, c0, lit], i) => led(lx + i * 0.1, 0.22, c0, lit, t));
         L.laserSign = { x: amp ? 0.9 : 0.86, y: 0.24 };
         strip(0.03, 0.3);
-        if (amp) knob(0.16, 0.82, 0.11, { t: 'GAIN', ticks: 11, act: 'g0', ang: n(el.g0, 20) * 0.05 });
-        else knob(0.16, 0.82, 0.1, { t: 'POWER', ticks: 11, act: 'lpower', ang: knobAng(n(el.power, 1)) });
+        // its interlock: the key, then ENABLE
+        knob(0.08, 0.82, 0.06, { keyswitch: true, t: 'KEY', act: 'key', ang: el.keyOff ? 0 : Math.PI / 2 });
+        knob(0.19, 0.82, 0.075, { button: KEY.green, t: 'ENABLE', act: 'enable' });
+        if (amp) knob(0.34, 0.82, 0.11, { t: 'GAIN', ticks: 11, act: 'g0', ang: n(el.g0, 20) * 0.05 });
+        else {
+          pad(0.27, 0.68, 0.43, 0.98, 2, ['λ', 'P'], KEY.light, t => ({ act: 'sel', p: t === 'λ' ? 'wavelength' : 'power' }));
+          ['wavelength', 'power'].forEach((p, i) => led(0.27 + (i + 0.5) * 0.08, 0.715, '#3dd36a', on && sel === p, ''));
+          knob(0.52, 0.82, 0.1, { t: sel === 'wavelength' ? 'λ' : 'POWER', ticks: 11, act: 'lpower', ang: sel === 'wavelength' ? (n(el.wavelength, 1550) % 10) * 0.5 - 2.5 : knobAng(n(el.power, 1)) });
+        }
         break;
       }
       default: {
@@ -29460,11 +29622,21 @@ const V3D = (() => {
       axes(gx, gy, gw, gh);
       // (what it measures: values 0 to 1 up the graticule, at even steps across it)
       const of = A => t => A[Math.min(A.length - 1, Math.round(t * (A.length - 1)))];
-      if (S.kind === 'dso') S.traces.forEach((A, i) => { if (A) plot(of(A), gx, gy, gw, gh, i ? 0.6 : 1); });
+      if (S.kind === 'dso') S.traces.forEach((A, i) => {
+        if (!A) return;
+        // its band: the columns filled between the trace less and plus it, faintly
+        const bd = (S.bands || [])[i] || 0;
+        if (bd > 0.004) { c.fillStyle = LCD_INK; c.globalAlpha = i ? 0.22 : 0.35; for (let x = 0; x <= gw - dot; x += dot) { const v = of(A)(x / gw), y0 = gy + gh * (1 - Math.min(1, v + bd)), y1 = gy + gh * (1 - Math.max(0, v - bd)); for (let yy = Math.round(y0 / dot) * dot; yy <= y1; yy += dot * 2) c.fillRect(gx + x, yy, dot - 1, dot - 1); } c.globalAlpha = 1; }
+        plot(of(A), gx, gy, gw, gh, i ? 0.6 : 1);
+      });
       else if (S.curve) plot(of(S.curve), gx, gy, gw, gh);
       c.fillStyle = LCD_INK; font(Hp * 0.075);
       (S.top || []).forEach((t, i, a) => { c.textAlign = 'left'; c.fillText(t, gx + i * gw / a.length, Y + Hp * 0.07); });
       (S.bottom || []).forEach((t, i) => { c.textAlign = i ? 'right' : 'left'; c.fillText(t, i ? gx + gw : gx, Y + Hp * 0.93); });
+      // a marker: a small triangle over the point it is on
+      if (S.mkr) { const mx = gx + S.mkr.t * gw, my = gy + gh * (1 - S.mkr.y) - dot * 2, a = Hp * 0.035; c.beginPath(); c.moveTo(mx - a, my - 1.6 * a); c.lineTo(mx + a, my - 1.6 * a); c.lineTo(mx, my); c.closePath(); c.fill(); }
+      // the setting its keypad and knob act on, in reverse, in the graticule's top corner
+      if (S.note) { font(Hp * 0.07); c.textAlign = 'left'; const tw = c.measureText(S.note).width, nx = gx + dot, ny = gy + Hp * 0.06; c.fillRect(nx - dot, ny - Hp * 0.045, tw + 2 * dot, Hp * 0.09); c.fillStyle = '#a9b29b'; c.fillText(S.note, nx, ny); c.fillStyle = LCD_INK; }
     } else if (S.kind === 'seg') {
       seg7(c, S.digits, X + Wp * 0.82, Y + Hp * 0.16, Hp * 0.68, LCD_INK, 'rgba(38,45,35,0.07)');
       c.fillStyle = LCD_INK; c.font = '700 ' + Math.round(Hp * 0.3) + 'px Helvetica, Arial, sans-serif'; c.textAlign = 'left'; c.fillText(S.unit, X + Wp * 0.86, Y + Hp * 0.6);
@@ -32729,7 +32901,7 @@ const INST = (() => {
   }
   const autoSpan = S => { const f = S && S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f); return f && f.length ? 3 / Math.min(...f) : 1e-3; };
   /* one channel over a span: the trace, the band of tones too fast to draw, the noise */
-  function trace(S, span, N) {
+  function trace(S, span, N, t0 = 0) {
     const dt = span / (N - 1), slow = [], fast = [];
     for (const q of S.tones) (q.incoh || q.f * dt >= 0.25 ? fast : slow).push(q);
     // a long series (a square's harmonics) smoothed by Lanczos's sigma factors, so its truncation does not ring
@@ -32737,7 +32909,7 @@ const INST = (() => {
     const sg = slow.map(q => { const u = lz ? Math.PI * q.f / lz : 0; return u ? Math.sin(u) / u : 1; });
     const v = new Float64Array(N);
     for (let k = 0; k < N; k++) {
-      const t = k * dt; let x = S.dc;
+      const t = t0 + k * dt; let x = S.dc;
       slow.forEach((q, j) => { const a = 2 * Math.PI * q.f * t; x += sg[j] * (q.re * Math.cos(a) - q.im * Math.sin(a)); });
       v[k] = x;
     }
@@ -32747,6 +32919,27 @@ const INST = (() => {
     const edge = q => !q.incoh && f1 > 0 && q.f / f1 <= 200 && Math.abs(q.f / f1 - Math.round(q.f / f1)) < 1e-6;
     const band = fast.filter(q => !edge(q)).reduce((a, q) => a + Math.hypot(q.re, q.im), 0);
     return { v, band, sd: S.psd ? ELEC.noiseRms(S, 1 / span, BW) : 0, unit: S.unit === 'A' ? 'A' : 'V' };
+  }
+  /* where a triggered sweep starts: the first moment, in one period of the slowest tone, at which the signal crosses the
+     level the way asked ('rise' or 'fall'); none (a level it never reaches, or no tone at all) and it runs free, from 0 */
+  const slowest = S => { const f = S ? S.tones.filter(t => !t.incoh && t.f > 0).map(t => t.f) : []; return f.length ? Math.min(...f) : 0; };
+  function trigAt(S, how, lev) {
+    const f1 = slowest(S);
+    if (!(how === 'rise' || how === 'fall') || !f1) return { t0: 0, ok: false };
+    const M = 2000, P = 1 / f1, T = trace(S, P, M), sg = how === 'rise' ? 1 : -1;
+    for (let k = 1; k < M; k++) {
+      const a = sg * (T.v[k - 1] - lev), b = sg * (T.v[k] - lev);
+      if (a < 0 && b >= 0) return { t0: (k - 1 + a / (a - b)) * P / (M - 1), ok: true };
+    }
+    return { t0: 0, ok: false };
+  }
+  /* a channel's measurements, as a bench scope's MEASURE shows them: its frequency (its slowest tone's), peak to peak over
+     two of its periods (the band of tones too fast to draw and 2 sigma of noise either side), its mean and its rms */
+  function measure(S) {
+    const f = slowest(S), T = trace(S, f ? 2 / f : 1e-3, 1200);
+    const vpp = Math.max(...T.v) - Math.min(...T.v) + 2 * (T.band + 2 * T.sd);
+    const rms = Math.sqrt(S.dc * S.dc + S.tones.reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0) + T.sd * T.sd);
+    return { f, vpp, mean: S.dc, rms, unit: T.unit };
   }
   /* the scope. chans: [{ S, key, name }] (S null for an open input); st: { mode, span, ch: [{ vdiv, off }] }.
      Returns, per channel, { v, band, sd, unit } as drawn (Normal), or the recorded rows (Roll). */
@@ -32764,9 +32957,11 @@ const INST = (() => {
     // (while sweeps play: on their clock, the reading step by step)
     if (roll && playing.size > 0) return sweepRoll(cv, c, w, hgt, chans, st, title);
     const t1 = wallT();
+    // (Normal, triggered: every channel from the moment the first connected one crosses the level)
+    const t0 = roll ? 0 : trigAt(first && first.S, st.trig, st.tlev || 0).t0;
     const tr = chans.map(q => {
       if (!q.S) return null;
-      const T = trace(q.S, span, N);
+      const T = trace(q.S, span, N, t0);
       if (!roll) return T;
       record(q.key, q.S.dc);
       const H = hist.get(q.key), dt = span / (N - 1), slow = q.S.tones.filter(x => !x.incoh && x.f * dt < 0.25);
@@ -32953,7 +33148,7 @@ const INST = (() => {
       field('dB per division', blankNum('rtf' + (setFid(fid + 1)), () => st.dbdiv, v => { st.dbdiv = Math.max(0, v); redraw(); })),
       field('Top (dB)', plainNum('rtf' + (setFid(fid + 1)), () => st.ref, v => { st.ref = v; redraw(); })));
   }
-  return { CH, scope, spectrum, record, trace, scopeControls, spectrumControls, autoSpan };
+  return { CH, scope, spectrum, record, trace, trigAt, measure, scopeControls, spectrumControls, autoSpan };
 })();
 
 function osaSection(el) {
@@ -33332,7 +33527,7 @@ function scopeInputs(cv, el) {
 }
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
-  return INST.scope(cv, chans, { mode: el.mode, span: el.span, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
+  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
 }
 function drawSpectrum(cv, el) {
   return INST.spectrum(cv, inputOf(el, 0), { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
@@ -37906,6 +38101,16 @@ function renderPanelBody(el) {
       { name: 'Angle', path: 'angle', unit: '\u00b0', opts: o, title: 'Angle: ' + angleMeans(el) + '.' },
       tips ? { name: 'Tip', path: 'tip', unit: '\u00b0', opts: o, dflt: 0, title: el.type === 'mirror' ? 'Tips the mirror up (positive) or down out of the bench plane, as the vertical knob of a kinematic mount does. The reflected light rises or falls by twice the tip.' : 'Tips the part up (positive) or down out of the bench plane, about its own across axis.' } : null,
       tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null]));
+    // a benchtop instrument's switches, as on its front in 3D: its POWER, and a laser's or amplifier's KEY and ENABLE
+    const cs = (NET_SIZE[el.type] || {})[el.kind];
+    if (cs && cs.style === 'case') {
+      const flag = (k, on) => { if (on) delete el[k]; else el[k] = true; }, lz = el.type === 'fcomp' && (el.kind === 'laser' || el.kind === 'amp');
+      panel.append(h('h3', null, 'Front panel'), propTable(el, [
+        { name: 'Power', tick: () => !el.off, set: on => flag('off', on), title: 'Its POWER switch. Off, its screen is dark and it puts out nothing.' },
+        lz ? { name: 'Key', tick: () => !el.keyOff, set: on => flag('keyOff', on), title: 'Its key switch, turned on. Turned off, it does not ' + (el.kind === 'amp' ? 'pump' : 'emit') + ' whatever else is set.' } : null,
+        lz ? { name: el.kind === 'amp' ? 'Pump enabled' : 'Emission enabled', tick: () => !el.disabled, set: on => flag('disabled', on), title: 'Its ENABLE button: with the power on and the key turned on, it ' + (el.kind === 'amp' ? 'pumps' : 'emits') + ' only once enabled.' } : null,
+        el.kind === 'osa' ? { name: 'Marker on the highest peak', tick: () => el.mkr === 'peak', set: on => { el.mkr = on ? 'peak' : 'off'; }, title: 'Its PEAK key: a marker on the highest point of its trace, its wavelength and level on its screen.' } : null]));
+    }
   } else if (!asTable) {
   const pos = paramGrid(el, [['x', 'X (mm)'], ['y', 'Y (mm)'], hasZ ? ['z', 'Z (mm)'] : null], { noSweep: noSw, carry: true }, pc);
   const ang = paramGrid(el, [['angle', 'Angle (\u00b0)'], tips ? ['tip', 'Tip (\u00b0)'] : null, tips ? ['roll', 'Roll (\u00b0)'] : null], { noSweep: noSw, carry: true }, ac);
@@ -70792,7 +70997,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.","Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.","The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.","Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.","Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.","In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.","<b>Cables</b>: wires are thinner and a deeper gold on the bench. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm.","A mirror has a <b>Coating</b>: protected silver (a new mirror’s), protected aluminium or protected gold, a dielectric mirror, or a coating from the Coating designer. What it reflects comes from the coating’s layers at each wavelength, angle and polarisation, so a metal mirror at 45° reflects s and p differently and turns linear polarisation slightly elliptical. <b>Set by hand</b> keeps the old mirror, the same at every wavelength, and benches saved before open with it. A lens face coated with silver, aluminium or gold is now the same protected metal, from its layers.","Parts in the <b>3D view</b> look like what they are made of, worked out from the figures the light is traced with. A grating spreads the room’s light into colours by its lines per mm. A face with a layer stack or a band coating shows the colour it reflects, moving to the blue as you turn it. Gold, silver and aluminium coatings, silicon, germanium and zinc selenide optics, filters and dichroics have their own colours, and a silicon photodiode its blue-violet face. A vapour cell glows along each beam by the light its atoms absorb, a doubling crystal shows the harmonic coming up along its length, and a gain medium glows by its gain where its line is visible. Fibres have their jackets’ colours, on the bench as well (yellow single-mode, orange multimode, blue polarisation-maintaining), a gain medium can be set as <b>Nd:YAG</b>, <b>Ti:sapphire</b> or <b>Yb:YAG</b> (its panel’s Crystal), which fills in its line and gives it the crystal’s colour, and stock holders are black anodised with steel posts and adjusters.","The parts rail’s <b>Sources and detectors</b> group is now three: <b>Sources</b> (laser, lamp), <b>Screens</b> (screen, phosphor screen) and <b>Detectors</b> (photodetector, spectrometer, CCD sensor, line sensor).","A new free-space part, the <b>CCD sensor</b>, as a grid of pixels (a camera’s) or a <b>Line sensor</b>, one row of them. It takes each beam’s diffracted field on its face, added up over each pixel’s sensitive area, and gives one exposure as counts: photons to electrons at the quantum efficiency for each wavelength, shot noise, dark current, the full well (anti-blooming), read noise, gain, offset and bit depth. A seed repeats a frame; Noise off gives the mean one. A Bayer mosaic gives a colour sensor and its picture. Its Frame tab shows the exposure, and the optimiser, scripts (<code>J.ccd</code>) and File › Export data read it. In the 3D view its face shows its pixels where they are large enough to see, and the coloured sheen of a real chip (its pixels diffracting the room’s light, by their pitch) where they are finer. The settings a new one starts with are a generic sensor’s.","<b>Boxes</b> (experimental; Help › Experimental features, needs JEKrayPro). Select parts, right-click and <b>Put in a box…</b>: they are picked, moved, turned and copied as one. Covered, the box is an enclosure the light meets: walls and a lid that take what lands on them, with a round hole placed where each beam goes through (placed again when you change the bench by hand, held while a sweep plays, so a beam steered off its hole is clipped), its parts’ unconnected ports on its sides and, in 3D, a connector for each. A box has a <b>Floor</b>, a 12.7 mm breadboard of its own at a height above the table: fibre, circuit and chip parts stand on it and its free-space parts rise with it, so an uncovered box with its floor raised is a second bench. <b>Save to my files</b> keeps a box in your cloud folders as a Box, <b>Box from my files…</b> (right-click the bench) puts a copy on any bench, and when the Box is saved again each bench that uses it is offered the new version, never changed unasked.","<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor.","A sweep’s settings are a table, as a part’s are: From, To, Steps, Frequency, Phase and Waveform a row each with the unit in its own column, the period worked out beside the frequency, and no Advanced fold-out. A new sweep runs at 0.5 Hz (it was 0.25), and a sweep with no Steps set takes 24 steps a cycle whatever its rate (it took about 15 a second, 60 at 0.25 Hz), so a field is rendered for fewer of them; a slow sweep that should glide asks for more with its own <b>Steps</b>."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],384],
+  ["1.1","12 October 2026",["More of each instrument’s front works in 3D. The signal generator and both spectrum analysers have their <b>keypads</b> back: pick a setting with the keys beside the screen, type it, and take it with a unit key. The oscilloscope has a <b>trigger</b> (free run, rising or falling edge, at a level), <b>MEASURE</b> (each channel’s frequency and peak-to-peak on its screen) and <b>RUN/STOP</b>. Both analysers have a <b>marker</b> on the highest peak and PRESET. The lock-in has <b>AC or DC coupling</b> and an OVERLOAD light. A fibre laser or amplifier has its <b>key switch and ENABLE</b>, which it needs to emit, and an amplifier shows SIGNAL and ALARM. The new settings are in each part’s panel too, with POWER under Front panel. The generator’s screen now shows its amplitude peak to peak (it said Vpp beside the peak).","In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.","Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.","The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.","Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.","Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.","In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.","<b>Cables</b>: wires are thinner and a deeper gold on the bench. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm.","A mirror has a <b>Coating</b>: protected silver (a new mirror’s), protected aluminium or protected gold, a dielectric mirror, or a coating from the Coating designer. What it reflects comes from the coating’s layers at each wavelength, angle and polarisation, so a metal mirror at 45° reflects s and p differently and turns linear polarisation slightly elliptical. <b>Set by hand</b> keeps the old mirror, the same at every wavelength, and benches saved before open with it. A lens face coated with silver, aluminium or gold is now the same protected metal, from its layers.","Parts in the <b>3D view</b> look like what they are made of, worked out from the figures the light is traced with. A grating spreads the room’s light into colours by its lines per mm. A face with a layer stack or a band coating shows the colour it reflects, moving to the blue as you turn it. Gold, silver and aluminium coatings, silicon, germanium and zinc selenide optics, filters and dichroics have their own colours, and a silicon photodiode its blue-violet face. A vapour cell glows along each beam by the light its atoms absorb, a doubling crystal shows the harmonic coming up along its length, and a gain medium glows by its gain where its line is visible. Fibres have their jackets’ colours, on the bench as well (yellow single-mode, orange multimode, blue polarisation-maintaining), a gain medium can be set as <b>Nd:YAG</b>, <b>Ti:sapphire</b> or <b>Yb:YAG</b> (its panel’s Crystal), which fills in its line and gives it the crystal’s colour, and stock holders are black anodised with steel posts and adjusters.","The parts rail’s <b>Sources and detectors</b> group is now three: <b>Sources</b> (laser, lamp), <b>Screens</b> (screen, phosphor screen) and <b>Detectors</b> (photodetector, spectrometer, CCD sensor, line sensor).","A new free-space part, the <b>CCD sensor</b>, as a grid of pixels (a camera’s) or a <b>Line sensor</b>, one row of them. It takes each beam’s diffracted field on its face, added up over each pixel’s sensitive area, and gives one exposure as counts: photons to electrons at the quantum efficiency for each wavelength, shot noise, dark current, the full well (anti-blooming), read noise, gain, offset and bit depth. A seed repeats a frame; Noise off gives the mean one. A Bayer mosaic gives a colour sensor and its picture. Its Frame tab shows the exposure, and the optimiser, scripts (<code>J.ccd</code>) and File › Export data read it. In the 3D view its face shows its pixels where they are large enough to see, and the coloured sheen of a real chip (its pixels diffracting the room’s light, by their pitch) where they are finer. The settings a new one starts with are a generic sensor’s.","<b>Boxes</b> (experimental; Help › Experimental features, needs JEKrayPro). Select parts, right-click and <b>Put in a box…</b>: they are picked, moved, turned and copied as one. Covered, the box is an enclosure the light meets: walls and a lid that take what lands on them, with a round hole placed where each beam goes through (placed again when you change the bench by hand, held while a sweep plays, so a beam steered off its hole is clipped), its parts’ unconnected ports on its sides and, in 3D, a connector for each. A box has a <b>Floor</b>, a 12.7 mm breadboard of its own at a height above the table: fibre, circuit and chip parts stand on it and its free-space parts rise with it, so an uncovered box with its floor raised is a second bench. <b>Save to my files</b> keeps a box in your cloud folders as a Box, <b>Box from my files…</b> (right-click the bench) puts a copy on any bench, and when the Box is saved again each bench that uses it is offered the new version, never changed unasked.","<b>Custom component</b> (experimental). Turn it on under Help › Experimental features, then add it under Circuits. Write a function that converts a voltage or a current and test it with a sample value. It is applied to the signal as it is in time: a limiter clips a tone, a squarer doubles its frequency, and noise passes by the function’s slope.","The 2D diffracted field can be worked out on the <b>graphics card</b>, as an experimental feature (Help › Experimental features, “Diffracted field on the graphics card”; it needs a browser with WebGPU). With it on, View offers <b>Field on the processor</b>, <b>Field on the graphics card</b> and <b>Field on whichever is quicker</b>. The card works out what the bench draws and what a sweep plays: on a real card a 512 grid comes two to five times sooner and a 1024 grid about ten times. It works in 32-bit numbers, so the picture differs from the processor’s by a few parts in a million through flat faces and up to about one in a thousand through lenses so far. Benches with a cavity, faces with a mask, stop or outline, the optimiser, tolerancing, scripts and the data export stay on the processor."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],385],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

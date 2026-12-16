@@ -1106,6 +1106,9 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | v1off | `0` | Ch1 offset |
 | v2div | `0` | Ch2 per division (0: auto) |
 | v2off | `0` | Ch2 offset |
+| trig | `"free"` | Trigger: "free" (Free run), "rise" (Rising edge), "fall" (Falling edge) |
+| tlev | `0` | Trigger level (V) |
+| meas | `"off"` | Measurements: "off" (Off), "on" (On its screen) |
 
 ### kind "spec": Spectrum analyser
 
@@ -1119,6 +1122,7 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | fmax | `1000000` | To (Hz; 0: auto) |
 | dbdiv | `0` | dB per division (0: auto) |
 | ref | `0` | Top (dB) |
+| mkr | `"off"` | Marker: "off" (Off), "peak" (On the highest peak) |
 
 ### kind "lockin": Lock-in amplifier
 
@@ -1130,6 +1134,7 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | phase | `0` | Phase (°) |
 | tau | `0.1` | Time constant (s) |
 | slope | `2` | Slope: 1 (6 dB/oct), 2 (12 dB/oct), 3 (18 dB/oct), 4 (24 dB/oct) |
+| couple | `"dc"` | Input coupling: "dc" (DC), "ac" (AC) |
 
 ### kind "thru": Electrical feedthrough
 

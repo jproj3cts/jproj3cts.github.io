@@ -100,6 +100,8 @@ export function normElementBase(e) {
   if ((e.type === 'fcomp' || e.type === 'elec' || e.type === 'pic') && isFinite(e.lift) && e.lift !== null && +e.lift > 0) base.lift = Math.min(+e.lift, 2000);
   // a benchtop instrument switched off at its POWER switch (kept only when off: every one made is on)
   if (e.off === true && (e.type === 'fcomp' || e.type === 'elec') && NET_SIZE[e.type] && NET_SIZE[e.type][e.kind] && NET_SIZE[e.type][e.kind].style === 'case') base.off = true;
+  // a benchtop laser's or amplifier's interlock: its key turned off, its emission not enabled (engines/fibre.js fcLive)
+  if (e.type === 'fcomp' && (e.kind === 'laser' || e.kind === 'amp') && NET_SIZE.fcomp[e.kind] && NET_SIZE.fcomp[e.kind].style === 'case') for (const k of ['keyOff', 'disabled']) if (e[k] === true) base[k] = true;
   // a free-space part tipped up (+) or down out of the bench plane, degrees (see setTip)
   if (isFinite(e.tip) && e.tip !== null && +e.tip !== 0 && tippable(base)) base.tip = clamp(+(+e.tip).toFixed(6), -90, 90);
   // and rolled about its own axis (the way it faces, or its optical axis), degrees (see setRoll)

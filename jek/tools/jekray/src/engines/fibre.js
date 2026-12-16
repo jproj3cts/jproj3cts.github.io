@@ -263,7 +263,7 @@ export const FC = {
     // forward: the saturated gain; back: an isolator's worth. A semiconductor amplifier (soa) has no
     // isolator, so gains both ways, and gains less for p than s by its polarisation-dependent gain
     S: (el, nm) => {
-      if (el.off) return [];                     // switched off: its doped fibre unpumped, taken as dark both ways
+      if (!fcLive(el)) return [];                // switched off, or its pump not enabled: its doped fibre unpumped, taken as dark both ways
       const g = Math.sqrt(ampGain(el, nm));
       if (!el.soa) return [[0, 1, J2.I(g)], [1, 0, J2.I(dBa(el.iso))]];
       const G = [[[g, 0], [0, 0]], [[0, 0], [g * dBa(el.pdg), 0]]];
@@ -450,7 +450,7 @@ export function fibreNet() {
   // the narrowest band a filter in the fibres passes or reflects, for how finely broadband light is sliced
   const feat = Math.min(Infinity, ...comps.filter(e => e.type === 'fcomp' && (e.kind === 'tbf' || e.kind === 'fbg' || e.kind === 'wdm')).map(e => e.kind === 'fbg' && e.model !== 'band' ? fbgBand(e).fwhm : e.fwhm));
   for (const el of comps) {
-    if (el.type === 'fcomp' && el.kind === 'laser' && !el.off) {        // (switched off at its POWER switch: no light)
+    if (el.type === 'fcomp' && el.kind === 'laser' && fcLive(el)) {     // (switched off, its key turned off or not enabled: no light)
       // unpolarised: s and p halves as launches of their own, so they add as powers
       const halves = el.pol === 'unpolarised' ? [[[Math.SQRT1_2, 0, 0, 0], ''], [[0, 0, Math.SQRT1_2, 0], '~p']] : [[fibreLaserField(el), '']];
       // broadband light across its band, in slices (each its own launch), so what passes and reflects
@@ -465,7 +465,7 @@ export function fibreNet() {
     if (el.type === 'fibre' && to.has(pkey(el.id, 0))) for (const I of tipInputs(el)) inputs.push(Object.assign(I, { port: [el.id, 0] }));
     // an amplifier's spontaneous emission: broadband light of its own, unpolarised (s and p
     // apart, so they add as powers), out of both ports
-    if (el.type === 'fcomp' && el.kind === 'amp' && !el.off) {
+    if (el.type === 'fcomp' && el.kind === 'amp' && fcLive(el)) {
       const A = ampASE(el);
       A.slices.forEach((S, i) => { if (S.W > 0) for (const [port, dir] of [[1, 'f'], [0, 'b']]) for (const [pol, E] of [['s', [1, 0, 0, 0]], ['p', [0, 0, 1, 0]]]) {
         const id = 'ase~' + el.id + '~' + dir + pol + i;
@@ -567,6 +567,9 @@ export function fibreNet() {
   return res;
 }
 /* The power in a set of waves of one launch, in mW: pairwise, weighted by gamma */
+/* a benchtop laser or amplifier emits (pumps) only as its front allows: its POWER on, its KEY turned on and its emission
+   ENABLEd, the interlock of a real one (keyOff, disabled; each kept in the file only when set) */
+export const fcLive = el => !el.off && !el.keyOff && !el.disabled;
 export function netPower(byGroup, keys) {
   let mw = 0;
   if (!byGroup) return 0;

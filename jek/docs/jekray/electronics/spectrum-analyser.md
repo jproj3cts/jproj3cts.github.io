@@ -29,6 +29,10 @@ $$
 
 So narrowing the resolution bandwidth lowers the noise floor and leaves the tones where they are, as on a real analyser. The frequency axis is log or linear, between two frequencies set or, at 0, automatic. The vertical axis runs down from a top level, at so many dB a division, or automatic.
 
+### Marker
+
+With **Marker** on the highest peak, its screen in 3D marks the highest point of its trace and shows its frequency and level. In 3D the keys beside its screen pick START, STOP, REF or RBW; the keypad types a value in, taken with kHz, MHz or ENTER (Hz, or dB for REF), and the knob steps the one picked. PRESET puts its settings back to a new analyser's.
+
 ## Settings
 
 {% include jekray_params.html group="elec" key="spec" %}

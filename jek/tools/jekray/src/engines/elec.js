@@ -57,13 +57,18 @@ export const ELEC_KINDS = {
   node: { label: 'Node', tag: '', ins: ['in'], outs: ['out'], params: [] },
   scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [],
     params: [['mode', 'Mode', 'normal', choice(['normal', 'Normal'], ['roll', 'Roll'])], ['span', 'Time span (s; 0: auto)', 0.005],
-      ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0]] },
+      ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0],
+      // (its trigger: free running, the trace from t = 0 as before; or from where Ch1, Ch2 if Ch1 is open, crosses the level)
+      ['trig', 'Trigger', 'free', choice(['free', 'Free run'], ['rise', 'Rising edge'], ['fall', 'Falling edge'])], ['tlev', 'Trigger level (V)', 0],
+      ['meas', 'Measurements', 'off', choice(['off', 'Off'], ['on', 'On its screen'])]] },
   spec: { label: 'Spectrum analyser', tag: 'SPEC', ins: ['in'], outs: [],
     params: [['scale', 'Frequency axis', 'log', choice(['log', 'Log'], ['linear', 'Linear'])], ['rbw', 'Resolution bandwidth (Hz)', 10],
-      ['fmin', 'From (Hz; 0: auto)', 10], ['fmax', 'To (Hz; 0: auto)', 1e6], ['dbdiv', 'dB per division (0: auto)', 0], ['ref', 'Top (dB)', 0]] },
+      ['fmin', 'From (Hz; 0: auto)', 10], ['fmax', 'To (Hz; 0: auto)', 1e6], ['dbdiv', 'dB per division (0: auto)', 0], ['ref', 'Top (dB)', 0],
+      ['mkr', 'Marker', 'off', choice(['off', 'Off'], ['peak', 'On the highest peak'])]] },
   lockin: { label: 'Lock-in amplifier', tag: 'LOCK-IN', ins: ['signal', 'ref'], outs: ['x', 'y'],
     params: [['harm', 'Harmonic', 1], ['phase', 'Phase (°)', 0], ['tau', 'Time constant (s)', 0.1],
-      ['slope', 'Slope', 2, choice([1, '6 dB/oct'], [2, '12 dB/oct'], [3, '18 dB/oct'], [4, '24 dB/oct'])]] },
+      ['slope', 'Slope', 2, choice([1, '6 dB/oct'], [2, '12 dB/oct'], [3, '18 dB/oct'], [4, '24 dB/oct'])],
+      ['couple', 'Input coupling', 'dc', choice(['dc', 'DC'], ['ac', 'AC'])]] },
   // a bulkhead connector to another tab: what goes in here comes out of its partner's output, and the other way
   // (one connector on the bench, see portList; its ins and outs here as a node's, for the solver)
   thru: { label: 'Electrical feedthrough', tag: '⇄', ins: ['in'], outs: ['out'], params: [] },
@@ -647,8 +652,31 @@ export function inputOf(el, i) {
    Their noise is the density beside the reference frequency times the filter's equivalent
    noise bandwidth (1/4, 1/8, 3/32 and 5/64 of 1/tau for 6 to 24 dB/oct). */
 const ENBW = [0, 1 / 4, 1 / 8, 3 / 32, 5 / 64];
+/* a signal's peak: the largest of its waveform over one period of its slowest tone, its harmonics summed with Lanczos's
+   sigma factors as the scope draws them (a square's truncated series does not ring); tones that are not its harmonics
+   add their full swing, as they line up with it sooner or later */
+function sigPeak(S) {
+  const co = S.tones.filter(t => !t.incoh && t.f > 0), f1 = co.length ? Math.min(...co.map(t => t.f)) : 0;
+  const harm = f1 ? co.filter(t => t.f / f1 <= 400 && Math.abs(t.f / f1 - Math.round(t.f / f1)) < 1e-6) : [], rest = S.tones.filter(t => !harm.includes(t));
+  const lz = harm.length >= 10 ? Math.min(...harm.map(t => t.f)) + Math.max(...harm.map(t => t.f)) : 0;
+  const sg = harm.map(t => { const u = lz ? Math.PI * t.f / lz : 0; return u ? Math.sin(u) / u : 1; });
+  let pk = Math.abs(S.dc);
+  for (let k = 0; harm.length && k < 1024; k++) {
+    const t = k / (1024 * f1); let x = S.dc;
+    harm.forEach((q, j) => { const a = 2 * Math.PI * q.f * t; x += sg[j] * (q.re * Math.cos(a) - q.im * Math.sin(a)); });
+    pk = Math.max(pk, Math.abs(x));
+  }
+  return pk + rest.reduce((a, t) => a + Math.hypot(t.re, t.im), 0);
+}
+/* a lock-in's AC coupling's corner (Hz) and the input's full scale (V peak, 1 V rms): a typical bench lock-in's */
+export const LOCKIN_AC_FC = 0.16, LOCKIN_IN_MAX = 1.414;
 function lockin(el, Sig, Ref) {
+  // AC coupling: a first-order high-pass at its input, before the mixers (its level, and the slowest tones, kept out)
+  if (el.couple === 'ac') Sig = through(Sig, ELEC_FILTER.hpf({ order: 1, fc: LOCKIN_AC_FC }), Sig.unit);
   const res = { outX: zero(Sig.unit), outY: zero(Sig.unit), ok: false };
+  // its input overloaded: the signal's peak, its level and every tone's swing in step, over a typical full scale
+  res.peak = sigPeak(Sig);
+  res.over = res.peak > LOCKIN_IN_MAX;
   const pk = Math.max(0, ...Ref.tones.map(t => Math.hypot(t.re, t.im)));
   const fund = Ref.tones.filter(t => Math.hypot(t.re, t.im) >= 0.1 * pk).sort((a, b) => a.f - b.f)[0];
   if (!fund) { res.note = 'Its reference input carries no tone to lock to'; return res; }

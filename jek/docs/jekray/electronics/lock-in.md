@@ -61,6 +61,12 @@ for 1 to 4 poles. A longer time constant narrows it, at the cost of a slower res
 
 The **x** and **y** outputs carry X and Y on, as signals: their DC level, the ripple and the noise. Wire them to a scope, a DAQ or a summing junction.
 
+### Input coupling and overload
+
+With **Input coupling** on AC, the signal passes a first-order high-pass at 0.16 Hz before the mixers, so its DC level and the slowest tones are kept out. DC passes everything.
+
+Its OVERLOAD light in 3D comes on when the signal's peak passes 1.41 V (1 V rms full scale). The peak is taken from the waveform over one period of its slowest tone. The light warns that a real lock-in would clip; X and Y are still worked out as if it did not.
+
 ## Settings
 
 {% include jekray_params.html group="elec" key="lockin" %}
@@ -74,6 +80,8 @@ The reference frequency (and the harmonic detected), X, Y, R and θ, the noise o
 <div class="dx-warn" markdown="1">
 - The steady state: X and Y are what the filter settles to. Its settling time is reported, not simulated.
 - An ideal, analogue lock-in: no reserve to overload, and no harmonics of its own reference.
+- The AC coupling's corner (0.16 Hz) and the input's full scale (1 V rms) are a typical bench lock-in's.
+- Overload is shown, not modelled: X and Y stay linear past it.
 </div>
 
 ## Related

@@ -11,6 +11,7 @@ import { FREE_PARTS, PARTS } from '../parts/registry.js';
 import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
 import { tippable, zOf } from '../engines/trace.js';
+import { NET_SIZE } from '../core/net-size.js';
 import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
@@ -929,6 +930,16 @@ function renderPanelBody(el) {
       { name: 'Angle', path: 'angle', unit: '\u00b0', opts: o, title: 'Angle: ' + angleMeans(el) + '.' },
       tips ? { name: 'Tip', path: 'tip', unit: '\u00b0', opts: o, dflt: 0, title: el.type === 'mirror' ? 'Tips the mirror up (positive) or down out of the bench plane, as the vertical knob of a kinematic mount does. The reflected light rises or falls by twice the tip.' : 'Tips the part up (positive) or down out of the bench plane, about its own across axis.' } : null,
       tips ? { name: 'Roll', path: 'roll', unit: '\u00b0', opts: o, dflt: 0, title: 'Turns the part about its own axis (the way it faces), right-handed.' } : null]));
+    // a benchtop instrument's switches, as on its front in 3D: its POWER, and a laser's or amplifier's KEY and ENABLE
+    const cs = (NET_SIZE[el.type] || {})[el.kind];
+    if (cs && cs.style === 'case') {
+      const flag = (k, on) => { if (on) delete el[k]; else el[k] = true; }, lz = el.type === 'fcomp' && (el.kind === 'laser' || el.kind === 'amp');
+      panel.append(h('h3', null, 'Front panel'), propTable(el, [
+        { name: 'Power', tick: () => !el.off, set: on => flag('off', on), title: 'Its POWER switch. Off, its screen is dark and it puts out nothing.' },
+        lz ? { name: 'Key', tick: () => !el.keyOff, set: on => flag('keyOff', on), title: 'Its key switch, turned on. Turned off, it does not ' + (el.kind === 'amp' ? 'pump' : 'emit') + ' whatever else is set.' } : null,
+        lz ? { name: el.kind === 'amp' ? 'Pump enabled' : 'Emission enabled', tick: () => !el.disabled, set: on => flag('disabled', on), title: 'Its ENABLE button: with the power on and the key turned on, it ' + (el.kind === 'amp' ? 'pumps' : 'emits') + ' only once enabled.' } : null,
+        el.kind === 'osa' ? { name: 'Marker on the highest peak', tick: () => el.mkr === 'peak', set: on => { el.mkr = on ? 'peak' : 'off'; }, title: 'Its PEAK key: a marker on the highest point of its trace, its wavelength and level on its screen.' } : null]));
+    }
   } else if (!asTable) {
   const pos = paramGrid(el, [['x', 'X (mm)'], ['y', 'Y (mm)'], hasZ ? ['z', 'Z (mm)'] : null], { noSweep: noSw, carry: true }, pc);
   const ang = paramGrid(el, [['angle', 'Angle (\u00b0)'], tips ? ['tip', 'Tip (\u00b0)'] : null, tips ? ['roll', 'Roll (\u00b0)'] : null], { noSweep: noSw, carry: true }, ac);

@@ -35,7 +35,7 @@ Each channel has its own vertical scale, channel 1's on the left and channel 2's
 
 ### Trigger
 
-Left on **Free run**, a trace starts at t = 0, as it always has. Set to a **Rising** or **Falling edge**, Normal starts the trace at the first moment, in one period of the slowest tone, when its **Trigger source** channel (the other if that one is not wired) crosses the **Trigger level** that way. **Delay after the trigger**, its horizontal position, starts the trace that long after (or, negative, before) that moment. Both channels start there. A level the signal never reaches leaves the trace running free. In 3D the trigger's key, named for what it is set to (FREE, EDGE ↑, EDGE ↓), steps through the three, the LEVEL knob above it moves the level a fifth of a division a click, and SOURCE switches the channel it watches. The horizontal POSITION knob moves the delay a division a click.
+Left on **Free run**, a trace starts at t = 0, as it always has. Set to a **Rising** or **Falling edge**, Normal starts the trace at the first moment, in one period of the slowest tone, when its **Trigger source** channel (the other if that one is not wired) crosses the **Trigger level** that way. **Delay after the trigger**, its horizontal position, starts the trace that long after (or, negative, before) that moment. Both channels start there. A level the signal never reaches leaves the trace running free. In 3D its SLOPE key steps through the three, the LEVEL knob above it moves the level a fifth of a division a click, and SOURCE switches the channel it watches. The horizontal POSITION knob moves the delay a division a click.
 
 ### Measurements
 
@@ -51,9 +51,9 @@ The **Math trace** is channel 1 plus channel 2, channel 1 less channel 2, or the
 
 ### Its front in 3D
 
-Its controls are in engraved fields, as a bench scope's are. VERTICAL has each channel's VOLTS/DIV knob, the key under it that sets its coupling and its POSITION knob, with MATH and BW 20M (the bandwidth limit, lit when on) between the two channels. HORIZONTAL has TIME/DIV, ROLL and its POSITION; TRIGGER its LEVEL, its edge and its SOURCE. MEASURE, AVERAGE, AUTO and RUN/STOP are in a row over them, and each channel's input is under its own column.
+Its controls are in engraved fields, as a bench scope's are. VERTICAL has each channel's VOLTS/DIV knob, its CH key and its POSITION knob, with MATH and BW 20M (the bandwidth limit) between the two channels. HORIZONTAL has TIME/DIV, ROLL and its POSITION; TRIGGER its LEVEL, SLOPE and SOURCE. MEASURE, AVERAGE, AUTO and RUN/STOP are in a row over them, and each channel's input is under its own column.
 
-Its CH1 and CH2 keys step each channel's coupling through DC, AC and GND; MATH steps through its math traces, and says which; AVERAGE through its averages, with its light; BW 20M turns the limit on and off. RUN/STOP holds the screen on what it shows, and lights red, until it is pressed again. The hold is the view's own: it is not saved with the bench and does not change the circuit.
+As on a real scope, a key's name never changes: what it sets shows by its light or on the screen. CH1 and CH2 step each channel's coupling through DC, AC and GND, shown after the channel's scale across the top of the screen; MATH steps through its math traces (M+, M−, M× on the screen), BW 20M turns the limit on and off, and MEASURE and AVERAGE turn theirs on, each with its light. SLOPE steps the trigger through free running, rising and falling, and SOURCE switches the channel it watches: the screen's foot, on the right, shows the trigger (CH1↑0V, CH1 FREE), the averages, BW and the delay. RUN/STOP holds the screen on what it shows, and lights red, until it is pressed again. The hold is the view's own: it is not saved with the bench and does not change the circuit.
 
 ## Settings
 

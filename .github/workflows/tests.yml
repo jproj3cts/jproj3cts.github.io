@@ -16,7 +16,9 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  jekray:
+  # JEKray's checks in two jobs side by side (the builds and the Node tests; the browser suite), and the check main's
+  # ruleset requires, "jekray", passed only when both have
+  jekray-node:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
     timeout-minutes: 30
     defaults:
@@ -38,12 +40,37 @@ jobs:
         run: node wasm.mjs --check
       - name: Python's readers for the data export tests (numpy, scipy, openpyxl, pandas)
         run: python -m pip install numpy scipy openpyxl pandas
+      - name: Node tests
+        run: node test/run.mjs --full --no-browser
+
+  jekray-browser:
+    runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: jek/tools/jekray
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Playwright for the browser suite
         run: |
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
-      - name: Node tests and the browser suite
-        run: node test/run.mjs --full
+      - name: The browser suite
+        run: node test/run.mjs --full --no-node
+
+  jekray:
+    needs: [jekray-node, jekray-browser]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Both JEKray jobs passed
+        run: |
+          echo "Node: ${{ needs.jekray-node.result }}, browser: ${{ needs.jekray-browser.result }}"
+          test "${{ needs.jekray-node.result }}" = success && test "${{ needs.jekray-browser.result }}" = success
 
   jekion:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet

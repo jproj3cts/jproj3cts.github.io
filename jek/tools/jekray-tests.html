@@ -11335,8 +11335,8 @@ const TESTS = [
       sel.value = 'kin'; sel.dispatchEvent(new Event('change', { bubbles: true })); await tick();
       const M = () => J.byName('M'), mount = () => J.byName('M mount'), knob = () => J.byName('M tilt adjuster'), base = () => J.byName('M post holder'), post = () => J.byName('M post');
       const wrap = a => ((a % 360) + 540) % 360 - 180, same = () => Math.abs(wrap(M().angle - mount().angle)) < 1e-6;
-      const r0 = cv.getBoundingClientRect();
-      const P = (type, x, y, b) => cv.dispatchEvent(new W.PointerEvent(type, { clientX: r0.left + x, clientY: r0.top + y, pointerId: 7, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' }));
+      // (the bench where it is at each event: on a busy machine the panel can still be settling, and the bench with it)
+      const P = (type, x, y, b) => { const r0 = cv.getBoundingClientRect(); cv.dispatchEvent(new W.PointerEvent(type, { clientX: r0.left + x, clientY: r0.top + y, pointerId: 7, button: 0, buttons: b, bubbles: true, isPrimary: true, pointerType: 'mouse' })); };
       // a handle dragged a sixth of a turn round a point, from where it is
       const round = async (k, c) => {
         const r = Math.hypot(k[0] - c[0], k[1] - c[1]), a0 = Math.atan2(k[1] - c[1], k[0] - c[0]), at = i => [c[0] + r * Math.cos(a0 + Math.PI / 3 * i / 20), c[1] + r * Math.sin(a0 + Math.PI / 3 * i / 20)];
@@ -13603,9 +13603,13 @@ const TESTS = [
       let tabOk = false;
       try {
         wsClick('Drawings', null, 'tab');
-        await new Promise(res => rigWin().requestAnimationFrame(() => res()));
-        const sel = rigDoc().querySelector('#lensWs .rt-ldraw select'), cv = rigDoc().querySelector('#lensWs .rt-ldraw canvas');
-        tabOk = !!sel && sel.options.length === 3 && !!cv && cv.width > 300;
+        // (the sheet drawn when the page gets to it: on a busy machine, some frames on)
+        for (let i = 0; i < 60 && !tabOk; i++) {
+          await new Promise(res => rigWin().requestAnimationFrame(() => res()));
+          const sel = rigDoc().querySelector('#lensWs .rt-ldraw select'), cv = rigDoc().querySelector('#lensWs .rt-ldraw canvas');
+          tabOk = !!sel && sel.options.length === 3 && !!cv && cv.width > 300;
+          if (!tabOk) await new Promise(res => setTimeout(res, 50));
+        }
       } finally { J.closeLensDesign(); }
       const pdf = await J.lensDrawingsPdf('Cooke triplet'), pdfOk = /^%PDF-1\.4/.test(pdf) && /\/Count 3>>/.test(pdf) && (pdf.match(/\/Type\/Page\//g) || []).length === 3 && /%%EOF\s*$/.test(pdf);
       if (!(dataOk && svgOk && tabOk && pdfOk)) console.log('drawings', dataOk, svgOk, tabOk, pdfOk);
@@ -14780,6 +14784,8 @@ const TESTS = [
         J.load(mk(true, false)); await wait(1500);
         J.sweepPlay('Lens', 'y');
         await raf(); await raf();
+        // (how the page stood then, to say why should it fail)
+        const first = { L: J.layers(), act: J.activity(), lens: !!J.byName('Lens'), sweeps: J.byName('Lens') ? Object.keys(J.byName('Lens').sweeps || {}) : null };
         // rendering: playing, the lens moving, the bar up, no frame with the field
         const ys = new Set(); let rendering = 0, drawnHeld = 0, bar = false, d0 = J.layers().drawn;
         const t0 = performance.now();
@@ -14799,7 +14805,7 @@ const TESTS = [
         let renderedOff = false, drawnOff = false; const t2 = performance.now();
         while (performance.now() - t2 < 1500) { await raf(); const L = J.layers(); if (L.rendering) renderedOff = true; if (L.fieldDrawn) drawnOff = true; }
         J.sweepPause();
-        const res = { rendering, moved: ys.size, drawnHeld, bar, after, missing, steps: ys2.size, renderedOff, drawnOff };
+        const res = { rendering, moved: ys.size, drawnHeld, bar, after, missing, steps: ys2.size, renderedOff, drawnOff, first };
         const ok = rendering >= 3 && ys.size >= 2 && drawnHeld === 0 && bar && after >= 10 && missing === 0 && ys2.size >= 6 && !renderedOff && !drawnOff;
         console.log('sweep layers: field', JSON.stringify(res));
         return ok ? 1 : 0;
@@ -14828,10 +14834,12 @@ const TESTS = [
         J.load(bench); await wait(1500);
         J.sweepPlay('Lens', 'y');
         await raf(); await raf();
-        let frames = 0, scatBad = 0, fieldBad = 0, scatBar = false, heldSeen = 0, fieldAt = null, scatAt = null, fieldGap = 0, scatGap = 0; const d0 = J.layers().drawn, t0 = performance.now();
+        let frames = 0, scatBad = 0, fieldBad = 0, scatBar = false, heldSeen = 0, fieldAt = null, scatAt = null, fieldGap = 0, scatGap = 0, first = null; const d0 = J.layers().drawn, t0 = performance.now();
         while (performance.now() - t0 < 120000) {
           await raf(); frames++;
           const L = J.layers(), now = performance.now() - t0;
+          // (how the page stood at the first frame, to say why should it fail)
+          if (!first) first = { L, act: J.activity(), lens: !!J.byName('Lens'), sphere: !!J.byName('Sphere'), sweeps: J.byName('Lens') ? Object.keys(J.byName('Lens').sweeps || {}) : null };
           if (L.scatHeld) { heldSeen++; if (L.scat.some(s => s === 'ok' || s === 'stale')) scatBad++; if (/Scattering/.test(J.activity().scat || '')) scatBar = true; }
           else if (scatAt === null) scatAt = now; else if (!L.scat.every(s => s === 'ok')) scatGap++;
           if (L.fieldHeld) { if (L.fieldDrawn && L.drawn > d0) fieldBad++; }
@@ -14839,7 +14847,7 @@ const TESTS = [
           if (fieldAt !== null && scatAt !== null && now > Math.max(fieldAt, scatAt) + 2500) break;
         }
         J.sweepPause();
-        const res = { frames, heldSeen, scatBad, scatBar, fieldBad, fieldAt, scatAt, fieldGap, scatGap };
+        const res = { frames, heldSeen, scatBad, scatBar, fieldBad, fieldAt, scatAt, fieldGap, scatGap, first };
         const ok = heldSeen >= 2 && scatBad === 0 && scatBar && fieldBad === 0 && fieldAt !== null && scatAt !== null && fieldGap === 0 && scatGap === 0;
         console.log('sweep layers: particle', JSON.stringify(res));
         return ok ? 1 : 0;
@@ -15751,7 +15759,7 @@ const TESTS = [
   },
   {
     name: 'Orbiting the 3D view while a rod’s tilt sweep plays its rendered field takes each step’s light as built: nothing built again after the first cycle',
-    why: 'the page as a reader has it (workers on), in a frame of its own, in 3D: a Gaussian beam through a fused-silica rod (a dipole array), its scattered glow on, the rod’s Axis tilt up swept 0 to 180° over 6 steps on a triangle (each tilt on the way up met again on the way down) with Render the diffracted field ticked. Once rendered and a cycle played, the view is orbited for two more cycles: no step’s light is built again (the scattered glow’s volumes and ribbons, the beams), no shader program, texture or geometry is added, nothing is traced on the page, and no task on the page is longer than TASK_3D ms. A step and its twin each had a trace of its own with the same light, and the light, filed by the light alone, was built again at every step of every cycle',
+    why: 'the page as a reader has it (workers on), in a frame of its own, in 3D: a Gaussian beam through a fused-silica rod (a dipole array), its scattered glow on, the rod’s Axis tilt up swept 0 to 180° over 6 steps on a triangle (each tilt on the way up met again on the way down) with Render the diffracted field ticked. Once rendered and a cycle played, the view is orbited back and forth over one arc (gone over once first, so every part has been in view), for two more cycles: no step’s light is built again (the scattered glow’s volumes and ribbons, the beams), no shader program, texture or geometry is added, nothing is traced on the page, and no task on the page is longer than TASK_3D ms. A step and its twin each had a trace of its own with the same light, and the light, filed by the light alone, was built again at every step of every cycle',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), TASK_3D = 200;
@@ -15774,15 +15782,23 @@ const TESTS = [
         // rendered, the particle's steps solved, and playing: then a cycle (2 s) and a little more, each step seen once
         for (let i = 0; i < 1800 && (!J.renderedSteps || J.renderedSteps() < 0 || J.activity().bench || J.activity().scat || J.sweepHold().holding); i++) await wait(100);
         await wait(3000);
+        // orbit (right-drag, a frame apart) back and forth over the same arc, however many frames the machine draws: the
+        // graphics card is handed a part's shape the first time the part comes into view, so the arc is gone over once
+        // before counting (an orbit that went on turning met parts it had not yet seen on a fast machine, one geometry more)
+        const raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
+        const orbit = async ms => {
+          V.pointer('pointerdown', 200, 180, { button: 2, buttons: 2 });
+          const t0 = performance.now(); let x = 200;
+          while (performance.now() - t0 < ms) { const u = (performance.now() - t0) / 1000; x = 200 + 120 * Math.sin(2 * Math.PI * u / 1.6); V.pointer('pointermove', x, 180 + 20 * Math.sin(2 * Math.PI * u / 1.1), { button: 2, buttons: 2 }); await raf(); }
+          V.pointer('pointerup', x, 180, { button: 2, buttons: 0 });
+        };
+        await orbit(2000);
+        await wait(500);
         const b0 = V.builds(), tc0 = J.traceInfo().count;
         const lt = [], ob = new W.PerformanceObserver(l => { for (const e of l.getEntries()) lt.push(Math.round(e.duration)); });
         ob.observe({ type: 'longtask' });
-        // orbit for two cycles (right-drag, a frame apart)
-        const raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
-        V.pointer('pointerdown', 200, 180, { button: 2, buttons: 2 });
-        const t0 = performance.now(); let k = 0;
-        while (performance.now() - t0 < 4000) { k++; V.pointer('pointermove', 200 + 2 * k, 180 + 20 * Math.sin(k / 9), { button: 2, buttons: 2 }); await raf(); }
-        V.pointer('pointerup', 200 + 2 * k, 180, { button: 2, buttons: 0 });
+        // then for two cycles
+        await orbit(4000);
         ob.disconnect();
         const b1 = V.builds(), tc1 = J.traceInfo().count;
         const res = { b0, b1, steps: b1.builds - b0.builds, rebuilt: b1.lightBuilt - b0.lightBuilt, reused: b1.lightReused - b0.lightReused, gpu: [b1.programs - b0.programs, b1.textures - b0.textures, b1.geometries - b0.geometries], traced: tc1 - tc0, worst: Math.max(0, ...lt), n: lt.length };
@@ -16139,8 +16155,37 @@ const fmt = (v, unit) => {
   return s + (unit || '');
 };
 
+/* Each group starts on the rig as just loaded: a group's checks may count on what the checks before them in it left (a
+   bench loaded, a panel open), never on another group's, so the groups can run in any order and any few at once on
+   several pages (test/run.mjs). (Once, run in one order on one page, a group could pass only because of what the
+   group before it had left, and fail when run elsewhere.) */
+let rigReloading = false;
+function freshRig() {
+  const rig = document.getElementById('rig');
+  return new Promise(res => {
+    rigReloading = true;
+    rig.addEventListener('load', async () => { const J = await rigSettled(); rigReloading = false; res(J); }, { once: true });
+    rig.contentWindow.location.reload();
+  });
+}
+/* the rig loaded and laid out: its hook there, the bench at its size and the same two frames running, as a page long
+   open is (a check that clicks on the bench at once found it not yet its size) */
+async function rigSettled() {
+  const W = document.getElementById('rig').contentWindow, wait = ms => new Promise(r => setTimeout(r, ms)), raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
+  for (let i = 0; i < 600 && !(W.JEKray && W.JEKray.benches); i++) await wait(50);
+  let last = '';
+  for (let i = 0; i < 200; i++) {
+    await raf();
+    const c = W.document.getElementById('bench'), r = c && c.getBoundingClientRect(), now = r ? r.width + 'x' + r.height + ':' + c.width : '';
+    if (r && r.width > 0 && now === last) break;
+    last = now;
+  }
+  await wait(300);
+  return W.JEKray;
+}
 async function runAll() {
-  const J = document.getElementById('rig').contentWindow.JEKray;
+  let J = document.getElementById('rig').contentWindow.JEKray;
+  if (J) J = await rigSettled();
   rows.replaceChildren();
   if (!J) {
     summary.textContent = 'The tracer did not load its test hook.';
@@ -16153,14 +16198,18 @@ async function runAll() {
   // ?only=text runs just the checks whose names hold it (for working on a few); ?groups=A|B just these groups
   // (test/run.mjs picks them for the code a change touches); the results are left on window.__tt as well
   const Q = new URLSearchParams(location.search), only = (Q.get('only') || '').toLowerCase(), groups = (Q.get('groups') || '').split('|').filter(Boolean);
-  const TT = { groups: {}, rows: [] }; window.__tt = TT;
-  let inGroup = '', tg0 = 0, ran = 0;
+  // (all: every group's name, for test/run.mjs to share them out over several pages: TESTS is not seen outside this script)
+  const TT = { groups: {}, rows: [], all: [...new Set(TESTS.filter(t => t.group).map(t => t.group))] }; window.__tt = TT;
+  let inGroup = '', tg0 = 0, ran = 0, anyRan = false;
   const closeGroup = () => { if (inGroup && ran) TT.groups[inGroup] = (TT.groups[inGroup] || 0) + performance.now() - tg0; ran = 0; };
   for (const t of TESTS) {
     if (t.group) { closeGroup(); inGroup = t.group; tg0 = performance.now(); if (groups.length && !groups.includes(t.group)) continue; }
     else if (groups.length && !groups.includes(inGroup)) continue;
     if (only && !t.group && !t.name.toLowerCase().includes(only)) continue;
     if (t.group) {
+      // (a fresh rig for each group after the first that runs)
+      if (anyRan) { J = await freshRig(); tg0 = performance.now(); }
+      anyRan = true;
       const tr = document.createElement('tr');
       tr.className = 'group';
       const td = document.createElement('td');
@@ -16205,7 +16254,7 @@ async function runAll() {
 }
 
 runBtn.addEventListener('click', () => { runBtn.disabled = true; setTimeout(async () => { await runAll(); runBtn.disabled = false; }, 10); });
-document.getElementById('rig').addEventListener('load', () => setTimeout(runAll, 150));
+document.getElementById('rig').addEventListener('load', () => { if (!rigReloading) setTimeout(runAll, 150); });
 })();
 </script>
 

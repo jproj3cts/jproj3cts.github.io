@@ -290,8 +290,8 @@ test('a bodyâ€™s view from above is kept for each pose it has stood in: a sweepâ
   }
   const T2 = T.slice(); T2[2] = 1;
   assert.notEqual(TV.trisTopView('wedge', T2, 0, 0), a, 'another shape under the same name: its own view');
-  // (and no more than its keep, however many poses)
-  for (let k = 0; k < 2000; k++) TV.trisTopView('wedge', T, k / 100, 0);
+  // (and no more than its keep, however many poses: on a coarse grid, which makes each view at once)
+  for (let k = 0; k < 2000; k++) TV.trisTopView('wedge', T, k / 100, 0, 16);
   assert.ok(TV.topViewCache.size <= 1500, 'kept: ' + TV.topViewCache.size);
 });
 

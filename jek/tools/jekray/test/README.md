@@ -1,18 +1,25 @@
 # Running the tests
 
 Two suites cover the tool: the Node tests in `test/node/*.test.mjs` (the engines and the designers, headless) and the
-browser suite in `../jekray-tests.html` (the built page in a real browser, about 670 checks in some 55 groups). The
-whole of both takes a quarter of an hour, so `test/run.mjs` runs the part that covers a change:
+browser suite in `../jekray-tests.html` (the built page in a real browser, about 850 checks in some 75 groups). The
+whole of both takes a quarter of an hour on one page and one core, so `test/run.mjs` runs the part that covers a change:
 
     node test/run.mjs                      what changed since the last commit (the working tree), by area
     node test/run.mjs --changed main       what changed since a branch, tag or commit
     node test/run.mjs --areas bench,field  named areas (below)
     node test/run.mjs --full               everything
     node test/run.mjs --list --dry         the areas, and the plan for the change, without running
-    --no-browser   Node tests only            --dry   plan only           --port N   serve the repository on this port
+    --no-browser   Node tests only            --no-node   browser groups only           --dry   plan only
+    --port N       serve the repository on this port         --pages N   the browser groups on N pages (default 2)
+    --serial       the browser groups on one page            --console   what the checks log
 
 It builds the page first, runs the Node tests it chose, then serves the repository itself and runs the chosen groups of
-the browser suite in Playwright (installed globally or in this folder). The same scripts are in `package.json`:
+the browser suite in Playwright (installed globally or in this folder). The groups are shared out over two pages at once,
+the longest first by what each took last time (`test/.times.json`), and the groups that time the page (Smoothness) run
+afterwards on a page of their own. **Each group starts on a freshly loaded page**, laid out and settled, so a group
+never counts on what another left behind and they can run in any order: a check may count on what the checks before it
+in its own group did. A page that fails lists all its groups, to run them again together (`?groups=A|B` on the tests
+page). In CI the Node tests and the browser suite are two jobs side by side; the `jekray` check passes when both do. The same scripts are in `package.json`:
 `npm run test:changed`, `test:areas -- bench`, `test:full`, `test:list`.
 
 **Every fifth smaller run is a full one.** The count of smaller runs since the last full one is kept in `test/.runs.json`

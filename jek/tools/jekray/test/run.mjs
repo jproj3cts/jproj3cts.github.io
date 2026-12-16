@@ -5,8 +5,9 @@
      node test/run.mjs --areas bench,field  the tests for these areas (test/areas.mjs lists them)
      node test/run.mjs --full               everything
      node test/run.mjs --list               what each area covers, and what would run for the change
-     --no-browser  Node tests only      --dry  plan only, run nothing      --port N  serve the repository on this port
-     --serial      the browser groups one after another in one page (as it used to be)
+     --no-browser  Node tests only      --no-node  browser groups only      --dry  plan only, run nothing
+     --port N  serve the repository on this port
+     --serial      the browser groups one after another in one page (as it used to be)    --pages N  on N pages at once
      --live        test the working tree itself, not a copy of it
    Every fifth smaller run is made a full one (the count is kept in test/.runs.json); --full resets the count.
 
@@ -78,7 +79,7 @@ if (!failed && !flag('--live') && !process.env.UPDATE_SNAPSHOT) {
 const rootT = join(base, relative(repo, root));
 
 // Node tests
-if (!failed && plan.node.length) {
+if (!failed && plan.node.length && !flag('--no-node')) {
   console.log(`\n== Node: ${plan.node.length} file(s)`);
   const r = spawn(process.execPath, ['--test', ...plan.node.map(f => join('test', 'node', f))], { cwd: rootT, stdio: ['ignore', 'pipe', 'inherit'] });
   let out = ''; r.stdout.on('data', d => { out += d; });
@@ -103,7 +104,7 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
       await p.goto(page + (groups ? '?groups=' + encodeURIComponent(groups.join('|')) : ''));
       try { await p.waitForFunction(() => /passed|failed|did not/.test(document.getElementById('summary').textContent), null, { timeout: 1800000 }); } catch { console.log('the browser suite did not finish in 30 minutes'); failed = true; }
       const sum = await p.textContent('#summary');
-      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (' + groups.slice(0, 3).join(' | ') + (groups.length > 3 ? ' …' : '') + ')' : '')); }
+      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (on a page with: ' + groups.join(' | ') + ')' : '')); }
       const tt = await p.evaluate(() => window.__tt ? { rows: window.__tt.rows.map(r => r.ok), groups: window.__tt.groups } : null);
       if (tt) { pass += tt.rows.filter(Boolean).length; fail += tt.rows.filter(x => !x).length; Object.assign(times, tt.groups); }
       bad.push(...await p.$$eval('tbody#rows tr.failed', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 220))));
@@ -111,11 +112,12 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     };
     // the groups to run, by name (all of them: asked of the page)
     let names = plan.full ? null : plan.browser;
-    const pages = flag('--serial') ? 1 : Math.max(1, Math.min(3, availableParallelism() - 1));
+    const pages = flag('--serial') ? 1 : +val('--pages') || Math.max(1, Math.min(2, availableParallelism() - 1));   // (two: on three, a check that times the page or drags in 3D failed about one run in two)
     if (pages > 1 && !names) {
       const ctx = await b.newContext(), p = await ctx.newPage();
       await p.goto(page + '?groups=-'); await p.waitForFunction(() => /passed|failed|did not|no /i.test(document.getElementById('summary').textContent) || window.__tt, null, { timeout: 120000 }).catch(() => {});
-      names = await p.evaluate(() => { try { return [...new Set(TESTS.filter(t => t.group).map(t => t.group))]; } catch (e) { return null; } });
+      names = await p.evaluate(() => (window.__tt && window.__tt.all) || null);
+      if (!names) console.log('the page did not list its groups: they run on one page');
       await ctx.close();
     }
     console.log(`\n== browser: ${plan.full ? 'all groups' : plan.browser.length + ' group(s)'}${pages > 1 && names ? ', on ' + pages + ' pages at once' : ''} at ${page}`);

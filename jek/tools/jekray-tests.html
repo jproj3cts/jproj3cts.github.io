@@ -8606,7 +8606,7 @@ const TESTS = [
     },
   },
   {
-    name: 'An instrument\u2019s further keys in 3D: a scope\u2019s coupling and math, a lock-in\u2019s input and oscillator, a generator\u2019s OUTPUT, an amplifier\u2019s APC',
+    name: 'An instrument\u2019s further keys in 3D: a scope\u2019s coupling and math, a lock-in\u2019s input and oscillator, a generator\u2019s OUTPUT, an amplifier\u2019s APC, an analyser\u2019s menus',
     why: 'CH1 pressed once is AC and twice more GND; MATH is CH1 + CH2; the lock-in\u2019s A\u2212B key and INT key set its input and reference and its ▲ raises its oscillator to 2 kHz; the generator\u2019s OUTPUT key turns its output off; a fibre amplifier\u2019s APC key sets its control (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -8614,7 +8614,8 @@ const TESTS = [
         { type: 'elec', kind: 'sig', id: 'S', name: 'Gen', x: 0, y: 0, angle: 0, f: 1000, amp: 1 },
         { type: 'elec', kind: 'scope', id: 'O', name: 'Scope', x: 0, y: 1400, angle: 0 },
         { type: 'elec', kind: 'lockin', id: 'K', name: 'Lock', x: 0, y: 2800, angle: 0 },
-        { type: 'fcomp', kind: 'amp', id: 'A', name: 'Amp', x: 0, y: 4200, angle: 0 }],
+        { type: 'fcomp', kind: 'amp', id: 'A', name: 'Amp', x: 0, y: 4200, angle: 0 },
+        { type: 'elec', kind: 'spec', id: 'P', name: 'Spec', x: 0, y: 5600, angle: 0 }],
         fibres: [{ id: 'w1', a: ['S', 0], b: ['O', 0], wire: true, path: [] }] });
       try {
         await J.view3d.set(true);
@@ -8632,7 +8633,12 @@ const TESTS = [
         const lk = click('Lock', 'input', 1) && click('Lock', 'refsrc', 1) && click('Lock', 'fint', 1) && J.byName('Lock').input === 'amb' && J.byName('Lock').refsrc === 'int' && J.byName('Lock').fint === 2000;
         const gn = click('Gen', 'out', 0) && J.byName('Gen').out === 'off';
         const am = click('Amp', 'amode', 1) && J.byName('Amp').mode === 'apc';
-        return sc && lk && gn && am ? 1 : 0;
+        // (an analyser's menus: AMPTD's third item steps its attenuator off auto; MARKER's first puts the marker on; BW's
+        // third widens its RBW; PRESET puts them back)
+        const P = () => J.byName('Spec'), rbw0 = P().rbw;
+        const sp = click('Spec', 'menu', 1) && click('Spec', 'soft', 2) && P().atten === 0 && click('Spec', 'menu', 3) && click('Spec', 'soft', 0) && P().mkr === 'peak'
+          && click('Spec', 'menu', 2) && click('Spec', 'soft', 2) && P().rbw > rbw0 && click('Spec', 'preset') && P().atten === 'auto' && P().rbw === rbw0;
+        return sc && lk && gn && am && sp ? 1 : 0;
       } finally { await J.view3d.set(false); }
     },
   },

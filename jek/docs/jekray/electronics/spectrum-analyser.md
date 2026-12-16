@@ -41,7 +41,7 @@ On Auto it picks the least attenuation, in 10 dB steps up to 70 dB, that keeps t
 
 ### Marker
 
-With **Marker** on the highest peak, its screen in 3D marks the highest point of its trace and shows its frequency and level. In 3D the keys beside its screen pick START, STOP, REF or RBW; the keypad types a value in, taken with kHz, MHz or ENTER (Hz, or dB for REF), and the knob steps the one picked. PRESET puts its settings back to a new analyser's.
+With **Marker** on the highest peak, its screen in 3D marks the highest point of its trace and shows its frequency and level. In 3D its front is laid out as the oscilloscope's: FREQ, AMPTD, BW and MARKER beside the screen each open a menu, its light on while it is open, whose items are over the five keys under the screen. FREQ has START, STOP, the span to fit its tones and the frequency axis (log or linear); AMPTD the reference level, dB per division and the attenuator; BW the resolution bandwidth and a step narrower or wider; MARKER the marker on the highest peak. An item that is a value (START, STOP, the reference level, RBW) is picked for the DATA ENTRY field (▶ on the screen): its keypad types a value in, taken with kHz, MHz or ENTER (Hz, or dB for the level), and the ADJUST knob steps it. AUTO sets the span to fit its tones; PRESET puts its settings back to a new analyser's. The OVLD light is beside them.
 
 ## Settings
 

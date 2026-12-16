@@ -40,7 +40,7 @@ Every generator's cycle starts at the same moment, $$t = 0$$, so two generators 
 
 Its OUTPUT and SYNC keys over their connectors turn each output on and off, each with its light: off, the output carries nothing. MOD steps through off, AM and FM; M FREQ and DEPTH/DEV pick those for the keypad (the depth on AM, the deviation on FM). The fifth waveform key is noise, and the fifth key beside the screen picks its bandwidth then.
 
-Its **Amplitude** is the waveform's peak. Its screen in 3D shows it as peak-to-peak, as a bench generator's does, so 1 V reads 2 Vpp. The keys beside the screen pick FREQ, AMPL, OFST, PHAS or DUTY (BW for noise). The keypad types a value in, taken with k or M (for a frequency) or EXE (in Hz, Vpp, V, ° or %), and the knob or the ◀ ▶ keys step the one picked.
+Its **Amplitude** is the waveform's peak. Its screen in 3D shows it as peak-to-peak, as a bench generator's does, so 1 V reads 2 Vpp. The keys beside the screen pick FREQ, AMPL, OFST, PHAS, DUTY or BW (the noise's bandwidth); the ▶ on the screen shows which. The keypad types a value in, taken with k or M (for a frequency) or EXE (in Hz, Vpp, V, ° or %), and the knob or the ◀ ▶ keys step the one picked.
 
 ## Settings
 

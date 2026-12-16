@@ -66,7 +66,7 @@ So a vapour cell's line, a cavity or a filter turns the frequency drive into a c
 
 ### Its interlock
 
-A benchtop laser emits only with its POWER on, its **Key** turned on and its emission **enabled**, as a real one. Turning the key off also clears the enable, so emission must be enabled again once the key is back on, and ENABLE does nothing while the key is off. All three are in its panel's Front panel section and on its front in 3D. There, the λ and P keys pick what its knob tunes: the wavelength in 0.1 nm steps, or the power in 1-2-5 steps.
+A benchtop laser emits only with its POWER on, its **Key** turned on and its emission **enabled**, as a real one. Turning the key off also clears the enable, so emission must be enabled again once the key is back on, and ENABLE does nothing while the key is off. All three are in its panel's Front panel section and on its front in 3D. There, the λ and P keys pick what its ADJUST knob tunes, each with its light: the wavelength in 0.1 nm steps, or the power in 1-2-5 steps.
 
 ## Settings
 

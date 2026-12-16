@@ -82,7 +82,7 @@ $$
 V_x = 10\ \text{V}\ \frac{X}{S}, \qquad V_y = 10\ \text{V}\ \frac{Y}{S}.
 $$
 
-Past it the output overloads: the OVERLOAD light comes on and a note says the outputs would clip at ±10 V. In 3D its ▼ ▲ keys step through 1-2-5 sensitivities from 2 nV to 1 V (on a current input, each over the stage's gain), and AUTO GAIN picks the least that holds R with a tenth to spare.
+Past it the output overloads: the OVERLOAD light comes on and a note says the outputs would clip at ±10 V. In 3D the SENSITIVITY field's ▼ ▲ keys step through 1-2-5 sensitivities from 2 nV to 1 V (on a current input, each over the stage's gain), and AUTO GAIN picks the least that holds R with a tenth to spare.
 
 ### SINE OUT
 
@@ -92,7 +92,7 @@ Its sine out carries a sine of **Sine out** volts rms, rising through zero where
 
 With **Input coupling** on AC, the signal passes a first-order high-pass at 0.16 Hz before the mixers, so its DC level and the slowest tones are kept out. DC passes everything.
 
-Its OVERLOAD light in 3D comes on when the signal's peak passes 1.41 V (1 V rms full scale), as volts after its current stage on a current input, or when X or Y passes its sensitivity. The peak is taken from the waveform over one period of its tones' common period. The light warns that a real lock-in would clip; X and Y are still worked out as if it did not.
+In 3D each display shows, beside its name, the settings that go with it: X its sensitivity, Y its time constant and slope, the reference its phase and the harmonic it detects. The keys that set them are in engraved fields beside the displays (SENSITIVITY, TIME CONSTANT, PHASE, with the ADJUST knob for the phase); the coupling, input, reference, oscillator frequency and harmonic keys are in cells under them, a light over each choice. Its OVERLOAD light in 3D comes on when the signal's peak passes 1.41 V (1 V rms full scale), as volts after its current stage on a current input, or when X or Y passes its sensitivity. The peak is taken from the waveform over one period of its tones' common period. The light warns that a real lock-in would clip; X and Y are still worked out as if it did not.
 
 ## Settings
 

@@ -61,7 +61,7 @@ A benchtop amplifier is pumped only with its POWER on, its **Key** turned on and
 
 ### Its control: ACC, APC and AGC
 
-A benchtop amplifier's control holds one thing. On ACC its pump current is held, and its gain is what its small-signal gain and its saturation leave, as above. On APC it holds its output power at **Held output**: it turns its pump down until the light out of it, $$G P_\text{in}$$, is that. On AGC it holds its gain at **Held gain**. Either is worked out in the same loop as its saturation, the gain the lesser of what is held and what the full pump gives, so asking for more than the pump can give leaves it as on ACC. In 3D its ACC, APC and AGC keys pick the control, each with its light, and its knob sets what that one holds.
+A benchtop amplifier's control holds one thing. On ACC its pump current is held, and its gain is what its small-signal gain and its saturation leave, as above. On APC it holds its output power at **Held output**: it turns its pump down until the light out of it, $$G P_\text{in}$$, is that. On AGC it holds its gain at **Held gain**. Either is worked out in the same loop as its saturation, the gain the lesser of what is held and what the full pump gives, so asking for more than the pump can give leaves it as on ACC. In 3D its ACC, APC and AGC keys pick the control, each with its light, and its ADJUST knob sets what that one holds, shown on its display.
 
 ## Settings
 

@@ -3,7 +3,7 @@ import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
   TW_FREE, adoptTraceFrom, afterTrace, lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey,
-  setLastTraceMs, setTraceCount, scatPics, traceAdoptable, traceAnswers, traceCount, traceKeyNow, traceScene
+  setLastTraceMs, setTraceCount, scatPics, traceAdoptable, traceAtHand, traceAnswers, traceCount, traceKeyNow, traceScene
 } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
 import { drag } from '../ui/pointer.js';
@@ -229,7 +229,8 @@ function adoptTrace(out) {
    answers are the page's); one it will not take is not asked for again for that bench, which the page traces itself */
 function adoptAny(out, cav) {
   TW.n++; TW.full = null; TW.rays = null;
-  if (out.key !== traceKeyNow()) return;
+  // (one asked for before a sweep began or a drag started is dropped: the sweep's steps are its own, kept or traced)
+  if (out.key !== traceKeyNow() || midDrag() || (typeof playing !== 'undefined' && playing.size > 0)) return;
   if (!adoptTraceFrom(out.rest, out.T, out.ms, out.V)) { TW.refused = out.key; return; }
   if (cav && cav.length) fwCavities(cav, lastTrace);
   syncPanel();
@@ -252,7 +253,7 @@ export function traceLater() {
     return true;
   }
   // the same for a slow bench with fibres, circuits, imported bodies or particles on it
-  if (!dragging && !anim && TW.refused !== key && fullOffloadAny() && traceWorker()) {
+  if (!dragging && !anim && TW.refused !== key && fullOffloadAny() && !traceAtHand() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, any: true }; twPump(); showActivityNow(); }
     return true;
   }

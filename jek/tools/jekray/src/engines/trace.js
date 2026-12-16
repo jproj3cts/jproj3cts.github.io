@@ -665,6 +665,8 @@ export function offerTrace(rest, T, ms, list) {
    (traceAnswers), so its trace is the one the page would make. Taken only if it is for the very bench (its key, as an
    offered one's), nothing on it traced statefully and no mod, and each particle's answer in it is the one the page has
    (or, still to come, the page has none either: the page then asks for it as after its own trace). */
+/* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing */
+export const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
 export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
 export function adoptTraceFrom(rest, T, ms, list) {

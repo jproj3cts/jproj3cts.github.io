@@ -17311,6 +17311,8 @@ function offerTrace(rest, T, ms, list) {
    (traceAnswers), so its trace is the one the page would make. Taken only if it is for the very bench (its key, as an
    offered one's), nothing on it traced statefully and no mod, and each particle's answer in it is the one the page has
    (or, still to come, the page has none either: the page then asks for it as after its own trace). */
+/* a trace to hand for the bench as it is (one offered, or kept by a sweep), which traceScene takes without tracing */
+const traceAtHand = () => { const k = traceKeyBase(); return !!(traceOffer && traceOffer.key === k) || !!traceStore.get(k); };
 const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
 function adoptTraceFrom(rest, T, ms, list) {
@@ -74367,7 +74369,8 @@ function adoptTrace(out) {
    answers are the page's); one it will not take is not asked for again for that bench, which the page traces itself */
 function adoptAny(out, cav) {
   TW.n++; TW.full = null; TW.rays = null;
-  if (out.key !== traceKeyNow()) return;
+  // (one asked for before a sweep began or a drag started is dropped: the sweep's steps are its own, kept or traced)
+  if (out.key !== traceKeyNow() || midDrag() || (typeof playing !== 'undefined' && playing.size > 0)) return;
   if (!adoptTraceFrom(out.rest, out.T, out.ms, out.V)) { TW.refused = out.key; return; }
   if (cav && cav.length) fwCavities(cav, lastTrace);
   syncPanel();
@@ -74390,7 +74393,7 @@ function traceLater() {
     return true;
   }
   // the same for a slow bench with fibres, circuits, imported bodies or particles on it
-  if (!dragging && !anim && TW.refused !== key && fullOffloadAny() && traceWorker()) {
+  if (!dragging && !anim && TW.refused !== key && fullOffloadAny() && !traceAtHand() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, any: true }; twPump(); showActivityNow(); }
     return true;
   }

@@ -19,7 +19,7 @@ import { DET_HOUSING, detHoused } from '../core/det-housing.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
-import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeSignals, solve, specSignal } from '../engines/elec.js';
+import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { osaLines, osaSpan, osaTrace } from '../engines/detector.js';
 import { PIC_GREEN } from '../engines/pic.js';
@@ -373,7 +373,7 @@ export const V3D = (() => {
      part moved or turned keeps its model and is only put in its new place (a screen showing its
      pattern on its face is made again each time, its picture changing with the light) */
   const POSE = new Set(['x', 'y', 'z', 'angle', 'tip', 'roll', 'name', 'label', 'sweeps', 'hide3d', 'locked', 'group']);
-  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (el.type === 'detector' && !el.mmw ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : ''); };   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
+  const shapeKey = el => { if (el.type === 'screen' && el.faceMap) return null; const o = {}; for (const k in el) if (!POSE.has(k)) o[k] = el[k]; return JSON.stringify(o) + (el.mmw && el.type === 'detector' ? '|' + hornLam(el) : '') + (el.type === 'detector' && !el.mmw ? '|z' + zOf(el) + (el.tip || el.roll ? 't' : '') : '') + (netStyle(el) === 'tube' ? '|' + (project.fibres || []).filter(F => F.a[0] === el.id || F.b[0] === el.id).map(F => (F.a[0] === el.id ? F.a[1] : F.b[1])).sort().join() : '') + (netStyle(el) === 'case' ? '|' + netLook(el)[0] : ''); };   // (an instrument's front as it is now: its menu, what is typed, a screen held)   // (a fused coupler caps the ports nothing is joined to)   // a receiving horn is built for the bench's frequency
   const disposeAll = g => { for (const o of [...g.children]) { g.remove(o); o.traverse(x => { if (x.geometry) x.geometry.dispose(); if (x.userData.texs) for (const t of x.userData.texs) { phosphorForget(t); t.dispose(); } const ms = Array.isArray(x.material) ? x.material : x.material ? [x.material] : []; for (const m of ms) if (m.map) m.map.dispose(); }); } };
   const col = c => new T.Color(c);
   /* In the Light theme the parts are seen as in a bright lab: a black-anodised housing (a laser, a photodiode, a
@@ -758,7 +758,7 @@ export const V3D = (() => {
   const fmtHz = f => f >= 1e9 ? +(f / 1e9).toPrecision(4) + ' GHz' : f >= 1e6 ? +(f / 1e6).toPrecision(4) + ' MHz' : f >= 1e3 ? +(f / 1e3).toPrecision(4) + ' kHz' : +(+f).toPrecision(4) + ' Hz';
   const fmtS = s => s >= 1 ? +(+s).toPrecision(3) + ' s' : s >= 1e-3 ? +(s * 1e3).toPrecision(3) + ' ms' : +(s * 1e6).toPrecision(3) + ' µs';
   const hashN = i => { const s = Math.sin(i * 12.9898) * 43758.5453; return s - Math.floor(s); };   // a fixed scatter for a trace's noise
-  const KEY = { dark: 0x2a2c30, grey: 0x6a6e74, light: 0xecebe6, orange: 0xe8892c, yellow: 0xe9b92c, red: 0xd6452f, green: 0x3fa85a, blue: 0x3d7fd0, cyan: 0x3fbfe0 };
+  const KEY = { dim: 0x5a5c60, dark: 0x2a2c30, grey: 0x6a6e74, light: 0xecebe6, orange: 0xe8892c, yellow: 0xe9b92c, red: 0xd6452f, green: 0x3fa85a, blue: 0x3d7fd0, cyan: 0x3fbfe0 };
   const LCD_INK = '#262d23';
   /* ---------- an instrument's front at work: what its screens show, and what its keys, knobs and switch do ----------
      The screens show what the instrument measures (a scope its inputs over its time span, an analyser its input's
@@ -831,29 +831,146 @@ export const V3D = (() => {
   const scopeCh = el => scopeSignals(el);
   // (the channel its trigger watches: its source, the other if that one is open)
   const scopeSrc = (el, ch) => { const i = el.tsrc === 'ch2' ? 1 : 0; return ch[i] || !ch[1 - i] ? i : 1 - i; };
+  // (the signal its trigger watches: that channel's, or its external trigger input's)
+  const scopeTrigS = (el, ch) => el.tsrc === 'ext' ? scopeExt(el) : ch[scopeSrc(el, ch)];
+  const n0 = (v, d) => (v === '' || v === null || v === undefined || !isFinite(+v) ? d : +v);
+  const SCOPE_MSHORT = { freq: 'Freq', per: 'Per', vpp: 'Vpp', max: 'Max', min: 'Min', mean: 'Mean', rms: 'RMS', rise: 'Rise', fall: 'Fall', duty: 'Duty', phase: 'Phase', delay: 'Delay' };
+  const scopeFmt = (R, unit) => !R ? '—' : R.unit === 's' ? (R.v < 0 ? '−' : '') + fmtS(Math.abs(R.v)).replace(/\s+/g, '') : R.unit === 'Hz' ? fmtHz(R.v).replace(/\s+/g, '')
+    : R.unit === '%' ? R.v.toFixed(1) + '%' : R.unit === '°' ? R.v.toFixed(1) + '°' : ELEC.fmtSig(R.v, unit || R.unit).replace(/\s+/g, '');
+  // (its measurements: those set in its four places, or, MEASURE on with none set, each channel's frequency and peak to peak)
+  const scopeMeasList = el => { const L0 = [1, 2, 3, 4].map(i => el['m' + i]).filter(m => m && m !== 'off'); return L0.length ? L0 : ['freq1', 'vpp1', 'freq2', 'vpp2']; };
+  // (its FFT: the power in each bin of its record of 240 points across the screen, bins 1/span apart up to 120 of them,
+  // as dB at 10 dB a division from the strongest's top)
+  function scopeFft(S, span) {
+    const df = 1 / span, P = new Float64Array(121);
+    P[0] = S.dc * S.dc;
+    for (const t of S.tones) { const k = Math.round(t.f / df); if (k >= 0 && k <= 120) P[k] += (t.re * t.re + t.im * t.im) / 2; }
+    for (let k = 1; k <= 120; k++) P[k] += ELEC.psdAt(S, k * df) * df;
+    const dB = Array.from(P, p => 10 * Math.log10(Math.max(p, 1e-30))), top = Math.ceil(Math.max(...dB) / 10) * 10;
+    return { v: dB.map(x => r3(Math.max(0, Math.min(1, (x - top + 80) / 80)))), top, fmax: 120 * df };
+  }
   function scopeShows(el) {
-    // (its readouts as a bench scope's: each trace's scale across the top; its measurements at the foot on the left, and on the
-    // right what its keys have set that has no light of its own: the averaging, the bandwidth limit, the delay, the trigger)
-    const ch = scopeCh(el), span = scopeSpan(el, ch), traces = [], bands = [], top = [], meas = [], right = [];
-    // (triggered, in Normal: from where the first connected channel crosses its level, as the panel's trace does)
-    const t0 = el.mode === 'roll' ? 0 : INST.trigAt(ch[scopeSrc(el, ch)], el.trig, el.tlev || 0).t0 + (+el.hpos || 0);
+    // (its readouts as a bench scope's: each trace's scale across the top; its measurements over the head of the graticule;
+    // its cursors' readings at its head, over the measurements (a menu covers its foot); at its foot the FFT's scale on the left, and on the right what is set that has no light of its own)
+    const ch = scopeCh(el), span = scopeSpan(el, ch), traces = [], bands = [], top = [], meas = [], right = [], roll = el.mode === 'roll';
+    // (triggered: from where its source crosses its level, as the panel's trace does; in Normal, nothing until it does)
+    const TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = roll ? 0 : TG.t0 + (+el.hpos || 0), wait = !roll && el.tmode === 'normal' && !TG.ok;
+    const dvs = []; let fftNote = '';
     ch.forEach((S, i) => {
+      const shown = i < 2 ? el['s' + (i + 1)] !== 'off' : el.math && el.math !== 'off';
+      if (i === 2 && el.math === 'fft') {
+        const k = el.fftsrc === 'ch2' ? 1 : 0, F = ch[k] && !wait ? scopeFft(ch[k], span) : null;
+        traces.push(F ? F.v : null); bands.push(0); dvs.push(0);
+        if (F) fftNote = 'FFT CH' + (k + 1) + ' 10dB/ 0-' + fmtHz(F.fmax).replace(/\s+/g, '');
+        return;
+      }
       const nm = i < 2 ? 'CH' + (i + 1) : 'M' + ({ add: '+', sub: '−', mul: '×' }[el.math] || '');
-      if (!S) { traces.push(null); bands.push(0); if (i < 2) top.push(nm + ' —'); return; }
-      if (el.meas === 'on' && i < 2) { const M = INST.measure(S); meas.push(nm + ' ' + (M.f ? fmtHz(M.f) + ' ' : '') + ELEC.fmtSig(M.vpp, M.unit).replace(/\s+/g, '') + 'pp'); }
+      if (!S || !shown) { traces.push(null); bands.push(0); dvs.push(0); if (i < 2 && shown) top.push(nm + ' —'); return; }
       const T = INST.trace(S, span, 240, t0), dv = scopeScale(el, i, T), off = i < 2 ? el['v' + (i + 1) + 'off'] || 0 : 0;
-      traces.push(Array.from(T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
+      dvs.push(dv);
+      traces.push(wait ? null : Array.from(T.v, x => r3(Math.max(0, Math.min(1, 0.5 + (x - off) / (8 * dv))))));
       // (tones too fast to draw at its time span, and its noise: a band either side of the trace, as on the panel's)
       bands.push(r3((T.band + T.sd) / (8 * dv)));
       const cp = i < 2 && el['c' + (i + 1)] && el['c' + (i + 1)] !== 'dc' ? ' ' + el['c' + (i + 1)].toUpperCase() : '';
-      top.push(nm + ' ' + ELEC.fmtSig(dv, T.unit).replace(/\s+/g, '') + cp);
+      top.push(nm + ' ' + ELEC.fmtSig(dv, T.unit).replace(/\s+/g, '') + cp + (i < 2 && el['inv' + (i + 1)] === 'on' ? ' INV' : ''));
     });
+    if (el.meas === 'on') for (const m of scopeMeasList(el)) {
+      const two = m === 'phase' || m === 'delay', i = two ? 0 : +m.slice(-1) - 1, kind = two ? m : m.slice(0, -1);
+      meas.push((two ? '' : 'CH' + (i + 1) + ' ') + SCOPE_MSHORT[kind] + ' ' + scopeFmt(INST.measureOne(kind, ch[i], ch[1 - i]), ch[i] && ch[i].unit));
+    }
+    // its cursors: two lines across time, or up the volts of the channel they are on
+    let curs = null, cread = '';
+    if (el.xy !== 'xy' && (el.cur === 'time' || el.cur === 'volt')) {
+      const a = clamp(n0(el.ca, 0.3), 0, 1), b = clamp(n0(el.cb, 0.7), 0, 1);
+      if (el.cur === 'time') { const dt = (b - a) * span; curs = { x: [a, b] }; cread = 'ΔT ' + scopeFmt({ v: dt, unit: 's' }) + (dt ? ' 1/ΔT ' + scopeFmt({ v: 1 / Math.abs(dt), unit: 'Hz' }) : ''); }
+      else { const i = el.csrc === 'ch2' ? 1 : 0, dv = dvs[i] || 0; curs = { y: [a, b] }; cread = 'CH' + (i + 1) + ' ΔV ' + (dv ? scopeFmt({ v: (b - a) * 8 * dv, unit: ch[i] ? ch[i].unit : 'V' }) : '—'); }
+    }
     if (+el.avg > 1) right.push('AVG' + el.avg);
     if (el.bwl === 'on') right.push('BW');
-    if (+el.hpos && el.mode !== 'roll') right.push('D' + fmtS(+el.hpos).replace(/\s+/g, ''));
-    right.push(el.mode === 'roll' ? 'ROLL' : el.trig === 'rise' || el.trig === 'fall' ? 'CH' + (el.tsrc === 'ch2' ? '2' : '1') + (el.trig === 'rise' ? '\u2191' : '\u2193') + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, '') : 'CH' + (el.tsrc === 'ch2' ? '2' : '1') + ' FREE');
-    return { traces, bands, top: [top.join('  '), 'T ' + fmtS(span / 10).replace(/\s+/g, '')], meas: meas.join('  '), bottom: ['', right.join(' ')] };
+    if (+el.hpos && !roll) right.push('D' + fmtS(+el.hpos).replace(/\s+/g, ''));
+    const srcName = el.tsrc === 'ext' ? 'EXT' : 'CH' + (el.tsrc === 'ch2' ? '2' : '1');
+    right.push(roll ? 'ROLL' : srcName + (el.trig === 'rise' ? '↑' + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, '') : el.trig === 'fall' ? '↓' + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, '') : ' FREE'));
+    if (!roll) right.push(wait ? 'WAIT' : TG.ok ? "T'D" : 'AUTO');
+    return { traces, bands, xy: el.xy === 'xy', curs, top: [el.xy === 'xy' ? 'XY  ' + top.slice(0, 2).join('  ') : top.join('  '), el.xy === 'xy' ? '' : 'T ' + fmtS(span / 10).replace(/\s+/g, '')], meas: cread ? [cread, ''].concat(meas) : meas, bottom: [fftNote, right.join(' ')] };
   }
+  // its menus, on the softkeys under its screen: each a title and up to five items { t, v, act(dir), front }, front true for
+  // what is the front's own (which cursor the knob moves, the measurement about to be added); and what its ADJUST knob
+  // and SELECT key do while it is open
+  const scopeMenuOf = new Map(), scopeCurSel = new Map(), scopeMPick = new Map();
+  const cyc = (L0, v, d = 1) => L0[((L0.indexOf(v) < 0 ? 0 : L0.indexOf(v)) + d + L0.length) % L0.length];
+  function scopeMenu(el, name) {
+    const up = (k, L0, def) => () => { el[k] = cyc(L0, el[k] === undefined ? def : el[k]); };
+    const curSel = scopeCurSel.get(el.id) || 'a', pick = scopeMPick.get(el.id) || { kind: 'vpp', src: 1 };
+    const MK = ['freq', 'per', 'vpp', 'max', 'min', 'mean', 'rms', 'rise', 'fall', 'duty', 'phase', 'delay'];
+    if (name === 'ch1' || name === 'ch2') {
+      const i = name[2];
+      return { title: 'CH' + i, items: [
+        { t: 'Coupling', v: (el['c' + i] || 'dc').toUpperCase(), act: up('c' + i, ['dc', 'ac', 'gnd'], 'dc') },
+        { t: 'BW limit', v: el.bwl === 'on' ? '20M' : 'Off', act: up('bwl', ['off', 'on'], 'off') },
+        { t: 'Invert', v: el['inv' + i] === 'on' ? 'On' : 'Off', act: up('inv' + i, ['off', 'on'], 'off') },
+        { t: 'Volts/div', v: el['v' + i + 'div'] > 0 ? 'Set' : 'Auto', act: () => { el['v' + i + 'div'] = 0; } },
+        { t: 'Position', v: 'Zero', act: () => { el['v' + i + 'off'] = 0; } }] };
+    }
+    if (name === 'math') return { title: 'MATH', items: [
+      { t: 'Operator', v: { off: 'Off', add: 'A+B', sub: 'A−B', mul: 'A×B', fft: 'FFT' }[el.math || 'off'], act: up('math', ['off', 'add', 'sub', 'mul', 'fft'], 'off') },
+      { t: 'FFT of', v: el.fftsrc === 'ch2' ? 'CH2' : 'CH1', act: up('fftsrc', ['ch1', 'ch2'], 'ch1') }],
+      knob: d => { el.math = cyc(['off', 'add', 'sub', 'mul', 'fft'], el.math || 'off', d); } };
+    if (name === 'trig') return { title: 'TRIGGER', items: [
+      { t: 'Mode', v: el.tmode === 'normal' ? 'Normal' : 'Auto', act: up('tmode', ['auto', 'normal'], 'auto') },
+      { t: 'Source', v: (el.tsrc || 'ch1').toUpperCase(), act: up('tsrc', ['ch1', 'ch2', 'ext'], 'ch1') },
+      { t: 'Slope', v: { rise: '↑', fall: '↓' }[el.trig] || 'None', act: up('trig', ['rise', 'fall', 'free'], 'free') },
+      { t: 'Level', v: 'Zero', act: () => { el.tlev = 0; } }] };
+    if (name === 'acq') return { title: 'ACQUIRE', items: [
+      { t: 'Averages', v: +el.avg > 1 ? String(el.avg) : 'Off', act: () => { el.avg = cyc([1, 4, 16, 64, 256], +el.avg || 1); } }],
+      knob: d => { el.avg = cyc([1, 4, 16, 64, 256], +el.avg || 1, d); } };
+    if (name === 'meas') {
+      const add = () => { const L0 = [1, 2, 3, 4].map(i => el['m' + i]); const key = pick.kind === 'phase' || pick.kind === 'delay' ? pick.kind : pick.kind + pick.src;
+        let j = L0.findIndex(m => !m || m === 'off'); if (j < 0) { for (let i = 1; i < 4; i++) el['m' + i] = el['m' + (i + 1)]; j = 3; }
+        el['m' + (j + 1)] = key; el.meas = 'on'; };
+      return { title: 'MEASURE', items: [
+        { t: 'Display', v: el.meas === 'on' ? 'On' : 'Off', act: up('meas', ['off', 'on'], 'off') },
+        { t: 'Source', v: 'CH' + pick.src, front: true, act: () => scopeMPick.set(el.id, Object.assign({}, pick, { src: 3 - pick.src })) },
+        { t: 'Type', v: SCOPE_MSHORT[pick.kind], front: true, act: () => scopeMPick.set(el.id, Object.assign({}, pick, { kind: cyc(MK, pick.kind) })) },
+        { t: 'Add', v: '+', act: add },
+        { t: 'Clear', v: 'All', act: () => { for (let i = 1; i <= 4; i++) el['m' + i] = 'off'; } }],
+        knob: d => scopeMPick.set(el.id, Object.assign({}, pick, { kind: cyc(MK, pick.kind, d) })), knobFront: true, select: add };
+    }
+    if (name === 'cur') return { title: 'CURSOR', items: [
+      { t: 'Mode', v: { time: 'Time', volt: 'Volts' }[el.cur] || 'Off', act: up('cur', ['off', 'time', 'volt'], 'off') },
+      { t: 'Source', v: el.csrc === 'ch2' ? 'CH2' : 'CH1', act: up('csrc', ['ch1', 'ch2'], 'ch1') },
+      { t: 'Select', v: { a: 'A', b: 'B', ab: 'A+B' }[curSel], front: true, act: () => scopeCurSel.set(el.id, cyc(['a', 'b', 'ab'], curSel)) },
+      { t: 'Reset', v: 'A B', act: () => { el.ca = 0.3; el.cb = 0.7; } }],
+      knob: d => { for (const k of curSel === 'ab' ? ['ca', 'cb'] : ['c' + curSel]) el[k] = +clamp(n0(el[k], k === 'ca' ? 0.3 : 0.7) + d * 0.01, 0, 1).toFixed(3); if (!el.cur || el.cur === 'off') el.cur = 'time'; },
+      select: () => scopeCurSel.set(el.id, cyc(['a', 'b', 'ab'], curSel)), selectFront: true };
+    if (name === 'disp') return { title: 'DISPLAY', items: [
+      { t: 'Format', v: el.xy === 'xy' ? 'XY' : 'YT', act: up('xy', ['yt', 'xy'], 'yt') }] };
+    if (name === 'save') return { title: 'SAVE', items: [
+      { t: 'Traces', v: 'CSV', front: true, act: () => scopeSaveCsv(el) },
+      { t: 'Screen', v: 'PNG', front: true, act: () => scopeSavePng(el) }] };
+    return null;
+  }
+  // SAVE: its traces as a CSV, its screen as a picture (an export: a free account's)
+  function scopeSaveCsv(el) {
+    if (!accountGate('export an oscilloscope’s traces')) return;
+    const ch = scopeCh(el), span = scopeSpan(el, ch), TG = INST.trigAt(scopeTrigS(el, ch), el.trig, el.tlev || 0), t0 = el.mode === 'roll' ? 0 : TG.t0 + (+el.hpos || 0), N = 1000;
+    const cols = [['t (s)', null]].concat(ch.map((S, i) => [(i < 2 ? 'ch' + (i + 1) : 'math') + ' (' + (S ? S.unit || 'V' : 'V') + ')', S && el.math !== 'fft' || S && i < 2 ? INST.trace(S, span, N, t0).v : null]).filter(q => q[1]));
+    const rows = [cols.map(q => q[0]).join(',')];
+    for (let k = 0; k < N; k++) rows.push([(k * span / (N - 1)).toPrecision(6), ...cols.slice(1).map(q => (+q[1][k]).toPrecision(6))].join(','));
+    const a = h('a', { href: URL.createObjectURL(new Blob([rows.join('\r\n') + '\r\n'], { type: 'text/csv' })), download: scopeFile(el, 'csv') });
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+  function scopeSavePng(el) {
+    if (!accountGate('save a picture of an oscilloscope’s screen')) return;
+    const L = instrPanel(el, []), S = L.screens[0], cv = document.createElement('canvas'); if (!S) return;
+    cv.width = 960; cv.height = 600; const c = cv.getContext('2d'); c.fillStyle = '#17181b'; c.fillRect(0, 0, 960, 600);
+    drawInstrScreen(c, Object.assign({}, S, { menu: null }), 30, 30, 900, 540);
+    cv.toBlob(b => {
+      if (!b) return;
+      const a = h('a', { href: URL.createObjectURL(b), download: scopeFile(el, 'png') });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    }, 'image/png');
+  }
+  const scopeFile = (el, ext) => (el.name || 'oscilloscope').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-') + '.' + ext;
   // a spectrum analyser's span: set, or a decade round its tones
   function specRange(el) {
     const S = specSignal(el).S, fs = S ? S.tones.filter(t => t.f > 0).map(t => t.f) : [];
@@ -910,6 +1027,25 @@ export const V3D = (() => {
     if (a === 'digit') { const t = entryOf.get(el.id) || ''; entryOf.set(el.id, C.p === '-' ? (t[0] === '-' ? t.slice(1) : '-' + t) : C.p === '.' && t.includes('.') ? t : (t + C.p).slice(0, 10)); front(); return; }
     if (a === 'del') { const t = (entryOf.get(el.id) || '').slice(0, -1); if (t) entryOf.set(el.id, t); else entryOf.delete(el.id); front(); return; }
     if (a === 'run') { if (heldOf.has(el.id)) heldOf.delete(el.id); else heldOf.set(el.id, JSON.parse(JSON.stringify(scopeShows(el)))); front(); return; }
+    // (SINGLE: the next trace taken and held, the scope stopped; in Normal with nothing to trigger it, it waits as it would)
+    if (a === 'single') { const D = scopeShows(el); if (D.bottom[1].endsWith('WAIT')) heldOf.delete(el.id); else heldOf.set(el.id, JSON.parse(JSON.stringify(D))); front(); return; }
+    // a scope's menus: its keys open and close them; the softkeys under its screen, its ADJUST knob and SELECT key act in them
+    if (a === 'menu') { if (scopeMenuOf.get(el.id) === C.p) scopeMenuOf.delete(el.id); else scopeMenuOf.set(el.id, C.p); front(); return; }
+    if (a === 'soft' || a === 'mpk' || a === 'msel') {
+      const M = scopeMenu(el, scopeMenuOf.get(el.id)), it = M && a === 'soft' ? M.items[C.p] : null;
+      const fn = !M ? null : a === 'soft' ? it && it.act : a === 'mpk' ? M.knob && (() => M.knob(d)) : M.select;
+      if (!fn) return;
+      if (a === 'soft' ? it.front : a === 'mpk' ? M.knobFront : M.selectFront) { fn(); front(); return; }
+      checkpoint(); fn(); changed(true); return;
+    }
+    // a channel's key: shows the channel and opens its menu; pressed with its menu open, the channel is hidden
+    if (a === 'chkey') {
+      const k = 's' + C.p, m = 'ch' + C.p;
+      if (el[k] !== 'off' && scopeMenuOf.get(el.id) === m) { checkpoint(); el[k] = 'off'; scopeMenuOf.delete(el.id); changed(true); return; }
+      scopeMenuOf.set(el.id, m);
+      if (el[k] === 'off') { checkpoint(); el[k] = 'on'; changed(true); return; }
+      front(); return;
+    }
     if (a === 'unit') {
       const t = entryOf.get(el.id), u = (FIELDS[el.kind] || {})[sigSel(el)];
       // (a prefix key means something only for a frequency or a wavelength: kHz on a voltage does nothing)
@@ -933,7 +1069,7 @@ export const V3D = (() => {
       // (the horizontal position: the trace's start a division later or earlier a click)
       case 'hpos': { const sp = scopeSpan(el, scopeCh(el)) / 10; el.hpos = +((+el.hpos || 0) + d * sp).toPrecision(4); if (Math.abs(el.hpos) < sp / 100) el.hpos = 0; break; }
       // (the trigger level: a fifth of a division of the channel it watches a click)
-      case 'tlev': { const ch = scopeCh(el), i = scopeSrc(el, ch), S = ch[i]; el.tlev = +((el.tlev || 0) + d * 0.2 * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(4); if (el.trig !== 'rise' && el.trig !== 'fall') el.trig = 'rise'; break; }
+      case 'tlev': { const ch = scopeCh(el), i = el.tsrc === 'ext' ? 3 : scopeSrc(el, ch), S = scopeTrigS(el, ch); el.tlev = +((el.tlev || 0) + d * 0.2 * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(4); if (el.trig !== 'rise' && el.trig !== 'fall') el.trig = 'rise'; break; }
       case 'mkr': el.mkr = el.mkr === 'peak' ? 'off' : 'peak'; break;
       case 'couple': el.couple = C.p; break;
       // a scope channel's coupling, DC, AC, GND in turn; its math trace; its averages; its bandwidth limit
@@ -964,6 +1100,10 @@ export const V3D = (() => {
       case 'span': el.span = +(step125(scopeSpan(el, scopeCh(el)) / 10, d) * 10).toPrecision(3); break;
       case 'v1off': case 'v2off': { const i = +a[1] - 1, ch = scopeCh(el), S = ch[i]; el[a] = +((el[a] || 0) + d * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(6); break; }
       case 'auto': el.v1div = el.v2div = el.span = el.v1off = el.v2off = 0; break;
+      // DEFAULT: every setting back to a new scope's, its screen running, no menu open
+      case 'default': for (const [k0, , d0] of ELEC_KINDS[el.kind].params) el[k0] = d0; heldOf.delete(el.id); scopeMenuOf.delete(el.id); break;
+      // 50%: the trigger level at the middle of its source's swing
+      case 'half': { const S = scopeTrigS(el, scopeCh(el)); if (S) { const hi = INST.measureOne('max', S), lo = INST.measureOne('min', S); el.tlev = +((hi.v + lo.v) / 2).toPrecision(4); } break; }
       case 'roll': el.mode = el.mode === 'roll' ? 'normal' : 'roll'; break;
       case 'ref': el.ref = (el.ref || 0) + 10 * d; break;
       // an analyser's tuning knob: the setting picked beside its screen, a step at a time
@@ -1047,38 +1187,45 @@ export const V3D = (() => {
     // fitted that does nothing. Its screens show what it measures, or its settings where those are what it shows.)
     switch (k) {
       case 'elec:scope': {
-        // laid out as a bench scope is: a row of keys for the whole picture over the controls, the controls in columns
-        // (vertical, its two channels with their math between them; horizontal; trigger), each channel's input under its own
+        // laid out as a bench scope is: its screen with five softkeys under it for its menus and the ADJUST knob and SELECT
+        // key beside them; a row of keys over the controls (its menus, then DEFAULT, AUTO, RUN/STOP, SINGLE); the controls
+        // in engraved fields (vertical, its two channels with their math between them; horizontal; trigger); along the
+        // silver strip POWER, its USB socket, the probe compensation output and its inputs, each channel's under its column.
+        // A key's name is printed on it: what it sets shows on the screen or by a light
         L.band = 0.7;
-        // (RUN/STOP: stopped, the screen holds what it showed)
+        // (RUN/STOP or SINGLE: stopped, the screen holds what it showed)
         const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null, C1 = 0.57, CM = 0.6475, C2 = 0.725, CH = 0.83, CT = 0.94, KW = 0.058, KH = 0.055;
-        screen(0.035, 0.1, 0.47, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], top: D ? D.top : [], ends: true, meas: D ? D.meas : '', bottom: D ? [D.bottom[0], (held ? 'STOP ' : '') + D.bottom[1]] : [] });
-        const lit = (x, y, v, c) => led(x + KW / 2 + 0.008, y, c || '#3dd36a', on && v, '');
-        key(0.575, 0.07, 0.07, KH, KEY.light, 'MEASURE', { act: 'meas' }); led(0.575 + 0.045, 0.07, '#3dd36a', on && el.meas === 'on', '');
-        key(0.685, 0.07, 0.07, KH, KEY.light, 'AVERAGE', { act: 'avg' }); led(0.685 + 0.045, 0.07, '#3dd36a', on && +el.avg > 1, '');
-        key(CH, 0.07, 0.07, KH, KEY.orange, 'AUTO', { act: 'auto' }); key(CT, 0.07, 0.07, KH, held ? KEY.red : KEY.green, 'RUN/STOP', { act: 'run' });
+        const mName = on ? scopeMenuOf.get(el.id) : null, M = mName ? scopeMenu(el, mName) : null, SX = 0.035, SW = 0.43;
+        screen(SX, 0.1, SW, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], xy: D && D.xy, curs: D && D.curs, top: D ? D.top : [], ends: true, meas: D ? D.meas : [],
+          bottom: D ? [D.bottom[0], (held ? 'STOP ' : '') + D.bottom[1]] : [], menu: M ? { title: M.title, items: M.items.map(q => [q.t, q.v]) } : null });
+        // (the softkeys, under where the screen draws their names; the ADJUST knob and SELECT beside them)
+        for (let i = 0; i < 5; i++) key(SX + SW * (0.04 + 0.92 * (i + 0.5) / 5), 0.63, 0.05, 0.045, KEY.grey, '', { act: 'soft', p: i });
+        knob(0.4975, 0.45, 0.042, { t: 'ADJUST', act: 'mpk' }); key(0.4975, 0.63, 0.044, 0.045, KEY.dark, 'SELECT', { act: 'msel' });
+        // the row over the controls: its menus, then what acts on the whole scope
+        [['MEASURE', 'meas'], ['ACQUIRE', 'acq'], ['CURSOR', 'cur'], ['DISPLAY', 'disp'], ['SAVE', 'save']].forEach(([t, m], i) => key(0.555 + i * 0.0475, 0.065, 0.043, KH, KEY.light, t, { act: 'menu', p: m, fs: 0.022 }));
+        key(0.81, 0.065, 0.043, KH, KEY.light, 'DEFAULT', { act: 'default', fs: 0.022 }); key(0.8575, 0.065, 0.043, KH, KEY.orange, 'AUTO', { act: 'auto', fs: 0.022 });
+        key(0.905, 0.065, 0.043, KH, held ? KEY.red : KEY.green, 'RUN/STOP', { act: 'run', fs: 0.022 }); key(0.9525, 0.065, 0.043, KH, KEY.light, 'SINGLE', { act: 'single', fs: 0.022 });
         // (each group in its own engraved field, its name at its head)
         for (const [x0, x1, t] of [[0.53, 0.765, 'VERTICAL'], [0.78, 0.88, 'HORIZONTAL'], [0.895, 0.985, 'TRIGGER']]) { L.cells.push({ x0, y0: 0.13, x1, y1: 0.655, cols: 1, rows: 1 }); text((x0 + x1) / 2, 0.165, t, { size: 0.03 }); }
-        // vertical: each channel's VOLTS/DIV, its coupling key (DC, AC, GND in turn), its POSITION; between them the math
-        // trace's key and the bandwidth limit
+        // vertical: each channel's VOLTS/DIV, its key (lit while the channel is shown), its POSITION; between them MATH, its
+        // light on while a math trace is
         knob(C1, 0.315, 0.055, { ring: '#e9b92c', t: 'VOLTS/DIV', act: 'v1div', ang: knobAng(el.v1div) });
         knob(C2, 0.315, 0.055, { ring: '#3fbfe0', t: 'VOLTS/DIV', act: 'v2div', ang: knobAng(el.v2div) });
-        // (a key's name is printed on it: what it has set shows on the screen or by a light; the math trace's and the
-        // bandwidth limit's lights over their keys)
-        [1, 2].forEach(i => key(i === 1 ? C1 : C2, 0.44, KW, KH, i === 1 ? KEY.yellow : KEY.cyan, 'CH' + i, { act: 'cpl', p: i }));
-        key(CM, 0.44, KW * 0.9, KH, KEY.light, 'MATH', { act: 'math' }); led(CM, 0.385, '#3dd36a', on && !!el.math && el.math !== 'off', '');
-        key(CM, 0.56, KW * 0.9, KH, KEY.light, 'BW 20M', { act: 'bwl' }); led(CM, 0.505, '#3dd36a', on && el.bwl === 'on', '');
+        [1, 2].forEach(i => key(i === 1 ? C1 : C2, 0.44, KW, KH, on && el['s' + i] !== 'off' ? (i === 1 ? KEY.yellow : KEY.cyan) : KEY.dim, 'CH' + i, { act: 'chkey', p: i }));
+        key(CM, 0.44, KW * 0.9, KH, KEY.light, 'MATH', { act: 'menu', p: 'math' }); led(CM, 0.385, '#3dd36a', on && !!el.math && el.math !== 'off', '');
         knob(C1, 0.575, 0.03, { t: 'POSITION', act: 'v1off', ang: el.v1off * 0.4 }); knob(C2, 0.575, 0.03, { t: 'POSITION', act: 'v2off', ang: el.v2off * 0.4 });
         // horizontal: TIME/DIV, ROLL, and its POSITION (the trace's start after the trigger)
         knob(CH, 0.32, 0.065, { t: 'TIME/DIV', act: 'span', ang: knobAng(el.span) });
-        key(CH, 0.44, KW, KH, KEY.light, 'ROLL', { act: 'roll' }); lit(CH, 0.44, el.mode === 'roll');
+        key(CH, 0.44, KW, KH, KEY.light, 'ROLL', { act: 'roll' }); led(CH + KW / 2 + 0.008, 0.44, '#3dd36a', on && el.mode === 'roll', '');
         knob(CH, 0.575, 0.03, { t: 'POSITION', act: 'hpos', ang: Math.max(-2.4, Math.min(2.4, n(el.hpos, 0) / (scopeSpan(el, scopeCh(el)) / 10) * 0.4)) });
-        // trigger: its LEVEL, its edge (or free running), its source
+        // trigger: its LEVEL, its MENU (mode, source, slope), and 50% (the level at the middle of its source's swing)
         knob(CT, 0.315, 0.05, { t: 'LEVEL', act: 'tlev', ang: Math.max(-2.4, Math.min(2.4, n(el.tlev, 0) * 0.6)) });
-        key(CT, 0.44, KW, KH, KEY.light, 'SLOPE', { act: 'trig' });
-        key(CT, 0.56, KW, KH, KEY.light, 'SOURCE', { act: 'tsrc' });
-        // the silver strip: POWER, and the inputs
-        strip(0.04, 0.26);
+        key(CT, 0.44, KW, KH, KEY.light, 'MENU', { act: 'menu', p: 'trig' });
+        key(CT, 0.56, KW, KH, KEY.light, '50%', { act: 'half' });
+        // the silver strip: POWER, the USB socket SAVE writes to, the probe compensation output's square, and the inputs
+        strip(0.04, 0.2);
+        L.usb = { x: 0.25, y: 0.84 }; text(0.25, 0.77, 'USB', { size: 0.03 });
+        text(0.38, 0.955, '1 kHz  3 V', { size: 0.026 });
         break;
       }
       case 'elec:spec': case 'fcomp:osa': {
@@ -1284,7 +1431,12 @@ export const V3D = (() => {
       axes(gx, gy, gw, gh);
       // (what it measures: values 0 to 1 up the graticule, at even steps across it)
       const of = A => t => A[Math.min(A.length - 1, Math.round(t * (A.length - 1)))];
-      if (S.kind === 'dso') S.traces.forEach((A, i) => {
+      // (XY: Ch2 up against Ch1 across, a dot at each of their samples)
+      if (S.kind === 'dso' && S.xy) {
+        const A = S.traces[0], B = S.traces[1]; c.fillStyle = LCD_INK;
+        if (A && B) for (let k = 0; k < Math.min(A.length, B.length); k++) c.fillRect(Math.round((gx + A[k] * gw) / dot) * dot, Math.round((gy + gh * (1 - B[k])) / dot) * dot, dot - 1, dot - 1);
+      }
+      else if (S.kind === 'dso') S.traces.forEach((A, i) => {
         if (!A) return;
         // its band: the columns filled between the trace less and plus it, faintly
         const bd = (S.bands || [])[i] || 0;
@@ -1295,8 +1447,33 @@ export const V3D = (() => {
       c.fillStyle = LCD_INK; font(Hp * 0.075);
       // (across the top evenly, or, S.ends, one at each end; a scope's measurements laid over the foot of its graticule)
       (S.top || []).forEach((t, i, a) => { c.textAlign = S.ends && i ? 'right' : 'left'; c.fillText(t, S.ends ? (i ? gx + gw : gx) : gx + i * gw / a.length, Y + Hp * 0.07); });
-      if (S.meas) { const mw = c.measureText(S.meas).width; c.fillStyle = 'rgba(163,172,150,0.92)'; c.fillRect(gx, gy + gh - Hp * 0.1, mw + Hp * 0.04, Hp * 0.09); c.fillStyle = LCD_INK; c.textAlign = 'left'; c.fillText(S.meas, gx + Hp * 0.02, gy + gh - Hp * 0.055); }
-      (S.bottom || []).forEach((t, i) => { if (!t) return; c.textAlign = i ? 'right' : 'left'; c.fillText(t, i ? gx + gw : gx, Y + Hp * 0.93); });
+      // its cursors: dashed lines across or up the graticule, named A and B
+      if (S.curs) {
+        c.globalAlpha = 0.9; const lab = (t, x, y) => { c.textAlign = 'left'; c.fillText(t, x, y); };
+        (S.curs.x || []).forEach((f, j) => { const x = Math.round((gx + f * gw) / dot) * dot; for (let y = gy; y < gy + gh; y += dot * 2) c.fillRect(x, y, dot - 1, dot - 1); lab('AB'[j], x + dot, gy + gh - Hp * 0.04); });
+        (S.curs.y || []).forEach((f, j) => { const y = Math.round((gy + gh * (1 - f)) / dot) * dot; for (let x = gx; x < gx + gw; x += dot * 2) c.fillRect(x, y, dot - 1, dot - 1); lab('AB'[j], gx + gw - Hp * 0.06, y - Hp * 0.035); });
+        c.globalAlpha = 1;
+      }
+      // its measurements over the head of the graticule, two to a line, on the screen's own green so a trace under them is hidden
+      if (S.meas && S.meas.length) {
+        font(Hp * 0.065); const rows = []; for (let k = 0; k < S.meas.length; k += 2) rows.push(S.meas.slice(k, k + 2).join('   '));
+        const mw = Math.max(...rows.map(t => c.measureText(t).width)), lh = Hp * 0.075;
+        c.fillStyle = 'rgba(163,172,150,0.92)'; c.fillRect(gx, gy + Hp * 0.005, mw + Hp * 0.04, lh * rows.length + Hp * 0.02);
+        c.fillStyle = LCD_INK; c.textAlign = 'left'; rows.forEach((t, k) => c.fillText(t, gx + Hp * 0.02, gy + Hp * 0.05 + k * lh));
+        font(Hp * 0.075);
+      }
+      // a menu open: its five items over the softkeys, each its name over its setting in a box, the setting in reverse
+      if (S.menu) {
+        const bw = gw / 5, by = Y + Hp * 0.855, bh = Hp * 0.14;
+        S.menu.items.forEach(([t, v], i) => {
+          const bx = gx + i * bw + dot;
+          c.fillStyle = 'rgba(163,172,150,1)'; c.fillRect(bx, by, bw - 2 * dot, bh); c.fillStyle = LCD_INK; c.fillRect(bx, by, bw - 2 * dot, dot - 1); c.fillRect(bx, by, dot - 1, bh); c.fillRect(bx + bw - 3 * dot, by, dot - 1, bh);
+          font(Hp * 0.05); c.textAlign = 'center'; c.fillText(t, bx + bw / 2 - dot, by + bh * 0.3);
+          font(Hp * 0.058); const tw = c.measureText(v).width; c.fillRect(bx + bw / 2 - dot - tw / 2 - dot, by + bh * 0.52, tw + 2 * dot, bh * 0.4); c.fillStyle = '#a9b29b'; c.fillText(v, bx + bw / 2 - dot, by + bh * 0.73); c.fillStyle = LCD_INK;
+        });
+        font(Hp * 0.05); c.textAlign = 'right'; c.fillText(S.menu.title, gx + gw, by - Hp * 0.03); font(Hp * 0.075);
+      }
+      else (S.bottom || []).forEach((t, i) => { if (!t) return; c.textAlign = i ? 'right' : 'left'; c.fillText(t, i ? gx + gw : gx, Y + Hp * 0.93); });
       // a marker: a small triangle over the point it is on
       if (S.mkr) { const mx = gx + S.mkr.t * gw, my = gy + gh * (1 - S.mkr.y) - dot * 2, a = Hp * 0.035; c.beginPath(); c.moveTo(mx - a, my - 1.6 * a); c.lineTo(mx + a, my - 1.6 * a); c.lineTo(mx, my); c.closePath(); c.fill(); }
       // the setting its keypad and knob act on, in reverse, in the graticule's top corner
@@ -1373,7 +1550,7 @@ export const V3D = (() => {
       const light = [KEY.light, KEY.yellow, KEY.cyan, KEY.orange, KEY.green].includes(K.color), ink = light ? '#1b1c1e' : '#f2f2f2';
       if (K.icon) { c.strokeStyle = ink; c.lineWidth = Math.max(1.5, kh * 0.07); waveIcon(c, K.icon, x + kw * 0.15, y + kh * 0.25, kw * 0.7, kh * 0.5); continue; }
       if (!K.t) continue;
-      let fs = Math.min(kh * 0.55, fpx(0.04)); c.font = '700 ' + fs + 'px ' + sans;
+      let fs = Math.min(kh * 0.55, fpx(K.fs || 0.04)); c.font = '700 ' + fs + 'px ' + sans;
       const tw = c.measureText(K.t).width; if (tw > kw * 0.86) fs *= kw * 0.86 / tw;
       c.font = '700 ' + fs + 'px ' + sans; c.fillStyle = ink; c.textAlign = 'center'; c.fillText(K.t, x + kw / 2, y + kh / 2 + 0.5);
     }
@@ -1392,6 +1569,12 @@ export const V3D = (() => {
     }
     for (const P0 of L.posts.concat(L.postT || [])) if (P0.t) { c.fillStyle = '#2a2b2e'; c.font = '700 ' + fpx(0.045) + 'px ' + sans; c.textAlign = 'center'; c.fillText(P0.t, P0.x * W, (ports[0] ? ports[0].fy : 0.74) * H2 - 0.13 * H2); }
     if (L.laserSign) laserSign(c, L.laserSign.x * W, L.laserSign.y * H2, H2 * 0.2);
+    // a USB-A socket: its metal shell, the dark opening and the plastic tongue in it
+    if (L.usb) {
+      const uw = H2 * 0.17, uh = H2 * 0.075, ux = L.usb.x * W - uw / 2, uy = L.usb.y * H2 - uh / 2;
+      c.fillStyle = '#8d9095'; rrect(c, ux - 2, uy - 2, uw + 4, uh + 4, 3); c.fill(); c.fillStyle = '#121314'; c.fillRect(ux, uy, uw, uh);
+      c.fillStyle = '#2f62b5'; c.fillRect(ux + uw * 0.08, uy + uh * 0.18, uw * 0.84, uh * 0.32);
+    }
     // each connector's name over it
     if (!L.postT) for (const p of ports) if (p.name && !L.keys.some(K => K.port && Math.abs(K.x - p.fx) < 0.01)) { const y = Math.max(L.band + 0.05, p.fy - 0.11); c.fillStyle = '#2a2b2e'; c.font = '700 ' + fpx(0.032) + 'px ' + sans; c.textAlign = 'center'; c.fillText(p.name.toUpperCase(), p.fx * W, y * H2); }
     c.textAlign = 'left';

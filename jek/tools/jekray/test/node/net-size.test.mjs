@@ -23,9 +23,10 @@ test('an instrument: its case’s length and depth, its symbol scaled up into it
   const el = mk({ type: 'elec', kind: 'scope', name: 'S', x: 0, y: 0 }), F = elecFit(el), T = NET_SIZE.elec.scope;
   assert.ok(F.k > 10, String(F.k));
   assert.equal(F.len, T.L); assert.equal(F.depth, T.D);
-  // (its inputs along its front, right of its screen, inside its ends, leaving across the case)
-  for (const p of portList(el)) {
-    assert.ok(p.x > 0 && p.x < T.L / 2, String(p.x)); assert.equal(p.y, -T.D / 2); assert.deepEqual([p.dx, p.dy], [0, -1]);
+  // (its inputs along its front, right of its screen, inside its ends, leaving across the case; its probe
+  // compensation output under the screen)
+  for (const [i, p] of portList(el).entries()) {
+    assert.ok(i === 3 ? p.x < 0 && p.x > -T.L / 2 : p.x > 0 && p.x < T.L / 2, i + ': ' + p.x); assert.equal(p.y, -T.D / 2); assert.deepEqual([p.dx, p.dy], [0, -1]);
   }
   const o = mk({ type: 'fcomp', kind: 'osa', name: 'O', x: 0, y: 0 });
   assert.equal(fcFit(o).len, NET_SIZE.fcomp.osa.L);

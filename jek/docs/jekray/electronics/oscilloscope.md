@@ -51,9 +51,22 @@ The **Math trace** is channel 1 plus channel 2, channel 1 less channel 2, or the
 
 ### Its front in 3D
 
-Its controls are in engraved fields, as a bench scope's are. VERTICAL has each channel's VOLTS/DIV knob, its CH key and its POSITION knob, with MATH and BW 20M (the bandwidth limit) between the two channels. HORIZONTAL has TIME/DIV, ROLL and its POSITION; TRIGGER its LEVEL, SLOPE and SOURCE. MEASURE, AVERAGE, AUTO and RUN/STOP are in a row over them, and each channel's input is under its own column.
+Its controls are in engraved fields, as a bench scope's are. VERTICAL has each channel's VOLTS/DIV knob, its CH key and its POSITION knob, with the MATH key between the two channels. HORIZONTAL has TIME/DIV, ROLL and its POSITION (the trigger's delay); TRIGGER its LEVEL, MENU and 50 %. MEASURE, ACQUIRE, CURSOR, DISPLAY and SAVE open their menus from the row over the screen's right, beside DEFAULT, AUTO, RUN/STOP and SINGLE.
 
-As on a real scope, a key's name never changes: what it sets shows by its light or on the screen. CH1 and CH2 step each channel's coupling through DC, AC and GND, shown after the channel's scale across the top of the screen; MATH steps through its math traces (M+, M−, M× on the screen), BW 20M turns the limit on and off, and MEASURE and AVERAGE turn theirs on, each with its light. SLOPE steps the trigger through free running, rising and falling, and SOURCE switches the channel it watches: the screen's foot, on the right, shows the trigger (CH1↑0V, CH1 FREE), the averages, BW and the delay. RUN/STOP holds the screen on what it shows, and lights red, until it is pressed again. The hold is the view's own: it is not saved with the bench and does not change the circuit.
+A key's name never changes: what it sets shows by its light or on the screen. A menu opens over the foot of the screen, a box over each of the five keys under it: the box's name, and under it, reversed, what it is set to. A key under a box steps that setting; the ADJUST knob turns the one the menu's knob works on, and SELECT takes it.
+
+- **CH1, CH2**: pressed, the channel shows and its menu opens (coupling DC, AC or GND, the 20 MHz bandwidth limit, invert, volts/div to fit, position to zero). Pressed again with its menu open, the channel is hidden. Its key is lit while it shows.
+- **MATH**: its menu sets the trace (off, CH1 + CH2, CH1 − CH2, CH1 × CH2, or FFT) and which channel the FFT is of. The FFT is drawn at 10 dB a division over the screen's width, from 0 Hz to 120 bins of one over the sweep.
+- **TRIGGER MENU**: the mode (AUTO runs free when nothing triggers it; NORMAL keeps the screen empty, WAIT at its foot, until something does), the source (CH1, CH2 or EXT), the slope (rising, falling, none) and the level to zero. 50 % sets the level halfway between its source's highest and lowest. SINGLE holds the next sweep that triggers, as RUN/STOP holds the screen.
+- **EXT TRIG** is an input on the front, under TRIGGER. Its level is read at the scale of CH1.
+- **ACQUIRE**: averaging, 1 to 256 sweeps.
+- **CURSOR**: two time cursors (Δt and 1/Δt shown) or two voltage cursors (ΔV) on a channel. SELECT picks A, B or both and ADJUST moves them.
+- **MEASURE**: up to four measurements of either channel, picked with ADJUST and added with SELECT: frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time (10 % to 90 %), duty cycle, and the phase and delay of CH1 against CH2. With none picked it shows each channel's frequency and peak to peak.
+- **DISPLAY**: YT, or XY (CH1 across, CH2 up).
+- **SAVE**: the traces as numbers (CSV, 1000 rows) or the screen as a picture (PNG), from the USB port, with a free account.
+- **DEFAULT** puts every setting back to a new scope's.
+
+The **probe compensation** output (1 kHz, 3 V) puts out a square wave from 0 V to 3 V, which can be wired anywhere on the bench. The hold, the menus, the cursor picked and what is being typed are the view's own: they are not saved with the bench and do not change the circuit. The cursors, the XY picture, the FFT and the four measurements are on its screen in 3D; its panel's trace follows its channels' settings, the trigger's source and mode.
 
 ## Settings
 

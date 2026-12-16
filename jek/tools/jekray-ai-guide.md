@@ -1107,7 +1107,7 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 
 ### kind "scope": Oscilloscope
 
-**ports:** 0 = ch1 (in), 1 = ch2 (in)
+**ports:** 0 = ch1 (in), 1 = ch2 (in), 2 = ext trig (in), 3 = probe comp (out)
 
 | field | default | meaning |
 |---|---|---|
@@ -1119,14 +1119,29 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | v2off | `0` | Ch2 offset |
 | trig | `"free"` | Trigger: "free" (Free run), "rise" (Rising edge), "fall" (Falling edge) |
 | tlev | `0` | Trigger level (V) |
-| tsrc | `"ch1"` | Trigger source: "ch1" (Ch1), "ch2" (Ch2) |
+| tsrc | `"ch1"` | Trigger source: "ch1" (Ch1), "ch2" (Ch2), "ext" (Ext trig input) |
 | hpos | `0` | Delay after the trigger (s) |
+| tmode | `"auto"` | Trigger mode: "auto" (Auto), "normal" (Normal) |
+| s1 | `"on"` | Ch1 shown: "on" (On), "off" (Off) |
+| s2 | `"on"` | Ch2 shown: "on" (On), "off" (Off) |
+| inv1 | `"off"` | Ch1 inverted: "off" (Off), "on" (On) |
+| inv2 | `"off"` | Ch2 inverted: "off" (Off), "on" (On) |
+| xy | `"yt"` | Display: "yt" (Y against time), "xy" (XY (Ch2 against Ch1)) |
+| cur | `"off"` | Cursors: "off" (Off), "time" (Time), "volt" (Volts) |
+| csrc | `"ch1"` | Cursors on: "ch1" (Ch1), "ch2" (Ch2) |
+| ca | `0.3` | Cursor A (fraction of the screen) |
+| cb | `0.7` | Cursor B (fraction of the screen) |
+| m1 | `"off"` | Measurement 1: "off" (Off), "freq1" (Frequency, Ch1), "freq2" (Frequency, Ch2), "per1" (Period, Ch1), "per2" (Period, Ch2), "vpp1" (Peak to peak, Ch1), "vpp2" (Peak to peak, Ch2), "max1" (Maximum, Ch1), "max2" (Maximum, Ch2), "min1" (Minimum, Ch1), "min2" (Minimum, Ch2), "mean1" (Mean, Ch1), "mean2" (Mean, Ch2), "rms1" (RMS, Ch1), "rms2" (RMS, Ch2), "rise1" (Rise time, Ch1), "rise2" (Rise time, Ch2), "fall1" (Fall time, Ch1), "fall2" (Fall time, Ch2), "duty1" (Duty cycle, Ch1), "duty2" (Duty cycle, Ch2), "phase" (Phase, Ch1 to Ch2), "delay" (Delay, Ch1 to Ch2) |
+| m2 | `"off"` | Measurement 2: "off" (Off), "freq1" (Frequency, Ch1), "freq2" (Frequency, Ch2), "per1" (Period, Ch1), "per2" (Period, Ch2), "vpp1" (Peak to peak, Ch1), "vpp2" (Peak to peak, Ch2), "max1" (Maximum, Ch1), "max2" (Maximum, Ch2), "min1" (Minimum, Ch1), "min2" (Minimum, Ch2), "mean1" (Mean, Ch1), "mean2" (Mean, Ch2), "rms1" (RMS, Ch1), "rms2" (RMS, Ch2), "rise1" (Rise time, Ch1), "rise2" (Rise time, Ch2), "fall1" (Fall time, Ch1), "fall2" (Fall time, Ch2), "duty1" (Duty cycle, Ch1), "duty2" (Duty cycle, Ch2), "phase" (Phase, Ch1 to Ch2), "delay" (Delay, Ch1 to Ch2) |
+| m3 | `"off"` | Measurement 3: "off" (Off), "freq1" (Frequency, Ch1), "freq2" (Frequency, Ch2), "per1" (Period, Ch1), "per2" (Period, Ch2), "vpp1" (Peak to peak, Ch1), "vpp2" (Peak to peak, Ch2), "max1" (Maximum, Ch1), "max2" (Maximum, Ch2), "min1" (Minimum, Ch1), "min2" (Minimum, Ch2), "mean1" (Mean, Ch1), "mean2" (Mean, Ch2), "rms1" (RMS, Ch1), "rms2" (RMS, Ch2), "rise1" (Rise time, Ch1), "rise2" (Rise time, Ch2), "fall1" (Fall time, Ch1), "fall2" (Fall time, Ch2), "duty1" (Duty cycle, Ch1), "duty2" (Duty cycle, Ch2), "phase" (Phase, Ch1 to Ch2), "delay" (Delay, Ch1 to Ch2) |
+| m4 | `"off"` | Measurement 4: "off" (Off), "freq1" (Frequency, Ch1), "freq2" (Frequency, Ch2), "per1" (Period, Ch1), "per2" (Period, Ch2), "vpp1" (Peak to peak, Ch1), "vpp2" (Peak to peak, Ch2), "max1" (Maximum, Ch1), "max2" (Maximum, Ch2), "min1" (Minimum, Ch1), "min2" (Minimum, Ch2), "mean1" (Mean, Ch1), "mean2" (Mean, Ch2), "rms1" (RMS, Ch1), "rms2" (RMS, Ch2), "rise1" (Rise time, Ch1), "rise2" (Rise time, Ch2), "fall1" (Fall time, Ch1), "fall2" (Fall time, Ch2), "duty1" (Duty cycle, Ch1), "duty2" (Duty cycle, Ch2), "phase" (Phase, Ch1 to Ch2), "delay" (Delay, Ch1 to Ch2) |
+| fftsrc | `"ch1"` | FFT of: "ch1" (Ch1), "ch2" (Ch2) |
 | meas | `"off"` | Measurements: "off" (Off), "on" (On its screen) |
 | c1 | `"dc"` | Ch1 coupling: "dc" (DC), "ac" (AC), "gnd" (GND) |
 | c2 | `"dc"` | Ch2 coupling: "dc" (DC), "ac" (AC), "gnd" (GND) |
 | bwl | `"off"` | Bandwidth limit: "off" (Off (100 MHz)), "on" (20 MHz) |
 | avg | `1` | Averages: 1 (1 (none)), 4 (4), 16 (16), 64 (64), 256 (256) |
-| math | `"off"` | Math trace: "off" (Off), "add" (Ch1 + Ch2), "sub" (Ch1 − Ch2), "mul" (Ch1 × Ch2) |
+| math | `"off"` | Math trace: "off" (Off), "add" (Ch1 + Ch2), "sub" (Ch1 − Ch2), "mul" (Ch1 × Ch2), "fft" (FFT) |
 
 ### kind "spec": Spectrum analyser
 

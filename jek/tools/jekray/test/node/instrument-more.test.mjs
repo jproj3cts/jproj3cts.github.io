@@ -140,7 +140,18 @@ test('the new settings in the file: defaults where not set, kept as set', () => 
   assert.deepEqual([els[0].modn, els[0].out, els[0].outsync], ['fm', 'off', 'on']);
   assert.deepEqual([els[1].c1, els[1].c2, els[1].avg, els[1].math, els[1].bwl], ['ac', 'dc', 64, 'mul', 'off']);
   assert.deepEqual([els[1].tsrc, els[1].hpos], ['ch1', 2e-4]);
+  assert.deepEqual([els[1].tmode, els[1].s1, els[1].s2, els[1].inv1, els[1].xy, els[1].cur, els[1].m1, els[1].fftsrc], ['auto', 'on', 'on', 'off', 'yt', 'off', 'off', 'ch1']);
   assert.deepEqual([els[2].input, els[2].refsrc, els[2].sens, els[2].fint], ['i8', 'int', 0.01, 1000]);
   assert.equal(els[3].atten, 30); assert.equal(els[4].mode, 'apc');
   assert.equal(els[5].wave, 'sine');
+});
+
+test('a scope’s probe compensation output: a 1 kHz square from 0 to 3 V; its external trigger input; a channel inverted', () => {
+  load([scope({ inv1: 'on' }), sig({ offset: 0.25 })], [wired('O', 'O', 3, 2), wired('S', 'O')]);
+  assert.deepEqual(ELEC.elecPortNames(ELEC.ELEC_KINDS.scope), ['ch1', 'ch2', 'ext trig', 'probe comp']);
+  const X = ELEC.scopeExt(el('O'));
+  near(X.dc, 1.5, 1e-12, 'its level'); near(toneAt(X, 1000), 4 / Math.PI * 1.5, 1e-9, 'its fundamental'); near(toneAt(X, 3000), 4 / (3 * Math.PI) * 1.5, 1e-9, 'its third');
+  assert.equal(toneAt(X, 2000), 0, 'no even harmonics');
+  const [c1] = ELEC.scopeSignals(el('O'));
+  near(c1.dc, -0.25, 1e-12, 'inverted: its level'); near(c1.tones[0].im, 1, 1e-12, 'and its sine');
 });

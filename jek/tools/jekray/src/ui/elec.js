@@ -7,7 +7,7 @@ import { bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLo
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import {
   CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
-  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, line, partner, portList, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
+  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, line, partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
 } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
@@ -330,7 +330,7 @@ function scopeInputs(cv, el) {
 }
 function drawScope(cv, el) {
   const chans = scopeInputs(cv, el);
-  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
+  return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, tsrc: el.tsrc, ext: el.tsrc === 'ext' ? scopeExt(el) : null, tmode: el.tmode, hpos: el.hpos, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
 }
 export function drawSpectrum(cv, el) {
   return INST.spectrum(cv, specSignal(el).S, { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
@@ -482,6 +482,8 @@ export const ELEC_UI = {
   notes(name) { const el = project.elements.find(e => e.name === name); return el ? solve().warn.get(el.id) || [] : null; },
   lockin(name) { const el = project.elements.find(e => e.name === name); const L = el && solve().lock.get(el.id); return L ? Object.assign({}, L, { outX: undefined, outY: undefined }) : null; },
   scope(name) { const el = project.elements.find(e => e.name === name), cv = document.createElement('canvas'); document.body.append(cv); const T = drawScope(cv, el); cv.remove(); return T.map(t => t && { v: t.v ? Array.from(t.v) : null, rows: t.rows || null, sd: t.sd, band: t.band, range: t.range }); },
+  // one of a scope's measurements (SCOPE_MEAS, or phase and delay) of a channel, as its front reads it: { v, unit } or null
+  measure(name, kind, ch) { const el = project.elements.find(e => e.name === name), C = scopeSignals(el), i = (ch || 1) - 1; return INST.measureOne(kind, C[i], C[1 - i]); },
   spectrum(name) { const el = project.elements.find(e => e.name === name), cv = document.createElement('canvas'); document.body.append(cv); const R = drawSpectrum(cv, el); cv.remove(); return R.tones; },
 },
 };

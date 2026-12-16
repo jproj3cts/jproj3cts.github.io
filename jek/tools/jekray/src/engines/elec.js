@@ -35,6 +35,10 @@ export const CUSTOM_DC_TYPES = {
 export const CUSTOM_DC_MAX = 2048;
 const CUSTOM_DC_KEEP = 100000;   // the most of an over-long body a file may carry (it does not run until shortened)
 const choice = (...v) => v;
+/* an oscilloscope's measurements: a quantity of one channel (its key ends in the channel's number), or between the two */
+export const SCOPE_MEAS = [['freq', 'Frequency'], ['per', 'Period'], ['vpp', 'Peak to peak'], ['max', 'Maximum'], ['min', 'Minimum'], ['mean', 'Mean'],
+  ['rms', 'RMS'], ['rise', 'Rise time'], ['fall', 'Fall time'], ['duty', 'Duty cycle']];
+const SCOPE_MEAS_CHOICES = [['off', 'Off'], ...SCOPE_MEAS.flatMap(([k, t]) => [1, 2].map(i => [k + i, t + ', Ch' + i])), ['phase', 'Phase, Ch1 to Ch2'], ['delay', 'Delay, Ch1 to Ch2']];
 const ONOFF = choice(['on', 'On'], ['off', 'Off']), COUPLING = choice(['dc', 'DC'], ['ac', 'AC'], ['gnd', 'GND']);
 // each part: its label and tag, its inputs and outputs (names), its settings [key, label, default, choices]
 export const ELEC_KINDS = {
@@ -64,19 +68,33 @@ export const ELEC_KINDS = {
   mixer: { label: 'Mixer', tag: '×', ins: ['a', 'b'], outs: ['out'], params: [['k', 'Gain (1/V)', 1]] },
   sum: { label: 'Summing junction', tag: 'Σ', ins: ['a', 'b'], outs: ['out'], params: [['ga', 'Gain, a', 1], ['gb', 'Gain, b', 1]] },
   node: { label: 'Node', tag: '', ins: ['in'], outs: ['out'], params: [] },
-  scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [], front: [0.57, 0.725],
+  scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [], front: [0.57, 0.725, 0.9, 0.38],
+    // (its external trigger input, and its probe compensation output: a 1 kHz square, 0 to 3 V)
+    late: [['ext trig', 'in'], ['probe comp', 'out']],
     params: [['mode', 'Mode', 'normal', choice(['normal', 'Normal'], ['roll', 'Roll'])], ['span', 'Time span (s; 0: auto)', 0.005],
       ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0],
       // (its trigger: free running, the trace from t = 0 as before; or from where its source channel (the other if that one is
       // open) crosses the level; and the trace's start that far after the trigger, its horizontal position)
       ['trig', 'Trigger', 'free', choice(['free', 'Free run'], ['rise', 'Rising edge'], ['fall', 'Falling edge'])], ['tlev', 'Trigger level (V)', 0],
-      ['tsrc', 'Trigger source', 'ch1', choice(['ch1', 'Ch1'], ['ch2', 'Ch2'])], ['hpos', 'Delay after the trigger (s)', 0],
+      ['tsrc', 'Trigger source', 'ch1', choice(['ch1', 'Ch1'], ['ch2', 'Ch2'], ['ext', 'Ext trig input'])], ['hpos', 'Delay after the trigger (s)', 0],
+      // (Auto runs free when nothing triggers it; Normal draws only a triggered trace)
+      ['tmode', 'Trigger mode', 'auto', choice(['auto', 'Auto'], ['normal', 'Normal'])],
+      // each channel shown or not, and inverted or not; the screen as time or as Ch2 against Ch1
+      ['s1', 'Ch1 shown', 'on', choice(['on', 'On'], ['off', 'Off'])], ['s2', 'Ch2 shown', 'on', choice(['on', 'On'], ['off', 'Off'])],
+      ['inv1', 'Ch1 inverted', 'off', choice(['off', 'Off'], ['on', 'On'])], ['inv2', 'Ch2 inverted', 'off', choice(['off', 'Off'], ['on', 'On'])],
+      ['xy', 'Display', 'yt', choice(['yt', 'Y against time'], ['xy', 'XY (Ch2 against Ch1)'])],
+      // its cursors: two lines across time or up a channel's volts, each a fraction of the screen
+      ['cur', 'Cursors', 'off', choice(['off', 'Off'], ['time', 'Time'], ['volt', 'Volts'])], ['csrc', 'Cursors on', 'ch1', choice(['ch1', 'Ch1'], ['ch2', 'Ch2'])],
+      ['ca', 'Cursor A (fraction of the screen)', 0.3], ['cb', 'Cursor B (fraction of the screen)', 0.7],
+      // its measurements: up to four, each a quantity of a channel
+      ...[1, 2, 3, 4].map(i => ['m' + i, 'Measurement ' + i, 'off', SCOPE_MEAS_CHOICES]),
+      ['fftsrc', 'FFT of', 'ch1', choice(['ch1', 'Ch1'], ['ch2', 'Ch2'])],
       ['meas', 'Measurements', 'off', choice(['off', 'Off'], ['on', 'On its screen'])],
       // each channel's input coupling; its 20 MHz bandwidth limit; averaging; a third trace worked out from the two
       ['c1', 'Ch1 coupling', 'dc', COUPLING], ['c2', 'Ch2 coupling', 'dc', COUPLING],
       ['bwl', 'Bandwidth limit', 'off', choice(['off', 'Off (100 MHz)'], ['on', '20 MHz'])],
       ['avg', 'Averages', 1, choice([1, '1 (none)'], [4, '4'], [16, '16'], [64, '64'], [256, '256'])],
-      ['math', 'Math trace', 'off', choice(['off', 'Off'], ['add', 'Ch1 + Ch2'], ['sub', 'Ch1 − Ch2'], ['mul', 'Ch1 × Ch2'])]] },
+      ['math', 'Math trace', 'off', choice(['off', 'Off'], ['add', 'Ch1 + Ch2'], ['sub', 'Ch1 − Ch2'], ['mul', 'Ch1 × Ch2'], ['fft', 'FFT'])]] },
   spec: { label: 'Spectrum analyser', tag: 'SPEC', ins: ['in'], outs: [],
     params: [['scale', 'Frequency axis', 'log', choice(['log', 'Log'], ['linear', 'Linear'])], ['rbw', 'Resolution bandwidth (Hz)', 10],
       ['fmin', 'From (Hz; 0: auto)', 10], ['fmax', 'To (Hz; 0: auto)', 1e6], ['dbdiv', 'dB per division (0: auto)', 0], ['ref', 'Top (dB)', 0],
@@ -631,6 +649,7 @@ export function solve(lite) {
     const caseOff = el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case';
     // (a lock-in's internal oscillator, known before anything it reads)
     if (el.kind === 'lockin' && el.refsrc === 'int' && !caseOff) setLate('sine out', lockinSine(el));
+    if (el.kind === 'scope' && !caseOff) setLate('probe comp', scopeCal());
     const In = K.ins.map((_, i) => input(el, i, el.kind === 'custom'));
     if (K.mod) modBlock(el, K, In, set, m => note(el, m));
     // an instrument switched off at its POWER switch: nothing out of it (a lock-in reads nothing either)
@@ -776,6 +795,14 @@ export const lockinSensList = el => { const I = LOCKIN_I[el.input]; return I ? L
 /* the X or Y that puts 10 V on its outputs */
 export const LOCKIN_OUT_FS = 10;
 /* its internal oscillator, at its SINE OUT: a sine of samp V rms at fint, rising through zero at t = 0 (its zero phase) */
+/* an oscilloscope's probe compensation output: a square at SCOPE_CAL.f from 0 to SCOPE_CAL.v, as its Fourier series */
+export const SCOPE_CAL = { f: 1000, v: 3 };
+function scopeCal() {
+  const S = zero('V'), [dc, terms] = series('square', SCOPE_CAL.v / 2, 50, NH);
+  S.dc = dc + SCOPE_CAL.v / 2;
+  for (const [n, a, ph] of terms) addTone(S.tones, n * SCOPE_CAL.f, a * Math.cos(ph), a * Math.sin(ph));
+  return S;
+}
 function lockinSine(el) {
   const S = zero('V'), A = Math.SQRT2 * Math.max(0, el.samp);
   if (el.fint > 0 && A > 0) S.tones.push({ f: el.fint, re: 0, im: -A });
@@ -843,6 +870,8 @@ const CH = ['#db3550', '#0092b2'];   // Jek red, Jek blue
    triggered on the same moment of the signals' cycles: the tones stay, the noise, unrelated from sweep to sweep, falls
    as 1/sqrt N); and its math trace, from the two as shown. Returns [ch1, ch2, math] (null for an open input, or no math). */
 export const SCOPE_AC_FC = 10, SCOPE_BWL = 2e7;
+/* what reaches an oscilloscope's external trigger input */
+export const scopeExt = el => inputOf(el, lateIx(ELEC_KINDS.scope, 'ext trig'));
 export function scopeSignals(el, raw) {
   const ch = (raw || [0, 1].map(i => inputOf(el, i))).map((S, i) => {
     if (!S) return null;
@@ -852,6 +881,8 @@ export function scopeSignals(el, raw) {
     if (el.bwl === 'on') S = through(S, pole(1, SCOPE_BWL), S.unit);
     const n = Math.max(1, +el.avg || 1);
     if (n > 1) { S = Object.assign({}, S, { psd: S.psd.map(p => p / n) }); }
+    // (inverted: every tone and its level the other way up)
+    if (el['inv' + (i + 1)] === 'on') S = Object.assign({}, S, { dc: -S.dc, tones: S.tones.map(t => Object.assign({}, t, { re: -t.re, im: -t.im })) });
     return S;
   });
   const [a, b] = ch;

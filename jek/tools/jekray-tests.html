@@ -7035,6 +7035,27 @@ const TESTS = [
     },
   },
   {
+    name: 'and its external trigger, and Normal: no trace until it triggers',
+    why: 'a 1 kHz, 1 V sine on Ch1 and the same a quarter-cycle on into its EXT TRIG input, triggered rising at 0 V from EXT: the trace starts with Ch1 at a peak; in Normal with the level at 5 V, which nothing reaches, no trace at all, and in Auto the trace runs free (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const at = o => elecRun(J, [elecPart('sig', 'G', { f: 1000, amp: 1 }), elecPart('sig', 'H', { f: 1000, amp: 1, phase: 90 }), elecPart('scope', 'SC', Object.assign({ span: 0.003, trig: 'rise', tlev: 0 }, o))],
+        [['G', 0, 'SC', 0], ['H', 0, 'SC', 2]], () => J.elec.scope('SC')[0]);
+      const ext = at({ tsrc: 'ext' }), wait = at({ tsrc: 'ext', tmode: 'normal', tlev: 5 }), free = at({ tsrc: 'ext', tlev: 5 });
+      return ext && Math.abs(Math.abs(ext.v[0]) - 1) < 1e-3 && wait === null && free && Math.abs(free.v[0]) < 1e-9 ? 1 : 0;
+    },
+  },
+  {
+    name: 'and its measurements: frequency, period, duty cycle, rise time, phase and delay',
+    why: 'a 1 kHz, 1 V square on Ch1 and a 1 kHz sine 60° ahead of it on Ch2: 1 kHz, 1 ms, 50 %; the sine\u2019s 10 to 90 % rise 2 asin(0.8)/(2π f) = 295.2 µs; Ch2 after Ch1 by −60°, −166.7 µs (the largest relative error)',
+    want: 0, tol: 1e-3, unit: '',
+    run: J => elecRun(J, [elecPart('sig', 'G', { f: 1000, amp: 1, wave: 'square' }), elecPart('sig', 'H', { f: 1000, amp: 1, phase: 60 }), elecPart('scope', 'SC')],
+      [['G', 0, 'SC', 0], ['H', 0, 'SC', 1]], () => {
+        const m = (k, c) => J.elec.measure('SC', k, c).v, rel = (a, b) => Math.abs(a / b - 1);
+        return Math.max(rel(m('freq', 1), 1000), rel(m('per', 1), 1e-3), rel(m('duty', 1), 50), rel(m('rise', 2), 2 * Math.asin(0.8) / (2 * Math.PI * 1000)), rel(m('phase', 1), -60), rel(m('delay', 1), -60 / 360 / 1000));
+      }),
+  },
+  {
     name: 'Light meets the electronics: a chopped beam’s photocurrent',
     why: 'a 1 mW Gaussian beam through a 1 kHz chopper onto a bare photodiode: a square of current, so the fundamental is 4/π of its DC and the third harmonic a third of the fundamental; as a photodetector instead, its DC is the gain (10⁴ V/A) times the photodiode’s: the largest relative error',
     want: 0, tol: 1e-6, unit: '',
@@ -8604,8 +8625,10 @@ const TESTS = [
           const o = { clientX: q.x, clientY: q.y, button: 0, pointerId: 7, pointerType: 'mouse', bubbles: true };
           cv.dispatchEvent(new PE('pointerdown', o)); cv.dispatchEvent(new PE('pointerup', o)); return true;
         };
-        const sc = click('Scope', 'cpl', 0) && J.byName('Scope').c1 === 'ac' && click('Scope', 'cpl', 0) && click('Scope', 'cpl', 0) && J.byName('Scope').c1 === 'dc'
-          && click('Scope', 'math') && J.byName('Scope').math === 'add' && click('Scope', 'tsrc') && J.byName('Scope').tsrc === 'ch2' && click('Scope', 'hpos') && J.byName('Scope').hpos !== 0;
+        const sc = click('Scope', 'chkey', 0) && click('Scope', 'soft', 0) && J.byName('Scope').c1 === 'ac' && click('Scope', 'soft', 0) && click('Scope', 'soft', 0) && J.byName('Scope').c1 === 'dc'
+          && click('Scope', 'menu', 5) && click('Scope', 'soft', 0) && J.byName('Scope').math === 'add' && click('Scope', 'menu', 6) && click('Scope', 'soft', 1) && J.byName('Scope').tsrc === 'ch2'
+          && click('Scope', 'hpos') && J.byName('Scope').hpos !== 0 && click('Scope', 'chkey', 0) && click('Scope', 'chkey', 0) && J.byName('Scope').s1 === 'off'
+          && click('Scope', 'default') && J.byName('Scope').s1 === 'on' && J.byName('Scope').tsrc === 'ch1' && J.byName('Scope').c1 === 'dc';
         const lk = click('Lock', 'input', 1) && click('Lock', 'refsrc', 1) && click('Lock', 'fint', 1) && J.byName('Lock').input === 'amb' && J.byName('Lock').refsrc === 'int' && J.byName('Lock').fint === 2000;
         const gn = click('Gen', 'out', 0) && J.byName('Gen').out === 'off';
         const am = click('Amp', 'amode', 1) && J.byName('Amp').mode === 'apc';

@@ -190,6 +190,44 @@ export const INST = (() => {
     const rms = Math.sqrt(S.dc * S.dc + S.tones.reduce((a, t) => a + (t.re * t.re + t.im * t.im) / 2, 0) + T.sd * T.sd);
     return { f, vpp, mean: S.dc, rms, unit: T.unit };
   }
+  /* one of a scope's measurements (engines/elec.js SCOPE_MEAS), of a channel's signal S (B the other channel's, for the
+     phase and delay): its value and unit, or null when it cannot be read (no tone to time). A level is read over two of the
+     slowest tone's periods, as measure does; an edge's 10 to 90 % time, and the duty cycle (the part of a period above the
+     middle of its swing), on one period drawn finely; the phase and delay of Ch2 after Ch1 at Ch1's slowest tone */
+  function measureOne(kind, S, B) {
+    if (!S) return null;
+    const M = measure(S), f = M.f, u = M.unit;
+    if (kind === 'freq') return f ? { v: f, unit: 'Hz' } : null;
+    if (kind === 'per') return f ? { v: 1 / f, unit: 's' } : null;
+    if (kind === 'vpp') return { v: M.vpp, unit: u };
+    if (kind === 'mean') return { v: M.mean, unit: u };
+    if (kind === 'rms') return { v: M.rms, unit: u };
+    if (kind === 'max' || kind === 'min') { const T = trace(S, f ? 2 / f : 1e-3, 1200), e = T.band + 2 * T.sd; return { v: kind === 'max' ? Math.max(...T.v) + e : Math.min(...T.v) - e, unit: u }; }
+    if (!f) return null;
+    if (kind === 'rise' || kind === 'fall' || kind === 'duty') {
+      const N = 4000, T = trace(S, 1 / f, N), v = Array.from(T.v), lo = Math.min(...v), hi = Math.max(...v), sw = hi - lo;
+      if (!(sw > 0)) return null;
+      if (kind === 'duty') return { v: 100 * v.filter(x => x > lo + sw / 2).length / N, unit: '%' };
+      // (round the period twice, so an edge across its end is found whole)
+      const w = v.concat(v), sg = kind === 'rise' ? 1 : -1, a = sg > 0 ? lo + 0.1 * sw : hi - 0.1 * sw, b = sg > 0 ? lo + 0.9 * sw : hi - 0.9 * sw;
+      for (let k = 1; k < N; k++) {
+        if (sg * (w[k - 1] - a) < 0 && sg * (w[k] - a) >= 0) {
+          for (let j = k; j < k + N; j++) if (sg * (w[j] - b) >= 0) return { v: (j - k) / (N - 1) / f, unit: 's' };
+          return null;
+        }
+      }
+      return null;
+    }
+    if (kind === 'phase' || kind === 'delay') {
+      const t1 = S.tones.find(t => !t.incoh && Math.abs(t.f - f) <= 1e-9 * f), t2 = B && B.tones.find(t => !t.incoh && Math.abs(t.f - f) <= 1e-9 * f);
+      if (!t1 || !t2) return null;
+      // (each tone A cos(2 pi f t + p); Ch2 after Ch1 by the difference of their phases, between -180 and 180 degrees)
+      let d = (Math.atan2(t1.im, t1.re) - Math.atan2(t2.im, t2.re)) * 180 / Math.PI;
+      d = ((d + 180) % 360 + 360) % 360 - 180;
+      return kind === 'phase' ? { v: d, unit: '°' } : { v: d / 360 / f, unit: 's' };
+    }
+    return null;
+  }
   /* the scope. chans: [{ S, key, name }] (S null for an open input); st: { mode, span, ch: [{ vdiv, off }] }.
      Returns, per channel, { v, band, sd, unit } as drawn (Normal), or the recorded rows (Roll). */
   function scope(cv, chans, st, title, redraw) {
@@ -208,8 +246,10 @@ export const INST = (() => {
     const t1 = wallT();
     // (Normal, triggered: every channel from the moment the first connected one crosses the level)
     // (its trigger source's channel, the other if that one is open; the trace from its delay after the trigger)
-    const src = (st.tsrc === 'ch2' ? [chans[1], chans[0]] : [chans[0], chans[1]]).find(q => q && q.S);
-    const t0 = roll ? 0 : trigAt(src && src.S, st.trig, st.tlev || 0).t0 + (+st.hpos || 0);
+    // (or its external trigger input; and in Normal, a trigger not found draws nothing)
+    const src = st.tsrc === 'ext' ? { S: st.ext } : (st.tsrc === 'ch2' ? [chans[1], chans[0]] : [chans[0], chans[1]]).find(q => q && q.S);
+    const TG = trigAt(src && src.S, st.trig, st.tlev || 0), t0 = roll ? 0 : TG.t0 + (+st.hpos || 0);
+    if (!roll && st.tmode === 'normal' && !TG.ok) chans = chans.map(q => Object.assign({}, q, { S: null }));
     const tr = chans.map(q => {
       if (!q.S) return null;
       const T = trace(q.S, span, N, t0);
@@ -399,7 +439,7 @@ export const INST = (() => {
       field('dB per division', blankNum('rtf' + (setFid(fid + 1)), () => st.dbdiv, v => { st.dbdiv = Math.max(0, v); redraw(); })),
       field('Top (dB)', plainNum('rtf' + (setFid(fid + 1)), () => st.ref, v => { st.ref = v; redraw(); })));
   }
-  return { CH, scope, spectrum, record, trace, trigAt, measure, scopeControls, spectrumControls, autoSpan };
+  return { CH, scope, spectrum, record, trace, trigAt, measure, measureOne, scopeControls, spectrumControls, autoSpan };
 })();
 
 export function osaSection(el) {

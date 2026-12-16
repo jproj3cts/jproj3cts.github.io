@@ -938,6 +938,8 @@ function renderPanelBody(el) {
         { name: 'Power', tick: () => !el.off, set: on => flag('off', on), title: 'Its POWER switch. Off, its screen is dark and it puts out nothing.' },
         lz ? { name: 'Key', tick: () => !el.keyOff, set: on => flag('keyOff', on), title: 'Its key switch, turned on. Turned off, it does not ' + (el.kind === 'amp' ? 'pump' : 'emit') + ' whatever else is set.' } : null,
         lz ? { name: el.kind === 'amp' ? 'Pump enabled' : 'Emission enabled', tick: () => !el.disabled, set: on => flag('disabled', on), title: 'Its ENABLE button: with the power on and the key turned on, it ' + (el.kind === 'amp' ? 'pumps' : 'emits') + ' only once enabled.' } : null,
+        el.type === 'fcomp' && el.kind === 'amp' ? { name: 'Control', choose: [['acc', 'ACC (pump)'], ['apc', 'APC (output)'], ['agc', 'AGC (gain)']], get: () => el.mode || 'acc', set: v => { el.mode = v; },
+          title: 'Its ACC, APC and AGC keys: what its control holds, its pump current (the small-signal gain as set), its output power, or its gain. APC and AGC turn the pump down to hold theirs, never past the full pump.' } : null,
         el.kind === 'osa' ? { name: 'Marker on the highest peak', tick: () => el.mkr === 'peak', set: on => { el.mkr = on ? 'peak' : 'off'; }, title: 'Its PEAK key: a marker on the highest point of its trace, its wavelength and level on its screen.' } : null]));
     }
   } else if (!asTable) {

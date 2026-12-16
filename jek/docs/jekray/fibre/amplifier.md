@@ -59,6 +59,10 @@ An SOA starts with 25 dB of gain, a 10 dBm saturated output, an 8 dB noise figur
 
 A benchtop amplifier is pumped only with its POWER on, its **Key** turned on and its pump **enabled**, as a fibre laser's interlock works. Unpumped, it passes no light either way. On its front in 3D the SIGNAL light shows light at its input. ALARM shows the input lost (under −30 dBm) while it is pumped.
 
+### Its control: ACC, APC and AGC
+
+A benchtop amplifier's control holds one thing. On ACC its pump current is held, and its gain is what its small-signal gain and its saturation leave, as above. On APC it holds its output power at **Held output**: it turns its pump down until the light out of it, $$G P_\text{in}$$, is that. On AGC it holds its gain at **Held gain**. Either is worked out in the same loop as its saturation, the gain the lesser of what is held and what the full pump gives, so asking for more than the pump can give leaves it as on ACC. In 3D its ACC, APC and AGC keys pick the control, each with its light, and its knob sets what that one holds.
+
 ## Settings
 
 {% include jekray_params.html group="fibre" key="amp" %}
@@ -72,6 +76,7 @@ Also *soa*: true for a semiconductor amplifier, with *pdg* (dB, 0.5 to begin wit
 - Saturation is on the average power, with no gain dynamics: no transients, and no pattern effects in an SOA.
 - An SOA's gain adds no phase: no chirp or linewidth enhancement, and no four-wave mixing.
 - Loss of input is called under −30 dBm, a typical amplifier's alarm level.
+- APC and AGC hold their level exactly, with the gain's shape across the band scaled as saturation scales it; turned right down, the gain stops at transparency (0 dB), not the doped fibre's absorption. APC holds the amplified input, $$G P_\text{in}$$: its own spontaneous emission is not counted in what it holds.
 </div>
 
 ## Related

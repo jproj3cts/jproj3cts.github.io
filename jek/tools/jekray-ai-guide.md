@@ -952,12 +952,14 @@ Fibre components sit on the bench like any element (x, y, angle, name, id) and a
 | centre | `1545` | Band centre (nm) |
 | bw | `35` | Band width (nm) |
 | iso | `40` | Isolation backwards (dB) |
+| pset | `10` | Held output, APC (dBm) |
+| gset | `15` | Held gain, AGC (dB) |
 | soa | `false` | true: a semiconductor optical amplifier, gaining both ways (no isolator) |
 | pdg | `0.5` | dB, an SOA’s polarisation-dependent gain: p gains less than s by it |
 
 ## Electronics ("type": "elec")
 
-Electronic parts sit on the bench like fibre components (x, y, angle, name, id) and are joined by wires: entries in "fibres" with "wire": true, from an output to an input, "a" the output’s end and "b" the input’s. An output may feed several inputs; an input takes one wire. A part’s ports are numbered from 0, its inputs first, then its outputs. Each signal is worked out in steady state: DC, tones and noise.
+Electronic parts sit on the bench like fibre components (x, y, angle, name, id) and are joined by wires: entries in "fibres" with "wire": true, from an output to an input, "a" the output’s end and "b" the input’s. An output may feed several inputs; an input takes one wire. A part’s ports are numbered from 0, its inputs first, then its outputs, then any it gained later (a lock-in’s b and sine out). Each signal is worked out in steady state: DC, tones and noise.
 
 Optical parts have electrical ports after their fibre ports: a "detector" (free space) its output at 0; an fcomp "pd" its output after its input (after both inputs if "balanced"); a "source" or fibre laser with "ext": true its power and frequency inputs ("mod", %/V by "modk"; "fm", GHz/V by "fmk") after its fibre port; an "aom" its RF level, an "eom" its drive, an fcomp "stretch" its drive; a "chopper" its 0 to 5 V reference output; on a photonic chip (experimental), a "pic" "pd" its output after its input, and a "pic" "ps" its drive after its two ports (π of phase per "vpi" volts, 5 by default).
 
@@ -968,6 +970,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 | field | default | meaning |
 |---|---|---|
 | v | `1` | Voltage (V) |
+| out | `"on"` | Output: "on" (On), "off" (Off) |
 
 ### kind "sig": Signal generator
 
@@ -975,12 +978,19 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 
 | field | default | meaning |
 |---|---|---|
-| wave | `"sine"` | Waveform: "sine" (Sine), "square" (Square), "triangle" (Triangle), "pulse" (Pulse) |
+| wave | `"sine"` | Waveform: "sine" (Sine), "square" (Square), "triangle" (Triangle), "pulse" (Pulse), "noise" (Noise) |
 | f | `1000` | Frequency (Hz) |
 | amp | `1` | Amplitude (V) |
 | offset | `0` | Offset (V) |
 | phase | `0` | Phase (°) |
 | duty | `50` | Duty (%) |
+| nbw | `1000000` | Noise bandwidth (Hz) |
+| modn | `"off"` | Modulation: "off" (Off), "am" (AM), "fm" (FM) |
+| mfreq | `100` | Modulation frequency (Hz) |
+| mdepth | `100` | AM depth (%) |
+| mdev | `100` | FM deviation (Hz) |
+| out | `"on"` | Output: "on" (On), "off" (Off) |
+| outsync | `"on"` | Sync output: "on" (On), "off" (Off) |
 
 ### kind "noise": Noise source
 
@@ -990,6 +1000,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 |---|---|---|
 | psd | `100` | Density (nV/√Hz) |
 | bw | `1000000` | Bandwidth (Hz) |
+| out | `"on"` | Output: "on" (On), "off" (Off) |
 
 ### kind "amp": Amplifier
 
@@ -1109,6 +1120,11 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | trig | `"free"` | Trigger: "free" (Free run), "rise" (Rising edge), "fall" (Falling edge) |
 | tlev | `0` | Trigger level (V) |
 | meas | `"off"` | Measurements: "off" (Off), "on" (On its screen) |
+| c1 | `"dc"` | Ch1 coupling: "dc" (DC), "ac" (AC), "gnd" (GND) |
+| c2 | `"dc"` | Ch2 coupling: "dc" (DC), "ac" (AC), "gnd" (GND) |
+| bwl | `"off"` | Bandwidth limit: "off" (Off (100 MHz)), "on" (20 MHz) |
+| avg | `1` | Averages: 1 (1 (none)), 4 (4), 16 (16), 64 (64), 256 (256) |
+| math | `"off"` | Math trace: "off" (Off), "add" (Ch1 + Ch2), "sub" (Ch1 − Ch2), "mul" (Ch1 × Ch2) |
 
 ### kind "spec": Spectrum analyser
 
@@ -1123,10 +1139,11 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | dbdiv | `0` | dB per division (0: auto) |
 | ref | `0` | Top (dB) |
 | mkr | `"off"` | Marker: "off" (Off), "peak" (On the highest peak) |
+| atten | `"auto"` | Input attenuator: "auto" (Auto), 0 (0 dB), 10 (10 dB), 20 (20 dB), 30 (30 dB), 40 (40 dB), 50 (50 dB), 60 (60 dB), 70 (70 dB) |
 
 ### kind "lockin": Lock-in amplifier
 
-**ports:** 0 = signal (in), 1 = ref (in), 2 = x (out), 3 = y (out)
+**ports:** 0 = signal (in), 1 = ref (in), 2 = x (out), 3 = y (out), 4 = b (in), 5 = sine out (out)
 
 | field | default | meaning |
 |---|---|---|
@@ -1135,6 +1152,11 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | tau | `0.1` | Time constant (s) |
 | slope | `2` | Slope: 1 (6 dB/oct), 2 (12 dB/oct), 3 (18 dB/oct), 4 (24 dB/oct) |
 | couple | `"dc"` | Input coupling: "dc" (DC), "ac" (AC) |
+| input | `"a"` | Input: "a" (A), "amb" (A − B), "i6" (I (1 MΩ)), "i8" (I (100 MΩ)) |
+| sens | `0` | Sensitivity, full scale (V or A; 0: outputs carry X and Y) |
+| refsrc | `"ext"` | Reference: "ext" (External (ref input)), "int" (Internal oscillator) |
+| fint | `1000` | Internal frequency (Hz) |
+| samp | `1` | Sine out (V rms) |
 
 ### kind "thru": Electrical feedthrough
 

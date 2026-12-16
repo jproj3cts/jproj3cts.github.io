@@ -8574,6 +8574,35 @@ const TESTS = [
     },
   },
   {
+    name: 'An instrument\u2019s further keys in 3D: a scope\u2019s coupling and math, a lock-in\u2019s input and oscillator, a generator\u2019s OUTPUT, an amplifier\u2019s APC',
+    why: 'CH1 pressed once is AC and twice more GND; MATH is CH1 + CH2; the lock-in\u2019s A\u2212B key and INT key set its input and reference and its ▲ raises its oscillator to 2 kHz; the generator\u2019s OUTPUT key turns its output off; a fibre amplifier\u2019s APC key sets its control (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, elements: [
+        { type: 'elec', kind: 'sig', id: 'S', name: 'Gen', x: 0, y: 0, angle: 0, f: 1000, amp: 1 },
+        { type: 'elec', kind: 'scope', id: 'O', name: 'Scope', x: 0, y: 1400, angle: 0 },
+        { type: 'elec', kind: 'lockin', id: 'K', name: 'Lock', x: 0, y: 2800, angle: 0 },
+        { type: 'fcomp', kind: 'amp', id: 'A', name: 'Amp', x: 0, y: 4200, angle: 0 }],
+        fibres: [{ id: 'w1', a: ['S', 0], b: ['O', 0], wire: true, path: [] }] });
+      try {
+        await J.view3d.set(true);
+        const doc = rigDoc(), cv = doc.querySelector('canvas.rt-v3d'), PE = doc.defaultView.PointerEvent;
+        const click = (name, act, i) => {
+          const e = J.byName(name); J.view3d.look([e.x, e.y - 800, 220], [e.x, e.y, 50]);
+          const q = J.view3d.ctlPoint(name, act, i || 0); if (!q) return false;
+          const o = { clientX: q.x, clientY: q.y, button: 0, pointerId: 7, pointerType: 'mouse', bubbles: true };
+          cv.dispatchEvent(new PE('pointerdown', o)); cv.dispatchEvent(new PE('pointerup', o)); return true;
+        };
+        const sc = click('Scope', 'cpl', 0) && J.byName('Scope').c1 === 'ac' && click('Scope', 'cpl', 0) && click('Scope', 'cpl', 0) && J.byName('Scope').c1 === 'dc'
+          && click('Scope', 'math') && J.byName('Scope').math === 'add';
+        const lk = click('Lock', 'input', 1) && click('Lock', 'refsrc', 1) && click('Lock', 'fint', 1) && J.byName('Lock').input === 'amb' && J.byName('Lock').refsrc === 'int' && J.byName('Lock').fint === 2000;
+        const gn = click('Gen', 'out', 0) && J.byName('Gen').out === 'off';
+        const am = click('Amp', 'amode', 1) && J.byName('Amp').mode === 'apc';
+        return sc && lk && gn && am ? 1 : 0;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'A screen\u2019s polarisation map follows the light point by point: s, then circular after a quarter-wave plate',
     why: 's-polarised light on a screen reads S1/S0 = \u22121 wherever it is bright; through a quarter-wave plate at 45\u00b0 it reads |S3/S0| = 1 there, with the sign of the screen\u2019s own S3 for the whole spot (1 when both hold)',
     want: 1, tol: 0, unit: '',

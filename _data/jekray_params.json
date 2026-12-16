@@ -2235,6 +2235,16 @@
      "k": "iso",
      "def": "40",
      "meaning": "Isolation backwards (dB)"
+    },
+    {
+     "k": "pset",
+     "def": "10",
+     "meaning": "Held output, APC (dBm)"
+    },
+    {
+     "k": "gset",
+     "def": "15",
+     "meaning": "Held gain, AGC (dB)"
     }
    ]
   }
@@ -2251,6 +2261,11 @@
      "k": "v",
      "def": "1",
      "meaning": "Voltage (V)"
+    },
+    {
+     "k": "out",
+     "def": "\"on\"",
+     "meaning": "Output: \"on\" (On), \"off\" (Off)"
     }
    ]
   },
@@ -2265,7 +2280,7 @@
     {
      "k": "wave",
      "def": "\"sine\"",
-     "meaning": "Waveform: \"sine\" (Sine), \"square\" (Square), \"triangle\" (Triangle), \"pulse\" (Pulse)"
+     "meaning": "Waveform: \"sine\" (Sine), \"square\" (Square), \"triangle\" (Triangle), \"pulse\" (Pulse), \"noise\" (Noise)"
     },
     {
      "k": "f",
@@ -2291,6 +2306,41 @@
      "k": "duty",
      "def": "50",
      "meaning": "Duty (%)"
+    },
+    {
+     "k": "nbw",
+     "def": "1000000",
+     "meaning": "Noise bandwidth (Hz)"
+    },
+    {
+     "k": "modn",
+     "def": "\"off\"",
+     "meaning": "Modulation: \"off\" (Off), \"am\" (AM), \"fm\" (FM)"
+    },
+    {
+     "k": "mfreq",
+     "def": "100",
+     "meaning": "Modulation frequency (Hz)"
+    },
+    {
+     "k": "mdepth",
+     "def": "100",
+     "meaning": "AM depth (%)"
+    },
+    {
+     "k": "mdev",
+     "def": "100",
+     "meaning": "FM deviation (Hz)"
+    },
+    {
+     "k": "out",
+     "def": "\"on\"",
+     "meaning": "Output: \"on\" (On), \"off\" (Off)"
+    },
+    {
+     "k": "outsync",
+     "def": "\"on\"",
+     "meaning": "Sync output: \"on\" (On), \"off\" (Off)"
     }
    ]
   },
@@ -2310,6 +2360,11 @@
      "k": "bw",
      "def": "1000000",
      "meaning": "Bandwidth (Hz)"
+    },
+    {
+     "k": "out",
+     "def": "\"on\"",
+     "meaning": "Output: \"on\" (On), \"off\" (Off)"
     }
    ]
   },
@@ -2613,6 +2668,31 @@
      "k": "meas",
      "def": "\"off\"",
      "meaning": "Measurements: \"off\" (Off), \"on\" (On its screen)"
+    },
+    {
+     "k": "c1",
+     "def": "\"dc\"",
+     "meaning": "Ch1 coupling: \"dc\" (DC), \"ac\" (AC), \"gnd\" (GND)"
+    },
+    {
+     "k": "c2",
+     "def": "\"dc\"",
+     "meaning": "Ch2 coupling: \"dc\" (DC), \"ac\" (AC), \"gnd\" (GND)"
+    },
+    {
+     "k": "bwl",
+     "def": "\"off\"",
+     "meaning": "Bandwidth limit: \"off\" (Off (100 MHz)), \"on\" (20 MHz)"
+    },
+    {
+     "k": "avg",
+     "def": "1",
+     "meaning": "Averages: 1 (1 (none)), 4 (4), 16 (16), 64 (64), 256 (256)"
+    },
+    {
+     "k": "math",
+     "def": "\"off\"",
+     "meaning": "Math trace: \"off\" (Off), \"add\" (Ch1 + Ch2), \"sub\" (Ch1 − Ch2), \"mul\" (Ch1 × Ch2)"
     }
    ]
   },
@@ -2657,6 +2737,11 @@
      "k": "mkr",
      "def": "\"off\"",
      "meaning": "Marker: \"off\" (Off), \"peak\" (On the highest peak)"
+    },
+    {
+     "k": "atten",
+     "def": "\"auto\"",
+     "meaning": "Input attenuator: \"auto\" (Auto), 0 (0 dB), 10 (10 dB), 20 (20 dB), 30 (30 dB), 40 (40 dB), 50 (50 dB), 60 (60 dB), 70 (70 dB)"
     }
    ]
   },
@@ -2695,6 +2780,31 @@
      "k": "couple",
      "def": "\"dc\"",
      "meaning": "Input coupling: \"dc\" (DC), \"ac\" (AC)"
+    },
+    {
+     "k": "input",
+     "def": "\"a\"",
+     "meaning": "Input: \"a\" (A), \"amb\" (A − B), \"i6\" (I (1 MΩ)), \"i8\" (I (100 MΩ))"
+    },
+    {
+     "k": "sens",
+     "def": "0",
+     "meaning": "Sensitivity, full scale (V or A; 0: outputs carry X and Y)"
+    },
+    {
+     "k": "refsrc",
+     "def": "\"ext\"",
+     "meaning": "Reference: \"ext\" (External (ref input)), \"int\" (Internal oscillator)"
+    },
+    {
+     "k": "fint",
+     "def": "1000",
+     "meaning": "Internal frequency (Hz)"
+    },
+    {
+     "k": "samp",
+     "def": "1",
+     "meaning": "Sine out (V rms)"
     }
    ]
   },

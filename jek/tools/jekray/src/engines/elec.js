@@ -20,6 +20,7 @@ import { diffCache } from './diffraction.js';
 import { detFieldGen, detectorFieldResult, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../core/numeric.js';
+import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
 
 export const ELEC_YELLOW = '#f2c14e';
@@ -34,13 +35,21 @@ export const CUSTOM_DC_TYPES = {
 export const CUSTOM_DC_MAX = 2048;
 const CUSTOM_DC_KEEP = 100000;   // the most of an over-long body a file may carry (it does not run until shortened)
 const choice = (...v) => v;
+const ONOFF = choice(['on', 'On'], ['off', 'Off']), COUPLING = choice(['dc', 'DC'], ['ac', 'AC'], ['gnd', 'GND']);
 // each part: its label and tag, its inputs and outputs (names), its settings [key, label, default, choices]
 export const ELEC_KINDS = {
-  dc: { label: 'DC source', tag: 'DC', ins: [], outs: ['out'], params: [['v', 'Voltage (V)', 1]] },
+  // (an instrument's OUTPUT key: off, its output carries nothing; on, as every old bench had it)
+  dc: { label: 'DC source', tag: 'DC', ins: [], outs: ['out'], params: [['v', 'Voltage (V)', 1], ['out', 'Output', 'on', ONOFF]] },
   sig: { label: 'Signal generator', tag: 'SIG', ins: [], outs: ['out', 'sync'],
-    params: [['wave', 'Waveform', 'sine', choice(['sine', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle'], ['pulse', 'Pulse'])],
-      ['f', 'Frequency (Hz)', 1000], ['amp', 'Amplitude (V)', 1], ['offset', 'Offset (V)', 0], ['phase', 'Phase (°)', 0], ['duty', 'Duty (%)', 50]] },
-  noise: { label: 'Noise source', tag: 'NOISE', ins: [], outs: ['out'], params: [['psd', 'Density (nV/√Hz)', 100], ['bw', 'Bandwidth (Hz)', 1e6]] },
+    params: [['wave', 'Waveform', 'sine', choice(['sine', 'Sine'], ['square', 'Square'], ['triangle', 'Triangle'], ['pulse', 'Pulse'], ['noise', 'Noise'])],
+      ['f', 'Frequency (Hz)', 1000], ['amp', 'Amplitude (V)', 1], ['offset', 'Offset (V)', 0], ['phase', 'Phase (°)', 0], ['duty', 'Duty (%)', 50],
+      ['nbw', 'Noise bandwidth (Hz)', 1e6, null, el => el.wave === 'noise'],
+      // its internal modulation of its own output (modn: a part's "mod" is a mod's own, see Mods): amplitude (a depth) or frequency (a deviation), at a modulation frequency
+      ['modn', 'Modulation', 'off', choice(['off', 'Off'], ['am', 'AM'], ['fm', 'FM'])],
+      ['mfreq', 'Modulation frequency (Hz)', 100, null, el => el.modn !== 'off'], ['mdepth', 'AM depth (%)', 100, null, el => el.modn === 'am'],
+      ['mdev', 'FM deviation (Hz)', 100, null, el => el.modn === 'fm'],
+      ['out', 'Output', 'on', ONOFF], ['outsync', 'Sync output', 'on', ONOFF]] },
+  noise: { label: 'Noise source', tag: 'NOISE', ins: [], outs: ['out'], params: [['psd', 'Density (nV/√Hz)', 100], ['bw', 'Bandwidth (Hz)', 1e6], ['out', 'Output', 'on', ONOFF]] },
   amp: { label: 'Amplifier', tag: 'AMP', ins: ['in'], outs: ['out'],
     params: [['gain', 'Gain (V/V)', 10], ['bw', 'Bandwidth (Hz)', 1e6], ['en', 'Input noise (nV/√Hz)', 5], ['vmax', 'Output limit (V)', 10]] },
   tia: { label: 'Transimpedance amplifier', tag: 'TIA', ins: ['in'], outs: ['out'],
@@ -60,15 +69,29 @@ export const ELEC_KINDS = {
       ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0],
       // (its trigger: free running, the trace from t = 0 as before; or from where Ch1, Ch2 if Ch1 is open, crosses the level)
       ['trig', 'Trigger', 'free', choice(['free', 'Free run'], ['rise', 'Rising edge'], ['fall', 'Falling edge'])], ['tlev', 'Trigger level (V)', 0],
-      ['meas', 'Measurements', 'off', choice(['off', 'Off'], ['on', 'On its screen'])]] },
+      ['meas', 'Measurements', 'off', choice(['off', 'Off'], ['on', 'On its screen'])],
+      // each channel's input coupling; its 20 MHz bandwidth limit; averaging; a third trace worked out from the two
+      ['c1', 'Ch1 coupling', 'dc', COUPLING], ['c2', 'Ch2 coupling', 'dc', COUPLING],
+      ['bwl', 'Bandwidth limit', 'off', choice(['off', 'Off (100 MHz)'], ['on', '20 MHz'])],
+      ['avg', 'Averages', 1, choice([1, '1 (none)'], [4, '4'], [16, '16'], [64, '64'], [256, '256'])],
+      ['math', 'Math trace', 'off', choice(['off', 'Off'], ['add', 'Ch1 + Ch2'], ['sub', 'Ch1 − Ch2'], ['mul', 'Ch1 × Ch2'])]] },
   spec: { label: 'Spectrum analyser', tag: 'SPEC', ins: ['in'], outs: [],
     params: [['scale', 'Frequency axis', 'log', choice(['log', 'Log'], ['linear', 'Linear'])], ['rbw', 'Resolution bandwidth (Hz)', 10],
       ['fmin', 'From (Hz; 0: auto)', 10], ['fmax', 'To (Hz; 0: auto)', 1e6], ['dbdiv', 'dB per division (0: auto)', 0], ['ref', 'Top (dB)', 0],
-      ['mkr', 'Marker', 'off', choice(['off', 'Off'], ['peak', 'On the highest peak'])]] },
+      ['mkr', 'Marker', 'off', choice(['off', 'Off'], ['peak', 'On the highest peak'])],
+      ['atten', 'Input attenuator', 'auto', choice(['auto', 'Auto'], ...[0, 10, 20, 30, 40, 50, 60, 70].map(a => [a, a + ' dB']))]] },
   lockin: { label: 'Lock-in amplifier', tag: 'LOCK-IN', ins: ['signal', 'ref'], outs: ['x', 'y'],
     params: [['harm', 'Harmonic', 1], ['phase', 'Phase (°)', 0], ['tau', 'Time constant (s)', 0.1],
       ['slope', 'Slope', 2, choice([1, '6 dB/oct'], [2, '12 dB/oct'], [3, '18 dB/oct'], [4, '24 dB/oct'])],
-      ['couple', 'Input coupling', 'dc', choice(['dc', 'DC'], ['ac', 'AC'])]] },
+      ['couple', 'Input coupling', 'dc', choice(['dc', 'DC'], ['ac', 'AC'])],
+      // its input: A, A − B (B its second connector), or a current through its own transimpedance gain
+      ['input', 'Input', 'a', choice(['a', 'A'], ['amb', 'A − B'], ['i6', 'I (1 MΩ)'], ['i8', 'I (100 MΩ)'])],
+      // its sensitivity: the X or Y that puts 10 V on its output; 0 (as old benches have it), the outputs carry X and Y themselves
+      ['sens', 'Sensitivity, full scale (V or A; 0: outputs carry X and Y)', 0],
+      ['refsrc', 'Reference', 'ext', choice(['ext', 'External (ref input)'], ['int', 'Internal oscillator'])],
+      ['fint', 'Internal frequency (Hz)', 1000, null, el => el.refsrc === 'int'], ['samp', 'Sine out (V rms)', 1]],
+    // (its second input, B, and its SINE OUT, after its outputs: so the ports of a bench saved before them keep their numbers)
+    late: [['b', 'in'], ['sine out', 'out']] },
   // a bulkhead connector to another tab: what goes in here comes out of its partner's output, and the other way
   // (one connector on the bench, see portList; its ins and outs here as a node's, for the solver)
   thru: { label: 'Electrical feedthrough', tag: '⇄', ins: ['in'], outs: ['out'], params: [] },
@@ -78,7 +101,10 @@ export const ELEC_KINDS = {
 /* ---------- a part's box and ports ----------
    Inputs down the left, outputs down the right, at a fixed pitch; the box as tall as the
    side with more of them. Ports carry elec: 'in' or 'out'. */
-const rows = K => Math.max(1, K.ins.length, K.outs.length);
+const lateOf = (K, d) => (K.late || []).filter(q => q[1] === d);
+const rows = K => Math.max(1, K.ins.length + lateOf(K, 'in').length, K.outs.length + lateOf(K, 'out').length);
+/* a part's port numbers: its inputs, its outputs, then those it gained later (K.late), so a saved wire keeps its port */
+const lateIx = (K, name) => K.ins.length + K.outs.length + (K.late || []).findIndex(q => q[0] === name);
 export const boxH = K => Math.max(9, rows(K) * PITCH + 2.5);
 const side = (n, i) => (i - (n - 1) / 2) * PITCH;
 export const NODE_R = 1.2;
@@ -91,8 +117,9 @@ export const portList = el => {
   // an instrument's connectors on its front panel, as a benchtop one's are: in a row towards its right, inputs then outputs,
   // the last FRONT_PORT_END of the way out from the middle (the keys to their left)
   if (F.T.style === 'case') {
-    const n = P.length, step = Math.min(0.16, 0.5 / Math.max(1, n - 1));
-    return P.map((p, i) => Object.assign({}, p, { x: F.len / 2 * (FRONT_PORT_END - (n - 1 - i) * step), y: -F.depth / 2, dx: 0, dy: -1 }));
+    // (in the order of their places: a later input beside the one it goes with, a later output after the outputs)
+    const n = P.length, step = Math.min(0.16, 0.5 / Math.max(1, n - 1)), rank = P.map((p, i) => i).sort((a, b) => (P[a].ord ?? a) - (P[b].ord ?? b));
+    return P.map((p, i) => { const r = rank.indexOf(i); return Object.assign({}, p, { x: F.len / 2 * (FRONT_PORT_END - (n - 1 - r) * step), y: -F.depth / 2, dx: 0, dy: -1 }); });
   }
   return P.map(p => netPlace(F, W_BOX, p));
 };
@@ -106,10 +133,20 @@ const portList0 = el => {
     { x: -W_BOX / 2, y: 0, dx: -1, dy: 0, elec: 'in', name: 'in (' + (el.customDC.input || 'None') + ')' },
     { x: W_BOX / 2, y: 0, dx: 1, dy: 0, elec: 'out', name: 'out (' + (el.customDC.output || 'None') + ')' },
   ];
-  return [...K.ins.map((nm, i) => ({ x: -W_BOX / 2, y: -side(K.ins.length, i), dx: -1, dy: 0, elec: 'in' })),
-    ...K.outs.map((nm, i) => ({ x: W_BOX / 2, y: -side(K.outs.length, i), dx: 1, dy: 0, elec: 'out' }))];
+  const li = lateOf(K, 'in'), lo = lateOf(K, 'out'), ni = K.ins.length + li.length, no = K.outs.length + lo.length;
+  // (a later input sits just after the input it goes with, its k-th after the k-th; a later output after the outputs)
+  const lin = K.ins.flatMap((_, i) => [i, ...(i < li.length ? [-1 - i] : [])]).concat(li.slice(K.ins.length).map((_, k) => -1 - K.ins.length - k));
+  const yIn = i => -side(ni, lin.indexOf(i));
+  return [...K.ins.map((nm, i) => ({ x: -W_BOX / 2, y: yIn(i), dx: -1, dy: 0, elec: 'in', ord: 2 * i })),
+    ...K.outs.map((nm, i) => ({ x: W_BOX / 2, y: -side(no, i), dx: 1, dy: 0, elec: 'out', ord: 1000 + i })),
+    ...(K.late || []).map((q, k) => {
+      const j = (q[1] === 'in' ? li : lo).indexOf(q);
+      return q[1] === 'in' ? { x: -W_BOX / 2, y: yIn(-1 - j), dx: -1, dy: 0, elec: 'in', ord: 2 * j + 1 }
+        : { x: W_BOX / 2, y: -side(no, K.outs.length + j), dx: 1, dy: 0, elec: 'out', ord: 1000 + K.outs.length + j };
+    })];
 };
-const elecNames = el => { const K = ELEC_KINDS[el.kind]; return el.kind === 'node' ? ['node'] : el.kind === 'thru' ? ['connector'] : el.kind === 'custom' ? portList(el).map(p => p.name) : [...K.ins, ...K.outs]; };
+const elecNames = el => { const K = ELEC_KINDS[el.kind]; return el.kind === 'node' ? ['node'] : el.kind === 'thru' ? ['connector'] : el.kind === 'custom' ? portList(el).map(p => p.name) : elecPortNames(K); };
+export const elecPortNames = K => [...K.ins, ...K.outs, ...(K.late || []).map(q => q[0])];
 /* ---------- the element, as saved ---------- */
 function elecNorm(e, base) {
   // a mod's block (see Mods): a kind of its own, its ports as the part carries them
@@ -315,15 +352,44 @@ function series(wave, A, duty, nmax) {
   for (let n = 1; n <= nmax; n++) { const c = k * 2 / (n * Math.PI) * Math.sin(n * Math.PI * D); if (Math.abs(c) > 1e-15 * A) out.push([n, c, -n * Math.PI * D]); }
   return [sq ? A * (2 * D - 1) : A * D, out];
 }
+/* its noise waveform: white over its noise bandwidth, its amplitude taken as three standard deviations (a peak to peak of six) */
+export const GEN_NOISE_SIGMAS = 3;
+const GEN_FM_TONES = 6000;
 function generator(el, sync) {
   const S = zero('V'), f = el.f;
+  if (!sync && el.wave === 'noise') {
+    const sd = Math.max(0, el.amp) / GEN_NOISE_SIGMAS, bw = Math.max(1e-3, el.nbw), d = sd * sd / bw;
+    S.dc = el.offset;
+    for (let i = 0; i < NF; i++) S.psd[i] = FG[i] <= bw ? d : 0;
+    return S;
+  }
   if (!(f > 0)) return S;
   const nmax = Math.max(1, Math.min(NH, Math.floor(1e10 / f)));
   const [dc, terms] = sync ? series('square', 2.5, 50, nmax) : series(el.wave, el.amp, el.duty, nmax);
   S.dc = sync ? dc + 2.5 : dc + el.offset;
   const ph0 = el.phase * Math.PI / 180;                      // a phase shift of the whole waveform: n times it at the nth harmonic
-  for (const [n, a, ph] of terms) { const p = ph + n * ph0; addTone(S.tones, n * f, a * Math.cos(p), a * Math.sin(p)); }
+  // its modulation (not its sync's, which marks the carrier's cycles): each harmonic's sidebands round it
+  const fm = el.mfreq, mod = sync || !(fm > 0) ? 'off' : el.modn;
+  for (const [n, a, ph] of terms) {
+    if (mod === 'fm' && S.tones.length > GEN_FM_TONES) break;     // (a frequency-modulated waveform's highest harmonics, past so many tones, left out)
+    const p = ph + n * ph0, c = [a * Math.cos(p), a * Math.sin(p)];
+    if (mod === 'am') {
+      // (1 + m cos wm t) times the waveform about its offset: the carrier, and m/2 of it either side at n f +- fm
+      const m = Math.max(0, el.mdepth) / 100;
+      addTone(S.tones, n * f, c[0], c[1]); sideTone(S, n * f, fm, 0.5 * m * c[0], 0.5 * m * c[1]); sideTone(S, n * f, -fm, 0.5 * m * c[0], 0.5 * m * c[1]);
+    } else if (mod === 'fm') {
+      // cos(n w t + n beta sin wm t): J_k(n beta) at n f + k fm, beta the deviation over the modulation frequency
+      const be = n * Math.max(0, el.mdev) / fm, K = Math.min(400, Math.ceil(be + 6 + 3 * Math.cbrt(be)));
+      for (let k = -K; k <= K; k++) { const J = besselJn(k, be); if (Math.abs(J) > 1e-7) sideTone(S, n * f, k * fm, J * c[0], J * c[1]); }
+    } else addTone(S.tones, n * f, c[0], c[1]);
+  }
   return tidy(S);
+}
+/* a tone of complex amplitude c at f0 + df: one below zero frequency is the same tone at -(f0 + df), conjugated; one at zero is DC */
+function sideTone(S, f0, df, re, im) {
+  const f = f0 + df;
+  if (Math.abs(f) <= 1e-9 * f0) S.dc += re;
+  else if (f > 0) addTone(S.tones, f, re, im); else addTone(S.tones, -f, re, -im);
 }
 function mixer(A, B, k) {
   const out = zero('V');
@@ -507,7 +573,9 @@ export function solve(lite) {
     if (!src) return allowEmpty ? null : zero();
     const E = byId.get(src[0]);
     if (!E) return fromOptics(src);
-    visit(E);
+    // (an output already known, a lock-in's internal oscillator, is read as it is, not through its block a second time:
+    // its SINE OUT round through the light and back into its own input is no loop)
+    if (!out.has(pkey(...src))) visit(E);
     return out.get(pkey(...src)) || (allowEmpty ? null : zero());
   };
   // an optical part's output: a chopper's reference, or a photodiode's, which needs the light
@@ -553,14 +621,19 @@ export function solve(lite) {
     if (st === 1) { note(el, 'Part of a loop: loops are not solved yet, so it reads nothing'); return; }
     state.set(el.id, 1);
     const K = ELEC_KINDS[el.kind], nIn = K.ins.length, set = (j, S) => out.set(pkey(el.id, nIn + j), S);
+    const setLate = (name, S) => out.set(pkey(el.id, lateIx(K, name)), S), late = name => input(el, lateIx(K, name));
+    const caseOff = el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case';
+    // (a lock-in's internal oscillator, known before anything it reads)
+    if (el.kind === 'lockin' && el.refsrc === 'int' && !caseOff) setLate('sine out', lockinSine(el));
     const In = K.ins.map((_, i) => input(el, i, el.kind === 'custom'));
     if (K.mod) modBlock(el, K, In, set, m => note(el, m));
     // an instrument switched off at its POWER switch: nothing out of it (a lock-in reads nothing either)
-    else if (el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case') K.outs.forEach((_, j) => set(j, zero()));
+    else if (caseOff) { K.outs.forEach((_, j) => set(j, zero())); (K.late || []).forEach(q => { if (q[1] === 'out') setLate(q[0], zero()); }); }
     else switch (el.kind) {
-      case 'dc': { const S = zero(); S.dc = el.v; set(0, S); break; }
-      case 'sig': set(0, generator(el, false)); set(1, generator(el, true)); break;
-      case 'noise': { const S = zero(), e2 = (el.psd * 1e-9) ** 2; for (let i = 0; i < NF; i++) S.psd[i] = FG[i] <= el.bw ? e2 : 0; set(0, S); break; }
+      // (an OUTPUT key off: its output open, nothing on it)
+      case 'dc': { const S = zero(); if (el.out !== 'off') S.dc = el.v; set(0, S); break; }
+      case 'sig': set(0, el.out === 'off' ? zero() : generator(el, false)); set(1, el.outsync === 'off' ? zero() : generator(el, true)); break;
+      case 'noise': { const S = zero(), e2 = el.out === 'off' ? 0 : (el.psd * 1e-9) ** 2; for (let i = 0; i < NF; i++) S.psd[i] = FG[i] <= el.bw ? e2 : 0; set(0, S); break; }
       case 'amp': {
         if (In[0].unit === 'A') note(el, 'Its input is a current: a voltage amplifier reads it as volts; a TIA turns a current into a voltage');
         const S = through(In[0], pole(el.gain, el.bw), 'V', () => (el.en * 1e-9) ** 2);
@@ -597,10 +670,19 @@ export function solve(lite) {
         out.set(pkey(el.id, 0), far ? input(P, 0) : own ? In[0] : zero());
         break;
       }
-      case 'lockin': { const L = lockin(el, In[0], In[1]); lock.set(el.id, L); set(0, L.outX); set(1, L.outY); if (L.note) note(el, L.note); break; }
+      case 'lockin': {
+        const B = el.input === 'amb' ? late('b') : null;
+        if (el.input === 'amb' && !feed.has(pkey(el.id, lateIx(K, 'b')))) note(el, 'Input B is not wired: A − B reads A alone');
+        const L = lockin(el, In[0], el.refsrc === 'int' ? null : In[1], B);
+        lock.set(el.id, L); set(0, L.outX); set(1, L.outY);
+        // (its SINE OUT: its own oscillator's, set above; on an external reference, a sine locked to it)
+        if (el.refsrc !== 'int') setLate('sine out', L.sine || zero());
+        for (const m of L.notes || []) note(el, m);
+        if (L.note) note(el, L.note); break;
+      }
       default: K.outs.forEach((_, j) => set(j, zero()));
     }
-    for (let i = 0; i < nIn; i++) if (!feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru' && el.kind !== 'custom') note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
+    for (let i = 0; i < nIn; i++) if (!feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru' && el.kind !== 'custom' && !(el.kind === 'lockin' && i === 1 && el.refsrc === 'int')) note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
     state.set(el.id, 2);
   };
   if (lite) {
@@ -618,6 +700,8 @@ export function solve(lite) {
   memo = { key, R: { out, warn, lock, driven } };
   return memo.R;
 }
+/* what one of a part's later ports carries (a lock-in's SINE OUT) */
+export const lateSignalOf = (el, name) => solve().out.get(pkey(el.id, lateIx(ELEC_KINDS[el.kind], name))) || null;
 export const signalOf = (el, j) => solve().out.get(pkey(el.id, el.kind === 'node' || el.kind === 'thru' ? 0 : ELEC_KINDS[el.kind].ins.length + j)) || null;
 /* a photodiode's output as its electrical port carries it (beat notes, the bench's drives,
    its noise), for its own Signal views: what its out port would give, wired or not */
@@ -656,13 +740,20 @@ const ENBW = [0, 1 / 4, 1 / 8, 3 / 32, 5 / 64];
    sigma factors as the scope draws them (a square's truncated series does not ring); tones that are not its harmonics
    add their full swing, as they line up with it sooner or later */
 function sigPeak(S) {
-  const co = S.tones.filter(t => !t.incoh && t.f > 0), f1 = co.length ? Math.min(...co.map(t => t.f)) : 0;
-  const harm = f1 ? co.filter(t => t.f / f1 <= 400 && Math.abs(t.f / f1 - Math.round(t.f / f1)) < 1e-6) : [], rest = S.tones.filter(t => !harm.includes(t));
+  const co = S.tones.filter(t => !t.incoh && t.f > 0);
+  // their common period: the lowest tone's, or a sideband's spacing (an AM or FM carrier's tones are harmonics of that)
+  const fs = co.map(t => t.f).sort((a, b) => a - b), cands = [fs[0], ...fs.slice(1).map((f, i) => f - fs[i]).filter(d => d > 1e-9 * fs[fs.length - 1])].filter(Boolean).sort((a, b) => b - a);
+  const isH = (f1, t) => t.f / f1 <= 4000 && Math.abs(t.f / f1 - Math.round(t.f / f1)) < 1e-6;
+  const f1 = cands.find(c => co.filter(t => isH(c, t)).length === co.length) || fs[0] || 0;
+  const harm = f1 ? co.filter(t => isH(f1, t)) : [], rest = S.tones.filter(t => !harm.includes(t));
   const lz = harm.length >= 10 ? Math.min(...harm.map(t => t.f)) + Math.max(...harm.map(t => t.f)) : 0;
   const sg = harm.map(t => { const u = lz ? Math.PI * t.f / lz : 0; return u ? Math.sin(u) / u : 1; });
+  const N = harm.length ? Math.min(16384, Math.max(1024, 4 * Math.round(Math.max(...harm.map(t => t.f)) / f1))) : 0;
+  // (a waveform too long to sample here, thousands of tones over thousands of points: at most every tone's swing together)
+  if (harm.length * N > 4e6) return Math.abs(S.dc) + S.tones.reduce((a, t) => a + Math.hypot(t.re, t.im), 0);
   let pk = Math.abs(S.dc);
-  for (let k = 0; harm.length && k < 1024; k++) {
-    const t = k / (1024 * f1); let x = S.dc;
+  for (let k = 0; k < N; k++) {
+    const t = k / (N * f1); let x = S.dc;
     harm.forEach((q, j) => { const a = 2 * Math.PI * q.f * t; x += sg[j] * (q.re * Math.cos(a) - q.im * Math.sin(a)); });
     pk = Math.max(pk, Math.abs(x));
   }
@@ -670,13 +761,39 @@ function sigPeak(S) {
 }
 /* a lock-in's AC coupling's corner (Hz) and the input's full scale (V peak, 1 V rms): a typical bench lock-in's */
 export const LOCKIN_AC_FC = 0.16, LOCKIN_IN_MAX = 1.414;
-function lockin(el, Sig, Ref) {
+/* its current input, a transimpedance stage of its own: gain (V/A), bandwidth (Hz) and current noise (A/sqrt Hz), a
+   typical bench lock-in's at each of its two gains */
+export const LOCKIN_I = { i6: { G: 1e6, bw: 7e4, in: 130e-15 }, i8: { G: 1e8, bw: 2e3, in: 13e-15 } };
+/* its sensitivities (full scale, V), 1-2-5 from 2 nV to 1 V; for a current, each over the input's gain */
+export const LOCKIN_SENS = Array.from({ length: 30 }, (_, i) => +([1, 2, 5][i % 3] * Math.pow(10, -9 + Math.floor(i / 3))).toPrecision(3)).filter(v => v >= 2e-9 && v <= 1);
+export const lockinSensList = el => { const I = LOCKIN_I[el.input]; return I ? LOCKIN_SENS.map(v => +(v / I.G).toPrecision(3)) : LOCKIN_SENS; };
+/* the X or Y that puts 10 V on its outputs */
+export const LOCKIN_OUT_FS = 10;
+/* its internal oscillator, at its SINE OUT: a sine of samp V rms at fint, rising through zero at t = 0 (its zero phase) */
+function lockinSine(el) {
+  const S = zero('V'), A = Math.SQRT2 * Math.max(0, el.samp);
+  if (el.fint > 0 && A > 0) S.tones.push({ f: el.fint, re: 0, im: -A });
+  return S;
+}
+function lockin(el, SigA, Ref, SigB) {
+  const notes = [];
+  let Sig = SigA, gain = 1;
+  // A − B: the difference of its two connectors, taken at its input
+  if (SigB) Sig = sum(SigA, SigB, 1, -1);
+  // a current, through its own transimpedance stage: its bandwidth and its current noise, read back in amps
+  const I = LOCKIN_I[el.input];
+  if (I) {
+    if (SigA.unit !== 'A' && (SigA.dc || SigA.tones.length)) notes.push('Its current input reads this voltage as amps: a photodiode’s current is what it takes');
+    Sig = through(SigA, pole(1, I.bw), 'A', () => I.in * I.in); gain = I.G;
+  }
   // AC coupling: a first-order high-pass at its input, before the mixers (its level, and the slowest tones, kept out)
   if (el.couple === 'ac') Sig = through(Sig, ELEC_FILTER.hpf({ order: 1, fc: LOCKIN_AC_FC }), Sig.unit);
-  const res = { outX: zero(Sig.unit), outY: zero(Sig.unit), ok: false };
-  // its input overloaded: the signal's peak, its level and every tone's swing in step, over a typical full scale
+  const res = { outX: zero(Sig.unit), outY: zero(Sig.unit), ok: false, notes };
+  // its input overloaded: the signal's peak (as volts after its current stage), its level and every tone's swing in step, over a typical full scale
   res.peak = sigPeak(Sig);
-  res.over = res.peak > LOCKIN_IN_MAX;
+  res.inOver = res.over = res.peak * gain > LOCKIN_IN_MAX;
+  // its reference: the internal oscillator, or what reaches its ref input
+  if (!Ref) Ref = lockinSine(el);
   const pk = Math.max(0, ...Ref.tones.map(t => Math.hypot(t.re, t.im)));
   const fund = Ref.tones.filter(t => Math.hypot(t.re, t.im) >= 0.1 * pk).sort((a, b) => a.f - b.f)[0];
   if (!fund) { res.note = 'Its reference input carries no tone to lock to'; return res; }
@@ -697,6 +814,16 @@ function lockin(el, Sig, Ref) {
   Object.assign(res, { ok: true, fref: fund.f, fd, h, X, Y, R: Math.hypot(X, Y), theta: Math.atan2(Y, X) * 180 / Math.PI, sigma, enbw, ripple, tau, n, unit: Sig.unit,
     settle: tau * [0, 5, 7, 9, 10][n] });
   if (!Sig.tones.some(t => Math.abs(t.f - fd) <= 1e-9 * fd)) res.note = 'The signal has nothing at ' + fmtHz(fd) + ': X and Y read only its noise';
+  // its SINE OUT on an external reference: a sine of samp V rms locked to it, rising through zero where it does
+  const fa = Math.hypot(fund.re, fund.im), A = Math.SQRT2 * Math.max(0, el.samp);
+  res.sine = zero('V'); if (A > 0) res.sine.tones.push({ f: fund.f, re: A * fund.re / fa, im: A * fund.im / fa });
+  // a sensitivity set: X and Y as volts on its outputs, 10 V at full scale; past it, its output overloads
+  if (el.sens > 0) {
+    const k = LOCKIN_OUT_FS / el.sens;
+    res.outX = through(res.outX, () => [k, 0], 'V'); res.outY = through(res.outY, () => [k, 0], 'V');
+    res.outOver = Math.max(Math.abs(X), Math.abs(Y)) > el.sens;
+    if (res.outOver) { res.over = true; notes.push('X or Y is past its sensitivity (' + elecFmtSig(el.sens, Sig.unit) + ' full scale): its outputs would clip at ±' + LOCKIN_OUT_FS + ' V'); }
+  }
   return res;
 }
 /* ---------- the oscilloscope and the spectrum analyser ----------
@@ -705,6 +832,42 @@ function lockin(el, Sig, Ref) {
    the noise up to its 100 MHz bandwidth. The analyser shows each tone as a peak at its rms
    level in dBV, over the noise in its resolution bandwidth. */
 const CH = ['#db3550', '#0092b2'];   // Jek red, Jek blue
+/* What the scope's channels show, as its front sets them: each input through its coupling (AC: a first-order high-pass at
+   SCOPE_AC_FC, a typical scope's; GND: nothing), its 20 MHz bandwidth limit (one pole), its averaging (N sweeps, each
+   triggered on the same moment of the signals' cycles: the tones stay, the noise, unrelated from sweep to sweep, falls
+   as 1/sqrt N); and its math trace, from the two as shown. Returns [ch1, ch2, math] (null for an open input, or no math). */
+export const SCOPE_AC_FC = 10, SCOPE_BWL = 2e7;
+export function scopeSignals(el, raw) {
+  const ch = (raw || [0, 1].map(i => inputOf(el, i))).map((S, i) => {
+    if (!S) return null;
+    const c = el['c' + (i + 1)];
+    if (c === 'gnd') return zero(S.unit);
+    if (c === 'ac') S = through(S, ELEC_FILTER.hpf({ order: 1, fc: SCOPE_AC_FC }), S.unit);
+    if (el.bwl === 'on') S = through(S, pole(1, SCOPE_BWL), S.unit);
+    const n = Math.max(1, +el.avg || 1);
+    if (n > 1) { S = Object.assign({}, S, { psd: S.psd.map(p => p / n) }); }
+    return S;
+  });
+  const [a, b] = ch;
+  let m = null;
+  if (el.math === 'add' || el.math === 'sub') m = a && b ? sum(a, b, 1, el.math === 'sub' ? -1 : 1) : null;
+  else if (el.math === 'mul') m = a && b ? Object.assign(mixer(a, b, 1), { unit: a.unit === b.unit ? a.unit + '²' : a.unit + b.unit }) : null;
+  return [a, b, m];
+}
+/* The analyser's input attenuator and its own noise: its mixer reads the input over the attenuation, and its noise floor,
+   a typical displayed average noise level of -150 dBm/Hz in 50 ohms at 0 dB, rises with the attenuation as it is
+   referred back to the input. Auto picks the least attenuation in 10 dB steps that keeps the mixer under SPEC_MIX_AUTO
+   (-10 dBm, as volts peak); past SPEC_MIX_MAX (0 dBm) the input overloads. Returns { S (with its floor), atten, over }. */
+export const SPEC_DANL = 1e-18 * 50, SPEC_MIX_AUTO = 0.1, SPEC_MIX_MAX = 0.316;
+export function specSignal(el, raw) {
+  const S0 = raw === undefined ? inputOf(el, 0) : raw;
+  if (!S0) return { S: null, atten: el.atten === 'auto' ? 0 : +el.atten, over: false };
+  const pk = sigPeak(S0) + 3 * elecNoiseRms(S0, 0.01, 1e10);
+  let at = +el.atten;
+  if (el.atten === 'auto' || !isFinite(at)) { at = 0; while (at < 70 && pk * Math.pow(10, -at / 20) > SPEC_MIX_AUTO) at += 10; }
+  const fl = S0.unit === 'A' ? 0 : SPEC_DANL * Math.pow(10, at / 10), S = Object.assign({}, S0, { psd: S0.psd.map(p => p + fl) });
+  return { S, atten: at, over: pk * Math.pow(10, -at / 20) > SPEC_MIX_MAX };
+}
 const fmtSec = v => v >= 1 ? (+v.toPrecision(3)) + ' s' : v >= 1e-3 ? (+(v * 1e3).toPrecision(3)) + ' ms' : v >= 1e-6 ? (+(v * 1e6).toPrecision(3)) + ' µs' : (+(v * 1e9).toPrecision(3)) + ' ns';
 /* ---------- readouts ---------- */
 function elecFmtSig(v, unit) {
@@ -1092,6 +1255,13 @@ function elecReadout(el) {
         ['Settles to 99% in', fmtSec(L.settle)]);
       if (L.ripple > 1e-3 * Math.max(L.R, 1e-30)) rows.push(['Ripple', elecFmtSig(L.ripple, u) + ' left on X by the filter (lengthen the time constant or steepen the slope)']);
     }
+    if (el.sens > 0) rows.push(['Outputs', LOCKIN_OUT_FS + ' V at ' + elecFmtSig(el.sens, u) + ' (its sensitivity)' + (L && L.outOver ? ': past it, overloaded' : '')]);
+    if (L && L.inOver) rows.push(['Input', 'Overloaded: its peak ' + elecFmtSig(L.peak, u) + (LOCKIN_I[el.input] ? ' (' + elecFmtSig(L.peak * LOCKIN_I[el.input].G, 'V') + ' after its current stage)' : '') + ' is past its full scale']);
+  }
+  if (el.kind === 'spec') {
+    const A = specSignal(el);
+    if (A.S) rows.push(['Attenuator', A.atten + ' dB' + (el.atten === 'auto' ? ' (auto)' : '')], ['Its noise floor', elecFmtSig(Math.sqrt(SPEC_DANL * Math.pow(10, A.atten / 10)), 'V') + '/√Hz'],
+      ...(A.over ? [['Input', 'Overloaded: its mixer is driven past its rating (raise the attenuation)']] : []));
   }
   if (el.kind === 'daq') {
     const D = R.lock.get(el.id);

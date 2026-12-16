@@ -41,9 +41,17 @@ Left on **Free run**, a trace starts at t = 0, as it always has. Set to a **Risi
 
 With **Measurements** on, its screen in 3D shows each channel's frequency (its slowest tone's) and its peak-to-peak swing, counting the band of tones too fast to draw and two standard deviations of its noise either side.
 
+### Coupling, bandwidth limit and averaging
+
+Each channel's **coupling**: DC passes everything; AC puts a first-order high-pass at 10 Hz before it, so its level is kept out; GND shows a flat zero. **Bandwidth limit** at 20 MHz puts one pole there, narrowing the noise band and slowing fast edges. **Averages** of 4 to 256 sweeps keep the tones, which each triggered sweep catches at the same moment, and divide the noise's power by the count, so its band narrows by the square root.
+
+### Math
+
+The **Math trace** is channel 1 plus channel 2, channel 1 less channel 2, or their product (in V²), worked out from the two as shown (after coupling and the rest), and drawn in orange on its own scale. It needs both channels wired.
+
 ### Its front in 3D
 
-RUN/STOP holds the screen on what it shows, and lights red, until it is pressed again. The hold is the view's own: it is not saved with the bench and does not change the circuit.
+Its CH1 and CH2 keys step each channel's coupling through DC, AC and GND; MATH steps through its math traces; AVERAGE through its averages; BW LIMIT turns the limit on and off, each with its light. RUN/STOP holds the screen on what it shows, and lights red, until it is pressed again. The hold is the view's own: it is not saved with the bench and does not change the circuit.
 
 ## Settings
 
@@ -60,6 +68,8 @@ Its panel draws the traces, which can be saved as a picture (PNG) or as their nu
 - Noise is drawn as a band, not as a random trace.
 - Its inputs do not load the circuit.
 - The trigger picks where a steady-state trace starts. There is no jitter on it and no hold-off.
+- The AC coupling's corner (10 Hz) and the bandwidth limit (20 MHz, one pole) are a typical scope's.
+- Averaging takes every tone as locked to the trigger, so none averages away.
 </div>
 
 ## Related

@@ -23,6 +23,8 @@ $$
 
 with $$e_n$$ the density in nV/√Hz. Noise is kept as a density through the network (see [Electronics: signals](/jek/docs/jekray/electronics/#signals)): a filter shapes it by $$\vert H(f)\vert^2$$, and a mixer moves it about the other input's tones.
 
+Its **Output** (its ON/OFF key in 3D, with the OUTPUT light) turns it off: its output then carries nothing.
+
 ## Settings
 
 {% include jekray_params.html group="elec" key="noise" %}

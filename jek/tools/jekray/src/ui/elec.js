@@ -7,7 +7,7 @@ import { bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLo
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import {
   CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
-  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, inputOf, isDet, isLaser, line, partner, portList, signalOf, solve, ELEC, STEER_SLOW_HZ
+  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, line, partner, portList, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
 } from '../engines/elec.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
@@ -146,9 +146,9 @@ function elecDraw(el, sel) {
     FLIP = false;
     c.restore();
   }
-  const used = portsInUse(), r = portR(1.0), names = [...K.ins, ...K.outs];
+  const used = portsInUse(), r = portR(1.0), names = elecPortNames(K);
   // which ports are named on the bench: any on a side with more than one, and any not plainly "in" or "out"
-  const named = (P, i) => (P.elec === 'in' ? K.ins.length : K.outs.length) > 1 || !['in', 'out'].includes(names[i]);
+  const named = (P, i) => ports.filter(Q => Q.elec === P.elec).length > 1 || !['in', 'out'].includes(names[i]);
   const fs = clamp(1.7 * s, 8, 11);
   // the ports and their names, in the tool's own colours whatever the part's (render.js untinted)
   untinted(() => ports.forEach((P, i) => {
@@ -182,7 +182,8 @@ function elecPanelFor(el) {
     return;
   }
   const box = h('div', { class: 'rt-rows' });
-  for (const [k, label, , opts] of K.params) {
+  for (const [k, label, , opts, show] of K.params) {
+    if (show && !show(el)) continue;            // (a setting that means nothing as the others stand: a modulation's depth with none on)
     if (opts) box.append(selectField(label, opts.map(([v, t]) => [String(v), t]), () => String(el[k]), v => { const o = opts.find(([x]) => String(x) === v); el[k] = o ? o[0] : el[k]; }));
     else box.append(param(label, el, k));
   }
@@ -196,7 +197,7 @@ function elecPanelFor(el) {
   if (pick) for (const r of pick()) box.append(readRow(r));
   panel.append(box);
   if (el.kind === 'thru') thruSection(el);
-  const io = el.kind === 'node' || el.kind === 'thru' ? [] : [...K.ins.map(n => n + ' (in)'), ...K.outs.map(n => n + ' (out)')];
+  const io = el.kind === 'node' || el.kind === 'thru' ? [] : [...K.ins.map(n => n + ' (in)'), ...K.outs.map(n => n + ' (out)'), ...(K.late || []).map(q => q[0] + ' (' + q[1] + ')')];
   if (io.length) panel.append(h('p', { class: 'note', style: 'margin-top:0.5rem' }, 'Ports: ' + io.join(', ') + '.'));
   panel.append(h('p', null,
     'Drag from an output to an input to wire them; an output can feed several inputs, an input takes one wire.' +
@@ -321,7 +322,8 @@ function elecWirePanel(F) {
 function scopeInputs(cv, el) {
   const now = performance.now(), B = cv._solve;
   if (B && playing.size && B.id === el.id && now - B.at < 3 * B.cost) return B.chans;
-  const chans = [0, 1].map(i => ({ S: inputOf(el, i), key: el.id + ':' + i, name: 'ch' + (i + 1) }));
+  // (each channel as its front has it: coupling, bandwidth limit, averaging; and its math trace, when one is on)
+  const chans = scopeSignals(el).map((S, i) => ({ S, key: el.id + ':' + i, name: ['ch1', 'ch2', 'math'][i] })).filter((q, i) => i < 2 || q.S);
   const took = performance.now() - now;
   cv._solve = { id: el.id, at: now, cost: Math.max(took, B && B.id === el.id ? 0.7 * B.cost : 0), chans };
   return chans;
@@ -331,7 +333,7 @@ function drawScope(cv, el) {
   return INST.scope(cv, chans, { mode: el.mode, span: el.span, trig: el.trig, tlev: el.tlev, ch: [{ vdiv: el.v1div, off: el.v1off }, { vdiv: el.v2div, off: el.v2off }] }, el.name, () => drawScope(cv, el));
 }
 export function drawSpectrum(cv, el) {
-  return INST.spectrum(cv, inputOf(el, 0), { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
+  return INST.spectrum(cv, specSignal(el).S, { scale: el.scale, fmin: el.fmin, fmax: el.fmax, rbw: el.rbw, dbdiv: el.dbdiv, ref: el.ref }, el.name);
 }
 function instrumentSection(el) {
   if (el.kind !== 'scope' && el.kind !== 'spec') return;

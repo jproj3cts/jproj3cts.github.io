@@ -25,6 +25,8 @@ with no tones and no noise. Like every signal, it is worked out in the steady st
 
 Wired to a laser's **mod** input it scales the laser's power, $$P = P_0(1 + m V_0)$$; to its **fm** input it tunes the laser's frequency; to an EOM, a fibre EOM, a fibre stretcher or a chip's phase shifter it adds a phase or moves the bias. As a parameter it can be swept, to step the light through its response.
 
+Its **Output** (its ON/OFF key in 3D, with the OUTPUT light) turns it off: its terminals then carry nothing.
+
 ## Settings
 
 {% include jekray_params.html group="elec" key="dc" %}

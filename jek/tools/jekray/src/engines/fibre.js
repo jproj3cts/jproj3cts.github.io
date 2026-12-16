@@ -259,7 +259,9 @@ export const FC = {
     params: [], S: () => [] },
   amp: { label: 'Fibre amplifier', tag: 'AMP ▷', ports: [[-1, 0], [1, 0]], names: ['in', 'out'],
     params: [['g0', 'Small-signal gain (dB)', 20], ['psat', 'Saturated output (dBm)', 17], ['nf', 'Noise figure (dB)', 5], ['centre', 'Band centre (nm)', 1545],
-      ['bw', 'Band width (nm)', 35], ['iso', 'Isolation backwards (dB)', 40]],
+      ['bw', 'Band width (nm)', 35], ['iso', 'Isolation backwards (dB)', 40],
+      // what its control holds in APC (its output power) and AGC (its gain); ACC holds its pump current, the gain g0 sets
+      ['pset', 'Held output, APC (dBm)', 10], ['gset', 'Held gain, AGC (dB)', 15]],
     // forward: the saturated gain; back: an isolator's worth. A semiconductor amplifier (soa) has no
     // isolator, so gains both ways, and gains less for p than s by its polarisation-dependent gain
     S: (el, nm) => {
@@ -401,7 +403,11 @@ export function fibreNetCached() {
         const G0 = ampGain(A, A.centre, true), x = G0 > 1 ? Pin / Ps * Math.log(G0) : 0;
         let y = Math.log(Math.max(1, G0));                 // ln G, by Newton from ln G0 (f convex: it comes down to the root)
         if (x > 1e-12) for (let i = 0; i < 60; i++) { const f = y - Math.log(G0) + (Math.exp(y) - 1) * x, d = f / (1 + x * Math.exp(y)); y -= d; if (Math.abs(d) < 1e-12) break; }
-        const G = Math.exp(Math.max(0, y));
+        let G = Math.exp(Math.max(0, y));
+        // its control: ACC, the pump as set (the gain the saturation leaves); APC and AGC turn the pump down until the output
+        // power or the gain is what is held, never past the full pump's (the gain above), nor below transparency
+        if (A.mode === 'apc' && Pin > 0) G = Math.min(G, Math.max(1, Math.pow(10, A.pset / 10) * 1e-3 / Pin));
+        else if (A.mode === 'agc') G = Math.min(G, Math.max(1, Math.pow(10, A.gset / 10)));
         const s = G0 > 1 ? Math.log(Math.max(1, G)) / Math.log(G0) : 1, was = ampSat.has(A.id) ? ampSat.get(A.id) : 1;
         ampSat.set(A.id, 0.5 * (s + was) * (it === 0 ? 0 : 1) + (it === 0 ? s : 0));
         moved = Math.max(moved, Math.abs(s - was));

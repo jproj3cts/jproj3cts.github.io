@@ -11,11 +11,13 @@ element: { palette: Electronics, type: elec, kind: lockin }
 
 ## Ports
 
-Two inputs, **signal** and **ref**, and two outputs, **x** and **y**.
+Inputs **signal** (its A input) and **ref**, outputs **x** and **y**, then **b**, its second signal input for A − B, and **sine out**, its oscillator's output. (b and sine out are numbered after the outputs, so a bench saved before they were added keeps its wires.)
 
 ## The model
 
 ### The reference
+
+With **Reference** on External, it locks to what reaches its ref input. On Internal, it locks to its own oscillator at the **Internal frequency**, and its ref input is not read.
 
 The lock-in locks to its reference's fundamental: the lowest tone within a tenth of the strongest. A square TTL reference, a generator's sync or a chopper's, locks to its first harmonic. Set a harmonic $$h$$ and it detects at $$h$$ times the fundamental. Zero phase is where the fundamental rises through zero, as a bench lock-in sets it from a TTL edge; at harmonic $$h$$ it is a sine $$h$$ times as fast rising through zero at that same edge. The phase setting $$\theta$$ adds to it.
 
@@ -61,11 +63,36 @@ for 1 to 4 poles. A longer time constant narrows it, at the cost of a slower res
 
 The **x** and **y** outputs carry X and Y on, as signals: their DC level, the ripple and the noise. Wire them to a scope, a DAQ or a summing junction.
 
+### Its input
+
+**Input** picks what it reads. On A, its signal input. On A − B, the difference of its signal input and **b**, taken at its input before anything else, so what the two carry alike cancels. On I (1 MΩ) or I (100 MΩ), a current through its own transimpedance stage, read in amps:
+
+| Input | Gain (V/A) | Bandwidth | Current noise |
+|---|---|---|---|
+| I (1 MΩ) | 10⁶ | 70 kHz | 130 fA/√Hz |
+| I (100 MΩ) | 10⁸ | 2 kHz | 13 fA/√Hz |
+
+The stage is one pole at its bandwidth, and its current noise is added before the mixers. Wire a photodiode's current straight in. A voltage wired to a current input is read as amps, with a note.
+
+### Sensitivity
+
+With **Sensitivity** at 0, as before it had one, the x and y outputs carry X and Y themselves. Set to a full scale (in volts, or amps on a current input), they carry X and Y as volts: 10 V when X or Y equals the sensitivity,
+
+$$
+V_x = 10\ \text{V}\ \frac{X}{S}, \qquad V_y = 10\ \text{V}\ \frac{Y}{S}.
+$$
+
+Past it the output overloads: the OVERLOAD light comes on and a note says the outputs would clip at ±10 V. In 3D its ▼ ▲ keys step through 1-2-5 sensitivities from 2 nV to 1 V (on a current input, each over the stage's gain), and AUTO GAIN picks the least that holds R with a tenth to spare.
+
+### SINE OUT
+
+Its sine out carries a sine of **Sine out** volts rms, rising through zero where the reference does: its own oscillator's on Internal, one locked to the reference on External. Wired round through the bench (a laser's modulation, a photodiode) back into its own signal input it is no loop: on Internal its oscillator is known before anything it reads.
+
 ### Input coupling and overload
 
 With **Input coupling** on AC, the signal passes a first-order high-pass at 0.16 Hz before the mixers, so its DC level and the slowest tones are kept out. DC passes everything.
 
-Its OVERLOAD light in 3D comes on when the signal's peak passes 1.41 V (1 V rms full scale). The peak is taken from the waveform over one period of its slowest tone. The light warns that a real lock-in would clip; X and Y are still worked out as if it did not.
+Its OVERLOAD light in 3D comes on when the signal's peak passes 1.41 V (1 V rms full scale), as volts after its current stage on a current input, or when X or Y passes its sensitivity. The peak is taken from the waveform over one period of its tones' common period. The light warns that a real lock-in would clip; X and Y are still worked out as if it did not.
 
 ## Settings
 
@@ -82,6 +109,8 @@ The reference frequency (and the harmonic detected), X, Y, R and θ, the noise o
 - An ideal, analogue lock-in: no reserve to overload, and no harmonics of its own reference.
 - The AC coupling's corner (0.16 Hz) and the input's full scale (1 V rms) are a typical bench lock-in's.
 - Overload is shown, not modelled: X and Y stay linear past it.
+- The current input's gains, bandwidths and current noise are a typical bench lock-in's (table above); its voltage input adds no noise of its own.
+- Its outputs follow X and Y at any speed: what reaches them is the filter's output, scaled.
 </div>
 
 ## Related

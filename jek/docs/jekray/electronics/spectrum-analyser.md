@@ -29,6 +29,16 @@ $$
 
 So narrowing the resolution bandwidth lowers the noise floor and leaves the tones where they are, as on a real analyser. The frequency axis is log or linear, between two frequencies set or, at 0, automatic. The vertical axis runs down from a top level, at so many dB a division, or automatic.
 
+### Its attenuator and noise floor
+
+Its input goes through an **attenuator** to its mixer. Its own noise, a displayed average noise level of −150 dBm/Hz in 50 Ω at 0 dB (7 nV/√Hz), is added to what it shows, and rises 10 dB for every 10 dB of attenuation, as it is referred back to the input:
+
+$$
+S_\text{floor} = 5\times10^{-17}\ \text{V}^2/\text{Hz} \times 10^{\,a/10}.
+$$
+
+On Auto it picks the least attenuation, in 10 dB steps up to 70 dB, that keeps the mixer under −10 dBm (0.1 V peak, counting three standard deviations of the noise). Past 0 dBm at the mixer (0.32 V peak) the input overloads: its OVLD light comes on in 3D and its readout says so. Set by hand, a small attenuation shows a lower floor and risks the overload; a large one is safe and shows a higher floor. In 3D the ATTEN key steps through Auto and 0 to 70 dB, its light on while set by hand, and its screen shows the attenuation.
+
 ### Marker
 
 With **Marker** on the highest peak, its screen in 3D marks the highest point of its trace and shows its frequency and level. In 3D the keys beside its screen pick START, STOP, REF or RBW; the keypad types a value in, taken with kHz, MHz or ENTER (Hz, or dB for REF), and the knob steps the one picked. PRESET puts its settings back to a new analyser's.
@@ -44,7 +54,8 @@ Its panel draws the spectrum, which can be saved as a picture (PNG) or as its nu
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
-- An ideal analyser: no noise floor of its own, no spurs, and no input attenuator to set.
+- No spurs, and no compression: overload is shown, and what it shows stays linear past it.
+- Its noise floor (−150 dBm/Hz in 50 Ω at 0 dB) and mixer levels (−10 dBm for Auto, 0 dBm to overload) are a typical bench analyser's. A current reaching it has no floor added.
 - Tones are drawn as peaks at their frequencies, not swept through the filter's shape.
 </div>
 

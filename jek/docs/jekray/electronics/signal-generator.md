@@ -7,7 +7,7 @@ description: "The JEKray signal generator: sine, square, triangle or pulse as a 
 element: { palette: Electronics, type: elec, kind: sig }
 ---
 
-<p class="dx-lead">A signal generator, a function generator on the bench: a sine, square, triangle or pulse wave at a set frequency, amplitude and offset, and a sync output to reference a lock-in or a scope to.</p>
+<p class="dx-lead">A signal generator, a function generator on the bench: a sine, square, triangle or pulse wave, or noise, at a set frequency, amplitude and offset, and a sync output to reference a lock-in or a scope to.</p>
 
 ## Ports
 
@@ -26,13 +26,21 @@ The waveform is its Fourier series, a DC level and tones at the harmonics of the
 
 The duty applies to the square and the pulse. The offset adds to the DC level. A phase $$\phi$$ moves the whole waveform earlier by $$\phi/360°$$ of a period: each harmonic $$n$$ turns by $$n\phi$$.
 
+**Noise** is white over its **Noise bandwidth**, its amplitude taken as three standard deviations (so its standard deviation is $$A/3$$ and its peak to peak about $$6\sigma$$), on its offset.
+
+### Modulation
+
+**Modulation** AM multiplies the waveform about its offset by $$1 + m\cos\omega_m t$$, with $$m$$ its **AM depth** and $$\omega_m = 2\pi f_m$$ its **Modulation frequency**: each harmonic keeps its amplitude and gains two sidebands of $$m/2$$ of it at $$nf \pm f_m$$. FM moves its phase by $$\beta\sin\omega_m t$$, $$\beta = \Delta f / f_m$$ from its **FM deviation**: harmonic $$n$$ deviates $$n\Delta f$$, and its sidebands at $$nf + k f_m$$ are $$J_k(n\beta)$$ of it. A sideband that would fall below zero frequency folds back, its phase turned. Past 6000 tones an FM waveform's higher harmonics are left out.
+
 The **sync** output is a square wave from 0 to 5 V, high for the first half of each period, moved by the same phase. It is a TTL reference: a lock-in locks to its fundamental.
 
 Every generator's cycle starts at the same moment, $$t = 0$$, so two generators at one frequency have a fixed phase between them, as if they shared a clock. The oscilloscope's time starts there too.
 
 ### Its front in 3D
 
-Its **Amplitude** is the waveform's peak. Its screen in 3D shows it as peak-to-peak, as a bench generator's does, so 1 V reads 2 Vpp. The keys beside the screen pick FREQ, AMPL, OFST, PHAS or DUTY. The keypad types a value in, taken with k or M (for a frequency) or EXE (in Hz, Vpp, V, ° or %), and the knob or the ◀ ▶ keys step the one picked.
+Its OUTPUT and SYNC keys over their connectors turn each output on and off, each with its light: off, the output carries nothing. MOD steps through off, AM and FM; M FREQ and DEPTH (DEV on FM) pick those for the keypad. The fifth waveform key is noise, and the fifth key beside the screen picks its bandwidth then.
+
+Its **Amplitude** is the waveform's peak. Its screen in 3D shows it as peak-to-peak, as a bench generator's does, so 1 V reads 2 Vpp. The keys beside the screen pick FREQ, AMPL, OFST, PHAS or DUTY (BW for noise). The keypad types a value in, taken with k or M (for a frequency) or EXE (in Hz, Vpp, V, ° or %), and the knob or the ◀ ▶ keys step the one picked.
 
 ## Settings
 
@@ -46,7 +54,8 @@ The panel gives its output in the steady state: the DC level, the five strongest
 
 <div class="dx-warn" markdown="1">
 - The waveform is exact up to its 99th harmonic and has nothing above it: a square's edges have a finite rise time, as a Gibbs overshoot on the scope shows.
-- No noise, jitter or distortion; no output impedance.
+- No noise of its own, jitter or distortion; no output impedance.
+- Its noise waveform's amplitude is three standard deviations, as a generator's noise is usually set.
 </div>
 
 ## Related

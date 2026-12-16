@@ -29,7 +29,7 @@ import { axisFont, drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
    ========================================================================== */
 export const INST = (() => {
   const fmtSig = (v, u) => ELEC.fmtSig(v, u);
-  const CH = ['#db3550', '#0092b2'];   // Jek red, Jek blue
+  const CH = ['#db3550', '#0092b2', '#d98a1c'];   // Jek red, Jek blue; a math trace in orange
   const BW = 1e8;                      // the scope's own bandwidth, for its noise band
   const DIV_X = 10, DIV_Y = 8;
   /* Roll runs on the real clock: the level each channel had, recorded at every redraw while a
@@ -167,7 +167,7 @@ export const INST = (() => {
     const f1 = slow.length ? Math.min(...slow.filter(q => !q.incoh).map(q => q.f)) : 0;
     const edge = q => !q.incoh && f1 > 0 && q.f / f1 <= 200 && Math.abs(q.f / f1 - Math.round(q.f / f1)) < 1e-6;
     const band = fast.filter(q => !edge(q)).reduce((a, q) => a + Math.hypot(q.re, q.im), 0);
-    return { v, band, sd: S.psd ? ELEC.noiseRms(S, 1 / span, BW) : 0, unit: S.unit === 'A' ? 'A' : 'V' };
+    return { v, band, sd: S.psd ? ELEC.noiseRms(S, 1 / span, BW) : 0, unit: S.unit === 'A' || /²$/.test(S.unit || '') ? S.unit : 'V' };
   }
   /* where a triggered sweep starts: the first moment, in one period of the slowest tone, at which the signal crosses the
      level the way asked ('rise' or 'fall'); none (a level it never reaches, or no tone at all) and it runs free, from 0 */

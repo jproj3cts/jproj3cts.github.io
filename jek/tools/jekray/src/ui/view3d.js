@@ -829,10 +829,12 @@ export const V3D = (() => {
   const scopeSpan = (el, ch) => el.span > 0 ? el.span : INST.autoSpan(ch.slice(0, 2).find(Boolean));
   // (what its channels show, as its front sets them: coupling, bandwidth limit, averaging; and its math trace)
   const scopeCh = el => scopeSignals(el);
+  // (the channel its trigger watches: its source, the other if that one is open)
+  const scopeSrc = (el, ch) => { const i = el.tsrc === 'ch2' ? 1 : 0; return ch[i] || !ch[1 - i] ? i : 1 - i; };
   function scopeShows(el) {
     const ch = scopeCh(el), span = scopeSpan(el, ch), traces = [], bands = [], top = [], bottom = [];
     // (triggered, in Normal: from where the first connected channel crosses its level, as the panel's trace does)
-    const t0 = el.mode === 'roll' ? 0 : INST.trigAt(ch.slice(0, 2).find(Boolean), el.trig, el.tlev || 0).t0;
+    const t0 = el.mode === 'roll' ? 0 : INST.trigAt(ch[scopeSrc(el, ch)], el.trig, el.tlev || 0).t0 + (+el.hpos || 0);
     ch.forEach((S, i) => {
       const nm = i < 2 ? 'CH' + (i + 1) : 'M';
       if (!S) { traces.push(null); bands.push(0); if (i < 2) top.push(nm + ' —'); return; }
@@ -845,7 +847,8 @@ export const V3D = (() => {
       top.push(nm + ' ' + ELEC.fmtSig(dv, T.unit).replace(/\s+/g, '') + cp);
     });
     top.push('T ' + fmtS(span / 10));
-    if (el.trig === 'rise' || el.trig === 'fall') top.push((el.trig === 'rise' ? '\u2191' : '\u2193') + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, ''));
+    if (el.trig === 'rise' || el.trig === 'fall') top.push((el.tsrc === 'ch2' ? '2' : '1') + (el.trig === 'rise' ? '\u2191' : '\u2193') + ELEC.fmtSig(el.tlev || 0, 'V').replace(/\s+/g, ''));
+    if (+el.hpos && el.mode !== 'roll') top.push('D ' + fmtS(+el.hpos));
     if (el.bwl === 'on') top.push('BW');
     if (+el.avg > 1) bottom.push('AVG ' + el.avg);
     return { traces, bands, top, bottom };
@@ -925,8 +928,11 @@ export const V3D = (() => {
       case 'enable': if (el.disabled) delete el.disabled; else el.disabled = true; break;
       case 'meas': el.meas = el.meas === 'on' ? 'off' : 'on'; break;
       case 'trig': el.trig = { free: 'rise', rise: 'fall', fall: 'free' }[el.trig] || 'rise'; break;
+      case 'tsrc': el.tsrc = el.tsrc === 'ch2' ? 'ch1' : 'ch2'; break;
+      // (the horizontal position: the trace's start a division later or earlier a click)
+      case 'hpos': { const sp = scopeSpan(el, scopeCh(el)) / 10; el.hpos = +((+el.hpos || 0) + d * sp).toPrecision(4); if (Math.abs(el.hpos) < sp / 100) el.hpos = 0; break; }
       // (the trigger level: a fifth of a division of the channel it watches a click)
-      case 'tlev': { const ch = scopeCh(el), i = ch[0] ? 0 : 1, S = ch[i]; el.tlev = +((el.tlev || 0) + d * 0.2 * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(4); if (el.trig !== 'rise' && el.trig !== 'fall') el.trig = 'rise'; break; }
+      case 'tlev': { const ch = scopeCh(el), i = scopeSrc(el, ch), S = ch[i]; el.tlev = +((el.tlev || 0) + d * 0.2 * scopeScale(el, i, S ? INST.trace(S, scopeSpan(el, ch), 240) : null)).toPrecision(4); if (el.trig !== 'rise' && el.trig !== 'fall') el.trig = 'rise'; break; }
       case 'mkr': el.mkr = el.mkr === 'peak' ? 'off' : 'peak'; break;
       case 'couple': el.couple = C.p; break;
       // a scope channel's coupling, DC, AC, GND in turn; its math trace; its averages; its bandwidth limit
@@ -1040,30 +1046,37 @@ export const V3D = (() => {
     // fitted that does nothing. Its screens show what it measures, or its settings where those are what it shows.)
     switch (k) {
       case 'elec:scope': {
-        // laid out as a bench scope is: each key beside the knobs it goes with, in columns (vertical, horizontal, trigger),
-        // AUTO and RUN/STOP over them, each channel's input under its column
+        // laid out as a bench scope is: a row of keys for the whole picture over the controls, the controls in columns
+        // (vertical, its two channels with their math between them; horizontal; trigger), each channel's input under its own
         L.band = 0.7;
         // (RUN/STOP: stopped, the screen holds what it showed)
-        const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null, C1 = 0.64, C2 = 0.73, CH = 0.835, CT = 0.94;
-        screen(0.035, 0.1, 0.5, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], top: D ? (held ? D.top.slice(0, 3).concat(['STOP']) : D.top) : [], bottom: D ? D.bottom : [] });
-        key(CH, 0.065, 0.066, 0.06, KEY.orange, 'AUTO', { act: 'auto' }); key(CT, 0.065, 0.066, 0.06, held ? KEY.red : KEY.green, 'RUN/STOP', { act: 'run' });
-        text((C1 + C2) / 2, 0.15, 'VERTICAL', { size: 0.033 }); text(CH, 0.15, 'HORIZONTAL', { size: 0.033 }); text(CT, 0.15, 'TRIGGER', { size: 0.033 });
-        knob(C1, 0.29, 0.055, { ring: '#e9b92c', t: 'VOLTS/DIV', act: 'v1div', ang: knobAng(el.v1div) });
-        knob(C2, 0.29, 0.055, { ring: '#3fbfe0', t: 'VOLTS/DIV', act: 'v2div', ang: knobAng(el.v2div) });
-        knob(CH, 0.295, 0.07, { t: 'TIME/DIV', act: 'span', ang: knobAng(el.span) });
-        knob(CT, 0.295, 0.05, { t: 'LEVEL', act: 'tlev', ang: Math.max(-2.4, Math.min(2.4, n(el.tlev, 0) * 0.6)) });
-        // (each channel's key, its coupling in turn: DC, AC, GND; ROLL under the timebase; the trigger's edge, or free running)
-        [1, 2].forEach(i => key(i === 1 ? C1 : C2, 0.425, 0.07, 0.055, i === 1 ? KEY.yellow : KEY.cyan, 'CH' + i + ' ' + (el['c' + i] || 'dc').toUpperCase(), { act: 'cpl', p: i }));
-        key(CH, 0.425, 0.06, 0.055, KEY.light, 'ROLL', { act: 'roll' }); led(CH + 0.042, 0.425, '#3dd36a', on && el.mode === 'roll', '');
-        key(CT, 0.425, 0.06, 0.055, KEY.light, { rise: 'EDGE ↑', fall: 'EDGE ↓' }[el.trig] || 'FREE', { act: 'trig' });
-        knob(C1, 0.545, 0.03, { t: 'POSITION', act: 'v1off', ang: el.v1off * 0.4 }); knob(C2, 0.545, 0.03, { t: 'POSITION', act: 'v2off', ang: el.v2off * 0.4 });
-        // (what is done with both channels: their sum, difference or product; the bandwidth limit)
-        key(C1, 0.64, 0.06, 0.05, KEY.light, 'MATH', { act: 'math' }); led(C1 + 0.042, 0.64, '#3dd36a', on && !!el.math && el.math !== 'off', '');
-        key(C2, 0.64, 0.06, 0.05, KEY.light, 'BW LIMIT', { act: 'bwl' }); led(C2 + 0.042, 0.64, '#3dd36a', on && el.bwl === 'on', '');
-        // the silver strip: POWER, then what acts on the whole picture (its readings, its averaging)
+        const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null, C1 = 0.57, CM = 0.6475, C2 = 0.725, CH = 0.83, CT = 0.94, KW = 0.058, KH = 0.055;
+        screen(0.035, 0.1, 0.47, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], top: D ? (held ? D.top.slice(0, 3).concat(['STOP']) : D.top) : [], bottom: D ? D.bottom : [] });
+        const lit = (x, y, v, c) => led(x + KW / 2 + 0.008, y, c || '#3dd36a', on && v, '');
+        key(0.575, 0.07, 0.07, KH, KEY.light, 'MEASURE', { act: 'meas' }); led(0.575 + 0.045, 0.07, '#3dd36a', on && el.meas === 'on', '');
+        key(0.685, 0.07, 0.07, KH, KEY.light, 'AVERAGE', { act: 'avg' }); led(0.685 + 0.045, 0.07, '#3dd36a', on && +el.avg > 1, '');
+        key(CH, 0.07, 0.07, KH, KEY.orange, 'AUTO', { act: 'auto' }); key(CT, 0.07, 0.07, KH, held ? KEY.red : KEY.green, 'RUN/STOP', { act: 'run' });
+        // (each group in its own engraved field, its name at its head)
+        for (const [x0, x1, t] of [[0.53, 0.765, 'VERTICAL'], [0.78, 0.88, 'HORIZONTAL'], [0.895, 0.985, 'TRIGGER']]) { L.cells.push({ x0, y0: 0.13, x1, y1: 0.655, cols: 1, rows: 1 }); text((x0 + x1) / 2, 0.165, t, { size: 0.03 }); }
+        // vertical: each channel's VOLTS/DIV, its coupling key (DC, AC, GND in turn), its POSITION; between them the math
+        // trace's key and the bandwidth limit
+        knob(C1, 0.315, 0.055, { ring: '#e9b92c', t: 'VOLTS/DIV', act: 'v1div', ang: knobAng(el.v1div) });
+        knob(C2, 0.315, 0.055, { ring: '#3fbfe0', t: 'VOLTS/DIV', act: 'v2div', ang: knobAng(el.v2div) });
+        [1, 2].forEach(i => key(i === 1 ? C1 : C2, 0.44, KW, KH, i === 1 ? KEY.yellow : KEY.cyan, 'CH' + i + ' ' + (el['c' + i] || 'dc').toUpperCase(), { act: 'cpl', p: i }));
+        const mth = { add: 'MATH +', sub: 'MATH −', mul: 'MATH ×' }[el.math];
+        key(CM, 0.44, KW * 0.9, KH, mth ? 0xd98a1c : KEY.light, mth || 'MATH', { act: 'math' });
+        key(CM, 0.56, KW * 0.9, KH, el.bwl === 'on' ? KEY.light : KEY.dark, 'BW 20M', { act: 'bwl' });
+        knob(C1, 0.575, 0.03, { t: 'POSITION', act: 'v1off', ang: el.v1off * 0.4 }); knob(C2, 0.575, 0.03, { t: 'POSITION', act: 'v2off', ang: el.v2off * 0.4 });
+        // horizontal: TIME/DIV, ROLL, and its POSITION (the trace's start after the trigger)
+        knob(CH, 0.32, 0.065, { t: 'TIME/DIV', act: 'span', ang: knobAng(el.span) });
+        key(CH, 0.44, KW, KH, KEY.light, 'ROLL', { act: 'roll' }); lit(CH, 0.44, el.mode === 'roll');
+        knob(CH, 0.575, 0.03, { t: 'POSITION', act: 'hpos', ang: Math.max(-2.4, Math.min(2.4, n(el.hpos, 0) / (scopeSpan(el, scopeCh(el)) / 10) * 0.4)) });
+        // trigger: its LEVEL, its edge (or free running), its source
+        knob(CT, 0.315, 0.05, { t: 'LEVEL', act: 'tlev', ang: Math.max(-2.4, Math.min(2.4, n(el.tlev, 0) * 0.6)) });
+        key(CT, 0.44, KW, KH, KEY.light, { rise: 'EDGE ↑', fall: 'EDGE ↓' }[el.trig] || 'FREE', { act: 'trig' });
+        key(CT, 0.56, KW, KH, el.tsrc === 'ch2' ? KEY.cyan : KEY.yellow, 'SOURCE ' + (el.tsrc === 'ch2' ? '2' : '1'), { act: 'tsrc' });
+        // the silver strip: POWER, and the inputs
         strip(0.04, 0.26);
-        pad(0.29, 0.73, 0.45, 0.98, 2, ['MEASURE', 'AVERAGE'], KEY.light, (t, i) => ({ act: ['meas', 'avg'][i] }));
-        [el.meas === 'on', +el.avg > 1].forEach((lit, i) => led(0.29 + (i + 0.5) * 0.08, 0.765, '#3dd36a', on && lit, ''));
         break;
       }
       case 'elec:spec': case 'fcomp:osa': {

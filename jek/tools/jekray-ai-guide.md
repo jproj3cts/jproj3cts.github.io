@@ -1119,6 +1119,8 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | v2off | `0` | Ch2 offset |
 | trig | `"free"` | Trigger: "free" (Free run), "rise" (Rising edge), "fall" (Falling edge) |
 | tlev | `0` | Trigger level (V) |
+| tsrc | `"ch1"` | Trigger source: "ch1" (Ch1), "ch2" (Ch2) |
+| hpos | `0` | Delay after the trigger (s) |
 | meas | `"off"` | Measurements: "off" (Off), "on" (On its screen) |
 | c1 | `"dc"` | Ch1 coupling: "dc" (DC), "ac" (AC), "gnd" (GND) |
 | c2 | `"dc"` | Ch2 coupling: "dc" (DC), "ac" (AC), "gnd" (GND) |

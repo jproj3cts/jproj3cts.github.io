@@ -207,7 +207,9 @@ export const INST = (() => {
     if (roll && playing.size > 0) return sweepRoll(cv, c, w, hgt, chans, st, title);
     const t1 = wallT();
     // (Normal, triggered: every channel from the moment the first connected one crosses the level)
-    const t0 = roll ? 0 : trigAt(first && first.S, st.trig, st.tlev || 0).t0;
+    // (its trigger source's channel, the other if that one is open; the trace from its delay after the trigger)
+    const src = (st.tsrc === 'ch2' ? [chans[1], chans[0]] : [chans[0], chans[1]]).find(q => q && q.S);
+    const t0 = roll ? 0 : trigAt(src && src.S, st.trig, st.tlev || 0).t0 + (+st.hpos || 0);
     const tr = chans.map(q => {
       if (!q.S) return null;
       const T = trace(q.S, span, N, t0);

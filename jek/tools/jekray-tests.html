@@ -7024,6 +7024,17 @@ const TESTS = [
     }),
   },
   {
+    name: 'and its trigger watches its source channel, its trace starting its delay after',
+    why: 'two 1 kHz, 1 V sines a quarter-cycle apart, triggered rising at 0 V: from Ch1 the trace starts with Ch1 at 0 and Ch2 at a peak; from Ch2 the other way round; and 250 µs of delay (a quarter cycle) later from Ch2 it starts with Ch2 at its peak: the largest error in volts',
+    want: 0, tol: 1e-3, unit: 'V',
+    run: J => {
+      const at = o => elecRun(J, [elecPart('sig', 'G', { f: 1000, amp: 1 }), elecPart('sig', 'H', { f: 1000, amp: 1, phase: 90 }), elecPart('scope', 'SC', Object.assign({ span: 0.003, trig: 'rise', tlev: 0 }, o))],
+        [['G', 0, 'SC', 0], ['H', 0, 'SC', 1]], () => J.elec.scope('SC').map(t => t.v[0]));
+      const [a1, b1] = at({ tsrc: 'ch1' }), [a2, b2] = at({ tsrc: 'ch2' }), [, b3] = at({ tsrc: 'ch2', hpos: 0.00025 });
+      return Math.max(Math.abs(a1), Math.abs(Math.abs(b1) - 1), Math.abs(b2), Math.abs(Math.abs(a2) - 1), Math.abs(b3 - 1));
+    },
+  },
+  {
     name: 'Light meets the electronics: a chopped beam’s photocurrent',
     why: 'a 1 mW Gaussian beam through a 1 kHz chopper onto a bare photodiode: a square of current, so the fundamental is 4/π of its DC and the third harmonic a third of the fundamental; as a photodetector instead, its DC is the gain (10⁴ V/A) times the photodiode’s: the largest relative error',
     want: 0, tol: 1e-6, unit: '',
@@ -8594,7 +8605,7 @@ const TESTS = [
           cv.dispatchEvent(new PE('pointerdown', o)); cv.dispatchEvent(new PE('pointerup', o)); return true;
         };
         const sc = click('Scope', 'cpl', 0) && J.byName('Scope').c1 === 'ac' && click('Scope', 'cpl', 0) && click('Scope', 'cpl', 0) && J.byName('Scope').c1 === 'dc'
-          && click('Scope', 'math') && J.byName('Scope').math === 'add';
+          && click('Scope', 'math') && J.byName('Scope').math === 'add' && click('Scope', 'tsrc') && J.byName('Scope').tsrc === 'ch2' && click('Scope', 'hpos') && J.byName('Scope').hpos !== 0;
         const lk = click('Lock', 'input', 1) && click('Lock', 'refsrc', 1) && click('Lock', 'fint', 1) && J.byName('Lock').input === 'amb' && J.byName('Lock').refsrc === 'int' && J.byName('Lock').fint === 2000;
         const gn = click('Gen', 'out', 0) && J.byName('Gen').out === 'off';
         const am = click('Amp', 'amode', 1) && J.byName('Amp').mode === 'apc';
@@ -13915,7 +13926,7 @@ const TESTS = [
     want: 1, tol: 0, unit: '',
     run: async J => {
       J.load({ format: 'jekray', version: 1, elements: [
-        { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: -40, y: 20, sweeps: { amp: { min: 0.5, max: 2.5, freq: 0.25, phase: 0, wave: 'sine' } } },
+        { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: -40, y: -400, sweeps: { amp: { min: 0.5, max: 2.5, freq: 0.25, phase: 0, wave: 'sine' } } },
         { type: 'elec', kind: 'scope', id: 'S', name: 'Scope', x: 40, y: 20 }],
         fibres: [{ a: ['G', 0], b: ['S', 0], wire: true }, { a: ['G', 1], b: ['S', 1], wire: true }] });
       try {

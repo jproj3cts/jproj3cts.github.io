@@ -2665,6 +2665,16 @@
      "meaning": "Trigger level (V)"
     },
     {
+     "k": "tsrc",
+     "def": "\"ch1\"",
+     "meaning": "Trigger source: \"ch1\" (Ch1), \"ch2\" (Ch2)"
+    },
+    {
+     "k": "hpos",
+     "def": "0",
+     "meaning": "Delay after the trigger (s)"
+    },
+    {
      "k": "meas",
      "def": "\"off\"",
      "meaning": "Measurements: \"off\" (Off), \"on\" (On its screen)"

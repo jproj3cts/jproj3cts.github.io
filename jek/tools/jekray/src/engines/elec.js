@@ -64,11 +64,13 @@ export const ELEC_KINDS = {
   mixer: { label: 'Mixer', tag: '×', ins: ['a', 'b'], outs: ['out'], params: [['k', 'Gain (1/V)', 1]] },
   sum: { label: 'Summing junction', tag: 'Σ', ins: ['a', 'b'], outs: ['out'], params: [['ga', 'Gain, a', 1], ['gb', 'Gain, b', 1]] },
   node: { label: 'Node', tag: '', ins: ['in'], outs: ['out'], params: [] },
-  scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [], front: [0.64, 0.73],
+  scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [], front: [0.57, 0.725],
     params: [['mode', 'Mode', 'normal', choice(['normal', 'Normal'], ['roll', 'Roll'])], ['span', 'Time span (s; 0: auto)', 0.005],
       ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0],
-      // (its trigger: free running, the trace from t = 0 as before; or from where Ch1, Ch2 if Ch1 is open, crosses the level)
+      // (its trigger: free running, the trace from t = 0 as before; or from where its source channel (the other if that one is
+      // open) crosses the level; and the trace's start that far after the trigger, its horizontal position)
       ['trig', 'Trigger', 'free', choice(['free', 'Free run'], ['rise', 'Rising edge'], ['fall', 'Falling edge'])], ['tlev', 'Trigger level (V)', 0],
+      ['tsrc', 'Trigger source', 'ch1', choice(['ch1', 'Ch1'], ['ch2', 'Ch2'])], ['hpos', 'Delay after the trigger (s)', 0],
       ['meas', 'Measurements', 'off', choice(['off', 'Off'], ['on', 'On its screen'])],
       // each channel's input coupling; its 20 MHz bandwidth limit; averaging; a third trace worked out from the two
       ['c1', 'Ch1 coupling', 'dc', COUPLING], ['c2', 'Ch2 coupling', 'dc', COUPLING],

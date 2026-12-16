@@ -135,10 +135,11 @@ test('a fibre amplifier’s control: ACC as its pump sets it, APC holding its ou
 });
 
 test('the new settings in the file: defaults where not set, kept as set', () => {
-  const els = load([sig({ modn: 'fm', out: 'off' }), scope({ c1: 'ac', avg: 64, math: 'mul' }), lockin({ input: 'i8', refsrc: 'int', sens: 0.01 }),
+  const els = load([sig({ modn: 'fm', out: 'off' }), scope({ c1: 'ac', avg: 64, math: 'mul', hpos: 2e-4 }), lockin({ input: 'i8', refsrc: 'int', sens: 0.01 }),
     { type: 'elec', kind: 'spec', id: 'P', name: 'P', x: 0, y: 600, atten: 30 }, { type: 'fcomp', kind: 'amp', id: 'A', name: 'A', x: 0, y: 900, mode: 'apc' }, sig2({ wave: 'bogus', avg: 3 })]);
   assert.deepEqual([els[0].modn, els[0].out, els[0].outsync], ['fm', 'off', 'on']);
   assert.deepEqual([els[1].c1, els[1].c2, els[1].avg, els[1].math, els[1].bwl], ['ac', 'dc', 64, 'mul', 'off']);
+  assert.deepEqual([els[1].tsrc, els[1].hpos], ['ch1', 2e-4]);
   assert.deepEqual([els[2].input, els[2].refsrc, els[2].sens, els[2].fint], ['i8', 'int', 0.01, 1000]);
   assert.equal(els[3].atten, 30); assert.equal(els[4].mode, 'apc');
   assert.equal(els[5].wave, 'sine');

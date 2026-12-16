@@ -29836,13 +29836,13 @@ const V3D = (() => {
         L.band = 0.7;
         // (RUN/STOP or SINGLE: stopped, the screen holds what it showed)
         const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null, C1 = 0.57, CM = 0.6475, C2 = 0.725, CH = 0.83, CT = 0.94, KW = 0.058, KH = 0.055;
-        const mName = on ? scopeMenuOf.get(el.id) : null, M = mName ? scopeMenu(el, mName) : null, SX = 0.035, SW = 0.4, AX = 0.4825;
+        const mName = on ? scopeMenuOf.get(el.id) : null, M = mName ? scopeMenu(el, mName) : null, SX = 0.035, SW = 0.39, AX = 0.4775;
         screen(SX, 0.1, SW, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], xy: D && D.xy, curs: D && D.curs, top: D ? D.top : [], ends: true, meas: D ? D.meas : [],
           bottom: D ? [D.bottom[0], (held ? 'STOP ' : '') + D.bottom[1]] : [], menu: M ? { title: M.title, items: M.items.map(q => [q.t, q.v]) } : null });
         // (the softkeys, under where the screen draws their names; the ADJUST knob and, under it, SELECT, which takes what it
-        // turns to, in the gap between the screen and the controls)
+        // turns to, at the top of the gap between the screen and the controls)
         for (let i = 0; i < 5; i++) key(SX + SW * (0.04 + 0.92 * (i + 0.5) / 5), 0.63, 0.05, 0.045, KEY.grey, '', { act: 'soft', p: i });
-        knob(AX, 0.34, 0.042, { t: 'ADJUST', act: 'mpk' }); key(AX, 0.47, 0.05, 0.045, KEY.dark, 'SELECT', { act: 'msel' });
+        knob(AX, 0.22, 0.048, { t: 'ADJUST', act: 'mpk' }); key(AX, 0.35, 0.05, 0.045, KEY.dark, 'SELECT', { act: 'msel' });
         // the row over the controls: its menus, then what acts on the whole scope
         [['MEASURE', 'meas'], ['ACQUIRE', 'acq'], ['CURSOR', 'cur'], ['DISPLAY', 'disp'], ['SAVE', 'save']].forEach(([t, m], i) => key(0.555 + i * 0.0475, 0.065, 0.043, KH, KEY.light, t, { act: 'menu', p: m, fs: 0.022 }));
         key(0.81, 0.065, 0.043, KH, KEY.light, 'DEFAULT', { act: 'default', fs: 0.022 }); key(0.8575, 0.065, 0.043, KH, KEY.orange, 'AUTO', { act: 'auto', fs: 0.022 });

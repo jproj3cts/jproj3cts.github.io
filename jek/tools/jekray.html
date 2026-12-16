@@ -29667,7 +29667,7 @@ const V3D = (() => {
         const osa = k === 'fcomp:osa';
         L.band = 0.62;
         const D = on ? (osa ? osaShows(el) : specShows(el)) : null;
-        screen(0.035, 0.08, 0.48, 0.38, osa ? 'osa' : 'spec', { off: !on, curve: D ? D.curve : null, top: D ? D.top : [], bottom: D ? D.bottom : [], mkr: D && D.mkr, note: on ? active() : '' });
+        screen(0.035, 0.08, 0.46, 0.38, osa ? 'osa' : 'spec', { off: !on, curve: D ? D.curve : null, top: D ? D.top : [], bottom: D ? D.bottom : [], mkr: D && D.mkr, note: on ? active() : '' });
         // beside its screen the keys that pick what its keypad and knob set; the keypad; the knob
         Object.entries(F).forEach(([p, [t]], i) => key(0.555, 0.13 + i * 0.1, 0.05, 0.06, KEY.light, t, { act: 'sel', p }));
         keypad(0.6, 0.12, 0.8, 0.58, osa ? ['7', '8', '9', 'DEL', '4', '5', '6', 'pm', '1', '2', '3', 'nm', '0', '.', '−', 'ENTER'] : ['7', '8', '9', 'DEL', '4', '5', '6', 'MHz', '1', '2', '3', 'kHz', '0', '.', '−', 'ENTER'],
@@ -29686,11 +29686,11 @@ const V3D = (() => {
         L.band = 0.5;
         const R = on ? lockShows(el) : null, tau = n(el.tau, 0.1), sl = { 1: 6, 2: 12, 3: 18, 4: 24 }[n(el.slope, 2)] || 12, sens = n(el.sens, 0);
         [['CH1  X', R ? R.X : ''], ['CH2  Y', R ? R.Y : ''], ['REF ' + (el.refsrc === 'int' ? 'INT' : 'EXT'), R ? R.f : '']]
-          .forEach(([hd, v], i) => screen(0.03 + i * 0.165, 0.14, 0.15, 0.26, 'lcd', { off: !on, head: hd, lines: [v], bar: R && i < 2 ? R.bars[i] : 0 }));
+          .forEach(([hd, v], i) => screen(0.03 + i * 0.155, 0.14, 0.14, 0.26, 'lcd', { off: !on, head: hd, lines: [v], bar: R && i < 2 ? R.bars[i] : 0 }));
         // its sensitivity: the X or Y that puts 10 V on its outputs (DIRECT: the outputs carry X and Y), and AUTO GAIN
-        text(0.555, 0.08, 'SENSITIVITY', { size: 0.036 }); text(0.555, 0.31, sens > 0 ? ELEC.fmtSig(sens, R && R.unit || (el.input && el.input[0] === 'i' ? 'A' : 'V')) : 'DIRECT', { size: 0.034 });
-        key(0.53, 0.2, 0.035, 0.08, KEY.dark, '▼', { act: 'sens', dir: -1 }); key(0.58, 0.2, 0.035, 0.08, KEY.dark, '▲', { act: 'sens', dir: 1 });
-        key(0.555, 0.42, 0.06, 0.07, KEY.orange, 'AUTO GAIN', { act: 'autogain' });
+        text(0.57, 0.08, 'SENSITIVITY', { size: 0.036 }); text(0.57, 0.31, sens > 0 ? ELEC.fmtSig(sens, R && R.unit || (el.input && el.input[0] === 'i' ? 'A' : 'V')) : 'DIRECT', { size: 0.034 });
+        key(0.548, 0.2, 0.035, 0.08, KEY.dark, '▼', { act: 'sens', dir: -1 }); key(0.592, 0.2, 0.035, 0.08, KEY.dark, '▲', { act: 'sens', dir: 1 });
+        key(0.57, 0.42, 0.06, 0.07, KEY.orange, 'AUTO GAIN', { act: 'autogain' });
         text(0.675, 0.08, 'TIME CONSTANT', { size: 0.036 }); text(0.675, 0.31, fmtS(tau) + ' · ' + sl + ' dB', { size: 0.034 });
         key(0.65, 0.2, 0.035, 0.08, KEY.dark, '▼', { act: 'tau', dir: -1 }); key(0.7, 0.2, 0.035, 0.08, KEY.dark, '▲', { act: 'tau', dir: 1 });
         key(0.675, 0.42, 0.05, 0.07, KEY.light, 'SLOPE', { act: 'slope' });
@@ -29722,7 +29722,7 @@ const V3D = (() => {
         const lines = ['FREQ ' + fmtHz(n(el.f, 1000)), 'AMPL ' + +(2 * n(el.amp, 1)).toPrecision(4) + ' Vpp', F[third][0] + ' ' + fieldText(el, third)];
         if (entry !== undefined) lines[mk] = active();
         const tag = [mod !== 'off' ? mod.toUpperCase() : '', el.out === 'off' ? 'OUT OFF' : ''].filter(Boolean).join(' ');
-        screen(0.03, 0.08, 0.4, 0.31, 'tft', { off: !on, wave, lines, mark: mk, tag });
+        screen(0.03, 0.08, 0.38, 0.31, 'tft', { off: !on, wave, lines, mark: mk, tag });
         // the keys beside its screen pick what its keypad and knob set (its fifth the noise's bandwidth when it makes noise)
         ['f', 'amp', 'offset', 'phase', noiseW ? 'nbw' : 'duty'].forEach((p, i) => key(0.465, 0.1 + i * 0.08, 0.045, 0.055, KEY.light, F[p][0], { act: 'sel', p }));
         keypad(0.51, 0.06, 0.75, 0.53, ['7', '8', '9', 'DEL', '4', '5', '6', 'M', '1', '2', '3', 'k', '0', '.', '−', 'EXE'], { M: 1e6, k: 1e3, EXE: 1 });

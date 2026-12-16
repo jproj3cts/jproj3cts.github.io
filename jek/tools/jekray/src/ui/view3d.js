@@ -1198,10 +1198,10 @@ export const V3D = (() => {
         const mName = on ? scopeMenuOf.get(el.id) : null, M = mName ? scopeMenu(el, mName) : null, SX = 0.035, SW = 0.4, AX = 0.4825;
         screen(SX, 0.1, SW, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], xy: D && D.xy, curs: D && D.curs, top: D ? D.top : [], ends: true, meas: D ? D.meas : [],
           bottom: D ? [D.bottom[0], (held ? 'STOP ' : '') + D.bottom[1]] : [], menu: M ? { title: M.title, items: M.items.map(q => [q.t, q.v]) } : null });
-        // (the softkeys, under where the screen draws their names; the ADJUST knob and SELECT in the gap between the screen and
-        // the controls, clear of both)
+        // (the softkeys, under where the screen draws their names; the ADJUST knob and, under it, SELECT, which takes what it
+        // turns to, in the gap between the screen and the controls)
         for (let i = 0; i < 5; i++) key(SX + SW * (0.04 + 0.92 * (i + 0.5) / 5), 0.63, 0.05, 0.045, KEY.grey, '', { act: 'soft', p: i });
-        knob(AX, 0.36, 0.035, { t: 'ADJUST', act: 'mpk' }); key(AX, 0.63, 0.044, 0.045, KEY.dark, 'SELECT', { act: 'msel' });
+        knob(AX, 0.34, 0.042, { t: 'ADJUST', act: 'mpk' }); key(AX, 0.47, 0.05, 0.045, KEY.dark, 'SELECT', { act: 'msel' });
         // the row over the controls: its menus, then what acts on the whole scope
         [['MEASURE', 'meas'], ['ACQUIRE', 'acq'], ['CURSOR', 'cur'], ['DISPLAY', 'disp'], ['SAVE', 'save']].forEach(([t, m], i) => key(0.555 + i * 0.0475, 0.065, 0.043, KH, KEY.light, t, { act: 'menu', p: m, fs: 0.022 }));
         key(0.81, 0.065, 0.043, KH, KEY.light, 'DEFAULT', { act: 'default', fs: 0.022 }); key(0.8575, 0.065, 0.043, KH, KEY.orange, 'AUTO', { act: 'auto', fs: 0.022 });

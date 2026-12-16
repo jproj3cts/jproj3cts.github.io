@@ -64,7 +64,7 @@ export const ELEC_KINDS = {
   mixer: { label: 'Mixer', tag: '×', ins: ['a', 'b'], outs: ['out'], params: [['k', 'Gain (1/V)', 1]] },
   sum: { label: 'Summing junction', tag: 'Σ', ins: ['a', 'b'], outs: ['out'], params: [['ga', 'Gain, a', 1], ['gb', 'Gain, b', 1]] },
   node: { label: 'Node', tag: '', ins: ['in'], outs: ['out'], params: [] },
-  scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [],
+  scope: { label: 'Oscilloscope', tag: 'SCOPE', ins: ['ch1', 'ch2'], outs: [], front: [0.64, 0.73],
     params: [['mode', 'Mode', 'normal', choice(['normal', 'Normal'], ['roll', 'Roll'])], ['span', 'Time span (s; 0: auto)', 0.005],
       ['v1div', 'Ch1 per division (0: auto)', 0], ['v1off', 'Ch1 offset', 0], ['v2div', 'Ch2 per division (0: auto)', 0], ['v2off', 'Ch2 offset', 0],
       // (its trigger: free running, the trace from t = 0 as before; or from where Ch1, Ch2 if Ch1 is open, crosses the level)
@@ -118,6 +118,10 @@ export const portList = el => {
   // the last FRONT_PORT_END of the way out from the middle (the keys to their left)
   if (F.T.style === 'case') {
     // (in the order of their places: a later input beside the one it goes with, a later output after the outputs)
+    // (or, where its kind says, each under the controls it goes with: a scope's inputs under their channels' knobs; K.front the
+    // fraction of the way across its front)
+    const K = ELEC_KINDS[el.kind];
+    if (K && K.front) return P.map((p, i) => Object.assign({}, p, { x: F.len * (K.front[i] - 0.5), y: -F.depth / 2, dx: 0, dy: -1 }));
     const n = P.length, step = Math.min(0.16, 0.5 / Math.max(1, n - 1)), rank = P.map((p, i) => i).sort((a, b) => (P[a].ord ?? a) - (P[b].ord ?? b));
     return P.map((p, i) => { const r = rank.indexOf(i); return Object.assign({}, p, { x: F.len / 2 * (FRONT_PORT_END - (n - 1 - r) * step), y: -F.depth / 2, dx: 0, dy: -1 }); });
   }

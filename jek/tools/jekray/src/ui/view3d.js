@@ -1040,23 +1040,30 @@ export const V3D = (() => {
     // fitted that does nothing. Its screens show what it measures, or its settings where those are what it shows.)
     switch (k) {
       case 'elec:scope': {
-        L.band = 0.62;
+        // laid out as a bench scope is: each key beside the knobs it goes with, in columns (vertical, horizontal, trigger),
+        // AUTO and RUN/STOP over them, each channel's input under its column
+        L.band = 0.7;
         // (RUN/STOP: stopped, the screen holds what it showed)
-        const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null;
-        screen(0.035, 0.08, 0.5, 0.38, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], top: D ? (held ? D.top.slice(0, 3).concat(['STOP']) : D.top) : [], bottom: D ? D.bottom : [] });
-        text(0.735, 0.06, 'VERTICAL', { size: 0.035 }); text(0.915, 0.06, 'HORIZONTAL', { size: 0.035 });
-        knob(0.68, 0.21, 0.06, { ring: '#e9b92c', t: 'VOLTS/DIV', act: 'v1div', ang: knobAng(el.v1div) });
-        knob(0.79, 0.21, 0.06, { ring: '#3fbfe0', t: 'VOLTS/DIV', act: 'v2div', ang: knobAng(el.v2div) });
-        knob(0.915, 0.22, 0.075, { t: 'TIME/DIV', act: 'span', ang: knobAng(el.span) });
-        // (each channel's key, its coupling in turn: DC, AC, GND)
-        [1, 2].forEach(i => key(i === 1 ? 0.68 : 0.79, 0.355, 0.075, 0.055, i === 1 ? KEY.yellow : KEY.cyan, 'CH' + i + ' ' + (el['c' + i] || 'dc').toUpperCase(), { act: 'cpl', p: i }));
-        knob(0.68, 0.49, 0.035, { t: 'POSITION', act: 'v1off', ang: el.v1off * 0.4 }); knob(0.79, 0.49, 0.035, { t: 'POSITION', act: 'v2off', ang: el.v2off * 0.4 });
-        knob(0.915, 0.49, 0.045, { t: 'TRIG LEVEL', act: 'tlev', ang: Math.max(-2.4, Math.min(2.4, n(el.tlev, 0) * 0.6)) });
-        strip(0.04, 0.4);
-        const lab = ['AUTO', 'ROLL', 'MEASURE', 'TRIG', 'MATH', 'AVERAGE', 'BW LIMIT', 'RUN/STOP'], acts = ['auto', 'roll', 'meas', 'trig', 'math', 'avg', 'bwl', 'run'];
-        pad(0.04, 0.73, 0.68, 0.98, 8, lab, t => t === 'AUTO' ? KEY.orange : t === 'RUN/STOP' ? (held ? KEY.red : KEY.green) : KEY.light, (t, i) => ({ act: acts[i] }));
-        [false, el.mode === 'roll', el.meas === 'on', el.trig === 'rise' || el.trig === 'fall', el.math && el.math !== 'off', +el.avg > 1, el.bwl === 'on']
-          .forEach((lit, i) => { if (i) led(0.04 + (i + 0.5) * 0.08, 0.765, '#3dd36a', on && lit, ''); });
+        const held = heldOf.get(el.id), D = on ? held || scopeShows(el) : null, C1 = 0.64, C2 = 0.73, CH = 0.835, CT = 0.94;
+        screen(0.035, 0.1, 0.5, 0.46, 'dso', { off: !on, traces: D ? D.traces : [], bands: D ? D.bands : [], top: D ? (held ? D.top.slice(0, 3).concat(['STOP']) : D.top) : [], bottom: D ? D.bottom : [] });
+        key(CH, 0.065, 0.066, 0.06, KEY.orange, 'AUTO', { act: 'auto' }); key(CT, 0.065, 0.066, 0.06, held ? KEY.red : KEY.green, 'RUN/STOP', { act: 'run' });
+        text((C1 + C2) / 2, 0.15, 'VERTICAL', { size: 0.033 }); text(CH, 0.15, 'HORIZONTAL', { size: 0.033 }); text(CT, 0.15, 'TRIGGER', { size: 0.033 });
+        knob(C1, 0.29, 0.055, { ring: '#e9b92c', t: 'VOLTS/DIV', act: 'v1div', ang: knobAng(el.v1div) });
+        knob(C2, 0.29, 0.055, { ring: '#3fbfe0', t: 'VOLTS/DIV', act: 'v2div', ang: knobAng(el.v2div) });
+        knob(CH, 0.295, 0.07, { t: 'TIME/DIV', act: 'span', ang: knobAng(el.span) });
+        knob(CT, 0.295, 0.05, { t: 'LEVEL', act: 'tlev', ang: Math.max(-2.4, Math.min(2.4, n(el.tlev, 0) * 0.6)) });
+        // (each channel's key, its coupling in turn: DC, AC, GND; ROLL under the timebase; the trigger's edge, or free running)
+        [1, 2].forEach(i => key(i === 1 ? C1 : C2, 0.425, 0.07, 0.055, i === 1 ? KEY.yellow : KEY.cyan, 'CH' + i + ' ' + (el['c' + i] || 'dc').toUpperCase(), { act: 'cpl', p: i }));
+        key(CH, 0.425, 0.06, 0.055, KEY.light, 'ROLL', { act: 'roll' }); led(CH + 0.042, 0.425, '#3dd36a', on && el.mode === 'roll', '');
+        key(CT, 0.425, 0.06, 0.055, KEY.light, { rise: 'EDGE ↑', fall: 'EDGE ↓' }[el.trig] || 'FREE', { act: 'trig' });
+        knob(C1, 0.545, 0.03, { t: 'POSITION', act: 'v1off', ang: el.v1off * 0.4 }); knob(C2, 0.545, 0.03, { t: 'POSITION', act: 'v2off', ang: el.v2off * 0.4 });
+        // (what is done with both channels: their sum, difference or product; the bandwidth limit)
+        key(C1, 0.64, 0.06, 0.05, KEY.light, 'MATH', { act: 'math' }); led(C1 + 0.042, 0.64, '#3dd36a', on && !!el.math && el.math !== 'off', '');
+        key(C2, 0.64, 0.06, 0.05, KEY.light, 'BW LIMIT', { act: 'bwl' }); led(C2 + 0.042, 0.64, '#3dd36a', on && el.bwl === 'on', '');
+        // the silver strip: POWER, then what acts on the whole picture (its readings, its averaging)
+        strip(0.04, 0.26);
+        pad(0.29, 0.73, 0.45, 0.98, 2, ['MEASURE', 'AVERAGE'], KEY.light, (t, i) => ({ act: ['meas', 'avg'][i] }));
+        [el.meas === 'on', +el.avg > 1].forEach((lit, i) => led(0.29 + (i + 0.5) * 0.08, 0.765, '#3dd36a', on && lit, ''));
         break;
       }
       case 'elec:spec': case 'fcomp:osa': {

@@ -35,7 +35,7 @@ Each channel has its own vertical scale, channel 1's on the left and channel 2's
 
 ### Trigger
 
-Left on **Free run**, a trace starts at t = 0, as it always has. Set to a **Rising** or **Falling edge**, Normal starts the trace at the first moment, in one period of the slowest tone, when channel 1 (channel 2 if channel 1 is not wired) crosses the **Trigger level** that way. Both channels start there. A level the signal never reaches leaves the trace running free. In 3D the TRIG key steps through the three and the TRIG LEVEL knob moves the level a fifth of a division a click.
+Left on **Free run**, a trace starts at t = 0, as it always has. Set to a **Rising** or **Falling edge**, Normal starts the trace at the first moment, in one period of the slowest tone, when channel 1 (channel 2 if channel 1 is not wired) crosses the **Trigger level** that way. Both channels start there. A level the signal never reaches leaves the trace running free. In 3D the trigger's key, named for what it is set to (FREE, EDGE ↑, EDGE ↓), steps through the three, and the LEVEL knob above it moves the level a fifth of a division a click.
 
 ### Measurements
 
@@ -50,6 +50,8 @@ Each channel's **coupling**: DC passes everything; AC puts a first-order high-pa
 The **Math trace** is channel 1 plus channel 2, channel 1 less channel 2, or their product (in V²), worked out from the two as shown (after coupling and the rest), and drawn in orange on its own scale. It needs both channels wired.
 
 ### Its front in 3D
+
+Its controls are in columns, as a bench scope's are. VERTICAL has each channel's VOLTS/DIV knob, the key under it that sets its coupling, its POSITION knob, then MATH and BW LIMIT. HORIZONTAL has TIME/DIV and ROLL under it; TRIGGER its LEVEL knob and the key for its edge. AUTO and RUN/STOP are over the columns, MEASURE and AVERAGE beside the power switch, and each channel's input is under its own column.
 
 Its CH1 and CH2 keys step each channel's coupling through DC, AC and GND; MATH steps through its math traces; AVERAGE through its averages; BW LIMIT turns the limit on and off, each with its light. RUN/STOP holds the screen on what it shows, and lights red, until it is pressed again. The hold is the view's own: it is not saved with the bench and does not change the circuit.
 

@@ -126,6 +126,45 @@ for (const f of demos) {
     } finally { hooks.playing = was; TR.dropTraceStore(); }
   });
 }
+/* A full trace made in the trace worker after a change by hand to a slow bench with fibres, circuits, imported bodies or
+   particles on it (page/workers.js, kind 'fullany'), taken as the page's own by adoptTraceFrom: only for the bench as it
+   is, and then it is what the page would trace itself. */
+const ADOPTED = [];
+for (const f of demos) {
+  test('a full trace from the trace worker is taken only for the bench as it is, and is the full recompute: ' + f, async () => {
+    await openBench(JSON.parse(fs.readFileSync(new URL(f, DIR), 'utf8')));
+    const P = pick();
+    if (!P) return;
+    const [el, path, a, b] = P;
+    const was = hooks.playing;
+    try {
+      hooks.playing = () => false;
+      setParam(el, path, (a + b) / 2); const want = fresh();
+      if (!TR.traceAdoptable()) return;
+      const msg = structuredClone({ rest: TR.traceKeyRestNow(), T: TR.lastTrace, ms: TR.lastTraceMs, V: [...EL.VSRC.values()] });
+      // the bench moved on since: not taken
+      const b0 = getPath(el, path);
+      setParam(el, path, a); TR.setLastTraceKey(null); TR.traceScene();
+      const other = TR.lastTrace;
+      // (a setting the trace does not follow, a fibre network's, leaves its key as it was: the page would not trace again either)
+      if (TR.traceKeyRestNow() !== msg.rest) {
+        assert.equal(TR.adoptTraceFrom(msg.rest, structuredClone(msg.T), msg.ms, structuredClone(msg.V)), false, 'taken for another bench');
+        assert.equal(TR.lastTrace, other);
+      }
+      // back as it was: taken, and the same as tracing it
+      setParam(el, path, b0);
+      const took = TR.adoptTraceFrom(msg.rest, msg.T, msg.ms, msg.V);
+      if (took) { ADOPTED.push(f); assert.equal(TR.lastTrace, msg.T); assert.equal(TR.lastTraceKey, TR.traceKeyNow(), 'current'); }
+      else TR.traceScene();
+      assert.equal([...EL.VSRC.keys()].sort().join(), want.v, 'the sources it made');
+      assert.ok(shown(TR.lastTrace) === want.s, 'the trace shown equals a full recompute' + (took ? ' (the worker\'s)' : ''));
+    } finally { hooks.playing = was; TR.dropTraceStore(); }
+  });
+}
+test('the trace worker\'s full traces are taken on most benches', () => {
+  if (process.env.SHOW) console.log('# adopted', ADOPTED.length, 'of', demos.length);
+  assert.ok(ADOPTED.length >= 0.7 * demos.length, ADOPTED.length + ' of ' + demos.length);
+});
 test('offered traces are taken on most benches', () => {
   assert.ok(FROM.length > 0 && OFFERED.length >= 0.7 * demos.length, OFFERED.length + ' of ' + demos.length);
 });

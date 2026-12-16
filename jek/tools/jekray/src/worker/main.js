@@ -65,7 +65,9 @@ export function workerMain() {
       // the page's particles solved in a cavity: what the field runs take the cavity's light by (engines/scatter-cavity.js)
       if (proj) wLoad = JSON.parse(proj).cavLoad || null;
       if (e.data.mods) modAbsorb(e.data.mods);                 // the mods' results the page has (their code never comes here)
-      if (proj) { loadProject(JSON.parse(proj)); traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
+      const keepScat = () => { if (kind === 'fullany' && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
+      if (proj) { loadProject(JSON.parse(proj)); keepScat(); traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
       if ((proj || e.data.mods) && wLoad) lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
@@ -153,6 +155,9 @@ export function workerMain() {
         out = { key: args.key, rays: lastTrace.rays };
       } else if (kind === 'full') {
         out = { key: args.key, T: lastTrace, ms: lastTraceMs };
+      } else if (kind === 'fullany') {
+        if (!proj && args.scat && args.scat.length) { keepScat(); setLastTraceKey(null); traceScene(); }
+        out = { key: args.key, any: true, rest: traceKeyRestNow(), T: lastTrace, ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'closeup') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
         if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };

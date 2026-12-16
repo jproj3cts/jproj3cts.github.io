@@ -2,8 +2,8 @@ import { APP_SRC, DEV_WORKER, TEST_MODE } from '../core/constants.js';
 import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
-  TW_FREE, afterTrace, lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey,
-  setLastTraceMs, setTraceCount, scatPics, traceCount, traceKeyNow, traceScene
+  TW_FREE, adoptTraceFrom, afterTrace, lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey,
+  setLastTraceMs, setTraceCount, scatPics, traceAdoptable, traceAnswers, traceCount, traceKeyNow, traceScene
 } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
 import { drag } from '../ui/pointer.js';
@@ -181,7 +181,7 @@ function fwCavities(list, trace) {
    sweep plays it does so every so often, so readouts keep following. */
 const TRACE_ASYNC_MS = 30;
 const TRACE_FULL_MS = 150;          // a bench slower than this is traced in full in the worker too, once let go of
-export const TW = { w: null, failed: false, busy: false, want: null, rays: null, n: 0, lastSync: 0, timer: null, full: null };
+export const TW = { w: null, failed: false, busy: false, want: null, rays: null, n: 0, lastSync: 0, timer: null, full: null, refused: null, sentScat: new Map() };
 function traceWorker() {
   if (TW.w) return TW.w;
   if (TW.failed || TEST_MODE || !WORKERS_OK) return null;
@@ -189,20 +189,27 @@ function traceWorker() {
     TW.w = newAppWorker();
     TW.w.onmessage = e => {
       TW.busy = false;
-      if (e.data.ok && e.data.out.T) adoptTrace(e.data.out);
+      if (e.data.ok && e.data.out.any) adoptAny(e.data.out, e.data.cav);
+      else if (e.data.ok && e.data.out.T) adoptTrace(e.data.out);
       else if (e.data.ok) { if (!TW.full) TW.rays = e.data.out.rays; TW.n++; }   // a full trace on its way supersedes it
       else { console.warn('JEKray trace worker:', e.data.err); TW.failed = true; TW.w.terminate(); TW.w = null; }
       requestRender();
       twPump();
     };
-    TW.w.onerror = e => { e.preventDefault(); TW.failed = true; if (TW.w) TW.w.terminate(); TW.w = null; TW.busy = false; requestRender(); };
+    TW.w.onerror = e => { e.preventDefault(); TW.failed = true; TW.sentScat.clear(); if (TW.w) TW.w.terminate(); TW.w = null; TW.busy = false; requestRender(); };
   } catch (err) { TW.failed = true; return null; }
   return TW.w;
 }
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
   TW.busy = true;
-  TW.w.postMessage({ id: ++TW.n, kind: TW.want.full ? 'full' : 'trace', proj: TW.want.proj, args: { key: TW.want.key }, mods: modDelta(TW.w) });
+  const args = { key: TW.want.key };
+  if (TW.want.any) {
+    // the particles' answers the page has and the worker has not had yet (it keeps them from one job to the next)
+    args.scat = traceAnswers().filter(([id, k]) => TW.sentScat.get(id) !== k);
+    for (const [id, k] of args.scat) TW.sentScat.set(id, k);
+  }
+  TW.w.postMessage({ id: ++TW.n, kind: TW.want.any ? 'fullany' : TW.want.full ? 'full' : 'trace', proj: TW.want.proj, args, mods: modDelta(TW.w) });
   TW.want = null;
 }
 /* A full trace from the worker, taken as this page's own if the bench is still as it was
@@ -217,6 +224,17 @@ function adoptTrace(out) {
   afterTrace();
   syncPanel();
 }
+/* A full trace from the worker of a bench with more than free-space parts (fibres, circuits, imported bodies, particles):
+   taken as this page's own when it is for the bench as it now is (adoptTraceFrom checks it, and that its particles'
+   answers are the page's); one it will not take is not asked for again for that bench, which the page traces itself */
+function adoptAny(out, cav) {
+  TW.n++; TW.full = null; TW.rays = null;
+  if (out.key !== traceKeyNow()) return;
+  if (!adoptTraceFrom(out.rest, out.T, out.ms, out.V)) { TW.refused = out.key; return; }
+  if (cav && cav.length) fwCavities(cav, lastTrace);
+  syncPanel();
+}
+const fullOffloadAny = () => lastTraceMs > TRACE_FULL_MS && traceAdoptable();
 const fullOffload = () => lastTraceMs > TRACE_FULL_MS && !(project.fibres || []).length && !VSRC.size && project.elements.every(e => TW_FREE.has(e.type));
 /* Brings the trace up to date, or has it brought up to date in the background; true while
    what is drawn comes from the background (the full trace is behind the bench) */
@@ -231,6 +249,11 @@ export function traceLater() {
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
   if (!dragging && !anim && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true }; twPump(); showActivityNow(); }
+    return true;
+  }
+  // the same for a slow bench with fibres, circuits, imported bodies or particles on it
+  if (!dragging && !anim && TW.refused !== key && fullOffloadAny() && traceWorker()) {
+    if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true, any: true }; twPump(); showActivityNow(); }
     return true;
   }
   // a sweep's readouts still follow it, from a full trace every so often

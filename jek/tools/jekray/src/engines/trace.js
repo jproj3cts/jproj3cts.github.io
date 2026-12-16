@@ -19,7 +19,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { PARTS } from '../parts/registry.js';
 import { deg, project } from '../state/project.js';
 import { faceAmps } from '../core/face-pol.js';
-import { scatFind, scatRevNow } from './scatter.js';
+import { scatCache, scatFind, scatRevNow } from './scatter.js';
 import { stepDropLayer, stepKeep, stepMaps, stepNow, stepStore } from './sweep-store.js';
 import { placeFromScreen, scatterLaunch } from './scatter-light.js';
 import { pmapLaunch, pmapStep } from './scatter-pupil-map.js';
@@ -658,6 +658,27 @@ let traceOffer = null;
 export function offerTrace(rest, T, ms, list) {
   const parts = T && typeof rest === 'string' && !project.elements.some(e => TRACE_STATEFUL.has(e.type)) ? traceParts(T) : null;
   traceOffer = parts ? { key: loadGen + '|' + MODS.rev + '|' + rest, T, ms, V: sourcesFrom(list), parts } : null;
+}
+/* A full trace of the bench as it is now, done in the trace worker after a change by hand (page/workers.js), taken as the
+   page's own so that a bench slow to trace leaves the page free: one with fibres, circuits, imported bodies or particles
+   as well as free-space parts. The worker had the bench as the page sent it and the particles' answers the page has
+   (traceAnswers), so its trace is the one the page would make. Taken only if it is for the very bench (its key, as an
+   offered one's), nothing on it traced statefully and no mod, and each particle's answer in it is the one the page has
+   (or, still to come, the page has none either: the page then asks for it as after its own trace). */
+export const traceAdoptable = () => !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
+export const traceAnswers = () => project.elements.filter(e => e.type === 'particle').map(e => { const c = scatCache.get(e.id); return c && c.key && c.S && !c.S.error ? [e.id, c.key, c.S] : null; }).filter(Boolean);
+export function adoptTraceFrom(rest, T, ms, list) {
+  if (!T || typeof rest !== 'string' || !traceAdoptable() || loadGen + '|' + MODS.rev + '|' + rest !== traceKeyBase() || !traceHasPics(T)) return false;
+  for (const [id, R] of Object.entries((T.scat && T.scat.parts) || {})) {
+    const have = R && R.key ? scatFind(id, R.key, true) : null;
+    if (R && R.state === 'ok' ? !have : !!have) return false;
+  }
+  statsCache.clear(); diffCache.clear(); binCache.clear();
+  traceCount++;
+  lastTrace = T; lastTraceKey = traceKeyNow(); lastTraceMs = ms; setVSRC(sourcesFrom(list));
+  scatPics(lastTrace);
+  afterTrace();
+  return true;
 }
 /* light round loops through free space and the fibres: what the tips send out, carried from
    one pass of the trace to the next, and how many passes it has had */

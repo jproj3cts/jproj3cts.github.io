@@ -12,7 +12,7 @@ import {
 } from './trace.js';
 import { detectorReading, rfCoupling } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
-import { netFit, netPlace } from '../core/net-size.js';
+import { NET_SIZE, netFit, netPlace } from '../core/net-size.js';
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal } from './detector.js';
@@ -550,6 +550,8 @@ export function solve(lite) {
     const K = ELEC_KINDS[el.kind], nIn = K.ins.length, set = (j, S) => out.set(pkey(el.id, nIn + j), S);
     const In = K.ins.map((_, i) => input(el, i, el.kind === 'custom'));
     if (K.mod) modBlock(el, K, In, set, m => note(el, m));
+    // an instrument switched off at its POWER switch: nothing out of it (a lock-in reads nothing either)
+    else if (el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case') K.outs.forEach((_, j) => set(j, zero()));
     else switch (el.kind) {
       case 'dc': { const S = zero(); S.dc = el.v; set(0, S); break; }
       case 'sig': set(0, generator(el, false)); set(1, generator(el, true)); break;

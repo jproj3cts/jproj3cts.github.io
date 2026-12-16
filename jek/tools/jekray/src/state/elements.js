@@ -21,6 +21,7 @@ import { ELEC } from '../engines/elec.js';
 import { modsCarried, normCarried } from '../engines/mods.js';
 import { normF } from '../core/freeform.js';
 import { normPh } from '../core/diffractive.js';
+import { NET_SIZE } from '../core/net-size.js';
 
 /* (Before the surface model had holes and stacks, a face carried a "mirror" zone; parts/lens.js converts one on load.)
    A lens face's centre and its mirroring. The face is split at radius r into its centre and its rim. Mirrored:
@@ -97,6 +98,8 @@ export function normElementBase(e) {
   // a fibre component's, an instrument's or a chip's base above the table (or its box's floor), mm: kept only when lifted
   // (a free-space part's z is its optical centre; a network part stands on its base)
   if ((e.type === 'fcomp' || e.type === 'elec' || e.type === 'pic') && isFinite(e.lift) && e.lift !== null && +e.lift > 0) base.lift = Math.min(+e.lift, 2000);
+  // a benchtop instrument switched off at its POWER switch (kept only when off: every one made is on)
+  if (e.off === true && (e.type === 'fcomp' || e.type === 'elec') && NET_SIZE[e.type] && NET_SIZE[e.type][e.kind] && NET_SIZE[e.type][e.kind].style === 'case') base.off = true;
   // a free-space part tipped up (+) or down out of the bench plane, degrees (see setTip)
   if (isFinite(e.tip) && e.tip !== null && +e.tip !== 0 && tippable(base)) base.tip = clamp(+(+e.tip).toFixed(6), -90, 90);
   // and rolled about its own axis (the way it faces, or its optical axis), degrees (see setRoll)

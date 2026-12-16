@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 383 changes</p>
+<p class="note">12 October 2026, 384 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.</li>
 <li>Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.</li>
 <li>The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.</li>
 <li>A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.</li>

@@ -82,6 +82,8 @@ A lock-in locks to its reference's fundamental, times the harmonic asked for. Ze
 - **The oscilloscope** rebuilds each channel's waveform from its tones over its time span, with a band of ±1σ for the noise up to its 100 MHz bandwidth.
 - **The spectrum analyser** shows each tone as a peak at its rms level in dBV, over the noise in its resolution bandwidth.
 
+In 3D each instrument's screen shows the same, live, while its POWER switch is on, and its keys and knobs change its settings when clicked ([sizes and fronts](/jek/docs/jekray/fibre/#components)). A generator, supply or noise source switched off puts out nothing.
+
 ## Solving the network
 
 Every output is worked out in the order the wires need: a block once all that feeds it is. An input left open reads nothing. A loop is reported, and its blocks read nothing, since a steady-state solve has no way to follow feedback. Noise from one source reaching a block by two paths is added as if unrelated.

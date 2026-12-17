@@ -106,6 +106,28 @@
 .dx-body .katex-display { margin: 1rem 0; padding: 0.6rem 0.4rem; overflow-x: auto; overflow-y: hidden; background: var(--jek-well); border-left: 3px solid var(--jek-line-2); }
 .dx-body .katex { font-size: 1.05em; }
 .dx-lead { font-size: 1.1rem; color: var(--jek-ink-soft); }
+
+/* Release notes use the same heading links as the rest of the documentation. */
+.dx-releases { overflow-wrap: anywhere; }
+.dx-releases nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); gap: .5rem; margin-bottom: .85rem; }
+.dx-releases nav a { padding: .45rem .7rem; border: 1px solid var(--jek-line-2); font-weight: 600; text-decoration: none; }
+.dx-releases nav span { display: block; font-weight: 400; }
+.dx-releases nav a:hover, .dx-releases summary:hover { background: var(--jek-sand-band); }
+.dx-releases nav span, .dx-version span, .dx-releases small { font-size: .9rem; color: var(--jek-ink-soft); }
+.dx-releases .dx-version { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 .8rem; margin: 1.35rem 0 .4rem; }
+.dx-version h3 { margin: 0; }
+.dx-version h3:target { color: var(--jek-cyan-dark); }
+.dx-releases summary { padding: .55rem .8rem; cursor: pointer; background: var(--jek-well); }
+.dx-release details details summary { background: transparent; color: var(--jek-cyan-dark); }
+.dx-releases summary::marker { color: var(--jek-cyan-dark); }
+.dx-releases small { display: inline-block; margin-left: .4rem; }
+.dx-history { margin-top: .7rem; }
+.dx-history > summary { width: fit-content; list-style: none; padding: .4rem 0; background: transparent; color: var(--jek-cyan-dark); font-size: .9rem; font-style: italic; text-decoration: underline; text-underline-offset: .2em; }
+.dx-history > summary::-webkit-details-marker { display: none; }
+.dx-history[open] > summary span:first-child, .dx-history:not([open]) > summary span:last-child { display: none; }
+.dx-history > p { margin-top: 2rem; }
+.dx-releases ul { padding-left: 1.4rem; }
+.dx-releases details > ul { margin-top: .8rem; }
 .dx-tags { margin: 0.2rem 0 1.2rem !important; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
 .dx-tag { display: inline-block; padding: 0.12rem 0.5rem; font-size: 0.74rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: var(--dx-accent); }
 

@@ -55,6 +55,35 @@ changing the nav or `css_v`, update those by hand (and rebuild both tools);
 `jek/tools/jekray/test/node/site-nav.test.mjs` fails until they match.
 `card/` and `urpg/` have navs of their own and are not part of this.
 
+## Updating the release notes
+
+The [shared release history](https://jeksys.net/jek/docs/jekray/release-notes/) is generated.
+Add an entry in the relevant source, newest first, and keep previous releases.
+
+| App | Where to edit |
+|---|---|
+| JEKray | `jek/tools/jekray/news.mjs` in `NEWS_ALL` |
+| JEKion or JEKcad | `jek/tools/<app>/src/ui/news.js` in `NEWS` |
+| JEKfilm or JEKsuite | `jek/tools/jekray/release-data.mjs` in `milestones` |
+
+For an update within a version, prepend the change to its list and leave the
+release date intact. For a new numbered version, prepend a version in the
+app's existing format and update its `APP_VERSION` and `APP_DATE` where present.
+Use dates such as `4 January 2027` or `4 Jan 2027`. A short heading in
+`release-data.mjs` is optional. Unnumbered milestones take a date and a
+description. They can stay in place when an app starts publishing versions.
+
+Rebuild any changed app with `node build.mjs` in its directory. Then run
+these from the repository root, including after a change to another app's notes.
+
+```sh
+node jek/tools/jekray/docs.mjs
+node jek/tools/jekray/docs.mjs --check
+```
+
+Review the generated `jek/docs/jekray/release-notes.md` alongside the source.
+After merging concurrent edits, reconcile the source lists and regenerate.
+
 ## Conventions
 
 - Internal links start with `/jek/` or `/urpg/`, never `../`.

@@ -278,3 +278,37 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   CCD reading a fan source's rays as rays (or a choice between the two).
 - Reproduce: in jek-insta, `node chal/afpat.mjs` (the 56-lamp bench and its line-sensor halves vs lens position);
   chal/afocus.cjs builds the bench.
+
+## RB-27: A lock-in on its own oscillator reads nothing when the scope or a BNC tee is listed before it
+- Status: open (reported). Found 17 Dec 2026 (21:00 run, jek-insta chal/afm.cjs, an AFM optical-lever reel).
+- Area: electronics solver (`solve()` in engines/elec.js), lock-in amplifier with `refsrc: 'int'` driving a steering mirror.
+- What happens: the lock-in's SINE OUT drives a steering mirror's tip input; the light off that mirror falls on a
+  photodiode, whose output goes to a BNC tee and from the tee to the scope's CH1 and the lock-in's signal input. With the
+  elements in the order scope, tee, lock-in (or tee before lock-in), `J.elec.lockin(...)` gives X = 0, sigma = 0 and the
+  note "The signal has nothing at 2 Hz", although `J.elec.signal('Photodetector', 0)` carries a 2 Hz tone. It looks as if
+  visiting the scope or tee first starts the photodiode's optics, which asks for the lock-in's SINE OUT while the tee is
+  still being visited, so the tee is taken for part of a loop and reads zero. Listed with the lock-in first, the same
+  bench reads correctly (X 94 mV for a 1 mrad nod).
+- Expected: the answer does not depend on the order of the parts in the file (the internal oscillator is known before
+  anything it reads, as the code's comment says).
+- Reproduce: in jek-insta, `node chal/afmprobe.cjs` with chal/afm.cjs's elements reordered so the Oscilloscope and BNC tee
+  come before the Lock-in amplifier.
+
+## RB-28: A stop's roll does not turn its knife edge or slit, so no edge can stand level
+- Status: open (reported). Found 17 Dec 2026 (21:00 run, jek-insta chal/afm.cjs).
+- Area: stop part (`shape: 'knife'`, also slits), ray and beam clipping in engines/trace.js.
+- What happens: a knife-edge stop clips only across the bench plane (its edge always runs up out of the plane). Setting
+  `roll` to 90° turns its 3D model but the light is clipped exactly as at roll 0, so a beam moving up and down over the
+  edge is never cut. An optical lever whose beam swings vertically (an AFM's, a tilt sensor's) cannot be read with it.
+- Expected: the clipping follows the stop's roll, as its model does.
+- Reproduce: a level beam through a knife stop with `offset` 0; tip the source a little up and down: the detector reads
+  the same at roll 0 and roll 90.
+
+## RB-29: Request: the split and quadrant photodiodes' differences as electrical outputs
+- Status: open (request). Found 17 Dec 2026 (21:00 run, jek-insta, an AFM optical-lever reel).
+- Area: detector part (split / quadrant), electronics ports.
+- What happens: a split or quadrant photodiode shows right-less-left and top-less-bottom in its readout only; it has no
+  port carrying them, so a lock-in, scope or feedback loop cannot read a beam's position. The real AFM reads its
+  cantilever with a quadrant diode's top-less-bottom; the reel had to use a knife edge and a plain photodiode instead.
+- Expected: X and Y difference (and sum) outputs on the split and quadrant diodes, with the noise of each half.
+- Reproduce: place a quadrant detector and a scope; there is no output port to wire from but the sum.

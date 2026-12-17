@@ -311,4 +311,4 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   port carrying them, so a lock-in, scope or feedback loop cannot read a beam's position. The real AFM reads its
   cantilever with a quadrant diode's top-less-bottom; the reel had to use a knife edge and a plain photodiode instead.
 - Expected: X and Y difference (and sum) outputs on the split and quadrant diodes, with the noise of each half.
-- Reproduce: place a quadrant detector and a scope; there is no output port to wire from but the sum.
+- Reproduce: place a quadrant detector and a scope; no port carries the differences.

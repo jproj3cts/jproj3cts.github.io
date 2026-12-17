@@ -53,7 +53,7 @@ import { popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js'
 import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volRay, volShare, volStitch } from '../engines/volume.js';
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
 import { phosphorCanvas, phosphorForget, phosphorRoll, phosphorTexture } from './phosphor.js';
-import { benchMenu, changed, hideCtxMenu, toast } from './actions.js';
+import { benchMenu, changed, hideCtxMenu, toast, typingIn } from './actions.js';
 import { accountGate } from './pro.js';
 import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
@@ -3951,19 +3951,18 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     // whether or not the bench is drawn just now (a sweep held while its steps are worked out draws nothing new)
     if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (R && active()) { resize(); need(); requestRender(); } }).observe(D.stage);
   }
-  /* The 3D view's keys: F fits, Shift+1 to 7 the standard views; the 2D view's own keys that mean
-     nothing here (measure, pan with Space) are left alone */
+  /* Space and the arrows go to the shared bench shortcuts in pointer.js. */
   function keys(e) {
     if (!active() || !R) return;
     const t = e.target;
     if (tool && tool.key && tool.key(e)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
-    if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (typingIn(t) || t?.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (dragNow() && e.key.startsWith('Arrow')) { e.preventDefault(); e.stopPropagation(); return; }
     const k = e.code, views = { Digit1: 'front', Digit2: 'back', Digit3: 'left', Digit4: 'right', Digit5: 'top', Digit6: 'bottom', Digit7: 'iso' };
     if (!e.shiftKey && (e.key === 'f' || e.key === 'F')) { e.preventDefault(); e.stopPropagation(); fit(null, true); return; }
     if (e.shiftKey && views[k]) { e.preventDefault(); e.stopPropagation(); view(views[k]); return; }
     if (!e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.stopPropagation(); zoomSel(); return; }
-    if (e.key === ' ' || e.key === 'm' || e.key === 'M') { e.preventDefault(); e.stopPropagation(); }
+    if (e.key === 'm' || e.key === 'M') { e.preventDefault(); e.stopPropagation(); }
   }
   function zoomSel() {
     const ids = new Set(selection().map(e => e.id));
@@ -4131,6 +4130,12 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function reset() { if (fly) flyStop(); st.clear(); gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
     init, sync, active, eligible, setOn, view, fit, reset, zoomSel, tablePoint, boardBox, fieldReady,
+    panBy(dx, dy) {
+      if (!R || !active() || fly) return;
+      R.anim = null;
+      pan(-dx, dy);   // dragging the scene left moves the camera right
+      keepCam(); need();
+    },
     disposeLight: o => disposeObj(o),
     // the view's own tool (ui/mate3d.js)
     setTool(t) { tool = t || null; if (R) R.selKey = null; hintText(); need0(); },

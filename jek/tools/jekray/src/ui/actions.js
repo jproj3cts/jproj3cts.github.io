@@ -282,7 +282,15 @@ export function benchMenu(X, Y, hit, at, in3d) {
     { label: 'Zoom to selection', key: 'Z', fn: in3d ? () => V3D.zoomSel() : zoomToSelection }, ...hooks.boxMenu(list)]);
 }
 
-/* ---------- Zoom to the selection, and the minimap ---------- */
+/* ---------- View navigation and the minimap ---------- */
+// Screen pixels, right and up. Navigation alone need not start a project or cloud save.
+export function panView(dx, dy) {
+  if (V3D.active()) return V3D.panBy(dx, dy);
+  const v = V();
+  v.cx += dx / v.scale; v.cy += dy / v.scale;
+  requestRender();
+}
+
 function zoomTo(els) {
   if (!els.length) return;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;

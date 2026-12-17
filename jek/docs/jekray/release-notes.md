@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 415 changes</p>
+<p class="note">12 October 2026, 416 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The <b>arrow keys</b> pan the view in 2D and 3D when no part is selected. With parts selected, hold <b>Space</b> and press an arrow to pan. The arrows alone still nudge the parts.</li>
 <li>If you edit a cloud bench and reload the page while offline, JEKray now checks your session again when the connection returns. It retries the save if you are signed in. If you are signed out, the edit stays in this browser.</li>
 <li>Fix: in the <b>3D view</b>, overlapping beams from an unpolarised source could make the diffracted field look too bright. Reopen the bench to recalculate the field. In the Michelson example rotated by 30°, the affected segment now peaks at 0.6273 mW/mm² for 1 mW of input power, down from 0.9410 mW/mm².</li>
 <li><b>One place for every way of varying a setting.</b> <b>Sweeps › All sweeps…</b> opens a panel docked along the bottom of the bench, which stays in view and in use (drag its top edge for more or less room, fold it to its tabs). It lists every setting given a range with the ∿ beside it, with four tabs, and is where a sweep is now edited: ∿ in a part’s panel sweeps the number and opens the panel at its row, and the part’s panel no longer holds the sweep’s settings, nor the Bench panel a list of the sweeps. <b>Play</b> sets each one’s range, waveform, rate and phase and plays it. <b>Scan</b> is new: it steps one setting through its range, traces the bench at each step and plots a reading against it, and the numbers go to File › Export › Data. <b>Optimise</b> and <b>Tolerance</b> are the old Optimise the bench and Tolerance the bench, on the same list. Each sweep now has a <b>Tolerance ±</b> of its own: how far a tolerance study moves it either way of where it is set, separate from the range it is played and searched over. A sweep with none set uses its range, as before, so a saved bench gives the same tolerance result. With nothing swept, the panel says to press ∿ first, where the menu items used to sit greyed out.</li>

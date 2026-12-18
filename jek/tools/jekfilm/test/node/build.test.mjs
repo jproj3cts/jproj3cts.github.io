@@ -23,6 +23,7 @@ test('the designer uses the shared coating model and only these external modules
     '../../shared/core/datafiles.js', 'io/pdf.js',
     '../../shared/core/film-tol.js', '../../shared/core/film-make.js', '../../shared/core/film.js',
     'io/usage.js', 'ui/dom.js', 'ui/pro.js', 'io/account.js',
+    '../../shared/io/film-pages.js',
   ]);
 });
 test('saving a file, saving to the cloud and optimising are JEKrayPro’s, each gated first; exporting the curves a free account’s', () => {

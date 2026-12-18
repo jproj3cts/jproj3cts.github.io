@@ -28,3 +28,10 @@ test('order.json lists every module once, and every module exists', () => {
   assert.equal(new Set(files).size, files.length);
   for (const f of files) assert.ok(fs.existsSync(new URL('../../src/' + f, import.meta.url)), f);
 });
+test('JEKray builds with local and shared modules alone', () => {
+  const local = new URL('../../src/', import.meta.url), shared = new URL('../../../shared/', import.meta.url);
+  for (const f of order()) {
+    const path = new URL(f, local).href;
+    assert.ok(path.startsWith(local.href) || path.startsWith(shared.href), f);
+  }
+});

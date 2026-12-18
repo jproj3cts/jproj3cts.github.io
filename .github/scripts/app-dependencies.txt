@@ -83,7 +83,6 @@ jekfilm/src/io/film-account.js -> jekray/src/ui/pro.js
 jekfilm/src/io/film-data.js -> jekray/src/io/usage.js
 jekfilm/src/io/film-data.js -> jekray/src/ui/dom.js
 jekfilm/src/io/film-data.js -> jekray/src/ui/pro.js
-jekfilm/src/io/film-pages.js -> jekray/src/io/pdf.js
 jekfilm/src/io/film-spec.js -> jekray/src/io/pdf.js
 jekfilm/src/io/film-spec.js -> jekray/src/io/usage.js
 jekfilm/src/io/film-spec.js -> jekray/src/ui/pro.js
@@ -180,13 +179,10 @@ jekion/src/ui/view3d.js -> jekray/src/ui/dom.js
 jekion/src/ui/view3d.js -> jekray/src/ui/pro.js
 jekion/src/worker/entry.js -> jekray/src/worker/shim.js
 jekion/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
-jekray/order.json -> jekfilm/src/io/film-pages.js
-jekray/src/ui/lens-make.js -> jekfilm/src/io/film-pages.js
 jekray/src/ui/python.js -> import(base + 'pyodide.mjs')
 jekray/src/ui/rf-lens3d.js -> import(base + 'three.module.min.js')
 jekray/src/ui/view3d.js -> import(base + 'RoomEnvironment.js')
 jekray/src/ui/view3d.js -> import(base + 'three.module.min.js')
-jekray/test/areas.mjs -> jekfilm/src/io/film-pages.js
 jekray/test/node/keep.test.mjs -> jekcad/src/io/cad-account.js
 jekray/test/node/keep.test.mjs -> jekcad/src/io/files.js
 jekray/test/node/keep.test.mjs -> jekcad/src/ui/app.js

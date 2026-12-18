@@ -4,6 +4,7 @@
    coating on a face is built into the same specification pages JEKfilm writes. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import '../../../shared/test/film-pages.test.mjs';
 import { workerShim } from '../../src/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };

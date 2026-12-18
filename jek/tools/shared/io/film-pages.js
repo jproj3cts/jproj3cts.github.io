@@ -1,12 +1,11 @@
-import { VecCtx } from '../../../jekray/src/io/pdf.js';
-import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
-import { METAL_NAMES, metalNK } from '../../../shared/core/metals.js';
-import { FILM_TARGETS, filmCurves, filmSpec, subLabelOf } from '../../../shared/core/film.js';
-import { MAKE_DURABILITY, drawingNote, makeLimits } from '../../../shared/core/film-make.js';
+import { COAT_MATERIALS, qwot } from '../core/coatings.js';
+import { METAL_NAMES, metalNK } from '../core/metals.js';
+import { FILM_TARGETS, filmCurves, filmSpec, subLabelOf } from '../core/film.js';
+import { MAKE_DURABILITY, drawingNote, makeLimits } from '../core/film-make.js';
 
 /* ==========================================================================
    The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of two
-   A4 pages, written by JEKray's io/pdf.js. Page 1 is the order: the coating and its substrate, the performance it is
+   A4 pages. The app supplies the drawing context. Page 1 is the order: the coating and its substrate, the performance it is
    accepted against, reflectance and transmittance (with the design's own value beside each limit), durability, how it
    is checked, and the note for the part's drawing. Page 2 is the design behind it: the layers (material, index, physical and optical thickness),
    the reflectance across the band and against the angle, and the tolerance run when there is one for this design.
@@ -21,8 +20,8 @@ function stext(g, t, x, y, o) {
   g.fillText(String(t), x, y);
 }
 const swrap = (t, n) => { const out = []; let line = ''; for (const w of String(t).split(' ')) { if ((line + ' ' + w).trim().length > n) { out.push(line); line = w; } else line = (line + ' ' + w).trim(); } if (line) out.push(line); return out; };
-function spage(meta, title, n) {
-  const g = new VecCtx(FP_W, FP_H, { plain: true });
+function spage(PageContext, meta, title, n) {
+  const g = new PageContext(FP_W, FP_H, { plain: true });
   g.fillStyle = '#fff'; g.fillRect(0, 0, FP_W, FP_H);
   stext(g, title, FP_M, 56, { size: 16, bold: true });
   stext(g, meta.name, FP_M, 74, { size: 10, ink: FP_SOFT });
@@ -64,13 +63,13 @@ function splot(pg, x0, w, h, o) {
 /* a layer's material as the maker reads it: MgF2, Ta2O5…, a metal by name, or an index of one's own */
 const smat = L => (L.metal ? METAL_NAMES[L.metal] + ' (' + L.metal + ')' : ((COAT_MATERIALS.find(m => Math.abs(+m[0] - L.n) < 1e-9) || [0, 'n = ' + L.n])[1]).replace(/ \([\d.]+\)$/, ''));
 const spct = v => (v >= 10 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(3) : v.toExponential(2));
-/* the specification's pages, as VecCtx records (the tests read them) */
-export function filmSpecRecs(f, o) {
+/* Return two drawing records for the app’s PDF writer. */
+export function filmSpecRecs(PageContext, f, o) {
   o = o || {};
   const s = filmSpec(f), M = f.make, date = o.date || new Date().toISOString().slice(0, 10), meta = { name: f.name, date };
   const angles = s.theta > s.theta0 ? s.theta0 + '–' + s.theta + '°' : s.theta0 + '°', pol = { avg: 'mean of s and p', s: 's', p: 'p' }[s.pol];
   // page 1: the order
-  const p1 = spage(meta, 'Coating specification', 1);
+  const p1 = spage(PageContext, meta, 'Coating specification', 1);
   shead(p1, 'Coating and substrate');
   stable(p1, [{ label: 'Item', w: 170 }, { label: 'Requirement', w: 329 }], [
     ['Coating', FILM_TARGETS[s.target] + ', ' + f.layers.length + (f.layers.length === 1 ? ' layer' : ' layers') + ' (design on page 2)'],
@@ -88,7 +87,7 @@ export function filmSpecRecs(f, o) {
   shead(p1, 'Drawing note');
   for (const ln of drawingNote(f, s, M)) { stext(p1.g, ln, FP_M, p1.y, { size: 8.5, mono: true }); p1.y += 12; }
   // page 2: the design
-  const p2 = spage(meta, 'Coating design', 2);
+  const p2 = spage(PageContext, meta, 'Coating design', 2);
   shead(p2, 'Layers, from the incident medium to the substrate');
   const total = f.layers.reduce((a, L) => a + L.d, 0);
   stable(p2, [{ label: 'Layer', w: 40, align: 'right' }, { label: 'Material', w: 130 }, { label: 'n at ' + s.design + ' nm', w: 90, align: 'right', mono: true }, { label: 'k', w: 60, align: 'right', mono: true }, { label: 'Thickness (nm)', w: 90, align: 'right', mono: true }, { label: 'QWOT', w: 80, align: 'right', mono: true }],

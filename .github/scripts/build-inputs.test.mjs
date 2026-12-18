@@ -29,23 +29,30 @@ for (const app of ['jekray', 'jekion', 'jekcad', 'jekfilm', 'jeksuite']) {
     if (order.includes('worker/main.js')) outputs.push(app + '/src/worker-main.js');
     for (const f of outputs) assert.ok(readFileSync(join(root, f), 'utf8') === read(f), f + ' differs from the full checkout');
 
-    if (app === 'jekfilm' || app === 'jekion') {
+    if (app === 'jekray') {
+      // Exercise the CLI and the coating and lens models without any sibling app.
+      for (const f of ['jekray/headless.mjs', 'jekray/cli.mjs', 'demos/rf-24ghz-grin-lens.jekray']) copy(f);
+      for (const name of ['coatdesign', 'film-pages']) copy('shared/test/' + name + '.test.mjs');
+      for (const name of ['build', 'headless', 'coatdesign', 'lens-drawing', 'lens-make']) copy('jekray/test/node/' + name + '.test.mjs');
+    } else if (app === 'jekfilm' || app === 'jekion') {
       // Limit each suite to its own examples. Neither needs JEKray's glass catalogue or project state.
       copy(join(app, 'test/node'));
       if (app === 'jekfilm') copy('shared/test/film.test.mjs');
       for (const f of readdirSync(join(tools, 'demos'))) if (f.endsWith('.' + app)) copy(join('demos', f));
-      const tests = readdirSync(join(cwd, 'test/node')).filter(f => f.endsWith('.test.mjs'));
-      assert.ok(tests.includes(app === 'jekfilm' ? 'film.test.mjs' : 'parts.test.mjs'));
-      // Start a separate runner. Node skips nested --test runs if it inherits this flag.
-      const env = { ...process.env };
-      delete env.NODE_TEST_CONTEXT;
-      const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...tests.map(f => join('test/node', f))],
-        { cwd, env, encoding: 'utf8' });
-      if (result.error) throw result.error;
-      assert.equal(result.status, 0, result.stdout + result.stderr);
-      const pass = result.stdout.match(/^# pass ([1-9]\d*)$/m);
-      assert.ok(pass, 'the isolated Node suite must run');
-      t.diagnostic(app + ' passed ' + pass[1] + ' Node tests with its declared inputs');
-    }
+    } else return;
+
+    const tests = readdirSync(join(cwd, 'test/node')).filter(f => f.endsWith('.test.mjs'));
+    const required = { jekray: 'headless', jekfilm: 'film', jekion: 'parts' };
+    assert.ok(tests.includes(required[app] + '.test.mjs'));
+    // Start a separate runner. Node skips nested --test runs if it inherits this flag.
+    const env = { ...process.env };
+    delete env.NODE_TEST_CONTEXT;
+    const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...tests.map(f => join('test/node', f))],
+      { cwd, env, encoding: 'utf8' });
+    if (result.error) throw result.error;
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const pass = result.stdout.match(/^# pass ([1-9]\d*)$/m);
+    assert.ok(pass, 'the isolated Node suite must run');
+    t.diagnostic(app + ' passed ' + pass[1] + ' Node tests with its declared inputs');
   });
 }

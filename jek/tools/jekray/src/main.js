@@ -271,7 +271,7 @@ import './worker/main.js';
 import './../../shared/core/film-tol.js';
 import './../../shared/core/film-make.js';
 import './../../shared/core/film.js';
-import './../../jekfilm/src/io/film-pages.js';
+import './../../shared/io/film-pages.js';
 import './ui/boxes.js';
 import './io/box-files.js';
 import './ui/boot.js';

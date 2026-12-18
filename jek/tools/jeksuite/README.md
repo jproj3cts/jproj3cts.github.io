@@ -6,7 +6,8 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
 - `node build.mjs` writes `../jeksuite.html`, `../jeksuite-dev.html` and `src/main.js` (commit them); `--check` says
   whether they are current. The modules in `order.json` are joined into one scope, with JEKray's lint: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
-- Shared from JEKray, as they are: `core/constants.js`, `core/hooks.js`, `core/src-tag.js`, `ui/dom.js` (`h`),
+- All five apps use `../shared/core/src-tag.js` to read the source of a visit.
+- Shared from JEKray, as they are: `core/constants.js`, `core/hooks.js`, `ui/dom.js` (`h`),
   `io/merge.js` (comparing and merging versions), `io/usage.js` (usage counts, the visit counted as `open` `space`)
   and `io/account.js`, the account all the apps share (sign-in, plans, billing, the account dialog, teams, a
   university's licence, deleting the account), whose hooks are installed in `src/ui/boot.js`: the hub's name and

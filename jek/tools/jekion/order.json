@@ -3,7 +3,7 @@
   "../../jekray/src/core/hooks.js",
   "../../jekray/src/core/numeric.js",
   "../../jekray/src/core/datafiles.js",
-  "../../jekray/src/core/src-tag.js",
+  "../../shared/core/src-tag.js",
   "../../jekray/src/core/step.js",
   "core/units.js",
   "core/colour.js",

@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fromIgTag, srcTag } from '../../src/core/src-tag.js';
+import { fromIgTag, srcTag } from '../../../shared/core/src-tag.js';
 import { WORK_EDITS, WORK_MS, workDue } from '../../src/core/nudge.js';
 import { STEPS, funnel } from '../../../../../jek-api/scripts/usage.mjs';
 

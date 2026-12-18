@@ -6,7 +6,7 @@ import './../../jekray/src/core/metals.js';
 import './../../jekray/src/core/coatings.js';
 import './../../jekray/src/core/coatdesign.js';
 import './../../jekray/src/core/face-pol.js';
-import './../../jekray/src/core/src-tag.js';
+import './../../shared/core/src-tag.js';
 import './../../jekray/src/core/datafiles.js';
 import './../../jekray/src/io/pdf.js';
 import './core/film-tol.js';

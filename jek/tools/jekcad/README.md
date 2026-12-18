@@ -2,9 +2,10 @@
 
 JEKcad, the JEK Part Studio (parametric CAD), is served as one page, `jek/tools/jekcad.html`, built from what is here
 and committed alongside it, as JEKion and JEKfilm are. `order.json` lists each module by its path from `src/`:
-JEKcad's own, or one of JEKray's as it is (`../../jekray/src/core/hooks.js`). `build.mjs` lends JEKray's parser and
-lint: every top-level name unique, imports from where a name is declared, nothing run at load (`ui/boot.js` apart),
-and the layers (`core`, `engines` and the worker never import from `ui`, `io` or `page`).
+JEKcad's own, `../../shared/core/src-tag.js` or a JEKray module such as `../../jekray/src/core/hooks.js`.
+The build uses JEKray's parser and lint. Top-level names must be unique and imports must come from the
+module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `engines` and `worker`
+layers never import from `ui`, `io` or `page`.
 
 The geometry kernel is OpenCascade, the vendored `replicad-opencascadejs` 1.2.1 build
 (`jek/assets/vendor/replicad-opencascadejs/1.2.1/`, LGPL-2.1, 22.9 MB of wasm, 7.2 MB gzipped; its README says why
@@ -45,7 +46,7 @@ behind JEKray's shim (`page/kernel.js`), or on the dev page the modules as a mod
   `ui/dialog.js`). My parts is gone (migration 0023 made each kept part its Part Studio, a document in a My parts
   folder); a tab marked `mine` from before still opens.
 
-Shared from JEKray: `core/constants.js`, `core/hooks.js`, `core/src-tag.js`, `worker/shim.js`, `ui/pro.js`,
+Shared from JEKray: `core/constants.js`, `core/hooks.js`, `worker/shim.js`, `ui/pro.js`,
 `ui/dom.js`, `io/usage.js`, `io/account.js`.
 
 Gates (as JEKion's): modelling, .jekcad files and STEP import need nothing; STEP and STL exports need a free account

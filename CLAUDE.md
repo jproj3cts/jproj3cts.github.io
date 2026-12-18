@@ -65,7 +65,7 @@ The site should read as written by the people who build the things on it. Before
 | JEKcad, the Part Studio CAD app (`.jekcad`; a cloud bench with tool `jekcad`, also known by its content's format) | `jek/tools/jekcad/` — built into `jek/tools/jekcad.html` (committed), as JEKfilm is; `README.md` there; OpenCascade (replicad-opencascadejs, LGPL-2.1) vendored in `jek/assets/vendor/replicad-opencascadejs/<version>/`, run in a worker, loaded on first use; feature list, sketch solver and tools in `src/core/`; a document is tabs, Part Studios, Assemblies and Drawings (`normFile` in `core/doc.js`, mates in `core/assembly.js`, `ui/assembly.js`; views, dimensions and the PDF in `core/drawing.js`, `ui/drawing.js`); exports need a free account, the cloud Pro (as JEKion); share links short with an account (`io/share.js`, the API's `links.js` letters c and d, `/c/<id>` forwarded by `404.html`); tests `node test/run.mjs`; docs `jek/docs/jekcad/` (`_data/jekcad_docs.yml`); demo `jek/tools/demos/*.jekcad` |
 | Accounts / benches / billing API (Cloudflare Worker) | `jek-api/` (routes in `src/index.js`, D1 migrations in `migrations/`) |
 | Shop fulfilment worker | `worker/` (separate; products in `src/catalogue.js`) |
-| Instagram post rules | `.claude/commands/instagram-conversion.md`; tag parsing `src/core/src-tag.js` |
+| Instagram post rules | `.claude/commands/instagram-conversion.md`; tag parsing `jek/tools/shared/core/src-tag.js` |
 | JEKray's bug ledger from the Instagram reel runs | `jek/tools/jekray/REEL-BUGS.md`, on the branch `claude/reel-bug-ledger` only (new entries at its end). **Leave it alone until the owner says to work on it**: do not read it into a plan, fix from it or merge that branch. When told to: go through the entries, fix what can be fixed on a normal feature branch, and mark each entry's status on the ledger branch (fixed, with the commit; not a bug, with why; or cannot reproduce) |
 
 ### Inside `jek/tools/jekray/src/`
@@ -259,7 +259,7 @@ new sections with `propTable`. When adding to a panel:
   and `src/io/usage.js`.
 - People step by step, with no id: `funnel(step)` in `io/usage.js` counts each step once per browser per source and
   device ('funnel' <src>.<step>, dev-<device>.<step>; steps in `FUNNEL` of `jek-api/scripts/usage.mjs`); first visits
-  'cohort' <src>.<week> and 'back' ….d1/d7/d30 (`backMarks` in `core/src-tag.js`); the bench drawn 'load' drawn.<band>,
+  'cohort' <src>.<week> and 'back' ….d1/d7/d30 (`backMarks` in `jek/tools/shared/core/src-tag.js`); the bench drawn 'load' drawn.<band>,
   and visits that end before it 'early.<band>', sent by page.html's early script (`#jekEarly`, kept like `deviceOf`
   by `test/node/usage-funnel.test.mjs`).
 - Exercises (Help › Exercises; `?ex=<id>`): data `core/exercises.js`, the course `EXERCISES` in teaching order (start =
@@ -286,7 +286,9 @@ new sections with `propTable`. When adding to a panel:
   (so no stray `{{`/`{%` in a page: wrap in `{% raw %}`). Unbuilt copies to update by hand: `jekray-tests.html` and
   `jekion-tests.html` (nav + stamp) and `jekray/page.html`, `jekion/page.html`, `jeksuite/page.html` (stamp; rebuild). `test/node/site-nav.test.mjs`
   checks all of it. Preview: README.
-- JEKion shares JEKray's modules as they are (`core/constants.js`, `hooks.js`, `numeric.js`, `datafiles.js`, `src-tag.js`,
+- All five apps use `jek/tools/shared/core/src-tag.js`. Keep shared modules independent of apps. Check every
+  `order.json` for consumers, rebuild and test each one. See CONTRIBUTING.md for the shared tests and dependency check.
+- JEKion shares JEKray's modules as they are (`core/constants.js`, `hooks.js`, `numeric.js`, `datafiles.js`,
   `step.js`, `worker/shim.js`, `ui/pro.js`, `ui/dom.js`, `io/usage.js`, `io/account.js`, `io/step-reader.js`): a change to one of those is a change
   to both tools, so rebuild and test both (`cd jek/tools/jekion && node build.mjs && node test/run.mjs`). A shared module
   reaches the page only through `core/hooks.js` (JEKion installs its own entries: `ionChanged`, `apiBase`, `usageTier`…).

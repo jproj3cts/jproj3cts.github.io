@@ -29,6 +29,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: No new dependencies between apps
+        working-directory: .
+        run: node --test .github/scripts/app-dependencies.test.mjs
+      - name: Shared module tests
+        working-directory: .
+        run: node --test jek/tools/shared/test/*.test.mjs
       - name: The page is built from its sources
         run: node build.mjs --check
       - name: The docs tables and AI guide are the tool's own

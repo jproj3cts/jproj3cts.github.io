@@ -15,9 +15,11 @@ test('the dev page and its entry modules are current', () => {
   assert.equal(fs.readFileSync(WORKER_MAIN, 'utf8'), workerModule());
   assert.equal(fs.readFileSync(DEV_PAGE, 'utf8'), devPage());
 });
-test('order.json lists every module once, every module exists, and the shared ones are JEKray’s', () => {
+test('order.json lists every module once, every module exists, including the shared source tag', () => {
   const files = order();
   assert.equal(new Set(files).size, files.length);
   for (const f of files) assert.ok(fs.existsSync(new URL('../../src/' + f, import.meta.url)), f);
-  assert.ok(files.filter(isShared).length >= 8, 'JEKray’s modules are shared, not copied');
+  const shared = files.filter(isShared);
+  assert.ok(shared.includes('../../shared/core/src-tag.js'));
+  assert.ok(shared.filter(f => f.startsWith('../../jekray/src/')).length >= 8, 'JEKray’s modules are shared, not copied');
 });

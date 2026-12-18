@@ -124,7 +124,7 @@ import { designFigures, designPrescription } from '../engines/lens-design.js';
 import { anaSystems, footprints, huygensPsf, mtfAnalysis, psfAnalysis, relIllum, spotDiagram } from '../engines/lens-analysis.js';
 import { besselJ01, besselZerosJ0 } from '../core/special.js';
 import { goal, usageDrawn, usageStart, wireUsage } from '../io/usage.js';
-import { fromIgTag, srcTag } from '../core/src-tag.js';
+import { fromIgTag, srcTag } from '../../../shared/core/src-tag.js';
 import { phosphorRead } from './phosphor.js';
 import { fieldWasmStart } from '../engines/field-wasm.js';
 import { renderFrame } from '../io/figure.js';

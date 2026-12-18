@@ -33,7 +33,7 @@ test('the counts go without credentials, as plain text, and not from an embed, t
 });
 
 test('people are counted without an id: a browser marks only the first visit of its day, week and month, and its first ever', async () => {
-  const { visitorMarks } = await import('../../src/core/src-tag.js');
+  const { visitorMarks } = await import('../../../shared/core/src-tag.js');
   const t = Date.parse('2026-10-26T10:00:00Z'), a = visitorMarks(t, null);
   assert.deepEqual(a.marks, ['new', 'day', 'week', 'month']);
   assert.deepEqual(a.seen, { d: '2026-10-26', w: '2026-W44', m: '2026-10' });

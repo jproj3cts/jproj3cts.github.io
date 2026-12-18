@@ -1,6 +1,6 @@
 import { EMBED, TEST_MODE } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
-import { backMarks, deviceOf, loadBand, srcTag, visitorMarks } from '../core/src-tag.js';
+import { backMarks, deviceOf, loadBand, srcTag, visitorMarks } from '../../../shared/core/src-tag.js';
 
 /* ---------- Usage counts ----------
    How the tool is used, so it can be made better: which parts are added, which designers and analyses are

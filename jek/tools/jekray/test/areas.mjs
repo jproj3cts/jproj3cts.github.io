@@ -54,8 +54,8 @@ export const AREAS = {
   },
   io: {
     what: 'files and links: opening, saving, sharing, lens files, CAD, merging, packs and modules, the AI guide',
-    src: ['src/io/', 'src/core/nudge.js', 'src/core/src-tag.js', 'src/core/exercise-benches.js', 'src/ui/challenge.js', 'src/core/exercises.js', 'src/io/tasters.js', 'src/core/tasters.js', 'src/core/packsig.js', 'headless.mjs', 'cli.mjs', 'src/engines/mods.js', 'src/state/packs.js', 'src/state/drawings.js', 'src/ui/part-icon.js', 'src/ui/tabs.js', 'src/ui/drawings.js'],
-    node: ['headless.test.mjs', 'merge.test.mjs', 'zmx-cb.test.mjs', 'cad-export.test.mjs', 'lens-stock.test.mjs', 'nudge.test.mjs', 'landing.test.mjs', 'usage.test.mjs', 'usage-funnel.test.mjs', 'exercises.test.mjs', 'pro-gate.test.mjs', 'packsig.test.mjs', 'suppress.test.mjs'],
+    src: ['src/io/', 'src/core/nudge.js', '../shared/core/src-tag.js', '../shared/test/src-tag.test.mjs', 'src/core/exercise-benches.js', 'src/ui/challenge.js', 'src/core/exercises.js', 'src/io/tasters.js', 'src/core/tasters.js', 'src/core/packsig.js', 'headless.mjs', 'cli.mjs', 'src/engines/mods.js', 'src/state/packs.js', 'src/state/drawings.js', 'src/ui/part-icon.js', 'src/ui/tabs.js', 'src/ui/drawings.js'],
+    node: ['headless.test.mjs', 'merge.test.mjs', 'zmx-cb.test.mjs', 'cad-export.test.mjs', 'lens-stock.test.mjs', 'nudge.test.mjs', 'landing.test.mjs', 'src-tag.test.mjs', 'short-link.test.mjs', 'usage.test.mjs', 'usage-funnel.test.mjs', 'exercises.test.mjs', 'pro-gate.test.mjs', 'packsig.test.mjs', 'suppress.test.mjs'],
     browser: ['Import, files and tools', 'Projects written elsewhere, and the AI guide', 'Share links', 'Tabs and link planes', 'Part packs', 'Modules', 'Exercises', 'Optimiser stress'],
   },
   view3d: {

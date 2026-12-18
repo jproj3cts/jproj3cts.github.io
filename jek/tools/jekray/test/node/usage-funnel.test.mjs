@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { backMarks, deviceOf, loadBand } from '../../src/core/src-tag.js';
+import { backMarks, deviceOf, loadBand } from '../../../shared/core/src-tag.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url)), page = readFileSync(join(here, '../../page.html'), 'utf8');
 const early = page.match(/<script id="jekEarly">([\s\S]*?)<\/script>/)[1];

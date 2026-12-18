@@ -2,7 +2,7 @@
 import './../../jekray/src/core/constants.js';
 import './../../jekray/src/core/exp-list.js';
 import './../../jekray/src/core/hooks.js';
-import './../../jekray/src/core/src-tag.js';
+import './../../shared/core/src-tag.js';
 import './../../jekray/src/io/merge.js';
 import './../../jekray/src/io/usage.js';
 import './../../jekray/src/ui/dom.js';

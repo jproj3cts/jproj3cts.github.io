@@ -43,7 +43,7 @@
   "core/colour.js",
   "core/part-colours.js",
   "core/fan-edge.js",
-  "core/src-tag.js",
+  "../../shared/core/src-tag.js",
   "core/exercise-benches.js",
   "core/exercises.js",
   "core/nudge.js",

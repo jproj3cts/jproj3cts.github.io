@@ -2,11 +2,11 @@
 
 JEKion, the charged-particle optics simulator, is served as one page, `jek/tools/jekion.html`, built from what is
 here and committed alongside it. It is built the way JEKray is (`../jekray/README.md`), and shares JEKray's
-modules where it can: `order.json` lists each module by its path from `src/`, JEKion's own (`core/units.js`) or
-one of JEKray's as it is (`../../jekray/src/core/constants.js`). `build.mjs` lends JEKray's parser and lint, so the
-same rules hold across both tools' modules that are here: every top-level name unique, imports from where a name is
-declared, no code run at load (`ui/boot.js` apart), and the layers (`core`, `state`, `parts`, `engines` and the
-`worker` never import from `ui`, `io` or `page`; the engines reach the page through JEKray's `core/hooks.js`).
+modules where it can. Paths in `order.json` are relative to `src/`. They include local modules (`core/units.js`),
+the shared source tag (`../../shared/core/src-tag.js`) and JEKray modules (`../../jekray/src/core/constants.js`).
+The build uses JEKray's parser and lint. Top-level names must be unique and imports must come from the
+module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `state`, `parts`, `engines` and
+`worker` layers never import from `ui`, `io` or `page`. Engines reach the page through JEKray's `core/hooks.js`.
 
 - `page.html`, `style.css`: the markup, and what JEKion adds to JEKray's `style.css` (both are inlined).
 - `src/core/`: units and constants (`units.js`), the electrode shapes (`geom.js`: inside tests, sections, triangles),
@@ -23,7 +23,7 @@ declared, no code run at load (`ui/boot.js` apart), and the layers (`core`, `sta
 - `src/io/`: files and autosave, CAD import (JEKray's STEP reader), the account's hooks (`io/ion-account.js`: the account itself is JEKray's `io/account.js`, shared) and data export.
 
 Shared from JEKray: `core/constants.js`, `core/hooks.js`, `core/numeric.js`, `core/datafiles.js`,
-`core/src-tag.js`, `core/step.js`, `worker/shim.js`, `ui/pro.js`, `io/usage.js`, `io/step-reader.js`.
+`core/step.js`, `worker/shim.js`, `ui/pro.js`, `io/usage.js`, `io/step-reader.js`.
 
 ## Working on it
 

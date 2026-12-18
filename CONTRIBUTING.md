@@ -37,6 +37,25 @@ the optimiser, scripts. Nothing you do locally reaches the live site or anyone's
 The site's own pages (the `jek/` pages and the docs) are built by Jekyll and show `{% include %}` tags when served
 this way; the README's "Previewing" section says how to build them.
 
+## Modules used by several apps
+
+All five apps list `../../shared/core/src-tag.js` in their `order.json`, relative to each app’s `src/`.
+It reads the source of a visit. Keep shared code independent of the apps. Give each consuming app an
+explicit entry in its manifest and rebuild and test every consumer, including any workers.
+
+From the repository root, run the shared tests and the same dependency check as CI with Node 22.
+
+```sh
+node --test jek/tools/shared/test/*.test.mjs
+node --test .github/scripts/app-dependencies.test.mjs
+```
+
+The check compares manifests, imports and literal file references with
+[`app-dependencies.txt`](.github/scripts/app-dependencies.txt). Each line names the caller and the
+file it still uses in another app, or a computed import that needs review. Remove a line when its
+dependency goes away. For a new dependency, use a local module or a named module in `shared/`.
+The check cannot follow arbitrary paths assembled at runtime.
+
 ## Making a change
 
 1. Ask Claude for the change. It works on its own branch (`claude/…`), never on `main`.

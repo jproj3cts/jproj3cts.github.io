@@ -158,7 +158,7 @@ export function loadTimeStatements(f, text) {
   }
   return out;
 }
-const ENGINE_SIDE = /^(core|state|parts|engines|worker)\//, LAYER_EXCEPTIONS = new Set();
+const ENGINE_SIDE = /^(?:\.\.\/\.\.\/shared\/)?(core|state|parts|engines|worker)\//, LAYER_EXCEPTIONS = new Set();
 /* the names a module's top-level initialisers read as the module loads: outside any function, or
    inside one called there and then (an IIFE) */
 export function loadTimeReads(ast, text) {

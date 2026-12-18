@@ -27,6 +27,9 @@ page). In CI the Node tests and the browser suite are two jobs side by side; the
 change to a shared file (the data model, the project, the page boot, the registry, the tests page, these runner files) or
 to a file no area claims always runs everything. A test file changed itself is run as it is.
 
+The `io` area runs the shared source tag tests along with the short link and landing page checks.
+To run just the shared tests, use `node --test ../shared/test/*.test.mjs`.
+
 ## The areas
 
 `test/areas.mjs` is the map: each area names source files (by exact path or prefix, relative to this folder), the Node

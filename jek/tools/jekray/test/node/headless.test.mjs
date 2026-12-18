@@ -3,8 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { openBench, openFile, parseValues } from '../../headless.mjs';
-const DEMO = new URL('../../../demos/rf-24ghz-grin-lens.jekray', import.meta.url).pathname, CLI = new URL('../../cli.mjs', import.meta.url).pathname;
+const DEMO = fileURLToPath(new URL('../../../demos/rf-24ghz-grin-lens.jekray', import.meta.url));
+const CLI = fileURLToPath(new URL('../../cli.mjs', import.meta.url));
 
 test('a bench opened headless traces and reads as the page does; a sweep leaves the part as it was', async () => {
   const B = await openFile(DEMO);

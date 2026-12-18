@@ -14,7 +14,7 @@ const FP = await import('../../src/core/face-pol.js');
 const G = await import('../../src/core/geometry.js');
 const T = await import('../../src/engines/lens-tol.js');
 const TR = await import('../../src/engines/trace.js');
-const { seededRng } = await import('../../src/core/numeric.js');
+const { seededRng } = await import('../../../shared/core/numeric.js');
 
 const a2 = a => a[0] * a[0] + a[1] * a[1];
 // a flat-backed N-BK7 plate, its front face given

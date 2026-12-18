@@ -1,4 +1,4 @@
-import { unit3 } from '../core/numeric.js';
+import { unit3 } from '../../../shared/core/numeric.js';
 import { C_SI } from '../core/cells.js';
 import { BEAM_Z, IN_WORKER } from '../core/constants.js';
 import { EPS0, particleAz, particleIndex, particleOf } from '../core/traps.js';

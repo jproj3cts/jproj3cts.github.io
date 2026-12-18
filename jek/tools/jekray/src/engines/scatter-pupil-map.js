@@ -1,4 +1,4 @@
-import { unit3 } from '../core/numeric.js';
+import { unit3 } from '../../../shared/core/numeric.js';
 import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { lastTrace, polFrame, zOf } from './trace.js';

@@ -43,7 +43,7 @@ import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
 import { statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
-import { cabs2, cmul } from '../core/numeric.js';
+import { cabs2, cmul } from '../../../shared/core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 
 /* a hole through a face (s.hole): inside it there is no surface, so the light goes on to the next. Nor is a stacked

@@ -64,7 +64,6 @@ jekfilm/order.json -> jekray/src/core/datafiles.js
 jekfilm/order.json -> jekray/src/core/face-pol.js
 jekfilm/order.json -> jekray/src/core/hooks.js
 jekfilm/order.json -> jekray/src/core/metals.js
-jekfilm/order.json -> jekray/src/core/numeric.js
 jekfilm/order.json -> jekray/src/io/account.js
 jekfilm/order.json -> jekray/src/io/pdf.js
 jekfilm/order.json -> jekray/src/io/usage.js
@@ -74,11 +73,9 @@ jekfilm/src/core/film-field.js -> jekray/src/core/coatings.js
 jekfilm/src/core/film-field.js -> jekray/src/core/metals.js
 jekfilm/src/core/film-make.js -> jekray/src/core/coatdesign.js
 jekfilm/src/core/film-make.js -> jekray/src/core/face-pol.js
-jekfilm/src/core/film-make.js -> jekray/src/core/numeric.js
 jekfilm/src/core/film-opt.js -> jekray/src/core/coatdesign.js
 jekfilm/src/core/film-opt.js -> jekray/src/core/coatings.js
 jekfilm/src/core/film-tol.js -> jekray/src/core/coatdesign.js
-jekfilm/src/core/film-tol.js -> jekray/src/core/numeric.js
 jekfilm/src/core/film.js -> jekray/src/core/coatdesign.js
 jekfilm/src/core/film.js -> jekray/src/core/coatings.js
 jekfilm/src/core/film.js -> jekray/src/core/metals.js
@@ -142,7 +139,6 @@ jekfilm/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
 jekion/order.json -> jekray/src/core/constants.js
 jekion/order.json -> jekray/src/core/datafiles.js
 jekion/order.json -> jekray/src/core/hooks.js
-jekion/order.json -> jekray/src/core/numeric.js
 jekion/order.json -> jekray/src/core/step.js
 jekion/order.json -> jekray/src/io/account.js
 jekion/order.json -> jekray/src/io/step-reader.js
@@ -150,7 +146,6 @@ jekion/order.json -> jekray/src/io/usage.js
 jekion/order.json -> jekray/src/ui/dom.js
 jekion/order.json -> jekray/src/ui/pro.js
 jekion/order.json -> jekray/src/worker/shim.js
-jekion/src/engines/fly.js -> jekray/src/core/numeric.js
 jekion/src/io/cloud.js -> jekray/src/core/constants.js
 jekion/src/io/cloud.js -> jekray/src/core/hooks.js
 jekion/src/io/cloud.js -> jekray/src/io/account.js

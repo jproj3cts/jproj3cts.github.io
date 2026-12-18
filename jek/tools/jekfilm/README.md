@@ -8,8 +8,9 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
 - The build inlines `../shared/base.css` followed by JEKfilm’s `style.css`.
 - All five apps use `../shared/core/src-tag.js` to read the source of a visit.
+- JEKfilm, JEKion and JEKray use the numerical helpers in `../shared/core/numeric.js`.
 - Shared from JEKray, as they are: the physics (`core/coatings.js`, the stack model JEKray traces with, and
-  `core/coatdesign.js`, the targets, merit and optimiser), `core/constants.js`, `core/hooks.js`, `core/numeric.js`,
+  `core/coatdesign.js`, the targets, merit and optimiser), `core/constants.js`, `core/hooks.js`,
   `ui/dom.js`, `ui/pro.js` (the Pro and account gates), `io/usage.js` and `io/account.js`.
   A change to one of them is a change to JEKray too: rebuild and test both.
 - `src/core/film.js`: the file (`normFilm`: any input opens, no migrations), the substrates (JEKray's Sellmeier

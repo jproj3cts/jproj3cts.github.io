@@ -1,7 +1,7 @@
 [
   "../../jekray/src/core/constants.js",
   "../../jekray/src/core/hooks.js",
-  "../../jekray/src/core/numeric.js",
+  "../../shared/core/numeric.js",
   "../../jekray/src/core/datafiles.js",
   "../../shared/core/src-tag.js",
   "../../jekray/src/core/step.js",

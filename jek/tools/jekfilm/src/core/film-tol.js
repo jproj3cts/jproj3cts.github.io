@@ -1,4 +1,4 @@
-import { randn, seededRng } from '../../../jekray/src/core/numeric.js';
+import { randn, seededRng } from '../../../shared/core/numeric.js';
 import { coatCurve, coatMerit } from '../../../jekray/src/core/coatdesign.js';
 
 /* ==========================================================================

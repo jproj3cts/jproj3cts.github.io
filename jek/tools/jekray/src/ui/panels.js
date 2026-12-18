@@ -16,7 +16,7 @@ import { PULSE_SAMPLES, applyPulse, fibreDisp, fibreGDD, fibreGamma, pulseDnu } 
 import { deg, nextName, normCoat, project, typeLabel } from '../state/project.js';
 import { COAT_MATERIALS, MIRROR_METALS, PROTECTED, coatPreset, mirrorR, protectedCoat, qwot, stackAmp } from '../core/coatings.js';
 import { MIRROR_SUB, mirrorCoatAmps } from '../core/mirror-coat.js';
-import { cabs2 } from '../core/numeric.js';
+import { cabs2 } from '../../../shared/core/numeric.js';
 import { filmSubCost } from '../core/coatdesign.js';
 import { METAL_NAMES } from '../core/metals.js';
 import { hooks } from '../core/hooks.js';

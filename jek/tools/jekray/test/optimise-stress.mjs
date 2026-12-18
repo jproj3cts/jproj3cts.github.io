@@ -24,7 +24,7 @@ const RF = await import('../src/engines/rf-design.js');
 const C = await import('../src/core/rf.js');
 const CD = await import('../src/core/coatdesign.js');
 const { qwot } = await import('../src/core/coatings.js');
-const { seededRng } = await import('../src/core/numeric.js');
+const { seededRng } = await import('../../shared/core/numeric.js');
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;
 const fin = v => typeof v === 'number' && isFinite(v), e3 = v => (fin(v) ? v.toExponential(3) : String(v));

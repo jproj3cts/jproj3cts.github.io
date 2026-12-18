@@ -13,7 +13,7 @@ const C = await import('../../src/core/rf.js');
 const { frame, toWorld } = await import('../../src/core/mask.js');
 const { mirrorFocus } = await import('../../src/core/assembly.js');
 const { faceAmps } = await import('../../src/core/face-pol.js');
-const { cabs2 } = await import('../../src/core/numeric.js');
+const { cabs2 } = await import('../../../shared/core/numeric.js');
 const { absorbAt, refIndex } = await import('../../src/core/glass.js');
 const nm24 = C.C_NM_GHZ / 24;
 

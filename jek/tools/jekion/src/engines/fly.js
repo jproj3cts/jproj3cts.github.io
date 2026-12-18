@@ -1,4 +1,4 @@
-import { cross3, randn, seededRng, unit3 } from '../../../jekray/src/core/numeric.js';
+import { cross3, randn, seededRng, unit3 } from '../../../shared/core/numeric.js';
 import { AMU, KB, KCOUL, QE, C_MMUS, keOfProper, properSpeedOfKE, qmOf, gammaOfProper } from '../core/units.js';
 import { gInside, gNode } from '../core/grid.js';
 import { shapeBounds, shapeInside } from '../core/geom.js';

@@ -15,7 +15,7 @@ const TRACE = await import('../../src/engines/trace.js');
 const { detectorReading } = await import('../../src/engines/fibre-face.js');
 const { protectedCoat, coatPreset } = await import('../../src/core/coatings.js');
 const { mirrorCoatAmps, mirrorRT } = await import('../../src/core/mirror-coat.js');
-const { cabs2 } = await import('../../src/core/numeric.js');
+const { cabs2 } = await import('../../../shared/core/numeric.js');
 
 const load = elements => { loadProject({ format: 'jekray', version: 1, name: 'coat', elements, minPower: 1e-9 }); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; };
 const byId = id => ST.project.elements.find(e => e.id === id);

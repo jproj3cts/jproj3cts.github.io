@@ -3,7 +3,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { lagOf, splitRoot } from '../core/coherence.js';
 import { toWorld } from '../core/mask.js';
 import { sagFn } from '../core/geometry.js';
-import { cross3, unit3 } from '../core/numeric.js';
+import { cross3, unit3 } from '../../../shared/core/numeric.js';
 import { deg, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { PARTS } from '../parts/registry.js';

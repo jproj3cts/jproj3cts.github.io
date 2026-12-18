@@ -1,4 +1,4 @@
-import { randn, seededRng } from './numeric.js';
+import { randn, seededRng } from '../../../shared/core/numeric.js';
 
 /* A CCD sensor's chain from light to numbers, pure: what each pixel makes of the energy that lands on it.
      light on a pixel's sensitive area, W, by wavelength

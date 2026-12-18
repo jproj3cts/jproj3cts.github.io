@@ -10,7 +10,7 @@ import { popInside, popLeg, popRadii, popSurface, qdht } from './field.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { fft, fieldComps, popLeg2, popSurface2 } from './field2d.js';
 import { popClear } from './beam-tree.js';
-import { solveLinear } from '../core/numeric.js';
+import { solveLinear } from '../../../shared/core/numeric.js';
 import { mirrorRT } from '../core/mirror-coat.js';
 
 /* ---------- Cavities ----------

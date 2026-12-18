@@ -18,7 +18,7 @@ import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { changed } from './actions.js';
-import { randn, seededRng } from '../core/numeric.js';
+import { randn, seededRng } from '../../../shared/core/numeric.js';
 
 /* ---------- One-parameter search over a swept range ---------- */
 

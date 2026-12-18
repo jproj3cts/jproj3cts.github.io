@@ -1,4 +1,4 @@
-import { unit3 } from '../core/numeric.js';
+import { unit3 } from '../../../shared/core/numeric.js';
 import { getEl } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { cavModes, cavSolved, findCavities } from './cavity.js';

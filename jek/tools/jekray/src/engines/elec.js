@@ -19,7 +19,7 @@ import { pdNetMw, pdSignal } from './detector.js';
 import { diffCache } from './diffraction.js';
 import { detFieldGen, detectorFieldResult, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
-import { cdiv, cmul } from '../core/numeric.js';
+import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
 

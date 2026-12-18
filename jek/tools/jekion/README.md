@@ -3,7 +3,7 @@
 JEKion, the charged-particle optics simulator, is served as one page, `jek/tools/jekion.html`, built from what is
 here and committed alongside it. It is built the way JEKray is (`../jekray/README.md`), and shares JEKray's
 modules where it can. Paths in `order.json` are relative to `src/`. They include local modules (`core/units.js`),
-the shared source tag (`../../shared/core/src-tag.js`) and JEKray modules (`../../jekray/src/core/constants.js`).
+shared helpers (`../../shared/core/src-tag.js` and `../../shared/core/numeric.js`) and JEKray modules (`../../jekray/src/core/constants.js`).
 The build uses the parser and lint in `../shared/`. Top-level names must be unique and imports must come from the
 module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `state`, `parts`, `engines` and
 `worker` layers never import from `ui`, `io` or `page`. Engines reach the page through JEKray's `core/hooks.js`.
@@ -22,7 +22,7 @@ module that declares each name. Only `ui/boot.js` may run code at load. The `cor
   (`sim.js`), the panels, plots, the Add menu, the 3D view, scripts, news and examples, and `boot.js`.
 - `src/io/`: files and autosave, CAD import (JEKray's STEP reader), the account's hooks (`io/ion-account.js`: the account itself is JEKray's `io/account.js`, shared) and data export.
 
-Shared from JEKray: `core/constants.js`, `core/hooks.js`, `core/numeric.js`, `core/datafiles.js`,
+Shared from JEKray: `core/constants.js`, `core/hooks.js`, `core/datafiles.js`,
 `core/step.js`, `worker/shim.js`, `ui/pro.js`, `io/usage.js`, `io/step-reader.js`.
 
 ## Working on it

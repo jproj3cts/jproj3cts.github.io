@@ -1,6 +1,6 @@
 import { stackAmp, qwot } from './coatings.js';
 import { METAL_NK } from './metals.js';
-import { cabs2 } from './numeric.js';
+import { cabs2 } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================
    Designing a thin-film coating

@@ -10,7 +10,7 @@ import { commitDesign, designPrescription, surfSag, surfaceParts, mcClone } from
 import { grMatrix } from '../core/gradient.js';
 import { GRIN_LINE, grinLoss, grinSlab, normGrin } from '../core/grin.js';
 import { besselJ0 } from '../core/special.js';
-import { cdiv, randn, seededRng, solveLinear } from '../core/numeric.js';
+import { cdiv, randn, seededRng, solveLinear } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================
    An RF system as its designer sees it: a feed horn's Gaussian beam through the lenses and mirrors

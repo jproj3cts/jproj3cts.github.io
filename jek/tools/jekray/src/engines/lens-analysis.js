@@ -1,6 +1,6 @@
 import { aimRay, chiefRay, lensLaunch, lensSystem, pupilGrid, rayAt, traceField, traceRay } from './lens-engine.js';
 import { designEpd, objOpts, primaryNm } from './lens-design.js';
-import { solveLinear } from '../core/numeric.js';
+import { solveLinear } from '../../../shared/core/numeric.js';
 import { fft } from './field2d.js';
 
 /* ==========================================================================

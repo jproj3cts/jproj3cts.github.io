@@ -1,6 +1,6 @@
 import { stackR } from '../../../jekray/src/core/coatdesign.js';
 import { faceAmps } from '../../../jekray/src/core/face-pol.js';
-import { cabs2 } from '../../../jekray/src/core/numeric.js';
+import { cabs2 } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================
    What a coater needs: the specification of the coating and the substrate it is on, kept with the coating (make), and

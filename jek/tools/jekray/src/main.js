@@ -6,7 +6,7 @@ import './core/hooks.js';
 import './core/boxes.js';
 import './core/det-housing.js';
 import './core/maths.js';
-import './core/numeric.js';
+import './../../shared/core/numeric.js';
 import './core/special.js';
 import './core/sag.js';
 import './core/format.js';

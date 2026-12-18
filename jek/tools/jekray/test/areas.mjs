@@ -18,7 +18,7 @@ export const AREAS = {
     what: 'the bench tracer and what every part does to a ray: geometry, coatings, glasses, parts and their panels',
     src: ['src/core/ccd.js', 'src/engines/ccd.js', 'src/parts/ccd.js', 'src/ui/parts/ccd.js', 'src/engines/trace.js', 'src/engines/beam-tree.js', 'src/engines/screen-stats.js', 'src/engines/detector.js', 'src/engines/polarisation.js', 'src/engines/phase-screen.js', 'src/engines/phosphor.js', 'src/ui/phosphor.js',
       'src/core/geometry.js', 'src/core/sag.js', 'src/core/coatings.js', 'src/core/metals.js', 'src/core/coatdesign.js', 'src/core/face-pol.js', 'src/core/glass.js', 'src/core/glass-catalog.js', 'src/core/glass-thermal.js',
-      'src/core/maths.js', 'src/core/numeric.js', 'src/core/special.js', 'src/core/format.js', 'src/core/colour.js', 'src/core/part-colours.js', 'src/core/freeform.js', 'src/core/diffractive.js', 'src/core/gradient.js', 'src/core/mask.js', 'src/core/traps.js',
+      'src/core/maths.js', 'src/core/special.js', 'src/core/format.js', 'src/core/colour.js', 'src/core/part-colours.js', 'src/core/freeform.js', 'src/core/diffractive.js', 'src/core/gradient.js', 'src/core/mask.js', 'src/core/traps.js',
       'src/parts/', 'src/ui/parts/', 'src/ui/render.js', 'src/ui/panel.js', 'src/ui/panels.js', 'src/ui/pointer.js', 'src/ui/picker.js', 'src/ui/rail.js', 'src/ui/actions.js', 'src/ui/readouts.js',
       'src/ui/plots.js', 'src/ui/sweeps.js', 'src/ui/sweep-audit.js', 'src/ui/steer.js', 'src/engines/sweep-store.js', 'src/ui/instruments.js', 'src/ui/optimise.js', 'src/ui/heavy.js', 'src/ui/tours.js', 'src/ui/commands.js', 'src/ui/part-uses.js', 'src/io/figure.js', 'src/io/pdf.js', 'src/io/recent.js', 'src/ui/news.js', 'src/ui/experimental.js', 'src/ui/exp-window.js', 'src/ui/coat-workspace.js', 'src/io/film-coats.js'],
     node: ['physics-ccd.test.mjs', 'physics-det-housing.test.mjs', 'engines.test.mjs', 'trace-store.test.mjs', 'sweep-store.test.mjs', 'frames-budget.test.mjs', 'part-colours.test.mjs', 'physics-reels.test.mjs', 'physics-mirror-kinds.test.mjs', 'physics-reel-bugs.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-diffraction.test.mjs', 'demos.test.mjs', 'parts.test.mjs', 'numeric.test.mjs', 'face-pol.test.mjs', 'coatdesign.test.mjs', 'physics-metal-films.test.mjs', 'zoned.test.mjs', 'grin.test.mjs', 'cyl-roll.test.mjs', 'phosphor.test.mjs', 'phosphor-line.test.mjs', 'pro-gate.test.mjs', 'optimise-stress.test.mjs', 'suppress.test.mjs'],
@@ -106,7 +106,7 @@ export const AREAS = {
   shared: {
     what: 'shared foundations: the data model, the project, the page boot, the registry, constants and hooks',
     src: ['src/state/elements.js', 'src/state/project.js', 'src/state/params.js', 'src/state/tabs.js', 'src/parts/registry.js', 'src/ui/parts/registry.js', 'src/ui/boot.js',
-      'src/core/constants.js', 'src/core/hooks.js', 'style.css', '../shared/base.css', '../shared/build.mjs', '../shared/lint.mjs', '../shared/vendor/', '../jekray-tests.html', 'test/areas.mjs', 'test/run.mjs'],
+      'src/core/constants.js', 'src/core/hooks.js', 'style.css', '../shared/core/numeric.js', '../shared/test/numeric.test.mjs', '../shared/base.css', '../shared/build.mjs', '../shared/lint.mjs', '../shared/vendor/', '../jekray-tests.html', 'test/areas.mjs', 'test/run.mjs'],
     node: ['*'],
     browser: ['*'],
   },

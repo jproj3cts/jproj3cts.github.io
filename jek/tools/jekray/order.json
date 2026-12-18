@@ -6,7 +6,7 @@
   "core/boxes.js",
   "core/det-housing.js",
   "core/maths.js",
-  "core/numeric.js",
+  "../../shared/core/numeric.js",
   "core/special.js",
   "core/sag.js",
   "core/format.js",

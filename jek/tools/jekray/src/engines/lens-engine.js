@@ -4,7 +4,7 @@ import { GR_REACH, grDelta, grMatrix, grSlopeOverR, grStep } from '../core/gradi
 import { refIndex } from '../core/glass.js';
 import { pastEdge, sagR2 } from '../core/sag.js';
 import { zoneHit } from '../core/geometry.js';
-import { dot3 } from '../core/numeric.js';
+import { dot3 } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================
    The lens engine: a prescription traced as a lens designer traces it

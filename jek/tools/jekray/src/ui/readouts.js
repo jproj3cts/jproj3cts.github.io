@@ -10,7 +10,7 @@ import { C_NM_GHZ, PRINTER, RF_MAT, fibrePdNm, hornLam, lensZones, mountedDia, p
 import { hornComps, hornPattern } from '../core/horns.js';
 import { antennaLater } from '../engines/antenna-field.js';
 import { faceAmps } from '../core/face-pol.js';
-import { cabs2 } from '../core/numeric.js';
+import { cabs2 } from '../../../shared/core/numeric.js';
 import { metalR } from '../core/rf.js';
 import { toWorld } from '../core/mask.js';
 import { mirrorFocus } from '../core/assembly.js';

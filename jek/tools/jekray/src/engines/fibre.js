@@ -12,7 +12,7 @@ import { arrivalField, faceArrivals, fanFromFibre, mmShare, tipModeW } from './f
 import { PIC } from './pic.js';
 import { ELEC } from './elec.js';
 import { modS } from './mods.js';
-import { cmul } from '../core/numeric.js';
+import { cmul } from '../../../shared/core/numeric.js';
 import { fibreBendDb } from '../core/bend.js';
 import { fbgAt, fbgBand } from '../core/fbg.js';
 import { netFit, netPlace } from '../core/net-size.js';

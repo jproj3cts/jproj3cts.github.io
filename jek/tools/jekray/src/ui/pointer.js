@@ -25,8 +25,8 @@ import { PART_UI } from './parts/registry.js';
 import { renderPanel, syncPanel } from './panel.js';
 import {
   changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
-  moveEls, removeEl, removeEls, rotateEls, saveFile, setMeasure, setMeasureDraft, toast,
-  zoomToSelection
+  moveEls, panView, removeEl, removeEls, rotateEls, saveFile, setMeasure, setMeasureDraft, toast,
+  typingIn, zoomToSelection
 } from './actions.js';
 import { checkpoint, redo, undo } from './tabs.js';
 import { palette } from './experimental.js';
@@ -224,6 +224,8 @@ function endPointer(e) {
 
 /* Keyboard */
 let spaceDown = false;
+const PAN_STEP_PX = 32;
+const arrowSteps = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wirePointer() {
@@ -483,17 +485,43 @@ export function wirePointer() {
     requestRender();
   }, { passive: false });
 
-  document.addEventListener('keyup', e => { if (e.key === ' ' && spaceDown) { spaceDown = false; canvas.classList.remove('dragging'); } });
-
-  window.addEventListener('blur', () => { spaceDown = false; });
+  const panKeys = new Set();
+  function setSpace(down) {
+    if (spaceDown === down) return;
+    spaceDown = down; canvas.classList.toggle('dragging', down);
+  }
+  document.addEventListener('keyup', e => { panKeys.delete(e.key); if (e.key === ' ') setSpace(false); });
+  window.addEventListener('blur', () => { panKeys.clear(); setSpace(false); });
 
   document.addEventListener('keydown', e => {
-    const t = e.target;
-    const typing = t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA');
-    const mod = e.ctrlKey || e.metaKey;
+    const t = e.target, mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
-    if (typing) return;
-    if (LOCKED && e.key !== ' ') return;                                  // a locked embed: Space pans, nothing else
+    if (typingIn(t) || t?.isContentEditable) return;
+    const mv = arrowSteps[e.key];
+    if (mv || e.key === ' ') {
+      // The context menu can leave focus on the canvas. A drag owns its starting view.
+      if (e.defaultPrevented || mod || e.altKey || e.isComposing || document.body.classList.contains('rt-lens-open')
+        || t?.closest?.('dialog, [role="dialog"], [role="menu"]') || !document.getElementById('ctxMenu').hidden) return;
+      if (!mv) { e.preventDefault(); setSpace(true); return; }
+      if (drag) { e.preventDefault(); return; }
+      // Releasing Space before a held arrow must not turn a pan into a nudge.
+      const pan = LOCKED || spaceDown || (e.repeat && panKeys.has(e.key));
+      const group = pan ? null : selection();
+      if (!group?.length) {
+        e.preventDefault(); panKeys.add(e.key);
+        return panView(mv[0] * PAN_STEP_PX, mv[1] * PAN_STEP_PX);
+      }
+      const step = e.shiftKey ? 10 : (project.snap || 0.1), dx = mv[0] * step, dy = mv[1] * step;
+      if (group.length > 1) { e.preventDefault(); checkpoint(); moveEls(group, dx, dy); changed(false); return; }
+      const el = selected();
+      if (!el) return;
+      e.preventDefault();
+      if (el.locked) return toast(el.name + ' is locked in place');
+      checkpoint();
+      el.x = +(el.x + dx).toFixed(4); el.y = +(el.y + dy).toFixed(4);
+      return changed();
+    }
+    if (LOCKED) return;
     if (drag && drag.mode === 'fibre' && drag.laying) {                    // laying a square link
       if (e.key === 'Escape') { e.preventDefault(); drag = null; requestRender(); return; }
       if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); drag.corners.pop(); requestRender(); return; }
@@ -504,7 +532,6 @@ export function wirePointer() {
     if (mod && e.shiftKey && e.key.toLowerCase() === 'a') { e.preventDefault(); if (palette !== 'draw') setPalette('draw'); alignShown(!alignBox || alignBox.hidden); return; }
     if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) ungroupEls(selection()); else groupEls(selection()); return; }
     if (!mod && !e.altKey && !EMBED && drawKey(e)) return;
-    if (!mod && e.key === ' ') { e.preventDefault(); if (!spaceDown) { spaceDown = true; canvas.classList.add('dragging'); } return; }
     if (!mod && (e.key === 'z' || e.key === 'Z')) { zoomToSelection(); return; }
     if (!mod && (e.key === 'm' || e.key === 'M')) { setMeasure(!measureMode); return; }
     // R turns the selection 90 degrees anticlockwise, Shift+R clockwise
@@ -524,18 +551,8 @@ export function wirePointer() {
       if (i >= 0) { checkpoint(); M.splice(i, 1); scheduleSave(); requestRender(); }
       return;
     }
-    const group = selection();
-    if (group.length > 1) {
-      if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSel(); return; }
-      if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeEls(group); return; }
-      if (e.key === 'Escape') { selectOne(null); renderPanel(); requestRender(); return; }
-      const step = e.shiftKey ? 10 : (project.snap || 0.1);
-      const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
-      if (mv) { e.preventDefault(); checkpoint(); moveEls(group, mv[0] * step, mv[1] * step); changed(false); }
-      return;
-    }
-    const el = selected();
-    if (!el) {
+    const group = selection(), multi = group.length > 1, el = multi ? null : selected();
+    if (!multi && !el) {
       const F = selFibre(), S = suppressedPart(selectedId);       // (a suppressed part chosen in the parts list)
       if (S && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); removeEls([S]); return; }
       if (S && e.key === 'Escape') { selectOne(null); renderPanel(); requestRender(); return; }
@@ -544,18 +561,8 @@ export function wirePointer() {
       return;
     }
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSel(); return; }
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); removeEl(el); return; }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); multi ? removeEls(group) : removeEl(el); return; }
     if (e.key === 'Escape') { selectOne(null); renderPanel(); requestRender(); return; }
-    const step = e.shiftKey ? 10 : (project.snap || 0.1);
-    const mv = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key];
-    if (mv && el.locked) { e.preventDefault(); toast(el.name + ' is locked in place'); return; }
-    if (mv) {
-      e.preventDefault();
-      checkpoint();
-      el.x = +(el.x + mv[0] * step).toFixed(4);
-      el.y = +(el.y + mv[1] * step).toFixed(4);
-      changed();
-    }
   });
 
 }

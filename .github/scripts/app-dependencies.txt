@@ -58,7 +58,6 @@ jekcad/test/node/helpers.mjs -> import(pathToFileURL(VENDOR).href)
 jekcad/test/node/kernel.test.mjs -> import(new URL('../../../../assets/vendor/replicad-opencascadejs/1.2.1/replicad_single.js', import.meta.url).href)
 jekcad/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
 jekfilm/order.json -> jekray/src/core/constants.js
-jekfilm/order.json -> jekray/src/core/datafiles.js
 jekfilm/order.json -> jekray/src/core/hooks.js
 jekfilm/order.json -> jekray/src/io/account.js
 jekfilm/order.json -> jekray/src/io/pdf.js
@@ -81,7 +80,6 @@ jekfilm/src/io/film-account.js -> jekray/src/io/account.js
 jekfilm/src/io/film-account.js -> jekray/src/io/usage.js
 jekfilm/src/io/film-account.js -> jekray/src/ui/dom.js
 jekfilm/src/io/film-account.js -> jekray/src/ui/pro.js
-jekfilm/src/io/film-data.js -> jekray/src/core/datafiles.js
 jekfilm/src/io/film-data.js -> jekray/src/io/usage.js
 jekfilm/src/io/film-data.js -> jekray/src/ui/dom.js
 jekfilm/src/io/film-data.js -> jekray/src/ui/pro.js
@@ -109,12 +107,10 @@ jekfilm/src/ui/make.js -> jekray/src/ui/dom.js
 jekfilm/src/ui/make.js -> jekray/src/ui/pro.js
 jekfilm/src/ui/plot.js -> jekray/src/ui/dom.js
 jekfilm/test/node/build.test.mjs -> jekray/src/ui/pro.js
-jekfilm/test/node/film.test.mjs -> jekray/src/core/datafiles.js
 jekfilm/test/node/film.test.mjs -> jekray/src/core/glass.js
 jekfilm/test/node/film.test.mjs -> jekray/src/state/project.js
 jekfilm/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
 jekion/order.json -> jekray/src/core/constants.js
-jekion/order.json -> jekray/src/core/datafiles.js
 jekion/order.json -> jekray/src/core/hooks.js
 jekion/order.json -> jekray/src/core/step.js
 jekion/order.json -> jekray/src/io/account.js
@@ -129,7 +125,6 @@ jekion/src/io/cloud.js -> jekray/src/io/account.js
 jekion/src/io/cloud.js -> jekray/src/io/usage.js
 jekion/src/io/cloud.js -> jekray/src/ui/dom.js
 jekion/src/io/cloud.js -> jekray/src/ui/pro.js
-jekion/src/io/data-export.js -> jekray/src/core/datafiles.js
 jekion/src/io/data-export.js -> jekray/src/io/usage.js
 jekion/src/io/data-export.js -> jekray/src/ui/dom.js
 jekion/src/io/data-export.js -> jekray/src/ui/pro.js
@@ -175,7 +170,6 @@ jekion/src/ui/plots.js -> jekray/src/ui/pro.js
 jekion/src/ui/pointer.js -> jekray/src/core/constants.js
 jekion/src/ui/render.js -> jekray/src/core/constants.js
 jekion/src/ui/render.js -> jekray/src/core/hooks.js
-jekion/src/ui/scripts.js -> jekray/src/core/datafiles.js
 jekion/src/ui/scripts.js -> jekray/src/io/usage.js
 jekion/src/ui/scripts.js -> jekray/src/ui/pro.js
 jekion/src/ui/sim.js -> jekray/src/core/constants.js
@@ -187,7 +181,6 @@ jekion/src/ui/view3d.js -> jekray/src/io/usage.js
 jekion/src/ui/view3d.js -> jekray/src/ui/dom.js
 jekion/src/ui/view3d.js -> jekray/src/ui/pro.js
 jekion/src/worker/entry.js -> jekray/src/worker/shim.js
-jekion/test/node/data.test.mjs -> jekray/src/core/datafiles.js
 jekion/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
 jekray/order.json -> jekfilm/src/core/film-make.js
 jekray/order.json -> jekfilm/src/core/film-tol.js

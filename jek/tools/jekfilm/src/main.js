@@ -7,7 +7,7 @@ import './../../shared/core/coatings.js';
 import './../../shared/core/coatdesign.js';
 import './../../shared/core/face-pol.js';
 import './../../shared/core/src-tag.js';
-import './../../jekray/src/core/datafiles.js';
+import './../../shared/core/datafiles.js';
 import './../../jekray/src/io/pdf.js';
 import './core/film-tol.js';
 import './core/film-make.js';

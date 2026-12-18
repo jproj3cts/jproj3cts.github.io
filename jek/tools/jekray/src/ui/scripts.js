@@ -12,7 +12,7 @@ import { designPro, designWhy } from './pro.js';
 import { track } from '../io/usage.js';
 import { NUMPY_BYTES, PY_BYTES, PY_DIR, pyReady, pyRun } from './python.js';
 import { WORKERS_OK, newAppWorker } from '../page/workers.js';
-import { DATA_FORMATS, dfArrayCsv, dfItemsOf, dfTableCsv, dfUtf8, dfWrite, dfZip } from '../core/datafiles.js';
+import { DATA_FORMATS, dfArrayCsv, dfItemsOf, dfTableCsv, dfUtf8, dfWrite, dfZip } from '../../../shared/core/datafiles.js';
 import { dataMeta } from '../io/data-export.js';
 
 /* ---------- Scripts: JavaScript or Python run against the bench, in the background (JEKrayPro) ----------

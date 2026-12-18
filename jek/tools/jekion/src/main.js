@@ -2,7 +2,7 @@
 import './../../jekray/src/core/constants.js';
 import './../../jekray/src/core/hooks.js';
 import './../../shared/core/numeric.js';
-import './../../jekray/src/core/datafiles.js';
+import './../../shared/core/datafiles.js';
 import './../../shared/core/src-tag.js';
 import './../../jekray/src/core/step.js';
 import './core/units.js';

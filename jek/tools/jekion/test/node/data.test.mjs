@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gatherIonData, ionDataCounts, ION_DATA_KINDS } from '../../src/engines/data.js';
-import { dfWrite, dfJson } from '../../../jekray/src/core/datafiles.js';
+import { dfWrite, dfJson } from '../../../shared/core/datafiles.js';
 import { normProject } from '../../src/state/elements.js';
 import { buildArray, solveArray, fieldSetOf } from '../../src/engines/session.js';
 import { flyAll } from '../../src/engines/fly.js';

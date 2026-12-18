@@ -1,7 +1,7 @@
 import { rpWrap } from './lens-report.js';
 import { getEl } from '../state/elements.js';
 import { VecCtx, pdfDoc } from '../io/pdf.js';
-import { dfZip } from '../core/datafiles.js';
+import { dfZip } from '../../../shared/core/datafiles.js';
 import { PART_FINISHES, normPartMake, sdValid } from '../core/part-make.js';
 import { coatFilmDoc, drawingRec, lensDrawings } from './lens-drawing.js';
 import { filmCoat } from '../io/film-coats.js';

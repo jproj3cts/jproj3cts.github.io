@@ -7,8 +7,9 @@ The tool is served as one page, `jek/tools/jekray.html`. That page is built from
 - `../shared/core/src-tag.js` reads the source of a visit. All five apps include it. JEKray also lists it in the worker entry.
 - `../shared/core/numeric.js` provides complex and vector arithmetic, linear solvers and seeded sampling for JEKray, JEKion and JEKfilm.
 - JEKray and JEKfilm use the same thin-film and polarisation model in `../shared/core/` (`metals.js`, `coatings.js`, `coatdesign.js`, `face-pol.js`).
+- `../shared/core/datafiles.js` writes ZIP, CSV, JSON, Excel, NumPy and MATLAB files for JEKray, JEKion and JEKfilm.
 - `src/`: the script, as ES modules, in the order `order.json` gives:
-  - `core/`: constants, maths, formats, the data files' writers (`datafiles.js`: zip, CSV, JSON, Excel, NumPy, MATLAB), glasses, materials physics, geometry, masks, STL meshes, and `hooks.js`;
+  - `core/`: constants, maths, formats, glasses, materials physics, geometry, masks, STL meshes, and `hooks.js`;
   - `state/`: the project, its elements, drawings, benches, parameters, installed packs;
   - `parts/`: one module per part type (`mirror.js`, `lens.js`, ...) and `registry.js`, which gathers them;
   - `engines/`: ray tracing, the diffracted field, cavities, fibre, electronics, photonic circuits, modules' results, screen figures, an RF receiver's frequency sweep and link budget, the bench's numbers gathered as data (`data-export.js`);

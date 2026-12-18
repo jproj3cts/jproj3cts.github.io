@@ -8,7 +8,7 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
 - The build inlines `../shared/base.css` followed by JEKfilm’s `style.css`.
 - All five apps use `../shared/core/src-tag.js` to read the source of a visit.
-- JEKfilm, JEKion and JEKray use the numerical helpers in `../shared/core/numeric.js`.
+- JEKfilm, JEKion and JEKray use the numerical helpers and data writers in `../shared/core/numeric.js` and `../shared/core/datafiles.js`.
 - JEKfilm and JEKray share the stack model, metal tables, polarisation and optimiser in `../shared/core/`
   (`coatings.js`, `metals.js`, `face-pol.js` and `coatdesign.js`).
 - JEKfilm also uses JEKray’s `core/constants.js`, `core/hooks.js`,

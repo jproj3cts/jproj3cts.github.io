@@ -22,5 +22,6 @@ test('order.json lists every module once, every module exists, including the sha
   const shared = files.filter(isShared);
   assert.ok(shared.includes('../../shared/core/src-tag.js'));
   assert.ok(shared.includes('../../shared/core/numeric.js'));
+  assert.ok(shared.includes('../../shared/core/datafiles.js'));
   assert.ok(shared.filter(f => f.startsWith('../../jekray/src/')).length >= 8, 'JEKray’s modules are shared, not copied');
 });

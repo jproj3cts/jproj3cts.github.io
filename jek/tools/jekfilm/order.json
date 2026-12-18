@@ -7,7 +7,7 @@
   "../../shared/core/coatdesign.js",
   "../../shared/core/face-pol.js",
   "../../shared/core/src-tag.js",
-  "../../jekray/src/core/datafiles.js",
+  "../../shared/core/datafiles.js",
   "../../jekray/src/io/pdf.js",
   "core/film-tol.js",
   "core/film-make.js",

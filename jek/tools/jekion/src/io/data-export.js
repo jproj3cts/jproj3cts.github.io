@@ -1,4 +1,4 @@
-import { DATA_FORMATS, dfWrite } from '../../../jekray/src/core/datafiles.js';
+import { DATA_FORMATS, dfWrite } from '../../../shared/core/datafiles.js';
 import { designPro, needMark } from '../../../jekray/src/ui/pro.js';
 import { track } from '../../../jekray/src/io/usage.js';
 import { project } from '../state/project.js';

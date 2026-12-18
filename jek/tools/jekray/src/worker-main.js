@@ -10,7 +10,7 @@ import './../../shared/core/numeric.js';
 import './core/special.js';
 import './core/sag.js';
 import './core/format.js';
-import './core/datafiles.js';
+import './../../shared/core/datafiles.js';
 import './core/glass-catalog.js';
 import './core/glass-thermal.js';
 import './core/glass.js';

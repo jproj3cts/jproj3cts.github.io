@@ -10,7 +10,7 @@
   "core/special.js",
   "core/sag.js",
   "core/format.js",
-  "core/datafiles.js",
+  "../../shared/core/datafiles.js",
   "core/glass-catalog.js",
   "core/glass-thermal.js",
   "core/glass.js",

@@ -22,7 +22,7 @@ export async function engine() {
     import('./src/engines/fibre-face.js'), import('./src/engines/antenna-field.js'), import('./src/engines/detector.js'), import('./src/engines/cavity.js'),
     import('./src/state/params.js'), import('./src/engines/lens-design.js'), import('./src/engines/rf-design.js'), import('./src/engines/rf-sweep.js'), import('./src/core/horns.js'),
     import('./src/engines/lens-analysis.js'), import('./src/core/assembly.js'), import('./src/io/zmx-export.js'), import('./src/engines/lens-opt.js'), import('./src/engines/lens-engine.js'), import('./src/engines/spectrometer.js')]);
-  const [DX, DF, CCDE] = await Promise.all([import('./src/engines/data-export.js'), import('./src/core/datafiles.js'), import('./src/engines/ccd.js')]);
+  const [DX, DF, CCDE] = await Promise.all([import('./src/engines/data-export.js'), import('../shared/core/datafiles.js'), import('./src/engines/ccd.js')]);
   ENGINE = { ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, DX, DF, CCDE };
   return ENGINE;
 }

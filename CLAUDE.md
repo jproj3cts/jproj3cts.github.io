@@ -123,7 +123,7 @@ through `core/hooks.js`.
   STEP import: `io/step.js` (blob worker, dialog, `importStep`) + `core/step.js` (units, tessellation passes, bodies);
   OpenCascade's occt-import-js vendored in `jek/assets/vendor/occt-import-js/<version>/` (LGPL-2.1, loaded on first use).
 - **Data export** (File › Export data, `save()` in scripts; docs `jek/docs/jekray/data-export.md`): the writers, pure,
-  no library, `core/datafiles.js` (`dfWrite(set, fmt)`: zip STORE/deflate-raw via CompressionStream, CSV RFC 4180 one
+  no library, `../shared/core/datafiles.js` (`dfWrite(set, fmt)`: zip STORE/deflate-raw via CompressionStream, CSV RFC 4180 one
   heading row "name (unit)" + BOM, JSON by column, XLSX inline strings + About sheet, NPZ .npy 1.0 a column each as
   `table/key_unit` + `meta` JSON in a 0-d `<U`, MAT Level 5 structs/cells/char UTF-8; a set is `{ meta, items }` of
   tables/arrays/values; `dfItemsOf` turns a script's data into items); the bench's numbers `engines/data-export.js`
@@ -288,13 +288,13 @@ new sections with `propTable`. When adding to a panel:
   checks all of it. Preview: README.
 - All five apps use `jek/tools/shared/core/src-tag.js`. Keep shared modules independent of apps. Check every
   `order.json` for consumers, rebuild and test each one. See CONTRIBUTING.md for the shared tests and dependency check.
-- JEKray, JEKfilm and JEKion use `jek/tools/shared/core/numeric.js`, including the JEKray and JEKion workers.
-- JEKion shares JEKray's modules as they are (`core/constants.js`, `hooks.js`, `datafiles.js`,
+- JEKray, JEKfilm and JEKion use `jek/tools/shared/core/numeric.js` and `datafiles.js`, including the JEKray and JEKion workers.
+- JEKion shares JEKray's modules as they are (`core/constants.js`, `hooks.js`,
   `step.js`, `worker/shim.js`, `ui/pro.js`, `ui/dom.js`, `io/usage.js`, `io/account.js`, `io/step-reader.js`): a change to one of those is a change
   to both tools, so rebuild and test both (`cd jek/tools/jekion && node build.mjs && node test/run.mjs`). A shared module
   reaches the page only through `core/hooks.js` (JEKion installs its own entries: `ionChanged`, `apiBase`, `usageTier`…).
-  Top-level names must be unique across both tools' modules in JEKion's build. Accounts, usage counts and the data
-  writers are JEKray's; JEKion's usage tokens are prefixed `ion-`, JEKfilm's (and JEKray's about JEKfilm) `film-`: the usage
+  Top-level names must be unique across both tools' modules in JEKion's build. Accounts and usage counts are JEKray's.
+  JEKion's usage tokens are prefixed `ion-`, JEKfilm's (and JEKray's about JEKfilm) `film-`: the usage
   report's "Visits by app" (`byApp` in `jek-api/scripts/usage.mjs`) tells the apps apart by that prefix.
 - My benches is JEKsuite (`jek/tools/jeksuite.html`): every app's My benches opens it in the tab named `jeksuite`
   (JEKray `openSpace` in `io/cloud.js`, JEKion `openCloudList`), and it opens a bench in its app's named tab at

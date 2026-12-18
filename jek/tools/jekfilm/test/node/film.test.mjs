@@ -151,7 +151,7 @@ test('the examples are what their descriptions say', async () => {
 
 test('the data export: the band, the angle and the layers as tables with units, written in every format', async () => {
   globalThis.document = undefined;
-  const { dfWrite } = await import('../../../jekray/src/core/datafiles.js');
+  const { dfWrite } = await import('../../../shared/core/datafiles.js');
   // filmDataSet reads the designer's coating: built here from the same parts, without the page
   const src = (await import('node:fs')).readFileSync(new URL('../../src/io/film-data.js', import.meta.url), 'utf8');
   assert.match(src, /name: 'band'/); assert.match(src, /name: 'angle'/); assert.match(src, /name: 'layers'/);

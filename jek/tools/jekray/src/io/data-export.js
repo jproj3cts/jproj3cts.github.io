@@ -1,7 +1,7 @@
 import { project } from '../state/project.js';
 import { curBench } from '../state/tabs.js';
 import { getEl, selected } from '../state/elements.js';
-import { DATA_FORMATS, dfWrite } from '../core/datafiles.js';
+import { DATA_FORMATS, dfWrite } from '../../../shared/core/datafiles.js';
 import { DATA_KINDS, dataCounts, gatherData, partsMeta } from '../engines/data-export.js';
 import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
 import { diffraction } from '../engines/pd-cavity.js';

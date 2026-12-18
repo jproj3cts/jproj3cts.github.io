@@ -1,6 +1,6 @@
 import { EMBED, TEST_MODE, cloud } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
-import { coatFromFilm } from '../core/coatdesign.js';
+import { coatFromFilm } from '../../../shared/core/coatdesign.js';
 import { normCoat, project } from '../state/project.js';
 import { benchNms, getEl } from '../state/elements.js';
 import { glassKey, refIndex } from '../core/glass.js';

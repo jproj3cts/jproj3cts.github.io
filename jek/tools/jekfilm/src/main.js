@@ -2,10 +2,10 @@
 import './../../jekray/src/core/constants.js';
 import './../../jekray/src/core/hooks.js';
 import './../../shared/core/numeric.js';
-import './../../jekray/src/core/metals.js';
-import './../../jekray/src/core/coatings.js';
-import './../../jekray/src/core/coatdesign.js';
-import './../../jekray/src/core/face-pol.js';
+import './../../shared/core/metals.js';
+import './../../shared/core/coatings.js';
+import './../../shared/core/coatdesign.js';
+import './../../shared/core/face-pol.js';
 import './../../shared/core/src-tag.js';
 import './../../jekray/src/core/datafiles.js';
 import './../../jekray/src/io/pdf.js';

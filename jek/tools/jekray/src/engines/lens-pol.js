@@ -1,5 +1,5 @@
-import { faceAmps, mirrorAmps } from '../core/face-pol.js';
-import { PROTECTED } from '../core/coatings.js';
+import { faceAmps, mirrorAmps } from '../../../shared/core/face-pol.js';
+import { PROTECTED } from '../../../shared/core/coatings.js';
 import { absorbAt } from '../core/glass.js';
 import { aimRay, lensLaunch, traceRay } from './lens-engine.js';
 import { cabs2, cmul, cross3, dot3, unit3 } from '../../../shared/core/numeric.js';

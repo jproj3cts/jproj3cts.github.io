@@ -57,28 +57,14 @@ jekcad/src/worker/main.js -> import(base + 'replicad_single.js')
 jekcad/test/node/helpers.mjs -> import(pathToFileURL(VENDOR).href)
 jekcad/test/node/kernel.test.mjs -> import(new URL('../../../../assets/vendor/replicad-opencascadejs/1.2.1/replicad_single.js', import.meta.url).href)
 jekcad/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
-jekfilm/order.json -> jekray/src/core/coatdesign.js
-jekfilm/order.json -> jekray/src/core/coatings.js
 jekfilm/order.json -> jekray/src/core/constants.js
 jekfilm/order.json -> jekray/src/core/datafiles.js
-jekfilm/order.json -> jekray/src/core/face-pol.js
 jekfilm/order.json -> jekray/src/core/hooks.js
-jekfilm/order.json -> jekray/src/core/metals.js
 jekfilm/order.json -> jekray/src/io/account.js
 jekfilm/order.json -> jekray/src/io/pdf.js
 jekfilm/order.json -> jekray/src/io/usage.js
 jekfilm/order.json -> jekray/src/ui/dom.js
 jekfilm/order.json -> jekray/src/ui/pro.js
-jekfilm/src/core/film-field.js -> jekray/src/core/coatings.js
-jekfilm/src/core/film-field.js -> jekray/src/core/metals.js
-jekfilm/src/core/film-make.js -> jekray/src/core/coatdesign.js
-jekfilm/src/core/film-make.js -> jekray/src/core/face-pol.js
-jekfilm/src/core/film-opt.js -> jekray/src/core/coatdesign.js
-jekfilm/src/core/film-opt.js -> jekray/src/core/coatings.js
-jekfilm/src/core/film-tol.js -> jekray/src/core/coatdesign.js
-jekfilm/src/core/film.js -> jekray/src/core/coatdesign.js
-jekfilm/src/core/film.js -> jekray/src/core/coatings.js
-jekfilm/src/core/film.js -> jekray/src/core/metals.js
 jekfilm/src/io/cloud.js -> jekray/src/core/constants.js
 jekfilm/src/io/cloud.js -> jekray/src/core/hooks.js
 jekfilm/src/io/cloud.js -> jekray/src/io/account.js
@@ -95,14 +81,10 @@ jekfilm/src/io/film-account.js -> jekray/src/io/account.js
 jekfilm/src/io/film-account.js -> jekray/src/io/usage.js
 jekfilm/src/io/film-account.js -> jekray/src/ui/dom.js
 jekfilm/src/io/film-account.js -> jekray/src/ui/pro.js
-jekfilm/src/io/film-data.js -> jekray/src/core/coatings.js
 jekfilm/src/io/film-data.js -> jekray/src/core/datafiles.js
-jekfilm/src/io/film-data.js -> jekray/src/core/metals.js
 jekfilm/src/io/film-data.js -> jekray/src/io/usage.js
 jekfilm/src/io/film-data.js -> jekray/src/ui/dom.js
 jekfilm/src/io/film-data.js -> jekray/src/ui/pro.js
-jekfilm/src/io/film-pages.js -> jekray/src/core/coatings.js
-jekfilm/src/io/film-pages.js -> jekray/src/core/metals.js
 jekfilm/src/io/film-pages.js -> jekray/src/io/pdf.js
 jekfilm/src/io/film-spec.js -> jekray/src/io/pdf.js
 jekfilm/src/io/film-spec.js -> jekray/src/io/usage.js
@@ -118,10 +100,7 @@ jekfilm/src/ui/boot.js -> jekray/src/core/hooks.js
 jekfilm/src/ui/boot.js -> jekray/src/io/account.js
 jekfilm/src/ui/boot.js -> jekray/src/io/usage.js
 jekfilm/src/ui/boot.js -> jekray/src/ui/pro.js
-jekfilm/src/ui/designer.js -> jekray/src/core/coatdesign.js
-jekfilm/src/ui/designer.js -> jekray/src/core/coatings.js
 jekfilm/src/ui/designer.js -> jekray/src/core/hooks.js
-jekfilm/src/ui/designer.js -> jekray/src/core/metals.js
 jekfilm/src/ui/designer.js -> jekray/src/io/usage.js
 jekfilm/src/ui/designer.js -> jekray/src/ui/dom.js
 jekfilm/src/ui/designer.js -> jekray/src/ui/pro.js
@@ -130,8 +109,6 @@ jekfilm/src/ui/make.js -> jekray/src/ui/dom.js
 jekfilm/src/ui/make.js -> jekray/src/ui/pro.js
 jekfilm/src/ui/plot.js -> jekray/src/ui/dom.js
 jekfilm/test/node/build.test.mjs -> jekray/src/ui/pro.js
-jekfilm/test/node/film.test.mjs -> jekray/src/core/coatdesign.js
-jekfilm/test/node/film.test.mjs -> jekray/src/core/coatings.js
 jekfilm/test/node/film.test.mjs -> jekray/src/core/datafiles.js
 jekfilm/test/node/film.test.mjs -> jekray/src/core/glass.js
 jekfilm/test/node/film.test.mjs -> jekray/src/state/project.js

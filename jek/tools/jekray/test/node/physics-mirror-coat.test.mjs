@@ -13,7 +13,7 @@ const { loadProject, makeElement } = await import('../../src/state/elements.js')
 const ST = await import('../../src/state/project.js');
 const TRACE = await import('../../src/engines/trace.js');
 const { detectorReading } = await import('../../src/engines/fibre-face.js');
-const { protectedCoat, coatPreset } = await import('../../src/core/coatings.js');
+const { protectedCoat, coatPreset } = await import('../../../shared/core/coatings.js');
 const { mirrorCoatAmps, mirrorRT } = await import('../../src/core/mirror-coat.js');
 const { cabs2 } = await import('../../../shared/core/numeric.js');
 
@@ -85,8 +85,8 @@ test('a mirror set by hand is as it was: its reflectance at every wavelength, an
 });
 
 test('a lens face coated with a metal is the same protected metal as a mirror part, met from whichever side the light is on', async () => {
-  const { faceAmps } = await import('../../src/core/face-pol.js');
-  const { mirrorR } = await import('../../src/core/coatings.js');
+  const { faceAmps } = await import('../../../shared/core/face-pol.js');
+  const { mirrorR } = await import('../../../shared/core/coatings.js');
   for (const m of ['Ag', 'Al', 'Au']) for (const [nm, ci] of [[633, 1], [532, Math.SQRT1_2], [1064, 0.9]]) {
     const face = faceAmps({ coat: ST.normCoat({ mode: 'mirror', metal: m }) }, 1, 1.5168, ci, nm), part = mirrorCoatAmps(protectedCoat(m), ci, nm, false);
     for (const k of ['rs', 'rp']) assert.ok(Math.abs(face[k][0] - part[k][0]) < 1e-6 && Math.abs(face[k][1] - part[k][1]) < 1e-6, m + ' ' + nm + ' ' + k);

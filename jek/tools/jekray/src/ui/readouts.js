@@ -9,7 +9,7 @@ import { eomSidebands } from '../core/modulators.js';
 import { C_NM_GHZ, PRINTER, RF_MAT, fibrePdNm, hornLam, lensZones, mountedDia, pdResp, printedMatch, responsivity, rfBeam } from '../core/rf.js';
 import { hornComps, hornPattern } from '../core/horns.js';
 import { antennaLater } from '../engines/antenna-field.js';
-import { faceAmps } from '../core/face-pol.js';
+import { faceAmps } from '../../../shared/core/face-pol.js';
 import { cabs2 } from '../../../shared/core/numeric.js';
 import { metalR } from '../core/rf.js';
 import { toWorld } from '../core/mask.js';

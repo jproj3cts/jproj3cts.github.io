@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const L = await import('../../src/core/looks.js');
-const { coatPreset } = await import('../../src/core/coatings.js');
+const { coatPreset } = await import('../../../shared/core/coatings.js');
 const { nlcConvert } = await import('../../src/core/nlc.js');
 import { readFileSync } from 'node:fs';
 import { engine } from '../../headless.mjs';

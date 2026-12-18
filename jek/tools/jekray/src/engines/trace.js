@@ -18,7 +18,7 @@ import { beamAt, isHigherMode, m2Env, srcModes } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { PARTS } from '../parts/registry.js';
 import { deg, project } from '../state/project.js';
-import { faceAmps } from '../core/face-pol.js';
+import { faceAmps } from '../../../shared/core/face-pol.js';
 import { scatCache, scatFind, scatRevNow } from './scatter.js';
 import { stepDropLayer, stepKeep, stepMaps, stepNow, stepStore } from './sweep-store.js';
 import { placeFromScreen, scatterLaunch } from './scatter-light.js';

@@ -1,5 +1,5 @@
 import { randn, seededRng } from '../../../shared/core/numeric.js';
-import { coatCurve, coatMerit } from '../../../jekray/src/core/coatdesign.js';
+import { coatCurve, coatMerit } from '../../../shared/core/coatdesign.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal

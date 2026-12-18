@@ -17,7 +17,7 @@ import { grinDesign, normGrin } from '../core/grin.js';
 import { TYPE_LABEL } from '../parts/registry.js';
 import { V, allParts, project, selectOne, setFuture, setHistory, setProject, uid, history } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
-import { stackAmp } from '../core/coatings.js';
+import { stackAmp } from '../../../shared/core/coatings.js';
 import { VSRC, allSources, demoProject, getEl, loadProject, opticUid, selected, serialize, lightOf } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshHull, parseSTL } from '../core/stl.js';

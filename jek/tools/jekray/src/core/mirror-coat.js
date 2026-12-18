@@ -1,4 +1,4 @@
-import { faceAmps } from './face-pol.js';
+import { faceAmps } from '../../../shared/core/face-pol.js';
 import { refIndex } from './glass.js';
 import { cabs2 } from '../../../shared/core/numeric.js';
 

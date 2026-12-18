@@ -230,7 +230,7 @@ A **mirror** with a parent radius $$R$$, a conic of $$-1$$ and an **off-axis off
 
 ## Radomes
 
-A **radome** is a sheet of dielectric the beam passes through: a lens of two flat faces in an RF material, as thick as the sheet. Its two faces interfere, so what it reflects goes with its thickness over the wavelength in it and with the angle: a sheet a whole number of half-waves thick in the material, $$t = m\,\lambda / 2n$$ at the beam's angle, reflects nothing and loses only what it absorbs, $$2\pi n \tan\delta\, t / \lambda$$ nepers. The panel gives what the sheet passes square on and at the traced beam's own angle, for s and p (the sheet as one stack: core/face-pol.js), and the half-wave thickness at the bench's frequency. Curved radomes are the same lens with both radii set alike; a sandwich is a lens of more layers.
+A **radome** is a sheet of dielectric the beam passes through: a lens of two flat faces in an RF material, as thick as the sheet. Its two faces interfere, so what it reflects goes with its thickness over the wavelength in it and with the angle: a sheet a whole number of half-waves thick in the material, $$t = m\,\lambda / 2n$$ at the beam's angle, reflects nothing and loses only what it absorbs, $$2\pi n \tan\delta\, t / \lambda$$ nepers. The panel gives what the sheet passes square on and at the traced beam's own angle, for s and p (the sheet as one stack in `shared/core/face-pol.js`), and the half-wave thickness at the bench's frequency. Curved radomes are the same lens with both radii set alike; a sandwich is a lens of more layers.
 
 ## Wire grids
 

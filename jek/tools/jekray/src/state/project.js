@@ -8,7 +8,7 @@ import { FC } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { modName } from '../engines/mods.js';
-import { METAL_NK } from '../core/metals.js';
+import { METAL_NK } from '../../../shared/core/metals.js';
 
 /* ==========================================================================
    Project state

@@ -17,7 +17,9 @@ export const AREAS = {
   bench: {
     what: 'the bench tracer and what every part does to a ray: geometry, coatings, glasses, parts and their panels',
     src: ['src/core/ccd.js', 'src/engines/ccd.js', 'src/parts/ccd.js', 'src/ui/parts/ccd.js', 'src/engines/trace.js', 'src/engines/beam-tree.js', 'src/engines/screen-stats.js', 'src/engines/detector.js', 'src/engines/polarisation.js', 'src/engines/phase-screen.js', 'src/engines/phosphor.js', 'src/ui/phosphor.js',
-      'src/core/geometry.js', 'src/core/sag.js', 'src/core/coatings.js', 'src/core/metals.js', 'src/core/coatdesign.js', 'src/core/face-pol.js', 'src/core/glass.js', 'src/core/glass-catalog.js', 'src/core/glass-thermal.js',
+      '../shared/core/coatings.js', '../shared/core/metals.js', '../shared/core/coatdesign.js', '../shared/core/face-pol.js',
+      '../shared/test/coatdesign.test.mjs', '../shared/test/face-pol.test.mjs', '../shared/test/physics-metal-films.test.mjs',
+      'src/core/geometry.js', 'src/core/sag.js', 'src/core/glass.js', 'src/core/glass-catalog.js', 'src/core/glass-thermal.js',
       'src/core/maths.js', 'src/core/special.js', 'src/core/format.js', 'src/core/colour.js', 'src/core/part-colours.js', 'src/core/freeform.js', 'src/core/diffractive.js', 'src/core/gradient.js', 'src/core/mask.js', 'src/core/traps.js',
       'src/parts/', 'src/ui/parts/', 'src/ui/render.js', 'src/ui/panel.js', 'src/ui/panels.js', 'src/ui/pointer.js', 'src/ui/picker.js', 'src/ui/rail.js', 'src/ui/actions.js', 'src/ui/readouts.js',
       'src/ui/plots.js', 'src/ui/sweeps.js', 'src/ui/sweep-audit.js', 'src/ui/steer.js', 'src/engines/sweep-store.js', 'src/ui/instruments.js', 'src/ui/optimise.js', 'src/ui/heavy.js', 'src/ui/tours.js', 'src/ui/commands.js', 'src/ui/part-uses.js', 'src/io/figure.js', 'src/io/pdf.js', 'src/io/recent.js', 'src/ui/news.js', 'src/ui/experimental.js', 'src/ui/exp-window.js', 'src/ui/coat-workspace.js', 'src/io/film-coats.js'],
@@ -67,13 +69,13 @@ export const AREAS = {
   },
   'lens-design': {
     what: 'the Optics designer: its page and .optic files, the benches using them, assemblies, the sequential engine, analyses, optimiser, tolerancing, drawings, report',
-    src: ['src/engines/lens-', 'src/core/assembly.js', 'src/io/designs.js', 'src/ui/lens-', 'src/ui/assembly.js', 'src/ui/pro.js', 'src/core/part-make.js', '../jekfilm/src/core/', '../jekfilm/src/io/film-pages.js'],
+    src: ['../shared/core/face-pol.js', '../shared/core/coatings.js', 'src/engines/lens-', 'src/core/assembly.js', 'src/io/designs.js', 'src/ui/lens-', 'src/ui/assembly.js', 'src/ui/pro.js', 'src/core/part-make.js', '../jekfilm/src/core/', '../jekfilm/src/io/film-pages.js'],
     node: ['lens-', 'optimise-stress.test.mjs', 'assembly.test.mjs', 'cad-export.test.mjs', 'zmx-cb.test.mjs', 'pro-gate.test.mjs'],
     browser: ['Surfaces: holes, stacks and mirror coatings', 'Import, files and tools', 'The Optics designer', 'The Optics designer and its files', 'The Optics designer and the workspaces'],
   },
   rf: {
     what: 'RF: horns, antennas, metal and dielectric parts, graded and zoned lenses, the RF designer',
-    src: ['src/core/rf.js', 'src/core/antenna.js', 'src/core/horns.js', 'src/core/grin.js', 'src/engines/rf-design.js', 'src/engines/rf-sweep.js', 'src/engines/antenna-field.js',
+    src: ['../shared/core/face-pol.js', '../shared/core/coatings.js', '../shared/core/coatdesign.js', 'src/core/rf.js', 'src/core/antenna.js', 'src/core/horns.js', 'src/core/grin.js', 'src/engines/rf-design.js', 'src/engines/rf-sweep.js', 'src/engines/antenna-field.js',
       'src/ui/rf-workspace.js', 'src/ui/rf-report.js', 'src/ui/rf-lens3d.js', 'src/parts/rf.js'],
     node: ['rf-antenna.test.mjs', 'rf-design.test.mjs', 'optimise-stress.test.mjs', 'rf-parts.test.mjs', 'rf-print.test.mjs', 'antenna.test.mjs', 'grin.test.mjs', 'zoned.test.mjs'],
     browser: ['RF: millimetre-wave quasi-optics', 'RF parts on the bench', 'The RF designer'],

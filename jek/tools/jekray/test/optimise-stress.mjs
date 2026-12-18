@@ -22,8 +22,8 @@ const O = await import('../src/engines/lens-opt.js');
 const T = await import('../src/engines/lens-tol.js');
 const RF = await import('../src/engines/rf-design.js');
 const C = await import('../src/core/rf.js');
-const CD = await import('../src/core/coatdesign.js');
-const { qwot } = await import('../src/core/coatings.js');
+const CD = await import('../../shared/core/coatdesign.js');
+const { qwot } = await import('../../shared/core/coatings.js');
 const { seededRng } = await import('../../shared/core/numeric.js');
 
 const args = process.argv.slice(2), only = args.includes('--only') ? args[args.indexOf('--only') + 1] : null;

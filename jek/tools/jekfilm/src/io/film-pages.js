@@ -1,6 +1,6 @@
 import { VecCtx } from '../../../jekray/src/io/pdf.js';
-import { COAT_MATERIALS, qwot } from '../../../jekray/src/core/coatings.js';
-import { METAL_NAMES, metalNK } from '../../../jekray/src/core/metals.js';
+import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
+import { METAL_NAMES, metalNK } from '../../../shared/core/metals.js';
 import { FILM_TARGETS, filmCurves, filmSpec, subLabelOf } from '../core/film.js';
 import { MAKE_DURABILITY, drawingNote, makeLimits } from '../core/film-make.js';
 

@@ -1,5 +1,5 @@
 import { glassKey, refIndex } from './glass.js';
-import { METAL_NK, metalNK } from './metals.js';
+import { METAL_NK, metalNK } from '../../../shared/core/metals.js';
 import { ddaVolume } from './dda.js';
 import { AMU, ATOMS, ATOM_ISO, C_SI, HPL, KB } from './cells.js';
 

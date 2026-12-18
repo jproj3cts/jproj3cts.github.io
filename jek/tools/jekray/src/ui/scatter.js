@@ -1,7 +1,7 @@
 import { TEST_MODE } from '../core/constants.js';
 import { fmtLen } from '../core/format.js';
 import { GLASS } from '../core/glass.js';
-import { METAL_NAMES } from '../core/metals.js';
+import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { particleOf } from '../core/traps.js';
 import { V, deg } from '../state/project.js';
 import { getEl } from '../state/elements.js';

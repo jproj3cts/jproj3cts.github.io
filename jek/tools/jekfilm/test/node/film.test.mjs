@@ -6,9 +6,9 @@ import assert from 'node:assert/strict';
 const F = await import('../../src/core/film.js');
 const { GLASS, refIndex } = await import('../../../jekray/src/core/glass.js');
 const { normCoat } = await import('../../../jekray/src/state/project.js');
-const CD = await import('../../../jekray/src/core/coatdesign.js');
+const CD = await import('../../../shared/core/coatdesign.js');
 const { coatOptimise, coatSummary, stackR } = CD;
-const { qwot } = await import('../../../jekray/src/core/coatings.js');
+const { qwot } = await import('../../../shared/core/coatings.js');
 
 test('anything opens: no file, an old one, nonsense values', () => {
   const a = F.normFilm(null);
@@ -91,7 +91,7 @@ test('figures: to their decimals, and a very small one as three significant figu
   assert.equal(F.dsSci(12300), '1.23×10⁴');
 });
 test('a metal layer: kept by the file and by a JEKray face; the protected-silver preset reflects as silver does at 633 nm', async () => {
-  const { coatFromFilm } = await import('../../../jekray/src/core/coatdesign.js');
+  const { coatFromFilm } = await import('../../../shared/core/coatdesign.js');
   const f = F.normFilm({ name: 'Protected silver', spec: { target: 'hr', design: 633, lo: 600, hi: 660 }, layers: F.filmPreset('agp', 633) });
   assert.equal(f.layers[1].metal, 'Ag'); assert.equal(f.layers[1].d, 150);
   assert.equal(F.normFilm({ layers: [{ n: 1, d: 50, metal: 'Unobtainium' }] }).layers[0].metal, undefined, 'only a metal of the tables');
@@ -132,7 +132,7 @@ test('tolerancing: no error gives the nominal coating; an error spreads it, the 
 test('the examples are what their descriptions say', async () => {
   const fs = await import('node:fs');
   const { FILM_EXAMPLES } = await import('../../src/io/files.js');
-  const CD = await import('../../../jekray/src/core/coatdesign.js');
+  const CD = await import('../../../shared/core/coatdesign.js');
   const load = slug => F.normFilm(JSON.parse(fs.readFileSync(new URL('../../../demos/' + slug + '.jekfilm', import.meta.url), 'utf8')));
   const S = f => CD.coatSummary(f.layers, F.filmSpec(f)), pc = v => 100 * v;
   assert.deepEqual(FILM_EXAMPLES.map(e => e[0]), ['vcoat-1064', 'bbar-visible', 'hr-1064', 'longpass-600', 'splitter-45', 'protected-silver']);
@@ -156,7 +156,7 @@ test('the data export: the band, the angle and the layers as tables with units, 
   const src = (await import('node:fs')).readFileSync(new URL('../../src/io/film-data.js', import.meta.url), 'utf8');
   assert.match(src, /name: 'band'/); assert.match(src, /name: 'angle'/); assert.match(src, /name: 'layers'/);
   const f = F.normFilm({ name: 'Protected silver', spec: { target: 'hr', design: 633, lo: 600, hi: 660 }, layers: F.filmPreset('agp', 633) });
-  const CD = await import('../../../jekray/src/core/coatdesign.js'), s = F.filmSpec(f), c = CD.coatCurve(f.layers, s, 0, 21);
+  const CD = await import('../../../shared/core/coatdesign.js'), s = F.filmSpec(f), c = CD.coatCurve(f.layers, s, 0, 21);
   const set = { meta: { title: f.name, tool: 'JEKfilm' }, items: [{ kind: 'table', name: 'band', cols: [{ name: 'wavelength', unit: 'nm', values: c.nms }, { name: 'R', unit: '%', values: c.R.map(v => 100 * v) }] },
     { kind: 'table', name: 'layers', cols: [{ name: 'material', unit: '', values: ['n 1.46', 'Ag'], type: 'str' }, { name: 'QWOT', unit: '', values: [2, NaN] }] }] };
   for (const fmt of ['csv', 'json', 'xlsx', 'npz', 'mat']) { const W = await dfWrite(set, fmt); assert.ok(W.bytes.length > 100, fmt); }
@@ -192,7 +192,7 @@ test('what a coater is sent: the coating and its substrate only; R and T limits 
 });
 test('the field in the stack: |E|² at the outer surface is |1 + r|², in the substrate |t|² times its admittance ratio, the interfaces where the layers meet', async () => {
   const { stackField } = await import('../../src/core/film-field.js');
-  const { stackAmp } = await import('../../../jekray/src/core/coatings.js');
+  const { stackAmp } = await import('../../../shared/core/coatings.js');
   const L = [{ n: 2.1, d: 120 }, { n: 1.46, d: 180 }, { n: 2.1, d: 60 }], ns = 1.52;
   for (const [ci, pol] of [[1, 's'], [Math.cos(0.6), 's'], [Math.cos(0.6), 'p']]) {
     const F = stackField(L, 1, ns, ci, 633, pol), r = stackAmp(L, 1, ns, ci, 633, pol);

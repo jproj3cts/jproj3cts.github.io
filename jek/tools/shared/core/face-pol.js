@@ -1,5 +1,5 @@
 import { PROTECTED, filmBC, protectedCoat, stackAmp } from './coatings.js';
-import { cabs2 } from '../../../shared/core/numeric.js';
+import { cabs2 } from './numeric.js';
 
 /* ==========================================================================
    One face: what it does to light's two polarisations

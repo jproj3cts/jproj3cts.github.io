@@ -1,7 +1,7 @@
 import { C_NM_GHZ, RF_HORNS, RF_MAT, RF_METALS, isMatchCoat, lensZones, metalR, rfBeam, rfTanD } from '../core/rf.js';
-import { faceAmps } from '../core/face-pol.js';
+import { faceAmps } from '../../../shared/core/face-pol.js';
 import { hornPattern } from '../core/horns.js';
-import { faceRNormal } from '../core/face-pol.js';
+import { faceRNormal } from '../../../shared/core/face-pol.js';
 import { RF_MC_MAX, mirrorSecApply, normCond, normRfCond } from '../core/assembly.js';
 import { refIndex } from '../core/glass.js';
 import { getEl } from '../state/elements.js';

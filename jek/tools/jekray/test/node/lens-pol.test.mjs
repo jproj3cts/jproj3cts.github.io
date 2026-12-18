@@ -12,8 +12,8 @@ globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();
 const E = await import('../../src/engines/lens-engine.js');
 const PL = await import('../../src/engines/lens-pol.js');
-const C = await import('../../src/core/coatings.js');
-const FP = await import('../../src/core/face-pol.js');
+const C = await import('../../../shared/core/coatings.js');
+const FP = await import('../../../shared/core/face-pol.js');
 // a face's amplitudes as the bench takes them, with its reflectances
 const fa = (coat, ...a) => { const F = FP.faceAmps({ coat }, ...a); return Object.assign(F, { Rs: F.rs[0] ** 2 + F.rs[1] ** 2, Rp: F.rp[0] ** 2 + F.rp[1] ** 2 }); };
 

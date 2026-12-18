@@ -5,7 +5,7 @@ import { ghostAnalysis, ghostsTraceable } from '../engines/lens-ghost.js';
 import { imsimPlan, imsimTraceable } from '../engines/lens-imsim.js';
 import { polAnalysis } from '../engines/lens-pol.js';
 import { HOUSINGS, T_NOMINAL, thermalAnalysis } from '../engines/lens-thermal.js';
-import { coatPreset } from '../core/coatings.js';
+import { coatPreset } from '../../../shared/core/coatings.js';
 import { hooks } from '../core/hooks.js';
 import { normCoat } from '../state/project.js';
 import { changed } from './actions.js';

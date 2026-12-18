@@ -1,4 +1,4 @@
-import { faceRNormal } from './face-pol.js';
+import { faceRNormal } from '../../../shared/core/face-pol.js';
 import { clamp } from './constants.js';
 import { C_NM_GHZ, PRINTER, RF_MAT, mixA, mixEps, mixFill } from './rf.js';
 import { solveLinear } from '../../../shared/core/numeric.js';

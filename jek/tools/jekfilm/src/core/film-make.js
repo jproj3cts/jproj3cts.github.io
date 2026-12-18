@@ -1,5 +1,5 @@
-import { stackR } from '../../../jekray/src/core/coatdesign.js';
-import { faceAmps } from '../../../jekray/src/core/face-pol.js';
+import { stackR } from '../../../shared/core/coatdesign.js';
+import { faceAmps } from '../../../shared/core/face-pol.js';
 import { cabs2 } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================

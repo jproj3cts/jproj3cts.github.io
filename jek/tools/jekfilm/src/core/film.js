@@ -1,6 +1,6 @@
-import { coatPreset, qwot } from '../../../jekray/src/core/coatings.js';
-import { coatAngles, coatCurve, coatSpec, coatToStack, coatWant } from '../../../jekray/src/core/coatdesign.js';
-import { METAL_NK } from '../../../jekray/src/core/metals.js';
+import { coatPreset, qwot } from '../../../shared/core/coatings.js';
+import { coatAngles, coatCurve, coatSpec, coatToStack, coatWant } from '../../../shared/core/coatdesign.js';
+import { METAL_NK } from '../../../shared/core/metals.js';
 import { normFilmTol } from './film-tol.js';
 import { normMake } from './film-make.js';
 

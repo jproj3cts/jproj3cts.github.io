@@ -14,9 +14,15 @@ test('jekfilm.html, its dev page and main.js are current (node build.mjs)', () =
   assert.equal(fs.readFileSync(DEV_PAGE, 'utf8'), devPage());
   assert.equal(fs.readFileSync(MAIN, 'utf8'), mainModule());
 });
-test('it uses only the shared helpers and these bench-independent JEKray modules: the thin-film physics, constants, hooks, usage counts, the account and its gates', () => {
-  const shared = order().filter(f => f.startsWith('../')).map(f => f.replace(/^\.\.\/\.\.\/jekray\/src\//, ''));
-  assert.deepEqual(shared.sort(), ['../../shared/core/numeric.js', '../../shared/core/src-tag.js', 'core/coatdesign.js', 'core/coatings.js', 'core/constants.js', 'core/datafiles.js', 'core/face-pol.js', 'core/hooks.js', 'core/metals.js', 'io/account.js', 'io/pdf.js', 'io/usage.js', 'ui/dom.js', 'ui/pro.js']);
+test('the designer uses the shared coating model and only these external modules', () => {
+  const external = order().filter(f => f.startsWith('../')).map(f => f.replace(/^\.\.\/\.\.\/jekray\/src\//, ''));
+  assert.deepEqual(external, [
+    'core/constants.js', 'core/hooks.js',
+    '../../shared/core/numeric.js', '../../shared/core/metals.js', '../../shared/core/coatings.js',
+    '../../shared/core/coatdesign.js', '../../shared/core/face-pol.js', '../../shared/core/src-tag.js',
+    'core/datafiles.js', 'io/pdf.js',
+    'io/usage.js', 'ui/dom.js', 'ui/pro.js', 'io/account.js',
+  ]);
 });
 test('saving a file, saving to the cloud and optimising are JEKrayPro’s, each gated first; exporting the curves a free account’s', () => {
   assert.match(src('io/files.js'), /export function saveFilmFile\(\) \{\n {2}if \(!designPro\('save a coating file'\)\) return false;/);

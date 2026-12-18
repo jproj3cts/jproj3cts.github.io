@@ -1,5 +1,5 @@
 import { ffTurn } from '../core/freeform.js';
-import { coatR } from '../core/coatings.js';
+import { coatR } from '../../../shared/core/coatings.js';
 import { aimRay, lensLaunch, lensParaStep, lensSystem, lensToImage, pupilGrid, rayAt, traceRay } from './lens-engine.js';
 import { objOpts } from './lens-design.js';
 

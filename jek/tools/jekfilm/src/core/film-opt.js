@@ -1,5 +1,5 @@
-import { COAT_MATERIALS } from '../../../jekray/src/core/coatings.js';
-import { coatMerit, coatOptimise } from '../../../jekray/src/core/coatdesign.js';
+import { COAT_MATERIALS } from '../../../shared/core/coatings.js';
+import { coatMerit, coatOptimise } from '../../../shared/core/coatdesign.js';
 
 /* ==========================================================================
    Beyond the thicknesses: the optimiser that adds layers (needle optimisation) and the one that chooses each layer's

@@ -1,6 +1,6 @@
 import { filterT } from '../core/crystals.js';
 import { deg } from '../state/project.js';
-import { faceAmps, mirrorAmps } from '../core/face-pol.js';
+import { faceAmps, mirrorAmps } from '../../../shared/core/face-pol.js';
 import { mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
 import { benchNms } from '../state/elements.js';
 import { modJonesM } from './mods.js';

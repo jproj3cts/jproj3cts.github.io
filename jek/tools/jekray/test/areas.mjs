@@ -2,6 +2,7 @@
    An area names source files by prefix or exact path, the Node test files that exercise them, and the groups of
    the browser suite (jekray-tests.html) that do. A source file may be in several areas; one in none, or in
    "shared", means everything is run. The browser groups are named exactly as the suite's `{ group }` rows. */
+const coatingModel = ['../shared/core/coatings.js', '../shared/core/metals.js', '../shared/core/coatdesign.js', '../shared/core/face-pol.js'];
 export const AREAS = {
   boxes: {
     what: 'boxes: a group under a cover, its ports, its floor',
@@ -17,7 +18,7 @@ export const AREAS = {
   bench: {
     what: 'the bench tracer and what every part does to a ray: geometry, coatings, glasses, parts and their panels',
     src: ['src/core/ccd.js', 'src/engines/ccd.js', 'src/parts/ccd.js', 'src/ui/parts/ccd.js', 'src/engines/trace.js', 'src/engines/beam-tree.js', 'src/engines/screen-stats.js', 'src/engines/detector.js', 'src/engines/polarisation.js', 'src/engines/phase-screen.js', 'src/engines/phosphor.js', 'src/ui/phosphor.js',
-      '../shared/core/coatings.js', '../shared/core/metals.js', '../shared/core/coatdesign.js', '../shared/core/face-pol.js',
+      ...coatingModel,
       '../shared/test/coatdesign.test.mjs', '../shared/test/face-pol.test.mjs', '../shared/test/physics-metal-films.test.mjs',
       'src/core/geometry.js', 'src/core/sag.js', 'src/core/glass.js', 'src/core/glass-catalog.js', 'src/core/glass-thermal.js',
       'src/core/maths.js', 'src/core/special.js', 'src/core/format.js', 'src/core/colour.js', 'src/core/part-colours.js', 'src/core/freeform.js', 'src/core/diffractive.js', 'src/core/gradient.js', 'src/core/mask.js', 'src/core/traps.js',
@@ -56,33 +57,34 @@ export const AREAS = {
   },
   io: {
     what: 'files and links: opening, saving, sharing, lens files, CAD, merging, packs and modules, the AI guide',
-    src: ['src/io/', 'src/core/nudge.js', '../shared/core/src-tag.js', '../shared/test/src-tag.test.mjs', 'src/core/exercise-benches.js', 'src/ui/challenge.js', 'src/core/exercises.js', 'src/io/tasters.js', 'src/core/tasters.js', 'src/core/packsig.js', 'headless.mjs', 'cli.mjs', 'src/engines/mods.js', 'src/state/packs.js', 'src/state/drawings.js', 'src/ui/part-icon.js', 'src/ui/tabs.js', 'src/ui/drawings.js'],
+    src: ['../shared/core/coatdesign.js', 'src/io/', 'src/core/nudge.js', '../shared/core/src-tag.js', '../shared/test/src-tag.test.mjs', 'src/core/exercise-benches.js', 'src/ui/challenge.js', 'src/core/exercises.js', 'src/io/tasters.js', 'src/core/tasters.js', 'src/core/packsig.js', 'headless.mjs', 'cli.mjs', 'src/engines/mods.js', 'src/state/packs.js', 'src/state/drawings.js', 'src/ui/part-icon.js', 'src/ui/tabs.js', 'src/ui/drawings.js'],
     node: ['headless.test.mjs', 'merge.test.mjs', 'zmx-cb.test.mjs', 'cad-export.test.mjs', 'lens-stock.test.mjs', 'nudge.test.mjs', 'landing.test.mjs', 'src-tag.test.mjs', 'short-link.test.mjs', 'usage.test.mjs', 'usage-funnel.test.mjs', 'exercises.test.mjs', 'pro-gate.test.mjs', 'packsig.test.mjs', 'suppress.test.mjs'],
     browser: ['Import, files and tools', 'Projects written elsewhere, and the AI guide', 'Share links', 'Tabs and link planes', 'Part packs', 'Modules', 'Exercises', 'Optimiser stress'],
   },
   view3d: {
     what: 'the 3D view, STL objects, mates and the field drawn in 3D',
-    src: ['src/ui/view3d.js', 'src/core/looks.js', 'src/core/mirror-coat.js', 'src/core/net-size.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/holders.js', 'src/core/step.js', 'src/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
+    src: ['../shared/core/face-pol.js', '../shared/core/coatings.js', '../shared/core/metals.js', 'src/ui/view3d.js', 'src/core/looks.js', 'src/core/mirror-coat.js', 'src/core/net-size.js', 'src/ui/rf-lens3d.js', 'src/core/stl.js', 'src/core/topview.js', 'src/core/part-solids.js', 'src/core/holders.js', 'src/core/step.js', 'src/io/step-reader.js', 'src/io/step.js', 'src/parts/stl.js', 'src/ui/parts/stl.js', '../../assets/vendor/occt-import-js/',
       'src/core/mates.js', 'src/ui/mate3d.js'],
     node: ['net-size.test.mjs', 'instrument-power.test.mjs', 'instrument-front.test.mjs', 'instrument-more.test.mjs', 'physics-mirror-coat.test.mjs', 'physics-looks.test.mjs', 'zoned.test.mjs', 'step-import.test.mjs', 'cloud-files.test.mjs', 'pro-gate.test.mjs', 'keep.test.mjs', 'mates.test.mjs', 'model-convert.test.mjs', 'holder.test.mjs'],
     browser: ['The 3D view', 'STL objects', 'The field in 3D', 'Mates and groups in 3D'],   // The 3D view is two groups of that name
   },
   'lens-design': {
     what: 'the Optics designer: its page and .optic files, the benches using them, assemblies, the sequential engine, analyses, optimiser, tolerancing, drawings, report',
-    src: ['../shared/core/face-pol.js', '../shared/core/coatings.js', 'src/engines/lens-', 'src/core/assembly.js', 'src/io/designs.js', 'src/ui/lens-', 'src/ui/assembly.js', 'src/ui/pro.js', 'src/core/part-make.js', '../jekfilm/src/core/', '../jekfilm/src/io/film-pages.js'],
+    src: [...coatingModel, '../shared/core/datafiles.js',
+      'src/engines/lens-', 'src/core/assembly.js', 'src/io/designs.js', 'src/ui/lens-', 'src/ui/assembly.js', 'src/ui/pro.js', 'src/core/part-make.js', '../shared/core/film.js', '../shared/core/film-tol.js', '../shared/core/film-make.js', '../jekfilm/src/io/film-pages.js'],
     node: ['lens-', 'optimise-stress.test.mjs', 'assembly.test.mjs', 'cad-export.test.mjs', 'zmx-cb.test.mjs', 'pro-gate.test.mjs'],
     browser: ['Surfaces: holes, stacks and mirror coatings', 'Import, files and tools', 'The Optics designer', 'The Optics designer and its files', 'The Optics designer and the workspaces'],
   },
   rf: {
     what: 'RF: horns, antennas, metal and dielectric parts, graded and zoned lenses, the RF designer',
-    src: ['../shared/core/face-pol.js', '../shared/core/coatings.js', '../shared/core/coatdesign.js', 'src/core/rf.js', 'src/core/antenna.js', 'src/core/horns.js', 'src/core/grin.js', 'src/engines/rf-design.js', 'src/engines/rf-sweep.js', 'src/engines/antenna-field.js',
+    src: [...coatingModel, 'src/core/rf.js', 'src/core/antenna.js', 'src/core/horns.js', 'src/core/grin.js', 'src/engines/rf-design.js', 'src/engines/rf-sweep.js', 'src/engines/antenna-field.js',
       'src/ui/rf-workspace.js', 'src/ui/rf-report.js', 'src/ui/rf-lens3d.js', 'src/parts/rf.js'],
     node: ['rf-antenna.test.mjs', 'rf-design.test.mjs', 'optimise-stress.test.mjs', 'rf-parts.test.mjs', 'rf-print.test.mjs', 'antenna.test.mjs', 'grin.test.mjs', 'zoned.test.mjs'],
     browser: ['RF: millimetre-wave quasi-optics', 'RF parts on the bench', 'The RF designer'],
   },
   scripts: {
     what: 'scripts run against the bench, in JavaScript or Python (Pyodide, vendored), in the script worker or on the page',
-    src: ['src/ui/scripts.js', 'src/ui/script-calls.js', 'src/ui/python.js', 'src/page/script-worker.js', '../../assets/vendor/pyodide/'],
+    src: ['../shared/core/datafiles.js', 'src/ui/scripts.js', 'src/ui/script-calls.js', 'src/ui/python.js', 'src/page/script-worker.js', '../../assets/vendor/pyodide/'],
     node: ['scripts-python.test.mjs', 'scripts-worker.test.mjs', 'data-export.test.mjs', 'pro-gate.test.mjs'],
     browser: ['Scripts', 'Data export'],
   },
@@ -94,7 +96,7 @@ export const AREAS = {
   },
   scatter: {
     what: 'light scattered by one particle: Lorenz–Mie, the dipole array, a focus as plane waves, the Scattering tab and its worker; the Particle part and its scattered light on the bench',
-    src: ['src/core/mie.js', 'src/core/dda.js', 'src/core/linmemo.js', 'src/core/scatter.js', 'src/engines/scatter.js', 'src/engines/scatter-cavity.js', 'src/engines/scatter-pupil.js', 'src/engines/scatter-light.js', 'src/engines/scatter-field.js', 'src/parts/particle.js', 'src/ui/parts/particle.js', 'src/ui/scatter.js'],
+    src: ['../shared/core/metals.js', 'src/core/mie.js', 'src/core/dda.js', 'src/core/linmemo.js', 'src/core/scatter.js', 'src/engines/scatter.js', 'src/engines/scatter-cavity.js', 'src/engines/scatter-pupil.js', 'src/engines/scatter-light.js', 'src/engines/scatter-field.js', 'src/parts/particle.js', 'src/ui/parts/particle.js', 'src/ui/scatter.js'],
     node: ['physics-scatter.test.mjs', 'physics-scatter-linear.test.mjs', 'physics-scatter-field.test.mjs', 'physics-particle.test.mjs', 'physics-particle-cavity.test.mjs', 'physics-particle-pupil.test.mjs', 'particle-from-screen.test.mjs', 'physics-rising.test.mjs', 'demos.test.mjs', 'parts.test.mjs', 'pro-gate.test.mjs', 'data-export.test.mjs'],
     browser: ['Scattering by a particle', 'Dipole traps'],
   },

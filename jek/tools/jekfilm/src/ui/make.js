@@ -1,8 +1,8 @@
 import { h } from '../../../jekray/src/ui/dom.js';
 import { hooks } from '../../../jekray/src/core/hooks.js';
 import { proMark } from '../../../jekray/src/ui/pro.js';
-import { FILM_TARGETS, subLabelOf } from '../core/film.js';
-import { MAKE_DURABILITY, drawingNote, makeLimits } from '../core/film-make.js';
+import { FILM_TARGETS, subLabelOf } from '../../../shared/core/film.js';
+import { MAKE_DURABILITY, drawingNote, makeLimits } from '../../../shared/core/film-make.js';
 import { edit, film } from './designer.js';
 import { saveFilmSpec } from '../io/film-spec.js';
 

@@ -35,9 +35,9 @@ jobs:
       - name: Build each app with its declared inputs
         working-directory: .
         run: node --test .github/scripts/build-inputs.test.mjs
-      - name: Shared module tests
+      - name: JEKfilm and JEKray agree on materials and transferred coatings
         working-directory: .
-        run: node --test jek/tools/shared/test/*.test.mjs
+        run: node --test .github/scripts/film-integration.test.mjs
       - name: The page is built from its sources
         run: node build.mjs --check
       - name: The docs tables and AI guide are the tool's own
@@ -49,6 +49,13 @@ jobs:
         run: node wasm.mjs --check
       - name: Python's readers for the data export tests (numpy, scipy, openpyxl, pandas)
         run: python -m pip install numpy scipy openpyxl pandas
+      - name: Shared module tests without any app source
+        working-directory: .
+        run: |
+          isolated=$(mktemp -d)
+          cp -R jek/tools/shared "$isolated/"
+          cd "$isolated/shared"
+          node --test test/*.test.mjs
       - name: Node tests
         run: node test/run.mjs --full --no-browser
 

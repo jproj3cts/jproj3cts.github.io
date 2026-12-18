@@ -83,7 +83,7 @@ through `core/hooks.js`.
   `scatter-light.js` (a probe one step out, then a cone of rays to each part that sees it, launched at the end of `traceSceneOnce`
   as virtual sources with `vRays`; read as a field by `scatOnDisc` in `fibre-face.js`; the trace's key counts the answers kept,
   `scatRevNow`, and the page's worker supplies them, `scatterKeepUp` in `ui/scatter.js`); data in `core/` (glass,
-  coatings, crystals, atoms in `cells.js`/`traps.js`/`zeeman.js`, horns, special functions).
+  crystals, atoms in `cells.js`/`traps.js`/`zeeman.js`, horns, special functions). Coatings and metal tables live in `../../shared/core/`.
 - **UI**: bench `ui/render.js`, `pointer.js`, `actions.js` (toast, context menu, save); panel framework `ui/panel.js`
   (`param`, `numInput`, `selectField`), shared sections `ui/panels.js`, readouts `ui/readouts.js`, plots `ui/plots.js`,
   sweeps `ui/sweeps.js` (what a sweep keeps for its steps, traces, field frames, 3D volumes and light, particles' answers, is one
@@ -117,13 +117,13 @@ through `core/hooks.js`.
 - **Files and sharing**: `io/open.js`, `io/autosave.js`, `io/share.js`, `.zmx/.zar` `io/zmx-import.js` /
   `io/zmx-export.js`, packs `io/packs.js`, mods `io/mods.js` + `engines/mods.js`, cloud `io/cloud.js`, JEKfilm coatings on faces `io/film-coats.js` (the cloud
   folder's `.jekfilm` coatings in a face's Coating list as ◆, a .jekfilm file; the face keeps a copy, `coat.src` `{ id, v }`
-  links it, updates offered never forced; `coatFromFilm` in `../shared/core/coatdesign.js`; JEKfilm's saves heard on BroadcastChannel
+  links it, updates offered never forced; `coatFromFilm` in `../../shared/core/coatdesign.js`; JEKfilm's saves heard on BroadcastChannel
   `jek-film`), usage counts
   `io/usage.js`, AI guide/docs tables `io/guide.js`.
   STEP import: `io/step.js` (blob worker, dialog, `importStep`) + `core/step.js` (units, tessellation passes, bodies);
   OpenCascade's occt-import-js vendored in `jek/assets/vendor/occt-import-js/<version>/` (LGPL-2.1, loaded on first use).
 - **Data export** (File › Export data, `save()` in scripts; docs `jek/docs/jekray/data-export.md`): the writers, pure,
-  no library, `../shared/core/datafiles.js` (`dfWrite(set, fmt)`: zip STORE/deflate-raw via CompressionStream, CSV RFC 4180 one
+  no library, `../../shared/core/datafiles.js` (`dfWrite(set, fmt)`: zip STORE/deflate-raw via CompressionStream, CSV RFC 4180 one
   heading row "name (unit)" + BOM, JSON by column, XLSX inline strings + About sheet, NPZ .npy 1.0 a column each as
   `table/key_unit` + `meta` JSON in a 0-d `<U`, MAT Level 5 structs/cells/char UTF-8; a set is `{ meta, items }` of
   tables/arrays/values; `dfItemsOf` turns a script's data into items); the bench's numbers `engines/data-export.js`

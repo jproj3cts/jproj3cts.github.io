@@ -2,8 +2,8 @@
 // are still allowed, but a sibling's builder, parser and release notes are absent.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
@@ -28,5 +28,24 @@ for (const app of ['jekray', 'jekion', 'jekcad', 'jekfilm', 'jeksuite']) {
     const outputs = [app + '.html', app + '-dev.html', app + '/src/main.js'];
     if (order.includes('worker/main.js')) outputs.push(app + '/src/worker-main.js');
     for (const f of outputs) assert.ok(readFileSync(join(root, f), 'utf8') === read(f), f + ' differs from the full checkout');
+
+    if (app === 'jekfilm' || app === 'jekion') {
+      // Limit each suite to its own examples. Neither needs JEKray's glass catalogue or project state.
+      copy(join(app, 'test/node'));
+      if (app === 'jekfilm') copy('shared/test/film.test.mjs');
+      for (const f of readdirSync(join(tools, 'demos'))) if (f.endsWith('.' + app)) copy(join('demos', f));
+      const tests = readdirSync(join(cwd, 'test/node')).filter(f => f.endsWith('.test.mjs'));
+      assert.ok(tests.includes(app === 'jekfilm' ? 'film.test.mjs' : 'parts.test.mjs'));
+      // Start a separate runner. Node skips nested --test runs if it inherits this flag.
+      const env = { ...process.env };
+      delete env.NODE_TEST_CONTEXT;
+      const result = spawnSync(process.execPath, ['--test', '--test-reporter=tap', ...tests.map(f => join('test/node', f))],
+        { cwd, env, encoding: 'utf8' });
+      if (result.error) throw result.error;
+      assert.equal(result.status, 0, result.stdout + result.stderr);
+      const pass = result.stdout.match(/^# pass ([1-9]\d*)$/m);
+      assert.ok(pass, 'the isolated Node suite must run');
+      t.diagnostic(app + ' passed ' + pass[1] + ' Node tests with its declared inputs');
+    }
   });
 }

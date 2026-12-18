@@ -43,8 +43,8 @@ test('inline module imports count, public app links and data blocks do not', () 
   assert.deepEqual([...dependencies('jekcad/page.html', `
     <a href="/jek/tools/jekray.html">Open JEKray</a>
     <script type="application/json">{"example":"jekray/src/unused.js"}</script>
-    <script type="module">import '/jek/tools/jekfilm/src/core/film.js';</script>
-  `)], ['jekcad/page.html -> jekfilm/src/core/film.js']);
+    <script type="module">import '/jek/tools/jekfilm/src/core/film-opt.js';</script>
+  `)], ['jekcad/page.html -> jekfilm/src/core/film-opt.js']);
 });
 
 test('builders cannot hide a sibling path by splitting it across join or resolve arguments', () => {

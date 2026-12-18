@@ -3,7 +3,7 @@ import { installHooks } from '../../../jekray/src/core/hooks.js';
 import { needsShown } from '../../../jekray/src/ui/pro.js';
 import { usageStart, wireUsage } from '../../../jekray/src/io/usage.js';
 import { accountLoaded } from '../../../jekray/src/io/account.js';
-import { FILM_VERSION, filmSpec, filmToCoat, newFilm, normFilm } from '../core/film.js';
+import { FILM_VERSION, filmSpec, filmToCoat, newFilm, normFilm } from '../../../shared/core/film.js';
 import { film, filmField, filmYieldResult, optimiseNow, tolNow, redo, render, setFilm, setFilmTab, undo } from './designer.js';
 import { filmThemeApply, toast, wireBar } from './bar.js';
 import { filmAutosave, filmCsv, filmRestore, newFilmHere, openFilmData, openFilmExample, saveFilmFile, wireFiles } from '../io/files.js';

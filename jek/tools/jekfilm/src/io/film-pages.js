@@ -1,8 +1,8 @@
 import { VecCtx } from '../../../jekray/src/io/pdf.js';
 import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
 import { METAL_NAMES, metalNK } from '../../../shared/core/metals.js';
-import { FILM_TARGETS, filmCurves, filmSpec, subLabelOf } from '../core/film.js';
-import { MAKE_DURABILITY, drawingNote, makeLimits } from '../core/film-make.js';
+import { FILM_TARGETS, filmCurves, filmSpec, subLabelOf } from '../../../shared/core/film.js';
+import { MAKE_DURABILITY, drawingNote, makeLimits } from '../../../shared/core/film-make.js';
 
 /* ==========================================================================
    The coating specification: what a coater needs, the coating and the substrate it is on and no more, as a PDF of two

@@ -1,6 +1,6 @@
-import { stackR } from '../../../shared/core/coatdesign.js';
-import { faceAmps } from '../../../shared/core/face-pol.js';
-import { cabs2 } from '../../../shared/core/numeric.js';
+import { stackR } from './coatdesign.js';
+import { faceAmps } from './face-pol.js';
+import { cabs2 } from './numeric.js';
 
 /* ==========================================================================
    What a coater needs: the specification of the coating and the substrate it is on, kept with the coating (make), and

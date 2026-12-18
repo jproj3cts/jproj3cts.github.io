@@ -3,7 +3,7 @@ import { designPro } from '../../../jekray/src/ui/pro.js';
 import { goal, track } from '../../../jekray/src/io/usage.js';
 import { account, accountsOn, api } from '../../../jekray/src/io/account.js';
 import { h } from '../../../jekray/src/ui/dom.js';
-import { FILM_FORMAT, filmText, normFilm } from '../core/film.js';
+import { FILM_FORMAT, filmText, normFilm } from '../../../shared/core/film.js';
 import { film } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { filmSignIn } from './film-account.js';

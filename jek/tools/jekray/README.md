@@ -8,6 +8,7 @@ The tool is served as one page, `jek/tools/jekray.html`. That page is built from
 - `../shared/core/numeric.js` provides complex and vector arithmetic, linear solvers and seeded sampling for JEKray, JEKion and JEKfilm.
 - JEKray and JEKfilm use the same thin-film and polarisation model in `../shared/core/` (`metals.js`, `coatings.js`, `coatdesign.js`, `face-pol.js`).
 - `../shared/core/datafiles.js` writes ZIP, CSV, JSON, Excel, NumPy and MATLAB files for JEKray, JEKion and JEKfilm.
+- The Optics designer uses the JEKfilm coating format, tolerances and manufacturing limits in `../shared/core/` (`film.js`, `film-tol.js`, `film-make.js`).
 - `src/`: the script, as ES modules, in the order `order.json` gives:
   - `core/`: constants, maths, formats, glasses, materials physics, geometry, masks, STL meshes, and `hooks.js`;
   - `state/`: the project, its elements, drawings, benches, parameters, installed packs;

@@ -49,6 +49,7 @@ From the repository root, run the shared tests and the same dependency check as 
 node --test jek/tools/shared/test/*.test.mjs
 node --test .github/scripts/app-dependencies.test.mjs
 node --test .github/scripts/build-inputs.test.mjs
+node --test .github/scripts/film-integration.test.mjs
 ```
 
 The dev pages load `jek/tools/shared/base.css` first and the app’s own `style.css` second. The production
@@ -57,7 +58,9 @@ styles, check all five apps at desktop and phone widths.
 
 Each app keeps its own `build.mjs`. The common builder and lint live in `jek/tools/shared/` with Acorn and
 its licences under `vendor/`. The build input test rebuilds each app in a temporary directory using the
-source files listed in its manifest. Some of those still belong to other apps.
+source files listed in its manifest. Some of those still belong to other apps. The JEKfilm and JEKion
+copies also run their Node tests with their own examples from `demos/`. Cross-app comparisons
+of the glass catalogue and coatings transferred to a JEKray face run in the full checkout.
 
 The dependency check compares manifests, imports and literal file references with
 [`app-dependencies.txt`](.github/scripts/app-dependencies.txt). Each line names the caller and the

@@ -1,5 +1,5 @@
-import { randn, seededRng } from '../../../shared/core/numeric.js';
-import { coatCurve, coatMerit } from '../../../shared/core/coatdesign.js';
+import { randn, seededRng } from './numeric.js';
+import { coatCurve, coatMerit } from './coatdesign.js';
 
 /* ==========================================================================
    Tolerancing: how a coating fares as made. Each run gives every layer a thickness error drawn from a normal

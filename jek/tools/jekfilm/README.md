@@ -11,13 +11,14 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - JEKfilm, JEKion and JEKray use the numerical helpers and data writers in `../shared/core/numeric.js` and `../shared/core/datafiles.js`.
 - JEKfilm and JEKray share the stack model, metal tables, polarisation and optimiser in `../shared/core/`
   (`coatings.js`, `metals.js`, `face-pol.js` and `coatdesign.js`).
-- JEKfilm also uses JEKray’s `core/constants.js`, `core/hooks.js`,
+- JEKfilm also uses JEKray’s `core/constants.js`, `core/hooks.js`, `io/pdf.js`,
   `ui/dom.js`, `ui/pro.js` (the Pro and account gates), `io/usage.js` and `io/account.js`.
   A change to one of them is a change to JEKray too: rebuild and test both.
-- `src/core/film.js`: the file (`normFilm`: any input opens, no migrations), the substrates (JEKray's Sellmeier
-  coefficients, copied; `test/node/film.test.mjs` checks they are JEKray's), `filmSpec` (what coatdesign.js takes),
+- `../shared/core/film.js`: the file (`normFilm`: any input opens, no migrations), the substrates (JEKray's Sellmeier
+  coefficients, copied; `.github/scripts/film-integration.test.mjs` checks them against JEKray), `filmSpec` (what coatdesign.js takes),
   `filmToCoat` (what a JEKray face takes: `normCoat` mode `stack`). RF matching layers are not JEKfilm's: they stay
   with the RF designer.
+- `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
 - `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots), `designer.js` (the coating, undo, the
   page; `optimiseNow`), `boot.js` (`window.JEKfilm`, `#cloud=<id>[@v]`, `#new`).
 - `src/io/`: `files.js` (the autosave, `.jekfilm` save/open, the curves as CSV), `film-account.js` (the shared

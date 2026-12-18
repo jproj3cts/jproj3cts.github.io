@@ -4,7 +4,7 @@ import { track } from '../../../jekray/src/io/usage.js';
 import { h } from '../../../jekray/src/ui/dom.js';
 import { qwot } from '../../../shared/core/coatings.js';
 import { metalNK } from '../../../shared/core/metals.js';
-import { FILM_VERSION, filmCurves, subLabelOf } from '../core/film.js';
+import { FILM_VERSION, filmCurves, subLabelOf } from '../../../shared/core/film.js';
 import { film } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { downloadBlob, filmFileName } from './files.js';

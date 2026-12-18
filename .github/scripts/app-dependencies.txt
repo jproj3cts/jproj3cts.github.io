@@ -107,8 +107,6 @@ jekfilm/src/ui/make.js -> jekray/src/ui/dom.js
 jekfilm/src/ui/make.js -> jekray/src/ui/pro.js
 jekfilm/src/ui/plot.js -> jekray/src/ui/dom.js
 jekfilm/test/node/build.test.mjs -> jekray/src/ui/pro.js
-jekfilm/test/node/film.test.mjs -> jekray/src/core/glass.js
-jekfilm/test/node/film.test.mjs -> jekray/src/state/project.js
 jekfilm/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
 jekion/order.json -> jekray/src/core/constants.js
 jekion/order.json -> jekray/src/core/hooks.js
@@ -182,15 +180,7 @@ jekion/src/ui/view3d.js -> jekray/src/ui/dom.js
 jekion/src/ui/view3d.js -> jekray/src/ui/pro.js
 jekion/src/worker/entry.js -> jekray/src/worker/shim.js
 jekion/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
-jekray/order.json -> jekfilm/src/core/film-make.js
-jekray/order.json -> jekfilm/src/core/film-tol.js
-jekray/order.json -> jekfilm/src/core/film.js
 jekray/order.json -> jekfilm/src/io/film-pages.js
-jekray/src/ui/lens-drawing.js -> jekfilm/src/core/film-make.js
-jekray/src/ui/lens-drawing.js -> jekfilm/src/core/film.js
-jekray/src/ui/lens-make.js -> jekfilm/src/core/film-make.js
-jekray/src/ui/lens-make.js -> jekfilm/src/core/film-tol.js
-jekray/src/ui/lens-make.js -> jekfilm/src/core/film.js
 jekray/src/ui/lens-make.js -> jekfilm/src/io/film-pages.js
 jekray/src/ui/python.js -> import(base + 'pyodide.mjs')
 jekray/src/ui/rf-lens3d.js -> import(base + 'three.module.min.js')

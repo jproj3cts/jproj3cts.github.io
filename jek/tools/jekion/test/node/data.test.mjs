@@ -1,4 +1,4 @@
-/* The data gathered for export, and written by JEKray's writers: CSV and JSON read back. */
+/* The data gathered for export, and written by the shared writers: CSV and JSON read back. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { gatherIonData, ionDataCounts, ION_DATA_KINDS } from '../../src/engines/data.js';
@@ -20,7 +20,7 @@ test('every kind of data is a table or value with the right rows', () => {
   assert.ok(items.find(i => i.name === 'trap analysis').value.axes.length === 2);
   assert.deepEqual(ionDataCounts(P, R, T), { ions: 5, hits: 5, paths: 5, trap: 1, electrodes: 2 });
 });
-test('the set writes as JSON and CSV through JEKray’s writers', async () => {
+test('the set writes as JSON and CSV through the shared writers', async () => {
   const set = { meta: { title: 'test', tool: 'JEKion' }, items: gatherIonData(P, R, T, ['ions', 'electrodes']) };
   const j = JSON.parse(dfJson(set));
   assert.equal(j.tables.ions.data.ke_eV.length, 5);

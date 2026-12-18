@@ -5,11 +5,11 @@ import { track } from '../../../jekray/src/io/usage.js';
 import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
 import { coatMerit, coatOptimise, stackR } from '../../../shared/core/coatdesign.js';
-import { dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subClear, subIndex } from '../core/film.js';
+import { dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subClear, subIndex } from '../../../shared/core/film.js';
 import { linePlotSvg } from './plot.js';
 import { filmMaterials, filmNeedle } from '../core/film-opt.js';
-import { filmTolerance } from '../core/film-tol.js';
-import { filmYield, surfaceT } from '../core/film-make.js';
+import { filmTolerance } from '../../../shared/core/film-tol.js';
+import { filmYield, surfaceT } from '../../../shared/core/film-make.js';
 import { toast } from './bar.js';
 import { stackField } from '../core/film-field.js';
 

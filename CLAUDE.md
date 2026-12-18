@@ -19,6 +19,11 @@ Several people work on this repository, each with their own Claude sessions. The
   `114860885+jproj3cts@users.noreply.github.com`). Never commit under someone else's name. Commit messages carry no
   `Co-Authored-By`, `Claude-Session` or other assistant lines, session links or model names.
   (main's history was rewritten once, on 5 Nov 2026; it is never force-pushed again.)
+- **Restore point before the `shared/` restructure**: the branch `pre-shared-restructure` (made 18 Dec 2026 at `1fe9c54b`,
+  main as it was before the move to `jek/tools/shared/` began). It stands in for a tag, which sessions cannot push. Never
+  push to it, merge into it or delete it. If the restructure breaks the site, undo it with GitHub's Revert on its merged
+  pull request (or `git revert -m 1 <merge>` on a branch), never by resetting or force-pushing main; to try again after a
+  revert, revert the revert first. (The older tag `pre-restructure`, 9 Sep 2026, is an earlier, unrelated point.)
 - **Nothing secret goes in the repository**: API keys, Stripe and Cloudflare tokens, signing keys and the ops token
   live in Cloudflare and Stripe, and only the owner has them. The API (`jek-api/`) and the shop worker (`worker/`) are
   deployed by hand, by the owner only; a change there says in its pull request what the deploy needs (a migration, a

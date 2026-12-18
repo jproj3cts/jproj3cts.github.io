@@ -4,7 +4,7 @@ The JEK hub: the apps (JEKray and JEKion) and every bench kept in the cloud, of 
 billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources here as JEKion is built.
 
 - `node build.mjs` writes `../jeksuite.html`, `../jeksuite-dev.html` and `src/main.js` (commit them); `--check` says
-  whether they are current. The modules in `order.json` are joined into one scope, with JEKray's lint: unique
+  whether they are current. The modules in `order.json` are joined into one scope, with the lint in `../shared/`: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
 - All five apps use `../shared/core/src-tag.js` to read the source of a visit.
 - Shared from JEKray, as they are: `core/constants.js`, `core/hooks.js`, `ui/dom.js` (`h`),

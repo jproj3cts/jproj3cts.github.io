@@ -32,6 +32,9 @@ jobs:
       - name: No new dependencies between apps
         working-directory: .
         run: node --test .github/scripts/app-dependencies.test.mjs
+      - name: Build each app with its declared inputs
+        working-directory: .
+        run: node --test .github/scripts/build-inputs.test.mjs
       - name: Shared module tests
         working-directory: .
         run: node --test jek/tools/shared/test/*.test.mjs

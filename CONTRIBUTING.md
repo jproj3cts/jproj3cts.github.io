@@ -48,9 +48,14 @@ From the repository root, run the shared tests and the same dependency check as 
 ```sh
 node --test jek/tools/shared/test/*.test.mjs
 node --test .github/scripts/app-dependencies.test.mjs
+node --test .github/scripts/build-inputs.test.mjs
 ```
 
-The check compares manifests, imports and literal file references with
+Each app keeps its own `build.mjs`. The common builder and lint live in `jek/tools/shared/` with Acorn and
+its licences under `vendor/`. The build input test rebuilds each app in a temporary directory using the
+source files listed in its manifest. Some of those still belong to other apps.
+
+The dependency check compares manifests, imports and literal file references with
 [`app-dependencies.txt`](.github/scripts/app-dependencies.txt). Each line names the caller and the
 file it still uses in another app, or a computed import that needs review. Remove a line when its
 dependency goes away. For a new dependency, use a local module or a named module in `shared/`.

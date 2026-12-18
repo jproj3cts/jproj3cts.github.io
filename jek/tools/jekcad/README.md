@@ -3,7 +3,7 @@
 JEKcad, the JEK Part Studio (parametric CAD), is served as one page, `jek/tools/jekcad.html`, built from what is here
 and committed alongside it, as JEKion and JEKfilm are. `order.json` lists each module by its path from `src/`:
 JEKcad's own, `../../shared/core/src-tag.js` or a JEKray module such as `../../jekray/src/core/hooks.js`.
-The build uses JEKray's parser and lint. Top-level names must be unique and imports must come from the
+The build uses the parser and lint in `../shared/`. Top-level names must be unique and imports must come from the
 module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `engines` and `worker`
 layers never import from `ui`, `io` or `page`.
 

@@ -5,8 +5,8 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import * as acorn from '../../vendor/acorn.mjs';
-import * as walk from '../../vendor/acorn-walk.mjs';
+import * as acorn from '../../../shared/vendor/acorn.mjs';
+import * as walk from '../../../shared/vendor/acorn-walk.mjs';
 
 // the sources read: jekray's src/, or a copy of it named by JEKRAY_SRC (to try the checks on an edited copy)
 const srcUrl = p => process.env.JEKRAY_SRC ? pathToFileURL(join(process.env.JEKRAY_SRC, p)) : new URL('../../src/' + p, import.meta.url);

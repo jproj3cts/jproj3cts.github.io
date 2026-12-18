@@ -46,3 +46,18 @@ test('inline module imports count, public app links and data blocks do not', () 
     <script type="module">import '/jek/tools/jekfilm/src/core/film.js';</script>
   `)], ['jekcad/page.html -> jekfilm/src/core/film.js']);
 });
+
+test('builders cannot hide a sibling path by splitting it across join or resolve arguments', () => {
+  for (const call of [
+    "path.join(HERE, '..', 'jekray', 'style.css')",
+    "join(HERE, '../jekray/', 'style.css')",
+    "resolve(HERE, '..', `jekray`, 'style.css')",
+    "path.resolve(HERE, '..', 'jekray/style.css')",
+  ]) {
+    assert.deepEqual([...dependencies('jekfilm/build.mjs', `readFileSync(${call}, 'utf8')`)],
+      ['jekfilm/build.mjs -> jekray/style.css'], call);
+  }
+  assert.deepEqual([...dependencies('shared/build.mjs', "join(ROOT, 'jekray/src', 'core', 'x.js')")],
+    ['shared/build.mjs -> jekray/src/core/x.js']);
+  assert.deepEqual([...dependencies('jekfilm/build.mjs', "join(HERE, '..', 'shared', 'base.css')")], []);
+});

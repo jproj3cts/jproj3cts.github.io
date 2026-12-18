@@ -3,8 +3,8 @@
 // Paths on both sides are relative to jek/tools. Computed imports are listed verbatim.
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix as path } from 'node:path';
-import { parse } from '../../jek/tools/jekray/vendor/acorn.mjs';
-import { simple } from '../../jek/tools/jekray/vendor/acorn-walk.mjs';
+import { parse } from '../../jek/tools/shared/vendor/acorn.mjs';
+import { ancestor } from '../../jek/tools/shared/vendor/acorn-walk.mjs';
 
 const tools = new URL('../../jek/tools/', import.meta.url);
 const apps = new Set(['jekcad', 'jekfilm', 'jekion', 'jekray', 'jeksuite']);
@@ -25,9 +25,25 @@ export function dependencies(file, text) {
   function script(text) {
     // Include literal paths read by builds and tests as well as imports, re-exports and worker URLs.
     const ast = parse(text, { ecmaVersion: 'latest', sourceType: 'module', sourceFile: file });
-    simple(ast, {
-      Literal(node) { record(node.value); },
-      TemplateLiteral(node) { if (!node.expressions.length) record(node.quasis[0].value.cooked); },
+    const pathCall = n => n?.type === 'CallExpression' && ['join', 'resolve'].includes(n.callee.name ?? n.callee.property?.name);
+    const literal = n => n.type === 'TemplateLiteral' && !n.expressions.length ? n.quasis[0].value.cooked : n.value;
+    function single(node, parents) {
+      if (!pathCall(parents.at(-2))) record(literal(node));
+    }
+    ancestor(ast, {
+      Literal: single,
+      TemplateLiteral: single,
+      CallExpression(node) {
+        if (!pathCall(node)) return;
+        // Treat adjacent literal arguments as one path, e.g. join(HERE, '..', 'jekray', 'style.css').
+        let parts = [];
+        for (const arg of node.arguments) {
+          const value = literal(arg);
+          if (typeof value === 'string') parts.push(value);
+          else { record(parts.join('/')); parts = []; }
+        }
+        record(parts.join('/'));
+      },
       ImportExpression({ source }) {
         // Computed imports (e.g. the vendored CAD kernel) need individual review.
         if (source.type !== 'Literal' && !(source.type === 'TemplateLiteral' && !source.expressions.length)) {

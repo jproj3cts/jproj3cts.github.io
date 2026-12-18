@@ -1,6 +1,4 @@
-jekcad/build.mjs -> jekray/build.mjs
 jekcad/build.mjs -> jekray/style.css
-jekcad/build.mjs -> jekray/vendor/acorn-walk.mjs
 jekcad/order.json -> jekray/src/core/constants.js
 jekcad/order.json -> jekray/src/core/hooks.js
 jekcad/order.json -> jekray/src/io/account.js
@@ -60,9 +58,7 @@ jekcad/src/worker/main.js -> import(base + 'replicad_single.js')
 jekcad/test/node/helpers.mjs -> import(pathToFileURL(VENDOR).href)
 jekcad/test/node/kernel.test.mjs -> import(new URL('../../../../assets/vendor/replicad-opencascadejs/1.2.1/replicad_single.js', import.meta.url).href)
 jekcad/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
-jekfilm/build.mjs -> jekray/build.mjs
 jekfilm/build.mjs -> jekray/style.css
-jekfilm/build.mjs -> jekray/vendor/acorn-walk.mjs
 jekfilm/order.json -> jekray/src/core/coatdesign.js
 jekfilm/order.json -> jekray/src/core/coatings.js
 jekfilm/order.json -> jekray/src/core/constants.js
@@ -145,9 +141,7 @@ jekfilm/test/node/film.test.mjs -> jekray/src/core/datafiles.js
 jekfilm/test/node/film.test.mjs -> jekray/src/core/glass.js
 jekfilm/test/node/film.test.mjs -> jekray/src/state/project.js
 jekfilm/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
-jekion/build.mjs -> jekray/build.mjs
 jekion/build.mjs -> jekray/style.css
-jekion/build.mjs -> jekray/vendor/acorn-walk.mjs
 jekion/order.json -> jekray/src/core/constants.js
 jekion/order.json -> jekray/src/core/datafiles.js
 jekion/order.json -> jekray/src/core/hooks.js
@@ -259,9 +253,7 @@ jekray/test/node/site-nav.test.mjs -> jekion/page.html
 jekray/test/node/site-nav.test.mjs -> jeksuite/page.html
 jekray/test/optimise-stress.mjs -> import(join(execFileSync('npm', ['root', '-g'], { encoding: 'utf8' }).trim(), 'playwright', 'index.mjs'))
 jekray/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
-jeksuite/build.mjs -> jekray/build.mjs
 jeksuite/build.mjs -> jekray/style.css
-jeksuite/build.mjs -> jekray/vendor/acorn-walk.mjs
 jeksuite/order.json -> jekray/src/core/constants.js
 jeksuite/order.json -> jekray/src/core/exp-list.js
 jeksuite/order.json -> jekray/src/core/hooks.js

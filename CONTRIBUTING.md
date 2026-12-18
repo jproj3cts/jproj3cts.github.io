@@ -51,6 +51,10 @@ node --test .github/scripts/app-dependencies.test.mjs
 node --test .github/scripts/build-inputs.test.mjs
 ```
 
+The dev pages load `jek/tools/shared/base.css` first and the app’s own `style.css` second. The production
+build inlines both in the same order. Keep component rules in their owning app. When changing shared
+styles, check all five apps at desktop and phone widths.
+
 Each app keeps its own `build.mjs`. The common builder and lint live in `jek/tools/shared/` with Acorn and
 its licences under `vendor/`. The build input test rebuilds each app in a temporary directory using the
 source files listed in its manifest. Some of those still belong to other apps.

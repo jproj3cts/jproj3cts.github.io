@@ -3,7 +3,7 @@
 The tool is served as one page, `jek/tools/jekray.html`. That page is built from what is here and committed alongside it.
 
 - `page.html`: the markup, with `{{STYLE}}` and `{{SCRIPT}}` where the style and the script go.
-- `style.css`: the page's style.
+- `../shared/base.css` provides common styles. `style.css` contains the bench, designer and RF styles.
 - `../shared/core/src-tag.js` reads the source of a visit. All five apps include it. JEKray also lists it in the worker entry.
 - `src/`: the script, as ES modules, in the order `order.json` gives:
   - `core/`: constants, maths, formats, the data files' writers (`datafiles.js`: zip, CSV, JSON, Excel, NumPy, MATLAB), glasses, materials physics, geometry, masks, STL meshes, and `hooks.js`;

@@ -39,7 +39,7 @@ runs the checks whose names hold a text).
 
 | Area | Code | Node tests | Browser groups |
 |---|---|---|---|
-| build | the build, the worker entry, the page shell, the built pages | build | — |
+| build | JEKray’s build entry, the worker entry, the page shell, the built pages | build | — |
 | bench | the tracer and the parts: geometry, coatings, glasses, parts and their panels, the 2D view | engines, demos, parts, numeric, face-pol, coatdesign, zoned, grin | the optics groups from Materials to Heights, Surfaces: holes, stacks and mirror coatings |
 | field | the diffracted field, the close-up, vector focusing, coherence, the 3D field volume | demos | the field groups: propagation, screens, interference, slits, polarisation, high NA, coherence, dipole traps, the field in 3D |
 | cavity | cavities and lasers that settle | ghost-cavity, demos | the three Cavities groups, Lasers that settle |
@@ -50,7 +50,7 @@ runs the checks whose names hold a text).
 | rf | RF parts, antennas, graded and zoned lenses, the RF designer | rf-*, antenna, grin, zoned | RF: millimetre-wave quasi-optics; RF parts on the bench; The RF designer (two groups) |
 | scripts | scripts run against the bench | — | Scripts |
 | site | the documentation pages and their data | site-pages | Projects written elsewhere, and the AI guide |
-| shared | the data model, the project, the page boot, the registry, constants, hooks, the tests page, this runner | all | all |
+| shared | the shared builder, lint and parser, both stylesheets, the data model, the project, the page boot, the registry, constants, hooks, the tests page, this runner | all | all |
 
 ## Stress runs
 

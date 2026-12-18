@@ -1,4 +1,4 @@
-  /* JEKcad: what it adds to JEKray's style (which it shares, loaded before this) */
+  /* JEKcad styles, loaded after shared/base.css. */
   .cad-app .rt-wrap { max-width: none; }
   .cad-space { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; margin: 0 0.8rem 0 0.1rem; padding: 0.2rem 0.45rem 0.2rem 0.3rem; border-radius: 4px; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; color: var(--jek-ink); text-decoration: none; }
   .cad-space:hover { background: var(--jek-well); text-decoration: none; }

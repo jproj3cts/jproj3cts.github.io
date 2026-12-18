@@ -6,6 +6,7 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - `node build.mjs` writes `../jekfilm.html`, `../jekfilm-dev.html` and `src/main.js` (commit them); `--check` says
   whether they are current. The modules in `order.json` are joined into one scope with the lint in `../shared/`: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
+- The build inlines `../shared/base.css` followed by JEKfilm’s `style.css`.
 - All five apps use `../shared/core/src-tag.js` to read the source of a visit.
 - Shared from JEKray, as they are: the physics (`core/coatings.js`, the stack model JEKray traces with, and
   `core/coatdesign.js`, the targets, merit and optimiser), `core/constants.js`, `core/hooks.js`, `core/numeric.js`,

@@ -8,7 +8,7 @@ The build uses the parser and lint in `../shared/`. Top-level names must be uniq
 module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `state`, `parts`, `engines` and
 `worker` layers never import from `ui`, `io` or `page`. Engines reach the page through JEKray's `core/hooks.js`.
 
-- `page.html`, `style.css`: the markup, and what JEKion adds to JEKray's `style.css` (both are inlined).
+- `page.html` contains the markup. The build inlines `../shared/base.css` followed by JEKion’s `style.css`.
 - `src/core/`: units and constants (`units.js`), the electrode shapes (`geom.js`: inside tests, sections, triangles),
   the grid (`grid.js`), painting shapes and CAD bodies into it (`voxel.js`), the mesh codec and STL reader
   (`mesh.js`), the colour map.

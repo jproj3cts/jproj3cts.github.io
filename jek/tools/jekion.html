@@ -12,7 +12,7 @@
 <link rel="icon" type="image/png" href="/jek/assets/img/favicon.png">
 <link rel="stylesheet" href="/jek/assets/css/jek.css?v=20261206d">
 <style>
-  /* Ray tracer: page-specific styles. Site tokens come from jek.css. */
+  /* Shared app controls and layout. Site tokens come from jek.css. */
   :root {
     /* the site is flat (no shadows); here menus, popovers and the bench's overlays still float */
     --jek-shadow: 0 1px 2px rgba(60, 40, 25, 0.06), 0 6px 18px rgba(60, 40, 25, 0.09);
@@ -74,19 +74,7 @@
     max-width: 1440px;
     text-align: left;
   }
-  /* with panels pinned, the tool takes the window's width so the bench keeps its room */
-  .rt-wrap.wide { width: calc(100vw - 3rem); max-width: none; margin-left: calc(50% - 50vw + 1.5rem); }
 
-  .rt-about {
-    width: 100%;
-    max-width: 1440px;
-    margin: 1rem auto 0;
-    text-align: left;
-    font-size: 0.875rem;
-    color: var(--jek-ink-soft);
-  }
-  .rt-about summary { font-weight: 600; color: var(--jek-ink); cursor: pointer; width: max-content; }
-  .rt-about p { margin: 0.6rem 0 0; max-width: 60rem; line-height: 1.55; }
   .rt-toolbar {
     display: flex;
     flex-direction: column;
@@ -215,9 +203,7 @@
   .rt-sidetab:hover, .rt-sidetab:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
   .rt-sidetab .chev { width: 9px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s ease; transform: scaleX(-1); }
   .rt-sidetab.open .chev { transform: none; }
-  /* the Bench panel's ×: the tab does its work on a wide screen (a phone's sheet keeps it) */
-  .rt-pin.rt-benchclose { display: none; }
-  body.rt-embed .rt-sidetab { display: none; }
+
   .rt-coords {
     position: absolute;
     right: 7rem;
@@ -229,13 +215,12 @@
     pointer-events: none;
   }
 
-  /* the tabs, one bench each: a white strip on the bench's top-left corner, its end cut at 45 degrees */
   /* the 3D view: its canvas over the bench, the 2D / 3D switch, its bar and hint */
   .rt-v3d { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
   .rt-v3d[hidden] { display: none; }
   .rt-stage.v3d #minimap, .rt-stage.v3d #measureBar, .rt-stage.v3d #drawHint, .rt-stage.v3d #coords { display: none !important; }
   .rt-v3dswitch[hidden] { display: none; }
-  .rt-v3dswitch .rt-exp { margin-left: 0.3rem; padding: 0 0.25rem; font-size: 0.55rem; }
+
   .rt-v3dswitch { position: absolute; right: 0; bottom: 0; z-index: 6; display: flex; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); }
   .rt-v3dswitch button { height: 1.75rem; margin: 0; border: 0; padding: 0 0.8rem; font: 600 0.75rem var(--jek-sans); color: var(--jek-ink-soft); background: var(--rt-chip); cursor: pointer; }
   .rt-v3dswitch button:first-child { border-right: 1px solid rgba(0,0,0,0.12); }
@@ -243,29 +228,10 @@
   .rt-v3dswitch button:hover { background: var(--rt-surface); color: var(--jek-ink); }
   .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
   .rt-v3dswitch button:disabled { opacity: 0.45; cursor: not-allowed; }
-  .rt-stage.rt-flying { position: fixed; inset: 0; z-index: 1000; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
-  .rt-stage.rt-flying > :not(.rt-v3d):not(.rt-flyhint):not(.rt-tryme) { display: none !important; }
-  .rt-tryme { position: absolute; right: 16px; bottom: 16px; z-index: 8; background: var(--rt-surface); border-radius: 8px; padding: 10px 12px 12px; box-shadow: 0 4px 18px rgba(0,0,0,0.35); text-align: center; pointer-events: none; }
-  .rt-tryme b { display: block; margin-bottom: 6px; color: var(--jek-orange, #f47742); font: 800 1.35rem/1.1 var(--jek-sans); letter-spacing: 0.01em; }
-  .rt-tryme svg, .rt-tryme img { display: block; }
-  .rt-tryme small { display: block; max-width: 200px; color: var(--jek-ink-soft); font: 0.75rem/1.3 var(--jek-sans); }
+
   .rt-flyhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 32px); font: 0.78rem/1.35 var(--jek-sans); color: rgba(255,255,255,0.9); background: rgba(10,13,16,0.6); padding: 4px 10px; border-radius: 4px; pointer-events: none; text-align: center; }
-  .rt-diffkey { margin: 2px 0 0.4rem; font-size: 0.7rem; }
-  .rt-diffkey canvas { display: block; width: 100%; height: 10px; border-radius: 2px; }
-  .rt-diffkey .tk { position: relative; height: 1.2em; font-family: var(--jek-mono); font-size: 0.64rem; color: var(--jek-ink-soft); }
-  .rt-diffkey .tk span { position: absolute; top: 1px; white-space: nowrap; transform: translateX(-50%); }
-  .rt-diffkey .tk span:first-child { transform: none; } .rt-diffkey .tk span:last-child { transform: translateX(-100%); }
-  .rt-v3dkey { position: absolute; left: 0.6rem; bottom: 2.4rem; z-index: 6; width: 15rem; font: 0.7rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 5px 8px 6px; border-radius: 4px; pointer-events: none; }
-  .rt-v3dkey b { font-weight: 600; }
-  .rt-v3dkey canvas { display: block; width: 100%; height: 10px; margin: 4px 0 2px; border-radius: 2px; }
-  .rt-v3dkey .tk { position: relative; height: 1.1em; font-family: var(--jek-mono); font-size: 0.64rem; }
-  .rt-v3dkey .tk span { position: absolute; top: 0; white-space: nowrap; transform: translateX(-50%); }
-  .rt-v3dkey .tk span:first-child { transform: none; } .rt-v3dkey .tk span:last-child { transform: translateX(-100%); }
-  .rt-v3dkey b.sc { display: block; margin-top: 5px; }
-  .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
-  .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 6; max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
-  .rt-v3dhint[hidden] { display: none; }
-  .rt-v3dhint.faded { opacity: 0; transition: opacity 0.6s ease 1.5s; }
+
+  /* the tabs, one bench each: a white strip on the bench's top-left corner, its end cut at 45 degrees */
   .rt-benchtabs {
     position: absolute; left: 0; bottom: 0; z-index: 5; max-width: calc(100% - 7rem);
     display: flex; flex-wrap: nowrap; align-items: stretch; overflow: hidden;
@@ -287,7 +253,6 @@
   .rt-benchtabs input { cursor: text; width: 9rem; color: var(--jek-ink); background: var(--rt-surface); outline: none; box-shadow: inset 0 2px 0 var(--jek-cyan); }
   /* the last piece, +, falls to the bench's bottom edge at 45 degrees */
   .rt-benchtabs .add { padding: 0 2.35rem 0 0.75rem; border-right: 0; font-size: 0.95rem; clip-path: polygon(0 0, calc(100% - 1.75rem) 0, 100% 100%, 0 100%); }
-  .rt-list .tabhead { font-size: 0.72rem; font-weight: 600; color: var(--jek-ink-soft); margin: 0.5rem 0 0.15rem; list-style: none; }
 
   .rt-drop {
     position: absolute;
@@ -320,57 +285,17 @@
     display: flex; align-items: baseline; gap: 0 0.35rem;
   }
   .rt-panel h2 .kind { flex: 1; }
-  .rt-pin {
-    align-self: center; flex: none; display: inline-grid; place-items: center;
-    width: 1.8rem; height: 1.8rem; padding: 0; border: 1px solid var(--jek-line); border-radius: 2px;
-    background: transparent; color: var(--jek-ink-soft); cursor: pointer; transform: rotate(0deg);
-  }
-  .rt-pin:hover { color: var(--jek-ink); border-color: var(--jek-ink-soft); }
-  .rt-pin.on { color: #fff; background: var(--jek-bar); border-color: var(--jek-bar); }
-  .rt-pin.rt-padlock { color: var(--jek-ink-soft); }
-  .rt-pin.rt-padlock.on { color: #fff; background: #a2501a; border-color: #a2501a; }
-  .rt-locknote { margin: 0.2rem 0 0.6rem; padding: 0.45rem 0.6rem; border-radius: 4px; background: var(--rt-warm-bg); color: var(--rt-warm-ink); font-size: 0.82rem; line-height: 1.4; }
+
   /* a locked part's fields: shown, plainly not to be typed in */
   #panel input:disabled, #panel select:disabled, .rt-pinned input:disabled, .rt-pinned select:disabled { opacity: 0.55 !important; background: var(--jek-well) !important; cursor: not-allowed !important; }
   #panel button:disabled, .rt-pinned button:disabled { opacity: 0.4 !important; cursor: not-allowed !important; }
-  .rt-close { margin-left: 0.3rem; font-size: 1.15rem; line-height: 1; }
-  .rt-close:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
-  .rt-pin:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-  .rt-pinned h2 { cursor: pointer; }
-  .rt-cavity { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--jek-line); }
-  .rt-tabs + .rt-cavity { margin-top: 0.25rem; border-top: none; padding-top: 0; }
-  .rt-tab.cav { border: 1.5px solid var(--jek-orange); border-radius: 2px; margin-left: 0.4rem; color: var(--jek-orange); }
-  .rt-tab.cav.on { background: var(--jek-orange); color: #fff; }
-  .rt-cavlink { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.9rem;
-    padding: 0.45rem 0.6rem; border: 1.5px solid var(--jek-orange); border-radius: 2px; font-size: 0.8rem; }
-  .rt-cavity h3 { margin: 0 0 0.5rem; font-size: 0.95rem; }
-  .rt-modes h4 { margin: 0.8rem 0 0.3rem; font-size: 0.85rem; }
-  .rt-mode { display: flex; gap: 0.6rem; align-items: center; margin: 0.35rem 0; font-size: 0.8rem; }
-  .rt-mode canvas { flex: none; border-radius: 2px; }
-  /* the zoom buttons and the save buttons: each at its own width, the row wrapping when the
-     panel is narrow rather than squeezing one into the next */
-  .rt-zoom { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.25rem; margin-top: 0.35rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
-  .rt-zoom > * { flex: none; }
-  .rt-zoom span { margin-left: 0.35rem; }
-  .rt-zoom span:first-child { margin-left: 0; }
-  .rt-zoom .rt-save { margin-left: auto; display: inline-flex; gap: 0.25rem; }
-  .rt-saverow[hidden] { display: none; }
-  .rt-zb {
-    min-width: 1.6rem; height: 1.5rem; padding: 0 0.35rem; border: 1px solid var(--jek-line); border-radius: 2px;
-    background: transparent; color: var(--jek-ink); font: inherit; font-weight: 600; cursor: pointer;
-  }
-  .rt-zb:hover { border-color: var(--jek-ink-soft); }
-  .rt-zb:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-  .rt-pinned.current { outline: 2px solid var(--jek-cyan); outline-offset: -1px; }
-  .rt-plot { position: relative; }
+
   .rt-more { position: relative; }
   .rt-menu-right { left: auto; right: 0; }
-  .rt-dropup { position: relative; display: inline-block; }
-  .rt-dropup .rt-dropmenu { top: auto; bottom: calc(100% + 4px); min-width: 13rem; }
-  .rt-dropup .rt-dropmenu[hidden] { display: none !important; }   /* the workspaces sit outside .rt-wrap, whose rule hides [hidden] there */
+
   .rt-exppro { margin: 0.3rem 0 0.5rem; color: var(--jek-ink-soft); }
   /* the examples: grouped, in two columns where there is room */
-  .rt-beta { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-orange); color: #ffffff; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
+
   dialog.rt-dialog.rt-gallery { width: min(64rem, calc(100vw - 2rem)); height: min(46rem, calc(100vh - 3rem)); padding: 0; text-align: left; overflow: hidden; }
   dialog.rt-gallery[open] { display: flex; flex-direction: column; }
   .rt-ghead { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1.1rem 0.7rem; border-bottom: 1px solid var(--jek-line); }
@@ -380,49 +305,14 @@
   .rt-gbody { flex: 1; overflow-y: auto; padding: 0.4rem 1.1rem 1rem; }
   .rt-gbody h3 { display: flex; align-items: center; margin: 0.9rem 0 0.5rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--jek-ink-soft); }
   .rt-gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.7rem; }
-  .rt-card { display: flex; flex-direction: column; padding: 0; overflow: hidden; text-align: left; font: inherit; color: var(--jek-ink); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; transition: border-color 0.15s, box-shadow 0.15s, transform 0.15s; }
-  .rt-card:hover, .rt-card:focus-visible { border-color: var(--jek-cyan); box-shadow: 0 4px 14px rgba(0,0,0,0.12); transform: translateY(-1px); outline: none; }
-  .rt-card img { display: block; width: 100%; aspect-ratio: 16 / 10; object-fit: cover; background: #2c3439; }
-  .rt-card b { display: block; padding: 0.5rem 0.65rem 0.15rem; font-size: 0.875rem; line-height: 1.3; }
-  .rt-card span { display: block; padding: 0 0.65rem 0.6rem; font-size: 0.78rem; line-height: 1.4; color: var(--jek-ink-soft); }
-  .rt-card b .rt-beta, .rt-card b .rt-exp { display: inline-block; padding: 0.05rem 0.4rem; font-size: 0.66rem; line-height: normal; }
-  .rt-card b .rt-beta { color: #ffffff; }
-  .rt-gempty { margin: 1.5rem 0; color: var(--jek-ink-soft); font-size: 0.9rem; }
+
   .rt-gfoot { margin: 0 !important; padding: 0.6rem 1.1rem 0.8rem; border-top: 1px solid var(--jek-line); font-size: 0.8rem !important; }
-  /* the optimiser's goals: one box each */
-  .rt-opt-h { margin: 0.9rem 0 0.35rem; font-size: 0.9rem; }
-  .rt-opt-term { border: 1px solid var(--jek-line); border-radius: 2px; padding: 0.6rem 0.7rem; margin-top: 0.5rem; }
-  .rt-opt-del { text-align: right; margin-top: 0.4rem; }
+
   .rt-menu .sep { height: 1px; margin: 0.25rem 0.3rem; background: var(--jek-line); }
   .rt-menu button .k { float: right; margin-left: 1.5rem; color: var(--jek-ink-soft); font-size: 0.78rem; }
   .rt-menu.rt-ctx { position: fixed; top: 0; left: 0; min-width: 13rem; z-index: 65; }   /* over the picker and the rail's flyout, whose parts it can act on */
   .rt-btn[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
-  .rt-stage canvas.rt-minimap { position: absolute; right: 0.6rem; bottom: 2.9rem; width: 180px; height: 120px; border: 1px solid var(--rt-over-line);
-    border-radius: 2px; background: var(--rt-over); cursor: pointer; touch-action: none; display: block; z-index: 3; }
-  .rt-measurebar { position: absolute; left: 50%; bottom: 0.6rem; transform: translateX(-50%); display: flex; z-index: 4;
-    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); }
-  .rt-measurebar button { font: 600 0.75rem var(--jek-sans); color: var(--jek-ink-soft); background: var(--rt-chip); border: 0; border-right: 1px solid rgba(0,0,0,0.12);
-    padding: 0.35rem 0.8rem; cursor: pointer; }
-  .rt-measurebar button:first-child { border-radius: 2px 0 0 2px; } .rt-measurebar button:last-child { border-radius: 0 2px 2px 0; border-right: 0; }
-  .rt-measurebar button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 -2px 0 var(--jek-cyan); }
-  .rt-addrow { flex: 1 1 0; flex-wrap: nowrap; min-width: 13.5rem; }   /* the palette switch and More always fit; Import wraps below on a phone */
-  .rt-palette { display: flex; flex-wrap: nowrap; gap: 0.35rem; min-width: 0; overflow: hidden; }
-  .rt-btn.palette { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); }
-  .rt-btn.palette:hover { background: #d9602f; border-color: #d9602f; }
-  /* the fibre palette in the site's red, so which set of parts is showing is plain at a glance */
-  .rt-btn.palette.fibre { background: var(--jek-red); border-color: var(--jek-red); }
-  .rt-btn.palette.fibre:hover { background: #b92a43; border-color: #b92a43; }
-  #paletteMenu button::before { content: ''; display: inline-block; width: 0.6rem; height: 0.6rem; margin-right: 0.5rem; border-radius: 2px; vertical-align: -0.02em; background: var(--jek-orange); }
-  #paletteMenu button[data-palette="fibre"]::before { background: var(--jek-red); }
-  #paletteMenu button[data-palette="elec"]::before { background: #f2c14e; }
-  /* photonic circuits (experimental): green, the tool's own colour for the chip */
-  .rt-btn.palette.pic { background: #3a9d5d; border-color: #3a9d5d; }
-  .rt-btn.palette.pic:hover { background: #2f844d; border-color: #2f844d; }
-  .rt-btn.palette.elec { background: #c08a12; border-color: #c08a12; }
-  .rt-btn.palette.elec:hover { background: #a6770f; border-color: #a6770f; }
-  .rt-btn.palette.rf { background: var(--jek-amber); border-color: var(--jek-amber); color: #1a1a1a; }
-  .rt-btn.palette.rf:hover { background: #f2a02f; border-color: #f2a02f; }
-  #paletteMenu button[data-palette="pic"]::before { background: #3a9d5d; }
+
   .rt-menu {
     position: absolute; z-index: 66; top: calc(100% + 4px); left: 0; min-width: 15rem;
     display: flex; flex-direction: column; padding: 0.3rem;
@@ -433,80 +323,9 @@
     font: inherit; font-size: 0.875rem; color: var(--jek-ink); cursor: pointer;
   }
   .rt-menu button:hover, .rt-menu button:focus-visible { background: var(--jek-well); outline: none; }
-  /* What is being worked out: the bars in a dock of their own at the bottom right of the bench, above its tab strip,
-     in the bench's overlay colours (as the 3D key), never over the parts rail at the top or anything that can be
-     clicked. ui/sweeps.js (placeBars) raises the dock above whatever else sits at the bottom there (the minimap, the 3D
-     key, the drawing hint, a note) and narrows it to the bench. */
-  .rt-actdock { position: absolute; z-index: 5; right: 0.6rem; bottom: 2.6rem; width: min(26rem, calc(100% - 3rem)); display: flex; flex-direction: column; gap: 0.3rem; pointer-events: none; }
-  .rt-actdock:empty { display: none; }
-  /* a sweep's preview on show (ui/sweeps.js previewBox): top middle of the bench, under the rail */
-  .rt-previewbox { position: absolute; z-index: 6; left: 50%; top: calc(var(--rt-top) + 0.6rem); transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); box-sizing: border-box;
-    padding: 0.6rem 0.75rem 0.7rem; font-size: 0.8rem; line-height: 1.4; color: #fff; background: rgba(17,17,17,0.92); border-radius: 3px; box-shadow: 0 6px 20px rgba(0,0,0,0.35); pointer-events: none; }
-  .rt-previewbox[hidden] { display: none; }
-  .rt-previewbox b { color: var(--jek-orange, #f4793e); }
-  .rt-previewbox p { margin: 0.15rem 0 0; }
-  .rt-previewbox .rt-preview-step { opacity: 0.8; margin-bottom: 0.45rem; }
-  .rt-activity {
-    box-sizing: border-box; padding: 4px 8px 6px; border-radius: 4px; font-size: 0.72rem; text-align: right; pointer-events: none;
-    color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line);
-  }
-  .rt-activity[hidden] { display: none; }
-  /* a heavy field, said before it is worked out: top middle of the bench, with what would lighten it */
-  .rt-heavy {
-    position: absolute; z-index: 6; left: 50%; top: calc(var(--rt-top) + 0.6rem); transform: translateX(-50%); width: min(34rem, calc(100% - 2rem)); box-sizing: border-box;
-    padding: 0.6rem 0.75rem; font-size: 0.8rem; line-height: 1.4; color: #fff; background: rgba(17,17,17,0.92); border-radius: 3px;
-    box-shadow: 0 6px 20px rgba(0,0,0,0.35);
-  }
-  .rt-heavy p { margin: 0 0 0.5rem; }
-  .rt-heavy-acts { display: flex; flex-wrap: wrap; gap: 0.35rem; }
-  .rt-heavy .rt-btn { font-size: 0.78rem; padding: 0.3rem 0.6rem; color: #fff; background: rgba(255,255,255,0.08); border-color: rgba(255,255,255,0.3); }
-  .rt-heavy .rt-btn:hover { background: rgba(255,255,255,0.18); }
-  .rt-act-text { display: flex; justify-content: flex-end; gap: 0.5rem; margin-bottom: 0.3rem; line-height: 1.3; white-space: nowrap; }
-  .rt-act-text span:first-child { overflow: hidden; text-overflow: ellipsis; }
-  .rt-act-pct { font-family: var(--jek-mono); font-variant-numeric: tabular-nums; }
-  .rt-act-bar { position: relative; height: 2px; overflow: hidden; background: rgba(127,127,127,0.28); }
-  .rt-act-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--jek-orange, #f4793e); transition: width 0.15s linear; }
-  /* the particles' scattering: its own bar under the bench's, in the cool colour its scattered field is drawn in */
-  .rt-act-scat .rt-act-bar i { background: var(--jek-cyan, #4fc0d8); }
-  /* moved by transform, which the browser keeps animating even while a long step holds the page */
-  .rt-activity.indeterminate .rt-act-bar i { width: 30%; animation: rt-slide 1.2s ease-in-out infinite; will-change: transform; }
-  @keyframes rt-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
-  @media (prefers-reduced-motion: reduce) { .rt-activity.indeterminate .rt-act-bar i { animation: none; width: 100%; opacity: 0.45; } }
-  /* Every progress bar pulses while its work goes on (class rt-busy on the track): a soft highlight sweeping left to right
-     across the filled part, and across the whole track when how far it has got is not known (rt-indet), so a slow bar is
-     seen not to have stopped. Moved by transform alone, which the compositor keeps running while a long step holds the
-     page. A bar of its own elsewhere is .rt-pbar, a track with an <i> for its fill. With reduced motion, a gentle
-     breathing of the fill instead. */
-  .rt-act-bar { height: 3px; border-radius: 2px; }
-  .rt-act-bar i, .rt-pbar > i { overflow: hidden; }
-  .rt-pbar { position: relative; height: 5px; overflow: hidden; border-radius: 3px; background: rgba(127,127,127,0.22); }
-  .rt-pbar > i { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; background: var(--jek-cyan, #4fc0d8); transition: width 0.15s linear; }
-  .rt-busy > i::after, .rt-busy.rt-indet::after {
-    content: ''; position: absolute; inset: 0; pointer-events: none;
-    background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0) 20%, rgba(255,255,255,0.75) 50%, rgba(255,255,255,0) 80%, transparent 100%);
-    transform: translateX(-100%); animation: rt-sweep 1.5s ease-in-out infinite; will-change: transform;
-  }
-  /* (the whole track's pulse, where there is no fill to run along: in the fill's own colour, which shows on either theme) */
-  .rt-busy.rt-indet::after { background: linear-gradient(90deg, transparent 0%, rgba(79,192,216,0) 25%, rgba(79,192,216,0.65) 50%, rgba(79,192,216,0) 75%, transparent 100%); }
-  .rt-act-bar.rt-busy.rt-indet::after { background: linear-gradient(90deg, transparent, rgba(244,121,62,0.6), transparent); }
-  @keyframes rt-sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+
   @keyframes rt-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
-  @media (prefers-reduced-motion: reduce) {
-    .rt-busy > i::after, .rt-busy.rt-indet::after { animation: none; display: none; }
-    .rt-busy > i { animation: rt-breathe 2.4s ease-in-out infinite; }
-  }
-  .rt-plot-tools { position: absolute; top: 0; right: 0; display: flex; gap: 0.25rem; }
-  .rt-sync {
-    display: inline-grid; place-items: center;
-    width: 1.45rem; height: 1.45rem; padding: 0; border: 1px solid var(--jek-line-2); border-radius: 2px;
-    background: var(--jek-panel); color: var(--jek-ink-soft); cursor: pointer;
-  }
-  .rt-sync[hidden] { display: none; }
-  .rt-sync:hover { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
-  .rt-sync:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-  .rt-sync.rt-freeze { opacity: 0.55; }
-  .rt-plot:hover .rt-sync.rt-freeze, .rt-sync.rt-freeze:focus-visible { opacity: 1; }
-  .rt-sync.rt-freeze[aria-pressed=true] { opacity: 1; color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+
   .rt-panel h3 {
     margin: 0.7rem 0 0.4rem;
     padding-top: 0.5rem;
@@ -524,84 +343,14 @@
     display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 1.35rem;
     align-items: center; column-gap: 0.4rem; row-gap: 0.3rem;
   }
-  .rt-rows > .rt-f > .rt-lab { display: contents; }
+
   .rt-rows > .rt-f > label, .rt-rows > .rt-f > .rt-lab > label, .rt-rows > .rt-f > .rt-plab { grid-column: 1; grid-row: 1; line-height: 1.2; }
   .rt-rows > .rt-f > :nth-child(2) { grid-column: 2; grid-row: 1; }
-  .rt-rows > .rt-f > .rt-lab > .rt-sweep-toggle { grid-column: 3; grid-row: 1; }
+
   /* a box with no sweep button reaches to the edge */
   .rt-rows > .rt-f:not(:has(.rt-sweep-toggle)):not(.rt-pair) > :nth-child(2) { grid-column: 2 / 4; }
   .rt-rows > .rt-f > :nth-child(n+3) { grid-column: 1 / -1; }
-  .rt-rows > .rt-f.rt-pair > .rt-pairbox { grid-column: 2 / 4; }
-  /* a list with a long choice: its label above it, the list across the row (panel.js stackLongSelects) */
-  .rt-rows > .rt-f.rt-fstack > label, .rt-rows > .rt-f.rt-fstack > .rt-lab > label { grid-column: 1 / -1; }
-  .rt-rows > .rt-f.rt-fstack.rt-fstack > select:nth-child(n) { grid-column: 1 / -1; grid-row: 2; }
-  /* a part's settings as a table (panel.js propTable, and tabulate for a panel built the older way): name, value, unit,
-     sweep; a value is plain text until pointed at. A row's cells are placed by what they are, so a row made either way
-     (its label inside .rt-lab or not, its unit added last) lines up */
-  .rt-pt { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(1.6rem, auto) 1.35rem; column-gap: 0.4rem; align-items: center; font-variant-numeric: tabular-nums; margin-bottom: 0.4rem; }
-  .rt-pt-row, .rt-panel .rt-pt > .rt-f.rt-pt-row, .rt-panel .rt-pt > label.rt-pt-row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; align-items: center; min-height: 1.7rem; border-bottom: 1px solid var(--jek-line); row-gap: 0; column-gap: 0.4rem; flex-direction: unset; }
-  .rt-pt-row[hidden] { display: none; }
-  .rt-pt-row > .rt-lab { display: contents; }
-  .rt-panel .rt-pt .rt-pt-name { grid-column: 1; grid-row: 1; font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); line-height: 1.2; padding: 0.15rem 0; }
-  .rt-pt-row > input, .rt-pt-row > select, .rt-pt-row > .rt-pt-val { grid-column: 2; grid-row: 1; }
-  .rt-pt-unit { grid-column: 3; grid-row: 1; font-size: 0.8125rem; color: var(--jek-ink-soft); }
-  .rt-pt-row .rt-sweep-toggle { grid-column: 4; grid-row: 1; }
-  /* (a sweep's controls or its one line, under the row it sweeps) */
-  .rt-pt-row > .rt-sweep, .rt-pt-row > .rt-sweep-sum { grid-column: 1 / -1; grid-row: 2; margin: 0.2rem 0 0.4rem; }
-  .rt-pt-sec { grid-column: 1 / -1; padding: 0.5rem 0 0.2rem; font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); border-bottom: 1px solid var(--jek-line-2); }
-  .rt-pt-sec:first-child { padding-top: 0.1rem; }
-  .rt-panel .rt-pt-row > input { box-sizing: border-box; width: 100%; min-width: 0; height: 1.5rem; padding: 0 0.3rem; text-align: right; background: transparent; border: 1px solid transparent; border-radius: 2px; color: var(--jek-ink); font-family: var(--jek-mono); font-size: 0.875rem; font-weight: 600; }
-  .rt-panel .rt-pt-row > input:hover { border-color: var(--jek-line-2); }
-  /* a figure longer than its column (a swept value's many digits): its leading digits and an ellipsis, not a digit cut in half */
-  .rt-panel .rt-pt-row > input:not(:focus) { text-overflow: ellipsis; }
-  .rt-sweep-range input { text-overflow: ellipsis; }
-  .rt-sweep-range input::placeholder { font-size: 0.85em; letter-spacing: -0.01em; }
-  .rt-panel .rt-pt-row > input:focus { background: var(--jek-well); border-color: var(--jek-line-2); text-align: left; }
-  .rt-panel .rt-pt-row > input:disabled { color: var(--jek-ink-soft); font-style: italic; }
-  .rt-pt-row.dflt > input { font-weight: 400; color: var(--jek-ink-soft); }
-  .rt-pt-row.derived > .rt-pt-val { text-align: right; padding: 0 0.3rem; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink-soft); font-style: italic; border: 1px solid transparent; }
-  .rt-pt-row.derived > .rt-pt-name { font-style: italic; }
-  .rt-pt-box { grid-column: 1 / -1; padding: 0.3rem 0 0.4rem; border-bottom: 1px solid var(--jek-line); }
-  /* a row of text (the part's name), a choice or anything else: its value across the unit and sweep columns too */
-  .rt-panel .rt-pt-row.rt-pt-text > input { grid-column: 2 / -1; font-family: var(--jek-sans); }
-  .rt-panel .rt-part-name-row { border-bottom: 0; }
-  .rt-pt-row.rt-pt-choose, .rt-pt-row.rt-pt-cell, .rt-pt-row.rt-pt-tick, .rt-panel .rt-pt > .rt-f.rt-pt-choose, .rt-panel .rt-pt > .rt-f.rt-pt-cell, .rt-panel .rt-pt > .rt-pt-tick { grid-template-columns: auto minmax(0, 1fr); }
-  .rt-pt-row.rt-pt-choose .rt-pt-name, .rt-pt-row.rt-pt-cell .rt-pt-name { white-space: nowrap; }
-  .rt-panel .rt-pt-row.rt-pt-choose > select, .rt-panel .rt-pt-row.rt-pt-cell > select { box-sizing: border-box; width: 100%; min-width: 0; height: 1.5rem; padding: 0 0.2rem; text-align: right; text-align-last: right; background: transparent; border: 1px solid transparent; border-radius: 2px; color: var(--jek-ink); font-family: var(--jek-sans); font-size: 0.875rem; font-weight: 600; cursor: pointer; }
-  .rt-panel .rt-pt-row.rt-pt-choose > select:hover, .rt-panel .rt-pt-row.rt-pt-choose > select:focus, .rt-panel .rt-pt-row.rt-pt-cell > select:hover, .rt-panel .rt-pt-row.rt-pt-cell > select:focus { background: var(--jek-well); border-color: var(--jek-line-2); }
-  .rt-pt-row.rt-pt-cell > :nth-child(2):not(select) { justify-self: end; }
-  .rt-panel .rt-pt-row.rt-pt-tick > input { grid-column: 2; grid-row: 1; justify-self: end; width: 0.8125rem; height: 0.8125rem; margin: 0 0.3rem 0 0.6rem; }
-  /* (a tick made the older way is its label, the box inside it: the words to the left, the box at the right edge) */
-  .rt-panel label.rt-check.rt-pt-row { font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); cursor: pointer; margin: 0; gap: 0; }
-  .rt-panel .rt-pt-row.rt-pt-cell > input[type="color"] { width: 2.6rem; height: 1.3rem; padding: 0; margin-right: 0.3rem; }
-  /* (a name shown short: its aside is in its tooltip) */
-  .rt-panel .rt-pt .rt-pt-name[data-short], .rt-panel label.rt-check.rt-pt-row[data-short] { font-size: 0; }
-  .rt-panel .rt-pt .rt-pt-name[data-short]::before, .rt-panel label.rt-check.rt-pt-row[data-short]::before { content: attr(data-short); font-size: 0.875rem; }
-  /* a lens's faces: its own small table, its boxes plain until pointed at as a row's are */
-  .rt-panel .rt-facegrid input, .rt-panel .rt-facegrid select { background: transparent; border-color: transparent; }
-  .rt-panel .rt-facegrid input:hover, .rt-panel .rt-facegrid select:hover, .rt-panel .rt-facegrid input:focus, .rt-panel .rt-facegrid select:focus { background: var(--jek-well); border-color: var(--jek-line-2); }
-  .rt-panel .rt-facegrid .rt-facerow { border-bottom: 1px solid var(--jek-line); }
-  .rt-pt-wide { grid-column: 1 / -1; padding: 0.3rem 0; border-bottom: 1px solid var(--jek-line); }
-  .rt-pt > p.rt-pt-wide, .rt-pt > .note.rt-pt-wide { border-bottom: none; margin: 0; }
-  /* the part's actions at the foot of a table panel: each the same size, sharing the row */
-  .rt-actions.rt-actions-even { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-  .rt-actions-even > .rt-btn { width: 100%; padding-left: 0.3rem; padding-right: 0.3rem; text-align: center; white-space: nowrap; }
-  .rt-actions-even > .rt-btn[data-short] { font-size: 0; }
-  .rt-actions-even > .rt-btn[data-short]::before { content: attr(data-short); font-size: 0.875rem; }
-  /* what a part reads now, under its name (panel.js) */
-  .rt-panel p.rt-headline { margin: 0.35rem 0 0.2rem; font-size: 0.9rem; font-weight: 600; color: var(--jek-ink); font-variant-numeric: tabular-nums; }
-  /* the Position section: two rows of three, each number with its name over it (panel.js paramGrid) */
-  .rt-rows > .rt-f.rt-pgridf { display: block; }
-  .rt-pgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 0.5rem; }
-  .rt-pcell { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
-  .rt-pcell > .rt-plab { display: flex; align-items: center; justify-content: space-between; min-height: 1.35rem; }
-  .rt-pcell > .rt-plab > label { font-size: 0.75rem; }
-  .rt-pcell > input { box-sizing: border-box; height: 1.75rem; padding: 0.2rem 0.4rem; width: 100%; min-width: 0; }
-  .rt-pgridf > .rt-sweep-box, .rt-pgridf > :nth-child(n+2) { margin-top: 0.3rem; }
-  .rt-anglenote { font-size: 0.75rem; margin: -0.1rem 0 0.1rem !important; }
-  .rt-pairbox { display: grid; grid-template-columns: minmax(0, 1fr) 1.35rem minmax(0, 1fr) 1.35rem; align-items: center; column-gap: 0.4rem; }
-  .rt-plab { font-size: 0.8125rem; font-weight: 600; color: var(--jek-ink-soft); }
-  .rt-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
   .rt-f { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
   .rt-wrap [hidden], .rt-dialog [hidden] { display: none !important; }   /* a styled field must still hide */
   .rt-f label, .rt-check {
@@ -623,17 +372,10 @@
   .rt-f select { font-family: var(--jek-sans); cursor: pointer; }
   /* one height for a typed box and a menu, so side by side they line up */
   .rt-f > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .rt-f > select { box-sizing: border-box; height: 2.05rem; }
-  .rt-rows > .rt-f > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .rt-rows > .rt-f > select,
-  .rt-pairbox > input { box-sizing: border-box; height: 1.75rem; padding: 0.2rem 0.4rem; width: 100%; min-width: 0; }
-  .rt-pairbox > input { font-family: var(--jek-mono); font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; }
-  .rt-pairbox > input:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+  .rt-rows > .rt-f > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .rt-rows > .rt-f > select { box-sizing: border-box; height: 1.75rem; padding: 0.2rem 0.4rem; width: 100%; min-width: 0; }
+
   .rt-f input[type=color] { padding: 0.15rem; height: 2.1rem; cursor: pointer; }
-  /* a part's own colours: the colour, what it is set to, and Default */
-  .rt-partcol .rt-colpick { display: flex; align-items: center; gap: 0.4rem; }
-  .rt-partcol .rt-colpick input[type=color] { flex: none; width: 2.6rem; height: 1.75rem; }
-  .rt-partcol .rt-colpick input.unset { opacity: 0.35; }
-  .rt-partcol .rt-colstate { flex: 1; min-width: 0; font-family: var(--jek-mono); font-size: 0.8rem; color: var(--jek-ink-soft); }
-  .rt-partcol .rt-colpick .rt-btn { flex: none; padding: 0.15rem 0.5rem; }
+
   .rt-f input:focus, .rt-f select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   .rt-check { display: flex; align-items: center; gap: 0.4rem; font-weight: 500; cursor: pointer; }
   .rt-f .rt-check input { width: auto; flex: none; padding: 0; margin: 0; }   /* a checkbox inside a field, as in a sweep */
@@ -658,33 +400,6 @@
   .rt-readout dd { margin: 0; padding-left: 0.6rem; display: flex; justify-content: flex-end; text-align: left; font-family: var(--jek-mono); font-style: italic; color: var(--jek-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .rt-readout .note { margin: 0.4rem 0 0; font-size: 0.75rem; }
 
-  .rt-tabs { display: flex; flex-wrap: wrap; gap: 0 0.1rem; margin: -0.25rem 0 0.75rem; border-bottom: 1px solid var(--jek-line); }
-  .rt-tab {
-    padding: 0.35rem 0.55rem;
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--jek-ink-soft);
-    background: none;
-    border: none;
-    border-bottom: 2px solid transparent;
-    cursor: pointer;
-  }
-  .rt-tab.on { color: var(--jek-ink); border-bottom-color: var(--jek-cyan); }
-  /* a view chosen inside a readout tab (the Diffraction tab's maps and plots): the same row of tabs */
-  .rt-views { display: flex; flex-wrap: wrap; gap: 0 0.1rem; margin: 0 0 0.5rem; border-bottom: 1px solid var(--jek-line); }
-  .rt-views { flex-wrap: nowrap; justify-content: space-between; }
-  .rt-views > .rt-link.rt-view[data-short] { font-size: 0; }
-  .rt-views > .rt-link.rt-view[data-short]::before { content: attr(data-short); font-size: 0.8125rem; }
-  .rt-zb[data-short] { font-size: 0; }
-  .rt-zb[data-short]::before { content: attr(data-short); font-size: 0.75rem; }
-  .rt-views > .rt-link.rt-view { padding: 0.35rem 0.32rem; white-space: nowrap; font-size: 0.8125rem; font-weight: 600; color: var(--jek-ink-soft); text-decoration: none !important; border-bottom: 2px solid transparent; }
-  .rt-views > .rt-link.rt-view.on { color: var(--jek-ink); border-bottom-color: var(--jek-cyan); }
-  .rt-tab.empty { opacity: 0.45; }
-  .rt-muted { opacity: 0.45; }
-  .rt-tab:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-  .rt-lab { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.5rem; }
-  .rt-lab label { flex: 0 1 auto; min-width: 0; overflow-wrap: anywhere; }
   .rt-sweep-toggle, .rt-link {
     padding: 0;
     font: inherit;
@@ -697,24 +412,7 @@
     white-space: nowrap;
   }
   .rt-link:hover { text-decoration: underline; }
-  /* the sweep button: a faint wave, coloured when the number is swept */
-  .rt-sweep-toggle {
-    width: 1.35rem; height: 1.35rem; display: inline-flex; align-items: center; justify-content: center;
-    font-size: 1.05rem; line-height: 1; font-weight: 400; color: var(--jek-ink-soft); opacity: 0.45; border-radius: 2px;
-  }
-  .rt-sweep-toggle:hover, .rt-sweep-toggle:focus-visible { opacity: 1; color: var(--jek-cyan-dark); background: var(--jek-well); }
-  .rt-sweep-toggle.on { opacity: 1; color: #fff; background: var(--jek-cyan); }
-  .rt-sweep-toggle.on:hover { background: var(--jek-cyan-dark); color: #fff; }
-  .rt-sweep-sum { display: flex; align-items: center; gap: 0.5rem; }
-  .rt-sweep-sum .rt-play { width: 3.4rem; padding: 0.15rem 0; font-size: 0.75rem; }
-  .rt-sweep-line {
-    flex: 1; min-width: 0; padding: 0.15rem 0; text-align: left; font: inherit; font-size: 0.75rem; font-family: var(--jek-mono);
-    color: var(--jek-ink-soft); background: none; border: none; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  }
-  .rt-sweep-line:hover { color: var(--jek-ink); text-decoration: underline; }
-  .rt-sweep-line:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-  .rt-sweep-foot .rt-link { font-size: 0.75rem; }
-  .rt-sweep-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+
   /* sections that fold */
   .rt-sech { display: flex; align-items: center; gap: 0.3rem; cursor: pointer; user-select: none; }
   .rt-secbtn { flex: none; width: 1rem; height: 1rem; padding: 0; background: none; border: none; cursor: pointer; color: var(--jek-ink-soft); }
@@ -722,141 +420,13 @@
   .rt-sec.shut .rt-secbtn::before { transform: rotate(-90deg); }
   .rt-secbtn:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
   .rt-sec.shut > .rt-secbody { display: none; }
-  .rt-sec + .rt-tabs { margin-top: 0.7rem; padding-top: 0.35rem; border-top: 1px solid var(--jek-line); }
-  /* A following heading or tab strip supplies the divider after the last visible table row. */
-  .rt-part-title ~ .rt-sec:has(+ :is(.rt-sec, .rt-tabs)) > .rt-secbody
-    > .rt-pt:nth-last-child(1 of :not([hidden])) > :is(.rt-pt-row, .rt-pt-box, .rt-pt-wide):nth-last-child(1 of :not([hidden])) {
-    border-bottom: 0;
-  }
-  .rt-part-title ~ .rt-tabs + .rt-sec > h3 { border-top: 0; }
-  .rt-about h4, .rt-aboutpart h4 { margin: 0.5rem 0 0.2rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
-  .rt-aboutpart h4 { font-size: 0.8rem; margin-top: 0.9rem; }
-  .rt-aboutpart p { line-height: 1.55; }
-  .rt-sweep-toggle:focus-visible, .rt-link:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
-  .rt-inline { display: flex; gap: 1rem; }
-  .rt-stack {
-    margin: 0.5rem -0.35rem 0;
-    padding: 0.5rem 0.35rem 0.6rem;
-    background: var(--jek-well);
-    border-radius: 2px;
-  }
-  .rt-layer { margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px dashed var(--jek-line-2); }
 
-  .rt-f.swept {
-    padding: 0.35rem 0.6rem 0.4rem;
-    margin: 0 -0.6rem;
-    background: var(--jek-well);
-    border-left: 3px solid var(--jek-cyan);
-    border-radius: 0 2px 2px 0;
-  }
-  .rt-sweep { display: flex; flex-direction: column; gap: 0.35rem; }
-  .rt-sweep .rt-f > input { height: 1.75rem; padding: 0.2rem 0.4rem; }
-  .rt-sweep-range { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
-  .rt-sweep-range { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: 0.4rem; }
-  .rt-adv summary {
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: var(--jek-ink-soft);
-    cursor: pointer;
-    width: max-content;
-  }
-  .rt-adv summary:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
-  .rt-adv[open] summary { margin-bottom: 0.35rem; }
-  .rt-tol-vars { max-height: 8.5rem; overflow-y: auto; margin-bottom: 0.75rem; }
-  .rt-sens { width: 100%; border-collapse: collapse; margin-top: 0.75rem; font-size: 0.8125rem; }
-  .rt-sens th { text-align: left; font-size: 0.75rem; color: var(--jek-ink-soft); padding: 0.2rem 0.4rem 0.3rem 0; font-weight: 600; }
-  .rt-sens td { padding: 0.25rem 0.4rem 0.25rem 0; border-top: 1px solid var(--jek-line); vertical-align: middle; }
-  .rt-sens td.n { font-family: var(--jek-mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .rt-sens .bar { display: block; height: 0.55rem; background: var(--jek-cyan); border-radius: 2px; min-width: 1px; }
-  .rt-tol-vars label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8125rem; padding: 0.15rem 0; cursor: pointer; }
-  .rt-tol-vars .r { margin-left: auto; font-family: var(--jek-mono); font-size: 0.75rem; color: var(--jek-ink-soft); }
+  .rt-sweep-toggle:focus-visible, .rt-link:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
+
   .rt-hint { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
-  .rt-sweep-range label { font-weight: 500; font-size: 0.75rem; }
-  .rt-sweep-play { display: flex; align-items: center; gap: 0.6rem; }
-  .rt-sweep-play input[type=range] { flex: 1; min-width: 0; accent-color: var(--jek-cyan); padding: 0; border: none; background: none; }
-  .rt-play {
-    flex: none;
-    width: 4.2rem;
-    padding: 0.3rem 0;
-    font: inherit;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: #fff;
-    background: var(--jek-cyan);
-    border: none;
-    border-radius: 2px;
-    cursor: pointer;
-  }
-  .rt-play:hover { background: var(--jek-cyan-dark); }
-  .rt-play[aria-pressed="true"] { background: var(--jek-ink); color: var(--rt-surface); }   /* (on the dark theme the ink is pale: its words take the surface's colour) */
-  .rt-play:focus-visible { outline: none; box-shadow: var(--jek-focus); }
 
   .rt-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
 
-  .rt-list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
-  .rt-list li + li { margin-top: 0.25rem; }
-  .rt-list button {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    width: 100%;
-    padding: 0.35rem 0.5rem;
-    font: inherit;
-    font-size: 0.875rem;
-    text-align: left;
-    color: var(--jek-ink);
-    background: var(--rt-surface);
-    border: 1px solid var(--jek-line);
-    border-radius: 2px;
-    cursor: pointer;
-  }
-  .rt-list button:hover { border-color: var(--jek-line-2); background: var(--jek-well); }
-  .rt-list button:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-  .rt-list .swatch { width: 0.7rem; height: 0.7rem; border-radius: 2px; flex: none; }
-  .rt-list .t { margin-left: auto; font-size: 0.75rem; color: var(--jek-ink-soft); }
-  .rt-list li.has-eye { display: flex; gap: 0.25rem; align-items: stretch; }
-  .rt-list li.has-eye > button:first-child { flex: 1; min-width: 0; }
-  /* the Bench panel's parts, as a CAD feature list: flat rows, one line each, headings by kind, the eye on hover */
-  .rt-plist { list-style: none; margin: 0 0 0.5rem; padding: 0; font-size: 0.82rem; }
-  .rt-plist .rt-plhead, .rt-plist .tabhead { font-size: 0.72rem; font-weight: 700; letter-spacing: 0.02em; color: var(--jek-ink-soft); margin: 0.45rem 0.4rem 0.15rem; list-style: none; }
-  .rt-plist .rt-plhead:first-child { margin-top: 0.1rem; }
-  .rt-plrow { display: flex; align-items: center; gap: 0.15rem; border-radius: 3px; }
-  .rt-plrow:hover { background: var(--jek-well); }
-  .rt-plrow.on { background: rgba(224, 137, 46, 0.18); }
-  .rt-plrow .rt-plname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.45rem; padding: 0.22rem 0.4rem; font: inherit; color: var(--jek-ink); text-align: left; background: none; border: 0; border-radius: 3px; cursor: pointer; }
-  .rt-plrow .rt-plname:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-  .rt-plrow .swatch { width: 0.6rem; height: 0.6rem; border-radius: 2px; flex: none; }
-  .rt-plrow .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rt-plrow .t { flex: none; max-width: 42%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.7rem; color: var(--jek-ink-soft); }
-  .rt-plrow.hid .nm { opacity: 0.5; }
-  .rt-plrow.sup .nm { opacity: 0.6; text-decoration: line-through; }
-  .rt-plrow.sup .swatch { opacity: 0.4; }
-  .rt-plrow .rt-eye { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--jek-ink-soft); cursor: pointer; opacity: 0; }
-  .rt-plrow:hover .rt-eye, .rt-plrow:focus-within .rt-eye, .rt-plrow .rt-eye.off, .rt-plrow .rt-eye:focus-visible { opacity: 1; }
-  .rt-plrow .rt-eye:hover { color: var(--jek-ink); }
-  .rt-plrow .rt-eye.off { color: var(--jek-orange); }
-  .rt-plrow .rt-eye svg { display: block; width: 15px; height: 15px; }
-  /* the bench's sweeps, under its parts: a play button, the part and value, the range, a cross */
-  .rt-swlist { margin-top: 0.7rem; }
-  .rt-swlist .rt-swhead { display: flex; align-items: baseline; gap: 0.7rem; }
-  .rt-swlist .rt-swhead span { flex: 1; }
-  .rt-swlist .rt-swhead .rt-link { font-size: 0.72rem; font-weight: 400; letter-spacing: 0; }
-  .rt-swrow { padding-left: 0.4rem; }
-  .rt-swrow .rt-play { flex: none; width: 1.5rem; height: 1.3rem; padding: 0; font-size: 0.6rem; line-height: 1; }
-  .rt-swrow .rt-plname { padding-left: 0.3rem; }
-  .rt-swrow .t { max-width: 50%; }
-  .rt-swrow .rt-swoff { flex: none; width: 1.5rem; height: 1.4rem; padding: 0; border: 0; background: none; color: var(--jek-ink-soft); font-size: 1rem; line-height: 1; cursor: pointer; opacity: 0; }
-  .rt-swrow:hover .rt-swoff, .rt-swrow:focus-within .rt-swoff { opacity: 1; }
-  .rt-swrow .rt-swoff:hover { color: var(--jek-orange); }
-  .rt-swnone { margin-top: 0.6rem; }
-  .rt-swstatus { margin: 0.1rem 0.4rem 0.5rem; font-size: 0.74rem; }
-  @media (hover: none) { .rt-plrow .rt-eye { opacity: 1; } }
-  .rt-list .rt-eye { flex: none; width: 2rem; justify-content: center; padding: 0; color: var(--jek-ink); }
-  .rt-list .rt-eye.off { color: var(--jek-ink-soft); opacity: 0.45; }
-  .rt-list .rt-eye svg { display: block; }
-
-  .rt-keys { font-size: 0.8125rem; color: var(--jek-ink-soft); margin: 0; padding-left: 1.1rem; }
-  .rt-keys li { margin-bottom: 0.2rem; }
   kbd {
     font-family: var(--jek-mono);
     font-size: 0.75rem;
@@ -871,34 +441,16 @@
   a.rt-btn { text-decoration: none; display: inline-flex; align-items: center; }
   .rt-menu .rt-menulink { padding: 0.45rem 0.65rem; border-radius: 2px; font-size: 0.875rem; color: var(--jek-ink); text-decoration: none; }
   .rt-menu .rt-menulink:hover, .rt-menu .rt-menulink:focus-visible { background: var(--jek-well); outline: none; }
-  .rt-aihint { font-size: 0.85rem; color: var(--jek-ink-soft); text-align: left; margin: 0 0 0.8rem; }
+
   .rt-report { max-height: 50vh; overflow: auto; margin: 0 0 0.8rem; padding-left: 1.2rem; font-size: 0.85rem; line-height: 1.45; text-align: left; }
   .rt-report li + li { margin-top: 0.25rem; }
   .rt-report b { font-weight: 600; }
   .rt-error { color: #c0392b; font-size: 0.85rem; }
   dialog.rt-dialog #shareUrl, dialog.rt-dialog #shareEmbed { width: 100%; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.8rem; }
   #shareNote { text-align: left; margin: 0.5rem 0 0.8rem; }
-  dialog.rt-dialog #pasteText { width: 100%; font-family: var(--jek-mono); font-size: 0.8rem; }
-  .rt-notes { width: 100%; box-sizing: border-box; min-height: 4.5rem; resize: vertical; font: inherit; font-size: 0.85rem; padding: 0.45rem 0.55rem;
-    border: 1px solid var(--jek-line); border-radius: 2px; background: var(--jek-panel); color: var(--jek-ink); }
-  .rt-notes:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+
   dialog.rt-dialog.rt-wide { width: min(52rem, calc(100vw - 2rem)); text-align: left; }
-  .rt-welcome { text-align: left; }
-  .rt-sharedbar { position: absolute; left: 50%; top: 4.6rem; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; justify-content: center;
-    width: max-content; max-width: calc(100% - 1.6rem); box-sizing: border-box; padding: 0.45rem 0.55rem 0.45rem 0.85rem; font-size: 0.85rem; color: var(--jek-ink-soft); background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 2px; box-shadow: 0 6px 20px rgba(0,0,0,0.25); }
-  .rt-sharedbar b { color: var(--jek-ink); }
-  body.rt-embed { min-height: 0; background: #2c3439; overflow: hidden; }
-  body.rt-embed .top-container, body.rt-embed footer, body.rt-embed .page-title, body.rt-embed .rt-title, body.rt-embed .rt-toolbar, body.rt-embed .rt-about, body.rt-embed .rt-panel { display: none !important; }
-  body.rt-embed .main-content { padding: 0; }
-  body.rt-embed .rt-stage { position: fixed; inset: 0; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
-  body.rt-locked canvas { cursor: grab !important; }
-  body.rt-locked canvas.dragging { cursor: grabbing !important; }
-  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 0.6rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
-  .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
-  .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
-  .rt-meta { font-size: 0.8125rem; color: var(--jek-ink-soft); }
-  /* experimental features: a menu under the version line, and a badge for what they add */
-  .rt-expwrap { position: relative; display: inline-block; }
+
   /* the experimental features, set in JEKsuite's dialog for every app */
   dialog.rt-dialog.rt-expdialog { width: min(58rem, calc(100vw - 2rem)); font-size: 0.875rem; color: var(--jek-ink-soft); }
   .rt-expdialog p { margin: 0.5rem 0 0.4rem; line-height: 1.45; }
@@ -931,7 +483,7 @@
     .rt-expbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); height: min(32rem, 62vh); }
     .rt-exppane { border-right: 0; border-bottom: 1px solid var(--jek-line); }
   }
-  .rt-exp { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; border: 1px dashed currentColor; color: var(--jek-ink-soft); font-size: 0.66rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
+
   .rt-dot.exp { background: var(--jek-ink-soft); }
   .rt-link { padding: 0; font: inherit; color: var(--jek-cyan-dark); background: none; border: 0; cursor: pointer; }
   .rt-link:hover { text-decoration: underline; }
@@ -942,228 +494,34 @@
   .rt-news h3:first-child { margin-top: 0; }
   .rt-news h3 span { margin-left: 0.4rem; font-weight: 400; font-size: 0.8rem; color: var(--jek-ink-soft); }
   .rt-news ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
-  .rt-news-all { margin: 0 0 0.6rem; }
-  .rt-scripts #scriptCode { width: 100%; min-height: 13rem; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.8rem; line-height: 1.4; tab-size: 2; resize: vertical; margin: 0.4rem 0; }
-  .rt-script-bar { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; margin: 0.4rem 0; }
-  .rt-script-bar select { max-width: 14rem; }
-  .rt-script-out { max-height: 32vh; overflow: auto; margin-top: 0.4rem; padding: 0.5rem 0.6rem; border: 1px solid var(--jek-line); border-radius: 3px; background: rgba(0,0,0,0.03); font-family: var(--jek-mono); font-size: 0.78rem; }
-  .rt-script-out:empty { display: none; }
-  .rt-script-out pre { margin: 0; white-space: pre-wrap; }
-  .rt-script-out table { border-collapse: collapse; margin: 0.2rem 0; }
-  .rt-script-out th, .rt-script-out td { padding: 0.15rem 0.6rem 0.15rem 0; border-bottom: 1px solid var(--jek-line); text-align: right; white-space: nowrap; }
-  .rt-script-out th { font-weight: 600; }
-  .rt-script-err { color: var(--jek-red); }
-  .rt-script-out pre.rt-script-err { white-space: pre; overflow-x: auto; }
-  .rt-script-note { color: var(--jek-ink-soft); font-family: inherit; font-size: 0.78rem; }
-  .rt-custom-dc-function { padding: 0.5rem; background: var(--jek-well); border: 1px solid var(--jek-line); border-radius: 3px; font: 0.8125rem/1.45 var(--jek-mono); }
-  .rt-custom-dc-function > code { display: block; font: inherit; color: var(--jek-ink-soft); overflow-wrap: anywhere; }
-  .rt-custom-dc-body, .rt-custom-dc-return { color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; font: inherit; }
-  .rt-custom-dc-body { display: block; width: calc(100% - 2ch); box-sizing: border-box; margin: 0.25rem 0 0.25rem 2ch; padding: 0.35rem; resize: vertical; }
-  .rt-custom-dc-return-line { display: flex; align-items: baseline; gap: 0.25rem; padding-left: 2ch; }
-  .rt-custom-dc-return-line > code { font: inherit; color: var(--jek-ink-soft); white-space: nowrap; }
-  .rt-custom-dc-return { width: 12ch; min-width: 0; padding: 0.1rem 0.25rem; }
-  .rt-custom-dc-syntax { margin: 0.4rem 0 0.65rem; font-size: 0.8125rem; }
-  .rt-custom-dc-syntax summary { cursor: pointer; }
-  .rt-custom-dc-syntax dl { margin: 0.35rem 0; overflow-wrap: anywhere; }
-  .rt-custom-dc-syntax dt { font-weight: 600; }
-  .rt-custom-dc-syntax dd { margin: 0.1rem 0 0.35rem; }
-  .rt-custom-dc-syntax pre { margin: 0.15rem 0; white-space: pre-wrap; font-family: var(--jek-mono); }
-  .rt-custom-dc-test { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
-  .rt-custom-dc-test input { width: 5rem; min-width: 0; }
-  .rt-custom-dc output { display: block; }
-  .rt-custom-dc .rt-actions { margin-top: 0.8rem; }
+
   #scriptRun { min-width: 4.2rem; }
-  #scriptTimer { font-variant-numeric: tabular-nums; min-width: 7.5rem; }
-  #scriptTimer:empty { display: none; }
-  .rt-packlist { display: flex; flex-direction: column; gap: 0.5rem; margin: 0.6rem 0; max-height: 45vh; overflow-y: auto; }
-  .rt-packrow { display: flex; gap: 0.75rem; align-items: center; justify-content: space-between; padding: 0.5rem 0.6rem; border: 1px solid var(--jek-line); border-radius: 3px; }
-  .rt-packrow small, .rt-pby { color: var(--jek-ink-soft); font-weight: 400; }
+
   /* a pack's standing: Verified (an organisation's checked domain), Signed (a person's account, plain), Unverified, Revoked */
   .rt-trust { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; border: 1px solid currentColor; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.02em; vertical-align: 0.1em; white-space: nowrap; }
   .rt-trust.ok { color: #17703a; background: #eaf6ee; }
   .rt-trust.signed { color: var(--jek-ink); background: var(--jek-well); font-weight: 600; }
   .rt-trust.warn { color: #8a4b0f; background: #fdf3e7; }
   .rt-trust.bad { color: var(--jek-red); background: #fdecec; }
-  p.rt-trustline { display: block; margin: 0 0 0.5rem; padding: 0.45rem 0.6rem; font-size: 0.9rem; letter-spacing: 0; white-space: normal; border-width: 0 0 0 3px; }
-  .rt-packsign .rt-field { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.2rem 0.6rem; margin: 0 0 0.55rem; font-size: 0.85rem; }
-  .rt-packsign .rt-field > span:first-child { flex: 0 0 5.5rem; font-weight: 600; }
-  .rt-packsign .rt-field input, .rt-packsign .rt-field select { flex: 1 1 12rem; min-width: 0; padding: 0.35rem 0.5rem; font: inherit; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-packsign .rt-field small { flex-basis: 100%; padding-left: 6.1rem; }
-  @media (max-width: 520px) { .rt-packsign .rt-field small { padding-left: 0; } }
-  .rt-packconfirm .rt-actions .rt-link, .rt-packrow .rt-link { margin-right: auto; font-size: 0.8rem; }
-  .rt-packconfirm .note.warn, .rt-packsign .note.warn { color: #8a4b0f; font-size: 0.85rem; }
-  .rt-news-all summary { cursor: pointer; font-weight: 600; color: var(--jek-cyan-dark); margin-bottom: 0.3rem; }
+
   .rt-news li { margin-bottom: 0.2rem; }
   .rt-subhead { margin: 0.6rem 0 0.3rem; font-size: 0.85rem; }
   /* File › Export data: the kinds, each with its count and what it is; the formats in a row that wraps */
   .rt-datakinds { display: grid; gap: 0.35rem; margin-bottom: 0.4rem; }
   .rt-datakinds .rt-check { font-weight: 400; }
   .rt-datakinds .rt-check.off { opacity: 0.55; cursor: default; }
-  .rt-dk b { font-weight: 600; }
-  .rt-dk i { font-style: normal; color: var(--jek-ink-soft); font-size: 0.82rem; }
+
   .rt-datafmts { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin-bottom: 0.6rem; }
   .rt-datafmts .rt-check { align-items: center; font-weight: 500; }
   @media (pointer: coarse) { .rt-datakinds .rt-check, .rt-datafmts .rt-check { min-height: 2.2rem; align-items: center; } }
-  /* File › Export figure: the kinds as tabs, the choices beside a preview of the figure */
-  .rt-figtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.7rem; }
-  .rt-figtabs .rt-btn.on { background: var(--jek-ink); color: var(--rt-surface); border-color: var(--jek-ink); }
-  .rt-figbody { display: grid; grid-template-columns: minmax(0, 19rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
-  .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
-  .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
-  .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
-  .rt-figside { display: grid; gap: 0.4rem; min-width: 0; }
-  .rt-figzoom { display: flex; gap: 0.3rem; justify-content: flex-end; }
-  .rt-figzoom .rt-btn { font-size: 0.78rem; padding: 0.15rem 0.55rem; }
-  .rt-figprev { min-height: 14rem; max-height: 26rem; overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
-  .rt-figprev img { max-width: 100%; max-height: 22rem; box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #fff; }
-  .rt-figprev[data-zoom="width"], .rt-figprev[data-zoom="2"] { place-items: start; }
-  .rt-figprev[data-zoom="width"] img { width: 100%; max-height: none; }
-  .rt-figprev[data-zoom="2"] img { width: 200%; max-width: none; max-height: none; }
-  @media (max-width: 640px) { .rt-figbody { grid-template-columns: minmax(0, 1fr); } }
-  /* the parts' panels made out of sight, for their plots' numbers: laid out at a panel's width, never seen */
-  .rt-dataprobe { position: fixed; left: -10000px; top: 0; width: 360px; max-height: none; visibility: hidden; pointer-events: none; overflow: hidden; }
-  .rt-dataprobe .rt-sec.shut > .rt-secbody { display: block; }
+
   dialog.rt-dialog #bugWhat, dialog.rt-dialog #bugExpect { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.875rem; }
   #bugNote:empty { display: none; }
   dialog.rt-dialog #citeText, dialog.rt-dialog #citeBib { width: 100%; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.78rem; }
-  .rt-snaps { max-height: 50vh; overflow-y: auto; margin-bottom: 0.8rem; border: 1px solid var(--jek-line); border-radius: 2px; }
-  .rt-snaps > div { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.7rem; font-size: 0.85rem; }
-  .rt-snaps > div + div { border-top: 1px solid var(--jek-line); }
-  .rt-snaps .when { min-width: 8.5rem; font-variant-numeric: tabular-nums; color: var(--jek-ink-soft); }
-  .rt-snaps .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rt-snaps .what small { color: var(--jek-ink-soft); }
-  .rt-snaps p { margin: 0.8rem !important; }
-  /* My benches: a page over the tool, with places down the left and the benches as cards */
-  .rt-home { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--jek-well); color: var(--jek-ink); font-family: var(--jek-sans); text-align: left; }
-  .rt-home .ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
-  .rt-home[hidden], .rt-home [hidden] { display: none !important; }
-  .rt-hhead { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1rem; background: var(--jek-panel); border-bottom: 1px solid var(--jek-line); flex: none; }
-  .rt-hhead h1 { margin: 0; font-size: 1.05rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
   .rt-hmark { font-weight: 700; letter-spacing: 0.01em; padding-right: 0.5rem; margin-right: 0.25rem; border-right: 1px solid var(--jek-line); }
   .rt-hmark b { background: var(--rt-strong); color: var(--rt-on-strong); padding: 0 0.25rem; margin-left: 0.1rem; border-radius: 2px; }
-  .rt-hback { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; line-height: 1.2; }
-  .rt-hhead input[type=search] { flex: 1 1 14rem; max-width: 26rem; min-width: 0; margin-left: auto; padding: 0.42rem 0.6rem; font: inherit; font-size: 0.875rem; border: 1px solid var(--jek-line); border-radius: 2px; background: var(--rt-surface); color: inherit; }
-  .rt-hhead #homeNew { flex: none; background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
-  .rt-hhead #homeNew:hover { background: var(--rt-strong-hover); border-color: var(--rt-strong-hover); }
-  .rt-hbody { flex: 1; display: flex; min-height: 0; }
-  .rt-hrail { flex: none; width: 15rem; overflow-y: auto; padding: 0.75rem 0.5rem; background: var(--jek-panel); border-right: 1px solid var(--jek-line); display: flex; flex-direction: column; gap: 0.1rem; font-size: 0.875rem; }
-  .rt-hrail h2 { margin: 0.9rem 0.6rem 0.3rem; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--jek-ink-soft); }
-  .rt-hrail h2:first-child { margin-top: 0.2rem; }
-  .rt-hrail button { display: flex; align-items: center; gap: 0.45rem; width: 100%; padding: 0.38rem 0.6rem; font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rt-hrail button:hover { background: var(--jek-well); }
-  .rt-hrail button[aria-current="true"] { background: var(--jek-well); font-weight: 600; box-shadow: inset 3px 0 0 var(--jek-cyan); }
-  .rt-hrail .rt-hfoot { margin-top: auto; padding: 0.9rem 0.6rem 0.2rem; font-size: 0.78rem; color: var(--jek-ink-soft); display: flex; flex-direction: column; gap: 0.35rem; }
-  .rt-hmeter { height: 4px; background: var(--jek-well); border-radius: 2px; overflow: hidden; }
-  .rt-hmeter span { display: block; height: 100%; background: var(--jek-cyan); }
-  .rt-hmain { flex: 1; min-width: 0; overflow-y: auto; padding: 0.9rem 1.2rem 2rem; }
-  .rt-hbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.8rem; }
-  .rt-hcrumbs { margin: 0 !important; flex: 1 1 14rem; min-width: 0; font-size: 1rem; font-weight: 600; }
-  .rt-hcrumbs .rt-link { font-weight: 600; }
-  .rt-htools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; font-size: 0.85rem; }
-  .rt-htools select { padding: 0.32rem; font: inherit; font-size: 0.85rem; }
-  .rt-cloudnote { margin: 0 0 0.8rem !important; padding: 0.45rem 0.7rem; font-size: 0.85rem; background: var(--jek-well); border-left: 3px solid var(--jek-cyan); }
-  .rt-hlist p.rt-hempty { margin: 2rem 0; color: var(--jek-ink-soft); font-size: 0.9rem; }
-  .rt-hlist h3 { margin: 1.2rem 0 0.5rem; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--jek-ink-soft); }
-  .rt-hlist h3:first-child { margin-top: 0; }
-  /* cards */
-  .rt-hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: 1rem; }
-  .rt-hcard { position: relative; display: flex; flex-direction: column; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 3px; overflow: hidden; transition: box-shadow 0.15s, border-color 0.15s; }
-  .rt-hcard:hover, .rt-hcard:focus-within { border-color: var(--jek-line-2, var(--jek-ink-soft)); box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
-  .rt-hcard.here { border-color: var(--jek-cyan); box-shadow: 0 0 0 1px var(--jek-cyan); }
-  .rt-hcard.flash { animation: rt-flash 1.4s ease-out; }
-  .rt-hcard > .rt-hopen { display: block; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; font: inherit; }
-  .rt-hcard .thumb { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; background: var(--rt-bench); }
-  .rt-hcard .thumb.icon { object-fit: contain; padding: 0.5rem 0; box-sizing: border-box; }
-  .rt-pkeeprow .rt-pmanage { margin-left: auto; font-size: 0.8rem; }
-  .rt-hcard span.thumb { display: grid; place-items: center; font-size: 0.78rem; color: #9aa6ad; }
-  .rt-hcard .rt-hinfo { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.55rem 2.4rem 0.6rem 0.7rem; min-width: 0; }
-  .rt-hcard .rt-hinfo b { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rt-hcard .rt-hinfo small { font-size: 0.76rem; color: var(--jek-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rt-hcard .rt-hinfo small.rt-hfork { display: flex; align-items: center; gap: 0.25rem; }
-  /* the other tool's bench: a chip before its name (both tools' benches share the workspaces) */
-  .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-cyan); color: #fff; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
-  .rt-hcard .rt-hinfo .rt-htool.ion, .rt-hcard .rt-hinfo .rt-htool.jekion { background: var(--jek-orange); }
-  .rt-hcard .rt-hinfo .rt-htool.jekfilm { background: var(--jek-amber); color: #1a1a1a; }
-  .rt-hcard .rt-hinfo small.rt-hfork .ic { width: 12px; height: 12px; }
-  .rt-hcard .rt-hmore { position: absolute; right: 0.35rem; bottom: 0.45rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--jek-ink-soft); font-size: 1.1rem; line-height: 1; cursor: pointer; }
-  .rt-hcard .rt-hmore:hover, .rt-hcard .rt-hmore[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); color: var(--jek-ink); }
-  .rt-hcard.folder { flex-direction: row; align-items: center; }
-  .rt-hcard.folder > .rt-hopen { flex: 1; display: flex; align-items: center; gap: 0.6rem; padding: 0.75rem 2.4rem 0.75rem 0.8rem; min-width: 0; font-weight: 600; font-size: 0.9rem; }
-  .rt-hcard.folder > .rt-hopen span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .rt-hcard.folder .ic { width: 20px; height: 20px; color: var(--jek-ink-soft); }
-  .rt-hcard.folder .rt-hmore { top: 50%; bottom: auto; transform: translateY(-50%); }
-  .rt-hgrid.folders { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem; margin-bottom: 0.4rem; }
-  /* the list view: the same cards, as rows */
-  .rt-hlist.rows .rt-hgrid { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--jek-line); border-radius: 3px; }
-  .rt-hlist.rows .rt-hcard { flex-direction: row; align-items: center; border: 0; border-radius: 0; }
-  .rt-hlist.rows .rt-hcard + .rt-hcard { border-top: 1px solid var(--jek-line); }
-  .rt-hlist.rows .rt-hcard:hover { box-shadow: none; background: var(--jek-well); }
-  .rt-hlist.rows .rt-hcard > .rt-hopen { flex: none; }
-  .rt-hlist.rows .rt-hcard .thumb { width: 5.6rem; margin: 0.35rem 0 0.35rem 0.5rem; border-radius: 2px; }
-  .rt-hlist.rows .rt-hcard .rt-hinfo { flex: 1; flex-direction: row; align-items: baseline; gap: 1rem; }
-  .rt-hlist.rows .rt-hcard .rt-hinfo b { flex: 1 1 12rem; }
-  .rt-hlist.rows .rt-hcard .rt-hmore { top: 50%; bottom: auto; transform: translateY(-50%); }
-  .rt-hlist.rows .rt-hcard.folder > .rt-hopen { flex: 1; }
-  /* a card's menu */
-  .rt-hmenu { position: fixed; z-index: 75; min-width: 12rem; padding: 4px; display: flex; flex-direction: column; background: var(--jek-panel); border: 1px solid var(--jek-line-2, var(--jek-line)); border-radius: 2px; box-shadow: 0 10px 30px rgba(0,0,0,0.22); }
-  .rt-hmenu button { display: flex; align-items: center; gap: 0.5rem; padding: 0.42rem 0.65rem; font: inherit; font-size: 0.875rem; text-align: left; color: inherit; background: none; border: 0; border-radius: 2px; cursor: pointer; }
-  .rt-hmenu button:hover, .rt-hmenu button:focus-visible { background: var(--jek-well); outline: none; }
-  .rt-hmenu button.danger { color: var(--jek-red); }
-  .rt-hmenu .sep { height: 1px; margin: 4px 2px; background: var(--jek-line); }
-  .rt-hmenu select { margin: 0.2rem 0.4rem 0.4rem; padding: 0.3rem; font: inherit; font-size: 0.85rem; }
-  /* a bench's history */
-  .rt-hhist { display: grid; grid-template-columns: minmax(13rem, 19rem) 1fr; gap: 1.4rem; align-items: start; }
-  .rt-hhist .rt-hside { display: flex; flex-direction: column; gap: 0.6rem; }
-  .rt-hhist .rt-hside img, .rt-hhist .rt-hside span.thumb { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; background: var(--rt-bench); border-radius: 3px; display: block; }
-  .rt-hhist .rt-hside .rt-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; }
-  .rt-hhist .rt-hside .rt-nopic { display: grid; place-items: center; padding: 1rem; box-sizing: border-box; text-align: center; font-size: 0.8rem; color: #c9d1d6; }
-  .rt-hhist .rt-hside .rt-btn { display: inline-flex; align-items: center; gap: 0.3rem; }
-  .rt-hhist .rt-hside p { margin: 0; font-size: 0.85rem; color: var(--jek-ink-soft); }
-  .rt-hhist .rt-hside ul { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; }
-  .rt-hhist .rt-hside h4 { margin: 0.4rem 0 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--jek-ink-soft); }
-  .rt-hgraph { position: relative; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 3px; }
-  .rt-hlines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
-  .rt-hlines .main { fill: none; stroke: var(--jek-ink-soft); stroke-width: 2; }
-  .rt-hlines .main.from { stroke-dasharray: 3 4; }
-  .rt-hlines .branch { fill: none; stroke-width: 2; }
-  .rt-hlines .branch.merge { stroke-dasharray: 5 3; }
-  .rt-hlines .node { fill: var(--jek-ink-soft); stroke: var(--jek-panel); stroke-width: 2; }
-  .rt-hlines .node.head { fill: var(--jek-cyan); }
-  .rt-hlines .node.origin { fill: var(--jek-panel); stroke: var(--jek-ink-soft); stroke-width: 2; }
-  .rt-hevs > div { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.9rem; min-height: 2.5rem; padding: 0.45rem 0.8rem 0.45rem calc(var(--g) + 0.3rem); font-size: 0.875rem; box-sizing: border-box; }
-  .rt-hevs > div + div { border-top: 1px solid var(--jek-line); }
-  .rt-hevs .when { min-width: 7.5rem; color: var(--jek-ink-soft); font-variant-numeric: tabular-nums; }
-  .rt-hevs .what { flex: 1 1 12rem; min-width: 0; }
-  .rt-hevs .what small { color: var(--jek-ink-soft); }
-  .rt-hevs .acts { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; font-size: 0.82rem; }
-  .rt-hevs .head .what { font-weight: 600; }
-  .rt-hevs .head .what small { font-weight: 400; }
-  .rt-hevs .fork { background: linear-gradient(90deg, transparent var(--g), color-mix(in srgb, var(--lane) 7%, transparent) var(--g)); }
-  .rt-hevs .fork .thumb { flex: none; width: 4.8rem; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 2px; background: var(--rt-bench); border: 2px solid var(--lane); display: block; box-sizing: border-box; }
-  .rt-hevs .fork span.thumb { opacity: 0.5; }
-  .rt-hevs .fork .what .ic { width: 13px; height: 13px; vertical-align: -2px; color: var(--lane); }
-  .rt-hevs .fork .what .rt-link { font-weight: 600; }
-  .rt-hevs .origin { color: var(--jek-ink-soft); font-style: italic; }
-  .rt-hevs .origin .rt-link { font-style: normal; font-weight: 600; }
-  .rt-home .rt-toast { position: fixed; top: 4rem; z-index: 80; }
-  @media (max-width: 760px) {
-    .rt-hhead { flex-wrap: wrap; padding: 0.5rem 16px; gap: 0.5rem; }
-    .rt-hhead h1 { order: -1; flex: 1 1 100%; font-size: 0.95rem; }
-    .rt-hhead input[type=search] { order: 3; flex: 1 1 100%; max-width: none; margin: 0; }
-    .rt-hhead #homeNew { margin-left: auto; }
-    .rt-hbody { flex-direction: column; }
-    .rt-hrail { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0.4rem 16px; border-right: 0; border-bottom: 1px solid var(--jek-line); }
-    .rt-hrail h2, .rt-hrail .rt-hfoot { display: none; }
-    .rt-hrail button { width: auto; flex: none; }
-    .rt-hrail button[aria-current="true"] { box-shadow: inset 0 -3px 0 var(--jek-cyan); }
-    .rt-hmain { padding: 0.8rem 16px 2rem; }
-    .rt-hgrid { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
-    .rt-hgrid.folders { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
-    .rt-hhist { grid-template-columns: 1fr; }
-    .rt-hlist.rows .rt-hcard .rt-hinfo { flex-direction: column; gap: 0.1rem; }
-    .rt-hlist.rows .rt-hcard .rt-hinfo b { flex: none; }
-  }
-  .rt-ccacts { flex-wrap: wrap; }
+
   /* Subscribe */
   .rt-subtabs { display: inline-flex; gap: 0; margin-bottom: 0.8rem; }
   .rt-subtabs .rt-btn { border-radius: 0; }
@@ -1187,39 +545,14 @@
   .rt-subcode { flex: 0 1 8rem; font-family: var(--jek-mono); letter-spacing: 0.2em; }
   .rt-subform .rt-error { margin: 0 !important; font-size: 0.8rem; }
   .rt-subsmall { font-size: 0.78rem; color: var(--jek-ink-soft); }
-  .rt-welcome.rt-coach { top: calc(var(--rt-top) + 0.6rem); bottom: auto; width: min(24rem, calc(100% - 1.6rem)); }
-  .rt-coach p { margin: 0 0 0.65rem; font-size: 0.875rem; line-height: 1.5; color: var(--jek-ink); }
-  .rt-coachhead { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; padding-right: 1.8rem; }
-  @media (pointer: coarse) { .rt-coachhead { padding-right: 2.6rem; } }
-  .rt-coachhead span { font-size: 0.75rem; color: var(--jek-ink-soft); white-space: nowrap; }
-  .rt-coach.rt-flash { animation: rt-flash 0.7s ease-out; }
-  @keyframes rt-flash { 0% { box-shadow: 0 0 0 3px rgba(46, 160, 67, 0.9); } 100% { box-shadow: var(--jek-shadow, 0 4px 14px rgba(0,0,0,0.2)); } }
-  .rt-btn.rt-pulse { position: relative; z-index: 2; animation: rt-pulse 1.4s ease-in-out infinite; border-color: var(--jek-orange) !important; }
-  @keyframes rt-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(244, 121, 62, 0.75); } 50% { box-shadow: 0 0 0 7px rgba(244, 121, 62, 0); } }
-  .rt-empty[hidden] { display: none; }
-  .rt-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; max-width: min(26rem, calc(100% - 2rem)); padding: 1rem 1.1rem;
-    text-align: center; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 2px; box-shadow: 0 6px 24px rgba(0,0,0,0.25); }
-  .rt-empty p { margin: 0 0 0.75rem; font-size: 0.9rem; color: var(--jek-ink-soft); }
-  .rt-empty b { color: var(--jek-ink); }
-  .rt-empty .rt-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin: 0; }
-  @media (prefers-reduced-motion: reduce) { .rt-btn.rt-pulse, .rt-coach.rt-flash { animation: none; } .rt-btn.rt-pulse { box-shadow: 0 0 0 3px rgba(244, 121, 62, 0.6); } }
+
   .rt-keycols { columns: 2 22rem; column-gap: 1.6rem; }
   .rt-keycols h3 { break-after: avoid; margin: 0.2rem 0 0.35rem; font-size: 0.9rem; }
   .rt-shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.8rem; margin: 0 0 0.9rem; font-size: 0.85rem; break-inside: avoid; }
   .rt-shortcuts dt { font-family: var(--jek-mono); font-size: 0.8rem; color: var(--jek-ink); max-width: 14rem; text-align: left; }
   .rt-keycols h3 { text-align: left; }
   .rt-shortcuts dd { margin: 0; color: var(--jek-ink-soft); }
-  /* first visit: a few words on the bench, once */
-  .rt-welcome { position: absolute; left: 0.8rem; bottom: 2.4rem; z-index: 5; max-width: min(24rem, calc(100% - 1.6rem)); padding: 0.8rem 0.95rem;
-    background: var(--jek-panel); color: var(--jek-ink); border-radius: 2px; box-shadow: 0 6px 24px rgba(0,0,0,0.35); font-size: 0.85rem; line-height: 1.45; }
-  .rt-welcome h3 { margin: 0 0 0.35rem; padding-right: 1.8rem; font-size: 0.95rem; }
-  /* the welcome note's and the tour's close, in the corner */
-  .rt-wx { position: absolute; top: 0.3rem; right: 0.3rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: 2px;
-    background: none; color: var(--jek-ink-soft); font: inherit; font-size: 1.35rem; line-height: 1; cursor: pointer; }
-  .rt-wx:hover, .rt-wx:focus-visible { color: #fff; background: var(--jek-red); }
-  @media (pointer: coarse) { .rt-wx { width: 2.75rem; height: 2.75rem; top: 0.1rem; right: 0.1rem; } .rt-welcome h3 { padding-right: 2.6rem; } }
-  .rt-welcome ul { margin: 0 0 0.6rem; padding-left: 1.1rem; color: var(--jek-ink-soft); }
-  .rt-welcome .rt-actions { display: flex; gap: 0.4rem; justify-content: flex-end; margin: 0; }
+
   dialog.rt-dialog {
     width: min(34rem, calc(100vw - 2rem));
     padding: 1.25rem 1.4rem;
@@ -1271,7 +604,6 @@
   .rt-toast.bad { color: var(--jek-red); font-weight: 600; }
   /* a note with an offer in it (an update to take up): its button can be pressed */
   .rt-toast.show.act { pointer-events: auto; }
-  .rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }
 
   /* The tool fills the whole window, edge to edge, with no site bar above it: the JEKray logo
      at the left of the toolbar leads back to its product page, and nothing separates the
@@ -1288,14 +620,9 @@
     html.rt-noscroll, html.rt-noscroll body { overflow: hidden; height: 100%; }
     html.rt-noscroll body > footer { display: none; }
   }
-  /* JEKsuite, at the bar's far left: the five-colour mark and the word, opening the hub in its own tab (as JEKion's) */
-  .rt-space { display: inline-flex; align-items: center; gap: 0.4rem; flex: none; margin: 0 0.8rem 0 0.1rem; padding: 0.2rem 0.45rem 0.2rem 0.3rem; border-radius: 4px; font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; color: var(--jek-ink); text-decoration: none; }
-  .rt-space:hover { background: var(--jek-well); text-decoration: none; }
-  .rt-bar a.rt-space, .rt-bar a.rt-space:hover { color: var(--jek-ink); }        /* not the themes' link colour (role="link" keeps the dark theme's off it) */
-  :root[data-rt-theme="dark"] .rt-bar a.rt-space, :root[data-rt-theme="dark"] .rt-bar a.rt-space:hover { color: #4fc0d8; }   /* in the dark, cyan, as on JEKion's bar */
-  /* on a phone the bar is full: the mark alone (its name in its title and label) */
-  @media (max-width: 760px) { .rt-spaceword { display: none; } .rt-space { margin-right: 0.4rem; padding-right: 0.3rem; } .rt-bar .rt-file .rt-name { min-width: 3rem; } }
-  .rt-spacemark { width: 18px; height: 18px; border-radius: 5px; background: linear-gradient(135deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%); }
+
+  @media (max-width: 760px) { .rt-bar .rt-file .rt-name { min-width: 3rem; } }
+
   .rt-title {
     flex: 1 1 auto; margin: 0; text-align: center; font-size: 1.3rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; color: var(--jek-ink);
   }
@@ -1303,9 +630,6 @@
     content: ""; display: block; width: 64px; height: 3px; margin: 0.3rem auto 0; border-radius: 2px;
     background: linear-gradient(90deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%);
   }
-  /* a pinned panel being dragged to a new place by its title */
-  .rt-pinned h2 { touch-action: none; user-select: none; -webkit-user-select: none; }
-  .rt-pinned.moving { position: relative; z-index: 6; box-shadow: 0 10px 28px rgba(0,0,0,0.28); cursor: grabbing; }
 
   /* one bar: the logo, the menu bar (File, Edit, View, Tools, Sweeps, Help), the one-click icons (undo, redo,
      fit, measure, search), the bench's name in the middle; + Add part, Share, Save, Examples, the cart and the
@@ -1331,8 +655,7 @@
   .rt-title a:focus-visible { outline: 2px solid var(--jek-cyan); outline-offset: 3px; border-radius: 2px; }
   .rt-btn.rt-icon { min-width: 2.1rem; padding: 0.4rem 0.5rem; text-align: center; }
   .rt-tight { gap: 0.2rem; }
-  /* black, as the site's bar: the main action, belonging to no palette (their colours mean them) */
-  #btnSweeps.playing { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+
   .rt-menubar { display: flex; align-items: center; gap: 0.05rem; flex: none; }
   .rt-menubar .rt-btn.rt-mbar { padding: 0.4rem 0.6rem; font-weight: 500; }
   #btnHelpMenu { position: relative; }
@@ -1345,32 +668,12 @@
   .rt-btn.rt-tbl { display: inline-flex; align-items: center; gap: 0.4rem; }
   .rt-tbl .ic { width: 15px; height: 15px; }
   .rt-bar .rt-file { margin: 0 auto; }
-  .rt-bar .rt-file.rt-squeezed { visibility: hidden; }
-  /* centred on the page when it clears both sides (ui/tours.js centreName) */
+
   @media (min-width: 961px) {
     .rt-bar { position: relative; }
-    .rt-bar .rt-file.rt-centred { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
-    .rt-bar .rt-file.rt-centred ~ .rt-right { margin-left: auto; }
   }
   .rt-bar .rt-right { margin-left: 0; }
-  .rt-cartbtn .rt-cartcount { position: absolute; top: -2px; right: -3px; min-width: 1rem; line-height: 1rem; padding: 0 0.25rem; font-size: 0.66rem; }
-  /* Search commands (Ctrl+K, ui/commands.js): a box and the menus' items that hold its words */
-  dialog.rt-dialog.rt-cmd { width: min(38rem, calc(100vw - 2rem)); margin-top: 12vh; padding: 0; text-align: left; }
-  .rt-cmdbox { padding: 0.6rem; border-bottom: 1px solid var(--jek-line); }
-  .rt-cmdbox input { width: 100%; box-sizing: border-box; padding: 0.5rem 0.65rem; border: 1px solid var(--jek-line-2); border-radius: 3px; font: inherit; font-size: 0.95rem; background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-cmdbox input:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
-  .rt-cmd ul { list-style: none; margin: 0; padding: 0.3rem 0; max-height: min(26rem, 60vh); overflow-y: auto; }
-  .rt-cmd li { display: flex; align-items: center; gap: 0.6rem; padding: 0.38rem 0.8rem; font-size: 0.85rem; cursor: pointer; }
-  .rt-cmd li.at { background: var(--jek-cyan); color: #fff; }
-  .rt-cmd li.off { opacity: 0.45; cursor: default; }
-  .rt-cmd li.off.at { background: var(--jek-well); color: var(--jek-ink); }
-  .rt-cmdpath { flex: none; min-width: 7.5rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
-  .rt-cmdname { flex: 1; min-width: 0; }
-  .rt-cmd .k { flex: none; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
-  .rt-cmd li.at .rt-cmdpath, .rt-cmd li.at .k { color: rgba(255,255,255,0.85); }
-  .rt-cmdneed { flex: none; padding: 0 0.4em; border-radius: 0.6em; font: 700 0.66rem/1.5 var(--jek-sans); color: #fff; background: var(--jek-orange, #f47742); }
-  .rt-cmdneed.acct { background: var(--jek-cyan-dark, #007893); }
-  .rt-cmd li.rt-cmdnone { color: var(--jek-ink-soft); cursor: default; }
+
   .rt-menu.rt-menu-right { left: auto; right: 0; }
   /* the account button: Sign in, or the person's initials once signed in */
   .rt-btn.rt-acct.in { width: 2rem; height: 2rem; min-width: 0; padding: 0; border-radius: 50%; align-self: center; display: inline-grid; place-items: center;
@@ -1401,11 +704,7 @@
   .rt-difflist .fields { display: block; color: var(--jek-ink-soft); margin-top: 0.15rem; }
   .rt-difflist.conflicts li { display: grid; grid-template-columns: 1fr auto auto; gap: 0.3rem 1rem; align-items: center; }
   .rt-difflist.conflicts label { white-space: nowrap; font-size: 0.82rem; }
-  /* someone else is editing the cloud bench open here */
-  .rt-lock { position: absolute; top: calc(var(--rt-top) + 0.6rem); left: 50%; transform: translateX(-50%); z-index: 6; display: flex; align-items: center; gap: 0.6rem; max-width: calc(100% - 2rem); padding: 0.45rem 0.7rem; background: #fff8e6; border: 1px solid #e3c36f; border-radius: 3px; box-shadow: var(--jek-shadow); font-size: 0.85rem; color: var(--jek-ink); }
-  .rt-lock .rt-lockwho { display: inline-flex; }
-  .rt-lock .rt-btn { padding: 0.2rem 0.55rem; font-size: 0.8rem; }
-  .rt-hcard .rt-hinfo small.rt-hwho { display: flex; align-items: center; gap: 0.3rem; color: var(--jek-orange); font-weight: 600; }
+
   #teamBody td .rt-name { display: inline-flex; align-items: center; gap: 0.45rem; }
   .rt-acctmenu { min-width: 17rem; }
   .rt-acctmenu .rt-accthead { padding: 0.4rem 0.9rem 0.45rem 2.35rem; font-size: 0.8125rem; line-height: 1.35; }
@@ -1413,11 +712,7 @@
   .rt-acctmenu .rt-accthead span { display: block; color: var(--jek-ink-soft); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; }
   .rt-acctmenu .rt-menunote a { color: inherit; }
   .rt-acctmenu .rt-menunote.rt-warn { color: var(--jek-red); font-weight: 600; }
-  .rt-assumed { margin: 0 0 0.6rem; padding: 0.45rem 0.6rem; font-size: 0.8125rem; color: var(--jek-red); background: var(--rt-bad-bg); border-left: 3px solid var(--jek-red); border-radius: 0 2px 2px 0; }
-  .rt-assumed ul { margin: 0.25rem 0 0.2rem; padding-left: 1.1rem; }
-  .rt-assumed li { margin: 0.1rem 0; }
-  .rt-assumed .rt-link { font-size: 0.75rem; }
-  .rt-glasswarn { margin: 0; padding: 0.4rem 0.55rem; font-size: 0.8125rem; color: var(--jek-ink); background: var(--rt-bad-bg); border-left: 3px solid var(--jek-red); border-radius: 0 2px 2px 0; }
+
   /* the bar's menus, as a drawing program's: compact rows, an icon column, shortcuts at the right,
      the row lit in the accent colour under the pointer, submenus to the side */
   .rt-imenu { min-width: 15.5rem; padding: 4px 0; border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.12); }
@@ -1487,156 +782,12 @@
     .rt-bar .rt-phonegone > .rt-btn { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
     .rt-bar .rt-phonegone > .rt-menu { top: 100%; left: auto; right: 0.5rem; }
   }
-  .rt-ptile small { display: block; font-weight: 500; font-size: 0.66rem; color: var(--jek-ink-soft); }
-  #recentMenu { min-width: 16rem; max-width: 24rem; }
-  #recentMenu .rt-recentname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-  #recentMenu .rt-menunote { max-width: 18rem; white-space: normal; }
-  .rt-swatch.auto { background: linear-gradient(135deg, #f6f4ef 0 50%, #2c3439 50% 100%); }
-  .rt-swatch { flex: none; width: 14px; height: 14px; border: 1px solid var(--jek-line-2); border-radius: 2px; box-sizing: border-box; }
-  .rt-imenu .rt-swatchrow { display: flex; align-items: center; gap: 0.55rem; padding: 0.3rem 0.9rem 0.3rem 0.6rem; font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); cursor: pointer; white-space: nowrap; }
-  .rt-imenu .rt-swatchrow:hover { background: var(--jek-cyan); color: #fff; }
-  .rt-swatchpick { width: 1.8rem; height: 1.3rem; padding: 0; border: 1px solid var(--jek-line-2); border-radius: 2px; background: none; cursor: pointer; }
+
   #themeMenu { min-width: 17rem; }
   #themeMenu .rt-menunote { max-width: 16rem; white-space: normal; }
   .rt-menunote { display: block; padding: 0.3rem 0.65rem 0.25rem; font-size: 0.78rem; line-height: 1.4; color: var(--jek-ink-soft); text-align: left; }
   #fileMenu .rt-status:empty, #fileMenu .rt-status:empty + * { display: none; }
-  /* the parts picker, under + Add part */
-  .rt-picker { position: fixed; z-index: 60; width: min(660px, calc(100vw - 16px)); max-height: min(72vh, 640px); display: flex; flex-direction: column;
-    background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 2px; box-shadow: 0 12px 34px rgba(0,0,0,0.22); }
-  .rt-picker[hidden] { display: none; }
-  .rt-phead { display: flex; gap: 0.4rem; padding: 0.6rem 0.6rem 0.4rem; }
-  .rt-psearch { flex: 1; padding: 0.45rem 0.6rem; font: inherit; font-size: 0.9rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink); }
-  .rt-psearch:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
-  .rt-pclose { width: 2rem; border: 0; background: none; font-size: 1.3rem; color: var(--jek-ink-soft); cursor: pointer; }
-  .rt-ptabs { display: flex; gap: 0.25rem; padding: 0 0.6rem; border-bottom: 1px solid var(--jek-line); }
-  .rt-ptab { padding: 0.4rem 0.75rem; font: 600 0.8125rem var(--jek-sans); color: var(--jek-ink-soft); background: none; border: 0; border-bottom: 3px solid transparent; cursor: pointer; }
-  .rt-ptab.on { color: var(--jek-ink); }
-  .rt-ptab.free.on { border-color: var(--jek-orange); } .rt-ptab.fibre.on { border-color: var(--jek-red); }
-  .rt-ptab.pic.on { border-color: #3a9d5d; } .rt-ptab.elec.on { border-color: #c08a12; } .rt-ptab.rf.on { border-color: var(--jek-amber); }
-  .rt-pbody { flex: 1; min-height: 0; overflow-y: auto; padding: 0.2rem 0.6rem 0.6rem; }
-  .rt-pbody h4, .rt-flyout h4 { margin: 0.7rem 0 0.35rem; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--jek-ink-soft); }
-  .rt-pbody h4 + h5 { margin-top: 0.2rem; }
-  .rt-pbody h5 { margin: 0.5rem 0 0.3rem; font-size: 0.78rem; font-weight: 600; color: var(--jek-ink); }
-  .rt-pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr)); gap: 0.35rem; }
-  .rt-ptile { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.35rem 0.25rem 0.4rem; font: 600 0.72rem var(--jek-sans); line-height: 1.2;
-    color: var(--jek-ink); background: none; border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; text-align: center; }
-  .rt-ptile img { display: block; width: 48px; height: 48px; border-radius: 2px; pointer-events: none; }
-  .rt-ptile:hover, .rt-ptile:focus-visible { outline: none; border-color: var(--jek-orange); background: var(--jek-well); }
-  .rt-ptile.fibre:hover, .rt-ptile.fibre:focus-visible { border-color: var(--jek-red); }
-  .rt-ptile.pic:hover, .rt-ptile.pic:focus-visible { border-color: #3a9d5d; }
-  .rt-ptile.elec:hover, .rt-ptile.elec:focus-visible { border-color: #c08a12; }
-  .rt-ptile.rf:hover, .rt-ptile.rf:focus-visible { border-color: var(--jek-amber); }
-  .rt-pnone { margin: 1rem 0; color: var(--jek-ink-soft); font-size: 0.875rem; }
-  .rt-ptab.mine { margin-left: auto; color: var(--rt-strong); } .rt-ptab.mine.on { border-color: var(--rt-strong); }
-  .rt-ptab.recent.on { border-color: var(--rt-strong); color: var(--rt-strong); }
-  .rt-ptile.mine { position: relative; }
-  .rt-ptile.mine img { background: var(--rt-bench); }
-  .rt-ptile.mine > span:not(.rt-pmore) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-  .rt-pmore { position: absolute; top: 1px; right: 2px; padding: 0 0.25rem; font-size: 0.9rem; line-height: 1.1; color: var(--jek-ink-soft); border-radius: 2px; }
-  .rt-pmore:hover { background: var(--jek-line); color: var(--jek-ink); }
-  .rt-pkeeprow { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 0.8rem; margin: 0.6rem 0 0.2rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
-  .rt-pkeeprow .rt-btn { color: var(--rt-on-strong); background: var(--rt-strong); border-color: var(--rt-strong); font-size: 0.8rem; }
-  .rt-pkeeprow .rt-btn.rt-pzmx { color: var(--jek-ink); background: var(--rt-surface); border-color: var(--jek-line-2); }
-  .rt-pkeeprow .rt-btn:disabled { color: var(--jek-ink-soft); background: none; border-color: var(--jek-line-2); cursor: default; }
-  .rt-pfoot { margin: 0; padding: 0.45rem 0.7rem 0.55rem; border-top: 1px solid var(--jek-line); font-size: 0.75rem; color: var(--jek-ink-soft); }
-  /* the parts rail, down the bench's left edge below its tabs */
-  .rt-rail { position: absolute; left: 0; top: 0; z-index: 4; height: 52px; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 4px 5px; display: flex; flex-direction: row; align-items: center; gap: 4px;
-    overflow-x: auto; overflow-y: hidden; scrollbar-width: none; background: var(--rt-over); border: 1px solid var(--rt-over-line); border-left: 0; border-top: 0; border-radius: 0 0 2px 0; }
-  .rt-rail .rt-rpals { display: flex; align-items: center; }
-  /* the bar: + Add, the mode, then every palette's groups as small icons, a line between palettes; wrapping when narrow */
-  .rt-rail { height: auto; min-height: 42px; flex-wrap: wrap; row-gap: 3px; column-gap: 2px; padding: 4px 6px; }
-  .rt-rail .rt-radd { flex-direction: row; width: auto; height: 32px; padding: 0 10px 0 8px; gap: 4px; font-size: 0.72rem; margin-right: 2px; }
-  .rt-rail .rt-rswitch { flex-direction: row; width: auto; min-height: 32px; height: 32px; padding: 0 17px 0 7px; gap: 5px; font-size: 0.72rem; margin-right: 4px; }
-  .rt-rail .rt-rswitch::after { right: 6px; bottom: auto; top: calc(50% - 1px); }
-  .rt-rail .rt-rgroup { width: 30px; height: 30px; padding: 2px; }
-  .rt-rail .rt-rgroup img { width: 24px; height: 24px; }
-  .rt-rail .rt-rgroup.rt-rtool svg { width: 20px; height: 20px; }
-  .rt-rsep { flex: none; width: 1px; height: 22px; margin: 0 3px; background: var(--rt-over-line); }
-  .rt-rail[hidden] { display: none; }
-  /* Add part, the rail's topmost button: the strong (black) one, as the main action */
-  .rt-radd { flex: none; width: 44px; height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 0;
-    color: var(--rt-on-strong); background: var(--rt-strong); border: 0; border-radius: 5px; font: 700 0.58rem/1 var(--jek-sans); cursor: pointer; }
-  .rt-radd:hover, .rt-radd[aria-expanded="true"] { background: var(--rt-strong-hover); }
-  .rt-radd:focus-visible { outline: none; box-shadow: var(--jek-focus); }
-  .rt-radd svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-  .rt-rpals { display: flex; align-items: center; flex: none; padding-right: 4px; margin-right: 2px; border-right: 1px solid var(--rt-over-line); }
-  /* the palette switcher: the palette in use, its icon in its colour over its name; it opens the list beside the rail */
-  .rt-rswitch { --c: var(--jek-orange); position: relative; width: 44px; min-height: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; padding: 4px 1px 6px;
-    font: 700 0.56rem/1.05 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-surface); border: 1px solid var(--rt-over-line); border-radius: 5px; cursor: pointer; text-align: center; }
-  .rt-rswitch:hover, .rt-rswitch[aria-expanded="true"], .rt-rswitch:focus-visible { border-color: var(--c); outline: none; }
-  .rt-rswitch .ic, .rt-palmenu .ic { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--c); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-  .rt-rswitch::after { content: ""; position: absolute; right: 3px; bottom: 3px; border: 3px solid transparent; border-top-color: var(--rt-over-mute); border-bottom: 0; }
-  .free { --c: var(--jek-orange); } .fibre { --c: var(--jek-red); } .elec { --c: #c08a12; } .rf { --c: #e09a2f; } .pic { --c: #3a9d5d; } .draw { --c: #8b6ee0; }
-  .rt-palmenu { position: absolute; left: 0; z-index: 7; width: 15rem; padding: 4px 0; background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 5px; box-shadow: 0 10px 28px rgba(0,0,0,0.25); }
-  .rt-palmenu[hidden] { display: none; }
-  .rt-palmenu button { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0.75rem; border: 0; background: none; text-align: left; font: inherit; color: var(--jek-ink); cursor: pointer; }
-  .rt-palmenu button:hover, .rt-palmenu button:focus-visible { background: var(--jek-well); outline: none; }
-  .rt-palmenu button.on { box-shadow: inset 3px 0 0 var(--c); background: var(--jek-well); }
-  .rt-palmenu b { display: block; font-size: 0.85rem; }
-  .rt-palmenu small { display: block; font-size: 0.72rem; color: var(--jek-ink-soft); }
-  body.rt-embed .rt-palmenu { display: none !important; }
-  .rt-rtool { color: var(--rt-over-ink); display: flex; align-items: center; justify-content: center; }
-  .rt-rtool.on { border-color: #8b6ee0; background: rgba(139,110,224,0.3); color: var(--rt-over-ink); }
-  .rt-dicon { display: inline-flex; pointer-events: none; }
-  .rt-drawbar { position: absolute; left: 50%; top: calc(var(--rt-top) + 0.6rem); transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 1px; padding: 3px;
-    background: var(--rt-over); border: 1px solid var(--rt-over-line); }
-  .rt-drawbar[hidden] { display: none; }
-  .rt-drawbar button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 30px; padding: 0; color: var(--rt-over-ink); background: none; border: 1px solid transparent; cursor: pointer; }
-  .rt-drawbar button:hover:not(:disabled), .rt-drawbar button.on { background: rgba(139,110,224,0.35); border-color: #8b6ee0; color: var(--rt-over-ink); }
-  .rt-drawbar button:disabled { opacity: 0.3; cursor: default; }
-  .rt-drawbar .sep { width: 1px; height: 20px; margin: 0 4px; background: var(--rt-over-line); }
-  .rt-alignbox { position: absolute; right: 0.6rem; top: calc(var(--rt-top) + 0.6rem); z-index: 6; width: 15.5rem; padding: 0 0.7rem 0.6rem; box-sizing: border-box; background: var(--jek-panel); border: 1px solid var(--jek-line-2); box-shadow: 0 10px 28px rgba(0,0,0,0.3); font-size: 0.8rem; }
-  .rt-alignbox[hidden] { display: none; }
-  .rt-alignhead { display: flex; align-items: center; justify-content: space-between; padding: 0.5rem 0 0.3rem; border-bottom: 1px solid var(--jek-line); }
-  .rt-alignrel { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-top: 0.55rem; font-weight: 600; color: var(--jek-ink-soft); }
-  .rt-alignbox h4 { margin: 0.7rem 0 0.3rem; font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--jek-ink-soft); }
-  .rt-aligngrid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-  .rt-aligngrid button { height: 34px; display: inline-flex; align-items: center; justify-content: center; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); cursor: pointer; }
-  .rt-aligngrid button:hover { background: var(--rt-violet-bg); border-color: #8b6ee0; }
-  .rt-alignbox p { margin: 0.6rem 0 0; color: var(--jek-ink-soft); font-size: 0.74rem; }
-  .rt-drawhint { position: absolute; left: 50%; bottom: 2.6rem; transform: translateX(-50%); z-index: 4; max-width: min(46rem, calc(100% - 9rem)); padding: 0.3rem 0.7rem;
-    font: 500 0.75rem/1.35 var(--jek-sans); color: var(--jek-ink); background: var(--rt-chip); border-left: 3px solid #8b6ee0; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); pointer-events: none; }
-  .rt-drawhint[hidden] { display: none; }
-  /* a drawing's panel: rows of a label and its controls, buttons of icons */
-  .rt-dtabs .rt-tab { display: inline-flex; align-items: center; gap: 0.3rem; }
-  .rt-ico { display: inline-flex; flex: none; }
-  .rt-dhead { display: flex; align-items: center; gap: 0.35rem; margin: 0.9rem 0 0.35rem; }
-  .rt-dhead .rt-ico { color: #8b6ee0; }
-  .rt-dbox { display: grid; gap: 0.45rem; padding: 0.6rem 0.65rem; background: var(--jek-well); border: 1px solid var(--jek-line); }
-  .rt-drow { display: grid; grid-template-columns: 4.6rem 1fr; align-items: center; gap: 0.5rem; min-width: 0; }
-  .rt-dlab { font-size: 0.78rem; font-weight: 600; color: var(--jek-ink-soft); }
-  .rt-dctl { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; min-width: 0; }
-  .rt-dctl input[type="range"] { flex: 1 1 6rem; min-width: 5rem; accent-color: #8b6ee0; }
-  .rt-dval { width: 2.8rem; text-align: right; font: 0.78rem var(--jek-mono); color: var(--jek-ink-soft); }
-  .rt-dnum { width: 6.5rem !important; }
-  .rt-dunit { font-size: 0.78rem; color: var(--jek-ink-soft); }
-  .rt-dcol { width: 2.6rem; height: 2rem; padding: 0; border: 1px solid var(--jek-line-2); background: none; cursor: pointer; }
-  .rt-dhex { width: 6rem !important; font-family: var(--jek-mono) !important; text-transform: lowercase; }
-  .rt-dsw { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; width: 100%; }
-  .rt-dsw button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid rgba(0,0,0,0.25); cursor: pointer; }
-  .rt-dsw button.on { outline: 2px solid #8b6ee0; outline-offset: 1px; }
-  .rt-seg { display: inline-flex; flex-wrap: nowrap; }
-  .rt-seg button { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.28rem 0.42rem; white-space: nowrap; font: 600 0.76rem var(--jek-sans); color: var(--jek-ink); background: var(--rt-surface);
-    border: 1px solid var(--jek-line-2); margin-left: -1px; cursor: pointer; }
-  .rt-seg button:first-child { margin-left: 0; }
-  .rt-seg button:hover { background: var(--rt-violet-bg); }
-  .rt-seg button.on { color: #fff; background: #8b6ee0; border-color: #8b6ee0; position: relative; }
-  .rt-dashes button { padding: 0.28rem 0.2rem; }
-  .rt-dtext { width: 100%; box-sizing: border-box; font: 0.9rem var(--jek-sans); padding: 0.4rem; border: 1px solid var(--jek-line-2); resize: vertical; }
-  #bench.drawing, #bench.drawing.over { cursor: crosshair; }
-  #bench.texting, #bench.texting.over { cursor: text; }
-  .rt-textedit { position: absolute; z-index: 7; margin: 0; padding: 2px 4px; box-sizing: content-box; min-width: 3rem; resize: none; overflow: hidden; white-space: pre;
-    line-height: 1.25; color: #1b2328; background: rgba(255,255,255,0.94); border: 1px dashed #8b6ee0; border-radius: 0; outline: none; box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
-  .rt-rgroup { flex: none; width: 42px; height: 42px; padding: 2px; background: none; border: 1px solid transparent; border-radius: 2px; cursor: pointer; }
-  .rt-rgroup img { display: block; width: 36px; height: 36px; border-radius: 2px; pointer-events: none; }
-  .rt-rgroup:hover, .rt-rgroup.on, .rt-rgroup:focus-visible { outline: none; border-color: var(--rt-over-mute); }
-  .rt-rgroup.free.on { border-color: var(--jek-orange); } .rt-rgroup.fibre.on { border-color: var(--jek-red); }
-  .rt-rgroup.pic.on { border-color: #3a9d5d; } .rt-rgroup.elec.on { border-color: #c08a12; } .rt-rgroup.rf.on { border-color: var(--jek-amber); }
-  .rt-flyout { position: absolute; left: 0; z-index: 6; width: min(19rem, calc(100% - 1rem)); max-height: calc(100% - var(--rt-top) - 1rem); overflow-y: auto; box-sizing: border-box; padding: 0 0.55rem 0.55rem;
-    background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 2px; box-shadow: 0 10px 28px rgba(0,0,0,0.3); }
-  .rt-flyout[hidden] { display: none; }
-  .rt-stage.rail { --rt-top: 42px; }
-  body.rt-embed .rt-rail, body.rt-embed .rt-flyout, body.rt-embed .rt-picker { display: none !important; }
+
   @media (max-width: 960px) {
     .rt-file .rt-name { width: var(--name-w, 9rem); flex: 0 1 auto; min-width: 7rem; max-width: calc(100vw - 7.5rem); }
     .rt-app .rt-wrap { height: auto; min-height: 0; }
@@ -1649,46 +800,14 @@
     .rt-right { margin-left: 0; }
     .rt-status { width: 100%; text-align: left; }
   }
-/* a phone: the minimap would cover a third of the bench */
-@media (max-width: 640px) { .rt-minimap { display: none !important; } }
 
-/* the glass search: its list of matches stands tall */
-#glassDialog { width: min(36rem, 92vw); }
-#glassList { height: auto; min-height: 13rem; font-family: ui-monospace, monospace; font-size: 0.85rem; }
-
-  /* asking for a quote for a lens that can be made: the orange button */
-  .rt-orderrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.8rem 0 0.4rem; }
-  .rt-orderrow label { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.85rem; font-weight: 600; }
-  .rt-orderrow .rt-order-qty { width: 4.2rem; }
-  .rt-orderrow .note { flex-basis: 100%; margin: 0; }
-  .rt-btn.rt-order { background: var(--jek-orange, #f07e26); border-color: var(--jek-orange, #f07e26); color: #fff; font-weight: 700; }
-  .rt-btn.rt-order:hover { background: #d96a14; border-color: #d96a14; }
-  .rt-btn.rt-order:disabled { opacity: 0.6; }
-  .rt-orderrow .rt-orderadd { margin-left: 0.4rem; }
-  .rt-cartbtn { text-decoration: none; display: inline-flex; align-items: center; gap: 0.35rem; }
-  .rt-cartcount { background: var(--jek-orange, #f07e26); color: #fff; border-radius: 999px; font-size: 0.72rem; font-weight: 700; min-width: 1.15rem; padding: 0 0.32rem; line-height: 1.15rem; text-align: center; }
-
-  /* the maker's view of a graded-index lens's bands */
-  .rt-grin-rings { width: 100%; margin-top: 0.4rem; border-collapse: collapse; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
-  .rt-grin-rings th, .rt-grin-rings td { padding: 0.15rem 0.35rem; text-align: right; border-bottom: 1px solid rgba(0,0,0,0.1); }
-  .rt-grin-rings th { font-weight: 600; color: var(--jek-ink-soft); }
-
-  /* ---------- The lens design workspace ---------- */
+  /* Workspace layout used by JEKray and JEKfilm. */
   .rt-lens { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--jek-well); color: var(--jek-ink); font-family: var(--jek-sans); text-align: left; outline: none; }
   .rt-lens[hidden] { display: none !important; }
-  /* the Optics designer (?optic, io/optic.js): the page's bar moved into the workspace's head, out of .rt-wrap, whose
-     rule hides [hidden] there; its name in place of JEKray's mark */
-  .rt-ophead [hidden] { display: none !important; }
-  .rt-ophead .rt-space { margin-right: 0.2rem; }
-  .rt-ophead a.rt-opmark, .rt-ophead a.rt-opmark:hover { color: var(--jek-ink); text-decoration: none; }
-  .rt-ophead .rt-more { position: relative; }
+
   .rt-lens .mono, .rt-lnum, .rt-lglass { font-family: var(--jek-mono); }
   .rt-lhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 1rem; background: var(--jek-panel); border-bottom: 1px solid var(--jek-line); flex: none; }
-  .rt-lcrumb { display: flex; align-items: center; gap: 0.5rem; min-width: 0; font-size: 0.95rem; }
-  .rt-lcrumb .from { color: var(--jek-ink-soft); white-space: nowrap; }
-  .rt-lname { font: inherit; font-weight: 600; max-width: 22rem; padding: 0.2rem 0.35rem; border: 1px solid transparent; border-radius: 2px; background: transparent; color: inherit; }
-  .rt-lname:hover, .rt-lname:focus { border-color: var(--jek-line-2); background: var(--rt-surface); }
-  .rt-lpill { padding: 0.15rem 0.5rem; border-radius: 4px; background: var(--rt-warm-bg); color: var(--rt-warm-ink2); font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; white-space: nowrap; }
+
   .rt-lgap { flex: 1; }
   .rt-lbody { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; padding: 1rem; }
   .rt-lcard { background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: var(--jek-radius); padding: 0.9rem 1rem; box-sizing: border-box; min-width: 0; }
@@ -1697,110 +816,18 @@
   .rt-lsub { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--jek-ink-soft); }
   .rt-lcond { flex: 1 1 17rem; max-width: 24rem; display: flex; flex-direction: column; }
   .rt-lmain { flex: 999 1 36rem; min-width: 0; display: flex; flex-direction: column; gap: 0.75rem; }
-  .rt-lrow { display: flex; align-items: center; gap: 0.4rem; margin: 0.15rem 0; flex-wrap: wrap; }
-  .rt-lrow select { font: inherit; font-size: 0.85rem; padding: 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); max-width: 15rem; }
+
   .rt-lnum { width: 5.6rem; font-size: 0.85rem; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: inherit; text-align: right; box-sizing: border-box; }
   .rt-lnum.fixed { background: var(--jek-well); color: var(--jek-ink-soft); font-style: italic; }
   .rt-lcond .rt-lnum { width: 5rem; }
-  /* the RF designer: its conditions in labelled rows, the spec as a grid, its tables */
-  .rt-rfcond .rt-lrow, .rt-rfgrid .rt-lrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; }
-  .rt-rfcond .rt-lrow > span:first-child, .rt-rfgrid .rt-lrow > span:first-child { font-size: 0.85rem; }
-  .rt-rfcond .rt-lrow select, .rt-rfgrid .rt-lrow select { max-width: 12rem; }
-  .rt-rfcond .rt-btn { margin-top: 0.8rem; align-self: flex-start; }
-  .rt-rfcond .rt-lsub.mono { margin-top: 0.3rem; font-size: 0.75rem; }
+
   /* the coating workspace: its settings card down the left, wide enough for its selects and numbers */
   .rt-coatws .rt-lcond { flex: 0 0 21rem; max-width: 21rem; }
-  .rt-coatws .rt-lcond .rt-lrow { grid-template-columns: minmax(0, 1fr) minmax(0, auto); }
-  .rt-coatws .rt-lcond .rt-lrow select { max-width: 11.5rem; min-width: 0; }
-  .rt-coatws .rt-lcond .rt-lrow .rt-lnum { width: 5.6rem; }
-  .rt-coatws .rt-coatlayers .rt-ltable select { max-width: 9rem; }
-  .rt-rfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: 0.25rem 2rem; margin: 0.6rem 0; }
-  .rt-rftable td, .rt-rftable th { white-space: nowrap; }
-  .rt-rftable .rt-lnum { width: 5rem; }
-  .rt-rftable select { max-width: 10rem; font: inherit; font-size: 0.82rem; }
-  .rt-rfsum { min-width: 0; max-width: 40rem; margin: 0.4rem 0 0.8rem; }
-  .rt-rfsum th { text-align: left; font-weight: 500; color: var(--jek-ink-soft); padding-right: 1rem; text-transform: none; letter-spacing: 0; font-size: 0.85rem; }
-  .rt-rfpill { background: #fff3d6; color: #8a5a00; }
-  .rt-rftotal th, .rt-rftotal td { font-weight: 700; border-top: 2px solid var(--jek-line-2); }
-  .rt-rfana .rt-ltable td.warn, .rt-rftol .rt-ltable td.warn { color: var(--jek-red, #b42318); }
-  .rt-rflens { border-top: 1px solid var(--jek-line); padding-top: 0.6rem; margin-top: 0.8rem; }
-  .rt-rflens h4 { margin: 0 0 0.3rem; font-size: 0.95rem; }
-  .rt-rfverdict { margin: 0.2rem 0 0.4rem; font-weight: 700; font-size: 0.9rem; }
-  .rt-rfverdict.ok { color: #1f7a4c; } .rt-rfverdict.bad { color: #b42318; }
-  .rt-rfchecks { list-style: none; margin: 0 0 0.6rem; padding: 0; display: grid; gap: 0.25rem; font-size: 0.85rem; }
-  .rt-rfchecks li { display: flex; gap: 0.45rem; align-items: baseline; flex-wrap: wrap; }
-  .rt-rfchecks .mark { font-weight: 700; width: 1rem; }
-  .rt-rfchecks .ok .mark { color: #1f7a4c; } .rt-rfchecks .bad .mark { color: #b42318; }
-  .rt-rftolk { min-width: 0; max-width: 32rem; }
-  .rt-rftop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 22rem); gap: 1rem 1.5rem; align-items: start; }
-  .rt-rf3dfig { margin: 0; }
-  .rt-rf3d { width: 100%; aspect-ratio: 5 / 4; display: flex; align-items: center; justify-content: center; background: radial-gradient(circle at 50% 40%, #3a4148, #1e2227 75%); border-radius: var(--jek-radius); overflow: hidden; }
-  .rt-rf3d canvas { display: block; width: 100% !important; height: 100% !important; cursor: grab; touch-action: none; }
-  .rt-rf3d .rt-lsub { color: #c9d1d8; }
-  .rt-rf3dfig figcaption { margin-top: 0.3rem; font-size: 0.78rem; }
-  @media (max-width: 760px) { .rt-rftop { grid-template-columns: 1fr; } }
-  .rt-rftolk .rt-lnum { width: 5rem; }
-  .rt-lswatch { width: 0.7rem; height: 0.7rem; border-radius: 50%; flex: none; }
-  .rt-lx { width: 1.6rem; height: 1.6rem; flex: none; border: 0; background: none; color: var(--jek-ink-soft); font-size: 1.1rem; cursor: pointer; border-radius: 2px; }
-  .rt-lx:hover { background: var(--jek-well); color: var(--jek-red); }
+
   .rt-lens .rt-link { border: 0; background: none; padding: 0.2rem 0; color: var(--jek-cyan-dark, #007790); font: inherit; font-size: 0.85rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; margin-right: 0.8rem; align-self: flex-start; }
-  .rt-ltake { margin-top: 0.9rem; white-space: normal; text-align: center; border-color: var(--jek-cyan); color: var(--jek-cyan-dark, #007790); font-weight: 600; min-height: 2.5rem; }
-  .rt-lnote { margin-top: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 4px; background: var(--jek-well); font-size: 0.82rem; line-height: 1.45; color: var(--jek-ink-soft); }
-  .rt-lnote.good { background: var(--rt-good-bg); color: var(--rt-good-ink); }
-  .rt-llayout { background: #1e2227; border-color: #1e2227; padding: 0.6rem; }
-  .rt-lltop { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; color: #c9cfd6; font-size: 0.8rem; margin: 0 0.2rem 0.4rem; }
-  .rt-llayout canvas { display: block; width: 100%; border-radius: 4px; }
-  .rt-lfig { display: grid; grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.35rem 1rem; padding: 0.6rem 0.9rem; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: var(--jek-radius); font-size: 0.82rem; }
-  .rt-lfig div { display: flex; flex-direction: column; min-width: 0; }
-  .rt-lfig span { color: var(--jek-ink-soft); font-size: 0.75rem; }
-  .rt-lfig b { font-weight: 500; overflow-wrap: anywhere; }
-  .rt-ltabs { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-  .rt-ltab { font: inherit; font-size: 0.875rem; font-weight: 600; padding: 0.45rem 0.9rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--jek-panel); color: var(--jek-ink-soft); cursor: pointer; }
-  .rt-ltab[aria-selected="true"] { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
-  .rt-ltabs[role="tablist"] { gap: 0.15rem; border-bottom: 1px solid var(--jek-line-2); }
-  .rt-ltabs[role="tablist"] .rt-ltab { margin-bottom: -1px; padding: 0.55rem 0.85rem; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; }
-  .rt-ltabs[role="tablist"] .rt-ltab:hover { color: var(--jek-ink); }
-  .rt-ltabs[role="tablist"] .rt-ltab[aria-selected="true"] { color: var(--jek-ink); background: none; border-bottom-color: var(--rt-strong); }
-  /* the RF designer: the system down the left, the one chosen edited beside the beam */
-  .rt-rfsys { gap: 0.1rem; padding: 0.8rem 0; }
-  .rt-rfsys h2 { margin: 0 1rem 0.4rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--jek-ink-soft); }
-  .rt-rfsi { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: 0.65rem; align-items: center; width: 100%; padding: 0.5rem 1rem; font: inherit; text-align: left; color: var(--jek-ink);
-    background: none; border: 0; border-left: 3px solid transparent; cursor: pointer; }
-  .rt-rfsi:hover { background: var(--jek-well); }
-  .rt-rfsi.on { background: var(--rt-surface); border-left-color: var(--rt-strong); }
-  .rt-rfsi .ic { display: grid; place-items: center; width: 2rem; height: 2rem; border: 1px solid var(--jek-line-2); border-radius: 3px; background: var(--rt-surface); color: var(--jek-ink-soft); font-weight: 700; font-size: 0.8rem; }
-  .rt-rfsi.on .ic { color: var(--jek-ink); border-color: var(--rt-strong); }
-  .rt-rfsi .tx { min-width: 0; }
-  .rt-rfsi b { display: block; font-size: 0.9rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rt-rfsi small { display: block; font-size: 0.72rem; color: var(--jek-ink-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .rt-rfsi.add { color: var(--jek-ink-soft); }
-  .rt-rfsi.add .ic { border-style: dashed; }
-  .rt-rfsep { height: 1px; margin: 0.35rem 1rem; background: var(--jek-line); }
-  .rt-rfsys > .rt-btn { margin: 0.4rem 1rem 0; align-self: stretch; }
-  .rt-rfsys > .rt-lsub { margin: 0.4rem 1rem 0; }
-  .rt-lcard.rt-rfedit h3 { margin: 0 0 0.2rem; font-size: 1.05rem; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--jek-ink); }
-  .rt-rfedit .rt-rfgrid { grid-template-columns: repeat(auto-fill, minmax(15rem, 19rem)); gap: 0.3rem 2.5rem; }
-  .rt-rfedit .rt-rfzone { margin: 0.2rem 0 0; }
-  .rt-rfedit .rt-rfro { padding: 0 0.4rem; }
-  .rt-rfacts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: 0.8rem; }
-  .rt-rfacts .rt-rfrm { margin-left: auto; }
-  .rt-rfedhead { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-  .rt-ltwrap { overflow-x: auto; }
-  .rt-ltable { border-collapse: collapse; width: 100%; min-width: 44rem; font-size: 0.85rem; }
-  .rt-ltable th { text-align: left; font-size: 0.7rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--jek-ink-soft); padding: 0.4rem; border-bottom: 1px solid var(--jek-line-2); }
-  .rt-ltable td { padding: 0.25rem 0.4rem; border-bottom: 1px solid var(--jek-line); vertical-align: middle; }
-  .rt-ltable td.n { font-family: var(--jek-mono); color: var(--jek-ink-soft); width: 2.4rem; }
-  .rt-ltable td.nm { font-weight: 600; white-space: nowrap; cursor: pointer; }
-  .rt-ltable td.tl { white-space: nowrap; }
-  .rt-lasp { margin-left: 0.5rem; font: inherit; font-size: 0.72rem; font-weight: 500; color: var(--jek-ink-soft); background: none; border: 1px dashed var(--jek-line-2); border-radius: 3px; padding: 0 0.3rem; cursor: pointer; }
-  .rt-lcyl { margin-left: 0.4rem; font-size: 0.72rem; font-weight: 600; color: #8a4fd1; white-space: nowrap; }
-  .rt-ltable tr.asp td { background: rgba(0,0,0,0.02); }
-  .rt-ltable td.nm.asp { font-weight: 400; font-style: italic; color: var(--jek-ink-soft); }
+
   /* work that is JEKrayPro's, marked while it is not open (ui/pro.js) */
-  /* a share link's card in My links: its address where a bench's picture would be */
-  .rt-hcard.rt-hlink .rt-hopen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; min-height: 5.5rem; color: var(--jek-ink-soft); }
-  .rt-hcard.rt-hlink .rt-hopen svg { width: 1.6rem; height: 1.6rem; }
-  .rt-hcard.rt-hlink .rt-hopen .mono { font-family: var(--jek-mono); font-size: 0.8rem; letter-spacing: 0.04em; }
+
   .rt-sharelinks { list-style: none; margin: 0.3rem 0 0; padding: 0; max-height: 12rem; overflow: auto; font-size: 0.82rem; }
   .rt-sharelinks li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0.15rem 0.6rem; align-items: baseline; padding: 0.25rem 0; border-bottom: 1px solid var(--jek-line); }
   .rt-sharelinks li.cur .nm { font-weight: 700; }
@@ -1821,143 +848,16 @@
   .rt-sub > .rt-menu { order: 3; }
   /* the account's badge on the menu's lit row: light on the accent */
   .rt-imenu > button.rt-acctneed:hover::after, .rt-imenu > button.rt-acctneed:focus-visible::after, .rt-imenu > .rt-sub.rt-acctneed:hover::before, .rt-imenu > .rt-sub.rt-acctneed:focus-within::before { background: var(--rt-surface); color: var(--jek-cyan-dark, #007893); }
-  /* a plot's PNG and CSV share one */
-  .rt-save.rt-acctneed { align-items: center; }
-  .rt-save.rt-acctneed::after { margin-left: 0.1em; font-size: 0.66rem; }
-  .rt-ltable tr.unmet td { color: var(--jek-ink-soft); font-style: italic; }
-  .rt-ltable tr.unmet td.nm { font-weight: 400; cursor: default; }
-  .rt-lpathhead { margin-top: 1rem; }
-  .rt-lpath { min-width: 32rem; }
-  .rt-lpath td.nm { cursor: pointer; }
-  .rt-laspc { display: flex; flex-wrap: wrap; gap: 0.3rem 0.9rem; align-items: center; }
-  .rt-lasp1 { display: flex; align-items: center; gap: 0.3rem; }
+
   .rt-lnum.wide { width: 7.6rem; }
-  .rt-lpose { display: flex; flex-direction: column; gap: 0.2rem; }
-  .rt-ltable td.pose .rt-lnum { width: 3.8rem; }
-  .rt-ltable th.pose { white-space: nowrap; }
-  .rt-lpose > div { display: flex; align-items: center; }
-  .rt-lpose .u { font-size: 0.72rem; color: var(--jek-ink-soft); margin-left: 0.3rem; width: 2.6rem; white-space: nowrap; }
-  .rt-lpose > div.out { padding-top: 0.15rem; border-top: 1px dashed var(--jek-line); }
-  .rt-lpose td { border: 0; padding: 0; }
-  .rt-lopw { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.5rem; }
-  .rt-lopw select { font-size: 0.8rem; }
-  .rt-lopw .rt-lnum { width: 3.6rem; }
-  .rt-lpose .rt-lnum { width: 4.2rem; }
-  .rt-lasp1 > td { border: 0; padding: 0; }
-  .rt-ldraw .rt-lbar { margin: 0 0 0.6rem; flex-wrap: wrap; }
-  .rt-lsheetwrap { overflow: auto; border: 1px solid var(--jek-line-2); background: var(--rt-surface); }
-  /* Make the part, under the drawing: the part's settings beside its faces' */
-  .rt-lmake { margin-top: 1rem; padding-top: 0.8rem; border-top: 1px solid var(--jek-line); }
-  .rt-lmake h3 { margin: 0 0 0.2rem; font-size: 0.95rem; }
-  .rt-lmake .rt-lnote { margin: 0.2rem 0 0.7rem; }
-  .rt-lmakegrid { display: grid; grid-template-columns: minmax(16rem, 22rem) 1fr; gap: 1rem; align-items: start; }
-  .rt-lmakegrid .rt-ltable { min-width: 0; }
-  .rt-lmakepart th { text-align: left; font-weight: 500; color: var(--jek-ink-soft); }
-  .rt-lmakepart td.unit { color: var(--jek-ink-soft); font-size: 0.8rem; }
-  .rt-lmakefaces { min-width: 34rem !important; }
-  .rt-lmakewarn { margin: 0 0 0.5rem; padding: 0.45rem 0.7rem; border-left: 3px solid var(--jek-orange); background: var(--jek-well); font-size: 0.82rem; }
-  .rt-lmake .rt-lfrom { color: var(--jek-ink-soft); font-style: italic; }
-  .rt-lmake .rt-lbar { margin-top: 0.8rem; }
-  @media (max-width: 900px) { .rt-lmakegrid { grid-template-columns: 1fr; } }
-  .rt-lsheet { display: block; }
-  .rt-ltable tr.obj td { color: var(--jek-ink-soft); }
-  .rt-ltable tbody tr:not(.obj):hover { background: rgba(0,146,178,0.04); }
-  .rt-ltable tr.sel { background: rgba(0,146,178,0.1) !important; box-shadow: inset 3px 0 0 var(--jek-cyan); }
-  .rt-ltable .ro { color: var(--jek-ink-soft); }
-  .rt-ltable tr.sum td { font-weight: 700; border-top: 2px solid var(--jek-line-2); }
-  .rt-lseidel { min-width: 40rem; }
-  .rt-lseidel td, .rt-lseidel th { text-align: right; }
-  .rt-lseidel td:first-child, .rt-lseidel th:first-child { text-align: left; }
-  .rt-lsubst { display: grid; gap: 0.45rem; margin: 0.6rem 0 0.2rem; }
-  .rt-lsubst .rt-lrow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.8rem; }
-  .rt-lsubst p { margin: 0; }
-  .rt-lghost { min-width: 44rem; }
-  .rt-lghost td, .rt-lghost th { text-align: right; }
-  .rt-lghost td:first-child, .rt-lghost th:first-child, .rt-lghost td:last-child, .rt-lghost th:last-child { text-align: left; }
-  .rt-lghost tr.on td { background: color-mix(in srgb, #ff5fd2 14%, transparent); }
-  .rt-lghost td.warn { color: #c2410c; font-weight: 600; }
-  .rt-lfootwrap { max-width: 380px; margin-top: 0.8rem; }
-  .rt-limsim { display: block; width: 100%; height: auto; image-rendering: auto; border: 1px solid var(--jek-line-2); }
-  .rt-limpitch input { width: 5rem; margin: 0 0.2rem; }
-  .rt-lpolmaps { display: flex; flex-wrap: wrap; gap: 0.8rem; margin: 0.4rem 0 0.8rem; }
-  .rt-lpol select { font: inherit; font-size: 0.8rem; max-width: 15rem; }
-  .rt-lpol td:nth-child(2), .rt-lpol th:nth-child(2) { text-align: left; }
-  .rt-lfootwrap canvas { display: block; max-width: 100%; }
-  .rt-lcell { display: flex; align-items: center; gap: 0.2rem; }
-  .rt-lmirrow { margin-top: 0.2rem; }
-  .rt-lmir { font-size: 0.78rem; padding: 0.1rem 0.2rem; }
-  .rt-lv, .rt-ls { flex: none; min-width: 1.6rem; height: 1.6rem; padding: 0 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink-soft); font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
-  .rt-lv[aria-pressed="true"] { background: var(--jek-orange); border-color: var(--jek-orange); color: #fff; }
-  .rt-lv:disabled { opacity: 0.35; cursor: default; }
-  .rt-ls.on { background: #e8f1f8; border-color: #a9cde0; color: #0b5f7a; }
-  .rt-lglass { width: 8rem; font-size: 0.85rem; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); box-sizing: border-box; }
-  .rt-lbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.7rem; }
-  .rt-lkey { font-size: 0.8rem; color: var(--jek-ink-soft); margin-left: 0.3rem; }
-  .rt-lkey b { font-family: var(--jek-mono); }
-  .rt-lpop { position: fixed; z-index: 76; width: 17rem; display: flex; flex-direction: column; gap: 0.5rem; padding: 0.7rem; background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 4px; box-shadow: 0 10px 30px rgba(0,0,0,0.22); font-size: 0.85rem; }
-  .rt-lpop select { font: inherit; padding: 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); }
-  .rt-lpopb { display: flex; flex-direction: column; gap: 0.35rem; }
-  .rt-lpopb label { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
-  .rt-lpopb p { margin: 0; color: var(--jek-ink-soft); line-height: 1.4; }
+
   .rt-lens .rt-toast { position: fixed; top: 4rem; z-index: 80; }
-  .rt-lmerit { display: flex; align-items: baseline; gap: 0.5rem; margin-bottom: 0.6rem; }
-  .rt-lmerit b { font-size: 1.4rem; font-weight: 600; }
-  .rt-lmrow { font-size: 0.85rem; margin-bottom: 0.6rem; }
-  .rt-lmrow select { font: inherit; padding: 0.25rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); }
-  .rt-lmtable { min-width: 40rem; }
-  .rt-lnum.mc { border-color: #c38bff; box-shadow: inset 3px 0 0 #8a4fd1; }
-  .rt-lcfgsel { font: inherit; font-size: 0.85rem; padding: 0.35rem 0.4rem; border: 1px solid #8a4fd1; border-radius: 2px; background: var(--rt-surface); max-width: 14rem; }
-  .rt-lcfgt td.nm { text-align: left; font-weight: 600; font-size: 0.85rem; white-space: normal; min-width: 13rem; }
-  .rt-lcfgt th.on { background: #f3ecfb; }
-  .rt-lcfgt tr.ro td.nm { font-weight: 400; color: var(--jek-ink-soft); }
-  .rt-lcfgh { display: flex; align-items: center; gap: 0.3rem; }
-  .rt-lcfgh .rt-link { margin-right: 0; }
-  .rt-lcfgname { width: 8.5rem; font: inherit; font-size: 0.85rem; font-weight: 600; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); }
-  .rt-lshare { display: flex; align-items: center; gap: 0.5rem; }
-  .rt-lshare .bar { width: 7rem; height: 0.5rem; background: var(--jek-well); border-radius: 4px; overflow: hidden; flex: none; }
-  .rt-lshare .bar span { display: block; height: 100%; background: var(--jek-orange); }
-  .rt-lshare .mono { font-size: 0.8rem; }
-  .rt-lbar select { font: inherit; font-size: 0.85rem; padding: 0.3rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); }
-  .rt-lbnds { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.4rem 1rem; margin-bottom: 0.6rem; }
-  .rt-lbnd { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; font-size: 0.85rem; }
-  .rt-lopt > p { margin: 0 0 0.6rem; }
-  .rt-lopt .rt-readout { margin-top: 0.7rem; max-width: 28rem; }
-  .rt-lchips { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin-bottom: 0.5rem; }
-  .rt-lchips .rt-lsub { margin-right: 0.3rem; }
-  .rt-lchip { font: inherit; font-size: 0.8rem; padding: 0.3rem 0.65rem; border: 1px solid var(--jek-line-2); border-radius: 999px; background: var(--rt-surface); color: var(--jek-ink); cursor: pointer; display: inline-flex; align-items: center; gap: 0.35rem; }
-  .rt-lchip[style]::before { content: ''; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--sw); }
-  .rt-lchip[aria-pressed="true"] { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
-  .rt-lanabody { margin-top: 0.4rem; }
-  .rt-lplot { position: relative; min-width: 0; }
-  .rt-lplot canvas { display: block; width: 100%; }
-  .rt-lread { font-size: 0.75rem; color: var(--jek-ink-soft); min-height: 1.1rem; margin-top: 0.2rem; overflow-wrap: anywhere; }
+
   .rt-lpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; align-items: start; }
-  .rt-llegend { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.8rem; color: var(--jek-ink); margin: 0.4rem 0; }
-  .rt-llegend span { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .rt-llegend i { width: 1.2rem; height: 0; border-top: 2px solid var(--sw); }
-  .rt-llegend i.dash { border-top-style: dashed; }
-  .rt-lspots { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: 0.8rem; }
-  .rt-lspot { min-width: 0; }
-  .rt-lspot canvas { display: block; max-width: 100%; }
-  .rt-lheat { display: block; image-rendering: pixelated; border: 1px solid var(--jek-line); max-width: 100%; height: auto; aspect-ratio: 1; }
-  .rt-lkeybar { display: flex; align-items: center; gap: 0.5rem; font-size: 0.75rem; margin: 0.4rem 0; max-width: 240px; }
-  .rt-lkeybar i { flex: 1; height: 0.6rem; border-radius: 2px; background: linear-gradient(90deg, #2a78d6, #f0efec, #e34948); }
-  .rt-lzern { min-width: 0; }
-  .rt-lzern td:last-child { text-align: right; }
-  .rt-ltolset { min-width: 36rem; }
-  .rt-ltolset td:first-child { width: 1.5rem; }
-  .rt-ltolopts { gap: 0.5rem 1.5rem; font-size: 0.85rem; margin: 0.6rem 0; }
-  .rt-ltolopts select { font: inherit; padding: 0.25rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); }
-  .rt-ltolopts .rt-lnum { width: 4.5rem; }
-  .rt-ltolsens { min-width: 36rem; }
-  .rt-ltol .rt-readout { max-width: 30rem; margin: 0.4rem 0; }
-  .rt-asmnote { margin: 0.6rem 0 0; padding: 0.55rem 0.7rem; border-radius: 4px; font-size: 0.82rem; line-height: 1.45; }
-  .rt-asmnote.bad { background: #fbeadb; color: #6b3a10; }
-  .rt-asmnote.good { background: var(--rt-good-bg); color: var(--rt-good-ink); }
+
   @media (max-width: 640px) {
     .rt-lbody { padding: 0.6rem; }
     .rt-lcond { max-width: none; }
-    .rt-lname { max-width: 10rem; }
   }
 
   /* a line of help and its fuller explanation, folded behind an ⓘ (panel.js helpLine) */
@@ -1965,15 +865,11 @@
   .rt-helpbtn:hover, .rt-helpbtn[aria-expanded="true"] { color: var(--jek-orange, #f07e26); }
   .rt-helpmore { display: block; margin-top: 0.3rem; }
   .rt-helpmore[hidden] { display: none; }
-  /* a plot's key, under it (rfLensPatternSection) */
-  .rt-plotleg { display: flex; flex-wrap: wrap; gap: 0.2rem 0.9rem; margin: 0.25rem 0 0.2rem; font-size: 0.78rem; color: var(--jek-ink-soft); }
-  .rt-plotleg span { display: inline-flex; align-items: center; gap: 0.35rem; }
-  .rt-plotleg i { display: inline-block; width: 1.4rem; }
 
 /* A phone (or a phone on its side): the bench is the whole window under the bar, and the panel of what is selected a sheet
    over the bench's lower half, made taller or shorter with its arrow, closed with its ×; pinning is for wide screens */
-.rt-sheetbtn, .rt-narrownote { display: none !important; }
-.rt-welcome .rt-wdesk { margin: 0 0 0.5rem; padding: 0.4rem 0.55rem; background: var(--rt-warm-bg); color: var(--rt-warm-ink); border-radius: 2px; }
+.rt-narrownote { display: none !important; }
+
 @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
   html.rt-noscroll, html.rt-noscroll body { overflow: hidden; height: 100%; }
   html.rt-noscroll body > footer { display: none; }
@@ -1982,146 +878,25 @@
   .rt-app .rt-stage { position: absolute; inset: 0; height: auto; min-height: 0; }
   .rt-app .rt-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 50%; padding: 0.55rem 1rem calc(1rem + env(safe-area-inset-bottom));
     border-width: 1px 0 0; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,0.28); overscroll-behavior: contain; }
-  .rt-app .rt-panel.rt-tall { max-height: calc(100% - 0.75rem); }
+
   .rt-app .rt-panel::before { content: ""; display: block; width: 2.5rem; height: 4px; margin: 0 auto 0.55rem; border-radius: 2px; background: var(--jek-line-2); }
   .rt-app .rt-panel h2 { position: sticky; top: -0.55rem; z-index: 2; margin: -0.2rem -1rem 0.6rem; padding: 0.3rem 1rem 0.45rem; background: var(--jek-panel); }
-  .rt-sheetbtn { display: inline-grid !important; font-size: 1rem; }
+
   .rt-narrownote { display: block !important; }
-  .rt-minimap { display: none !important; }
-  .rt-bar .rt-menu, .rt-picker { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
-  .rt-app .rt-welcome { left: 0.5rem; right: 0.5rem; bottom: 2.2rem; max-width: none; max-height: calc(100% - 1.2rem); overflow-y: auto; }
-  /* a sign-up note stands clear of the bench's settings handle at the bottom */
-  .rt-app .rt-welcome.rt-coach { bottom: auto; width: auto; }       /* between the rail and the edge, as the note is: its own 24rem would overflow a phone, and the stage would scroll sideways to show its buttons */
-  .rt-app .rt-welcome.rt-nudge { bottom: calc(0.45rem + 32px + 0.4rem); max-height: calc(100% - 32px - 1.6rem); }
-  .rt-pin:not(.rt-close):not(.rt-sheetbtn):not(.rt-padlock), .rt-pinned { display: none !important; }
-  /* the tab: a handle on the bench's bottom edge, pulling the sheet up; the sheet closes with its own × */
-  .rt-pin.rt-mainclose, .rt-pin.rt-benchclose { display: inline-grid; }
+
+  .rt-bar .rt-menu { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
+
+  /* The side tab becomes a handle at the bottom of the bench. */
+
   .rt-sidetab { top: auto; bottom: 0; left: 50%; right: auto; transform: translateX(-50%); flex-direction: row; width: 48px; height: 18px; border: 1px solid var(--rt-over-line); border-bottom: 0; border-radius: 6px 6px 0 0; box-shadow: 0 -2px 6px rgba(0,0,0,0.12); }
   .rt-sidetab .chev { transform: rotate(90deg); }
   .rt-sidetab.open { display: none; }
   /* touch: buttons and fields big enough for a finger */
   .rt-panel input, .rt-panel select { min-height: 2.25rem; font-size: 16px; }
-  .rt-pin { width: 2.2rem; height: 2.2rem; }
 }
 
-/* the phone's welcome: the link emailed for a computer (news.js remindForm) */
-.rt-welcome .rt-remind { margin: 0 0 0.6rem; }
-.rt-welcome .rt-remind label { display: block; font-weight: 600; margin-bottom: 0.25rem; }
-.rt-welcome .rt-remind > div { display: flex; gap: 0.4rem; }
-.rt-welcome .rt-remind input { flex: 1; min-width: 0; font: inherit; padding: 0.3rem 0.45rem; border: 1px solid var(--jek-line, #ccc); border-radius: 2px; }
-.rt-welcome .rt-wsay { margin: 0.35rem 0 0; color: var(--jek-ink-soft); }
-/* the note after a file save, signed out, and the share dialog's sign-in row (account.js) */
-.rt-welcome.rt-nudge p { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
-.rt-welcome.rt-nudge .rt-actions { flex-wrap: wrap; }
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
-/* the university line under a prompt's account offer, and the tour's last step, whose buttons wrap */
-.rt-welcome.rt-nudge p.rt-uni, dialog.rt-dialog p.rt-uni { font-size: 0.8rem; }
-.rt-welcome.rt-coach .rt-actions { flex-wrap: wrap; }
-#welcome, .rt-coach { max-height: calc(100% - 1rem); overflow-y: auto; overscroll-behavior: contain; }
-.rt-landacct { border-top: 1px solid var(--jek-line, #ddd5c6); padding-top: 0.55rem; margin-bottom: 0.4rem; }
-.rt-landacct p { font-size: 0.85rem; }
-/* Recording mode (ui/boot.js kioskSet): the bench alone */
-.rt-kiosk .rt-activity, .rt-kiosk #emptyHint, .rt-kiosk #welcome, .rt-kiosk .rt-nudge, .rt-kiosk .rt-coach, .rt-kiosk .rt-toast,
-.rt-kiosk .rt-panel, .rt-kiosk #minimap, .rt-kiosk .rt-coords, .rt-kiosk .rt-sidetab, .rt-kiosk .rt-drawhint, .rt-kiosk .rt-picker { display: none !important; }
-.rt-kiosk .rt-grid { grid-template-columns: 1fr !important; }
-.rt-kiosk-all .rt-rail, .rt-kiosk-all .rt-flyout, .rt-kiosk-all .rt-benchtabs, .rt-kiosk-all .rt-v3dswitch { display: none !important; }
-/* an exercise's bar (ui/challenge.js): at the bench's top, the goal, the reading against it, hints, and once solved what next */
-.rt-exbar { position: absolute; top: 0.6rem; left: 50%; transform: translateX(-50%); z-index: 6; width: min(34rem, calc(100% - 1.6rem)); padding: 0.6rem 0.85rem 0.55rem;
-  background: var(--jek-panel); color: var(--jek-ink); border: 1px solid var(--jek-line); border-left: 3px solid var(--jek-orange); border-radius: 8px;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.16); font-size: 0.88rem; }
-.rt-exbar.solved { border-left-color: var(--rt-good-ink); }
-.rt-exhead { display: flex; align-items: baseline; gap: 0.5rem; }
-.rt-exhead b { flex: 1; font-size: 0.95rem; }
-.rt-exhead .rt-wx { position: static; }
-.rt-exkind { color: var(--jek-ink-soft); font-size: 0.78rem; white-space: nowrap; }
-.rt-exgoal { margin: 0.2rem 0 0.35rem; }
-.rt-exrow { display: flex; gap: 0.45rem; align-items: baseline; font-variant-numeric: tabular-nums; }
-.rt-exrow small { color: var(--jek-ink-soft); }
-.rt-exmark { width: 1em; color: var(--jek-ink-soft); }
-.rt-exrow.ok .rt-exmark { color: var(--rt-good-ink); font-weight: 700; }
-.rt-exhint { margin: 0.35rem 0 0; font-size: 0.85rem; }
-.rt-exbar .rt-actions { margin-top: 0.5rem; flex-wrap: wrap; align-items: center; }
-.rt-exmay { color: var(--jek-ink-soft); font-size: 0.78rem; }
-.rt-exsolved { margin: 0.45rem 0 0; font-weight: 600; color: var(--rt-good-ink); }
-.rt-exacct { border-top: 1px solid var(--jek-line); margin-top: 0.5rem; padding-top: 0.4rem; }
-.rt-exacct p { margin: 0; font-size: 0.85rem; }
-.rt-exnote { border-left: 3px solid var(--jek-orange); padding-left: 0.5rem; }
-.rt-exinvite { font-size: 0.85rem; margin: 0.4rem 0; }
-.rt-exlist { list-style: none; padding: 0; margin: 0.6rem 0; display: grid; gap: 0.3rem; counter-reset: ex; }
-.rt-exlist li { counter-increment: ex; }
-.rt-exitem { display: block; width: 100%; text-align: left; border: 1px solid var(--jek-line); background: none; border-radius: 6px; padding: 0.4rem 0.6rem; font: inherit; color: inherit; cursor: pointer; }
-.rt-exitem:hover { border-color: var(--jek-orange); }
-.rt-exitem b::before { content: counter(ex) '. '; color: var(--jek-ink-soft); font-weight: 400; }
-.rt-exitem small { display: block; color: var(--jek-ink-soft); }
-.rt-chlist .rt-exitem b::before { content: none; }
-.rt-extick { color: var(--rt-good-ink); }
-@media (max-width: 600px) { .rt-exbar { top: 0.3rem; font-size: 0.82rem; padding: 0.45rem 0.6rem; } .rt-exmay { display: none; } }
-/* a fold for a part's less used settings (ui/parts/lens.js moreFold) */
-.rt-morefold { margin: 0.25rem 0 0.4rem; }
-.rt-morefold > summary { cursor: pointer; font-size: 0.8rem; font-weight: 600; color: var(--jek-ink-soft); padding: 0.15rem 0; list-style: none; }
-.rt-morefold > summary::-webkit-details-marker { display: none; }
-.rt-morefold > summary::before { content: '\25b8'; display: inline-block; width: 1em; transition: transform 0.12s; }
-.rt-morefold[open] > summary::before { transform: rotate(90deg); }
-.rt-morefold > .rt-rows { margin-top: 0.25rem; }
-/* the lens panel (ui/parts/lens.js): its drawing to scale, two settings to a row, a face's heading */
-.rt-lensbox { margin: 0.2rem 0 0.5rem; }
-.rt-lensdiag { display: block; width: 100%; height: 132px; cursor: pointer; background: var(--jek-well, transparent); border-radius: 3px; }
-.rt-lenswarn { margin: 0.3rem 0 0 !important; font-size: 0.78rem !important; color: var(--jek-red, #b3261e) !important; }
-.rt-pgrid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 0.5rem; margin-bottom: 0.35rem; }
-.rt-pgrid2 > .rt-f > .rt-lab { display: flex; align-items: center; justify-content: space-between; }
-.rt-pgrid2 > .rt-f input, .rt-pgrid2 > .rt-f select { box-sizing: border-box; height: 1.85rem; padding: 0.2rem 0.4rem; }
-/* the lens's faces as a table (ui/parts/lens.js): a row a face (number, radius, coating, ▸ for the rest), a row a glass between,
-   shaded as the glass is in the drawing; a row's ▸ opens its settings under it */
-.rt-facegrid { margin: 0.15rem 0 0.6rem; }
-.rt-facerow { display: grid; grid-template-columns: 1.3rem minmax(0, 1fr) minmax(0, 1.35fr) 1.6rem; column-gap: 0.4rem; align-items: center; padding: 0.3rem 0.2rem; }
-.rt-facehd { padding-bottom: 0.1rem; }
-.rt-faceline + .rt-faceline, .rt-facemore + .rt-faceline { border-top: 1px solid var(--jek-line, rgba(127,127,127,0.2)); }
-.rt-glassline { background: rgba(115, 185, 202, 0.14); border-radius: 3px; }
-.rt-facecol { font-size: 0.72rem; font-weight: 600; color: var(--jek-ink-soft); padding-left: 0.1rem; }
-.rt-facenum { font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); text-align: center; }
-.rt-faceglass { color: var(--jek-ink-soft); font-weight: 400; }
-.rt-facer { position: relative; min-width: 0; }
-.rt-facerow input, .rt-facerow select { box-sizing: border-box; height: 1.75rem; padding: 0.15rem 0.35rem; width: 100%; min-width: 0; }
-.rt-facer > input { padding-right: 1.6rem; }
-.rt-facer > .rt-sweep-toggle { position: absolute; right: 0.15rem; top: 50%; transform: translateY(-50%); }
-.rt-facebtn { border: 0; background: none; cursor: pointer; color: var(--jek-ink-soft); font-size: 0.85rem; padding: 0; width: 1.6rem; height: 1.6rem; border-radius: 3px; transition: transform 0.12s; }
-.rt-facebtn.open { transform: rotate(90deg); color: var(--jek-ink); }
-.rt-facebtn:hover, .rt-facebtn:focus-visible { color: var(--jek-ink); background: rgba(127, 127, 127, 0.12); }
-.rt-facemore { margin: 0 0 0.35rem 1.7rem; padding: 0.2rem 0 0.2rem 0.6rem; border-left: 2px solid var(--jek-line, rgba(127,127,127,0.25)); }
-.rt-facemore[hidden] { display: none; }
-/* two to a row (panel.js grid2): a swept setting takes the row, for its sweep's controls; a colour beside its tick */
-.rt-pgrid2 > .rt-f.swept { grid-column: 1 / -1; }
-.rt-pgrid2 { align-items: end; row-gap: 0.15rem; }
-.rt-pgrid2 > .rt-f > label, .rt-pgrid2 > .rt-f > .rt-lab > label { display: block; font-size: 0.75rem; font-weight: 600; color: var(--jek-ink-soft); line-height: 1.35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.rt-pgrid2 > .rt-f > .rt-lab { height: 1.35rem; gap: 0.2rem; flex-wrap: nowrap; min-width: 0; }
-.rt-pgrid2 > .rt-f > label { height: 1.35rem; }
-.rt-pgrid2 > .rt-f > .rt-lab > .rt-sweep-toggle { flex: none; }
-.rt-pgrid2 > .rt-f > .rt-lab > label { flex: 0 1 auto; }
-.rt-pgrid2 > .rt-f > input, .rt-pgrid2 > .rt-f > select { width: 100%; min-width: 0; }
-.rt-colrow { display: flex; align-items: center; gap: 0.6rem; margin: 0.1rem 0 0.3rem; }
-.rt-colrow input[type=color] { width: 2.2rem; height: 1.5rem; padding: 0; border: 1px solid var(--jek-line, #ccc); }
-/* a source's polarisation as seen along its beam (ui/parts/source.js polDiagram), its line beside it */
-.rt-polbox { display: flex; align-items: center; gap: 0.6rem; margin: 0.1rem 0 0.4rem; }
-.rt-poldiag { flex: none; width: 96px; height: 96px; }
-.rt-polcap { margin: 0 !important; font-size: 0.78rem; color: var(--jek-ink-soft); }
-.rt-polcap b { color: var(--jek-ink); font-weight: 600; }
-/* the 3D view's box select, as it is dragged (ui/view3d.js) */
-.rt-v3dbox { position: absolute; z-index: 6; pointer-events: none; border: 1px dashed var(--jek-orange); background: rgba(244, 119, 66, 0.1); }
-.rt-v3dbox[hidden] { display: none; }
-/* the mate tool's card: how two picked faces meet (ui/mate3d.js) */
-.rt-matecard { position: absolute; z-index: 7; left: 12px; top: calc(var(--rt-top, 0px) + 12px); max-width: min(23rem, calc(100% - 24px)); box-sizing: border-box; padding: 0.55rem 0.7rem; background: var(--jek-panel); color: var(--jek-ink); border: 1px solid var(--jek-line); border-radius: 6px; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2); font: 0.78rem/1.35 var(--jek-sans); }
-.rt-matehead { margin: 0 0 0.45rem; }
-.rt-matetypes { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-bottom: 0.45rem; }
-.rt-matetypes .rt-btn.on { border-color: var(--jek-orange); background: rgba(244, 119, 66, 0.14); }
-.rt-matetypes .rt-btn:disabled { opacity: 0.4; }
-.rt-materow { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.7rem; margin-top: 0.35rem; }
-.rt-matef input { width: 4.5rem; height: 1.6rem; box-sizing: border-box; padding: 0.1rem 0.35rem; }
-/* a part's mates, in its panel */
-.rt-mates { display: flex; flex-direction: column; gap: 0.25rem; margin: 0.2rem 0 0.3rem; }
-.rt-mate { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.25rem 0.5rem; padding: 0.3rem 0.4rem; font-size: 0.78rem; border: 1px solid var(--jek-line); border-radius: 4px; }
-.rt-matectl { display: inline-flex; align-items: center; gap: 0.35rem; }
-.rt-matectl input[type=text] { width: 4.2rem; height: 1.55rem; box-sizing: border-box; padding: 0.1rem 0.35rem; }
-.rt-gmove .rt-pcell input { width: 100%; box-sizing: border-box; }
+
 /* Get Pro, in the bar: for anyone without JEKrayPro; the plans and prices, signed in or not */
 .rt-btn.rt-getpro { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
 .rt-btn.rt-getpro:hover { filter: brightness(1.08); }
@@ -2159,21 +934,36 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-fplist > p { margin: 0.75rem; }
 .rt-filepick .rt-actions { align-items: center; }
 .rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
+  /* JEKion styles, loaded after shared/base.css. */
+  .rt-about {
+    width: 100%;
+    max-width: 1440px;
+    margin: 1rem auto 0;
+    text-align: left;
+    font-size: 0.875rem;
+    color: var(--jek-ink-soft);
+  }
+  .rt-about summary { font-weight: 600; color: var(--jek-ink); cursor: pointer; width: max-content; }
+  .rt-about p { margin: 0.6rem 0 0; max-width: 60rem; line-height: 1.55; }
 
-/* Local linked-box test UI */
-/* a box's panel (ui/boxes.js): a number with its unit in the row's value cell; the chosen part's own panel under it */
-.rt-boxnum { display: flex; align-items: baseline; justify-content: flex-end; gap: 0.3rem; }
-.rt-boxnum input { width: 5.5rem; text-align: right; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink); background: transparent; border: 1px solid transparent; border-radius: 2px; }
-.rt-boxnum input:hover, .rt-boxnum input:focus { border-color: var(--jek-line-2); background: var(--rt-surface); outline: none; }
-.rt-boxpart { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--jek-line); }
-  /* JEKion: what it adds to JEKray's style (which it shares, loaded before this) */
+  .rt-rows > .rt-f.rt-pair > .rt-pairbox { grid-column: 2 / 4; }
+
+  .rt-pairbox { display: grid; grid-template-columns: minmax(0, 1fr) 1.35rem minmax(0, 1fr) 1.35rem; align-items: center; column-gap: 0.4rem; }
+
+  .rt-pairbox > input { box-sizing: border-box; height: 1.75rem; padding: 0.2rem 0.4rem; width: 100%; min-width: 0; }
+
+  .rt-pairbox > input { font-family: var(--jek-mono); font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; }
+  .rt-pairbox > input:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+
+  .rt-about h4 { margin: 0.5rem 0 0.2rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
+
   .ion-simbar { position: absolute; left: 50%; bottom: 2.6rem; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 0.6rem; max-width: calc(100% - 2rem);
     padding: 0.35rem 0.8rem; font-size: 0.8125rem; color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 2px; pointer-events: none; white-space: nowrap; }
   .ion-simbar:empty, .ion-simbar.quiet { display: none; }
   .ion-simbar .rt-btn { pointer-events: auto; padding: 0.15rem 0.5rem; font-size: 0.75rem; }
   .ion-simbar.busy::before { content: ''; width: 0.6rem; height: 0.6rem; border: 2px solid var(--jek-cyan); border-right-color: transparent; border-radius: 50%; animation: ion-spin 0.8s linear infinite; }
   @keyframes ion-spin { to { transform: rotate(360deg); } }
-  @media (prefers-reduced-motion: reduce) { .ion-simbar.busy::before { animation: rt-breathe 2.4s ease-in-out infinite; } }   /* (rt-breathe: JEKray's stylesheet, which this page carries) */
+  @media (prefers-reduced-motion: reduce) { .ion-simbar.busy::before { animation: rt-breathe 2.4s ease-in-out infinite; } }
   .ion-legend { position: absolute; right: 0.6rem; bottom: 2.8rem; z-index: 4; padding: 0.3rem 0.5rem; font: 0.7rem var(--jek-mono); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-radius: 2px; pointer-events: none; }
   .ion-legend canvas { display: block; width: 120px; height: 8px; margin: 0.2rem 0; }
   .ion-legend .lr { display: flex; justify-content: space-between; }

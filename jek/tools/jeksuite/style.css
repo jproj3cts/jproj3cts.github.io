@@ -1,4 +1,141 @@
-/* JEKsuite: on top of JEKray's style.css (its tokens, buttons, dialogs and the My benches page it grew from) */
+/* JEKsuite styles, loaded after shared/base.css. */
+  /* Project browser, folders, cards and history */
+  .rt-home { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--jek-well); color: var(--jek-ink); font-family: var(--jek-sans); text-align: left; }
+  .rt-home .ic { width: 15px; height: 15px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  .rt-home[hidden], .rt-home [hidden] { display: none !important; }
+  .rt-hhead { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 1rem; background: var(--jek-panel); border-bottom: 1px solid var(--jek-line); flex: none; }
+  .rt-hhead h1 { margin: 0; font-size: 1.05rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+  .rt-hback { flex: none; display: inline-flex; align-items: center; gap: 0.4rem; white-space: nowrap; line-height: 1.2; }
+  .rt-hhead input[type=search] { flex: 1 1 14rem; max-width: 26rem; min-width: 0; margin-left: auto; padding: 0.42rem 0.6rem; font: inherit; font-size: 0.875rem; border: 1px solid var(--jek-line); border-radius: 2px; background: var(--rt-surface); color: inherit; }
+  .rt-hhead #homeNew { flex: none; background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
+  .rt-hhead #homeNew:hover { background: var(--rt-strong-hover); border-color: var(--rt-strong-hover); }
+  .rt-hbody { flex: 1; display: flex; min-height: 0; }
+  .rt-hrail { flex: none; width: 15rem; overflow-y: auto; padding: 0.75rem 0.5rem; background: var(--jek-panel); border-right: 1px solid var(--jek-line); display: flex; flex-direction: column; gap: 0.1rem; font-size: 0.875rem; }
+  .rt-hrail h2 { margin: 0.9rem 0.6rem 0.3rem; font-size: 0.72rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--jek-ink-soft); }
+  .rt-hrail h2:first-child { margin-top: 0.2rem; }
+  .rt-hrail button { display: flex; align-items: center; gap: 0.45rem; width: 100%; padding: 0.38rem 0.6rem; font: inherit; text-align: left; color: inherit; background: none; border: 0; border-radius: 2px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rt-hrail button:hover { background: var(--jek-well); }
+  .rt-hrail button[aria-current="true"] { background: var(--jek-well); font-weight: 600; box-shadow: inset 3px 0 0 var(--jek-cyan); }
+  .rt-hrail .rt-hfoot { margin-top: auto; padding: 0.9rem 0.6rem 0.2rem; font-size: 0.78rem; color: var(--jek-ink-soft); display: flex; flex-direction: column; gap: 0.35rem; }
+  .rt-hmeter { height: 4px; background: var(--jek-well); border-radius: 2px; overflow: hidden; }
+  .rt-hmeter span { display: block; height: 100%; background: var(--jek-cyan); }
+  .rt-hmain { flex: 1; min-width: 0; overflow-y: auto; padding: 0.9rem 1.2rem 2rem; }
+  .rt-hbar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem 1rem; margin-bottom: 0.8rem; }
+  .rt-hcrumbs { margin: 0 !important; flex: 1 1 14rem; min-width: 0; font-size: 1rem; font-weight: 600; }
+  .rt-hcrumbs .rt-link { font-weight: 600; }
+  .rt-htools { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem; font-size: 0.85rem; }
+  .rt-htools select { padding: 0.32rem; font: inherit; font-size: 0.85rem; }
+  .rt-cloudnote { margin: 0 0 0.8rem !important; padding: 0.45rem 0.7rem; font-size: 0.85rem; background: var(--jek-well); border-left: 3px solid var(--jek-cyan); }
+  .rt-hlist p.rt-hempty { margin: 2rem 0; color: var(--jek-ink-soft); font-size: 0.9rem; }
+  .rt-hlist h3 { margin: 1.2rem 0 0.5rem; font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--jek-ink-soft); }
+  .rt-hlist h3:first-child { margin-top: 0; }
+  /* cards */
+  .rt-hgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: 1rem; }
+  .rt-hcard { position: relative; display: flex; flex-direction: column; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 3px; overflow: hidden; transition: box-shadow 0.15s, border-color 0.15s; }
+  .rt-hcard:hover, .rt-hcard:focus-within { border-color: var(--jek-line-2, var(--jek-ink-soft)); box-shadow: 0 4px 14px rgba(0,0,0,0.12); }
+  .rt-hcard.here { border-color: var(--jek-cyan); box-shadow: 0 0 0 1px var(--jek-cyan); }
+  .rt-hcard.flash { animation: rt-flash 1.4s ease-out; }
+  .rt-hcard > .rt-hopen { display: block; padding: 0; border: 0; background: none; cursor: pointer; text-align: left; color: inherit; font: inherit; }
+  .rt-hcard .thumb { display: block; width: 100%; aspect-ratio: 8 / 5; object-fit: cover; background: var(--rt-bench); }
+  .rt-hcard .thumb.icon { object-fit: contain; padding: 0.5rem 0; box-sizing: border-box; }
+
+  .rt-hcard span.thumb { display: grid; place-items: center; font-size: 0.78rem; color: #9aa6ad; }
+  .rt-hcard .rt-hinfo { display: flex; flex-direction: column; gap: 0.15rem; padding: 0.55rem 2.4rem 0.6rem 0.7rem; min-width: 0; }
+  .rt-hcard .rt-hinfo b { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rt-hcard .rt-hinfo small { font-size: 0.76rem; color: var(--jek-ink-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rt-hcard .rt-hinfo small.rt-hfork { display: flex; align-items: center; gap: 0.25rem; }
+  /* the other tool's bench: a chip before its name (both tools' benches share the workspaces) */
+  .rt-hcard .rt-hinfo .rt-htool { display: inline-block; margin-right: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; background: var(--jek-cyan); color: #fff; font-size: 0.68rem; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; vertical-align: 0.1em; }
+  .rt-hcard .rt-hinfo .rt-htool.ion, .rt-hcard .rt-hinfo .rt-htool.jekion { background: var(--jek-orange); }
+  .rt-hcard .rt-hinfo .rt-htool.jekfilm { background: var(--jek-amber); color: #1a1a1a; }
+  .rt-hcard .rt-hinfo small.rt-hfork .ic { width: 12px; height: 12px; }
+  .rt-hcard .rt-hmore { position: absolute; right: 0.35rem; bottom: 0.45rem; width: 1.9rem; height: 1.9rem; padding: 0; border: 1px solid transparent; border-radius: 2px; background: none; color: var(--jek-ink-soft); font-size: 1.1rem; line-height: 1; cursor: pointer; }
+  .rt-hcard .rt-hmore:hover, .rt-hcard .rt-hmore[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); color: var(--jek-ink); }
+  .rt-hcard.folder { flex-direction: row; align-items: center; }
+  .rt-hcard.folder > .rt-hopen { flex: 1; display: flex; align-items: center; gap: 0.6rem; padding: 0.75rem 2.4rem 0.75rem 0.8rem; min-width: 0; font-weight: 600; font-size: 0.9rem; }
+  .rt-hcard.folder > .rt-hopen span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rt-hcard.folder .ic { width: 20px; height: 20px; color: var(--jek-ink-soft); }
+  .rt-hcard.folder .rt-hmore { top: 50%; bottom: auto; transform: translateY(-50%); }
+  .rt-hgrid.folders { grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr)); gap: 0.6rem; margin-bottom: 0.4rem; }
+  /* the list view: the same cards, as rows */
+  .rt-hlist.rows .rt-hgrid { grid-template-columns: 1fr; gap: 0; border: 1px solid var(--jek-line); border-radius: 3px; }
+  .rt-hlist.rows .rt-hcard { flex-direction: row; align-items: center; border: 0; border-radius: 0; }
+  .rt-hlist.rows .rt-hcard + .rt-hcard { border-top: 1px solid var(--jek-line); }
+  .rt-hlist.rows .rt-hcard:hover { box-shadow: none; background: var(--jek-well); }
+  .rt-hlist.rows .rt-hcard > .rt-hopen { flex: none; }
+  .rt-hlist.rows .rt-hcard .thumb { width: 5.6rem; margin: 0.35rem 0 0.35rem 0.5rem; border-radius: 2px; }
+  .rt-hlist.rows .rt-hcard .rt-hinfo { flex: 1; flex-direction: row; align-items: baseline; gap: 1rem; }
+  .rt-hlist.rows .rt-hcard .rt-hinfo b { flex: 1 1 12rem; }
+  .rt-hlist.rows .rt-hcard .rt-hmore { top: 50%; bottom: auto; transform: translateY(-50%); }
+  .rt-hlist.rows .rt-hcard.folder > .rt-hopen { flex: 1; }
+  /* a card's menu */
+  .rt-hmenu { position: fixed; z-index: 75; min-width: 12rem; padding: 4px; display: flex; flex-direction: column; background: var(--jek-panel); border: 1px solid var(--jek-line-2, var(--jek-line)); border-radius: 2px; box-shadow: 0 10px 30px rgba(0,0,0,0.22); }
+  .rt-hmenu button { display: flex; align-items: center; gap: 0.5rem; padding: 0.42rem 0.65rem; font: inherit; font-size: 0.875rem; text-align: left; color: inherit; background: none; border: 0; border-radius: 2px; cursor: pointer; }
+  .rt-hmenu button:hover, .rt-hmenu button:focus-visible { background: var(--jek-well); outline: none; }
+  .rt-hmenu button.danger { color: var(--jek-red); }
+  .rt-hmenu .sep { height: 1px; margin: 4px 2px; background: var(--jek-line); }
+  .rt-hmenu select { margin: 0.2rem 0.4rem 0.4rem; padding: 0.3rem; font: inherit; font-size: 0.85rem; }
+  /* a bench's history */
+  .rt-hhist { display: grid; grid-template-columns: minmax(13rem, 19rem) 1fr; gap: 1.4rem; align-items: start; }
+  .rt-hhist .rt-hside { display: flex; flex-direction: column; gap: 0.6rem; }
+  .rt-hhist .rt-hside img, .rt-hhist .rt-hside span.thumb { width: 100%; aspect-ratio: 8 / 5; object-fit: cover; background: var(--rt-bench); border-radius: 3px; display: block; }
+  .rt-hhist .rt-hside .rt-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; }
+  .rt-hhist .rt-hside .rt-nopic { display: grid; place-items: center; padding: 1rem; box-sizing: border-box; text-align: center; font-size: 0.8rem; color: #c9d1d6; }
+  .rt-hhist .rt-hside .rt-btn { display: inline-flex; align-items: center; gap: 0.3rem; }
+  .rt-hhist .rt-hside p { margin: 0; font-size: 0.85rem; color: var(--jek-ink-soft); }
+  .rt-hhist .rt-hside ul { margin: 0; padding-left: 1.1rem; font-size: 0.85rem; }
+  .rt-hhist .rt-hside h4 { margin: 0.4rem 0 0; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--jek-ink-soft); }
+  .rt-hgraph { position: relative; background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: 3px; }
+  .rt-hlines { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+  .rt-hlines .main { fill: none; stroke: var(--jek-ink-soft); stroke-width: 2; }
+  .rt-hlines .main.from { stroke-dasharray: 3 4; }
+  .rt-hlines .branch { fill: none; stroke-width: 2; }
+  .rt-hlines .branch.merge { stroke-dasharray: 5 3; }
+  .rt-hlines .node { fill: var(--jek-ink-soft); stroke: var(--jek-panel); stroke-width: 2; }
+  .rt-hlines .node.head { fill: var(--jek-cyan); }
+  .rt-hlines .node.origin { fill: var(--jek-panel); stroke: var(--jek-ink-soft); stroke-width: 2; }
+  .rt-hevs > div { display: flex; align-items: center; flex-wrap: wrap; gap: 0.3rem 0.9rem; min-height: 2.5rem; padding: 0.45rem 0.8rem 0.45rem calc(var(--g) + 0.3rem); font-size: 0.875rem; box-sizing: border-box; }
+  .rt-hevs > div + div { border-top: 1px solid var(--jek-line); }
+  .rt-hevs .when { min-width: 7.5rem; color: var(--jek-ink-soft); font-variant-numeric: tabular-nums; }
+  .rt-hevs .what { flex: 1 1 12rem; min-width: 0; }
+  .rt-hevs .what small { color: var(--jek-ink-soft); }
+  .rt-hevs .acts { display: flex; flex-wrap: wrap; gap: 0.15rem 0.9rem; font-size: 0.82rem; }
+  .rt-hevs .head .what { font-weight: 600; }
+  .rt-hevs .head .what small { font-weight: 400; }
+  .rt-hevs .fork { background: linear-gradient(90deg, transparent var(--g), color-mix(in srgb, var(--lane) 7%, transparent) var(--g)); }
+  .rt-hevs .fork .thumb { flex: none; width: 4.8rem; aspect-ratio: 8 / 5; object-fit: cover; border-radius: 2px; background: var(--rt-bench); border: 2px solid var(--lane); display: block; box-sizing: border-box; }
+  .rt-hevs .fork span.thumb { opacity: 0.5; }
+  .rt-hevs .fork .what .ic { width: 13px; height: 13px; vertical-align: -2px; color: var(--lane); }
+  .rt-hevs .fork .what .rt-link { font-weight: 600; }
+  .rt-hevs .origin { color: var(--jek-ink-soft); font-style: italic; }
+  .rt-hevs .origin .rt-link { font-style: normal; font-weight: 600; }
+  .rt-home .rt-toast { position: fixed; top: 4rem; z-index: 80; }
+  @media (max-width: 760px) {
+    .rt-hhead { flex-wrap: wrap; padding: 0.5rem 16px; gap: 0.5rem; }
+    .rt-hhead h1 { order: -1; flex: 1 1 100%; font-size: 0.95rem; }
+    .rt-hhead input[type=search] { order: 3; flex: 1 1 100%; max-width: none; margin: 0; }
+    .rt-hhead #homeNew { margin-left: auto; }
+    .rt-hbody { flex-direction: column; }
+    .rt-hrail { width: auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 0.4rem 16px; border-right: 0; border-bottom: 1px solid var(--jek-line); }
+    .rt-hrail h2, .rt-hrail .rt-hfoot { display: none; }
+    .rt-hrail button { width: auto; flex: none; }
+    .rt-hrail button[aria-current="true"] { box-shadow: inset 0 -3px 0 var(--jek-cyan); }
+    .rt-hmain { padding: 0.8rem 16px 2rem; }
+    .rt-hgrid { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; }
+    .rt-hgrid.folders { grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); }
+    .rt-hhist { grid-template-columns: 1fr; }
+    .rt-hlist.rows .rt-hcard .rt-hinfo { flex-direction: column; gap: 0.1rem; }
+    .rt-hlist.rows .rt-hcard .rt-hinfo b { flex: none; }
+  }
+
+  .rt-hcard .rt-hinfo small.rt-hwho { display: flex; align-items: center; gap: 0.3rem; color: var(--jek-orange); font-weight: 600; }
+
+  /* a share link's card in My links: its address where a bench's picture would be */
+  .rt-hcard.rt-hlink .rt-hopen { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; min-height: 5.5rem; color: var(--jek-ink-soft); }
+  .rt-hcard.rt-hlink .rt-hopen svg { width: 1.6rem; height: 1.6rem; }
+  .rt-hcard.rt-hlink .rt-hopen .mono { font-family: var(--jek-mono); font-size: 0.8rem; letter-spacing: 0.04em; }
+
 html, body { margin: 0; background: var(--jek-well); }
 .space-home { position: fixed; inset: 0; }
 .space-mark { color: inherit; text-decoration: none; }
@@ -103,7 +240,6 @@ html, body { margin: 0; background: var(--jek-well); }
   .rt-hhead #homeApps { display: none; }
   .rt-hhead .rt-getpro { order: 2; }
 }
-
 
 /* ---------- the file system: the rail's tree, cards and rows, picking, dragging ---------- */
 /* the rail: each app's own mark in its colour; the workspace's folders as a tree under it */

@@ -15,11 +15,11 @@ for (const app of ['jekray', 'jekion', 'jekcad', 'jekfilm', 'jeksuite']) {
     t.after(() => rmSync(root, { recursive: true, force: true }));
     const copy = f => cpSync(join(tools, f), join(root, f), { recursive: true });
     for (const f of ['build.mjs', 'page.html', 'style.css', 'order.json', 'package.json']) copy(join(app, f));
-    for (const f of ['shared/build.mjs', 'shared/lint.mjs', 'shared/vendor', 'shared/package.json']) copy(f);
+    for (const f of ['shared/base.css', 'shared/build.mjs', 'shared/lint.mjs', 'shared/vendor', 'shared/package.json']) copy(f);
     if (app === 'jekray') {
       copy('jekray/news.mjs');
       copy('jekray/src/state/shared.md');
-    } else copy('jekray/style.css');
+    }
     const order = JSON.parse(read(app + '/order.json'));
     for (const f of order) copy(join(app, 'src', f));
     const cwd = join(root, app);

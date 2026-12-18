@@ -25,13 +25,13 @@ export function stripModule(text) {
 
 export const standardWorker = { start: 'if (IN_WORKER) { workerMain(); return; }' };
 
-export function createBuild(url, { baseStyle, worker, loadOK = {}, sharedState = () => new Set() } = {}) {
+export function createBuild(url, { worker, loadOK = {}, sharedState = () => new Set() } = {}) {
   const entry = fileURLToPath(url), dir = path.dirname(entry), app = path.basename(dir);
   const PAGE = path.resolve(dir, '../' + app + '.html'), DEV_PAGE = path.resolve(dir, '../' + app + '-dev.html');
   const MAIN = path.join(dir, 'src/main.js'), WORKER_MAIN = path.join(dir, 'src/worker-main.js');
   const read = f => fs.readFileSync(path.join(dir, f), 'utf8');
   const source = f => read('src/' + f);
-  const styles = [baseStyle, app + '/style.css'].filter(Boolean);
+  const styles = ['shared/base.css', app + '/style.css'];
 
   function order() {
     const files = JSON.parse(read('order.json')).map(f => path.posix.normalize(f));

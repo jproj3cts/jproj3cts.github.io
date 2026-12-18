@@ -12,7 +12,7 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   and `io/account.js`, the account all the apps share (sign-in, plans, billing, the account dialog, teams, a
   university's licence, deleting the account), whose hooks are installed in `src/ui/boot.js`: the hub's name and
   toasts, its pop-up account menu made as it opens (`openAccountMenu` in `src/ui/home.js`, with the theme in it).
-  The page's style is JEKray's `style.css` and then `style.css` here.
+  The page loads `../shared/base.css` first. The project browser and app colours live in `style.css` here.
 - `src/ui/dom.js`: elements, icons, menus, the theme (JEKray's `jekray-theme`), and `APPS`, the apps it lists and
   opens, each in its own named tab (`jekray`, `jekion`).
   `src/ui/home.js`: the benches, from what was JEKray's My benches page (folders, history, compare, merge, fork,

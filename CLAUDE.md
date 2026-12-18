@@ -299,9 +299,9 @@ new sections with `propTable`. When adding to a panel:
   (JEKray `openSpace` in `io/cloud.js`, JEKion `openCloudList`), and it opens a bench in its app's named tab at
   `#cloud=<id>[@v][:lens|rf|coat]`, or `#new[=lens|rf|coat]` (JEKray `startNewBench` in `ui/tours.js`, JEKion
   `newProject`). The rail's apps open each app's launch page in JEKsuite (`#app=jekray|jekion`, `showApp` in
-  `jeksuite/src/ui/home.js`): its benches alone, the one picked beside them; New › Open opens the apps. JEKray keeps the
-  home page's CSS (`.rt-home`, `.rt-h*` in `style.css`), which JEKsuite is styled with, and the merge dialog for a
-  save conflict; comparing versions and merging forks are JEKsuite's.
+  `jeksuite/src/ui/home.js`): its benches alone, the one picked beside them; New › Open opens the apps. The project browser’s
+  CSS lives in `jeksuite/style.css`. All five apps load `shared/base.css` before their own styles. JEKray keeps the
+  merge dialog for a save conflict. JEKsuite compares versions and merges forks.
 - One account for every app: `jek/tools/jekray/src/io/account.js` (sign-in incl. the email dialog, the account menu's
   rows `accountMenuRows`, plans and billing, the account dialog, teams, invitations, a university's licence, deleting
   the account, `authOutcome` for the ?jekauth/?jekbilling return) is shared as it is by JEKray, JEKion and JEKsuite,

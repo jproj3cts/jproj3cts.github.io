@@ -1,4 +1,4 @@
-/* JEKfilm: on top of JEKray's style.css (its tokens, buttons, menus, dialogs, and the designer's cards it grew from) */
+/* JEKfilm styles, loaded after shared/base.css. */
 html, body { margin: 0; background: var(--jek-well); }
 .film-ws { z-index: 1; }
 .film-head { gap: 0.4rem 0.6rem; }

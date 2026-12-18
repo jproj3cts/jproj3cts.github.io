@@ -7,6 +7,8 @@ The build uses the parser and lint in `../shared/`. Top-level names must be uniq
 module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `engines` and `worker`
 layers never import from `ui`, `io` or `page`.
 
+The build inlines `../shared/base.css` followed by JEKcad’s `style.css`.
+
 The geometry kernel is OpenCascade, the vendored `replicad-opencascadejs` 1.2.1 build
 (`jek/assets/vendor/replicad-opencascadejs/1.2.1/`, LGPL-2.1, 22.9 MB of wasm, 7.2 MB gzipped; its README says why
 this build). It is loaded on first use, from the site, in the kernel worker: the page's own script run in a worker

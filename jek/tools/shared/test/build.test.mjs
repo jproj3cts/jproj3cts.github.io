@@ -19,6 +19,7 @@ function fixture(t, sources, worker) {
   for (const [file, text] of Object.entries(sources)) put('src/' + file, text);
   put('order.json', JSON.stringify(Object.keys(sources)));
   put('page.html', '<style>\n{{STYLE}}\n</style>\n<script>\n{{SCRIPT}}\n</script>');
+  put('../shared/base.css', 'body { color: black; }');
   put('style.css', 'body { color: red; }');
   return createBuild(pathToFileURL(join(dir, 'build.mjs')), { worker });
 }
@@ -34,6 +35,8 @@ test('both worker entries end at worker/main.js and the page retains manifest or
   assert.doesNotMatch(app.workerModule(), /ui\/boot/);
   assert.match(app.mainModule(), /value\.js[\s\S]*worker\/main\.js[\s\S]*ui\/boot/);
   assert.match(app.build(), /const value = 7;\nfunction workerMain.*\nif \(IN_WORKER\).*return;.*\nshow\(value\);/);
+  assert.match(app.build(), /color: black;.*\n.*color: red;/);
+  assert.match(app.devPage(), /shared\/base\.css.*\n.*sample\/style\.css/);
   assert.match(app.devPage(), /sample\/src\/worker\/entry\.js/);
 });
 

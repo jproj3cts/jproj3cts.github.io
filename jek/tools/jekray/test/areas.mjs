@@ -106,7 +106,7 @@ export const AREAS = {
   shared: {
     what: 'shared foundations: the data model, the project, the page boot, the registry, constants and hooks',
     src: ['src/state/elements.js', 'src/state/project.js', 'src/state/params.js', 'src/state/tabs.js', 'src/parts/registry.js', 'src/ui/parts/registry.js', 'src/ui/boot.js',
-      'src/core/constants.js', 'src/core/hooks.js', 'style.css', '../jekray-tests.html', 'test/areas.mjs', 'test/run.mjs'],
+      'src/core/constants.js', 'src/core/hooks.js', 'style.css', '../shared/base.css', '../shared/build.mjs', '../shared/lint.mjs', '../shared/vendor/', '../jekray-tests.html', 'test/areas.mjs', 'test/run.mjs'],
     node: ['*'],
     browser: ['*'],
   },

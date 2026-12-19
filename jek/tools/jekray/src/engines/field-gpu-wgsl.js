@@ -376,3 +376,40 @@ struct U { n: u32, p0: u32, f: f32, p1: f32 }
   if (g.x >= u.n || g.y >= u.n) { return; }
   let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
 }`;
+
+// ---- how much of its grid a field fills (field2Fill in field2d.js): mode 0 the light down each column (axis 0) or
+// along each row (axis 1); mode 1 the power spectrum of each sampled row or column (u.l of them, hop apart from hop/2),
+// the odd samples turned over so that the zero frequency is in the middle; mode 2 those spectra added up
+export const WGSL_FILL = `
+struct U { n: u32, mode: u32, axis: u32, hop: u32, off: u32, l: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tw: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> spec: array<f32>;
+@group(0) @binding(5) var<storage, read_write> dst: array<f32>;
+@compute @workgroup_size(64, 1) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = u.n; let k = g.x;
+  if (k >= n) { return; }
+  // (sample i of line j: a column's sample is row i)
+  var si = 1u; var sj = n; if (u.axis == 1u) { si = n; sj = 1u; }
+  if (u.mode == 0u) {
+    var a = 0.0;
+    for (var i = 0u; i < n; i++) { let o = k * si + i * sj; let s = fs[o]; let p = fp[o]; a += dot(s, s) + dot(p, p); }
+    dst[u.off + u.axis * n + k] = a; return;
+  }
+  if (u.mode == 1u) {
+    if (g.y >= u.l) { return; }
+    let j = u.hop / 2u + g.y * u.hop;
+    var xs = vec2f(0.0); var xp = vec2f(0.0);
+    for (var i = 0u; i < n; i++) {
+      let o = j * sj + i * si; let w = tw[(i * k) % n];
+      var s = fs[o]; var p = fp[o]; if ((i & 1u) == 1u) { s = -s; p = -p; }
+      xs += vec2f(s.x * w.x - s.y * w.y, s.x * w.y + s.y * w.x); xp += vec2f(p.x * w.x - p.y * w.y, p.x * w.y + p.y * w.x);
+    }
+    spec[g.y * n + k] = dot(xs, xs) + dot(xp, xp); return;
+  }
+  var a = 0.0;
+  for (var r = 0u; r < u.l; r++) { a += spec[r * n + k]; }
+  dst[u.off + (2u + u.axis) * n + k] = a;
+}`;

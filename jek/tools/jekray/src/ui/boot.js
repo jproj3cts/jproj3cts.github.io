@@ -709,7 +709,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     /* (tests) the bench's 2D field run on the processor and then on the graphics card: { none } where the browser has no
        card; else the segments each made, the card's reads (0: the run was the processor's), the legs left with their
        samples, and how far the drawn slices differ at worst, as a share of each slice's brightest (slices both runs
-       draw at the floor, a dark port, left out and counted in dark) */
+       draw at the floor, a dark port, left out and counted in dark); notes: whether the two runs note the same parts, full the
+       parts the processor's notes as filling their grid */
     async fieldCardCheck() {
       if (!(await fieldGpuStart())) return { none: true };
       const L = lightOf(), was = L.field;
@@ -729,8 +730,9 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(a.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - c.lin[k])); }
         if (pk > 0) o.worst = Math.max(o.worst, m / pk);
       }
-      const ids = S => [...S].map(e => e && e.id).sort().join(',');
-      o.notes = ['clipped', 'coarse'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      const ids = S => [...S].map(e => (e && e.id) || e).sort().join(',');
+      o.notes = ['clipped', 'coarse', 'full'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      o.full = A.notes.full.size;
       return o;
     },
     fieldCard() { return { mode: fieldCardMode(), card: fieldCardLast.card, gpu: fieldCardLast.gpu, key: popState.key }; },

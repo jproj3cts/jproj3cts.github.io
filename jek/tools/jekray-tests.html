@@ -2411,6 +2411,20 @@ const TESTS = [
     },
   },
   {
+    name: 'Light that fills its grid is noted on the card too',
+    why: 'the Bessel beam’s axicon spreads its light to fill the grid on 128 points: the card works out how much of the grid each field fills, reads it with the cuts at the run’s end, and notes the same part as the processor; the slices agree as before',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('bessel-beam'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 0) || !r.notes || !(r.full > 0)) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
     name: 'A stop’s field goes to the processor and back',
     why: 'Young’s double slit: the card has no pass for a stop, so that surface is brought back, done on the processor and put on the card again; the slices agree as before',
     want: 0, tol: 2e-5, unit: '',

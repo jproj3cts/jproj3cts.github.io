@@ -607,6 +607,8 @@ export function field2Fill(F) {
   }
   return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
 }
+/* the same figure from those four sums worked out elsewhere (on the card: gpuFillAsk) */
+export const fillFrom = ms => Math.max(...ms.map(fillHold));
 /* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
    nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
 const DARK_SAMPLE = 1e-16;

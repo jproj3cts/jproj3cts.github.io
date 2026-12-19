@@ -50584,6 +50584,43 @@ struct U { n: u32, p0: u32, f: f32, p1: f32 }
   if (g.x >= u.n || g.y >= u.n) { return; }
   let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
 }`;
+
+// ---- how much of its grid a field fills (field2Fill in field2d.js): mode 0 the light down each column (axis 0) or
+// along each row (axis 1); mode 1 the power spectrum of each sampled row or column (u.l of them, hop apart from hop/2),
+// the odd samples turned over so that the zero frequency is in the middle; mode 2 those spectra added up
+const WGSL_FILL = `
+struct U { n: u32, mode: u32, axis: u32, hop: u32, off: u32, l: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tw: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> spec: array<f32>;
+@group(0) @binding(5) var<storage, read_write> dst: array<f32>;
+@compute @workgroup_size(64, 1) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = u.n; let k = g.x;
+  if (k >= n) { return; }
+  // (sample i of line j: a column's sample is row i)
+  var si = 1u; var sj = n; if (u.axis == 1u) { si = n; sj = 1u; }
+  if (u.mode == 0u) {
+    var a = 0.0;
+    for (var i = 0u; i < n; i++) { let o = k * si + i * sj; let s = fs[o]; let p = fp[o]; a += dot(s, s) + dot(p, p); }
+    dst[u.off + u.axis * n + k] = a; return;
+  }
+  if (u.mode == 1u) {
+    if (g.y >= u.l) { return; }
+    let j = u.hop / 2u + g.y * u.hop;
+    var xs = vec2f(0.0); var xp = vec2f(0.0);
+    for (var i = 0u; i < n; i++) {
+      let o = j * sj + i * si; let w = tw[(i * k) % n];
+      var s = fs[o]; var p = fp[o]; if ((i & 1u) == 1u) { s = -s; p = -p; }
+      xs += vec2f(s.x * w.x - s.y * w.y, s.x * w.y + s.y * w.x); xp += vec2f(p.x * w.x - p.y * w.y, p.x * w.y + p.y * w.x);
+    }
+    spec[g.y * n + k] = dot(xs, xs) + dot(xp, xp); return;
+  }
+  var a = 0.0;
+  for (var r = 0u; r < u.l; r++) { a += spec[r * n + k]; }
+  dst[u.off + (2u + u.axis) * n + k] = a;
+}`;
 /* ---------- The 2D field on the graphics card (WebGPU) ----------
    A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
    in 32 bits, in place of F.re, im, re2, im2. Each step is a compute pass or a few (field-gpu-wgsl.js); nothing comes
@@ -50614,8 +50651,8 @@ function fieldGpuStart() {
       const device = await ad.requestDevice({ requiredLimits: want });
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-      const [line, cuts, stats, reduce, surface, slope, edge, scale] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], cutAt: 0, reads: 0, waited: 0,
+      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize,
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
@@ -50685,7 +50722,7 @@ function take(Z) {
   return g;
 }
 /* A run's start and end: what it took goes back, its one-pass numbers are let go */
-function gpuBegin() { if (GPU) { GPU.enc = null; GPU.slot = 0; GPU.cutJobs = []; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
+function gpuBegin() { if (GPU) { GPU.enc = null; GPU.slot = 0; GPU.cutJobs = []; GPU.fillJobs = []; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
 function gpuEnd() {
   const G = GPU;
   if (!G) return;
@@ -50859,12 +50896,16 @@ function gpuCutsAsk(g, N, hs, give) {
   hs.forEach((h, c) => { for (let j = 0; j < N; j++) { H[2 * (c * N + j)] = h[0][j]; H[2 * (c * N + j) + 1] = h[1][j]; } });
   G.cutJobs.push({ g, N, t, H, give });
 }
-/* every cut asked for, worked out and read back together (a promise) */
+/* How much of its grid a field fills (field2Fill in field2d.js), queued: the sums it is worked out from are read with
+   the cuts, and give is handed them then (field2Fill's four sums: fillFrom in field2d.js makes them the figure) */
+function gpuFillAsk(g, N, give) { GPU.fillJobs.push({ g, N, give }); }
+/* every cut asked for, worked out and read back together, and the fills asked for with them (a promise) */
 async function gpuCuts() {
-  const G = GPU, jobs = G.cutJobs;
-  G.cutJobs = [];
-  if (!jobs.length) return;
-  const N = jobs[0].N, Z = gpuSizeOf(N), total = jobs.reduce((a, j) => a + 2 * j.t * N, 0);
+  const G = GPU, jobs = G.cutJobs, fills = G.fillJobs;
+  G.cutJobs = []; G.fillJobs = [];
+  if (!jobs.length && !fills.length) return;
+  const N = (jobs[0] || fills[0]).N, Z = gpuSizeOf(N), cutTotal = jobs.reduce((a, j) => a + 2 * j.t * N, 0);
+  const total = fills.reduce((a, f) => a + 2 * f.N, cutTotal);
   if (Z.cutCap < total) {
     if (Z.cutsOut) { Z.cutsOut.destroy(); Z.cutsRead.destroy(); }
     Z.cutCap = Math.ceil(total * 1.25);
@@ -50879,10 +50920,25 @@ async function gpuCuts() {
       at += j.t * N;
     }
   }
+  // (a fill's four lines of N, two to a place of the cuts': the light down the columns and along the rows, and the
+  // spectra of a row and of a column, each from 64 of them spread over the grid)
+  for (const f of fills) {
+    const Zf = gpuSizeOf(f.N), n = f.N, hop = Math.max(1, n >> 6), l = Math.ceil((n - (hop >> 1)) / hop), x = Math.ceil(n / 64);
+    if (!Zf.fillTw) {
+      const T = new Float32Array(2 * n);
+      for (let i = 0; i < n; i++) { T[2 * i] = Math.cos(2 * Math.PI * i / n); T[2 * i + 1] = -Math.sin(2 * Math.PI * i / n); }
+      Zf.fillTw = Zf.mk(8 * n, U().STORAGE | U().COPY_DST); G.device.queue.writeBuffer(Zf.fillTw, 0, T);
+    }
+    f.at = at;
+    const go = (mode, axis, y) => pass(G.pipes.fill, bind(G.pipes.fill, [uniform(new Uint32Array([n, mode, axis, hop, 2 * at, l, 0, 0])), f.g.s, f.g.p, Zf.fillTw, Zf.scratch[0], Z.cutsOut]), x, y);
+    for (const axis of [0, 1]) { go(0, axis, 1); go(1, axis, l); go(2, axis, 1); }
+    at += 2 * n;
+  }
   enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);
   submit();
   await mapped(Z.cutsRead);
   const T = new Float32Array(Z.cutsRead.getMappedRange(0, 8 * total));
+  for (const f of fills) { const n = f.N, o = 2 * f.at, m = k => Float64Array.from(T.subarray(o + k * n, o + (k + 1) * n)); f.give([0, 1, 2, 3].map(m)); }
   for (const j of jobs) for (let c = 0; c < 2; c++) for (let k = 0; k < j.t; k++) {
     const re = new Float64Array(N), im = new Float64Array(N), o = 2 * (j.at + (c * j.t + k) * N);
     for (let i = 0; i < N; i++) { re[i] = T[o + 2 * i]; im[i] = T[o + 2 * i + 1]; }
@@ -51488,6 +51544,8 @@ function field2Fill(F) {
   }
   return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
 }
+/* the same figure from those four sums worked out elsewhere (on the card: gpuFillAsk) */
+const fillFrom = ms => Math.max(...ms.map(fillHold));
 /* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
    nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
 const DARK_SAMPLE = 1e-16;
@@ -52563,9 +52621,14 @@ function* popRunGen(beams, srcs, opts = {}) {
     let Fend = endKey ? stepGet(endKey) : undefined;
     if (!Fend) { Fend = leg.at(b.len); if (endKey) stepSet(endKey, Fend, Fend); }
     // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
-    if (eng === '2d' && !Fend.g && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
-      if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
-      if (Fend.fill > FILL_FULL) notes.full.add(b.ev.el);
+    if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
+      // (on the card: worked out there, and read with the cuts at the run's end)
+      const el = b.ev.el;
+      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms) > FILL_FULL) notes.full.add(el); });
+      else {
+        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
+        if (Fend.fill > FILL_FULL) notes.full.add(el);
+      }
     }
     if (job.cavPhase) Fend = cavLin(Fend, [[[Math.cos(job.cavPhase), Math.sin(job.cavPhase)], Fend]]);
     if (legLoad.has(job.i)) Fend = cavLin(Fend, [[legLoad.get(job.i), Fend]]);
@@ -52579,7 +52642,10 @@ function* popRunGen(beams, srcs, opts = {}) {
         if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, cb.len, { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: cb.len,
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
-        if (eng === '2d' && cb.ev && !opts.paraxial && !out.field.g) out.fill = field2Fill(out.field);
+        if (eng === '2d' && cb.ev && !opts.paraxial) {
+          if (!out.field.g) out.fill = field2Fill(out.field);
+          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms); if (o.fill > FILL_FULL) notes.full.add(el); }); }
+        }
         if (outKey) stepSet(outKey, out, out.field);
       }
       if (out.fill > FILL_FULL && ev.el) notes.full.add(ev.el);
@@ -76043,7 +76109,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     /* (tests) the bench's 2D field run on the processor and then on the graphics card: { none } where the browser has no
        card; else the segments each made, the card's reads (0: the run was the processor's), the legs left with their
        samples, and how far the drawn slices differ at worst, as a share of each slice's brightest (slices both runs
-       draw at the floor, a dark port, left out and counted in dark) */
+       draw at the floor, a dark port, left out and counted in dark); notes: whether the two runs note the same parts, full the
+       parts the processor's notes as filling their grid */
     async fieldCardCheck() {
       if (!(await fieldGpuStart())) return { none: true };
       const L = lightOf(), was = L.field;
@@ -76063,8 +76130,9 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(a.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - c.lin[k])); }
         if (pk > 0) o.worst = Math.max(o.worst, m / pk);
       }
-      const ids = S => [...S].map(e => e && e.id).sort().join(',');
-      o.notes = ['clipped', 'coarse'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      const ids = S => [...S].map(e => (e && e.id) || e).sort().join(',');
+      o.notes = ['clipped', 'coarse', 'full'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      o.full = A.notes.full.size;
       return o;
     },
     fieldCard() { return { mode: fieldCardMode(), card: fieldCardLast.card, gpu: fieldCardLast.gpu, key: popState.key }; },

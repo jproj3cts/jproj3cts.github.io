@@ -10,7 +10,7 @@ import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
 import { sinCosTo } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
-import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuReads, gpuUp } from './field-gpu.js';
+import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
@@ -449,7 +449,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
   if (card) {
     // (the card's buffers are the run's alone: the legs are left without their samples, as a sweep's steps are)
     for (const sg of segs) if (sg.F0 && sg.F0.g) { const o = fieldSlim(sg.F0); delete o.g; sg.F0 = o; sg.leg = null; }
-    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads() } };
+    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads(), waited: gpuWaited() } };
   }
   return { segs, notes, truncated, ms: busy };
 }

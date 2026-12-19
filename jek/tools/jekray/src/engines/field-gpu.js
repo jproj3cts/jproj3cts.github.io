@@ -31,7 +31,7 @@ export function fieldGpuStart() {
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
       const [line, cuts, stats, reduce, surface, slope, edge, scale] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], cutAt: 0, reads: 0,
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize,
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
@@ -101,7 +101,7 @@ function take(Z) {
   return g;
 }
 /* A run's start and end: what it took goes back, its one-pass numbers are let go */
-export function gpuBegin() { if (GPU) { GPU.enc = null; GPU.slot = 0; GPU.cutJobs = []; GPU.cutAt = 0; GPU.reads = 0; } }
+export function gpuBegin() { if (GPU) { GPU.enc = null; GPU.slot = 0; GPU.cutJobs = []; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
 export function gpuEnd() {
   const G = GPU;
   if (!G) return;
@@ -111,13 +111,15 @@ export function gpuEnd() {
   G.temp = [];
   if (G.uni.size > 4096) { for (const b of G.uni.values()) b.destroy(); G.uni.clear(); for (const Z of G.sizes.values()) Z.red = Z.levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, Z.levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) })); }
 }
-/* how many times the last run waited for the card */
+/* how many times the last run waited for the card, and for how long in all (ms: the card's work queued before each read
+   and the read's own round trip together) */
 export const gpuReads = () => (GPU ? GPU.reads : 0);
+export const gpuWaited = () => (GPU ? GPU.waited : 0);
 
 /* Waiting for a buffer to be read: an empty submit each millisecond meanwhile (Firefox looks for results only at a
    submit or every 100 ms) */
 async function mapped(b) {
-  const G = GPU;
+  const G = GPU, t0 = performance.now();
   let ok = false, last = -1;
   const pr = b.mapAsync(GPUMapMode.READ).then(() => { ok = true; });
   pr.catch(() => { ok = true; });
@@ -127,7 +129,7 @@ async function mapped(b) {
     await turn();
   }
   await pr;
-  G.reads++;
+  G.reads++; G.waited += performance.now() - t0;
 }
 
 /* A field with its samples in arrays, put on the card */

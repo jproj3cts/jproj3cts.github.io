@@ -972,6 +972,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef, cardCrit(P[109], P[110])) : null, P[83] === 1, cardCrit(P[109], P[110]));
       const so = gpuStats(Rc.g, N, ax.d, ay.d), at = yield gpuSums(N), sm = at(Rc.sums), a = at(so);
       [pU, pArea, pAmp, eA, eB, eC] = sm;
+      if (sm[6]) steep = 1;
       cardS = [Rc.g, a];
     } else {
     const R = WKS.surfaceLoop(P, F, edgeTab, {

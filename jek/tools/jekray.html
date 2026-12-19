@@ -50292,7 +50292,7 @@ const WGSL_SURFACE = `
 @group(0) @binding(2) var<storage, read> inP: array<vec2f>;
 @group(0) @binding(3) var<storage, read_write> outS: array<vec2f>;
 @group(0) @binding(4) var<storage, read_write> outP: array<vec2f>;
-@group(0) @binding(5) var<storage, read_write> emq: array<vec2f>;
+@group(0) @binding(5) var<storage, read_write> emq: array<vec4f>;
 @group(0) @binding(6) var<storage, read_write> sums: array<vec4f>;
 @group(0) @binding(7) var<storage, read> tab: array<f32>;
 const PI = 3.14159265358979;
@@ -50362,7 +50362,7 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
   let n = u32(g(193u));
   if (gid.x >= n || gid.y >= n) { return; }
   let o = gid.y * n + gid.x;
-  outS[o] = vec2f(0.0); outP[o] = vec2f(0.0); emq[o] = vec2f(1.0, 0.0); sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
+  outS[o] = vec2f(0.0); outP[o] = vec2f(0.0); emq[o] = vec4f(1.0, 0.0, 0.0, 0.0); sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
   let nh = f32(n / 2u); let nf = f32(n);
   let fdx = g(0u); let fdy = g(1u); let axd = g(2u); let ayd = g(3u); let axM = g(4u); let ayM = g(5u);
   var x = (f32(gid.x) - nh) * axd / axM; var y = (f32(gid.y) - nh) * ayd / ayM;
@@ -50511,14 +50511,18 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
     eM = edgeStep((semi - rho) / de) + edgeStep((semi + rho) / de) - 1.0; eQ = edgeRipple((semi - rho) / dq);
   }
   if (eM == 0.0 && eQ == 0.0 && cov == 0.0) { return; }
-  if (eM != 1.0 || eQ != 0.0) { emq[o] = vec2f(eM, eQ); }
   sums[2u * o] = vec4f(uu, uu * cov, uu * cov, uu * eQ * eQ); sums[2u * o + 1u] = vec4f(uu * eM * eQ, uu * (eM * eM - cov), 0.0, 0.0);
-  var ph = g(190u) * x * x + g(191u) * y * y;
+  var ph = g(190u) * x * x + g(191u) * y * y; var ab = 0.0;
   if (g(90u) != 0.0) {
     let k2 = g(50u); let irxo = g(55u); let iryo = g(56u); let a1 = axM * x; let a2 = ayM * y;
-    ph += -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
+    ab = -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
       + 0.5 * k2 * (irxo * (r1 - a1) * (r1 + a1) + iryo * (r2 - a2) * (r2 + a2));
+    ph += ab; ab -= g(51u) * x * x + g(52u) * y * y;
   }
+  // (the edge's share and ripple, and for the steep flag (WGSL_STEEP) the traced phase and whether the sample is bright
+  // enough to count: a sample that comes to nothing is left at 0 there)
+  var cnt = 1.0; if (uu > 1e-6 * g(7u) && eM > 0.01) { cnt = 2.0; }
+  emq[o] = vec4f(eM, eQ, ab, cnt);
   let rot = cosSin(ph / (2.0 * PI)) * g(59u);
   let sv = cm(us, rot); let pv = cm(up, rot);
   outS[o] = cm(pm0, sv) + cm(pm1, pv); outP[o] = cm(pm2, sv) + cm(pm3, pv);
@@ -50560,7 +50564,7 @@ struct U { n: u32, slot: u32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
 @group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
-@group(0) @binding(3) var<storage, read> emq: array<vec2f>;
+@group(0) @binding(3) var<storage, read> emq: array<vec4f>;
 @group(0) @binding(4) var<storage, read> kept: array<vec4f>;
 @compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
   if (g.x >= u.n || g.y >= u.n) { return; }
@@ -50621,6 +50625,35 @@ struct U { n: u32, mode: u32, axis: u32, hop: u32, off: u32, l: u32, p0: u32, p1
   for (var r = 0u; r < u.l; r++) { a += spec[r * n + k]; }
   dst[u.off + (2u + u.axis) * n + k] = a;
 }`;
+
+// ---- the surface's steep flag (the compiled loop's): along each row, two steps running, each of more than 2 radians in
+// the traced phase between samples that both count, the light on them over a millionth of the brightest in and their
+// edge share over a hundredth. Mode 0 a row an invocation, mode 1 the rows' flags into the surface's sums (place 7).
+const WGSL_STEEP = `
+struct U { n: u32, slot: u32, mode: u32, p0: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> emq: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> rows: array<f32>;
+@group(0) @binding(3) var<storage, read_write> kept: array<vec4f>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = u.n; let j = g.x;
+  if (u.mode == 1u) {
+    if (j != 0u) { return; }
+    var f = 0.0;
+    for (var r = 0u; r < n; r++) { f = max(f, rows[r]); }
+    kept[2u * u.slot + 1u].z = f; return;
+  }
+  if (j >= n) { return; }
+  var ok = false; var prev = 0.0; var pbig = false; var f = 0.0;
+  for (var i = 0u; i < n; i++) {
+    let e = emq[j * n + i];
+    if (e.w == 0.0) { ok = false; continue; }
+    let big = ok && abs(e.z - prev) > 2.0 && e.w == 2.0;
+    if (big && pbig) { f = 1.0; }
+    pbig = big; prev = e.z; ok = true;
+  }
+  rows[j] = f;
+}`;
 /* ---------- The 2D field on the graphics card (WebGPU) ----------
    A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
    in 32 bits, in place of F.re, im, re2, im2. Each step is a compute pass or a few (field-gpu-wgsl.js); nothing comes
@@ -50651,8 +50684,8 @@ function fieldGpuStart() {
       const device = await ad.requestDevice({ requiredLimits: want });
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
+      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize,
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
@@ -50685,7 +50718,7 @@ function gpuSizeOf(N) {
   const tw = new Float32Array(2 * N);
   for (let i = 0; i < N / 2; i++) { tw[2 * i] = Math.cos(2 * Math.PI * i / N); tw[2 * i + 1] = Math.sin(2 * Math.PI * i / N); }
   Z = { N, NN, all, mk, pool: [], out: [], levels, tw, bits: Math.log2(N), wg: Math.ceil(N / 16),
-    emq: mk(8 * NN, U().STORAGE), scratch: [mk(8 * NN, U().STORAGE), mk(8 * NN, U().STORAGE)],
+    emq: mk(16 * NN, U().STORAGE), scratch: [mk(8 * NN, U().STORAGE), mk(8 * NN, U().STORAGE)],
     kept: mk(32 * 256, U().STORAGE | U().COPY_SRC | U().COPY_DST), keptRead: mk(32 * 256, U().MAP_READ | U().COPY_DST),
     fieldRead: mk(16 * NN, U().MAP_READ | U().COPY_DST), cutsOut: null, cutsRead: null, cutCap: 0, tabs: new Map() };
   Z.red = levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) }));
@@ -50853,7 +50886,7 @@ function gpuSlopes(g, N, stat) {
 
 /* The surface step for a face the card has a pass for (see gpuSurfaceCan in field2d.js). P and tab are the compiled
    kernel's (popSurface2), coef the face's coefficients by the cosine of the angle at it (2049 by 4). Queued; returns
-   { g: the field out, sums: the place of [pU, pArea, pAmp, eA, eB, eC] }. With edge, the edges' step and ripple are
+   { g: the field out, sums: the place of [pU, pArea, pAmp, eA, eB, eC, steep] }. With edge, the edges' step and ripple are
    put on after it from those sums, on the card. */
 function gpuSurface(g0, N, P, tab, coef, edge, crit) {
   const G = GPU, Z = gpuSizeOf(N), out = take(Z), q = Float64Array.from(P), p32 = new Float32Array(204);
@@ -50879,6 +50912,8 @@ function gpuSurface(g0, N, P, tab, coef, edge, crit) {
   tb.set(tab); tb.set(co, tab.length);
   pass(G.pipes.surface, bind(G.pipes.surface, [tempData(p32), g0.s, g0.p, out.s, out.p, Z.emq, Z.levels[0].buf, tempData(tb)]), Z.wg, Z.wg);
   const sums = reduce(Z);
+  // (the steep flag from each sample's traced phase, a row at a time: a face with no ray of its own has none)
+  if (P[90]) for (const mode of [0, 1]) pass(G.pipes.steep, bind(G.pipes.steep, [uniform(new Uint32Array([N, sums, mode, 0])), Z.emq, Z.scratch[1], Z.kept]), mode ? 1 : Math.ceil(N / 64));
   if (edge) pass(G.pipes.edge, bind(G.pipes.edge, [uniform(new Uint32Array([N, sums, 0, 0])), out.s, out.p, Z.emq, Z.kept]), Z.wg, Z.wg);
   return { g: out, sums };
 }
@@ -51909,6 +51944,7 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef, cardCrit(P[109], P[110])) : null, P[83] === 1, cardCrit(P[109], P[110]));
       const so = gpuStats(Rc.g, N, ax.d, ay.d), at = yield gpuSums(N), sm = at(Rc.sums), a = at(so);
       [pU, pArea, pAmp, eA, eB, eC] = sm;
+      if (sm[6]) steep = 1;
       cardS = [Rc.g, a];
     } else {
     const R = WKS.surfaceLoop(P, F, edgeTab, {
@@ -76109,8 +76145,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     /* (tests) the bench's 2D field run on the processor and then on the graphics card: { none } where the browser has no
        card; else the segments each made, the card's reads (0: the run was the processor's), the legs left with their
        samples, and how far the drawn slices differ at worst, as a share of each slice's brightest (slices both runs
-       draw at the floor, a dark port, left out and counted in dark); notes: whether the two runs note the same parts, full the
-       parts the processor's notes as filling their grid */
+       draw at the floor, a dark port, left out and counted in dark); notes: whether the two runs note the same parts, full and steep
+       how many parts the processor's notes as filling their grid and as too steep for it */
     async fieldCardCheck() {
       if (!(await fieldGpuStart())) return { none: true };
       const L = lightOf(), was = L.field;
@@ -76131,8 +76167,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         if (pk > 0) o.worst = Math.max(o.worst, m / pk);
       }
       const ids = S => [...S].map(e => (e && e.id) || e).sort().join(',');
-      o.notes = ['clipped', 'coarse', 'full'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
-      o.full = A.notes.full.size;
+      o.notes = ['clipped', 'coarse', 'full', 'steep'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      o.full = A.notes.full.size; o.steep = A.notes.steep.size;
       return o;
     },
     fieldCard() { return { mode: fieldCardMode(), card: fieldCardLast.card, gpu: fieldCardLast.gpu, key: popState.key }; },

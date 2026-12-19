@@ -84,7 +84,7 @@ export const WGSL_SURFACE = `
 @group(0) @binding(2) var<storage, read> inP: array<vec2f>;
 @group(0) @binding(3) var<storage, read_write> outS: array<vec2f>;
 @group(0) @binding(4) var<storage, read_write> outP: array<vec2f>;
-@group(0) @binding(5) var<storage, read_write> emq: array<vec2f>;
+@group(0) @binding(5) var<storage, read_write> emq: array<vec4f>;
 @group(0) @binding(6) var<storage, read_write> sums: array<vec4f>;
 @group(0) @binding(7) var<storage, read> tab: array<f32>;
 const PI = 3.14159265358979;
@@ -154,7 +154,7 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
   let n = u32(g(193u));
   if (gid.x >= n || gid.y >= n) { return; }
   let o = gid.y * n + gid.x;
-  outS[o] = vec2f(0.0); outP[o] = vec2f(0.0); emq[o] = vec2f(1.0, 0.0); sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
+  outS[o] = vec2f(0.0); outP[o] = vec2f(0.0); emq[o] = vec4f(1.0, 0.0, 0.0, 0.0); sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
   let nh = f32(n / 2u); let nf = f32(n);
   let fdx = g(0u); let fdy = g(1u); let axd = g(2u); let ayd = g(3u); let axM = g(4u); let ayM = g(5u);
   var x = (f32(gid.x) - nh) * axd / axM; var y = (f32(gid.y) - nh) * ayd / ayM;
@@ -303,14 +303,18 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
     eM = edgeStep((semi - rho) / de) + edgeStep((semi + rho) / de) - 1.0; eQ = edgeRipple((semi - rho) / dq);
   }
   if (eM == 0.0 && eQ == 0.0 && cov == 0.0) { return; }
-  if (eM != 1.0 || eQ != 0.0) { emq[o] = vec2f(eM, eQ); }
   sums[2u * o] = vec4f(uu, uu * cov, uu * cov, uu * eQ * eQ); sums[2u * o + 1u] = vec4f(uu * eM * eQ, uu * (eM * eM - cov), 0.0, 0.0);
-  var ph = g(190u) * x * x + g(191u) * y * y;
+  var ph = g(190u) * x * x + g(191u) * y * y; var ab = 0.0;
   if (g(90u) != 0.0) {
     let k2 = g(50u); let irxo = g(55u); let iryo = g(56u); let a1 = axM * x; let a2 = ayM * y;
-    ph += -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
+    ab = -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
       + 0.5 * k2 * (irxo * (r1 - a1) * (r1 + a1) + iryo * (r2 - a2) * (r2 + a2));
+    ph += ab; ab -= g(51u) * x * x + g(52u) * y * y;
   }
+  // (the edge's share and ripple, and for the steep flag (WGSL_STEEP) the traced phase and whether the sample is bright
+  // enough to count: a sample that comes to nothing is left at 0 there)
+  var cnt = 1.0; if (uu > 1e-6 * g(7u) && eM > 0.01) { cnt = 2.0; }
+  emq[o] = vec4f(eM, eQ, ab, cnt);
   let rot = cosSin(ph / (2.0 * PI)) * g(59u);
   let sv = cm(us, rot); let pv = cm(up, rot);
   outS[o] = cm(pm0, sv) + cm(pm1, pv); outP[o] = cm(pm2, sv) + cm(pm3, pv);
@@ -352,7 +356,7 @@ struct U { n: u32, slot: u32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
 @group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
-@group(0) @binding(3) var<storage, read> emq: array<vec2f>;
+@group(0) @binding(3) var<storage, read> emq: array<vec4f>;
 @group(0) @binding(4) var<storage, read> kept: array<vec4f>;
 @compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
   if (g.x >= u.n || g.y >= u.n) { return; }
@@ -412,4 +416,33 @@ struct U { n: u32, mode: u32, axis: u32, hop: u32, off: u32, l: u32, p0: u32, p1
   var a = 0.0;
   for (var r = 0u; r < u.l; r++) { a += spec[r * n + k]; }
   dst[u.off + (2u + u.axis) * n + k] = a;
+}`;
+
+// ---- the surface's steep flag (the compiled loop's): along each row, two steps running, each of more than 2 radians in
+// the traced phase between samples that both count, the light on them over a millionth of the brightest in and their
+// edge share over a hundredth. Mode 0 a row an invocation, mode 1 the rows' flags into the surface's sums (place 7).
+export const WGSL_STEEP = `
+struct U { n: u32, slot: u32, mode: u32, p0: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> emq: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> rows: array<f32>;
+@group(0) @binding(3) var<storage, read_write> kept: array<vec4f>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = u.n; let j = g.x;
+  if (u.mode == 1u) {
+    if (j != 0u) { return; }
+    var f = 0.0;
+    for (var r = 0u; r < n; r++) { f = max(f, rows[r]); }
+    kept[2u * u.slot + 1u].z = f; return;
+  }
+  if (j >= n) { return; }
+  var ok = false; var prev = 0.0; var pbig = false; var f = 0.0;
+  for (var i = 0u; i < n; i++) {
+    let e = emq[j * n + i];
+    if (e.w == 0.0) { ok = false; continue; }
+    let big = ok && abs(e.z - prev) > 2.0 && e.w == 2.0;
+    if (big && pbig) { f = 1.0; }
+    pbig = big; prev = e.z; ok = true;
+  }
+  rows[j] = f;
 }`;

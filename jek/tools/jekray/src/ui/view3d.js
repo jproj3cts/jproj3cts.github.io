@@ -15,7 +15,7 @@ import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
-import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { DET_HOUSING, detHoused, detJacks, detPowerJack } from '../core/det-housing.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -1761,7 +1761,7 @@ export const V3D = (() => {
     // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
     if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
-      if (detHoused(el)) return { up: true, face: at(DET_HOUSING.front - DET_HOUSING.d + 9, 11), z: zOf(el) + DET_HOUSING.top };
+      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; return { up: true, face: at(j[0], j[1]), z: zOf(el) + DET_HOUSING.top }; }
       if (el.diode) return { face: at(-18, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
@@ -2057,14 +2057,17 @@ export const V3D = (() => {
           add(mesh(lathe([[D.front, D.bore], [D.front + 3, D.bore], [D.front + 3, D.bore + 2.3], [D.front, D.bore + 2.3]]), black));
           add(mesh(disc(0.05, D.bore + 2.5, D.front + 0.02), mat.matte(0x101214)));
           add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
+          // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
+          if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
           add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));   // the diode's can round it
           // on top: its BNC output (a jack, as an instrument's) and its power jack; on its side its gain knob and its LED
           const jack = (x, y) => { const up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateX(Math.PI / 2); c.translate(x, y, zt + (a + b) / 2); return c; };
             add(mesh(up(6.4, 0, 2.4, 6), nickel), mesh(up(5.3, 2.4, 3.6), nickel), mesh(up(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
               mesh(up(3.3, 3.6, 10.6), mat.matte(0xeeeae0)), mesh(up(0.75, 10.6, 10.7, 12), mat.matte(0x1c1d1f)));
             const st = new T.CylinderGeometry(0.75, 0.75, 11.8, 12); st.rotateZ(Math.PI / 2); st.translate(x, y, zt + 9.6); add(mesh(st, nickel)); };
-          jack(x0 + 9, 11);
-          add(mesh(new T.CylinderGeometry(4, 4, 6, 24).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 3), mat.metal(0xc9ced2, 0.3)), mesh(new T.CylinderGeometry(1.2, 1.2, 0.2, 12).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 6.05), mat.matte(0x111214)));
+          for (const [jx, jy] of detJacks(el)) jack(jx, jy);           // (a QPD's three: X, Y and the sum)
+          const [px, py] = detPowerJack(el);
+          add(mesh(new T.CylinderGeometry(4, 4, 6, 24).rotateX(Math.PI / 2).translate(px, py, zt + 3), mat.metal(0xc9ced2, 0.3)), mesh(new T.CylinderGeometry(1.2, 1.2, 0.2, 12).rotateX(Math.PI / 2).translate(px, py, zt + 6.05), mat.matte(0x111214)));
           const knob = new T.CylinderGeometry(6, 6.3, 7, 32); knob.translate(0, -D.w / 2 - 3.5, 0); knob.translate(x0 + D.d / 2, 0, zbot + 18); add(mesh(knob, mat.matte(0x1a1c1f)));
           add(mesh(boxG(x0 + D.d / 2 - 0.4, x0 + D.d / 2 + 0.4, -D.w / 2 - 7.05, -D.w / 2 - 7, zbot + 19, zbot + 23.5), mat.matte(0xf2f2f2)));
           add(mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.5, 1).translate(x0 + D.d / 2, -D.w / 2, zbot + 34), mat.glow('#3fd36b')));

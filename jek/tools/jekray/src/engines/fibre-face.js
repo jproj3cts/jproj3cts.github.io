@@ -497,12 +497,44 @@ function frontFix(A, u, v0) {
   // one sphere when the beam is round, else each way on its own
   return k * (Math.abs(cx - cy) <= 1e-6 * Math.max(Math.abs(cx), Math.abs(cy)) ? sag(cx, xb * xb + v * v) : sag(cx, xb * xb) + sag(cy, v * v));
 }
+/* A quadrant photodiode (a QPD, parts/detector.js) is four photodiodes, the quarters of one disc, a gap g (mm) between
+   them, insensitive. How much of a strip d wide about x lies on the plus side of the gap and how much on the minus side
+   (d 0: a point; one exactly on the middle line, a ray of the bench plane, half each way) */
+export function qpdSide(x, g, d) {
+  if (d > 0) return [clamp((x - g / 2) / d + 0.5, 0, 1), clamp((-x - g / 2) / d + 0.5, 0, 1)];
+  return x === 0 ? [0.5, 0.5] : Math.abs(x) <= g / 2 ? [0, 0] : x > 0 ? [1, 0] : [0, 1];
+}
+// what lands at (u across, v up; a cell du by dv about it) added to the quarters [right top, left top, left bottom, right bottom]
+export function qpdAdd(q4, u, v, w, g, du = 0, dv = 0) {
+  const [r, l] = qpdSide(u, g, du), [t, b] = qpdSide(v, g, dv);
+  q4[0] += w * r * t; q4[1] += w * l * t; q4[2] += w * l * b; q4[3] += w * r * b;
+}
+// a QPD's outputs from its quarters: x right less left, y top less bottom, sum all four
+export const qpdOut = (q4, ch) => ch === 'x' ? q4[0] + q4[3] - q4[1] - q4[2] : ch === 'y' ? q4[0] + q4[1] - q4[2] - q4[3] : q4[0] + q4[1] + q4[2] + q4[3];
+export const QPD_CH = ['x', 'y', 'sum'];
+/* A QPD's reading from its quarters' light (mW) and photocurrents (mA): each quarter into its own transimpedance amplifier
+   (gain V/A, as the part's), their outputs added and taken from each other at unity gain into the X, Y and sum outputs.
+   Each output's noise is all four quarters': shot noise on their photocurrents and dark currents, each amplifier's
+   feedback resistor and input noise, over the noise bandwidth (pi/2 times the bandwidth: a single pole). Behind a cavity
+   (read from its solved field, whose quarters are not taken apart) q4 is null: the sum is the whole disc's (P mW, I mA),
+   X and Y none */
+function qpdReading(el, q4, qI, P, I) {
+  const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth;
+  const Isum = (qI ? qpdOut(qI, 'sum') : I) * 1e-3;
+  const i2 = 2 * q * (Isum + 4 * el.dark * 1e-9) * B + 4 * ((el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B);
+  const noiseV = Math.sqrt(i2) * el.gain, out = { q4, qI, noiseV, noiseI: Math.sqrt(i2), split: !!q4 };
+  for (const ch of QPD_CH) {
+    const mw = q4 ? qpdOut(q4, ch) : ch === 'sum' ? P : 0, mA = qI ? qpdOut(qI, ch) : ch === 'sum' ? I : 0, V = mA * 1e-3 * el.gain;
+    out[ch] = { mw, mA, V: clamp(V, -el.vmax, el.vmax), sat: Math.abs(V) > el.vmax };
+  }
+  return out;
+}
 /* Scattered light on a round face of radius a: its own power, what it adds by interfering with the Gaussian beams of
-   its family that land there, and what two bundles of one family add by interfering with each other; each also as
-   right less left (X, along the face in the bench plane) and top less bottom (Y). In mW:
-   { mw, cross (with the beams), mutual (between bundles), X, Y, byNm: [[nm, mW]], cones }. */
-export function scatOnDisc(el, a) {
-  const cones = scatFace(el), out = { mw: 0, cross: 0, mutual: 0, X: 0, Y: 0, byNm: [], cones: cones.filter(C => !C.wave).length };
+   its family that land there, and what two bundles of one family add by interfering with each other; each also in a
+   quadrant photodiode's four quarters, g (mm) the gap between them (q4, as qpdAdd). In mW:
+   { mw, cross (with the beams), mutual (between bundles), q4, byNm: [[nm, mW]], cones }. */
+export function scatOnDisc(el, a, g = 0) {
+  const cones = scatFace(el), out = { mw: 0, cross: 0, mutual: 0, q4: [0, 0, 0, 0], byNm: [], cones: cones.filter(C => !C.wave).length };
   if (!cones.length) return out;
   const arr = faceArrivals(el), fr = frame(el);
   // a launch whose light at the particle is a focus's plane waves: its interference with the unscattered beam is those waves'
@@ -511,17 +543,18 @@ export function scatOnDisc(el, a) {
   for (const C of cones) {
     if (!C.wave) continue;
     byWave.add(C.part + '|' + C.launch);
-    let cross = 0, X = 0, Y = 0;
-    for (const r of C.rays) { if (r.u * r.u + r.v * r.v > a * a) continue; const t = C.p[r.k] * r.T * 1e3; cross += t; X += Math.sign(r.u) * t; Y += Math.sign(r.v) * t; }
-    out.mw += cross; out.cross += cross; out.X += X; out.Y += Y; out.byNm.push([C.nm, cross]);
+    let cross = 0;
+    for (const r of C.rays) { if (r.u * r.u + r.v * r.v > a * a) continue; const t = C.p[r.k] * r.T * 1e3; cross += t; qpdAdd(out.q4, r.u, r.v, t, g); }
+    out.mw += cross; out.cross += cross; out.byNm.push([C.nm, cross]);
   }
   const bundles = cones.filter(C => !C.wave);
   for (const C of bundles) {
     const inD = C.inD = C.rays.filter(r => r.u * r.u + r.v * r.v <= a * a);
-    let p = 0, x = 0, y = 0;
+    let p = 0;
+    const q4 = [0, 0, 0, 0];
     // (whole: every ray the cone was sent with landed on the face)
     const whole = inD.length === C.src.vRays.reduce((n, r) => n + (r.off ? 0 : 1), 0);
-    if (whole || !C.rays.some(r => r.dA > 0)) for (const r of inD) { p += r.pw; x += Math.sign(r.u) * r.pw; y += Math.sign(r.v) * r.pw; }
+    if (whole || !C.rays.some(r => r.dA > 0)) for (const r of inD) { p += r.pw; qpdAdd(q4, r.u, r.v, r.pw, g); }
     else {
       // a bundle wider than the face: counting the rays that land on it would cut the face along the bundle's rings, so its
       // power per area (the nearest ray's, p / dA) is added up over the face itself
@@ -530,11 +563,12 @@ export function scatOnDisc(el, a) {
         const rr = a * Math.sqrt((i + 0.5) / nr), ph = 2 * Math.PI * (j + 0.5) / np, u = rr * Math.cos(ph), v = rr * Math.sin(ph), E = bundleAt(C, u, v);
         if (!E) continue;
         const w = (E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3] + E[4] * E[4] + E[5] * E[5]) * Math.PI * a * a / (nr * np);
-        p += w; x += Math.sign(u) * w; y += Math.sign(v) * w;
+        p += w; qpdAdd(q4, u, v, w, g);
       }
     }
     const mw = p * C.lmw;
-    let X = x * C.lmw, Y = y * C.lmw, cross = 0;
+    for (let k = 0; k < 4; k++) out.q4[k] += q4[k] * C.lmw;
+    let cross = 0;
     if (C.coh && !byWave.has(C.part + '|' + C.launch)) for (const A of arr) {
       if (A.b.coh !== C.coh || A.coh.indexOf('#m') >= 0) continue;
       const g = cohGamma(splitRoot(A.src)), sc = Math.sqrt(Math.max(0, A.b.lmw) * C.lmw);
@@ -559,10 +593,10 @@ export function scatOnDisc(el, a) {
           tube = tubeSinc(0.5 * (ku * r.e1[0] + kv * r.e1[1])) * tubeSinc(0.5 * (ku * r.e2[0] + kv * r.e2[1]));
         }
         const t = 2 * (re * cf - im * sf) * Math.sqrt(r.dA) * tube * (g ? g(A.gpl + A.lag - (C.gpl0 + r.opl + C.lag)) : 1) * sc;
-        cross += t; X += Math.sign(r.u) * t; Y += Math.sign(r.v) * t;
+        cross += t; qpdAdd(out.q4, r.u, r.v, t, g);
       }
     }
-    out.mw += mw + cross; out.cross += cross; out.X += X; out.Y += Y; out.byNm.push([C.nm, mw + cross]);
+    out.mw += mw + cross; out.cross += cross; out.byNm.push([C.nm, mw + cross]);
   }
   // Two bundles of one family (a cone that came two ways, two cones of one particle, cones of two particles in one laser's
   // light): 2 Re Int conj(E_Q) . E_P over the face, as the sum over P's rays of Q's field at each. P is the one with more rays
@@ -574,16 +608,16 @@ export function scatOnDisc(el, a) {
     const g = cohGamma(splitRoot(P.src)), sc = Math.sqrt(P.lmw * Q.lmw);
     // (each cone's phase is held against the beam's at its own particle: the beam's Gouy phase between two particles, as it builds up)
     const dg = 0.5 * ((P.gj0 || 0) - (Q.gj0 || 0)), cg = Math.cos(dg), sg = Math.sin(dg);
-    let m = 0, X = 0, Y = 0;
+    let m = 0;
     for (const r of P.inD) {
       if (!(r.dA > 0)) continue;
       const Eq = bundleAt(Q, r.u, r.v);
       if (!Eq) continue;
       let re = 0, im = 0; for (let q = 0; q < 6; q += 2) { re += Eq[q] * r.E[q] + Eq[q + 1] * r.E[q + 1]; im += Eq[q] * r.E[q + 1] - Eq[q + 1] * r.E[q]; }
       const t = 2 * (re * cg - im * sg) * Math.sqrt(r.dA) * (g ? g(Q.gpl0 + Eq[6] + Q.lag - P.gpl0 - r.opl - P.lag) : 1) * sc;
-      m += t; X += Math.sign(r.u) * t; Y += Math.sign(r.v) * t;
+      m += t; qpdAdd(out.q4, r.u, r.v, t, g);
     }
-    out.mw += m; out.mutual += m; out.X += X; out.Y += Y; out.byNm.push([P.nm, m]);
+    out.mw += m; out.mutual += m; out.byNm.push([P.nm, m]);
   }
   return out;
 }
@@ -876,40 +910,48 @@ export function detectorReading(el) {
     if (viaCavity(el) && !F) pending = true;       // being worked out: the tracer's figure meanwhile
     if (F) { P = F.mw; I = F.mw * responsivity(el, F.nm || benchNms()[0]); }
     // Gaussian launches: |E|^2 over the active disc, fields added within each launch
-    // (X, Y: the light right of the face's middle less that left of it, and above less below, as a split or quadrant diode's
-    // halves would read: a cell of the grid the middle runs through is shared between the sides)
-    let X = 0, Y = 0, SCA = null;
+    // (a QPD's quarters too, Q4 in mW and QI in mA: a cell of the grid its gap runs through goes to each side by how much of
+    // it lies there, the rest to the gap)
+    const qpd = !!el.qpd, g = qpd ? el.gap : 0, Q4 = qpd ? [0, 0, 0, 0] : null, QI = qpd ? [0, 0, 0, 0] : null;
+    let SCA = null;
     if (!F) for (const G of groupsOf(faceArrivals(el))) {
       const [u0, u1, v0, v1] = arrivalWindow(G, a);
       if (!(u1 > u0) || !(v1 > v0)) continue;
       // while the cavity's field is worked out in the worker, the figure meanwhile on a coarser grid
       const N = pending ? 48 : 128, du = (u1 - u0) / N, dv = (v1 - v0) / N;
-      let pw = 0, px = 0, py = 0;
+      let pw = 0;
+      const q4 = qpd ? [0, 0, 0, 0] : null;
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
         const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv;
         if (u * u + v * v > a * a) continue;
         let e0 = 0, e1 = 0, e2 = 0, e3 = 0;
         for (const A of G) { const E = arrivalField(A, u, v); e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; }
         const c = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
-        pw += c; px += c * clamp(2 * u / du, -1, 1); py += c * clamp(2 * v / dv, -1, 1);
+        pw += c;
+        if (q4) qpdAdd(q4, u, v, c, g, du, dv);
       }
-      const mw = pw * du * dv * G[0].b.lmw;
-      P += mw; I += mw * responsivity(el, G[0].nm);
-      X += px * du * dv * G[0].b.lmw; Y += py * du * dv * G[0].b.lmw;
+      const k = du * dv * G[0].b.lmw, mw = pw * k, R = responsivity(el, G[0].nm);
+      P += mw; I += mw * R;
+      if (q4) for (let n = 0; n < 4; n++) { Q4[n] += q4[n] * k; QI[n] += q4[n] * k * R; }
     }
     // a particle's scattered light: its own power, and its interference with the beams of its laser that land here
     if (!F) {
-      SCA = scatOnDisc(el, a);
-      P += SCA.mw; X += SCA.X; Y += SCA.Y;
-      for (const [nm, mw] of SCA.byNm) I += mw * responsivity(el, nm);
+      SCA = scatOnDisc(el, a, g);
+      P += SCA.mw;
+      let Is = 0;
+      for (const [nm, mw] of SCA.byNm) Is += mw * responsivity(el, nm);
+      I += Is;
+      // (its quarters at the scattered light's own responsivity, its colours together)
+      if (qpd) { const R = SCA.mw ? Is / SCA.mw : responsivity(el, benchNms()[0]); for (let n = 0; n < 4; n++) { Q4[n] += SCA.q4[n]; QI[n] += SCA.q4[n] * R; } }
     }
     // ray fans, ray by ray: each launched ray carries its share of its source's power
     const hits = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src)) continue;
-      const mw = t.w * splitRoot(src).power / (raysLaunched(src) * sourceLines(src).length);
-      P += mw; I += mw * responsivity(el, t.nm);
+      const mw = t.w * splitRoot(src).power / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
+      P += mw; I += mw * R;
+      if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
     }
     // noise: shot noise on the photocurrent and dark current, the feedback resistor's
     // Johnson noise, and the amplifier's own input current noise, all over the noise bandwidth: the
@@ -917,7 +959,8 @@ export function detectorReading(el) {
     const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth, Ia = I * 1e-3;
     const i2 = 2 * q * (Ia + el.dark * 1e-9) * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
     const noiseI = Math.sqrt(i2), V = Ia * el.gain;
-    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, X, Y, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
+    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
+      ...(qpd ? { qpd: qpdReading(el, F ? null : Q4, F ? null : QI, P, I) } : {}),
       snr: Ia > 0 ? 20 * Math.log10(Ia / noiseI) : null };
   });
 }

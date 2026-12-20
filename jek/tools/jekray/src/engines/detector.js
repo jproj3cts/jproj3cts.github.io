@@ -5,7 +5,7 @@ import { cohGamma, splitRoot } from '../core/coherence.js';
 import { deg } from '../state/project.js';
 import { benchNms } from '../state/elements.js';
 import { lastTrace } from './trace.js';
-import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals } from './fibre-face.js';
+import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals, qpdAdd, qpdOut } from './fibre-face.js';
 import { netPower } from './fibre.js';
 import { ELEC } from './elec.js';
 import { detectorFieldResult, viaCavity } from './pd-cavity.js';
@@ -64,13 +64,20 @@ function fibrePdParts(el, minus) {
 /* a free-space photodiode's light: each arriving beam's field summed over the diode against
    each other's, a pair at a time. Its parts' E are then the pair integrals' square roots, so
    they are handled here directly */
-function freePdTones(el, coarse) {
+function freePdTones(el, coarse, ch) {
   const arr = faceArrivals(el);
   if (arr.length < 2) return [];
   const a = el.length / 2, [u0, u1, v0, v1] = arrivalWindow(arr, a);
   if (!(u1 > u0) || !(v1 > v0)) return [];
   const N = coarse ? 32 : 64, du = (u1 - u0) / N, dv = (v1 - v0) / N, pts = [];   // (coarse: meanwhile, the cavity's field on its way)
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv; if (u * u + v * v <= a * a) pts.push([u, v]); }
+  // (a QPD's output ch: each point weighed by its share of the quarters that output adds, + or -, its gap none)
+  const wts = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv;
+    if (u * u + v * v > a * a) continue;
+    if (ch) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, u, v, 1, el.gap, du, dv); const w = qpdOut(q4, ch); if (!w) continue; wts.push(w); }
+    pts.push([u, v]);
+  }
   const key = A => A.coh.replace(/@[^#]*/, ''), root = A => splitRoot(A.src), dA = du * dv;
   // beams of one fully coherent laser at one offset do not beat with each other, and every pair
   // of them across two offsets is weighted alike: their fields are summed first and the sums
@@ -87,7 +94,7 @@ function freePdTones(el, coarse) {
   const Fi = arr.map(A => pts.map(([u, v]) => arrivalField(A, u, v)));
   const G = [...groups.values()];
   const F = G.map(g => g.mem.length === 1 ? Fi[g.mem[0]] : Fi[g.mem[0]].map((_, k) => { const t = [0, 0, 0, 0]; for (const m of g.mem) for (let c = 0; c < 4; c++) t[c] += Fi[m][k][c]; return t; }));
-  const pairInt = (FA, FB) => { let re = 0, im = 0; for (let k = 0; k < pts.length; k++) { const c = cdotc(FA[k], FB[k]); re += c[0]; im += c[1]; } return [re * dA, im * dA]; };
+  const pairInt = (FA, FB) => { let re = 0, im = 0; for (let k = 0; k < pts.length; k++) { const c = cdotc(FA[k], FB[k]), w = ch ? wts[k] : 1; re += w * c[0]; im += w * c[1]; } return [re * dA, im * dA]; };
   const tones = new Map(), add = (f, re, im, incoh) => {
     const k = (incoh ? 'x' : '') + Math.round(f), t = tones.get(k) || { f, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t);
   };
@@ -115,6 +122,12 @@ function freePdTones(el, coarse) {
   return [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f);
 }
 
+/* a QPD's output ch ('x', 'y' or 'sum'): the beat notes its quarters' light makes, added and taken from each other as the
+   output does (as pdSignal's tones: amp in mW of light, ph); behind a cavity, its sum's from the solved field, X and Y none */
+export function qpdTones(el, ch) {
+  if (viaCavity(el)) { if (ch !== 'sum') return []; const Ff = detectorFieldResult(el); return Ff ? Ff.tones.map(t => Object.assign({}, t)) : []; }
+  return deviceMemo(Object.assign({}, el, { id: el.id + '#tones' }), () => freePdTones(el, false, ch), 'qpd-' + ch);
+}
 /* An optical spectrum analyser's view: each launch reaching it as a line at its wavelength, as
    wide as its own line (lambda^2 / coherence length: a laser's narrow, an LED's or a slice of
    ASE broad), seen through the analyser's resolution: a Gaussian of width sqrt(line^2 + rbw^2)

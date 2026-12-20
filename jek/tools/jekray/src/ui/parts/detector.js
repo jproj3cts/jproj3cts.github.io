@@ -1,5 +1,3 @@
-import { changed } from '../actions.js';
-import { checkpoint } from '../tabs.js';
 import { DETECTOR_MATERIALS } from '../../core/rf.js';
 import { detR } from '../../state/elements.js';
 import { DET_HOUSING, detHoused } from '../../core/det-housing.js';
@@ -22,6 +20,8 @@ function drawDetector(el, sel) {
   const f = frame(el), L = el.length / 2, d = Math.min(detR(el) * 0.35, Math.max(1, 3 / V().scale));
   pathLocal(f, [[-d, -L], [0, -L], [0, L], [-d, L]], true);
   ctx.fillStyle = '#7ee0a1'; ctx.fill();
+  // (a QPD's gap between its halves across the bench plane, a dark line at its middle)
+  if (el.qpd) { const gw = Math.max(el.gap / 2, 0.6 / V().scale); pathLocal(f, [[-d, -gw], [0, -gw], [0, gw], [-d, gw]], true); ctx.fillStyle = '#20343a'; ctx.fill(); }
   const hits = lastTrace.screens[el.id] || [];
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }
@@ -30,26 +30,23 @@ function drawDetector(el, sel) {
 function detectorPanel(el) {
   // in tabs, as a mirror's or a screen's: the detector and its amplifier; what its signal does (demodulation, a spectrum
   // and a scope); and a pulse, when one reaches the bench
-  const tabsOf = [['det', el.diode ? 'Photodiode' : 'Photodetector'], ['signal', 'Signal'], ...(anyPulse() ? [['pulse', 'Pulse']] : [])];
+  const what = el.qpd ? 'QPD' : el.diode ? 'Photodiode' : 'Photodetector';
+  // (a QPD's outputs are read on the instruments they are wired to: it has no Signal tab of its own)
+  const tabsOf = [['det', what], ...(el.qpd ? [] : [['signal', 'Signal']]), ...(anyPulse() ? [['pulse', 'Pulse']] : [])];
   if (!tabsOf.some(([k]) => k === vs(el).detTab)) vs(el).detTab = 'det';
   panel.append(h('div', { class: 'rt-tabs' }, ...tabsOf.map(([k, l]) => h('button', { class: 'rt-tab' + (vs(el).detTab === k ? ' on' : ''), type: 'button', onclick: () => { vs(el).detTab = k; renderPanel(); } }, l))));
   if (vs(el).detTab === 'signal') { signalSection(el); return; }
   if (vs(el).detTab === 'pulse') { pulseSection(el); return; }
-  panel.append(h('h3', null, el.diode ? 'Photodiode' : 'Photodetector'));
+  panel.append(h('h3', null, el.qpd ? 'Quadrant photodiode' : what));
   const rows = h('div', { class: 'rt-rows' },
     selectField('Material', Object.entries(DETECTOR_MATERIALS).map(([k, v]) => [k, v.name]), () => el.material, v => { el.material = v; }));
   if (el.material === 'custom') rows.append(param('Responsivity (A/W)', el, 'resp', { wide: true }));
   rows.append(param('Diameter (mm)', el, 'length'));
-  {
-    // a split diode: the readout adds the difference of its halves
-    const q = h('input', { type: 'checkbox' }); q.checked = el.quad === true;
-    q.onchange = () => { checkpoint(); if (q.checked) el.quad = true; else delete el.quad; changed(false); };
-    rows.append(h('label', { class: 'rt-check wide' }, q, 'Split in four (reads right less left, top less bottom)'));
-  }
+  if (el.qpd) rows.append(param('Gap (mm)', el, 'gap'));                            // between its quarters
   panel.append(rows);
   if (el.diode) panel.append(h('div', { class: 'rt-rows' }, param('Bandwidth (Hz)', el, 'bandwidth'), param('Dark (nA)', el, 'dark')));   // a bare diode: no amplifier
   else {
-    panel.append(h('h3', null, 'Amplifier'));
+    panel.append(h('h3', null, el.qpd ? 'Amplifiers (each quarter\u2019s)' : 'Amplifier'));
     panel.append(h('div', { class: 'rt-rows' },
       param('Gain (V/A)', el, 'gain'), param('Bandwidth (Hz)', el, 'bandwidth'),
       param('Dark (nA)', el, 'dark'), param('Noise (pA/√Hz)', el, 'ampNoise'),
@@ -57,6 +54,7 @@ function detectorPanel(el) {
   }
   panel.append(readoutBox('detector'));
   if (modReadouts('detector').length) modReadoutSection(el);                     // the mods' readouts
+  if (el.qpd) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Four photodiodes, the quarters of the disc, the gap between them insensitive. Each quarter has its own amplifier; their outputs are added and taken from each other into its three outputs: X, the right half less the left (as you look at its face from the light), Y, the top less the bottom, and the sum. A cell of a beam’s field across the gap counts for each side by how much of it lies there. Each output’s noise is all four quarters’.'));
   panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Integrates the light over the active area: Gaussian beams as fields, so beams of one launch interfere on it and a beam larger than the diode is clipped; ray fans ray by ray. Set each source’s power in its own panel. Noise is shot noise on the photocurrent and dark current, the gain resistor’s Johnson noise and the amplifier’s input current noise, over the noise bandwidth: the bandwidth is a single pole, so white noise counts over π/2 times it.'));
 }
 

@@ -10,12 +10,12 @@ import {
   lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey, setLastTraceMs, traceKeyNow,
   traceScene, traceSceneRaw
 } from './trace.js';
-import { detectorReading, rfCoupling } from './fibre-face.js';
+import { QPD_CH, detectorReading, rfCoupling } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
 import { NET_SIZE, netFit, netPlace } from '../core/net-size.js';
-import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { detHoused, detJacks } from '../core/det-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
-import { pdNetMw, pdSignal } from './detector.js';
+import { pdNetMw, pdSignal, qpdTones } from './detector.js';
 import { diffCache } from './diffraction.js';
 import { detFieldGen, detectorFieldResult, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
@@ -629,13 +629,17 @@ export function solve(lite) {
         elecExtra(E).forEach((P, k) => {
           if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) drives.push({ el: E, port: P.name, S: input(E, base + k) });
         });
-        if (isDet(E) && elecExtra(E).length) dets.push(E);
+        // (a QPD read as its three outputs, each through time on its own)
+        if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of QPD_CH) dets.push({ el: E, ch }); else dets.push({ el: E }); }
       }
       driven = drives.length > 0;
       curDrives = drives;
       const OS = opticalSignals(drives, dets);
-      for (const E of dets) out.set(pkey(E.id, portsOf(E).length - 1), detOutput(E, OS.P.get(E.id), m => note(E, m)));
-      for (const m of OS.notes) for (const E of dets) if (wires.some(F => F.a[0] === E.id)) note(E, m);
+      for (const D of dets) {
+        const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
+        out.set(pkey(E.id, k), detOutput(E, OS.P.get(detKey(D)), m => note(E, m), D.ch));
+      }
+      for (const m of OS.notes) for (const { el: E, ch } of dets) if (ch !== 'y' && ch !== 'sum' && wires.some(F => F.a[0] === E.id)) note(E, m);
       optState = 2;
     }
   };
@@ -946,7 +950,7 @@ export function elecExtra(el) {
     case 'detector':                                         // at the back of its semicircle; a receiving horn's at its connector
       if (el.mmw && !el.mmw.part) return [{ x: hornGeom(el).back, y: 0, dx: -1, dy: 0, elec: 'out', name: el.mmw.rx === 'mixer' ? 'IF' : 'out' }];
       // (an amplified one's BNC is on its housing's top, toward the back; a bare photodiode's on the back of its mount)
-      if (detHoused(el)) return [{ x: DET_HOUSING.front - DET_HOUSING.d + 9, y: 11, dx: -1, dy: 0, elec: 'out', name: 'out' }];
+      if (detHoused(el)) { const J = detJacks(el); return J.map(([x, y], k) => ({ x, y, dx: -1, dy: 0, elec: 'out', name: el.qpd ? QPD_CH[k] : 'out' })); }
       if (el.diode) return [{ x: -30, y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
       return [{ x: -detR(el), y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
     case 'source': {                                         // power and frequency modulation, on its back, when under external control
@@ -984,7 +988,7 @@ export function elecExtra(el) {
 }
 /* the settings an optical part keeps for the electronics, saved only when set */
 function elecNormExtra(e, o) {
-  if ((o.type === 'detector' || ((o.type === 'fcomp' || o.type === 'pic') && o.kind === 'pd')) && e.diode === true) o.diode = true;   // no amplifier: a current out
+  if ((o.type === 'detector' || ((o.type === 'fcomp' || o.type === 'pic') && o.kind === 'pd')) && e.diode === true && !o.qpd) o.diode = true;   // no amplifier: a current out (a QPD always has its amplifiers)
   if (o.type === 'detector' && e.fieldSample === true) o.fieldSample = true;
   if (isLaser(o) && e.ext === true) o.ext = true;            // under external control: its mod and fm inputs
   for (const k of ['modk', 'fmk', 'vsat', 'vpi']) if (e[k] !== undefined && e[k] !== null && isFinite(e[k])) o[k] = +e[k];
@@ -1035,8 +1039,11 @@ function withOptics(apply, read) {
   }
 }
 export const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd');
-/* the light on a photodiode, mW, as the bench is traced now */
-function readDet(el) {
+/* the light on a photodiode, mW, as the bench is traced now (D: { el, ch }, a QPD's output ch: what its quarters add to) */
+const detKey = D => D.el.id + (D.ch ? '|' + D.ch : '');
+function readDet(D) {
+  const el = D.el;
+  if (D.ch) return detectorReading(el).qpd[D.ch].mw;
   if (el.type === 'fcomp') return pdNetMw(el);
   if (el.type === 'pic') return lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0;
   // sampled from the field: from the field worker, off the page (the last reading meanwhile)
@@ -1084,7 +1091,7 @@ function spline2(y) {
 let optMemo = { key: null, R: null };
 /* each photodiode's light through time, mW, given the drives: Map(id -> signal), and notes */
 function opticalSignals(drives, dets) {
-  const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(e => e.id);
+  const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(detKey);
   if (optMemo.key === key) return optMemo.R;
   const analog = drives.filter(d => d.S), chops = drives.filter(d => !d.S);
   const atMean = skip => { for (const d of analog) if (d !== skip) applyDrive(d.el, d.S.dc, d.port); };
@@ -1157,14 +1164,14 @@ function opticalSignals(drives, dets) {
     }));
   }
   const R = new Map();
-  dets.forEach((el, j) => {
+  dets.forEach((D, j) => {
     let P;
     if (!per.length) { P = zero('W'); P.dc = ref[j]; }
     else if (per.length === 1) P = per[0][j];
     else if (ref[j] > 0) { P = per[0][j]; for (let i = 1; i < per.length; i++) P = mixer(P, scaled(per[i][j], 1 / ref[j]), 1); }
     else { P = zero('W'); for (const q of per) P = sum(P, q[j], 1, 1); P.dc -= (per.length - 1) * ref[j]; }   // none of it through: their changes add
     P.unit = 'W';
-    R.set(el.id, P);
+    R.set(detKey(D), P);
   });
   optMemo = { key, R: { P: R, notes: [...new Set(notes)] } };
   return optMemo.R;
@@ -1173,8 +1180,9 @@ function opticalSignals(drives, dets) {
    diode, a voltage through the amplifier of a photodetector, with the beat notes the light
    carries, shot noise and the amplifier's own */
 let curDrives = [];
-function detOutput(el, P, note) {
+function detOutput(el, P, note, ch) {
   if (el.mmw && !el.mmw.part) return el.mmw.rx === 'mixer' ? rfMixerOutput(el, P, note) : rfVideoOutput(el, P, note);
+  if (ch) return qpdOutput(el, P, note, ch);
   const fibre = el.type === 'fcomp' || el.type === 'pic', diode = !!el.diode, PS = pdSignal(el);
   const rd = fibre ? null : detectorReading(el);
   const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]);
@@ -1187,6 +1195,21 @@ function detOutput(el, P, note) {
   const S = through(I, pole(diode ? 1 : el.gain, el.bandwidth), diode ? 'A' : 'V', () => n2);
   if (!diode && peak(S) > el.vmax) note('The output would reach ' + elecFmtSig(peak(S), 'V') + ', past its ' + elecFmtSig(el.vmax, 'V') + ' limit: it would clip');
   if (PS.tones.some(t => t.incoh)) note('Beat notes between different lasers are left out: their phase wanders');
+  return S;
+}
+/* a QPD's output ch, from the light its quarters add to for it (mW, through time: right less left, top less bottom, or
+   the sum): each quarter's photocurrent through its own amplifier, the outputs added and taken from each other, with the
+   beat notes on the quarters and all four quarters' noise (qpdReading) */
+function qpdOutput(el, P, note, ch) {
+  const Q = detectorReading(el).qpd, C = Q[ch], S0 = Q.sum;
+  // (amps per mW of the light this output adds: its own where it has any, else the quarters' together)
+  const R = C.mw ? C.mA / C.mw : S0.mw ? S0.mA / S0.mw : responsivity(el, benchNms()[0]);
+  const L = scaled(P, 1);
+  for (const t of qpdTones(el, ch)) if (!t.incoh) addTone(L.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
+  const I = scaled(L, 1e-3 * R, 'A'), n2 = Q.noiseI ** 2 / (Math.PI / 2 * el.bandwidth);
+  const S = through(I, pole(el.gain, el.bandwidth), 'V', () => n2);
+  if (peak(S) > el.vmax) note('Its ' + (ch === 'sum' ? 'sum' : ch.toUpperCase()) + ' output would reach ' + elecFmtSig(peak(S), 'V') + ', past its ' + elecFmtSig(el.vmax, 'V') + ' limit: it would clip');
+  if (!Q.split && ch !== 'sum') note('Behind a cavity its light is read from the solved field, whose quarters are not taken apart: X and Y read nothing');
   return S;
 }
 /* ---------- receiving horns ----------
@@ -1257,7 +1280,7 @@ function elecMoreReadout(el, parts) {
     const p = pkey(el.id, base + k), F = wires.filter(G => pkey(...G.a) === p || pkey(...G.b) === p);
     if (!F.length) return;
     const ends = F.map(G => { const o = pkey(...G.a) === p ? G.b : G.a, E = getEl(o[0]); return E ? E.name + ' ' + portName(E, o[1]) : '?'; });
-    rows.push([{ out: 'Out port', mod: 'Mod in port', fm: 'FM in port', rf: 'RF in port', ref: 'Ref out port', drive: 'Drive in port', if: 'IF in port', IF: 'IF out port' }[P.name] || P.name, (P.elec === 'out' ? '→ ' : '← ') + ends.join(', ')]);
+    rows.push([{ out: 'Out port', x: 'X out port', y: 'Y out port', sum: 'Sum out port', mod: 'Mod in port', fm: 'FM in port', rf: 'RF in port', ref: 'Ref out port', drive: 'Drive in port', if: 'IF in port', IF: 'IF out port' }[P.name] || P.name, (P.elec === 'out' ? '→ ' : '← ') + ends.join(', ')]);
     if (P.elec === 'out' && isDet(el)) rows.push(...describe(solve().out.get(p) || zero()));
   });
   for (const w of solve().warn.get(el.id) || []) rows.push(['Note', w]);

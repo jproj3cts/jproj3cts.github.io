@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 392 changes</p>
+<p class="note">12 October 2026, 393 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A new detector, the <b>QPD</b> (quadrant photodiode): a disc of photodiode in four quarters with a gap between them, each quarter its own amplifier, and three outputs, <b>X</b> (right less left), <b>Y</b> (top less bottom) and the <b>sum</b>, to wire to a lock-in, a scope or a feedback loop. The Photodetector and Photodiode no longer split in four; a bench that split one opens with a QPD in its place.</li>
 <li>A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.</li>
 <li>On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.</li>
 <li>Fixes: a lock-in’s internal oscillator driving a steering mirror, with the light coming back into the lock-in, no longer reads as a loop when the parts were added in another order; a stop tipped and rolled (a knife edge rolled level) cuts a Gaussian beam above or below it as it cuts the rays.</li>

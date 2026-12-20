@@ -24,9 +24,9 @@ A photodiode takes in $$\lvert E\rvert^2$$ over its active area, a disc of the d
 
 A diode can instead be read through its diffracted field, which is slower but right where rays are not: fringes, or a focus smaller than the diode's edges.
 
-### A split detector
+### Position
 
-Tick **Split in four** and the readout adds **Right less left** and **Top less bottom**: the light on one half of the face less the light on the other, in mW and as a share of the sum. Right and left are across the face in the bench plane. A beam off the middle of the face shows in them, and so does the interference of a particle's forward scatter with the beam that drives it, which moves with the particle.
+A Photodetector or Photodiode reads all of the light on its face as one. To read where a beam lands, use the [QPD](/jek/docs/jekray/free-space/qpd/), a quadrant photodiode with X, Y and sum outputs.
 
 ### A particle's scattered light
 

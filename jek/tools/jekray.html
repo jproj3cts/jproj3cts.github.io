@@ -3177,7 +3177,11 @@ function bxFileOk(d) {
    stops (the front in two), each a plate with shape 'wall', the front one open over the bore (or the diode, if that is wider), so light
    that misses the bore stops on the housing and what passes it meets the diode as a bare one would. Not parts of the bench: made for each trace from the detector's record. */
 const DET_HOUSING = { w: 50, h: 70, d: 22, top: 20, front: 0.3, bore: 12.7 };
-const detHoused = el => el.type === 'detector' && !el.diode && !el.mmw && !(el.length > 2 * DET_HOUSING.bore);   // (a diode wider than the bore is a bare large-area one)
+const detHoused = el => el.type === 'detector' && !el.diode && !el.mmw && (!!el.qpd || !(el.length > 2 * DET_HOUSING.bore));   // (a diode wider than the bore is a bare large-area one; a QPD is always in its housing)
+// its outputs' BNC jacks on its top, [back from the face, across]: a photodetector's one; a QPD's three in a row, X, Y and
+// the sum (QPD_CH in engines/fibre-face.js), its power jack beside them
+const detJacks = el => { const x0 = DET_HOUSING.front - DET_HOUSING.d; return el.qpd ? [[x0 + 7, 15], [x0 + 7, 0], [x0 + 7, -15]] : [[x0 + 9, 11]]; };
+const detPowerJack = el => { const x0 = DET_HOUSING.front - DET_HOUSING.d; return el.qpd ? [x0 + 17, 8] : [x0 + 9, -12]; };
 function detHousingParts(doc) {
   const out = [], H = DET_HOUSING;
   for (const el of doc.elements || []) {
@@ -11789,15 +11793,22 @@ const FIBRE = {
 };
 /* Photodetector: a free-space photodiode with an amplifier in its housing (core/det-housing.js), a voltage out: DC, beat
    notes, RF spectrum, oscilloscope trace and a mixer output. Photodiode: the same diode bare (diode: true), its
-   photocurrent out, no amplifier and no housing. Each is the one or the other, as it was put on the bench. */
+   photocurrent out, no amplifier and no housing. QPD (qpd: true): a quadrant photodiode in the same housing, a disc in
+   four quarters with a gap between them, each quarter its own amplifier, and three outputs, X (right less left), Y (top
+   less bottom) and the sum (engines/fibre-face.js qpdReading). Each is the one or the other, as it was put on the bench. */
 const DETECTOR = {
   type: 'detector', label: 'Photodetector',
-  picker: [{ key: 'detector', short: 'Photodetector', long: 'Photodetector (amplified, in its housing: a voltage out)' }, { key: 'photodiode', short: 'Photodiode', long: 'Photodiode (bare: its photocurrent out)' }],
-  keys: ['detector', 'photodiode'],
-  make: (x, y, kind) => kind === 'photodiode' ? { type: 'detector', diode: true, name: nextName('Photodiode'), x, y, angle: 180 } : { type: 'detector', name: nextName('Detector'), x, y, angle: 180 },
+  picker: [{ key: 'detector', short: 'Photodetector', long: 'Photodetector (amplified, in its housing: a voltage out)' }, { key: 'photodiode', short: 'Photodiode', long: 'Photodiode (bare: its photocurrent out)' },
+    { key: 'qpd', short: 'QPD', long: 'Quadrant photodiode (QPD): a beam\u2019s position, X, Y and the sum out' }],
+  keys: ['detector', 'photodiode', 'qpd'],
+  make: (x, y, kind) => kind === 'photodiode' ? { type: 'detector', diode: true, name: nextName('Photodiode'), x, y, angle: 180 }
+    : kind === 'qpd' ? { type: 'detector', qpd: true, name: nextName('QPD'), x, y, angle: 180, length: 10 }
+    : { type: 'detector', name: nextName('Detector'), x, y, angle: 180 },
   norm(e, base) {
+    // (a QPD: also a photodiode split in four from before there was a QPD, quad: true)
+    const qpd = e.qpd === true || e.quad === true, length = Math.max(0.01, num(e.length, 3.6));
     return Object.assign(base, {
-      length: Math.max(0.01, num(e.length, 3.6)),      // active area's diameter
+      length: qpd ? Math.min(length, 40) : length,     // active area's diameter (a QPD's within its housing's front)
       material: DETECTOR_MATERIALS[e.material] ? e.material : 'si',
       resp: Math.max(0, num(e.resp, 0.5)),             // A/W, for a fixed responsivity
       gain: Math.max(0, num(e.gain, 1e4)),             // transimpedance, V/A
@@ -11807,7 +11818,7 @@ const DETECTOR = {
       vmax: Math.max(0.01, num(e.vmax, 10)),           // output swing, V
       demodF: Math.max(0, num(e.demodF, 0)),           // mixer frequency, MHz (0: none)
       demodPhase: num(e.demodPhase, 0),                // and its phase, degrees
-      ...(e.quad === true ? { quad: true } : {}),      // a split diode: also reads right less left and top less bottom
+      ...(qpd ? { qpd: true, gap: Math.min(Math.max(0, num(e.gap, 0.1)), length / 4) } : {}),   // a quadrant photodiode, the gap (mm) between its quarters
       absorb: true,
     });
   },
@@ -11816,7 +11827,7 @@ const DETECTOR = {
     angle: 'the direction its face points: towards the light.',
     fields: { length: 'mm: the active area’s diameter.', material: 'one of the detector materials below.', resp: 'A/W, used when material is "custom".', gain: 'V/A transimpedance.',
     bandwidth: 'Hz: the amplifier’s 3 dB bandwidth, a single pole; its noise counts over π/2 times it.', dark: 'nA dark current.', ampNoise: 'pA/√Hz input noise.', vmax: 'V output limit.',
-    demodF: 'MHz: mix the output down at this frequency (0: no mixer). With an EOM at fm, this gives a PDH error signal.', demodPhase: 'degrees: the mixer’s phase.', quad: 'true: a split (quadrant) diode. Its readout adds right less left (across the face in the bench plane, towards the face’s own left as it looks at the light counted negative) and top less bottom, each the difference of the light on the two halves, in mW and as a share of the sum. For a particle’s place in a focus read from its scattered light.' },
+    demodF: 'MHz: mix the output down at this frequency (0: no mixer). With an EOM at fm, this gives a PDH error signal.', demodPhase: 'degrees: the mixer’s phase.', qpd: 'true: a quadrant photodiode (QPD), always amplified in its housing: four quarters, each its own amplifier of the gain given, and three outputs, X (right less left: across the face in the bench plane, right as you look at its face from the light), Y (top less bottom) and the sum, each in volts; its readout gives each in mW of light too.', gap: 'mm: a QPD’s insensitive gap between its quarters.' },
   },
 };
 /* Spectrometer: a free-space spectrometer: light through its entrance (a slit, or a fibre's core) is spread by wavelength across a
@@ -12474,7 +12485,7 @@ const TYPE_LABEL = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].label]));
 const FREE_PARTS = [SOURCE, MIRROR, LENS, CUBE, PRISM, WAVEPLATE, POLARISER, STOP, MASK, SCREEN, GRATING, CRYSTAL, FILTER, FARADAY, ISOLATOR, GAIN, CELL, NLC_PART, PARTICLE, FIBRE, DETECTOR, SPECTROMETER, CCD, CHOPPER, AOM, EOM, LINK];
 const FREE_GROUPS = [['Sources', ['source', 'lamp']],
   ['Screens', ['screen', 'phosphor']],
-  ['Detectors', ['detector', 'photodiode', 'spectrometer', 'ccd', 'ccdline']],
+  ['Detectors', ['detector', 'photodiode', 'qpd', 'spectrometer', 'ccd', 'ccdline']],
   ['Mirrors', ['mirror', 'spherical', 'parabolic', 'chirped', 'steering', 'dichroic', 'retro']],
   ['Lenses', ['lens', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon']],
   ['Splitting and polarisation', ['cube', 'waveplate', 'polariser', 'crystal', 'faraday', 'isolator']],
@@ -25187,12 +25198,44 @@ function frontFix(A, u, v0) {
   // one sphere when the beam is round, else each way on its own
   return k * (Math.abs(cx - cy) <= 1e-6 * Math.max(Math.abs(cx), Math.abs(cy)) ? sag(cx, xb * xb + v * v) : sag(cx, xb * xb) + sag(cy, v * v));
 }
+/* A quadrant photodiode (a QPD, parts/detector.js) is four photodiodes, the quarters of one disc, a gap g (mm) between
+   them, insensitive. How much of a strip d wide about x lies on the plus side of the gap and how much on the minus side
+   (d 0: a point; one exactly on the middle line, a ray of the bench plane, half each way) */
+function qpdSide(x, g, d) {
+  if (d > 0) return [clamp((x - g / 2) / d + 0.5, 0, 1), clamp((-x - g / 2) / d + 0.5, 0, 1)];
+  return x === 0 ? [0.5, 0.5] : Math.abs(x) <= g / 2 ? [0, 0] : x > 0 ? [1, 0] : [0, 1];
+}
+// what lands at (u across, v up; a cell du by dv about it) added to the quarters [right top, left top, left bottom, right bottom]
+function qpdAdd(q4, u, v, w, g, du = 0, dv = 0) {
+  const [r, l] = qpdSide(u, g, du), [t, b] = qpdSide(v, g, dv);
+  q4[0] += w * r * t; q4[1] += w * l * t; q4[2] += w * l * b; q4[3] += w * r * b;
+}
+// a QPD's outputs from its quarters: x right less left, y top less bottom, sum all four
+const qpdOut = (q4, ch) => ch === 'x' ? q4[0] + q4[3] - q4[1] - q4[2] : ch === 'y' ? q4[0] + q4[1] - q4[2] - q4[3] : q4[0] + q4[1] + q4[2] + q4[3];
+const QPD_CH = ['x', 'y', 'sum'];
+/* A QPD's reading from its quarters' light (mW) and photocurrents (mA): each quarter into its own transimpedance amplifier
+   (gain V/A, as the part's), their outputs added and taken from each other at unity gain into the X, Y and sum outputs.
+   Each output's noise is all four quarters': shot noise on their photocurrents and dark currents, each amplifier's
+   feedback resistor and input noise, over the noise bandwidth (pi/2 times the bandwidth: a single pole). Behind a cavity
+   (read from its solved field, whose quarters are not taken apart) q4 is null: the sum is the whole disc's (P mW, I mA),
+   X and Y none */
+function qpdReading(el, q4, qI, P, I) {
+  const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth;
+  const Isum = (qI ? qpdOut(qI, 'sum') : I) * 1e-3;
+  const i2 = 2 * q * (Isum + 4 * el.dark * 1e-9) * B + 4 * ((el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B);
+  const noiseV = Math.sqrt(i2) * el.gain, out = { q4, qI, noiseV, noiseI: Math.sqrt(i2), split: !!q4 };
+  for (const ch of QPD_CH) {
+    const mw = q4 ? qpdOut(q4, ch) : ch === 'sum' ? P : 0, mA = qI ? qpdOut(qI, ch) : ch === 'sum' ? I : 0, V = mA * 1e-3 * el.gain;
+    out[ch] = { mw, mA, V: clamp(V, -el.vmax, el.vmax), sat: Math.abs(V) > el.vmax };
+  }
+  return out;
+}
 /* Scattered light on a round face of radius a: its own power, what it adds by interfering with the Gaussian beams of
-   its family that land there, and what two bundles of one family add by interfering with each other; each also as
-   right less left (X, along the face in the bench plane) and top less bottom (Y). In mW:
-   { mw, cross (with the beams), mutual (between bundles), X, Y, byNm: [[nm, mW]], cones }. */
-function scatOnDisc(el, a) {
-  const cones = scatFace(el), out = { mw: 0, cross: 0, mutual: 0, X: 0, Y: 0, byNm: [], cones: cones.filter(C => !C.wave).length };
+   its family that land there, and what two bundles of one family add by interfering with each other; each also in a
+   quadrant photodiode's four quarters, g (mm) the gap between them (q4, as qpdAdd). In mW:
+   { mw, cross (with the beams), mutual (between bundles), q4, byNm: [[nm, mW]], cones }. */
+function scatOnDisc(el, a, g = 0) {
+  const cones = scatFace(el), out = { mw: 0, cross: 0, mutual: 0, q4: [0, 0, 0, 0], byNm: [], cones: cones.filter(C => !C.wave).length };
   if (!cones.length) return out;
   const arr = faceArrivals(el), fr = frame(el);
   // a launch whose light at the particle is a focus's plane waves: its interference with the unscattered beam is those waves'
@@ -25201,17 +25244,18 @@ function scatOnDisc(el, a) {
   for (const C of cones) {
     if (!C.wave) continue;
     byWave.add(C.part + '|' + C.launch);
-    let cross = 0, X = 0, Y = 0;
-    for (const r of C.rays) { if (r.u * r.u + r.v * r.v > a * a) continue; const t = C.p[r.k] * r.T * 1e3; cross += t; X += Math.sign(r.u) * t; Y += Math.sign(r.v) * t; }
-    out.mw += cross; out.cross += cross; out.X += X; out.Y += Y; out.byNm.push([C.nm, cross]);
+    let cross = 0;
+    for (const r of C.rays) { if (r.u * r.u + r.v * r.v > a * a) continue; const t = C.p[r.k] * r.T * 1e3; cross += t; qpdAdd(out.q4, r.u, r.v, t, g); }
+    out.mw += cross; out.cross += cross; out.byNm.push([C.nm, cross]);
   }
   const bundles = cones.filter(C => !C.wave);
   for (const C of bundles) {
     const inD = C.inD = C.rays.filter(r => r.u * r.u + r.v * r.v <= a * a);
-    let p = 0, x = 0, y = 0;
+    let p = 0;
+    const q4 = [0, 0, 0, 0];
     // (whole: every ray the cone was sent with landed on the face)
     const whole = inD.length === C.src.vRays.reduce((n, r) => n + (r.off ? 0 : 1), 0);
-    if (whole || !C.rays.some(r => r.dA > 0)) for (const r of inD) { p += r.pw; x += Math.sign(r.u) * r.pw; y += Math.sign(r.v) * r.pw; }
+    if (whole || !C.rays.some(r => r.dA > 0)) for (const r of inD) { p += r.pw; qpdAdd(q4, r.u, r.v, r.pw, g); }
     else {
       // a bundle wider than the face: counting the rays that land on it would cut the face along the bundle's rings, so its
       // power per area (the nearest ray's, p / dA) is added up over the face itself
@@ -25220,11 +25264,12 @@ function scatOnDisc(el, a) {
         const rr = a * Math.sqrt((i + 0.5) / nr), ph = 2 * Math.PI * (j + 0.5) / np, u = rr * Math.cos(ph), v = rr * Math.sin(ph), E = bundleAt(C, u, v);
         if (!E) continue;
         const w = (E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3] + E[4] * E[4] + E[5] * E[5]) * Math.PI * a * a / (nr * np);
-        p += w; x += Math.sign(u) * w; y += Math.sign(v) * w;
+        p += w; qpdAdd(q4, u, v, w, g);
       }
     }
     const mw = p * C.lmw;
-    let X = x * C.lmw, Y = y * C.lmw, cross = 0;
+    for (let k = 0; k < 4; k++) out.q4[k] += q4[k] * C.lmw;
+    let cross = 0;
     if (C.coh && !byWave.has(C.part + '|' + C.launch)) for (const A of arr) {
       if (A.b.coh !== C.coh || A.coh.indexOf('#m') >= 0) continue;
       const g = cohGamma(splitRoot(A.src)), sc = Math.sqrt(Math.max(0, A.b.lmw) * C.lmw);
@@ -25249,10 +25294,10 @@ function scatOnDisc(el, a) {
           tube = tubeSinc(0.5 * (ku * r.e1[0] + kv * r.e1[1])) * tubeSinc(0.5 * (ku * r.e2[0] + kv * r.e2[1]));
         }
         const t = 2 * (re * cf - im * sf) * Math.sqrt(r.dA) * tube * (g ? g(A.gpl + A.lag - (C.gpl0 + r.opl + C.lag)) : 1) * sc;
-        cross += t; X += Math.sign(r.u) * t; Y += Math.sign(r.v) * t;
+        cross += t; qpdAdd(out.q4, r.u, r.v, t, g);
       }
     }
-    out.mw += mw + cross; out.cross += cross; out.X += X; out.Y += Y; out.byNm.push([C.nm, mw + cross]);
+    out.mw += mw + cross; out.cross += cross; out.byNm.push([C.nm, mw + cross]);
   }
   // Two bundles of one family (a cone that came two ways, two cones of one particle, cones of two particles in one laser's
   // light): 2 Re Int conj(E_Q) . E_P over the face, as the sum over P's rays of Q's field at each. P is the one with more rays
@@ -25264,16 +25309,16 @@ function scatOnDisc(el, a) {
     const g = cohGamma(splitRoot(P.src)), sc = Math.sqrt(P.lmw * Q.lmw);
     // (each cone's phase is held against the beam's at its own particle: the beam's Gouy phase between two particles, as it builds up)
     const dg = 0.5 * ((P.gj0 || 0) - (Q.gj0 || 0)), cg = Math.cos(dg), sg = Math.sin(dg);
-    let m = 0, X = 0, Y = 0;
+    let m = 0;
     for (const r of P.inD) {
       if (!(r.dA > 0)) continue;
       const Eq = bundleAt(Q, r.u, r.v);
       if (!Eq) continue;
       let re = 0, im = 0; for (let q = 0; q < 6; q += 2) { re += Eq[q] * r.E[q] + Eq[q + 1] * r.E[q + 1]; im += Eq[q] * r.E[q + 1] - Eq[q + 1] * r.E[q]; }
       const t = 2 * (re * cg - im * sg) * Math.sqrt(r.dA) * (g ? g(Q.gpl0 + Eq[6] + Q.lag - P.gpl0 - r.opl - P.lag) : 1) * sc;
-      m += t; X += Math.sign(r.u) * t; Y += Math.sign(r.v) * t;
+      m += t; qpdAdd(out.q4, r.u, r.v, t, g);
     }
-    out.mw += m; out.mutual += m; out.X += X; out.Y += Y; out.byNm.push([P.nm, m]);
+    out.mw += m; out.mutual += m; out.byNm.push([P.nm, m]);
   }
   return out;
 }
@@ -25566,40 +25611,48 @@ function detectorReading(el) {
     if (viaCavity(el) && !F) pending = true;       // being worked out: the tracer's figure meanwhile
     if (F) { P = F.mw; I = F.mw * responsivity(el, F.nm || benchNms()[0]); }
     // Gaussian launches: |E|^2 over the active disc, fields added within each launch
-    // (X, Y: the light right of the face's middle less that left of it, and above less below, as a split or quadrant diode's
-    // halves would read: a cell of the grid the middle runs through is shared between the sides)
-    let X = 0, Y = 0, SCA = null;
+    // (a QPD's quarters too, Q4 in mW and QI in mA: a cell of the grid its gap runs through goes to each side by how much of
+    // it lies there, the rest to the gap)
+    const qpd = !!el.qpd, g = qpd ? el.gap : 0, Q4 = qpd ? [0, 0, 0, 0] : null, QI = qpd ? [0, 0, 0, 0] : null;
+    let SCA = null;
     if (!F) for (const G of groupsOf(faceArrivals(el))) {
       const [u0, u1, v0, v1] = arrivalWindow(G, a);
       if (!(u1 > u0) || !(v1 > v0)) continue;
       // while the cavity's field is worked out in the worker, the figure meanwhile on a coarser grid
       const N = pending ? 48 : 128, du = (u1 - u0) / N, dv = (v1 - v0) / N;
-      let pw = 0, px = 0, py = 0;
+      let pw = 0;
+      const q4 = qpd ? [0, 0, 0, 0] : null;
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
         const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv;
         if (u * u + v * v > a * a) continue;
         let e0 = 0, e1 = 0, e2 = 0, e3 = 0;
         for (const A of G) { const E = arrivalField(A, u, v); e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; }
         const c = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
-        pw += c; px += c * clamp(2 * u / du, -1, 1); py += c * clamp(2 * v / dv, -1, 1);
+        pw += c;
+        if (q4) qpdAdd(q4, u, v, c, g, du, dv);
       }
-      const mw = pw * du * dv * G[0].b.lmw;
-      P += mw; I += mw * responsivity(el, G[0].nm);
-      X += px * du * dv * G[0].b.lmw; Y += py * du * dv * G[0].b.lmw;
+      const k = du * dv * G[0].b.lmw, mw = pw * k, R = responsivity(el, G[0].nm);
+      P += mw; I += mw * R;
+      if (q4) for (let n = 0; n < 4; n++) { Q4[n] += q4[n] * k; QI[n] += q4[n] * k * R; }
     }
     // a particle's scattered light: its own power, and its interference with the beams of its laser that land here
     if (!F) {
-      SCA = scatOnDisc(el, a);
-      P += SCA.mw; X += SCA.X; Y += SCA.Y;
-      for (const [nm, mw] of SCA.byNm) I += mw * responsivity(el, nm);
+      SCA = scatOnDisc(el, a, g);
+      P += SCA.mw;
+      let Is = 0;
+      for (const [nm, mw] of SCA.byNm) Is += mw * responsivity(el, nm);
+      I += Is;
+      // (its quarters at the scattered light's own responsivity, its colours together)
+      if (qpd) { const R = SCA.mw ? Is / SCA.mw : responsivity(el, benchNms()[0]); for (let n = 0; n < 4; n++) { Q4[n] += SCA.q4[n]; QI[n] += SCA.q4[n] * R; } }
     }
     // ray fans, ray by ray: each launched ray carries its share of its source's power
     const hits = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
       if (!src || beamOn(src)) continue;
-      const mw = t.w * splitRoot(src).power / (raysLaunched(src) * sourceLines(src).length);
-      P += mw; I += mw * responsivity(el, t.nm);
+      const mw = t.w * splitRoot(src).power / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
+      P += mw; I += mw * R;
+      if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
     }
     // noise: shot noise on the photocurrent and dark current, the feedback resistor's
     // Johnson noise, and the amplifier's own input current noise, all over the noise bandwidth: the
@@ -25607,7 +25660,8 @@ function detectorReading(el) {
     const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth, Ia = I * 1e-3;
     const i2 = 2 * q * (Ia + el.dark * 1e-9) * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
     const noiseI = Math.sqrt(i2), V = Ia * el.gain;
-    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, X, Y, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
+    return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
+      ...(qpd ? { qpd: qpdReading(el, F ? null : Q4, F ? null : QI, P, I) } : {}),
       snr: Ia > 0 ? 20 * Math.log10(Ia / noiseI) : null };
   });
 }
@@ -27399,13 +27453,17 @@ function solve(lite) {
         elecExtra(E).forEach((P, k) => {
           if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) drives.push({ el: E, port: P.name, S: input(E, base + k) });
         });
-        if (isDet(E) && elecExtra(E).length) dets.push(E);
+        // (a QPD read as its three outputs, each through time on its own)
+        if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of QPD_CH) dets.push({ el: E, ch }); else dets.push({ el: E }); }
       }
       driven = drives.length > 0;
       curDrives = drives;
       const OS = opticalSignals(drives, dets);
-      for (const E of dets) out.set(pkey(E.id, portsOf(E).length - 1), detOutput(E, OS.P.get(E.id), m => note(E, m)));
-      for (const m of OS.notes) for (const E of dets) if (wires.some(F => F.a[0] === E.id)) note(E, m);
+      for (const D of dets) {
+        const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
+        out.set(pkey(E.id, k), detOutput(E, OS.P.get(detKey(D)), m => note(E, m), D.ch));
+      }
+      for (const m of OS.notes) for (const { el: E, ch } of dets) if (ch !== 'y' && ch !== 'sum' && wires.some(F => F.a[0] === E.id)) note(E, m);
       optState = 2;
     }
   };
@@ -27716,7 +27774,7 @@ function elecExtra(el) {
     case 'detector':                                         // at the back of its semicircle; a receiving horn's at its connector
       if (el.mmw && !el.mmw.part) return [{ x: hornGeom(el).back, y: 0, dx: -1, dy: 0, elec: 'out', name: el.mmw.rx === 'mixer' ? 'IF' : 'out' }];
       // (an amplified one's BNC is on its housing's top, toward the back; a bare photodiode's on the back of its mount)
-      if (detHoused(el)) return [{ x: DET_HOUSING.front - DET_HOUSING.d + 9, y: 11, dx: -1, dy: 0, elec: 'out', name: 'out' }];
+      if (detHoused(el)) { const J = detJacks(el); return J.map(([x, y], k) => ({ x, y, dx: -1, dy: 0, elec: 'out', name: el.qpd ? QPD_CH[k] : 'out' })); }
       if (el.diode) return [{ x: -30, y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
       return [{ x: -detR(el), y: 0, dx: -1, dy: 0, elec: 'out', name: 'out' }];
     case 'source': {                                         // power and frequency modulation, on its back, when under external control
@@ -27754,7 +27812,7 @@ function elecExtra(el) {
 }
 /* the settings an optical part keeps for the electronics, saved only when set */
 function elecNormExtra(e, o) {
-  if ((o.type === 'detector' || ((o.type === 'fcomp' || o.type === 'pic') && o.kind === 'pd')) && e.diode === true) o.diode = true;   // no amplifier: a current out
+  if ((o.type === 'detector' || ((o.type === 'fcomp' || o.type === 'pic') && o.kind === 'pd')) && e.diode === true && !o.qpd) o.diode = true;   // no amplifier: a current out (a QPD always has its amplifiers)
   if (o.type === 'detector' && e.fieldSample === true) o.fieldSample = true;
   if (isLaser(o) && e.ext === true) o.ext = true;            // under external control: its mod and fm inputs
   for (const k of ['modk', 'fmk', 'vsat', 'vpi']) if (e[k] !== undefined && e[k] !== null && isFinite(e[k])) o[k] = +e[k];
@@ -27805,8 +27863,11 @@ function withOptics(apply, read) {
   }
 }
 const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd');
-/* the light on a photodiode, mW, as the bench is traced now */
-function readDet(el) {
+/* the light on a photodiode, mW, as the bench is traced now (D: { el, ch }, a QPD's output ch: what its quarters add to) */
+const detKey = D => D.el.id + (D.ch ? '|' + D.ch : '');
+function readDet(D) {
+  const el = D.el;
+  if (D.ch) return detectorReading(el).qpd[D.ch].mw;
   if (el.type === 'fcomp') return pdNetMw(el);
   if (el.type === 'pic') return lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0;
   // sampled from the field: from the field worker, off the page (the last reading meanwhile)
@@ -27854,7 +27915,7 @@ function spline2(y) {
 let optMemo = { key: null, R: null };
 /* each photodiode's light through time, mW, given the drives: Map(id -> signal), and notes */
 function opticalSignals(drives, dets) {
-  const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(e => e.id);
+  const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(detKey);
   if (optMemo.key === key) return optMemo.R;
   const analog = drives.filter(d => d.S), chops = drives.filter(d => !d.S);
   const atMean = skip => { for (const d of analog) if (d !== skip) applyDrive(d.el, d.S.dc, d.port); };
@@ -27927,14 +27988,14 @@ function opticalSignals(drives, dets) {
     }));
   }
   const R = new Map();
-  dets.forEach((el, j) => {
+  dets.forEach((D, j) => {
     let P;
     if (!per.length) { P = zero('W'); P.dc = ref[j]; }
     else if (per.length === 1) P = per[0][j];
     else if (ref[j] > 0) { P = per[0][j]; for (let i = 1; i < per.length; i++) P = mixer(P, scaled(per[i][j], 1 / ref[j]), 1); }
     else { P = zero('W'); for (const q of per) P = sum(P, q[j], 1, 1); P.dc -= (per.length - 1) * ref[j]; }   // none of it through: their changes add
     P.unit = 'W';
-    R.set(el.id, P);
+    R.set(detKey(D), P);
   });
   optMemo = { key, R: { P: R, notes: [...new Set(notes)] } };
   return optMemo.R;
@@ -27943,8 +28004,9 @@ function opticalSignals(drives, dets) {
    diode, a voltage through the amplifier of a photodetector, with the beat notes the light
    carries, shot noise and the amplifier's own */
 let curDrives = [];
-function detOutput(el, P, note) {
+function detOutput(el, P, note, ch) {
   if (el.mmw && !el.mmw.part) return el.mmw.rx === 'mixer' ? rfMixerOutput(el, P, note) : rfVideoOutput(el, P, note);
+  if (ch) return qpdOutput(el, P, note, ch);
   const fibre = el.type === 'fcomp' || el.type === 'pic', diode = !!el.diode, PS = pdSignal(el);
   const rd = fibre ? null : detectorReading(el);
   const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]);
@@ -27957,6 +28019,21 @@ function detOutput(el, P, note) {
   const S = through(I, pole(diode ? 1 : el.gain, el.bandwidth), diode ? 'A' : 'V', () => n2);
   if (!diode && peak(S) > el.vmax) note('The output would reach ' + elecFmtSig(peak(S), 'V') + ', past its ' + elecFmtSig(el.vmax, 'V') + ' limit: it would clip');
   if (PS.tones.some(t => t.incoh)) note('Beat notes between different lasers are left out: their phase wanders');
+  return S;
+}
+/* a QPD's output ch, from the light its quarters add to for it (mW, through time: right less left, top less bottom, or
+   the sum): each quarter's photocurrent through its own amplifier, the outputs added and taken from each other, with the
+   beat notes on the quarters and all four quarters' noise (qpdReading) */
+function qpdOutput(el, P, note, ch) {
+  const Q = detectorReading(el).qpd, C = Q[ch], S0 = Q.sum;
+  // (amps per mW of the light this output adds: its own where it has any, else the quarters' together)
+  const R = C.mw ? C.mA / C.mw : S0.mw ? S0.mA / S0.mw : responsivity(el, benchNms()[0]);
+  const L = scaled(P, 1);
+  for (const t of qpdTones(el, ch)) if (!t.incoh) addTone(L.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
+  const I = scaled(L, 1e-3 * R, 'A'), n2 = Q.noiseI ** 2 / (Math.PI / 2 * el.bandwidth);
+  const S = through(I, pole(el.gain, el.bandwidth), 'V', () => n2);
+  if (peak(S) > el.vmax) note('Its ' + (ch === 'sum' ? 'sum' : ch.toUpperCase()) + ' output would reach ' + elecFmtSig(peak(S), 'V') + ', past its ' + elecFmtSig(el.vmax, 'V') + ' limit: it would clip');
+  if (!Q.split && ch !== 'sum') note('Behind a cavity its light is read from the solved field, whose quarters are not taken apart: X and Y read nothing');
   return S;
 }
 /* ---------- receiving horns ----------
@@ -28027,7 +28104,7 @@ function elecMoreReadout(el, parts) {
     const p = pkey(el.id, base + k), F = wires.filter(G => pkey(...G.a) === p || pkey(...G.b) === p);
     if (!F.length) return;
     const ends = F.map(G => { const o = pkey(...G.a) === p ? G.b : G.a, E = getEl(o[0]); return E ? E.name + ' ' + portName(E, o[1]) : '?'; });
-    rows.push([{ out: 'Out port', mod: 'Mod in port', fm: 'FM in port', rf: 'RF in port', ref: 'Ref out port', drive: 'Drive in port', if: 'IF in port', IF: 'IF out port' }[P.name] || P.name, (P.elec === 'out' ? '→ ' : '← ') + ends.join(', ')]);
+    rows.push([{ out: 'Out port', x: 'X out port', y: 'Y out port', sum: 'Sum out port', mod: 'Mod in port', fm: 'FM in port', rf: 'RF in port', ref: 'Ref out port', drive: 'Drive in port', if: 'IF in port', IF: 'IF out port' }[P.name] || P.name, (P.elec === 'out' ? '→ ' : '← ') + ends.join(', ')]);
     if (P.elec === 'out' && isDet(el)) rows.push(...describe(solve().out.get(p) || zero()));
   });
   for (const w of solve().warn.get(el.id) || []) rows.push(['Note', w]);
@@ -28474,13 +28551,20 @@ function fibrePdParts(el, minus) {
 /* a free-space photodiode's light: each arriving beam's field summed over the diode against
    each other's, a pair at a time. Its parts' E are then the pair integrals' square roots, so
    they are handled here directly */
-function freePdTones(el, coarse) {
+function freePdTones(el, coarse, ch) {
   const arr = faceArrivals(el);
   if (arr.length < 2) return [];
   const a = el.length / 2, [u0, u1, v0, v1] = arrivalWindow(arr, a);
   if (!(u1 > u0) || !(v1 > v0)) return [];
   const N = coarse ? 32 : 64, du = (u1 - u0) / N, dv = (v1 - v0) / N, pts = [];   // (coarse: meanwhile, the cavity's field on its way)
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv; if (u * u + v * v <= a * a) pts.push([u, v]); }
+  // (a QPD's output ch: each point weighed by its share of the quarters that output adds, + or -, its gap none)
+  const wts = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv;
+    if (u * u + v * v > a * a) continue;
+    if (ch) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, u, v, 1, el.gap, du, dv); const w = qpdOut(q4, ch); if (!w) continue; wts.push(w); }
+    pts.push([u, v]);
+  }
   const key = A => A.coh.replace(/@[^#]*/, ''), root = A => splitRoot(A.src), dA = du * dv;
   // beams of one fully coherent laser at one offset do not beat with each other, and every pair
   // of them across two offsets is weighted alike: their fields are summed first and the sums
@@ -28497,7 +28581,7 @@ function freePdTones(el, coarse) {
   const Fi = arr.map(A => pts.map(([u, v]) => arrivalField(A, u, v)));
   const G = [...groups.values()];
   const F = G.map(g => g.mem.length === 1 ? Fi[g.mem[0]] : Fi[g.mem[0]].map((_, k) => { const t = [0, 0, 0, 0]; for (const m of g.mem) for (let c = 0; c < 4; c++) t[c] += Fi[m][k][c]; return t; }));
-  const pairInt = (FA, FB) => { let re = 0, im = 0; for (let k = 0; k < pts.length; k++) { const c = cdotc(FA[k], FB[k]); re += c[0]; im += c[1]; } return [re * dA, im * dA]; };
+  const pairInt = (FA, FB) => { let re = 0, im = 0; for (let k = 0; k < pts.length; k++) { const c = cdotc(FA[k], FB[k]), w = ch ? wts[k] : 1; re += w * c[0]; im += w * c[1]; } return [re * dA, im * dA]; };
   const tones = new Map(), add = (f, re, im, incoh) => {
     const k = (incoh ? 'x' : '') + Math.round(f), t = tones.get(k) || { f, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t);
   };
@@ -28525,6 +28609,12 @@ function freePdTones(el, coarse) {
   return [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f);
 }
 
+/* a QPD's output ch ('x', 'y' or 'sum'): the beat notes its quarters' light makes, added and taken from each other as the
+   output does (as pdSignal's tones: amp in mW of light, ph); behind a cavity, its sum's from the solved field, X and Y none */
+function qpdTones(el, ch) {
+  if (viaCavity(el)) { if (ch !== 'sum') return []; const Ff = detectorFieldResult(el); return Ff ? Ff.tones.map(t => Object.assign({}, t)) : []; }
+  return deviceMemo(Object.assign({}, el, { id: el.id + '#tones' }), () => freePdTones(el, false, ch), 'qpd-' + ch);
+}
 /* An optical spectrum analyser's view: each launch reaching it as a line at its wavelength, as
    wide as its own line (lambda^2 / coherence length: a laser's narrow, an LED's or a slice of
    ASE broad), seen through the analyser's resolution: a Gaussian of width sqrt(line^2 + rbw^2)
@@ -30542,7 +30632,7 @@ const V3D = (() => {
     // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
     if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
-      if (detHoused(el)) return { up: true, face: at(DET_HOUSING.front - DET_HOUSING.d + 9, 11), z: zOf(el) + DET_HOUSING.top };
+      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; return { up: true, face: at(j[0], j[1]), z: zOf(el) + DET_HOUSING.top }; }
       if (el.diode) return { face: at(-18, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
@@ -30838,14 +30928,17 @@ const V3D = (() => {
           add(mesh(lathe([[D.front, D.bore], [D.front + 3, D.bore], [D.front + 3, D.bore + 2.3], [D.front, D.bore + 2.3]]), black));
           add(mesh(disc(0.05, D.bore + 2.5, D.front + 0.02), mat.matte(0x101214)));
           add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
+          // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
+          if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
           add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));   // the diode's can round it
           // on top: its BNC output (a jack, as an instrument's) and its power jack; on its side its gain knob and its LED
           const jack = (x, y) => { const up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateX(Math.PI / 2); c.translate(x, y, zt + (a + b) / 2); return c; };
             add(mesh(up(6.4, 0, 2.4, 6), nickel), mesh(up(5.3, 2.4, 3.6), nickel), mesh(up(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
               mesh(up(3.3, 3.6, 10.6), mat.matte(0xeeeae0)), mesh(up(0.75, 10.6, 10.7, 12), mat.matte(0x1c1d1f)));
             const st = new T.CylinderGeometry(0.75, 0.75, 11.8, 12); st.rotateZ(Math.PI / 2); st.translate(x, y, zt + 9.6); add(mesh(st, nickel)); };
-          jack(x0 + 9, 11);
-          add(mesh(new T.CylinderGeometry(4, 4, 6, 24).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 3), mat.metal(0xc9ced2, 0.3)), mesh(new T.CylinderGeometry(1.2, 1.2, 0.2, 12).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 6.05), mat.matte(0x111214)));
+          for (const [jx, jy] of detJacks(el)) jack(jx, jy);           // (a QPD's three: X, Y and the sum)
+          const [px, py] = detPowerJack(el);
+          add(mesh(new T.CylinderGeometry(4, 4, 6, 24).rotateX(Math.PI / 2).translate(px, py, zt + 3), mat.metal(0xc9ced2, 0.3)), mesh(new T.CylinderGeometry(1.2, 1.2, 0.2, 12).rotateX(Math.PI / 2).translate(px, py, zt + 6.05), mat.matte(0x111214)));
           const knob = new T.CylinderGeometry(6, 6.3, 7, 32); knob.translate(0, -D.w / 2 - 3.5, 0); knob.translate(x0 + D.d / 2, 0, zbot + 18); add(mesh(knob, mat.matte(0x1a1c1f)));
           add(mesh(boxG(x0 + D.d / 2 - 0.4, x0 + D.d / 2 + 0.4, -D.w / 2 - 7.05, -D.w / 2 - 7, zbot + 19, zbot + 23.5), mat.matte(0xf2f2f2)));
           add(mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.5, 1).translate(x0 + D.d / 2, -D.w / 2, zbot + 34), mat.glow('#3fd36b')));
@@ -35922,6 +36015,8 @@ function drawDetector(el, sel) {
   const f = frame(el), L = el.length / 2, d = Math.min(detR(el) * 0.35, Math.max(1, 3 / V().scale));
   pathLocal(f, [[-d, -L], [0, -L], [0, L], [-d, L]], true);
   ctx.fillStyle = '#7ee0a1'; ctx.fill();
+  // (a QPD's gap between its halves across the bench plane, a dark line at its middle)
+  if (el.qpd) { const gw = Math.max(el.gap / 2, 0.6 / V().scale); pathLocal(f, [[-d, -gw], [0, -gw], [0, gw], [-d, gw]], true); ctx.fillStyle = '#20343a'; ctx.fill(); }
   const hits = lastTrace.screens[el.id] || [];
   ctx.fillStyle = 'rgba(255,255,255,0.85)';
   for (const t of hits) { if (t.chief) continue; const [x1, y1] = toWorld(f, 0, t.y); ctx.fillRect(sx(x1) - 1.5, sy(y1) - 1.5, 3, 3); }
@@ -35930,26 +36025,23 @@ function drawDetector(el, sel) {
 function detectorPanel(el) {
   // in tabs, as a mirror's or a screen's: the detector and its amplifier; what its signal does (demodulation, a spectrum
   // and a scope); and a pulse, when one reaches the bench
-  const tabsOf = [['det', el.diode ? 'Photodiode' : 'Photodetector'], ['signal', 'Signal'], ...(anyPulse() ? [['pulse', 'Pulse']] : [])];
+  const what = el.qpd ? 'QPD' : el.diode ? 'Photodiode' : 'Photodetector';
+  // (a QPD's outputs are read on the instruments they are wired to: it has no Signal tab of its own)
+  const tabsOf = [['det', what], ...(el.qpd ? [] : [['signal', 'Signal']]), ...(anyPulse() ? [['pulse', 'Pulse']] : [])];
   if (!tabsOf.some(([k]) => k === vs(el).detTab)) vs(el).detTab = 'det';
   panel.append(h('div', { class: 'rt-tabs' }, ...tabsOf.map(([k, l]) => h('button', { class: 'rt-tab' + (vs(el).detTab === k ? ' on' : ''), type: 'button', onclick: () => { vs(el).detTab = k; renderPanel(); } }, l))));
   if (vs(el).detTab === 'signal') { signalSection(el); return; }
   if (vs(el).detTab === 'pulse') { pulseSection(el); return; }
-  panel.append(h('h3', null, el.diode ? 'Photodiode' : 'Photodetector'));
+  panel.append(h('h3', null, el.qpd ? 'Quadrant photodiode' : what));
   const rows = h('div', { class: 'rt-rows' },
     selectField('Material', Object.entries(DETECTOR_MATERIALS).map(([k, v]) => [k, v.name]), () => el.material, v => { el.material = v; }));
   if (el.material === 'custom') rows.append(param('Responsivity (A/W)', el, 'resp', { wide: true }));
   rows.append(param('Diameter (mm)', el, 'length'));
-  {
-    // a split diode: the readout adds the difference of its halves
-    const q = h('input', { type: 'checkbox' }); q.checked = el.quad === true;
-    q.onchange = () => { checkpoint(); if (q.checked) el.quad = true; else delete el.quad; changed(false); };
-    rows.append(h('label', { class: 'rt-check wide' }, q, 'Split in four (reads right less left, top less bottom)'));
-  }
+  if (el.qpd) rows.append(param('Gap (mm)', el, 'gap'));                            // between its quarters
   panel.append(rows);
   if (el.diode) panel.append(h('div', { class: 'rt-rows' }, param('Bandwidth (Hz)', el, 'bandwidth'), param('Dark (nA)', el, 'dark')));   // a bare diode: no amplifier
   else {
-    panel.append(h('h3', null, 'Amplifier'));
+    panel.append(h('h3', null, el.qpd ? 'Amplifiers (each quarter\u2019s)' : 'Amplifier'));
     panel.append(h('div', { class: 'rt-rows' },
       param('Gain (V/A)', el, 'gain'), param('Bandwidth (Hz)', el, 'bandwidth'),
       param('Dark (nA)', el, 'dark'), param('Noise (pA/√Hz)', el, 'ampNoise'),
@@ -35957,6 +36049,7 @@ function detectorPanel(el) {
   }
   panel.append(readoutBox('detector'));
   if (modReadouts('detector').length) modReadoutSection(el);                     // the mods' readouts
+  if (el.qpd) panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Four photodiodes, the quarters of the disc, the gap between them insensitive. Each quarter has its own amplifier; their outputs are added and taken from each other into its three outputs: X, the right half less the left (as you look at its face from the light), Y, the top less the bottom, and the sum. A cell of a beam’s field across the gap counts for each side by how much of it lies there. Each output’s noise is all four quarters’.'));
   panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Integrates the light over the active area: Gaussian beams as fields, so beams of one launch interfere on it and a beam larger than the diode is clipped; ray fans ray by ray. Set each source’s power in its own panel. Noise is shot noise on the photocurrent and dark current, the gain resistor’s Johnson noise and the amplifier’s input current noise, over the noise bandwidth: the bandwidth is a single pole, so white noise counts over π/2 times it.'));
 }
 
@@ -36817,6 +36910,13 @@ const PART_UI = {
    Readouts: the live numbers in a part's panel, refreshed as the bench plays.
    ========================================================================== */
 
+/* a QPD's rows: each output in volts, the light it adds in mW, and X and Y as shares of the sum (the beam's place) */
+function qpdRows(Q, f) {
+  const row = (name, C) => [name, f(C.V) + ' V' + (C.sat ? ', at its limit' : '') + ' (' + f(C.mw) + ' mW of light)'];
+  const share = C => Q.sum.mA ? ', ' + f(C.mA / Q.sum.mA) + ' of the sum' : '';
+  if (!Q.split) return [row('Sum', Q.sum), ['X and Y', 'behind a cavity, read from its solved field, whose quarters are not taken apart: none']];
+  return [['X (right less left)', row('', Q.x)[1] + share(Q.x)], ['Y (top less bottom)', row('', Q.y)[1] + share(Q.y)], row('Sum', Q.sum)];
+}
 function updateReadouts() {
   const sel = selected();
   if (mainPanel.style.display !== 'none') updateReadoutsIn(mainPanel, sel);
@@ -36965,10 +37065,10 @@ function updateReadoutsIn(container, el) {
     parts = [[...(twisted && !r.field ? [twistNote] : []), ...(r.pending ? [['Behind a cavity', 'working out its steady state\u2026']] : r.field ? [['Behind a cavity', 'read from the solved field']] : []),
       ['Optical power', f(r.mw) + ' mW'],
       ...(r.scat ? [['Scattered light', f(r.scat.mw - r.scat.cross) + ' mW from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + f(Math.abs(r.scat.cross)) + ' mW' : '')]] : []),
-      ...(el.quad ? [['Right less left', f(r.X) + ' mW' + (r.mw > 0 ? ' (' + f(r.X / r.mw) + ' of the sum)' : '')], ['Top less bottom', f(r.Y) + ' mW' + (r.mw > 0 ? ' (' + f(r.Y / r.mw) + ' of the sum)' : '')]] : []),
+      ...(r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
-      ['Photocurrent', f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output', f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
-      ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB']],
+      ...(r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : [['Photocurrent', f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output', f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
+      ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB']])],
       'Sources count at the power set on each. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).'];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);
@@ -64488,9 +64588,11 @@ function readoutsData() {
         const L = linkBudget(el);
         if (L) add(el, 'Link budget, horn to receiver', L.total, 'dB');
       } else {
-        add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); add(el, 'Saturated', !!r.sat);
-        add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB'); add(el, 'From the cavity’s field', !!viaCavity(el));
-        if (el.quad) { add(el, 'Right less left', r.X, 'mW'); add(el, 'Top less bottom', r.Y, 'mW'); }
+        add(el, 'Power', r.mw, 'mW');
+        // (a QPD: its three outputs, each in volts and in the light it adds, and the noise on each)
+        if (r.qpd) { for (const [ch, name] of [['x', 'X'], ['y', 'Y'], ['sum', 'Sum']]) { add(el, name, r.qpd[ch].V, 'V'); add(el, name + ' light', r.qpd[ch].mw, 'mW'); add(el, name + ' saturated', !!r.qpd[ch].sat); } add(el, 'Noise on each output, rms', r.qpd.noiseV, 'V'); }
+        else { add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); add(el, 'Saturated', !!r.sat); add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB'); }
+        add(el, 'From the cavity’s field', !!viaCavity(el));
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
     } else if (el.type === 'ccd') {
@@ -68305,6 +68407,7 @@ const PART_USES = {
   collimator: 'fibre fiber collimate launch couple out to free space connect',
   detector: USE_DETECT + ' amplified transimpedance voltage housing',
   photodiode: USE_DETECT + ' bare current no amplifier',
+  qpd: USE_DETECT + ' quadrant position beam pointing optical lever tracking alignment X Y sum',
   ccd: 'camera image sensor pixels picture frame counts noise exposure cmos array detector photograph colour bayer',
   ccdline: 'linear line array sensor pixels row scan camera counts noise exposure profile',
   spectrometer: 'spectrum measure wavelength colour spectral analyse analyze',
@@ -72331,7 +72434,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.","On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.","Fixes: a lock-in’s internal oscillator driving a steering mirror, with the light coming back into the lock-in, no longer reads as a loop when the parts were added in another order; a stop tipped and rolled (a knife edge rolled level) cuts a Gaussian beam above or below it as it cuts the rays.","A change by hand to a bench that is slow to trace no longer holds the page while it traces when the bench has fibres, circuits, imported objects or particles on it: the trace is done in the background, as it already was for a bench of free-space parts alone, and the light follows a moment later. On a levitated-particle bench of 24 parts, a part nudged with the arrow keys held the page for about 0.7 s each time, and now for about 0.2 s.","The other instruments’ fronts in 3D follow the oscilloscope’s: a key’s or knob’s name never changes, and what it sets shows on a display or by a light. The spectrum analyser and the OSA have <b>menus</b> on five keys under their screens (FREQ, AMPTD, BW and MARKER; on the OSA CENTER, LEVEL, RES and MARKER), a DATA ENTRY field with the keypad and the ADJUST knob, and AUTO and PRESET over them. The lock-in shows its sensitivity, time constant, phase and harmonic on its displays, with SENSITIVITY, TIME CONSTANT and PHASE in engraved fields. The generator has a key each for duty cycle and the noise’s bandwidth and named WAVEFORM and MODULATION cells; a fibre laser’s and amplifier’s knob is ADJUST.","The oscilloscope’s front in 3D works as a bench scope’s does. Five <b>soft keys</b> under its screen set what its menus show, with an ADJUST knob and SELECT; CH1 and CH2 show a channel and open its menu, and pressed again hide it; MATH is between the channels and has an <b>FFT</b>. The trigger has <b>AUTO</b> and <b>NORMAL</b> modes, SINGLE, 50 %, a delay and an <b>EXT TRIG</b> input. <b>CURSOR</b> gives two time or voltage cursors (Δt, 1/Δt, ΔV); <b>MEASURE</b> up to four measurements (frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time, duty cycle, and the phase and delay between the channels); DISPLAY an <b>XY</b> picture; SAVE the traces (CSV) or the screen (PNG) from its USB port, with a free account. DEFAULT puts it back as new, and its <b>probe compensation</b> output puts out a 1 kHz square wave of 3 V. A key’s name never changes: what it sets shows by its light or on the screen.","The instruments do more of what their fronts offer. The oscilloscope has each channel’s <b>coupling</b> (DC, AC, GND), a 20 MHz <b>bandwidth limit</b>, <b>averaging</b> (the noise narrowing as the square root of the sweeps) and a <b>math</b> trace (CH1 + CH2, CH1 − CH2, CH1 × CH2). The lock-in takes <b>A − B</b> on a second input, a <b>current</b> through its own 1 MΩ or 100 MΩ stage with its current noise, a <b>sensitivity</b> (10 V on its outputs at full scale, with AUTO GAIN) and an <b>internal oscillator</b> with a SINE OUT. The signal generator has <b>noise</b>, <b>AM</b> and <b>FM</b> (Bessel sidebands), and OUTPUT and SYNC keys; the DC supply and noise source have OUTPUT keys. The spectrum analyser has an input <b>attenuator</b> and its own noise floor, rising with the attenuation, and an overload light. A benchtop fibre amplifier holds its pump (<b>ACC</b>), its output power (<b>APC</b>) or its gain (<b>AGC</b>). Each has its keys and lights in 3D and its rows in the panel.","More of each instrument’s front works in 3D. The signal generator and both spectrum analysers have their <b>keypads</b> back: pick a setting with the keys beside the screen, type it, and take it with a unit key. The oscilloscope has a <b>trigger</b> (free run, rising or falling edge, at a level), <b>MEASURE</b> (each channel’s frequency and peak-to-peak on its screen) and <b>RUN/STOP</b>. Both analysers have a <b>marker</b> on the highest peak and PRESET. The lock-in has <b>AC or DC coupling</b> and an OVERLOAD light. A fibre laser or amplifier has its <b>key switch and ENABLE</b>, which it needs to emit, and an amplifier shows SIGNAL and ALARM. The new settings are in each part’s panel too, with POWER under Front panel. The generator’s screen now shows its amplitude peak to peak (it said Vpp beside the peak).","In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.","Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.","The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.","Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.","Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.","In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.","<b>Cables</b>: wires are thinner and a deeper gold on the bench. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],392],
+  ["1.1","12 October 2026",["A new detector, the <b>QPD</b> (quadrant photodiode): a disc of photodiode in four quarters with a gap between them, each quarter its own amplifier, and three outputs, <b>X</b> (right less left), <b>Y</b> (top less bottom) and the <b>sum</b>, to wire to a lock-in, a scope or a feedback loop. The Photodetector and Photodiode no longer split in four; a bench that split one opens with a QPD in its place.","A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.","On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.","Fixes: a lock-in’s internal oscillator driving a steering mirror, with the light coming back into the lock-in, no longer reads as a loop when the parts were added in another order; a stop tipped and rolled (a knife edge rolled level) cuts a Gaussian beam above or below it as it cuts the rays.","A change by hand to a bench that is slow to trace no longer holds the page while it traces when the bench has fibres, circuits, imported objects or particles on it: the trace is done in the background, as it already was for a bench of free-space parts alone, and the light follows a moment later. On a levitated-particle bench of 24 parts, a part nudged with the arrow keys held the page for about 0.7 s each time, and now for about 0.2 s.","The other instruments’ fronts in 3D follow the oscilloscope’s: a key’s or knob’s name never changes, and what it sets shows on a display or by a light. The spectrum analyser and the OSA have <b>menus</b> on five keys under their screens (FREQ, AMPTD, BW and MARKER; on the OSA CENTER, LEVEL, RES and MARKER), a DATA ENTRY field with the keypad and the ADJUST knob, and AUTO and PRESET over them. The lock-in shows its sensitivity, time constant, phase and harmonic on its displays, with SENSITIVITY, TIME CONSTANT and PHASE in engraved fields. The generator has a key each for duty cycle and the noise’s bandwidth and named WAVEFORM and MODULATION cells; a fibre laser’s and amplifier’s knob is ADJUST.","The oscilloscope’s front in 3D works as a bench scope’s does. Five <b>soft keys</b> under its screen set what its menus show, with an ADJUST knob and SELECT; CH1 and CH2 show a channel and open its menu, and pressed again hide it; MATH is between the channels and has an <b>FFT</b>. The trigger has <b>AUTO</b> and <b>NORMAL</b> modes, SINGLE, 50 %, a delay and an <b>EXT TRIG</b> input. <b>CURSOR</b> gives two time or voltage cursors (Δt, 1/Δt, ΔV); <b>MEASURE</b> up to four measurements (frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time, duty cycle, and the phase and delay between the channels); DISPLAY an <b>XY</b> picture; SAVE the traces (CSV) or the screen (PNG) from its USB port, with a free account. DEFAULT puts it back as new, and its <b>probe compensation</b> output puts out a 1 kHz square wave of 3 V. A key’s name never changes: what it sets shows by its light or on the screen.","The instruments do more of what their fronts offer. The oscilloscope has each channel’s <b>coupling</b> (DC, AC, GND), a 20 MHz <b>bandwidth limit</b>, <b>averaging</b> (the noise narrowing as the square root of the sweeps) and a <b>math</b> trace (CH1 + CH2, CH1 − CH2, CH1 × CH2). The lock-in takes <b>A − B</b> on a second input, a <b>current</b> through its own 1 MΩ or 100 MΩ stage with its current noise, a <b>sensitivity</b> (10 V on its outputs at full scale, with AUTO GAIN) and an <b>internal oscillator</b> with a SINE OUT. The signal generator has <b>noise</b>, <b>AM</b> and <b>FM</b> (Bessel sidebands), and OUTPUT and SYNC keys; the DC supply and noise source have OUTPUT keys. The spectrum analyser has an input <b>attenuator</b> and its own noise floor, rising with the attenuation, and an overload light. A benchtop fibre amplifier holds its pump (<b>ACC</b>), its output power (<b>APC</b>) or its gain (<b>AGC</b>). Each has its keys and lights in 3D and its rows in the panel.","More of each instrument’s front works in 3D. The signal generator and both spectrum analysers have their <b>keypads</b> back: pick a setting with the keys beside the screen, type it, and take it with a unit key. The oscilloscope has a <b>trigger</b> (free run, rising or falling edge, at a level), <b>MEASURE</b> (each channel’s frequency and peak-to-peak on its screen) and <b>RUN/STOP</b>. Both analysers have a <b>marker</b> on the highest peak and PRESET. The lock-in has <b>AC or DC coupling</b> and an OVERLOAD light. A fibre laser or amplifier has its <b>key switch and ENABLE</b>, which it needs to emit, and an amplifier shows SIGNAL and ALARM. The new settings are in each part’s panel too, with POWER under Front panel. The generator’s screen now shows its amplitude peak to peak (it said Vpp beside the peak).","In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.","Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.","The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.","Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.","Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.","In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],393],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -73056,7 +73159,7 @@ function scriptCalls() {
       return { nx: r.nx, ny: r.ny, mw: r.mW, max: r.max, last: r.last, mean: r.mean, gain: r.gain, peak: Math.min(r.S.well, r.peak), peakAt: r.peakAt, snr: r.snr, full: r.full, top: r.top,
         ...(opts && opts.frame ? { counts: Array.from(r.counts), electrons: Array.from(r.e) } : {}) };
     },
-    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = detectorReading(el); return { mw: r.mw, X: r.X, Y: r.Y, scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
+    detector(name) { const el = this.byName(name); if (!el || el.type !== 'detector') return null; const r = detectorReading(el); return { mw: r.mw, ...(r.qpd ? { qpd: { x: { V: r.qpd.x.V, mw: r.qpd.x.mw }, y: { V: r.qpd.y.V, mw: r.qpd.y.mw }, sum: { V: r.qpd.sum.V, mw: r.qpd.sum.mw }, quarters: r.qpd.q4, noiseV: r.qpd.noiseV } } : {}), scattered: r.scat ? { mw: r.scat.mw, interference: r.scat.cross } : null, field: r.field, pending: r.pending, via: viaCavity(el), V: r.V, snr: r.snr, ifMw: r.ifMw, mds: r.mds, rf: r.rf ? { eff: r.rf.eff, inMw: r.rf.inMw, mw: r.rf.mw, lines: r.rf.lines } : null }; },
     // an RF lens as an antenna, from the bench's field: worked out now and kept for its panel
     lensAntenna(name) {
       traceScene(); const A = antennaNow(this.byName(name), 'ant');

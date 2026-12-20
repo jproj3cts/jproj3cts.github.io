@@ -7,7 +7,7 @@ description: An opaque object brought into JEKray from a .stl or STEP file (a mo
 element: { palette: Free space, type: stl }
 ---
 
-<p class="dx-lead">An STL object is any shape brought in from CAD as a .stl or STEP file: a mount, a post, a housing, a baffle. It is opaque: every ray that meets it stops there, as on a beam block.</p>
+<p class="dx-lead">An STL object is any shape brought in from CAD as a .stl or STEP file: a mount, a post, a housing, a baffle. It is opaque, every ray that meets it stopping there as on a beam block, unless it is made of a glass or plastic: then it is clear, and its faces refract.</p>
 
 ## Bringing one in
 
@@ -161,9 +161,13 @@ An optic too low for a post (its mount within 13.53 mm of the breadboard) gets t
 - The base slides freely across the table with the optic. Its slot, its bolt and the breadboard's holes do not hold it.
 - The post holder, thumbscrew and base always stand under the post. A mount or post moved by hand across the bench keeps its move when the holder is made again, and its height is always the one the holder gives it. The pieces that move with the optic (a front plate, a ring, the adjusters) always stand where the mount puts them.
 
-## Why not glass?
+## A clear object
 
-An STL file approximates every surface by flat triangles. A flat face is exact, but a curved one is not: a sphere of radius $$R$$ drawn with facets of width $$a$$ misses its true sag by about $$a^2/8R$$, and its normal jumps by about $$a/R$$ from one facet to the next. For imaging, a surface must be right to a fraction of a wavelength (say $$\lambda/10$$, 60 nm) and its slope to well under a milliradian. For a 25 mm lens of radius 50 mm that needs facets of about 0.15 mm, some 30,000 triangles a surface; CAD exports are usually far coarser (a chordal tolerance of 0.01 to 0.1 mm), which would scatter the rays by degrees. So an STL object is taken as opaque. For refracting optics, use JEKray's own lenses, prisms and windows, or import a lens's prescription from a .zmx file.
+Set **Made of** to **Glass or plastic** and choose its material (PMMA to start with, or any glass of the catalogue, with its absorption) and the object is a solid of it: a printed light pipe, a moulded lens, a cast prism, the window of a housing. A ray meets its triangles as an opaque object's do, and the triangle it meets is, there, a flat face of the glass: the ray refracts by Snell's law in 3D, each polarisation losing its Fresnel share, reflects totally inside past the critical angle and is absorbed along its way through as the material sets. A Gaussian beam goes through it as through any glass part, and the face it meets is a tipped flat face to the beam's models as well. Which side is the glass is told by the ray itself, coming from the air or from inside, so a file whose faces are wound inwards traces the same.
+
+A clear block, an equilateral prism and a right-angle prism made as triangles bend a ray, lose its light and turn it back exactly as the same shapes made as JEKray's own parts do.
+
+A flat face is exact. A curved one is not: a sphere of radius $$R$$ drawn with facets of width $$a$$ misses its true sag by about $$a^2/8R$$, and its normal jumps by about $$a/R$$ from one facet to the next. A light pipe or a lightguide, its light bouncing between flat walls, is as good as the file. A lens is as good as its facets: for imaging a surface must be right to a fraction of a wavelength and its slope to well under a milliradian, which for a 25 mm lens of radius 50 mm needs facets of about 0.15 mm, some 30,000 triangles a surface, far finer than a CAD export's usual chord of 0.01 to 0.1 mm. So a lens from CAD focuses as a faceted lens does, its rays scattered by the facets' steps; for an imaging lens, use JEKray's own lenses or import its prescription from a .zmx file.
 
 ## Settings
 
@@ -172,7 +176,8 @@ An STL file approximates every surface by flat triangles. A flat face is exact, 
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
-- Opaque and black: it neither reflects nor scatters what it stops.
+- Opaque and black, unless made of a glass or plastic: it neither reflects nor scatters what it stops.
+- A clear object's faces are its triangles, flat and smooth, uncoated; a curved face is as true as its facets. The object must be closed (a solid, not a single sheet).
 - A beam that only grazes it, its centre passing by, is not cut by it; for a beam half-blocked by an edge, use a [stop](/jek/docs/jekray/free-space/stop/) (a knife edge or a beam block).
 - An STL file's units are taken as millimetres unless set otherwise; a STEP file's are its own.
 - A STEP file's solids are kept as triangles: their exact faces are not, and its curved faces are flat facets to the chord above.

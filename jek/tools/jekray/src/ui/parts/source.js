@@ -33,11 +33,19 @@ function drawLamp(el, sel) {
   else { ctx.beginPath(); ctx.arc(sx(el.x), sy(el.y), a * V().scale, 0, 2 * Math.PI); }
   ctx.fillStyle = el.colour; ctx.globalAlpha = 0.45; ctx.fill(); ctx.globalAlpha = 1;            // its light, gently: a lit surface, not a glare
   ctx.strokeStyle = sel ? selInk() : getCss('--rt-source'); ctx.lineWidth = sel ? 2 : 1.5; ctx.stroke();
-  // the glow: eight short strokes out from the outline
+  // in a housing: its wall seen from above, round the lamp but for its opening, which the glow alone shows through
+  const half = el.lampCone > 0 ? Math.min(180, el.lampCone / 2) * Math.PI / 180 : 0;
+  if (half) {
+    const R = Math.max(a, b) + 4 * k, a0 = (el.angle || 0) * Math.PI / 180;
+    ctx.beginPath(); ctx.arc(sx(el.x), sy(el.y), R * V().scale, -(a0 - half), -(a0 + half) + 2 * Math.PI, false);
+    ctx.strokeStyle = sel ? selInk() : getCss('--rt-strong'); ctx.lineWidth = 3; ctx.stroke();
+  }
+  // the glow: eight short strokes out from the outline (in a housing, those through its opening)
   ctx.strokeStyle = el.colour; ctx.lineWidth = 1.5; ctx.beginPath();
   const g0 = 3 * k, g1 = 7 * k;
   for (let i = 0; i < 8; i++) {
     const t = i * Math.PI / 4, c = Math.cos(t), s = Math.sin(t);
+    if (half) { const dt = Math.abs(((t - (el.angle || 0) * Math.PI / 180) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); if (dt > half) continue; }
     // from the outline's edge in that direction (a rectangle's, or the circle's)
     const e = !round ? Math.min(Math.abs(c) > 1e-9 ? a / Math.abs(c) : Infinity, Math.abs(s) > 1e-9 ? b / Math.abs(s) : Infinity) : a;
     pathLocal(f, [[c * (e + g0), s * (e + g0)], [c * (e + g1), s * (e + g1)]]);
@@ -63,9 +71,19 @@ const lampShines = el => ({ name: 'Shines', choose: [['3d', 'Every way (3D)'], [
   if (v === '2d') Object.assign(el, { lampFlat: true, lampD: 0, elev: 0, lampShape: 'sphere', rays: 180 });
   else Object.assign(el, { lampFlat: false, lampD: 1, elev: 90, lampShape: 'sphere', rays: 500, rings: 0 });
 } });
+/* a lamp's housing: a black can whose opening lets out a cone (lampCone, full angle; none when 0), its axis the lamp's
+   direction tipped up; its rays all go through the opening, each carrying its share of the light that does */
+function lampHousing(el) {
+  panel.append(h('h3', null, 'Housing'), propTable(el, [
+    { name: 'Opening across', path: 'lampCone', unit: '°', opts: { placeholder: 'none', blank: 0, fmt: v => (v > 0 ? String(v) : '') }, title: 'The full angle of the cone of light the housing\u2019s opening lets out; empty or 0: no housing, the lamp shines every way' },
+    !el.lampFlat ? { name: 'Opening tipped up', path: 'lampConeUp', unit: '°', title: 'The opening\u2019s axis tipped up from the lamp\u2019s direction' } : null,
+    { name: 'Light let out', unit: '%', read: () => { if (!(el.lampCone > 0)) return null; const sh = el.lampFlat ? el.lampCone / 360 : lampRaysOf(el).share; return sh === undefined ? null : String(+(100 * sh).toPrecision(3)); }, title: 'The share of the lamp\u2019s light that leaves through the opening: the cone\u2019s solid angle over the directions the lamp shines in (a circular lamp: its angle over 360°). The housing takes the rest.' }]));
+  panel.append(helpLine('A housing puts every ray through its opening.', ['A lamp in a black housing whose opening lets out a cone: its rays are all spent on that cone (aim it with the lamp\u2019s direction), each carrying its share of the light that gets out, so a lens in front catches many rays, not the few of a lamp shining every way. The housing is an idealised hood: the cone is its opening, sharp-edged even for a lamp with a size, and light coming back is taken by the lamp\u2019s body, not by the can.'], 'note', 'margin-top:0.1rem'));
+}
 function flatLampPanel(el) {
   panel.append(h('h3', null, 'Lamp'), propTable(el, [lampShines(el),
-    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, { name: 'Rays round it', path: 'rays' }, ...wlRows(el)]));
+    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, { name: el.lampCone > 0 ? 'Rays across it' : 'Rays round it', path: 'rays' }, ...wlRows(el)]));
+  lampHousing(el);
   panel.append(helpLine('A point shining round the bench plane only: quick, for 2D benches.', ['A point whose rays leave round the bench plane only, 360° over their number apart, the first along its direction: the plain fan of a 2D bench, traced quickly. For light every way, from a lamp with a shape and size, set Shines to every way. Its power is shared by its rays, so a detector reads the share that reaches it.'], 'note', 'margin-top:0.2rem'));
 }
 function lampPanel(el) {
@@ -76,6 +94,7 @@ function lampPanel(el) {
     { name: 'Diameter', path: 'lampD', unit: 'mm', opts: { placeholder: '0: a point' } },
     ...(el.lampShape === 'cylinder' ? [{ name: 'Length', path: 'lampL', unit: 'mm' }, { name: 'Axis tipped up', path: 'lampTip', unit: '°', opts: { placeholder: '90: standing' } }] : [])]));
   panel.append(helpLine('It shines all round from its surface; its body takes light that comes back to it.', ['A lamp with a size sends each ray from its face as seen that way, from all across it, as a glowing surface looks: so its size shows, a lens imaging it as a patch its size times the magnification, and a lighthouse’s beam spreading by the lamp’s size over the lens’s focal length. A cylinder’s axis lies along the lamp’s direction tipped up by its tip: 90° stands it up, 0° lays it along its direction. Each ray starts from across the face the lamp shows its way, in 3D: a sphere’s disc, a cylinder’s side and ends, so rays leave from all its heights too. A diameter of 0 makes it a point. Its body absorbs light that comes back to it, as a bulb in front of a mirror does.'], 'note', 'margin-top:0.1rem'));
+  lampHousing(el);
   // its light
   panel.append(h('h3', null, 'Light'));
   panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, ...wlRows(el)]));
@@ -84,7 +103,7 @@ function lampPanel(el) {
   panel.append(propTable(el, [{ name: 'Rays in all', path: 'rays' }, { name: 'Up and down to', path: 'elev', unit: '°', opts: { placeholder: '0: flat' } },
     el.elev > 0 ? { name: 'Rings each way', path: 'rings', opts: { placeholder: 'auto', blank: 0, fmt: v => (v > 0 ? String(v) : '') } } : null]));
   const tot = h('p', { class: 'note', style: 'margin-top:0.1rem' });
-  bindSync(tot, () => { const W = 1 + (el.lines || []).length, L = lampRaysOf(el), rings = new Set(L.map(q => q[4].toFixed(6))).size; tot.textContent = L.length + ' rays' + (rings > 1 ? ' over ' + rings + ' rings' + (el.elev >= 90 ? ', every way' : ', to ' + el.elev + '° up and down') : ' round it') + (W > 1 ? ', at each of ' + W + ' wavelengths' : '') + (el.pol === 'unpolarised' ? ', each in two halves (unpolarised)' : '') + '.'; });
+  bindSync(tot, () => { const W = 1 + (el.lines || []).length, L = lampRaysOf(el), rings = new Set(L.map(q => q[4].toFixed(6))).size; tot.textContent = L.length + ' rays' + (el.lampCone > 0 ? ' through its housing\u2019s opening' : rings > 1 ? ' over ' + rings + ' rings' + (el.elev >= 90 ? ', every way' : ', to ' + el.elev + '° up and down') : ' round it') + (W > 1 ? ', at each of ' + W + ' wavelengths' : '') + (el.pol === 'unpolarised' ? ', each in two halves (unpolarised)' : '') + '.'; });
   panel.append(tot);
   panel.append(h('p', null, 'Its rays in all are spread evenly over the directions it shines in: every way (Up and down to 90°), or a band about the bench plane, in rings of latitude, each ring given rays by its share of the sphere and every other ring turned half a step, so they pack evenly. Its power is shared by them all; more wavelengths each fire the same rays.'));
 }

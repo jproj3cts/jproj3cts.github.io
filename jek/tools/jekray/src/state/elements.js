@@ -460,8 +460,29 @@ function lampExit(el, q, d) {
   else { const t1 = (-h - qA) / dA, t2 = (h - qA) / dA; lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2)); }
   return lo <= hi ? hi : null;
 }
+/* A housed lamp's directions (lampCone): its rays spread evenly over the cone its opening lets out (a spiral over the
+   cap, each the same solid angle), about the lamp's direction tipped up by lampConeUp; those outside its band (elev)
+   dropped. share: the part of the lamp's power they carry, the cap's solid angle (as kept) over the band's. */
+function lampConeDirs(el, N) {
+  const th = Math.min(180, el.lampCone / 2) * Math.PI / 180, c0 = Math.cos(th), a0 = (el.angle || 0) * Math.PI / 180, u = (el.lampConeUp || 0) * Math.PI / 180;
+  const A = [Math.cos(u) * Math.cos(a0), Math.cos(u) * Math.sin(a0), Math.sin(u)];
+  // two directions square to the axis
+  const P = Math.abs(A[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], B1 = [A[1] * P[2] - A[2] * P[1], A[2] * P[0] - A[0] * P[2], A[0] * P[1] - A[1] * P[0]], l1 = Math.hypot(...B1);
+  for (let i = 0; i < 3; i++) B1[i] /= l1;
+  const B2 = [A[1] * B1[2] - A[2] * B1[1], A[2] * B1[0] - A[0] * B1[2], A[0] * B1[1] - A[1] * B1[0]];
+  const eMax = (el.elev >= 90 ? 90 : el.elev) * Math.PI / 180 + 1e-12, dirs = [], GA = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) {
+    const ct = 1 - (1 - c0) * (i + 0.5) / N, st = Math.sqrt(Math.max(0, 1 - ct * ct)), ph = i * GA, cp = Math.cos(ph) * st, sp = Math.sin(ph) * st;
+    const d = [0, 1, 2].map(k => A[k] * ct + B1[k] * cp + B2[k] * sp), e = Math.asin(Math.max(-1, Math.min(1, d[2])));
+    if (Math.abs(e) <= eMax) dirs.push([Math.atan2(d[1], d[0]), e]);
+  }
+  const band = 4 * Math.PI * Math.sin(Math.min(90, el.elev >= 90 ? 90 : el.elev) * Math.PI / 180);
+  dirs.share = band > 0 ? Math.min(1, 2 * Math.PI * (1 - c0) * (dirs.length / N) / band) : 0;
+  return dirs;
+}
 export function lampRaysOf(el) {
   const N = Math.max(1, Math.round(el.rays || 1)), a0 = (el.angle || 0) * Math.PI / 180, z0 = isFinite(el.z) && el.z !== null ? +el.z : BEAM_Z;
+  if (el.lampCone > 0) return lampRaysAlong(el, lampConeDirs(el, N), z0);
   // rings each way: as set, or (0) as many as space the rays about as far apart up as round: the band's area 4π sin(elev)
   const eR = (el.elev || 0) * Math.PI / 180, R = el.elev > 0 ? (el.rings > 0 ? el.rings : Math.max(1, Math.round(eR / Math.sqrt(4 * Math.PI * Math.sin(eR) / N)))) : 0, lev = [];
   for (let k = -R; k <= R; k++) lev.push([k, R ? k / R * el.elev * Math.PI / 180 : 0]);
@@ -471,7 +492,12 @@ export function lampRaysOf(el) {
   if (n[R] < 1) n[R] = 1;
   const dirs = [];
   lev.forEach(([k, e], q) => { const m = n[q], off = Math.abs(k) % 2 ? 0.5 : 0; for (let i = 0; i < m; i++) dirs.push([a0 + 2 * Math.PI * (i + off) / m, e]); });
+  return lampRaysAlong(el, dirs, z0);
+}
+/* each direction's ray from across the lamp's face as seen that way (or its centre, a point lamp); share carried over */
+function lampRaysAlong(el, dirs, z0) {
   const r = (el.lampD || 0) / 2, out = [];
+  if (dirs.share !== undefined) out.share = dirs.share;
   if (!(r > 0)) { for (const [az, e] of dirs) out.push([el.x, el.y, z0, az, e]); return out; }
   const cyl = el.lampShape === 'cylinder', A = cyl ? lampAxis(el) : null, h = cyl ? el.lampL / 2 : 0;
   let seq = 0;

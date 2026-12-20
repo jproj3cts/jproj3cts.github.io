@@ -156,7 +156,7 @@ export function meshOf(el) {
 }
 /* where a ray (from o, along the unit d, in the bench: x, y, height) first meets the object, or
    null: taken into its own frame, as the 3D view draws it (yaw, then tip, then roll) */
-export function meshRay(el, o, d, tmin) {
+export function meshRay(el, o, d, tmin, info) {
   const M = meshOf(el); if (!M || !M.n) return null;
   const a = el.angle * deg, ca = Math.cos(a), sa = Math.sin(a), t = (el.tip || 0) * deg, ct = Math.cos(t), st = Math.sin(t), r = (el.roll || 0) * deg, cr = Math.cos(r), sr = Math.sin(r);
   const sc = el.scale || 1;
@@ -187,10 +187,32 @@ export function meshRay(el, o, d, tmin) {
       const qv = [tv[1] * e1[2] - tv[2] * e1[1], tv[2] * e1[0] - tv[0] * e1[2], tv[0] * e1[1] - tv[1] * e1[0]], v = (D[0] * qv[0] + D[1] * qv[1] + D[2] * qv[2]) * id;
       if (v < 0 || u + v > 1) continue;
       const tt = (e2[0] * qv[0] + e2[1] * qv[1] + e2[2] * qv[2]) * id;
-      if (tt > tmin / sc && tt < best) best = tt;
+      if (tt > tmin / sc && tt < best) { best = tt; if (info) info.j = i; }
     }
   }
-  return best < Infinity ? best * sc : null;
+  if (best === Infinity) return null;
+  if (info) {
+    // the face met: its normal by its winding (outward, as an STL's faces are wound), out of the object's frame (rolled,
+    // then tipped: the part's frame on the bench, turned by its angle only), and its plane's distance from the part's
+    // centre along it
+    const i = info.j, e1 = [T[i + 3] - T[i], T[i + 4] - T[i + 1], T[i + 5] - T[i + 2]], e2 = [T[i + 6] - T[i], T[i + 7] - T[i + 1], T[i + 8] - T[i + 2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const ln = Math.hypot(n[0], n[1], n[2]) || 1; n = n.map(v => v / ln * Math.sign(sc));
+    let [u, v, z] = n; [v, z] = [v * cr - z * sr, v * sr + z * cr]; [u, z] = [u * ct - z * st, u * st + z * ct];
+    info.n = [u, v, z];
+    const P = [O[0] + D[0] * best, O[1] + D[1] * best, O[2] + D[2] * best].map(q => q * sc);
+    let [pu, pv, pz] = P; [pv, pz] = [pv * cr - pz * sr, pv * sr + pz * cr]; [pu, pz] = [pu * ct - pz * st, pu * st + pz * ct];
+    info.z0 = u * pu + v * pv + z * pz;
+  }
+  return best * sc;
+}
+/* the face of a clear object a ray has just met (meshRay's info): a flat surface of its glass with its own place and tilt,
+   met as a corner cube's faces are (retroSurfaces): its normal turned in the plane (lf.a) and tipped out of it (ownTip),
+   its plane info.z0 along that normal from the part's centre. The glass is in front (behind the outward normal), the
+   bench's air behind; unbounded, as the ray met it inside the triangle */
+export function meshFace(el, info, semi) {
+  const n = info.n, fa = Math.asin(Math.max(-1, Math.min(1, n[1]))), ft = Math.atan2(n[2], n[0]);
+  return makeSurf(el, info.z0, 0, 0, 0, [], semi, { kind: 'refract', front: el.material, back: { glass: 'AIR' }, coat: { mode: 'bare' }, lf: { x: 0, y: 0, a: fa }, ownTip: ft, meshFace: true });
 }
 /* its outline on the bench, seen from above, in its own frame before its facing: the convex
    hull of its vertices, tipped and rolled (for drawing, picking and its size) */
@@ -283,7 +305,8 @@ function retroSurfaces(el) {
   });
 }
 export function elementSurfaces(el) {
-  if (el.type === 'stl') return [makeSurf(el, 0, 0, 0, 0, [], 1, { kind: 'absorb', mesh: true })];
+  // an imported object: opaque, or (with a material) clear, its faces refracting as any glass's (meshFace)
+  if (el.type === 'stl') return [makeSurf(el, 0, 0, 0, 0, [], 1, { kind: el.material ? 'refract' : 'absorb', mesh: true })];
   // a source's own light leaves its aperture; light coming the other way (a return beam, another
   // laser's) goes in through it and is lost inside (a horn is open: it receives; a seed of no
   // width, a test's probe inside a cavity, takes nothing in)

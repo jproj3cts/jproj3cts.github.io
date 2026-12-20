@@ -2125,6 +2125,12 @@ export const V3D = (() => {
           const r = el.lampFlat ? 2 : Math.max(0.05, el.lampD / 2), L = Math.max(0.05, el.lampL), C = mat.lamp(el.colour || '#ffd060');
           // a cylinder lies along the lamp's direction, then tips up by its tip (90: standing)
           add(mesh(el.lampShape === 'cylinder' ? new T.CylinderGeometry(r, r, L, 24).rotateZ(Math.PI / 2).rotateY(-(isFinite(el.lampTip) ? el.lampTip : 90) * Math.PI / 180) : new T.SphereGeometry(r, 24, 16), C));
+          // in a housing: a black can round it, open over the cone it lets out (about its direction, tipped up)
+          if (el.lampCone > 0) {
+            const half = Math.min(179, el.lampCone / 2) * Math.PI / 180, up = (el.lampFlat ? 0 : n0(el.lampConeUp, 0)) * Math.PI / 180;
+            const R = (el.lampShape === 'cylinder' && !el.lampFlat ? Math.hypot(r, L / 2) : r) + 1.5;
+            add(mesh(new T.SphereGeometry(R, 40, 24, 0, 2 * Math.PI, half, Math.PI - half).rotateZ(-Math.PI / 2).rotateY(-up), mat.anodised()));
+          }
           return g;
         }
         const { L: len, hw } = srcBody(el);
@@ -2320,7 +2326,8 @@ export const V3D = (() => {
           if (S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
           return g;
         }
-        add(mesh(geo, new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
+        // a clear one as glass, tinted by its colour
+        add(mesh(geo, el.material ? mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3) : new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
         return g;
       }
       case 'crystal': { const G = crystalGeom(el), hz = 2 * Math.max(...G.outline.map(p => Math.abs(p[1]))); add(mesh(upright(G.outline, hz), mat.glass(0xb79bff, 0.3))); return g; }

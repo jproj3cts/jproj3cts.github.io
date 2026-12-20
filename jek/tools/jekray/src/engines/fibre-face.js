@@ -6,7 +6,7 @@ import { m2Of } from '../core/pulses.js';
 import { fanFromGauss, srcModes } from '../core/beams-hom.js';
 import { deg } from '../state/project.js';
 import { beamOn, benchNms, getEl } from '../state/elements.js';
-import { frame, toLocal, toLocalDir } from '../core/mask.js';
+import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, tipFrame, zOf } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
@@ -127,9 +127,16 @@ function beamArrivals(el, B, i, b, out) {
     // of the power, and the parts do not add as whole Gaussians (the diffracted field has their shapes)
     const jj = b.J.reduce((a2, v) => a2 + v * v, 0), share = jj > 0 ? b.w / jj : 1;
     const split = share < 0.999;
+    // the cuts it took on its straight way here, each an iris, a housing's bore or the edge of a part it went past: kept
+    // as masks on its field, the cut's shadow carried along the beam (the face's point is where the beam's own width
+    // scales it to at the cut), and their shares taken back out of its power, so the light that lands is cut once, to the
+    // cut's shape, and not also spread over the whole Gaussian (a detector behind an iris of its own size reading the
+    // share through it twice). Only back to the last part that turns or focuses the beam, and not on a tipped face
+    const cuts = beamCuts(el, B, chain, b, lam0, split);
+    const kept = cuts ? cuts.kept : 1;
     // a beam whose axes were turned on its way: its whole Q (see beamQ)
     const QG = beamQ(B, i, lam0);
-    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
+    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, J: split ? b.J.map(v => v * Math.sqrt(Math.min(1, share / kept))) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
     // a beam of M^2 above 1: its Hermite-Gauss modes, each a launch of its own; a higher-order
     // mode, its coherent sum of them
     const modes = srcModes(src);
@@ -141,6 +148,49 @@ function beamArrivals(el, B, i, b, out) {
     if (modes.length === 1) out.push(modes[0].c.length === 1 && !modes[0].c[0][0] && !modes[0].c[0][1] && !src.roll ? A : withModes(A, modes[0].c));
     else modes.forEach(({ w, c }, k) => out.push(withModes(Object.assign({}, A, { J: b.J.map(v => v * Math.sqrt(w)), coh: b.coh + '#m' + k }), c)));
   }
+}
+/* the cuts a beam took on its way to a face (see beamArrivals): back along it while it goes straight on (through flat
+   faces met square, windows, a cube, stops, past a part's edge), each part whose rim took a share of it (ev.cut, told by
+   the tracer), each stop that did (an iris, a housing's bore: its share is what the beam lost there) and each edge it went
+   past (the part that missed it). Each is a mask at its plane, its shadow carried to the face along the beam: a point of
+   the face across the beam from its centre is where the beam's width at the cut over its width here puts it, turned over
+   for each waist the beam passes on its way (a converging beam's shadow inverts through its focus). Null when there is none */
+function beamCuts(el, B, chain, b, lam0, split) {
+  if (!split || el.tip || el.roll) return null;
+  const dir = q => { const D = q.d3 || [q.dx, q.dy, q.uz || 0], l = Math.hypot(D[0], D[1], D[2]); return [D[0] / l, D[1] / l, D[2] / l]; };
+  const same = (p, q) => { const a = dir(p), c = dir(q); return Math.abs(a[0] - c[0]) + Math.abs(a[1] - c[1]) + Math.abs(a[2] - c[2]) < 1e-9; };
+  const L = [];
+  let flips = 0;
+  const waist = q => q.qr < 0 && q.qr + (q.len3 || q.len) > 0;      // (a segment that passes its waist)
+  if (waist(b)) flips++;
+  for (let c = chain.length - 1; c > 0; c--) {
+    const seg = c === chain.length - 1 ? b : B[chain[c]], prev = B[chain[c - 1]], ev = seg.ev, s = ev && ev.surf;
+    const sh = ev && ev.cut !== undefined ? ev.cut : ev && (ev.kind === 'iris' || ev.bypass) && prev.w > 0 ? seg.w / prev.w : 1;
+    if (sh < 1 - 1e-9) {
+      if (!s || !s.f || s.tilt || !(sh > 0)) break;
+      L.push({ s, at: [seg.x0, seg.y0, seg.z0 !== undefined ? seg.z0 : zOf(s.el)], w: qW([seg.qr / seg.n, seg.qi / seg.n], lam0), sh, flip: flips % 2 ? -1 : 1 });
+    }
+    if (!same(seg, prev)) break;
+    if (waist(prev)) flips++;
+  }
+  if (!L.length) return null;
+  const f = frame(el), bL = b.len3 || b.len, wF = qW([(b.qr + bL) / b.n, b.qi / b.n], lam0), d = dir(b);
+  const zF = b.z0 !== undefined ? b.z0 + (b.d3 ? b.d3[2] * bL : (b.uz || 0) * b.len) : zOf(el);
+  const C = [b.x0 + b.dx * b.len, b.y0 + b.dy * b.len, zF], z0 = zOf(el);
+  const marg = L.map(({ s }) => s.maskMargin || ((u, v) => s.semi - Math.hypot(u, v)));
+  return {
+    kept: L.reduce((a, q) => a * q.sh, 1),
+    // whether the face's point (u across it, v up it) lies in the light every cut let through
+    open: (u, v) => {
+      const [wx, wy] = toWorld(f, 0, u), t = [wx - C[0], wy - C[1], z0 + v - C[2]], a = t[0] * d[0] + t[1] * d[1] + t[2] * d[2];
+      for (let k = 0; k < 3; k++) t[k] -= a * d[k];
+      for (let i = 0; i < L.length; i++) {
+        const q = L[i], r = q.flip * q.w / wF, P = [q.at[0] + r * t[0], q.at[1] + r * t[1], q.at[2] + r * t[2]], [, ly] = toLocal(q.s.f, P[0], P[1]);
+        if (marg[i](ly, P[2] - zOf(q.s.el)) < 0) return false;
+      }
+      return true;
+    },
+  };
 }
 /* One Gaussian beam's field at a point of the bench it passes (Z the height above the breadboard), exactly as a
    face standing there square to the beam would read it: [s re, s im, p re, p im] in the faces' convention
@@ -207,7 +257,9 @@ function arrivalConsts(A, cT) {
   ARR_CONSTS.set(A, C);
   return C;
 }
+const NO_FIELD = Object.freeze([0, 0, 0, 0]);
 export function arrivalField(A, u, v0) {
+  if (A.cut && !A.cut(u, v0)) return NO_FIELD;                     // in the shadow of a cut it took (beamCuts)
   // the face's point against the beam's own cross-section: across it level (x), and up it square
   // to that (y); a beam arriving sloped out of the plane has its footprint stretched up the face
   const k = 2 * Math.PI / A.lam0, hx = A.vs ? 1 / Math.sqrt(1 + A.vs * A.vs) : 1, ez = (A.vs || 0) * hx;

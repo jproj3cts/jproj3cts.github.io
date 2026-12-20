@@ -5,7 +5,7 @@ import { bodyInk, ctx, paintTopView, pathLocal, selInk } from '../render.js';
 import { inPolygon } from '../pointer.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
-import { readoutBox } from '../panels.js';
+import { materialRows, readoutBox } from '../panels.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 import { importStl } from '../experimental.js';
@@ -25,8 +25,9 @@ function drawStl(el, sel) {
     ctx.strokeStyle = sel ? selInk() : 'rgba(0,0,0,0.6)'; ctx.lineWidth = sel ? 2.2 : 1.2; ctx.stroke();
     return;
   }
+  // (a clear one: glass's colour unless given its own)
   // lines dark on a light body, light on a dark one (a black anodised mount), so they stand out either way
-  const hex = /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
+  const hex = el.material && (!el.colour || el.colour === '#8a8f96') ? '#a9d8e6' : /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
   const ink = bodyInk(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
   paintTopView(f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', tone: 1, sel });
 }
@@ -40,7 +41,13 @@ function stlPanel(el) {
   const cid = 'rtf' + setFid(fid + 1), ci = h('input', { type: 'color', id: cid, value: el.colour || '#8a8f96' });
   ci.addEventListener('change', () => { checkpoint(); el.colour = ci.value; changed(false); });
   rows.append(h('div', { class: 'rt-f' }, h('label', { for: cid }, 'Colour'), ci));
+  // what it is made of: opaque (a mount, a housing), or a glass or plastic it is clear in (a printed light pipe, a lens)
+  if (!el.stock) {
+    rows.append(selectField('Made of', [['opaque', 'Opaque'], ['clear', 'Glass or plastic']], () => (el.material ? 'clear' : 'opaque'),
+      v => { if (v === 'clear') { if (!el.material) el.material = { glass: 'PMMA' }; } else delete el.material; }, { wide: true }));
+  }
   panel.append(rows);
+  if (el.material && !el.stock) panel.append(materialRows(el));
   panel.append(readoutBox('stl'));
   const fi = h('input', { type: 'file', accept: '.stl,.STL', hidden: true });
   fi.addEventListener('change', () => { const f = fi.files[0]; if (f) importStl(f, null, el); fi.value = ''; });
@@ -51,7 +58,8 @@ function stlPanel(el) {
   const M = el.mesh;
   if (M) panel.append(h('p', { class: 'note', style: 'margin-top:0.5rem' }, M.n + ' triangles' + (M.orig ? ', simplified from the file\u2019s ' + M.orig + ' (to detail of ' + M.cell + ' file units) so it saves with the bench' : '') +
     ', ' + Math.max(1, Math.round(M.data.length / 1024)) + ' KB with the bench' + (M.file ? ', from ' + M.file : '') + '.'));
-  panel.append(helpLine('An opaque CAD object: rays and beams that meet it stop there.', ['An opaque object brought in from CAD (a mount, a housing, a baffle): every ray that meets it stops there, met against its triangles in 3D, and a Gaussian beam whose centre meets it ends there. Size, colour and place are yours; its facing, tip and roll turn it as any part. A beam that only grazes its edge is not cut by it: use a stop for that.'], 'note', 'margin-top:0.5rem'));
+  if (el.material) panel.append(helpLine('A clear solid: its faces refract as any glass\u2019s.', ['A solid of the glass or plastic chosen, brought in from CAD (a printed light pipe, a moulded lens, a window in a housing): a ray meeting it, in 3D, meets the face of it there as a flat surface of its glass, refracting by Snell\u2019s law with the Fresnel loss of each polarisation, reflecting totally inside past the critical angle and absorbed on its way through as the material sets. A Gaussian beam goes through as through any glass part. Its faces are the triangles of the file, so a curved face is as smooth as the file made it: a lens from CAD focuses as its facets let it. The solid must be closed; the way its faces are wound does not matter.'], 'note', 'margin-top:0.5rem'));
+  else panel.append(helpLine('An opaque CAD object: rays and beams that meet it stop there.', ['An opaque object brought in from CAD (a mount, a housing, a baffle): every ray that meets it stops there, met against its triangles in 3D, and a Gaussian beam whose centre meets it ends there. Size, colour and place are yours; its facing, tip and roll turn it as any part. A beam that only grazes its edge is not cut by it: use a stop for that.'], 'note', 'margin-top:0.5rem'));
 }
 
 const hitStl = (el, lx, ly, tol) => inPolygon(meshHull(el), lx, ly, tol);

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 396 changes</p>
+<p class="note">12 October 2026, 400 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,10 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Fix: a photodetector smaller than a Gaussian beam read too little, the share of the beam on its face counted twice (once by its housing’s bore, once over its face): a 60 mm beam on a 23 mm detector read half what lands on it. A beam cut on its way (an iris, a housing, a part’s rim, the edge of a part it went past) now arrives with the cut’s shadow on it, so the light that lands is cut once, to the cut’s shape; a fibre, a camera and a quadrant diode read it the same way.</li>
+<li>An <b>STL object</b> (from a .stl or STEP file, or from JEKcad) can be made of a glass or plastic: set <b>Made of</b> to Glass or plastic and choose the material. Its faces then refract as any glass’s, in 3D, with the Fresnel loss of each polarisation and total reflection inside, so a printed light pipe, a cast prism or the window of a housing passes light. A Gaussian beam goes through it too.</li>
+<li>A <b>Lamp</b> can stand in a <b>housing</b>: set its <b>Opening across</b> and every ray goes out through the opening, a cone about its direction (tipped up if you like), each carrying its share of the light that gets out. A lens in front of a housed lamp catches many rays where it caught a few, and a detector reads what it read before. The housing is drawn round the lamp on the bench and as a black can in 3D.</li>
+<li>A lasing cavity’s light is drawn inside it, at the power circulating there, in 2D and 3D: the steady state’s beam is traced once round the loop at the saturated gain, and each output is the light that comes through its mirror. Only the output beam was drawn before. A cavity lases in the polarisation that loses least, found from probes of s and p round it, so a window at Brewster’s angle lets it lase in p whatever the seed’s polarisation (it stopped the laser before).</li>
 <li>In 3D the black-anodised hardware (mounts, post holders, bases, platforms, stops, a detector’s or laser’s housing, a CCD, a spectrometer, a chopper) is lit as the dyed oxide it is, near-black and diffuse under a thin sheen, so every face shows its shape in either theme; a face turned away from the light used to show as a flat black hole. The stock holders’ edges are broken as machined parts’ are: blocks and platforms rounded at every edge and corner, plates’ outlines rounded and their faces’ edges chamfered. Their surfaces have a finish: anodising a fine bead-blasted grain under its clear seal, steel posts and adjusters ground along their length. The room’s light is kept out of the corners (ambient occlusion), so a clamp sits on its post, a screw in its plate and a base on the table. The light is softer: less from the sun and more from the sky and the room, with soft-edged shadows.</li>
 <li>In 3D every post holder’s base is held to the table by a <b>cap screw</b> and washer through its slot. A bare <b>Photodiode</b> is a threaded housing with a BNC on its back, screwed into a fixed lens mount on a post, through an SM05-to-SM1 adapter ring when it is the smaller thread; the amplified detectors’ housings have a front plate, BNC jacks, a gain knob and a power light, and stand on a post under their middle.</li>
 <li>A particle’s scattered light now always reaches a detector in its housing: the housing’s sides no longer crowd out the faint cone that reaches the diode, which had read the wrong amount at some distances. In 3D the diode now shows down the housing’s bore (a QPD’s with the cross of its gap).</li>

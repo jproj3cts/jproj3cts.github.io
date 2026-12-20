@@ -30,7 +30,7 @@ import { stackMet, stackOrder } from '../core/sag.js';
 import { ffGrad, ffSag } from '../core/freeform.js';
 import { dpBend, dpPhase, dpPower, dpSlopeOverR } from '../core/diffractive.js';
 import { GR_REACH, grDelta, grH, grSlopeOverR, grStep } from '../core/gradient.js';
-import { elementSurfaces, meshMark, meshRay } from '../core/stl.js';
+import { elementSurfaces, meshFace, meshMark, meshRay, meshSize } from '../core/stl.js';
 import { ELEC } from './elec.js';
 import {
   frame, lensEdges, maskBeamFit, maskMeanSlope, stopExtent, stopMargin, stopSlitLike, toLocal, toLocalDir, toWorld,
@@ -38,7 +38,7 @@ import {
 } from '../core/mask.js';
 import { fibreNetCached, tipSources } from './fibre.js';
 import { modJonesM } from './mods.js';
-import { cavSolved, findCavities, laserSources, laserState, setCavCache } from './cavity.js';
+import { cavPolProbes, cavPolStep, cavSolved, findCavities, laserSources, laserState, setCavCache } from './cavity.js';
 import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
 import { statsCache } from './pd-cavity.js';
@@ -1222,7 +1222,7 @@ function traceSceneAsPosed() {
       // a particle's scattered light (engines/scatter-light.js): each ray as it is given, its direction in 3D and its own
       // amplitudes; drawn by the power the whole cone carries. (vProbe: rays traced one step, to see what each meets.)
       const z0 = zOf(src);
-      if (!src.vProbe && !src.vMap) { raySc[src.id] = lmw; srcMw[src.id] = src.power; }
+      if (!src.vProbe && !src.vMap && !src.vPol) { raySc[src.id] = lmw; srcMw[src.id] = src.power; }
       const famS = famAt(famOf(0, false), src.vFo || 0);
       for (let i = src.vRays.length - 1; i >= 0; i--) {
         const r = src.vRays[i];
@@ -1240,11 +1240,13 @@ function traceSceneAsPosed() {
     emitted += nRays;
     emittedBy[src.id] = (emittedBy[src.id] || 0) + nRays * sAmp * sAmp;
     raySc[src.id] = lmw / Math.max(1, nRays);     // mW a ray of w 1 carries, so rays can be drawn by power across sources
+    // (a housed lamp's rays carry only the share of its light the opening lets out: an amplitude)
+    const gL = LR && LR.share !== undefined ? Math.sqrt(LR.share) : 1;
     if (LR) LR.forEach(([wx, wy, wz, az, ev], i) => {
       const ce = Math.cos(ev), z0 = zOf(src);
       for (const st of states) {
         stack.push(Object.assign({ px: wx, py: wy, dx: Math.cos(az) * ce, dy: Math.sin(az) * ce,
-          sr: amp(st)[0], si: amp(st)[1], pr: amp(st)[2], pi: amp(st)[3],
+          sr: amp(st)[0] * gL, si: amp(st)[1] * gL, pr: amp(st)[2] * gL, pi: amp(st)[3] * gL,
           bounce: 0, last: null, opl: 0, nCur: 1, aCur: 0, id: src.id + ':' + wi + ':' + i,
           fam: famAt(famOf(states.indexOf(st), false), src.vFo || 0), k: i, path: '', bn: src.bench, fo: src.vFo || 0 }, ev || Math.abs(wz - z0) > 1e-12 ? { zh: wz, uz: Math.sin(ev) } : null));
       }
@@ -1254,7 +1256,8 @@ function traceSceneAsPosed() {
     const ANG = src.angularSize > 0 ? src.angularRays || 5 : 1, angAmp = 1 / Math.sqrt(ANG);
     const dvAll = Math.abs(src.divergence) >= 360 && n > 1 && (src.pattern || 'line') === 'line' ? src.divergence * (n - 1) / n : src.divergence;
     for (const [t0, u0, i] of LR ? [] : pat) {
-      const g = RW ? Math.sqrt(RW[i]) : 1;                       // a round beam's ring, as an amplitude
+      // (a round beam's ring, as an amplitude; a housed circular lamp's fan, the share of its light its opening lets out)
+      const g = (RW ? Math.sqrt(RW[i]) : 1) * (src.lamp && src.lampFlat && src.lampCone > 0 ? Math.sqrt(src.lampCone / 360) : 1);
       // and its pattern across the beam with it
       const t = src.roll ? t0 * rc - u0 * rs : t0, u = src.roll ? t0 * rs + u0 * rc : u0;
       const a = (src.angle + t * dvAll) * deg;
@@ -1309,6 +1312,7 @@ function traceSceneAsPosed() {
       shade = shade || null;            // and the parts of its cross-section the cuts it was made by left dark (see beamCut)
       gr = gr || null;                  // inside a graded glass: its part, terms and own index (see grIn)
       let nlcPend = null;               // out of the plane: a doubling crystal's reference ray, until it leaves the crystal (see nlcSources)
+      let cutNow = 1;                   // a beam: the share of it the part just met took in by its rim, told on that part's event (ev.cut)
       qShare = qShare || 1;             // a split beam's share of what reached the split, for what its reference ray stands for
       fo = fo || 0;                     // its frequency offset from its laser, Hz
       wk = wk || 0;                     // inside a walk-off crystal: how far the energy leaves the wave normal
@@ -1379,6 +1383,7 @@ function traceSceneAsPosed() {
         if (--budget < 0) { truncated = true; break; }
         // a cavity map's probe ray (engines/scatter-pupil-map.js): its state kept after each reflection, until it leaves
         if (src.vMap && bounce > 0 && pmapStep(src.vMap, vK, bounce, px, py, zh, dx, dy, uz, opl, sr, si, pr, pi, par)) break;
+        if (src.vPol && bounce > 0 && cavPolStep(src.vPol, bounce, px, py, zh, dx, dy, sr, si, pr, pi, par)) break;
         if (last !== lastSeen) { lastPrev = lastSeen; lastSeen = last; }
         const tMin = s => s === last ? 1e-4 : s.clip && last && last.el === s.el ? -EPS : s === lastPrev ? 1e-4 : last && last.el && s.el !== last.el ? -EPS : EPS;   // (a corner cube's other faces: met at once where they join)
         let best = Infinity, hit = null, hitSeg = false;
@@ -1403,9 +1408,21 @@ function traceSceneAsPosed() {
           const zb = !!(zoneS && s.el === zoneS.el && s.stack === zoneS.stack);
           if (zb && !(zoneS.base && zoneS.base.layers ? zoneS.base.layers.includes(s) : s === zoneS.base)) continue;   // (a hole's ring: none)
           if (s.mesh) {
-            // an STL object: met against its triangles, in 3D
-            const tm = meshRay(s.el, [px, py, zh], [dx, dy, uz || 0], tMin(s));
-            if (tm !== null && tm < best) { best = tm; hit = s; hitSeg = false; }
+            // an STL object: met against its triangles, in 3D; a clear one's face met is a surface of its glass (meshFace),
+            // which way round as the ray stands in it: in air it goes in, in the glass it comes out (faces wound either way)
+            const info = s.kind === 'refract' ? {} : null;
+            const tm = meshRay(s.el, [px, py, zh], [dx, dy, uz || 0], last && last.el === s.el ? 1e-6 : tMin(s), info);
+            if (tm !== null && tm < best) {
+              best = tm; hitSeg = false; hit = s;
+              if (info) {
+                const n = info.n, c = s.f.c, sn = s.f.s, dIn = (dx * c + dy * sn) * n[0] + (-dx * sn + dy * c) * n[1] + (uz || 0) * n[2];
+                const nG = nOf(s.el.material), inG = Math.abs(nCur - nG) < Math.abs(nCur - 1) && Math.abs(nG - 1) > 1e-6;
+                if ((dIn > 0) !== inG) { info.n = n.map(v => -v); info.z0 = -info.z0; }
+                const F = meshFace(s.el, info, 2 * Math.hypot(...meshSize(s.el)) + 1);
+                F.f = subFrame(s.f, F.lf); F.tilt = true; F.tip = F.ownTip; F.roll = 0; F.ef = s.f;
+                hit = F;
+              }
+            }
             continue;
           }
           // (toLocal and toLocalDir written out: this is the trace's innermost loop, every surface for every ray at every step)
@@ -1508,7 +1525,8 @@ function traceSceneAsPosed() {
             fan: !!fan, endEl: hitSeg ? null : hit.el.id, J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl: G0 ? G0.opl : opl, gpl, ng: gCur, bench: bn, fo, z0: G0 ? G0.z : zh, ...(hole > 0 ? { hole } : {}) }, sd),
             'endSurf', { value: hitSeg ? null : hit, enumerable: false }));
           if (G0) gr.at = null;
-          bid = beams.length - 1; evt = null;
+          if (cutNow !== 1 && beams[beams.length - 1].ev) beams[beams.length - 1].ev.cut = cutNow;
+          bid = beams.length - 1; evt = null; cutNow = 1;
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
@@ -1590,7 +1608,7 @@ function traceSceneAsPosed() {
             push(splitState(past, { skipEl: hit.el.id, path: path + 'b' + bounce, hole: Math.max(hole, rOut - Math.hypot(lyH, hH)),
               shade: shaded(shade, beamCut(whole, px, py, zh, dx, dy, uz, anyZ, true)),
               evt: bypassEvent(ringed || hit, by3({ el: hit.el.id, kind: 'split', semi: zones ? zones[zones.length - 1].rout : hit.semi, ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] })) }));
-            qShare *= fin;
+            qShare *= fin; if (!zones) cutNow = fin;
             shade = shaded(shade, beamCut(ringed || hit, px, py, zh, dx, dy, uz, anyZ, false));
           } else if (fin * qShare > SPLIT_MIN && (1 - past) - fin > SPLIT_MIN) qShare *= fin / (1 - past);   // only the edge took some
           else if (!zones && (hit.kind === 'gain' || (hit.kind === 'filter' && !hit.el.reflect)) && past * qShare > SPLIT_MIN && past > fin) {
@@ -1956,7 +1974,7 @@ function traceSceneAsPosed() {
         if (s.kind === 'gain' || (s.kind === 'filter' && !s.el.reflect)) {
           // a thin sheet that scales the power: the beam's reference ray carries it too, as its
           // Jones vector is the beam's amplitude
-          const g = Math.sqrt(s.kind === 'gain' ? gainAt(s.el, nm) : filterT(s.el, nm));
+          const g = Math.sqrt(s.kind === 'gain' ? (src.vGain && src.vGain.has(s.el.id) ? src.vGain.get(s.el.id) : gainAt(s.el, nm)) : filterT(s.el, nm));   // (a lasing cavity's own light: its saturated gain)
           sr *= g; si *= g; pr *= g; pi *= g;
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
           if (isQ) evt = passEv();
@@ -2068,7 +2086,9 @@ function traceSceneAsPosed() {
           const wr = brs * brs + bsi * bsi + bpr * bpr + bpi * bpi;
           const Rs = rsr * rsr + rsi * rsi, Rp = rpr * rpr + rpi * rpi;
           if (chief) { /* the beam follows the reflected branch too */ }
-          if (wr > 0 && !probe) {
+          // (a lasing cavity's light back at its output coupler: its reflection is the next round trip, where it began)
+          const loopEnd = src.vLoop === s.el.id && bounce > 0;
+          if (wr > 0 && !probe && !loopEnd) {
             if (wr >= floorOf(fo) && (ghosts || s.kind !== 'refract' || Rs > 0.2 || Rp > 0.2)) {
               const rx = ldx - 2 * cosd * nx, ry = ldy - 2 * cosd * ny, rz = ldz - 2 * cosd * nz, rl = ldz || nz ? Math.hypot(rx, ry, rz) : 1;
               const [wdx, wdy] = toWorldDir(s.f, rx / rl, ry / rl);
@@ -2367,6 +2387,8 @@ function traceSceneAsPosed() {
     let again = false;
     const conv = new Map(nlcDone.map(H => [H.k, H.r.conv]));
     if (!(conv.size === nlcConv.size && [...conv].every(([k, v]) => nlcConv.has(k) && Math.abs(nlcConv.get(k) - v) <= 1e-9 + 1e-7 * v))) { setNlcConv(conv); again = true; }
+    // (each cavity with gain: the polarisation it would lase in, from two probe rays round it)
+    if (hasGain) { const PP = cavPolProbes(); if (PP) { for (const v of PP.srcs) VSRC.set(v.id, v); runSources(PP.srcs); for (const v of PP.srcs) VSRC.delete(v.id); PP.done(); } }
     const next = new Map();
     if (hasGain) for (const c of findCavities()) { const L = laserState(c); if (L && L.clamp) for (const [id, s] of L.clamp) next.set(id, s); }
     if (!(next.size === gainSat.size && [...next].every(([k, v]) => gainSat.has(k) && Math.abs(gainSat.get(k) - v) < 1e-6 * Math.abs(v)))) { setGainSat(next); again = true; }

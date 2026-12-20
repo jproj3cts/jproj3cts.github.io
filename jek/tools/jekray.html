@@ -11218,6 +11218,8 @@ const STL = {
       mesh,
       units, scale: units === 'other' ? clamp(num(e.scale, 1), 1e-6, 1e6) : STL_UNITS[units],
       colour: /^#[0-9a-fA-F]{6}$/.test(e.colour) ? e.colour : '#8a8f96',
+      // what it is made of: none, opaque (every ray that meets it stops); a glass or plastic, clear (its faces refract)
+      ...(e.material && typeof e.material === 'object' && !e.stock ? { material: normMat(e.material) } : {}),
       // where its shape came from in the person's cloud folders (io/my-files.js): the file, the version taken, and for
       // a STEP file whether it came in as one object or as its parts, and which part
       src: stlSrc(e.src),
@@ -11236,9 +11238,9 @@ const STL = {
     });
   },
   guide: {
-    what: 'An STL object: an opaque shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), every ray that meets it stopped where it lands, as a beam block. Its triangles ("mesh") are written by JEKray when the person imports the file (a STEP file\u2019s solids are tessellated by OpenCascade, as one object or one for each part, grouped); you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open \u25be \u2192 Import an object (.stl, .step), or drop the file on the bench.',
+    what: 'An STL object: a shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), opaque, every ray that meets it stopped where it lands, as a beam block; or, with a material, a clear solid (a light pipe, a moulded lens), its faces refracting as any glass\u2019s. Its triangles ("mesh") are written by JEKray when the person imports the file (a STEP file\u2019s solids are tessellated by OpenCascade, as one object or one for each part, grouped); you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open \u25be \u2192 Import an object (.stl, .step), or drop the file on the bench.',
     angle: 'the way the object\u2019s own +x (as in its file) points; its tip and roll turn it as any part\u2019s.',
-    fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.', src: 'where its shape came from in the person\u2019s cloud files, written by JEKray when one is imported from there: leave it out.', stock: 'set by JEKray on a piece of a stock holder (an optic\u2019s panel, Holder): leave it out.' },
+    fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.', material: 'optional, what it is made of, e.g. {"glass": "PMMA"} (a printed light pipe, a moulded lens): clear, rays refracting at its faces, reflecting inside and absorbed as in any glass, in 3D; left out, it is opaque.', src: 'where its shape came from in the person\u2019s cloud files, written by JEKray when one is imported from there: leave it out.', stock: 'set by JEKray on a piece of a stock holder (an optic\u2019s panel, Holder): leave it out.' },
   },
 };
 /* Source: A light source: a fan of rays and a Gaussian beam (or even illumination across the fan) whose diffracted field can be shown. */
@@ -11310,9 +11312,14 @@ const SOURCE = {
       // its light up and down too: rings of rays at k/rings of elev above and below the bench plane (0: the flat fan)
       // its light up and down: a band of directions to elev above and below the plane (90: every way); rings each way, 0 auto
       elev: clamp(num(e.elev, 90), 0, 90), rings: clamp(Math.round(num(e.rings, 0)), 0, 40),
-      lampRays: clamp(Math.round(num(e.lampRays, 3)), 1, 15) } : {},
-    // a circular lamp: a point, flat in the plane, the plain fan of rays 360/N apart
+      lampRays: clamp(Math.round(num(e.lampRays, 3)), 1, 15),
+      // in a housing: a black can whose opening lets out a cone lampCone across (degrees, full angle; none when 0), its axis
+      // the lamp's direction tipped up by lampConeUp. Every ray goes through the opening, each with its share of the power
+      // that does (the cone's part of what the lamp sends every way); the can takes the rest
+      ...(+e.lampCone > 0 && +e.lampCone < 360 ? { lampCone: clamp(+e.lampCone, 0.1, 359), lampConeUp: clamp(num(e.lampConeUp, 0), -90, 90) } : {}) } : {},
+    // a circular lamp: a point, flat in the plane, the plain fan of rays 360/N apart (in a housing: across its opening)
     flat ? { lampFlat: true, lampD: 0, elev: 0, lampShape: 'sphere' } : lamp ? { lampFlat: false } : {});
+    if (flat && out.lampCone) { out.divergence = out.lampCone; delete out.lampConeUp; }
     return out;
   },
   guide: {
@@ -11321,7 +11328,7 @@ const SOURCE = {
     fields: {
       round: 'true: the line of rays carries power as across a round beam (each ray the ring it stands for), so an iris at half the width passes a quarter, and one f-stop halves the light, as in 3D. Left out: each ray the same share, as a 2D bench.',
     wavelength: 'nm, 100 to 1000000 (1 mm); longer waves come from an RF feed horn (mmw).', width: 'mm: the full width of the ray fan (follows the beam when gauss is true).', softAuto: 'true (the default) sets soft for the field grid: 8% of the width at popN 256, in proportion to 256/popN; false keeps soft as given.', soft: 'mm: without gauss, the field of the fan is a uniform top-hat of its width whose edge rises over this distance (10% to 90%); 0 is a hard edge.',
-    divergence: 'degrees, full angle of the fan, up to 360 (a lamp shining all round: its rays evenly spaced, none doubled); negative converges.', rays: 'number of rays in the fan, 1 to 501 (use 1 to 11 with gauss).', angularSize: 'degrees: the source seen from far away is this wide (the sun 0.53°): from each point of its beam, angularRays rays (2 to 21, 5 if left out) across that angle, sharing its power. 0 or left out: a point at infinity.', angularRays: 'rays across the angular size, from each point of the beam (2 to 21).', lamp: 'true: a Lamp, its own part on the page (or write "type": "lamp"): it shines all round from its surface; width and divergence are not used. lampShape "sphere", "cylinder" (standing up) or "tube" (lying along its direction); lampD its diameter, mm (1; 0 is a point); lampL a cylinder\u2019s height or a tube\u2019s length, mm (1); rays: its rays in all, spread evenly over the directions it shines in, each from across its face as seen that way, in 3D (a glowing surface, Lambertian). Its body absorbs light that comes back to it.', lampShape: 'a Lamp\u2019s shape: "sphere" or "cylinder".', lampD: 'a Lamp\u2019s diameter, mm.', lampL: 'a cylinder Lamp\u2019s length, mm.', lampTip: 'a cylinder Lamp\u2019s axis tipped up from lying along its direction, degrees (90: standing up).', elev: 'a Lamp\u2019s light up and down, degrees (90, the default: every way): its rays spread over rings at k/rings of this above and below the bench plane, each ring\u2019s share by its cosine, every other ring turned half a step.', rings: 'how many rings of rays above (and below) the plane, 1 to 40; 0 (the default): as many as spaces its rays evenly.', lampFlat: 'true: a Circular lamp, a point shining round the bench plane only (its rays 360/N apart): quick, for 2D benches. A point lamp saved with no light up and down opens as one.',
+    divergence: 'degrees, full angle of the fan, up to 360 (a lamp shining all round: its rays evenly spaced, none doubled); negative converges.', rays: 'number of rays in the fan, 1 to 501 (use 1 to 11 with gauss).', angularSize: 'degrees: the source seen from far away is this wide (the sun 0.53°): from each point of its beam, angularRays rays (2 to 21, 5 if left out) across that angle, sharing its power. 0 or left out: a point at infinity.', angularRays: 'rays across the angular size, from each point of the beam (2 to 21).', lamp: 'true: a Lamp, its own part on the page (or write "type": "lamp"): it shines all round from its surface; width and divergence are not used. lampShape "sphere", "cylinder" (standing up) or "tube" (lying along its direction); lampD its diameter, mm (1; 0 is a point); lampL a cylinder\u2019s height or a tube\u2019s length, mm (1); rays: its rays in all, spread evenly over the directions it shines in, each from across its face as seen that way, in 3D (a glowing surface, Lambertian). Its body absorbs light that comes back to it.', lampShape: 'a Lamp\u2019s shape: "sphere" or "cylinder".', lampD: 'a Lamp\u2019s diameter, mm.', lampL: 'a cylinder Lamp\u2019s length, mm.', lampTip: 'a cylinder Lamp\u2019s axis tipped up from lying along its direction, degrees (90: standing up).', elev: 'a Lamp\u2019s light up and down, degrees (90, the default: every way): its rays spread over rings at k/rings of this above and below the bench plane, each ring\u2019s share by its cosine, every other ring turned half a step.', rings: 'how many rings of rays above (and below) the plane, 1 to 40; 0 (the default): as many as spaces its rays evenly.', lampFlat: 'true: a Circular lamp, a point shining round the bench plane only (its rays 360/N apart): quick, for 2D benches. A point lamp saved with no light up and down opens as one.', lampCone: 'a Lamp in a housing: the full angle of the cone its opening lets out, degrees (0 or left out: no housing, it shines every way). All its rays go through the opening, each with its share of the power that does: the cone\u2019s part of what the lamp sends every way (in its band, Up and down to); the housing takes the rest. A circular lamp\u2019s fan spans the opening, its share the angle over 360.', lampConeUp: 'a housed Lamp\u2019s opening tipped up from its direction, degrees (−90 to 90).',
     traceRays: 'always true: the bench\u2019s light (rays) turns the rays off, for every source.', gauss: 'true (a new source\u2019s): its field starts from a Gaussian beam, w0 and z0; false: from even illumination across the fan (a uniform pupil, its edge soft).', w0: 'mm: the 1/e² waist radius.', z0: 'mm: how far ahead of the source the waist is (negative: behind it).',
     m2: 'beam quality M² ≥ 1.', tem: '"gauss" (TEM00), "hg" (a Hermite–Gauss mode HG_mn) or "lg" (a Laguerre–Gauss mode LG_pl, a vortex of charge l when l ≠ 0), built on a Gaussian of waist w0; a higher-order mode uses the 2D field model and ignores m2.', hm: 'HG m: nodes across the beam in the bench plane, 0–10.', hn: 'HG n: nodes out of the bench plane, 0–10.', lp: 'LG p: radial order (rings), 0–10.', ll: 'LG l: vortex charge, −10 to 10; its phase is a delay of l·theta/2π waves, as a vortex mask of charge l writes it.',
     popN: 'grid points for the field: 128, 256, 512 or 1024.', popModel: '"auto" (round when it can be) or "2d".',
@@ -13690,8 +13697,29 @@ function lampExit(el, q, d) {
   else { const t1 = (-h - qA) / dA, t2 = (h - qA) / dA; lo = Math.max(lo, Math.min(t1, t2)); hi = Math.min(hi, Math.max(t1, t2)); }
   return lo <= hi ? hi : null;
 }
+/* A housed lamp's directions (lampCone): its rays spread evenly over the cone its opening lets out (a spiral over the
+   cap, each the same solid angle), about the lamp's direction tipped up by lampConeUp; those outside its band (elev)
+   dropped. share: the part of the lamp's power they carry, the cap's solid angle (as kept) over the band's. */
+function lampConeDirs(el, N) {
+  const th = Math.min(180, el.lampCone / 2) * Math.PI / 180, c0 = Math.cos(th), a0 = (el.angle || 0) * Math.PI / 180, u = (el.lampConeUp || 0) * Math.PI / 180;
+  const A = [Math.cos(u) * Math.cos(a0), Math.cos(u) * Math.sin(a0), Math.sin(u)];
+  // two directions square to the axis
+  const P = Math.abs(A[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], B1 = [A[1] * P[2] - A[2] * P[1], A[2] * P[0] - A[0] * P[2], A[0] * P[1] - A[1] * P[0]], l1 = Math.hypot(...B1);
+  for (let i = 0; i < 3; i++) B1[i] /= l1;
+  const B2 = [A[1] * B1[2] - A[2] * B1[1], A[2] * B1[0] - A[0] * B1[2], A[0] * B1[1] - A[1] * B1[0]];
+  const eMax = (el.elev >= 90 ? 90 : el.elev) * Math.PI / 180 + 1e-12, dirs = [], GA = Math.PI * (3 - Math.sqrt(5));
+  for (let i = 0; i < N; i++) {
+    const ct = 1 - (1 - c0) * (i + 0.5) / N, st = Math.sqrt(Math.max(0, 1 - ct * ct)), ph = i * GA, cp = Math.cos(ph) * st, sp = Math.sin(ph) * st;
+    const d = [0, 1, 2].map(k => A[k] * ct + B1[k] * cp + B2[k] * sp), e = Math.asin(Math.max(-1, Math.min(1, d[2])));
+    if (Math.abs(e) <= eMax) dirs.push([Math.atan2(d[1], d[0]), e]);
+  }
+  const band = 4 * Math.PI * Math.sin(Math.min(90, el.elev >= 90 ? 90 : el.elev) * Math.PI / 180);
+  dirs.share = band > 0 ? Math.min(1, 2 * Math.PI * (1 - c0) * (dirs.length / N) / band) : 0;
+  return dirs;
+}
 function lampRaysOf(el) {
   const N = Math.max(1, Math.round(el.rays || 1)), a0 = (el.angle || 0) * Math.PI / 180, z0 = isFinite(el.z) && el.z !== null ? +el.z : BEAM_Z;
+  if (el.lampCone > 0) return lampRaysAlong(el, lampConeDirs(el, N), z0);
   // rings each way: as set, or (0) as many as space the rays about as far apart up as round: the band's area 4π sin(elev)
   const eR = (el.elev || 0) * Math.PI / 180, R = el.elev > 0 ? (el.rings > 0 ? el.rings : Math.max(1, Math.round(eR / Math.sqrt(4 * Math.PI * Math.sin(eR) / N)))) : 0, lev = [];
   for (let k = -R; k <= R; k++) lev.push([k, R ? k / R * el.elev * Math.PI / 180 : 0]);
@@ -13701,7 +13729,12 @@ function lampRaysOf(el) {
   if (n[R] < 1) n[R] = 1;
   const dirs = [];
   lev.forEach(([k, e], q) => { const m = n[q], off = Math.abs(k) % 2 ? 0.5 : 0; for (let i = 0; i < m; i++) dirs.push([a0 + 2 * Math.PI * (i + off) / m, e]); });
+  return lampRaysAlong(el, dirs, z0);
+}
+/* each direction's ray from across the lamp's face as seen that way (or its centre, a point lamp); share carried over */
+function lampRaysAlong(el, dirs, z0) {
   const r = (el.lampD || 0) / 2, out = [];
+  if (dirs.share !== undefined) out.share = dirs.share;
   if (!(r > 0)) { for (const [az, e] of dirs) out.push([el.x, el.y, z0, az, e]); return out; }
   const cyl = el.lampShape === 'cylinder', A = cyl ? lampAxis(el) : null, h = cyl ? el.lampL / 2 : 0;
   let seq = 0;
@@ -14407,7 +14440,7 @@ function meshOf(el) {
 }
 /* where a ray (from o, along the unit d, in the bench: x, y, height) first meets the object, or
    null: taken into its own frame, as the 3D view draws it (yaw, then tip, then roll) */
-function meshRay(el, o, d, tmin) {
+function meshRay(el, o, d, tmin, info) {
   const M = meshOf(el); if (!M || !M.n) return null;
   const a = el.angle * deg, ca = Math.cos(a), sa = Math.sin(a), t = (el.tip || 0) * deg, ct = Math.cos(t), st = Math.sin(t), r = (el.roll || 0) * deg, cr = Math.cos(r), sr = Math.sin(r);
   const sc = el.scale || 1;
@@ -14438,10 +14471,32 @@ function meshRay(el, o, d, tmin) {
       const qv = [tv[1] * e1[2] - tv[2] * e1[1], tv[2] * e1[0] - tv[0] * e1[2], tv[0] * e1[1] - tv[1] * e1[0]], v = (D[0] * qv[0] + D[1] * qv[1] + D[2] * qv[2]) * id;
       if (v < 0 || u + v > 1) continue;
       const tt = (e2[0] * qv[0] + e2[1] * qv[1] + e2[2] * qv[2]) * id;
-      if (tt > tmin / sc && tt < best) best = tt;
+      if (tt > tmin / sc && tt < best) { best = tt; if (info) info.j = i; }
     }
   }
-  return best < Infinity ? best * sc : null;
+  if (best === Infinity) return null;
+  if (info) {
+    // the face met: its normal by its winding (outward, as an STL's faces are wound), out of the object's frame (rolled,
+    // then tipped: the part's frame on the bench, turned by its angle only), and its plane's distance from the part's
+    // centre along it
+    const i = info.j, e1 = [T[i + 3] - T[i], T[i + 4] - T[i + 1], T[i + 5] - T[i + 2]], e2 = [T[i + 6] - T[i], T[i + 7] - T[i + 1], T[i + 8] - T[i + 2]];
+    let n = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
+    const ln = Math.hypot(n[0], n[1], n[2]) || 1; n = n.map(v => v / ln * Math.sign(sc));
+    let [u, v, z] = n; [v, z] = [v * cr - z * sr, v * sr + z * cr]; [u, z] = [u * ct - z * st, u * st + z * ct];
+    info.n = [u, v, z];
+    const P = [O[0] + D[0] * best, O[1] + D[1] * best, O[2] + D[2] * best].map(q => q * sc);
+    let [pu, pv, pz] = P; [pv, pz] = [pv * cr - pz * sr, pv * sr + pz * cr]; [pu, pz] = [pu * ct - pz * st, pu * st + pz * ct];
+    info.z0 = u * pu + v * pv + z * pz;
+  }
+  return best * sc;
+}
+/* the face of a clear object a ray has just met (meshRay's info): a flat surface of its glass with its own place and tilt,
+   met as a corner cube's faces are (retroSurfaces): its normal turned in the plane (lf.a) and tipped out of it (ownTip),
+   its plane info.z0 along that normal from the part's centre. The glass is in front (behind the outward normal), the
+   bench's air behind; unbounded, as the ray met it inside the triangle */
+function meshFace(el, info, semi) {
+  const n = info.n, fa = Math.asin(Math.max(-1, Math.min(1, n[1]))), ft = Math.atan2(n[2], n[0]);
+  return makeSurf(el, info.z0, 0, 0, 0, [], semi, { kind: 'refract', front: el.material, back: { glass: 'AIR' }, coat: { mode: 'bare' }, lf: { x: 0, y: 0, a: fa }, ownTip: ft, meshFace: true });
 }
 /* its outline on the bench, seen from above, in its own frame before its facing: the convex
    hull of its vertices, tipped and rolled (for drawing, picking and its size) */
@@ -14534,7 +14589,8 @@ function retroSurfaces(el) {
   });
 }
 function elementSurfaces(el) {
-  if (el.type === 'stl') return [makeSurf(el, 0, 0, 0, 0, [], 1, { kind: 'absorb', mesh: true })];
+  // an imported object: opaque, or (with a material) clear, its faces refracting as any glass's (meshFace)
+  if (el.type === 'stl') return [makeSurf(el, 0, 0, 0, 0, [], 1, { kind: el.material ? 'refract' : 'absorb', mesh: true })];
   // a source's own light leaves its aperture; light coming the other way (a return beam, another
   // laser's) goes in through it and is lost inside (a horn is open: it receives; a seed of no
   // width, a test's probe inside a cavity, takes nothing in)
@@ -17945,7 +18001,7 @@ function traceSceneAsPosed() {
       // a particle's scattered light (engines/scatter-light.js): each ray as it is given, its direction in 3D and its own
       // amplitudes; drawn by the power the whole cone carries. (vProbe: rays traced one step, to see what each meets.)
       const z0 = zOf(src);
-      if (!src.vProbe && !src.vMap) { raySc[src.id] = lmw; srcMw[src.id] = src.power; }
+      if (!src.vProbe && !src.vMap && !src.vPol) { raySc[src.id] = lmw; srcMw[src.id] = src.power; }
       const famS = famAt(famOf(0, false), src.vFo || 0);
       for (let i = src.vRays.length - 1; i >= 0; i--) {
         const r = src.vRays[i];
@@ -17963,11 +18019,13 @@ function traceSceneAsPosed() {
     emitted += nRays;
     emittedBy[src.id] = (emittedBy[src.id] || 0) + nRays * sAmp * sAmp;
     raySc[src.id] = lmw / Math.max(1, nRays);     // mW a ray of w 1 carries, so rays can be drawn by power across sources
+    // (a housed lamp's rays carry only the share of its light the opening lets out: an amplitude)
+    const gL = LR && LR.share !== undefined ? Math.sqrt(LR.share) : 1;
     if (LR) LR.forEach(([wx, wy, wz, az, ev], i) => {
       const ce = Math.cos(ev), z0 = zOf(src);
       for (const st of states) {
         stack.push(Object.assign({ px: wx, py: wy, dx: Math.cos(az) * ce, dy: Math.sin(az) * ce,
-          sr: amp(st)[0], si: amp(st)[1], pr: amp(st)[2], pi: amp(st)[3],
+          sr: amp(st)[0] * gL, si: amp(st)[1] * gL, pr: amp(st)[2] * gL, pi: amp(st)[3] * gL,
           bounce: 0, last: null, opl: 0, nCur: 1, aCur: 0, id: src.id + ':' + wi + ':' + i,
           fam: famAt(famOf(states.indexOf(st), false), src.vFo || 0), k: i, path: '', bn: src.bench, fo: src.vFo || 0 }, ev || Math.abs(wz - z0) > 1e-12 ? { zh: wz, uz: Math.sin(ev) } : null));
       }
@@ -17977,7 +18035,8 @@ function traceSceneAsPosed() {
     const ANG = src.angularSize > 0 ? src.angularRays || 5 : 1, angAmp = 1 / Math.sqrt(ANG);
     const dvAll = Math.abs(src.divergence) >= 360 && n > 1 && (src.pattern || 'line') === 'line' ? src.divergence * (n - 1) / n : src.divergence;
     for (const [t0, u0, i] of LR ? [] : pat) {
-      const g = RW ? Math.sqrt(RW[i]) : 1;                       // a round beam's ring, as an amplitude
+      // (a round beam's ring, as an amplitude; a housed circular lamp's fan, the share of its light its opening lets out)
+      const g = (RW ? Math.sqrt(RW[i]) : 1) * (src.lamp && src.lampFlat && src.lampCone > 0 ? Math.sqrt(src.lampCone / 360) : 1);
       // and its pattern across the beam with it
       const t = src.roll ? t0 * rc - u0 * rs : t0, u = src.roll ? t0 * rs + u0 * rc : u0;
       const a = (src.angle + t * dvAll) * deg;
@@ -18032,6 +18091,7 @@ function traceSceneAsPosed() {
       shade = shade || null;            // and the parts of its cross-section the cuts it was made by left dark (see beamCut)
       gr = gr || null;                  // inside a graded glass: its part, terms and own index (see grIn)
       let nlcPend = null;               // out of the plane: a doubling crystal's reference ray, until it leaves the crystal (see nlcSources)
+      let cutNow = 1;                   // a beam: the share of it the part just met took in by its rim, told on that part's event (ev.cut)
       qShare = qShare || 1;             // a split beam's share of what reached the split, for what its reference ray stands for
       fo = fo || 0;                     // its frequency offset from its laser, Hz
       wk = wk || 0;                     // inside a walk-off crystal: how far the energy leaves the wave normal
@@ -18102,6 +18162,7 @@ function traceSceneAsPosed() {
         if (--budget < 0) { truncated = true; break; }
         // a cavity map's probe ray (engines/scatter-pupil-map.js): its state kept after each reflection, until it leaves
         if (src.vMap && bounce > 0 && pmapStep(src.vMap, vK, bounce, px, py, zh, dx, dy, uz, opl, sr, si, pr, pi, par)) break;
+        if (src.vPol && bounce > 0 && cavPolStep(src.vPol, bounce, px, py, zh, dx, dy, sr, si, pr, pi, par)) break;
         if (last !== lastSeen) { lastPrev = lastSeen; lastSeen = last; }
         const tMin = s => s === last ? 1e-4 : s.clip && last && last.el === s.el ? -EPS : s === lastPrev ? 1e-4 : last && last.el && s.el !== last.el ? -EPS : EPS;   // (a corner cube's other faces: met at once where they join)
         let best = Infinity, hit = null, hitSeg = false;
@@ -18126,9 +18187,21 @@ function traceSceneAsPosed() {
           const zb = !!(zoneS && s.el === zoneS.el && s.stack === zoneS.stack);
           if (zb && !(zoneS.base && zoneS.base.layers ? zoneS.base.layers.includes(s) : s === zoneS.base)) continue;   // (a hole's ring: none)
           if (s.mesh) {
-            // an STL object: met against its triangles, in 3D
-            const tm = meshRay(s.el, [px, py, zh], [dx, dy, uz || 0], tMin(s));
-            if (tm !== null && tm < best) { best = tm; hit = s; hitSeg = false; }
+            // an STL object: met against its triangles, in 3D; a clear one's face met is a surface of its glass (meshFace),
+            // which way round as the ray stands in it: in air it goes in, in the glass it comes out (faces wound either way)
+            const info = s.kind === 'refract' ? {} : null;
+            const tm = meshRay(s.el, [px, py, zh], [dx, dy, uz || 0], last && last.el === s.el ? 1e-6 : tMin(s), info);
+            if (tm !== null && tm < best) {
+              best = tm; hitSeg = false; hit = s;
+              if (info) {
+                const n = info.n, c = s.f.c, sn = s.f.s, dIn = (dx * c + dy * sn) * n[0] + (-dx * sn + dy * c) * n[1] + (uz || 0) * n[2];
+                const nG = nOf(s.el.material), inG = Math.abs(nCur - nG) < Math.abs(nCur - 1) && Math.abs(nG - 1) > 1e-6;
+                if ((dIn > 0) !== inG) { info.n = n.map(v => -v); info.z0 = -info.z0; }
+                const F = meshFace(s.el, info, 2 * Math.hypot(...meshSize(s.el)) + 1);
+                F.f = subFrame(s.f, F.lf); F.tilt = true; F.tip = F.ownTip; F.roll = 0; F.ef = s.f;
+                hit = F;
+              }
+            }
             continue;
           }
           // (toLocal and toLocalDir written out: this is the trace's innermost loop, every surface for every ray at every step)
@@ -18231,7 +18304,8 @@ function traceSceneAsPosed() {
             fan: !!fan, endEl: hitSeg ? null : hit.el.id, J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl: G0 ? G0.opl : opl, gpl, ng: gCur, bench: bn, fo, z0: G0 ? G0.z : zh, ...(hole > 0 ? { hole } : {}) }, sd),
             'endSurf', { value: hitSeg ? null : hit, enumerable: false }));
           if (G0) gr.at = null;
-          bid = beams.length - 1; evt = null;
+          if (cutNow !== 1 && beams[beams.length - 1].ev) beams[beams.length - 1].ev.cut = cutNow;
+          bid = beams.length - 1; evt = null; cutNow = 1;
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
@@ -18313,7 +18387,7 @@ function traceSceneAsPosed() {
             push(splitState(past, { skipEl: hit.el.id, path: path + 'b' + bounce, hole: Math.max(hole, rOut - Math.hypot(lyH, hH)),
               shade: shaded(shade, beamCut(whole, px, py, zh, dx, dy, uz, anyZ, true)),
               evt: bypassEvent(ringed || hit, by3({ el: hit.el.id, kind: 'split', semi: zones ? zones[zones.length - 1].rout : hit.semi, ly: lyH, cth: 1, A: 1, C: 0, D: 1, n1: nCur, n2: nCur, mode: 'P', hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy] })) }));
-            qShare *= fin;
+            qShare *= fin; if (!zones) cutNow = fin;
             shade = shaded(shade, beamCut(ringed || hit, px, py, zh, dx, dy, uz, anyZ, false));
           } else if (fin * qShare > SPLIT_MIN && (1 - past) - fin > SPLIT_MIN) qShare *= fin / (1 - past);   // only the edge took some
           else if (!zones && (hit.kind === 'gain' || (hit.kind === 'filter' && !hit.el.reflect)) && past * qShare > SPLIT_MIN && past > fin) {
@@ -18679,7 +18753,7 @@ function traceSceneAsPosed() {
         if (s.kind === 'gain' || (s.kind === 'filter' && !s.el.reflect)) {
           // a thin sheet that scales the power: the beam's reference ray carries it too, as its
           // Jones vector is the beam's amplitude
-          const g = Math.sqrt(s.kind === 'gain' ? gainAt(s.el, nm) : filterT(s.el, nm));
+          const g = Math.sqrt(s.kind === 'gain' ? (src.vGain && src.vGain.has(s.el.id) ? src.vGain.get(s.el.id) : gainAt(s.el, nm)) : filterT(s.el, nm));   // (a lasing cavity's own light: its saturated gain)
           sr *= g; si *= g; pr *= g; pi *= g;
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
           if (isQ) evt = passEv();
@@ -18791,7 +18865,9 @@ function traceSceneAsPosed() {
           const wr = brs * brs + bsi * bsi + bpr * bpr + bpi * bpi;
           const Rs = rsr * rsr + rsi * rsi, Rp = rpr * rpr + rpi * rpi;
           if (chief) { /* the beam follows the reflected branch too */ }
-          if (wr > 0 && !probe) {
+          // (a lasing cavity's light back at its output coupler: its reflection is the next round trip, where it began)
+          const loopEnd = src.vLoop === s.el.id && bounce > 0;
+          if (wr > 0 && !probe && !loopEnd) {
             if (wr >= floorOf(fo) && (ghosts || s.kind !== 'refract' || Rs > 0.2 || Rp > 0.2)) {
               const rx = ldx - 2 * cosd * nx, ry = ldy - 2 * cosd * ny, rz = ldz - 2 * cosd * nz, rl = ldz || nz ? Math.hypot(rx, ry, rz) : 1;
               const [wdx, wdy] = toWorldDir(s.f, rx / rl, ry / rl);
@@ -19090,6 +19166,8 @@ function traceSceneAsPosed() {
     let again = false;
     const conv = new Map(nlcDone.map(H => [H.k, H.r.conv]));
     if (!(conv.size === nlcConv.size && [...conv].every(([k, v]) => nlcConv.has(k) && Math.abs(nlcConv.get(k) - v) <= 1e-9 + 1e-7 * v))) { setNlcConv(conv); again = true; }
+    // (each cavity with gain: the polarisation it would lase in, from two probe rays round it)
+    if (hasGain) { const PP = cavPolProbes(); if (PP) { for (const v of PP.srcs) VSRC.set(v.id, v); runSources(PP.srcs); for (const v of PP.srcs) VSRC.delete(v.id); PP.done(); } }
     const next = new Map();
     if (hasGain) for (const c of findCavities()) { const L = laserState(c); if (L && L.clamp) for (const [id, s] of L.clamp) next.set(id, s); }
     if (!(next.size === gainSat.size && [...next].every(([k, v]) => gainSat.has(k) && Math.abs(gainSat.get(k) - v) < 1e-6 * Math.abs(v)))) { setGainSat(next); again = true; }
@@ -24894,9 +24972,16 @@ function beamArrivals(el, B, i, b, out) {
     // of the power, and the parts do not add as whole Gaussians (the diffracted field has their shapes)
     const jj = b.J.reduce((a2, v) => a2 + v * v, 0), share = jj > 0 ? b.w / jj : 1;
     const split = share < 0.999;
+    // the cuts it took on its straight way here, each an iris, a housing's bore or the edge of a part it went past: kept
+    // as masks on its field, the cut's shadow carried along the beam (the face's point is where the beam's own width
+    // scales it to at the cut), and their shares taken back out of its power, so the light that lands is cut once, to the
+    // cut's shape, and not also spread over the whole Gaussian (a detector behind an iris of its own size reading the
+    // share through it twice). Only back to the last part that turns or focuses the beam, and not on a tipped face
+    const cuts = beamCuts(el, B, chain, b, lam0, split);
+    const kept = cuts ? cuts.kept : 1;
     // a beam whose axes were turned on its way: its whole Q (see beamQ)
     const QG = beamQ(B, i, lam0);
-    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, J: split ? b.J.map(v => v * Math.sqrt(share)) : b.J, coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
+    const A = { b, src, lam0, qx, qy: qy || qx, ...(QG ? { Q: QG } : {}), u0, v0, vs, ldx, ldy, gj, J: split ? b.J.map(v => v * Math.sqrt(Math.min(1, share / kept))) : b.J, ...(cuts ? { cut: cuts.open } : {}), coh: split ? b.coh + '#split' + i : b.coh, opl: (b.opl || 0) + b.n * bL, gpl: (b.gpl || 0) + (b.ng || b.n) * bL, lag: lagOf(src), nm: b.nm, fo: b.fo || 0 };
     // a beam of M^2 above 1: its Hermite-Gauss modes, each a launch of its own; a higher-order
     // mode, its coherent sum of them
     const modes = srcModes(src);
@@ -24908,6 +24993,49 @@ function beamArrivals(el, B, i, b, out) {
     if (modes.length === 1) out.push(modes[0].c.length === 1 && !modes[0].c[0][0] && !modes[0].c[0][1] && !src.roll ? A : withModes(A, modes[0].c));
     else modes.forEach(({ w, c }, k) => out.push(withModes(Object.assign({}, A, { J: b.J.map(v => v * Math.sqrt(w)), coh: b.coh + '#m' + k }), c)));
   }
+}
+/* the cuts a beam took on its way to a face (see beamArrivals): back along it while it goes straight on (through flat
+   faces met square, windows, a cube, stops, past a part's edge), each part whose rim took a share of it (ev.cut, told by
+   the tracer), each stop that did (an iris, a housing's bore: its share is what the beam lost there) and each edge it went
+   past (the part that missed it). Each is a mask at its plane, its shadow carried to the face along the beam: a point of
+   the face across the beam from its centre is where the beam's width at the cut over its width here puts it, turned over
+   for each waist the beam passes on its way (a converging beam's shadow inverts through its focus). Null when there is none */
+function beamCuts(el, B, chain, b, lam0, split) {
+  if (!split || el.tip || el.roll) return null;
+  const dir = q => { const D = q.d3 || [q.dx, q.dy, q.uz || 0], l = Math.hypot(D[0], D[1], D[2]); return [D[0] / l, D[1] / l, D[2] / l]; };
+  const same = (p, q) => { const a = dir(p), c = dir(q); return Math.abs(a[0] - c[0]) + Math.abs(a[1] - c[1]) + Math.abs(a[2] - c[2]) < 1e-9; };
+  const L = [];
+  let flips = 0;
+  const waist = q => q.qr < 0 && q.qr + (q.len3 || q.len) > 0;      // (a segment that passes its waist)
+  if (waist(b)) flips++;
+  for (let c = chain.length - 1; c > 0; c--) {
+    const seg = c === chain.length - 1 ? b : B[chain[c]], prev = B[chain[c - 1]], ev = seg.ev, s = ev && ev.surf;
+    const sh = ev && ev.cut !== undefined ? ev.cut : ev && (ev.kind === 'iris' || ev.bypass) && prev.w > 0 ? seg.w / prev.w : 1;
+    if (sh < 1 - 1e-9) {
+      if (!s || !s.f || s.tilt || !(sh > 0)) break;
+      L.push({ s, at: [seg.x0, seg.y0, seg.z0 !== undefined ? seg.z0 : zOf(s.el)], w: qW([seg.qr / seg.n, seg.qi / seg.n], lam0), sh, flip: flips % 2 ? -1 : 1 });
+    }
+    if (!same(seg, prev)) break;
+    if (waist(prev)) flips++;
+  }
+  if (!L.length) return null;
+  const f = frame(el), bL = b.len3 || b.len, wF = qW([(b.qr + bL) / b.n, b.qi / b.n], lam0), d = dir(b);
+  const zF = b.z0 !== undefined ? b.z0 + (b.d3 ? b.d3[2] * bL : (b.uz || 0) * b.len) : zOf(el);
+  const C = [b.x0 + b.dx * b.len, b.y0 + b.dy * b.len, zF], z0 = zOf(el);
+  const marg = L.map(({ s }) => s.maskMargin || ((u, v) => s.semi - Math.hypot(u, v)));
+  return {
+    kept: L.reduce((a, q) => a * q.sh, 1),
+    // whether the face's point (u across it, v up it) lies in the light every cut let through
+    open: (u, v) => {
+      const [wx, wy] = toWorld(f, 0, u), t = [wx - C[0], wy - C[1], z0 + v - C[2]], a = t[0] * d[0] + t[1] * d[1] + t[2] * d[2];
+      for (let k = 0; k < 3; k++) t[k] -= a * d[k];
+      for (let i = 0; i < L.length; i++) {
+        const q = L[i], r = q.flip * q.w / wF, P = [q.at[0] + r * t[0], q.at[1] + r * t[1], q.at[2] + r * t[2]], [, ly] = toLocal(q.s.f, P[0], P[1]);
+        if (marg[i](ly, P[2] - zOf(q.s.el)) < 0) return false;
+      }
+      return true;
+    },
+  };
 }
 /* One Gaussian beam's field at a point of the bench it passes (Z the height above the breadboard), exactly as a
    face standing there square to the beam would read it: [s re, s im, p re, p im] in the faces' convention
@@ -24974,7 +25102,9 @@ function arrivalConsts(A, cT) {
   ARR_CONSTS.set(A, C);
   return C;
 }
+const NO_FIELD = Object.freeze([0, 0, 0, 0]);
 function arrivalField(A, u, v0) {
+  if (A.cut && !A.cut(u, v0)) return NO_FIELD;                     // in the shadow of a cut it took (beamCuts)
   // the face's point against the beam's own cross-section: across it level (x), and up it square
   // to that (y); a beam arriving sloped out of the plane has its footprint stretched up the face
   const k = 2 * Math.PI / A.lam0, hx = A.vs ? 1 / Math.sqrt(1 + A.vs * A.vs) : 1, ez = (A.vs || 0) * hx;
@@ -31061,6 +31191,12 @@ const V3D = (() => {
           const r = el.lampFlat ? 2 : Math.max(0.05, el.lampD / 2), L = Math.max(0.05, el.lampL), C = mat.lamp(el.colour || '#ffd060');
           // a cylinder lies along the lamp's direction, then tips up by its tip (90: standing)
           add(mesh(el.lampShape === 'cylinder' ? new T.CylinderGeometry(r, r, L, 24).rotateZ(Math.PI / 2).rotateY(-(isFinite(el.lampTip) ? el.lampTip : 90) * Math.PI / 180) : new T.SphereGeometry(r, 24, 16), C));
+          // in a housing: a black can round it, open over the cone it lets out (about its direction, tipped up)
+          if (el.lampCone > 0) {
+            const half = Math.min(179, el.lampCone / 2) * Math.PI / 180, up = (el.lampFlat ? 0 : n0(el.lampConeUp, 0)) * Math.PI / 180;
+            const R = (el.lampShape === 'cylinder' && !el.lampFlat ? Math.hypot(r, L / 2) : r) + 1.5;
+            add(mesh(new T.SphereGeometry(R, 40, 24, 0, 2 * Math.PI, half, Math.PI - half).rotateZ(-Math.PI / 2).rotateY(-up), mat.anodised()));
+          }
           return g;
         }
         const { L: len, hw } = srcBody(el);
@@ -31256,7 +31392,8 @@ const V3D = (() => {
           if (S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
           return g;
         }
-        add(mesh(geo, new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
+        // a clear one as glass, tinted by its colour
+        add(mesh(geo, el.material ? mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3) : new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
         return g;
       }
       case 'crystal': { const G = crystalGeom(el), hz = 2 * Math.max(...G.outline.map(p => Math.abs(p[1]))); add(mesh(upright(G.outline, hz), mat.glass(0xb79bff, 0.3))); return g; }
@@ -34950,11 +35087,19 @@ function drawLamp(el, sel) {
   else { ctx.beginPath(); ctx.arc(sx(el.x), sy(el.y), a * V().scale, 0, 2 * Math.PI); }
   ctx.fillStyle = el.colour; ctx.globalAlpha = 0.45; ctx.fill(); ctx.globalAlpha = 1;            // its light, gently: a lit surface, not a glare
   ctx.strokeStyle = sel ? selInk() : getCss('--rt-source'); ctx.lineWidth = sel ? 2 : 1.5; ctx.stroke();
-  // the glow: eight short strokes out from the outline
+  // in a housing: its wall seen from above, round the lamp but for its opening, which the glow alone shows through
+  const half = el.lampCone > 0 ? Math.min(180, el.lampCone / 2) * Math.PI / 180 : 0;
+  if (half) {
+    const R = Math.max(a, b) + 4 * k, a0 = (el.angle || 0) * Math.PI / 180;
+    ctx.beginPath(); ctx.arc(sx(el.x), sy(el.y), R * V().scale, -(a0 - half), -(a0 + half) + 2 * Math.PI, false);
+    ctx.strokeStyle = sel ? selInk() : getCss('--rt-strong'); ctx.lineWidth = 3; ctx.stroke();
+  }
+  // the glow: eight short strokes out from the outline (in a housing, those through its opening)
   ctx.strokeStyle = el.colour; ctx.lineWidth = 1.5; ctx.beginPath();
   const g0 = 3 * k, g1 = 7 * k;
   for (let i = 0; i < 8; i++) {
     const t = i * Math.PI / 4, c = Math.cos(t), s = Math.sin(t);
+    if (half) { const dt = Math.abs(((t - (el.angle || 0) * Math.PI / 180) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI); if (dt > half) continue; }
     // from the outline's edge in that direction (a rectangle's, or the circle's)
     const e = !round ? Math.min(Math.abs(c) > 1e-9 ? a / Math.abs(c) : Infinity, Math.abs(s) > 1e-9 ? b / Math.abs(s) : Infinity) : a;
     pathLocal(f, [[c * (e + g0), s * (e + g0)], [c * (e + g1), s * (e + g1)]]);
@@ -34980,9 +35125,19 @@ const lampShines = el => ({ name: 'Shines', choose: [['3d', 'Every way (3D)'], [
   if (v === '2d') Object.assign(el, { lampFlat: true, lampD: 0, elev: 0, lampShape: 'sphere', rays: 180 });
   else Object.assign(el, { lampFlat: false, lampD: 1, elev: 90, lampShape: 'sphere', rays: 500, rings: 0 });
 } });
+/* a lamp's housing: a black can whose opening lets out a cone (lampCone, full angle; none when 0), its axis the lamp's
+   direction tipped up; its rays all go through the opening, each carrying its share of the light that does */
+function lampHousing(el) {
+  panel.append(h('h3', null, 'Housing'), propTable(el, [
+    { name: 'Opening across', path: 'lampCone', unit: '°', opts: { placeholder: 'none', blank: 0, fmt: v => (v > 0 ? String(v) : '') }, title: 'The full angle of the cone of light the housing\u2019s opening lets out; empty or 0: no housing, the lamp shines every way' },
+    !el.lampFlat ? { name: 'Opening tipped up', path: 'lampConeUp', unit: '°', title: 'The opening\u2019s axis tipped up from the lamp\u2019s direction' } : null,
+    { name: 'Light let out', unit: '%', read: () => { if (!(el.lampCone > 0)) return null; const sh = el.lampFlat ? el.lampCone / 360 : lampRaysOf(el).share; return sh === undefined ? null : String(+(100 * sh).toPrecision(3)); }, title: 'The share of the lamp\u2019s light that leaves through the opening: the cone\u2019s solid angle over the directions the lamp shines in (a circular lamp: its angle over 360°). The housing takes the rest.' }]));
+  panel.append(helpLine('A housing puts every ray through its opening.', ['A lamp in a black housing whose opening lets out a cone: its rays are all spent on that cone (aim it with the lamp\u2019s direction), each carrying its share of the light that gets out, so a lens in front catches many rays, not the few of a lamp shining every way. The housing is an idealised hood: the cone is its opening, sharp-edged even for a lamp with a size, and light coming back is taken by the lamp\u2019s body, not by the can.'], 'note', 'margin-top:0.1rem'));
+}
 function flatLampPanel(el) {
   panel.append(h('h3', null, 'Lamp'), propTable(el, [lampShines(el),
-    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, { name: 'Rays round it', path: 'rays' }, ...wlRows(el)]));
+    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, { name: el.lampCone > 0 ? 'Rays across it' : 'Rays round it', path: 'rays' }, ...wlRows(el)]));
+  lampHousing(el);
   panel.append(helpLine('A point shining round the bench plane only: quick, for 2D benches.', ['A point whose rays leave round the bench plane only, 360° over their number apart, the first along its direction: the plain fan of a 2D bench, traced quickly. For light every way, from a lamp with a shape and size, set Shines to every way. Its power is shared by its rays, so a detector reads the share that reaches it.'], 'note', 'margin-top:0.2rem'));
 }
 function lampPanel(el) {
@@ -34993,6 +35148,7 @@ function lampPanel(el) {
     { name: 'Diameter', path: 'lampD', unit: 'mm', opts: { placeholder: '0: a point' } },
     ...(el.lampShape === 'cylinder' ? [{ name: 'Length', path: 'lampL', unit: 'mm' }, { name: 'Axis tipped up', path: 'lampTip', unit: '°', opts: { placeholder: '90: standing' } }] : [])]));
   panel.append(helpLine('It shines all round from its surface; its body takes light that comes back to it.', ['A lamp with a size sends each ray from its face as seen that way, from all across it, as a glowing surface looks: so its size shows, a lens imaging it as a patch its size times the magnification, and a lighthouse’s beam spreading by the lamp’s size over the lens’s focal length. A cylinder’s axis lies along the lamp’s direction tipped up by its tip: 90° stands it up, 0° lays it along its direction. Each ray starts from across the face the lamp shows its way, in 3D: a sphere’s disc, a cylinder’s side and ends, so rays leave from all its heights too. A diameter of 0 makes it a point. Its body absorbs light that comes back to it, as a bulb in front of a mirror does.'], 'note', 'margin-top:0.1rem'));
+  lampHousing(el);
   // its light
   panel.append(h('h3', null, 'Light'));
   panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, ...wlRows(el)]));
@@ -35001,7 +35157,7 @@ function lampPanel(el) {
   panel.append(propTable(el, [{ name: 'Rays in all', path: 'rays' }, { name: 'Up and down to', path: 'elev', unit: '°', opts: { placeholder: '0: flat' } },
     el.elev > 0 ? { name: 'Rings each way', path: 'rings', opts: { placeholder: 'auto', blank: 0, fmt: v => (v > 0 ? String(v) : '') } } : null]));
   const tot = h('p', { class: 'note', style: 'margin-top:0.1rem' });
-  bindSync(tot, () => { const W = 1 + (el.lines || []).length, L = lampRaysOf(el), rings = new Set(L.map(q => q[4].toFixed(6))).size; tot.textContent = L.length + ' rays' + (rings > 1 ? ' over ' + rings + ' rings' + (el.elev >= 90 ? ', every way' : ', to ' + el.elev + '° up and down') : ' round it') + (W > 1 ? ', at each of ' + W + ' wavelengths' : '') + (el.pol === 'unpolarised' ? ', each in two halves (unpolarised)' : '') + '.'; });
+  bindSync(tot, () => { const W = 1 + (el.lines || []).length, L = lampRaysOf(el), rings = new Set(L.map(q => q[4].toFixed(6))).size; tot.textContent = L.length + ' rays' + (el.lampCone > 0 ? ' through its housing\u2019s opening' : rings > 1 ? ' over ' + rings + ' rings' + (el.elev >= 90 ? ', every way' : ', to ' + el.elev + '° up and down') : ' round it') + (W > 1 ? ', at each of ' + W + ' wavelengths' : '') + (el.pol === 'unpolarised' ? ', each in two halves (unpolarised)' : '') + '.'; });
   panel.append(tot);
   panel.append(h('p', null, 'Its rays in all are spread evenly over the directions it shines in: every way (Up and down to 90°), or a band about the bench plane, in rings of latitude, each ring given rays by its share of the sphere and every other ring turned half a step, so they pack evenly. Its power is shared by them all; more wavelengths each fire the same rays.'));
 }
@@ -36577,8 +36733,9 @@ function drawStl(el, sel) {
     ctx.strokeStyle = sel ? selInk() : 'rgba(0,0,0,0.6)'; ctx.lineWidth = sel ? 2.2 : 1.2; ctx.stroke();
     return;
   }
+  // (a clear one: glass's colour unless given its own)
   // lines dark on a light body, light on a dark one (a black anodised mount), so they stand out either way
-  const hex = /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
+  const hex = el.material && (!el.colour || el.colour === '#8a8f96') ? '#a9d8e6' : /^#[0-9a-f]{6}$/i.test(el.colour || '') ? el.colour : '#8a8f96', lum = (0.299 * parseInt(hex.slice(1, 3), 16) + 0.587 * parseInt(hex.slice(3, 5), 16) + 0.114 * parseInt(hex.slice(5, 7), 16)) / 255;
   const ink = bodyInk(parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16));
   paintTopView(f, tv, el.scale || 1, { fill: hex, line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.42 * a).toFixed(3) + ')', tone: 1, sel });
 }
@@ -36592,7 +36749,13 @@ function stlPanel(el) {
   const cid = 'rtf' + setFid(fid + 1), ci = h('input', { type: 'color', id: cid, value: el.colour || '#8a8f96' });
   ci.addEventListener('change', () => { checkpoint(); el.colour = ci.value; changed(false); });
   rows.append(h('div', { class: 'rt-f' }, h('label', { for: cid }, 'Colour'), ci));
+  // what it is made of: opaque (a mount, a housing), or a glass or plastic it is clear in (a printed light pipe, a lens)
+  if (!el.stock) {
+    rows.append(selectField('Made of', [['opaque', 'Opaque'], ['clear', 'Glass or plastic']], () => (el.material ? 'clear' : 'opaque'),
+      v => { if (v === 'clear') { if (!el.material) el.material = { glass: 'PMMA' }; } else delete el.material; }, { wide: true }));
+  }
   panel.append(rows);
+  if (el.material && !el.stock) panel.append(materialRows(el));
   panel.append(readoutBox('stl'));
   const fi = h('input', { type: 'file', accept: '.stl,.STL', hidden: true });
   fi.addEventListener('change', () => { const f = fi.files[0]; if (f) importStl(f, null, el); fi.value = ''; });
@@ -36603,7 +36766,8 @@ function stlPanel(el) {
   const M = el.mesh;
   if (M) panel.append(h('p', { class: 'note', style: 'margin-top:0.5rem' }, M.n + ' triangles' + (M.orig ? ', simplified from the file\u2019s ' + M.orig + ' (to detail of ' + M.cell + ' file units) so it saves with the bench' : '') +
     ', ' + Math.max(1, Math.round(M.data.length / 1024)) + ' KB with the bench' + (M.file ? ', from ' + M.file : '') + '.'));
-  panel.append(helpLine('An opaque CAD object: rays and beams that meet it stop there.', ['An opaque object brought in from CAD (a mount, a housing, a baffle): every ray that meets it stops there, met against its triangles in 3D, and a Gaussian beam whose centre meets it ends there. Size, colour and place are yours; its facing, tip and roll turn it as any part. A beam that only grazes its edge is not cut by it: use a stop for that.'], 'note', 'margin-top:0.5rem'));
+  if (el.material) panel.append(helpLine('A clear solid: its faces refract as any glass\u2019s.', ['A solid of the glass or plastic chosen, brought in from CAD (a printed light pipe, a moulded lens, a window in a housing): a ray meeting it, in 3D, meets the face of it there as a flat surface of its glass, refracting by Snell\u2019s law with the Fresnel loss of each polarisation, reflecting totally inside past the critical angle and absorbed on its way through as the material sets. A Gaussian beam goes through as through any glass part. Its faces are the triangles of the file, so a curved face is as smooth as the file made it: a lens from CAD focuses as its facets let it. The solid must be closed; the way its faces are wound does not matter.'], 'note', 'margin-top:0.5rem'));
+  else panel.append(helpLine('An opaque CAD object: rays and beams that meet it stop there.', ['An opaque object brought in from CAD (a mount, a housing, a baffle): every ray that meets it stops there, met against its triangles in 3D, and a Gaussian beam whose centre meets it ends there. Size, colour and place are yours; its facing, tip and roll turn it as any part. A beam that only grazes its edge is not cut by it: use a stop for that.'], 'note', 'margin-top:0.5rem'));
 }
 
 const hitStl = (el, lx, ly, tol) => inPolygon(meshHull(el), lx, ly, tol);
@@ -48465,6 +48629,7 @@ function findCavities() {
     const c = cavAnalyse(f.path.map(j => beams[j]), f.s, f.p, beams);
     if (!c) continue;
     c.id = canon; c.name = 'Cavity ' + String.fromCharCode(65 + letter++);
+    if (CAV_LASE.has(canon)) c.lase = CAV_LASE.get(canon);
     list.push(c);
   }
   cavCache = { trace: lastTrace, list };
@@ -48976,7 +49141,8 @@ function cavModes(res, fsr, count) {
    output coupler, and X is where the round trip is one. What leaves through each partly
    transmitting mirror is the power arriving there times its transmission. */
 function laserState(c) {
-  if (c.rho === null || !(c.rho > 0)) return null;
+  const rho0 = c.lase ? c.lase.rho : c.rho;           // (the polarisation of least loss, where the probes found it: cavPolProbes)
+  if (rho0 === null || !(rho0 > 0)) return null;
   const count = new Map();
   c.surfaces.forEach((id, j) => { const e = getEl(id); if (e && e.type === 'gain') { const k = count.get(id); count.set(id, k ? { e, k: k.k + 1, j: k.j } : { e, k: 1, j }); } });
   if (!count.size) return null;
@@ -48986,7 +49152,7 @@ function laserState(c) {
     const w = a ? Math.sqrt(a.wx * a.wy) : null;
     return { e, k, g0: gainSmall(e, nm), used: gainAt(e, nm), Psat: e.isat > 0 && w ? e.isat * 10 * Math.PI * w * w / 2 : 0, w };
   });
-  const lnPassive = 2 * Math.log(c.rho) - G.reduce((a, g) => a + g.k * Math.log(g.used), 0);
+  const lnPassive = c.lase ? c.lase.lnPassive : 2 * Math.log(rho0) - G.reduce((a, g) => a + g.k * Math.log(g.used), 0);
   const lnNet0 = lnPassive + G.reduce((a, g) => a + g.k * Math.log(g.g0), 0);
   const need = Math.exp(-lnPassive / G.reduce((a, g) => a + g.k, 0) - 0) ;   // one gain element's pass gain at threshold
   const out = { nm, G, lnPassive, lnNet0, above: lnNet0 > 0, need, sat: G.every(g => g.Psat > 0) };
@@ -49057,6 +49223,8 @@ function laserState(c) {
   const Wt = solve(Math.log(0.995));
   out.clamp = new Map(G.map(g => [g.e.id, Wt && g.g0 > 1 ? Math.log(Wt.Gv.get(g.e.id)) / Math.log(g.g0) : 1]));
   for (const o of out.outs) o.P = W ? W.inc[o.j] * o.T : 0;
+  // the circulating light, for the tracer: the power leaving the output coupler back into the loop, and where
+  if (W) out.loop = { j0, P: W.inc[j0] * Rof(j0), Gv: W.Gv };
   if (oc) {
     const Pof = R => { const S = solve(0, R); return S ? S.inc[oc.j] * (1 - R) : 0; };
     // most of the range is below threshold (no output at all): find the peak on a grid of
@@ -49073,33 +49241,107 @@ function laserState(c) {
   return out;
 }
 
-/* The beams a lasing cavity sends out: from each partly transmitting mirror, the cavity mode
-   as it arrives there, carried on out through the mirror with the output power */
+/* A cavity's polarisation of least loss, which is the one it lases in (RB-17). The pilot goes round with the seed's
+   polarisation, so a loop whose s and p lose differently (a window at Brewster's angle) shows only the seed's loss. Two
+   probe rays (no power, not drawn) follow the pilot's own path round the loop once, one starting s and one p, and
+   where each is after a round trip gives the round trip's Jones matrix: its eigenvector of the larger eigenvalue is the
+   polarisation that keeps most, and that eigenvalue its amplitude kept a round trip (c.lase). Only cavities with gain,
+   and only the lasing solve uses it: the passive readouts (finesse, build-up) stay those of the light sent in. */
+const CAV_LASE = new Map();                  // cavity id -> its polarisation of least loss, as the latest probes found it
+function cavPolProbes() {
+  const srcs = [], runs = [];
+  for (const c of findCavities()) {
+    if (!c.surfaces.some(id => { const e = getEl(id); return e && e.type === 'gain'; })) continue;
+    const B = c.segs, B0 = B[0], p = c.p;
+    if (!B0) continue;
+    const d = [B0.dx, B0.dy, B0.uz || 0], l = Math.hypot(d[0], d[1], d[2]) || 1, u = d.map(v => v / l), off = 1e-3;
+    const mk = (tag, J) => {
+      const v = { type: 'source', virtual: true, id: 'cavpol~' + c.id + '~' + tag, name: c.name, bench: B0.bench,
+        x: B0.x0 + u[0] * off, y: B0.y0 + u[1] * off, z: (B0.z0 !== undefined ? B0.z0 : 0) + u[2] * off, angle: 0, wavelength: c.lam0 * 1e6, lines: [],
+        colourAuto: true, colour: wavelengthColour(c.lam0 * 1e6), gauss: false, rays: 1, traceRays: true, width: 0, divergence: 0, pol: 's', polAngle: 0, coh: 0,
+        lineshape: 'lorentz', power: 0, vLp: 0, tau: 0, vJ: [1, 0, 0, 0], vLag: 0, vKey: 'cavpol:q0', vFo: 0, sweeps: {},
+        vRays: [{ d: u, J, draw: 0 }], vPol: { segs: B, p, R: p, off, rec: new Array(p + 1).fill(null) } };
+      v.vRoot = v;
+      v.vPol.rec[0] = { J: J.slice(), par: 0 };
+      srcs.push(v);
+      return v;
+    };
+    runs.push({ c, s: mk('s', [1, 0, 0, 0]), q: mk('p', [0, 0, 1, 0]) });
+  }
+  if (!srcs.length) return null;
+  return {
+    srcs,
+    done() {
+      for (const { c, s, q } of runs) {
+        const a = s.vPol.rec[c.p], b = q.vPol.rec[c.p];
+        if (!a || !b) continue;
+        // M's columns: where s and p went (complex s and p amplitudes)
+        const m00 = [a.J[0], a.J[1]], m10 = [a.J[2], a.J[3]], m01 = [b.J[0], b.J[1]], m11 = [b.J[2], b.J[3]];
+        const tr = cz.a(m00, m11), det = cz.s(cz.m(m00, m11), cz.m(m01, m10));
+        const h = [tr[0] / 2, tr[1] / 2], disc = cz.s(cz.m(h, h), det);
+        const r = Math.hypot(disc[0], disc[1]), sq = [Math.sqrt((r + disc[0]) / 2), Math.sign(disc[1] || 1) * Math.sqrt(Math.max(0, (r - disc[0]) / 2))];
+        const l1 = cz.a(h, sq), l2 = cz.s(h, sq), lam = Math.hypot(...l1) >= Math.hypot(...l2) ? l1 : l2;
+        // its eigenvector: (M - λ) v = 0
+        let v0, v1;
+        const e0 = cz.s(m00, lam), e1 = cz.s(m11, lam);
+        if (Math.hypot(...m01) + Math.hypot(...e0) >= Math.hypot(...m10) + Math.hypot(...e1)) { v0 = m01; v1 = [-e0[0], -e0[1]]; }
+        else { v0 = [-e1[0], -e1[1]]; v1 = m10; }
+        if (!(Math.hypot(...v0) + Math.hypot(...v1) > 1e-12)) { v0 = [1, 0]; v1 = [0, 0]; }
+        // where it is at each surface of the loop: the probes' states there, added in its proportions
+        const at = j => { const A = s.vPol.rec[j], Bq = q.vPol.rec[j]; if (!A || !Bq) return null;
+          const S = cz.a(cz.m([A.J[0], A.J[1]], v0), cz.m([Bq.J[0], Bq.J[1]], v1)), P = cz.a(cz.m([A.J[2], A.J[3]], v0), cz.m([Bq.J[2], Bq.J[3]], v1));
+          const n = Math.hypot(S[0], S[1], P[0], P[1]) || 1; return [S[0] / n, S[1] / n, P[0] / n, P[1] / n]; };
+        // (its loss without the gain: the gain the probes met is the tracer's now, which the next trace may change)
+        const nm = c.lam0 * 1e6, lnG = c.surfaces.reduce((acc, id) => { const e = getEl(id); return acc + (e && e.type === 'gain' ? Math.log(gainAt(e, nm)) : 0); }, 0);
+        CAV_LASE.set(c.id, c.lase = { rho: Math.hypot(...lam), lnPassive: 2 * Math.log(Math.max(1e-300, Math.hypot(...lam))) - lnG, at });
+      }
+    },
+  };
+}
+/* The tracer's hook (engines/trace.js) for a probe ray: at the start of each step after a surface, whether it is still on
+   the loop (where the pilot was after as many surfaces), kept if so; it stops when it leaves the loop or has gone round
+   once. Returns true to stop the ray. */
+function cavPolStep(VP, b, px, py, zh, dx, dy, sr, si, pr, pi, par) {
+  const B = VP.segs[b % VP.p];
+  if (!B) return true;
+  // (where the pilot was, going its way: the light a mirror lets through starts at the same point, going on)
+  // (back at the start the pilot itself has moved, the loop's axis not quite its path: there, only its way; every
+  // branch that left the loop has stopped already)
+  const far = b >= VP.p, tol = far ? Infinity : 1e-3 + 1e-6 * Math.hypot(B.x0, B.y0), dl = Math.hypot(dx, dy) || 1, bl = Math.hypot(B.dx, B.dy) || 1;
+  if (Math.hypot(px - B.x0, py - B.y0, (zh || 0) - (B.z0 !== undefined ? B.z0 : zh || 0)) > tol || (dx * B.dx + dy * B.dy) / (dl * bl) < 1 - (far ? 1e-3 : 1e-6)) return true;
+  if (!VP.rec[b]) VP.rec[b] = { J: [sr, si, pr, pi], par };
+  return b >= VP.R;
+}
+
+/* The light of a lasing cavity: the steady state's circulating beam, launched once round the loop. It leaves the output
+   coupler into the cavity with the power the steady state has there, as the cavity's mode, and is traced as any light
+   is: reflected by each mirror, amplified by each gain element at its saturated gain (vGain: the steady state's, so the
+   round trip is one), passing out through every partly transmitting mirror as it goes. Back at the output coupler it
+   leaves through it (the laser's output) and its reflection, the next round trip, is where it started (vLoop: not
+   traced again). So the beam inside the cavity is drawn at the power circulating there, and each output is the light
+   that comes through its mirror. */
 function laserSources() {
   const out = [];
   for (const c of findCavities()) {
     const L = laserState(c);
-    if (!L || !L.P || !L.outs) continue;
-    for (const o of L.outs) {
-      if (!(o.P > 0)) continue;
-      const p = c.p, jm = (o.j - 1 + p) % p, a = c.mode.along[jm], B = c.segs;
-      if (!a || !B[jm] || !B[o.j]) continue;
-      const q = qThrough(mfree(a.len, a.n), a.qx), lam = c.lam0;
-      const dx = B[jm].dx, dy = B[jm].dy, off = 1e-3;
-      const zR = q[1], w0 = Math.sqrt(lam * zR / Math.PI);
-      const J = B[jm].J, jn = Math.hypot(...J) || 1;
-      const nm = L.nm, mir = o.e;
-      const v = {
-        type: 'source', virtual: true, laser: true, id: 'laser~' + c.id + '~' + o.j, name: mir.name + ' (laser output)', bench: mir.bench,
-        x: B[o.j].x0 + dx * off, y: B[o.j].y0 + dy * off, angle: Math.atan2(dy, dx) / deg, wavelength: nm, lines: [], colourAuto: true, colour: wavelengthColour(nm),
-        gauss: true, w0, z0: -q[0] - off, m2: 1, rays: 3, traceRays: true, popN: 256, popModel: 'auto',
-        pol: 's', polAngle: 0, coh: 0, lineshape: 'lorentz', power: o.P * 1000, tau: 0, pshape: 'sech2', rep: 80, gdd0: 0,
-        vJ: J.map(x => x / jn), vLag: 0, vKey: 'laser~' + c.id + ':q', vFo: 0, sweeps: {},
-      };
-      v.vRoot = v;
-      fanFromGauss(v);
-      out.push(v);
-    }
+    if (!L || !L.P || !L.loop || !(L.loop.P > 0)) continue;
+    const j0 = L.loop.j0, a = c.mode.along[j0], B = c.segs, e0 = getEl(c.surfaces[j0]);
+    if (!a || !B[j0] || !e0) continue;
+    const q = a.qx, lam = c.lam0, dx = B[j0].dx, dy = B[j0].dy, off = 1e-3;
+    const zR = q[1], w0 = Math.sqrt(lam * zR / Math.PI);
+    const J = (c.lase && c.lase.at(j0)) || B[j0].J, jn = Math.hypot(...J) || 1;   // (in the polarisation it lases in)
+    const nm = L.nm;
+    const v = {
+      type: 'source', virtual: true, laser: true, id: 'laser~' + c.id, name: (c.name || 'Cavity') + ' (laser light)', bench: e0.bench,
+      x: B[j0].x0 + dx * off, y: B[j0].y0 + dy * off, angle: Math.atan2(dy, dx) / deg, wavelength: nm, lines: [], colourAuto: true, colour: wavelengthColour(nm),
+      gauss: true, w0, z0: -q[0] - off, m2: 1, rays: 3, traceRays: true, popN: 256, popModel: 'auto',
+      pol: 's', polAngle: 0, coh: 0, lineshape: 'lorentz', power: L.loop.P * 1000, tau: 0, pshape: 'sech2', rep: 80, gdd0: 0,
+      vJ: J.map(x => x / jn), vLag: 0, vKey: 'laser~' + c.id + ':q', vFo: 0, sweeps: {},
+      vLoop: e0.id, vGain: L.loop.Gv,
+    };
+    v.vRoot = v;
+    fanFromGauss(v);
+    out.push(v);
   }
   return out;
 }
@@ -72658,7 +72900,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["In 3D the black-anodised hardware (mounts, post holders, bases, platforms, stops, a detector’s or laser’s housing, a CCD, a spectrometer, a chopper) is lit as the dyed oxide it is, near-black and diffuse under a thin sheen, so every face shows its shape in either theme; a face turned away from the light used to show as a flat black hole. The stock holders’ edges are broken as machined parts’ are: blocks and platforms rounded at every edge and corner, plates’ outlines rounded and their faces’ edges chamfered. Their surfaces have a finish: anodising a fine bead-blasted grain under its clear seal, steel posts and adjusters ground along their length. The room’s light is kept out of the corners (ambient occlusion), so a clamp sits on its post, a screw in its plate and a base on the table. The light is softer: less from the sun and more from the sky and the room, with soft-edged shadows.","In 3D every post holder’s base is held to the table by a <b>cap screw</b> and washer through its slot. A bare <b>Photodiode</b> is a threaded housing with a BNC on its back, screwed into a fixed lens mount on a post, through an SM05-to-SM1 adapter ring when it is the smaller thread; the amplified detectors’ housings have a front plate, BNC jacks, a gain knob and a power light, and stand on a post under their middle.","A particle’s scattered light now always reaches a detector in its housing: the housing’s sides no longer crowd out the faint cone that reaches the diode, which had read the wrong amount at some distances. In 3D the diode now shows down the housing’s bore (a QPD’s with the cross of its gap).","A new detector, the <b>QPD</b> (quadrant photodiode): a disc of photodiode in four quarters with a gap between them, each quarter its own amplifier, and three outputs, <b>X</b> (right less left), <b>Y</b> (top less bottom) and the <b>sum</b>, to wire to a lock-in, a scope or a feedback loop. The Photodetector and Photodiode no longer split in four; a bench that split one opens with a QPD in its place.","A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.","On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.","Fixes: a lock-in’s internal oscillator driving a steering mirror, with the light coming back into the lock-in, no longer reads as a loop when the parts were added in another order; a stop tipped and rolled (a knife edge rolled level) cuts a Gaussian beam above or below it as it cuts the rays.","A change by hand to a bench that is slow to trace no longer holds the page while it traces when the bench has fibres, circuits, imported objects or particles on it: the trace is done in the background, as it already was for a bench of free-space parts alone, and the light follows a moment later. On a levitated-particle bench of 24 parts, a part nudged with the arrow keys held the page for about 0.7 s each time, and now for about 0.2 s.","The other instruments’ fronts in 3D follow the oscilloscope’s: a key’s or knob’s name never changes, and what it sets shows on a display or by a light. The spectrum analyser and the OSA have <b>menus</b> on five keys under their screens (FREQ, AMPTD, BW and MARKER; on the OSA CENTER, LEVEL, RES and MARKER), a DATA ENTRY field with the keypad and the ADJUST knob, and AUTO and PRESET over them. The lock-in shows its sensitivity, time constant, phase and harmonic on its displays, with SENSITIVITY, TIME CONSTANT and PHASE in engraved fields. The generator has a key each for duty cycle and the noise’s bandwidth and named WAVEFORM and MODULATION cells; a fibre laser’s and amplifier’s knob is ADJUST.","The oscilloscope’s front in 3D works as a bench scope’s does. Five <b>soft keys</b> under its screen set what its menus show, with an ADJUST knob and SELECT; CH1 and CH2 show a channel and open its menu, and pressed again hide it; MATH is between the channels and has an <b>FFT</b>. The trigger has <b>AUTO</b> and <b>NORMAL</b> modes, SINGLE, 50 %, a delay and an <b>EXT TRIG</b> input. <b>CURSOR</b> gives two time or voltage cursors (Δt, 1/Δt, ΔV); <b>MEASURE</b> up to four measurements (frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time, duty cycle, and the phase and delay between the channels); DISPLAY an <b>XY</b> picture; SAVE the traces (CSV) or the screen (PNG) from its USB port, with a free account. DEFAULT puts it back as new, and its <b>probe compensation</b> output puts out a 1 kHz square wave of 3 V. A key’s name never changes: what it sets shows by its light or on the screen.","The instruments do more of what their fronts offer. The oscilloscope has each channel’s <b>coupling</b> (DC, AC, GND), a 20 MHz <b>bandwidth limit</b>, <b>averaging</b> (the noise narrowing as the square root of the sweeps) and a <b>math</b> trace (CH1 + CH2, CH1 − CH2, CH1 × CH2). The lock-in takes <b>A − B</b> on a second input, a <b>current</b> through its own 1 MΩ or 100 MΩ stage with its current noise, a <b>sensitivity</b> (10 V on its outputs at full scale, with AUTO GAIN) and an <b>internal oscillator</b> with a SINE OUT. The signal generator has <b>noise</b>, <b>AM</b> and <b>FM</b> (Bessel sidebands), and OUTPUT and SYNC keys; the DC supply and noise source have OUTPUT keys. The spectrum analyser has an input <b>attenuator</b> and its own noise floor, rising with the attenuation, and an overload light. A benchtop fibre amplifier holds its pump (<b>ACC</b>), its output power (<b>APC</b>) or its gain (<b>AGC</b>). Each has its keys and lights in 3D and its rows in the panel.","More of each instrument’s front works in 3D. The signal generator and both spectrum analysers have their <b>keypads</b> back: pick a setting with the keys beside the screen, type it, and take it with a unit key. The oscilloscope has a <b>trigger</b> (free run, rising or falling edge, at a level), <b>MEASURE</b> (each channel’s frequency and peak-to-peak on its screen) and <b>RUN/STOP</b>. Both analysers have a <b>marker</b> on the highest peak and PRESET. The lock-in has <b>AC or DC coupling</b> and an OVERLOAD light. A fibre laser or amplifier has its <b>key switch and ENABLE</b>, which it needs to emit, and an amplifier shows SIGNAL and ALARM. The new settings are in each part’s panel too, with POWER under Front panel. The generator’s screen now shows its amplitude peak to peak (it said Vpp beside the peak).","In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.","Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.","The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],396],
+  ["1.1","12 October 2026",["Fix: a photodetector smaller than a Gaussian beam read too little, the share of the beam on its face counted twice (once by its housing’s bore, once over its face): a 60 mm beam on a 23 mm detector read half what lands on it. A beam cut on its way (an iris, a housing, a part’s rim, the edge of a part it went past) now arrives with the cut’s shadow on it, so the light that lands is cut once, to the cut’s shape; a fibre, a camera and a quadrant diode read it the same way.","An <b>STL object</b> (from a .stl or STEP file, or from JEKcad) can be made of a glass or plastic: set <b>Made of</b> to Glass or plastic and choose the material. Its faces then refract as any glass’s, in 3D, with the Fresnel loss of each polarisation and total reflection inside, so a printed light pipe, a cast prism or the window of a housing passes light. A Gaussian beam goes through it too.","A <b>Lamp</b> can stand in a <b>housing</b>: set its <b>Opening across</b> and every ray goes out through the opening, a cone about its direction (tipped up if you like), each carrying its share of the light that gets out. A lens in front of a housed lamp catches many rays where it caught a few, and a detector reads what it read before. The housing is drawn round the lamp on the bench and as a black can in 3D.","A lasing cavity’s light is drawn inside it, at the power circulating there, in 2D and 3D: the steady state’s beam is traced once round the loop at the saturated gain, and each output is the light that comes through its mirror. Only the output beam was drawn before. A cavity lases in the polarisation that loses least, found from probes of s and p round it, so a window at Brewster’s angle lets it lase in p whatever the seed’s polarisation (it stopped the laser before).","In 3D the black-anodised hardware (mounts, post holders, bases, platforms, stops, a detector’s or laser’s housing, a CCD, a spectrometer, a chopper) is lit as the dyed oxide it is, near-black and diffuse under a thin sheen, so every face shows its shape in either theme; a face turned away from the light used to show as a flat black hole. The stock holders’ edges are broken as machined parts’ are: blocks and platforms rounded at every edge and corner, plates’ outlines rounded and their faces’ edges chamfered. Their surfaces have a finish: anodising a fine bead-blasted grain under its clear seal, steel posts and adjusters ground along their length. The room’s light is kept out of the corners (ambient occlusion), so a clamp sits on its post, a screw in its plate and a base on the table. The light is softer: less from the sun and more from the sky and the room, with soft-edged shadows.","In 3D every post holder’s base is held to the table by a <b>cap screw</b> and washer through its slot. A bare <b>Photodiode</b> is a threaded housing with a BNC on its back, screwed into a fixed lens mount on a post, through an SM05-to-SM1 adapter ring when it is the smaller thread; the amplified detectors’ housings have a front plate, BNC jacks, a gain knob and a power light, and stand on a post under their middle.","A particle’s scattered light now always reaches a detector in its housing: the housing’s sides no longer crowd out the faint cone that reaches the diode, which had read the wrong amount at some distances. In 3D the diode now shows down the housing’s bore (a QPD’s with the cross of its gap).","A new detector, the <b>QPD</b> (quadrant photodiode): a disc of photodiode in four quarters with a gap between them, each quarter its own amplifier, and three outputs, <b>X</b> (right less left), <b>Y</b> (top less bottom) and the <b>sum</b>, to wire to a lock-in, a scope or a feedback loop. The Photodetector and Photodiode no longer split in four; a bench that split one opens with a QPD in its place.","A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.","On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.","Fixes: a lock-in’s internal oscillator driving a steering mirror, with the light coming back into the lock-in, no longer reads as a loop when the parts were added in another order; a stop tipped and rolled (a knife edge rolled level) cuts a Gaussian beam above or below it as it cuts the rays.","A change by hand to a bench that is slow to trace no longer holds the page while it traces when the bench has fibres, circuits, imported objects or particles on it: the trace is done in the background, as it already was for a bench of free-space parts alone, and the light follows a moment later. On a levitated-particle bench of 24 parts, a part nudged with the arrow keys held the page for about 0.7 s each time, and now for about 0.2 s.","The other instruments’ fronts in 3D follow the oscilloscope’s: a key’s or knob’s name never changes, and what it sets shows on a display or by a light. The spectrum analyser and the OSA have <b>menus</b> on five keys under their screens (FREQ, AMPTD, BW and MARKER; on the OSA CENTER, LEVEL, RES and MARKER), a DATA ENTRY field with the keypad and the ADJUST knob, and AUTO and PRESET over them. The lock-in shows its sensitivity, time constant, phase and harmonic on its displays, with SENSITIVITY, TIME CONSTANT and PHASE in engraved fields. The generator has a key each for duty cycle and the noise’s bandwidth and named WAVEFORM and MODULATION cells; a fibre laser’s and amplifier’s knob is ADJUST.","The oscilloscope’s front in 3D works as a bench scope’s does. Five <b>soft keys</b> under its screen set what its menus show, with an ADJUST knob and SELECT; CH1 and CH2 show a channel and open its menu, and pressed again hide it; MATH is between the channels and has an <b>FFT</b>. The trigger has <b>AUTO</b> and <b>NORMAL</b> modes, SINGLE, 50 %, a delay and an <b>EXT TRIG</b> input. <b>CURSOR</b> gives two time or voltage cursors (Δt, 1/Δt, ΔV); <b>MEASURE</b> up to four measurements (frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time, duty cycle, and the phase and delay between the channels); DISPLAY an <b>XY</b> picture; SAVE the traces (CSV) or the screen (PNG) from its USB port, with a free account. DEFAULT puts it back as new, and its <b>probe compensation</b> output puts out a 1 kHz square wave of 3 V. A key’s name never changes: what it sets shows by its light or on the screen.","The instruments do more of what their fronts offer. The oscilloscope has each channel’s <b>coupling</b> (DC, AC, GND), a 20 MHz <b>bandwidth limit</b>, <b>averaging</b> (the noise narrowing as the square root of the sweeps) and a <b>math</b> trace (CH1 + CH2, CH1 − CH2, CH1 × CH2). The lock-in takes <b>A − B</b> on a second input, a <b>current</b> through its own 1 MΩ or 100 MΩ stage with its current noise, a <b>sensitivity</b> (10 V on its outputs at full scale, with AUTO GAIN) and an <b>internal oscillator</b> with a SINE OUT. The signal generator has <b>noise</b>, <b>AM</b> and <b>FM</b> (Bessel sidebands), and OUTPUT and SYNC keys; the DC supply and noise source have OUTPUT keys. The spectrum analyser has an input <b>attenuator</b> and its own noise floor, rising with the attenuation, and an overload light. A benchtop fibre amplifier holds its pump (<b>ACC</b>), its output power (<b>APC</b>) or its gain (<b>AGC</b>). Each has its keys and lights in 3D and its rows in the panel.","More of each instrument’s front works in 3D. The signal generator and both spectrum analysers have their <b>keypads</b> back: pick a setting with the keys beside the screen, type it, and take it with a unit key. The oscilloscope has a <b>trigger</b> (free run, rising or falling edge, at a level), <b>MEASURE</b> (each channel’s frequency and peak-to-peak on its screen) and <b>RUN/STOP</b>. Both analysers have a <b>marker</b> on the highest peak and PRESET. The lock-in has <b>AC or DC coupling</b> and an OVERLOAD light. A fibre laser or amplifier has its <b>key switch and ENABLE</b>, which it needs to emit, and an amplifier shows SIGNAL and ALARM. The new settings are in each part’s panel too, with POWER under Front panel. The generator’s screen now shows its amplitude peak to peak (it said Vpp beside the peak).","In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.","Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.","The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],400],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

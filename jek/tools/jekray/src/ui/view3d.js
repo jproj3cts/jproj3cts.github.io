@@ -398,8 +398,12 @@ export const V3D = (() => {
     // a polished surface with a colour of its own (gold, a silicon lens): mostly a mirror, but lit by the lamps too, so its
     // colour shows where it faces the dark
     tinted: (c, r = 0.25) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.6, roughness: r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1.4 }),
-    // a black-anodised part: dyed oxide on aluminium, a dark satin that still catches the light
-    anodised: () => new T.MeshStandardMaterial({ color: benchLight() ? 0x24282d : 0x1c2024, metalness: 0.75, roughness: 0.42, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 1.3 }),   // black anodising stays black in either theme: its sheen shows its form
+    // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
+    // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
+    // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
+    anodised: () => new T.MeshPhysicalMaterial({ color: benchLight() ? 0x2a2f34 : 0x262b30, metalness: 0, roughness: 0.55, clearcoat: 0.5, clearcoatRoughness: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }),   // black anodising stays black in either theme: its sheen shows its form
+    // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
+    oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
     steel: () => new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }),
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
@@ -417,7 +421,7 @@ export const V3D = (() => {
   // washer), standing on the base's top at (x, y, z)
   const baseScrew = (x, y, z) => {
     const G = new T.Group(), up = (r, a, b, n) => new T.CylinderGeometry(r, r, b - a, n || 32).rotateX(Math.PI / 2).translate(x, y, z + (a + b) / 2);
-    G.add(mesh(up(6.4, 0, 1.2, 40), mat.metal(0xc9ced2, 0.3)), mesh(up(4.75, 1.2, 7.2, 40), mat.metal(0x2e3236, 0.4)), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
+    G.add(mesh(up(6.4, 0, 1.2, 40), mat.metal(0xc9ced2, 0.3)), mesh(up(4.75, 1.2, 7.2, 40), mat.oxide()), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
     return G;
   };
   // a 2D outline in the bench plane (local x, y), stood up to a height hz about the beam
@@ -2084,7 +2088,7 @@ export const V3D = (() => {
           // the bore's thread: fine rings down it
           for (let k = 0; k < 6; k++) add(mesh(lathe([[D.front - 0.5 - k * 0.55, rb + 0.05], [D.front - 0.25 - k * 0.55, rb - 0.35], [D.front - k * 0.55, rb + 0.05]]), black));
           // the front: a satin face plate inset on it, held by four screws at its corners
-          const satin = new T.MeshStandardMaterial({ color: benchLight() ? 0x2c3137 : 0x24292e, metalness: 0.6, roughness: 0.55 });
+          const satin = new T.MeshPhysicalMaterial({ color: benchLight() ? 0x30353b : 0x2c3136, metalness: 0, roughness: 0.65, clearcoat: 0.3, clearcoatRoughness: 0.4 });
           const fp = outline(1.5), fh = new T.Path(); fh.absarc(0, 0, rb + 1.2, 0, 2 * Math.PI, true); fp.holes.push(fh);
           add(mesh(along(fp, D.front, D.front + 0.35), satin));
           for (const [sy, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
@@ -2185,7 +2189,7 @@ export const V3D = (() => {
         return g;
       }
       case 'stop': {
-        const b = el.outer / 2, o = el.offset || 0, m = mat.metal(0x3a4147, 0.45);
+        const b = el.outer / 2, o = el.offset || 0, m = mat.anodised();
         if (el.shape === 'round') { const s = shapeOf(circle(b)); s.holes.push(circle(el.aperture / 2, o)); add(mesh(plateShape(s, 1.5), m)); }
         else if (el.shape === 'disc') add(mesh(plateShape(shapeOf(circle(el.aperture / 2, o)), 1.5), m));
         else if (el.height > 0) {

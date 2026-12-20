@@ -1,5 +1,6 @@
 import { elementSurfaces, meshEncode } from './stl.js';
 import { boxTris, discTris, mirrorSolid, partSolids } from './part-solids.js';
+import { DET_HOUSING, detHoused, diodeBarrel } from './det-housing.js';
 
 /* A stock holder: the hardware that stands an optic at its height, made to the optic's own size instead of read from
    a file, in the shapes of the common 1/2 inch post hardware. A lens sits in a fixed lens mount (a plate with a bore,
@@ -38,6 +39,8 @@ const HOLD_MM = [150, 100, 75, 50, 40, 30, 20], POST_MM = [20, 30, 40, 50, 75, 1
 const HOLD_IN = [152.4, 101.6, 76.2, 50.8, 38.1, 25.4], POST_IN = [19.05, 25.4, 38.1, 50.8, 76.2, 101.6, 152.4, 203.2, 254, 304.8];
 export const holdLens = imperial => (imperial ? HOLD_IN : HOLD_MM), postLens = imperial => (imperial ? POST_IN : POST_MM);
 const POST_R = 6.35, HOLD_R = 12.5, BASE = [25.4, 58.42, 9.53], SLOT = [27.9, 3.3], SCREW_R = 7.22, SCREW_OUT = 22.9, SCREW_DOWN = 12.7;
+// where the screw that holds a base down goes through its slot: out from the post's axis across the optic's, and the base's top (above the table)
+export const BASE_SLOT = { off: HOLD_R + 4 + SLOT[0] / 2, top: BASE[2] };
 const BLACK = '#2b3338', STEEL = '#b9c0c6';
 
 /* the stock holder that suits a part ('ring': a mount about a round optic; 'platform'), or null: none is offered */
@@ -326,7 +329,24 @@ export function holderPieces(el, zc, style, opts) {
     const mr = Math.max(4, 0.8 * r), ml = 3 * mr, xm = (x0 + x1) / 2;
     out.push({ piece: 'mount', name: 'bracket', colour: BLACK, T: hJoin([hStandTris(xm, 0, mr, z0 - ml, z0, 32), boxTris(xm - mr - 4, xm + mr + 4, -mr - 4, mr + 4, z0 - ml, z0 - 0.4 * ml)]) });
     px = xm; under = z0 - ml;
-  } else { px = (x0 + x1) / 2; py = (y0 + y1) / 2; under = z0; }     // an iris, a detector: the post into its own thread, under it
+  } else if (el.type === 'detector' && detHoused(el)) {
+    // an amplified detector: the post into the tapped hole under the middle of its housing's base
+    px = DET_HOUSING.front - DET_HOUSING.d / 2; under = DET_HOUSING.top - DET_HOUSING.h;
+  } else if (el.type === 'detector') {
+    // a bare photodiode in its threaded housing (drawn with the part, core/det-housing.js diodeBarrel) screwed into a
+    // fixed Ø1" lens mount (an LMR1's plate, round above and flat to its foot), by an SM05-to-SM1 adapter ring (an
+    // SM1A1) where the housing is the smaller thread; a housing too wide for SM1 in a mount scaled to it
+    const B = diodeBarrel(el), bore = Math.max(13.14, B.r), R = Math.max(15.24, bore + 2.1), q = R / 15.24, a = -7.5, b = a + 10.16 * q;
+    out.push({ piece: 'mount', name: 'lens mount', colour: BLACK, T: hPlateTris(a, b, hTomb(R, 22.1 * q), hRound(bore)) });
+    if (B.sm05) {
+      // (its two spanner slots cut into its face from the thread outwards, top and bottom: the face's last 0.6 mm
+      // with its hole widened there)
+      const rs = bore - 0.6, w = 0.9 / ((B.r + rs) / 2), up = Math.PI / 2, dn = 3 * Math.PI / 2;
+      const slot = Object.assign(t => (Math.abs(t - up) < w || Math.abs(t - dn) < w ? rs : B.r), { corners: [up - w, up + w, dn - w, dn + w] });
+      out.push({ piece: 'adapter', name: 'adapter ring', colour: BLACK, T: hJoin([hPlateTris(a + 0.5, b + 0.4, hRound(bore), hRound(B.r)), hPlateTris(b + 0.4, b + 1, hRound(bore), slot)]) });
+    }
+    px = (a + b) / 2; under = -22.1 * q;
+  } else { px = (x0 + x1) / 2; py = (y0 + y1) / 2; under = z0; }     // an iris: the post into its own thread, under it
   const top = zc + under;                                 // the post's top, above the breadboard
   if (!(top > BASE[2] + 4)) return top >= 0 && out.length ? out : null;
   // The post is a length of its own and slides in its holder: its foot no lower than the holder's floor (the base's
@@ -375,7 +395,7 @@ export function holderKey(el, zc, style, opts) {
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
   // (a holder with a post and a post holder of lengths of their own is the same at any height the post reaches)
   const fixed = opts && opts.post && opts.hold;
-  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|5' + (opts && opts.imperial ? '' : 'm');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
+  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|5' + (el.type === 'detector' ? 'd' : '') + (opts && opts.imperial ? '' : 'm');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36) + s.length.toString(36);
 }

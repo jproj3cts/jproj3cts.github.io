@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'In 3D every post holder’s base is held to the table by a <b>cap screw</b> and washer through its slot. A bare <b>Photodiode</b> is a threaded housing with a BNC on its back, screwed into a fixed lens mount on a post, through an SM05-to-SM1 adapter ring when it is the smaller thread; the amplified detectors’ housings have a front plate, BNC jacks, a gain knob and a power light, and stand on a post under their middle.',
     'A particle’s scattered light now always reaches a detector in its housing: the housing’s sides no longer crowd out the faint cone that reaches the diode, which had read the wrong amount at some distances. In 3D the diode now shows down the housing’s bore (a QPD’s with the cross of its gap).',
     'A new detector, the <b>QPD</b> (quadrant photodiode): a disc of photodiode in four quarters with a gap between them, each quarter its own amplifier, and three outputs, <b>X</b> (right less left), <b>Y</b> (top less bottom) and the <b>sum</b>, to wire to a lock-in, a scope or a feedback loop. The Photodetector and Photodiode no longer split in four; a bench that split one opens with a QPD in its place.',
     'A part only partly inside another part\u2019s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block\u2019s face where it runs through the ball is no face at all.',

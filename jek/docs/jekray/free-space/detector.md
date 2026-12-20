@@ -14,7 +14,7 @@ element: { palette: Free space, type: detector }
 Each is the one or the other, as it was put on the bench; the panel names which.
 
 - The **Photodetector** stands in its housing, at a typical amplified detector's size: 50 mm across, 70 mm tall and 22 mm deep behind the diode's face, the diode's centre 20 mm below its top, with the threaded ring of its mount on the front round a bore 25.4 mm across (an SM1 lens tube's thread). The trace meets the housing as a closed box, the front open only over the bore, so light that misses the bore stops on the housing rather than passing through it, and what comes down the bore meets the diode as it would a bare one (the same plates as a covered [box](/jek/docs/jekray/boxes/)'s walls). Its BNC output and power socket are on its top, its gain switch and power light on its side; its post is screwed into the middle of its base.
-- The **Photodiode** is the diode in a small round mount, with a BNC on its back. Its output is the photocurrent, in amps, for a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) or a scope. It has no housing in the trace: light beside it goes on.
+- The **Photodiode** is the diode in a threaded black housing, with a BNC on its back, screwed into a fixed Ø1" lens mount on a post. A small diode's housing has the SM05 thread and goes into the mount through an SM05-to-SM1 adapter ring; a larger one's has the SM1 thread and goes straight into the mount. Its output is the photocurrent, in amps, for a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) or a scope. It has no housing in the trace: light beside it goes on.
 
 ## The model
 

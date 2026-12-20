@@ -78,8 +78,11 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 | Faraday rotator, isolator | **V-clamp** (a V-block under the round body, an arm over its top) | Roll freely; no tip |
 | Vapour cell | **V-clamp** | Level |
 | Screen | **Plate holder** (the screen's foot between two jaws, closed by a screw) | Level |
-| Stop or iris, detector | **Post and base** (the post goes into the part's own thread) | Level |
+| Stop or iris | **Post and base** (the post goes into the part's own thread) | Level |
+| Detector | **Post and base**: a Photodetector's or QPD's post into the middle of its housing's base; a bare Photodiode screwed into a fixed lens mount on the post, through an SM05-to-SM1 adapter ring when its housing is the smaller thread | Level |
 | Chopper, steering mirror | **Post and base** under the motor's bracket | Level |
+
+Every post stands in a post holder, gripped by its thumbscrew, on a slotted base held to the table by a cap screw and washer through the slot. A detector stands on this post and base even without a holder chosen for it.
 
 A lamp and a spectrometer stand on their own feet and are offered none. A steering mirror's holder stays where it is while the mirror turns and tips on its drive.
 

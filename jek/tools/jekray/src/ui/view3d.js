@@ -15,7 +15,8 @@ import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
-import { DET_HOUSING, detHoused, detJacks, detPowerJack } from '../core/det-housing.js';
+import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
+import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -412,6 +413,13 @@ export const V3D = (() => {
   // small gap alone runs out of depth precision far off and the two fight
   const decal = m => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const boxG = (x0, x1, y0, y1, z0, z1) => { const g = new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g; };
+  // the cap screw that holds a post holder's base down through its slot (a 1/4-20 or M6 socket head, black oxide, on its
+  // washer), standing on the base's top at (x, y, z)
+  const baseScrew = (x, y, z) => {
+    const G = new T.Group(), up = (r, a, b, n) => new T.CylinderGeometry(r, r, b - a, n || 32).rotateX(Math.PI / 2).translate(x, y, z + (a + b) / 2);
+    G.add(mesh(up(6.4, 0, 1.2, 40), mat.metal(0xc9ced2, 0.3)), mesh(up(4.75, 1.2, 7.2, 40), mat.metal(0x2e3236, 0.4)), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
+    return G;
+  };
   // a 2D outline in the bench plane (local x, y), stood up to a height hz about the beam
   const upright = (verts, hz) => { const s = new T.Shape(verts.map(([x, y]) => new T.Vector2(x, y))); const g = new T.ExtrudeGeometry(s, { depth: hz, bevelEnabled: false, curveSegments: 24 }); g.translate(0, 0, -hz / 2); return g; };
   // a shape across the beam (u along local y, v up), as a plate t thick along the axis
@@ -1762,7 +1770,7 @@ export const V3D = (() => {
     if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
       if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; return j[3] ? { face: at(j[0], j[1]), d: [-c, -s], z: zOf(el) + j[2] } : { up: true, face: at(j[0], j[1]), z: zOf(el) + j[2] }; }
-      if (el.diode) return { face: at(-18, 0), d: [-c, -s], z: zOf(el) };
+      if (el.diode) return { face: at(diodeBarrel(el).x0, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
     if (!F.wire || !NET_3D.has(el.type)) return null;
@@ -2047,15 +2055,19 @@ export const V3D = (() => {
         // its chip: a silicon diode's blue-violet film; any other a dark polished grey
         const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
         const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), z0 = zOf(el), level = !el.tip && !el.roll;
-        // (a 12.7 mm post from under it, at xc along it, to the table, in its post holder, when it stands level; the holder stops
-        // short of what the post carries, so a length of post shows)
-        const post = (zb, xc = 0) => {
-          if (!level || !(z0 + zb > 2)) return;
-          const h = z0 + zb, steel = mat.metal(0xc9ced2, 0.25);
-          add(mesh(new T.CylinderGeometry(6.35, 6.35, h, 40).rotateX(Math.PI / 2).translate(xc, 0, zb - h / 2), steel));
-          const hh = Math.min(40, h - Math.min(10, h / 3));
-          if (hh > 4) add(mesh(new T.CylinderGeometry(9.5, 9.5, hh, 40).rotateX(Math.PI / 2).translate(xc, 0, -z0 + hh / 2), black),
-            mesh(new T.CylinderGeometry(1.6, 1.6, 7, 16).rotateZ(Math.PI / 2).translate(xc, 0, 0).translate(0, -9.5 - 2, -z0 + hh - 9), steel));   // its thumbscrew
+        // its hardware, when it has no stock holder of its own (one is a group of bodies beside it): the post, post holder
+        // and base the stock holder gives it (core/holders.js: under a housing's middle, or a bare diode's lens mount and
+        // adapter ring), and the screw that holds the base down through its slot; when it stands level
+        const hardware = () => {
+          if (!level || holderOf(el)) return;
+          let P = null; try { P = holderPieces(el, z0, 'post', { imperial: project.hardware === 'imperial' }); } catch (err) { P = null; }
+          if (!P) return;
+          for (const p of P) {
+            const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p.T, 3));
+            const N = creasedNormals(p.T); if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
+            add(mesh(geo, p.colour === '#b9c0c6' ? mat.metal(0xc9ced2, 0.25) : black));
+          }
+          if (P.axis) add(baseScrew(P.axis[0], P.axis[1] + BASE_SLOT.off, BASE_SLOT.top - z0));
         };
         if (detHoused(el)) {
           // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
@@ -2112,18 +2124,22 @@ export const V3D = (() => {
           for (let k = 0; k < 8; k++) { const a = (-135 + k * 270 / 7) * deg; add(mesh(boxG(-0.25, 0.25, -0.05, 0, 8.6, 10).rotateY(a).translate(xs, ys - 0.02, zk), mat.matte(0xd9d9d9))); }
           add(mesh(new T.CylinderGeometry(2, 2, 0.8, 24).translate(xs, ys - 0.4, zbot + 34), nickel),
             mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.6, 1).translate(xs, ys - 0.9, zbot + 34), mat.glow('#3fd36b')));
-          post(zbot, xs);
+          hardware();
           return g;
         }
-        // a bare photodiode: its can in a small round mount, a BNC on its back for the photocurrent
-        const R = Math.max(9, L + 5);
+        // a bare photodiode: its can in its black threaded barrel (core/det-housing.js diodeBarrel), the thread showing
+        // along it, a lip round its face, a BNC out of its back for the photocurrent; its lens mount and post are its hardware
+        const B = diodeBarrel(el), rl = Math.max(L + 0.3, Math.min(B.r - 1.2, L + 1.5));
         add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
-        add(mesh(lathe([[-4, Math.max(L + 1, 2.5)], [-4, 4.7], [0.6, 4.7], [0.6, Math.max(L + 1, 2.5)]]), nickel));
-        add(mesh(lathe([[-18, 0], [-18, R], [-4, R], [-4, 0]]), black));
-        const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(-18 - (a + b) / 2, 0, 0); return c; };
-        add(mesh(bk(6.4, 0, 2.4, 6), nickel), mesh(bk(5.3, 2.4, 3.6), nickel), mesh(bk(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
-          mesh(bk(3.3, 3.6, 10.6), mat.matte(0xeeeae0)));
-        post(-R);
+        add(mesh(lathe([[-3.2, Math.max(L + 0.6, 2.5)], [-3.2, rl], [0.4, rl], [0.4, Math.max(L + 0.6, 2.5)]]), nickel));
+        add(mesh(lathe([[B.x0, 0], [B.x0, B.r - 0.6], [B.x0 + 0.6, B.r], [B.x1 - 0.6, B.r], [B.x1, B.r - 0.6], [B.x1, rl], [0.45, rl], [0.45, 0]]), black));
+        for (let x = B.x0 + 1.4; x < B.x1 - 1; x += 0.8) add(mesh(lathe([[x, B.r + 0.01], [x + 0.4, B.r - 0.25], [x + 0.8, B.r + 0.01]]), black));
+        const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(B.x0 - (a + b) / 2, 0, 0); return c; };
+        const bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
+        add(mesh(bk(Math.min(7.2, B.r), 0, 2.2, 6), nickel), mesh(bk(5.9, 2.2, 3.4, 40), nickel), mesh(bk(4.8, 3.4, 12.6, 40, true), bright), mesh(bk(4.05, 3.4, 12.6, 40, true), mat.metal(0x8d9399, 0.35)),
+          mesh(bk(3.2, 3.4, 10.4), mat.matte(0xe9e6dc)), mesh(bk(0.55, 10.4, 11.6, 12), mat.metal(0xd4af37, 0.25)));
+        for (const s of [-1, 1]) add(mesh(new T.CylinderGeometry(0.75, 0.75, 1.6, 12).translate(B.x0 - 10.2, s * 5.5, 0), bright));
+        hardware();
         return g;
       }
       case 'fibre': {
@@ -2205,6 +2221,9 @@ export const V3D = (() => {
           const steel = el.colour === '#b9c0c6';
           if (steel) { const uv = new Float32Array(6 * M.n); for (let i = 0; i < 3 * M.n; i++) { uv[2 * i] = Math.atan2(P[3 * i + 1], P[3 * i]) / (2 * Math.PI); uv[2 * i + 1] = P[3 * i + 2] * 0.01; } geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
           add(mesh(geo, steel ? mat.steel() : mat.anodised()));
+          // (a post holder's base: the screw through its slot)
+          const S = el.stock;
+          if (S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
           return g;
         }
         add(mesh(geo, new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));

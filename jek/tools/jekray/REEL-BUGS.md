@@ -733,3 +733,19 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   trace() { beams: 400, dropped: 10 }, screen() null. Filters at x 50, 51, 52: 3.6 (band-pass, tmax 90: 0.9^3 × 5).
 - Reel's handling: one gel (a round band-pass filter 70 mm across at the middle slice's height) covers all three slices,
   as one gel over one bulb does in the real tree.
+
+## RB-55: In 3D, faces under a few cm apart flicker when seen from metres away (the camera's near plane is 1 mm)
+- Status: open. Found 20 Dec 2026 (reel "Why did Hubble need glasses?", seen by the user after approval; the same
+  flicker the user saw on the table in the spin reel), on 8239765.
+- Area: ui/view3d.js line 242, `new T.PerspectiveCamera(35, 1, 1, 2e5)`: near 1 mm, far 200 m, fixed.
+- What happens: with the near plane at 1 mm, a 24-bit depth buffer separates faces about z^2 / (near x 2^24) apart:
+  about 1 mm at 4 m and 24 mm at 20 m. Any two faces closer than that fight frame to frame as the camera moves. Seen
+  here: a 2400 mm wide source (Hubble's starlight) viewed from about 20 m. Its glowing disc is 0.6 mm thick (0.15 mm with
+  body "none") in front of a 20 mm module, and it flickers with dark streaks every frame (frames 30 to 33 of the reel).
+  Any large bench seen whole (a telescope, a long table) has the same problem wherever faces touch or sit close.
+- Expected: a near plane that follows the view (for example a fraction of the distance to the target, or of the scene's
+  size), or a logarithmic depth buffer, so faces a fraction of a millimetre apart stay apart from any distance.
+- Reproduce: a source 2400 mm wide, `J.view3d.look([-14000, 16000, 14000], [2200, 0, 2000])`, then nudge the eye a few
+  mm a frame: the source's disc flickers with dark streaks.
+- Reel's handling: the recorder (vid/rhubble.cjs, NEAR=300) loads the page with the near plane at 300 mm, by replacing
+  that one line as the page is served to the recording browser. Nothing else changes, and the closest view is 430 mm away.

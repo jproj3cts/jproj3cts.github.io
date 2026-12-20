@@ -663,6 +663,9 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: either a higher limit (the bench already holds parts 20 m apart), or a note when a height is cut.
 - Reproduce: `openBench({ elements: [{ type: 'mirror', name: 'M', z: 3000, ... }] })`, `element('M').z` -> 2000.
 - Reel's handling: the axis at 2000 mm and the tube's aft shroud made 3.9 m wide instead of Hubble's 4.3 m.
+- Met again 20 Dec 2026 (hand-made reel "Why is there a ring round the Moon?", chal/halo.cjs in the reel repo), on
+  8239765: a night-sky scene lifted to z 3000 so the breadboard drops out of the picture came back at z 2000 (the parts
+  and their light 1 m below where the camera looked: an empty frame). Reel's handling: everything at z 2000.
 
 ## RB-52: A tipped source's converging (or diverging) fan doesn't meet at one point; its "up" rays start along the beam
 - Status: open. Found 20 Dec 2026 (hand-made reel "How do 192 lasers start a star?", chal/nif.cjs in the reel repo),

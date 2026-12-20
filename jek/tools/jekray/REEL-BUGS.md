@@ -430,3 +430,33 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   (or a simple forward-scatter angle), that dims the beam (Beer–Lambert), widens its spot and sends a glow sideways, shown in
   3D as a haze the beam lights up.
 - Reproduce: no bench can show it: a laser through any box of air reads the same power and spot as without it.
+
+## RB-38: A wide fan across several mirrors side by side (a segmented telescope mirror) gets no diffracted field: its beam follows only the fan's middle
+- Status: open. Found 20 Dec 2026 (hand-made reel "How do 18 mirrors act as one?", chal/webb.cjs, chal/webbprobe.mjs).
+- Area: engines/trace.js (a fan source's beam is one beam along its middle ray), engines/diffraction.js (popScreenPrep takes
+  only beams that end on the screen or sensor), engines/ccd.js (with no field, light arrives ray by ray).
+- What happens: one uniform fan (gauss false, width 600 mm) shining on a row of four off-axis parabola segments (a Cassegrain:
+  the segments -> a convex secondary -> a CCD sensor behind the primary) traces its rays well, but its one beam runs down the
+  fan's middle and ends on the back of the secondary. The sensor then gets the light ray by ray: every ray in the one pixel at
+  the geometric focus (peak 5.5e6 e-), no diffraction pattern, and moving one segment along its axis by half a wave (a
+  piston, what a segmented telescope must control) changes nothing. The same with a fan at prime focus whose middle passes
+  through the gap between the segments: the beam ends on the sensor's back and the sensor reads rays only.
+- Expected: a fan's field to be followed across every surface its rays meet (each mirror's part of the wave its own beam,
+  added coherently where they land), so a segmented mirror, a split aperture or a Cassegrain's annulus shows its real
+  diffraction and the segments' pistons show as they do on a real telescope.
+- Seen instead (what the reel uses, and says so): one fan per segment, each split from the first (splitFrom), aimed at its
+  segment: then the sensor shows each segment's diffraction, and pistons of 250 / 500 / 1000 nm on one of four segments at
+  2 µm give 69% / 42% / 100% of the aligned peak, as they should.
+- Reproduce (headless.mjs): chal/webb.cjs's bench (jek-insta) with its four 'Starlight' sources replaced by one {x: 1800,
+  y: 0, angle: 180, width: 600, rays: 61, gauss: false, wavelength: 2000}: B.trace() gives 1 beam (endEl 'sec');
+  B.ccd('Camera sensor').peak = 5.5e6 whatever the segments' pistons.
+
+## RB-39: Request: a mirror with a hexagonal (or polygon) outline, for segmented mirrors
+- Status: open (request). Found 20 Dec 2026 (hand-made reel "How do 18 mirrors act as one?").
+- Area: parts/mirror.js (length, and height for an ellipse: the outline is round or elliptical), ui/view3d.js, engines/trace.js.
+- What happens: a segment of a segmented telescope mirror (Webb, Keck, the ELT) is a hexagon, but a mirror can only be a
+  disc or an ellipse. The reel lays a round JEKray mirror 128 mm across on each of the four traced hexagonal segments (JEKcad
+  hexagons, 128 mm across the flats), so the hexagon's six corners are not traced and the discs show on the hexagons.
+- Expected: an outline option ("hex" with the size across the flats, or a polygon's corners) traced and drawn as cut, so
+  segments tile with only their gaps between them.
+- Reproduce: any mirror: there is no field for its outline's shape.

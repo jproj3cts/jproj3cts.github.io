@@ -11,6 +11,11 @@ exclude:
   - jek/tools/jekray-dev.html
   - jek/tools/jekion/         # JEKion's source, built into jekion.html beside it
   - jek/tools/jekion-dev.html
+  - Gemfile                   # the build on Cloudflare Pages: its gems and settings
+  - Gemfile.lock
+  - vendor
+  - .bundle
+  - _config.cloudflare.yml
 # served although it starts with a dot: Microsoft checks it to confirm the
 # JEKray sign-in app belongs to jeksys.net
 include:

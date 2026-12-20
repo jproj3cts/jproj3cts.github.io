@@ -84,7 +84,7 @@ export const WGSL_SURFACE = `
 @group(0) @binding(2) var<storage, read> inP: array<vec2f>;
 @group(0) @binding(3) var<storage, read_write> outS: array<vec2f>;
 @group(0) @binding(4) var<storage, read_write> outP: array<vec2f>;
-@group(0) @binding(5) var<storage, read_write> emq: array<vec2f>;
+@group(0) @binding(5) var<storage, read_write> emq: array<vec4f>;
 @group(0) @binding(6) var<storage, read_write> sums: array<vec4f>;
 @group(0) @binding(7) var<storage, read> tab: array<f32>;
 const PI = 3.14159265358979;
@@ -154,7 +154,7 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
   let n = u32(g(193u));
   if (gid.x >= n || gid.y >= n) { return; }
   let o = gid.y * n + gid.x;
-  outS[o] = vec2f(0.0); outP[o] = vec2f(0.0); emq[o] = vec2f(1.0, 0.0); sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
+  outS[o] = vec2f(0.0); outP[o] = vec2f(0.0); emq[o] = vec4f(1.0, 0.0, 0.0, 0.0); sums[2u * o] = vec4f(0.0); sums[2u * o + 1u] = vec4f(0.0);
   let nh = f32(n / 2u); let nf = f32(n);
   let fdx = g(0u); let fdy = g(1u); let axd = g(2u); let ayd = g(3u); let axM = g(4u); let ayM = g(5u);
   var x = (f32(gid.x) - nh) * axd / axM; var y = (f32(gid.y) - nh) * ayd / ayM;
@@ -303,14 +303,18 @@ fn cm(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b
     eM = edgeStep((semi - rho) / de) + edgeStep((semi + rho) / de) - 1.0; eQ = edgeRipple((semi - rho) / dq);
   }
   if (eM == 0.0 && eQ == 0.0 && cov == 0.0) { return; }
-  if (eM != 1.0 || eQ != 0.0) { emq[o] = vec2f(eM, eQ); }
   sums[2u * o] = vec4f(uu, uu * cov, uu * cov, uu * eQ * eQ); sums[2u * o + 1u] = vec4f(uu * eM * eQ, uu * (eM * eM - cov), 0.0, 0.0);
-  var ph = g(190u) * x * x + g(191u) * y * y;
+  var ph = g(190u) * x * x + g(191u) * y * y; var ab = 0.0;
   if (g(90u) != 0.0) {
     let k2 = g(50u); let irxo = g(55u); let iryo = g(56u); let a1 = axM * x; let a2 = ayM * y;
-    ph += -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
+    ab = -g(48u) * r0 + phiD(g(49u), g(53u), g(54u), x, y) - phiD(k2, irxo, iryo, r1, r2)
       + 0.5 * k2 * (irxo * (r1 - a1) * (r1 + a1) + iryo * (r2 - a2) * (r2 + a2));
+    ph += ab; ab -= g(51u) * x * x + g(52u) * y * y;
   }
+  // (the edge's share and ripple, and for the steep flag (WGSL_STEEP) the traced phase and whether the sample is bright
+  // enough to count: a sample that comes to nothing is left at 0 there)
+  var cnt = 1.0; if (uu > 1e-6 * g(7u) && eM > 0.01) { cnt = 2.0; }
+  emq[o] = vec4f(eM, eQ, ab, cnt);
   let rot = cosSin(ph / (2.0 * PI)) * g(59u);
   let sv = cm(us, rot); let pv = cm(up, rot);
   outS[o] = cm(pm0, sv) + cm(pm1, pv); outP[o] = cm(pm2, sv) + cm(pm3, pv);
@@ -352,7 +356,7 @@ struct U { n: u32, slot: u32, p0: u32, p1: u32 }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
 @group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
-@group(0) @binding(3) var<storage, read> emq: array<vec2f>;
+@group(0) @binding(3) var<storage, read> emq: array<vec4f>;
 @group(0) @binding(4) var<storage, read> kept: array<vec4f>;
 @compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
   if (g.x >= u.n || g.y >= u.n) { return; }
@@ -375,4 +379,137 @@ struct U { n: u32, p0: u32, f: f32, p1: f32 }
 @compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
   if (g.x >= u.n || g.y >= u.n) { return; }
   let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
+}`;
+
+// ---- how much of its grid a field fills (field2Fill in field2d.js): mode 0 the light down each column (axis 0) or
+// along each row (axis 1); mode 1 the power spectrum of each sampled row or column (u.l of them, hop apart from hop/2),
+// the odd samples turned over so that the zero frequency is in the middle; mode 2 those spectra added up
+export const WGSL_FILL = `
+struct U { n: u32, mode: u32, axis: u32, hop: u32, off: u32, l: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tw: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> spec: array<f32>;
+@group(0) @binding(5) var<storage, read_write> dst: array<f32>;
+@compute @workgroup_size(64, 1) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = u.n; let k = g.x;
+  if (k >= n) { return; }
+  // (sample i of line j: a column's sample is row i)
+  var si = 1u; var sj = n; if (u.axis == 1u) { si = n; sj = 1u; }
+  if (u.mode == 0u) {
+    var a = 0.0;
+    for (var i = 0u; i < n; i++) { let o = k * si + i * sj; let s = fs[o]; let p = fp[o]; a += dot(s, s) + dot(p, p); }
+    dst[u.off + u.axis * n + k] = a; return;
+  }
+  if (u.mode == 1u) {
+    if (g.y >= u.l) { return; }
+    let j = u.hop / 2u + g.y * u.hop;
+    var xs = vec2f(0.0); var xp = vec2f(0.0);
+    for (var i = 0u; i < n; i++) {
+      let o = j * sj + i * si; let w = tw[(i * k) % n];
+      var s = fs[o]; var p = fp[o]; if ((i & 1u) == 1u) { s = -s; p = -p; }
+      xs += vec2f(s.x * w.x - s.y * w.y, s.x * w.y + s.y * w.x); xp += vec2f(p.x * w.x - p.y * w.y, p.x * w.y + p.y * w.x);
+    }
+    spec[g.y * n + k] = dot(xs, xs) + dot(xp, xp); return;
+  }
+  var a = 0.0;
+  for (var r = 0u; r < u.l; r++) { a += spec[r * n + k]; }
+  dst[u.off + (2u + u.axis) * n + k] = a;
+}`;
+
+// ---- the surface's steep flag (the compiled loop's): along each row, two steps running, each of more than 2 radians in
+// the traced phase between samples that both count, the light on them over a millionth of the brightest in and their
+// edge share over a hundredth. Mode 0 a row an invocation, mode 1 the rows' flags into the surface's sums (place 7).
+export const WGSL_STEEP = `
+struct U { n: u32, slot: u32, mode: u32, p0: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> emq: array<vec4f>;
+@group(0) @binding(2) var<storage, read_write> rows: array<f32>;
+@group(0) @binding(3) var<storage, read_write> kept: array<vec4f>;
+@compute @workgroup_size(64) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = u.n; let j = g.x;
+  if (u.mode == 1u) {
+    if (j != 0u) { return; }
+    var f = 0.0;
+    for (var r = 0u; r < n; r++) { f = max(f, rows[r]); }
+    kept[2u * u.slot + 1u].z = f; return;
+  }
+  if (j >= n) { return; }
+  var ok = false; var prev = 0.0; var pbig = false; var f = 0.0;
+  for (var i = 0u; i < n; i++) {
+    let e = emq[j * n + i];
+    if (e.w == 0.0) { ok = false; continue; }
+    let big = ok && abs(e.z - prev) > 2.0 && e.w == 2.0;
+    if (big && pbig) { f = 1.0; }
+    pbig = big; prev = e.z; ok = true;
+  }
+  rows[j] = f;
+}`;
+
+// ---- a whole axis's plan in one pass (field2d.js axisPlan: transforms, reversals, phases by sample), the lines held in
+// the workgroup's own memory from load to store: u.lines lines a workgroup (2048 samples in all), each op in u.ops
+// ([0: a transform, its sign's bits], [1: a reversal], [2: phases by sample, from tabs at z]); the step's own phase
+// put on as it is stored when u.ph is 1. The same sums in the same order as WGSL_LINE's passes.
+export const WGSL_PLAN = `
+struct U { n: u32, axis: u32, nops: u32, bits: u32, c: f32, s: f32, ph: u32, lines: u32, ops: array<vec4u, 16> }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> src: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> dst: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tabs: array<vec2f>;
+var<workgroup> L: array<vec2f, 2048>;
+fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+// (the place in memory of the idx-th sample loaded: along a row, a line at a time; down columns, the workgroup's
+// columns side by side, so that neighbouring invocations read neighbouring samples either way)
+fn at(idx: u32, l0: u32) -> vec2u {
+  let n = u.n; let C = u.lines;
+  if (u.axis == 0u) { let c = idx / n; let j = idx % n; return vec2u(c * n + j, (l0 + c) * n + j); }
+  let c = idx % C; let j = idx / C; return vec2u(c * n + j, j * n + l0 + c);
+}
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n; let tot = n * u.lines; let l0 = wg.x * u.lines;
+  for (var idx = t; idx < tot; idx += 256u) { let p = at(idx, l0); L[p.x] = src[p.y]; }
+  workgroupBarrier();
+  var R: array<vec2f, 8>;
+  for (var k = 0u; k < u.nops; k++) {
+    let op = u.ops[k];
+    if (op.x == 0u) {
+      // into bit-reversed order, the odd samples turned over first (the centred transform)
+      var m = 0u;
+      for (var idx = t; idx < tot; idx += 256u) { let i = idx % n; let r = reverseBits(i) >> (32u - u.bits); var v = L[idx - i + r]; if ((r & 1u) == 1u) { v = -v; } R[m] = v; m++; }
+      workgroupBarrier();
+      m = 0u;
+      for (var idx = t; idx < tot; idx += 256u) { L[idx] = R[m]; m++; }
+      workgroupBarrier();
+      let sg = bitcast<f32>(op.y); let hn = n / 2u;
+      for (var len = 2u; len <= n; len <<= 1u) {
+        let h = len / 2u;
+        for (var b = t; b < tot / 2u; b += 256u) {
+          let kk = b % hn; let q = kk % h; let i0 = (b / hn) * n + (kk / h) * len + q; let i1 = i0 + h;
+          let w = tabs[q * (n / len)];
+          let tt = cmul(L[i1], vec2f(w.x, sg * w.y)); let a = L[i0];
+          L[i0] = a + tt; L[i1] = a - tt;
+        }
+        workgroupBarrier();
+      }
+      // (and the odd samples back)
+      for (var idx = t; idx < tot; idx += 256u) { if ((idx & 1u) == 1u) { L[idx] = -L[idx]; } }
+      workgroupBarrier();
+    } else if (op.x == 1u) {
+      var m = 0u;
+      for (var idx = t; idx < tot; idx += 256u) { let i = idx % n; R[m] = L[idx - i + (n - i) % n]; m++; }
+      workgroupBarrier();
+      m = 0u;
+      for (var idx = t; idx < tot; idx += 256u) { L[idx] = R[m]; m++; }
+      workgroupBarrier();
+    } else {
+      for (var idx = t; idx < tot; idx += 256u) { L[idx] = cmul(L[idx], tabs[op.z + idx % n]); }
+      workgroupBarrier();
+    }
+  }
+  for (var idx = t; idx < tot; idx += 256u) {
+    let p = at(idx, l0); var v = L[p.x];
+    if (u.ph == 1u) { v = cmul(v, vec2f(u.c, u.s)); }
+    dst[p.y] = v;
+  }
 }`;

@@ -607,6 +607,8 @@ export function field2Fill(F) {
   }
   return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
 }
+/* the same figure from those four sums worked out elsewhere (on the card: gpuFillAsk) */
+export const fillFrom = ms => Math.max(...ms.map(fillHold));
 /* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
    nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
 const DARK_SAMPLE = 1e-16;
@@ -970,6 +972,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef, cardCrit(P[109], P[110])) : null, P[83] === 1, cardCrit(P[109], P[110]));
       const so = gpuStats(Rc.g, N, ax.d, ay.d), at = yield gpuSums(N), sm = at(Rc.sums), a = at(so);
       [pU, pArea, pAmp, eA, eB, eC] = sm;
+      if (sm[6]) steep = 1;
       cardS = [Rc.g, a];
     } else {
     const R = WKS.surfaceLoop(P, F, edgeTab, {

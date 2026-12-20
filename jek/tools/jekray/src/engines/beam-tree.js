@@ -10,11 +10,11 @@ import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
 import { sinCosTo } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
-import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuReads, gpuUp } from './field-gpu.js';
+import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
-import { FILL_FULL, cardPre, field2Fill, field2Vector, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
+import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead } from './volume.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
@@ -400,9 +400,14 @@ export function* popRunGen(beams, srcs, opts = {}) {
     let Fend = endKey ? stepGet(endKey) : undefined;
     if (!Fend) { Fend = leg.at(b.len); if (endKey) stepSet(endKey, Fend, Fend); }
     // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
-    if (eng === '2d' && !Fend.g && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
-      if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
-      if (Fend.fill > FILL_FULL) notes.full.add(b.ev.el);
+    if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
+      // (on the card: worked out there, and read with the cuts at the run's end)
+      const el = b.ev.el;
+      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms) > FILL_FULL) notes.full.add(el); });
+      else {
+        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
+        if (Fend.fill > FILL_FULL) notes.full.add(el);
+      }
     }
     if (job.cavPhase) Fend = cavLin(Fend, [[[Math.cos(job.cavPhase), Math.sin(job.cavPhase)], Fend]]);
     if (legLoad.has(job.i)) Fend = cavLin(Fend, [[legLoad.get(job.i), Fend]]);
@@ -416,7 +421,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
         if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, cb.len, { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: cb.len,
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
-        if (eng === '2d' && cb.ev && !opts.paraxial && !out.field.g) out.fill = field2Fill(out.field);
+        if (eng === '2d' && cb.ev && !opts.paraxial) {
+          if (!out.field.g) out.fill = field2Fill(out.field);
+          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms); if (o.fill > FILL_FULL) notes.full.add(el); }); }
+        }
         if (outKey) stepSet(outKey, out, out.field);
       }
       if (out.fill > FILL_FULL && ev.el) notes.full.add(ev.el);
@@ -449,7 +457,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
   if (card) {
     // (the card's buffers are the run's alone: the legs are left without their samples, as a sweep's steps are)
     for (const sg of segs) if (sg.F0 && sg.F0.g) { const o = fieldSlim(sg.F0); delete o.g; sg.F0 = o; sg.leg = null; }
-    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads() } };
+    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads(), waited: gpuWaited() } };
   }
   return { segs, notes, truncated, ms: busy };
 }

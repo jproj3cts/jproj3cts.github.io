@@ -2411,6 +2411,36 @@ const TESTS = [
     },
   },
   {
+    name: 'Light that fills its grid, or a phase too steep for it, is noted on the card too',
+    why: 'the Bessel beam’s axicon on 128 points spreads its light to fill the grid and turns the phase faster than the samples follow: the card works out how much of the grid each field fills (read with the cuts at the run’s end) and, from each sample’s traced phase, whether two steps running are too steep, and notes the same parts as the processor; the slices agree as before',
+    want: 0, tol: 2e-5, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('bessel-beam'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser: ' + r.none); return 0; }
+      if (r.segs[0] !== r.segs[1] || !(r.reads > 0) || !r.notes || !(r.full > 0) || !(r.steep > 0)) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
+    name: 'An axis’s steps in one pass on the card are its steps a pass a stage',
+    why: 'the Michelson on 256 points: each axis’s plan (transforms, reversals, phases by sample) done in one pass with the lines in the workgroup’s own memory, against each transform done a pass a stage as before; the same sums in the same order, so the slices are the same: the worst difference as a share of the brightest',
+    want: 0, tol: 1e-6, unit: '',
+    run: async J => {
+      const d = JSON.parse(getDemo('michelson'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 256; e.popModel = '2d'; }
+      J.load(d);
+      const a = await J.fieldCardCheck(), b = await J.fieldCardCheck(true);
+      if (a.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 0; }
+      if (a.lin.length !== b.lin.length || !a.lin.length) throw new Error('slices ' + a.lin.length + ' vs ' + b.lin.length);
+      let pk = 0, m = 0;
+      for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(b.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - b.lin[k])); }
+      return m / pk;
+    },
+  },
+  {
     name: 'A stop’s field goes to the processor and back',
     why: 'Young’s double slit: the card has no pass for a stop, so that surface is brought back, done on the processor and put on the card again; the slices agree as before',
     want: 0, tol: 2e-5, unit: '',

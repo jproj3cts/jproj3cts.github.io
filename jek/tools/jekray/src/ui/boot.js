@@ -60,7 +60,7 @@ import { vfPupil } from '../engines/vector-focus.js';
 import { popScreen } from '../engines/phase-screen.js';
 import { interp2, popGaussian2, popLeg2, popStats2, popSurface2 } from '../engines/field2d.js';
 import { popGroupCut, popGroups, popKeyOf, popPerFor, popRun, popRunCard, popSliceCache, popSources, popStepCache, segW, popState } from '../engines/beam-tree.js';
-import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
+import { fieldGpuInfo, fieldGpuStart, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
 import { HEAVY_MS, fieldCost, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
@@ -709,15 +709,19 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     /* (tests) the bench's 2D field run on the processor and then on the graphics card: { none } where the browser has no
        card; else the segments each made, the card's reads (0: the run was the processor's), the legs left with their
        samples, and how far the drawn slices differ at worst, as a share of each slice's brightest (slices both runs
-       draw at the floor, a dark port, left out and counted in dark) */
-    async fieldCardCheck() {
+       draw at the floor, a dark port, left out and counted in dark); notes: whether the two runs note the same parts, full and steep
+       how many parts the processor's notes as filling their grid and as too steep for it; with linePasses, the card's
+       transforms a pass a stage instead of an axis's plan in one pass; lin, the card's slices, all of them in a row */
+    async fieldCardCheck(linePasses) {
       if (!(await fieldGpuStart())) return { none: true };
       const L = lightOf(), was = L.field;
       L.field = true; traceScene();
       const beams = lastTrace.beams, srcs = popSources(), per = popPerFor(beams, srcs);
       const clear = () => { popStepCache.map.clear(); popStepCache.bytes = 0; popSliceCache.map.clear(); popSliceCache.bytes = 0; };
       clear(); const A = popRun(beams, srcs, { draw: true, per });
-      clear(); const C = await popRunCard(beams, srcs, { draw: true, per });
+      setGpuLinePasses(linePasses);
+      let C;
+      try { clear(); C = await popRunCard(beams, srcs, { draw: true, per }); } finally { setGpuLinePasses(false); }
       clear(); L.field = was;
       const o = { segs: [A.segs.length, C.segs.length], reads: C.card ? C.card.reads : 0, legs: C.segs.filter(sg => sg.leg).length, worst: 0, dark: 0, soft: fieldGpuInfo().soft };
       for (let i = 0; i < Math.min(A.segs.length, C.segs.length); i++) {
@@ -729,8 +733,10 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(a.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - c.lin[k])); }
         if (pk > 0) o.worst = Math.max(o.worst, m / pk);
       }
-      const ids = S => [...S].map(e => e && e.id).sort().join(',');
-      o.notes = ['clipped', 'coarse'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      const ids = S => [...S].map(e => (e && e.id) || e).sort().join(',');
+      o.notes = ['clipped', 'coarse', 'full', 'steep'].every(k => ids(A.notes[k]) === ids(C.notes[k]));
+      o.full = A.notes.full.size; o.steep = A.notes.steep.size;
+      o.lin = C.segs.flatMap(sg => sg.draw ? Array.from(sg.draw.lin) : []);
       return o;
     },
     fieldCard() { return { mode: fieldCardMode(), card: fieldCardLast.card, gpu: fieldCardLast.gpu, key: popState.key }; },

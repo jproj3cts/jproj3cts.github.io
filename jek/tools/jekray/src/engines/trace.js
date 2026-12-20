@@ -1260,18 +1260,22 @@ function traceSceneAsPosed() {
       const g = (RW ? Math.sqrt(RW[i]) : 1) * (src.lamp && src.lampFlat && src.lampCone > 0 ? Math.sqrt(src.lampCone / 360) : 1);
       // and its pattern across the beam with it
       const t = src.roll ? t0 * rc - u0 * rs : t0, u = src.roll ? t0 * rs + u0 * rc : u0;
-      const a = (src.angle + t * dvAll) * deg;
-      const ca = Math.cos(src.angle * deg), sa = Math.sin(src.angle * deg);
-      // a ray up the beam starts that far up it, its divergence (and the source's tip) turning it up
-      const ev = e0 + u * src.divergence * deg, ce = Math.cos(ev);
-      const off = u || src.tip ? { zh: zOf(src) + u * src.width, uz: Math.sin(ev) } : null;
+      // the beam's own frame: d0 along it (tipped by the source's tip), h across it in the bench plane, v = d0 × h up
+      // across it; the pattern is laid out in the plane of h and v, and a ray's divergence turns it about the beam's
+      // own axis, so a tipped fan is the level fan turned
+      const ca = Math.cos(src.angle * deg), sa = Math.sin(src.angle * deg), se0 = Math.sin(e0);
+      const d0 = [ca * ce0, sa * ce0, se0], hh = [-sa, ca, 0], vv = [-ca * se0, -sa * se0, ce0];
+      const W = src.width, px0 = src.x + (t * hh[0] + u * vv[0]) * W, py0 = src.y + (t * hh[1] + u * vv[1]) * W;
+      const z0 = zOf(src) + u * vv[2] * W, eu = u * src.divergence * deg, ceu = Math.cos(eu), seu = Math.sin(eu);
       // a source with an angular size (the sun's half a degree): from each point of the beam, ANG rays across that
       // angle, sharing its power; the light from any one direction is still a parallel beam
       for (let j = 0; j < ANG; j++) {
-        const aj = a + (ANG > 1 ? (j / (ANG - 1) - 0.5) * src.angularSize * deg : 0), gj = g * angAmp;
+        const at = (t * dvAll + (ANG > 1 ? (j / (ANG - 1) - 0.5) * src.angularSize : 0)) * deg, gj = g * angAmp;
+        const l0 = Math.cos(at) * ceu, l1 = Math.sin(at) * ceu;
+        const dx = l0 * d0[0] + l1 * hh[0] + seu * vv[0], dy = l0 * d0[1] + l1 * hh[1] + seu * vv[1], dz = l0 * d0[2] + seu * vv[2];
+        const off = u || src.tip ? { zh: z0, uz: dz } : null;
         for (const st of states) {
-          stack.push(Object.assign({ px: src.x - sa * t * src.width, py: src.y + ca * t * src.width,
-            dx: Math.cos(aj) * ce, dy: Math.sin(aj) * ce,
+          stack.push(Object.assign({ px: px0, py: py0, dx, dy,
             sr: amp(st)[0] * gj, si: amp(st)[1] * gj, pr: amp(st)[2] * gj, pi: amp(st)[3] * gj,
             bounce: 0, last: null, opl: 0, nCur: 1, aCur: 0, id: src.id + ':' + wi + ':' + i + (j ? '~' + j : ''),
             fam: famAt(famOf(states.indexOf(st), false), src.vFo || 0), k: i, path: '', bn: src.bench, fo: src.vFo || 0 }, off));

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 401 changes</p>
+<p class="note">12 October 2026, 402 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Fix: a <b>Source</b> tipped up or down laid out its hex, cross or grid pattern straight up rather than across the beam, and turned its rays’ divergence as if the beam were level, so a steeply tipped converging fan did not meet at one point and a beam pointed straight down started half its rays above itself. A tipped fan is now the level fan turned.</li>
 <li>A <b>Source</b> has a <b>Body</b>: a laser module as before, a <b>chip</b> a millimetre deep (a VCSEL, an LED), or <b>none</b>, so a source inside a device modelled round it no longer pokes a 20 mm tube out of its back.</li>
 <li>Fix: a photodetector smaller than a Gaussian beam read too little, the share of the beam on its face counted twice (once by its housing’s bore, once over its face): a 60 mm beam on a 23 mm detector read half what lands on it. A beam cut on its way (an iris, a housing, a part’s rim, the edge of a part it went past) now arrives with the cut’s shadow on it, so the light that lands is cut once, to the cut’s shape; a fibre, a camera and a quadrant diode read it the same way.</li>
 <li>An <b>STL object</b> (from a .stl or STEP file, or from JEKcad) can be made of a glass or plastic: set <b>Made of</b> to Glass or plastic and choose the material. Its faces then refract as any glass’s, in 3D, with the Fresnel loss of each polarisation and total reflection inside, so a printed light pipe, a cast prism or the window of a housing passes light. A Gaussian beam goes through it too.</li>

@@ -547,6 +547,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-45: An STL object across some of a CCD's split beams makes its field reading unphysical (the peak 7x higher)
 - Status: open. Found 20 Dec 2026 (hand-made reel "How do 18 mirrors act as one?", chal/webb.cjs + vid/rwebb.cjs in the reel repo).
+- Fix session, 20 Dec 2026: cause found. A beam is cut only by parts with a face and an outline; an imported solid meets only the beam's middle ray. A beam whose middle passes the solid goes on whole (no shadow, no struts' diffraction); one whose middle lands on it stops whole, and a uniform fan's surviving rays then reach the camera ray by ray, each a point in one pixel at the focus: the higher peak. Reproduced with three split fans through a lens onto a CCD and a 2 mm bar: light blocked 2.73 -> 2.44 mW, peak 19385 -> 19823 e-. The fix is a solid's silhouette cast on the beam as a cut (as a stop's mask), the rest going on past it: raised with the owner.
 - Area: an STL object partly in the light path of a CCD's diffracted field (engines/field2d.js / the CCD's field reading with
   STL beam blocks; trace.js stops the rays that land on an STL).
 - What happens: with an imported STL whose thin struts (12 mm round, lofted) cross some of the incoming beams, the CCD's
@@ -668,7 +669,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   and their light 1 m below where the camera looked: an empty frame). Reel's handling: everything at z 2000.
 
 ## RB-52: A tipped source's converging (or diverging) fan doesn't meet at one point; its "up" rays start along the beam
-- Status: open. Found 20 Dec 2026 (hand-made reel "How do 192 lasers start a star?", chal/nif.cjs in the reel repo),
+- Status: fixed in d1650fd (the pattern laid out square to the beam, the divergence turned about its own axis: a tipped fan is the level fan turned). Fixed 20 Dec 2026.
   confirmed on 8239765. (The same reel also met RB-51: a 10 m target chamber can't stand at full size, so it is drawn 1:6.)
 - Area: engines/trace.js, the source's launch (`off = { zh: zOf(src) + u * src.width, ... }`, `ev = e0 + u * divergence`,
   `a = angle + t * divergence`).

@@ -693,3 +693,21 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   (they start at z 1105 to 1395), and the half that start above the source's own plane stop where they cross it (z
   1250.5), so 154 of its 338 rays never leave (headless: `lastTrace.rays` with only 2 points). The 'line' pattern tipped
   the same way is right at any angle. Reel's handling: six 'line' fans at 0, 30, ..., 150 degrees (a spoked cone).
+
+## RB-53: Two windows face to face (a glass wall flush against a block of water) let no light through
+- Status: confirmed 20 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", chal/globe.cjs and
+  chal/globe-probe4.mjs in the reel repo), on the site's current build (8239765).
+- Area: engines/trace.js, two prism parts (shape 'window') whose faces touch (nestGlass / mixGlass: which glass is on
+  each side of a face that another part's face lies on).
+- What happens: a block of water (prism, shape 'window', 40 mm thick, material Water) with a 3 mm N-BK7 window placed so
+  its back face lies exactly on the block's front face (a fish tank's glass wall). A beam from outside, or from a source
+  inside the water, never reaches a screen beyond: the trace returns 400 beams and drops 2400 (a runaway), the screen
+  reads nothing. Move the glass 0.01 mm away (an air film) and the screen reads 4.4 mW of the 5 mW sent, as expected.
+  Either window alone passes the light.
+- Expected: two parts whose faces touch act as one cemented face (water to glass: n 1.333 to 1.517, about 0.4%
+  reflected), as a lens's own cemented faces do, and the light goes on.
+- Reproduce: headless, { source x -50, width 4, divergence 0, rays 5 }, { prism 'window', x 0, size 40, thickness 40,
+  Water }, { prism 'window', x 21.5, size 40, thickness 3, N-BK7 }, { screen x 60, angle 180, length 30 }: trace() gives
+  beams 400, dropped 2400, screen() null. With the glass at x 21.51: screen power 4.4.
+- Reel's handling: the "flat-sided tank" is the water block alone (its glass walls left out: 3 mm of flat glass moves the
+  picture under 1 mm and doesn't change its size), said in the caption.

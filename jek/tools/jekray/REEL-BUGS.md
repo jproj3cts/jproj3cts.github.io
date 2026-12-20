@@ -683,3 +683,9 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   0.2 mm past that point: `screen().profile` lo/hi about -5.8 / +5.8.
 - Reel's handling: each beam is a parallel source focused by a fused-silica lens in its port (as NIF's final focus
   lenses do), and the shutters stand 55 mm in front of the lasers.
+- Met again 21 Dec 2026 (hand-made reel "Spin a bowl of liquid, get a telescope mirror", chal/spin.cjs in the reel repo),
+  on 8239765: starlight straight down onto a liquid mirror, a parallel source { z: 1250, angle: 0, tip: -90, width: 290,
+  pattern: 'hex', rays: 15 }. The hex collapses into the plane x = 0: every ray's offset up the beam goes along the beam
+  (they start at z 1105 to 1395), and the half that start above the source's own plane stop where they cross it (z
+  1250.5), so 154 of its 338 rays never leave (headless: `lastTrace.rays` with only 2 points). The 'line' pattern tipped
+  the same way is right at any angle. Reel's handling: six 'line' fans at 0, 30, ..., 150 degrees (a spoked cone).

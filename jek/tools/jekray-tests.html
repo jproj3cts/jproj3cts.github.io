@@ -2425,19 +2425,17 @@ const TESTS = [
     },
   },
   {
-    name: 'An axis’s steps in one pass on the card are its steps a pass a stage',
-    why: 'the Michelson on 256 points: each axis’s plan (transforms, reversals, phases by sample) done in one pass with the lines in the workgroup’s own memory, against each transform done a pass a stage as before; the same sums in the same order, so the slices are the same: the worst difference as a share of the brightest',
-    want: 0, tol: 1e-6, unit: '',
+    name: 'An axis’s steps in one pass, and each cut’s line moved on, on the card as on the processor',
+    why: 'the Michelson on 256 points: each axis’s plan (transforms, reversals, phases by sample) done in one pass with the lines in the workgroup’s own memory, and each drawn slice’s line moved along the beam by its own plan on the card, its phases worked out exactly in integers; against the processor, as close as with the transforms a pass a stage and the lines moved on the processor: the worst difference as a share of each slice’s brightest, the two dark ports aside',
+    want: 0, tol: 2e-5, unit: '',
     run: async J => {
       const d = JSON.parse(getDemo('michelson'));
       for (const e of d.elements) if (e.type === 'source') { e.popN = 256; e.popModel = '2d'; }
       J.load(d);
       const a = await J.fieldCardCheck(), b = await J.fieldCardCheck(true);
       if (a.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 0; }
-      if (a.lin.length !== b.lin.length || !a.lin.length) throw new Error('slices ' + a.lin.length + ' vs ' + b.lin.length);
-      let pk = 0, m = 0;
-      for (let k = 0; k < a.lin.length; k++) { pk = Math.max(pk, Math.abs(b.lin[k])); m = Math.max(m, Math.abs(a.lin[k] - b.lin[k])); }
-      return m / pk;
+      if (a.segs[0] !== a.segs[1] || a.dark !== 2 || b.dark !== 2 || !a.notes || !(b.worst < 2e-5)) throw new Error(JSON.stringify({ a: [a.segs, a.dark, a.worst], b: [b.segs, b.dark, b.worst] }));
+      return a.worst;
     },
   },
   {

@@ -513,3 +513,159 @@ fn at(idx: u32, l0: u32) -> vec2u {
     dst[p.y] = v;
   }
 }`;
+
+// ---- WGSL_FILL's spectra by the fast transform, where a line fits the workgroup's memory: u.lines sampled lines a
+// workgroup, s and p each transformed and their power added; the same spec[line * n + k] as WGSL_FILL's mode 1
+export const WGSL_FILLFFT = `
+struct U { n: u32, axis: u32, hop: u32, bits: u32, lines: u32, p0: u32, p1: u32, p2: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tw: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> spec: array<f32>;
+var<workgroup> L: array<vec2f, 2048>;
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n; let tot = n * u.lines; let hn = n / 2u; let r0 = wg.x * u.lines;
+  var si = 1u; var sj = n; if (u.axis == 1u) { si = n; sj = 1u; }
+  var acc: array<f32, 8>;
+  for (var m = 0u; m < 8u; m++) { acc[m] = 0.0; }
+  for (var comp = 0u; comp < 2u; comp++) {
+    for (var idx = t; idx < tot; idx += 256u) {
+      let c = idx / n; let i = idx % n; let ri = reverseBits(i) >> (32u - u.bits);
+      let o = (u.hop / 2u + (r0 + c) * u.hop) * sj + ri * si;
+      var v = fs[o]; if (comp == 1u) { v = fp[o]; }
+      if ((ri & 1u) == 1u) { v = -v; }
+      L[idx] = v;
+    }
+    workgroupBarrier();
+    for (var len = 2u; len <= n; len <<= 1u) {
+      let h = len / 2u;
+      for (var b = t; b < tot / 2u; b += 256u) {
+        let kk = b % hn; let q = kk % h; let i0 = (b / hn) * n + (kk / h) * len + q; let i1 = i0 + h; let w = tw[q * (n / len)];
+        let a = L[i0]; let cc = L[i1]; let tt = vec2f(cc.x * w.x - cc.y * w.y, cc.x * w.y + cc.y * w.x);
+        L[i0] = a + tt; L[i1] = a - tt;
+      }
+      workgroupBarrier();
+    }
+    var m = 0u;
+    for (var idx = t; idx < tot; idx += 256u) { let v = L[idx]; acc[m] += dot(v, v); m++; }
+    workgroupBarrier();
+  }
+  var m = 0u;
+  for (var idx = t; idx < tot; idx += 256u) { spec[(r0 + idx / n) * n + idx % n] = acc[m]; m++; }
+}`;
+
+// ---- WGSL_FILL's light down each column and along each row, many invocations a line: mode 0 a row's sum, a workgroup a
+// row, added up in its memory; mode 1 the columns' sums over a chunk of the rows (64 columns side by side, 4 rows at a
+// time), into part[chunk * n + column]; mode 2 those chunks added up
+export const WGSL_MARG = `
+struct U { n: u32, mode: u32, off: u32, chunks: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> part: array<f32>;
+@group(0) @binding(4) var<storage, read_write> dst: array<f32>;
+var<workgroup> S: array<f32, 256>;
+fn I(o: u32) -> f32 { let s = fs[o]; let p = fp[o]; return dot(s, s) + dot(p, p); }
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n;
+  if (u.mode == 2u) {
+    let col = wg.x * 256u + t;
+    if (col < n) { var a = 0.0; for (var c = 0u; c < u.chunks; c++) { a += part[c * n + col]; } dst[u.off + col] = a; }
+    return;
+  }
+  var a = 0.0;
+  if (u.mode == 0u) {
+    for (var i = t; i < n; i += 256u) { a += I(wg.x * n + i); }
+    S[t] = a;
+    workgroupBarrier();
+    for (var h = 128u; h > 0u; h >>= 1u) { if (t < h) { S[t] += S[t + h]; } workgroupBarrier(); }
+    if (t == 0u) { dst[u.off + n + wg.x] = S[0]; }
+    return;
+  }
+  let col = wg.x * 64u + t % 64u; let ly = t / 64u; let rows = n / u.chunks; let r0 = wg.y * rows;
+  if (col < n) { for (var r = ly; r < rows; r += 4u) { a += I((r0 + r) * n + col); } }
+  S[t] = a;
+  workgroupBarrier();
+  if (ly == 0u && col < n) { part[wg.y * n + col] = S[t] + S[t + 64u] + S[t + 128u] + S[t + 192u]; }
+}`;
+
+// ---- the cuts' lines each moved along the beam by its own plan (field2d.js axisPlan, for that cut's distance), in
+// place, a workgroup a line held in its memory. A line's plan is 8 records of two vec4u in rec: [0: a transform, its
+// sign's bits], [1: a reversal], [2: a factor C e^{2 pi i frac(A q)}, q = (m - n/2)^2, A a 64-bit fraction (hi, lo), C's
+// bits in the second], [3: the end]. A q times A is worked out exactly in 32-bit integers, so that a phase of tens of
+// thousands of radians keeps its last digits as the processor's 64 bits do.
+export const WGSL_CUTPLAN = `
+struct U { n: u32, bits: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> lines: array<vec2f>;
+@group(0) @binding(2) var<storage, read> rec: array<vec4u>;
+@group(0) @binding(3) var<storage, read> tw: array<vec2f>;
+var<workgroup> L: array<vec2f, 2048>;
+const PI = 3.14159265358979;
+fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+fn cosSin(turns: f32) -> vec2f {
+  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
+  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
+  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
+  let k = i32(q);
+  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
+  return vec2f(-c, -s);
+}
+// the fraction of A q in turns: (hi, lo) a 64-bit fraction, q an integer; the carry from lo q into the product's top
+// 32 bits of fraction from lo's and q's 16-bit halves, then hi q wrapped; as a 32-bit float, good to 2^-24 of a turn
+fn fracTurns(hi: u32, lo: u32, q: u32) -> f32 {
+  let a0 = lo & 0xFFFFu; let a1 = lo >> 16u; let b0 = q & 0xFFFFu; let b1 = q >> 16u;
+  let p00 = a0 * b0; let p01 = a0 * b1; let p10 = a1 * b0; let p11 = a1 * b1;
+  let mid = (p00 >> 16u) + (p01 & 0xFFFFu) + (p10 & 0xFFFFu);
+  let top = p11 + (p01 >> 16u) + (p10 >> 16u) + (mid >> 16u);
+  // (the bits below the top 32 matter only by what they carry into them)
+  let f = hi * q + top;
+  return f32(f >> 8u) * (1.0 / 16777216.0);
+}
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n; let base = wg.x * n; let rb = wg.x * 16u; let hn = n / 2u;
+  for (var i = t; i < n; i += 256u) { L[i] = lines[base + i]; }
+  workgroupBarrier();
+  var R: array<vec2f, 8>;
+  for (var k = 0u; k < 8u; k++) {
+    let op = rec[rb + 2u * k];
+    if (op.x == 3u) { break; }
+    if (op.x == 0u) {
+      var m = 0u;
+      for (var i = t; i < n; i += 256u) { let r = reverseBits(i) >> (32u - u.bits); var v = L[r]; if ((r & 1u) == 1u) { v = -v; } R[m] = v; m++; }
+      workgroupBarrier();
+      m = 0u;
+      for (var i = t; i < n; i += 256u) { L[i] = R[m]; m++; }
+      workgroupBarrier();
+      let sg = bitcast<f32>(op.y);
+      for (var len = 2u; len <= n; len <<= 1u) {
+        let h = len / 2u;
+        for (var b = t; b < hn; b += 256u) {
+          let q = b % h; let i0 = (b / h) * len + q; let i1 = i0 + h; let w = tw[q * (n / len)];
+          let tt = cmul(L[i1], vec2f(w.x, sg * w.y)); let a = L[i0];
+          L[i0] = a + tt; L[i1] = a - tt;
+        }
+        workgroupBarrier();
+      }
+      for (var i = t; i < n; i += 256u) { if ((i & 1u) == 1u) { L[i] = -L[i]; } }
+      workgroupBarrier();
+    } else if (op.x == 1u) {
+      var m = 0u;
+      for (var i = t; i < n; i += 256u) { R[m] = L[(n - i) % n]; m++; }
+      workgroupBarrier();
+      m = 0u;
+      for (var i = t; i < n; i += 256u) { L[i] = R[m]; m++; }
+      workgroupBarrier();
+    } else {
+      let cc = rec[rb + 2u * k + 1u]; let C = vec2f(bitcast<f32>(cc.x), bitcast<f32>(cc.y));
+      for (var i = t; i < n; i += 256u) {
+        var e = C;
+        if (op.z != 0u || op.w != 0u) { let d = i32(i) - i32(hn); e = cmul(C, cosSin(fracTurns(op.z, op.w, u32(d * d)))); }
+        L[i] = cmul(L[i], e);
+      }
+      workgroupBarrier();
+    }
+  }
+  for (var i = t; i < n; i += 256u) { lines[base + i] = L[i]; }
+}`;

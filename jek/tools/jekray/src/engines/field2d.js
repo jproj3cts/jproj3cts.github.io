@@ -60,15 +60,20 @@ const fresnelPre = (lam, d) => [d > 0 ? Math.PI / 4 : -Math.PI / 4, 1 / Math.sqr
    phase factors, each sample's cos and sin times its amplitude, worked out once), and the new
    state. A field's step moves all N of its lines the same way, so the factors are worked out
    once a step rather than once a line. st = { d: spacing, z: past the waist, zR }. */
-function planMul(n, phAt, ampAt) {
-  const c = new Float64Array(n), s = new Float64Array(n);
-  for (let m = 0; m < n; m++) { const ph = phAt(m), a = ampAt; c[m] = Math.cos(ph) * a; s[m] = Math.sin(ph) * a; }
-  return { op: 'mul', c, s };
+function planMul(n, phAt, ampAt, c0, qa) {
+  // (the factors worked out when first asked for; c0 + qa (m - n/2)^2 is the same phase, for the graphics card's own
+  // working of it: see gpuCutsAsk)
+  let c = null, s = null;
+  const fill = () => {
+    c = new Float64Array(n); s = new Float64Array(n);
+    for (let m = 0; m < n; m++) { const ph = phAt(m), a = ampAt; c[m] = Math.cos(ph) * a; s[m] = Math.sin(ph) * a; }
+  };
+  return { op: 'mul', amp: ampAt, c0, qa, get c() { if (!c) fill(); return c; }, get s() { if (!s) fill(); return s; } };
 }
 function axisASPlan(ops, n, st, dist, lam) {
   ops.push({ op: 'dft', sign: -1 });
   const df = 1 / (n * st.d);
-  ops.push(planMul(n, m => { const fm = (m - n / 2) * df; return Math.PI * lam * dist * fm * fm; }, 1 / n));
+  ops.push(planMul(n, m => { const fm = (m - n / 2) * df; return Math.PI * lam * dist * fm * fm; }, 1 / n, 0, Math.PI * lam * dist * df * df));
   ops.push({ op: 'dft', sign: 1 });
   return { d: st.d, z: st.z + dist, zR: st.zR };
 }
@@ -78,15 +83,15 @@ function axisToWaistPlan(ops, n, st, lam, k) {          // sphere at z, to the w
   if (d < 0) ops.push({ op: 'rev' });
   const dW = lam * Math.abs(d) / (n * st.d);
   const [p0, a0] = fresnelPre(lam, d);
-  ops.push(planMul(n, m => { const r = (m - n / 2) * dW; return p0 - k * r * r / (2 * d); }, a0 * st.d));
+  ops.push(planMul(n, m => { const r = (m - n / 2) * dW; return p0 - k * r * r / (2 * d); }, a0 * st.d, p0, -k * dW * dW / (2 * d)));
   return { d: dW, z: 0, zR: st.zR };
 }
 function axisFromWaistPlan(ops, n, st, z2, lam, k) {    // waist plane, to a sphere at z2
-  ops.push(planMul(n, i => { const x = (i - n / 2) * st.d; return -k * x * x / (2 * z2); }, 1));
+  ops.push(planMul(n, i => { const x = (i - n / 2) * st.d; return -k * x * x / (2 * z2); }, 1, 0, -k * st.d * st.d / (2 * z2)));
   ops.push({ op: 'dft', sign: 1 });
   if (z2 < 0) ops.push({ op: 'rev' });
   const [p0, a0] = fresnelPre(lam, z2);
-  ops.push(planMul(n, () => p0, a0 * st.d));
+  ops.push(planMul(n, () => p0, a0 * st.d, p0, 0));
   return { d: lam * Math.abs(z2) / (n * st.d), z: z2, zR: st.zR };
 }
 function reverseLine(re, im) {
@@ -109,7 +114,7 @@ function axisPlan(n, st, t, lam, k) {
   if (axisHeld(st, t)) {
     // past the pilot's near field the line is kept against its reference sphere: taken off here
     const S = axisASPlan(ops, n, st, t, lam);
-    ops.push(planMul(n, i => { const x = (i - n / 2) * S.d; return k * x * x / (2 * z2); }, 1));
+    ops.push(planMul(n, i => { const x = (i - n / 2) * S.d; return k * x * x / (2 * z2); }, 1, 0, k * S.d * S.d / (2 * z2)));
     return { ops, st: S };
   }
   const W = in1 ? axisASPlan(ops, n, st, -st.z, lam) : axisToWaistPlan(ops, n, st, lam, k);
@@ -390,13 +395,20 @@ export function popLeg2(F0) {
       for (const t of ts) {
         if (ahead.has(t)) continue;
         const w = weights(t);
+        w.t = t;
         ahead.set(t, w);
         if (!by.has(w.base)) by.set(w.base, []);
         by.get(w.base).push(w);
       }
       for (const [base, ws] of by) {
         // (on the card: asked for, and handed over when the run reads its cuts, before any is drawn)
-        if (base.g) { gpuCutsAsk(base.g, N, ws.map(w => w.h), (q, c, line) => { if (c) ws[q].g2 = line; else ws[q].g = line; }); continue; }
+        if (base.g) {
+          // (each line moved on along the beam on the card too, by the plan the processor would follow: its state kept)
+          const plans = ws.map(w => { const P = axisPlan(N, F0.ax, w.t, lam, k); w.st = P.st; return { ops: P.ops, ph: -k * w.t }; });
+          const planned = gpuCutsAsk(base.g, N, ws.map(w => w.h), (q, c, line) => { if (c) ws[q].g2 = line; else ws[q].g = line; }, plans);
+          for (const w of ws) w.planned = planned;
+          continue;
+        }
         const hs = ws.map(w => w.h), g = WK.cuts(base.re, base.im, N, hs), g2 = base.re2 ? WK.cuts(base.re2, base.im2, N, hs) : null;
         ws.forEach((w, q) => { w.g = g[q]; w.g2 = g2 && g2[q]; });
       }
@@ -418,6 +430,8 @@ export function popLeg2(F0) {
             gr[i] += a * ur - b * ui; gi[i] += a * ui + b * ur;
           }
         }
+        // (a line the card has moved on already, its phase on it)
+        if (got && pre.planned) return [gr, gi, pre.st];
         const st = axisRoute(gr, gi, F0.ax, t, lam, k);
         // the phase this far along that the full 2D step would add: e^{-ikt}
         const ph = -k * t, c0 = Math.cos(ph), s0 = Math.sin(ph);

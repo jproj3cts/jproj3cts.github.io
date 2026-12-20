@@ -329,3 +329,14 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: a source at (-60, 0) angle -3°, width 1; a mirror at (0, -3), angle 90, length 120, `tip` 0/30/60; a screen at
   (80, 0) angle 180: the spot moves with the tip (3D reflection works). Then try to put a pattern between two such
   mirrors and see its copies on a CCD behind a lens: no source makes one.
+
+## RB-31: Request: smooth curves for glass shapes: a polygon prism has at most 16 corners, so a bend is faceted
+- Status: open (request). Found 20 Dec 2026 (pitch for the 8:00 CAD-slot reel "I 3D-printed a light pipe").
+- Area: prism part (parts/prism.js `polyCorners`, `.slice(0, 16)`), core/geometry.js.
+- What happens: a bent acrylic light pipe (4 mm wide, 90° bend) can only be drawn as a polygon of 16 corners, so each
+  side of the bend has 7 flat facets about 13° apart. The facets are where light leaks in a tight bend, so the leak
+  is partly the drawing's (throughput relative to a 30 mm bend: 8 mm 105%, 4 mm 75%, 2 mm 59%).
+- Expected: a curved glass shape (an arc face, or a bent-slab/light-pipe shape with a bend radius), or many more
+  polygon corners; the JEKcad sweep that makes the printed pipe could also come across as glass.
+- Reproduce: a polygon prism of PMMA traced as a quarter annulus (inner radius r, width 4 mm, 8 corners a side), a
+  50° fan into one end, a screen across the other: the throughput steps as r shrinks.

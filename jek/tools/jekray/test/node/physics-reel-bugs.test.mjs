@@ -102,6 +102,32 @@ test('RB-24: a lens inside another part’s glass meets that glass as its surrou
   assert.ok(width(1.0, false, 4) > 40, 'a bubble of air in the water spreads the beam');
 });
 
+test('RB-24: a lens partly inside another part’s glass, or tipped in it, meets the glass where it is', () => {
+  // a ball half out of the back of a tank (water round its front half, air round the back, the tank's face through it no
+  // face at all) against the same in sequence as one lens; a tipped ball (a sphere: tipping it changes nothing) in the tank
+  const width = els => {
+    const T = load([{ type: 'source', id: 's', name: 'S', x: -80, y: 0, angle: 0, wavelength: 532, width: 4, rays: 21 }, ...els,
+      { type: 'screen', id: 'sc', name: 'Sc', x: 159, y: 0, angle: 180, length: 4000 }]);
+    const ys = (T.screens.sc || []).filter(h => h.w > 0.2).map(h => h.y);
+    return Math.max(...ys) - Math.min(...ys);
+  };
+  const tank = { type: 'prism', id: 't', name: 'Tank', x: 0, y: 0, angle: 0, shape: 'window', material: { glass: 'Water' }, size: 70, thickness: 84 };
+  const ball = (n, x, more) => ({ type: 'lens', id: 'b', name: 'Ball', x, y: 0, angle: 0, diameter: 24, surfaces: [{ R: 12 }, { R: -12 }], gaps: [24], materials: [{ glass: 'custom', n }], ...more });
+  for (const n of [1.0, 1.2, 1.5]) {
+    const half = width([tank, ball(n, 42)]);
+    const one = width([{ type: 'lens', id: 'b', name: 'One', x: 6, y: 0, angle: 0, diameter: 24, surfaces: [{ R: null }, { R: 12 }, { R: -12 }], gaps: [72, 24], materials: [{ glass: 'Water' }, { glass: 'custom', n }] }]);
+    assert.ok(Math.abs(half - one) < 1e-6 * one, `n ${n}, half out: ${half.toFixed(4)} mm, as the one lens gives ${one.toFixed(4)}`);
+    const tipped = width([tank, ball(n, 0, { tip: 10 })]), level = width([tank, ball(n, 0)]);
+    assert.ok(Math.abs(tipped - level) < 1e-6 * level, `n ${n}, tipped 10°: ${tipped.toFixed(4)} mm, as level ${level.toFixed(4)}`);
+  }
+  // two lenses in contact (a doublet as two parts, their faces on one plane) bend the light at that plane once, as one lens does
+  const A = { type: 'lens', id: 'a', name: 'A', x: -2.5, y: 0, angle: 0, diameter: 20, surfaces: [{ R: 20 }, { R: null }], gaps: [5], materials: [{ glass: 'custom', n: 1.5 }] };
+  const B = { type: 'lens', id: 'c', name: 'B', x: 2, y: 0, angle: 0, diameter: 20, surfaces: [{ R: null }, { R: -30 }], gaps: [4], materials: [{ glass: 'custom', n: 1.7 }] };
+  const AB = { type: 'lens', id: 'a', name: 'AB', x: -0.5, y: 0, angle: 0, diameter: 20, surfaces: [{ R: 20 }, { R: null }, { R: -30 }], gaps: [5, 4], materials: [{ glass: 'custom', n: 1.5 }, { glass: 'custom', n: 1.7 }] };
+  const two = width([A, B]), one = width([AB]);
+  assert.ok(Math.abs(two - one) < 1e-6 * one, `in contact: ${two.toFixed(4)} mm, as the cemented lens gives ${one.toFixed(4)}`);
+});
+
 test('a worker is told the mods’ count has moved on even when no pack is in use', async () => {
   // (a bench's mod parts are kept under that count, in use or not: a worker left at 0 made a field no key of the page's
   // matched, and after five of those the page took every field back from it: the stress run's mod-vortex case)
@@ -118,4 +144,56 @@ test('a worker is told the mods’ count has moved on even when no pack is in us
     MODS.rev = 2;
     assert.equal(modDelta(w).rev, 2, 'again when it moves');
   } finally { MODS.packs = packs0; MODS.rev = rev0; }
+});
+
+test('RB-27: a lock-in on its own oscillator reads the light it nods, whatever order the parts are in', async () => {
+  // its SINE OUT turns a steering mirror, the beam crosses a knife edge onto a photodiode, and the photodiode goes through
+  // a BNC tee to a scope and back into the lock-in: listed with the scope or the tee first, the tee was taken for part of a
+  // loop and the lock-in read nothing
+  const ELEC = await import('../../src/engines/elec.js');
+  const { portsOf } = await import('../../src/engines/fibre.js');
+  const wired = (a, i, b, j) => ({ id: 'w' + a + i + b + j, a: [a, i], b: [b, j], wire: true, path: [] });
+  const optics = [
+    { type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633, width: 0.5, rays: 5, gauss: true, w0: 0.5, power: 1 },
+    { type: 'mirror', id: 'M', name: 'Steer', x: 0, y: 0, angle: 135, steer: true, length: 10, steerK: 0.05 },
+    { type: 'stop', id: 'K', name: 'Knife', x: 0, y: 60, angle: 90, shape: 'knife', offset: 0 },
+    { type: 'detector', id: 'D', name: 'Photodetector', x: 0, y: 100, angle: 270, length: 10 },
+  ];
+  const L = { type: 'elec', kind: 'lockin', id: 'L', name: 'Lock-in', x: 300, y: 0, angle: 0, tau: 1, refsrc: 'int', fint: 2, samp: 1 };
+  const T = { type: 'elec', kind: 'node', id: 'T', name: 'BNC tee', x: 200, y: 100, angle: 0 };
+  const O = { type: 'elec', kind: 'scope', id: 'O', name: 'Oscilloscope', x: 300, y: 300, angle: 0 };
+  const read = order => {
+    loadProject({ format: 'jekray', version: 1, name: 'RB-27', elements: [...optics, ...order], fibres: [] });
+    const mb = portsOf(byId('M')).length - 2, dout = portsOf(byId('D')).length - 1;
+    ST.project.fibres = [wired('L', 5, 'M', mb), wired('D', dout, 'T', 0), wired('T', 0, 'O', 0), wired('T', 0, 'L', 0)];
+    TRACE.setLastTraceKey(null); TRACE.traceScene();
+    const R = ELEC.solve();
+    return { X: R.lock.get('L').X, loop: [...R.warn.values()].flat().some(w => /loop/.test(w)) };
+  };
+  const first = read([L, T, O]);
+  assert.ok(Math.abs(first.X) > 0.1 && !first.loop, `the lock-in listed first reads the nod: X ${first.X}`);
+  for (const order of [[O, T, L], [T, L, O], [O, L, T], [T, O, L]]) {
+    const r = read(order), name = order.map(e => e.id).join('');
+    assert.ok(!r.loop, name + ': no loop is reported');
+    assert.ok(Math.abs(r.X - first.X) < 1e-12 * Math.abs(first.X), `${name}: X ${r.X} as ${first.X}`);
+  }
+});
+
+test('RB-28: a knife edge rolled about the beam cuts a beam above or below it, as its model stands', () => {
+  // a Gaussian beam tipped a little up or down onto a knife edge 100 mm on: at roll 0 the edge stands up out of the plane
+  // and cuts half the beam whatever its height; rolled 90° it lies level, and rolled 45° it slants, and the share past it
+  // is the Gaussian's beyond the edge's line: 1/2 erfc(√2 d / w), d the beam's centre from the edge
+  const erfc = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x); return x >= 0 ? y : 2 - y; };
+  const w0 = 0.5, lam = 633e-6, zR = Math.PI * w0 * w0 / lam, w = w0 * Math.sqrt(1 + (100 / zR) ** 2);
+  const read = (roll, tip) => { load([{ type: 'source', id: 'S', name: 'S', x: -100, y: 0, angle: 0, tip, wavelength: 633, width: 2, rays: 41, gauss: true, w0, power: 1 },
+    { type: 'stop', id: 'K', name: 'K', x: 0, y: 0, angle: 0, shape: 'knife', offset: 0, side: 1, outer: 25, roll },
+    { type: 'detector', id: 'D', name: 'D', x: 100, y: 0, angle: 180, length: 20 }]);
+    return detectorReading(byId('D')).mw; };
+  for (const roll of [0, 45, 90]) for (const tip of [-0.5, 0, 0.5]) {
+    // the beam's centre at the edge: 100 tan(tip) up; across the rolled edge's line, that times sin(roll); the edge
+    // covers its +u side, which rolled up (right-handed about the beam) is above it
+    const hgt = 100 * Math.tan(tip * Math.PI / 180), d = -hgt * Math.sin(roll * Math.PI / 180), want = 0.5 * erfc(-Math.SQRT2 * d / w);
+    const got = read(roll, tip);
+    assert.ok(Math.abs(got - want) < 2e-3, `roll ${roll}°, tip ${tip}°: ${got.toFixed(4)} mW past the edge, the Gaussian's ${want.toFixed(4)}`);
+  }
 });

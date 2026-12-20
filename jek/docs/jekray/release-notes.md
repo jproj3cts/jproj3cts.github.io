@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 389 changes</p>
+<p class="note">12 October 2026, 392 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,9 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.</li>
+<li>On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.</li>
+<li>Fixes: a lock-in’s internal oscillator driving a steering mirror, with the light coming back into the lock-in, no longer reads as a loop when the parts were added in another order; a stop tipped and rolled (a knife edge rolled level) cuts a Gaussian beam above or below it as it cuts the rays.</li>
 <li>A change by hand to a bench that is slow to trace no longer holds the page while it traces when the bench has fibres, circuits, imported objects or particles on it: the trace is done in the background, as it already was for a bench of free-space parts alone, and the light follows a moment later. On a levitated-particle bench of 24 parts, a part nudged with the arrow keys held the page for about 0.7 s each time, and now for about 0.2 s.</li>
 <li>The other instruments’ fronts in 3D follow the oscilloscope’s: a key’s or knob’s name never changes, and what it sets shows on a display or by a light. The spectrum analyser and the OSA have <b>menus</b> on five keys under their screens (FREQ, AMPTD, BW and MARKER; on the OSA CENTER, LEVEL, RES and MARKER), a DATA ENTRY field with the keypad and the ADJUST knob, and AUTO and PRESET over them. The lock-in shows its sensitivity, time constant, phase and harmonic on its displays, with SENSITIVITY, TIME CONSTANT and PHASE in engraved fields. The generator has a key each for duty cycle and the noise’s bandwidth and named WAVEFORM and MODULATION cells; a fibre laser’s and amplifier’s knob is ADJUST.</li>
 <li>The oscilloscope’s front in 3D works as a bench scope’s does. Five <b>soft keys</b> under its screen set what its menus show, with an ADJUST knob and SELECT; CH1 and CH2 show a channel and open its menu, and pressed again hide it; MATH is between the channels and has an <b>FFT</b>. The trigger has <b>AUTO</b> and <b>NORMAL</b> modes, SINGLE, 50 %, a delay and an <b>EXT TRIG</b> input. <b>CURSOR</b> gives two time or voltage cursors (Δt, 1/Δt, ΔV); <b>MEASURE</b> up to four measurements (frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time, duty cycle, and the phase and delay between the channels); DISPLAY an <b>XY</b> picture; SAVE the traces (CSV) or the screen (PNG) from its USB port, with a free account. DEFAULT puts it back as new, and its <b>probe compensation</b> output puts out a 1 kHz square wave of 3 V. A key’s name never changes: what it sets shows by its light or on the screen.</li>

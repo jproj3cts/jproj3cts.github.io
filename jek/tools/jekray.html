@@ -17618,7 +17618,7 @@ function fromSurfFrame(J, sLoc, d, sig, fx) {
    glass at a point is the near side of the first face of the body met from it, looked for along the body's axis both
    ways (or across it both ways: a lens has no faces at its rim), and a part is inside when each of its faces' ends and
    middles is in the one glass. Its faces then refract, reflect and are coated against that glass as any face is against
-   its own two media. A part only partly inside, or tipped out of the plane, is left as it is: in air. */
+   its own two media. A part only partly inside, or tipped out of the plane, is settled where the light meets it (mixGlass). */
 const isAir = m => !m || m.glass === 'AIR';
 function glassAt(B, X, Y) {
   const f = B[0].ef || B[0].f;
@@ -17642,7 +17642,7 @@ function glassAt(B, X, Y) {
   return null;
 }
 function nestGlass(surfs) {
-  const by = new Map();
+  const by = new Map(), own = new Map();
   for (const q of surfs) if (q.kind === 'refract' && q.front && q.back && !q.mesh) { let L = by.get(q.el); if (!L) by.set(q.el, L = []); L.push(q); }
   if (by.size < 2) return;
   const flat = L => L.every(q => !q.tilt);
@@ -17658,8 +17658,98 @@ function nestGlass(surfs) {
       const sz = Math.max(...B.map(q => q.semi));          // (one inside another inside a third: the nearest round it)
       if (sz < size) { size = sz; M = m; }
     }
-    if (M) for (const q of E) { if (isAir(q.front)) { q.front = M; q.nested = true; } if (isAir(q.back)) { q.back = M; q.nested = true; } }
+    if (M) for (const q of E) { own.set(q, { front: q.front, back: q.back }); if (isAir(q.front)) { q.front = M; q.nested = true; } if (isAir(q.back)) { q.back = M; q.nested = true; } }
   }
+  mixGlass(by, own);
+}
+/* What the parts' places alone cannot settle (a part only partly in another's glass, or tipped out of the plane) is worked
+   out where the light meets a face. The glass a hair off the face on each side is that of the smallest body the point is
+   inside, the face's own or another's, else air; a point is inside a body where a line through it meets the body's faces
+   from inside both ways, along the body's axis (tipped as it is) or across it. So a ball standing half out of a tank has
+   water round the half in it and air round the rest, and the tank's face where it runs through the ball has the ball's
+   glass on both sides: no face there at all. Only bodies that may overlap another are asked. */
+function mixGlass(by, own) {
+  const bodies = [];
+  for (const [el, B] of by) {
+    const pts = [];
+    for (const q of B) for (const y of [-q.semi, 0, q.semi]) pts.push(toWorld(q.f, q.z + sagFn(q, y), y));
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const size = Math.max(...B.map(q => q.semi));
+    bodies.push({ el, B, size, cx, cy, cz: zOf(el), r: Math.max(...pts.map(p => Math.hypot(p[0] - cx, p[1] - cy))) + size });
+  }
+  for (const A of bodies) {
+    const near = bodies.filter(O => O !== A && Math.hypot(O.cx - A.cx, O.cy - A.cy, O.cz - A.cz) < O.r + A.r);
+    if (!near.length) continue;
+    const mix = { body: A, near, own };
+    for (const q of A.B) Object.defineProperty(q, 'mix', { value: mix, enumerable: false, configurable: true });
+  }
+}
+// a face's unit normal where it is met at (px, py), hS above its part's centre: towards local +x, in its frame (s.f)
+function hitNormal(s, px, py, hS) {
+  if (s.tilt) return tipNormal(s, ...toLocal(s.ef, px, py), hS);       // a tipped part: its normal in 3D
+  const [, ly] = toLocal(s.f, px, py);
+  if (hS && zCurved(s)) return normal3(s, ly, hS);
+  const ny = -dsagFn(s, ly), nl = Math.hypot(1, ny);
+  return [1 / nl, ny / nl, 0];
+}
+// where a line from (X, Y, Z) along d first meets face q, and the glass on the side it comes from (null: not met)
+function meetSide(q, X, Y, Z, d, own) {
+  const [dx, dy, uz] = d, hS = Z - zOf(q.el);
+  let t, n;
+  if (q.tilt) {
+    const [ex, ey] = toLocal(q.ef, X, Y), [edx, edy] = toLocalDir(q.ef, dx, dy);
+    t = intersectTip(q, ex, ey, hS, edx, edy, uz, 1e-9);
+    if (t === null) return null;
+    n = tipNormal(q, ex + edx * t, ey + edy * t, hS + uz * t);
+  } else {
+    const [lx, ly] = toLocal(q.f, X, Y), [ldx, ldy] = toLocalDir(q.f, dx, dy);
+    const curved = zCurved(q) && (hS || uz);
+    t = curved ? intersect3(q, lx, ly, hS, ldx, ldy, uz, 1e-9) : intersectSurf(q, lx, ly, ldx, ldy, 1e-9);
+    if (t === null) return null;
+    const yy = ly + ldy * t, hz = hS + uz * t;
+    if (!curved && hz && !zInside(q, yy, hz)) return null;
+    if (curved) n = normal3(q, yy, hz); else { const m = -dsagFn(q, yy), l = Math.hypot(1, m); n = [1 / l, m / l, 0]; }
+  }
+  const [ldx, ldy] = toLocalDir(q.f, dx, dy), m = own.get(q) || q;
+  return { t, m: ldx * n[0] + ldy * n[1] + uz * n[2] > 0 ? m.front : m.back };
+}
+// the glass of body O at (X, Y, Z), or null where the point is outside it, or on its boundary (within MIX_EDGE: the point
+// a hair off a face, MIX_HAIR, is then on another's face that lies on this one)
+const MIX_HAIR = 1e-5, MIX_EDGE = 1e-4;
+function bodyGlassAt(O, X, Y, Z, own) {
+  const f = O.B[0].ef || O.B[0].f, tip = O.B.find(q => q.tilt && q.tip), ct = tip ? Math.cos(tip.tip) : 1, st = tip ? Math.sin(tip.tip) : 0;
+  for (const d of [[ct * f.c, ct * f.s, st], [-f.s, f.c, 0]]) {
+    let M = null, both = true;
+    for (const sg of [1, -1]) {
+      const D = [sg * d[0], sg * d[1], sg * d[2]];
+      let best = Infinity, m = null;
+      for (const q of O.B) { const H = meetSide(q, X, Y, Z, D, own); if (H && H.t < best) { best = H.t; m = H.m; } }
+      if (best < MIX_EDGE) return null;          // on the body's own face (two parts in contact, cemented): each face its own
+      if (isAir(m) || (M && m !== M)) { both = false; break; }
+      M = m;
+    }
+    if (both && M) return M;
+  }
+  return null;
+}
+// face s met at (X, Y, Z), its normal n (towards its local +x, in its frame): the face with the glass round it on each side
+function mixedFace(s, X, Y, Z, n) {
+  const { body, near, own } = s.mix, o = own.get(s) || s, [wx, wy] = toWorldDir(s.f, n[0], n[1]), e = MIX_HAIR;
+  const side = (sg, m0) => {
+    let M = isAir(m0) ? null : m0, size = M ? body.size : Infinity;
+    const qx = X + sg * e * wx, qy = Y + sg * e * wy, qz = Z + sg * e * n[2];
+    for (const O of near) {
+      if (!(O.size < size)) continue;
+      const m = bodyGlassAt(O, qx, qy, qz, own);
+      if (m) { M = m; size = O.size; }
+    }
+    return M || m0;
+  };
+  const front = side(-1, o.front), back = side(1, o.back);
+  if (front === s.front && back === s.back) return s;
+  const w = Object.create(s);
+  w.front = front; w.back = back;
+  return w;
 }
 /* (the steering mirrors stand where their drives put them for the length of the trace, and at rest again after) */
 function traceSceneOnce() { const rest = ELEC.steerOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
@@ -18182,7 +18272,8 @@ function traceSceneAsPosed() {
           break;
         }
 
-        const s = hit;
+        // (a face of a body partly in another's glass, or tipped: the glass round it where it is met, mixedFace)
+        const s = hit.mix && hit.kind === 'refract' ? mixedFace(hit, px, py, anyZ ? zh : zOf(hit.el), hitNormal(hit, px, py, anyZ ? zh - zOf(hit.el) : 0)) : hit;
         // the hole goes with the light that went round: a plane mirror or a stop keeps it, a surface that bends the light does not
         // (nor does a sheet the light goes straight through, a gain sheet or a filter's); the dark parts of the
         // beam's cross-section go only with light that goes straight on
@@ -18208,10 +18299,7 @@ function traceSceneAsPosed() {
         const hS = anyZ ? zh - zOf(s.el) : 0;
         ldz = uz || 0;                         // (dx, dy, uz) is the ray's direction, a unit vector in 3D
         // surface normal pointing towards local +x (in 3D where the ray is off a curved part's centre)
-        let nx = 1, ny, nz = 0;
-        if (s.tilt) [nx, ny, nz] = tipNormal(s, ...toLocal(s.ef, px, py), hS);       // a tipped part: its normal in 3D
-        else if (hS && zCurved(s)) [nx, ny, nz] = normal3(s, ly, hS);
-        else { ny = -dsagFn(s, ly); const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl; }
+        const [nx, ny, nz] = hitNormal(s, px, py, hS);
         const cosd = ldx * nx + ldy * ny + ldz * nz;
         if (s.kind === 'absorb') { if (!chief) { blocked[s.el.id] = (blocked[s.el.id] || 0) + w; (blockedSrc[s.el.id] || (blockedSrc[s.el.id] = new Set())).add(src.id); } break; }
         const withSurf = ev => Object.defineProperty(ev, 'surf', { value: s, enumerable: false, configurable: true });
@@ -18277,7 +18365,8 @@ function traceSceneAsPosed() {
           // without this the beam carried all its power on, and a photodiode behind an iris narrower than the beam read
           // the whole of it while the rays drawn stopped at the blades.
           if (isQ && !pls && !(hole > 0)) {
-            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
+            // (a stop tipped or rolled: the beam met on its turned face, so a knife edge rolled level cuts a beam above or below it)
+            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = s.tilt ? beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ) : apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
             qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
             // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do
             if (m.wall && through <= SPLIT_MIN) { pts.length -= 2; break; }
@@ -20092,9 +20181,10 @@ function drawRays(stale) {
 /* White light on paper: a source of several colours sends each colour along the same line until something
    disperses them (a prism, a grating, a lens's glass). Laid on, the colour drawn last would hide the rest, so
    while a launch's colours run together, closer than a pixel and a bit on the screen, they are drawn once, grey,
-   as white light is drawn in a book, and each colour shows only from where it visibly parts from the others
-   (inside a prism they are still a fraction of a pixel apart: grey there too). Gives, for each such ray, its
-   runs: { pts, colour }, the shared ones grey and kept by one ray of the launch only */
+   as white light is drawn in a book (tinted where they no longer come in their source's shares: runColour), and each
+   colour shows only from where it visibly parts from the others (inside a prism they are still a fraction of a pixel
+   apart: grey there too). Gives, for each such ray, its runs: { pts, colour }, the shared ones kept by one ray of the
+   launch only */
 function whiteRuns(rays) {
   const cols = new Map();
   for (const r of rays) if (r.bench === project.tab) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
@@ -20105,7 +20195,9 @@ function whiteRuns(rays) {
   // dims one enough to start a new line): the longer one is cut there too, and what is left of it launched again
   // from that point with the lines the others go on as, so it is not drawn in its own colour over their grey
   const tol = 1.3 / V().scale, near = (p, q, i) => Math.abs(p[i] - q[i]) <= tol && Math.abs(p[i + 1] - q[i + 1]) <= tol;
-  const out = new Map();
+  const out = new Map(), tops = new Map();
+  // each colour's strongest line of its source: the light as it was launched, against which a run's spectrum is read
+  for (const r of rays) if (r.bench === project.tab && multi.has(r.src)) { const k = r.src + '|' + r.colour; if (!(tops.get(k) >= r.w)) tops.set(k, r.w); }
   let pieces = [];
   for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts }); }
   const group = () => {
@@ -20136,11 +20228,30 @@ function whiteRuns(rays) {
   }
   for (const L of group().values()) L.forEach((q, qi) => {
     const p = q.p, runs = out.get(q.r);
-    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: PAPER_WHITE_LIGHT });
+    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: runColour(L, tops) });
     const from = L.together;                      // the colour's own line from where it parts (the point it leaves the bundle)
     if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour });
   });
   return out;
+}
+/* The colour of a launch's colours running together: the source's light as launched is grey, and light whose colours have
+   been taken in different shares (the reflection off a thin film, light through a coloured glass) is tinted by them. Each
+   colour's line is read against its source's strongest of that colour, and the run takes the mix of the colours in those
+   shares over their mix in equal ones, channel by channel: nearly flat stays grey, a real tilt shows its hue (lightInk) */
+function runColour(L, tops) {
+  const mix = [0, 0, 0], flat = [0, 0, 0];
+  let sum = 0;
+  for (const q of L) {
+    const c = cssColour(q.r.colour), s = q.r.w / (tops.get(q.r.src + '|' + q.r.colour) || q.r.w || 1), rgb = [c.r, c.g, c.b];
+    for (let i = 0; i < 3; i++) { mix[i] += s * rgb[i]; flat[i] += rgb[i]; }
+    sum += s;
+  }
+  if (!(sum > 0)) return PAPER_WHITE_LIGHT;
+  const rho = mix.map((m, i) => flat[i] > 0 ? (m / sum) / (flat[i] / L.length) : 1), top = Math.max(...rho);
+  if (!(top > 0)) return PAPER_WHITE_LIGHT;
+  // (a fifth or less between the channels stays grey: light through a clear part, a few percent more of one colour lost)
+  if (Math.min(...rho) / top > 0.8) return PAPER_WHITE_LIGHT;
+  return 'rgb(' + rho.map(v => Math.round(220 * v / top)).join(',') + ')';
 }
 /* a ray of a particle's scattered light, where its power would not show it: a step or two of the twelve, by its share of its cone's strongest */
 const scatLevel = (r, tops) => (r.w / (tops.get(r.src) || 1) > 0.5 ? 2 : 1);
@@ -27298,6 +27409,7 @@ function solve(lite) {
       optState = 2;
     }
   };
+  const isOff = el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case');
   const visit = el => {
     const st = state.get(el.id);
     if (st === 2) return;
@@ -27305,10 +27417,7 @@ function solve(lite) {
     state.set(el.id, 1);
     const K = ELEC_KINDS[el.kind], nIn = K.ins.length, set = (j, S) => out.set(pkey(el.id, nIn + j), S);
     const setLate = (name, S) => out.set(pkey(el.id, lateIx(K, name)), S), late = name => input(el, lateIx(K, name));
-    const caseOff = el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case';
-    // (a lock-in's internal oscillator, known before anything it reads)
-    if (el.kind === 'lockin' && el.refsrc === 'int' && !caseOff) setLate('sine out', lockinSine(el));
-    if (el.kind === 'scope' && !caseOff) setLate('probe comp', scopeCal());
+    const caseOff = isOff(el);
     const In = K.ins.map((_, i) => input(el, i, el.kind === 'custom'));
     if (K.mod) modBlock(el, K, In, set, m => note(el, m));
     // an instrument switched off at its POWER switch: nothing out of it (a lock-in reads nothing either)
@@ -27369,6 +27478,14 @@ function solve(lite) {
     for (let i = 0; i < nIn; i++) if (!feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru' && el.kind !== 'custom' && !(el.kind === 'lockin' && i === 1 && el.refsrc === 'int')) note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
     state.set(el.id, 2);
   };
+  // A lock-in's internal oscillator and a scope's calibrator read nothing: they are known before any part is visited, so
+  // what they drive (a mirror, and the light back into the lock-in) is no loop, whatever order the parts are in
+  for (const el of els) {
+    const K = ELEC_KINDS[el.kind];
+    if (isOff(el)) continue;
+    if (el.kind === 'lockin' && el.refsrc === 'int') out.set(pkey(el.id, lateIx(K, 'sine out')), lockinSine(el));
+    if (el.kind === 'scope') out.set(pkey(el.id, lateIx(K, 'probe comp')), scopeCal());
+  }
   if (lite) {
     const lv = new Map();
     for (const E of steerMirrors()) {
@@ -72214,7 +72331,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A change by hand to a bench that is slow to trace no longer holds the page while it traces when the bench has fibres, circuits, imported objects or particles on it: the trace is done in the background, as it already was for a bench of free-space parts alone, and the light follows a moment later. On a levitated-particle bench of 24 parts, a part nudged with the arrow keys held the page for about 0.7 s each time, and now for about 0.2 s.","The other instruments’ fronts in 3D follow the oscilloscope’s: a key’s or knob’s name never changes, and what it sets shows on a display or by a light. The spectrum analyser and the OSA have <b>menus</b> on five keys under their screens (FREQ, AMPTD, BW and MARKER; on the OSA CENTER, LEVEL, RES and MARKER), a DATA ENTRY field with the keypad and the ADJUST knob, and AUTO and PRESET over them. The lock-in shows its sensitivity, time constant, phase and harmonic on its displays, with SENSITIVITY, TIME CONSTANT and PHASE in engraved fields. The generator has a key each for duty cycle and the noise’s bandwidth and named WAVEFORM and MODULATION cells; a fibre laser’s and amplifier’s knob is ADJUST.","The oscilloscope’s front in 3D works as a bench scope’s does. Five <b>soft keys</b> under its screen set what its menus show, with an ADJUST knob and SELECT; CH1 and CH2 show a channel and open its menu, and pressed again hide it; MATH is between the channels and has an <b>FFT</b>. The trigger has <b>AUTO</b> and <b>NORMAL</b> modes, SINGLE, 50 %, a delay and an <b>EXT TRIG</b> input. <b>CURSOR</b> gives two time or voltage cursors (Δt, 1/Δt, ΔV); <b>MEASURE</b> up to four measurements (frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time, duty cycle, and the phase and delay between the channels); DISPLAY an <b>XY</b> picture; SAVE the traces (CSV) or the screen (PNG) from its USB port, with a free account. DEFAULT puts it back as new, and its <b>probe compensation</b> output puts out a 1 kHz square wave of 3 V. A key’s name never changes: what it sets shows by its light or on the screen.","The instruments do more of what their fronts offer. The oscilloscope has each channel’s <b>coupling</b> (DC, AC, GND), a 20 MHz <b>bandwidth limit</b>, <b>averaging</b> (the noise narrowing as the square root of the sweeps) and a <b>math</b> trace (CH1 + CH2, CH1 − CH2, CH1 × CH2). The lock-in takes <b>A − B</b> on a second input, a <b>current</b> through its own 1 MΩ or 100 MΩ stage with its current noise, a <b>sensitivity</b> (10 V on its outputs at full scale, with AUTO GAIN) and an <b>internal oscillator</b> with a SINE OUT. The signal generator has <b>noise</b>, <b>AM</b> and <b>FM</b> (Bessel sidebands), and OUTPUT and SYNC keys; the DC supply and noise source have OUTPUT keys. The spectrum analyser has an input <b>attenuator</b> and its own noise floor, rising with the attenuation, and an overload light. A benchtop fibre amplifier holds its pump (<b>ACC</b>), its output power (<b>APC</b>) or its gain (<b>AGC</b>). Each has its keys and lights in 3D and its rows in the panel.","More of each instrument’s front works in 3D. The signal generator and both spectrum analysers have their <b>keypads</b> back: pick a setting with the keys beside the screen, type it, and take it with a unit key. The oscilloscope has a <b>trigger</b> (free run, rising or falling edge, at a level), <b>MEASURE</b> (each channel’s frequency and peak-to-peak on its screen) and <b>RUN/STOP</b>. Both analysers have a <b>marker</b> on the highest peak and PRESET. The lock-in has <b>AC or DC coupling</b> and an OVERLOAD light. A fibre laser or amplifier has its <b>key switch and ENABLE</b>, which it needs to emit, and an amplifier shows SIGNAL and ALARM. The new settings are in each part’s panel too, with POWER under Front panel. The generator’s screen now shows its amplitude peak to peak (it said Vpp beside the peak).","In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.","Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.","The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.","Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.","Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.","In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.","<b>Cables</b>: wires are thinner and a deeper gold on the bench. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm.","A mirror has a <b>Coating</b>: protected silver (a new mirror’s), protected aluminium or protected gold, a dielectric mirror, or a coating from the Coating designer. What it reflects comes from the coating’s layers at each wavelength, angle and polarisation, so a metal mirror at 45° reflects s and p differently and turns linear polarisation slightly elliptical. <b>Set by hand</b> keeps the old mirror, the same at every wavelength, and benches saved before open with it. A lens face coated with silver, aluminium or gold is now the same protected metal, from its layers.","Parts in the <b>3D view</b> look like what they are made of, worked out from the figures the light is traced with. A grating spreads the room’s light into colours by its lines per mm. A face with a layer stack or a band coating shows the colour it reflects, moving to the blue as you turn it. Gold, silver and aluminium coatings, silicon, germanium and zinc selenide optics, filters and dichroics have their own colours, and a silicon photodiode its blue-violet face. A vapour cell glows along each beam by the light its atoms absorb, a doubling crystal shows the harmonic coming up along its length, and a gain medium glows by its gain where its line is visible. Fibres have their jackets’ colours, on the bench as well (yellow single-mode, orange multimode, blue polarisation-maintaining), a gain medium can be set as <b>Nd:YAG</b>, <b>Ti:sapphire</b> or <b>Yb:YAG</b> (its panel’s Crystal), which fills in its line and gives it the crystal’s colour, and stock holders are black anodised with steel posts and adjusters.","The parts rail’s <b>Sources and detectors</b> group is now three: <b>Sources</b> (laser, lamp), <b>Screens</b> (screen, phosphor screen) and <b>Detectors</b> (photodetector, spectrometer, CCD sensor, line sensor)."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],389],
+  ["1.1","12 October 2026",["A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.","On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.","Fixes: a lock-in’s internal oscillator driving a steering mirror, with the light coming back into the lock-in, no longer reads as a loop when the parts were added in another order; a stop tipped and rolled (a knife edge rolled level) cuts a Gaussian beam above or below it as it cuts the rays.","A change by hand to a bench that is slow to trace no longer holds the page while it traces when the bench has fibres, circuits, imported objects or particles on it: the trace is done in the background, as it already was for a bench of free-space parts alone, and the light follows a moment later. On a levitated-particle bench of 24 parts, a part nudged with the arrow keys held the page for about 0.7 s each time, and now for about 0.2 s.","The other instruments’ fronts in 3D follow the oscilloscope’s: a key’s or knob’s name never changes, and what it sets shows on a display or by a light. The spectrum analyser and the OSA have <b>menus</b> on five keys under their screens (FREQ, AMPTD, BW and MARKER; on the OSA CENTER, LEVEL, RES and MARKER), a DATA ENTRY field with the keypad and the ADJUST knob, and AUTO and PRESET over them. The lock-in shows its sensitivity, time constant, phase and harmonic on its displays, with SENSITIVITY, TIME CONSTANT and PHASE in engraved fields. The generator has a key each for duty cycle and the noise’s bandwidth and named WAVEFORM and MODULATION cells; a fibre laser’s and amplifier’s knob is ADJUST.","The oscilloscope’s front in 3D works as a bench scope’s does. Five <b>soft keys</b> under its screen set what its menus show, with an ADJUST knob and SELECT; CH1 and CH2 show a channel and open its menu, and pressed again hide it; MATH is between the channels and has an <b>FFT</b>. The trigger has <b>AUTO</b> and <b>NORMAL</b> modes, SINGLE, 50 %, a delay and an <b>EXT TRIG</b> input. <b>CURSOR</b> gives two time or voltage cursors (Δt, 1/Δt, ΔV); <b>MEASURE</b> up to four measurements (frequency, period, peak to peak, maximum, minimum, mean, RMS, rise and fall time, duty cycle, and the phase and delay between the channels); DISPLAY an <b>XY</b> picture; SAVE the traces (CSV) or the screen (PNG) from its USB port, with a free account. DEFAULT puts it back as new, and its <b>probe compensation</b> output puts out a 1 kHz square wave of 3 V. A key’s name never changes: what it sets shows by its light or on the screen.","The instruments do more of what their fronts offer. The oscilloscope has each channel’s <b>coupling</b> (DC, AC, GND), a 20 MHz <b>bandwidth limit</b>, <b>averaging</b> (the noise narrowing as the square root of the sweeps) and a <b>math</b> trace (CH1 + CH2, CH1 − CH2, CH1 × CH2). The lock-in takes <b>A − B</b> on a second input, a <b>current</b> through its own 1 MΩ or 100 MΩ stage with its current noise, a <b>sensitivity</b> (10 V on its outputs at full scale, with AUTO GAIN) and an <b>internal oscillator</b> with a SINE OUT. The signal generator has <b>noise</b>, <b>AM</b> and <b>FM</b> (Bessel sidebands), and OUTPUT and SYNC keys; the DC supply and noise source have OUTPUT keys. The spectrum analyser has an input <b>attenuator</b> and its own noise floor, rising with the attenuation, and an overload light. A benchtop fibre amplifier holds its pump (<b>ACC</b>), its output power (<b>APC</b>) or its gain (<b>AGC</b>). Each has its keys and lights in 3D and its rows in the panel.","More of each instrument’s front works in 3D. The signal generator and both spectrum analysers have their <b>keypads</b> back: pick a setting with the keys beside the screen, type it, and take it with a unit key. The oscilloscope has a <b>trigger</b> (free run, rising or falling edge, at a level), <b>MEASURE</b> (each channel’s frequency and peak-to-peak on its screen) and <b>RUN/STOP</b>. Both analysers have a <b>marker</b> on the highest peak and PRESET. The lock-in has <b>AC or DC coupling</b> and an OVERLOAD light. A fibre laser or amplifier has its <b>key switch and ENABLE</b>, which it needs to emit, and an amplifier shows SIGNAL and ALARM. The new settings are in each part’s panel too, with POWER under Front panel. The generator’s screen now shows its amplitude peak to peak (it said Vpp beside the peak).","In the <b>3D view</b> an instrument works as it would on the bench. Its screen shows what it measures while its POWER switch is on (an oscilloscope its traces, a spectrum analyser or an OSA its spectrum, a lock-in its X, Y and reference), and is dark while it is off. Click a key and it goes in with a soft click; click the right of a knob to turn it up a step, the left to turn it down. Only controls that change a setting are drawn. A generator, supply, noise source or fibre laser switched off puts out nothing, and an amplifier switched off passes no light.","Every benchtop instrument (a scope, a lock-in, a generator, a fibre laser, an OSA…) is now <b>300 mm deep</b>, so a row of them stands flush. Fibre components, instruments and chips have a <b>Z</b> in their Position: the height of their base above the table, to stand an instrument on a shelf; their connectors and cables go up with it.","The detectors are two parts each. A free-space <b>Photodetector</b> (amplified, a voltage out) stands in its housing at a typical size, 50 × 70 mm, with the threaded ring of its mount, a BNC on top and its gain knob: the trace meets the housing, so light that misses its 25.4 mm bore stops on it. The <b>Photodiode</b> is the diode bare in a small round mount, its photocurrent out, with a BNC on its back. In fibre, the <b>Photodetector</b> is the amplified box and the <b>Photodiode</b> a small one with its current out. The Output choice is gone from their panels (a chip’s photodiode keeps it); benches already made keep what they had.","A circuit <b>node</b> is a BNC tee with three arms: it takes three cables, and in 3D each ends in a BNC plug on an arm of its own (the third on the top arm, rising before it turns over). A cable on an instrument’s or a detector’s BNC jack ends in the same plug, where it used to run into the jack.","A link laid <b>square</b> drags as in a schematic program: pull a run and it slides across, the runs either side stretching to meet it (a jog where it leaves a port); pull a corner and both its runs stay straight. Corners that no longer turn are taken out when you let go.","Fixes: a newly drawn fibre is drawn in its single-mode yellow at once (it was pink until the bench was opened again); a fibre tip or collimator keeps its size against the bench at every zoom (its lead to its port used to stretch and shrink); clicking empty space in 3D lets go of a selected fibre; black anodised parts stay black in the Light theme; an instrument stands on its feet, which used to sink into the table; its front-panel connectors are BNC jacks, with the nut, bayonet studs, white insulator and centre socket.","The breadboard’s holes in the <b>3D view</b> have depth: looking into one you see its threaded wall, lit on one side and darker further down, and its dark bottom, shifting as you turn the view; a far table keeps its plain holes.","Each instrument’s <b>front panel</b> in 3D is laid out as its kind of instrument is: an oscilloscope’s screen with a graticule and its two channels’ traces beside its VOLTS/DIV and TIME/DIV knobs, a spectrum analyser’s keypad and tuning knob, a lock-in’s three readouts and banks of keys, a signal generator’s screen showing its own waveform with a lit key over each output, a DC supply’s red figures, its VOLTAGE and CURRENT knobs and binding posts, a noise source’s level meter, and a fibre laser’s and amplifier’s key switch, ENABLE button and laser warning sign. Each connector’s name is printed over it. The fronts share one look: grey-green LCDs in light frames with a printed table of functions under them, a strip of slide switches (POWER first) across the silver panel, and keys in engraved cells with each key’s name on its cap.","Circuit parts are at a <b>typical real size</b> as the fibre components are, on the bench and in 3D: an amplifier, transimpedance amplifier, comparator, summing junction or custom component is a small black box with its plate on top and an SMA connector at each port, a mixer or bias tee a box with its three; a filter is a steel barrel 10 mm across with its kind on its band, an attenuator one with its loss in dB, a feedthrough a bulkhead, a node a BNC tee in 3D. An instrument’s inputs are on its front panel, and its screen shows its settings (a DC supply its voltage, a signal generator its frequency and amplitude). A circuit part’s plate has an <b>amber</b> line along its front where a fibre part’s has red. The symbol on a part’s plate is drawn as an outline, where it was a dark block.","Fibre components and instruments are at a <b>typical real size</b> for their kind, on the bench and in 3D: a fused coupler is a 55 mm tube, an inline isolator 35 mm, a polarisation controller 216 mm with paddles 56 mm across, an oscilloscope a 32 cm case. Their ports are at their real ends, the symbol drawn inside the real outline. A long fibre’s spool is its real size too. The examples are spaced out to suit.","In the <b>3D view</b> some fibre and circuit parts look like the real thing: a polarisation controller has three paddles turned to its settings, a coupler, splitter or WDM is a fused coupler’s steel tube with pigtails, the instruments are benchtop cases with a front panel, screen and knobs, and a fibre 10 m or longer is wound on a spool sized by its length.","<b>Cables</b>: wires are thinner and a deeper gold on the bench. In 3D a wire is black coax with a connector and boot over each pin, and a fibre with connectors has a connector body and boot at each end, green for APC and blue for PC. The light in a fibre is no longer drawn over it, so each fibre shows its jacket’s colour. Every fibre leaves its part through a black strain-relief boot, and in 3D a cable runs straight out of each end before it bends, never tighter than 15 mm."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],392],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];

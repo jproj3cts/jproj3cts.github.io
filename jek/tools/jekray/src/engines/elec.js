@@ -639,6 +639,7 @@ export function solve(lite) {
       optState = 2;
     }
   };
+  const isOff = el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case');
   const visit = el => {
     const st = state.get(el.id);
     if (st === 2) return;
@@ -646,10 +647,7 @@ export function solve(lite) {
     state.set(el.id, 1);
     const K = ELEC_KINDS[el.kind], nIn = K.ins.length, set = (j, S) => out.set(pkey(el.id, nIn + j), S);
     const setLate = (name, S) => out.set(pkey(el.id, lateIx(K, name)), S), late = name => input(el, lateIx(K, name));
-    const caseOff = el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case';
-    // (a lock-in's internal oscillator, known before anything it reads)
-    if (el.kind === 'lockin' && el.refsrc === 'int' && !caseOff) setLate('sine out', lockinSine(el));
-    if (el.kind === 'scope' && !caseOff) setLate('probe comp', scopeCal());
+    const caseOff = isOff(el);
     const In = K.ins.map((_, i) => input(el, i, el.kind === 'custom'));
     if (K.mod) modBlock(el, K, In, set, m => note(el, m));
     // an instrument switched off at its POWER switch: nothing out of it (a lock-in reads nothing either)
@@ -710,6 +708,14 @@ export function solve(lite) {
     for (let i = 0; i < nIn; i++) if (!feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru' && el.kind !== 'custom' && !(el.kind === 'lockin' && i === 1 && el.refsrc === 'int')) note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
     state.set(el.id, 2);
   };
+  // A lock-in's internal oscillator and a scope's calibrator read nothing: they are known before any part is visited, so
+  // what they drive (a mirror, and the light back into the lock-in) is no loop, whatever order the parts are in
+  for (const el of els) {
+    const K = ELEC_KINDS[el.kind];
+    if (isOff(el)) continue;
+    if (el.kind === 'lockin' && el.refsrc === 'int') out.set(pkey(el.id, lateIx(K, 'sine out')), lockinSine(el));
+    if (el.kind === 'scope') out.set(pkey(el.id, lateIx(K, 'probe comp')), scopeCal());
+  }
   if (lite) {
     const lv = new Map();
     for (const E of steerMirrors()) {

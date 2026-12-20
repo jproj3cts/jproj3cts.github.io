@@ -52,7 +52,7 @@ Each face reflects by its Fresnel coefficients or its coating, and the reflectio
 
 ### A part inside the glass
 
-A lens, a prism or a crystal standing wholly inside a prism's glass (a ball lens in a tank of water, a bubble of air in a block) has that glass round it. Its faces refract, reflect and are coated between its own glass and the block's, so a ball of the water's own index bends nothing and a bubble of air spreads the light. A part is inside when the ends and the middle of each of its faces are in the one glass. A part that sticks out of the block, or is tipped out of the bench plane, is traced as in air.
+A lens, a prism or a crystal standing wholly inside a prism's glass (a ball lens in a tank of water, a bubble of air in a block) has that glass round it. Its faces refract, reflect and are coated between its own glass and the block's, so a ball of the water's own index bends nothing and a bubble of air spreads the light. A part that sticks out of the block, or is tipped out of the bench plane, is settled where the light meets it: the glass a hair off each side of the face is that of the smallest part the point is inside, else air. So a ball standing half out of a tank has water round the half inside it and air round the rest, and the tank's face where it runs through the ball is no face at all (the ball's glass on both sides).
 
 ### Dispersion
 

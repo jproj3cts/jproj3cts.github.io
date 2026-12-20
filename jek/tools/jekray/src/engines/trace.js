@@ -972,7 +972,7 @@ function fromSurfFrame(J, sLoc, d, sig, fx) {
    glass at a point is the near side of the first face of the body met from it, looked for along the body's axis both
    ways (or across it both ways: a lens has no faces at its rim), and a part is inside when each of its faces' ends and
    middles is in the one glass. Its faces then refract, reflect and are coated against that glass as any face is against
-   its own two media. A part only partly inside, or tipped out of the plane, is left as it is: in air. */
+   its own two media. A part only partly inside, or tipped out of the plane, is settled where the light meets it (mixGlass). */
 const isAir = m => !m || m.glass === 'AIR';
 function glassAt(B, X, Y) {
   const f = B[0].ef || B[0].f;
@@ -996,7 +996,7 @@ function glassAt(B, X, Y) {
   return null;
 }
 function nestGlass(surfs) {
-  const by = new Map();
+  const by = new Map(), own = new Map();
   for (const q of surfs) if (q.kind === 'refract' && q.front && q.back && !q.mesh) { let L = by.get(q.el); if (!L) by.set(q.el, L = []); L.push(q); }
   if (by.size < 2) return;
   const flat = L => L.every(q => !q.tilt);
@@ -1012,8 +1012,98 @@ function nestGlass(surfs) {
       const sz = Math.max(...B.map(q => q.semi));          // (one inside another inside a third: the nearest round it)
       if (sz < size) { size = sz; M = m; }
     }
-    if (M) for (const q of E) { if (isAir(q.front)) { q.front = M; q.nested = true; } if (isAir(q.back)) { q.back = M; q.nested = true; } }
+    if (M) for (const q of E) { own.set(q, { front: q.front, back: q.back }); if (isAir(q.front)) { q.front = M; q.nested = true; } if (isAir(q.back)) { q.back = M; q.nested = true; } }
   }
+  mixGlass(by, own);
+}
+/* What the parts' places alone cannot settle (a part only partly in another's glass, or tipped out of the plane) is worked
+   out where the light meets a face. The glass a hair off the face on each side is that of the smallest body the point is
+   inside, the face's own or another's, else air; a point is inside a body where a line through it meets the body's faces
+   from inside both ways, along the body's axis (tipped as it is) or across it. So a ball standing half out of a tank has
+   water round the half in it and air round the rest, and the tank's face where it runs through the ball has the ball's
+   glass on both sides: no face there at all. Only bodies that may overlap another are asked. */
+function mixGlass(by, own) {
+  const bodies = [];
+  for (const [el, B] of by) {
+    const pts = [];
+    for (const q of B) for (const y of [-q.semi, 0, q.semi]) pts.push(toWorld(q.f, q.z + sagFn(q, y), y));
+    const cx = pts.reduce((a, p) => a + p[0], 0) / pts.length, cy = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+    const size = Math.max(...B.map(q => q.semi));
+    bodies.push({ el, B, size, cx, cy, cz: zOf(el), r: Math.max(...pts.map(p => Math.hypot(p[0] - cx, p[1] - cy))) + size });
+  }
+  for (const A of bodies) {
+    const near = bodies.filter(O => O !== A && Math.hypot(O.cx - A.cx, O.cy - A.cy, O.cz - A.cz) < O.r + A.r);
+    if (!near.length) continue;
+    const mix = { body: A, near, own };
+    for (const q of A.B) Object.defineProperty(q, 'mix', { value: mix, enumerable: false, configurable: true });
+  }
+}
+// a face's unit normal where it is met at (px, py), hS above its part's centre: towards local +x, in its frame (s.f)
+function hitNormal(s, px, py, hS) {
+  if (s.tilt) return tipNormal(s, ...toLocal(s.ef, px, py), hS);       // a tipped part: its normal in 3D
+  const [, ly] = toLocal(s.f, px, py);
+  if (hS && zCurved(s)) return normal3(s, ly, hS);
+  const ny = -dsagFn(s, ly), nl = Math.hypot(1, ny);
+  return [1 / nl, ny / nl, 0];
+}
+// where a line from (X, Y, Z) along d first meets face q, and the glass on the side it comes from (null: not met)
+function meetSide(q, X, Y, Z, d, own) {
+  const [dx, dy, uz] = d, hS = Z - zOf(q.el);
+  let t, n;
+  if (q.tilt) {
+    const [ex, ey] = toLocal(q.ef, X, Y), [edx, edy] = toLocalDir(q.ef, dx, dy);
+    t = intersectTip(q, ex, ey, hS, edx, edy, uz, 1e-9);
+    if (t === null) return null;
+    n = tipNormal(q, ex + edx * t, ey + edy * t, hS + uz * t);
+  } else {
+    const [lx, ly] = toLocal(q.f, X, Y), [ldx, ldy] = toLocalDir(q.f, dx, dy);
+    const curved = zCurved(q) && (hS || uz);
+    t = curved ? intersect3(q, lx, ly, hS, ldx, ldy, uz, 1e-9) : intersectSurf(q, lx, ly, ldx, ldy, 1e-9);
+    if (t === null) return null;
+    const yy = ly + ldy * t, hz = hS + uz * t;
+    if (!curved && hz && !zInside(q, yy, hz)) return null;
+    if (curved) n = normal3(q, yy, hz); else { const m = -dsagFn(q, yy), l = Math.hypot(1, m); n = [1 / l, m / l, 0]; }
+  }
+  const [ldx, ldy] = toLocalDir(q.f, dx, dy), m = own.get(q) || q;
+  return { t, m: ldx * n[0] + ldy * n[1] + uz * n[2] > 0 ? m.front : m.back };
+}
+// the glass of body O at (X, Y, Z), or null where the point is outside it, or on its boundary (within MIX_EDGE: the point
+// a hair off a face, MIX_HAIR, is then on another's face that lies on this one)
+const MIX_HAIR = 1e-5, MIX_EDGE = 1e-4;
+function bodyGlassAt(O, X, Y, Z, own) {
+  const f = O.B[0].ef || O.B[0].f, tip = O.B.find(q => q.tilt && q.tip), ct = tip ? Math.cos(tip.tip) : 1, st = tip ? Math.sin(tip.tip) : 0;
+  for (const d of [[ct * f.c, ct * f.s, st], [-f.s, f.c, 0]]) {
+    let M = null, both = true;
+    for (const sg of [1, -1]) {
+      const D = [sg * d[0], sg * d[1], sg * d[2]];
+      let best = Infinity, m = null;
+      for (const q of O.B) { const H = meetSide(q, X, Y, Z, D, own); if (H && H.t < best) { best = H.t; m = H.m; } }
+      if (best < MIX_EDGE) return null;          // on the body's own face (two parts in contact, cemented): each face its own
+      if (isAir(m) || (M && m !== M)) { both = false; break; }
+      M = m;
+    }
+    if (both && M) return M;
+  }
+  return null;
+}
+// face s met at (X, Y, Z), its normal n (towards its local +x, in its frame): the face with the glass round it on each side
+function mixedFace(s, X, Y, Z, n) {
+  const { body, near, own } = s.mix, o = own.get(s) || s, [wx, wy] = toWorldDir(s.f, n[0], n[1]), e = MIX_HAIR;
+  const side = (sg, m0) => {
+    let M = isAir(m0) ? null : m0, size = M ? body.size : Infinity;
+    const qx = X + sg * e * wx, qy = Y + sg * e * wy, qz = Z + sg * e * n[2];
+    for (const O of near) {
+      if (!(O.size < size)) continue;
+      const m = bodyGlassAt(O, qx, qy, qz, own);
+      if (m) { M = m; size = O.size; }
+    }
+    return M || m0;
+  };
+  const front = side(-1, o.front), back = side(1, o.back);
+  if (front === s.front && back === s.back) return s;
+  const w = Object.create(s);
+  w.front = front; w.back = back;
+  return w;
 }
 /* (the steering mirrors stand where their drives put them for the length of the trace, and at rest again after) */
 function traceSceneOnce() { const rest = ELEC.steerOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
@@ -1536,7 +1626,8 @@ function traceSceneAsPosed() {
           break;
         }
 
-        const s = hit;
+        // (a face of a body partly in another's glass, or tipped: the glass round it where it is met, mixedFace)
+        const s = hit.mix && hit.kind === 'refract' ? mixedFace(hit, px, py, anyZ ? zh : zOf(hit.el), hitNormal(hit, px, py, anyZ ? zh - zOf(hit.el) : 0)) : hit;
         // the hole goes with the light that went round: a plane mirror or a stop keeps it, a surface that bends the light does not
         // (nor does a sheet the light goes straight through, a gain sheet or a filter's); the dark parts of the
         // beam's cross-section go only with light that goes straight on
@@ -1562,10 +1653,7 @@ function traceSceneAsPosed() {
         const hS = anyZ ? zh - zOf(s.el) : 0;
         ldz = uz || 0;                         // (dx, dy, uz) is the ray's direction, a unit vector in 3D
         // surface normal pointing towards local +x (in 3D where the ray is off a curved part's centre)
-        let nx = 1, ny, nz = 0;
-        if (s.tilt) [nx, ny, nz] = tipNormal(s, ...toLocal(s.ef, px, py), hS);       // a tipped part: its normal in 3D
-        else if (hS && zCurved(s)) [nx, ny, nz] = normal3(s, ly, hS);
-        else { ny = -dsagFn(s, ly); const nl = Math.hypot(nx, ny); nx /= nl; ny /= nl; }
+        const [nx, ny, nz] = hitNormal(s, px, py, hS);
         const cosd = ldx * nx + ldy * ny + ldz * nz;
         if (s.kind === 'absorb') { if (!chief) { blocked[s.el.id] = (blocked[s.el.id] || 0) + w; (blockedSrc[s.el.id] || (blockedSrc[s.el.id] = new Set())).add(src.id); } break; }
         const withSurf = ev => Object.defineProperty(ev, 'surf', { value: s, enumerable: false, configurable: true });
@@ -1631,7 +1719,8 @@ function traceSceneAsPosed() {
           // without this the beam carried all its power on, and a photodiode behind an iris narrower than the beam read
           // the whole of it while the rays drawn stopped at the blades.
           if (isQ && !pls && !(hole > 0)) {
-            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
+            // (a stop tipped or rolled: the beam met on its turned face, so a knife edge rolled level cuts a beam above or below it)
+            const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = s.tilt ? beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ) : apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
             qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
             // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do
             if (m.wall && through <= SPLIT_MIN) { pts.length -= 2; break; }

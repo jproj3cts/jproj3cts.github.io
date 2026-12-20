@@ -8980,7 +8980,7 @@ const TESTS = [
   },
   {
     name: 'On the paper bench, white light is drawn grey where its colours run together, and one colour in its own colour',
-    why: 'a source of three wavelengths sends them along one line: on the Light bench that line is a neutral mid grey (not black, as colours multiplied together would be, nor the colour drawn last); a source of one yellow wavelength is drawn yellow; eight colours through a clear soap film, where some colours’ lines end at the film and one runs on through it, are still grey past it (1 when all hold)',
+    why: 'a source of three wavelengths sends them along one line: on the Light bench that line is a neutral mid grey (not black, as colours multiplied together would be, nor the colour drawn last); a source of one yellow wavelength is drawn yellow; eight colours through a clear soap film, where some colours’ lines end at the film and one runs on through it, are still grey past it, and their reflection, which the film takes in different shares, is tinted (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), frames = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
@@ -9001,8 +9001,21 @@ const TESTS = [
       await frames(); await frames();
       const lens = J.lastTrace().rays.filter(r => Math.abs(r.pts[0] + 60) < 1e-6).map(r => r.pts.length), mixed = Math.min(...lens) < Math.max(...lens);
       const f = across(), past = mixed && Math.max(...f) - Math.min(...f) < 30 && Math.min(...f) > 70 && Math.max(...f) < 215;
-      if (!(grey && yellow && past)) console.log('white light', JSON.stringify({ w, y, f, mixed }));
-      return grey && yellow && past ? 1 : 0;
+      // its reflection, whose colours the film takes in different shares, is tinted by them: the most coloured pixel about the
+      // reflected line 12 mm from the film (its colours still run together there) is no grey
+      const tint = () => {
+        const cv = D.getElementById('bench'), g = cv.getContext('2d'), k = cv.width / cv.clientWidth, sc = 6;
+        const R = J.lastTrace().rays.find(r => r.pts.length >= 4 && Math.abs(r.pts[0] + 20) < 1 && r.pts[2] < r.pts[0]);
+        if (!R) return null;
+        const ux = R.pts[2] - R.pts[0], uy = R.pts[3] - R.pts[1], l = Math.hypot(ux, uy), X = R.pts[0] + 12 * ux / l, Y = R.pts[1] + 12 * uy / l;
+        const px = Math.round((cv.clientWidth / 2 + X * sc) * k), py = Math.round((cv.clientHeight / 2 - Y * sc) * k);
+        const d = g.getImageData(px - 6, py - 6, 13, 13).data;
+        let best = 0; for (let i = 0; i < d.length; i += 4) best = Math.max(best, Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]));
+        return best;
+      };
+      const rt = tint(), tinted = rt > 60;
+      if (!(grey && yellow && past && tinted)) console.log('white light', JSON.stringify({ w, y, f, mixed, rt }));
+      return grey && yellow && past && tinted ? 1 : 0;
     },
   },
   {

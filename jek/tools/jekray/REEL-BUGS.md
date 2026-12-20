@@ -340,3 +340,16 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   polygon corners; the JEKcad sweep that makes the printed pipe could also come across as glass.
 - Reproduce: a polygon prism of PMMA traced as a quarter annulus (inner radius r, width 4 mm, 8 corners a side), a
   50° fan into one end, a screen across the other: the throughput steps as r shrinks.
+
+## RB-32: A solid (STL, STEP or a JEKcad part) cannot be made of a refractive material: it is always an opaque block
+- Status: open. Logged 20 Dec 2026 at the owner's request (pitch for the 8:00 CAD-slot reel "I 3D-printed a light pipe").
+- Area: STL part (parts/stl.js: "every ray that meets it stopped where it lands, as a beam block"), JEKcad parts sent
+  to the bench, engines/trace.js.
+- What happens: a part designed in JEKcad or brought in from .stl/.step can only stop light. There is no material
+  (glass, PMMA, polycarbonate, resin) to choose, so a printed clear part (a light pipe, a lens, a prism, a lightguide,
+  a window in a housing) cannot refract, reflect inside (TIR) or pass light. The only glass shapes are the prism part's
+  built-in shapes and a polygon of at most 16 corners in the bench plane (RB-31).
+- Expected: a material on a solid (opaque as now, or a glass from the catalogue with its index), traced as glass: rays
+  refract at its triangles, reflect inside by TIR and lose to absorption, in 3D.
+- Reproduce: send any JEKcad part (e.g. the lens-mount-plate demo) or an STL to the bench and look for a material
+  choice in its panel or `guide.fields`: there is none; a ray meeting it stops.

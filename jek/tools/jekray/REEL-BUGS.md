@@ -561,3 +561,43 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: any bench with several split beams onto a focusing mirror and a CCD; import an STL rod across one or two of the
   beams between source and mirror; compare the CCD's peak with and without it.
 - Reel's handling: the struts are drawn in 3D and the camera's picture is computed without them (stated in the caption).
+
+## RB-46: No material absorbs by wavelength: window glass passes 10 µm heat, germanium passes visible light
+- Status: open. Confirmed 20 Dec 2026 (planned hand-made reel "Why are thermal camera lenses grey like metal?"; probe
+  chal/thermtrace in the reel repo's scratch, script below). The reel was not made: its whole story needs this.
+- Area: core/glass.js (`absorbAt`: only a measured k table from refractiveindex.info, a fixed `abs`, or an RF loss
+  tangent; the built-in GLASS table and the catalogues carry index only), engines/trace.js (uses `absorbAt`), core/looks.js
+  (Germanium and Silicon are already drawn as grey metal "pass only the infrared", which the trace does not do), and
+  core/rf.js DETECTOR_MATERIALS (si, ingaas, ge only: nothing that sees long-wave infrared).
+- What happens: `absorbAt` is 0 for every built-in material at every wavelength. A 25 mm biconvex lens 4 mm thick, a
+  16 mm 1 mW beam (21 rays), a 30 mm detector 50 mm behind (absorb on): B270 window glass reads 0.915 mW at 550 nm and
+  0.919 mW at 10 µm (real 4 mm of soda-lime glass passes essentially nothing beyond about 5 µm); Germanium reads
+  0.228 mW at 550 nm (real germanium is opaque below about 1.8 µm: a 4 mm piece passes nothing visible) and 0.428 mW at
+  10 µm (right: only its 36%-per-face reflection loss). ZnSe passes both, which is right. The trace reports absorbed 0 in
+  every case. Also no detector material responds at 8–14 µm (a microbolometer or HgCdTe), so a thermal camera's sensor
+  can only be a "Fixed responsivity" detector.
+- Expected: the built-in IR and optical materials carry their absorption (k, or internal transmittance per mm) over the
+  range they are used in: crown/flint/window glass and fused silica opaque in the long-wave IR (beyond ~4.5–5 µm for
+  silicates), germanium and silicon opaque in the visible (below ~1.8 µm and ~1.1 µm), ZnSe, CaF2 and sapphire with their
+  real windows (CaF2 cut off near 9–10 µm, sapphire near 5–6 µm); and a long-wave IR detector material (microbolometer,
+  flat ~8–14 µm). Then "glass blocks body heat, germanium passes it" can be shown with the app's own numbers.
+- Reproduce (Node, from jek/tools/jekray): open a bench with `openBench` from headless.mjs holding
+  `{type:'source', x:-60, wavelength:<550|10000>, width:16, rays:21, power:1}`, a lens
+  `{type:'lens', x:0, diameter:25, surfaces:[{R:50},{R:-50}], gaps:[4], materials:[{glass:'B270'}]}` (and Germanium with
+  R 150) and `{type:'detector', x:50, angle:180, length:30, material:'si', absorb:true}`; `B.trace()`, `B.detector(...)`.mw.
+
+## RB-47: Glass indices are evaluated outside their formula's range: N-BK7 at 10 µm gives NaN and its rays vanish silently
+- Status: open. Confirmed 20 Dec 2026 (same probe as RB-46).
+- Area: core/glass.js (`refIndex` → `sellmeier` / `catalogIndex` with no range check; GLASS entries have no valid range,
+  the catalogue rows' lo/hi are not used to clamp or warn), engines/trace.js (a NaN index).
+- What happens: `refIndex({glass:'N-BK7'}, 10000)` is NaN (λ² passes the 103.56 µm² Sellmeier pole at 10.18 µm, n² < 0);
+  `Fused silica` at 10 µm gives 6.749, CaF2 1.300, both outside their fits (silica's real index there is about 2.7 with
+  strong absorption: the reststrahlen band). On the bench: the same lens and detector as RB-46 in N-BK7 at 10 µm traces
+  42 rays with rayPower null and the detector reads 0 mW, with dropped 0 and absorbed 0: the light disappears with no
+  reason given (it looks like absorption, but is a NaN). Germanium's fit (2–12 µm) at 550 nm gives 5.68 (real ~5.0 with
+  k ~2: opaque).
+- Expected: each material knows the range its formula is good for (the catalogue rows already carry lo/hi); outside it the
+  app warns on the part (as it does for other out-of-range settings) and either clamps or treats the material as opaque
+  where the material really absorbs (see RB-46); never a NaN in the trace.
+- Reproduce: as RB-46 with `materials:[{glass:'N-BK7'}]` and `wavelength: 10000`; also
+  `import { refIndex } from './src/core/glass.js'; refIndex({glass:'N-BK7'}, 10000)`.

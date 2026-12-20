@@ -353,3 +353,18 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   refract at its triangles, reflect inside by TIR and lose to absorption, in 3D.
 - Reproduce: send any JEKcad part (e.g. the lens-mount-plate demo) or an STL to the bench and look for a material
   choice in its panel or `guide.fields`: there is none; a ray meeting it stops.
+
+## RB-33: Request: a matte (diffuse) surface: paper, card or a wall cannot scatter light back, so a barcode cannot be read by its scattered light
+- Status: open (request). Found 20 Dec 2026 (hand-made reel "How does the checkout read a barcode?", chal/barcode.cjs in the reel repo).
+- Area: mirror part (parts/mirror.js), stop and STL parts; engines/trace.js. The particle part scatters, but it is one point.
+- What happens: every surface on the bench either reflects like a mirror (one direction), passes, or absorbs (stop, STL,
+  a black wall: mirror reflect 0, transmit 0). Nothing scatters light into all directions as white paper does. A barcode
+  scanner reads the light the paper's white gaps scatter back toward it (a few % of what it sends), so its real signal
+  cannot be modelled: the reel stands each white module in for a small corner-cube retroreflector (it sends ALL the light
+  straight back), aimed at the scanner, and says so in its caption.
+- Expected: a matte/diffuse finish on a mirror, stop or solid (Lambertian, with a reflectance, and a colour), traced as
+  a cone or a spray of rays, so that a photodiode behind a lens catches its share; then printed patterns, white
+  screens seen from the side, and the light a room sends back can be put on the bench.
+- Reproduce: a laser at (-110, 10.6) along +x, a flat mirror tilted to send it to +y, a white card 170 mm away (there is
+  no part for one: the nearest is a mirror, which sends the light off at the mirror angle, or a black wall); a lens and
+  photodiode beside the laser looking at the card's spot: the photodiode reads 0 whatever the card is made of.

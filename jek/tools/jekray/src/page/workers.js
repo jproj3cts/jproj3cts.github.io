@@ -16,7 +16,7 @@ import { popLeg2 } from '../engines/field2d.js';
 import { diffCache } from '../engines/diffraction.js';
 import { statsCache } from '../engines/pd-cavity.js';
 import { binCache } from '../engines/screen-stats.js';
-import { workerShim } from '../worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 import { stepCav } from '../engines/sweep-store.js';
 
 /* ==========================================================================

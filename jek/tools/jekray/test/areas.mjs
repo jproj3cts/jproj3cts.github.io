@@ -108,9 +108,10 @@ export const AREAS = {
   },
   // files everything rests on: a change here runs the whole suite
   shared: {
-    what: 'shared foundations: the data model, the project, the page boot, the registry, constants and hooks',
+    what: 'shared foundations: the data model, the project, the page boot, the registry, constants, hooks and the worker shim',
     src: ['src/state/elements.js', 'src/state/project.js', 'src/state/params.js', 'src/state/tabs.js', 'src/parts/registry.js', 'src/ui/parts/registry.js', 'src/ui/boot.js',
-      'src/core/constants.js', 'src/core/hooks.js', 'style.css', '../shared/core/numeric.js', '../shared/test/numeric.test.mjs', '../shared/base.css', '../shared/build.mjs', '../shared/lint.mjs', '../shared/vendor/', '../jekray-tests.html', 'test/areas.mjs', 'test/run.mjs'],
+      'src/core/constants.js', 'src/core/hooks.js', 'style.css', '../shared/core/numeric.js', '../shared/test/numeric.test.mjs', '../shared/worker/shim.js', '../shared/test/worker-shim.test.mjs',
+      '../shared/base.css', '../shared/build.mjs', '../shared/lint.mjs', '../shared/vendor/', '../jekray-tests.html', 'test/areas.mjs', 'test/run.mjs'],
     node: ['*'],
     browser: ['*'],
   },

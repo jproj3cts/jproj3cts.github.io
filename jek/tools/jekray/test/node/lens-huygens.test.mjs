@@ -4,7 +4,7 @@
    add, each with its weight; and off the axis, at a small field, its Strehl ratio is the FFT's. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

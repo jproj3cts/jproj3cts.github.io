@@ -58,7 +58,9 @@ styles, check all five apps at desktop and phone widths.
 
 Each app keeps its own `build.mjs`. The common builder and lint live in `jek/tools/shared/` with Acorn and
 its licences under `vendor/`. The build input test rebuilds each app in a temporary directory using the
-source files listed in its manifest. JEKray builds from its own files and `shared/` alone. Its isolated
+source files listed in its manifest. For JEKray, JEKion and JEKcad it also loads the development worker
+entry in Node and checks that the app takes over from the startup queue after `shared/worker/shim.js` runs.
+JEKray builds from its own files and `shared/` alone. Its isolated
 tests cover the build, command line, coating model and lens drawings. The other apps still list some
 JEKray modules. The JEKfilm and JEKion copies run their Node tests with their own examples from
 `demos/`. Cross-app comparisons of the glass catalogue and coatings transferred to a JEKray face

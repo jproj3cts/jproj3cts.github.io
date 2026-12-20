@@ -22,8 +22,9 @@ module that declares each name. Only `ui/boot.js` may run code at load. The `cor
   (`sim.js`), the panels, plots, the Add menu, the 3D view, scripts, news and examples, and `boot.js`.
 - `src/io/`: files and autosave, CAD import (JEKray's STEP reader), the account's hooks (`io/ion-account.js`: the account itself is JEKray's `io/account.js`, shared) and data export.
 
-JEKion uses the data writers in `../shared/core/datafiles.js`. It also uses JEKray’s `core/constants.js`, `core/hooks.js`,
-`core/step.js`, `worker/shim.js`, `ui/pro.js`, `io/usage.js`, `io/step-reader.js`.
+JEKion uses the data writers in `../shared/core/datafiles.js` and starts its worker with `../shared/worker/shim.js`.
+It also uses JEKray’s `core/constants.js`, `core/hooks.js`, `core/step.js`, `ui/pro.js`, `ui/dom.js`,
+`io/usage.js`, `io/account.js` and `io/step-reader.js`.
 
 ## Working on it
 

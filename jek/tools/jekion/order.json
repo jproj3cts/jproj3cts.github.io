@@ -22,7 +22,7 @@
   "engines/session.js",
   "engines/data.js",
   "engines/jobs.js",
-  "../../jekray/src/worker/shim.js",
+  "../../shared/worker/shim.js",
   "worker/main.js",
   "page/workers.js",
   "../../jekray/src/ui/pro.js",

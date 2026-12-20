@@ -6,7 +6,7 @@
    ========================================================================== */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { workerShim } from './src/worker/shim.js';
+import { workerShim } from '../shared/worker/shim.js';
 
 let ENGINE = null;
 // JEKray's version, as the page has it (ui/news.js, which needs a page to load: read from its text)

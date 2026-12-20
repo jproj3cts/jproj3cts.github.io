@@ -264,7 +264,7 @@ import './ui/challenge.js';
 import './ui/commands.js';
 import './io/recent.js';
 import './io/mods.js';
-import './worker/shim.js';
+import './../../shared/worker/shim.js';
 import './page/workers.js';
 import './page/script-worker.js';
 import './worker/main.js';

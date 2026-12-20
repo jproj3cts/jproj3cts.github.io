@@ -4,7 +4,7 @@
    astigmatism a sphere cannot lose, made a toroid by its x² and y² terms so it images a star again. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

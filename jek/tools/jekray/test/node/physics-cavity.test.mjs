@@ -3,7 +3,7 @@
    group index, not the phase index; the light through a matched cavity on its lock at high finesse; J_n at large argument; an EOM's sidebands at a deep drive. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

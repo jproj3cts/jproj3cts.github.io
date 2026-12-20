@@ -12,7 +12,7 @@
   "core/drawing.js",
   "core/doc.js",
   "engines/kernel.js",
-  "../../jekray/src/worker/shim.js",
+  "../../shared/worker/shim.js",
   "worker/main.js",
   "page/kernel.js",
   "../../jekray/src/ui/pro.js",

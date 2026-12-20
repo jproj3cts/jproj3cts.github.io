@@ -264,7 +264,7 @@
   "ui/commands.js",
   "io/recent.js",
   "io/mods.js",
-  "worker/shim.js",
+  "../../shared/worker/shim.js",
   "page/workers.js",
   "page/script-worker.js",
   "worker/main.js",

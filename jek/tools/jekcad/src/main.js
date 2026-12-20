@@ -12,7 +12,7 @@ import './core/assembly.js';
 import './core/drawing.js';
 import './core/doc.js';
 import './engines/kernel.js';
-import './../../jekray/src/worker/shim.js';
+import './../../shared/worker/shim.js';
 import './worker/main.js';
 import './page/kernel.js';
 import './../../jekray/src/ui/pro.js';

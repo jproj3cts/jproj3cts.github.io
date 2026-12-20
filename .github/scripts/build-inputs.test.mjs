@@ -26,7 +26,25 @@ for (const app of ['jekray', 'jekion', 'jekcad', 'jekfilm', 'jeksuite']) {
     execFileSync(process.execPath, ['build.mjs'], { cwd });
     execFileSync(process.execPath, ['build.mjs', '--check'], { cwd });
     const outputs = [app + '.html', app + '-dev.html', app + '/src/main.js'];
-    if (order.includes('worker/main.js')) outputs.push(app + '/src/worker-main.js');
+    if (order.includes('worker/main.js')) {
+      outputs.push(app + '/src/worker-main.js');
+      // The hand-written dev entry loads the shim before the generated imports.
+      // Give each worker its own globals and only the files declared above.
+      copy(join(app, 'src/worker/entry.js'));
+      execFileSync(process.execPath, ['--input-type=module', '-e', `
+        import assert from 'node:assert/strict';
+        globalThis.self = globalThis;
+        globalThis.WorkerGlobalScope = Object;
+        globalThis.location = new URL('http://localhost/');
+        await import('./src/worker/entry.js');
+        const queue = self.onmessage;
+        assert.equal(typeof queue, 'function', 'worker has no startup queue');
+        await import('./src/worker-main.js');
+        assert.equal(self.window, self);
+        assert.equal(typeof self.onmessage, 'function');
+        assert.notEqual(self.onmessage, queue, 'worker never took over from the startup queue');
+      `], { cwd });
+    }
     for (const f of outputs) assert.ok(readFileSync(join(root, f), 'utf8') === read(f), f + ' differs from the full checkout');
 
     if (app === 'jekray') {

@@ -5,7 +5,6 @@ jekcad/order.json -> jekray/src/io/my-files.js
 jekcad/order.json -> jekray/src/io/usage.js
 jekcad/order.json -> jekray/src/ui/dom.js
 jekcad/order.json -> jekray/src/ui/pro.js
-jekcad/order.json -> jekray/src/worker/shim.js
 jekcad/src/io/cad-account.js -> jekray/src/core/constants.js
 jekcad/src/io/cad-account.js -> jekray/src/core/hooks.js
 jekcad/src/io/cad-account.js -> jekray/src/io/account.js
@@ -29,7 +28,6 @@ jekcad/src/io/share.js -> jekray/src/io/account.js
 jekcad/src/io/share.js -> jekray/src/io/usage.js
 jekcad/src/io/share.js -> jekray/src/ui/pro.js
 jekcad/src/page/kernel.js -> jekray/src/core/constants.js
-jekcad/src/page/kernel.js -> jekray/src/worker/shim.js
 jekcad/src/ui/app.js -> jekray/src/core/hooks.js
 jekcad/src/ui/app.js -> jekray/src/ui/dom.js
 jekcad/src/ui/app.js -> jekray/src/ui/pro.js
@@ -52,7 +50,6 @@ jekcad/src/ui/sketcher.js -> jekray/src/io/my-files.js
 jekcad/src/ui/sketcher.js -> jekray/src/ui/dom.js
 jekcad/src/ui/view3d.js -> import(base + 'three.module.min.js')
 jekcad/src/ui/view3d.js -> jekray/src/core/constants.js
-jekcad/src/worker/entry.js -> jekray/src/worker/shim.js
 jekcad/src/worker/main.js -> import(base + 'replicad_single.js')
 jekcad/test/node/helpers.mjs -> import(pathToFileURL(VENDOR).href)
 jekcad/test/node/kernel.test.mjs -> import(new URL('../../../../assets/vendor/replicad-opencascadejs/1.2.1/replicad_single.js', import.meta.url).href)
@@ -115,7 +112,6 @@ jekion/order.json -> jekray/src/io/step-reader.js
 jekion/order.json -> jekray/src/io/usage.js
 jekion/order.json -> jekray/src/ui/dom.js
 jekion/order.json -> jekray/src/ui/pro.js
-jekion/order.json -> jekray/src/worker/shim.js
 jekion/src/io/cloud.js -> jekray/src/core/constants.js
 jekion/src/io/cloud.js -> jekray/src/core/hooks.js
 jekion/src/io/cloud.js -> jekray/src/io/account.js
@@ -142,7 +138,6 @@ jekion/src/io/share.js -> jekray/src/ui/dom.js
 jekion/src/io/share.js -> jekray/src/ui/pro.js
 jekion/src/io/step.js -> jekray/src/io/step-reader.js
 jekion/src/page/workers.js -> jekray/src/core/constants.js
-jekion/src/page/workers.js -> jekray/src/worker/shim.js
 jekion/src/ui/actions.js -> jekray/src/core/constants.js
 jekion/src/ui/actions.js -> jekray/src/core/hooks.js
 jekion/src/ui/actions.js -> jekray/src/io/usage.js
@@ -177,7 +172,6 @@ jekion/src/ui/view3d.js -> jekray/src/core/constants.js
 jekion/src/ui/view3d.js -> jekray/src/io/usage.js
 jekion/src/ui/view3d.js -> jekray/src/ui/dom.js
 jekion/src/ui/view3d.js -> jekray/src/ui/pro.js
-jekion/src/worker/entry.js -> jekray/src/worker/shim.js
 jekion/test/run.mjs -> import(join(g, 'playwright', 'index.mjs'))
 jekray/src/ui/python.js -> import(base + 'pyodide.mjs')
 jekray/src/ui/rf-lens3d.js -> import(base + 'three.module.min.js')

@@ -289,8 +289,10 @@ new sections with `propTable`. When adding to a panel:
 - All five apps use `jek/tools/shared/core/src-tag.js`. Keep shared modules independent of apps. Check every
   `order.json` for consumers, rebuild and test each one. See CONTRIBUTING.md for the shared tests and dependency check.
 - JEKray, JEKfilm and JEKion use `jek/tools/shared/core/numeric.js` and `datafiles.js`, including the JEKray and JEKion workers.
+- JEKray, JEKion and JEKcad start their workers with `jek/tools/shared/worker/shim.js`. Keep the function self-contained.
+  Built pages turn it into source text. Development workers import it before loading their app.
 - JEKion shares JEKray's modules as they are (`core/constants.js`, `hooks.js`,
-  `step.js`, `worker/shim.js`, `ui/pro.js`, `ui/dom.js`, `io/usage.js`, `io/account.js`, `io/step-reader.js`): a change to one of those is a change
+  `step.js`, `ui/pro.js`, `ui/dom.js`, `io/usage.js`, `io/account.js`, `io/step-reader.js`): a change to one of those is a change
   to both tools, so rebuild and test both (`cd jek/tools/jekion && node build.mjs && node test/run.mjs`). A shared module
   reaches the page only through `core/hooks.js` (JEKion installs its own entries: `ionChanged`, `apiBase`, `usageTier`…).
   Top-level names must be unique across both tools' modules in JEKion's build. Accounts and usage counts are JEKray's.

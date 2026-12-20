@@ -1,5 +1,5 @@
 import { APP_SRC, DEV_WORKER } from '../../../jekray/src/core/constants.js';
-import { workerShim } from '../../../jekray/src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 import { KERNEL_DIR } from '../core/doc.js';
 import { cadRun, loadCad } from '../worker/main.js';
 

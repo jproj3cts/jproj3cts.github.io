@@ -4,7 +4,7 @@
    the Gaussian pilot sees a face curved by a2 alone; the RSS estimate takes a cut normal's true variance. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

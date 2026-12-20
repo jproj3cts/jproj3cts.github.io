@@ -22,7 +22,7 @@ import './engines/trap.js';
 import './engines/session.js';
 import './engines/data.js';
 import './engines/jobs.js';
-import './../../jekray/src/worker/shim.js';
+import './../../shared/worker/shim.js';
 import './worker/main.js';
 import './page/workers.js';
 import './../../jekray/src/ui/pro.js';

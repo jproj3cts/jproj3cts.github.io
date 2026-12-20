@@ -16,9 +16,9 @@ test('jekcad.html, its dev page, main.js and worker-main.js are current (node bu
   assert.equal(fs.readFileSync(MAIN, 'utf8'), mainModule());
   assert.equal(fs.readFileSync(WORKER_MAIN, 'utf8'), workerModule());
 });
-test('it uses only the source tag and these bench-independent JEKray modules: constants, hooks, usage counts, the account and its gates, the cloud folders’ files, the worker shim', () => {
+test('it uses the shared source tag and worker shim and only the listed JEKray modules', () => {
   const shared = order().filter(f => f.startsWith('../')).map(f => f.replace(/^\.\.\/\.\.\/jekray\/src\//, ''));
-  assert.deepEqual(shared.sort(), ['../../shared/core/src-tag.js', 'core/constants.js', 'core/hooks.js', 'io/account.js', 'io/my-files.js', 'io/usage.js', 'ui/dom.js', 'ui/pro.js', 'worker/shim.js']);
+  assert.deepEqual(shared.sort(), ['../../shared/core/src-tag.js', '../../shared/worker/shim.js', 'core/constants.js', 'core/hooks.js', 'io/account.js', 'io/my-files.js', 'io/usage.js', 'ui/dom.js', 'ui/pro.js']);
 });
 test('the kernel is the vendored build, loaded from the site on first use, never a CDN', () => {
   assert.match(src('core/doc.js'), /KERNEL_DIR = '\/jek\/assets\/vendor\/replicad-opencascadejs\/1\.2\.1\/'/);

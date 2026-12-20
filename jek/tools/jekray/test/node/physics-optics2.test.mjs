@@ -3,7 +3,7 @@
    phase, and a stack's phase in the tracer's e^{+ikL}; a graded gap before the stop in the pupils' first order. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

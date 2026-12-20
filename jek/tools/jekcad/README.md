@@ -12,7 +12,7 @@ The build inlines `../shared/base.css` followed by JEKcad’s `style.css`.
 The geometry kernel is OpenCascade, the vendored `replicad-opencascadejs` 1.2.1 build
 (`jek/assets/vendor/replicad-opencascadejs/1.2.1/`, LGPL-2.1, 22.9 MB of wasm, 7.2 MB gzipped; its README says why
 this build). It is loaded on first use, from the site, in the kernel worker: the page's own script run in a worker
-behind JEKray's shim (`page/kernel.js`), or on the dev page the modules as a module worker (`src/worker/entry.js`).
+behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the modules as a module worker (`src/worker/entry.js`).
 
 - `src/core/`: numbers with units and expressions, and the Variables table (`units.js`); the sketch solver, copied
   from JEKray's old Model mode and owned here (`sketch.js`: constraints, dimensions, Levenberg–Marquardt solve,
@@ -48,8 +48,8 @@ behind JEKray's shim (`page/kernel.js`), or on the dev page the modules as a mod
   `ui/dialog.js`). My parts is gone (migration 0023 made each kept part its Part Studio, a document in a My parts
   folder); a tab marked `mine` from before still opens.
 
-Shared from JEKray: `core/constants.js`, `core/hooks.js`, `worker/shim.js`, `ui/pro.js`,
-`ui/dom.js`, `io/usage.js`, `io/account.js`.
+JEKcad also uses JEKray’s `core/constants.js`, `core/hooks.js`, `ui/pro.js`, `ui/dom.js`,
+`io/usage.js`, `io/account.js` and `io/my-files.js`.
 
 Gates (as JEKion's): modelling, .jekcad files and STEP import need nothing; STEP and STL exports need a free account
 (`accountGate`); the cloud needs JEKrayPro (`designPro`). A cloud document's tool is `jekcad` (the API reads it from

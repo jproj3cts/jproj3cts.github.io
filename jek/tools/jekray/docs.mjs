@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(HERE, '../../..');
 const PARAMS = path.join(ROOT, '_data/jekray_params.json'), GUIDE = path.join(ROOT, 'jek/tools/jekray-ai-guide.md');
 // the modules run as the worker runs them: no page
-const { workerShim } = await import('./src/worker/shim.js');
+const { workerShim } = await import('../shared/worker/shim.js');
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

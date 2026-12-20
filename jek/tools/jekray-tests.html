@@ -2439,6 +2439,17 @@ const TESTS = [
     },
   },
   {
+    name: 'A launched beam is made on the card from its axes as on the processor',
+    why: 'a beam starts on the card as each axis’s factors (each mode’s amplitude and the phase along x and along y) and its polarisation, the grid’s samples made there: a plain Gaussian, an astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist against the processor’s samples, to 32-bit rounding; its power, set from the axes’ sums, the same',
+    want: 0, tol: 1e-5, unit: '',
+    run: async J => {
+      const r = await J.fieldLaunchCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 0; }
+      if (!(r.power < 1e-5)) throw new Error(JSON.stringify(r));
+      return r.worst;
+    },
+  },
+  {
     name: 'A stop’s field goes to the processor and back',
     why: 'Young’s double slit: the card has no pass for a stop, so that surface is brought back, done on the processor and put on the card again; the slices agree as before',
     want: 0, tol: 2e-5, unit: '',

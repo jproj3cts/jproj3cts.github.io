@@ -10,11 +10,11 @@ import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
 import { sinCosTo } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
-import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
+import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuLaunch, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
-import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
+import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead } from './volume.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
@@ -294,7 +294,12 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // (the launched field is a step like the rest, kept by that key: a sweep's every step, and each screen's run
     // within one, launches the same light)
     const lk = !job.F && job.fk ? 'launch|' + job.fk : null, kept = lk ? stepGet(lk) : undefined;
-    if (kept) F0 = kept;
+    // (on the card a beam is made there from its axes: nothing of the size of the grid is made here or sent)
+    if (card && eng === '2d' && !F0 && !b.fan && gridN <= fieldGpuMaxN()) {
+      const L = popGaussAxes(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null, b.J);
+      F0 = { N: L.N, ax: L.ax, ay: L.ay, n: L.n, lam0: L.lam0, g: gpuLaunch(gridN, L) };
+      job.fk = null;
+    } else if (kept) F0 = kept;
     else {
       if (!F0 && b.fan) {
         const shape = fanShape(src, b.nm);

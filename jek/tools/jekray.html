@@ -50589,6 +50589,27 @@ struct U { n: u32, p0: u32, f: f32, p1: f32 }
   let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
 }`;
 
+// ---- a launched beam made on the card (gpuLaunch): each sample the sum over its terms of the term's x factor at its
+// column times its y factor at its row times the term's two coefficients (s, p). d: [n, terms, 0, 0], then each term's
+// [x factor's start, y factor's start, s re, s im, p re, p im, 0, 0], then the factors ([re, im] a sample)
+const WGSL_LAUNCH = `
+@group(0) @binding(0) var<storage, read> d: array<f32>;
+@group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = u32(d[0]); let nt = u32(d[1]);
+  if (g.x >= n || g.y >= n) { return; }
+  var s = vec2f(0.0); var p = vec2f(0.0);
+  for (var t = 0u; t < nt; t++) {
+    let b = 4u + 8u * t; let xo = 4u + 8u * nt + 2u * (u32(d[b]) + g.x); let yo = 4u + 8u * nt + 2u * (u32(d[b + 1u]) + g.y);
+    let x = vec2f(d[xo], d[xo + 1u]); let y = vec2f(d[yo], d[yo + 1u]);
+    let v = vec2f(x.x * y.x - x.y * y.y, x.x * y.y + x.y * y.x);
+    s += vec2f(v.x * d[b + 2u] - v.y * d[b + 3u], v.x * d[b + 3u] + v.y * d[b + 2u]);
+    p += vec2f(v.x * d[b + 4u] - v.y * d[b + 5u], v.x * d[b + 5u] + v.y * d[b + 4u]);
+  }
+  let o = g.y * n + g.x; fs[o] = s; fp[o] = p;
+}`;
+
 // ---- how much of its grid a field fills (field2Fill in field2d.js): mode 0 the light down each column (axis 0) or
 // along each row (axis 1); mode 1 the power spectrum of each sampled row or column (u.l of them, hop apart from hop/2),
 // the odd samples turned over so that the zero frequency is in the middle; mode 2 those spectra added up
@@ -50655,18 +50676,44 @@ struct U { n: u32, slot: u32, mode: u32, p0: u32 }
   rows[j] = f;
 }`;
 
+// (a phase by sample worked out on the card: phaseRec in field-gpu.js)
+const WGSL_PHASE = `
+fn cosSin(turns: f32) -> vec2f {
+  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
+  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
+  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
+  let k = i32(q);
+  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
+  return vec2f(-c, -s);
+}
+// the fraction of A q in turns: (hi, lo) a 64-bit fraction, q an integer; the carry from lo q into the product's top
+// 32 bits of fraction from lo's and q's 16-bit halves, then hi q wrapped; as a 32-bit float, good to 2^-24 of a turn
+fn fracTurns(hi: u32, lo: u32, q: u32) -> f32 {
+  let a0 = lo & 0xFFFFu; let a1 = lo >> 16u; let b0 = q & 0xFFFFu; let b1 = q >> 16u;
+  let p00 = a0 * b0; let p01 = a0 * b1; let p10 = a1 * b0; let p11 = a1 * b1;
+  let mid = (p00 >> 16u) + (p01 & 0xFFFFu) + (p10 & 0xFFFFu);
+  let top = p11 + (p01 >> 16u) + (p10 >> 16u) + (mid >> 16u);
+  // (the bits below the top 32 matter only by what they carry into them)
+  let f = hi * q + top;
+  return f32(f >> 8u) * (1.0 / 16777216.0);
+}
+`;
+
 // ---- a whole axis's plan in one pass (field2d.js axisPlan: transforms, reversals, phases by sample), the lines held in
 // the workgroup's own memory from load to store: u.lines lines a workgroup (2048 samples in all), each op in u.ops
-// ([0: a transform, its sign's bits], [1: a reversal], [2: phases by sample, from tabs at z]); the step's own phase
-// put on as it is stored when u.ph is 1. The same sums in the same order as WGSL_LINE's passes.
+// (two vec4 an op: [0: a transform, its sign's bits], [1: a reversal], [2: phases by sample, worked out here from
+// phaseRec's words]); tabs the transform's own table; the step's own phase put on as it is stored when u.ph is 1. The
+// transforms' sums in the same order as WGSL_LINE's passes.
 const WGSL_PLAN = `
-struct U { n: u32, axis: u32, nops: u32, bits: u32, c: f32, s: f32, ph: u32, lines: u32, ops: array<vec4u, 16> }
+struct U { n: u32, axis: u32, nops: u32, bits: u32, c: f32, s: f32, ph: u32, lines: u32, ops: array<vec4u, 32> }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> src: array<vec2f>;
 @group(0) @binding(2) var<storage, read_write> dst: array<vec2f>;
 @group(0) @binding(3) var<storage, read> tabs: array<vec2f>;
 var<workgroup> L: array<vec2f, 2048>;
+const PI = 3.14159265358979;
 fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+${WGSL_PHASE}
 // (the place in memory of the idx-th sample loaded: along a row, a line at a time; down columns, the workgroup's
 // columns side by side, so that neighbouring invocations read neighbouring samples either way)
 fn at(idx: u32, l0: u32) -> vec2u {
@@ -50680,7 +50727,7 @@ fn at(idx: u32, l0: u32) -> vec2u {
   workgroupBarrier();
   var R: array<vec2f, 8>;
   for (var k = 0u; k < u.nops; k++) {
-    let op = u.ops[k];
+    let op = u.ops[2u * k];
     if (op.x == 0u) {
       // into bit-reversed order, the odd samples turned over first (the centred transform)
       var m = 0u;
@@ -50711,7 +50758,12 @@ fn at(idx: u32, l0: u32) -> vec2u {
       for (var idx = t; idx < tot; idx += 256u) { L[idx] = R[m]; m++; }
       workgroupBarrier();
     } else {
-      for (var idx = t; idx < tot; idx += 256u) { L[idx] = cmul(L[idx], tabs[op.z + idx % n]); }
+      let cc = u.ops[2u * k + 1u]; let C = vec2f(bitcast<f32>(cc.x), bitcast<f32>(cc.y)); let hn = n / 2u;
+      for (var idx = t; idx < tot; idx += 256u) {
+        var e = C;
+        if (op.z != 0u || op.w != 0u) { let d = i32(idx % n) - i32(hn); e = cmul(C, cosSin(fracTurns(op.z, op.w, u32(d * d)))); }
+        L[idx] = cmul(L[idx], e);
+      }
       workgroupBarrier();
     }
   }
@@ -50812,25 +50864,7 @@ struct U { n: u32, bits: u32, p0: u32, p1: u32 }
 var<workgroup> L: array<vec2f, 2048>;
 const PI = 3.14159265358979;
 fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
-fn cosSin(turns: f32) -> vec2f {
-  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
-  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
-  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
-  let k = i32(q);
-  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
-  return vec2f(-c, -s);
-}
-// the fraction of A q in turns: (hi, lo) a 64-bit fraction, q an integer; the carry from lo q into the product's top
-// 32 bits of fraction from lo's and q's 16-bit halves, then hi q wrapped; as a 32-bit float, good to 2^-24 of a turn
-fn fracTurns(hi: u32, lo: u32, q: u32) -> f32 {
-  let a0 = lo & 0xFFFFu; let a1 = lo >> 16u; let b0 = q & 0xFFFFu; let b1 = q >> 16u;
-  let p00 = a0 * b0; let p01 = a0 * b1; let p10 = a1 * b0; let p11 = a1 * b1;
-  let mid = (p00 >> 16u) + (p01 & 0xFFFFu) + (p10 & 0xFFFFu);
-  let top = p11 + (p01 >> 16u) + (p10 >> 16u) + (mid >> 16u);
-  // (the bits below the top 32 matter only by what they carry into them)
-  let f = hi * q + top;
-  return f32(f >> 8u) * (1.0 / 16777216.0);
-}
+${WGSL_PHASE}
 @compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
   let n = u.n; let base = wg.x * n; let rb = wg.x * 16u; let hn = n / 2u;
   for (var i = t; i < n; i += 256u) { L[i] = lines[base + i]; }
@@ -50907,8 +50941,8 @@ function fieldGpuStart() {
       const device = await ad.requestDevice({ requiredLimits: want, requiredFeatures: ad.features.has('timestamp-query') ? ['timestamp-query'] : [] });
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG, WGSL_CUTPLAN].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
+      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG, WGSL_CUTPLAN, WGSL_LAUNCH].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize, ts: device.features.has('timestamp-query'),
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
@@ -51054,6 +51088,18 @@ function gpuUp(F) {
   o.g = g;
   return o;
 }
+/* A launched beam made on the card from its axes (popGaussAxes in field2d.js): L.X and L.Y the factors along x and y,
+   each [re, im] a sample, L.terms each [x factor, y factor, s re, s im, p re, p im]. Queued; returns the field's
+   buffers. */
+function gpuLaunch(N, L) {
+  const Z = gpuSizeOf(N), g = take(Z), nt = L.terms.length, nx = L.X.length;
+  const d = new Float32Array(4 + 8 * nt + 2 * N * (nx + L.Y.length));
+  d[0] = N; d[1] = nt;
+  L.terms.forEach(([x, y, a, b, c, e], t) => d.set([x * N, (nx + y) * N, a, b, c, e], 4 + 8 * t));
+  [...L.X, ...L.Y].forEach((A, k) => d.set(A, 4 + 8 * nt + 2 * N * k));
+  pass(GPU.pipes.launch, bind(GPU.pipes.launch, [tempData(d), g.s, g.p]), Z.wg, Z.wg);
+  return g;
+}
 /* A field on the card brought back as arrays (a promise): for a step the card has no pass for */
 async function gpuDown(F) {
   const Z = gpuSizeOf(F.N), NN = Z.NN;
@@ -51078,36 +51124,38 @@ function setGpuLinePasses(on) { gpuLinePasses = !!on; }
 function gpuPropagate(g0, N, opsX, opsY, c, s) {
   const G = GPU, Z = gpuSizeOf(N), out = take(Z);
   // the plans' phases by sample, after the transform's own table: one buffer for the step
-  const muls = [...opsX, ...opsY].filter(p => p.op === 'mul'), tabs = new Float32Array(2 * N * (1 + muls.length));
-  tabs.set(Z.tw);
-  muls.forEach((p, k) => { const at = 2 * N * (1 + k); for (let i = 0; i < N; i++) { tabs[at + 2 * i] = p.c[i]; tabs[at + 2 * i + 1] = p.s[i]; } });
-  const tb = tempData(tabs);
   if (N <= PLAN_MAX && !gpuLinePasses) {
-    // each axis's plan in one pass, the lines in the workgroup's own memory; the step's phase put on with the second
+    // each axis's plan in one pass, the lines in the workgroup's own memory; the step's phase put on with the second;
+    // the phases by sample worked out on the card, as each cut's line's are (phaseRec)
     const lines = Math.min(N, PLAN_MAX / N);
-    let nm = 0;
     const uni = (ops, axis, last) => {
       if (ops.length > 16) return null;
-      const d = new ArrayBuffer(288), u32 = new Uint32Array(d), f = new Float32Array(d);
+      const d = new ArrayBuffer(544), u32 = new Uint32Array(d), f = new Float32Array(d);
       u32.set([N, axis, ops.length, Z.bits]); f[4] = c; f[5] = s; u32[6] = last ? 1 : 0; u32[7] = lines;
       ops.forEach((p, k) => {
-        const o = 8 + 4 * k;
-        if (p.op === 'dft') { u32[o] = 0; f[o + 1] = p.sign; } else if (p.op === 'rev') u32[o] = 1; else { u32[o] = 2; u32[o + 2] = N * (1 + nm++); }
+        const o = 8 + 8 * k;
+        if (p.op === 'dft') { u32[o] = 0; f[o + 1] = p.sign; } else if (p.op === 'rev') u32[o] = 1; else phaseRec(u32, f, o, p.amp, p.c0, p.qa);
       });
       return uniform(u32);
     };
     const ux = uni(opsX, 0, false), uy = uni(opsY, 1, true);
     if (ux && uy) {
+      const tw = twOf(Z);
       for (const [src, dst] of [[g0.s, out.s], [g0.p, out.p]]) {
         for (const [u, a, b, kind] of [[ux, src, Z.scratch[0], 'transform: rows'], [uy, Z.scratch[0], dst, 'transform: columns']]) {
           const e = beginPass(kind);
-          e.setPipeline(G.pipes.plan); e.setBindGroup(0, bind(G.pipes.plan, [u, a, b, tb])); e.dispatchWorkgroups(N / lines);
+          e.setPipeline(G.pipes.plan); e.setBindGroup(0, bind(G.pipes.plan, [u, a, b, tw])); e.dispatchWorkgroups(N / lines);
           e.end();
         }
       }
       return out;
     }
   }
+  // (a pass a stage: the phases by sample from tables worked out here, after the transform's own)
+  const muls = [...opsX, ...opsY].filter(p => p.op === 'mul'), tabs = new Float32Array(2 * N * (1 + muls.length));
+  tabs.set(Z.tw);
+  muls.forEach((p, k) => { const at = 2 * N * (1 + k); for (let i = 0; i < N; i++) { tabs[at + 2 * i] = p.c[i]; tabs[at + 2 * i + 1] = p.s[i]; } });
+  const tb = tempData(tabs);
   const ps = [];
   let nm = 0;
   [opsX, opsY].forEach((ops, axis) => {
@@ -51224,15 +51272,22 @@ function gpuCutsAsk(g, N, hs, give, plans) {
   return planned;
 }
 /* a cut's plan as the cuts' pass reads it (WGSL_CUTPLAN): 8 records of two vec4 a line */
+/* a phase by sample, amp e^{i (c0 + qa (m - n/2)^2)}, as the card's passes take it (8 words at o): qa's turns as a 64-bit
+   fraction, the rest a complex factor; worked out on the card sample by sample (fracTurns, cosSin in the shaders) */
+function phaseRec(u, f, o, amp, c0, qa) {
+  u[o] = 2;
+  if (qa) { const a = qa / (2 * Math.PI), A = a - Math.floor(a), hi = Math.floor(A * 4294967296); u[o + 2] = hi; u[o + 3] = Math.floor((A * 4294967296 - hi) * 4294967296); }
+  f[o + 4] = amp * Math.cos(c0); f[o + 5] = amp * Math.sin(c0);
+}
+/* the transform's table on the card, once a size */
+function twOf(Z) {
+  if (!Z.twBuf) { Z.twBuf = Z.mk(8 * Z.N, U().STORAGE | U().COPY_DST); GPU.device.queue.writeBuffer(Z.twBuf, 0, Z.tw); }
+  return Z.twBuf;
+}
 function cutRecords(R, at, plan) {
   const u = new Uint32Array(R.buffer), f = new Float32Array(R.buffer);
   let k = 0;
-  const mul = (amp, c0, qa) => {
-    const o = at + 8 * k++;
-    u[o] = 2;
-    if (qa) { const a = qa / (2 * Math.PI), A = a - Math.floor(a), hi = Math.floor(A * 4294967296); u[o + 2] = hi; u[o + 3] = Math.floor((A * 4294967296 - hi) * 4294967296); }
-    f[o + 4] = amp * Math.cos(c0); f[o + 5] = amp * Math.sin(c0);
-  };
+  const mul = (amp, c0, qa) => phaseRec(u, f, at + 8 * k++, amp, c0, qa);
   for (const p of plan.ops) {
     if (p.op === 'dft') { u[at + 8 * k] = 0; f[at + 8 * k + 1] = p.sign; k++; }
     else if (p.op === 'rev') u[at + 8 * k++] = 1;
@@ -51302,10 +51357,9 @@ async function gpuCuts() {
       const at = 64 * (j.at / N + c * j.t + k);
       if (!j.plans || !cutRecords(R, at, j.plans[k])) R[at] = 3;
     }
-    if (!Z.twBuf) { Z.twBuf = Z.mk(8 * N, U().STORAGE | U().COPY_DST); G.device.queue.writeBuffer(Z.twBuf, 0, Z.tw); }
     const rb = tempData(R);
     const e = beginPass('cut lines');
-    e.setPipeline(G.pipes.cutplan); e.setBindGroup(0, bind(G.pipes.cutplan, [uniform(new Uint32Array([N, Z.bits, 0, 0])), Z.cutsOut, rb, Z.twBuf])); e.dispatchWorkgroups(lines);
+    e.setPipeline(G.pipes.cutplan); e.setBindGroup(0, bind(G.pipes.cutplan, [uniform(new Uint32Array([N, Z.bits, 0, 0])), Z.cutsOut, rb, twOf(Z)])); e.dispatchWorkgroups(lines);
     e.end();
   }
   enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);
@@ -51621,12 +51675,11 @@ function cardCoef(ev, coef, cc) {
 /* the cosine of the critical angle for light going from index n1 to n2 (0: there is none) */
 const cardCrit = (n1, n2) => n1 > n2 && n2 > 0 ? Math.sqrt(1 - (n2 / n1) * (n2 / n1)) : 0;
 
-/* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
-function popGaussian2(N, qx, qy, n, lam0, power, comps) {
+/* (a Gaussian beam's axes: each mode's amplitude along x and y, and the phase's factors) */
+function gaussSetup(N, qx, qy, n, lam0, comps) {
   const k = 2 * Math.PI * n / lam0, lam = lam0 / n, G = Math.sqrt(Math.PI * N);
   const ax = { d: G * popW(qx[0], qx[1], lam) / N, z: qx[0], zR: qx[1] };
   const ay = { d: G * popW(qy[0], qy[1], lam) / N, z: qy[0], zR: qy[1] };
-  const re = new Float64Array(N * N), im = new Float64Array(N * N);
   // the Hermite-Gauss modes to add, [m, n, re, im] (a plain Gaussian when none are given);
   // modes of one order share a Gouy phase where qx = qy, as at a launch, so none is needed
   const cs = comps && comps.length ? comps : [[0, 0, 1, 0]];
@@ -51648,6 +51701,12 @@ function popGaussian2(N, qx, qy, n, lam0, power, comps) {
   const [axA, axP] = part(qx, ax, new Set(cs.map(c => c[0]))), [ayA, ayP] = part(qy, ay, new Set(cs.map(c => c[1])));
   const facs = P => { const c = new Float64Array(N), sn = new Float64Array(N), o = [0, 0]; for (let i = 0; i < N; i++) { sinCosTo(P[i], o); sn[i] = o[0]; c[i] = o[1]; } return [c, sn]; };
   const [axC, axS] = facs(axP), [ayC, ayS] = facs(ayP);
+  return { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS };
+}
+/* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
+function popGaussian2(N, qx, qy, n, lam0, power, comps) {
+  const { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS } = gaussSetup(N, qx, qy, n, lam0, comps);
+  const re = new Float64Array(N * N), im = new Float64Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     let ar = 0, ai = 0;
     for (const [m, n2, cr, ci] of cs) { const v = axA.get(m)[i] * ayA.get(n2)[j]; ar += v * cr; ai += v * ci; }
@@ -51659,6 +51718,24 @@ function popGaussian2(N, qx, qy, n, lam0, power, comps) {
   const s = Math.sqrt((power === undefined ? 1 : power) / popStats2(F).power);
   for (let i = 0; i < N * N; i++) { re[i] *= s; im[i] *= s; }
   return F;
+}
+/* The same beam made a vector (field2Vector) as its axes alone, for the card to make (gpuLaunch): each axis's factor
+   for each mode along it, [re, im] a sample, and each term's two factors and its coefficients in s and p, the power
+   set from the axes' sums (the phase being the same for every mode, the modes' overlaps are of their amplitudes) */
+function popGaussAxes(N, qx, qy, n, lam0, power, comps, J) {
+  const { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS } = gaussSetup(N, qx, qy, n, lam0, comps);
+  const ms = [...axA.keys()], ns = [...ayA.keys()];
+  const cx = (A, C, S) => { const o = new Float64Array(2 * N); for (let i = 0; i < N; i++) { o[2 * i] = A[i] * C[i]; o[2 * i + 1] = A[i] * S[i]; } return o; };
+  const gram = (A, a, b) => { let t = 0; const u = A.get(a), v = A.get(b); for (let i = 0; i < N; i++) t += u[i] * v[i]; return t; };
+  let p = 0;
+  for (const [m, n2, cr, ci] of cs) for (const [m2, n3, cr2, ci2] of cs) p += (cr * cr2 + ci * ci2) * gram(axA, m, m2) * gram(ayA, n2, n3);
+  const s = Math.sqrt((power === undefined ? 1 : power) / (p * ax.d * ay.d));
+  const [sr, si, pr, pi] = [J[0], -J[1], J[2], -J[3]];
+  const terms = cs.map(([m, n2, cr, ci]) => {
+    const a = s * cr, b = s * ci;
+    return [ms.indexOf(m), ns.indexOf(n2), a * sr - b * si, a * si + b * sr, a * pr - b * pi, a * pi + b * pr];
+  });
+  return { N, ax, ay, n, lam0, X: ms.map(m => cx(axA.get(m), axC, axS)), Y: ns.map(m => cx(ayA.get(m), ayC, ayS)), terms };
 }
 
 /* One segment of free space: whole fields for the next surface, and fast in-plane cuts
@@ -52904,7 +52981,12 @@ function* popRunGen(beams, srcs, opts = {}) {
     // (the launched field is a step like the rest, kept by that key: a sweep's every step, and each screen's run
     // within one, launches the same light)
     const lk = !job.F && job.fk ? 'launch|' + job.fk : null, kept = lk ? stepGet(lk) : undefined;
-    if (kept) F0 = kept;
+    // (on the card a beam is made there from its axes: nothing of the size of the grid is made here or sent)
+    if (card && eng === '2d' && !F0 && !b.fan && gridN <= fieldGpuMaxN()) {
+      const L = popGaussAxes(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null, b.J);
+      F0 = { N: L.N, ax: L.ax, ay: L.ay, n: L.n, lam0: L.lam0, g: gpuLaunch(gridN, L) };
+      job.fk = null;
+    } else if (kept) F0 = kept;
     else {
       if (!F0 && b.fan) {
         const shape = fanShape(src, b.nm);
@@ -76528,6 +76610,29 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       o.full = A.notes.full.size; o.steep = A.notes.steep.size;
       o.lin = C.segs.flatMap(sg => sg.draw ? Array.from(sg.draw.lin) : []);
       return o;
+    },
+    /* (tests) a launched beam made on the card from its axes (gpuLaunch) against the processor's, for a plain Gaussian, an
+       astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist, each with its own polarisation: the
+       worst difference of a sample as a share of the brightest, and the card's power over the processor's less one */
+    async fieldLaunchCheck() {
+      if (!(await fieldGpuStart())) return { none: true };
+      const cases = [
+        [128, [0, 500], [0, 500], null, [1, 0, 0, 0]],
+        [256, [120, 300], [-40, 250], [[1, 2, 1, 0]], [0.6, 0.2, 0.3, -0.71]],
+        [128, [3000, 200], [3000, 200], lgComps(1, 2), [Math.SQRT1_2, 0, 0, Math.SQRT1_2]],
+      ];
+      let worst = 0, power = 0;
+      for (const [N, qx, qy, comps, J] of cases) {
+        const A = field2Vector(popGaussian2(N, qx, qy, 1, 1064e-6, 1, comps), J), L = popGaussAxes(N, qx, qy, 1, 1064e-6, 1, comps, J);
+        gpuBegin();
+        let C;
+        try { C = await gpuDown({ N, ax: L.ax, ay: L.ay, n: 1, lam0: 1064e-6, g: gpuLaunch(N, L) }); } finally { gpuEnd(); }
+        let m = 0, pk = 0;
+        for (const k of ['re', 'im', 're2', 'im2']) for (let i = 0; i < N * N; i++) { pk = Math.max(pk, Math.abs(A[k][i])); m = Math.max(m, Math.abs(A[k][i] - C[k][i])); }
+        worst = Math.max(worst, m / pk);
+        power = Math.max(power, Math.abs(popStats2(C).power / popStats2(A).power - 1));
+      }
+      return { worst, power };
     },
     fieldCard() { return { mode: fieldCardMode(), card: fieldCardLast.card, gpu: fieldCardLast.gpu, key: popState.key }; },
     beamTree() { return lastTrace.beams.map((b, i) => ({ i, parent: b.parent, x0: +b.x0.toFixed(3), y0: +b.y0.toFixed(3), dx: +b.dx.toFixed(4), dy: +b.dy.toFixed(4), len: +b.len.toFixed(3), w: +b.w.toFixed(4), end: b.endEl && getEl(b.endEl) ? getEl(b.endEl).name : null, ev: b.ev ? (b.ev.bypass ? 'bypass' : b.ev.mode + ':' + (getEl(b.ev.el) || {}).name + ' ly ' + (+b.ev.ly).toFixed(2)) : null })); },

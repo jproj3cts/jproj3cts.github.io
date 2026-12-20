@@ -1,4 +1,4 @@
-import { WGSL_CUTPLAN, WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_FILLFFT, WGSL_LINE, WGSL_MARG, WGSL_PLAN, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_STEEP, WGSL_SURFACE } from './field-gpu-wgsl.js';
+import { WGSL_CUTPLAN, WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_FILLFFT, WGSL_LAUNCH, WGSL_LINE, WGSL_MARG, WGSL_PLAN, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_STEEP, WGSL_SURFACE } from './field-gpu-wgsl.js';
 
 /* ---------- The 2D field on the graphics card (WebGPU) ----------
    A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
@@ -30,8 +30,8 @@ export function fieldGpuStart() {
       const device = await ad.requestDevice({ requiredLimits: want, requiredFeatures: ad.features.has('timestamp-query') ? ['timestamp-query'] : [] });
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG, WGSL_CUTPLAN].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
+      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG, WGSL_CUTPLAN, WGSL_LAUNCH].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg, cutplan, launch }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize, ts: device.features.has('timestamp-query'),
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
@@ -177,6 +177,18 @@ export function gpuUp(F) {
   o.g = g;
   return o;
 }
+/* A launched beam made on the card from its axes (popGaussAxes in field2d.js): L.X and L.Y the factors along x and y,
+   each [re, im] a sample, L.terms each [x factor, y factor, s re, s im, p re, p im]. Queued; returns the field's
+   buffers. */
+export function gpuLaunch(N, L) {
+  const Z = gpuSizeOf(N), g = take(Z), nt = L.terms.length, nx = L.X.length;
+  const d = new Float32Array(4 + 8 * nt + 2 * N * (nx + L.Y.length));
+  d[0] = N; d[1] = nt;
+  L.terms.forEach(([x, y, a, b, c, e], t) => d.set([x * N, (nx + y) * N, a, b, c, e], 4 + 8 * t));
+  [...L.X, ...L.Y].forEach((A, k) => d.set(A, 4 + 8 * nt + 2 * N * k));
+  pass(GPU.pipes.launch, bind(GPU.pipes.launch, [tempData(d), g.s, g.p]), Z.wg, Z.wg);
+  return g;
+}
 /* A field on the card brought back as arrays (a promise): for a step the card has no pass for */
 export async function gpuDown(F) {
   const Z = gpuSizeOf(F.N), NN = Z.NN;
@@ -201,36 +213,38 @@ export function setGpuLinePasses(on) { gpuLinePasses = !!on; }
 export function gpuPropagate(g0, N, opsX, opsY, c, s) {
   const G = GPU, Z = gpuSizeOf(N), out = take(Z);
   // the plans' phases by sample, after the transform's own table: one buffer for the step
-  const muls = [...opsX, ...opsY].filter(p => p.op === 'mul'), tabs = new Float32Array(2 * N * (1 + muls.length));
-  tabs.set(Z.tw);
-  muls.forEach((p, k) => { const at = 2 * N * (1 + k); for (let i = 0; i < N; i++) { tabs[at + 2 * i] = p.c[i]; tabs[at + 2 * i + 1] = p.s[i]; } });
-  const tb = tempData(tabs);
   if (N <= PLAN_MAX && !gpuLinePasses) {
-    // each axis's plan in one pass, the lines in the workgroup's own memory; the step's phase put on with the second
+    // each axis's plan in one pass, the lines in the workgroup's own memory; the step's phase put on with the second;
+    // the phases by sample worked out on the card, as each cut's line's are (phaseRec)
     const lines = Math.min(N, PLAN_MAX / N);
-    let nm = 0;
     const uni = (ops, axis, last) => {
       if (ops.length > 16) return null;
-      const d = new ArrayBuffer(288), u32 = new Uint32Array(d), f = new Float32Array(d);
+      const d = new ArrayBuffer(544), u32 = new Uint32Array(d), f = new Float32Array(d);
       u32.set([N, axis, ops.length, Z.bits]); f[4] = c; f[5] = s; u32[6] = last ? 1 : 0; u32[7] = lines;
       ops.forEach((p, k) => {
-        const o = 8 + 4 * k;
-        if (p.op === 'dft') { u32[o] = 0; f[o + 1] = p.sign; } else if (p.op === 'rev') u32[o] = 1; else { u32[o] = 2; u32[o + 2] = N * (1 + nm++); }
+        const o = 8 + 8 * k;
+        if (p.op === 'dft') { u32[o] = 0; f[o + 1] = p.sign; } else if (p.op === 'rev') u32[o] = 1; else phaseRec(u32, f, o, p.amp, p.c0, p.qa);
       });
       return uniform(u32);
     };
     const ux = uni(opsX, 0, false), uy = uni(opsY, 1, true);
     if (ux && uy) {
+      const tw = twOf(Z);
       for (const [src, dst] of [[g0.s, out.s], [g0.p, out.p]]) {
         for (const [u, a, b, kind] of [[ux, src, Z.scratch[0], 'transform: rows'], [uy, Z.scratch[0], dst, 'transform: columns']]) {
           const e = beginPass(kind);
-          e.setPipeline(G.pipes.plan); e.setBindGroup(0, bind(G.pipes.plan, [u, a, b, tb])); e.dispatchWorkgroups(N / lines);
+          e.setPipeline(G.pipes.plan); e.setBindGroup(0, bind(G.pipes.plan, [u, a, b, tw])); e.dispatchWorkgroups(N / lines);
           e.end();
         }
       }
       return out;
     }
   }
+  // (a pass a stage: the phases by sample from tables worked out here, after the transform's own)
+  const muls = [...opsX, ...opsY].filter(p => p.op === 'mul'), tabs = new Float32Array(2 * N * (1 + muls.length));
+  tabs.set(Z.tw);
+  muls.forEach((p, k) => { const at = 2 * N * (1 + k); for (let i = 0; i < N; i++) { tabs[at + 2 * i] = p.c[i]; tabs[at + 2 * i + 1] = p.s[i]; } });
+  const tb = tempData(tabs);
   const ps = [];
   let nm = 0;
   [opsX, opsY].forEach((ops, axis) => {
@@ -347,15 +361,22 @@ export function gpuCutsAsk(g, N, hs, give, plans) {
   return planned;
 }
 /* a cut's plan as the cuts' pass reads it (WGSL_CUTPLAN): 8 records of two vec4 a line */
+/* a phase by sample, amp e^{i (c0 + qa (m - n/2)^2)}, as the card's passes take it (8 words at o): qa's turns as a 64-bit
+   fraction, the rest a complex factor; worked out on the card sample by sample (fracTurns, cosSin in the shaders) */
+function phaseRec(u, f, o, amp, c0, qa) {
+  u[o] = 2;
+  if (qa) { const a = qa / (2 * Math.PI), A = a - Math.floor(a), hi = Math.floor(A * 4294967296); u[o + 2] = hi; u[o + 3] = Math.floor((A * 4294967296 - hi) * 4294967296); }
+  f[o + 4] = amp * Math.cos(c0); f[o + 5] = amp * Math.sin(c0);
+}
+/* the transform's table on the card, once a size */
+function twOf(Z) {
+  if (!Z.twBuf) { Z.twBuf = Z.mk(8 * Z.N, U().STORAGE | U().COPY_DST); GPU.device.queue.writeBuffer(Z.twBuf, 0, Z.tw); }
+  return Z.twBuf;
+}
 function cutRecords(R, at, plan) {
   const u = new Uint32Array(R.buffer), f = new Float32Array(R.buffer);
   let k = 0;
-  const mul = (amp, c0, qa) => {
-    const o = at + 8 * k++;
-    u[o] = 2;
-    if (qa) { const a = qa / (2 * Math.PI), A = a - Math.floor(a), hi = Math.floor(A * 4294967296); u[o + 2] = hi; u[o + 3] = Math.floor((A * 4294967296 - hi) * 4294967296); }
-    f[o + 4] = amp * Math.cos(c0); f[o + 5] = amp * Math.sin(c0);
-  };
+  const mul = (amp, c0, qa) => phaseRec(u, f, at + 8 * k++, amp, c0, qa);
   for (const p of plan.ops) {
     if (p.op === 'dft') { u[at + 8 * k] = 0; f[at + 8 * k + 1] = p.sign; k++; }
     else if (p.op === 'rev') u[at + 8 * k++] = 1;
@@ -425,10 +446,9 @@ export async function gpuCuts() {
       const at = 64 * (j.at / N + c * j.t + k);
       if (!j.plans || !cutRecords(R, at, j.plans[k])) R[at] = 3;
     }
-    if (!Z.twBuf) { Z.twBuf = Z.mk(8 * N, U().STORAGE | U().COPY_DST); G.device.queue.writeBuffer(Z.twBuf, 0, Z.tw); }
     const rb = tempData(R);
     const e = beginPass('cut lines');
-    e.setPipeline(G.pipes.cutplan); e.setBindGroup(0, bind(G.pipes.cutplan, [uniform(new Uint32Array([N, Z.bits, 0, 0])), Z.cutsOut, rb, Z.twBuf])); e.dispatchWorkgroups(lines);
+    e.setPipeline(G.pipes.cutplan); e.setBindGroup(0, bind(G.pipes.cutplan, [uniform(new Uint32Array([N, Z.bits, 0, 0])), Z.cutsOut, rb, twOf(Z)])); e.dispatchWorkgroups(lines);
     e.end();
   }
   enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);

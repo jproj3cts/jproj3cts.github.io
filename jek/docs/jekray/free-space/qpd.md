@@ -8,7 +8,7 @@ element: { palette: Free space, type: detector }
 
 <p class="dx-lead">A quadrant photodiode: one disc of photodiode in four quarters, a narrow insensitive gap between them, each quarter with its own amplifier. Its three outputs are X (right less left), Y (top less bottom) and the sum, so it reads where a beam lands: an optical lever, a beam-pointing monitor, a trapped particle's place.</p>
 
-It is in the Detectors group beside the Photodetector and the Photodiode. It stands in the same housing as the Photodetector, with three BNC outputs on its top.
+It is in the Detectors group beside the Photodetector and the Photodiode. It stands in the same housing as the Photodetector, with its three BNC outputs, X, Y and the sum, in a row across its back and its power socket on its top.
 
 ## The model
 

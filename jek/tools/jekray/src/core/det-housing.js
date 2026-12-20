@@ -5,10 +5,10 @@
    that misses the bore stops on the housing and what passes it meets the diode as a bare one would. Not parts of the bench: made for each trace from the detector's record. */
 export const DET_HOUSING = { w: 50, h: 70, d: 22, top: 20, front: 0.3, bore: 12.7 };
 export const detHoused = el => el.type === 'detector' && !el.diode && !el.mmw && (!!el.qpd || !(el.length > 2 * DET_HOUSING.bore));   // (a diode wider than the bore is a bare large-area one; a QPD is always in its housing)
-// its outputs' BNC jacks on its top, [back from the face, across]: a photodetector's one; a QPD's three in a row, X, Y and
-// the sum (QPD_CH in engines/fibre-face.js), its power jack beside them
-export const detJacks = el => { const x0 = DET_HOUSING.front - DET_HOUSING.d; return el.qpd ? [[x0 + 7, 15], [x0 + 7, 0], [x0 + 7, -15]] : [[x0 + 9, 11]]; };
-export const detPowerJack = el => { const x0 = DET_HOUSING.front - DET_HOUSING.d; return el.qpd ? [x0 + 17, 8] : [x0 + 9, -12]; };
+// its outputs' BNC jacks, [back from the face, across, up from the diode's centre, on the back]: a photodetector's one on its
+// top; a QPD's three in a row across its back, X, Y and the sum (QPD_CH in engines/fibre-face.js). Its power socket on its top
+export const detJacks = el => { const H = DET_HOUSING, x0 = H.front - H.d; return el.qpd ? [[x0, 15, -12, 1], [x0, 0, -12, 1], [x0, -15, -12, 1]] : [[x0 + 9, 11, H.top, 0]]; };
+export const detPowerJack = el => { const x0 = DET_HOUSING.front - DET_HOUSING.d; return el.qpd ? [x0 + 11, 0] : [x0 + 9, -12]; };
 export function detHousingParts(doc) {
   const out = [], H = DET_HOUSING;
   for (const el of doc.elements || []) {

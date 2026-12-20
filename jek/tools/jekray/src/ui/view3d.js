@@ -1761,7 +1761,7 @@ export const V3D = (() => {
     // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
     if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
-      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; return { up: true, face: at(j[0], j[1]), z: zOf(el) + DET_HOUSING.top }; }
+      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; return j[3] ? { face: at(j[0], j[1]), d: [-c, -s], z: zOf(el) + j[2] } : { up: true, face: at(j[0], j[1]), z: zOf(el) + j[2] }; }
       if (el.diode) return { face: at(-18, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
@@ -2047,36 +2047,72 @@ export const V3D = (() => {
         // its chip: a silicon diode's blue-violet film; any other a dark polished grey
         const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
         const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), z0 = zOf(el), level = !el.tip && !el.roll;
-        // (a 12.7 mm post from under it to the table, in its post holder, when it stands level)
-        const post = zb => { if (!level || !(z0 + zb > 2)) return; const h = z0 + zb; add(mesh(new T.CylinderGeometry(6.35, 6.35, h, 32).rotateX(Math.PI / 2).translate(0, 0, zb - h / 2), mat.metal(0xc9ced2, 0.25))); const hh = Math.min(h, 40); add(mesh(new T.CylinderGeometry(9.5, 9.5, hh, 32).rotateX(Math.PI / 2).translate(0, 0, -z0 + hh / 2), black)); };
+        // (a 12.7 mm post from under it, at xc along it, to the table, in its post holder, when it stands level; the holder stops
+        // short of what the post carries, so a length of post shows)
+        const post = (zb, xc = 0) => {
+          if (!level || !(z0 + zb > 2)) return;
+          const h = z0 + zb, steel = mat.metal(0xc9ced2, 0.25);
+          add(mesh(new T.CylinderGeometry(6.35, 6.35, h, 40).rotateX(Math.PI / 2).translate(xc, 0, zb - h / 2), steel));
+          const hh = Math.min(40, h - Math.min(10, h / 3));
+          if (hh > 4) add(mesh(new T.CylinderGeometry(9.5, 9.5, hh, 40).rotateX(Math.PI / 2).translate(xc, 0, -z0 + hh / 2), black),
+            mesh(new T.CylinderGeometry(1.6, 1.6, 7, 16).rotateZ(Math.PI / 2).translate(xc, 0, 0).translate(0, -9.5 - 2, -z0 + hh - 9), steel));   // its thumbscrew
+        };
         if (detHoused(el)) {
-          // an amplified photodetector: its housing (core/det-housing.js, as the trace meets it), black anodised
-          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h;
-          // (behind the diode's can a solid box; in front of it a slab with the bore through it, so the diode shows down the bore)
-          const rb = Math.max(D.bore, L), xb = -3.4, slab = new T.Shape();
-          slab.moveTo(-D.w / 2, zbot); slab.lineTo(D.w / 2, zbot); slab.lineTo(D.w / 2, zt); slab.lineTo(-D.w / 2, zt); slab.closePath();
-          const hole = new T.Path(); hole.absarc(0, 0, rb, 0, 2 * Math.PI, true); slab.holes.push(hole);
-          const sg = new T.ExtrudeGeometry(slab, { depth: D.front - xb, bevelEnabled: false, curveSegments: 48 });
-          sg.applyMatrix4(new T.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); sg.translate(xb, 0, 0);
-          add(mesh(boxG(x0, xb, -D.w / 2, D.w / 2, zbot, zt), black), mesh(sg, black), mesh(disc(0.05, rb, xb + 0.03), mat.matte(0x101214)));
-          // the threaded ring of its mount on the front, round the bore
-          add(mesh(lathe([[D.front, rb], [D.front + 3, rb], [D.front + 3, rb + 2.3], [D.front, rb + 2.3]]), black));
+          // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
+          // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
+          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, L), xb = -3.4, rc = 3;
+          // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
+          // and in front of it a plate with the bore through it, so the diode shows down the bore
+          const outline = (i = 0) => { const s = new T.Shape(), a = -D.w / 2 + i, b = D.w / 2 - i, lo = zbot + i, hi = zt - i;
+            s.moveTo(a + rc, lo); s.lineTo(b - rc, lo); s.quadraticCurveTo(b, lo, b, lo + rc); s.lineTo(b, hi - rc); s.quadraticCurveTo(b, hi, b - rc, hi);
+            s.lineTo(a + rc, hi); s.quadraticCurveTo(a, hi, a, hi - rc); s.lineTo(a, lo + rc); s.quadraticCurveTo(a, lo, a + rc, lo); return s; };
+          const along = (s, xa, xz) => { const e = new T.ExtrudeGeometry(s, { depth: xz - xa, bevelEnabled: false, curveSegments: 40 }); e.applyMatrix4(new T.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); e.translate(xa, 0, 0); return e; };
+          const plate = outline(), hole = new T.Path(); hole.absarc(0, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole);
+          add(mesh(along(outline(), x0, xb), black), mesh(along(plate, xb, D.front), black), mesh(disc(0.05, rb, xb + 0.03), mat.matte(0x101214)));
+          // the bore's thread: fine rings down it
+          for (let k = 0; k < 6; k++) add(mesh(lathe([[D.front - 0.5 - k * 0.55, rb + 0.05], [D.front - 0.25 - k * 0.55, rb - 0.35], [D.front - k * 0.55, rb + 0.05]]), black));
+          // the front: a satin face plate inset on it, held by four screws at its corners
+          const satin = new T.MeshStandardMaterial({ color: benchLight() ? 0x2c3137 : 0x24292e, metalness: 0.6, roughness: 0.55 });
+          const fp = outline(1.5), fh = new T.Path(); fh.absarc(0, 0, rb + 1.2, 0, 2 * Math.PI, true); fp.holes.push(fh);
+          add(mesh(along(fp, D.front, D.front + 0.35), satin));
+          for (const [sy, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+            const y = sy * (D.w / 2 - 4.5), z = sz > 0 ? zt - 4.5 : zbot + 4.5;
+            add(mesh(disc(0.5, 1.4, D.front + 0.6).translate(0, y, z), nickel), mesh(boxG(D.front + 0.82, D.front + 0.9, -0.9, 0.9, -0.2, 0.2).translate(0, y, z), mat.matte(0x15171a)));
+          }
+          // the diode in its can, set back in the bore
           add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
-          add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));   // the diode's can round it
-          // on top: its BNC output (a jack, as an instrument's) and its power jack; on its side its gain knob and its LED
-          const jack = (x, y) => { const up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateX(Math.PI / 2); c.translate(x, y, zt + (a + b) / 2); return c; };
-            add(mesh(up(6.4, 0, 2.4, 6), nickel), mesh(up(5.3, 2.4, 3.6), nickel), mesh(up(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
-              mesh(up(3.3, 3.6, 10.6), mat.matte(0xeeeae0)), mesh(up(0.75, 10.6, 10.7, 12), mat.matte(0x1c1d1f)));
-            const st = new T.CylinderGeometry(0.75, 0.75, 11.8, 12); st.rotateZ(Math.PI / 2); st.translate(x, y, zt + 9.6); add(mesh(st, nickel)); };
-          for (const [jx, jy] of detJacks(el)) jack(jx, jy);           // (a QPD's three: X, Y and the sum)
+          add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));
+          // a BNC jack, its foot at (x, y, z) and pointing up, or out of the back: its hex nut, threaded body, bayonet sleeve
+          // with its two studs, and down inside the sleeve its PTFE insulator and gold centre pin
+          const ptfe = mat.matte(0xe9e6dc), gold = mat.metal(0xd4af37, 0.25), bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
+          const bnc = (x, y, z, back) => {
+            const J = new T.Group(), up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateX(Math.PI / 2); c.translate(0, 0, (a + b) / 2); return c; };
+            J.add(mesh(up(7.2, 0, 2.2, 6), nickel), mesh(up(5.9, 2.2, 3.4, 40), nickel), mesh(up(4.8, 3.4, 12.6, 40, true), bright),
+              mesh(new T.RingGeometry(4.05, 4.8, 40).translate(0, 0, 12.6), bright), mesh(up(4.05, 3.4, 12.6, 40, true), mat.metal(0x8d9399, 0.35)),
+              mesh(up(3.2, 3.4, 10.4, 32), ptfe), mesh(up(0.55, 10.4, 11.6, 12), gold));
+            for (const s of [-1, 1]) J.add(mesh(new T.CylinderGeometry(0.75, 0.75, 1.6, 12).rotateZ(Math.PI / 2).translate(s * 5.5, 0, 10.2), bright));
+            J.position.set(x, y, z); if (back) J.rotation.y = -Math.PI / 2;
+            add(J);
+          };
+          for (const [jx, jy, jz, back] of detJacks(el)) bnc(jx, jy, jz, back);   // (a QPD's three on its back: X, Y and the sum)
+          // its power socket: a round three-pin connector, the pins in a dark insert
           const [px, py] = detPowerJack(el);
-          add(mesh(new T.CylinderGeometry(4, 4, 6, 24).rotateX(Math.PI / 2).translate(px, py, zt + 3), mat.metal(0xc9ced2, 0.3)), mesh(new T.CylinderGeometry(1.2, 1.2, 0.2, 12).rotateX(Math.PI / 2).translate(px, py, zt + 6.05), mat.matte(0x111214)));
-          const knob = new T.CylinderGeometry(6, 6.3, 7, 32); knob.translate(0, -D.w / 2 - 3.5, 0); knob.translate(x0 + D.d / 2, 0, zbot + 18); add(mesh(knob, mat.matte(0x1a1c1f)));
-          add(mesh(boxG(x0 + D.d / 2 - 0.4, x0 + D.d / 2 + 0.4, -D.w / 2 - 7.05, -D.w / 2 - 7, zbot + 19, zbot + 23.5), mat.matte(0xf2f2f2)));
-          add(mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.5, 1).translate(x0 + D.d / 2, -D.w / 2, zbot + 34), mat.glow('#3fd36b')));
-          post(zbot);
+          add(mesh(new T.CylinderGeometry(5.2, 5.2, 1.6, 6).rotateX(Math.PI / 2).translate(px, py, zt + 0.8), nickel),
+            mesh(new T.CylinderGeometry(4, 4, 7, 40, 1, true).rotateX(Math.PI / 2).translate(px, py, zt + 4.6), bright),
+            mesh(new T.CylinderGeometry(3.4, 3.4, 6.2, 32).rotateX(Math.PI / 2).translate(px, py, zt + 4.2), mat.matte(0x16181a)));
+          for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / 3; add(mesh(new T.CylinderGeometry(0.45, 0.45, 1.2, 10).rotateX(Math.PI / 2).translate(px + 1.6 * Math.cos(a), py + 1.6 * Math.sin(a), zt + 7.5), gold)); }
+          // on its side: the gain switch, a fluted knob with a white line, its steps marked round it, and the power LED
+          const xs = x0 + D.d / 2, ys = -D.w / 2, zk = zbot + 18;
+          const knob = new T.CylinderGeometry(5.6, 6, 7.5, 24); knob.translate(xs, ys - 3.75, zk);   // (a cylinder's axis is its y: out of the side)
+          const fl = new T.MeshStandardMaterial({ color: 0x1a1c1f, metalness: 0.2, roughness: 0.6, flatShading: true });
+          add(mesh(knob, fl), mesh(new T.CylinderGeometry(7.2, 7.2, 1, 40).translate(xs, ys - 0.5, zk), nickel));
+          add(mesh(boxG(xs - 0.35, xs + 0.35, ys - 7.56, ys - 7.5, zk + 1, zk + 5.2), mat.matte(0xf2f2f2)));
+          for (let k = 0; k < 8; k++) { const a = (-135 + k * 270 / 7) * deg; add(mesh(boxG(-0.25, 0.25, -0.05, 0, 8.6, 10).rotateY(a).translate(xs, ys - 0.02, zk), mat.matte(0xd9d9d9))); }
+          add(mesh(new T.CylinderGeometry(2, 2, 0.8, 24).translate(xs, ys - 0.4, zbot + 34), nickel),
+            mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.6, 1).translate(xs, ys - 0.9, zbot + 34), mat.glow('#3fd36b')));
+          post(zbot, xs);
           return g;
         }
         // a bare photodiode: its can in a small round mount, a BNC on its back for the photocurrent

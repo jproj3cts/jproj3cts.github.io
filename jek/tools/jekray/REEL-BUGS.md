@@ -223,7 +223,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   in the three stills against J.detector('Detector').mw (6.5e-6, 0.976, 0.017).
 
 ## RB-23: On the light theme, white light past a clear coated part is drawn in one strong colour, and its reflection stays grey
-- Status: fixed in 40c8ad1 (6 Dec 2026): a colour whose line runs on through a face where the others' end is cut there too, so the light past the film is grey. The reflection is still drawn grey, not tinted by its spectrum. Was open. Found 30 Nov 2026 (11:00 run, chal/film.cjs and vid/rfilm.cjs, a soap-film reel; recorded instead with one colour).
+- Status: fixed in 40c8ad1 (6 Dec 2026): a colour whose line runs on through a face where the others' end is cut there too, so the light past the film is grey. The reflection was still drawn grey; fixed in 8f27d75 (17 Dec 2026): on paper, white light whose colours run together is tinted by the shares its colours keep of the source's (runColour), so the reflection off a soap film shows its colour. Was open. Found 30 Nov 2026 (11:00 run, chal/film.cjs and vid/rfilm.cjs, a soap-film reel; recorded instead with one colour).
 - Area: ray drawing of white light (a source with lines) on paper (whiteRuns in ui/render.js), thin-film stack coatings.
 - What happens: a ray source, 16 mm, 31 rays, wavelength 440 with lines 470…650 (8 colours, 30 nm apart), onto a flat
   part (Lens, R null/null, 0.5 mm, custom n 1.0) tilted 20°, its front face coat {mode 'stack', design 550, layers
@@ -238,7 +238,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   Through/Eye readings (chal/film.cjs prints the per-colour reflection).
 
 ## RB-24: A lens inside a block of water traces as if it were in air
-- Status: fixed in 40c8ad1 (6 Dec 2026): a part wholly inside another part's glass has that glass as its surroundings (the ball in water matches the one-part lens for n 1.0, 1.2 and 1.5). A part only partly inside, or tipped, is still traced as in air. Was open. Found 1 Dec 2026 (11:00 run, chal/bubble.cjs, a "can air be a lens?" bubble-in-water reel, dropped).
+- Status: fixed in 40c8ad1 (6 Dec 2026): a part wholly inside another part's glass has that glass as its surroundings (the ball in water matches the one-part lens for n 1.0, 1.2 and 1.5). A part only partly inside, or tipped, was still traced as in air; fixed in 8f27d75 (17 Dec 2026): such a part takes the glass where the light meets its face (mixGlass, mixedFace), checked against the same glasses as one sequential lens. Was open. Found 1 Dec 2026 (11:00 run, chal/bubble.cjs, a "can air be a lens?" bubble-in-water reel, dropped).
   Re-checked 6 Dec 2026 on main a0796ae3: still there (`node chal/bubble.cjs`: n 1.333 still spreads the beam to 322 mm
   at 159 mm; n 1.0 unchanged).
 - Area: ray tracing, one part inside another part's glass (a Lens part inside a Prism window).
@@ -280,7 +280,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   chal/afocus.cjs builds the bench.
 
 ## RB-27: A lock-in on its own oscillator reads nothing when the scope or a BNC tee is listed before it
-- Status: open (reported). Found 17 Dec 2026 (21:00 run, jek-insta chal/afm.cjs, an AFM optical-lever reel).
+- Status: fixed in 8f27d75 (17 Dec 2026): a lock-in's internal oscillator and a scope's calibrator read nothing, so their outputs are set before any part is visited; the order of parts no longer matters. Was open. Found 17 Dec 2026 (21:00 run, jek-insta chal/afm.cjs, an AFM optical-lever reel).
 - Area: electronics solver (`solve()` in engines/elec.js), lock-in amplifier with `refsrc: 'int'` driving a steering mirror.
 - What happens: the lock-in's SINE OUT drives a steering mirror's tip input; the light off that mirror falls on a
   photodiode, whose output goes to a BNC tee and from the tee to the scope's CH1 and the lock-in's signal input. With the
@@ -295,7 +295,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   come before the Lock-in amplifier.
 
 ## RB-28: A stop's roll does not turn its knife edge or slit, so no edge can stand level
-- Status: open (reported). Found 17 Dec 2026 (21:00 run, jek-insta chal/afm.cjs).
+- Status: fixed in 8f27d75 (17 Dec 2026): a stop tipped or rolled meets the Gaussian beam on its turned face (beamShare), so a knife edge rolled level cuts a beam above or below it, as the rays already did. Was open. Found 17 Dec 2026 (21:00 run, jek-insta chal/afm.cjs).
 - Area: stop part (`shape: 'knife'`, also slits), ray and beam clipping in engines/trace.js.
 - What happens: a knife-edge stop clips only across the bench plane (its edge always runs up out of the plane). Setting
   `roll` to 90° turns its 3D model but the light is clipped exactly as at roll 0, so a beam moving up and down over the
@@ -305,7 +305,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   the same at roll 0 and roll 90.
 
 ## RB-29: Request: the split and quadrant photodiodes' differences as electrical outputs
-- Status: open (request). Found 17 Dec 2026 (21:00 run, jek-insta, an AFM optical-lever reel).
+- Status: fixed in 8239765 (19 Dec 2026): a QPD part of its own, X, Y and sum as electrical outputs from four amplified quarters with a gap; the Photodetector no longer splits in four. Was open (request). Found 17 Dec 2026 (21:00 run, jek-insta, an AFM optical-lever reel).
 - Area: detector part (split / quadrant), electronics ports.
 - What happens: a split or quadrant photodiode shows right-less-left and top-less-bottom in its readout only; it has no
   port carrying them, so a lock-in, scope or feedback loop cannot read a beam's position. The real AFM reads its

@@ -1,4 +1,4 @@
-import { WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_LINE, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_STEEP, WGSL_SURFACE } from './field-gpu-wgsl.js';
+import { WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_LINE, WGSL_PLAN, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_STEEP, WGSL_SURFACE } from './field-gpu-wgsl.js';
 
 /* ---------- The 2D field on the graphics card (WebGPU) ----------
    A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
@@ -27,12 +27,12 @@ export function fieldGpuStart() {
       if (!ad) return false;
       const want = {};
       for (const k of ['maxStorageBufferBindingSize', 'maxBufferSize']) want[k] = Math.min(ad.limits[k], 2 ** 30);
-      const device = await ad.requestDevice({ requiredLimits: want });
+      const device = await ad.requestDevice({ requiredLimits: want, requiredFeatures: ad.features.has('timestamp-query') ? ['timestamp-query'] : [] });
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
-        limit: want.maxStorageBufferBindingSize,
+      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
+        limit: want.maxStorageBufferBindingSize, ts: device.features.has('timestamp-query'),
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
       return true;
@@ -88,8 +88,41 @@ function tempData(T, usage) {
   return b;
 }
 const enc = () => GPU.enc || (GPU.enc = GPU.device.createCommandEncoder());
+/* (tests) the card's own time by kind of pass, where it offers timestamps: gpuProfile(true) starts keeping them,
+   gpuProfileRead() brings them back (a promise of { kind: [ms, passes] }, or null where there are none) */
+let gpuProf = null;
+export function gpuProfile(on) {
+  if (gpuProf) { gpuProf.qs.destroy(); gpuProf.res.destroy(); gpuProf.rd.destroy(); gpuProf = null; }
+  if (!on || !GPU || !GPU.ts) return false;
+  const d = GPU.device, cap = 4096;
+  gpuProf = { cap, n: 0, kinds: [], qs: d.createQuerySet({ type: 'timestamp', count: cap }),
+    res: d.createBuffer({ size: 8 * cap, usage: U().QUERY_RESOLVE | U().COPY_SRC }), rd: d.createBuffer({ size: 8 * cap, usage: U().MAP_READ | U().COPY_DST }) };
+  return true;
+}
+export async function gpuProfileRead() {
+  const P = gpuProf;
+  if (!P || !P.n) return null;
+  submit();
+  enc().resolveQuerySet(P.qs, 0, P.n, P.res, 0); enc().copyBufferToBuffer(P.res, 0, P.rd, 0, 8 * P.n);
+  submit();
+  await mapped(P.rd);
+  const T = new BigInt64Array(P.rd.getMappedRange(0, 8 * P.n)), o = {};
+  P.kinds.forEach((k, i) => { const dt = Number(T[2 * i + 1] - T[2 * i]) / 1e6; const a = o[k] || (o[k] = [0, 0]); a[0] += dt > 0 ? dt : 0; a[1]++; });
+  P.rd.unmap();
+  if (P.n >= P.cap) o['(more passes not kept)'] = [0, 0];
+  P.n = 0; P.kinds = [];
+  return o;
+}
+function beginPass(kind) {
+  const P = gpuProf;
+  if (!P || P.n + 2 > P.cap) return enc().beginComputePass();
+  const k = P.n;
+  P.n += 2; P.kinds.push(kind);
+  return enc().beginComputePass({ timestampWrites: { querySet: P.qs, beginningOfPassWriteIndex: k, endOfPassWriteIndex: k + 1 } });
+}
 function pass(pipe, group, x, y) {
-  const ps = enc().beginComputePass();
+  const kinds = GPU.kinds || (GPU.kinds = new Map(Object.entries(GPU.pipes).map(([k, p]) => [p, k])));
+  const ps = beginPass(kinds.get(pipe) || 'other');
   ps.setPipeline(pipe); ps.setBindGroup(0, group); ps.dispatchWorkgroups(x, y === undefined ? 1 : y); ps.end();
 }
 const submit = () => { if (GPU.enc) { GPU.device.queue.submit([GPU.enc.finish()]); GPU.enc = null; } };
@@ -158,6 +191,11 @@ export async function gpuDown(F) {
   return o;
 }
 
+/* the largest line the one-pass plan holds (its workgroup's memory: 2048 samples, 16 KiB, what every card offers);
+   past it each transform is a pass a stage. gpuLinePasses (tests) asks for the passes a stage at any size. */
+const PLAN_MAX = 2048;
+let gpuLinePasses = false;
+export function setGpuLinePasses(on) { gpuLinePasses = !!on; }
 /* The step along the beam: each axis's plan (field2d.js axisPlan: transforms, reversals, phases by sample), then the
    step's own phase. Returns the new field's buffers. */
 export function gpuPropagate(g0, N, opsX, opsY, c, s) {
@@ -167,6 +205,32 @@ export function gpuPropagate(g0, N, opsX, opsY, c, s) {
   tabs.set(Z.tw);
   muls.forEach((p, k) => { const at = 2 * N * (1 + k); for (let i = 0; i < N; i++) { tabs[at + 2 * i] = p.c[i]; tabs[at + 2 * i + 1] = p.s[i]; } });
   const tb = tempData(tabs);
+  if (N <= PLAN_MAX && !gpuLinePasses) {
+    // each axis's plan in one pass, the lines in the workgroup's own memory; the step's phase put on with the second
+    const lines = Math.min(N, PLAN_MAX / N);
+    let nm = 0;
+    const uni = (ops, axis, last) => {
+      if (ops.length > 16) return null;
+      const d = new ArrayBuffer(288), u32 = new Uint32Array(d), f = new Float32Array(d);
+      u32.set([N, axis, ops.length, Z.bits]); f[4] = c; f[5] = s; u32[6] = last ? 1 : 0; u32[7] = lines;
+      ops.forEach((p, k) => {
+        const o = 8 + 4 * k;
+        if (p.op === 'dft') { u32[o] = 0; f[o + 1] = p.sign; } else if (p.op === 'rev') u32[o] = 1; else { u32[o] = 2; u32[o + 2] = N * (1 + nm++); }
+      });
+      return uniform(u32);
+    };
+    const ux = uni(opsX, 0, false), uy = uni(opsY, 1, true);
+    if (ux && uy) {
+      for (const [src, dst] of [[g0.s, out.s], [g0.p, out.p]]) {
+        for (const [u, a, b, kind] of [[ux, src, Z.scratch[0], 'transform: rows'], [uy, Z.scratch[0], dst, 'transform: columns']]) {
+          const e = beginPass(kind);
+          e.setPipeline(G.pipes.plan); e.setBindGroup(0, bind(G.pipes.plan, [u, a, b, tb])); e.dispatchWorkgroups(N / lines);
+          e.end();
+        }
+      }
+      return out;
+    }
+  }
   const ps = [];
   let nm = 0;
   [opsX, opsY].forEach((ops, axis) => {
@@ -178,7 +242,7 @@ export function gpuPropagate(g0, N, opsX, opsY, c, s) {
   });
   ps.push([5, 0, 0, 0, c, s, 0, 0]);
   for (const [src, dst] of [[g0.s, out.s], [g0.p, out.p]]) {
-    const e = enc().beginComputePass();
+    const e = beginPass('transform: a pass a stage');
     e.setPipeline(G.pipes.line);
     ps.forEach(([mode, len, axis, sign, cc, ss, toff, flag], i) => {
       const d = new ArrayBuffer(48), u = new Uint32Array(d), f = new Float32Array(d);
@@ -193,7 +257,7 @@ export function gpuPropagate(g0, N, opsX, opsY, c, s) {
 
 /* the sums' levels added up, and the eight numbers left kept in the next place: its number */
 function reduce(Z) {
-  const G = GPU, e = enc().beginComputePass();
+  const G = GPU, e = beginPass('reduce');
   e.setPipeline(G.pipes.reduce);
   for (const r of Z.red) { e.setBindGroup(0, r.g); e.dispatchWorkgroups(r.n); }
   e.end();

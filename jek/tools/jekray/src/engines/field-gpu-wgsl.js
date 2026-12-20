@@ -446,3 +446,70 @@ struct U { n: u32, slot: u32, mode: u32, p0: u32 }
   }
   rows[j] = f;
 }`;
+
+// ---- a whole axis's plan in one pass (field2d.js axisPlan: transforms, reversals, phases by sample), the lines held in
+// the workgroup's own memory from load to store: u.lines lines a workgroup (2048 samples in all), each op in u.ops
+// ([0: a transform, its sign's bits], [1: a reversal], [2: phases by sample, from tabs at z]); the step's own phase
+// put on as it is stored when u.ph is 1. The same sums in the same order as WGSL_LINE's passes.
+export const WGSL_PLAN = `
+struct U { n: u32, axis: u32, nops: u32, bits: u32, c: f32, s: f32, ph: u32, lines: u32, ops: array<vec4u, 16> }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> src: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> dst: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tabs: array<vec2f>;
+var<workgroup> L: array<vec2f, 2048>;
+fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+// (the place in memory of the idx-th sample loaded: along a row, a line at a time; down columns, the workgroup's
+// columns side by side, so that neighbouring invocations read neighbouring samples either way)
+fn at(idx: u32, l0: u32) -> vec2u {
+  let n = u.n; let C = u.lines;
+  if (u.axis == 0u) { let c = idx / n; let j = idx % n; return vec2u(c * n + j, (l0 + c) * n + j); }
+  let c = idx % C; let j = idx / C; return vec2u(c * n + j, j * n + l0 + c);
+}
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n; let tot = n * u.lines; let l0 = wg.x * u.lines;
+  for (var idx = t; idx < tot; idx += 256u) { let p = at(idx, l0); L[p.x] = src[p.y]; }
+  workgroupBarrier();
+  var R: array<vec2f, 8>;
+  for (var k = 0u; k < u.nops; k++) {
+    let op = u.ops[k];
+    if (op.x == 0u) {
+      // into bit-reversed order, the odd samples turned over first (the centred transform)
+      var m = 0u;
+      for (var idx = t; idx < tot; idx += 256u) { let i = idx % n; let r = reverseBits(i) >> (32u - u.bits); var v = L[idx - i + r]; if ((r & 1u) == 1u) { v = -v; } R[m] = v; m++; }
+      workgroupBarrier();
+      m = 0u;
+      for (var idx = t; idx < tot; idx += 256u) { L[idx] = R[m]; m++; }
+      workgroupBarrier();
+      let sg = bitcast<f32>(op.y); let hn = n / 2u;
+      for (var len = 2u; len <= n; len <<= 1u) {
+        let h = len / 2u;
+        for (var b = t; b < tot / 2u; b += 256u) {
+          let kk = b % hn; let q = kk % h; let i0 = (b / hn) * n + (kk / h) * len + q; let i1 = i0 + h;
+          let w = tabs[q * (n / len)];
+          let tt = cmul(L[i1], vec2f(w.x, sg * w.y)); let a = L[i0];
+          L[i0] = a + tt; L[i1] = a - tt;
+        }
+        workgroupBarrier();
+      }
+      // (and the odd samples back)
+      for (var idx = t; idx < tot; idx += 256u) { if ((idx & 1u) == 1u) { L[idx] = -L[idx]; } }
+      workgroupBarrier();
+    } else if (op.x == 1u) {
+      var m = 0u;
+      for (var idx = t; idx < tot; idx += 256u) { let i = idx % n; R[m] = L[idx - i + (n - i) % n]; m++; }
+      workgroupBarrier();
+      m = 0u;
+      for (var idx = t; idx < tot; idx += 256u) { L[idx] = R[m]; m++; }
+      workgroupBarrier();
+    } else {
+      for (var idx = t; idx < tot; idx += 256u) { L[idx] = cmul(L[idx], tabs[op.z + idx % n]); }
+      workgroupBarrier();
+    }
+  }
+  for (var idx = t; idx < tot; idx += 256u) {
+    let p = at(idx, l0); var v = L[p.x];
+    if (u.ph == 1u) { v = cmul(v, vec2f(u.c, u.s)); }
+    dst[p.y] = v;
+  }
+}`;

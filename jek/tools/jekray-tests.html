@@ -2439,6 +2439,20 @@ const TESTS = [
     },
   },
   {
+    name: 'The branches of a run go on side by side on the card, their reads made together',
+    why: 'the Michelson on 128 points: its two arms and their returns go through their surfaces side by side, and whatever they ask the card for is read at once, so the run waits for the card 17 times (two reads a surface down the deepest branch, and the cuts) where one branch at a time waited 34; its segments come back in the processor’s order and its slices as before',
+    want: 17, tol: 0, unit: ' reads',
+    run: async J => {
+      const d = JSON.parse(getDemo('michelson'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 17; }
+      if (r.segs[0] !== r.segs[1] || r.dark !== 2 || !r.notes || !(r.worst < 2e-5)) throw new Error(JSON.stringify(r));
+      return r.reads;
+    },
+  },
+  {
     name: 'A launched beam is made on the card from its axes as on the processor',
     why: 'a beam starts on the card as each axis’s factors (each mode’s amplitude and the phase along x and along y) and its polarisation, the grid’s samples made there: a plain Gaussian, an astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist against the processor’s samples, to 32-bit rounding; its power, set from the axes’ sums, the same',
     want: 0, tol: 1e-5, unit: '',

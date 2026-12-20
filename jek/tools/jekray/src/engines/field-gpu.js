@@ -9,6 +9,8 @@ import { WGSL_CUTPLAN, WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_FILLFFT, WGSL_LAUNC
    The buffers a run takes are its own until the run ends (gpuBegin, gpuEnd): then they go back to be used again. */
 
 let GPU = null, gpuStarted = null, gpuOff = false;
+/* the most sums kept on the card between reads, for each size of grid */
+const KEPT_MAX = 2048;
 /* (one channel for every turn of a wait: a new one each time is never closed) */
 let turnCh = null;
 const turnQ = [];
@@ -65,7 +67,7 @@ function gpuSizeOf(N) {
   for (let i = 0; i < N / 2; i++) { tw[2 * i] = Math.cos(2 * Math.PI * i / N); tw[2 * i + 1] = Math.sin(2 * Math.PI * i / N); }
   Z = { N, NN, all, mk, pool: [], out: [], levels, tw, bits: Math.log2(N), wg: Math.ceil(N / 16),
     emq: mk(16 * NN, U().STORAGE), scratch: [mk(8 * NN, U().STORAGE), mk(8 * NN, U().STORAGE)],
-    kept: mk(32 * 256, U().STORAGE | U().COPY_SRC | U().COPY_DST), keptRead: mk(32 * 256, U().MAP_READ | U().COPY_DST),
+    kept: mk(32 * KEPT_MAX, U().STORAGE | U().COPY_SRC | U().COPY_DST), keptRead: mk(32 * KEPT_MAX, U().MAP_READ | U().COPY_DST), slot: 0,
     fieldRead: mk(16 * NN, U().MAP_READ | U().COPY_DST), cutsOut: null, cutsRead: null, cutCap: 0, tabs: new Map() };
   Z.red = levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) }));
   G.sizes.set(N, Z);
@@ -134,7 +136,7 @@ function take(Z) {
   return g;
 }
 /* A run's start and end: what it took goes back, its one-pass numbers are let go */
-export function gpuBegin() { if (GPU) { GPU.enc = null; GPU.slot = 0; GPU.cutJobs = []; GPU.fillJobs = []; GPU.cutLines = 0; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
+export function gpuBegin() { if (GPU) { for (const Z of GPU.sizes.values()) Z.slot = 0; GPU.enc = null; GPU.cutJobs = []; GPU.fillJobs = []; GPU.cutLines = 0; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
 export function gpuEnd() {
   const G = GPU;
   if (!G) return;
@@ -149,12 +151,12 @@ export function gpuEnd() {
 export const gpuReads = () => (GPU ? GPU.reads : 0);
 export const gpuWaited = () => (GPU ? GPU.waited : 0);
 
-/* Waiting for a buffer to be read: an empty submit each millisecond meanwhile (Firefox looks for results only at a
-   submit or every 100 ms) */
-async function mapped(b) {
+/* Waiting for a buffer (or several) to be read: an empty submit each millisecond meanwhile (Firefox looks for results
+   only at a submit or every 100 ms); one wait however many */
+async function mapped(bs) {
   const G = GPU, t0 = performance.now();
   let ok = false, last = -1;
-  const pr = b.mapAsync(GPUMapMode.READ).then(() => { ok = true; });
+  const pr = Promise.all((Array.isArray(bs) ? bs : [bs]).map(b => b.mapAsync(GPUMapMode.READ))).then(() => { ok = true; });
   pr.catch(() => { ok = true; });
   while (!ok) {
     const t = performance.now();
@@ -190,17 +192,53 @@ export function gpuLaunch(N, L) {
   return g;
 }
 /* A field on the card brought back as arrays (a promise): for a step the card has no pass for */
-export async function gpuDown(F) {
-  const Z = gpuSizeOf(F.N), NN = Z.NN;
-  enc().copyBufferToBuffer(F.g.s, 0, Z.fieldRead, 0, 8 * NN); enc().copyBufferToBuffer(F.g.p, 0, Z.fieldRead, 8 * NN, 8 * NN);
+export function gpuDown(F) {
+  return readAsk({ Z: gpuSizeOf(F.N), F });
+}
+/* Reads asked for since the card was last waited for: all of them made together, after whatever is running now has
+   finished (a microtask), with one submit and one wait. So the branches of a run going on side by side (popRunGen)
+   wait for the card once for all their reads. */
+let readQ = null;
+function readAsk(r) {
+  return new Promise((res, rej) => {
+    r.res = res; r.rej = rej;
+    if (!readQ) { readQ = []; Promise.resolve().then(readFlush); }
+    readQ.push(r);
+  });
+}
+async function readFlush() {
+  const q = readQ, G = GPU;
+  readQ = null;
+  if (!G) { for (const r of q) r.rej(new Error('JEKray card: lost')); return; }
+  // each size's sums since its last read, and each field asked for in a buffer of its own (the size's own, then new ones)
+  const sums = new Map(), maps = [], made = [];
+  for (const r of q) {
+    const Z = r.Z;
+    if (r.sums) { if (!sums.has(Z)) { sums.set(Z, Z.slot); if (Z.slot) { enc().copyBufferToBuffer(Z.kept, 0, Z.keptRead, 0, 32 * Z.slot); maps.push(Z.keptRead); } Z.slot = 0; } continue; }
+    const NN = Z.NN, own = !maps.includes(Z.fieldRead), b = own ? Z.fieldRead : G.device.createBuffer({ size: 16 * NN, usage: U().MAP_READ | U().COPY_DST });
+    if (!own) made.push(b);
+    enc().copyBufferToBuffer(r.F.g.s, 0, b, 0, 8 * NN); enc().copyBufferToBuffer(r.F.g.p, 0, b, 8 * NN, 8 * NN);
+    maps.push(b); r.buf = b;
+  }
   submit();
-  await mapped(Z.fieldRead);
-  const T = new Float32Array(Z.fieldRead.getMappedRange()), o = Object.assign({}, F);
-  delete o.g;
-  o.re = new Float64Array(NN); o.im = new Float64Array(NN); o.re2 = new Float64Array(NN); o.im2 = new Float64Array(NN);
-  for (let i = 0; i < NN; i++) { o.re[i] = T[2 * i]; o.im[i] = T[2 * i + 1]; o.re2[i] = T[2 * NN + 2 * i]; o.im2[i] = T[2 * NN + 2 * i + 1]; }
-  Z.fieldRead.unmap();
-  return o;
+  try { await mapped(maps); } catch (err) { for (const r of q) r.rej(err); for (const b of made) b.destroy(); return; }
+  const got = new Map();
+  for (const [Z, n] of sums) {
+    if (!n) { got.set(Z, () => null); continue; }
+    const T = new Float32Array(Z.keptRead.getMappedRange().slice(0, 32 * n));
+    Z.keptRead.unmap();
+    got.set(Z, k => Array.from(T.subarray(8 * k, 8 * k + 8)));
+  }
+  for (const r of q) {
+    if (r.sums) { r.res(got.get(r.Z)); continue; }
+    const NN = r.Z.NN, T = new Float32Array(r.buf.getMappedRange()), o = Object.assign({}, r.F);
+    delete o.g;
+    o.re = new Float64Array(NN); o.im = new Float64Array(NN); o.re2 = new Float64Array(NN); o.im2 = new Float64Array(NN);
+    for (let i = 0; i < NN; i++) { o.re[i] = T[2 * i]; o.im[i] = T[2 * i + 1]; o.re2[i] = T[2 * NN + 2 * i]; o.im2[i] = T[2 * NN + 2 * i + 1]; }
+    r.buf.unmap();
+    r.res(o);
+  }
+  for (const b of made) b.destroy();
 }
 
 /* the largest line the one-pass plan holds (its workgroup's memory: 2048 samples, 16 KiB, what every card offers);
@@ -275,21 +313,16 @@ function reduce(Z) {
   e.setPipeline(G.pipes.reduce);
   for (const r of Z.red) { e.setBindGroup(0, r.g); e.dispatchWorkgroups(r.n); }
   e.end();
-  if (G.slot >= 256) throw new Error('JEKray card: too many sums between reads');
-  enc().copyBufferToBuffer(Z.levels[Z.levels.length - 1].buf, 0, Z.kept, 32 * G.slot, 32);
-  return G.slot++;
+  if (Z.slot >= KEPT_MAX) throw new Error('JEKray card: too many sums between reads');
+  enc().copyBufferToBuffer(Z.levels[Z.levels.length - 1].buf, 0, Z.kept, 32 * Z.slot, 32);
+  return Z.slot++;
 }
-/* The sums kept since the last read, brought back: a promise of a function giving place k's eight numbers */
-export async function gpuSums(N) {
-  const G = GPU, Z = gpuSizeOf(N), n = G.slot;
-  G.slot = 0;
-  if (!n) return () => null;
-  enc().copyBufferToBuffer(Z.kept, 0, Z.keptRead, 0, 32 * n);
-  submit();
-  await mapped(Z.keptRead);
-  const T = new Float32Array(Z.keptRead.getMappedRange().slice(0, 32 * n));
-  Z.keptRead.unmap();
-  return k => Array.from(T.subarray(8 * k, 8 * k + 8));
+/* The sums kept since the last read, brought back: a promise of a function giving place k's eight numbers. Read with
+   whatever else is asked for before the card is next waited for (see readAsk). */
+export function gpuSums(N) {
+  const Z = gpuSizeOf(N);
+  if (!Z.slot && !(readQ && readQ.some(r => r.Z === Z && r.sums))) return Promise.resolve(() => null);
+  return readAsk({ Z, sums: true });
 }
 /* A field's power and moments, queued: the place its sums are kept in ([p, mx, my, mxx, myy, ps, 0, peak]) */
 export function gpuStats(g, N, dx, dy) {

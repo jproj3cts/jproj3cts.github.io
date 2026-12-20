@@ -50920,6 +50920,8 @@ ${WGSL_PHASE}
    The buffers a run takes are its own until the run ends (gpuBegin, gpuEnd): then they go back to be used again. */
 
 let GPU = null, gpuStarted = null, gpuOff = false;
+/* the most sums kept on the card between reads, for each size of grid */
+const KEPT_MAX = 2048;
 /* (one channel for every turn of a wait: a new one each time is never closed) */
 let turnCh = null;
 const turnQ = [];
@@ -50976,7 +50978,7 @@ function gpuSizeOf(N) {
   for (let i = 0; i < N / 2; i++) { tw[2 * i] = Math.cos(2 * Math.PI * i / N); tw[2 * i + 1] = Math.sin(2 * Math.PI * i / N); }
   Z = { N, NN, all, mk, pool: [], out: [], levels, tw, bits: Math.log2(N), wg: Math.ceil(N / 16),
     emq: mk(16 * NN, U().STORAGE), scratch: [mk(8 * NN, U().STORAGE), mk(8 * NN, U().STORAGE)],
-    kept: mk(32 * 256, U().STORAGE | U().COPY_SRC | U().COPY_DST), keptRead: mk(32 * 256, U().MAP_READ | U().COPY_DST),
+    kept: mk(32 * KEPT_MAX, U().STORAGE | U().COPY_SRC | U().COPY_DST), keptRead: mk(32 * KEPT_MAX, U().MAP_READ | U().COPY_DST), slot: 0,
     fieldRead: mk(16 * NN, U().MAP_READ | U().COPY_DST), cutsOut: null, cutsRead: null, cutCap: 0, tabs: new Map() };
   Z.red = levels.slice(0, -1).map((L, k) => ({ g: bind(G.pipes.reduce, [uniform(new Uint32Array([L.count, 0, 0, 0])), L.buf, levels[k + 1].buf]), n: Math.ceil(Math.ceil(L.count / 64) / 64) }));
   G.sizes.set(N, Z);
@@ -51045,7 +51047,7 @@ function take(Z) {
   return g;
 }
 /* A run's start and end: what it took goes back, its one-pass numbers are let go */
-function gpuBegin() { if (GPU) { GPU.enc = null; GPU.slot = 0; GPU.cutJobs = []; GPU.fillJobs = []; GPU.cutLines = 0; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
+function gpuBegin() { if (GPU) { for (const Z of GPU.sizes.values()) Z.slot = 0; GPU.enc = null; GPU.cutJobs = []; GPU.fillJobs = []; GPU.cutLines = 0; GPU.cutAt = 0; GPU.reads = 0; GPU.waited = 0; } }
 function gpuEnd() {
   const G = GPU;
   if (!G) return;
@@ -51060,12 +51062,12 @@ function gpuEnd() {
 const gpuReads = () => (GPU ? GPU.reads : 0);
 const gpuWaited = () => (GPU ? GPU.waited : 0);
 
-/* Waiting for a buffer to be read: an empty submit each millisecond meanwhile (Firefox looks for results only at a
-   submit or every 100 ms) */
-async function mapped(b) {
+/* Waiting for a buffer (or several) to be read: an empty submit each millisecond meanwhile (Firefox looks for results
+   only at a submit or every 100 ms); one wait however many */
+async function mapped(bs) {
   const G = GPU, t0 = performance.now();
   let ok = false, last = -1;
-  const pr = b.mapAsync(GPUMapMode.READ).then(() => { ok = true; });
+  const pr = Promise.all((Array.isArray(bs) ? bs : [bs]).map(b => b.mapAsync(GPUMapMode.READ))).then(() => { ok = true; });
   pr.catch(() => { ok = true; });
   while (!ok) {
     const t = performance.now();
@@ -51101,17 +51103,53 @@ function gpuLaunch(N, L) {
   return g;
 }
 /* A field on the card brought back as arrays (a promise): for a step the card has no pass for */
-async function gpuDown(F) {
-  const Z = gpuSizeOf(F.N), NN = Z.NN;
-  enc().copyBufferToBuffer(F.g.s, 0, Z.fieldRead, 0, 8 * NN); enc().copyBufferToBuffer(F.g.p, 0, Z.fieldRead, 8 * NN, 8 * NN);
+function gpuDown(F) {
+  return readAsk({ Z: gpuSizeOf(F.N), F });
+}
+/* Reads asked for since the card was last waited for: all of them made together, after whatever is running now has
+   finished (a microtask), with one submit and one wait. So the branches of a run going on side by side (popRunGen)
+   wait for the card once for all their reads. */
+let readQ = null;
+function readAsk(r) {
+  return new Promise((res, rej) => {
+    r.res = res; r.rej = rej;
+    if (!readQ) { readQ = []; Promise.resolve().then(readFlush); }
+    readQ.push(r);
+  });
+}
+async function readFlush() {
+  const q = readQ, G = GPU;
+  readQ = null;
+  if (!G) { for (const r of q) r.rej(new Error('JEKray card: lost')); return; }
+  // each size's sums since its last read, and each field asked for in a buffer of its own (the size's own, then new ones)
+  const sums = new Map(), maps = [], made = [];
+  for (const r of q) {
+    const Z = r.Z;
+    if (r.sums) { if (!sums.has(Z)) { sums.set(Z, Z.slot); if (Z.slot) { enc().copyBufferToBuffer(Z.kept, 0, Z.keptRead, 0, 32 * Z.slot); maps.push(Z.keptRead); } Z.slot = 0; } continue; }
+    const NN = Z.NN, own = !maps.includes(Z.fieldRead), b = own ? Z.fieldRead : G.device.createBuffer({ size: 16 * NN, usage: U().MAP_READ | U().COPY_DST });
+    if (!own) made.push(b);
+    enc().copyBufferToBuffer(r.F.g.s, 0, b, 0, 8 * NN); enc().copyBufferToBuffer(r.F.g.p, 0, b, 8 * NN, 8 * NN);
+    maps.push(b); r.buf = b;
+  }
   submit();
-  await mapped(Z.fieldRead);
-  const T = new Float32Array(Z.fieldRead.getMappedRange()), o = Object.assign({}, F);
-  delete o.g;
-  o.re = new Float64Array(NN); o.im = new Float64Array(NN); o.re2 = new Float64Array(NN); o.im2 = new Float64Array(NN);
-  for (let i = 0; i < NN; i++) { o.re[i] = T[2 * i]; o.im[i] = T[2 * i + 1]; o.re2[i] = T[2 * NN + 2 * i]; o.im2[i] = T[2 * NN + 2 * i + 1]; }
-  Z.fieldRead.unmap();
-  return o;
+  try { await mapped(maps); } catch (err) { for (const r of q) r.rej(err); for (const b of made) b.destroy(); return; }
+  const got = new Map();
+  for (const [Z, n] of sums) {
+    if (!n) { got.set(Z, () => null); continue; }
+    const T = new Float32Array(Z.keptRead.getMappedRange().slice(0, 32 * n));
+    Z.keptRead.unmap();
+    got.set(Z, k => Array.from(T.subarray(8 * k, 8 * k + 8)));
+  }
+  for (const r of q) {
+    if (r.sums) { r.res(got.get(r.Z)); continue; }
+    const NN = r.Z.NN, T = new Float32Array(r.buf.getMappedRange()), o = Object.assign({}, r.F);
+    delete o.g;
+    o.re = new Float64Array(NN); o.im = new Float64Array(NN); o.re2 = new Float64Array(NN); o.im2 = new Float64Array(NN);
+    for (let i = 0; i < NN; i++) { o.re[i] = T[2 * i]; o.im[i] = T[2 * i + 1]; o.re2[i] = T[2 * NN + 2 * i]; o.im2[i] = T[2 * NN + 2 * i + 1]; }
+    r.buf.unmap();
+    r.res(o);
+  }
+  for (const b of made) b.destroy();
 }
 
 /* the largest line the one-pass plan holds (its workgroup's memory: 2048 samples, 16 KiB, what every card offers);
@@ -51186,21 +51224,16 @@ function reduce(Z) {
   e.setPipeline(G.pipes.reduce);
   for (const r of Z.red) { e.setBindGroup(0, r.g); e.dispatchWorkgroups(r.n); }
   e.end();
-  if (G.slot >= 256) throw new Error('JEKray card: too many sums between reads');
-  enc().copyBufferToBuffer(Z.levels[Z.levels.length - 1].buf, 0, Z.kept, 32 * G.slot, 32);
-  return G.slot++;
+  if (Z.slot >= KEPT_MAX) throw new Error('JEKray card: too many sums between reads');
+  enc().copyBufferToBuffer(Z.levels[Z.levels.length - 1].buf, 0, Z.kept, 32 * Z.slot, 32);
+  return Z.slot++;
 }
-/* The sums kept since the last read, brought back: a promise of a function giving place k's eight numbers */
-async function gpuSums(N) {
-  const G = GPU, Z = gpuSizeOf(N), n = G.slot;
-  G.slot = 0;
-  if (!n) return () => null;
-  enc().copyBufferToBuffer(Z.kept, 0, Z.keptRead, 0, 32 * n);
-  submit();
-  await mapped(Z.keptRead);
-  const T = new Float32Array(Z.keptRead.getMappedRange().slice(0, 32 * n));
-  Z.keptRead.unmap();
-  return k => Array.from(T.subarray(8 * k, 8 * k + 8));
+/* The sums kept since the last read, brought back: a promise of a function giving place k's eight numbers. Read with
+   whatever else is asked for before the card is next waited for (see readAsk). */
+function gpuSums(N) {
+  const Z = gpuSizeOf(N);
+  if (!Z.slot && !(readQ && readQ.some(r => r.Z === Z && r.sums))) return Promise.resolve(() => null);
+  return readAsk({ Z, sums: true });
 }
 /* A field's power and moments, queued: the place its sums are kept in ([p, mx, my, mxx, myy, ps, 0, peak]) */
 function gpuStats(g, N, dx, dy) {
@@ -52911,8 +52944,26 @@ async function popRunCard(beams, srcs, opts = {}) {
     return r.value;
   } finally { gpuEnd(); }
 }
+/* Generators run side by side, for the graphics card: each goes on until it waits for a read, the reads all of them
+   asked for are made together (see readAsk in field-gpu.js) and each is handed its own; their values, in order */
+function* together(gens) {
+  const val = new Array(gens.length), live = gens.map((g, k) => ({ g, k, v: undefined, w: null }));
+  while (live.length) {
+    const parked = [];
+    for (let i = 0; i < live.length; i++) {
+      const R = live[i];
+      let r = R.g.next(R.v);
+      R.v = undefined;
+      while (!r.done && !(r.value && typeof r.value.then === 'function')) r = R.g.next();
+      if (r.done) { val[R.k] = r.value; live.splice(i--, 1); } else { R.w = r.value; parked.push(R); }
+    }
+    if (parked.length) { const got = yield Promise.all(parked.map(R => R.w)); parked.forEach((R, n) => { R.v = got[n]; }); }
+  }
+  return val;
+}
 function* popRunGen(beams, srcs, opts = {}) {
   let busy = 0, t0 = performance.now();
+  const tRun = t0;
   const bySrc = new Map(srcs.map(e => [e.id, e]));
   const kids = new Map();
   const why = new Map();                     // source id -> elements that make its beam not round
@@ -52961,14 +53012,14 @@ function* popRunGen(beams, srcs, opts = {}) {
   // no cavity in it. A cavity's solve works on whole fields in arrays, and a screen's figures read them.
   const card = !!opts.card && !!opts.draw && !opts.paraxial && !opts.keep && !loops.length && !loads && !!fieldGpu();
   if (card) gpuBegin();
-  while (todo.length) {
-    const job = todo.pop();
-    if (repeats.has(job.i)) continue;
+  // One launch's or branch's segment and the surfaces after it; the branches it sends on go in sent
+  const runJob = function* (job, sent) {
+    if (repeats.has(job.i)) return;
     const b = beams[job.i], src = bySrc.get(b.src), eng = engine.get(b.src);
     // the cap is each mode's: a beam of M^2 above 1 runs the same tree once per mode (as fieldCost counts it), so its
     // modes past the first must not share the first's segments, or the weaker ones are dropped after a surface or two
     const ck = eng + (job.mode ? '|m' + job.mode : '');
-    if ((count[ck] || 0) >= (eng === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS)) { truncated = true; continue; }
+    if ((count[ck] || 0) >= (eng === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS)) { truncated = true; return; }
     count[ck] = (count[ck] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
@@ -53070,14 +53121,14 @@ function* popRunGen(beams, srcs, opts = {}) {
       job.cavPhase = got.delta;
       job.fk = null;                                         // a cavity's solve is not kept here
       // the part of a broad laser line's build-up that coheres with nothing: on its own
-      if (got.Xinc && !opts.paraxial) todo.push(Object.assign({}, job, { F: got.Xinc, decision: null, tag: (job.tag || '') + '#i' }));
+      if (got.Xinc && !opts.paraxial) sent.push(Object.assign({}, job, { F: got.Xinc, decision: null, tag: (job.tag || '') + '#i' }));
       notes.cavities.push(L.canon);
     }
     const leg = legAlong(eng === '2d' ? popLeg2(F0) : popLeg(F0), b);
     const repr = job.F ? job.repr : (F0.repr || 1);
     const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1,
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
-    segs.push(sg);
+    segs.push(sg); sg.key = job.key;
     busy += performance.now() - t0; yield; t0 = performance.now();
     // weaker branches go first when the budget runs short: the stack is last in, first out
     // Branches the tracer says carry nothing are dropped, except, on the 2D engine, after a
@@ -53087,7 +53138,7 @@ function* popRunGen(beams, srcs, opts = {}) {
     const polEl = c => { const e = beams[c].ev; return e && e.mode === 'P' && e.surf && e.surf.el && (JONES_TYPES.has(e.surf.el.type) || !!e.jm); };
     const ch = (kids.get(job.i) || []).filter(c => entries.has(job.i) || beams[c].w * (job.boost || 1) >= (eng === '2d' ? 1e-3 : 1e-4) * job.root || (eng === '2d' && polEl(c)))
       .sort((a, c) => beams[a].w - beams[c].w);
-    if (!ch.length) continue;
+    if (!ch.length) return;
     const endKey = job.fk ? stepHash(job.fk + '|end|' + b.len + '|' + (b.len3 || '')) : null;
     let Fend = endKey ? stepGet(endKey) : undefined;
     if (!Fend) { Fend = leg.at(b.len); if (endKey) stepSet(endKey, Fend, Fend); }
@@ -53103,7 +53154,9 @@ function* popRunGen(beams, srcs, opts = {}) {
     }
     if (job.cavPhase) Fend = cavLin(Fend, [[[Math.cos(job.cavPhase), Math.sin(job.cavPhase)], Fend]]);
     if (legLoad.has(job.i)) Fend = cavLin(Fend, [[legLoad.get(job.i), Fend]]);
-    for (const c of ch) {
+    // each branch on through its surface: on the card side by side, their reads made together (together); sent on in
+    // the order the processor sends them
+    const onward = function* (c) {
       const cb = beams[c], ev = cb.ev || { A: 1, C: 0, D: 1, n2: b.n };
       const gain = 1;          // the field keeps unit power; each segment's Jones vector carries its amplitude
       const sd = endKey ? stepJSON([stepDesc(cb), opts.paraxial ? 1 : 0, b.J, b.par, eng]) : null;
@@ -53124,9 +53177,44 @@ function* popRunGen(beams, srcs, opts = {}) {
       if (out.steep && ev.el) notes.steep.add(ev.el);
       if (out.coarse && ev.el) notes.coarse.add(ev.el);
       if (out.polErr) notes.polErr = Math.max(notes.polErr || 0, out.polErr);
-      if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) continue;
-      todo.push({ i: c, F: out.field, fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
+      if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) return null;
+      return ({ i: c, F: out.field, fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
+    };
+    const outs = card ? yield* together(ch.map(onward)) : [];
+    if (!card) for (const c of ch) outs.push(yield* onward(c));
+    for (const o of outs) if (o) sent.push(o);
+  };
+  // On the card the tree's branches go on side by side, and whatever they ask to read is read together: each waits for
+  // the card once a surface whatever the number of branches. Their segments are put back in the order the processor
+  // makes them (depth first, the strongest branch first). A tree that may outgrow the segments' cap goes one branch at
+  // a time, as on the processor, so that the same branches are left out.
+  const nEng = { round: 0, '2d': 0 };
+  for (const b of beams) if (bySrc.has(b.src)) nEng[engine.get(b.src)]++;
+  if (card && nEng['2d'] <= POP_MAX_SEGS_2D && nEng.round <= POP_MAX_SEGS) {
+    const running = [], go = job => { const sent = []; running.push({ g: runJob(job, sent), job, sent, val: undefined, wait: null }); };
+    todo.splice(0).reverse().forEach((job, r) => { job.key = [r]; go(job); });
+    while (running.length) {
+      const parked = [];
+      for (let k = 0; k < running.length; k++) {
+        const R = running[k];
+        let r = R.g.next(R.val);
+        R.val = undefined;
+        while (!r.done && !(r.value && typeof r.value.then === 'function')) r = R.g.next();
+        if (!r.done) { R.wait = r.value; parked.push(R); continue; }
+        running.splice(k--, 1);
+        // (the branch pushed last is the one the processor takes first)
+        R.sent.slice().reverse().forEach((c, n) => { c.key = R.job.key.concat(n); go(c); });
+      }
+      if (parked.length) { const got = yield Promise.all(parked.map(R => R.wait)); parked.forEach((R, n) => { R.val = got[n]; }); }
     }
+    const before = (a, b) => { for (let k = 0; k < Math.min(a.length, b.length); k++) if (a[k] !== b[k]) return a[k] - b[k]; return a.length - b.length; };
+    segs.sort((a, b) => before(a.key, b.key));
+    // (the time is the run's so far, the waits for the card in it, as one branch at a time counts it)
+    busy = performance.now() - tRun; t0 = performance.now();
+  } else while (todo.length) {
+    const job = todo.pop(), sent = [];
+    yield* runJob(job, sent);
+    todo.push(...sent);
   }
   if (opts.draw) {
     // branches that run together add as fields, so they are drawn as one

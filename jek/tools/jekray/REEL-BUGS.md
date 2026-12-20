@@ -388,4 +388,5 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   8 facets of 12.2 mm round (10.6, 0), an EAN-8 of 1.2 mm modules 170 mm away, lens + housed photodetector at +y of the
   splitter, BNC to a scope in Roll); turn the facets 8.6° → -8.6° from a script: J.detector('Light sensor').mw traces the
   bars, the scope's screen shows a flat line. Or: a steering mirror's turn input on a signal generator's triangle at
-  1 Hz, ±8° — the scope shows a smooth hump, not the bars.
+  1 Hz, ±8°: by the source (17 levels) the scope should show a smoothed curve, not the bars (read from elec.js, not
+  yet tried on the page).

@@ -353,6 +353,9 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   refract at its triangles, reflect inside by TIR and lose to absorption, in 3D.
 - Reproduce: send any JEKcad part (e.g. the lens-mount-plate demo) or an STL to the bench and look for a material
   choice in its panel or `guide.fields`: there is none; a ray meeting it stops.
+- Also seen 20 Dec 2026 (reel "How do quantum computers hold single atoms?"): a glass vacuum cell drawn in JEKcad stops the
+  beams it should let through, so its four faces the light crosses are JEKray windows and only its top, floor and neck are the
+  JEKcad part.
 
 ## RB-33: Request: a matte (diffuse) surface: paper, card or a wall cannot scatter light back, so a barcode cannot be read by its scattered light
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How does the checkout read a barcode?", chal/barcode.cjs in the reel repo).
@@ -450,6 +453,10 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce (headless.mjs): chal/webb.cjs's bench (jek-insta) with its four 'Starlight' sources replaced by one {x: 1800,
   y: 0, angle: 180, width: 600, rays: 61, gauss: false, wavelength: 2000}: B.trace() gives 1 beam (endEl 'sec');
   B.ccd('Camera sensor').peak = 5.5e6 whatever the segments' pistons.
+- Also seen 20 Dec 2026 (hand-made reel "How do quantum computers hold single atoms?", jek-insta chal/qatoms-grid.cjs): one
+  Gaussian source (w0 9 mm, 850 nm) onto a 3 x 3 array of plano-aspheric lenses (f 5 mm, 6 mm pitch), a Trap screen (Rb87)
+  at each focus: only the middle lens's screen reads a trap (0.14 mK); the eight others read nothing (`J.trap` null), and a
+  uniform fan (gauss false) gives "no focused beam" at all nine. The reel uses one source per lens instead and says so.
 
 ## RB-39: Request: a mirror with a hexagonal (or polygon) outline, for segmented mirrors
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How do 18 mirrors act as one?").
@@ -491,3 +498,34 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Seen instead (what the reel does): the field view.
 - Reproduce: open the michelson demo in 3D, switch the light to rays and envelope: the output port's beam is drawn at full
   brightness while its screen reads the fringes.
+
+## RB-40: Request: a microscope objective that keeps a sharp focus off its axis (the sine condition), for tweezer arrays
+- Status: open (request). Found 20 Dec 2026 (hand-made reel "How do quantum computers hold single atoms?", jek-insta
+  chal/qatoms-probe.cjs).
+- Area: parts/mask.js (the ideal-lens delay formula), parts/lens.js; engines/diffraction.js (trapSolve).
+- What happens: the only high-NA objectives are a mask with the ideal-lens delay -(sqrt(r^2+f^2)-f)/lambda (as in the
+  optical-tweezers demo) or one asphere. Both focus perfectly on axis, but a beam tilted into them (how one objective makes a
+  grid of tweezers from an AOD or SLM) gets strong coma: 2 mW of 850 nm, w0 5 mm into the mask with f 10 mm (NA about 0.45)
+  gives a Rb87 trap of 0.89 mK on axis, but 0.022 mK with the beam tilted 0.5 degrees (a spot 87 um off axis) and 0.009 mK
+  at 1 degree. That is the right answer for that phase, but a real objective obeys the sine condition and holds the focus
+  over a field of hundreds of microns, so a tweezer array from one objective cannot be shown.
+- Expected: an objective (a part, or a mask preset) that is aplanatic: focal length, NA, its field of view, immersion
+  medium and cover-glass/window correction, traced as an ideal sine-condition lens, so tilted beams focus off axis with
+  little aberration.
+- Reproduce: OV='{"mW":2}' and OV='{"mW":2,"ang":0.5,"ysc":0.0873}' in node chal/qatoms-probe.cjs (jek-insta): the two
+  depths above.
+
+## RB-41: Request: show the atom an atom trap holds in 3D; an STL marker at the focus stops the light and wrecks the trap
+- Status: open (request). Found 20 Dec 2026 (hand-made reel "How do quantum computers hold single atoms?").
+- Area: ui/view3d.js (particle3 draws a Particle part's sign, far larger than life; a screen's atom trap draws nothing),
+  parts/stl.js (every STL stops light), engines/diffraction.js (trapBeams).
+- What happens: a screen set to an atom (trap Rb87, Cs133, ...) reads its trap in the Trap tab, but nothing in the 3D view
+  shows the atom being held. A Particle part draws a sign but can only be a dielectric or metal sphere, not an atom. Putting a
+  JEKcad/STL ball at the focus to show the atom stops every ray there (they all cross the focus), and the trap reading drops:
+  3 mW of 850 nm through an f 5 mm asphere, w0 2.4 mm: 0.887 mK without the ball, 0.023 mK with a ball 0.5 mm across at the
+  focus.
+- Expected: a screen's atom trap drawn in 3D the way a particle is (a sign at the trap's position, glowing, never in the
+  trace), or an STL option "display only" that the trace ignores.
+- Reproduce: the bench above (a source, the asphere {surfaces: [{R: null}, {R: -2.2625, k: -2.1098}], gaps [2.5], fused
+  silica}, a screen at x 6.25 with trap 'Rb87'); `J.trap('Trap').depthK`, then `J.stl(ballStlBytes, 'Atom', 6.25, 0)` and read
+  it again.

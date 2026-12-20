@@ -56,7 +56,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: 540x960, 2D, press the first group button at its centre with the mouse.
 
 ## RB-5: The light inside a lasing cavity is not drawn
-- Status: open: not worked on. Reported 22 Nov 2026 (vid/rcav.cjs, vid/rcavwin.cjs).
+- Status: fixed in 6708cb7 (the lasing cavity's light is traced as its own source, so it is drawn by its power in 2D and 3D). Fixed 20 Dec 2026.
 - Fix session, 28 Nov 2026: the cavity work is paused by the owner, so nothing in the cavity's drawing was touched. Left for when that work resumes.
 - Area: cavity rendering, 2D and 3D.
 - What happens: in a lasing cavity (laser-threshold example's parts) only the thin output beam is drawn; the
@@ -155,7 +155,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: R honoured, or R hidden for bare.
 
 ## RB-17: The cavity doesn't pick out the p polarisation at Brewster's angle
-- Status: open: not worked on. Reported 22 Nov 2026 (vid/rcavwin.cjs).
+- Status: fixed in 6708cb7 (the cavity picks the round trip's least-loss polarisation, so Brewster windows pick out p). Fixed 20 Dec 2026.
 - Fix session, 28 Nov 2026: the cavity work is paused by the owner. Left for when that work resumes.
 - Area: cavity solve with tilted windows.
 - What happens: a bare N-BK7 window in a lasing cavity stops it at any tilt, even 56.6° (Brewster), where a real
@@ -266,7 +266,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: open `#demo=lockin-absorption`, run `JEKray.trace(); JEKray.detector('Detector')` in the console.
 
 ## RB-26: No source a CCD reads ray by ray can aim its rays into a lens: lamps spread at most 501 rays over 360°
-- Status: open. Found 15 Dec 2026 (8:00 run, jek-insta chal/afocus.cjs, a DSLR phase-detect autofocus reel).
+- Status: fixed in 6708cb7 (a lamp in a housing: its opening across and tipped up let out a cone, the rays spread over the cone only). Fixed 20 Dec 2026.
 - Area: CCD sensor reading (parts/ccd.js) and sources (parts/source.js `rays` clamp 1–501).
 - What happens: to image a scene through a lens and two side-by-side separator lenses onto a line CCD, each scene
   point must send a cone of rays into the lens. A fan source (divergence a few degrees) does, but the CCD reads it as a
@@ -342,7 +342,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   50° fan into one end, a screen across the other: the throughput steps as r shrinks.
 
 ## RB-32: A solid (STL, STEP or a JEKcad part) cannot be made of a refractive material: it is always an opaque block
-- Status: open. Logged 20 Dec 2026 at the owner's request (pitch for the 8:00 CAD-slot reel "I 3D-printed a light pipe").
+- Status: fixed in 6708cb7 (an imported solid can be made of a glass or plastic and refracts at its faces). Fixed 20 Dec 2026.
 - Area: STL part (parts/stl.js: "every ray that meets it stopped where it lands, as a beam block"), JEKcad parts sent
   to the bench, engines/trace.js.
 - What happens: a part designed in JEKcad or brought in from .stl/.step can only stop light. There is no material
@@ -395,7 +395,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   yet tried on the page).
 
 ## RB-35: A photodetector smaller than a Gaussian beam reads too little: the share landing on its face is counted twice
-- Status: open. Found 20 Dec 2026 (hand-made reel "How does a laser shoot down a drone?", chal/dragon-probe.mjs in the reel repo).
+- Status: fixed in f725da9 (a detector behind a cut reads the cut's shadow once, sampled together with its disc). Fixed 20 Dec 2026.
 - Area: engines/trace.js (the beam split at a part's rim: `qShare *= fin` / `qShare *= fin / (1 - past)`), engines/fibre-face.js
   (detectorReading: |E|² integrated over the active disc).
 - What happens: when a Gaussian beam is wider than a detector's active area, the tracer cuts the beam's amplitude to the share
@@ -603,7 +603,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   `import { refIndex } from './src/core/glass.js'; refIndex({glass:'N-BK7'}, 10000)`.
 
 ## RB-48: A source is always drawn in 3D as a 20 mm laser module, so a chip-sized emitter pokes out of the device around it
-- Status: open. Confirmed 20 Dec 2026 (hand-made reel "How does your phone see your face?", reel repo vid/rfaceid.cjs).
+- Status: fixed in eb4d89d (a source's body: a laser module, a chip or none). Fixed 20 Dec 2026.
 - Area: ui/view3d.js (case 'source': `srcBody(el)` from state/elements.js, `{ L: 20, hw: max(width/2, 2) + 1.5 }`, a fixed
   20 mm tube behind the emitting point).
 - What happens: a phone's dot projector is a laser chip (a VCSEL) a few mm inside an 8 mm phone. Its Sources (one per

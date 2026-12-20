@@ -589,3 +589,83 @@ fn I(o: u32) -> f32 { let s = fs[o]; let p = fp[o]; return dot(s, s) + dot(p, p)
   workgroupBarrier();
   if (ly == 0u && col < n) { part[wg.y * n + col] = S[t] + S[t + 64u] + S[t + 128u] + S[t + 192u]; }
 }`;
+
+// ---- the cuts' lines each moved along the beam by its own plan (field2d.js axisPlan, for that cut's distance), in
+// place, a workgroup a line held in its memory. A line's plan is 8 records of two vec4u in rec: [0: a transform, its
+// sign's bits], [1: a reversal], [2: a factor C e^{2 pi i frac(A q)}, q = (m - n/2)^2, A a 64-bit fraction (hi, lo), C's
+// bits in the second], [3: the end]. A q times A is worked out exactly in 32-bit integers, so that a phase of tens of
+// thousands of radians keeps its last digits as the processor's 64 bits do.
+export const WGSL_CUTPLAN = `
+struct U { n: u32, bits: u32, p0: u32, p1: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read_write> lines: array<vec2f>;
+@group(0) @binding(2) var<storage, read> rec: array<vec4u>;
+@group(0) @binding(3) var<storage, read> tw: array<vec2f>;
+var<workgroup> L: array<vec2f, 2048>;
+const PI = 3.14159265358979;
+fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+fn cosSin(turns: f32) -> vec2f {
+  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
+  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
+  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
+  let k = i32(q);
+  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
+  return vec2f(-c, -s);
+}
+// the fraction of A q in turns: (hi, lo) a 64-bit fraction, q an integer; the carry from lo q into the product's top
+// 32 bits of fraction from lo's and q's 16-bit halves, then hi q wrapped; as a 32-bit float, good to 2^-24 of a turn
+fn fracTurns(hi: u32, lo: u32, q: u32) -> f32 {
+  let a0 = lo & 0xFFFFu; let a1 = lo >> 16u; let b0 = q & 0xFFFFu; let b1 = q >> 16u;
+  let p00 = a0 * b0; let p01 = a0 * b1; let p10 = a1 * b0; let p11 = a1 * b1;
+  let mid = (p00 >> 16u) + (p01 & 0xFFFFu) + (p10 & 0xFFFFu);
+  let top = p11 + (p01 >> 16u) + (p10 >> 16u) + (mid >> 16u);
+  // (the bits below the top 32 matter only by what they carry into them)
+  let f = hi * q + top;
+  return f32(f >> 8u) * (1.0 / 16777216.0);
+}
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n; let base = wg.x * n; let rb = wg.x * 16u; let hn = n / 2u;
+  for (var i = t; i < n; i += 256u) { L[i] = lines[base + i]; }
+  workgroupBarrier();
+  var R: array<vec2f, 8>;
+  for (var k = 0u; k < 8u; k++) {
+    let op = rec[rb + 2u * k];
+    if (op.x == 3u) { break; }
+    if (op.x == 0u) {
+      var m = 0u;
+      for (var i = t; i < n; i += 256u) { let r = reverseBits(i) >> (32u - u.bits); var v = L[r]; if ((r & 1u) == 1u) { v = -v; } R[m] = v; m++; }
+      workgroupBarrier();
+      m = 0u;
+      for (var i = t; i < n; i += 256u) { L[i] = R[m]; m++; }
+      workgroupBarrier();
+      let sg = bitcast<f32>(op.y);
+      for (var len = 2u; len <= n; len <<= 1u) {
+        let h = len / 2u;
+        for (var b = t; b < hn; b += 256u) {
+          let q = b % h; let i0 = (b / h) * len + q; let i1 = i0 + h; let w = tw[q * (n / len)];
+          let tt = cmul(L[i1], vec2f(w.x, sg * w.y)); let a = L[i0];
+          L[i0] = a + tt; L[i1] = a - tt;
+        }
+        workgroupBarrier();
+      }
+      for (var i = t; i < n; i += 256u) { if ((i & 1u) == 1u) { L[i] = -L[i]; } }
+      workgroupBarrier();
+    } else if (op.x == 1u) {
+      var m = 0u;
+      for (var i = t; i < n; i += 256u) { R[m] = L[(n - i) % n]; m++; }
+      workgroupBarrier();
+      m = 0u;
+      for (var i = t; i < n; i += 256u) { L[i] = R[m]; m++; }
+      workgroupBarrier();
+    } else {
+      let cc = rec[rb + 2u * k + 1u]; let C = vec2f(bitcast<f32>(cc.x), bitcast<f32>(cc.y));
+      for (var i = t; i < n; i += 256u) {
+        var e = C;
+        if (op.z != 0u || op.w != 0u) { let d = i32(i) - i32(hn); e = cmul(C, cosSin(fracTurns(op.z, op.w, u32(d * d)))); }
+        L[i] = cmul(L[i], e);
+      }
+      workgroupBarrier();
+    }
+  }
+  for (var i = t; i < n; i += 256u) { lines[base + i] = L[i]; }
+}`;

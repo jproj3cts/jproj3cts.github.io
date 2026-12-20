@@ -1,4 +1,4 @@
-import { WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_FILLFFT, WGSL_LINE, WGSL_PLAN, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_STEEP, WGSL_SURFACE } from './field-gpu-wgsl.js';
+import { WGSL_CUTS, WGSL_EDGE, WGSL_FILL, WGSL_FILLFFT, WGSL_LINE, WGSL_MARG, WGSL_PLAN, WGSL_REDUCE, WGSL_SCALE, WGSL_SLOPE, WGSL_STATS, WGSL_STEEP, WGSL_SURFACE } from './field-gpu-wgsl.js';
 
 /* ---------- The 2D field on the graphics card (WebGPU) ----------
    A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
@@ -30,8 +30,8 @@ export function fieldGpuStart() {
       const device = await ad.requestDevice({ requiredLimits: want, requiredFeatures: ad.features.has('timestamp-query') ? ['timestamp-query'] : [] });
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
+      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT, WGSL_MARG].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft, marg }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize, ts: device.features.has('timestamp-query'),
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
@@ -379,8 +379,15 @@ export async function gpuCuts() {
     // (the spectra by the fast transform, several sampled lines a workgroup, where a line fits its memory; else sample by
     // sample)
     const fl = Math.min(l, PLAN_MAX / n), fast = n <= PLAN_MAX && !gpuLinePasses;
+    // (the light down the columns and along the rows, many invocations a line: 64 columns side by side over a chunk of
+    // the rows, then the chunks added; a workgroup a row)
+    const chunks = Math.min(16, n >> 2);
+    if (fast && n >= 64) {
+      const mg = (mode, x, y) => pass(G.pipes.marg, bind(G.pipes.marg, [uniform(new Uint32Array([n, mode, 2 * at, chunks])), f.g.s, f.g.p, Zf.scratch[0], Z.cutsOut]), x, y);
+      mg(1, n / 64, chunks); mg(2, Math.ceil(n / 256), 1); mg(0, n, 1);
+    }
     for (const axis of [0, 1]) {
-      go(0, axis, 1);
+      if (!(fast && n >= 64)) go(0, axis, 1);
       if (fast) pass(G.pipes.fillfft, bind(G.pipes.fillfft, [uniform(new Uint32Array([n, axis, hop, Zf.bits, fl, 0, 0, 0])), f.g.s, f.g.p, Zf.fillTw, Zf.scratch[0]]), l / fl);
       else go(1, axis, l);
       go(2, axis, 1);

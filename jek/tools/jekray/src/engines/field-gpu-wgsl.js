@@ -554,3 +554,38 @@ var<workgroup> L: array<vec2f, 2048>;
   var m = 0u;
   for (var idx = t; idx < tot; idx += 256u) { spec[(r0 + idx / n) * n + idx % n] = acc[m]; m++; }
 }`;
+
+// ---- WGSL_FILL's light down each column and along each row, many invocations a line: mode 0 a row's sum, a workgroup a
+// row, added up in its memory; mode 1 the columns' sums over a chunk of the rows (64 columns side by side, 4 rows at a
+// time), into part[chunk * n + column]; mode 2 those chunks added up
+export const WGSL_MARG = `
+struct U { n: u32, mode: u32, off: u32, chunks: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read_write> part: array<f32>;
+@group(0) @binding(4) var<storage, read_write> dst: array<f32>;
+var<workgroup> S: array<f32, 256>;
+fn I(o: u32) -> f32 { let s = fs[o]; let p = fp[o]; return dot(s, s) + dot(p, p); }
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n;
+  if (u.mode == 2u) {
+    let col = wg.x * 256u + t;
+    if (col < n) { var a = 0.0; for (var c = 0u; c < u.chunks; c++) { a += part[c * n + col]; } dst[u.off + col] = a; }
+    return;
+  }
+  var a = 0.0;
+  if (u.mode == 0u) {
+    for (var i = t; i < n; i += 256u) { a += I(wg.x * n + i); }
+    S[t] = a;
+    workgroupBarrier();
+    for (var h = 128u; h > 0u; h >>= 1u) { if (t < h) { S[t] += S[t + h]; } workgroupBarrier(); }
+    if (t == 0u) { dst[u.off + n + wg.x] = S[0]; }
+    return;
+  }
+  let col = wg.x * 64u + t % 64u; let ly = t / 64u; let rows = n / u.chunks; let r0 = wg.y * rows;
+  if (col < n) { for (var r = ly; r < rows; r += 4u) { a += I((r0 + r) * n + col); } }
+  S[t] = a;
+  workgroupBarrier();
+  if (ly == 0u && col < n) { part[wg.y * n + col] = S[t] + S[t + 64u] + S[t + 128u] + S[t + 192u]; }
+}`;

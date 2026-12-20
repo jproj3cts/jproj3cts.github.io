@@ -229,7 +229,8 @@ export const V3D = (() => {
     // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
     D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
+    // (filtered over a few texels, sun.shadow.radius: a shadow's edge soft, as a lab's broad lamps give, not a point sun's)
+    gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns
     gl.autoClear = false;
     gl.localClippingEnabled = true;                      // beams cut along the surfaces they meet (see segPlanes)
@@ -241,7 +242,7 @@ export const V3D = (() => {
     const camera = new T.PerspectiveCamera(35, 1, 1, 2e5);
     camera.up.set(0, 0, 1);
     const sun = new T.DirectionalLight(0xffffff, 1.6);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 4; sun.shadow.blurSamples = 12;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
     scene.add(sun, sun.target, hemi);
     for (const l of [sun, hemi]) l.layers.enable(3);      // (layer 3: what is drawn after the occlusion, see draw)
@@ -2680,10 +2681,11 @@ export const V3D = (() => {
     (box.isEmpty() ? new T.Vector3(200, 200, 100) : box.getSize(s));
     const rad = Math.max(150, Math.hypot(s.x, s.y) / 2 + 60);
     R.sun.position.set(c.x - 0.45 * rad, c.y - 0.75 * rad, 2.2 * rad); R.sun.target.position.copy(c);
-    // the lab's light: brighter, from a warm sky and a pale floor, in the Light theme
+    // the lab's light: brighter, from a warm sky and a pale floor, in the Light theme. Soft: less of it from the sun,
+    // more from the sky and the room, so a face turned from the sun is still seen and a highlight does not glare
     const paper = benchLight();
-    R.sun.intensity = paper ? 1.8 : 1.6;
-    R.hemi.intensity = paper ? 1.0 : 0.5; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x404850);
+    R.sun.intensity = paper ? 1.3 : 1.15;
+    R.hemi.intensity = paper ? 1.35 : 0.85; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x404850);
     const sc = R.sun.shadow.camera; sc.left = -rad * 1.2; sc.right = rad * 1.2; sc.top = rad * 1.2; sc.bottom = -rad * 1.2; sc.near = 1; sc.far = 6 * rad; sc.updateProjectionMatrix();
     R.content = box;
     R.selKey = null;

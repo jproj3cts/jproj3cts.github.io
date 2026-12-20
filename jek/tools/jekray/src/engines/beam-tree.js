@@ -10,11 +10,11 @@ import { allSources, beamOn, getEl, lightOf } from '../state/elements.js';
 import { popMaskRound } from '../core/mask.js';
 import { sinCosTo } from '../core/special.js';
 import { fieldWasm } from './field-wasm.js';
-import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuReads, gpuUp } from './field-gpu.js';
+import { fieldGpu, fieldGpuMaxN, gpuBegin, gpuCuts, gpuEnd, gpuFillAsk, gpuLaunch, gpuReads, gpuUp, gpuWaited } from './field-gpu.js';
 import { lastTrace, zOf } from './trace.js';
 import { popGaussian, popLeg, popStats, popSurface, popW } from './field.js';
 import { cavDot, cavLS, cavLin, cavLoops, cavMiss, cavRunCache, cavSolved, cavSteady, cavWeights } from './cavity.js';
-import { FILL_FULL, cardPre, field2Fill, field2Vector, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
+import { FILL_FULL, cardPre, field2Fill, fillFrom, field2Vector, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2Gen } from './field2d.js';
 import { popSliceDraw, popSlices, popSlicesAhead } from './volume.js';
 import { fanShape, popFan2, popFanRound } from './diffraction.js';
 
@@ -94,6 +94,7 @@ export function popRoundEv(ev) {
   if (!ev) return true;
   // off the plane: a part met above or below its centre, tipped or rolled, or a beam that rises
   if (ev.surf && ev.surf.tilt) return false;
+  if (ev.surf && ev.surf.shadowOf) return false;            // an object's shadow is no round opening
   if (ev.hz !== undefined && ev.surf && ev.surf.el && Math.abs(ev.hz - zOf(ev.surf.el)) > 1e-9) return false;
   if ((ev.din3 && ev.din3[2]) || (ev.dout3 && ev.dout3[2])) return false;
   // a link plane is no surface: where on it the beam crosses changes nothing about the beam
@@ -224,8 +225,26 @@ export async function popRunCard(beams, srcs, opts = {}) {
     return r.value;
   } finally { gpuEnd(); }
 }
+/* Generators run side by side, for the graphics card: each goes on until it waits for a read, the reads all of them
+   asked for are made together (see readAsk in field-gpu.js) and each is handed its own; their values, in order */
+function* together(gens) {
+  const val = new Array(gens.length), live = gens.map((g, k) => ({ g, k, v: undefined, w: null }));
+  while (live.length) {
+    const parked = [];
+    for (let i = 0; i < live.length; i++) {
+      const R = live[i];
+      let r = R.g.next(R.v);
+      R.v = undefined;
+      while (!r.done && !(r.value && typeof r.value.then === 'function')) r = R.g.next();
+      if (r.done) { val[R.k] = r.value; live.splice(i--, 1); } else { R.w = r.value; parked.push(R); }
+    }
+    if (parked.length) { const got = yield Promise.all(parked.map(R => R.w)); parked.forEach((R, n) => { R.v = got[n]; }); }
+  }
+  return val;
+}
 export function* popRunGen(beams, srcs, opts = {}) {
   let busy = 0, t0 = performance.now();
+  const tRun = t0;
   const bySrc = new Map(srcs.map(e => [e.id, e]));
   const kids = new Map();
   const why = new Map();                     // source id -> elements that make its beam not round
@@ -274,14 +293,14 @@ export function* popRunGen(beams, srcs, opts = {}) {
   // no cavity in it. A cavity's solve works on whole fields in arrays, and a screen's figures read them.
   const card = !!opts.card && !!opts.draw && !opts.paraxial && !opts.keep && !loops.length && !loads && !!fieldGpu();
   if (card) gpuBegin();
-  while (todo.length) {
-    const job = todo.pop();
-    if (repeats.has(job.i)) continue;
+  // One launch's or branch's segment and the surfaces after it; the branches it sends on go in sent
+  const runJob = function* (job, sent) {
+    if (repeats.has(job.i)) return;
     const b = beams[job.i], src = bySrc.get(b.src), eng = engine.get(b.src);
     // the cap is each mode's: a beam of M^2 above 1 runs the same tree once per mode (as fieldCost counts it), so its
     // modes past the first must not share the first's segments, or the weaker ones are dropped after a surface or two
     const ck = eng + (job.mode ? '|m' + job.mode : '');
-    if ((count[ck] || 0) >= (eng === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS)) { truncated = true; continue; }
+    if ((count[ck] || 0) >= (eng === '2d' ? POP_MAX_SEGS_2D : POP_MAX_SEGS)) { truncated = true; return; }
     count[ck] = (count[ck] || 0) + 1;
     const lam0 = b.nm * 1e-6, q = [b.qr, b.qi];
     let F0 = job.F;
@@ -294,7 +313,12 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // (the launched field is a step like the rest, kept by that key: a sweep's every step, and each screen's run
     // within one, launches the same light)
     const lk = !job.F && job.fk ? 'launch|' + job.fk : null, kept = lk ? stepGet(lk) : undefined;
-    if (kept) F0 = kept;
+    // (on the card a beam is made there from its axes: nothing of the size of the grid is made here or sent)
+    if (card && eng === '2d' && !F0 && !b.fan && gridN <= fieldGpuMaxN()) {
+      const L = popGaussAxes(gridN, q, q, b.n, lam0, job.mn ? job.mn.w : 1, job.mn ? job.mn.c : null, b.J);
+      F0 = { N: L.N, ax: L.ax, ay: L.ay, n: L.n, lam0: L.lam0, g: gpuLaunch(gridN, L) };
+      job.fk = null;
+    } else if (kept) F0 = kept;
     else {
       if (!F0 && b.fan) {
         const shape = fanShape(src, b.nm);
@@ -378,14 +402,14 @@ export function* popRunGen(beams, srcs, opts = {}) {
       job.cavPhase = got.delta;
       job.fk = null;                                         // a cavity's solve is not kept here
       // the part of a broad laser line's build-up that coheres with nothing: on its own
-      if (got.Xinc && !opts.paraxial) todo.push(Object.assign({}, job, { F: got.Xinc, decision: null, tag: (job.tag || '') + '#i' }));
+      if (got.Xinc && !opts.paraxial) sent.push(Object.assign({}, job, { F: got.Xinc, decision: null, tag: (job.tag || '') + '#i' }));
       notes.cavities.push(L.canon);
     }
     const leg = legAlong(eng === '2d' ? popLeg2(F0) : popLeg(F0), b);
     const repr = job.F ? job.repr : (F0.repr || 1);
     const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1,
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
-    segs.push(sg);
+    segs.push(sg); sg.key = job.key;
     busy += performance.now() - t0; yield; t0 = performance.now();
     // weaker branches go first when the budget runs short: the stack is last in, first out
     // Branches the tracer says carry nothing are dropped, except, on the 2D engine, after a
@@ -395,18 +419,25 @@ export function* popRunGen(beams, srcs, opts = {}) {
     const polEl = c => { const e = beams[c].ev; return e && e.mode === 'P' && e.surf && e.surf.el && (JONES_TYPES.has(e.surf.el.type) || !!e.jm); };
     const ch = (kids.get(job.i) || []).filter(c => entries.has(job.i) || beams[c].w * (job.boost || 1) >= (eng === '2d' ? 1e-3 : 1e-4) * job.root || (eng === '2d' && polEl(c)))
       .sort((a, c) => beams[a].w - beams[c].w);
-    if (!ch.length) continue;
+    if (!ch.length) return;
     const endKey = job.fk ? stepHash(job.fk + '|end|' + b.len + '|' + (b.len3 || '')) : null;
     let Fend = endKey ? stepGet(endKey) : undefined;
     if (!Fend) { Fend = leg.at(b.len); if (endKey) stepSet(endKey, Fend, Fend); }
     // light that has spread to fill its grid by the leg's end (see field2Fill), put down to the part that sent it on
-    if (eng === '2d' && !Fend.g && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
-      if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
-      if (Fend.fill > FILL_FULL) notes.full.add(b.ev.el);
+    if (eng === '2d' && !opts.paraxial && b.ev && b.ev.el && !notes.full.has(b.ev.el)) {
+      // (on the card: worked out there, and read with the cuts at the run's end)
+      const el = b.ev.el;
+      if (Fend.g) gpuFillAsk(Fend.g, Fend.N, ms => { if (fillFrom(ms) > FILL_FULL) notes.full.add(el); });
+      else {
+        if (Fend.fill === undefined) Object.defineProperty(Fend, 'fill', { value: field2Fill(Fend), enumerable: false });
+        if (Fend.fill > FILL_FULL) notes.full.add(el);
+      }
     }
     if (job.cavPhase) Fend = cavLin(Fend, [[[Math.cos(job.cavPhase), Math.sin(job.cavPhase)], Fend]]);
     if (legLoad.has(job.i)) Fend = cavLin(Fend, [[legLoad.get(job.i), Fend]]);
-    for (const c of ch) {
+    // each branch on through its surface: on the card side by side, their reads made together (together); sent on in
+    // the order the processor sends them
+    const onward = function* (c) {
       const cb = beams[c], ev = cb.ev || { A: 1, C: 0, D: 1, n2: b.n };
       const gain = 1;          // the field keeps unit power; each segment's Jones vector carries its amplitude
       const sd = endKey ? stepJSON([stepDesc(cb), opts.paraxial ? 1 : 0, b.J, b.par, eng]) : null;
@@ -416,7 +447,10 @@ export function* popRunGen(beams, srcs, opts = {}) {
         if (eng === '2d') out = cb.ev ? yield* popSurface2Gen(Fend, cb.ev, gain, opts.paraxial, cb.len, { Jin: b.J, Jout: cb.J, parIn: b.par, parOut: cb.par, compiled: true }) : { field: Fend, clipped: false };
         else out = popSurface(Fend, [Fend.z, Fend.zR], { A: ev.A, C: ev.C, D: ev.D, n2: ev.n2, a: popClear(cb.ev), gain, raw: cb.ev, paraxial: opts.paraxial, tNext: cb.len,
           disc: cb.ev && cb.ev.mask && cb.ev.mask.shape === 'disc' ? cb.ev.mask.a : cb.ev && cb.ev.surf && cb.ev.surf.ringIn > 0 ? cb.ev.surf.ringIn : null });
-        if (eng === '2d' && cb.ev && !opts.paraxial && !out.field.g) out.fill = field2Fill(out.field);
+        if (eng === '2d' && cb.ev && !opts.paraxial) {
+          if (!out.field.g) out.fill = field2Fill(out.field);
+          else if (ev.el) { const o = out, el = ev.el; gpuFillAsk(o.field.g, o.field.N, ms => { o.fill = fillFrom(ms); if (o.fill > FILL_FULL) notes.full.add(el); }); }
+        }
         if (outKey) stepSet(outKey, out, out.field);
       }
       if (out.fill > FILL_FULL && ev.el) notes.full.add(ev.el);
@@ -424,9 +458,44 @@ export function* popRunGen(beams, srcs, opts = {}) {
       if (out.steep && ev.el) notes.steep.add(ev.el);
       if (out.coarse && ev.el) notes.coarse.add(ev.el);
       if (out.polErr) notes.polErr = Math.max(notes.polErr || 0, out.polErr);
-      if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) continue;
-      todo.push({ i: c, F: out.field, fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
+      if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) return null;
+      return ({ i: c, F: out.field, fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
+    };
+    const outs = card ? yield* together(ch.map(onward)) : [];
+    if (!card) for (const c of ch) outs.push(yield* onward(c));
+    for (const o of outs) if (o) sent.push(o);
+  };
+  // On the card the tree's branches go on side by side, and whatever they ask to read is read together: each waits for
+  // the card once a surface whatever the number of branches. Their segments are put back in the order the processor
+  // makes them (depth first, the strongest branch first). A tree that may outgrow the segments' cap goes one branch at
+  // a time, as on the processor, so that the same branches are left out.
+  const nEng = { round: 0, '2d': 0 };
+  for (const b of beams) if (bySrc.has(b.src)) nEng[engine.get(b.src)]++;
+  if (card && nEng['2d'] <= POP_MAX_SEGS_2D && nEng.round <= POP_MAX_SEGS) {
+    const running = [], go = job => { const sent = []; running.push({ g: runJob(job, sent), job, sent, val: undefined, wait: null }); };
+    todo.splice(0).reverse().forEach((job, r) => { job.key = [r]; go(job); });
+    while (running.length) {
+      const parked = [];
+      for (let k = 0; k < running.length; k++) {
+        const R = running[k];
+        let r = R.g.next(R.val);
+        R.val = undefined;
+        while (!r.done && !(r.value && typeof r.value.then === 'function')) r = R.g.next();
+        if (!r.done) { R.wait = r.value; parked.push(R); continue; }
+        running.splice(k--, 1);
+        // (the branch pushed last is the one the processor takes first)
+        R.sent.slice().reverse().forEach((c, n) => { c.key = R.job.key.concat(n); go(c); });
+      }
+      if (parked.length) { const got = yield Promise.all(parked.map(R => R.wait)); parked.forEach((R, n) => { R.val = got[n]; }); }
     }
+    const before = (a, b) => { for (let k = 0; k < Math.min(a.length, b.length); k++) if (a[k] !== b[k]) return a[k] - b[k]; return a.length - b.length; };
+    segs.sort((a, b) => before(a.key, b.key));
+    // (the time is the run's so far, the waits for the card in it, as one branch at a time counts it)
+    busy = performance.now() - tRun; t0 = performance.now();
+  } else while (todo.length) {
+    const job = todo.pop(), sent = [];
+    yield* runJob(job, sent);
+    todo.push(...sent);
   }
   if (opts.draw) {
     // branches that run together add as fields, so they are drawn as one
@@ -449,7 +518,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
   if (card) {
     // (the card's buffers are the run's alone: the legs are left without their samples, as a sweep's steps are)
     for (const sg of segs) if (sg.F0 && sg.F0.g) { const o = fieldSlim(sg.F0); delete o.g; sg.F0 = o; sg.leg = null; }
-    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads() } };
+    return { segs, notes, truncated, ms: busy, slim: true, card: { reads: gpuReads(), waited: gpuWaited() } };
   }
   return { segs, notes, truncated, ms: busy };
 }

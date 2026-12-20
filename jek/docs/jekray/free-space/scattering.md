@@ -163,7 +163,7 @@ $$
 
 Cones driven by different lasers add as powers.
 
-A [photodetector](/jek/docs/jekray/free-space/detector/) set to **Split in four** also reads right less left and top less bottom. Behind a collection lens these follow a particle moved across the focus, the signal a levitation experiment reads its particle's position from.
+A [QPD](/jek/docs/jekray/free-space/qpd/) reads right less left and top less bottom. Behind a collection lens these follow a particle moved across the focus, the signal a levitation experiment reads its particle's position from.
 
 A [fibre tip](/jek/docs/jekray/free-space/fibre-tip/) takes in the overlap of the scattered field with its mode. Where the cone comes to a focus on the tip, the overlap is taken 30 Rayleigh ranges of the mode back from the tip, where the rays are apart.
 

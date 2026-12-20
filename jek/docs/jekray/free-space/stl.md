@@ -7,7 +7,7 @@ description: An opaque object brought into JEKray from a .stl or STEP file (a mo
 element: { palette: Free space, type: stl }
 ---
 
-<p class="dx-lead">An STL object is any shape brought in from CAD as a .stl or STEP file: a mount, a post, a housing, a baffle. It is opaque: every ray that meets it stops there, as on a beam block.</p>
+<p class="dx-lead">An STL object is any shape brought in from CAD as a .stl or STEP file: a mount, a post, a housing, a baffle. It is opaque, every ray that meets it stopping there as on a beam block, unless it is made of a glass or plastic: then it is clear, and its faces refract.</p>
 
 ## Bringing one in
 
@@ -42,7 +42,13 @@ The bench keeps its own copy of the shape, as always. The panel also says which 
 
 ## The model
 
-A ray is taken into the object's own frame (its facing, then its tip, then its roll, as the 3D view draws it) and met against its triangles exactly (Möller and Trumbore's test), through a bounding-volume tree that keeps a mesh of many thousand triangles quick to trace. The nearest triangle it meets is where it stops. A Gaussian beam whose centre meets the object ends there, and its field with it.
+A ray is taken into the object's own frame (its facing, then its tip, then its roll, as the 3D view draws it) and met against its triangles exactly (Möller and Trumbore's test), through a bounding-volume tree that keeps a mesh of many thousand triangles quick to trace. The nearest triangle it meets is where it stops.
+
+## Its shadow on a beam
+
+A Gaussian beam, and the field of a uniform fan, meet an opaque object as they meet a stop. Where the beam passes the object, at the point of its way nearest the object's centre, the object's shadow is laid on a plane square to the beam: its own triangles carried along the beam onto the plane, the outline of everything they cover. The beam keeps the share of its light that lands outside the shadow, its field is cut to the shadow's outline there and diffracts from it, and a detector, a fibre or a camera behind it reads the light that is left. So a strut across a telescope's beam takes its share of the light and throws its diffraction spikes, a bar across a beam's middle leaves the beam going on round it, and a solid's edge across a beam cuts it as a knife edge does (the two agree on a camera behind them to about a percent). A beam the object covers entirely ends there.
+
+The shadow is worked out on a grid 512 points across, nine of the beam's radii, and kept as the distance to its edge on a grid of 256, so its edge is placed to about a hundredth of the beam's radius.
 
 On the 2D bench the object is drawn as a drawing of it seen from above, tipped and rolled as it is: the area it covers is filled, with any hole through it left open, and its outline and sharp edges are drawn over that. An edge is a line where a face turns away from the eye, or where two faces meet at more than 28°, so a round wall or a fillet carries no lines down it. Whatever lies under a higher part of the same object is left out. Faces that point towards the eye are filled a little lighter and faces that slope steeply away a little darker, so a round bar shows a band along its top. The lines are dark on a light object and light on a dark one. They keep their width as the bench is zoomed, the inner ones fade as the object gets small, and the layout export (SVG, PDF) carries them as lines.
 
@@ -78,8 +84,11 @@ An optic stands bare until you give it a holder. In its panel, **Holder › Stoc
 | Faraday rotator, isolator | **V-clamp** (a V-block under the round body, an arm over its top) | Roll freely; no tip |
 | Vapour cell | **V-clamp** | Level |
 | Screen | **Plate holder** (the screen's foot between two jaws, closed by a screw) | Level |
-| Stop or iris, detector | **Post and base** (the post goes into the part's own thread) | Level |
+| Stop or iris | **Post and base** (the post goes into the part's own thread) | Level |
+| Detector | **Post and base**: a Photodetector's or QPD's post into the middle of its housing's base; a bare Photodiode screwed into a fixed lens mount on the post, through an SM05-to-SM1 adapter ring when its housing is the smaller thread | Level |
 | Chopper, steering mirror | **Post and base** under the motor's bracket | Level |
+
+Every post stands in a post holder, gripped by its thumbscrew, on a slotted base held to the table by a cap screw and washer through the slot. A detector stands on this post and base even without a holder chosen for it.
 
 A lamp and a spectrometer stand on their own feet and are offered none. A steering mirror's holder stays where it is while the mirror turns and tips on its drive.
 
@@ -158,9 +167,13 @@ An optic too low for a post (its mount within 13.53 mm of the breadboard) gets t
 - The base slides freely across the table with the optic. Its slot, its bolt and the breadboard's holes do not hold it.
 - The post holder, thumbscrew and base always stand under the post. A mount or post moved by hand across the bench keeps its move when the holder is made again, and its height is always the one the holder gives it. The pieces that move with the optic (a front plate, a ring, the adjusters) always stand where the mount puts them.
 
-## Why not glass?
+## A clear object
 
-An STL file approximates every surface by flat triangles. A flat face is exact, but a curved one is not: a sphere of radius $$R$$ drawn with facets of width $$a$$ misses its true sag by about $$a^2/8R$$, and its normal jumps by about $$a/R$$ from one facet to the next. For imaging, a surface must be right to a fraction of a wavelength (say $$\lambda/10$$, 60 nm) and its slope to well under a milliradian. For a 25 mm lens of radius 50 mm that needs facets of about 0.15 mm, some 30,000 triangles a surface; CAD exports are usually far coarser (a chordal tolerance of 0.01 to 0.1 mm), which would scatter the rays by degrees. So an STL object is taken as opaque. For refracting optics, use JEKray's own lenses, prisms and windows, or import a lens's prescription from a .zmx file.
+Set **Made of** to **Glass or plastic** and choose its material (PMMA to start with, or any glass of the catalogue, with its absorption) and the object is a solid of it: a printed light pipe, a moulded lens, a cast prism, the window of a housing. A ray meets its triangles as an opaque object's do, and the triangle it meets is, there, a flat face of the glass: the ray refracts by Snell's law in 3D, each polarisation losing its Fresnel share, reflects totally inside past the critical angle and is absorbed along its way through as the material sets. A Gaussian beam goes through it as through any glass part, and the face it meets is a tipped flat face to the beam's models as well. Which side is the glass is told by the ray itself, coming from the air or from inside, so a file whose faces are wound inwards traces the same.
+
+A clear block, an equilateral prism and a right-angle prism made as triangles bend a ray, lose its light and turn it back exactly as the same shapes made as JEKray's own parts do.
+
+A flat face is exact. A curved one is not: a sphere of radius $$R$$ drawn with facets of width $$a$$ misses its true sag by about $$a^2/8R$$, and its normal jumps by about $$a/R$$ from one facet to the next. A light pipe or a lightguide, its light bouncing between flat walls, is as good as the file. A lens is as good as its facets: for imaging a surface must be right to a fraction of a wavelength and its slope to well under a milliradian, which for a 25 mm lens of radius 50 mm needs facets of about 0.15 mm, some 30,000 triangles a surface, far finer than a CAD export's usual chord of 0.01 to 0.1 mm. So a lens from CAD focuses as a faceted lens does, its rays scattered by the facets' steps; for an imaging lens, use JEKray's own lenses or import its prescription from a .zmx file.
 
 ## Settings
 
@@ -169,8 +182,9 @@ An STL file approximates every surface by flat triangles. A flat face is exact, 
 ## Assumptions
 
 <div class="dx-warn" markdown="1">
-- Opaque and black: it neither reflects nor scatters what it stops.
-- A beam that only grazes it, its centre passing by, is not cut by it; for a beam half-blocked by an edge, use a [stop](/jek/docs/jekray/free-space/stop/) (a knife edge or a beam block).
+- Opaque and black, unless made of a glass or plastic: it neither reflects nor scatters what it stops.
+- A clear object's faces are its triangles, flat and smooth, uncoated; a curved face is as true as its facets. The object must be closed (a solid, not a single sheet).
+- An opaque object cuts a beam as a thin screen at one plane, its shadow along the beam: the light that grazes the object's sides along its length is not followed, nor any light it would turn back. Its rays meet its real faces.
 - An STL file's units are taken as millimetres unless set otherwise; a STEP file's are its own.
 - A STEP file's solids are kept as triangles: their exact faces are not, and its curved faces are flat facets to the chord above.
 </div>

@@ -117,9 +117,11 @@ export function readoutsData() {
         const L = linkBudget(el);
         if (L) add(el, 'Link budget, horn to receiver', L.total, 'dB');
       } else {
-        add(el, 'Power', r.mw, 'mW'); add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); add(el, 'Saturated', !!r.sat);
-        add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB'); add(el, 'From the cavity’s field', !!viaCavity(el));
-        if (el.quad) { add(el, 'Right less left', r.X, 'mW'); add(el, 'Top less bottom', r.Y, 'mW'); }
+        add(el, 'Power', r.mw, 'mW');
+        // (a QPD: its three outputs, each in volts and in the light it adds, and the noise on each)
+        if (r.qpd) { for (const [ch, name] of [['x', 'X'], ['y', 'Y'], ['sum', 'Sum']]) { add(el, name, r.qpd[ch].V, 'V'); add(el, name + ' light', r.qpd[ch].mw, 'mW'); add(el, name + ' saturated', !!r.qpd[ch].sat); } add(el, 'Noise on each output, rms', r.qpd.noiseV, 'V'); }
+        else { add(el, 'Photocurrent', r.mA, 'mA'); add(el, 'Output', r.V, 'V'); add(el, 'Saturated', !!r.sat); add(el, 'Noise, rms', r.noiseV, 'V'); add(el, 'Signal to noise', r.snr, 'dB'); }
+        add(el, 'From the cavity’s field', !!viaCavity(el));
         if (r.scat) { add(el, 'Scattered light on it', r.scat.mw - r.scat.cross, 'mW', 'a particle’s'); add(el, 'Its interference with the beam', r.scat.cross, 'mW'); }
       }
     } else if (el.type === 'ccd') {

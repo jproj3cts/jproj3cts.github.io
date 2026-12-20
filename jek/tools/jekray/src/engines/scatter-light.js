@@ -33,7 +33,8 @@ import { scatFieldBuild, scatFieldDirs, scatLobeBuild, scatLobeDirs, scatThrough
    (lastTrace.scat.fans), as bright as the pattern is along each ray, and is never part of a reading.
    Bounded: per particle one probe of SC_FAN directions and a cone of SC_RINGS x SC_SPOKES rays for each part looked
    at; of the cones that catch light the SC_MAX_CONES + 2 that catch most are followed (a part's cone, and its patch
-   where the driving beam runs on into it), for each coherent launch that drives the particle. */
+   where the driving beam runs on into it), for each coherent launch that drives the particle, and every cone onto a stop
+   (its light ends there, one step, so it takes no place among them). */
 export const SC_MAX_CONES = 8;
 export let SC_RINGS = 8, SC_SPOKES = 24;
 const SC_PLANE = 48;                        // the fan's rays in the bench plane, which the 2D view draws
@@ -286,9 +287,12 @@ export function scatterLaunch(surfsBy) {
           }
         }
         st.caught.sort((a, b) => b.P - a.P);
-        st.caught.forEach((K, n) => {
-          // (the cones past the SC_MAX_CONES + 2 that hold most power are not traced on: their rays go one step, to see which the part catches)
-          K.followed = n < SC_MAX_CONES + 2;
+        // (the cones past the SC_MAX_CONES + 2 that hold most power are not traced on: their rays go one step, to see which the part
+        // catches. A cone onto a stop, a housing's side or a box's wall among them, ends there, so following it is that one step:
+        // it is followed and takes no place, or a detector's housing would crowd out the faint cone that reaches its diode)
+        let rank = 0;
+        st.caught.forEach(K => { K.followed = K.c.el.type === 'stop' || rank++ < SC_MAX_CONES + 2; });
+        st.caught.forEach(K => {
           const c = K.c;
           st.launches.forEach((La, li) => {
             const A = K.amps[li], Pc = A.P.reduce((x, y) => x + y, 0);

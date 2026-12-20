@@ -28,6 +28,8 @@ const doc = els => ({ format: 'jekray', version: 1, name: 't', maxBounces: 20, m
 const laser = (o = {}) => Object.assign({ id: 'laser', type: 'source', name: 'Laser', x: -20, y: 0, wavelength: NM, gauss: true, w0: 0.05, z0: o.x === undefined ? 20 : 0, rays: 0, traceRays: false, power: 100, pol: 'p' }, o);
 const particle = (o = {}) => Object.assign({ id: 'p', type: 'particle', name: 'Particle', x: 0.001, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, o);
 const det = (o = {}) => Object.assign({ id: 'det', type: 'detector', name: 'Detector', x: 100, y: 0, angle: 180, length: 10, diode: true }, o);   // (a bare photodiode: a face alone, as the far field is checked against)
+// (a QPD with no gap, where a test reads the halves: in its housing, which takes nothing these tests count)
+const qpd = (o = {}) => det(Object.assign({ qpd: true, gap: 0 }, o));
 const ideal = (id, x, y, angle, f, dia) => ({ id, type: 'mask', name: id, x, y, angle, length: dia, amp: '1', delay: '-(sqrt(r^2+' + f * f + ')-' + f + ')/lambda', preset: 'custom' });
 const open = async els => { const B = await openBench(doc(els)); B.trace(); return B; };
 const S_of = id => SC.scatCache.get(id).S;
@@ -190,7 +192,7 @@ test('energy: a detector that takes in the beam reads the extinction (a wide bea
     near(off.mw - on.mw, Pabs + (S.Psca * 1e3 - caught), 0.02 * Pext / (off.mw - on.mw) + 1e-12, mat + ': absorbed and scattered away');
   }
 });
-const tight = on => [laser({ x: -30, w0: 1.5, rays: 0 }), ideal('obj', 0, 0, 0, 2, 5.333), particle({ x: 2, y: 0, scatLight: on }), ideal('col', 4, 0, 0, 2, 5.333), det({ x: 10, length: 8 })];
+const tight = (on, D = det) => [laser({ x: -30, w0: 1.5, rays: 0 }), ideal('obj', 0, 0, 0, 2, 5.333), particle({ x: 2, y: 0, scatLight: on }), ideal('col', 4, 0, 0, 2, 5.333), D({ x: 10, length: 8 })];
 test('energy: the tight focus, its forward scatter and its beam through one collection lens', async () => {
   await open(tight(true));
   const S = S_of('p'), on = reading('det'), caught = rowOf('col').P * 1e3;
@@ -202,13 +204,14 @@ test('energy: the tight focus, its forward scatter and its beam through one coll
   assert.ok(Math.abs((on.mw - off.mw) - -(Pext - caught)) <= 0.05 * Pext, 'the reading changes by ' + (on.mw - off.mw) + ' mW, against ' + -(Pext - caught));   // N14
   near(on.scat.cross, -Pext, 1e-6, 'the interference');
   say('N14 tight focus: change', ((on.mw - off.mw) * 1e3).toFixed(5), 'uW against', (-(Pext - caught) * 1e3).toFixed(5), '; interference', (on.scat.cross * 1e3).toFixed(5), 'against -P_ext', (-Pext * 1e3).toFixed(5));
-  assert.ok(Math.abs(on.X) < 1e-9 && Math.abs(on.Y) < 1e-9, 'a centred particle gives no split signal');
+  await open(tight(true, qpd)); const Q = reading('det').qpd;
+  assert.ok(Math.abs(Q.x.mw) < 1e-9 && Math.abs(Q.y.mw) < 1e-9, 'a centred particle gives a QPD no X or Y');
 });
 
 test('a split detector reads the particle’s place in a focus', async () => {
   // a gentle focus (waist 6.6 um), a 100 nm sphere moved across it in the bench plane, a collection lens, a split detector
-  const w0 = 0.15, f = 2, wf = NM * 1e-6 * f / (Math.PI * w0), els = y => [laser({ x: -0.01, w0, pol: 's' }), ideal('obj', 0, 0, 0, f, 2.4), particle({ x: f, y, trapR: 50 }), ideal('col', 2 * f, 0, 0, f, 2.4), det({ x: 10, length: 4 })];
-  const sig = async y => { await open(els(y)); const r = reading('det'); return r.X / r.mw; };
+  const w0 = 0.15, f = 2, wf = NM * 1e-6 * f / (Math.PI * w0), els = y => [laser({ x: -0.01, w0, pol: 's' }), ideal('obj', 0, 0, 0, f, 2.4), particle({ x: f, y, trapR: 50 }), ideal('col', 2 * f, 0, 0, f, 2.4), qpd({ x: 10, length: 4 })];
+  const sig = async y => { await open(els(y)); const r = reading('det'); return r.qpd.x.mw / r.mw; };
   const x = 0.05 * wf, sp = await sig(x), sm = await sig(-x), sh = await sig(x / 2);
   assert.ok(Math.abs(sp + sm) <= 0.01 * Math.abs(sp), 'odd in the displacement: ' + sp + ' and ' + sm);                    // N15
   near(sh, sp / 2, 0.02, 'linear near the middle');                                                                       // N16
@@ -357,7 +360,7 @@ test('two particles: in one laser’s light their cones add as fields, in two la
 const FOCUS_REF = { s: 0.0392926, p: 0.0323136 };
 test('a split detector reads the particle\u2019s place in the tight focus as the angular spectrum and Mie theory give it', async () => {
   for (const pol of ['s', 'p']) {
-    const sig = async y => { await open(tight(true).map(e => (e.type === 'source' ? Object.assign({}, e, { pol }) : e.type === 'particle' ? Object.assign({}, e, { y }) : e))); const r = reading('det'); return r.X / r.mw; };
+    const sig = async y => { await open(tight(true, qpd).map(e => (e.type === 'source' ? Object.assign({}, e, { pol }) : e.type === 'particle' ? Object.assign({}, e, { y }) : e))); const r = reading('det'); return r.qpd.x.mw / r.mw; };
     const h = 1e-5, a = await sig(h), b = await sig(-h), slope = Math.abs(a - b) / (2 * h * 1e3);
     assert.ok(Math.abs(a + b) <= 0.01 * Math.abs(a), 'odd in the displacement');
     near(slope, FOCUS_REF[pol], 0.05, 'the slope at the middle, light polarised ' + (pol === 's' ? 'out of the plane' : 'in the plane') + ', per \u00b5m');   // P3, P4
@@ -374,7 +377,7 @@ const realLens = (o = {}) => {
   const P = LENS.prescription, Tk = P.thickness_mm, semi = P.semi_aperture_mm, F0 = Tk / 2 + P.vertex_to_focus_mm, coat = o.coat || { mode: 'custom', R: 0 };
   const lens = (id, x, flip) => ({ id, type: 'lens', name: id, x, y: 0, angle: flip ? 180 : 0, diameter: +(2 * semi + 0.2).toFixed(4), surfaces: [{ R: null, coat, semi }, { R: P.R_mm, k: P.k, coat, semi }], gaps: [Tk], materials: [{ glass: 'N-BK7' }] });
   return [laser({ x: -30, w0: 1.7, pol: o.pol || 's' }), lens('obj', 0, false), particle(Object.assign({ x: F0, y: o.y || 0 }, o.part || {})),
-    ...(o.col === false ? [] : [lens('col', 2 * F0, true), det({ x: 2 * F0 + 12, length: 9 })])];
+    ...(o.col === false ? [] : [lens('col', 2 * F0, true), qpd({ x: 2 * F0 + 12, length: 9 })])];
 };
 test('a particle in the focus of a real asphere: the focus traced through the lens against an independent trace of the same prescription', async () => {
   const C = LENS.cases.coated;
@@ -393,7 +396,7 @@ test('a particle in the focus of a real asphere: the focus traced through the le
   await open(realLens({ part: { scatLight: false } }));
   const off = reading('det');
   assert.ok(Math.abs((on.mw - off.mw) * 1e-3 + (S.Pext - row.P)) <= 1e-6 * S.Pext, 'energy: ' + (on.mw - off.mw) * 1e-3 + ' W against ' + -(S.Pext - row.P));   // G4 (by construction on this route)
-  const slope = async (o, pol) => { await open(realLens(Object.assign({}, o, { pol, y: 1e-5 }))); const a = reading('det'); await open(realLens(Object.assign({}, o, { pol, y: -1e-5 }))); const b = reading('det'); return Math.abs(a.X / a.mw - b.X / b.mw) / 0.02; };
+  const slope = async (o, pol) => { await open(realLens(Object.assign({}, o, { pol, y: 1e-5 }))); const a = reading('det'); await open(realLens(Object.assign({}, o, { pol, y: -1e-5 }))); const b = reading('det'); return Math.abs(a.qpd.x.mw / a.mw - b.qpd.x.mw / b.mw) / 0.02; };
   const ss = await slope({}, 's'), sp = await slope({}, 'p');
   near(ss, C.slope_s_per_um, 0.05, 'slope, polarised out of the plane'); near(sp, C.slope_p_per_um, 0.05, 'slope, polarised in the plane');   // G7
   say('G1 widths', fwhm(A.x, A.I).toFixed(4), fwhm(U.x, U.I).toFixed(4), 'against', C.fwhm_across_um.toFixed(4), C.fwhm_along_um.toFixed(4), '; G2 peak', rel(S.I0, C.peak_irradiance).toExponential(2), '; G3 axial', rel(Math.max(...U.ax) / S.I0, C.axial_ratio).toExponential(2), '; G5 Psca', rel(S.Psca, C.Psca_W).toExponential(2), '; G6 share', rel(row.share, C.share_collected).toExponential(2), '; G7 slopes', rel(ss, C.slope_s_per_um).toExponential(2), rel(sp, C.slope_p_per_um).toExponential(2));
@@ -416,11 +419,13 @@ test('bare faces: the beam\u2019s power behind both lenses, over the whole beam'
    50% mirror, summed as plane waves with the mirror's phase; Mie theory through both; each detector's interference over what it catches */
 const RETRO = JSON.parse(readFileSync(new URL('../../../validation/ref/scatter-retro.json', import.meta.url), 'utf8'));
 const retro = (C, o = {}) => {
-  const f = C.f_mm, dia = C.lens_diameter_mm;
+  // (QPDs where the slopes are read, o.qpd; bare photodiodes where the power is. The backward one 15 mm from the plate, where
+  // the housings' sides once crowded the faint cone through the plate out of those followed: a cone onto a stop takes no place)
+  const f = C.f_mm, dia = C.lens_diameter_mm, D = o.qpd ? qpd : det;
   return [laser({ x: -30, w0: 1.5, pol: o.pol || 's' }), { id: 'plate', type: 'mirror', name: 'plate', x: -10, y: 0, angle: 135, length: 24, reflect: 50, transmit: 50 },
     ideal('obj', 0, 0, 0, f, dia), particle(Object.assign({ x: f, y: o.y || 0, scatLight: o.light !== false }, o.part || {})), ideal('col', 2 * f, 0, 0, f, dia),
     { id: 'M', type: 'mirror', name: 'M', x: f + C.focus_to_mirror_mm + (o.step || 0) * 1.55e-3 / 16, y: 0, angle: 180, length: dia + 2, reflect: 50, transmit: 50 },
-    det({ id: 'dF', x: f + C.focus_to_mirror_mm + 7, length: dia + 3 }), det({ id: 'dB', x: -10, y: -15, angle: 90, length: dia + 3 }),
+    D({ id: 'dF', x: f + C.focus_to_mirror_mm + 7, length: dia + 3 }), D({ id: 'dB', x: -10, y: -15, angle: 90, length: dia + 3 }),
     // (the gentle objective leaves the backward detector a clear line to the particle past its rim; the reference reads only the
     // light through the lens: a stop the lens's size)
     ...(f > 5 ? [{ id: 'st', type: 'stop', name: 'Stop', x: -0.3, y: 0, angle: 0, aperture: dia, outer: 60 }] : [])];
@@ -446,9 +451,9 @@ for (const [name, steps] of [['tight', [0, 3]], ['gentle', [0, 4]]]) {
       say('R retro', name, 'step', i, ': I0', (Si.I0 / Rf.I0[i] - 1).toExponential(2), 'dF', ((on[0] - off[0]) / Rf.dF_mW[i] - 1).toExponential(2), 'dB', ((on[1] - off[1]) / Rf.dB_mW[i] - 1).toExponential(2));
     }
     for (const [j, st] of Rf.slope_steps.entries()) {                                                                            // R7
-      await open(retro(C, { step: st, y: 1e-5 })); const a = [reading('dF'), reading('dB')];
-      await open(retro(C, { step: st, y: -1e-5 })); const b = [reading('dF'), reading('dB')];
-      const sl = q => Math.abs(a[q].X / a[q].mw - b[q].X / b[q].mw) / 0.02;
+      await open(retro(C, { step: st, y: 1e-5, qpd: true })); const a = [reading('dF'), reading('dB')];
+      await open(retro(C, { step: st, y: -1e-5, qpd: true })); const b = [reading('dF'), reading('dB')];
+      const sl = q => Math.abs(a[q].qpd.x.mw / a[q].mw - b[q].qpd.x.mw / b[q].mw) / 0.02;
       within(sl(0), Rf.slope_F_per_um[j], most(Rf.slope_F_per_um), 0.05, 'forward slope, step ' + st);
       within(sl(1), Rf.slope_B_per_um[j], most(Rf.slope_B_per_um), 0.05, 'backward slope, step ' + st);
       say('R retro', name, 'slopes at step', st, sl(0).toExponential(4), sl(1).toExponential(4), 'against', Rf.slope_F_per_um[j].toExponential(4), Rf.slope_B_per_um[j].toExponential(4));
@@ -507,9 +512,9 @@ for (const [name, steps] of [['tight', [0, 3]], ['gentle', [0, 4]]]) {
       say('U rod', name, 'step', i, 'Psca', ((S.Psca - Rf.Psca[i]) / most(Rf.Psca)).toExponential(2), 'Pext', ((S.Pext - Rf.Pext[i]) / most(Rf.Pext)).toExponential(2), 'passes', S.ret.passes, 'iterations', JSON.stringify(S.ret.iters));
     }
     for (const [j, st] of Rf.slope_steps.entries()) {                                                                              // U4
-      await open(retro(C, { step: st, y: 1e-5, part: ROD })); const a = [reading('dF'), reading('dB')];
-      await open(retro(C, { step: st, y: -1e-5, part: ROD })); const b = [reading('dF'), reading('dB')];
-      const sl = q => Math.abs(a[q].X / a[q].mw - b[q].X / b[q].mw) / 0.02;
+      await open(retro(C, { step: st, y: 1e-5, part: ROD, qpd: true })); const a = [reading('dF'), reading('dB')];
+      await open(retro(C, { step: st, y: -1e-5, part: ROD, qpd: true })); const b = [reading('dF'), reading('dB')];
+      const sl = q => Math.abs(a[q].qpd.x.mw / a[q].mw - b[q].qpd.x.mw / b[q].mw) / 0.02;
       within(sl(0), Rf.slope_F_per_um[j], most(Rf.slope_F_per_um), 0.05, 'forward slope, step ' + st);
       within(sl(1), Rf.slope_B_per_um[j], most(Rf.slope_B_per_um), 0.05, 'backward slope, step ' + st);
       say('U rod', name, 'slopes at step', st, sl(0).toExponential(4), sl(1).toExponential(4), 'against', Rf.slope_F_per_um[j].toExponential(4), Rf.slope_B_per_um[j].toExponential(4));

@@ -38,6 +38,13 @@ import { screenStats } from '../engines/screen-stats.js';
    Readouts: the live numbers in a part's panel, refreshed as the bench plays.
    ========================================================================== */
 
+/* a QPD's rows: each output in volts, the light it adds in mW, and X and Y as shares of the sum (the beam's place) */
+function qpdRows(Q, f) {
+  const row = (name, C) => [name, f(C.V) + ' V' + (C.sat ? ', at its limit' : '') + ' (' + f(C.mw) + ' mW of light)'];
+  const share = C => Q.sum.mA ? ', ' + f(C.mA / Q.sum.mA) + ' of the sum' : '';
+  if (!Q.split) return [row('Sum', Q.sum), ['X and Y', 'behind a cavity, read from its solved field, whose quarters are not taken apart: none']];
+  return [['X (right less left)', row('', Q.x)[1] + share(Q.x)], ['Y (top less bottom)', row('', Q.y)[1] + share(Q.y)], row('Sum', Q.sum)];
+}
 export function updateReadouts() {
   const sel = selected();
   if (mainPanel.style.display !== 'none') updateReadoutsIn(mainPanel, sel);
@@ -186,10 +193,10 @@ function updateReadoutsIn(container, el) {
     parts = [[...(twisted && !r.field ? [twistNote] : []), ...(r.pending ? [['Behind a cavity', 'working out its steady state\u2026']] : r.field ? [['Behind a cavity', 'read from the solved field']] : []),
       ['Optical power', f(r.mw) + ' mW'],
       ...(r.scat ? [['Scattered light', f(r.scat.mw - r.scat.cross) + ' mW from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + f(Math.abs(r.scat.cross)) + ' mW' : '')]] : []),
-      ...(el.quad ? [['Right less left', f(r.X) + ' mW' + (r.mw > 0 ? ' (' + f(r.X / r.mw) + ' of the sum)' : '')], ['Top less bottom', f(r.Y) + ' mW' + (r.mw > 0 ? ' (' + f(r.Y / r.mw) + ' of the sum)' : '')]] : []),
+      ...(r.qpd ? qpdRows(r.qpd, f) : []),
       r.mw > 0 ? ['Responsivity', (+(r.mA / r.mw).toPrecision(3)) + ' A/W, for the light arriving'] : ['Responsivity at ' + nm + ' nm', (+responsivity(el, nm).toPrecision(3)) + ' A/W'],
-      ['Photocurrent', f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output', f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
-      ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB']],
+      ...(r.qpd ? [['Noise', f(r.qpd.noiseV * 1e3) + ' mV rms on each output']] : [['Photocurrent', f(r.mA) + ' mA'], ...(el.diode ? [['Noise', f(r.noiseI * 1e9) + ' nA rms']] : [['Output', f(r.V) + ' V' + (r.sat ? ', at its limit' : '')],
+      ['Noise', f(r.noiseV * 1e3) + ' mV rms']]), ['Signal to noise', r.snr === null ? 'n/a' : (+r.snr.toPrecision(4)) + ' dB']])],
       'Sources count at the power set on each. Noise is over the noise bandwidth, \u03c0/2 times the bandwidth given (its single pole\u2019s 3 dB corner).'];
   } else if (el.type === 'aom') {
     const nm = benchNms()[0], lam = nm * 1e-6, Lam = el.v * 1e3 / (el.rf * 1e6);

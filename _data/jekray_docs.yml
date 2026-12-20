@@ -23,6 +23,8 @@
       url: /jek/docs/jekray/free-space/lamp/
     - title: Photodetector
       url: /jek/docs/jekray/free-space/detector/
+    - title: QPD
+      url: /jek/docs/jekray/free-space/qpd/
     - title: Screen
       url: /jek/docs/jekray/free-space/screen/
     - title: Scattering by a particle

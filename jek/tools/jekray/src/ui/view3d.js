@@ -15,7 +15,8 @@ import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
 import { elecSymbol } from './elec.js';
-import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
+import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
 import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
@@ -75,7 +76,7 @@ export const V3D = (() => {
   const BEAM_H = BEAM_Z;                                 // mm: the beam above the breadboard's top, unless a part says otherwise
   const BOARD_T = 12.7, PITCH = 25;
   const VIEWS = { front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], top: [0, -1e-4, 1], bottom: [0, -1e-4, -1], iso: [1, -1, 0.85] };
-  let T = null, RoomEnv = null, loading = null;           // three.js, once loaded
+  let T = null, RoomEnv = null, GTAO = null, loading = null;           // three.js, once loaded
   let D = null, R = null;                                 // the page's parts, and the renderer's
   const st = new Map();                                   // per tab: { on, cam: { p, t } }
   let ctrl = (() => { try { return localStorage.getItem('jek-3d-mouse') === 'trackpad' ? 'trackpad' : 'default'; } catch (e) { return 'default'; } })();
@@ -108,8 +109,9 @@ export const V3D = (() => {
     if (T) return Promise.resolve();
     if (!loading) {
       const base = new URL('../assets/vendor/three/', location.href).href;
-      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js')])
-        .then(([m, r]) => { T = m; RoomEnv = r.RoomEnvironment; });
+      // (the ambient occlusion's pass, three.js's GTAO, loaded beside it: without it the view is drawn as before)
+      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js'), import(base + 'GTAOPass.js').catch(() => null)])
+        .then(([m, r, g]) => { T = m; RoomEnv = r.RoomEnvironment; GTAO = g && g.GTAOPass; });
       loading.catch(() => { loading = null; });
     }
     return loading;
@@ -227,7 +229,8 @@ export const V3D = (() => {
     // three.js sets itself up again, and the view is built and drawn afresh then (it stayed blank until the next change)
     D.cv.addEventListener('webglcontextrestored', () => { if (!R) return; R.key = null; R.selKey = null; R.gl.shadowMap.needsUpdate = true; requestRender(); });
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
-    gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFSoftShadowMap;
+    // (filtered over a few texels, sun.shadow.radius: a shadow's edge soft, as a lab's broad lamps give, not a point sun's)
+    gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns
     gl.autoClear = false;
     gl.localClippingEnabled = true;                      // beams cut along the surfaces they meet (see segPlanes)
@@ -239,9 +242,10 @@ export const V3D = (() => {
     const camera = new T.PerspectiveCamera(35, 1, 1, 2e5);
     camera.up.set(0, 0, 1);
     const sun = new T.DirectionalLight(0xffffff, 1.6);
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
+    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 4; sun.shadow.blurSamples = 12;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
     scene.add(sun, sun.target, hemi);
+    for (const l of [sun, hemi]) l.layers.enable(3);      // (layer 3: what is drawn after the occlusion, see draw)
     const groups = { board: new T.Group(), parts: new T.Group(), wires: new T.Group(), light: new T.Group(), names: new T.Group(), sel: new T.Group() };
     for (const g of Object.values(groups)) scene.add(g);
     // a beam that is never rebuilt, too small to see, for each way beams are blended: it keeps the
@@ -289,6 +293,36 @@ export const V3D = (() => {
     if (w0 > 0 && mid0 !== undefined && mid !== mid0 && !fly) pan(-(mid - mid0), 0);
     R.key = null;                                         // the names are sized to the canvas
   }
+  /* Ambient occlusion: the light of the room and the sky kept out of the corners, where a clamp meets its post, a
+     screw its plate, a part the bench (three.js's GTAO, from the solid parts' depth and normals, at half the canvas's
+     size, its noise smoothed, then multiplied into the picture). Its reach is a few millimetres, as a holder's are. */
+  const AO = { radius: 10, thickness: 8, distanceFallOff: 1, scale: 1.2, samples: 16, strength: 1 };
+  function aoPass() {
+    if (!GTAO || !R || R.aoFailed) return null;
+    const { gl, scene, camera } = R, sz = gl.getDrawingBufferSize(new T.Vector2());
+    const w = Math.max(1, Math.round(sz.x / 2)), hh = Math.max(1, Math.round(sz.y / 2));
+    try {
+      if (!R.ao) {
+        R.ao = new GTAO(scene, camera, w, hh, undefined, { radius: AO.radius, thickness: AO.thickness, distanceFallOff: AO.distanceFallOff, scale: AO.scale, samples: AO.samples });
+        R.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+      }
+      const p = R.ao;
+      if (p.width !== w || p.height !== hh) p.setSize(w, hh);
+      return () => {
+        const u = p.gtaoMaterial.uniforms;
+        p.overrideVisibility(); p.renderOverride(gl, p.normalMaterial, p.normalRenderTarget, 0x7777ff, 1.0); p.restoreVisibility();
+        u.cameraNear.value = camera.near; u.cameraFar.value = camera.far;
+        u.cameraProjectionMatrix.value.copy(camera.projectionMatrix); u.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
+        u.cameraWorldMatrix.value.copy(camera.matrixWorld);
+        p.renderPass(gl, p.gtaoMaterial, p.gtaoRenderTarget, 0xffffff, 1.0);
+        p.pdMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
+        p.renderPass(gl, p.pdMaterial, p.pdRenderTarget, 0xffffff, 1.0);
+        p.blendMaterial.uniforms.intensity.value = AO.strength;
+        p.blendMaterial.uniforms.tDiffuse.value = p.pdRenderTarget.texture;
+        p.renderPass(gl, p.blendMaterial, null);
+      };
+    } catch (e) { R.aoFailed = true; return null; }      // (a graphics card without half floats: drawn as before)
+  }
   function draw() {
     if (!R || !active()) return;
     R.draws = (R.draws || 0) + 1;
@@ -304,7 +338,30 @@ export const V3D = (() => {
     particleSizes(camera);
     spreadNames(camera);
     volPass();
-    gl.render(scene, camera);
+    // (not while the view is moving, turned, flown or played through a sweep, frame after frame: those frames are
+    // drawn plain, and the picture once it has stood still for a moment, with the occlusion)
+    const now = performance.now(), moving = now - (R.lastDraw || -1e9) < 180;
+    R.lastDraw = now;
+    const ao = moving ? null : aoPass();
+    if (moving && GTAO && !R.aoFailed) {
+      clearTimeout(R.aoT);
+      R.aoT = setTimeout(() => { R.aoT = null; if (R && performance.now() - R.lastDraw >= 180) draw(); }, 220);
+    }
+    if (!ao) gl.render(scene, camera);
+    else {
+      // the solid parts first, then their occlusion laid over them, then what is seen through or over them (glass,
+      // beams, the field, lines, names) on layer 3 for the moment, so the light and the glass are never darkened by it
+      const moved = [];
+      scene.traverse(o => {
+        if (!o.visible || !(o.isMesh || o.isLine || o.isPoints || o.isSprite) || !o.layers.isEnabled(0)) return;
+        const m = [].concat(o.material)[0];
+        if (!o.isMesh || !m || m.transparent || m.depthWrite === false || m.depthTest === false) { moved.push([o, o.layers.mask]); o.layers.set(3); }
+      });
+      gl.render(scene, camera);
+      ao();
+      camera.layers.set(3); gl.render(scene, camera); camera.layers.set(0);
+      for (const [o, k] of moved) o.layers.mask = k;
+    }
     // a tool's own overlay kept with the picture (as the view turns)
     if (tool && tool.frame) tool.frame();
     // the view cube, looking the way the camera looks
@@ -384,6 +441,40 @@ export const V3D = (() => {
     const hsl = k.getHSL({});
     return k.setHSL(hsl.h, hsl.s * 0.35, 0.27 + hsl.l * 0.5);
   };
+  /* A machined finish's grain, worked out in the shader where the part is drawn (no texture, no UVs): a value noise of
+     the point's place on the part, in mm along its own axes (so a post scaled to its length keeps its grain's size,
+     and a part moved carries its grain with it). 'blast' is bead-blasted anodising: a fine pitting that tips the
+     surface's normal under the sealed clear coat (the coat stays smooth: its own normal) and a faint mottle in its
+     colour and roughness; 'ground' is ground steel: the same, drawn out along the part's z (a post's length, as it is
+     ground). The grain fades as it gets smaller than a pixel, so far off it is the plain finish, never a sparkle. */
+  const GRAIN_GLSL = `
+    float grHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float grNoise(vec3 x) {
+      vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(grHash(i), grHash(i + vec3(1, 0, 0)), f.x), mix(grHash(i + vec3(0, 1, 0)), grHash(i + vec3(1, 1, 0)), f.x), f.y),
+                 mix(mix(grHash(i + vec3(0, 0, 1)), grHash(i + vec3(1, 0, 1)), f.x), mix(grHash(i + vec3(0, 1, 1)), grHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+    }`;
+  const GRAIN = { blast: { cell: 0.09, stretch: [1, 1, 1], tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, stretch: [1, 1, 0.12], tip: 0.05, mottle: 0.03, rough: 0.12 } };
+  function grain(m, kind) {
+    const G = GRAIN[kind], f = v => v.toFixed(4);
+    m.customProgramCacheKey = () => 'grain-' + kind;
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying vec3 vGrainP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n  vGrainP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
+      const q = `(vGrainP * vec3(${G.stretch.map(f).join(', ')}) / ${f(G.cell)})`;
+      sh.fragmentShader = 'varying vec3 vGrainP;\n' + GRAIN_GLSL + '\n' + sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          vec3 grQ = ${q};
+          float grFade = 1.0 - smoothstep(0.25, 0.8, length(fwidth(grQ)));
+          float grLow = grNoise(vGrainP / 2.5);
+          diffuseColor.rgb *= 1.0 + ${f(G.mottle)} * (grLow - 0.5);
+          roughnessFactor = clamp(roughnessFactor * (1.0 + ${f(G.rough)} * grFade * (grNoise(grQ * 0.5) - 0.5) * 2.0), 0.04, 1.0);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          vec3 grN = vec3(grNoise(grQ), grNoise(grQ + 17.3), grNoise(grQ + 41.7)) - 0.5;
+          normal = normalize(normal + ${f(G.tip)} * grFade * (grN - dot(grN, normal) * normal));`);
+    };
+    return m;
+  }
   const mat = {
     glass: (c = 0xa9d8e6, o = 0.3) => new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }),
     metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 1, roughness: benchLight() ? Math.max(r, 0.35) : r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1 }),   // satin on paper: a sharp mirror shows the dark it faces
@@ -397,10 +488,14 @@ export const V3D = (() => {
     // a polished surface with a colour of its own (gold, a silicon lens): mostly a mirror, but lit by the lamps too, so its
     // colour shows where it faces the dark
     tinted: (c, r = 0.25) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.6, roughness: r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1.4 }),
-    // a black-anodised part: dyed oxide on aluminium, a dark satin that still catches the light
-    anodised: () => new T.MeshStandardMaterial({ color: benchLight() ? 0x24282d : 0x1c2024, metalness: 0.75, roughness: 0.42, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 1.3 }),   // black anodising stays black in either theme: its sheen shows its form
+    // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
+    // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
+    // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
+    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x16191c : 0x14171a, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
+    oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: () => new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }),
+    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }), 'ground'),
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
@@ -412,6 +507,13 @@ export const V3D = (() => {
   // small gap alone runs out of depth precision far off and the two fight
   const decal = m => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const boxG = (x0, x1, y0, y1, z0, z1) => { const g = new T.BoxGeometry(x1 - x0, y1 - y0, z1 - z0); g.translate((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); return g; };
+  // the cap screw that holds a post holder's base down through its slot (a 1/4-20 or M6 socket head, black oxide, on its
+  // washer), standing on the base's top at (x, y, z)
+  const baseScrew = (x, y, z) => {
+    const G = new T.Group(), up = (r, a, b, n) => new T.CylinderGeometry(r, r, b - a, n || 32).rotateX(Math.PI / 2).translate(x, y, z + (a + b) / 2);
+    G.add(mesh(up(6.4, 0, 1.2, 40), mat.metal(0xc9ced2, 0.3)), mesh(up(4.75, 1.2, 7.2, 40), mat.oxide()), mesh(up(2.6, 6.95, 7.25, 6), mat.matte(0x0d0e10)));
+    return G;
+  };
   // a 2D outline in the bench plane (local x, y), stood up to a height hz about the beam
   const upright = (verts, hz) => { const s = new T.Shape(verts.map(([x, y]) => new T.Vector2(x, y))); const g = new T.ExtrudeGeometry(s, { depth: hz, bevelEnabled: false, curveSegments: 24 }); g.translate(0, 0, -hz / 2); return g; };
   // a shape across the beam (u along local y, v up), as a plate t thick along the axis
@@ -1761,8 +1863,8 @@ export const V3D = (() => {
     // a free-space detector's: on its housing's top (an amplified one), or on the back of its mount (a bare photodiode)
     if (F.wire && el.type === 'detector' && !el.mmw && !el.tip && !el.roll) {
       const a = el.angle * deg, c = Math.cos(a), s = Math.sin(a), at = (u, v) => [el.x + c * u - s * v, el.y + s * u + c * v];
-      if (detHoused(el)) return { up: true, face: at(DET_HOUSING.front - DET_HOUSING.d + 9, 11), z: zOf(el) + DET_HOUSING.top };
-      if (el.diode) return { face: at(-18, 0), d: [-c, -s], z: zOf(el) };
+      if (detHoused(el)) { const J = detJacks(el), j = J[Math.max(0, J.length - (portsOf(el).length - port))] || J[0]; return j[3] ? { face: at(j[0], j[1]), d: [-c, -s], z: zOf(el) + j[2] } : { up: true, face: at(j[0], j[1]), z: zOf(el) + j[2] }; }
+      if (el.diode) return { face: at(diodeBarrel(el).x0, 0), d: [-c, -s], z: zOf(el) };
       return null;
     }
     if (!F.wire || !NET_3D.has(el.type)) return null;
@@ -2011,7 +2113,7 @@ export const V3D = (() => {
         const [s] = elementSurfaces(el), sg = sag3(s);
         // a monitor the light goes through is see-through; a dump or a camera is a solid plate
         const face = el.phosphor ? mat.matte(0x1a1f1c) : el.absorb ? mat.matte(0xffb347) : new T.MeshStandardMaterial({ color: 0xffb347, transparent: true, opacity: 0.35, roughness: 0.8, depthWrite: false });
-        add(...sagSolid(sg, s.semi, Math.min(sg(0, 0), sg(s.semi, s.semi)) - 1.5, true, face, el.absorb ? mat.body() : face));
+        add(...sagSolid(sg, s.semi, Math.min(sg(0, 0), sg(s.semi, s.semi)) - 1.5, true, face, el.absorb ? mat.anodised() : face));
         if (el.phosphor) add(phosphorMesh(el, sg(0, 0)));
         else if (el.faceMap) { const m = faceMapMesh(el, sg(0, 0)); if (m) add(m); }
         return g;
@@ -2023,23 +2125,30 @@ export const V3D = (() => {
           const r = el.lampFlat ? 2 : Math.max(0.05, el.lampD / 2), L = Math.max(0.05, el.lampL), C = mat.lamp(el.colour || '#ffd060');
           // a cylinder lies along the lamp's direction, then tips up by its tip (90: standing)
           add(mesh(el.lampShape === 'cylinder' ? new T.CylinderGeometry(r, r, L, 24).rotateZ(Math.PI / 2).rotateY(-(isFinite(el.lampTip) ? el.lampTip : 90) * Math.PI / 180) : new T.SphereGeometry(r, 24, 16), C));
+          // in a housing: a black can round it, open over the cone it lets out (about its direction, tipped up)
+          if (el.lampCone > 0) {
+            const half = Math.min(179, el.lampCone / 2) * Math.PI / 180, up = (el.lampFlat ? 0 : n0(el.lampConeUp, 0)) * Math.PI / 180;
+            const R = (el.lampShape === 'cylinder' && !el.lampFlat ? Math.hypot(r, L / 2) : r) + 1.5;
+            add(mesh(new T.SphereGeometry(R, 40, 24, 0, 2 * Math.PI, half, Math.PI - half).rotateZ(-Math.PI / 2).rotateY(-up), mat.anodised()));
+          }
           return g;
         }
-        const { L: len, hw } = srcBody(el);
-        add(mesh(disc(len, hw, -len / 2), mat.body(0x2b2622)),                 // (a laser module: a tube, as one is held in a V-clamp)
-           mesh(disc(0.6, Math.max(0.6, el.width / 2), 0.3), mat.glow(el.colour || '#ff3030')));
+        const { L: len, hw, none, chip } = srcBody(el);
+        // its emitting face glowing; behind it a laser module (a tube, as one is held in a V-clamp), a chip's die, or nothing
+        if (!none) add(mesh(disc(len, hw, -len / 2), chip ? mat.oxide() : mat.anodised()));
+        add(mesh(disc(chip || none ? 0.15 : 0.6, Math.max(chip || none ? 0.15 : 0.6, el.width / 2), chip || none ? 0.075 : 0.3), mat.glow(el.colour || '#ff3030')));
         return g;
       }
       case 'ccd': {
         // the chip on its carrier
         const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2;
-        add(mesh(boxG(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), mat.body(0x2b3338)), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz));
+        add(mesh(boxG(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), mat.anodised()), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz));
         return g;
       }
       case 'spectrometer': {
         // its body behind the face, and the entrance on it: a slit (drawn at least half a millimetre wide) or a fibre's core
         const hw = SPEC_W / 2, e = Math.max(0.25, (el.entrance === 'fibre' ? el.core : el.slit) / 2000);
-        add(mesh(boxG(-SPEC_L, 0, -hw, hw, -hw, hw), mat.body(0x2b3338)));
+        add(mesh(boxG(-SPEC_L, 0, -hw, hw, -hw, hw), mat.anodised()));
         add(mesh(el.entrance === 'fibre' ? disc(0.3, e, 0.15) : boxG(0, 0.3, -e, e, -el.slitH / 2, el.slitH / 2), mat.glow('#3f9a63')));
         return g;
       }
@@ -2047,39 +2156,91 @@ export const V3D = (() => {
         // its chip: a silicon diode's blue-violet film; any other a dark polished grey
         const chip = new T.MeshStandardMaterial({ color: col(DIODE_FACE[el.material] || '#34373c'), metalness: 0.55, roughness: 0.16, side: T.DoubleSide });
         const black = mat.anodised(), nickel = mat.metal(0xcfd3d7, 0.28), z0 = zOf(el), level = !el.tip && !el.roll;
-        // (a 12.7 mm post from under it to the table, in its post holder, when it stands level)
-        const post = zb => { if (!level || !(z0 + zb > 2)) return; const h = z0 + zb; add(mesh(new T.CylinderGeometry(6.35, 6.35, h, 32).rotateX(Math.PI / 2).translate(0, 0, zb - h / 2), mat.metal(0xc9ced2, 0.25))); const hh = Math.min(h, 40); add(mesh(new T.CylinderGeometry(9.5, 9.5, hh, 32).rotateX(Math.PI / 2).translate(0, 0, -z0 + hh / 2), black)); };
+        // its hardware, when it has no stock holder of its own (one is a group of bodies beside it): the post, post holder
+        // and base the stock holder gives it (core/holders.js: under a housing's middle, or a bare diode's lens mount and
+        // adapter ring), and the screw that holds the base down through its slot; when it stands level
+        const hardware = () => {
+          if (!level || holderOf(el)) return;
+          let P = null; try { P = holderPieces(el, z0, 'post', { imperial: project.hardware === 'imperial' }); } catch (err) { P = null; }
+          if (!P) return;
+          for (const p of P) {
+            const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.BufferAttribute(p.T, 3));
+            const N = creasedNormals(p.T); if (N) geo.setAttribute('normal', new T.BufferAttribute(N, 3)); else geo.computeVertexNormals();
+            add(mesh(geo, p.colour === '#b9c0c6' ? mat.metal(0xc9ced2, 0.25) : black));
+          }
+          if (P.axis) add(baseScrew(P.axis[0], P.axis[1] + BASE_SLOT.off, BASE_SLOT.top - z0));
+        };
         if (detHoused(el)) {
-          // an amplified photodetector: its housing (core/det-housing.js, as the trace meets it), black anodised
-          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h;
-          add(mesh(boxG(x0, D.front, -D.w / 2, D.w / 2, zbot, zt), black));
-          // the threaded ring of its mount on the front, round a bore down to the diode, set back in it
-          add(mesh(lathe([[D.front, D.bore], [D.front + 3, D.bore], [D.front + 3, D.bore + 2.3], [D.front, D.bore + 2.3]]), black));
-          add(mesh(disc(0.05, D.bore + 2.5, D.front + 0.02), mat.matte(0x101214)));
+          // an amplified photodetector (core/det-housing.js, as the trace meets it): a black anodised box with its corners
+          // rounded, the diode behind an SM1-threaded bore in its front; its outputs, power, gain switch and LED on it
+          const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h, rb = Math.max(D.bore, L), xb = -3.4, rc = 3;
+          // the box's outline across it (y, z), corners rounded, drawn out along its depth (x): solid behind the diode's can,
+          // and in front of it a plate with the bore through it, so the diode shows down the bore
+          const outline = (i = 0) => { const s = new T.Shape(), a = -D.w / 2 + i, b = D.w / 2 - i, lo = zbot + i, hi = zt - i;
+            s.moveTo(a + rc, lo); s.lineTo(b - rc, lo); s.quadraticCurveTo(b, lo, b, lo + rc); s.lineTo(b, hi - rc); s.quadraticCurveTo(b, hi, b - rc, hi);
+            s.lineTo(a + rc, hi); s.quadraticCurveTo(a, hi, a, hi - rc); s.lineTo(a, lo + rc); s.quadraticCurveTo(a, lo, a + rc, lo); return s; };
+          const along = (s, xa, xz) => { const e = new T.ExtrudeGeometry(s, { depth: xz - xa, bevelEnabled: false, curveSegments: 40 }); e.applyMatrix4(new T.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); e.translate(xa, 0, 0); return e; };
+          const plate = outline(), hole = new T.Path(); hole.absarc(0, 0, rb, 0, 2 * Math.PI, true); plate.holes.push(hole);
+          add(mesh(along(outline(), x0, xb), black), mesh(along(plate, xb, D.front), black), mesh(disc(0.05, rb, xb + 0.03), mat.matte(0x101214)));
+          // the bore's thread: fine rings down it
+          for (let k = 0; k < 6; k++) add(mesh(lathe([[D.front - 0.5 - k * 0.55, rb + 0.05], [D.front - 0.25 - k * 0.55, rb - 0.35], [D.front - k * 0.55, rb + 0.05]]), black));
+          // the front: a satin face plate inset on it, held by four screws at its corners
+          const satin = grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x1c2024 : 0x1a1d21, metalness: 0, roughness: 0.65, clearcoat: 0.3, clearcoatRoughness: 0.4 }), 'blast');
+          const fp = outline(1.5), fh = new T.Path(); fh.absarc(0, 0, rb + 1.2, 0, 2 * Math.PI, true); fp.holes.push(fh);
+          add(mesh(along(fp, D.front, D.front + 0.35), satin));
+          for (const [sy, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
+            const y = sy * (D.w / 2 - 4.5), z = sz > 0 ? zt - 4.5 : zbot + 4.5;
+            add(mesh(disc(0.5, 1.4, D.front + 0.6).translate(0, y, z), nickel), mesh(boxG(D.front + 0.82, D.front + 0.9, -0.9, 0.9, -0.2, 0.2).translate(0, y, z), mat.matte(0x15171a)));
+          }
+          // the diode in its can, set back in the bore
           add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
-          add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));   // the diode's can round it
-          // on top: its BNC output (a jack, as an instrument's) and its power jack; on its side its gain knob and its LED
-          const jack = (x, y) => { const up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateX(Math.PI / 2); c.translate(x, y, zt + (a + b) / 2); return c; };
-            add(mesh(up(6.4, 0, 2.4, 6), nickel), mesh(up(5.3, 2.4, 3.6), nickel), mesh(up(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
-              mesh(up(3.3, 3.6, 10.6), mat.matte(0xeeeae0)), mesh(up(0.75, 10.6, 10.7, 12), mat.matte(0x1c1d1f)));
-            const st = new T.CylinderGeometry(0.75, 0.75, 11.8, 12); st.rotateZ(Math.PI / 2); st.translate(x, y, zt + 9.6); add(mesh(st, nickel)); };
-          jack(x0 + 9, 11);
-          add(mesh(new T.CylinderGeometry(4, 4, 6, 24).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 3), mat.metal(0xc9ced2, 0.3)), mesh(new T.CylinderGeometry(1.2, 1.2, 0.2, 12).rotateX(Math.PI / 2).translate(x0 + 9, -12, zt + 6.05), mat.matte(0x111214)));
-          const knob = new T.CylinderGeometry(6, 6.3, 7, 32); knob.translate(0, -D.w / 2 - 3.5, 0); knob.translate(x0 + D.d / 2, 0, zbot + 18); add(mesh(knob, mat.matte(0x1a1c1f)));
-          add(mesh(boxG(x0 + D.d / 2 - 0.4, x0 + D.d / 2 + 0.4, -D.w / 2 - 7.05, -D.w / 2 - 7, zbot + 19, zbot + 23.5), mat.matte(0xf2f2f2)));
-          add(mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.5, 1).translate(x0 + D.d / 2, -D.w / 2, zbot + 34), mat.glow('#3fd36b')));
-          post(zbot);
+          // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
+          if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }
+          add(mesh(lathe([[-3.2, Math.max(L + 1.6, 3)], [-3.2, 4.6], [-0.1, 4.6], [-0.1, Math.max(L + 1.6, 3)]]), nickel));
+          // a BNC jack, its foot at (x, y, z) and pointing up, or out of the back: its hex nut, threaded body, bayonet sleeve
+          // with its two studs, and down inside the sleeve its PTFE insulator and gold centre pin
+          const ptfe = mat.matte(0xe9e6dc), gold = mat.metal(0xd4af37, 0.25), bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
+          const bnc = (x, y, z, back) => {
+            const J = new T.Group(), up = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateX(Math.PI / 2); c.translate(0, 0, (a + b) / 2); return c; };
+            J.add(mesh(up(7.2, 0, 2.2, 6), nickel), mesh(up(5.9, 2.2, 3.4, 40), nickel), mesh(up(4.8, 3.4, 12.6, 40, true), bright),
+              mesh(new T.RingGeometry(4.05, 4.8, 40).translate(0, 0, 12.6), bright), mesh(up(4.05, 3.4, 12.6, 40, true), mat.metal(0x8d9399, 0.35)),
+              mesh(up(3.2, 3.4, 10.4, 32), ptfe), mesh(up(0.55, 10.4, 11.6, 12), gold));
+            for (const s of [-1, 1]) J.add(mesh(new T.CylinderGeometry(0.75, 0.75, 1.6, 12).rotateZ(Math.PI / 2).translate(s * 5.5, 0, 10.2), bright));
+            J.position.set(x, y, z); if (back) J.rotation.y = -Math.PI / 2;
+            add(J);
+          };
+          for (const [jx, jy, jz, back] of detJacks(el)) bnc(jx, jy, jz, back);   // (a QPD's three on its back: X, Y and the sum)
+          // its power socket: a round three-pin connector, the pins in a dark insert
+          const [px, py] = detPowerJack(el);
+          add(mesh(new T.CylinderGeometry(5.2, 5.2, 1.6, 6).rotateX(Math.PI / 2).translate(px, py, zt + 0.8), nickel),
+            mesh(new T.CylinderGeometry(4, 4, 7, 40, 1, true).rotateX(Math.PI / 2).translate(px, py, zt + 4.6), bright),
+            mesh(new T.CylinderGeometry(3.4, 3.4, 6.2, 32).rotateX(Math.PI / 2).translate(px, py, zt + 4.2), mat.matte(0x16181a)));
+          for (let k = 0; k < 3; k++) { const a = Math.PI / 2 + k * 2 * Math.PI / 3; add(mesh(new T.CylinderGeometry(0.45, 0.45, 1.2, 10).rotateX(Math.PI / 2).translate(px + 1.6 * Math.cos(a), py + 1.6 * Math.sin(a), zt + 7.5), gold)); }
+          // on its side: the gain switch, a fluted knob with a white line, its steps marked round it, and the power LED
+          const xs = x0 + D.d / 2, ys = -D.w / 2, zk = zbot + 18;
+          const knob = new T.CylinderGeometry(5.6, 6, 7.5, 24); knob.translate(xs, ys - 3.75, zk);   // (a cylinder's axis is its y: out of the side)
+          const fl = new T.MeshStandardMaterial({ color: 0x1a1c1f, metalness: 0.2, roughness: 0.6, flatShading: true });
+          add(mesh(knob, fl), mesh(new T.CylinderGeometry(7.2, 7.2, 1, 40).translate(xs, ys - 0.5, zk), nickel));
+          add(mesh(boxG(xs - 0.35, xs + 0.35, ys - 7.56, ys - 7.5, zk + 1, zk + 5.2), mat.matte(0xf2f2f2)));
+          for (let k = 0; k < 8; k++) { const a = (-135 + k * 270 / 7) * deg; add(mesh(boxG(-0.25, 0.25, -0.05, 0, 8.6, 10).rotateY(a).translate(xs, ys - 0.02, zk), mat.matte(0xd9d9d9))); }
+          add(mesh(new T.CylinderGeometry(2, 2, 0.8, 24).translate(xs, ys - 0.4, zbot + 34), nickel),
+            mesh(new T.SphereGeometry(1.4, 16, 10).scale(1, 0.6, 1).translate(xs, ys - 0.9, zbot + 34), mat.glow('#3fd36b')));
+          hardware();
           return g;
         }
-        // a bare photodiode: its can in a small round mount, a BNC on its back for the photocurrent
-        const R = Math.max(9, L + 5);
+        // a bare photodiode: its can in its black threaded barrel (core/det-housing.js diodeBarrel), the thread showing
+        // along it, a lip round its face, a BNC out of its back for the photocurrent; its lens mount and post are its hardware
+        const B = diodeBarrel(el), rl = Math.max(L + 0.3, Math.min(B.r - 1.2, L + 1.5));
         add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
-        add(mesh(lathe([[-4, Math.max(L + 1, 2.5)], [-4, 4.7], [0.6, 4.7], [0.6, Math.max(L + 1, 2.5)]]), nickel));
-        add(mesh(lathe([[-18, 0], [-18, R], [-4, R], [-4, 0]]), black));
-        const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 28, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(-18 - (a + b) / 2, 0, 0); return c; };
-        add(mesh(bk(6.4, 0, 2.4, 6), nickel), mesh(bk(5.3, 2.4, 3.6), nickel), mesh(bk(4.8, 3.6, 12, 32, true), new T.MeshStandardMaterial({ color: 0xd0d4d8, metalness: 0.85, roughness: 0.26, side: T.DoubleSide })),
-          mesh(bk(3.3, 3.6, 10.6), mat.matte(0xeeeae0)));
-        post(-R);
+        add(mesh(lathe([[-3.2, Math.max(L + 0.6, 2.5)], [-3.2, rl], [0.4, rl], [0.4, Math.max(L + 0.6, 2.5)]]), nickel));
+        add(mesh(lathe([[B.x0, 0], [B.x0, B.r - 0.6], [B.x0 + 0.6, B.r], [B.x1 - 0.6, B.r], [B.x1, B.r - 0.6], [B.x1, rl], [0.45, rl], [0.45, Math.max(L + 0.6, 2.5)], [-3.2, Math.max(L + 0.6, 2.5)]]), black));   // (open in front: the can and its chip show through the lip)
+        for (let x = B.x0 + 1.4; x < B.x1 - 1; x += 0.8) add(mesh(lathe([[x, B.r + 0.01], [x + 0.4, B.r - 0.25], [x + 0.8, B.r + 0.01]]), black));
+        const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(B.x0 - (a + b) / 2, 0, 0); return c; };
+        const bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });
+        add(mesh(bk(Math.min(7.2, B.r), 0, 2.2, 6), nickel), mesh(bk(5.9, 2.2, 3.4, 40), nickel), mesh(bk(4.8, 3.4, 12.6, 40, true), bright), mesh(bk(4.05, 3.4, 12.6, 40, true), mat.metal(0x8d9399, 0.35)),
+          mesh(bk(3.2, 3.4, 10.4), mat.matte(0xe9e6dc)), mesh(bk(0.55, 10.4, 11.6, 12), mat.metal(0xd4af37, 0.25)));
+        for (const s of [-1, 1]) add(mesh(new T.CylinderGeometry(0.75, 0.75, 1.6, 12).translate(B.x0 - 10.2, s * 5.5, 0), bright));
+        hardware();
         return g;
       }
       case 'fibre': {
@@ -2125,7 +2286,7 @@ export const V3D = (() => {
         return g;
       }
       case 'stop': {
-        const b = el.outer / 2, o = el.offset || 0, m = mat.metal(0x3a4147, 0.45);
+        const b = el.outer / 2, o = el.offset || 0, m = mat.anodised();
         if (el.shape === 'round') { const s = shapeOf(circle(b)); s.holes.push(circle(el.aperture / 2, o)); add(mesh(plateShape(s, 1.5), m)); }
         else if (el.shape === 'disc') add(mesh(plateShape(shapeOf(circle(el.aperture / 2, o)), 1.5), m));
         else if (el.height > 0) {
@@ -2161,9 +2322,13 @@ export const V3D = (() => {
           const steel = el.colour === '#b9c0c6';
           if (steel) { const uv = new Float32Array(6 * M.n); for (let i = 0; i < 3 * M.n; i++) { uv[2 * i] = Math.atan2(P[3 * i + 1], P[3 * i]) / (2 * Math.PI); uv[2 * i + 1] = P[3 * i + 2] * 0.01; } geo.setAttribute('uv', new T.BufferAttribute(uv, 2)); }
           add(mesh(geo, steel ? mat.steel() : mat.anodised()));
+          // (a post holder's base: the screw through its slot)
+          const S = el.stock;
+          if (S.piece === 'base' && S.axis && S.at && typeof S.zabs === 'number') add(baseScrew(S.axis[0] - S.at[0], S.axis[1] + BASE_SLOT.off - S.at[1], BASE_SLOT.top - S.zabs));
           return g;
         }
-        add(mesh(geo, new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
+        // a clear one as glass, tinted by its colour
+        add(mesh(geo, el.material ? mat.glass(el.colour && el.colour !== '#8a8f96' ? el.colour : 0xa9d8e6, 0.3) : new T.MeshStandardMaterial({ color: col(el.colour || '#8a8f96'), roughness: 0.65, metalness: 0.25, side: T.DoubleSide })));
         return g;
       }
       case 'crystal': { const G = crystalGeom(el), hz = 2 * Math.max(...G.outline.map(p => Math.abs(p[1]))); add(mesh(upright(G.outline, hz), mat.glass(0xb79bff, 0.3))); return g; }
@@ -2197,7 +2362,7 @@ export const V3D = (() => {
       case 'chopper': {
         // the wheel across the beam, a gap over the beam (shown open, as on the bench), its motor behind; its outline one
         // simple loop, blade out and back round the hub, so the blades are filled (through the centre each time, they were not)
-        const Rw = 2 * L + 5, yc = -(L + 5), n = 8, D0 = clamp((el.duty || 50) / 100, 0.05, 0.95), gap = 2 * Math.PI * D0 / n, m = mat.body(0x2b3338);
+        const Rw = 2 * L + 5, yc = -(L + 5), n = 8, D0 = clamp((el.duty || 50) / 100, 0.05, 0.95), gap = 2 * Math.PI * D0 / n, m = mat.anodised();
         const Rh = Rw * 0.3, s = new T.Shape();
         for (let k = 0; k < n; k++) {
           const a0 = Math.PI / 2 + gap / 2 + k * 2 * Math.PI / n, a1 = a0 + 2 * Math.PI / n - gap;
@@ -2206,7 +2371,7 @@ export const V3D = (() => {
         }
         s.absarc(0, 0, Rh, Math.PI / 2 + gap / 2 - gap + 2 * Math.PI, Math.PI / 2 + gap / 2 + 2 * Math.PI, false);
         const wheel = plateShape(s, 1, 1.5); wheel.translate(0, yc, 0);
-        add(mesh(wheel, m), mesh(plateShape(shapeOf(circle(Rw * 0.3)), 1.2, 1.5).translate(0, yc, 0), m), mesh(disc(10, 6, -4.5).translate(0, yc, 0), mat.body(0x1b1f22)));
+        add(mesh(wheel, m), mesh(plateShape(shapeOf(circle(Rw * 0.3)), 1.2, 1.5).translate(0, yc, 0), m), mesh(disc(10, 6, -4.5).translate(0, yc, 0), mat.anodised()));
         return g;
       }
     }
@@ -2524,10 +2689,11 @@ export const V3D = (() => {
     (box.isEmpty() ? new T.Vector3(200, 200, 100) : box.getSize(s));
     const rad = Math.max(150, Math.hypot(s.x, s.y) / 2 + 60);
     R.sun.position.set(c.x - 0.45 * rad, c.y - 0.75 * rad, 2.2 * rad); R.sun.target.position.copy(c);
-    // the lab's light: brighter, from a warm sky and a pale floor, in the Light theme
+    // the lab's light: brighter, from a warm sky and a pale floor, in the Light theme. Soft: less of it from the sun,
+    // more from the sky and the room, so a face turned from the sun is still seen and a highlight does not glare
     const paper = benchLight();
-    R.sun.intensity = paper ? 1.8 : 1.6;
-    R.hemi.intensity = paper ? 1.0 : 0.5; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x404850);
+    R.sun.intensity = paper ? 1.3 : 1.15;
+    R.hemi.intensity = paper ? 1.35 : 0.85; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x404850);
     const sc = R.sun.shadow.camera; sc.left = -rad * 1.2; sc.right = rad * 1.2; sc.top = rad * 1.2; sc.bottom = -rad * 1.2; sc.near = 1; sc.far = 6 * rad; sc.updateProjectionMatrix();
     R.content = box;
     R.selKey = null;

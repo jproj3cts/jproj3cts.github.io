@@ -60,15 +60,20 @@ const fresnelPre = (lam, d) => [d > 0 ? Math.PI / 4 : -Math.PI / 4, 1 / Math.sqr
    phase factors, each sample's cos and sin times its amplitude, worked out once), and the new
    state. A field's step moves all N of its lines the same way, so the factors are worked out
    once a step rather than once a line. st = { d: spacing, z: past the waist, zR }. */
-function planMul(n, phAt, ampAt) {
-  const c = new Float64Array(n), s = new Float64Array(n);
-  for (let m = 0; m < n; m++) { const ph = phAt(m), a = ampAt; c[m] = Math.cos(ph) * a; s[m] = Math.sin(ph) * a; }
-  return { op: 'mul', c, s };
+function planMul(n, phAt, ampAt, c0, qa) {
+  // (the factors worked out when first asked for; c0 + qa (m - n/2)^2 is the same phase, for the graphics card's own
+  // working of it: see gpuCutsAsk)
+  let c = null, s = null;
+  const fill = () => {
+    c = new Float64Array(n); s = new Float64Array(n);
+    for (let m = 0; m < n; m++) { const ph = phAt(m), a = ampAt; c[m] = Math.cos(ph) * a; s[m] = Math.sin(ph) * a; }
+  };
+  return { op: 'mul', amp: ampAt, c0, qa, get c() { if (!c) fill(); return c; }, get s() { if (!s) fill(); return s; } };
 }
 function axisASPlan(ops, n, st, dist, lam) {
   ops.push({ op: 'dft', sign: -1 });
   const df = 1 / (n * st.d);
-  ops.push(planMul(n, m => { const fm = (m - n / 2) * df; return Math.PI * lam * dist * fm * fm; }, 1 / n));
+  ops.push(planMul(n, m => { const fm = (m - n / 2) * df; return Math.PI * lam * dist * fm * fm; }, 1 / n, 0, Math.PI * lam * dist * df * df));
   ops.push({ op: 'dft', sign: 1 });
   return { d: st.d, z: st.z + dist, zR: st.zR };
 }
@@ -78,15 +83,15 @@ function axisToWaistPlan(ops, n, st, lam, k) {          // sphere at z, to the w
   if (d < 0) ops.push({ op: 'rev' });
   const dW = lam * Math.abs(d) / (n * st.d);
   const [p0, a0] = fresnelPre(lam, d);
-  ops.push(planMul(n, m => { const r = (m - n / 2) * dW; return p0 - k * r * r / (2 * d); }, a0 * st.d));
+  ops.push(planMul(n, m => { const r = (m - n / 2) * dW; return p0 - k * r * r / (2 * d); }, a0 * st.d, p0, -k * dW * dW / (2 * d)));
   return { d: dW, z: 0, zR: st.zR };
 }
 function axisFromWaistPlan(ops, n, st, z2, lam, k) {    // waist plane, to a sphere at z2
-  ops.push(planMul(n, i => { const x = (i - n / 2) * st.d; return -k * x * x / (2 * z2); }, 1));
+  ops.push(planMul(n, i => { const x = (i - n / 2) * st.d; return -k * x * x / (2 * z2); }, 1, 0, -k * st.d * st.d / (2 * z2)));
   ops.push({ op: 'dft', sign: 1 });
   if (z2 < 0) ops.push({ op: 'rev' });
   const [p0, a0] = fresnelPre(lam, z2);
-  ops.push(planMul(n, () => p0, a0 * st.d));
+  ops.push(planMul(n, () => p0, a0 * st.d, p0, 0));
   return { d: lam * Math.abs(z2) / (n * st.d), z: z2, zR: st.zR };
 }
 function reverseLine(re, im) {
@@ -109,7 +114,7 @@ function axisPlan(n, st, t, lam, k) {
   if (axisHeld(st, t)) {
     // past the pilot's near field the line is kept against its reference sphere: taken off here
     const S = axisASPlan(ops, n, st, t, lam);
-    ops.push(planMul(n, i => { const x = (i - n / 2) * S.d; return k * x * x / (2 * z2); }, 1));
+    ops.push(planMul(n, i => { const x = (i - n / 2) * S.d; return k * x * x / (2 * z2); }, 1, 0, k * S.d * S.d / (2 * z2)));
     return { ops, st: S };
   }
   const W = in1 ? axisASPlan(ops, n, st, -st.z, lam) : axisToWaistPlan(ops, n, st, lam, k);
@@ -305,12 +310,11 @@ function cardCoef(ev, coef, cc) {
 /* the cosine of the critical angle for light going from index n1 to n2 (0: there is none) */
 const cardCrit = (n1, n2) => n1 > n2 && n2 > 0 ? Math.sqrt(1 - (n2 / n1) * (n2 / n1)) : 0;
 
-/* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
-export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
+/* (a Gaussian beam's axes: each mode's amplitude along x and y, and the phase's factors) */
+function gaussSetup(N, qx, qy, n, lam0, comps) {
   const k = 2 * Math.PI * n / lam0, lam = lam0 / n, G = Math.sqrt(Math.PI * N);
   const ax = { d: G * popW(qx[0], qx[1], lam) / N, z: qx[0], zR: qx[1] };
   const ay = { d: G * popW(qy[0], qy[1], lam) / N, z: qy[0], zR: qy[1] };
-  const re = new Float64Array(N * N), im = new Float64Array(N * N);
   // the Hermite-Gauss modes to add, [m, n, re, im] (a plain Gaussian when none are given);
   // modes of one order share a Gouy phase where qx = qy, as at a launch, so none is needed
   const cs = comps && comps.length ? comps : [[0, 0, 1, 0]];
@@ -332,6 +336,12 @@ export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
   const [axA, axP] = part(qx, ax, new Set(cs.map(c => c[0]))), [ayA, ayP] = part(qy, ay, new Set(cs.map(c => c[1])));
   const facs = P => { const c = new Float64Array(N), sn = new Float64Array(N), o = [0, 0]; for (let i = 0; i < N; i++) { sinCosTo(P[i], o); sn[i] = o[0]; c[i] = o[1]; } return [c, sn]; };
   const [axC, axS] = facs(axP), [ayC, ayS] = facs(ayP);
+  return { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS };
+}
+/* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
+export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
+  const { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS } = gaussSetup(N, qx, qy, n, lam0, comps);
+  const re = new Float64Array(N * N), im = new Float64Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     let ar = 0, ai = 0;
     for (const [m, n2, cr, ci] of cs) { const v = axA.get(m)[i] * ayA.get(n2)[j]; ar += v * cr; ai += v * ci; }
@@ -343,6 +353,24 @@ export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
   const s = Math.sqrt((power === undefined ? 1 : power) / popStats2(F).power);
   for (let i = 0; i < N * N; i++) { re[i] *= s; im[i] *= s; }
   return F;
+}
+/* The same beam made a vector (field2Vector) as its axes alone, for the card to make (gpuLaunch): each axis's factor
+   for each mode along it, [re, im] a sample, and each term's two factors and its coefficients in s and p, the power
+   set from the axes' sums (the phase being the same for every mode, the modes' overlaps are of their amplitudes) */
+export function popGaussAxes(N, qx, qy, n, lam0, power, comps, J) {
+  const { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS } = gaussSetup(N, qx, qy, n, lam0, comps);
+  const ms = [...axA.keys()], ns = [...ayA.keys()];
+  const cx = (A, C, S) => { const o = new Float64Array(2 * N); for (let i = 0; i < N; i++) { o[2 * i] = A[i] * C[i]; o[2 * i + 1] = A[i] * S[i]; } return o; };
+  const gram = (A, a, b) => { let t = 0; const u = A.get(a), v = A.get(b); for (let i = 0; i < N; i++) t += u[i] * v[i]; return t; };
+  let p = 0;
+  for (const [m, n2, cr, ci] of cs) for (const [m2, n3, cr2, ci2] of cs) p += (cr * cr2 + ci * ci2) * gram(axA, m, m2) * gram(ayA, n2, n3);
+  const s = Math.sqrt((power === undefined ? 1 : power) / (p * ax.d * ay.d));
+  const [sr, si, pr, pi] = [J[0], -J[1], J[2], -J[3]];
+  const terms = cs.map(([m, n2, cr, ci]) => {
+    const a = s * cr, b = s * ci;
+    return [ms.indexOf(m), ns.indexOf(n2), a * sr - b * si, a * si + b * sr, a * pr - b * pi, a * pi + b * pr];
+  });
+  return { N, ax, ay, n, lam0, X: ms.map(m => cx(axA.get(m), axC, axS)), Y: ns.map(m => cx(ayA.get(m), ayC, ayS)), terms };
 }
 
 /* One segment of free space: whole fields for the next surface, and fast in-plane cuts
@@ -390,13 +418,20 @@ export function popLeg2(F0) {
       for (const t of ts) {
         if (ahead.has(t)) continue;
         const w = weights(t);
+        w.t = t;
         ahead.set(t, w);
         if (!by.has(w.base)) by.set(w.base, []);
         by.get(w.base).push(w);
       }
       for (const [base, ws] of by) {
         // (on the card: asked for, and handed over when the run reads its cuts, before any is drawn)
-        if (base.g) { gpuCutsAsk(base.g, N, ws.map(w => w.h), (q, c, line) => { if (c) ws[q].g2 = line; else ws[q].g = line; }); continue; }
+        if (base.g) {
+          // (each line moved on along the beam on the card too, by the plan the processor would follow: its state kept)
+          const plans = ws.map(w => { const P = axisPlan(N, F0.ax, w.t, lam, k); w.st = P.st; return { ops: P.ops, ph: -k * w.t }; });
+          const planned = gpuCutsAsk(base.g, N, ws.map(w => w.h), (q, c, line) => { if (c) ws[q].g2 = line; else ws[q].g = line; }, plans);
+          for (const w of ws) w.planned = planned;
+          continue;
+        }
         const hs = ws.map(w => w.h), g = WK.cuts(base.re, base.im, N, hs), g2 = base.re2 ? WK.cuts(base.re2, base.im2, N, hs) : null;
         ws.forEach((w, q) => { w.g = g[q]; w.g2 = g2 && g2[q]; });
       }
@@ -418,6 +453,8 @@ export function popLeg2(F0) {
             gr[i] += a * ur - b * ui; gi[i] += a * ui + b * ur;
           }
         }
+        // (a line the card has moved on already, its phase on it)
+        if (got && pre.planned) return [gr, gi, pre.st];
         const st = axisRoute(gr, gi, F0.ax, t, lam, k);
         // the phase this far along that the full 2D step would add: e^{-ikt}
         const ph = -k * t, c0 = Math.cos(ph), s0 = Math.sin(ph);
@@ -607,6 +644,8 @@ export function field2Fill(F) {
   }
   return Math.max(fillHold(mx), fillHold(my), fillHold(sx), fillHold(sy));
 }
+/* the same figure from those four sums worked out elsewhere (on the card: gpuFillAsk) */
+export const fillFrom = ms => Math.max(...ms.map(fillHold));
 /* A sample this far under the brightest (in irradiance: a hundred-millionth of its amplitude) is dark: a surface does
    nothing to it. The fields come out within 2 parts in 100 000 of every sample worked. */
 const DARK_SAMPLE = 1e-16;
@@ -777,7 +816,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const M = ev.mask, off = Math.abs(ev.ly - M.o);
       const near = M.shape === 'knife' ? off < 3 * wix : M.shape === 'disc' ? off - M.a < 3 * wix : true;
       if (near) { ex = true; ey = M.shape !== 'knife' && (!M.slits || M.h > 0); }
-    } else if (maskFn) {
+    } else if (ev.surf && ev.surf.shadowOf) ex = ey = true;        // an object's shadow: an edge across the beam
+    else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
     } else if (isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips
@@ -970,6 +1010,7 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const Rc = gpuSurface(F.g, N, P, edgeTab, P[91] === 1 && coef ? cardCoef(ev, coef, cardCrit(P[109], P[110])) : null, P[83] === 1, cardCrit(P[109], P[110]));
       const so = gpuStats(Rc.g, N, ax.d, ay.d), at = yield gpuSums(N), sm = at(Rc.sums), a = at(so);
       [pU, pArea, pAmp, eA, eB, eC] = sm;
+      if (sm[6]) steep = 1;
       cardS = [Rc.g, a];
     } else {
     const R = WKS.surfaceLoop(P, F, edgeTab, {

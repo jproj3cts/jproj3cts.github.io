@@ -609,8 +609,9 @@ export function wireActions() {
   canvas.addEventListener('contextmenu', e => {
     e.preventDefault();
     if (LOCKED) return;
-    if (performance.now() - penEnded < 800) return;          // that right-click ended a pen path
-    if (performance.now() - RIGHT.panned < 250) return;      // that right button panned the bench (its menu comes just after the release)
+    // (0: none yet, or a page just opened would ignore its first right-click)
+    if (penEnded && performance.now() - penEnded < 800) return;          // that right-click ended a pen path
+    if (RIGHT.panned && performance.now() - RIGHT.panned < 250) return;  // that right button panned the bench (its menu comes just after the release)
     if (RIGHT.on && !RIGHT.moved) { RIGHT.menu = () => benchContext(e); return; }   // still held: the menu when it is let go, unless it drags
     if (RIGHT.on) return;
     benchContext(e);

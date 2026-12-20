@@ -368,3 +368,24 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: a laser at (-110, 10.6) along +x, a flat mirror tilted to send it to +y, a white card 170 mm away (there is
   no part for one: the nearest is a mirror, which sends the light off at the mirror angle, or a black wall); a lens and
   photodiode beside the laser looking at the card's spot: the photodiode reads 0 whatever the card is made of.
+
+## RB-34: Request: a spinning polygon mirror, and a scope that shows what a moving beam did over time
+- Status: open (request). Found 20 Dec 2026 (hand-made reel "How does the checkout read a barcode?", vid/rbar.cjs in the reel repo).
+- Area: mirror part (no polygon/spinning kind), engines/elec.js (opticalSignals, the quasi-static drive table), the
+  oscilloscope (engines/elec.js scope, its 3D screen in ui/view3d.js).
+- What happens: a laser scanner's spinning polygon mirror (a checkout's barcode scanner, a laser printer, lidar) has no
+  part: the reel builds it from 8 flat mirrors and turns them from a script, frame by frame. The light sensor's reading
+  follows the turn (J.detector each step), but the bench's oscilloscope, in Normal or Roll mode, only shows the bench's
+  light as it is now: a flat line at today's level, never the train of pulses the scan made. The one built-in way to move
+  a beam in time, a steering mirror driven by a signal generator, is worked out quasi-statically at LEVELS − 4 = 17 drive
+  levels across its swing with a spline between (opticalSignals, LEVELS 21), so a pattern finer than about 1/17 of the
+  sweep (a barcode's 43 bars and gaps across it) is smoothed away on the scope.
+- Expected: a polygon scanner part (facets, inscribed radius, motor speed in rpm), or a spinning kind of mirror, whose
+  sweep the photodiode signal follows through time at a resolution set by the pattern (or a drive table as fine as the
+  sweep needs), so that a scope shows the barcode's pulse train; or a Roll mode that keeps the light's history while
+  a bench is changed from a script or animated.
+- Reproduce: chal/barcode.cjs's bench (laser at (-120, 10.6) along +x, a 25.4 mm 50/50 plate at (-60, 10.6) angle 45,
+  8 facets of 12.2 mm round (10.6, 0), an EAN-8 of 1.2 mm modules 170 mm away, lens + housed photodetector at +y of the
+  splitter, BNC to a scope in Roll); turn the facets 8.6° → -8.6° from a script: J.detector('Light sensor').mw traces the
+  bars, the scope's screen shows a flat line. Or: a steering mirror's turn input on a signal generator's triangle at
+  1 Hz, ±8° — the scope shows a smooth hump, not the bars.

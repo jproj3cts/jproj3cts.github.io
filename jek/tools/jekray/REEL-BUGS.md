@@ -632,3 +632,34 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: a 940 nm Source (pattern 'line', 15 rays, divergence 13 degrees) through two transmission Gratings 257 lp/mm,
   blaze 470, eff 100 (the second roll 90), onto a screen 300 mm away, minPower 0.01: the screen's hits fall off as
   sinc^2 from the 0/+1 pair outward; there is no setting that gives 3 or more equal orders.
+
+## RB-50: A Cassegrain's camera gets no diffracted field: the beam's middle stops on the back of the secondary
+- Status: open. Found 20 Dec 2026 (hand-made reel "Why did Hubble need glasses?", chal/hubble.cjs + chal/hubbleprobe.mjs in
+  the reel repo), confirmed on 8239765.
+- Area: engines/diffraction.js `popScreenPrep` (only beams whose `endEl` is the screen count), the beam tree (a source's
+  pilot beam follows its middle ray), engines/ccd.js `ccdBands` (falls back to ray counts).
+- What happens: Hubble's optics at full size: one round source 2400 mm wide (pattern hex, 31 rays, 550 nm) on the axis,
+  the 2.4 m main mirror (R 11040, k -1.0023, a 280 mm hole), the 300 mm convex secondary 4906 mm out (R -1358,
+  k -1.4967), a CCD (640 x 384, 5 um) at the focus 1500 mm behind the main mirror. The trace has ONE beam, and its middle
+  runs into the back of the secondary, so no beam ends on the CCD: `diffraction(ccd)` is null and the CCD only counts rays.
+  Its peak then comes in whole rays: 2578, 5151, 7722, 10310 ... e-; the flawed mirror (k -1.0139) reads 5149 against
+  4.12e5 for the good one, and moving the CCD 2 mm off focus drops the good one to 1.0e4: a ray count, not the Airy
+  pattern. The same with the secondary's baffle taken away. Every on-axis telescope with a central obstruction
+  (Cassegrain, Ritchey-Chretien, Schmidt-Cassegrain, Newtonian) has this.
+- Expected: the field reaches the camera through the annulus the obstruction leaves (the obstruction as a dark disc in the
+  pupil), so the camera shows the obscured Airy pattern and its aberrations. The lens designer does this already for the
+  same parts as an assembly (its PSF and encircled energy treat the secondary as a shade: Strehl 0.9997, 90% in 0.1").
+- Reproduce: the bench above (chal/hubble.cjs `els({rays: 31})`), `B.trace()`: beams 1; `B.ccd('Camera sensor', {frame:true})`
+  peak in multiples of one ray's electrons; `diffraction(el)` (engines/pd-cavity.js) returns null.
+- Reel's handling: every number and the camera's picture come from the lens designer (an assembly of the same mirrors,
+  psfAnalysis), not the bench's CCD; the CCD stays as the camera's place in 3D.
+
+## RB-51: A part's height (z) is cut to 2000 mm without a word
+- Status: open. Found 20 Dec 2026 (same reel), confirmed on 8239765.
+- Area: state/elements.js normElement (`base.z = clamp(+e.z, 0, 2000)`).
+- What happens: a full-size telescope (a 4 m tube) needs its axis about 2.2 m up for its body to clear the table. Loaded
+  with z 3000, every part comes back at z 2000 (headless `element('M').z` -> 2000), so the optics sit 1 m lower than the
+  STL body built round them (placed at 3000 by its own numbers) and the light runs outside the tube, with no warning.
+- Expected: either a higher limit (the bench already holds parts 20 m apart), or a note when a height is cut.
+- Reproduce: `openBench({ elements: [{ type: 'mirror', name: 'M', z: 3000, ... }] })`, `element('M').z` -> 2000.
+- Reel's handling: the axis at 2000 mm and the tube's aft shroud made 3.9 m wide instead of Hubble's 4.3 m.

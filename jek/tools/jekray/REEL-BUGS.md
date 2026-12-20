@@ -499,7 +499,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: open the michelson demo in 3D, switch the light to rays and envelope: the output port's beam is drawn at full
   brightness while its screen reads the fringes.
 
-## RB-40: Request: a microscope objective that keeps a sharp focus off its axis (the sine condition), for tweezer arrays
+## RB-42: Request: a microscope objective that keeps a sharp focus off its axis (the sine condition), for tweezer arrays
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How do quantum computers hold single atoms?", jek-insta
   chal/qatoms-probe.cjs).
 - Area: parts/mask.js (the ideal-lens delay formula), parts/lens.js; engines/diffraction.js (trapSolve).
@@ -515,7 +515,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: OV='{"mW":2}' and OV='{"mW":2,"ang":0.5,"ysc":0.0873}' in node chal/qatoms-probe.cjs (jek-insta): the two
   depths above.
 
-## RB-41: Request: show the atom an atom trap holds in 3D; an STL marker at the focus stops the light and wrecks the trap
+## RB-43: Request: show the atom an atom trap holds in 3D; an STL marker at the focus stops the light and wrecks the trap
 - Status: open (request). Found 20 Dec 2026 (hand-made reel "How do quantum computers hold single atoms?").
 - Area: ui/view3d.js (particle3 draws a Particle part's sign, far larger than life; a screen's atom trap draws nothing),
   parts/stl.js (every STL stops light), engines/diffraction.js (trapBeams).

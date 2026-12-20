@@ -30,7 +30,7 @@ import { stackMet, stackOrder } from '../core/sag.js';
 import { ffGrad, ffSag } from '../core/freeform.js';
 import { dpBend, dpPhase, dpPower, dpSlopeOverR } from '../core/diffractive.js';
 import { GR_REACH, grDelta, grH, grSlopeOverR, grStep } from '../core/gradient.js';
-import { elementSurfaces, meshFace, meshMark, meshRay, meshSize } from '../core/stl.js';
+import { elementSurfaces, meshFace, meshMark, meshRay, meshShadow, meshSize } from '../core/stl.js';
 import { ELEC } from './elec.js';
 import {
   frame, lensEdges, maskBeamFit, maskMeanSlope, stopExtent, stopMargin, stopSlitLike, toLocal, toLocalDir, toWorld,
@@ -1411,6 +1411,27 @@ function traceSceneAsPosed() {
           // a ring's branch (stackZones): of the face it was split at, it meets only its ring's surface, over the whole face
           const zb = !!(zoneS && s.el === zoneS.el && s.stack === zoneS.stack);
           if (zb && !(zoneS.base && zoneS.base.layers ? zoneS.base.layers.includes(s) : s === zoneS.base)) continue;   // (a hole's ring: none)
+          if (s.mesh && isQ && s.kind === 'absorb') {
+            // An opaque object and a beam: its reference ray is no light, and passes it; the object is met as a stop is, by
+            // the upright plane square to the beam through the point nearest the object's centre, its shadow (its own
+            // triangles carried along the beam onto that plane, meshShadow) the mask. The beam keeps the share that lands
+            // in the light, its field is cut to the shadow there and diffracts from it; its rays still meet the triangles.
+            if (last && last.shadowOf === s.el.id) continue;
+            const hD = Math.hypot(dx, dy); if (hD < 1e-6) continue;
+            const C = [s.el.x - px, s.el.y - py, zOf(s.el) - zh], d3 = [dx, dy, uz || 0];
+            const tc = C[0] * d3[0] + C[1] * d3[1] + C[2] * d3[2];
+            if (!(tc > 1e-6) || tc >= best) continue;
+            const R = Math.hypot(...meshSize(s.el)) / 2, off = Math.hypot(C[0] - d3[0] * tc, C[1] - d3[1] * tc, C[2] - d3[2] * tc);
+            const bwS = beamAt(qr + tc, qi, nCur, nm, m2Env(src)).w;
+            if (off > R + 4 * bwS) continue;
+            const P = [px + dx * tc, py + dy * tc, zh + (uz || 0) * tc], Ls = 4.5 * bwS;
+            const margin = meshShadow(s.el, P, d3, 0, P[2] - zOf(s.el), Ls);
+            if (!margin) continue;
+            const ir = makeSurf(s.el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: s.el.id });
+            ir.f = { ox: P[0], oy: P[1], c: dx / hD, s: dy / hD }; ir.maskMargin = margin;
+            best = tc; hit = ir; hitSeg = false;
+            continue;
+          }
           if (s.mesh) {
             // an STL object: met against its triangles, in 3D; a clear one's face met is a surface of its glass (meshFace),
             // which way round as the ray stands in it: in air it goes in, in the glass it comes out (faces wound either way)
@@ -1744,9 +1765,12 @@ function traceSceneAsPosed() {
             // (a stop tipped or rolled: the beam met on its turned face, so a knife edge rolled level cuts a beam above or below it)
             const bwI = beamAt(qr, qi, nCur, nm, m2Env(src)).w, through = s.tilt ? beamShare(s, px, py, zh, dx, dy, uz, bwI, anyZ) : apertureShare(s, ly, Math.abs(cosd) || 1, bwI, bwI, hS);
             qShare *= through;          // (however little: a slit's is small, and its light is all the bench has)
-            // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do
-            if (m.wall && through <= SPLIT_MIN) { pts.length -= 2; break; }
+            // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do (and an
+            // object's shadow over the whole beam)
+            if ((m.wall || s.shadowOf) && through <= SPLIT_MIN) { pts.length -= 2; break; }
           }
+          // an object's shadow: its mask is told by its edge alone (the distance to it, maskMargin), as a cut's is
+          if (s.shadowOf) { evt = passEv(); pts.length -= 2; last = s; continue; }
           // (a wall's mask is told as the hole nearest the beam: a round opening there, across the plate (o) and up it
           // (ov, from the plate's centre, where the field's samples are measured from), for the field's sampling)
           const near = m.wall ? m.wall.holes.reduce((b, q) => (!b || Math.hypot(q[0] - ly, q[1] - hS) < Math.hypot(b[0] - ly, b[1] - hS) ? q : b), null) || [ly, hS, 1e-3] : null;

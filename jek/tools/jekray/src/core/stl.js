@@ -154,6 +154,83 @@ export function meshOf(el) {
   meshCache.set(el.id, out);
   return out;
 }
+/* An opaque object's shadow on a beam: its triangles carried along the beam's way (the unit d, in 3D) onto the upright
+   plane through P (x, y, height) square to the beam's way in the bench plane, where u runs across the beam (to the left
+   of its way) and v is the height above the object's own centre. Laid on a grid over u0 ± L, v0 ± L, and kept as the
+   signed distance to the shadow's edge (positive in the light, in mm), as a stop's edge is told to the beam and the
+   field: (u, v) => margin. Null when the shadow misses the square. */
+const shadowKept = new Map();
+export function meshShadow(el, P, d, u0, v0, L, N = 256) {
+  const M = meshOf(el); if (!M || !M.n) return null;
+  const h = Math.hypot(d[0], d[1]); if (h < 1e-6) return null;
+  const key = [el.id, M.data.length, M.size, el.x, el.y, zOf(el), el.angle, el.tip, el.roll, el.scale, ...P, ...d, u0, v0, L, N].map(v => typeof v === 'number' ? +v.toPrecision(9) : v).join(',');
+  if (shadowKept.has(key)) return shadowKept.get(key);
+  const a = el.angle * deg, ca = Math.cos(a), sa = Math.sin(a), t = (el.tip || 0) * deg, ct = Math.cos(t), st = Math.sin(t), r = (el.roll || 0) * deg, cr = Math.cos(r), sr = Math.sin(r);
+  const sc = el.scale || 1, z0 = zOf(el), nx = d[0] / h, ny = d[1] / h, ax = -ny, ay = nx, dn = d[0] * nx + d[1] * ny;
+  // each corner of the object (its own frame) to where its shadow falls on the plane, in the fine grid's pixels: rolled,
+  // tipped, then turned onto the bench (meshRay's frame, the other way), then along d to the plane
+  // (laid on a grid twice as fine as the one kept, so the edge's place is good to a quarter of a kept pixel)
+  const NF = 2 * N, px = 2 * L / NF, dark = new Uint8Array(NF * NF), T = M.T, nv = 3 * M.n, G = new Float64Array(2 * nv);
+  for (let q = 0; q < nv; q++) {
+    let x = T[3 * q] * sc, y = T[3 * q + 1] * sc, z = T[3 * q + 2] * sc;
+    const y1 = y * cr - z * sr, z1 = y * sr + z * cr, x2 = x * ct - z1 * st, z2 = x * st + z1 * ct;
+    const X = el.x + x2 * ca - y1 * sa - P[0], Y = el.y + x2 * sa + y1 * ca - P[1], s = (X * nx + Y * ny) / dn;
+    G[2 * q] = ((X - d[0] * s) * ax + (Y - d[1] * s) * ay - u0 + L) / px - 0.5;
+    G[2 * q + 1] = (z2 - d[2] * s - v0 + L) / px - 0.5;
+  }
+  let any = false;
+  for (let j = 0; j < M.n; j++) {
+    // the pixels whose centres the triangle covers (edges taken either way round; a triangle seen edge-on covers none,
+    // and its neighbours cover what it would)
+    const ax0 = G[6 * j], ay0 = G[6 * j + 1], bx = G[6 * j + 2], by = G[6 * j + 3], cx = G[6 * j + 4], cy = G[6 * j + 5];
+    const i0 = Math.max(0, Math.ceil(Math.min(ax0, bx, cx))), i1 = Math.min(NF - 1, Math.floor(Math.max(ax0, bx, cx)));
+    const k0 = Math.max(0, Math.ceil(Math.min(ay0, by, cy))), k1 = Math.min(NF - 1, Math.floor(Math.max(ay0, by, cy)));
+    if (i0 > i1 || k0 > k1) continue;
+    const ar = (bx - ax0) * (cy - ay0) - (by - ay0) * (cx - ax0);
+    if (Math.abs(ar) < 1e-12) continue;
+    const sg = ar > 0 ? 1 : -1;
+    for (let k = k0; k <= k1; k++) for (let i = i0; i <= i1; i++) {
+      if (sg * ((bx - ax0) * (k - ay0) - (by - ay0) * (i - ax0)) >= 0 && sg * ((cx - bx) * (k - by) - (cy - by) * (i - bx)) >= 0 && sg * ((ax0 - cx) * (k - cy) - (ay0 - cy) * (i - cx)) >= 0) { dark[k * NF + i] = 1; any = true; }
+    }
+  }
+  if (!any) { shadowKept.set(key, null); return null; }
+  // the distance from each pixel to the nearest of the other kind (Felzenszwalb and Huttenlocher's exact transform)
+  const edt = want => {
+    const INF = 1e20, f = new Float64Array(NF * NF), g = new Float64Array(NF), v = new Int32Array(NF), z = new Float64Array(NF + 1);
+    for (let o = 0; o < NF * NF; o++) f[o] = dark[o] === want ? 0 : INF;
+    // the squared distance along one line of the grid (from o, every stride), in place
+    const line = (o, stride) => {
+      for (let q = 0; q < NF; q++) g[q] = f[o + q * stride];
+      let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+      for (let q = 1; q < NF; q++) {
+        let r = v[k], s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r));
+        while (s <= z[k]) { k--; r = v[k]; s = ((g[q] + q * q) - (g[r] + r * r)) / (2 * (q - r)); }
+        k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+      }
+      k = 0;
+      for (let q = 0; q < NF; q++) { while (z[k + 1] < q) k++; const r = v[k]; f[o + q * stride] = (q - r) * (q - r) + g[r]; }
+    };
+    for (let k = 0; k < NF; k++) line(k * NF, 1);
+    for (let i = 0; i < NF; i++) line(i, NF);
+    return f;
+  };
+  const toDark = edt(1), toLight = edt(0), mf = new Float64Array(NF * NF);
+  // (half a pixel back: the edge lies between a pixel and its neighbour of the other kind)
+  for (let o = 0; o < NF * NF; o++) mf[o] = dark[o] ? -(Math.sqrt(toLight[o]) - 0.5) * px : (Math.sqrt(toDark[o]) - 0.5) * px;
+  // read on the fine grid between its pixels' centres (a distance is near enough straight between them)
+  const lerp = (G, n, p, u, v) => {
+    const fi = Math.min(n - 1, Math.max(0, (u - u0 + L) / p - 0.5)), fk = Math.min(n - 1, Math.max(0, (v - v0 + L) / p - 0.5));
+    const i = Math.min(n - 2, Math.floor(fi)), k = Math.min(n - 2, Math.floor(fk)), x = fi - i, y = fk - k;
+    return (G[k * n + i] * (1 - x) + G[k * n + i + 1] * x) * (1 - y) + (G[(k + 1) * n + i] * (1 - x) + G[(k + 1) * n + i + 1] * x) * y;
+  };
+  // kept on the coarser grid, read the same way
+  const pc = 2 * L / N, m = new Float32Array(N * N);
+  for (let k = 0; k < N; k++) for (let i = 0; i < N; i++) m[k * N + i] = lerp(mf, NF, px, u0 - L + (i + 0.5) * pc, v0 - L + (k + 0.5) * pc);
+  const margin = (u, v) => lerp(m, N, pc, u, v);
+  if (shadowKept.size > 64) shadowKept.delete(shadowKept.keys().next().value);
+  shadowKept.set(key, margin);
+  return margin;
+}
 /* where a ray (from o, along the unit d, in the bench: x, y, height) first meets the object, or
    null: taken into its own frame, as the 3D view draws it (yaw, then tip, then roll) */
 export function meshRay(el, o, d, tmin, info) {

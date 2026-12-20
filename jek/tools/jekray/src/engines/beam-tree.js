@@ -94,6 +94,7 @@ export function popRoundEv(ev) {
   if (!ev) return true;
   // off the plane: a part met above or below its centre, tipped or rolled, or a beam that rises
   if (ev.surf && ev.surf.tilt) return false;
+  if (ev.surf && ev.surf.shadowOf) return false;            // an object's shadow is no round opening
   if (ev.hz !== undefined && ev.surf && ev.surf.el && Math.abs(ev.hz - zOf(ev.surf.el)) > 1e-9) return false;
   if ((ev.din3 && ev.din3[2]) || (ev.dout3 && ev.dout3[2])) return false;
   // a link plane is no surface: where on it the beam crosses changes nothing about the beam

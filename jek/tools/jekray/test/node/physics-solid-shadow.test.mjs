@@ -1,0 +1,71 @@
+/* An opaque imported solid across a beam (RB-45): its shadow cuts the beam as a stop's edge does. The beam keeps the light
+   that misses it, its field is cut to the solid's outline and diffracts from it, and its middle ray passing the solid no
+   longer ends the beam (a fan's rays then reached a camera one by one, each a point: a peak several times too high) */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openBench } from '../../headless.mjs';
+import { meshEncode } from '../../src/core/stl.js';
+
+const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
+// a block a (along the beam) by b (across) by c (up), centred on its part
+function block(a, b, c) {
+  const P = [[-a / 2, -b / 2], [a / 2, -b / 2], [a / 2, b / 2], [-a / 2, b / 2]], T = [], tri = (p, q, r) => T.push(...p, ...q, ...r);
+  const lo = P.map(([x, y]) => [x, y, -c / 2]), hi = P.map(([x, y]) => [x, y, c / 2]);
+  for (let i = 1; i < 3; i++) { tri(lo[0], lo[i + 1], lo[i]); tri(hi[0], hi[i], hi[i + 1]); }
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; tri(lo[i], lo[j], hi[j]); tri(lo[i], hi[j], hi[i]); }
+  return meshEncode(T, 'block');
+}
+const erf = x => { const t = 1 / (1 + 0.3275911 * Math.abs(x)), y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return x >= 0 ? y : -y; };
+const W0 = 1;
+const laser = { type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 633, power: 1, w0: W0, z0: 0, rays: 0, gauss: true, popN: 128 };
+const det = { type: 'detector', id: 'D', name: 'D', x: 40, y: 0, angle: 180, length: 30 };
+const cam = { type: 'ccd', id: 'C', name: 'C', x: 40, y: 0, angle: 180, nx: 300, ny: 40, pitch: 10, exposure: 1e-6, well: 1e15, noise: false };
+// a solid covering everything across from y = e upwards (side 1) or downwards (side -1), in the beam at x = -20
+const slab = (e, side) => ({ type: 'stl', id: 'T', name: 'T', x: -20, y: e + side * 20, angle: 0, mesh: block(2, 40, 40) });
+const bench = els => openBench({ format: 'jekray', version: 1, elements: els, fibres: [] });
+
+test('a solid over part of a Gaussian beam passes the share outside it, and only that', async () => {
+  for (const [e, side] of [[0.5, 1], [-0.3, -1], [0.9, -1]]) {
+    const B = await bench([laser, slab(e, side), det]);
+    B.trace();
+    // the light in y < e (side 1) or y > e (side -1), at the beam's width there
+    const w = W0 * Math.hypot(1, 40 * 633e-6 / (Math.PI * W0 * W0)), pass = 0.5 * (1 + side * erf(Math.SQRT2 * e / w));
+    near(B.detector('D').mw, pass, 0.006, 'edge at ' + e + ', side ' + side);
+  }
+});
+
+test('a solid\u2019s edge cuts the field as a knife edge does: the same light, the same fringes on a camera', async () => {
+  const B1 = await bench([laser, slab(0.4, 1), cam]); B1.trace(); const A = B1.ccd('C', { frame: true });
+  let best = null;
+  for (const side of [1, -1]) {
+    const B2 = await bench([laser, { type: 'stop', id: 'K', name: 'K', x: -20, y: 0, angle: 0, shape: 'knife', offset: 0.4, side, outer: 50, aperture: 5 }, cam]);
+    B2.trace(); const K = B2.ccd('C', { frame: true });
+    const diff = A.electrons.reduce((a, v, i) => a + Math.abs(v - K.electrons[i]), 0) / K.electrons.reduce((a, v) => a + v, 0);
+    if (!best || diff < best.diff) best = { diff, K };
+  }
+  near(A.mw, best.K.mw, 0.015 * best.K.mw, 'power on the camera');
+  assert.ok(best.diff < 0.03, 'the frames differ by ' + best.diff);
+});
+
+test('a solid across a beam\u2019s middle no longer ends the beam: a fan\u2019s focus dims, never brightens', async () => {
+  const fan = (i, y) => ({ type: 'source', id: 'F' + i, name: 'F' + i, x: -100, y, angle: 0, wavelength: 1000, power: 1, width: 8, rays: 19, pattern: 'hex', gauss: false, splitFrom: i ? 'F0' : null });
+  const lens = { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 60, surfaces: [{ R: 103.4 }, { R: -103.4 }], gaps: [5], materials: [{ glass: 'N-BK7' }] };
+  const ccd = { type: 'ccd', id: 'C', name: 'C', x: 102.7, y: 0, angle: 180, nx: 200, ny: 40, pitch: 5, exposure: 1e-6, well: 1e12, noise: false };
+  const bar = y => ({ type: 'stl', id: 'T', name: 'T', x: -50, y, angle: 0, mesh: block(2, 2, 30) });
+  const run = async els => { const B = await bench([...els, lens, ccd]); const t = B.trace(); return { t, c: B.ccd('C') }; };
+  // one fan: a bar across its pupil takes light from the focus, and never adds to its peak
+  const open = await run([fan(0, 0)]);
+  for (const dy of [0, 2, 3]) {
+    const cut = await run([fan(0, 0), bar(dy)]);
+    assert.ok(cut.t.beams >= open.t.beams, 'the beam goes on past the bar (' + cut.t.beams + ' beams)');
+    assert.ok(cut.c.mw < open.c.mw, 'light blocked: ' + cut.c.mw + ' of ' + open.c.mw);
+    assert.ok(cut.c.peak < open.c.peak, 'the peak ' + cut.c.peak + ' against ' + open.c.peak);
+  }
+  // three fans split from one laser (a segmented pupil): a bar on one takes its share, and the beam goes on
+  const three = [fan(0, -12), fan(1, 0), fan(2, 12)], open3 = await run(three), cut3 = await run([...three, bar(12)]);
+  assert.ok(cut3.t.beams >= open3.t.beams);
+  near(cut3.c.mw / open3.c.mw, 1 - (1 - (await run([fan(0, 0), bar(0)])).c.mw / open.c.mw) / 3, 0.03, 'about a third of one fan\u2019s loss');
+  // clear of every beam: nothing changes
+  const clear = await run([fan(0, 0), bar(30)]);
+  near(clear.c.mw, open.c.mw, 1e-3 * open.c.mw, 'a solid clear of the light');
+});

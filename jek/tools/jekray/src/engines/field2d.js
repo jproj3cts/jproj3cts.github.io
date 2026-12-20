@@ -816,7 +816,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const M = ev.mask, off = Math.abs(ev.ly - M.o);
       const near = M.shape === 'knife' ? off < 3 * wix : M.shape === 'disc' ? off - M.a < 3 * wix : true;
       if (near) { ex = true; ey = M.shape !== 'knife' && (!M.slits || M.h > 0); }
-    } else if (maskFn) {
+    } else if (ev.surf && ev.surf.shadowOf) ex = ey = true;        // an object's shadow: an edge across the beam
+    else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
     } else if (isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 402 changes</p>
+<p class="note">12 October 2026, 403 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Fix: an opaque <b>STL object</b> across a beam now casts its shadow on it as a stop’s edge does: the beam keeps the light that misses it, its field is cut to the object’s outline and diffracts from it, and a detector or camera behind it reads what is left. A beam that only grazed an object went on whole before, and one whose middle met it ended, so a fan’s rays then reached a camera one by one and its peak could read several times too high.</li>
 <li>Fix: a <b>Source</b> tipped up or down laid out its hex, cross or grid pattern straight up rather than across the beam, and turned its rays’ divergence as if the beam were level, so a steeply tipped converging fan did not meet at one point and a beam pointed straight down started half its rays above itself. A tipped fan is now the level fan turned.</li>
 <li>A <b>Source</b> has a <b>Body</b>: a laser module as before, a <b>chip</b> a millimetre deep (a VCSEL, an LED), or <b>none</b>, so a source inside a device modelled round it no longer pokes a 20 mm tube out of its back.</li>
 <li>Fix: a photodetector smaller than a Gaussian beam read too little, the share of the beam on its face counted twice (once by its housing’s bore, once over its face): a 60 mm beam on a 23 mm detector read half what lands on it. A beam cut on its way (an iris, a housing, a part’s rim, the edge of a part it went past) now arrives with the cut’s shadow on it, so the light that lands is cut once, to the cut’s shape; a fibre, a camera and a quadrant diode read it the same way.</li>

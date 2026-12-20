@@ -42,7 +42,13 @@ The bench keeps its own copy of the shape, as always. The panel also says which 
 
 ## The model
 
-A ray is taken into the object's own frame (its facing, then its tip, then its roll, as the 3D view draws it) and met against its triangles exactly (Möller and Trumbore's test), through a bounding-volume tree that keeps a mesh of many thousand triangles quick to trace. The nearest triangle it meets is where it stops. A Gaussian beam whose centre meets the object ends there, and its field with it.
+A ray is taken into the object's own frame (its facing, then its tip, then its roll, as the 3D view draws it) and met against its triangles exactly (Möller and Trumbore's test), through a bounding-volume tree that keeps a mesh of many thousand triangles quick to trace. The nearest triangle it meets is where it stops.
+
+## Its shadow on a beam
+
+A Gaussian beam, and the field of a uniform fan, meet an opaque object as they meet a stop. Where the beam passes the object, at the point of its way nearest the object's centre, the object's shadow is laid on a plane square to the beam: its own triangles carried along the beam onto the plane, the outline of everything they cover. The beam keeps the share of its light that lands outside the shadow, its field is cut to the shadow's outline there and diffracts from it, and a detector, a fibre or a camera behind it reads the light that is left. So a strut across a telescope's beam takes its share of the light and throws its diffraction spikes, a bar across a beam's middle leaves the beam going on round it, and a solid's edge across a beam cuts it as a knife edge does (the two agree on a camera behind them to about a percent). A beam the object covers entirely ends there.
+
+The shadow is worked out on a grid 512 points across, nine of the beam's radii, and kept as the distance to its edge on a grid of 256, so its edge is placed to about a hundredth of the beam's radius.
 
 On the 2D bench the object is drawn as a drawing of it seen from above, tipped and rolled as it is: the area it covers is filled, with any hole through it left open, and its outline and sharp edges are drawn over that. An edge is a line where a face turns away from the eye, or where two faces meet at more than 28°, so a round wall or a fillet carries no lines down it. Whatever lies under a higher part of the same object is left out. Faces that point towards the eye are filled a little lighter and faces that slope steeply away a little darker, so a round bar shows a band along its top. The lines are dark on a light object and light on a dark one. They keep their width as the bench is zoomed, the inner ones fade as the object gets small, and the layout export (SVG, PDF) carries them as lines.
 
@@ -178,7 +184,7 @@ A flat face is exact. A curved one is not: a sphere of radius $$R$$ drawn with f
 <div class="dx-warn" markdown="1">
 - Opaque and black, unless made of a glass or plastic: it neither reflects nor scatters what it stops.
 - A clear object's faces are its triangles, flat and smooth, uncoated; a curved face is as true as its facets. The object must be closed (a solid, not a single sheet).
-- A beam that only grazes it, its centre passing by, is not cut by it; for a beam half-blocked by an edge, use a [stop](/jek/docs/jekray/free-space/stop/) (a knife edge or a beam block).
+- An opaque object cuts a beam as a thin screen at one plane, its shadow along the beam: the light that grazes the object's sides along its length is not followed, nor any light it would turn back. Its rays meet its real faces.
 - An STL file's units are taken as millimetres unless set otherwise; a STEP file's are its own.
 - A STEP file's solids are kept as triangles: their exact faces are not, and its curved faces are flat facets to the chord above.
 </div>

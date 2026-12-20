@@ -149,29 +149,73 @@ const hUpright = T => { for (let i = 0; i < T.length; i += 3) { const a = T[i]; 
 const hTurned = (T, a) => { const c = Math.cos(a), s = Math.sin(a); for (let i = 0; i < T.length; i += 3) { const x = T[i], y = T[i + 1]; T[i] = x * c - y * s; T[i + 1] = x * s + y * c; } return T; };
 /* A plate from x = a to b whose outline, and whose hole if it has one, are given by their radius at each angle about
    the x axis (outer(θ), inner(θ); θ from +y towards +z): a ring, a square plate with a bore, a slotted bar. */
-function hPlateTris(a, b, outer, inner, n = 96) {
+function hPlateTris(a, b, outer, inner, n = 96, brk = true) {
   // round its angles evenly, and at each corner of the outline or the hole exactly (`corners` on the function), so a
   // square's corners are square
   const A = []; for (let j = 0; j < n; j++) A.push(2 * Math.PI * j / n);
   for (const f of [outer, inner]) for (const c of (f && f.corners) || []) A.push(((c % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI));
   A.sort((p, q) => p - q);
   const U = A.filter((t, k) => !k || t - A[k - 1] > 1e-9), m = U.length;
-  const T = [], P = (x, j, f) => { const t = U[j % m], r = f ? f(t) : 0; return [x, r * Math.cos(t), r * Math.sin(t)]; };
+  // its edges broken, as a machined part's are: a small chamfer (e) round each face's outline and hole, where the
+  // plate is thick enough and its wall wide enough to take one (not a post, brk false: its mesh is scaled to its
+  // length, so its vertices must be fractions of it)
+  const wall = U.reduce((w, t) => Math.min(w, outer(t) - (inner ? inner(t) : 0)), Infinity), e = brk && b - a > 2.4 && wall > 2.4 ? H_EDGE : 0;
+  const T = [], P = (x, j, f, d = 0) => { const t = U[j % m], r = f ? f(t) + d : 0; return [x, r * Math.cos(t), r * Math.sin(t)]; };
   const quad = (p, q, r, s) => T.push(...p, ...q, ...r, ...p, ...r, ...s);
   for (let j = 0; j < m; j++) {
-    quad(P(b, j, inner), P(b, j, outer), P(b, j + 1, outer), P(b, j + 1, inner));
-    quad(P(a, j, inner), P(a, j + 1, inner), P(a, j + 1, outer), P(a, j, outer));
-    quad(P(a, j, outer), P(a, j + 1, outer), P(b, j + 1, outer), P(b, j, outer));
-    if (inner) quad(P(a, j, inner), P(b, j, inner), P(b, j + 1, inner), P(a, j + 1, inner));
+    quad(P(b, j, inner, e), P(b, j, outer, -e), P(b, j + 1, outer, -e), P(b, j + 1, inner, e));
+    quad(P(a, j, inner, e), P(a, j + 1, inner, e), P(a, j + 1, outer, -e), P(a, j, outer, -e));
+    quad(P(a + e, j, outer), P(a + e, j + 1, outer), P(b - e, j + 1, outer), P(b - e, j, outer));
+    if (inner) quad(P(a + e, j, inner), P(b - e, j, inner), P(b - e, j + 1, inner), P(a + e, j + 1, inner));
+    if (e) {
+      quad(P(a, j, outer, -e), P(a, j + 1, outer, -e), P(a + e, j + 1, outer), P(a + e, j, outer));
+      quad(P(b - e, j, outer), P(b - e, j + 1, outer), P(b, j + 1, outer, -e), P(b, j, outer, -e));
+      if (inner) {
+        quad(P(a, j, inner, e), P(a + e, j, inner), P(a + e, j + 1, inner), P(a, j + 1, inner, e));
+        quad(P(b - e, j, inner), P(b, j, inner, e), P(b, j + 1, inner, e), P(b - e, j + 1, inner));
+      }
+    }
+  }
+  return Float32Array.from(T);
+}
+/* How much a machined holder's edges are broken (mm): a plate's face edges chamfered, a block's edges and corners
+   rounded (hBox), an outline's corners rounded (hRect's rr) */
+const H_EDGE = 0.4, H_ROUND = 0.8;
+/* a block from x0..x1, y0..y1, z0..z1 with its edges and corners rounded to radius rr (less on a thin block): the
+   Minkowski sum of a smaller block with a ball, a cube's six faces each a grid bent round over the edges */
+function hBox(x0, x1, y0, y1, z0, z1, rr = H_ROUND) {
+  const h = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+  rr = Math.min(rr, 0.3 * Math.min(...h));
+  if (!(rr > 0.05)) return boxTris(x0, x1, y0, y1, z0, z1);
+  const N = 6, k = h.map(v => v - rr), T = [], uk = j => Math.tan(-Math.PI / 4 + j * Math.PI / 2 / N);
+  const pt = (ax, sg, u, v) => {
+    const d = [0, 0, 0]; d[ax] = sg; d[(ax + 1) % 3] = u; d[(ax + 2) % 3] = v;
+    const L = Math.hypot(d[0], d[1], d[2]);
+    return d.map((q, i) => c[i] + q / L * rr + Math.sign(Math.abs(q) < 1e-12 ? 0 : q) * k[i]);
+  };
+  for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const p = pt(ax, sg, uk(i), uk(j)), q = pt(ax, sg, uk(i + 1), uk(j)), r = pt(ax, sg, uk(i + 1), uk(j + 1)), s = pt(ax, sg, uk(i), uk(j + 1));
+    if (sg > 0) T.push(...p, ...q, ...r, ...p, ...r, ...s); else T.push(...p, ...r, ...q, ...p, ...s, ...r);
   }
   return Float32Array.from(T);
 }
 const hRound = r => () => r;
 /* a rectangle about the axis, reaching y0..y1 and z0..z1 (the axis inside it) */
-const hRect = (y0, y1, z0, z1) => Object.assign(t => { const c = Math.cos(t), s = Math.sin(t); return Math.min(c > 1e-9 ? y1 / c : c < -1e-9 ? y0 / c : Infinity, s > 1e-9 ? z1 / s : s < -1e-9 ? z0 / s : Infinity); },
-  { corners: [[y1, z1], [y0, z1], [y0, z0], [y1, z0]].map(([y, z]) => Math.atan2(z, y)) });
+const hRect = (y0, y1, z0, z1, rr = 0) => {
+  const sq = t => { const c = Math.cos(t), s = Math.sin(t); return Math.min(c > 1e-9 ? y1 / c : c < -1e-9 ? y0 / c : Infinity, s > 1e-9 ? z1 / s : s < -1e-9 ? z0 / s : Infinity); };
+  rr = Math.min(rr, 0.45 * Math.min(y1 - y0, z1 - z0));
+  if (!(rr > 0)) return Object.assign(sq, { corners: [[y1, z1], [y0, z1], [y0, z0], [y1, z0]].map(([y, z]) => Math.atan2(z, y)) });
+  // (its corners rounded, radius rr: along each direction, out to where the rounded outline is, found by halving)
+  const cy = [y0 + rr, y1 - rr], cz = [z0 + rr, z1 - rr];
+  const inside = (y, z) => { const dy = Math.max(cy[0] - y, 0, y - cy[1]), dz = Math.max(cz[0] - z, 0, z - cz[1]); return dy * dy + dz * dz <= rr * rr; };
+  const f = t => { const c = Math.cos(t), s = Math.sin(t); let lo = 0, hi = sq(t); for (let i = 0; i < 40; i++) { const m = (lo + hi) / 2; if (inside(m * c, m * s)) lo = m; else hi = m; } return lo; };
+  const corners = [];
+  for (const [y, z, a0] of [[cy[1], cz[1], 0], [cy[0], cz[1], Math.PI / 2], [cy[0], cz[0], Math.PI], [cy[1], cz[0], 3 * Math.PI / 2]])
+    for (let i = 0; i <= 6; i++) { const a = a0 + i * Math.PI / 12; corners.push(Math.atan2(z + rr * Math.sin(a), y + rr * Math.cos(a))); }
+  return Object.assign(f, { corners });
+};
 /* round above, square below: a fixed lens mount's outline */
-const hTomb = (R, D) => Object.assign(t => Math.sin(t) >= 0 ? R : hRect(-R, R, -D, R)(t), { corners: [0, Math.PI, Math.atan2(-D, R), Math.atan2(-D, -R)] });
+const hTomb = (R, D) => { const low = hRect(-R, R, -D, R, H_ROUND * 2); return Object.assign(t => Math.sin(t) >= 0 ? R : low(t), { corners: [0, Math.PI, ...low.corners.filter(t => Math.sin(t) < 0)] }); };
 /* a slot l long along y, w half across, its ends round */
 const hSlot = (l, w) => t => { const c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t)), h = l / 2 - w; if (s * h <= c * w && c > 0) { const q = h * c; return q + Math.sqrt(Math.max(0, q * q - (h * h - w * w))); } return w / s; };
 /* a bar from x = a to b whose section is a polygon (points [y, z], in order round it), every point of which can be seen
@@ -203,10 +247,10 @@ const hKnobBody = (a, b, r, q) => { const knurl = t => r * (1 + 0.04 * Math.cos(
 /* a clamping arm: a stud at (qx, qy) from z0 up, an arm from it over (cx, cy) at height zt, and the pad under its end */
 const hArmTris = (qx, qy, cx, cy, z0, zt, q) => {
   const len = Math.hypot(qx - cx, qy - cy), a = Math.atan2(cy - qy, cx - qx), aw = 6.35 * q, ah = 9.91 * q;
-  return [hStandTris(qx, qy, 3 * q, z0, zt + 3 + ah, 32), hShift(hTurned(boxTris(-9 * q, len + 4 * q, -aw, aw, zt + 3, zt + 3 + ah), a), qx, qy, 0), hStandTris(cx, cy, 2.1 * q, zt, zt + 3, 32)];
+  return [hStandTris(qx, qy, 3 * q, z0, zt + 3 + ah, 32), hShift(hTurned(hBox(-9 * q, len + 4 * q, -aw, aw, zt + 3, zt + 3 + ah), a), qx, qy, 0), hStandTris(cx, cy, 2.1 * q, zt, zt + 3, 32)];
 };
 /* a round bar standing up (from z0 to z1), radius r, at x, y */
-const hStandTris = (x, y, r, z0, z1, n = 64) => hShift(hUpright(hPlateTris(z0, z1, hRound(r), null, n)), x, y, 0);
+const hStandTris = (x, y, r, z0, z1, n = 64) => hShift(hUpright(hPlateTris(z0, z1, hRound(r), null, n, false)), x, y, 0);
 
 /* The pieces of the stock holder for an optic standing zc above the breadboard: each { piece, name, colour, T } with
    T its triangles in the optic's frame. null when the part takes none, or sits too low for one. */
@@ -243,8 +287,8 @@ export function holderPieces(el, zc, style, opts) {
       // (the adjusters: a screw through the back plate and its knob, steel and knurled; a piece of their own, for their colour)
       const kr = 7.35 * u, k0 = b0 - K.off * u, k1 = k0 - 11.43 * u;
       const adj = (y, z) => hJoin([hShift(hJoin(hKnobBody(k1, k0, kr, u)), 0, y, z), hShift(hPlateTris(k0, f0, hRound(3.17 * u), null, 32), 0, y, z)]);
-      out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hJoin([hPlateTris(f0, f1, hRect(-hf, hf, -hf, hf), hRound(r)), ...adapter(f0, f1)]) });
-      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(b0, b1, hRect(-hb, hb, -hb, hb), hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(3.96 * u), null, 32), 0, k, k)]) });
+      out.push({ piece: 'front', name: 'front plate', colour: BLACK, ride: true, T: hJoin([hPlateTris(f0, f1, hRect(-hf, hf, -hf, hf, H_ROUND * 2), hRound(r)), ...adapter(f0, f1)]) });
+      out.push({ piece: 'mount', name: 'mount', colour: BLACK, T: hJoin([hPlateTris(b0, b1, hRect(-hb, hb, -hb, hb, H_ROUND * 2), hRound(0.7 * r)), hShift(hPlateTris(b1, f0, hRound(3.96 * u), null, 32), 0, k, k)]) });
       // the ball at (k, k), its middle in the plane of the front plate's back; the adjuster beside it turns the plate
       // about the upright line through the ball (tilt), the one under it about the level line (tip)
       out.pivot = [f0, k, k];
@@ -275,7 +319,7 @@ export function holderPieces(el, zc, style, opts) {
     // a platform under it, a post at one corner (clear of its faces' middles, where the light goes) and an arm from
     // the post over its top, with the pad that presses on it
     const q = Math.max(x1 - x0, y1 - y0) / 25.4, t = (style === 'kin' ? 12.7 : 6.35) * q, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, hp = Math.max(24.32 * q, (x1 - x0) / 2 + 3, (y1 - y0) / 2 + 3);
-    const top = hJoin([boxTris(cx - hp, cx + hp, cy - hp, cy + hp, z0 - t, z0), ...hArmTris(x1 + 3 * q + 1, y1 + 3 * q + 1, cx, cy, z0, z1, q)]);
+    const top = hJoin([hBox(cx - hp, cx + hp, cy - hp, cy + hp, z0 - t, z0), ...hArmTris(x1 + 3 * q + 1, y1 + 3 * q + 1, cx, cy, z0, z1, q)]);
     px = cx; py = cy; under = z0 - t;
     if (style === 'kin') {
       // a tilt platform (the KM100B: its platform bolted to the plate that tips, each 6.35 thick): the plate the part is
@@ -283,7 +327,7 @@ export function holderPieces(el, zc, style, opts) {
       // (a kinematic mount's two plates, lying flat), the ball it pivots on at a third corner
       const g = 2.53 * q, tb = 10.16 * q, zb = z0 - t - g, k = 18.9 * q * hp / (24.32 * q);
       out.push({ piece: 'front', name: 'top plate', colour: BLACK, ride: true, T: top });
-      out.push({ piece: 'mount', name: 'platform', colour: BLACK, T: hJoin([boxTris(cx - hp, cx + hp, cy - hp, cy + hp, zb - tb, zb), hStandTris(cx + k, cy + k, 3.96 * q, zb, z0 - t, 32)]) });
+      out.push({ piece: 'mount', name: 'platform', colour: BLACK, T: hJoin([hBox(cx - hp, cx + hp, cy - hp, cy + hp, zb - tb, zb), hStandTris(cx + k, cy + k, 3.96 * q, zb, z0 - t, 32)]) });
       // the ball at (k, k), its middle in the plane of the top plate's underside; the adjuster behind it along the beam
       // turns the plate about the level line across (tip), the one beside it about the line along the beam (roll)
       const adjP = (a, b) => hJoin([hStandTris(cx + a, cy + b, 3.17 * q, zb - tb - 5.9 * q, z0 - t, 32), hShift(hUpright(hJoin(hKnobBody(zb - tb - 5.9 * q - 11.43 * q, zb - tb - 5.9 * q, 7.35 * q, q))), cx + a, cy + b, 0)]);
@@ -306,7 +350,7 @@ export function holderPieces(el, zc, style, opts) {
       // pivots on at a third corner (as a tilt platform's two plates)
       const g = 2.53 * q, tb = 10.16 * q, zp = zb - g, hx = Math.max(len / 2, 12 * q), hy = Math.max(hr, 12 * q), cy = (hr - hw) / 2, kx = hx - 5 * q, ky = hy - 5 * q;
       out.push({ piece: 'front', name: 'V-clamp', colour: BLACK, ride: true, T: vee });
-      out.push({ piece: 'mount', name: 'plate', colour: BLACK, T: hJoin([boxTris(xm - hx, xm + hx, cy - hy, cy + hy, zp - tb, zp), hStandTris(xm + kx, cy + ky, 3.96 * q, zp, zb, 32)]) });
+      out.push({ piece: 'mount', name: 'plate', colour: BLACK, T: hJoin([hBox(xm - hx, xm + hx, cy - hy, cy + hy, zp - tb, zp), hStandTris(xm + kx, cy + ky, 3.96 * q, zp, zb, 32)]) });
       const adjV = (a, b) => hJoin([hStandTris(xm + a, cy + b, 3.17 * q, zp - tb - 5.9 * q, zb, 32), hShift(hUpright(hJoin(hKnobBody(zp - tb - 5.9 * q - 11.43 * q, zp - tb - 5.9 * q, 7.35 * q, q))), xm + a, cy + b, 0)]);
       out.pivot = [xm + kx, cy + ky, zb];
       out.push({ piece: 'knobs', name: 'tip adjuster', colour: STEEL, T: adjV(-kx, ky), adj: [-2 * kx, 0, 0], up: true });
@@ -316,18 +360,18 @@ export function holderPieces(el, zc, style, opts) {
   } else if (kind === 'plate') {
     // a plate holder: the plate's foot between a fixed jaw and one pushed up to it by a screw, on a block
     const jh = Math.min(8, 0.3 * (z1 - z0)), hy = Math.min(11.43, 0.9 * y1), xf = x1 + 6, xb = xf - 37.59, zs = z0 + jh / 2;
-    out.push({ piece: 'mount', name: 'plate holder', colour: BLACK, T: hJoin([boxTris(xb, xf, -hy, hy, z0 - 12.83, z0), boxTris(x1, xf, -hy, hy, z0, z0 + jh), boxTris(Math.max(xb + 7, x0 - 8), x0, -hy, hy, z0, z0 + jh), boxTris(xb, xb + 6, -hy, hy, z0, z0 + jh)]) });
+    out.push({ piece: 'mount', name: 'plate holder', colour: BLACK, T: hJoin([hBox(xb, xf, -hy, hy, z0 - 12.83, z0), hBox(x1, xf, -hy, hy, z0, z0 + jh), hBox(Math.max(xb + 7, x0 - 8), x0, -hy, hy, z0, z0 + jh), hBox(xb, xb + 6, -hy, hy, z0, z0 + jh)]) });
     out.push({ piece: 'knobs', name: 'clamp screw', colour: STEEL, T: hJoin([hShift(hPlateTris(xb, Math.max(xb + 7, x0 - 8), hRound(Math.min(2.4, jh / 2 - 0.2)), null, 32), 0, 0, zs), hShift(hPlateTris(xb - 10.92, xb, t => 5.2 * (1 + 0.04 * Math.cos(20 * t)), null, 80), 0, 0, zs)]) });
     px = (xb + xf) / 2; under = z0 - 12.83;
   } else if (el.type === 'chopper') {
     // its motor's own bracket behind the wheel, the post under that: clear of the wheel
     const L = (el.length || 10) / 2, yc = -(L + 5);
-    out.push({ piece: 'mount', name: 'bracket', colour: BLACK, T: boxTris(-22.5, -9.5, yc - 8, yc + 8, -8, 8) });
+    out.push({ piece: 'mount', name: 'bracket', colour: BLACK, T: hBox(-22.5, -9.5, yc - 8, yc + 8, -8, 8) });
     px = -16; py = yc; under = -8;
   } else if (el.type === 'mirror') {
     // a steering mirror: the motor that turns it standing under it, in the block that clamps it
     const mr = Math.max(4, 0.8 * r), ml = 3 * mr, xm = (x0 + x1) / 2;
-    out.push({ piece: 'mount', name: 'bracket', colour: BLACK, T: hJoin([hStandTris(xm, 0, mr, z0 - ml, z0, 32), boxTris(xm - mr - 4, xm + mr + 4, -mr - 4, mr + 4, z0 - ml, z0 - 0.4 * ml)]) });
+    out.push({ piece: 'mount', name: 'bracket', colour: BLACK, T: hJoin([hStandTris(xm, 0, mr, z0 - ml, z0, 32), hBox(xm - mr - 4, xm + mr + 4, -mr - 4, mr + 4, z0 - ml, z0 - 0.4 * ml)]) });
     px = xm; under = z0 - ml;
   } else if (el.type === 'detector' && detHoused(el)) {
     // an amplified detector: the post into the tapped hole under the middle of its housing's base
@@ -380,7 +424,7 @@ export function holderPieces(el, zc, style, opts) {
   // with the base running out across the optic's axis.
   // (hUpright turns x, y, z into y, z, x: the plate's y is the bench's x, its z the bench's y; the plate is made about its slot's middle)
   const sc = HOLD_R + 4 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
-  const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc), along, 160));
+  const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc, H_ROUND * 2), along, 160));
   out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin([hStandTris(px, py, HOLD_R, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)]), unit: true, hold: hl });
   // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
   if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL, unit: true,
@@ -395,7 +439,7 @@ export function holderKey(el, zc, style, opts) {
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];
   // (a holder with a post and a post holder of lengths of their own is the same at any height the post reaches)
   const fixed = opts && opts.post && opts.hold;
-  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|5' + (el.type === 'detector' ? 'd' : '') + (opts && opts.imperial ? '' : 'm');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
+  let h = 0x811c9dc5; const s = JSON.stringify(top) + '|' + (fixed ? 'p' + opts.post + 'h' + opts.hold : zc) + '|' + (style || '') + '|6' + (el.type === 'detector' ? 'd' : '') + (opts && opts.imperial ? '' : 'm');   // (the last number: the shapes' own version, so a holder made with older, coarser shapes is made again)
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
   return (h >>> 0).toString(36) + s.length.toString(36);
 }

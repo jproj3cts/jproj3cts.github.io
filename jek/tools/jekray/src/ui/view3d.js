@@ -401,7 +401,7 @@ export const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    anodised: () => new T.MeshPhysicalMaterial({ color: benchLight() ? 0x2a2f34 : 0x262b30, metalness: 0, roughness: 0.55, clearcoat: 0.5, clearcoatRoughness: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: () => new T.MeshPhysicalMaterial({ color: benchLight() ? 0x16191c : 0x14171a, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
@@ -2023,7 +2023,7 @@ export const V3D = (() => {
         const [s] = elementSurfaces(el), sg = sag3(s);
         // a monitor the light goes through is see-through; a dump or a camera is a solid plate
         const face = el.phosphor ? mat.matte(0x1a1f1c) : el.absorb ? mat.matte(0xffb347) : new T.MeshStandardMaterial({ color: 0xffb347, transparent: true, opacity: 0.35, roughness: 0.8, depthWrite: false });
-        add(...sagSolid(sg, s.semi, Math.min(sg(0, 0), sg(s.semi, s.semi)) - 1.5, true, face, el.absorb ? mat.body() : face));
+        add(...sagSolid(sg, s.semi, Math.min(sg(0, 0), sg(s.semi, s.semi)) - 1.5, true, face, el.absorb ? mat.anodised() : face));
         if (el.phosphor) add(phosphorMesh(el, sg(0, 0)));
         else if (el.faceMap) { const m = faceMapMesh(el, sg(0, 0)); if (m) add(m); }
         return g;
@@ -2038,20 +2038,20 @@ export const V3D = (() => {
           return g;
         }
         const { L: len, hw } = srcBody(el);
-        add(mesh(disc(len, hw, -len / 2), mat.body(0x2b2622)),                 // (a laser module: a tube, as one is held in a V-clamp)
+        add(mesh(disc(len, hw, -len / 2), mat.anodised()),                 // (a laser module: a tube, as one is held in a V-clamp)
            mesh(disc(0.6, Math.max(0.6, el.width / 2), 0.3), mat.glow(el.colour || '#ff3030')));
         return g;
       }
       case 'ccd': {
         // the chip on its carrier
         const hw = ccdWidth(el) / 2, hz = ccdHeight(el) / 2;
-        add(mesh(boxG(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), mat.body(0x2b3338)), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz));
+        add(mesh(boxG(-1.6, -0.3, -hw - 1.5, hw + 1.5, -hz - 1.5, hz + 1.5), mat.anodised()), mesh(boxG(-0.3, 0, -hw, hw, -hz, hz), mat.matte(0x4a5a86)), ccdFace(el, hw, hz));
         return g;
       }
       case 'spectrometer': {
         // its body behind the face, and the entrance on it: a slit (drawn at least half a millimetre wide) or a fibre's core
         const hw = SPEC_W / 2, e = Math.max(0.25, (el.entrance === 'fibre' ? el.core : el.slit) / 2000);
-        add(mesh(boxG(-SPEC_L, 0, -hw, hw, -hw, hw), mat.body(0x2b3338)));
+        add(mesh(boxG(-SPEC_L, 0, -hw, hw, -hw, hw), mat.anodised()));
         add(mesh(el.entrance === 'fibre' ? disc(0.3, e, 0.15) : boxG(0, 0.3, -e, e, -el.slitH / 2, el.slitH / 2), mat.glow('#3f9a63')));
         return g;
       }
@@ -2088,7 +2088,7 @@ export const V3D = (() => {
           // the bore's thread: fine rings down it
           for (let k = 0; k < 6; k++) add(mesh(lathe([[D.front - 0.5 - k * 0.55, rb + 0.05], [D.front - 0.25 - k * 0.55, rb - 0.35], [D.front - k * 0.55, rb + 0.05]]), black));
           // the front: a satin face plate inset on it, held by four screws at its corners
-          const satin = new T.MeshPhysicalMaterial({ color: benchLight() ? 0x30353b : 0x2c3136, metalness: 0, roughness: 0.65, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+          const satin = new T.MeshPhysicalMaterial({ color: benchLight() ? 0x1c2024 : 0x1a1d21, metalness: 0, roughness: 0.65, clearcoat: 0.3, clearcoatRoughness: 0.4 });
           const fp = outline(1.5), fh = new T.Path(); fh.absarc(0, 0, rb + 1.2, 0, 2 * Math.PI, true); fp.holes.push(fh);
           add(mesh(along(fp, D.front, D.front + 0.35), satin));
           for (const [sy, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {
@@ -2264,7 +2264,7 @@ export const V3D = (() => {
       case 'chopper': {
         // the wheel across the beam, a gap over the beam (shown open, as on the bench), its motor behind; its outline one
         // simple loop, blade out and back round the hub, so the blades are filled (through the centre each time, they were not)
-        const Rw = 2 * L + 5, yc = -(L + 5), n = 8, D0 = clamp((el.duty || 50) / 100, 0.05, 0.95), gap = 2 * Math.PI * D0 / n, m = mat.body(0x2b3338);
+        const Rw = 2 * L + 5, yc = -(L + 5), n = 8, D0 = clamp((el.duty || 50) / 100, 0.05, 0.95), gap = 2 * Math.PI * D0 / n, m = mat.anodised();
         const Rh = Rw * 0.3, s = new T.Shape();
         for (let k = 0; k < n; k++) {
           const a0 = Math.PI / 2 + gap / 2 + k * 2 * Math.PI / n, a1 = a0 + 2 * Math.PI / n - gap;
@@ -2273,7 +2273,7 @@ export const V3D = (() => {
         }
         s.absarc(0, 0, Rh, Math.PI / 2 + gap / 2 - gap + 2 * Math.PI, Math.PI / 2 + gap / 2 + 2 * Math.PI, false);
         const wheel = plateShape(s, 1, 1.5); wheel.translate(0, yc, 0);
-        add(mesh(wheel, m), mesh(plateShape(shapeOf(circle(Rw * 0.3)), 1.2, 1.5).translate(0, yc, 0), m), mesh(disc(10, 6, -4.5).translate(0, yc, 0), mat.body(0x1b1f22)));
+        add(mesh(wheel, m), mesh(plateShape(shapeOf(circle(Rw * 0.3)), 1.2, 1.5).translate(0, yc, 0), m), mesh(disc(10, 6, -4.5).translate(0, yc, 0), mat.anodised()));
         return g;
       }
     }

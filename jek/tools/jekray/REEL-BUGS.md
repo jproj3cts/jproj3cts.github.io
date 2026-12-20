@@ -546,7 +546,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   10 000; the screen's beam readout w 2.3 mm): a small dot of the same peak brightness.
 
 ## RB-45: An STL object across some of a CCD's split beams makes its field reading unphysical (the peak 7x higher)
-- Status: open. Found 20 Dec 2026 (hand-made reel "How do 18 mirrors act as one?", chal/webb.cjs + vid/rwebb.cjs in the reel repo).
+- Status: fixed in f190803 (an opaque object's shadow, its triangles carried along the beam, cuts the beam and its field as a stop's edge does; the beam goes on past it). Fixed 20 Dec 2026.
 - Fix session, 20 Dec 2026: cause found. A beam is cut only by parts with a face and an outline; an imported solid meets only the beam's middle ray. A beam whose middle passes the solid goes on whole (no shadow, no struts' diffraction); one whose middle lands on it stops whole, and a uniform fan's surviving rays then reach the camera ray by ray, each a point in one pixel at the focus: the higher peak. Reproduced with three split fans through a lens onto a CCD and a 2 mm bar: light blocked 2.73 -> 2.44 mW, peak 19385 -> 19823 e-. The fix is a solid's silhouette cast on the beam as a cut (as a stop's mask), the rest going on past it: raised with the owner.
 - Area: an STL object partly in the light path of a CCD's diffracted field (engines/field2d.js / the CCD's field reading with
   STL beam blocks; trace.js stops the rays that land on an STL).

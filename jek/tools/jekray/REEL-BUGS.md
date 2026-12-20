@@ -711,3 +711,20 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   beams 400, dropped 2400, screen() null. With the glass at x 21.51: screen power 4.4.
 - Reel's handling: the "flat-sided tank" is the water block alone (its glass walls left out: 3 mm of flat glass moves the
   picture under 1 mm and doesn't change its size), said in the caption.
+
+## RB-54: Three filters in one plane (stacked gels, or one per height) lose all the light
+- Status: confirmed 20 Dec 2026 (hand-made reel "I'm one fibre in a fibre-optic Christmas tree", chal/ftree.cjs in the
+  reel repo), on 8239765 (the reel repo's site/ copy).
+- Area: engines/trace.js, filter parts (kind 'filter', not reflecting) whose surfaces lie in the same plane where a ray
+  crosses them (the straight-on pass for a filter, the beam splitting at line 1596).
+- What happens: a beam crosses filters that share one plane. One or two pass it as expected (ND od 0.1 each: 3.97 mW,
+  then 3.15 mW of 5 mW). With three or more the trace runs away: 400 beams, 10 dropped, and the screen beyond reads
+  nothing. It happens whether the filters stand at the same height or at different heights whose round apertures overlap
+  where the ray crosses (the reel's case: one colour gel per slice of a tree at z 112, 126, 140, each 60 mm across, all
+  at the same x and y: light from every slice met all three, and two thirds of the tips went dark).
+- Expected: each filter acts once, in turn (three ND 0.1: 5 × 10^-0.3 = 2.5 mW), as three filters 1 mm apart do.
+- Reproduce: headless, { source x 0, z 75, angle 0, wavelength 590, width 2, rays 5 }, k × { filter x 50, z 75, angle 0,
+  length 60, ftype 'nd', od 0.1 }, { screen x 100, z 75, angle 180, length 20 }: k = 1 → 3.97, k = 2 → 3.15, k = 3 →
+  trace() { beams: 400, dropped: 10 }, screen() null. Filters at x 50, 51, 52: 3.6 (band-pass, tmax 90: 0.9^3 × 5).
+- Reel's handling: one gel (a round band-pass filter 70 mm across at the middle slice's height) covers all three slices,
+  as one gel over one bulb does in the real tree.

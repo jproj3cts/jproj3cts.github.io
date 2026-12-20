@@ -601,3 +601,34 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   where the material really absorbs (see RB-46); never a NaN in the trace.
 - Reproduce: as RB-46 with `materials:[{glass:'N-BK7'}]` and `wavelength: 10000`; also
   `import { refIndex } from './src/core/glass.js'; refIndex({glass:'N-BK7'}, 10000)`.
+
+## RB-48: A source is always drawn in 3D as a 20 mm laser module, so a chip-sized emitter pokes out of the device around it
+- Status: open. Confirmed 20 Dec 2026 (hand-made reel "How does your phone see your face?", reel repo vid/rfaceid.cjs).
+- Area: ui/view3d.js (case 'source': `srcBody(el)` from state/elements.js, `{ L: 20, hw: max(width/2, 2) + 1.5 }`, a fixed
+  20 mm tube behind the emitting point).
+- What happens: a phone's dot projector is a laser chip (a VCSEL) a few mm inside an 8 mm phone. Its Sources (one per
+  row of the chip's lasers, each tipped to its row's angle) sit 4 mm behind the phone's front; each is drawn as a 20 mm
+  x 7 mm laser tube, so 15 tubes stick 16 mm out of the back of the JEKcad phone (and out of its top edge, tipped). The
+  reel hides them behind a stand's clamp block. The same happens for any source inside a small device (an LED in a torch,
+  a laser diode in a barcode scanner).
+- Expected: a source's body can be sized or left out ("body": "module" | "chip" | "none", or a body length), so a source
+  can sit inside a housing modelled around it; or the body follows a "chip" look for a source with width 0.
+- Reproduce: a Source at (0, 0, 75) with width 0 and an STL box 8 mm thick around it (or just look from behind): in
+  3D the tube runs 20 mm back from the emitting point whatever the source's size.
+
+## RB-49: Request: a fan-out grating (a dot-projector DOE) that splits a beam into an even N x M grid of orders
+- Status: open (request). 20 Dec 2026 (same reel).
+- Area: parts/grating.js, core/nlc.js `gratingOrders` (each order's share is `eff * sinc(m - blaze/nm)^2`: a blazed
+  grating's envelope, so at most two orders carry most of the light).
+- What happens: Face ID's dot projector (and Kinect's, and a LiDAR's) sends a laser chip's pattern through a diffractive
+  optical element that copies it into many equal tiles (a Dammann or fan-out grating: a 3 x 3, 5 x 5 ... array of orders,
+  each about the same power). With the Grating part the best even split is blaze = half the wavelength: orders 0 and +1
+  at 40.5% each, -1 and +2 at 4.5%, and so on. The reel crosses two such gratings (one rolled 90 degrees) to get 2 x 2
+  tiles and drops the weak orders with the bench's minPower (2%), losing 35% of the light that a real DOE would put into
+  more tiles.
+- Expected: a grating option (or a "DOE" part) with an even fan-out: N orders across and M up (one part, crossed in 3D),
+  each a set share (an efficiency, e.g. 75–85% in all, the rest in the zero order or lost), so a dot projector's or a
+  laser show's pattern is one real part.
+- Reproduce: a 940 nm Source (pattern 'line', 15 rays, divergence 13 degrees) through two transmission Gratings 257 lp/mm,
+  blaze 470, eff 100 (the second roll 90), onto a screen 300 mm away, minPower 0.01: the screen's hits fall off as
+  sinc^2 from the 0/+1 pair outward; there is no setting that gives 3 or more equal orders.

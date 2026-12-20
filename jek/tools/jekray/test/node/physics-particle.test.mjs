@@ -419,13 +419,13 @@ test('bare faces: the beam\u2019s power behind both lenses, over the whole beam'
    50% mirror, summed as plane waves with the mirror's phase; Mie theory through both; each detector's interference over what it catches */
 const RETRO = JSON.parse(readFileSync(new URL('../../../validation/ref/scatter-retro.json', import.meta.url), 'utf8'));
 const retro = (C, o = {}) => {
-  // (QPDs where the slopes are read, o.qpd; bare photodiodes where the power is. The backward one 25 mm from the plate: at 15
-  // or 40 the housing round a QPD takes one of the particle's cones meant for its diode, as it would a Photodetector's)
+  // (QPDs where the slopes are read, o.qpd; bare photodiodes where the power is. The backward one 15 mm from the plate, where
+  // the housings' sides once crowded the faint cone through the plate out of those followed: a cone onto a stop takes no place)
   const f = C.f_mm, dia = C.lens_diameter_mm, D = o.qpd ? qpd : det;
   return [laser({ x: -30, w0: 1.5, pol: o.pol || 's' }), { id: 'plate', type: 'mirror', name: 'plate', x: -10, y: 0, angle: 135, length: 24, reflect: 50, transmit: 50 },
     ideal('obj', 0, 0, 0, f, dia), particle(Object.assign({ x: f, y: o.y || 0, scatLight: o.light !== false }, o.part || {})), ideal('col', 2 * f, 0, 0, f, dia),
     { id: 'M', type: 'mirror', name: 'M', x: f + C.focus_to_mirror_mm + (o.step || 0) * 1.55e-3 / 16, y: 0, angle: 180, length: dia + 2, reflect: 50, transmit: 50 },
-    D({ id: 'dF', x: f + C.focus_to_mirror_mm + 7, length: dia + 3 }), D({ id: 'dB', x: -10, y: -25, angle: 90, length: dia + 3 }),
+    D({ id: 'dF', x: f + C.focus_to_mirror_mm + 7, length: dia + 3 }), D({ id: 'dB', x: -10, y: -15, angle: 90, length: dia + 3 }),
     // (the gentle objective leaves the backward detector a clear line to the particle past its rim; the reference reads only the
     // light through the lens: a stop the lens's size)
     ...(f > 5 ? [{ id: 'st', type: 'stop', name: 'Stop', x: -0.3, y: 0, angle: 0, aperture: dia, outer: 60 }] : [])];

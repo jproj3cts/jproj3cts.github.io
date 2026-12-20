@@ -2052,10 +2052,15 @@ export const V3D = (() => {
         if (detHoused(el)) {
           // an amplified photodetector: its housing (core/det-housing.js, as the trace meets it), black anodised
           const D = DET_HOUSING, x0 = D.front - D.d, zt = D.top, zbot = D.top - D.h;
-          add(mesh(boxG(x0, D.front, -D.w / 2, D.w / 2, zbot, zt), black));
-          // the threaded ring of its mount on the front, round a bore down to the diode, set back in it
-          add(mesh(lathe([[D.front, D.bore], [D.front + 3, D.bore], [D.front + 3, D.bore + 2.3], [D.front, D.bore + 2.3]]), black));
-          add(mesh(disc(0.05, D.bore + 2.5, D.front + 0.02), mat.matte(0x101214)));
+          // (behind the diode's can a solid box; in front of it a slab with the bore through it, so the diode shows down the bore)
+          const rb = Math.max(D.bore, L), xb = -3.4, slab = new T.Shape();
+          slab.moveTo(-D.w / 2, zbot); slab.lineTo(D.w / 2, zbot); slab.lineTo(D.w / 2, zt); slab.lineTo(-D.w / 2, zt); slab.closePath();
+          const hole = new T.Path(); hole.absarc(0, 0, rb, 0, 2 * Math.PI, true); slab.holes.push(hole);
+          const sg = new T.ExtrudeGeometry(slab, { depth: D.front - xb, bevelEnabled: false, curveSegments: 48 });
+          sg.applyMatrix4(new T.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1)); sg.translate(xb, 0, 0);
+          add(mesh(boxG(x0, xb, -D.w / 2, D.w / 2, zbot, zt), black), mesh(sg, black), mesh(disc(0.05, rb, xb + 0.03), mat.matte(0x101214)));
+          // the threaded ring of its mount on the front, round the bore
+          add(mesh(lathe([[D.front, rb], [D.front + 3, rb], [D.front + 3, rb + 2.3], [D.front, rb + 2.3]]), black));
           add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
           // (a QPD's gap between its quarters: a dark cross on the chip, at least a line to see)
           if (el.qpd) { const gw = Math.max(el.gap / 2, 0.08), dark = mat.matte(0x15181b); add(mesh(boxG(-0.05, 0.03, -L, L, -gw, gw), dark), mesh(boxG(-0.05, 0.03, -gw, gw, -L, L), dark)); }

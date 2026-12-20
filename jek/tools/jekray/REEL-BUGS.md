@@ -530,7 +530,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   silica}, a screen at x 6.25 with trap 'Rb87'); `J.trap('Trap').depthK`, then `J.stl(ballStlBytes, 'Atom', 6.25, 0)` and read
   it again.
 
-## RB-38: A phosphor screen's glow is scaled to its own brightest point, so a weak spread-out beam glows as bright as a focused one
+## RB-40: A phosphor screen's glow is scaled to its own brightest point, so a weak spread-out beam glows as bright as a focused one
 - Status: open. Found 20 Dec 2026 (hand-made reel "How does a laser shoot down a drone?", vid/rdragon.cjs in the reel repo).
 - Area: engines/phosphor.js (phosphorFromRays / phosphorFromMap end in peakOne: the excitation's peak set to 1), ui/phosphor.js,
   the 3D face (ui/view3d.js phosphorMesh).

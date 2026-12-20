@@ -663,3 +663,23 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: either a higher limit (the bench already holds parts 20 m apart), or a note when a height is cut.
 - Reproduce: `openBench({ elements: [{ type: 'mirror', name: 'M', z: 3000, ... }] })`, `element('M').z` -> 2000.
 - Reel's handling: the axis at 2000 mm and the tube's aft shroud made 3.9 m wide instead of Hubble's 4.3 m.
+
+## RB-52: A tipped source's converging (or diverging) fan doesn't meet at one point; its "up" rays start along the beam
+- Status: open. Found 20 Dec 2026 (hand-made reel "How do 192 lasers start a star?", chal/nif.cjs in the reel repo),
+  confirmed on 8239765. (The same reel also met RB-51: a 10 m target chamber can't stand at full size, so it is drawn 1:6.)
+- Area: engines/trace.js, the source's launch (`off = { zh: zOf(src) + u * src.width, ... }`, `ev = e0 + u * divergence`,
+  `a = angle + t * divergence`).
+- What happens: for a source with pattern 'hex' (or 'cross', 'grid') and a tip, a ray's offset up the beam (u) is put
+  straight up (z) instead of across the tipped beam, and the divergence is added to the azimuth (t) and the elevation
+  (u) as if the beam were level. So a steeply tipped fan neither stays round nor converges to one point. A source
+  77 mm wide, tip -66.5 degrees, divergence -5.33 (made to meet 828 mm away), hex, 7 rays: a screen 0.2 mm past where
+  they should meet reads them spread over +-5.8 mm (rms 3.7 mm) instead of a few micrometres; the same fan level (tip 0)
+  meets as expected. And because the offset is vertical, a ray of a steep beam starts up to half the width along the
+  beam: an absorbing screen 25 mm in front of a 60 mm beam tipped 66 degrees lets 8% of it start past it.
+- Expected: the pattern laid out in the plane square to the beam (as roll already turns it), and the divergence applied
+  about the beam's own axis, so a tipped fan is the level fan turned.
+- Reproduce: headless, one source { x: 1974, y: 0, z: 4540 (or 2000 with RB-51), angle: 180, tip: -66.47, width: 77,
+  divergence: -5.33, pattern: 'hex', rays: 7, gauss: false } aimed at a point 828 mm away, and a screen (tip 90, length 14)
+  0.2 mm past that point: `screen().profile` lo/hi about -5.8 / +5.8.
+- Reel's handling: each beam is a parallel source focused by a fused-silica lens in its port (as NIF's final focus
+  lenses do), and the shutters stand 55 mm in front of the lasers.

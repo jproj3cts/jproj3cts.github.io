@@ -460,3 +460,34 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Expected: an outline option ("hex" with the size across the flats, or a polygon's corners) traced and drawn as cut, so
   segments tile with only their gaps between them.
 - Reproduce: any mirror: there is no field for its outline's shape.
+
+## RB-40: A Michelson with Fabry-Perot arms: the dark port stops responding to the end mirrors once an arm has an input mirror
+- Status: open. Found 20 Dec 2026 (hand-made reel "How did we hear black holes?", LIGO; jek-insta chal/ligo-probe2.mjs).
+- Area: engines/trace.js (the beam tree's coherent sum through a two-mirror cavity), engines/fibre-face.js (detectorReading),
+  engines/cavity.js.
+- What happens: the michelson demo with its screens taken out and a detector at the output port reads the interference as
+  it should (an end mirror moved 0 / 40 / 79.1 nm: 1.0 / 0.49 / 6e-6 mW). Add a 90% mirror 30 mm in front of each end mirror
+  (each arm a Fabry-Perot cavity, as in LIGO; maxBounces 400, minPower 1e-9): the detector reads 0.999336 mW whatever the end
+  mirrors do (0 to 79.1 nm, both arms moved apart); with an input mirror in one arm only it reads 0.562244 mW for every
+  position of that arm's end mirror over a whole wave (0 to 320 nm in 8 nm steps). B.cavities() finds both cavities
+  (finesse 59.6), and the trace drops 578 rays.
+- Expected: the arm's resonance to show at the output: the reflected field's phase swinging through a resonance as the end
+  mirror moves a few nm, so a Fabry-Perot arm makes the Michelson's output far more sensitive to the arm's length (LIGO's
+  arms bounce the light about 280 times).
+- Seen instead (what the reel does, and says so): a plain Michelson; the caption says the real arms bounce the light
+  hundreds of times.
+- Reproduce (headless.mjs): node chal/ligo-probe2.mjs 90 400 0 (jek-insta): 0.999336 mW on every line.
+
+## RB-41: The 3D view's rays and beam envelopes ignore interference: a Michelson's dark port is drawn lit
+- Status: open. Found 20 Dec 2026 (hand-made reel "How did we hear black holes?", LIGO; jek-insta vid/rligo.cjs).
+- Area: ui/view3d.js (rays and envelopes drawn by each ray's own power, rayPowerShare/powerFade), engines/trace.js.
+- What happens: a Michelson with equal arms (a 50% mirror at 45 degrees, two end mirrors 240 mm away, a housed photodetector
+  at the output port) reads 1.6e-28 mW at the detector, but with Light: rays and envelope (field off) the 3D view draws the
+  beam from the half mirror to the detector as bright as the arms (each returning beam's half, drawn on its own). The field
+  view (light.field true, field3d 'colour') gets it right: no light to the detector at equal arms, and a beam that brightens
+  as the arms differ.
+- Expected: the drawn rays and envelopes to fade with the coherent sum where beams from one source overlap (or a note in the
+  view that they are drawn incoherently), so a dark fringe looks dark.
+- Seen instead (what the reel does): the field view.
+- Reproduce: open the michelson demo in 3D, switch the light to rays and envelope: the output port's beam is drawn at full
+  brightness while its screen reads the fringes.

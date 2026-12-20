@@ -616,6 +616,11 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   can sit inside a housing modelled around it; or the body follows a "chip" look for a source with width 0.
 - Reproduce: a Source at (0, 0, 75) with width 0 and an STL box 8 mm thick around it (or just look from behind): in
   3D the tube runs 20 mm back from the emitting point whatever the source's size.
+- Met again (20 Dec 2026, hand-made reel "Why does Santa look bigger in a snow globe?", chal/globe.cjs in the reel repo):
+  8 width-0 Sources standing on a 5 cm JEKcad Santa inside a lens-part snow globe were each drawn as a 20 mm tube,
+  covering his face and front ("earmuffs", "binoculars"). The fix on main was used: the take was re-recorded on main
+  6ed32f88 with `body: 'none'` on every source. The aims re-solved there were unchanged, and so were the retina readings
+  (1.2628x full and 1.0000 drained).
 
 ## RB-49: Request: a fan-out grating (a dot-projector DOE) that splits a beam into an even N x M grid of orders
 - Status: open (request). 20 Dec 2026 (same reel).

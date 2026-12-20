@@ -182,7 +182,7 @@ function beamShare(s, X, Y, Z, dx, dy, uz, bw, anyZ, dark) {
 }
 /* the part of a beam's cross-section a cut at s leaves dark: what lands inside the part (for the light that
    went round it), or outside it (for the light that went through) */
-function beamCut(s, X, Y, Z, dx, dy, uz, anyZ, inside) {
+export function beamCut(s, X, Y, Z, dx, dy, uz, anyZ, inside) {
   const at = beamMap(s, X, Y, Z, dx, dy, uz, anyZ), edge = s.maskMargin || ((u, v) => s.semi - Math.hypot(u, v));
   return (x, y) => { const [u, v] = at(x, y); return (edge(u, v) > 0) === inside; };
 }

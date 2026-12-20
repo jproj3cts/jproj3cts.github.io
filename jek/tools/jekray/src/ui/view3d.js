@@ -76,7 +76,7 @@ export const V3D = (() => {
   const BEAM_H = BEAM_Z;                                 // mm: the beam above the breadboard's top, unless a part says otherwise
   const BOARD_T = 12.7, PITCH = 25;
   const VIEWS = { front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], top: [0, -1e-4, 1], bottom: [0, -1e-4, -1], iso: [1, -1, 0.85] };
-  let T = null, RoomEnv = null, loading = null;           // three.js, once loaded
+  let T = null, RoomEnv = null, GTAO = null, loading = null;           // three.js, once loaded
   let D = null, R = null;                                 // the page's parts, and the renderer's
   const st = new Map();                                   // per tab: { on, cam: { p, t } }
   let ctrl = (() => { try { return localStorage.getItem('jek-3d-mouse') === 'trackpad' ? 'trackpad' : 'default'; } catch (e) { return 'default'; } })();
@@ -109,8 +109,9 @@ export const V3D = (() => {
     if (T) return Promise.resolve();
     if (!loading) {
       const base = new URL('../assets/vendor/three/', location.href).href;
-      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js')])
-        .then(([m, r]) => { T = m; RoomEnv = r.RoomEnvironment; });
+      // (the ambient occlusion's pass, three.js's GTAO, loaded beside it: without it the view is drawn as before)
+      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js'), import(base + 'GTAOPass.js').catch(() => null)])
+        .then(([m, r, g]) => { T = m; RoomEnv = r.RoomEnvironment; GTAO = g && g.GTAOPass; });
       loading.catch(() => { loading = null; });
     }
     return loading;
@@ -243,6 +244,7 @@ export const V3D = (() => {
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
     scene.add(sun, sun.target, hemi);
+    for (const l of [sun, hemi]) l.layers.enable(3);      // (layer 3: what is drawn after the occlusion, see draw)
     const groups = { board: new T.Group(), parts: new T.Group(), wires: new T.Group(), light: new T.Group(), names: new T.Group(), sel: new T.Group() };
     for (const g of Object.values(groups)) scene.add(g);
     // a beam that is never rebuilt, too small to see, for each way beams are blended: it keeps the
@@ -290,6 +292,36 @@ export const V3D = (() => {
     if (w0 > 0 && mid0 !== undefined && mid !== mid0 && !fly) pan(-(mid - mid0), 0);
     R.key = null;                                         // the names are sized to the canvas
   }
+  /* Ambient occlusion: the light of the room and the sky kept out of the corners, where a clamp meets its post, a
+     screw its plate, a part the bench (three.js's GTAO, from the solid parts' depth and normals, at half the canvas's
+     size, its noise smoothed, then multiplied into the picture). Its reach is a few millimetres, as a holder's are. */
+  const AO = { radius: 10, thickness: 8, distanceFallOff: 1, scale: 1.2, samples: 16, strength: 1 };
+  function aoPass() {
+    if (!GTAO || !R || R.aoFailed) return null;
+    const { gl, scene, camera } = R, sz = gl.getDrawingBufferSize(new T.Vector2());
+    const w = Math.max(1, Math.round(sz.x / 2)), hh = Math.max(1, Math.round(sz.y / 2));
+    try {
+      if (!R.ao) {
+        R.ao = new GTAO(scene, camera, w, hh, undefined, { radius: AO.radius, thickness: AO.thickness, distanceFallOff: AO.distanceFallOff, scale: AO.scale, samples: AO.samples });
+        R.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
+      }
+      const p = R.ao;
+      if (p.width !== w || p.height !== hh) p.setSize(w, hh);
+      return () => {
+        const u = p.gtaoMaterial.uniforms;
+        p.overrideVisibility(); p.renderOverride(gl, p.normalMaterial, p.normalRenderTarget, 0x7777ff, 1.0); p.restoreVisibility();
+        u.cameraNear.value = camera.near; u.cameraFar.value = camera.far;
+        u.cameraProjectionMatrix.value.copy(camera.projectionMatrix); u.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
+        u.cameraWorldMatrix.value.copy(camera.matrixWorld);
+        p.renderPass(gl, p.gtaoMaterial, p.gtaoRenderTarget, 0xffffff, 1.0);
+        p.pdMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
+        p.renderPass(gl, p.pdMaterial, p.pdRenderTarget, 0xffffff, 1.0);
+        p.blendMaterial.uniforms.intensity.value = AO.strength;
+        p.blendMaterial.uniforms.tDiffuse.value = p.pdRenderTarget.texture;
+        p.renderPass(gl, p.blendMaterial, null);
+      };
+    } catch (e) { R.aoFailed = true; return null; }      // (a graphics card without half floats: drawn as before)
+  }
   function draw() {
     if (!R || !active()) return;
     R.draws = (R.draws || 0) + 1;
@@ -305,7 +337,22 @@ export const V3D = (() => {
     particleSizes(camera);
     spreadNames(camera);
     volPass();
-    gl.render(scene, camera);
+    const ao = aoPass();
+    if (!ao) gl.render(scene, camera);
+    else {
+      // the solid parts first, then their occlusion laid over them, then what is seen through or over them (glass,
+      // beams, the field, lines, names) on layer 3 for the moment, so the light and the glass are never darkened by it
+      const moved = [];
+      scene.traverse(o => {
+        if (!o.visible || !(o.isMesh || o.isLine || o.isPoints || o.isSprite) || !o.layers.isEnabled(0)) return;
+        const m = [].concat(o.material)[0];
+        if (!o.isMesh || !m || m.transparent || m.depthWrite === false || m.depthTest === false) { moved.push([o, o.layers.mask]); o.layers.set(3); }
+      });
+      gl.render(scene, camera);
+      ao();
+      camera.layers.set(3); gl.render(scene, camera); camera.layers.set(0);
+      for (const [o, k] of moved) o.layers.mask = k;
+    }
     // a tool's own overlay kept with the picture (as the view turns)
     if (tool && tool.frame) tool.frame();
     // the view cube, looking the way the camera looks
@@ -385,6 +432,40 @@ export const V3D = (() => {
     const hsl = k.getHSL({});
     return k.setHSL(hsl.h, hsl.s * 0.35, 0.27 + hsl.l * 0.5);
   };
+  /* A machined finish's grain, worked out in the shader where the part is drawn (no texture, no UVs): a value noise of
+     the point's place on the part, in mm along its own axes (so a post scaled to its length keeps its grain's size,
+     and a part moved carries its grain with it). 'blast' is bead-blasted anodising: a fine pitting that tips the
+     surface's normal under the sealed clear coat (the coat stays smooth: its own normal) and a faint mottle in its
+     colour and roughness; 'ground' is ground steel: the same, drawn out along the part's z (a post's length, as it is
+     ground). The grain fades as it gets smaller than a pixel, so far off it is the plain finish, never a sparkle. */
+  const GRAIN_GLSL = `
+    float grHash(vec3 p) { p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float grNoise(vec3 x) {
+      vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(mix(grHash(i), grHash(i + vec3(1, 0, 0)), f.x), mix(grHash(i + vec3(0, 1, 0)), grHash(i + vec3(1, 1, 0)), f.x), f.y),
+                 mix(mix(grHash(i + vec3(0, 0, 1)), grHash(i + vec3(1, 0, 1)), f.x), mix(grHash(i + vec3(0, 1, 1)), grHash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+    }`;
+  const GRAIN = { blast: { cell: 0.09, stretch: [1, 1, 1], tip: 0.22, mottle: 0.1, rough: 0.12 }, ground: { cell: 0.06, stretch: [1, 1, 0.12], tip: 0.05, mottle: 0.03, rough: 0.12 } };
+  function grain(m, kind) {
+    const G = GRAIN[kind], f = v => v.toFixed(4);
+    m.customProgramCacheKey = () => 'grain-' + kind;
+    m.onBeforeCompile = sh => {
+      sh.vertexShader = 'varying vec3 vGrainP;\n' + sh.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n  vGrainP = position * vec3(length(modelMatrix[0].xyz), length(modelMatrix[1].xyz), length(modelMatrix[2].xyz));');
+      const q = `(vGrainP * vec3(${G.stretch.map(f).join(', ')}) / ${f(G.cell)})`;
+      sh.fragmentShader = 'varying vec3 vGrainP;\n' + GRAIN_GLSL + '\n' + sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+          vec3 grQ = ${q};
+          float grFade = 1.0 - smoothstep(0.25, 0.8, length(fwidth(grQ)));
+          float grLow = grNoise(vGrainP / 2.5);
+          diffuseColor.rgb *= 1.0 + ${f(G.mottle)} * (grLow - 0.5);
+          roughnessFactor = clamp(roughnessFactor * (1.0 + ${f(G.rough)} * grFade * (grNoise(grQ * 0.5) - 0.5) * 2.0), 0.04, 1.0);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          vec3 grN = vec3(grNoise(grQ), grNoise(grQ + 17.3), grNoise(grQ + 41.7)) - 0.5;
+          normal = normalize(normal + ${f(G.tip)} * grFade * (grN - dot(grN, normal) * normal));`);
+    };
+    return m;
+  }
   const mat = {
     glass: (c = 0xa9d8e6, o = 0.3) => new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }),
     metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 1, roughness: benchLight() ? Math.max(r, 0.35) : r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1 }),   // satin on paper: a sharp mirror shows the dark it faces
@@ -401,11 +482,11 @@ export const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    anodised: () => new T.MeshPhysicalMaterial({ color: benchLight() ? 0x16191c : 0x14171a, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x16191c : 0x14171a, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: () => new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }),
+    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }), 'ground'),
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
@@ -2088,7 +2169,7 @@ export const V3D = (() => {
           // the bore's thread: fine rings down it
           for (let k = 0; k < 6; k++) add(mesh(lathe([[D.front - 0.5 - k * 0.55, rb + 0.05], [D.front - 0.25 - k * 0.55, rb - 0.35], [D.front - k * 0.55, rb + 0.05]]), black));
           // the front: a satin face plate inset on it, held by four screws at its corners
-          const satin = new T.MeshPhysicalMaterial({ color: benchLight() ? 0x1c2024 : 0x1a1d21, metalness: 0, roughness: 0.65, clearcoat: 0.3, clearcoatRoughness: 0.4 });
+          const satin = grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x1c2024 : 0x1a1d21, metalness: 0, roughness: 0.65, clearcoat: 0.3, clearcoatRoughness: 0.4 }), 'blast');
           const fp = outline(1.5), fh = new T.Path(); fh.absarc(0, 0, rb + 1.2, 0, 2 * Math.PI, true); fp.holes.push(fh);
           add(mesh(along(fp, D.front, D.front + 0.35), satin));
           for (const [sy, sz] of [[-1, 1], [1, 1], [-1, -1], [1, -1]]) {

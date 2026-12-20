@@ -696,7 +696,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 
 ## RB-53: Two windows face to face (a glass wall flush against a block of water) let no light through
 - Status: confirmed 20 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", chal/globe.cjs and
-  chal/globe-probe4.mjs in the reel repo), on the site's current build (8239765).
+  chal/globe-probe4.mjs in the reel repo), on the latest build (the reel repo's site/ copy, 20 Dec).
 - Area: engines/trace.js, two prism parts (shape 'window') whose faces touch (nestGlass / mixGlass: which glass is on
   each side of a face that another part's face lies on).
 - What happens: a block of water (prism, shape 'window', 40 mm thick, material Water) with a 3 mm N-BK7 window placed so

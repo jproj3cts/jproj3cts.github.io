@@ -49,7 +49,7 @@ export function holderKind(el) {
   if (el.type === 'mirror') return el.steer ? 'post' : 'ring';
   if (HOLD_LENS.has(el.type) || HOLD_TURN.has(el.type) || el.type === 'fibre') return 'ring';
   if (HOLD_BLOCK.has(el.type)) return 'platform';
-  if (HOLD_VEE.has(el.type)) return el.type === 'source' && el.lamp ? null : 'vee';
+  if (HOLD_VEE.has(el.type)) return el.type === 'source' && (el.lamp || el.body === 'chip' || el.body === 'none') ? null : 'vee';   // (a chip or a bare emitter: held by the device round it)
   if (HOLD_POST.has(el.type)) return 'post';
   return el.type === 'screen' ? 'plate' : null;
 }

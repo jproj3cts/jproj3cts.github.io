@@ -205,6 +205,9 @@ function sourcePanel(el) {
       el.angularSize > 0 ? { name: 'Rays across it', path: 'angularRays' } : null,
       // the pattern across the beam: the line of the 2D bench, or spread up and down too
       { name: 'Rays across the beam', choose: RAY_PATTERNS, get: () => el.pattern || 'line', set: v => { if (v === 'line') delete el.pattern; else el.pattern = v; } },
+      // what it looks like: a laser module, a chip's die (a VCSEL, an LED), or nothing (inside a device drawn round it)
+      el.mmw ? null : { name: 'Body', choose: [['module', 'Laser module'], ['chip', 'Chip'], ['none', 'None']], get: () => el.body || 'module', set: v => { if (v === 'module') delete el.body; else el.body = v; },
+        title: 'How it is drawn and held: a laser module 20 mm long in a V-clamp, a chip a millimetre deep (a VCSEL\u2019s or an LED\u2019s die), or nothing, for a source inside a device modelled round it. The light is the same.' },
       // a line of rays standing for a round beam's power (an f-stop halves it, as in 3D)
       el.pattern ? null : { name: 'Power as across a round beam', tick: () => !!el.round, set: on => { if (on) el.round = true; else delete el.round; },
         title: 'Each ray carries the ring of a round beam it stands for, so an iris at half the width passes a quarter of the light, and one f-stop halves it' }]));

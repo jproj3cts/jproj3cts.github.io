@@ -2133,9 +2133,10 @@ export const V3D = (() => {
           }
           return g;
         }
-        const { L: len, hw } = srcBody(el);
-        add(mesh(disc(len, hw, -len / 2), mat.anodised()),                 // (a laser module: a tube, as one is held in a V-clamp)
-           mesh(disc(0.6, Math.max(0.6, el.width / 2), 0.3), mat.glow(el.colour || '#ff3030')));
+        const { L: len, hw, none, chip } = srcBody(el);
+        // its emitting face glowing; behind it a laser module (a tube, as one is held in a V-clamp), a chip's die, or nothing
+        if (!none) add(mesh(disc(len, hw, -len / 2), chip ? mat.oxide() : mat.anodised()));
+        add(mesh(disc(chip || none ? 0.15 : 0.6, Math.max(chip || none ? 0.15 : 0.6, el.width / 2), chip || none ? 0.075 : 0.3), mat.glow(el.colour || '#ff3030')));
         return g;
       }
       case 'ccd': {

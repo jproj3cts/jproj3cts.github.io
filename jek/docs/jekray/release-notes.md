@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 400 changes</p>
+<p class="note">12 October 2026, 401 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A <b>Source</b> has a <b>Body</b>: a laser module as before, a <b>chip</b> a millimetre deep (a VCSEL, an LED), or <b>none</b>, so a source inside a device modelled round it no longer pokes a 20 mm tube out of its back.</li>
 <li>Fix: a photodetector smaller than a Gaussian beam read too little, the share of the beam on its face counted twice (once by its housing’s bore, once over its face): a 60 mm beam on a 23 mm detector read half what lands on it. A beam cut on its way (an iris, a housing, a part’s rim, the edge of a part it went past) now arrives with the cut’s shadow on it, so the light that lands is cut once, to the cut’s shape; a fibre, a camera and a quadrant diode read it the same way.</li>
 <li>An <b>STL object</b> (from a .stl or STEP file, or from JEKcad) can be made of a glass or plastic: set <b>Made of</b> to Glass or plastic and choose the material. Its faces then refract as any glass’s, in 3D, with the Fresnel loss of each polarisation and total reflection inside, so a printed light pipe, a cast prism or the window of a housing passes light. A Gaussian beam goes through it too.</li>
 <li>A <b>Lamp</b> can stand in a <b>housing</b>: set its <b>Opening across</b> and every ray goes out through the opening, a cone about its direction (tipped up if you like), each carrying its share of the light that gets out. A lens in front of a housed lamp catches many rays where it caught a few, and a detector reads what it read before. The housing is drawn round the lamp on the bench and as a black can in 3D.</li>

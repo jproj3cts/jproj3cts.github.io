@@ -545,13 +545,13 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   across facing it 10 m away: the face glows full. Make the mirror an off-axis paraboloid (angle 180, R 10 000, k −1, offset
   10 000; the screen's beam readout w 2.3 mm): a small dot of the same peak brightness.
 
-## RB-45
-- Found: 20 Dec 2026, the "How do 18 mirrors act as one?" reel (James Webb's segmented mirror), jek-insta chal/webb.cjs + vid/rwebb.cjs.
+## RB-45: An STL object across some of a CCD's split beams makes its field reading unphysical (the peak 7x higher)
+- Status: open. Found 20 Dec 2026 (hand-made reel "How do 18 mirrors act as one?", chal/webb.cjs + vid/rwebb.cjs in the reel repo).
 - Area: an STL object partly in the light path of a CCD's diffracted field (engines/field2d.js / the CCD's field reading with
   STL beam blocks; trace.js stops the rays that land on an STL).
 - What happens: with an imported STL whose thin struts (12 mm round, lofted) cross some of the incoming beams, the CCD's
   `ccd(name, { frame: true })` field reading becomes unphysical. The bench: 18 off-axis parabolic segments, each lit by its own
-  round 128 mm beam (pattern hex, split from one source, 2 µm), a Cassegrain secondary, a 640 x 384 CCD (5 µm) at focus.
+  round 128 mm beam (pattern hex, split from one source, 2 µm), a Cassegrain secondary, a 400 x 240 CCD (5 µm) at focus.
   Without the struts: aligned peak 2.01e6 e⁻ (sum 1.135e8), and the states read apart 1.8%, stacked 15.3%, half 58.6%,
   close 97.7% of it (matches headless). With the struts STL (and nothing else changed): aligned peak 14.56e6 (7x higher,
   while the struts take light away; sum 1.127e8), apart 27.4%, stacked 66.5%, half 71.7%, close 75.3%. The can alone

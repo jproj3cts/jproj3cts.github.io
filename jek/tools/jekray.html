@@ -31028,7 +31028,7 @@ const V3D = (() => {
         const B = diodeBarrel(el), rl = Math.max(L + 0.3, Math.min(B.r - 1.2, L + 1.5));
         add(mesh(disc(0.4, Math.max(L, 0.5), -0.2), chip));
         add(mesh(lathe([[-3.2, Math.max(L + 0.6, 2.5)], [-3.2, rl], [0.4, rl], [0.4, Math.max(L + 0.6, 2.5)]]), nickel));
-        add(mesh(lathe([[B.x0, 0], [B.x0, B.r - 0.6], [B.x0 + 0.6, B.r], [B.x1 - 0.6, B.r], [B.x1, B.r - 0.6], [B.x1, rl], [0.45, rl], [0.45, 0]]), black));
+        add(mesh(lathe([[B.x0, 0], [B.x0, B.r - 0.6], [B.x0 + 0.6, B.r], [B.x1 - 0.6, B.r], [B.x1, B.r - 0.6], [B.x1, rl], [0.45, rl], [0.45, Math.max(L + 0.6, 2.5)], [-3.2, Math.max(L + 0.6, 2.5)]]), black));   // (open in front: the can and its chip show through the lip)
         for (let x = B.x0 + 1.4; x < B.x1 - 1; x += 0.8) add(mesh(lathe([[x, B.r + 0.01], [x + 0.4, B.r - 0.25], [x + 0.8, B.r + 0.01]]), black));
         const bk = (r, a, b, n, open) => { const c = new T.CylinderGeometry(r, r, b - a, n || 32, 1, !!open); c.rotateZ(Math.PI / 2); c.translate(B.x0 - (a + b) / 2, 0, 0); return c; };
         const bright = new T.MeshStandardMaterial({ color: 0xd8dcdf, metalness: 0.9, roughness: 0.22, side: T.DoubleSide });

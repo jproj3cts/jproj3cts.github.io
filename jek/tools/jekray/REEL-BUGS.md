@@ -529,3 +529,18 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: the bench above (a source, the asphere {surfaces: [{R: null}, {R: -2.2625, k: -2.1098}], gaps [2.5], fused
   silica}, a screen at x 6.25 with trap 'Rb87'); `J.trap('Trap').depthK`, then `J.stl(ballStlBytes, 'Atom', 6.25, 0)` and read
   it again.
+
+## RB-38: A phosphor screen's glow is scaled to its own brightest point, so a weak spread-out beam glows as bright as a focused one
+- Status: open. Found 20 Dec 2026 (hand-made reel "How does a laser shoot down a drone?", vid/rdragon.cjs in the reel repo).
+- Area: engines/phosphor.js (phosphorFromRays / phosphorFromMap end in peakOne: the excitation's peak set to 1), ui/phosphor.js,
+  the 3D face (ui/view3d.js phosphorMesh).
+- What happens: the glow on a phosphor screen's face always peaks at full brightness, whatever power or intensity reaches it.
+  A 50 kW beam 300 mm wide on a 200 mm phosphor screen lights the whole face full orange; the same beam focused to a 4.5 mm spot
+  (about 4,400 times the intensity) shows a small dot of the same brightness. A viewer reads the wide beam as the stronger one.
+  The same for a dim beam against a bright one, or a beam being turned down: the glow does not change.
+- Expected: the excitation in absolute terms (W/mm² or a saturation level the user sets, like an IR viewer card's
+  sensitivity), so the glow dims with the light and a focused spot glows brighter than the same power spread out; or an option
+  for it, with the per-frame normalisation kept as "auto".
+- Reproduce: a Gaussian source (w0 150 mm, 50 kW) along +x, a flat mirror at 135° turning it to +y, a phosphor screen 200 mm
+  across facing it 10 m away: the face glows full. Make the mirror an off-axis paraboloid (angle 180, R 10 000, k −1, offset
+  10 000; the screen's beam readout w 2.3 mm): a small dot of the same peak brightness.

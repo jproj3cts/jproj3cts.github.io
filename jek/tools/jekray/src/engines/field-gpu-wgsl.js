@@ -513,3 +513,44 @@ fn at(idx: u32, l0: u32) -> vec2u {
     dst[p.y] = v;
   }
 }`;
+
+// ---- WGSL_FILL's spectra by the fast transform, where a line fits the workgroup's memory: u.lines sampled lines a
+// workgroup, s and p each transformed and their power added; the same spec[line * n + k] as WGSL_FILL's mode 1
+export const WGSL_FILLFFT = `
+struct U { n: u32, axis: u32, hop: u32, bits: u32, lines: u32, p0: u32, p1: u32, p2: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tw: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> spec: array<f32>;
+var<workgroup> L: array<vec2f, 2048>;
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n; let tot = n * u.lines; let hn = n / 2u; let r0 = wg.x * u.lines;
+  var si = 1u; var sj = n; if (u.axis == 1u) { si = n; sj = 1u; }
+  var acc: array<f32, 8>;
+  for (var m = 0u; m < 8u; m++) { acc[m] = 0.0; }
+  for (var comp = 0u; comp < 2u; comp++) {
+    for (var idx = t; idx < tot; idx += 256u) {
+      let c = idx / n; let i = idx % n; let ri = reverseBits(i) >> (32u - u.bits);
+      let o = (u.hop / 2u + (r0 + c) * u.hop) * sj + ri * si;
+      var v = fs[o]; if (comp == 1u) { v = fp[o]; }
+      if ((ri & 1u) == 1u) { v = -v; }
+      L[idx] = v;
+    }
+    workgroupBarrier();
+    for (var len = 2u; len <= n; len <<= 1u) {
+      let h = len / 2u;
+      for (var b = t; b < tot / 2u; b += 256u) {
+        let kk = b % hn; let q = kk % h; let i0 = (b / hn) * n + (kk / h) * len + q; let i1 = i0 + h; let w = tw[q * (n / len)];
+        let a = L[i0]; let cc = L[i1]; let tt = vec2f(cc.x * w.x - cc.y * w.y, cc.x * w.y + cc.y * w.x);
+        L[i0] = a + tt; L[i1] = a - tt;
+      }
+      workgroupBarrier();
+    }
+    var m = 0u;
+    for (var idx = t; idx < tot; idx += 256u) { let v = L[idx]; acc[m] += dot(v, v); m++; }
+    workgroupBarrier();
+  }
+  var m = 0u;
+  for (var idx = t; idx < tot; idx += 256u) { spec[(r0 + idx / n) * n + idx % n] = acc[m]; m++; }
+}`;

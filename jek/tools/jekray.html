@@ -50721,6 +50721,47 @@ fn at(idx: u32, l0: u32) -> vec2u {
     dst[p.y] = v;
   }
 }`;
+
+// ---- WGSL_FILL's spectra by the fast transform, where a line fits the workgroup's memory: u.lines sampled lines a
+// workgroup, s and p each transformed and their power added; the same spec[line * n + k] as WGSL_FILL's mode 1
+const WGSL_FILLFFT = `
+struct U { n: u32, axis: u32, hop: u32, bits: u32, lines: u32, p0: u32, p1: u32, p2: u32 }
+@group(0) @binding(0) var<uniform> u: U;
+@group(0) @binding(1) var<storage, read> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read> fp: array<vec2f>;
+@group(0) @binding(3) var<storage, read> tw: array<vec2f>;
+@group(0) @binding(4) var<storage, read_write> spec: array<f32>;
+var<workgroup> L: array<vec2f, 2048>;
+@compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
+  let n = u.n; let tot = n * u.lines; let hn = n / 2u; let r0 = wg.x * u.lines;
+  var si = 1u; var sj = n; if (u.axis == 1u) { si = n; sj = 1u; }
+  var acc: array<f32, 8>;
+  for (var m = 0u; m < 8u; m++) { acc[m] = 0.0; }
+  for (var comp = 0u; comp < 2u; comp++) {
+    for (var idx = t; idx < tot; idx += 256u) {
+      let c = idx / n; let i = idx % n; let ri = reverseBits(i) >> (32u - u.bits);
+      let o = (u.hop / 2u + (r0 + c) * u.hop) * sj + ri * si;
+      var v = fs[o]; if (comp == 1u) { v = fp[o]; }
+      if ((ri & 1u) == 1u) { v = -v; }
+      L[idx] = v;
+    }
+    workgroupBarrier();
+    for (var len = 2u; len <= n; len <<= 1u) {
+      let h = len / 2u;
+      for (var b = t; b < tot / 2u; b += 256u) {
+        let kk = b % hn; let q = kk % h; let i0 = (b / hn) * n + (kk / h) * len + q; let i1 = i0 + h; let w = tw[q * (n / len)];
+        let a = L[i0]; let cc = L[i1]; let tt = vec2f(cc.x * w.x - cc.y * w.y, cc.x * w.y + cc.y * w.x);
+        L[i0] = a + tt; L[i1] = a - tt;
+      }
+      workgroupBarrier();
+    }
+    var m = 0u;
+    for (var idx = t; idx < tot; idx += 256u) { let v = L[idx]; acc[m] += dot(v, v); m++; }
+    workgroupBarrier();
+  }
+  var m = 0u;
+  for (var idx = t; idx < tot; idx += 256u) { spec[(r0 + idx / n) * n + idx % n] = acc[m]; m++; }
+}`;
 /* ---------- The 2D field on the graphics card (WebGPU) ----------
    A field's samples stay on the card from its launch to its slices: F.g = { s, p }, two buffers of [re, im] a sample
    in 32 bits, in place of F.re, im, re2, im2. Each step is a compute pass or a few (field-gpu-wgsl.js); nothing comes
@@ -50751,8 +50792,8 @@ function fieldGpuStart() {
       const device = await ad.requestDevice({ requiredLimits: want, requiredFeatures: ad.features.has('timestamp-query') ? ['timestamp-query'] : [] });
       const info = ad.info || {};
       const pipe = code => device.createComputePipelineAsync({ layout: 'auto', compute: { module: device.createShaderModule({ code }), entryPoint: 'main' } });
-      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN].map(pipe));
-      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
+      const [line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft] = await Promise.all([WGSL_LINE, WGSL_CUTS, WGSL_STATS, WGSL_REDUCE, WGSL_SURFACE, WGSL_SLOPE, WGSL_EDGE, WGSL_SCALE, WGSL_FILL, WGSL_STEEP, WGSL_PLAN, WGSL_FILLFFT].map(pipe));
+      GPU = { device, pipes: { line, cuts, stats, reduce, surface, slope, edge, scale, fill, steep, plan, fillfft }, sizes: new Map(), uni: new Map(), temp: [], enc: null, slot: 0, cutJobs: [], fillJobs: [], cutAt: 0, reads: 0, waited: 0,
         limit: want.maxStorageBufferBindingSize, ts: device.features.has('timestamp-query'),
         info: { vendor: info.vendor || '', arch: info.architecture || '', name: info.description || info.device || '', soft: !!info.isFallbackAdapter || /swiftshader|llvmpipe|software/i.test((info.vendor || '') + (info.architecture || '') + (info.description || '')) } };
       device.lost.then(() => { GPU = null; gpuStarted = null; });
@@ -51097,7 +51138,15 @@ async function gpuCuts() {
     }
     f.at = at;
     const go = (mode, axis, y) => pass(G.pipes.fill, bind(G.pipes.fill, [uniform(new Uint32Array([n, mode, axis, hop, 2 * at, l, 0, 0])), f.g.s, f.g.p, Zf.fillTw, Zf.scratch[0], Z.cutsOut]), x, y);
-    for (const axis of [0, 1]) { go(0, axis, 1); go(1, axis, l); go(2, axis, 1); }
+    // (the spectra by the fast transform, several sampled lines a workgroup, where a line fits its memory; else sample by
+    // sample)
+    const fl = Math.min(l, PLAN_MAX / n), fast = n <= PLAN_MAX && !gpuLinePasses;
+    for (const axis of [0, 1]) {
+      go(0, axis, 1);
+      if (fast) pass(G.pipes.fillfft, bind(G.pipes.fillfft, [uniform(new Uint32Array([n, axis, hop, Zf.bits, fl, 0, 0, 0])), f.g.s, f.g.p, Zf.fillTw, Zf.scratch[0]]), l / fl);
+      else go(1, axis, l);
+      go(2, axis, 1);
+    }
     at += 2 * n;
   }
   enc().copyBufferToBuffer(Z.cutsOut, 0, Z.cutsRead, 0, 8 * total);

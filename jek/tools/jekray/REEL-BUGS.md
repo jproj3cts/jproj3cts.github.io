@@ -390,3 +390,43 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   bars, the scope's screen shows a flat line. Or: a steering mirror's turn input on a signal generator's triangle at
   1 Hz, ±8°: by the source (17 levels) the scope should show a smoothed curve, not the bars (read from elec.js, not
   yet tried on the page).
+
+## RB-35: A photodetector smaller than a Gaussian beam reads too little: the share landing on its face is counted twice
+- Status: open. Found 20 Dec 2026 (hand-made reel "How does a laser shoot down a drone?", chal/dragon-probe.mjs in the reel repo).
+- Area: engines/trace.js (the beam split at a part's rim: `qShare *= fin` / `qShare *= fin / (1 - past)`), engines/fibre-face.js
+  (detectorReading: |E|² integrated over the active disc).
+- What happens: when a Gaussian beam is wider than a detector's active area, the tracer cuts the beam's amplitude to the share
+  that lands on the face (the arrival's J falls below 1), and detectorReading then integrates the arriving Gaussian over the
+  same disc again, so the reading is (share on the disc)², not the share. A 1000 mW beam, w0 30 mm at 1070 nm, 1 m from its
+  waist, on a detector of length 23 mm reads 131.3 mW; the power inside a 23 mm disc of that beam is 1 − exp(−2·11.5²/30²) =
+  25.5%, 254.7 mW; the arrival's J is 0.717 (J² 0.515 = 131.3 / 254.7). w0 2–5 mm (all on the face): 1000 mW, J 1; w0 10: 892 mW
+  (J 0.980); w0 15: 531 (0.876); w0 60: 49.4 (0.834); w0 150: 10.80 (0.961, expected 11.69); w0 300: 2.874 (0.989).
+- Expected: the share on the face counted once: 254.7 mW for the w0 30 mm case (a detector behind an iris of the same size
+  should read the same as one without the iris).
+- Reproduce (headless.mjs): a source {gauss: true, w0: 30, width: 60, wavelength: 1070, power: 1000, pattern: 'hex', rays: 15}
+  at (0, 0) along +x; a detector {length: 23, angle: 180} at (1000, 0); B.detector('…').mw → 131.3; B.arrivals('…')[0].J[0] → 0.717.
+
+## RB-36: Rays end 20 m from their last surface: a bench longer than 20 m (a laser range, a 1 km link) cannot be traced
+- Status: open (limit). Found 20 Dec 2026 (hand-made reel "How does a laser shoot down a drone?", chal/dragon-probe.mjs).
+- Area: core/constants.js (FAR = 2e4 mm, "how far an escaping ray is drawn"), engines/trace.js (a ray's next hit searched only
+  within FAR); also setZ clamps a part's height to 0–2000 mm.
+- What happens: a source and a concave mirror focusing on a screen 10 km, 100 m or even 10 m + a little beyond 20 m away: the
+  screen records nothing (no arrivals, no beam), though the beam readout would be well defined (Gaussian q). A free-space
+  link, a laser rangefinder, a laser weapon's 1 km shot or a lidar can't be built at real size; the reel uses a 10 m scale
+  model with the wavelength 100× longer (the same Fresnel number) and says so.
+- Expected: FAR to follow the bench (the farthest part plus a margin), or a part's hits found at any distance with only the
+  drawing of escaping rays capped; and say so in the docs if a limit stays.
+- Reproduce: a Gaussian source {w0: 150, wavelength: 1070} at (0, 0) along +x, a mirror {R: 2e6, length: 300, angle: 180} at
+  (3000, 0), a screen {angle: 0, length: 100} at (3000 − 1e6, 0): B.screen() → null. With R 2000 and the screen at (2000, 0):
+  a 0.07 mm waist, as expected.
+
+## RB-37: Request: a scattering medium (fog, haze, smoke, milky water) along a beam
+- Status: open (request). Found 20 Dec 2026 (hand-made reel "How does a laser shoot down a drone?").
+- Area: no part for it; engines/trace.js, the field engine.
+- What happens: nothing on the bench scatters light out of a beam as it goes (the particle part is one point; no volume or
+  sheet scatters). A laser weapon's, a lidar's or a free-space link's real enemy is fog, rain and smoke spreading and dimming
+  the beam, so the reel had to leave it out.
+- Expected: a medium part (a box or slab, or the bench's air) with a scattering coefficient per km and a phase function
+  (or a simple forward-scatter angle), that dims the beam (Beer–Lambert), widens its spot and sends a glow sideways, shown in
+  3D as a haze the beam lights up.
+- Reproduce: no bench can show it: a laser through any box of air reads the same power and spot as without it.

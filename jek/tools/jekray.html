@@ -29273,7 +29273,15 @@ const V3D = (() => {
     particleSizes(camera);
     spreadNames(camera);
     volPass();
-    const ao = aoPass();
+    // (not while the view is moving, turned, flown or played through a sweep, frame after frame: those frames are
+    // drawn plain, and the picture once it has stood still for a moment, with the occlusion)
+    const now = performance.now(), moving = now - (R.lastDraw || -1e9) < 180;
+    R.lastDraw = now;
+    const ao = moving ? null : aoPass();
+    if (moving && GTAO && !R.aoFailed) {
+      clearTimeout(R.aoT);
+      R.aoT = setTimeout(() => { R.aoT = null; if (R && performance.now() - R.lastDraw >= 180) draw(); }, 220);
+    }
     if (!ao) gl.render(scene, camera);
     else {
       // the solid parts first, then their occlusion laid over them, then what is seen through or over them (glass,

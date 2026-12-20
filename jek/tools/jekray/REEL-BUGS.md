@@ -312,3 +312,20 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   cantilever with a quadrant diode's top-less-bottom; the reel had to use a knife edge and a plain photodiode instead.
 - Expected: X and Y difference (and sum) outputs on the split and quadrant diodes, with the noise of each half.
 - Reproduce: place a quadrant detector and a scope; no port carries the differences.
+
+## RB-30: Request: a picture to look at: no object a CCD can image, so a kaleidoscope's copies cannot be shown
+- Status: open (request). Found 20 Dec 2026 (pitch for the 8:00 CAD-slot reel "I 3D-printed a kaleidoscope").
+- Area: sources (parts/source.js), CCD sensor reading (parts/ccd.js, engines/ccd.js); related to RB-26.
+- What happens: the mirrors themselves work: a mirror tipped out of the plane reflects in 3D (a beam grazing a mirror
+  facing +y with `tip` 0, 30, 60 lands on a screen 80 mm on at -1.3, +0.8, +5.2 mm, `dirDeg` 3, 1.5, -1.5), so two
+  tipped mirrors can make a kaleidoscope's V. But there is nothing to look at through it: no source is a picture (a
+  printed pattern, a few coloured beads, a photo) whose every point sends a cone of rays, and a CCD behind a lens reads
+  fan sources as a field and lamps only ray by ray at 501 rays over 360° (RB-26). So the reel's story, the copies of the
+  picture going 4 → 6 → broken seams at 50° → 12, cannot be recorded honestly; the 3D view would show the beam paths, not
+  what the eye sees.
+- Expected: a picture/object source (an image or a set of coloured points, each emitting into a chosen cone) that a CCD
+  forms an image of through lenses and mirrors, ray by ray, in 3D; then a camera view of a kaleidoscope (or any scene a
+  lens images) is possible.
+- Reproduce: a source at (-60, 0) angle -3°, width 1; a mirror at (0, -3), angle 90, length 120, `tip` 0/30/60; a screen at
+  (80, 0) angle 180: the spot moves with the tip (3D reflection works). Then try to put a pattern between two such
+  mirrors and see its copies on a CCD behind a lens: no source makes one.

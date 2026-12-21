@@ -78,7 +78,15 @@ The readout gives the error and the output at the end (their means over the run'
 
 In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, and the noise spectra.
 
-A servo not in a loop through the light is a block like the others: on a steady error its integrator runs to its limit, and it says so.
+## Standing alone
+
+A servo not in a loop through the light (a generator into it, a scope on its output) is a block driven by what reaches it.
+
+- **Inside its range** it is linear: each tone of the error goes through $$k_p + k_i/(i\omega) + D$$ and the output's pole. With no steady error the integrator swings about the mean it had, taken as none. A steady error runs it to its limit, where it stays, and the servo says so.
+- **Where the output would leave its range, or the integrator its limit**, the servo is stepped in time through its input's common period until the waveform repeats. The error and its integral over each step come exactly from the tones. The output is held at its rails, and what leaves is read back as its DC and harmonics. A sine clipped at the rails comes out with its odd harmonics; two tones clipped together make their intermodulation products. It takes a few milliseconds, so the scope follows a knob as it turns.
+- **Tones too far apart in frequency** (more than 4096 harmonics of their common frequency, a 1 kHz tone with a 20 MHz one) cannot be stepped through their period in that time. They are shown unclipped, with a note that the output would leave its range.
+
+The noise goes through the servo's gain where its output is not at a rail, and through its integrator where that is not at its limit, each for its share of the time.
 
 ## Example
 
@@ -100,5 +108,7 @@ The validation page's three servo cases ([Validation](/jek/tools/jekray-validati
 - **A cavity's stored light** follows the drive as one pole at its half-linewidth: the slow-change limit of its build-up, good while the drive moves little within a linewidth per decay time.
 - **The light is quasi-static**: each step's light is the steady state at that step's drives. A fast tone is carried as a tone whose amplitude moves with the loop, so tones well above the loop's speed and the loop itself must be apart (as a PDH's modulation and its loop are).
 - **The margins and noise spectra are linear about where the run ends.** The run in time is not linearised: capture, losing lock, rails and oscillation are in it.
+- **Standing alone, an integrator with no steady error holds a mean of none.** A real one keeps whatever it had: the smallest steady error would carry it to a rail, and the servo shows that as soon as there is one.
+- **Standing alone, its noise is carried about its waveform's average**: the servo's gain scaled by the share of each period its output is off its rails, not the noise's own mixing with the clipping.
 - **Noise reaches the loop as signals**: from noise sources wired in, and the photodiodes' and amplifiers' own noise in the linear analysis. A laser's own frequency noise is a noise source added to its drive.
 </div>

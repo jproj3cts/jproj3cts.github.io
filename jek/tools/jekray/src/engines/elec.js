@@ -373,19 +373,126 @@ export function servoH(el, int0 = true) {
     return p;
   };
 }
-/* A servo outside a loop through the light: a block. Its integrator on a steady error runs to its limit, the way the
-   error has it (none at all at zero error), and its output is held to its range */
+/* A servo outside a loop through the light: a block, driven by what reaches it (its DC, its tones, its noise).
+   Inside its range it is linear: sign (kp + ki / s + kd s / (1 + s / wd)) through its output's pole, the integrator
+   holding the mean it had (taken as none) when there is no steady error. A steady error runs the integrator to its
+   limit, where it stays. Where the output would leave its range, or the integrator its limit, the servo is stepped in
+   time through a period of its input (the tones' common period) until it repeats: the output held at its rails, the
+   integrator at its limit, and the waveform that leaves is read back as its DC and harmonics (servoWave). */
 function servoStatic(el, In, Set, note) {
   const S = zero('V');
   if (el.lock === 'off') { S.dc = clamp(el.voff, el.vmin, el.vmax); return S; }
-  const e = el.sign * (In.dc - el.sp - Set.dc), I = el.ki ? Math.sign(e) * Math.max(0, el.ilim) : 0;
-  const raw = el.voff + el.kp * e + I;
-  S.dc = clamp(raw, el.vmin, el.vmax);
-  if (el.ki && e) note('Its error stays at ' + elecFmtSig(e, 'V') + ': with nothing to close the loop, its integrator runs to its limit');
-  if (raw !== S.dc) note('Its output is held at the end of its range (' + elecFmtSig(S.dc, 'V') + ')');
-  const H = servoH(el, false), err = sum(In, Set, el.sign, -el.sign), T = through(err, H, 'V');
-  S.tones = T.tones; S.psd = T.psd;
+  // the error, sign (in - set - setpoint): its DC, its tones and its noise
+  const err = sum(In, Set, el.sign, -el.sign), eDC = err.dc - el.sign * el.sp, eT = err.tones.filter(t => t.f > 0);
+  const lim = Math.max(0, el.ilim), kd = el.kd || 0, wd = 2 * Math.PI * Math.max(1e-9, el.fd || 1e5);
+  const Hp = f => { const w = 2 * Math.PI * f; let h = [el.kp, 0]; if (kd) { const d = cdiv([0, kd * w], [1, w / wd]); h = [h[0] + d[0], h[1] + d[1]]; } return h; };
+  const Hi = f => [0, -el.ki / (2 * Math.PI * f)];
+  const Ho = f => cdiv([1, 0], [1, f / Math.max(1e-9, el.bw)]);
+  const Ae = eT.reduce((a, t) => a + Math.hypot(t.re, t.im), 0);
+  // the integrator: at its limit on a steady error that keeps its sign; free (about none) with no steady error
+  const steady = el.ki && Math.abs(eDC) > 1e-12 * Math.max(1e-12, Math.abs(eDC) + Ae);
+  const railed = steady && Math.abs(eDC) >= Ae, free = el.ki && !steady;
+  const I0 = railed ? Math.sign(eDC) * lim : 0;
+  const Iswing = free ? eT.reduce((a, t) => a + el.ki * Math.hypot(t.re, t.im) / (2 * Math.PI * t.f), 0) : 0;
+  const Hl = f => free ? (h => [h[0] + Hi(f)[0], h[1] + Hi(f)[1]])(Hp(f)) : Hp(f);
+  const raw0 = el.voff + el.kp * eDC + I0;
+  const swing = eT.reduce((a, t) => a + Math.hypot(...cmul(Hl(t.f), [t.re, t.im])), 0);
+  const inside = (!steady || railed) && Iswing <= lim && raw0 - swing >= el.vmin && raw0 + swing <= el.vmax;
+  let gainShare = 1, intShare = free ? 1 : 0;
+  if (inside) {
+    S.dc = raw0;
+    for (const t of eT) { const c = cmul(cmul(Hl(t.f), Ho(t.f)), [t.re, t.im]); addTone(S.tones, t.f, c[0], c[1]); }
+  } else {
+    const W = servoWave(el, eDC, eT, { lim, steady: !!steady });
+    if (!W) {
+      // tones too far apart in frequency to step through their common period: the linear answer, said to be so
+      S.dc = clamp(raw0, el.vmin, el.vmax);
+      for (const t of eT) { const c = cmul(cmul(Hl(t.f), Ho(t.f)), [t.re, t.im]); addTone(S.tones, t.f, c[0], c[1]); }
+      note('Its output would leave its range (' + elecFmtSig(el.vmin, 'V') + ' to ' + elecFmtSig(el.vmax, 'V') + '): its input\u2019s tones are too far apart in frequency to step it through them, so it is shown unclipped');
+    } else {
+      S.dc = W.dc;
+      for (const t of W.tones) { const c = cmul(Ho(t.f), [t.re, t.im]); addTone(S.tones, t.f, c[0], c[1]); }
+      gainShare = W.free; intShare = W.intFree;
+      if (W.clipped > 0) note('Its output is held at the end of its range for ' + (100 * W.clipped).toPrecision(2) + '% of each period');
+      if (!steady && W.atLim > 0.5) note('Its integrator stands at its limit (' + elecFmtSig(Math.sign(W.Imean || eDC) * lim, 'V') + ')');
+    }
+  }
+  if (steady) note('Its error stays at ' + elecFmtSig(eDC, 'V') + ' on average: with nothing to close the loop, its integrator runs to its limit');
+  // the noise, small beside the signal: through the servo's gain where its output is not held at a rail (and its
+  // integrator where it is not at its limit), each for its share of the time
+  for (let i = 0; i < NF; i++) {
+    const f = FG[i], hp = Hp(f), hi = Hi(f), h = cmul([hp[0] + intShare * hi[0], hp[1] + intShare * hi[1]], Ho(f));
+    S.psd[i] = err.psd[i] * gainShare * gainShare * (h[0] * h[0] + h[1] * h[1]);
+  }
   return tidy(S);
+}
+/* a radix-2 FFT in place (re, im of length 2^k), forward: X_k = sum x_n e^{-2 pi i k n / N} */
+function servoFft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const p = i + k, q = p + len / 2, tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+/* The servo stepped in time through its input's common period until it repeats: the error and its integral over each
+   step exact from the tones, the integrator held at its limit, the output at its range. Null when the tones share no
+   period short enough (more than 4096 of the slowest-common frequency's harmonics up to the fastest). */
+export function servoWave(el, eDC, eT, o) {
+  if (!eT.length) return null;
+  const fs = eT.map(t => t.f), fmin = Math.min(...fs), fmax = Math.max(...fs);
+  let f0 = 0;
+  for (let k = 1; k <= 64 && !f0; k++) { const g = fmin / k; if (fs.every(f => Math.abs(f / g - Math.round(f / g)) <= 1e-6 * f / g)) f0 = g; }
+  if (!f0 || fmax / f0 > 4096) return null;
+  let M = 256; while (M < 32 * fmax / f0) M <<= 1;
+  const T = 1 / f0, dt = T / M, lim = o.lim, kd = el.kd || 0;
+  // the error, its derivative part and its integral over each step, sampled once a period
+  const e = new Float64Array(M), d = new Float64Array(M), ie = new Float64Array(M);
+  const Hd = f => { if (!kd) return [0, 0]; const w = 2 * Math.PI * f, wd = 2 * Math.PI * Math.max(1e-9, el.fd || 1e5); return cdiv([0, kd * w], [1, w / wd]); };
+  for (let n = 0; n < M; n++) {
+    const t0 = n * dt, t1 = t0 + dt;
+    let a = eDC, b = 0, s = eDC * dt;
+    for (const q of eT) {
+      const w = 2 * Math.PI * q.f, c0 = Math.cos(w * t0), s0 = Math.sin(w * t0), c1 = Math.cos(w * t1), s1 = Math.sin(w * t1);
+      a += q.re * c0 - q.im * s0;
+      const hd = Hd(q.f), cd = cmul(hd, [q.re, q.im]); b += cd[0] * c0 - cd[1] * s0;
+      // Re(c (e^{i w t1} - e^{i w t0}) / (i w))
+      s += (q.re * (s1 - s0) + q.im * (c1 - c0)) / w;
+    }
+    e[n] = a; d[n] = b; ie[n] = s;
+  }
+  // on a steady error the integrator starts at its limit; with none it swings about none, started where that swing
+  // has it at the period's start: ki Re(c / (i w)) = ki Im(c) / w
+  let I = !el.ki ? 0 : o.steady ? Math.sign(eDC) * lim : clamp(el.ki * eT.reduce((a, q) => a + q.im / (2 * Math.PI * q.f), 0), -lim, lim);
+  const u = new Float64Array(M);
+  let clip = 0, atLim = 0, Isum = 0;
+  for (let rep = 0; rep < 400; rep++) {
+    const Istart = I; clip = 0; atLim = 0; Isum = 0;
+    for (let n = 0; n < M; n++) {
+      const raw = el.voff + el.kp * e[n] + d[n] + I;
+      u[n] = clamp(raw, el.vmin, el.vmax);
+      if (u[n] !== raw) clip++;
+      if (el.ki) { I = clamp(I + el.ki * ie[n], -lim, lim); if (Math.abs(I) >= lim) atLim++; }
+      Isum += I;
+    }
+    if (Math.abs(I - Istart) <= 1e-9 * Math.max(1e-9, lim) || rep * M > 4e6) break;
+  }
+  const re = Float64Array.from(u), im = new Float64Array(M);
+  servoFft(re, im);
+  const tones = [], pk = Math.max(...u.map(Math.abs), 1e-30);
+  for (let k = 1; k < M / 2; k++) {
+    // (u = Re(c e^{i w t}): c = 2 X_k / M)
+    const c = [2 * re[k] / M, 2 * im[k] / M];
+    if (Math.hypot(c[0], c[1]) > 1e-7 * pk) tones.push({ f: k * f0, re: c[0], im: c[1] });
+  }
+  return { dc: re[0] / M, tones, clipped: clip / M, free: 1 - clip / M, atLim: atLim / M, intFree: 1 - atLim / M, Imean: Isum / M };
 }
 /* complex helpers for the transfer functions */
 /* a Butterworth low-pass of order n, at s (normalised: s = i f / fc), as prod (-p_k) / (s - p_k) */

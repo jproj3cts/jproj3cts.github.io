@@ -127,3 +127,58 @@ test('the loop\u2019s analysis keeps a slow offset beside a fast tone apart from
   const t = exact.tones.find(q => Math.abs(q.f - 0.01) < 1e-6);
   assert.ok(exact.dc === 0 && t && Math.abs(t.re - 0.5) < 1e-12, JSON.stringify(exact));
 });
+
+/* ---------- a servo standing alone: driven by a generator, read on its output ---------- */
+const alone = (gens, sv) => {
+  loadProject({ format: 'jekray', version: 1, name: 't', elements: [...gens.map((g, i) => Object.assign({ id: 'G' + i, type: 'elec', kind: 'sig', name: 'G' + i, x: 0, y: 40 * i, angle: 0, wave: 'sine' }, g)),
+    { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: 30, y: 0, angle: 0 },
+    Object.assign({ id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 50, y: 0, angle: 0, sign: 1, sp: 0, ilim: 10, vmin: -10, vmax: 10, bw: 1e12 }, sv)],
+    fibres: [{ a: ['G0', 0], b: ['M', 0] }, ...(gens[1] ? [{ a: ['G1', 0], b: ['M', 1] }] : []), { a: ['M', 2], b: ['S', 0] }] });
+  const t0 = performance.now(), R = solve(), ms = performance.now() - t0, o = R.out.get('S#2');
+  return { o, ms, notes: R.warn.get('S') || [], at: f => { const t = o.tones.find(q => Math.abs(q.f - f) < 1e-6); return t ? [t.re, t.im] : [0, 0]; } };
+};
+// the same servo stepped finely from rest for 40 periods of T: the last period's DC and its harmonic at f
+function bruteServo(e, sv, I0, T) {
+  const n = 40000, dt = T / n, keep = []; let I = I0;
+  for (let k = 0; k < 40 * n; k++) { const t = k * dt, x = sv.sign * (e(t) - (sv.sp || 0)), u = clamp(sv.voff + sv.kp * x + I, -10, 10);
+    if (k >= 39 * n) keep.push([t, u]); I = clamp(I + sv.ki * x * dt, -10, 10); }
+  return { dc: keep.reduce((a, q) => a + q[1], 0) / n, at: f => { let c = 0, s = 0; for (const [t, u] of keep) { c += u * Math.cos(W(f) * t); s += u * Math.sin(W(f) * t); } return [2 * c / n, -2 * s / n]; } };
+}
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const near = (a, b, tol, what) => assert.ok(Math.hypot(a[0] - b[0], a[1] - b[1]) <= tol, what + ': ' + a + ' for ' + b);
+
+test('a servo alone, inside its range: a sine through kp + ki / s, its sign once', () => {
+  // 1 V sine (c = -i) at 1 kHz, kp 1, ki 1000 /s: (1 + 1000 / (i w)) (-i) = -1000 / w - i
+  const A = alone([{ f: 1000, amp: 1 }], { kp: 1, ki: 1000, voff: 0 });
+  near(A.at(1000), [-1000 / W(1000), -1], 1e-6, 'integrated');
+  assert.ok(Math.abs(A.o.dc) < 1e-12 && !A.notes.length, JSON.stringify([A.o.dc, A.notes]));
+  const B = alone([{ f: 1000, amp: 1 }], { kp: 1, ki: 1000, voff: 0, sign: -1 });
+  near(B.at(1000), [1000 / W(1000), 1], 1e-6, 'its sign');
+});
+
+test('a servo alone, past its range: stepped in time, its waveform as a brute-force run has it', () => {
+  const cases = [
+    // a sine on a 0.2 V offset: the integrator at its limit, the output riding on its 10 V rail
+    { gens: [{ f: 1000, amp: 1, offset: 0.2 }], sv: { kp: 1, ki: 1000, voff: 0, sign: 1 }, e: t => 0.2 + Math.sin(W(1000) * t), I0: 10, T: 1e-3, fs: [1000, 3000] },
+    // 8 V through kp 2: clipped at +-10 V, its odd harmonics
+    { gens: [{ f: 1000, amp: 8 }], sv: { kp: 2, ki: 0, voff: 0, sign: 1 }, e: t => 8 * Math.sin(W(1000) * t), I0: 0, T: 1e-3, fs: [1000, 3000, 5000] },
+    // the integrator's own swing past its limit
+    { gens: [{ f: 1000, amp: 1 }], sv: { kp: 1, ki: 1e5, voff: 0, sign: 1 }, e: t => Math.sin(W(1000) * t), I0: -10, T: 1e-3, fs: [1000, 3000] },
+    // two tones clipped: their intermodulation at 500 Hz and 2 kHz
+    { gens: [{ f: 1000, amp: 6 }, { f: 1500, amp: 6 }], sv: { kp: 1, ki: 0, voff: 0, sign: 1 }, e: t => 6 * Math.sin(W(1000) * t) + 6 * Math.sin(W(1500) * t), I0: 0, T: 2e-3, fs: [500, 1000, 1500, 2000] },
+  ];
+  for (const C of cases) {
+    const A = alone(C.gens, C.sv), B = bruteServo(C.e, C.sv, C.I0, C.T);
+    assert.ok(Math.abs(A.o.dc - B.dc) < 2e-3, 'dc ' + A.o.dc + ' for ' + B.dc);
+    for (const f of C.fs) near(A.at(f), B.at(f), 2e-3, JSON.stringify(C.gens) + ' at ' + f + ' Hz');
+    assert.ok(A.notes.some(n => /end of its range/.test(n)), JSON.stringify(A.notes));
+    // fast enough to follow a knob: a few milliseconds
+    assert.ok(A.ms < 50, A.ms + ' ms');
+  }
+});
+
+test('a servo alone with tones too far apart to step through: shown unclipped, and said so', () => {
+  const A = alone([{ f: 1000, amp: 6 }, { f: 2e7, amp: 6 }], { kp: 1, ki: 0, voff: 0 });
+  near(A.at(1000), [0, -6], 1e-6, 'unclipped');
+  assert.ok(A.notes.some(n => /too far apart/.test(n)), JSON.stringify(A.notes));
+});

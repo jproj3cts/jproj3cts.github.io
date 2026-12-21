@@ -10377,6 +10377,20 @@ const TESTS = [
     },
   },
   {
+    name: 'A servo alone clips a sine at its rails, and the scope gets its harmonics',
+    why: 'an 8 V, 1 kHz sine into a servo of kp = 2 and no integrator, its output held to \u00b110 V, onto a scope: the flat-topped wave\u2019s third harmonic is 2.019 V (a brute-force run of the same servo), and the servo says it clips; volts',
+    want: 2.0185, tol: 2e-3, unit: ' V',
+    run: J => {
+      J.load({ format: 'jekray', version: 1, name: 'clip', elements: [
+        { id: 'G', type: 'elec', kind: 'sig', name: 'Generator', x: 0, y: 0, angle: 0, wave: 'sine', f: 1000, amp: 8 },
+        { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 80, y: 0, angle: 0, kp: 2, ki: 0, bw: 1e12 },
+        { id: 'C', type: 'elec', kind: 'scope', name: 'Scope', x: 200, y: 0, angle: 0 }],
+        fibres: [{ a: ['G', 0], b: ['S', 0], wire: true }, { a: ['S', 2], b: ['C', 0], wire: true }] });
+      const S = J.elec.signal('Servo', 0), t = S && S.tones.find(q => Math.abs(q.f - 3000) < 1e-6);
+      return t && J.elec.notes('Servo').some(n => /end of its range/.test(n)) ? t.amp : NaN;
+    },
+  },
+  {
     name: 'A servo\u2019s panel gives its loop: its margins, its run in time and its gain',
     why: 'the PI loop selected: its readout has the unity gain and phase margin, and its panel draws the error and the output in time and the loop gain against frequency; unwired, it says it is in no loop (1 when all hold)',
     want: 1, tol: 0, unit: '',

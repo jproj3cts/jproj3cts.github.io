@@ -360,9 +360,12 @@ export function scatterLaunch(surfsBy) {
           K.P = 0; K.n = 0;
           for (const v of K.srcs) v.vRays.forEach((r, i) => { const off = v.vProbe ? !(v.vProbe[i] && v.vProbe[i].el === v.vAim) : r.off; if (!off) { K.P += r.pw; K.n++; } });
           if (!K.n) continue;
-          const r0 = rows.find(r => r.id === K.c.el.id);
+          // (an enclosure's plates are one row, named for it: a photodetector's housing, a covered box's walls; not seven rows
+          // under the detector's or the box's own name, which the detector's own row, its diode, has)
+          const E = K.c.el, rid = E.housing ? E.housing + ':housing' : E.box ? E.box + ':walls' : E.id;
+          const r0 = rows.find(r => r.id === rid);
           if (r0) { r0.P += K.P; r0.share = Psca > 0 ? r0.P / Psca : 0; r0.rays += K.n; r0.followed = r0.followed && K.followed; if (!K.c.patch) { r0.axis = K.c.axis; r0.halfDeg = K.c.half / deg; } }
-          else rows.push({ id: K.c.el.id, name: K.c.el.name, P: K.P, share: Psca > 0 ? K.P / Psca : 0, followed: K.followed, rays: K.n, axis: K.c.axis, halfDeg: K.c.half / deg });
+          else rows.push({ id: rid, name: E.housing ? E.name + '\u2019s housing' : E.box ? E.name + '\u2019s walls' : E.name, ...(E.housing || E.box ? { of: E.housing || E.box } : {}), P: K.P, share: Psca > 0 ? K.P / Psca : 0, followed: K.followed, rays: K.n, axis: K.c.axis, halfDeg: K.c.half / deg });
         }
         rows.sort((a, b) => b.P - a.P);
         const got = rows.reduce((a, r) => a + r.P, 0);

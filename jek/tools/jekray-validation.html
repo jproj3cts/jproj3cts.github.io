@@ -1757,7 +1757,7 @@ const ALL_CASES = [
         { type: 'eom', name: 'EOM', x: -60, y: 0, angle: 0, fm: R.fm_Hz / 1e6, beta },
         { type: 'mirror', name: 'Input mirror', x: 0, y: 0, angle: 0, length: 25, reflect: 100 * R.R1 },
         { type: 'mirror', name: 'End mirror', x: +(250 + dx).toFixed(9), y: 0, angle: 180, length: 25, reflect: 100 * R.R2, R: 500 },
-        { type: 'detector', name: 'PD', x: -40, y: 0, angle: 0, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9, demodF: R.fm_Hz / 1e6 }], { minPower: 1e-6, cavityLock: {} });
+        { type: 'detector', diode: true, name: 'PD', x: -40, y: 0, angle: 0, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9, demodF: R.fm_Hz / 1e6 }], { minPower: 1e-6, cavityLock: {} });
       const one = (dx, beta) => { const d = mk(dx, beta); J.load(d); J.setCavityLock('built'); const S = J.pdSignal('PD'), C = J.shownCavity();
         const t = f => { const q = S.tones.find(x => Math.abs(x.f - f) < 1); return q ? [q.amp * Math.cos(q.ph), q.amp * Math.sin(q.ph)] : [0, 0]; };
         return { d, eps: -wrap(C.delta - C.dLock), dc: S.dc, t1: t(R.fm_Hz), t2: t(2 * R.fm_Hz) }; };
@@ -2344,14 +2344,14 @@ const ALL_CASES = [
     id: 'scatter-position', area: 'Scattering', title: 'A particle’s place in a focus, from a split detector',
     kind: 'Independent code', ref: 'scatter-bench.json', script: 'scatter_bench.py',
     cite: 'F. Gittes and C. F. Schmidt, “Interference model for back-focal-plane displacement detection in optical tweezers”, Optics Letters 23, 7–9 (1998); Bohren and Huffman (1983), chapter 4, for the sphere’s field.',
-    what: 'A silica sphere 100 nm across is moved across a 1550 nm focus of waist 6.58 µm (a 0.3 mm beam through an ideal lens of f = 2 mm). A like lens collects the beam and the forward scatter onto a photodetector split in two along the line the sphere moves across. The signal is the difference of the halves over their sum. The reference integrates the interference of the beam’s far field with the sphere’s Mie field over each half, with no rays in it. At the middle its slope is within 1.1% of Gittes and Schmidt’s closed form for a Rayleigh sphere.',
+    what: 'A silica sphere 100 nm across is moved across a 1550 nm focus of waist 6.58 µm (a 0.3 mm beam through an ideal lens of f = 2 mm). A like lens collects the beam and the forward scatter onto a quadrant photodiode (QPD) with no gap between its quarters, its halves split along the line the sphere moves across. The signal is the difference of the halves over their sum. The reference integrates the interference of the beam’s far field with the sphere’s Mie field over each half, with no rays in it. At the middle its slope is within 1.1% of Gittes and Schmidt’s closed form for a Rayleigh sphere.',
     tolerance: 'The slope of the signal at the middle within 3% of the reference.',
     async run(J, R) {
       const P = R.position, f = 2, lens = (name, x) => ({ type: 'mask', name, x, y: 0, angle: 0, length: 2.4, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' });
       const els = y => [{ type: 'source', name: 'Laser', x: -0.01, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: 0.15, z0: 0, popN: 256, pol: 's', rays: 0, traceRays: false, power: 100 },
         lens('Objective', 0), { type: 'particle', name: 'Particle', x: f, y, angle: 90, trapMat: 'Fused silica', trapR: P.radius_nm, trapMed: 'vacuum' }, lens('Collection lens', 2 * f),
-        { type: 'detector', name: 'Split detector', x: 10, y: 0, angle: 180, length: 4, quad: true, material: 'ingaas' }];
-      const sig = y => { J.load(bench('A sphere across a focus', els(y * 1e-3), { minPower: 1e-4 })); const d = J.detector('Split detector'); return d.X / d.mw; };
+        { type: 'detector', name: 'Split detector', x: 10, y: 0, angle: 180, length: 4, qpd: true, gap: 0, material: 'ingaas' }];
+      const sig = y => { J.load(bench('A sphere across a focus', els(y * 1e-3), { minPower: 1e-4 })); const d = J.detector('Split detector'); return d.qpd.x.mw / d.qpd.sum.mw; };
       const h = 0.05 * P.waist_um, slope = (sig(h) - sig(-h)) / (2 * h);
       // (which half is called right depends on which way the detector faces: the size of the slope is what is compared)
       const checks = [check('slope of the signal at the middle', Math.abs(P.slope_per_um) * 1e6, Math.abs(slope) * 1e6, { rel: 0.03 }, ' ×10⁻⁶/µm')];
@@ -2394,14 +2394,14 @@ const ALL_CASES = [
     id: 'scatter-position-focus', area: 'Scattering', title: 'A particle’s place in a steep focus, from a split detector',
     kind: 'Independent code', ref: 'scatter-position-focus.json', script: 'scatter_position_focus.py',
     cite: 'B. Richards and E. Wolf, “Electromagnetic diffraction in optical systems II”, Proceedings of the Royal Society A 253, 358–379 (1959), for a focus as a sum of plane waves; Bohren and Huffman (1983), chapter 4, for the sphere’s field in each; F. Gittes and C. F. Schmidt, Optics Letters 23, 7–9 (1998), for the limit the script is checked against.',
-    what: 'The 300 nm silica sphere of the example bench, moved across the NA 0.8 focus of a 100 mW, 1550 nm beam (1.5 mm in radius through an ideal lens of f = 2 mm, 5.333 mm across). A like lens collects the beam and the forward scatter onto a photodetector split in two. The signal is the difference of the halves over their sum, and the check is its slope at the middle. The reference sums the focus as plane waves from the field on the lens’s plane, scatters each by Mie theory, and integrates the interference of the scattered light with the unscattered beam over each half of the cone. It shares no code with JEKray and has no rays in it. The bench’s lens is a thin mask, which keeps the beam’s transverse field on its plane, and the reference takes the same lens.',
+    what: 'The 300 nm silica sphere of the example bench, moved across the NA 0.8 focus of a 100 mW, 1550 nm beam (1.5 mm in radius through an ideal lens of f = 2 mm, 5.333 mm across). A like lens collects the beam and the forward scatter onto a quadrant photodiode (QPD) with no gap between its quarters. The signal is the difference of the halves over their sum, and the check is its slope at the middle. The reference sums the focus as plane waves from the field on the lens’s plane, scatters each by Mie theory, and integrates the interference of the scattered light with the unscattered beam over each half of the cone. It shares no code with JEKray and has no rays in it. The bench’s lens is a thin mask, which keeps the beam’s transverse field on its plane, and the reference takes the same lens.',
     tolerance: 'The slope within 5% of the reference, for light polarised out of the bench plane and in it (the sphere moved in the plane both times).',
     async run(J, R) {
       const lens = (name, x) => ({ type: 'mask', name, x, y: 0, angle: 0, length: 5.333, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' });
       const els = (pol, y) => [{ type: 'source', name: 'Laser', x: -30, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: 1.5, z0: 0, popN: 256, pol, rays: 0, traceRays: false, power: 100 },
         lens('Objective', 0), { type: 'particle', name: 'Particle', x: 2, y, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, lens('Collection lens', 4),
-        { type: 'detector', name: 'Split detector', x: 10, y: 0, angle: 180, length: 8, quad: true, material: 'ingaas' }];
-      const sig = (pol, um) => { J.load(bench('A sphere across a steep focus', els(pol, um * 1e-3), { minPower: 1e-4 })); const d = J.detector('Split detector'); return d.X / d.mw; };
+        { type: 'detector', name: 'Split detector', x: 10, y: 0, angle: 180, length: 8, qpd: true, gap: 0, material: 'ingaas' }];
+      const sig = (pol, um) => { J.load(bench('A sphere across a steep focus', els(pol, um * 1e-3), { minPower: 1e-4 })); const d = J.detector('Split detector'); return d.qpd.x.mw / d.qpd.sum.mw; };
       const checks = [], said = [];
       for (const [pol, c] of [['s', R.tight.cases[0]], ['p', R.tight.cases[1]]]) {
         const slope = Math.abs(sig(pol, 0.01) - sig(pol, -0.01)) / 0.02;
@@ -2424,14 +2424,14 @@ const ALL_CASES = [
     id: 'scatter-real-lens', area: 'Scattering', title: 'A particle in the focus of a real glass asphere',
     kind: 'Independent code', ref: 'scatter-real-lens.json', script: 'scatter_position_focus.py',
     cite: 'B. Richards and E. Wolf, Proceedings of the Royal Society A 253, 358–379 (1959); Bohren and Huffman (1983), chapter 4. The lens is a Cartesian surface (a hyperboloid of eccentricity n), stigmatic for a collimated beam by Fermat’s principle.',
-    what: 'The 300 nm silica sphere at the focus of a plano-convex asphere in N-BK7: flat face to a collimated 1550 nm beam (1.7 mm in radius, 100 mW), second face a conic with k = −n² and R = −2.0026 mm, 2.5 mm thick, 4 mm from its vertex to the focus, clear to NA 0.5. The same lens turned round collects the light onto a split photodetector. JEKray takes this focus from rays traced through the lens’s own surfaces, with no ideal-lens rule. The reference traces the same prescription itself (heights to angles, optical path, Fresnel transmission where a face is bare), builds the focus as plane waves with the energy kept along each ray, and scatters each by Mie theory. Faces that reflect nothing, then bare faces.',
+    what: 'The 300 nm silica sphere at the focus of a plano-convex asphere in N-BK7: flat face to a collimated 1550 nm beam (1.7 mm in radius, 100 mW), second face a conic with k = −n² and R = −2.0026 mm, 2.5 mm thick, 4 mm from its vertex to the focus, clear to NA 0.5. The same lens turned round collects the light onto a quadrant photodiode (QPD) with no gap between its quarters. JEKray takes this focus from rays traced through the lens’s own surfaces, with no ideal-lens rule. The reference traces the same prescription itself (heights to angles, optical path, Fresnel transmission where a face is bare), builds the focus as plane waves with the energy kept along each ray, and scatters each by Mie theory. Faces that reflect nothing, then bare faces.',
     tolerance: 'Width of the focus at half its peak (two ways) and its peak irradiance within 2%; the field along the axis, as a share of the peak, within 5%; scattered power within 2%; the share into the collection lens within 1%; the detector’s change within 10⁻⁶ of the extinction; the split detector’s slope within 5% for both polarisations; with bare faces, the peak and the beam’s power behind both lenses, each as a ratio to the coated bench, within 1%.',
     async run(J, R) {
       const P = R.prescription, Tk = P.thickness_mm, L = P.vertex_to_focus_mm, semi = P.semi_aperture_mm, F0 = Tk / 2 + L, COAT = { mode: 'custom', R: 0 }, BARE = { mode: 'bare' };
       const lens = (name, x, flip, coat) => ({ type: 'lens', name, x, y: 0, angle: flip ? 180 : 0, diameter: +(2 * semi + 0.2).toFixed(4), surfaces: [{ R: null, coat, semi }, { R: P.R_mm, k: P.k, coat, semi }], gaps: [Tk], materials: [{ glass: 'N-BK7' }] });
       const els = o => [{ type: 'source', name: 'Laser', x: -30, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: 1.7, z0: 0, popN: 256, pol: o.pol || 's', rays: 0, traceRays: false, power: 100 },
         lens('Objective', 0, false, o.coat || COAT), Object.assign({ type: 'particle', name: 'Particle', x: F0, y: o.y || 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, o.part || {}),
-        ...(o.col === false ? [] : [lens('Collection lens', 2 * F0, true, o.coat || COAT), { type: 'detector', name: 'Split detector', x: 2 * F0 + 12, y: 0, angle: 180, length: 9, quad: true, material: 'ingaas' }])];
+        ...(o.col === false ? [] : [lens('Collection lens', 2 * F0, true, o.coat || COAT), { type: 'detector', name: 'Split detector', x: 2 * F0 + 12, y: 0, angle: 180, length: 9, qpd: true, gap: 0, material: 'ingaas' }])];
       const open = o => { const d = bench('A sphere at an asphere’s focus', els(o), { minPower: 1e-4 }); J.load(d); return d; };
       const checks = [], C = R.cases.coated, Cb = R.cases.bare;
       const data = open({}), S = J.scatter('Particle'), on = J.detector('Split detector'), row = J.scattered('Particle').rows.find(r => r.name === 'Collection lens');
@@ -2448,7 +2448,7 @@ const ALL_CASES = [
       checks.push(check('share into the collection lens', C.share_collected, row.share, { rel: 0.01 }));
       open({ part: { scatLight: false } }); const off = J.detector('Split detector');
       checks.push(check('change in the detector’s reading, against −(extinction − caught)', -(S.Pext - row.P) * 1e6, (on.mw - off.mw) * 1e3, { abs: 1e-6 * S.Pext * 1e6 }, ' µW'));
-      const slope = (o, pol) => { open(Object.assign({}, o, { pol, y: 1e-5 })); const a = J.detector('Split detector'); open(Object.assign({}, o, { pol, y: -1e-5 })); const b = J.detector('Split detector'); return Math.abs(a.X / a.mw - b.X / b.mw) / 0.02; };
+      const slope = (o, pol) => { open(Object.assign({}, o, { pol, y: 1e-5 })); const a = J.detector('Split detector'); open(Object.assign({}, o, { pol, y: -1e-5 })); const b = J.detector('Split detector'); return Math.abs(a.qpd.x.mw / a.qpd.sum.mw - b.qpd.x.mw / b.qpd.sum.mw) / 0.02; };
       checks.push(check('split detector’s slope, polarised out of the plane', C.slope_s_per_um, slope({}, 's'), { rel: 0.05 }, ' /µm'));
       checks.push(check('split detector’s slope, polarised in the plane', C.slope_p_per_um, slope({}, 'p'), { rel: 0.05 }, ' /µm'));
       await idle();
@@ -2471,7 +2471,7 @@ const ALL_CASES = [
     id: 'scatter-retro', area: 'Scattering', title: 'A particle in a retro-reflected focus: the standing wave and both detectors',
     kind: 'Independent code', ref: 'scatter-retro.json', script: 'scatter_retro.py',
     cite: 'B. Richards and E. Wolf, Proceedings of the Royal Society A 253, 358\u2013379 (1959), for a focus as plane waves; Bohren and Huffman (1983), chapter 4, for Mie theory. The light that comes back is the forward focus turned through its centre, with the Gouy phase of the two half passes (ray matrix of the second lens and the flat mirror: x \u2192 \u2212x).',
-    what: 'One 1550 nm laser (100 mW, 1.5 mm in radius) through a 50/50 plate onto an ideal lens that focuses it onto the 300 nm silica sphere. A like lens recollimates it and a flat mirror (50% reflected, 50% passed) sends it back to refocus on the sphere, so the sphere sits in a standing wave whose phase the mirror\u2019s place sets. A split photodetector behind the mirror, and one on the plate\u2019s return port. Two foci: tight (f = 2 mm, NA 0.8, the plane waves of each lens\u2019s pupil) and gentle (f = 15 mm, the Gaussian beam). The mirror is moved in nine steps of \u03bb/16. The reference shares no code with JEKray: the two foci summed as plane waves with the phase the mirror\u2019s path gives them, Mie theory through both, and each detector\u2019s interference over the directions it catches (behind: the return beam with the light scattered back, and with the light scattered ahead that the mirror brought back through the focus).',
+    what: 'One 1550 nm laser (100 mW, 1.5 mm in radius) through a 50/50 plate onto an ideal lens that focuses it onto the 300 nm silica sphere. A like lens recollimates it and a flat mirror (50% reflected, 50% passed) sends it back to refocus on the sphere, so the sphere sits in a standing wave whose phase the mirror\u2019s place sets. A quadrant photodiode (QPD, no gap between its quarters) behind the mirror, and one on the plate\u2019s return port. Two foci: tight (f = 2 mm, NA 0.8, the plane waves of each lens\u2019s pupil) and gentle (f = 15 mm, the Gaussian beam). The mirror is moved in nine steps of \u03bb/16. The reference shares no code with JEKray: the two foci summed as plane waves with the phase the mirror\u2019s path gives them, Mie theory through both, and each detector\u2019s interference over the directions it catches (behind: the return beam with the light scattered back, and with the light scattered ahead that the mirror brought back through the focus).',
     tolerance: 'Irradiance at the particle, scattered power and extinction at each step within 3% of the reference\u2019s largest; the standing wave\u2019s depth within 0.02; each detector\u2019s change at each step within 3% of the reference\u2019s largest change on it; each split detector\u2019s slope at two of the steps within 5% of the larger of the two.',
     async run(J, R) {
       const checks = [], plots = [], benches = [], LAMmm = 1.55e-3;
@@ -2481,8 +2481,8 @@ const ALL_CASES = [
           { type: 'mirror', name: 'Plate', x: -10, y: 0, angle: 135, length: 24, reflect: 50, transmit: 50 },
           lens('Objective', 0), { type: 'particle', name: 'Particle', x: f, y: o.y || 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum', scatLight: o.light !== false },
           lens('Second lens', 2 * f), { type: 'mirror', name: 'Mirror', x: f + C.focus_to_mirror_mm + (o.step || 0) * LAMmm / 16, y: 0, angle: 180, length: dia + 2, reflect: 50, transmit: 50 },
-          { type: 'detector', name: 'Forward', x: f + C.focus_to_mirror_mm + 7, y: 0, angle: 180, length: dia + 3, quad: true, material: 'ingaas' },
-          { type: 'detector', name: 'Backward', x: -10, y: -15, angle: 90, length: dia + 3, quad: true, material: 'ingaas' },
+          { type: 'detector', name: 'Forward', x: f + C.focus_to_mirror_mm + 7, y: 0, angle: 180, length: dia + 3, qpd: true, gap: 0, material: 'ingaas' },
+          { type: 'detector', name: 'Backward', x: -10, y: -15, angle: 90, length: dia + 3, qpd: true, gap: 0, material: 'ingaas' },
           // the gentle objective (12 mm across, 15 mm from the particle) leaves the backward detector a clear line to the particle
           // past its rim; the reference reads only the light through the lens, so a stop the lens's size takes the rest away
           ...(f > 5 ? [{ type: 'stop', name: 'Stop', x: -0.3, y: 0, angle: 0, aperture: dia, outer: 60 }] : [])];
@@ -2522,7 +2522,7 @@ const ALL_CASES = [
             for (const st of Rf.slope_steps) {
               open(C, { pol, step: st, y: 1e-5 }); const a = [J.detector('Forward'), J.detector('Backward')];
               open(C, { pol, step: st, y: -1e-5 }); const b = [J.detector('Forward'), J.detector('Backward')];
-              sF.push(Math.abs(a[0].X / a[0].mw - b[0].X / b[0].mw) / 0.02); sB.push(Math.abs(a[1].X / a[1].mw - b[1].X / b[1].mw) / 0.02);
+              sF.push(Math.abs(a[0].qpd.x.mw / a[0].qpd.sum.mw - b[0].qpd.x.mw / b[0].qpd.sum.mw) / 0.02); sB.push(Math.abs(a[1].qpd.x.mw / a[1].qpd.sum.mw - b[1].qpd.x.mw / b[1].qpd.sum.mw) / 0.02);
               await idle();
             }
             Rf.slope_steps.forEach((st, j) => {
@@ -2558,8 +2558,8 @@ const ALL_CASES = [
           { type: 'mirror', name: 'Plate', x: -10, y: 0, angle: 135, length: 24, reflect: 50, transmit: 50 },
           lens('Objective', 0), { type: 'particle', name: 'Particle', x: f, y: o.y || 0, angle: 90, trapMat: 'Fused silica', trapShape: 'cylinder', trapR: 100, trapLen: 1000, trapMed: 'vacuum', scatLight: o.light !== false },
           lens('Second lens', 2 * f), { type: 'mirror', name: 'Mirror', x: f + C.focus_to_mirror_mm + (o.step || 0) * LAMmm / 16, y: 0, angle: 180, length: dia + 2, reflect: 50, transmit: 50 },
-          { type: 'detector', name: 'Forward', x: f + C.focus_to_mirror_mm + 7, y: 0, angle: 180, length: dia + 3, quad: true, material: 'ingaas' },
-          { type: 'detector', name: 'Backward', x: -10, y: -15, angle: 90, length: dia + 3, quad: true, material: 'ingaas' },
+          { type: 'detector', name: 'Forward', x: f + C.focus_to_mirror_mm + 7, y: 0, angle: 180, length: dia + 3, qpd: true, gap: 0, material: 'ingaas' },
+          { type: 'detector', name: 'Backward', x: -10, y: -15, angle: 90, length: dia + 3, qpd: true, gap: 0, material: 'ingaas' },
           // the gentle objective (12 mm across, 15 mm from the particle) leaves the backward detector a clear line to the particle
           // past its rim; the reference reads only the light through the lens, so a stop the lens's size takes the rest away
           ...(f > 5 ? [{ type: 'stop', name: 'Stop', x: -0.3, y: 0, angle: 0, aperture: dia, outer: 60 }] : [])];
@@ -2599,7 +2599,7 @@ const ALL_CASES = [
             for (const st of Rf.slope_steps) {
               open(C, { pol, step: st, y: 1e-5 }); const a = [J.detector('Forward'), J.detector('Backward')];
               open(C, { pol, step: st, y: -1e-5 }); const b = [J.detector('Forward'), J.detector('Backward')];
-              sF.push(Math.abs(a[0].X / a[0].mw - b[0].X / b[0].mw) / 0.02); sB.push(Math.abs(a[1].X / a[1].mw - b[1].X / b[1].mw) / 0.02);
+              sF.push(Math.abs(a[0].qpd.x.mw / a[0].qpd.sum.mw - b[0].qpd.x.mw / b[0].qpd.sum.mw) / 0.02); sB.push(Math.abs(a[1].qpd.x.mw / a[1].qpd.sum.mw - b[1].qpd.x.mw / b[1].qpd.sum.mw) / 0.02);
               await idle();
             }
             Rf.slope_steps.forEach((st, j) => {

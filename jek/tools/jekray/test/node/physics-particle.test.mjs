@@ -521,3 +521,20 @@ for (const [name, steps] of [['tight', [0, 3]], ['gentle', [0, 4]]]) {
     }
   });
 }
+
+/* An amplified Photodetector's housing is seven plates that each catch some of the scattered light. They were listed as
+   seven rows under the detector's own name, so a row found by that name (the first, the housing's front) read about 20
+   times the share on the diode: the validation page's scatter-energy case read 0.0235 against 0.0011. The housing is
+   one row of its own, named for it, and the detector's row is its diode, the same share as the bare photodiode's. */
+test('a housed photodetector: its housing is one row of its own, and the detector’s row is its diode', async () => {
+  await open([laser(), particle(), det({ diode: false })]);
+  const rows = TR.lastTrace.scat.parts.p.rows, mine = rows.filter(r => r.name === 'Detector'), housing = rows.filter(r => r.of === 'det');
+  assert.equal(mine.length, 1, 'one row under the detector’s name: ' + rows.map(r => r.name).join(', '));
+  assert.equal(housing.length, 1, 'one row for its housing');
+  assert.equal(housing[0].name, 'Detector\u2019s housing');
+  assert.ok(housing[0].P > mine[0].P, 'the housing round a 10 mm diode catches more than the diode');
+  const housed = mine[0].share;
+  await open([laser(), particle(), det()]);
+  near(housed, rowOf('det').share, 1e-9, 'the diode’s share, housed or bare');
+  say('housed photodetector: diode share', housed, ', housing', housing[0].share);
+});

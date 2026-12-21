@@ -44,7 +44,7 @@ with the responsivity $$\mathcal R$$ (A/W) taken from a typical curve for the di
 
 ### The amplifier
 
-A Photodetector's transimpedance amplifier of gain $$G$$ (V/A) turns the current into a voltage, $$V = G I$$, up to its output limit, where it saturates and says so. Its bandwidth $$B$$ is a single pole: a beat note at frequency $$f$$ passes with the factor $$1/(1 + i f/B)$$. A Photodiode has no amplifier: its output is the current itself, through the same single pole of its own bandwidth.
+A Photodetector's transimpedance amplifier of gain $$G$$ (V/A) turns the current into a voltage, $$V = G I$$, up to its output limit, where it is clipped and says so (as an amplifier is: [Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)). Its bandwidth $$B$$ is a single pole: a beat note at frequency $$f$$ passes with the factor $$1/(1 + i f/B)$$. A Photodiode has no amplifier: its output is the current itself, through the same single pole of its own bandwidth.
 
 ### Beat notes
 

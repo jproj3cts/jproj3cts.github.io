@@ -41,7 +41,7 @@ $$
 
 ### Range
 
-When the input's peak passes the range, the DAQ says it would clip. The output is not clipped.
+An input that passes the range is clipped at it before it is sampled, and the DAQ says for how much of each period ([Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)).
 
 ## Settings
 
@@ -56,7 +56,6 @@ The sample rate and the band it covers, the bits, one step and its quantisation 
 <div class="dx-warn" markdown="1">
 - No anti-aliasing filter: put a low-pass before it, as a real setup would.
 - Ideal sampling: no aperture jitter, no differential non-linearity, and the input noise folded as if flat.
-- Clipping is flagged, not modelled.
 </div>
 
 ## Related

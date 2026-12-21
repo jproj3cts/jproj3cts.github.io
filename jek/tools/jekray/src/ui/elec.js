@@ -477,6 +477,7 @@ export const ELEC_UI = {
       const X = elecExtra(el), o = X.map((P, k) => [P, k]).filter(([P]) => P.elec === 'out')[j || 0];
       S = o ? solve().out.get(pkey(el.id, portsOf(el).length - X.length + o[1])) || null : null;
     }
+    if (S && S.refused) return { refused: S.refused, unit: S.unit };
     return S && { dc: S.dc, unit: S.unit, tones: S.tones.map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re) })), psd: f => elecPsdAt(S, f), rms: (f1, f2) => elecNoiseRms(S, f1, f2) };
   },
   notes(name) { const el = project.elements.find(e => e.name === name); return el ? solve().warn.get(el.id) || [] : null; },

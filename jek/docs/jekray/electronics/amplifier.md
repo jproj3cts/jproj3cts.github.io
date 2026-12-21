@@ -7,7 +7,7 @@ description: "The JEKray voltage amplifier: a gain and a single-pole bandwidth, 
 element: { palette: Electronics, type: elec, kind: amp }
 ---
 
-<p class="dx-lead">A voltage amplifier: a gain, a bandwidth set by a single pole, the noise it adds at its input, and an output limit past which it would clip.</p>
+<p class="dx-lead">A voltage amplifier: a gain, a bandwidth set by a single pole, the noise it adds at its input, and an output limit at which it clips.</p>
 
 ## Ports
 
@@ -27,7 +27,7 @@ $$
 S_\text{out}(f) = \lvert H(f)\rvert^2\left(S_\text{in}(f) + e_n^2\right).
 $$
 
-When the output's peak would pass the output limit, the amplifier says so: it would clip. The signal it hands on is not clipped. An input that is a current (a bare photodiode's) is read as volts, and the amplifier notes it: a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) is the block for a current.
+When the output would pass the output limit it is clipped there, and the amplifier says for how much of each period ([Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)). An input that is a current (a bare photodiode's) is read as volts, and the amplifier notes it: a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) is the block for a current.
 
 ## Settings
 
@@ -41,7 +41,7 @@ The panel gives its output in the steady state: the DC level, the five strongest
 
 <div class="dx-warn" markdown="1">
 - One pole: no second pole, no peaking and no slew-rate limit.
-- Linear up to its limit, and not clipped past it, only flagged.
+- Linear up to its limit and clipped at it, the same at both ends (±limit).
 - Its input noise is white: no 1/f corner.
 </div>
 

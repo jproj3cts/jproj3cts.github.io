@@ -26,7 +26,7 @@ $$
 
 up to the 99th harmonic. An input with no tones gives $$V_\text{hi}$$ or $$V_\text{lo}$$ by its DC.
 
-An input whose tones share no period is worked out from its DC and its strongest tone alone, and the comparator says so.
+An input whose tones are too far apart in frequency to share a period is not worked out, and the comparator says so ([Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)).
 
 ## Settings
 
@@ -40,7 +40,7 @@ The panel gives its output in the steady state: the DC level, the five strongest
 
 <div class="dx-warn" markdown="1">
 - No hysteresis and no delay: the output switches the moment the input crosses.
-- Noise on the input, which would make the edges jitter, is not carried to the output. The comparator notes when there is enough to matter.
+- Noise on its input is taken as Gaussian. Its output is averaged over it, so its DC and tones are exact. The noise that comes out from the edges moving (their jitter) has its power exact, and the part of it not in step with the input's noise takes the input noise's spectrum.
 </div>
 
 ## Related

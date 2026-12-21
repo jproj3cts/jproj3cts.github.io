@@ -822,7 +822,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the recorder hides `R.groups.board` on the page it records (visual only); the light and the readings
   are not touched.
 
-## RB-64: A beam's Gaussian envelope in 3D is too faint to see at metre scale, and has no strength setting
+## RB-59: A beam's Gaussian envelope in 3D is too faint to see at metre scale, and has no strength setting
 - Status: open (a request). Found 21 Dec 2026 (the same reel), on main 6ed32f88.
 - Area: ui/view3d.js, the envelope tube (`MeshBasicMaterial`, opacity 0.16 additive in the dark theme, 0.22 otherwise,
   times the power share).

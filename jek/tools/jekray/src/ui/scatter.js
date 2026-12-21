@@ -1,6 +1,7 @@
 import { TEST_MODE } from '../core/constants.js';
 import { fmtLen } from '../core/format.js';
-import { GLASS } from '../core/glass.js';
+import { GLASS, glassInfo, outOfRange } from '../core/glass.js';
+import { rangeWords } from '../core/glass-cat.js';
 import { METAL_NAMES } from '../core/metals.js';
 import { particleOf } from '../core/traps.js';
 import { V, deg } from '../state/project.js';
@@ -346,7 +347,13 @@ function scatStop(el) {
 function scatGo(el) { SCW.stopped.delete(el.id); syncPanel(); }
 
 export const PARTICLE_SHAPES = [['sphere', 'A sphere'], ['cylinder', 'A rod with flat ends'], ['capsule', 'A rod with round ends'], ['spheroid', 'A spheroid']];
-export const particleMats = () => [...Object.keys(GLASS).filter(g => g !== 'Water').map(g => [g, g]), ...Object.entries(METAL_NAMES).map(([k, n]) => [k, n + ' (absorbing)'])];
+/* a particle's materials: the built-in glasses and the metals, the catalogue glass it is made of (with its maker), and the
+   search of the makers' catalogues */
+export const particleMats = cur => {
+  const I = cur && !GLASS[cur] && !METAL_NAMES[cur] ? glassInfo(cur) : null;
+  return [...(I ? [[cur, cur + ' (' + I.maker + ')']] : []), ...Object.keys(GLASS).filter(g => g !== 'Water').map(g => [g, g]),
+    ...Object.entries(METAL_NAMES).map(([k, n]) => [k, n + ' (absorbing)']), ['search', 'Search the glass catalogues\u2026']];
+};
 /* the Scattering tab's own rows for a Particle part (the Trap tab has the sphere's) */
 function particleRows(el) {
   const rows = h('div', { class: 'rt-rows' });
@@ -413,6 +420,8 @@ function scatterRows(el, S) {
   const size = S.shape === 'sphere' ? 'a sphere ' + fmtLen(S.D * 1e-6) + ' across' : ({ cylinder: 'a rod with flat ends', capsule: 'a rod with round ends', spheroid: 'a spheroid' })[S.shape] + ', ' + fmtLen(S.L * 1e-6) + ' × ' + fmtLen(S.D * 1e-6);
   rows.push(['Particle', (METAL_NAMES[S.mat] || S.mat) + ', n = ' + scatCplx(S.np) + ', ' + size + ', in a medium of n = ' + (+S.nMed.toPrecision(5)) +
     '; size parameter k·a = ' + scatSig(S.x, 3) + (S.shape === 'sphere' ? '' : ' for the sphere of its volume (k·length/2 = ' + scatSig(S.kL, 3) + ')')]);
+  const oor = !METAL_NAMES[S.mat] && outOfRange({ glass: S.mat }, S.nm);
+  if (oor) rows.push(['Outside its range', S.nm + ' nm is outside ' + S.mat + '\u2019s range: its formula is fitted over ' + rangeWords(oor) + ', so its index here is extrapolated']);
   const I = S.I0, It = I >= 1e7 ? scatSig(I / 1e7, 4) + ' kW/cm²' : scatSig(I / 1e4, 4) + ' W/cm²';
   rows.push(['Light', (S.beams > 1 ? S.beams + ' beams' + (S.launches < S.beams ? ', interfering' : ', from separate lasers') : 'one beam') + ' at ' + S.nm + ' nm, ' +
     (S.pupils ? 'the tight focus as ' + S.waves + ' plane waves' : 'taken as a plane wave where the particle is') + '; ' + It + ' at the particle']);

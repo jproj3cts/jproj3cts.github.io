@@ -767,6 +767,13 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   on some frames.
 - Reel's handling: the recorder runs the page's clock 400 ms on after each camera move (AO=400) before its shot, so the
   occlusion is in every frame. The app is not changed.
+- Seen again 21 Dec (hand-made reel "How does a privacy screen hide your phone?", vid/rpriv.cjs in the reel repo, app on
+  the reel server 8766): the workaround does not always hold. Close-ups 140–180 mm from a phone's slatted film, the
+  camera moving under 1 mm a frame and nothing else changing: with the clock run 400 ms on after each move, the
+  occlusion still comes and goes on every other frame (the phone's rim and the gaps between slats darken and clear:
+  A, B, A, B; 19% of the picture's 16 px blocks flip at 10.6–10.9 s, 5% in the view from above). The same frames
+  rendered with the occlusion pass off are steady. That reel's handling: the occlusion off in the recorder's copy of
+  the page (`NOAO=1`, visual only), as RB-62's.
 
 ## RB-57: In 3D, water and every glass look the same, and a thin glass shell looks as full as a solid ball
 - Status: open. Found 21 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", vid/rglobe.cjs and

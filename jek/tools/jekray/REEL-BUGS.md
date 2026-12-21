@@ -836,3 +836,39 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: a Gaussian source, w0 0.16 mm, 198,400 nm, a screen 10 m away, rays off, envelope on, 3D dark theme.
 - Reel's handling: the beam is three coincident sources, each a third of the power, with colours a hair apart (so they
   are not merged into one envelope); the app's reading of the beam's width is the same as with one.
+
+## RB-60: In 3D, a phosphor screen's glow comes and goes from frame to frame, and vanishes once the still view is drawn
+- Status: open. Found 21 Dec 2026 (hand-made reel "Your projector has a million tiny mirrors", vid/rdlp.cjs and
+  chal/dlp.cjs in the reel repo), on main 6ed32f88.
+- Area: ui/phosphor.js (`phosTick`, `phosphorKick`, `paint`), ui/view3d.js `phosphorMesh` (its CanvasTexture), and the 3D
+  view's still-frame pass (ambient occlusion, drawn once the view stands still 180 ms).
+- What happens:
+  - A projector bench: 64 mirrors image a lamp's light onto a 150 mm phosphor screen (glow white, decay 0.01 to 0.1 s).
+    The bench is traced every 1/30 s and the page clock advanced 33 ms between screenshots (Playwright's clock).
+  - In the same run, from the same bench, some shots show the glowing picture and some show the face pure black
+    (0, 0, 0): not even the unlit phosphor's dark green-grey. The order of the shots changes which ones are black.
+  - Whenever the page clock runs on 250 ms or more with the view standing still (the occlusion pass), the glowing
+    picture is gone: AO 0 or 100 ms lit, AO 250 ms black, same camera, same bench.
+  - With decay under about 1 s and nothing traced again for a second, the glow fades to dark under light that has not
+    changed (the kick after a gap decays the glow, and a fresh source list is not taken, so it is not lit again).
+- Expected: a phosphor face lit by light that stands still keeps glowing, in every frame, whatever the camera does and
+  whether or not the still-frame pass has been drawn.
+- Reproduce: a source of 30 mm width, hex 75 rays, onto a phosphor screen (decay 0.1) 400 mm away; in 3D, trace and
+  `J.view3d.look()` a few times 33 ms apart from three cameras in turn, then screenshot each; then from one camera run the
+  clock 400 ms on and screenshot.
+- Reel's handling: the screen is a plain screen part hidden in 3D (hide3d: the light still lands on it); its own
+  reading (`J.hitsOn`, binned into the 64 pixels) is painted onto the JEKcad screen board and labelled as an illustration
+  of the simulator's reading. The app is not changed.
+
+## RB-61: A mirror can only be round (or an ellipse): no square or rectangular outline
+- Status: open. Found 21 Dec 2026 (the same reel).
+- Area: parts/mirror.js (`length`, `height`: a disc, or an ellipse "length across, height up"), engines/trace.js mirror
+  aperture, ui/view3d.js `case 'mirror'` (sagSolid of a round outline).
+- What happens: a DLP chip's micromirrors are squares side by side. As the app's mirror parts they are 64 discs with
+  gaps between them (light lands on the chip between the mirrors and is lost; the corners are missing), and they look
+  like a grid of coins, not a chip.
+- Expected: a mirror outline "round" (as now) or "rect" (length across x height up), traced and drawn as a square or
+  rectangle, as real flat mirrors, prism faces and DMD mirrors are.
+- Reproduce: a flat mirror with length 2.3; in 3D it is a disc; rays at its corners (1.1, 1.1) from its middle miss.
+- Reel's handling: round mirrors, said in the caption ("drawn round: the simulator's mirrors are round"). The app is not
+  changed.

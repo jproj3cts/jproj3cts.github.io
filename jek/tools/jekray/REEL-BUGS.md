@@ -808,7 +808,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the reel is told with the app's ray optics instead (a source of rays standing for the radio signal,
   a bare photodiode as the receiver), labelled "drawn as rays". The app is not changed.
 
-## RB-58: The 3D view always draws a breadboard under the parts, with no way to hide it
+## RB-63: The 3D view always draws a breadboard under the parts, with no way to hide it
 - Status: open (a request). Found 21 Dec 2026 (hand-made reel "How do satellites talk by laser across 5,000 km?",
   vid/rsat.cjs and chal/sat.cjs in the reel repo), on main 6ed32f88.
 - Area: ui/view3d.js `board(box)`: the board is made to cover every part with 75 mm to spare, whatever the bench shows.
@@ -822,7 +822,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the recorder hides `R.groups.board` on the page it records (visual only); the light and the readings
   are not touched.
 
-## RB-59: A beam's Gaussian envelope in 3D is too faint to see at metre scale, and has no strength setting
+## RB-64: A beam's Gaussian envelope in 3D is too faint to see at metre scale, and has no strength setting
 - Status: open (a request). Found 21 Dec 2026 (the same reel), on main 6ed32f88.
 - Area: ui/view3d.js, the envelope tube (`MeshBasicMaterial`, opacity 0.16 additive in the dark theme, 0.22 otherwise,
   times the power share).

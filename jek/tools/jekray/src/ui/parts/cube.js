@@ -4,7 +4,7 @@ import { ctx, getCss, metal, pathLocal, selInk } from '../render.js';
 import { hitBlock } from './hits.js';
 import { panel, param, selectField } from '../panel.js';
 import { h } from '../dom.js';
-import { blockNote, coatingRows, materialRows } from '../panels.js';
+import { blockNote, coatingRows, materialRows, readoutBox } from '../panels.js';
 
 /* Beam splitter cube on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/cube.js */
 
@@ -40,6 +40,7 @@ function cubePanel(el) {
   panel.append(h('p', { style: 'margin-top:0.6rem' }, el.mode === 'pbs'
     ? 'A polarising cube passes p and reflects s. The defaults leave a little leakage in each arm, which is what an extinction ratio really means.'
     : 'The coated diagonal reflects this share of each ray and transmits the rest. Ray brightness shows the power left in each branch.'));
+  panel.append(readoutBox('cube'));
   panel.append(blockNote(el));
 }
 

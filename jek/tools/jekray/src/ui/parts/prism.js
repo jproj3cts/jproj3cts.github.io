@@ -3,7 +3,7 @@ import { hitBlock } from './hits.js';
 import { drawBlock } from './cube.js';
 import { panel, param, selectField, readRow } from '../panel.js';
 import { h } from '../dom.js';
-import { blockNote, coatingRows, materialRows } from '../panels.js';
+import { blockNote, coatingRows, materialRows, readoutBox } from '../panels.js';
 import { removeSweeps } from '../plots.js';
 import { prismMirrored } from '../../core/geometry.js';
 import { changed } from '../actions.js';
@@ -33,6 +33,7 @@ function prismPanel(el) {
   panel.append(rows);
   panel.append(materialRows(el));
   panel.append(coatingRows(el, el, 'Face coating'));
+  panel.append(readoutBox('prism'));
   panel.append(blockNote(el));
 }
 

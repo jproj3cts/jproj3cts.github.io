@@ -2,6 +2,7 @@ import { ASM_FIELDS_MAX, ASM_WAVES_MAX, ASPH_ORDERS, MERIT_AT_FIELD, MERIT_AT_FR
 import { OPTIC, TEST_MODE } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { glassKey, glassSearch, matLabel } from '../core/glass.js';
+import { glassFacts } from './plots.js';
 import { deg, project } from '../state/project.js';
 import { getEl, normElement } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
@@ -840,7 +841,7 @@ function asphRow(P, D, i, sid, nA, nPose) {
 }
 function glassInput(mat, label, set) {
   let dl = document.getElementById('lensGlasses');
-  if (!dl) { dl = h('datalist', { id: 'lensGlasses' }); for (const [k] of glassSearch('')) dl.append(h('option', { value: k })); document.body.append(dl); }
+  if (!dl) { dl = h('datalist', { id: 'lensGlasses' }); for (const [k, maker] of glassSearch('')) dl.append(h('option', { value: k, label: glassFacts(k, maker) })); document.body.append(dl); }
   const i = h('input', { type: 'text', class: 'rt-lglass', list: 'lensGlasses', value: isModel(mat) ? 'Model ' + (+mat.nd.toFixed(4)) + '/' + (+mat.vd.toFixed(2)) : matLabel(mat), 'aria-label': label, spellcheck: 'false',
     title: isModel(mat) ? 'A model glass: its nd and Vd alone. Type a glass’s name to use a real one.' : 'A glass by name, or a model glass as nd/Vd' });
   i.addEventListener('change', fromField(i, () => { if (i.value.trim()) set(i.value.trim()); }));

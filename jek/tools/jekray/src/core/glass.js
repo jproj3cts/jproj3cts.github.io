@@ -1,5 +1,6 @@
 import { NLC } from './nlc.js';
 import { CATALOG } from './glass-catalog.js';
+import { catalogFind, catalogIndex, catalogRange } from './glass-cat.js';
 import { C_NM_GHZ, RF_MAT, rfTanD } from './rf.js';
 
 /* ==========================================================================
@@ -91,7 +92,7 @@ export function glassKey(name) {
   indexes();
   const u = String(name).toUpperCase().trim();
   const tries = [u, u.replace(/[_\s]+/g, ''), u.replace(/[_\s]+/g, '-'),
-    u.replace(/(HTULTRA|HT|_SCHOTT|_OHARA|_CDGM|_HOYA|_SUMITA)$/, ''), u.replace(/\s*\(.*\)$/, '')];
+    u.replace(/(HTULTRA|HT|_SCHOTT|_OHARA|_CDGM|_HOYA|_SUMITA|_HIKARI)$/, ''), u.replace(/\s*\(.*\)$/, '')];
   for (const t of tries) {
     if (glassIndex.has(t)) return glassIndex.get(t);
     if (GLASS_ALIAS[t]) return GLASS_ALIAS[t];
@@ -110,17 +111,24 @@ export function glassSearch(q) {
   const t = String(q || '').toUpperCase().replace(/[\s_]+/g, '');
   const out = [];
   for (const k of Object.keys(GLASS)) if (k !== 'Water' && (!t || k.toUpperCase().replace(/-/g, '').includes(t.replace(/-/g, '')))) out.push([k, glassInfo(k).maker]);
-  for (const k of Object.keys(CATALOG)) if (!GLASS[k] && (!t || k.toUpperCase().replace(/-/g, '').includes(t.replace(/-/g, '')))) out.push([k, CATALOG[k][0]]);
+  for (const [k, maker] of catalogFind(q)) if (!GLASS[k]) out.push([k, maker]);
   return out;
 }
-/* refractiveindex.info's formulas: 1 and 2 are Sellmeier (the resonances as wavelengths, or
-   squared), 3 a polynomial in powers of the wavelength (Hoya's and Sumita's, and some of Ohara's) */
-function catalogIndex(row, um) {
-  const f = row[1], c = row.slice(6), l2 = um * um;
-  let n2;
-  if (f === 3) { n2 = c[0]; for (let i = 1; i < c.length - 1; i += 2) n2 += c[i] * Math.pow(um, c[i + 1]); }
-  else { n2 = 1 + c[0]; for (let i = 1; i < c.length - 1; i += 2) { const C = f === 1 ? c[i + 1] * c[i + 1] : c[i + 1]; n2 += c[i] * l2 / (l2 - C); } }
-  return Math.sqrt(Math.max(1, n2));
+/* where a material's dispersion formula is fitted, in nm ([lo, hi]): a catalogue glass's from its
+   maker's catalogue, a measured table's from its first and last wavelength; null where none is
+   known (a built-in model, a constant index) */
+export function glassRange(m) {
+  if (!m || typeof m !== 'object') return null;
+  if (m.table && m.table.wl && m.table.wl.length > 1) return [+(m.table.wl[0] * 1000).toPrecision(6), +(m.table.wl[m.table.wl.length - 1] * 1000).toPrecision(6)];
+  if (m.nlc || m.glass === 'custom' || m.glass === 'AIR') return null;
+  const k = glassKey(m.glass);
+  return k ? catalogRange(k) : null;
+}
+/* the range a material's formula is fitted over, when nm lies outside it (its index there is the
+   formula extrapolated, not clamped); null when nm is inside, or no range is known */
+export function outOfRange(m, nm) {
+  const r = glassRange(m);
+  return r && isFinite(nm) && (nm < r[0] * (1 - 1e-9) || nm > r[1] * (1 + 1e-9)) ? r : null;
 }
 function sellmeier(c, um) {
   if (c.cauchy) { const a = c.cauchy, l2 = um * um; return Math.sqrt(a[0] + a[1] / l2 + a[2] / (l2 * l2)); }

@@ -12,6 +12,7 @@ import './core/sag.js';
 import './core/format.js';
 import './core/datafiles.js';
 import './core/glass-catalog.js';
+import './core/glass-cat.js';
 import './core/glass-thermal.js';
 import './core/glass.js';
 import './core/crystals.js';

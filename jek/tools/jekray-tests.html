@@ -1503,6 +1503,35 @@ const TESTS = [
       return (n(587.5618) - 1) / (n(486.1327) - n(656.2725));
     },
   },
+  {
+    name: 'A glass block’s readout says when the light is outside its glass’s fitted range, and the glass search shows each glass’s maker and range',
+    why: 'an N-BK7 window lit at 1064 nm: its readout gives n there and no warning; lit at 3000 nm, past the 300–2500 nm its formula is fitted over, a row “Outside N-BK7’s range” saying the index is extrapolated; Material › Search the glass catalogues… finds Hikari’s J-LASF016 with its maker and range, and choosing it puts it on the window (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const lit = async nm => {
+        J.load(bench('glass-range', [src({ x: -40, width: 1, rays: 1, wavelength: nm }), { type: 'prism', name: 'Win', x: 0, y: 0, angle: 0, shape: 'window', size: 20, thickness: 5, material: { glass: 'N-BK7' } }]));
+        J.select('Win'); await frame(); await frame();
+        return D.getElementById('panel').textContent;
+      };
+      const p1 = await lit(1064), p3 = await lit(3000);
+      const inside = /n at 1064 nm/.test(p1) && !/Outside N-BK7/.test(p1);
+      const outside = /Outside N-BK7\u2019s range/.test(p3) && /300\u20132500 nm/.test(p3) && /extrapolated/.test(p3);
+      // the search, from the Material list
+      const sel = [...D.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.value === 'search'));
+      sel.value = 'search'; sel.dispatchEvent(new Event('change'));
+      await frame();
+      const q = D.getElementById('glassSearch'), list = D.getElementById('glassList');
+      q.value = 'J-LASF016'; q.dispatchEvent(new Event('input'));
+      const opt = [...list.options].find(o => o.value === 'J-LASF016');
+      const shown = !!opt && /Hikari/.test(opt.textContent) && /\d+\u2013\d+ nm/.test(opt.textContent);
+      list.value = 'J-LASF016'; D.getElementById('glassUse').click();
+      await frame();
+      const chosen = J.byName('Win').material.glass === 'J-LASF016';
+      if (!(inside && outside && shown && chosen)) console.log('glass range', JSON.stringify({ inside, outside, shown, chosen, opt: opt && opt.textContent }));
+      return inside && outside && shown && chosen ? 1 : 0;
+    },
+  },
 
   { group: 'Paraxial optics' },
   {
@@ -13108,7 +13137,7 @@ const TESTS = [
         const table = !!rigDoc().querySelector('#lensWs .rt-lsublog tbody tr');
         J.undo();
         const back = J.byName('M').materials[0].glass === 'Model';
-        return boxes === 5 && flint && lower && table && back && I && I.vd < 45 ? 1 : 0;
+        return boxes === 6 && flint && lower && table && back && I && I.vd < 45 ? 1 : 0;
       } finally { J.closeLensDesign(); }
     },
   },

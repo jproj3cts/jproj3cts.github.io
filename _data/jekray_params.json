@@ -2928,6 +2928,93 @@
      "meaning": "Range, ± (V)"
     }
    ]
+  },
+  "servo": {
+   "label": "Servo (PID)",
+   "ins": [
+    "in",
+    "set"
+   ],
+   "outs": [
+    "out"
+   ],
+   "fields": [
+    {
+     "k": "lock",
+     "def": "\"on\"",
+     "meaning": "Loop: \"on\" (Engaged), \"off\" (Open (output at its offset))"
+    },
+    {
+     "k": "sign",
+     "def": "1",
+     "meaning": "Sign: 1 (+), -1 (−)"
+    },
+    {
+     "k": "sp",
+     "def": "0",
+     "meaning": "Setpoint (V)"
+    },
+    {
+     "k": "kp",
+     "def": "1",
+     "meaning": "Proportional gain (V/V)"
+    },
+    {
+     "k": "ki",
+     "def": "1000",
+     "meaning": "Integral gain (1/s)"
+    },
+    {
+     "k": "kd",
+     "def": "0",
+     "meaning": "Derivative gain (s)"
+    },
+    {
+     "k": "fd",
+     "def": "100000",
+     "meaning": "Derivative roll-off (Hz)"
+    },
+    {
+     "k": "ilim",
+     "def": "10",
+     "meaning": "Integrator limit (V)"
+    },
+    {
+     "k": "voff",
+     "def": "0",
+     "meaning": "Output offset (V)"
+    },
+    {
+     "k": "vmin",
+     "def": "-10",
+     "meaning": "Output, lowest (V)"
+    },
+    {
+     "k": "vmax",
+     "def": "10",
+     "meaning": "Output, highest (V)"
+    },
+    {
+     "k": "bw",
+     "def": "1000000",
+     "meaning": "Output bandwidth (Hz)"
+    },
+    {
+     "k": "ton",
+     "def": "0",
+     "meaning": "Engages at (s)"
+    },
+    {
+     "k": "tsim",
+     "def": "0.01",
+     "meaning": "Loop solved for (s)"
+    },
+    {
+     "k": "dt",
+     "def": "0",
+     "meaning": "Time step (s; 0: auto)"
+    }
+   ]
   }
  },
  "pic": {

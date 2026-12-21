@@ -1,0 +1,129 @@
+/* A servo round a loop through the light (engines/loop.js), against the loop's own transfer functions: a PI loop's
+   gain is C P and its step the closed loop integrated here; a disturbance on the drive is cut by |1 / (1 + L)|; a
+   loop past its gain margin oscillates near f180, and not below it; white noise on the drive, solved in time,
+   has the spectrum the loop gain gives it; the grid the light is read on splits where a laser goes dark; a cavity
+   held on its resonance by the tracer is refused; a mirror's piezo moves it along its normal. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { workerShim } from '../../src/worker/shim.js';
+globalThis.self = globalThis;
+globalThis.location = { hostname: '', hash: '', search: '', href: '' };
+workerShim();
+const { loadProject, getEl } = await import('../../src/state/elements.js');
+const TRACE = await import('../../src/engines/trace.js');
+const { solve, ELEC_IN } = await import('../../src/engines/elec.js');
+const { loopOf } = await import('../../src/engines/loop.js');
+
+const W = f => 2 * Math.PI * f;
+const laser = { id: 'L', type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.3, z0: 50, power: 1, ext: true, modk: 100 };
+const pd = bw => ({ id: 'P', type: 'detector', name: 'PD', x: 50, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: bw });
+const run = (elements, fibres, extra) => {
+  loadProject(Object.assign({ format: 'jekray', version: 1, name: 't', ghosts: false, maxBounces: 40, minPower: 0.001, elements, fibres }, extra || {}));
+  TRACE.setLastTraceKey(null); TRACE.traceScene(); solve();
+  return loopOf(getEl('S'));
+};
+const servo = o => Object.assign({ id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 0, y: 60, angle: 0, sign: -1, sp: 0.5, ilim: 10, bw: 1e8 }, o);
+// the plant: 1 V/V (1 mW, 100% a volt, 1 A/W, 1000 V/A) through the photodiode's pole at fp
+const piLoop = (kp, ki, f, fp) => { const s = [0, W(f)], C = [kp, -ki / W(f)], P = [1 / (1 + (f / fp) ** 2), -(f / fp) / (1 + (f / fp) ** 2)]; return [C[0] * P[0] - C[1] * P[1], C[0] * P[1] + C[1] * P[0], s]; };
+// the closed loop in time by RK4: y' = wp (1 + u - y), e = 0.5 - y, u = kp e + ki int e
+function piStep(kp, ki, fp, T, h = 2e-8) {
+  const wp = W(fp), out = []; let y = 1, I = 0;
+  const der = (y, I) => { const e = 0.5 - y, u = kp * e + ki * I; return [wp * (1 + u - y), e]; };
+  for (let n = 0; n * h <= T + 1e-15; n++) {
+    out.push(0.5 - y);
+    const [a1, b1] = der(y, I), [a2, b2] = der(y + h / 2 * a1, I + h / 2 * b1), [a3, b3] = der(y + h / 2 * a2, I + h / 2 * b2), [a4, b4] = der(y + h * a3, I + h * b3);
+    y += h / 6 * (a1 + 2 * a2 + 2 * a3 + a4); I += h / 6 * (b1 + 2 * b2 + 2 * b3 + b4);
+  }
+  return t => out[Math.min(out.length - 1, Math.round(t / h))];
+}
+const wires = (...w) => w.map(([a, pa, b, pb]) => ({ a: [a, pa], b: [b, pb] }));
+
+test('a PI loop: its gain is C P, its step the closed loop integrated', () => {
+  for (const [kp, ki] of [[1, 2000], [0.2, 20000]]) {
+    const L = run([laser, pd(1000), servo({ kp, ki, tsim: 0.01 })], wires(['P', 0, 'S', 0], ['S', 2, 'L', 0]));
+    assert.ok(L && !L.notes.length, JSON.stringify(L && L.notes));
+    for (const f of [10, 300, 1000, 1e4]) {
+      const i = L.f.findIndex(x => x >= f), [re, im] = piLoop(kp, ki, L.f[i], 1000);
+      // (the servo's own output pole at 100 MHz turns the phase by f / 1e8 at most)
+      assert.ok(Math.hypot(L.Lre[i] - re, L.Lim[i] - im) <= 2e-3 * Math.hypot(re, im), kp + '/' + ki + ' at ' + L.f[i] + ': ' + [L.Lre[i], L.Lim[i]] + ' for ' + [re, im]);
+    }
+    const ref = piStep(kp, ki, 1000, 0.01);
+    let worst = 0;
+    L.t.forEach((t, i) => { worst = Math.max(worst, Math.abs(L.series.e[i] - ref(t))); });
+    // the lighter-damped loop swings the laser down to a twentieth of its power: the grid splits there
+    assert.ok(worst < (kp === 1 ? 1e-3 : 3e-3), kp + '/' + ki + ': ' + worst);
+    // (the integrator is still closing in at 10 ms: the RK4 run above ends as near)
+    assert.ok(Math.abs(L.e) < 1e-4 && Math.abs(L.u + 0.5) < 1e-4 && Math.abs(L.e - ref(L.t[L.t.length - 1])) < 1e-5, 'ends at the setpoint: ' + [L.e, L.u]);
+  }
+});
+
+test('a disturbance on the drive is cut by |1 / (1 + L)|', () => {
+  const swing = lock => {
+    const L = run([laser, pd(1000), servo({ kp: 1, ki: 2000, tsim: 0.05, lock }), { id: 'G', type: 'elec', kind: 'sig', name: 'G', x: 0, y: 100, angle: 0, wave: 'sine', f: 200, amp: 0.05 },
+      { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: -30, y: 80, angle: 0 }], wires(['P', 0, 'S', 0], ['S', 2, 'M', 0], ['G', 0, 'M', 1], ['M', 2, 'L', 0]));
+    const w = W(200), t1 = L.t[L.t.length - 1]; let c = 0, s = 0, n = 0, m = 0;
+    L.t.forEach((t, i) => { if (t >= t1 - 0.02) { m += L.series.e[i]; n++; } }); m /= n;
+    L.t.forEach((t, i) => { if (t >= t1 - 0.02) { c += (L.series.e[i] - m) * Math.cos(w * t); s += (L.series.e[i] - m) * Math.sin(w * t); } });
+    return 2 * Math.hypot(c, s) / n;
+  };
+  const [re, im] = piLoop(1, 2000, 200, 1000), S = 1 / Math.hypot(1 + re, im), P = 1 / Math.hypot(1, 200 / 1000);
+  const open = swing('off'), closed = swing('on');
+  assert.ok(Math.abs(open / (0.05 * P) - 1) < 0.01, 'open: ' + open + ' for ' + 0.05 * P);
+  assert.ok(Math.abs(closed / open / S - 1) < 0.01, 'cut by ' + closed / open + ' for ' + S);
+});
+
+test('past its gain margin a loop oscillates near f180; below it, it settles', () => {
+  const lpf = { id: 'F', type: 'elec', kind: 'lpf', name: 'F', x: 0, y: 30, angle: 0, fc: 1000, order: 2 };
+  // a pole at 1 kHz and a 1 kHz Butterworth pair: the phase -180 degrees where atan x + atan2(sqrt2 x, 1 - x^2) = pi
+  let lo = 1, hi = 3; for (let k = 0; k < 60; k++) { const x = (lo + hi) / 2, ph = Math.atan(x) + Math.atan2(Math.SQRT2 * x, 1 - x * x); if (ph < Math.PI) lo = x; else hi = x; }
+  const x = (lo + hi) / 2, f180 = 1000 * x, kc = Math.sqrt(1 + x * x) * Math.sqrt(1 + x ** 4);
+  const at = kp => run([laser, pd(1000), lpf, servo({ kp, ki: 0, voff: -0.5, vmin: -0.6, vmax: -0.4, tsim: 0.02 })], wires(['P', 0, 'F', 0], ['F', 1, 'S', 0], ['S', 2, 'L', 0]));
+  const A = at(2 * kc);
+  assert.ok(Math.abs(A.f180 / f180 - 1) < 0.003 && Math.abs(A.gm * 2 * kc / kc - 1) < 0.01, 'f180 ' + A.f180 + ' for ' + f180 + ', gm ' + A.gm);
+  assert.ok(A.osc && Math.abs(A.osc.f / f180 - 1) < 0.015 && Math.abs(A.osc.amp - 0.1) < 0.002, JSON.stringify(A.osc));
+  const B = at(0.8 * kc);
+  assert.ok(!B.osc && B.pm > 0, 'settles: ' + JSON.stringify([B.osc, B.pm]));
+});
+
+test('white noise on the drive: the run in time has the spectrum the loop gain gives it', () => {
+  const L = run([laser, pd(1000), servo({ kp: 1, ki: 2000, tsim: 0.2 }), { id: 'N', type: 'elec', kind: 'noise', name: 'N', x: 0, y: 100, angle: 0, psd: 1e6, bw: 2000 },
+    { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: -30, y: 80, angle: 0 }], wires(['P', 0, 'S', 0], ['S', 2, 'M', 0], ['N', 0, 'M', 1], ['M', 2, 'L', 0]));
+  // the error: e = -P / (1 + L) n, n white at 1 mV/sqrt(Hz) to 2 kHz
+  let want = 0, got = 0;
+  for (let f = 0.5; f <= 2000; f += 0.5) { const [re, im] = piLoop(1, 2000, f, 1000), P2 = 1 / (1 + (f / 1000) ** 2); want += 1e-6 * P2 / ((1 + re) ** 2 + im ** 2) * 0.5; }
+  for (let i = 1; i < L.f.length; i++) got += 0.5 * (L.psdE[i] + L.psdE[i - 1]) * (L.f[i] - L.f[i - 1]);
+  assert.ok(Math.abs(Math.sqrt(got / want) - 1) < 0.03, 'from the loop gain: ' + Math.sqrt(got) + ' for ' + Math.sqrt(want));
+  const E = L.series.e.slice(L.series.e.length >> 1), m = E.reduce((a, b) => a + b, 0) / E.length, sd = Math.sqrt(E.reduce((a, b) => a + (b - m) ** 2, 0) / E.length);
+  // (0.1 s of noise 2 kHz wide: some 400 independent frequencies, its rms known to about 4%)
+  assert.ok(Math.abs(sd / Math.sqrt(want) - 1) < 0.12, 'in time: ' + sd + ' for ' + Math.sqrt(want));
+});
+
+test('a cavity held on its resonance by the tracer has nothing to lock to', () => {
+  const L = run([
+    { id: 'L', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.290988, z0: 80, pol: 's', power: 1, ext: true, fmk: 0.001 },
+    { id: 'M1', type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25, reflect: 99 },
+    { id: 'M2', type: 'mirror', name: 'M2', x: 250, y: 0, angle: 180, length: 25, reflect: 99.9, R: 500 },
+    { id: 'P', type: 'detector', name: 'PD', x: 300, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1e6 },
+    servo({ sign: 1, sp: 0.1, kp: 0, ki: 1e4, tsim: 1e-3 })], wires(['P', 0, 'S', 0], ['S', 2, 'L', 1]), { minPower: 1e-6 });
+  assert.ok(L && L.notes.some(n => /As built/.test(n)) && L.evals === 0, JSON.stringify(L && L.notes));
+});
+
+test('a mirror on a piezo moves along its normal by its nm a volt', () => {
+  const el = { type: 'mirror', x: 10, y: 5, angle: 30, piezo: true, piezoK: 20 };
+  ELEC_IN.applyDrive(el, 2.5, 'piezo');
+  const d = 20 * 2.5 * 1e-6, a = 30 * Math.PI / 180;
+  assert.ok(Math.abs(el.x - (10 + d * Math.cos(a))) < 1e-12 && Math.abs(el.y - (5 + d * Math.sin(a))) < 1e-12, el.x + ', ' + el.y);
+});
+
+test('the loop\u2019s analysis keeps a slow offset beside a fast tone apart from it', () => {
+  // a 20 MHz carrier and its sideband 0.01 Hz away, mixed with a 20 MHz local oscillator: the steady solve takes a beat a
+  // part in a billion from its carrier as DC (rounding), the loop's linear analysis must keep it at 0.01 Hz
+  const A = ELEC_IN.zero('V'), B = ELEC_IN.zero('V');
+  A.tones.push({ f: 2e7 + 0.01, re: 1, im: 0 }); B.tones.push({ f: 2e7, re: 1, im: 0 });
+  const rounded = ELEC_IN.mixer(A, B, 1);
+  assert.ok(Math.abs(rounded.dc - 0.5) < 1e-12, 'rounded: ' + rounded.dc);
+  ELEC_IN.exactTones(true);
+  let exact; try { exact = ELEC_IN.mixer(A, B, 1); } finally { ELEC_IN.exactTones(false); }
+  const t = exact.tones.find(q => Math.abs(q.f - 0.01) < 1e-6);
+  assert.ok(exact.dc === 0 && t && Math.abs(t.re - 0.5) < 1e-12, JSON.stringify(exact));
+});

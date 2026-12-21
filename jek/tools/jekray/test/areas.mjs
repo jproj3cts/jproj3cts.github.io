@@ -39,18 +39,18 @@ export const AREAS = {
   cavity: {
     what: 'cavities: finding them, their modes, the field they build, lasers that settle',
     src: ['src/engines/cavity.js', 'src/engines/pd-cavity.js', 'src/ui/panel-cavity.js', 'src/parts/gain.js', 'src/ui/parts/gain.js'],
-    node: ['ghost-cavity.test.mjs', 'demos.test.mjs', 'physics-particle-cavity.test.mjs', 'physics-laser-loop.test.mjs'],
+    node: ['ghost-cavity.test.mjs', 'demos.test.mjs', 'physics-particle-cavity.test.mjs', 'physics-laser-loop.test.mjs', 'physics-servo.test.mjs'],
     browser: ['Cavities: finding them and their Gaussian mode', 'Cavities: the field they build up', 'Cavities: their own modes (Fox and Li)', 'Lasers that settle', 'Optical path and interference'],
   },
   fibre: {
     what: 'fibre networks and their parts, electronics, modulators, pulses, vapour cells and nonlinear crystals',
-    src: ['src/engines/fibre.js', 'src/core/bend.js', 'src/core/fbg.js', 'src/engines/fibre-face.js', 'src/engines/elec.js', 'src/engines/pulse.js', 'src/engines/pic.js', 'src/core/cells.js', 'src/core/crystals.js', 'src/core/nlc.js',
+    src: ['src/engines/fibre.js', 'src/core/bend.js', 'src/core/fbg.js', 'src/engines/fibre-face.js', 'src/engines/elec.js', 'src/engines/loop.js', 'src/engines/pulse.js', 'src/engines/pic.js', 'src/core/cells.js', 'src/core/crystals.js', 'src/core/nlc.js',
       'src/core/zeeman.js', 'src/core/modulators.js', 'src/core/pulses.js', 'src/ui/elec.js', 'src/ui/pic.js',
       'src/parts/fibre.js', 'src/parts/fcomp.js', 'src/parts/link.js', 'src/parts/elec.js', 'src/parts/aom.js', 'src/parts/eom.js', 'src/parts/cell.js', 'src/parts/crystal.js', 'src/parts/nlc.js', 'src/parts/pic.js', 'src/parts/detector.js', 'src/parts/gain.js',
       'src/ui/parts/fibre.js', 'src/ui/parts/fcomp.js', 'src/ui/parts/link.js', 'src/ui/parts/elec.js', 'src/ui/parts/aom.js', 'src/ui/parts/eom.js', 'src/ui/parts/cell.js', 'src/ui/parts/crystal.js', 'src/ui/parts/nlc.js', 'src/ui/parts/pic.js', 'src/ui/parts/detector.js'],
-    node: ['demos.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-fbg.test.mjs', 'suppress.test.mjs', 'arrival-field.test.mjs'],
+    node: ['demos.test.mjs', 'physics-gain-aperture.test.mjs', 'physics-fbg.test.mjs', 'suppress.test.mjs', 'arrival-field.test.mjs', 'physics-servo.test.mjs'],
     browser: ['Gratings, fibres, detectors, crystals, filters and gain', 'Fibre networks', 'Fibre extras', 'Modulators and beat notes', 'Sources split from one laser', 'Short pulses',
-      'Atomic vapour cells', 'Nonlinear crystals', 'Lasers that settle', 'Custom components'],
+      'Atomic vapour cells', 'Nonlinear crystals', 'Lasers that settle', 'Custom components', 'Feedback loops'],
   },
   io: {
     what: 'files and links: opening, saving, sharing, lens files, CAD, merging, packs and modules, the AI guide',

@@ -17,6 +17,7 @@ import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
 import { tolRun } from '../engines/lens-tol.js';
+import { loopRun } from '../engines/loop.js';
 
 /* the 3D view's field volume for a step, cut to its board, keyed as the view asks for it (by the board as the light
    meets it: volLightBox) */
@@ -97,6 +98,9 @@ export function workerMain() {
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+      } else if (kind === 'loop') {
+        // a servo round the light, solved in time (engines/loop.js)
+        out = { R: loopRun() };
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
         out = true;                                      // (done: the cavities it solved come with it, as cav; none may be)

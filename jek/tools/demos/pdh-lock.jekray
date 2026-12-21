@@ -1,108 +1,270 @@
 {
- "format": "jekray",
- "version": 1,
- "name": "Pound-Drever-Hall lock",
- "view": {
-  "cx": 0,
-  "cy": 0,
-  "scale": 3
- },
- "snap": 0,
- "maxBounces": 40,
- "minPower": 0.0001,
- "ghosts": false,
- "elements": [
-  {
-   "type": "source",
-   "name": "Laser",
-   "x": -130,
-   "y": 0,
-   "angle": 0,
-   "wavelength": 1064,
-   "gauss": true,
-   "w0": 0.3,
-   "z0": 130,
-   "width": 0.5,
-   "rays": 1,
-   "pol": "s",
-   "power": 1,
-   "popN": 256,
-   "beamView": "field"
+  "format": "jekray",
+  "version": 1,
+  "name": "Pound-Drever-Hall lock",
+  "view": {
+    "cx": 100,
+    "cy": -200,
+    "scale": 1.1
   },
-  {
-   "type": "eom",
-   "name": "EOM, 20 MHz",
-   "x": -100,
-   "y": 0,
-   "angle": 0,
-   "fm": 20,
-   "beta": 1.08
-  },
-  {
-   "type": "cube",
-   "name": "Pick-off",
-   "x": -50,
-   "y": 0,
-   "angle": 0,
-   "size": 12.7,
-   "mode": "npbs",
-   "reflect": 50,
-   "material": {
-    "glass": "N-BK7"
-   },
-   "coat": {
-    "mode": "custom",
-    "R": 0
-   }
-  },
-  {
-   "type": "mirror",
-   "name": "Input coupler",
-   "x": 0,
-   "y": 0,
-   "angle": 0,
-   "length": 25,
-   "reflect": 99
-  },
-  {
-   "type": "mirror",
-   "name": "End mirror",
-   "x": 250,
-   "y": 0,
-   "angle": 180,
-   "length": 25,
-   "reflect": 99.9,
-   "R": 500
-  },
-  {
-   "type": "screen",
-   "name": "Beam dump",
-   "x": -50,
-   "y": 35,
-   "angle": -90,
-   "length": 10
-  },
-  {
-   "type": "detector",
-   "name": "PDH photodiode",
-   "x": -50,
-   "y": -40,
-   "angle": 90,
-   "length": 10,
-   "material": "custom",
-   "resp": 1,
-   "gain": 1000,
-   "bandwidth": 1000000000,
-   "demodF": 20,
-   "demodPhase": 90
-  },
-  {
-   "type": "screen",
-   "name": "Transmitted",
-   "x": 300,
-   "y": 0,
-   "angle": 180,
-   "length": 20
+  "snap": 0,
+  "maxBounces": 40,
+  "minPower": 0.0001,
+  "ghosts": false,
+  "elements": [
+    {
+      "type": "source",
+      "name": "Laser",
+      "x": -130,
+      "y": 0,
+      "angle": 0,
+      "wavelength": 1064,
+      "gauss": true,
+      "w0": 0.3,
+      "z0": 130,
+      "width": 0.5,
+      "rays": 1,
+      "pol": "s",
+      "power": 1,
+      "popN": 256,
+      "beamView": "field",
+      "id": "laser",
+      "ext": true,
+      "fmk": 0.001
+    },
+    {
+      "type": "eom",
+      "name": "EOM, 20 MHz",
+      "x": -100,
+      "y": 0,
+      "angle": 0,
+      "fm": 20,
+      "beta": 1.08,
+      "id": "eom-20-mhz"
+    },
+    {
+      "type": "cube",
+      "name": "Pick-off",
+      "x": -50,
+      "y": 0,
+      "angle": 0,
+      "size": 12.7,
+      "mode": "npbs",
+      "reflect": 50,
+      "material": {
+        "glass": "N-BK7"
+      },
+      "coat": {
+        "mode": "custom",
+        "R": 0
+      },
+      "id": "pick-off"
+    },
+    {
+      "type": "mirror",
+      "name": "Input coupler",
+      "x": 0,
+      "y": 0,
+      "angle": 0,
+      "length": 25,
+      "reflect": 99,
+      "id": "input-coupler"
+    },
+    {
+      "type": "mirror",
+      "name": "End mirror",
+      "x": 250.000233,
+      "y": 0,
+      "angle": 180,
+      "length": 25,
+      "reflect": 99.9,
+      "R": 500,
+      "id": "end-mirror"
+    },
+    {
+      "type": "screen",
+      "name": "Beam dump",
+      "x": -50,
+      "y": 35,
+      "angle": -90,
+      "length": 10,
+      "id": "beam-dump"
+    },
+    {
+      "type": "detector",
+      "name": "PDH photodiode",
+      "x": -50,
+      "y": -40,
+      "angle": 90,
+      "length": 10,
+      "material": "custom",
+      "resp": 1,
+      "gain": 1000,
+      "bandwidth": 1000000000,
+      "demodF": 20,
+      "demodPhase": 90,
+      "id": "pdh-photodiode"
+    },
+    {
+      "type": "screen",
+      "name": "Transmitted",
+      "x": 300,
+      "y": 0,
+      "angle": 180,
+      "length": 20,
+      "id": "transmitted"
+    },
+    {
+      "id": "local-oscillator-20-mhz",
+      "type": "elec",
+      "kind": "sig",
+      "name": "Local oscillator, 20 MHz",
+      "x": -170,
+      "y": -420,
+      "angle": 0,
+      "wave": "sine",
+      "f": 20000000,
+      "amp": 1,
+      "phase": 0
+    },
+    {
+      "id": "mixer",
+      "type": "elec",
+      "kind": "mixer",
+      "name": "Mixer",
+      "x": -60,
+      "y": -130,
+      "angle": 0
+    },
+    {
+      "id": "low-pass-1-mhz",
+      "type": "elec",
+      "kind": "lpf",
+      "name": "Low-pass, 1 MHz",
+      "x": 80,
+      "y": -150,
+      "angle": 0,
+      "fc": 1000000,
+      "order": 1
+    },
+    {
+      "id": "servo",
+      "type": "elec",
+      "kind": "servo",
+      "name": "Servo",
+      "x": 240,
+      "y": -150,
+      "angle": 0,
+      "sign": -1,
+      "sp": 0,
+      "kp": 0,
+      "ki": 100000,
+      "ilim": 10,
+      "voff": 0.3,
+      "bw": 10000000,
+      "tsim": 0.02
+    },
+    {
+      "id": "laser-frequency-noise",
+      "type": "elec",
+      "kind": "noise",
+      "name": "Laser frequency noise",
+      "x": 380,
+      "y": -420,
+      "angle": 0,
+      "psd": 1000000,
+      "bw": 3000
+    },
+    {
+      "id": "sum",
+      "type": "elec",
+      "kind": "sum",
+      "name": "Sum",
+      "x": 380,
+      "y": -150,
+      "angle": 0
+    }
+  ],
+  "fibres": [
+    {
+      "a": [
+        "pdh-photodiode",
+        0
+      ],
+      "b": [
+        "mixer",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "local-oscillator-20-mhz",
+        0
+      ],
+      "b": [
+        "mixer",
+        1
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "mixer",
+        2
+      ],
+      "b": [
+        "low-pass-1-mhz",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "low-pass-1-mhz",
+        1
+      ],
+      "b": [
+        "servo",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "servo",
+        2
+      ],
+      "b": [
+        "sum",
+        0
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "laser-frequency-noise",
+        0
+      ],
+      "b": [
+        "sum",
+        1
+      ],
+      "wire": true
+    },
+    {
+      "a": [
+        "sum",
+        2
+      ],
+      "b": [
+        "laser",
+        1
+      ],
+      "wire": true
+    }
+  ],
+  "cavityLock": {
+    "end-mirror@0.000000:R:100,0|input-coupler@0.000000:R:-100,0": "built"
   }
- ]
 }

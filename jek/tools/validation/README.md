@@ -29,6 +29,7 @@ scripts that made them. The page itself runs JEKray live against these files.
 | `ref/boyd-kleinman.json` | `scripts/boyd_kleinman.py` | Boyd & Kleinman, J. Appl. Phys. 39, 3597 (1968): the focusing function by adaptive quadrature, and a PPLN bench |
 | `ref/rigrod.json` | `scripts/rigrod.py` | Rigrod, J. Appl. Phys. 36, 2487 (1965): a laser's output against its output coupling, checked by integrating the two saturating waves |
 | `ref/pdh-black.json` | `scripts/pdh_black.py` | Black, Am. J. Phys. 69, 79 (2001): the Pound-Drever-Hall reflected power and beats, every sideband order |
+| `ref/servo-loops.json` | `scripts/servo_loops.py` | Three feedback loops from their transfer functions alone (Franklin, Powell & Emami-Naeini, Feedback Control of Dynamic Systems, ch. 3–9; Bechhoefer, Rev. Mod. Phys. 77, 783 (2005)): a PI servo round a first-order plant, integrated in time by scipy, its bandwidth and its cut of a disturbance; a Pound–Drever–Hall lock whose slope is Black's (needs `ref/pdh-black.json`), its residual frequency noise S_ν/|1 + L|²; a loop past its gain margin, integrated with its output's limits, and f180 |
 | `ref/photonic-circuits.json` | `scripts/photonic_circuits.py` | Closed forms for rings (Bogaerts et al. 2012; Yariv 2000), a Mach-Zehnder and a directional coupler; two small circuits solved by SAX 0.18.2 (github.com/flaport/sax) |
 | `ref/prism-dispersion.json` | `scripts/prism_dispersion.py` | A prism's deviation and its minimum (Hecht, Optics, 4th ed., §5.5.1), N-BK7 and N-SF11 from Schott's Sellmeier coefficients |
 | `ref/grating-equation.json` | `scripts/grating_equation.py` | The grating equation (Born & Wolf, §8.6.1): every propagating order, Littrow, the angular dispersion |
@@ -88,6 +89,7 @@ numpy instead.
     python scripts/treacy.py
     python scripts/boyd_kleinman.py
     python scripts/pdh_black.py
+    python scripts/servo_loops.py                     # after pdh_black.py: it reads its slope
     python scripts/photonic_circuits.py              # needs sax (pip install sax)
     python scripts/rigrod.py
     python scripts/diffraction_classics.py

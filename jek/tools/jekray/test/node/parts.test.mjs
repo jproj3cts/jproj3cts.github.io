@@ -59,7 +59,7 @@ test('every palette is built the same way: its rows the parts’ own picker entr
     for (const k of keys) assert.ok(makeElement(k, 0, 0), pal + ' ' + k + ' makes a part');
   }
   // the counts as they stand, and the experimental parts in each palette
-  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 44, fibre: 33, elec: 20, rf: 12, pic: 8 });
+  assert.deepEqual(Object.fromEntries(Object.keys(PALETTE_PARTS).map(p => [p, PALETTES[p].length])), { free: 44, fibre: 33, elec: 21, rf: 12, pic: 8 });
   assert.ok(PALETTES.pic.every(r => r[3] === 'pic'));
   assert.deepEqual(PALETTES.elec.filter(r => r[3]).map(r => [r[0], r[3]]), [['elec:custom', 'customDC']]);
   // one Lamp entry (the flat one is its Shines setting; its old key still makes one), the modulators a group of their

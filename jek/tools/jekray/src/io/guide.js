@@ -127,7 +127,10 @@ function aiCompact(data) {
   const slug = n => { let s = String(n).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'el'; let t = s, i = 2; while (used.has(t)) t = s + '-' + i++; used.add(t); return t; };
   d.elements.forEach((e, i) => { const k = slug(e.name); ids.set('#' + i, k); if (e.id) ids.set(e.id, k); });
   const els = d.elements.map((e0, i) => {
-    const e = Object.assign(normElementBase(e0) || e0, { id: e0.id });
+    // (with the settings an optical part keeps for the electronics, as loading keeps them: a laser's fm input)
+    const b0 = normElementBase(e0);
+    if (b0) ELEC.normExtra(e0, b0);
+    const e = Object.assign(b0 || e0, { id: e0.id });
     const def = e.type === 'fcomp' ? normElementBase({ type: 'fcomp', kind: e.kind, name: 'x' }) : normElementBase({ type: e.type, name: 'x' });
     const o = { type: e.type };
     if (e.kind) o.kind = e.kind;
@@ -148,6 +151,8 @@ function aiCompact(data) {
   if (d.maxBounces && d.maxBounces !== 200) out.maxBounces = d.maxBounces;
   if (d.minPower && d.minPower !== 0.1) out.minPower = d.minPower;
   out.elements = els;
+  // (a cavity's Resonance setting, by its id: the ids stand on the mirrors' places, which the shortening keeps)
+  if (d.cavityLock && Object.keys(d.cavityLock).length) out.cavityLock = d.cavityLock;
   if (d.fibres && d.fibres.length) out.fibres = d.fibres.map(F => {
     if (F.wire) return { a: [ids.get(F.a[0]), F.a[1]], b: [ids.get(F.b[0]), F.b[1]], wire: true };
     const o = { a: [ids.get(F.a[0]), F.a[1]], b: [ids.get(F.b[0]), F.b[1]], len: F.len };
@@ -163,7 +168,7 @@ function aiCompact(data) {
 const AI_EXAMPLE_NOTES = {
   michelson: 'A laser, a 50/50 cube, two arms and two screens. Note the cube at angle 0 sends the reflected arm up (+y), the mirrors face back along their arms, and the screens face the light.',
   'fabry-perot': 'A linear cavity. The end mirror’s R = 500 mm is concave towards the cavity (it faces −x at angle 180), so with the flat input coupler 250 mm away the cavity is stable. The tool finds the cavity itself and solves its steady state.',
-  'pdh-lock': 'Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the cavity’s reflection to a detector demodulated at 20 MHz, its mixer at 90°: the quadrature that crosses zero steeply at resonance. Its mixer output is the error signal.',
+  'pdh-lock': 'Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the cavity’s reflection to a detector demodulated at 20 MHz, its mixer at 90°: the quadrature that crosses zero steeply at resonance. The lock itself is in the electronics: a 20 MHz local oscillator and a mixer on the photodiode, a 1 MHz low-pass, and an integrating servo (elec kind servo) whose output, with a frequency-noise source added, drives the laser’s fm input (ext, fmk 1 MHz/V); the laser starts 300 kHz off the line and the loop, solved in time, pulls it onto the resonance (the cavity As built, cavityLock). The servo’s readout gives the loop’s unity gain, phase margin and the frequency noise left.',
   'split-laser': 'A fibre network on the bench: a fibre laser, a coupler and two fibre tips, each launching through a collimating lens (each tip 50.6 mm behind a biconvex N-BK7 lens of f \u2248 50 mm at 1550 nm). Fibres join [id, port] to [id, port]; "len" is in metres. The two launches are one laser, so they interfere on the cube.',
 };
 export function aiGuideText(examples) {

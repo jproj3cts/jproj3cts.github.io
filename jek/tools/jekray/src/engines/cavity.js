@@ -722,32 +722,41 @@ function* cavRoundTrip(ctx, F) {
   const g = ctx.gamma ? [ctx.gamma[0] * (ctx.norm || 1), ctx.gamma[1] * (ctx.norm || 1)] : ctx.norm && ctx.norm !== 1 ? [ctx.norm, 0] : null;
   return g ? cavLin(cur, [[g, cur]]) : cur;
 }
-/* Least squares for (Ibar - z Hbar) y = beta e1, small and complex, by Givens rotations */
+/* Least squares for (Ibar - z Hbar) y = beta e1, small and complex, by Givens rotations
+   (in flat arrays, real and imaginary apart: a scan asks for it thousands of times) */
+let cavLSbuf = null;
 export function cavLS(H, m, beta, z) {
-  const A = [];
-  for (let i = 0; i <= m; i++) { A.push([]); for (let j = 0; j < m; j++) { const hz = cavC.mul(z, H[i][j] || [0, 0]); A[i].push([(i === j ? 1 : 0) - hz[0], -hz[1]]); } }
-  const g = []; for (let i = 0; i <= m; i++) g.push([i === 0 ? beta : 0, 0]);
-  for (let j = 0; j < m; j++) {
-    const a = A[j][j], b = A[j + 1][j], r = Math.sqrt(cavC.abs2(a) + cavC.abs2(b));
-    if (r === 0) continue;
-    const c = [a[0] / r, -a[1] / r], s = [b[0] / r, -b[1] / r];         // rotation rows: [c s; -conj(s) conj(c)]
-    for (let k = j; k < m; k++) {
-      const u = A[j][k], v = A[j + 1][k];
-      A[j][k] = [cavC.mul(c, u)[0] + cavC.mul(s, v)[0], cavC.mul(c, u)[1] + cavC.mul(s, v)[1]];
-      const cs = cavC.conj(s), cc = cavC.conj(c);
-      A[j + 1][k] = [-cavC.mul(cs, u)[0] + cavC.mul(cc, v)[0], -cavC.mul(cs, u)[1] + cavC.mul(cc, v)[1]];
+  const n = (m + 1) * m;
+  if (!cavLSbuf || cavLSbuf.n < n) cavLSbuf = { n, Ar: new Float64Array(n), Ai: new Float64Array(n), gr: new Float64Array(m + 1), gi: new Float64Array(m + 1) };
+  const { Ar, Ai, gr, gi } = cavLSbuf, zr = z[0], zi = z[1];
+  for (let i = 0; i <= m; i++) {
+    const Hi = H[i];
+    for (let j = 0; j < m; j++) {
+      const h = Hi && Hi[j], hr = h ? h[0] : 0, hi = h ? h[1] : 0, q = i * m + j;
+      Ar[q] = (i === j ? 1 : 0) - (zr * hr - zi * hi); Ai[q] = -(zr * hi + zi * hr);
     }
-    const u = g[j], v = g[j + 1];
-    g[j] = [cavC.mul(c, u)[0] + cavC.mul(s, v)[0], cavC.mul(c, u)[1] + cavC.mul(s, v)[1]];
-    const cs = cavC.conj(s), cc = cavC.conj(c);
-    g[j + 1] = [-cavC.mul(cs, u)[0] + cavC.mul(cc, v)[0], -cavC.mul(cs, u)[1] + cavC.mul(cc, v)[1]];
+    gr[i] = i === 0 ? beta : 0; gi[i] = 0;
   }
-  const y = new Array(m).fill(null).map(() => [0, 0]);
+  for (let j = 0; j < m; j++) {
+    const p = j * m + j, q = (j + 1) * m + j, ar = Ar[p], ai = Ai[p], br = Ar[q], bi = Ai[q], r = Math.sqrt(ar * ar + ai * ai + br * br + bi * bi);
+    if (r === 0) continue;
+    // rotation rows: [c s; -conj(s) conj(c)], c = conj(a)/r, s = conj(b)/r
+    const cr = ar / r, ci = -ai / r, sr = br / r, si = -bi / r;
+    for (let k = j; k < m; k++) {
+      const u = j * m + k, v = (j + 1) * m + k, ur = Ar[u], ui = Ai[u], vr = Ar[v], vi = Ai[v];
+      Ar[u] = cr * ur - ci * ui + sr * vr - si * vi; Ai[u] = cr * ui + ci * ur + sr * vi + si * vr;
+      Ar[v] = -(sr * ur + si * ui) + (cr * vr + ci * vi); Ai[v] = -(sr * ui - si * ur) + (cr * vi - ci * vr);
+    }
+    const ur = gr[j], ui = gi[j], vr = gr[j + 1], vi = gi[j + 1];
+    gr[j] = cr * ur - ci * ui + sr * vr - si * vi; gi[j] = cr * ui + ci * ur + sr * vi + si * vr;
+    gr[j + 1] = -(sr * ur + si * ui) + (cr * vr + ci * vi); gi[j + 1] = -(sr * ui - si * ur) + (cr * vi - ci * vr);
+  }
+  const y = new Array(m);
   for (let i = m - 1; i >= 0; i--) {
-    let t = [g[i][0], g[i][1]];
-    for (let k = i + 1; k < m; k++) { const p = cavC.mul(A[i][k], y[k]); t = [t[0] - p[0], t[1] - p[1]]; }
-    const d = A[i][i], dd = cavC.abs2(d) || 1e-300;
-    y[i] = [(t[0] * d[0] + t[1] * d[1]) / dd, (t[1] * d[0] - t[0] * d[1]) / dd];
+    let tr = gr[i], ti = gi[i];
+    for (let k = i + 1; k < m; k++) { const q = i * m + k, pr = Ar[q], pi = Ai[q]; tr -= pr * y[k][0] - pi * y[k][1]; ti -= pr * y[k][1] + pi * y[k][0]; }
+    const q = i * m + i, dr = Ar[q], di = Ai[q], dd = dr * dr + di * di || 1e-300;
+    y[i] = [(tr * dr + ti * di) / dd, (ti * dr - tr * di) / dd];
   }
   return y;
 }

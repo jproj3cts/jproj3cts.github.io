@@ -158,6 +158,12 @@ const src = o => Object.assign({
   type: 'source', name: 'Src', x: -60, y: 0, angle: 0, wavelength: NM,
   width: 10, divergence: 0, rays: 15, pol: 'p', colourAuto: true,
 }, o);
+// a laser, a 1 kHz photodiode and a PI servo wired round them (the 'Feedback loops' group)
+const servoBench = sign => ({ format: 'jekray', version: 1, name: 'servo', ghosts: false, maxBounces: 40, minPower: 0.001, elements: [
+  { id: 'L', type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.3, z0: 50, power: 1, ext: true, modk: 100 },
+  { id: 'P', type: 'detector', name: 'PD', x: 50, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1000 },
+  { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 0, y: 60, angle: 0, sign, sp: 0.5, kp: 1, ki: 2000, ilim: 10, bw: 1e8, tsim: 0.01 }],
+  fibres: [{ a: ['P', 0], b: ['S', 0] }, { a: ['S', 2], b: ['L', 0] }] });
 const screen = o => Object.assign({ type: 'screen', name: 'Screen', x: 60, y: 0, angle: 180, length: 40 }, o);
 // a Particle part, from what a screen's particle was given (a screen's length and trap fields are not a particle's; its trapAz is the part's angle)
 const particleAt = ({ length, absorb, trap, trapAz, ...o }) => Object.assign({ type: 'particle', name: 'Particle', x: 0, y: 0, angle: trapAz === undefined ? 90 : trapAz }, o);
@@ -10351,6 +10357,39 @@ const TESTS = [
       return !pic && none === 0 && frames === 0 ? 1 : 0;
     },
   },
+  { group: 'Feedback loops' },
+  {
+    name: 'A PI servo round a laser and a photodiode crosses unity gain where C P says',
+    why: 'a laser whose power follows its drive by 100% a volt onto a 1000 V/A diode with a 1 kHz amplifier, a servo with kp = 1, ki = 2000 /s: |C P| = 1 at 564.2 Hz (scipy, validation/ref/servo-loops.json), and the error ends at the setpoint; relative difference',
+    want: 0, tol: 2e-3, unit: '',
+    run: J => {
+      J.load(servoBench(-1)); const L = J.elec.loop('Servo');
+      return L && Math.abs(L.e) < 1e-4 ? L.fu / 564.222 - 1 : NaN;
+    },
+  },
+  {
+    name: 'A servo of the wrong sign runs away to its rail',
+    why: 'the same loop with its sign turned over: the loop pushes the error further off, so its output ends at the end of its range (10 V), its integrator at its limit, and it says both (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.load(servoBench(1)); const L = J.elec.loop('Servo');
+      return L && Math.abs(L.u - 10) < 1e-9 && Math.abs(L.e) > 1 && L.notes.some(n => /end of its range/.test(n)) && L.notes.some(n => /integrator/.test(n)) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A servo\u2019s panel gives its loop: its margins, its run in time and its gain',
+    why: 'the PI loop selected: its readout has the unity gain and phase margin, and its panel draws the error and the output in time and the loop gain against frequency; unwired, it says it is in no loop (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc();
+      J.load(servoBench(-1)); J.select('Servo');
+      const P = doc.getElementById('panel'), r = [...P.querySelectorAll('.rt-readout')].map(x => x.textContent).join(' '), cv = P.querySelectorAll('canvas').length;
+      const ok = /Unity gain at/.test(r) && /Phase margin/.test(r) && /Loop in time/.test(P.textContent) && /Loop gain/.test(P.textContent) && cv >= 3;
+      const lone = servoBench(-1); lone.fibres = []; J.load(lone); J.select('Servo');
+      return ok && /Not in a loop through the light/.test(doc.getElementById('panel').textContent) ? 1 : 0;
+    },
+  },
+
   { group: 'Custom components' },
   {
     name: 'Custom component needs both switches to add or edit, but a saved block still runs with them off',

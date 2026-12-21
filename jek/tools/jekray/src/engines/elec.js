@@ -22,6 +22,7 @@ import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
+import { loopOf, loopSeeds, loopState, loopSystem } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -117,6 +118,15 @@ export const ELEC_KINDS = {
   thru: { label: 'Electrical feedthrough', tag: '⇄', ins: ['in'], outs: ['out'], params: [] },
   daq: { label: 'DAQ (ADC)', tag: 'DAQ', ins: ['in'], outs: ['out'],
     params: [['rate', 'Sample rate (S/s)', 1e4], ['bits', 'Bits', 16], ['range', 'Range, ± (V)', 10]] },
+  // a servo controller: its error is its input less the setpoint (the set knob plus its set input), and its output the
+  // PID of that, from an integrator that stops at its limit, held to its output range and through its own bandwidth.
+  // Round a loop through the light it is solved in time (engines/loop.js); anywhere else it is a block like the others
+  servo: { label: 'Servo (PID)', tag: 'PID', ins: ['in', 'set'], outs: ['out'],
+    params: [['lock', 'Loop', 'on', choice(['on', 'Engaged'], ['off', 'Open (output at its offset)'])], ['sign', 'Sign', 1, choice([1, '+'], [-1, '\u2212'])],
+      ['sp', 'Setpoint (V)', 0], ['kp', 'Proportional gain (V/V)', 1], ['ki', 'Integral gain (1/s)', 1000], ['kd', 'Derivative gain (s)', 0],
+      ['fd', 'Derivative roll-off (Hz)', 1e5, null, el => el.kd !== 0], ['ilim', 'Integrator limit (V)', 10],
+      ['voff', 'Output offset (V)', 0], ['vmin', 'Output, lowest (V)', -10], ['vmax', 'Output, highest (V)', 10], ['bw', 'Output bandwidth (Hz)', 1e6],
+      ['ton', 'Engages at (s)', 0], ['tsim', 'Loop solved for (s)', 0.01], ['dt', 'Time step (s; 0: auto)', 0]] },
 };
 /* ---------- a part's box and ports ----------
    Inputs down the left, outputs down the right, at a fixed pitch; the box as tall as the
@@ -314,7 +324,14 @@ export const elecPsdAt = (S, f) => {
 };
 /* tones at one frequency merge; ones too weak to matter go */
 // (found by an index kept on the list, to nine figures, rebuilt when the list has been changed another way)
-const fkey = f => +f.toPrecision(9);
+/* Tones a part in a billion apart are one tone, and a beat that close to its carrier is DC: the rounding of frequencies
+   worked out along different paths (a laser's from its wavelength). A feedback loop's linear analysis (engines/loop.js)
+   carries a small exact offset f beside each fast tone (20 MHz + 0.01 Hz), where that rounding would merge it with its
+   carrier or put it in DC: it asks for the tones as they are while it does (exactTones). */
+let tonesExact = false;
+export function exactTones(on) { tonesExact = !!on; }
+const fkey = f => tonesExact ? f : +f.toPrecision(9);
+const nearDc = (d, f0) => Math.abs(d) <= (tonesExact ? 1e-6 : 1e-9 * f0);
 function addTone(list, f, re, im) {
   if (!(f > 0)) return;
   if (!list._ix || list._n !== list.length) { list._ix = new Map(list.map(t => [fkey(t.f), t])); list._n = list.length; }
@@ -342,6 +359,33 @@ function through(S, H, unit, n2) {
   for (const t of S.tones) { const h = H(t.f); out.tones.push({ f: t.f, re: t.re * h[0] - t.im * h[1], im: t.re * h[1] + t.im * h[0] }); }
   for (let i = 0; i < NF; i++) { const h = H(FG[i]); out.psd[i] = (S.psd[i] + (n2 ? n2(FG[i]) : 0)) * (h[0] * h[0] + h[1] * h[1]); }
   return tidy(out);
+}
+/* A servo's response, error in to output: sign (kp + ki / s + kd s / (1 + s / wd)) through its output's one pole, the
+   integrator left out where it stands at its limit (int0: false) */
+export function servoH(el, int0 = true) {
+  const kd = el.kd || 0, wd = 2 * Math.PI * Math.max(1e-9, el.fd || 1e5);
+  return f => {
+    const w = 2 * Math.PI * f;
+    let re = el.kp, im = 0;
+    if (int0 && el.ki && w > 0) im -= el.ki / w;
+    if (kd) { const d = cdiv([0, kd * w], [1, w / wd]); re += d[0]; im += d[1]; }
+    const p = cdiv([el.sign * re, el.sign * im], [1, f / Math.max(1e-9, el.bw)]);
+    return p;
+  };
+}
+/* A servo outside a loop through the light: a block. Its integrator on a steady error runs to its limit, the way the
+   error has it (none at all at zero error), and its output is held to its range */
+function servoStatic(el, In, Set, note) {
+  const S = zero('V');
+  if (el.lock === 'off') { S.dc = clamp(el.voff, el.vmin, el.vmax); return S; }
+  const e = el.sign * (In.dc - el.sp - Set.dc), I = el.ki ? Math.sign(e) * Math.max(0, el.ilim) : 0;
+  const raw = el.voff + el.kp * e + I;
+  S.dc = clamp(raw, el.vmin, el.vmax);
+  if (el.ki && e) note('Its error stays at ' + elecFmtSig(e, 'V') + ': with nothing to close the loop, its integrator runs to its limit');
+  if (raw !== S.dc) note('Its output is held at the end of its range (' + elecFmtSig(S.dc, 'V') + ')');
+  const H = servoH(el, false), err = sum(In, Set, el.sign, -el.sign), T = through(err, H, 'V');
+  S.tones = T.tones; S.psd = T.psd;
+  return tidy(S);
 }
 /* complex helpers for the transfer functions */
 /* a Butterworth low-pass of order n, at s (normalised: s = i f / fc), as prod (-p_k) / (s - p_k) */
@@ -412,7 +456,7 @@ function generator(el, sync) {
 /* a tone of complex amplitude c at f0 + df: one below zero frequency is the same tone at -(f0 + df), conjugated; one at zero is DC */
 function sideTone(S, f0, df, re, im) {
   const f = f0 + df;
-  if (Math.abs(f) <= 1e-9 * f0) S.dc += re;
+  if (nearDc(f, f0)) S.dc += re;
   else if (f > 0) addTone(S.tones, f, re, im); else addTone(S.tones, -f, re, -im);
 }
 function mixer(A, B, k) {
@@ -425,7 +469,7 @@ function mixer(A, B, k) {
     const ab = cmul([a.re, a.im], [b.re, b.im]), ac = cmul([a.re, a.im], [b.re, -b.im]);
     addTone(out.tones, a.f + b.f, 0.5 * k * ab[0], 0.5 * k * ab[1]);
     const d = a.f - b.f;
-    if (Math.abs(d) <= 1e-9 * Math.max(a.f, b.f)) out.dc += 0.5 * k * ac[0];
+    if (nearDc(d, Math.max(a.f, b.f))) out.dc += 0.5 * k * ac[0];
     else if (d > 0) addTone(out.tones, d, 0.5 * k * ac[0], 0.5 * k * ac[1]);
     else addTone(out.tones, -d, 0.5 * k * ac[0], -0.5 * k * ac[1]);
   }
@@ -586,7 +630,12 @@ export function solve(lite) {
   const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
   // (lite: only what the wires carry to the steering mirrors, which no light decides: see steerLevels)
   if (lite && liteMemo.key === blocks) return liteMemo.R;
-  const key = lite ? '' : (optical ? restKey() + '|' + detFieldGen : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
+  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
+  // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
+  // first, as a loop solved here and now changes it)
+  // (the loop's own key: the bench and its wiring, not the field results its photodiodes come back with)
+  const lkey = lite || !optical ? '' : restKey() + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');
+  const seeds = lite ? null : loopSeeds(lkey), key = lite ? '' : key0 + loopState(lkey);
   if (!lite && memo.key === key) return memo.R;
   const feed = new Map(wires.map(F => [pkey(...F.b), F.a]));     // an input's port, to the output wired to it
   const out = new Map(), warn = new Map(), state = new Map(), lock = new Map();
@@ -627,7 +676,8 @@ export function solve(lite) {
         if (E.type === 'chopper') drives.push({ el: E });
         const base = portsOf(E).length - elecExtra(E).length;
         elecExtra(E).forEach((P, k) => {
-          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) drives.push({ el: E, port: P.name, S: input(E, base + k) });
+          // (through the actuator's own response, where it has one)
+          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, S: Fa.length ? through(S0, f => factorsH(Fa, f), S0.unit) : S0 }); }
         });
         // (a QPD read as its three outputs, each through time on its own)
         if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of QPD_CH) dets.push({ el: E, ch }); else dets.push({ el: E }); }
@@ -686,6 +736,10 @@ export function solve(lite) {
       }
       case 'daq': { const D = daq(el, In[0], m => note(el, m)); lock.set(el.id, D.info); set(0, D.out); break; }
       case 'sum': set(0, sum(In[0], In[1], el.ga, el.gb)); break;
+      case 'servo': {
+        if (out.has(pkey(el.id, nIn))) break;                  // round a loop: its output as the loop solve left it (seeded below)
+        set(0, servoStatic(el, In[0], In[1], m => note(el, m))); break;
+      }
       case 'node': out.set(pkey(el.id, 0), In[0]); break;     // its one port carries on what it is given
       // A feedthrough: the pair is one connector through the wall, with a signal wired into it on either tab. An end hands on
       // what is wired into its partner; with nothing wired into the partner, what is wired into itself (so a signal goes
@@ -709,7 +763,7 @@ export function solve(lite) {
       }
       default: K.outs.forEach((_, j) => set(j, zero()));
     }
-    for (let i = 0; i < nIn; i++) if (!feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru' && el.kind !== 'custom' && !(el.kind === 'lockin' && i === 1 && el.refsrc === 'int')) note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
+    for (let i = 0; i < nIn; i++) if (!feed.has(pkey(el.id, i)) && el.kind !== 'scope' && el.kind !== 'thru' && el.kind !== 'custom' && !(el.kind === 'lockin' && i === 1 && el.refsrc === 'int') && !(el.kind === 'servo' && i === 1)) note(el, 'Input ' + K.ins[i] + ' is not wired: it reads nothing');
     state.set(el.id, 2);
   };
   // A lock-in's internal oscillator and a scope's calibrator read nothing: they are known before any part is visited, so
@@ -719,6 +773,14 @@ export function solve(lite) {
     if (isOff(el)) continue;
     if (el.kind === 'lockin' && el.refsrc === 'int') out.set(pkey(el.id, lateIx(K, 'sine out')), lockinSine(el));
     if (el.kind === 'scope') out.set(pkey(el.id, lateIx(K, 'probe comp')), scopeCal());
+  }
+  // A servo round a loop through the light: its output is what the loop's own solve leaves it at (engines/loop.js), known
+  // before anything is visited, so the light is traced with the drive where the loop put it. While that solve is being
+  // worked out, and in the open bench the loop solve itself starts from, it is at its offset
+  if (seeds) for (const [id, L] of seeds) {
+    const el = byId.get(id); if (!el) continue;
+    out.set(pkey(id, ELEC_KINDS.servo.ins.length), L.S);
+    for (const m of L.notes) note(el, m);
   }
   if (lite) {
     const lv = new Map();
@@ -964,9 +1026,11 @@ export function elecExtra(el) {
       return [{ x: -L, y: d, dx: -1, dy: 0, elec: 'in', name: 'mod' }, { x: -L, y: -d, dx: -1, dy: 0, elec: 'in', name: 'fm' }];
     }
     case 'mirror': {                                         // a steering mirror's two drives, on its back: its turn in the plane, its tip out of it
-      if (!el.steer) return [];
-      const d = Math.min(el.length * 0.25, 9 * k);
-      return [{ x: -6 * k, y: d, dx: -1, dy: 0, elec: 'in', name: 'turn' }, { x: -6 * k, y: -d, dx: -1, dy: 0, elec: 'in', name: 'tip' }];
+      const d = Math.min(el.length * 0.25, 9 * k), P = [];
+      if (el.steer) P.push({ x: -6 * k, y: d, dx: -1, dy: 0, elec: 'in', name: 'turn' }, { x: -6 * k, y: -d, dx: -1, dy: 0, elec: 'in', name: 'tip' });
+      // a mirror on a piezo: its drive, at the middle of its back (after a steering mirror's, so their wires keep their ports)
+      if (el.piezo) P.push({ x: -6 * k, y: 0, dx: -1, dy: 0, elec: 'in', name: 'piezo' });
+      return P;
     }
     case 'aom': return [{ x: 0, y: el.length / 2 + 4 * k, dx: 0, dy: 1, elec: 'in', name: 'rf' }];
     case 'eom': return [{ x: 0, y: el.length / 2 + 2 * k, dx: 0, dy: 1, elec: 'in', name: 'mod' }];
@@ -992,6 +1056,33 @@ function elecNormExtra(e, o) {
   if (o.type === 'detector' && e.fieldSample === true) o.fieldSample = true;
   if (isLaser(o) && e.ext === true) o.ext = true;            // under external control: its mod and fm inputs
   for (const k of ['modk', 'fmk', 'vsat', 'vpi']) if (e[k] !== undefined && e[k] !== null && isFinite(e[k])) o[k] = +e[k];
+  // how each drive input follows its signal (ACT_RESP): kept only where set, so a drive follows at once as before
+  for (const port of Object.keys(ACT_RESP)) for (const k of Object.values(ACT_RESP[port])) if (e[k] !== undefined && e[k] !== null && isFinite(e[k]) && +e[k] > 0) o[k] = +e[k];
+}
+/* A drive input's own response, the actuator's: a bandwidth (one pole, Hz), and for a mechanical one its resonance (Hz)
+   and Q. Unset (0), it follows its drive at once. The settings each port's part keeps: */
+export const ACT_RESP = { fm: { bw: 'fmBw', f0: 'fmF0', q: 'fmQ' }, mod: { bw: 'modBw' }, rf: { bw: 'rfBw' }, turn: { f0: 'steerF0', q: 'steerQ' }, tip: { f0: 'steerF0', q: 'steerQ' },
+  piezo: { f0: 'piezoF0', q: 'piezoQ' } };
+/* the factors of a drive's response, each d + r / (s - lambda) (complex, rad/s): one pole, a resonance's two */
+export function actFactors(el, port) {
+  const R = ACT_RESP[port], F = [];
+  if (!R) return F;
+  const bw = R.bw ? num(el[R.bw], 0) : 0, f0 = R.f0 ? num(el[R.f0], 0) : 0, Q = R.q ? Math.max(0.05, num(el[R.q], 10)) : 10;
+  if (bw > 0) F.push({ d: [0, 0], lam: [-2 * Math.PI * bw, 0], r: [2 * Math.PI * bw, 0] });
+  if (f0 > 0) {
+    // w0^2 / (s^2 + w0 s / Q + w0^2) = (-s1) / (s - s1) times (-s2) / (s - s2), s1 s2 = w0^2
+    const w0 = 2 * Math.PI * f0, a = -w0 / (2 * Q), b2 = w0 * w0 - a * a;
+    const s1 = b2 >= 0 ? [a, Math.sqrt(b2)] : [a + Math.sqrt(-b2), 0], s2 = b2 >= 0 ? [a, -Math.sqrt(b2)] : [a - Math.sqrt(-b2), 0];
+    F.push({ d: [0, 0], lam: s1, r: [-s1[0], -s1[1]] }, { d: [0, 0], lam: s2, r: [-s2[0], -s2[1]] });
+  }
+  return F;
+}
+/* the response of factors at f */
+export function factorsH(F, f) {
+  let h = [1, 0];
+  const s = [0, 2 * Math.PI * f];
+  for (const q of F) { const t = cdiv(q.r, [s[0] - q.lam[0], s[1] - q.lam[1]]); h = cmul(h, [q.d[0] + t[0], q.d[1] + t[1]]); }
+  return h;
 }
 function elecNormChopper(e, base) {
   return Object.assign(base, { length: Math.max(0.1, num(e.length, 10)), f: Math.max(0, num(e.f, 1000)),
@@ -1022,6 +1113,8 @@ function applyDrive(el, v, port) {
   else if (el.type === 'eom' || (el.type === 'fcomp' && (el.kind === 'eom' || el.kind === 'stretch')) || (el.type === 'pic' && el.kind === 'ps')) el._v = v;
   // a steering mirror: turned in the plane, or tipped out of it, degrees a volt
   else if (el.type === 'mirror' && port === 'tip') el.tip = (el.tip || 0) + num(el.steerK, 1) * v;
+  // a mirror on a piezo: moved along its axis by piezoK nm a volt, toward the light its face meets (its normal)
+  else if (el.type === 'mirror' && port === 'piezo') { const d = num(el.piezoK, 20) * 1e-6 * v, a = el.angle * Math.PI / 180; el.x += d * Math.cos(a); el.y += d * Math.sin(a); }
   else if (el.type === 'mirror') el.angle = el.angle + num(el.steerK, 1) * v;
   else if (el.type === 'chopper') el._closed = !(v > 0.5);
 }
@@ -1096,7 +1189,11 @@ function opticalSignals(drives, dets) {
   const analog = drives.filter(d => d.S), chops = drives.filter(d => !d.S);
   const atMean = skip => { for (const d of analog) if (d !== skip) applyDrive(d.el, d.S.dc, d.port); };
   const read = () => dets.map(readDet);
-  const ref = drives.length ? withOptics(() => atMean(null), read) : read();
+  // the beat notes on each photodiode as the drives stand at their means (the light's own tones move with a drive too: a
+  // laser's frequency on a cavity's line moves its sidebands' beat)
+  let beats = null;
+  const beatOf = D => (D.ch ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones).map(t => ({ f: t.f, amp: t.amp, ph: t.ph, incoh: t.incoh }));
+  const ref = drives.length ? withOptics(() => atMean(null), () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }) : read();
   const per = [], notes = [];
   for (const d of chops) {
     const shut = withOptics(() => { atMean(null); applyDrive(d.el, 0); }, read), W = chopWave(d.el, 1);
@@ -1104,7 +1201,16 @@ function opticalSignals(drives, dets) {
     per.push(dets.map((_, j) => { const S = scaled(W, ref[j] - shut[j], 'W'); S.dc += shut[j]; return S; }));
   }
   for (const d of analog) {
-    const S = d.S, C = oneCycle(S, CYCLE), Cf = oneCycle(S, CYCLE, true);
+    const S = d.S;
+    // a steady drive is in the light at its mean already; one with noise alone moves it by its slope there
+    if (!S.tones.length) {
+      const sd0 = Math.sqrt(S.psd.reduce((a, p, i) => a + p * (i ? FG[i] - FG[i - 1] : 0), 0));
+      if (!(sd0 > 0)) continue;
+      const dv = Math.max(3 * sd0, 1e-9 * Math.max(1, Math.abs(S.dc))), [y0, y1] = [S.dc - dv, S.dc + dv].map(v => withOptics(() => { atMean(d); applyDrive(d.el, v, d.port); }, read));
+      per.push(dets.map((_, j) => { const k = (y1[j] - y0[j]) / (2 * dv), out = zero('W'); out.dc = ref[j]; for (let i = 0; i < NF; i++) out.psd[i] = k * k * S.psd[i]; return tidy(out); }));
+      continue;
+    }
+    const C = oneCycle(S, CYCLE), Cf = oneCycle(S, CYCLE, true);
     // the drive's swing: from its waveform without the overshoot a cut-off series has (a square's
     // Gibbs ears are not in the square), so the bench is traced only where the drive really goes
     let lo = S.dc, hi = S.dc;
@@ -1171,6 +1277,7 @@ function opticalSignals(drives, dets) {
     else if (ref[j] > 0) { P = per[0][j]; for (let i = 1; i < per.length; i++) P = mixer(P, scaled(per[i][j], 1 / ref[j]), 1); }
     else { P = zero('W'); for (const q of per) P = sum(P, q[j], 1, 1); P.dc -= (per.length - 1) * ref[j]; }   // none of it through: their changes add
     P.unit = 'W';
+    if (beats && beats[j]) P.beat = beats[j];
     R.set(detKey(D), P);
   });
   optMemo = { key, R: { P: R, notes: [...new Set(notes)] } };
@@ -1187,7 +1294,7 @@ function detOutput(el, P, note, ch) {
   const rd = fibre ? null : detectorReading(el);
   const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]);
   const L = scaled(P, 1);
-  for (const t of PS.tones) if (!t.incoh) addTone(L.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
+  for (const t of P.beat || PS.tones) if (!t.incoh) addTone(L.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
   const I = scaled(L, 1e-3 * R, 'A'), q = 1.602176634e-19;
   let n2 = 2 * q * (Math.max(0, I.dc) + (el.dark || 0) * 1e-9);
   if (!diode) n2 += (el.gain > 0 ? 4 * KT / el.gain : 0) + ((el.ampNoise || 0) * 1e-12) ** 2;
@@ -1205,7 +1312,7 @@ function qpdOutput(el, P, note, ch) {
   // (amps per mW of the light this output adds: its own where it has any, else the quarters' together)
   const R = C.mw ? C.mA / C.mw : S0.mw ? S0.mA / S0.mw : responsivity(el, benchNms()[0]);
   const L = scaled(P, 1);
-  for (const t of qpdTones(el, ch)) if (!t.incoh) addTone(L.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
+  for (const t of P.beat || qpdTones(el, ch)) if (!t.incoh) addTone(L.tones, t.f, t.amp * Math.cos(t.ph), t.amp * Math.sin(t.ph));
   const I = scaled(L, 1e-3 * R, 'A'), n2 = Q.noiseI ** 2 / (Math.PI / 2 * el.bandwidth);
   const S = through(I, pole(el.gain, el.bandwidth), 'V', () => n2);
   if (peak(S) > el.vmax) note('Its ' + (ch === 'sum' ? 'sum' : ch.toUpperCase()) + ' output would reach ' + elecFmtSig(peak(S), 'V') + ', past its ' + elecFmtSig(el.vmax, 'V') + ' limit: it would clip');
@@ -1337,8 +1444,10 @@ function elecReadout(el) {
       if (D.folded.length) rows.splice(5, 0, ['Aliases', D.folded.slice(0, 4).map(q => fmtHz(q.f) + ' \u2192 ' + fmtHz(q.fa)).join(', ') + (D.folded.length > 4 ? ', \u2026' : '')]);
     }
   }
+  if (el.kind === 'servo') rows.push(...servoRows(el));
   for (const w of R.warn.get(el.id) || []) rows.push(['Note', w]);
-  const what = el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
+  const what = el.kind === 'servo' ? (!loopOf(el) ? '' : 'The loop solved in time from its start (its offset), then about where it ends: the error and the output are their means over the run\u2019s last tenth; the margins and the noise are from the loop gain there.')
+    : el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
     : el.kind === 'comp' ? 'Its output switches between its two levels as its input crosses the threshold.'
     : el.kind === 'custom' ? (rows.length ? 'Its function applied to the signal: DC, the tones it makes of the input’s (its harmonics too), and the noise by its slope.' : '')
     : el.kind === 'lockin' ? 'X and Y are rms, as a bench lock-in reads them: a sine of amplitude A in phase gives X = A/√2. Its outputs carry X and Y on.'
@@ -1347,6 +1456,31 @@ function elecReadout(el) {
   return [rows, what];
 }
 
+/* a servo's loop, as its readout gives it (loop.js) */
+const sgn4 = v => String(+v.toPrecision(4));
+const fmtQty = (v, u) => u === 'V' ? elecFmtSig(v, 'V') : u === 'Hz' ? (v < 0 ? '\u2212' : '') + fmtHz(Math.abs(v)) : sgn4(v) + ' ' + u;
+const intPsd = p => { let a = 0; for (let i = 1; i < NF; i++) a += 0.5 * (p[i] + p[i - 1]) * (FG[i] - FG[i - 1]); return Math.sqrt(Math.max(0, a)); };
+function servoRows(el) {
+  const L = loopOf(el);
+  if (!L) return [['Loop', loopSystem() ? 'Working out the loop\u2026' : 'Not in a loop through the light: wire its output to a drive (a laser\u2019s fm or mod, a mirror\u2019s piezo or turn) and its input back from a photodiode that sees it']];
+  const rows = [['Error at the end', elecFmtSig(L.e, 'V')], ['Output at the end', elecFmtSig(L.u, 'V')]];
+  for (const a of L.acts || []) rows.push([a.name + ', ' + a.port, fmtQty(a.xEnd * a.k, a.unit) + ' (its ' + a.what + ' from rest)']);
+  if (L.fu > 0) rows.push(['Unity gain at', fmtHz(L.fu)], ['Phase margin', L.pm === null ? '\u2013' : (+L.pm.toFixed(1)) + '\u00b0']);
+  if (L.f180 > 0) rows.push(['Phase \u2212180\u00b0 at', fmtHz(L.f180)], ['Gain margin', L.gm > 0 ? (+(20 * Math.log10(L.gm)).toFixed(1)) + ' dB' : '\u2013']);
+  if (L.osc) rows.push(['Oscillates', 'at ' + fmtHz(L.osc.f) + ', ' + elecFmtSig(L.osc.amp, 'V') + ' either way on its output']);
+  if (L.psdE && L.psdE.some(p => p > 0)) {
+    rows.push(['Error, its noise', elecFmtSig(intPsd(L.psdE), 'V') + ' rms']);
+    for (const a of L.acts || []) if (a.psd && a.psd.some(p => p > 0)) rows.push([a.name + ', its ' + a.what + '\u2019s noise', fmtQty(intPsd(a.psd) * a.k, a.unit) + ' rms']);
+  }
+  if (L.N) rows.push(['Solved over', fmtSec(L.N * L.dt) + ', in steps of ' + fmtSec(L.dt) + ', from ' + L.evals + ' traces of the bench (' + fmtSec(L.ms / 1000) + ')']);
+  for (const n of L.notes || []) rows.push(['Note', n]);
+  return rows;
+}
+
+/* what the loop's solve (engines/loop.js) works with: the blocks' own signal arithmetic, and the light's */
+export const ELEC_IN = { zero, through, mixer, sum, pole, ELEC_FILTER, addTone, tidy, sideTone, FG, NF, KT, lockin, lockinSine, biasTee, comparator,
+  customDcSignal, customDcValue, daq, applyDrive, withOptics, readDet, detOutput, detKey, lateIx, isOff: el => !!(el.off && NET_SIZE.elec[el.kind] && NET_SIZE.elec[el.kind].style === 'case'),
+  servoH, steer, restKey, exactTones, fmk, piezoK: el => num(el.piezoK, 20), modk, LOCKIN_I, LOCKIN_AC_FC, LOCKIN_OUT_FS, partner };
 export const ELEC = {
   KINDS: ELEC_KINDS,
   YELLOW: ELEC_YELLOW,

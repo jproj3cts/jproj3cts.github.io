@@ -1189,6 +1189,28 @@ Custom component is experimental. To add or edit one, enable it under Help › E
 | bits | `16` | Bits |
 | range | `10` | Range, ± (V) |
 
+### kind "servo": Servo (PID)
+
+**ports:** 0 = in (in), 1 = set (in), 2 = out (out)
+
+| field | default | meaning |
+|---|---|---|
+| lock | `"on"` | Loop: "on" (Engaged), "off" (Open (output at its offset)) |
+| sign | `1` | Sign: 1 (+), -1 (−) |
+| sp | `0` | Setpoint (V) |
+| kp | `1` | Proportional gain (V/V) |
+| ki | `1000` | Integral gain (1/s) |
+| kd | `0` | Derivative gain (s) |
+| fd | `100000` | Derivative roll-off (Hz) |
+| ilim | `10` | Integrator limit (V) |
+| voff | `0` | Output offset (V) |
+| vmin | `-10` | Output, lowest (V) |
+| vmax | `10` | Output, highest (V) |
+| bw | `1000000` | Output bandwidth (Hz) |
+| ton | `0` | Engages at (s) |
+| tsim | `0.01` | Loop solved for (s) |
+| dt | `0` | Time step (s; 0: auto) |
+
 ## Catalogues
 
 **Glasses** ("material": {"glass": name}): N-BK7, Fused silica, CaF2, N-LAK22, N-SF6, N-SF10, N-SF11, S-LAH64, N-SK5, D-ZK3M, D-ZLAF52LAM, H-LAK54M, N-FK51A, N-PK51, N-BAK1, N-BAK4, N-BAF10, N-KZFS4, N-LAK10, N-LASF9, N-F2, N-SF2, N-SF5, N-SF8, N-SF57, F2, SF2, SF5, SF10, SF11, Sapphire, MgF2, ZnSe, Silicon, Germanium, Water, Polystyrene, PMMA, Polycarbonate, Zeonex E48R, B270, and any glass of the Schott, Ohara, Hoya, CDGM, Sumita and Hikari catalogues by its catalogue name (N-SF11, S-LAH64, M-TAF1, H-K9L, K-VC89). Also "AIR"; {"glass": "custom", "n": 1.52} for a fixed index; {"glass": name, "nd": 1.52, "vd": 64} from catalogue nd and Vd. Common aliases (BK7, UVFS, F_SILICA, CAF2, PMMA, ACRYLIC) are understood.
@@ -1256,7 +1278,7 @@ A linear cavity. The end mirror’s R = 500 mm is concave towards the cavity (it
 
 ### Pound-Drever-Hall lock
 
-Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the cavity’s reflection to a detector demodulated at 20 MHz, its mixer at 90°: the quadrature that crosses zero steeply at resonance. Its mixer output is the error signal.
+Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the cavity’s reflection to a detector demodulated at 20 MHz, its mixer at 90°: the quadrature that crosses zero steeply at resonance. The lock itself is in the electronics: a 20 MHz local oscillator and a mixer on the photodiode, a 1 MHz low-pass, and an integrating servo (elec kind servo) whose output, with a frequency-noise source added, drives the laser’s fm input (ext, fmk 1 MHz/V); the laser starts 300 kHz off the line and the loop, solved in time, pulls it onto the resonance (the cavity As built, cavityLock). The servo’s readout gives the loop’s unity gain, phase margin and the frequency noise left.
 
 ```json
 {
@@ -1266,14 +1288,30 @@ Pound–Drever–Hall: an EOM’s 20 MHz sidebands, a pick-off cube sending the 
   "maxBounces": 40,
   "minPower": 0.0001,
   "elements": [
-    {"type":"source","id":"laser","name":"Laser","x":-130,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":130,"pol":"s","rays":1},
+    {"type":"source","id":"laser","name":"Laser","x":-130,"y":0,"angle":0,"wavelength":1064,"width":0.5,"gauss":true,"w0":0.3,"z0":130,"pol":"s","rays":1,"ext":true,"fmk":0.001},
     {"type":"eom","id":"eom-20-mhz","name":"EOM, 20 MHz","x":-100,"y":0,"angle":0},
     {"type":"cube","id":"pick-off","name":"Pick-off","x":-50,"y":0,"angle":0,"coat":{"mode":"custom","R":0}},
     {"type":"mirror","id":"input-coupler","name":"Input coupler","x":0,"y":0,"angle":0,"reflect":99},
-    {"type":"mirror","id":"end-mirror","name":"End mirror","x":250,"y":0,"angle":180,"reflect":99.9,"R":500},
+    {"type":"mirror","id":"end-mirror","name":"End mirror","x":250.000233,"y":0,"angle":180,"reflect":99.9,"R":500},
     {"type":"screen","id":"beam-dump","name":"Beam dump","x":-50,"y":35,"angle":-90,"length":10},
     {"type":"detector","id":"pdh-photodiode","name":"PDH photodiode","x":-50,"y":-40,"angle":90,"length":10,"material":"custom","resp":1,"gain":1000,"bandwidth":1000000000,"demodF":20,"demodPhase":90},
-    {"type":"screen","id":"transmitted","name":"Transmitted","x":300,"y":0,"angle":180,"length":20}
+    {"type":"screen","id":"transmitted","name":"Transmitted","x":300,"y":0,"angle":180,"length":20},
+    {"type":"elec","kind":"sig","id":"local-oscillator-20-mhz","name":"Local oscillator, 20 MHz","x":-170,"y":-420,"angle":0,"wave":"sine","f":20000000,"amp":1,"offset":0,"phase":0,"duty":50,"nbw":1000000,"modn":"off","mfreq":100,"mdepth":100,"mdev":100,"out":"on","outsync":"on"},
+    {"type":"elec","kind":"mixer","id":"mixer","name":"Mixer","x":-60,"y":-130,"angle":0,"k":1},
+    {"type":"elec","kind":"lpf","id":"low-pass-1-mhz","name":"Low-pass, 1 MHz","x":80,"y":-150,"angle":0,"fc":1000000,"order":1},
+    {"type":"elec","kind":"servo","id":"servo","name":"Servo","x":240,"y":-150,"angle":0,"lock":"on","sign":-1,"sp":0,"kp":0,"ki":100000,"kd":0,"fd":100000,"ilim":10,"voff":0.3,"vmin":-10,"vmax":10,"bw":10000000,"ton":0,"tsim":0.02,"dt":0},
+    {"type":"elec","kind":"noise","id":"laser-frequency-noise","name":"Laser frequency noise","x":380,"y":-420,"angle":0,"psd":1000000,"bw":3000,"out":"on"},
+    {"type":"elec","kind":"sum","id":"sum","name":"Sum","x":380,"y":-150,"angle":0,"ga":1,"gb":1}
+  ],
+  "cavityLock": {"end-mirror@0.000000:R:100,0|input-coupler@0.000000:R:-100,0":"built"},
+  "fibres": [
+    {"a":["pdh-photodiode",0],"b":["mixer",0],"wire":true},
+    {"a":["local-oscillator-20-mhz",0],"b":["mixer",1],"wire":true},
+    {"a":["mixer",2],"b":["low-pass-1-mhz",0],"wire":true},
+    {"a":["low-pass-1-mhz",1],"b":["servo",0],"wire":true},
+    {"a":["servo",2],"b":["sum",0],"wire":true},
+    {"a":["laser-frequency-noise",0],"b":["sum",1],"wire":true},
+    {"a":["sum",2],"b":["laser",1],"wire":true}
   ]
 }
 ```

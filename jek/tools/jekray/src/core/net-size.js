@@ -47,6 +47,7 @@ export const NET_SIZE = {
     dc: { L: 210, D: 300, H: 100, style: 'case' },         // a bench DC supply
     noise: { L: 210, D: 300, H: 90, style: 'case' },       // a noise source
     daq: { L: 140, D: 90, H: 25, style: 'box' },           // a USB DAQ
+    servo: { L: 160, D: 120, H: 45, style: 'box' },        // a servo controller (a PID box)
     amp: { L: 50, D: 25, H: 18, style: 'box' },            // a connectorised amplifier
     tia: { L: 60, D: 40, H: 25, style: 'box' },            // a transimpedance amplifier module
     comp: { L: 50, D: 30, H: 18, style: 'box' },           // a comparator board in its box

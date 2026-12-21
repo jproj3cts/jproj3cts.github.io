@@ -119,6 +119,7 @@ import './engines/fibre-face.js';
 import './engines/fibre.js';
 import './engines/pic.js';
 import './engines/elec.js';
+import './engines/loop.js';
 import './engines/mods.js';
 import './engines/detector.js';
 import './engines/spectrometer.js';

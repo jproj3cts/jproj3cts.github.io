@@ -117,12 +117,13 @@ $$
 
 The light is worked out *quasi-statically*: the electronics are far slower than light crossing the bench. Each drive is set at levels across its swing, the bench traced again at each, and each photodiode's power read. The power then follows the drive through time by that table. With several drives, each is taken alone with the others at their mean, and their effects multiply, as they do for parts in series on one beam.
 
+A [servo](/jek/docs/jekray/electronics/servo/) wired from a photodiode round to a drive closes a loop through the light. That loop is solved in time, the bench traced again where the loop takes the drives, and the drive ends where the loop puts it.
+
 ## Limits
 
 <div class="dx-warn" markdown="1">
-- Steady state only: there are no transients, start-up or settling times.
-- Linear blocks are linear. Clipping and saturation are flagged, not modelled.
-- Feedback loops (a PID round a laser lock, say) are not solved.
+- Steady state only: there are no transients, start-up or settling times, except round a feedback loop through the light, which a [servo](/jek/docs/jekray/electronics/servo/) solves in time.
+- Linear blocks are linear. Clipping and saturation are flagged, not modelled (a servo's output range and integrator limit are, in its loop).
 - Noise reaching one block by two paths is taken as uncorrelated.
 </div>
 
@@ -158,6 +159,7 @@ The light is worked out *quasi-statically*: the electronics are far slower than 
   <li><a class="elec" href="/jek/docs/jekray/electronics/mixer/"><b>Mixer</b><small>A product, with the noise moved by the tones.</small></a></li>
   <li><a class="elec" href="/jek/docs/jekray/electronics/summing-junction/"><b>Summing junction</b><small>Two inputs, a gain on each.</small></a></li>
   <li><a class="elec" href="/jek/docs/jekray/electronics/bias-tee/"><b>Bias tee</b><small>RF and DC into one output.</small></a></li>
+  <li><a class="elec" href="/jek/docs/jekray/electronics/servo/"><b>Servo (PID)</b><small>A PID on a drive: a feedback loop through the light, solved in time.</small></a></li>
   <li><a class="elec" href="/jek/docs/jekray/electronics/comparator/"><b>Comparator</b><small>Two levels either side of a threshold.</small></a></li>
   <li><a class="elec" href="/jek/docs/jekray/electronics/node/"><b>Node</b><small>A junction to route and fan out wires.</small></a></li>
 </ul>

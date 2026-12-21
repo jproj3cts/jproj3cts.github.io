@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 407 changes</p>
+<p class="note">12 October 2026, 408 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A new circuit block, the <b>Servo (PID)</b>: proportional, integral and derivative gains, an integrator that stops at its limit, and an output range. Wired from a photodiode round to a drive (a laser’s frequency or power, a mirror on a <b>piezo</b>, a steering mirror, an AOM or an EOM), it closes a <b>feedback loop through the light</b>, solved in time: the bench traced again where the loop takes the drive, a cavity’s stored light lagging by its linewidth, each drive through its own response. The laser ends wherever the loop puts it: locked, at a rail, or oscillating. Its readout gives the unity gain, the phase and gain margins and the noise left on the error and the drive; its panel plots the run and the loop gain. The <b>Pound–Drever–Hall lock</b> example now locks.</li>
 <li>Fix: the <b>3D view</b> opened on a paused sweep of a 2D field could wait for ever for its field: a render worker still at the last step it had rendered was asked for its share of the paused one, answered for another bench, and was asked again. A worker that has rendered a step is now given the bench again before anything else.</li>
 <li>Fix: a particle’s <b>Caught by</b> list named each of a Photodetector’s housing plates after the detector, so a script asking for the detector’s share got the housing’s front, some twenty times the share on the diode. The housing is now one row, “Detector’s housing” (a covered Box’s walls likewise), and the detector’s row is its diode. The validation page’s benches use the QPD and the Photodiode where they had the old split detector.</li>
 <li><b>Hikari’s glass catalogue</b>: its 375 glasses join Schott, Ohara, Hoya, CDGM and Sumita, some 1,540 in all, by their own dispersion formulas. The glass search lists each with its maker, nd, Vd and the wavelengths its formula is fitted over, as does the Optics designer’s list; a <b>Particle</b> and <b>JEKfilm</b>’s substrate can now be any catalogue glass too. When the light on a lens, prism, window, cube, clear STL object or particle lies outside its glass’s range, the part’s readout says so: the index there is the formula carried on, never held at its end.</li>

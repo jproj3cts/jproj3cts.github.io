@@ -1785,6 +1785,128 @@ const ALL_CASES = [
     },
   },
   {
+    id: 'servo-pi', area: 'Cavities and locking', title: 'A PI servo round a first-order plant',
+    kind: 'Textbook: transfer functions, integrated', ref: 'servo-loops.json', script: 'servo_loops.py',
+    cite: 'G. F. Franklin, J. D. Powell and A. Emami-Naeini, Feedback Control of Dynamic Systems (8th edition, 2019), chapters 3, 4 and 6; J. Bechhoefer, “Feedback for physicists: a tutorial essay on control”, Reviews of Modern Physics 77, 783–836 (2005).',
+    what: 'A 1 mW laser whose power follows its modulation input by 100% a volt, onto a photodiode of 1 A/W and 1000 V/A with a 1 kHz amplifier: the plant is 1 V/V through a single pole at 1 kHz. A servo (sign −1, setpoint 0.5 V, kp = 1, ki = 2000 /s) is switched on with the photodiode at 1 V. Its error through the first 10 ms, against the closed loop integrated in time by scipy; the loop’s unity gain, phase margin and the closed loop’s −3 dB bandwidth, against L = C P; and a 200 Hz disturbance of 0.05 V added to the laser’s drive, its swing on the error with the servo off and on, against |P| and |P / (1 + L)|.',
+    tolerance: 'The error within 2 mV of the 0.5 V step at each of seven times; unity gain and bandwidth within 0.5%, the phase margin within 0.5°; the disturbance’s swing within 2%, open and closed, and their ratio within 2% of |1 / (1 + L)|.',
+    async run(J, R) {
+      const P = R.pi, checks = [], benches = [], plots = [];
+      const mk = (dist, lock) => bench('PI servo round a laser and a 1 kHz photodiode' + (dist ? ', a 200 Hz disturbance on the drive' + (lock ? '' : ', the servo off') : ''), [
+        { id: 'L', type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.3, z0: 50, power: 1, ext: true, modk: 100 },
+        { id: 'P', type: 'detector', name: 'PD', x: 50, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: P.fp_Hz },
+        { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 0, y: 60, angle: 0, lock: lock ? 'on' : 'off', sign: P.sign, sp: P.sp, kp: P.kp, ki: P.ki, ilim: 10, bw: 1e8, tsim: dist ? 0.05 : 0.01 },
+        ...(dist ? [{ id: 'G', type: 'elec', kind: 'sig', name: 'Disturbance', x: 0, y: 100, angle: 0, wave: 'sine', f: P.dist_Hz, amp: P.dist_V },
+          { id: 'M', type: 'elec', kind: 'sum', name: 'Sum', x: -30, y: 80, angle: 0 }] : [])],
+        { fibres: dist ? [{ a: ['P', 0], b: ['S', 0] }, { a: ['S', 2], b: ['M', 0] }, { a: ['G', 0], b: ['M', 1] }, { a: ['M', 2], b: ['L', 0] }] : [{ a: ['P', 0], b: ['S', 0] }, { a: ['S', 2], b: ['L', 0] }] });
+      const lerp = (xs, ys, x) => { let i = xs.findIndex(v => v >= x); if (i <= 0) return ys[Math.max(0, i)]; const f = (x - xs[i - 1]) / (xs[i] - xs[i - 1]); return ys[i - 1] * (1 - f) + ys[i] * f; };
+      const d0 = mk(false, true); J.load(d0); const Lp = J.elec.loop('Servo');
+      benches.push(['The step', d0]);
+      if (!Lp) return { checks: [check('The loop is solved', 1, 0, { abs: 0 })], benches, plots };
+      for (const t of [1e-4, 2e-4, 5e-4, 1e-3, 2e-3, 3e-3, 5e-3]) checks.push(check('Error at ' + t * 1e3 + ' ms', lerp(P.t, P.e, t), lerp(Lp.t, Lp.series.e, t), { abs: 0.002 }, ' V'));
+      // the closed loop's bandwidth, from the loop gain JEKray finds
+      const Tm = Lp.f.map((f, i) => { const re = Lp.Lre[i], im = Lp.Lim[i], d = Math.hypot(1 + re, im); return Math.hypot(re, im) / d; });
+      const k = Tm.findIndex(v => v < Math.SQRT1_2), f3 = k > 0 ? Lp.f[k - 1] * Math.pow(Lp.f[k] / Lp.f[k - 1], (Tm[k - 1] - Math.SQRT1_2) / (Tm[k - 1] - Tm[k])) : NaN;
+      checks.push(check('Unity gain', P.fu_Hz, Lp.fu, { rel: 0.005 }, ' Hz'), check('Phase margin', P.pm_deg, Lp.pm, { abs: 0.5 }, '°'), check('Closed loop, −3 dB', P.f3dB_Hz, f3, { rel: 0.005 }, ' Hz'));
+      plots.push(plot({ title: 'The error after the servo is switched on', xlabel: 'time (ms)', ylabel: 'error (V)',
+        series: [{ name: 'Integrated (scipy)', x: P.t.map(t => t * 1e3), y: P.e, colour: REF_C, width: 2.4 }, { name: 'JEKray', x: Lp.t.filter((_, i) => i % 40 === 0).map(t => t * 1e3), y: Lp.series.e.filter((_, i) => i % 40 === 0), colour: GOT_C, dots: true }] }));
+      // the disturbance: its swing on the error over the last 20 ms, by a fit of a sine and a cosine at its frequency
+      const swing = L => { const w = 2 * Math.PI * P.dist_Hz, t1 = L.t[L.t.length - 1]; let c = 0, s = 0, n = 0, m = 0;
+        L.t.forEach((t, i) => { if (t >= t1 - 0.02) { m += L.series.e[i]; n++; } }); m /= n;
+        L.t.forEach((t, i) => { if (t >= t1 - 0.02) { c += (L.series.e[i] - m) * Math.cos(w * t); s += (L.series.e[i] - m) * Math.sin(w * t); } });
+        return 2 * Math.hypot(c, s) / n; };
+      const d1 = mk(true, false); J.load(d1); const Lo = J.elec.loop('Servo');
+      const d2 = mk(true, true); J.load(d2); const Lc = J.elec.loop('Servo');
+      benches.push(['The disturbance, the servo on', d2]);
+      const so = Lo ? swing(Lo) : NaN, sc = Lc ? swing(Lc) : NaN;
+      checks.push(check('200 Hz on the error, servo off', P.open_swing_V, so, { rel: 0.02 }, ' V'), check('200 Hz on the error, servo on', P.closed_swing_V, sc, { rel: 0.02 }, ' V'),
+        check('Cut by the loop, |1 / (1 + L)|', P.S_abs, sc / so, { rel: 0.02 }));
+      return { checks, benches, plots, notes: 'Its first run failed: the light the loop reads was looked up on a grid of drives too coarse for where the laser shuts off (a drive of −1 V), and read between the points as a straight line through the kink. The grid is now split where the light at a cell’s middle is off the mean of its corners.' };
+    },
+  },
+  {
+    id: 'servo-pdh', area: 'Cavities and locking', title: 'A Pound–Drever–Hall lock and the frequency noise it leaves',
+    kind: 'Paper: closed forms, and transfer functions', ref: 'servo-loops.json', script: 'servo_loops.py',
+    cite: 'E. D. Black, “An introduction to Pound–Drever–Hall laser frequency stabilization”, American Journal of Physics 69, 79–87 (2001); P. Fritschel et al., “Readout and control of a power-recycled interferometric gravitational-wave antenna”, Applied Optics 37, 6734 (1998), for the cavity’s pole; J. Bechhoefer, Reviews of Modern Physics 77, 783 (2005).',
+    what: 'The cavity and modulation of the Pound–Drever–Hall case (250 mm, 99% and 99.9%, 20 MHz, β = 1.08), with a 50% pick-off sending a quarter of Black’s power to the photodiode; its output mixed with a 1 V 20 MHz sine, through a 1 MHz low-pass, into an integrator (ki = 10⁵ /s) that tunes the laser by 1 MHz a volt, the laser started 0.3 MHz off the line. White frequency noise (1 mV/√Hz on the drive, 1 kHz/√Hz, 3 kHz wide) is added to the drive. The reference has the error signal’s slope from Black’s quadrature beat (all sideband orders), D = −½ · ¼ · dT₁/dψ · 2π/FSR, the cavity’s stored field as a pole at half its linewidth, and the residual frequency noise S_ν |1/(1 + L)|².',
+    tolerance: 'The error signal’s slope within 1% of D; the unity gain within 1%; the residual frequency noise and the error signal’s noise from the loop gain where it ends within 2%; from the run in time within 12% (50 ms of noise 3 kHz wide is about 150 independent frequencies, an rms known to some 6%); the laser ends within 5 kHz of the line. Added after the first runs: the loop gain at 0.01 Hz within 2%, where its phase reaches −180° within 1% and the gain margin there within 2%.',
+    async run(J, R) {
+      const Q = R.pdh, checks = [], benches = [], plots = [];
+      const optics = dx => [
+        { id: 'L', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.290988, z0: 80, pol: 's', power: 1, popN: 256, ext: true, fmk: Q.fmk_Hz_per_V / 1e9 },
+        { id: 'E', type: 'eom', name: 'EOM', x: -60, y: 0, angle: 0, fm: 20, beta: Q.beta },
+        { id: 'B', type: 'mirror', name: 'Pick-off', x: -40, y: 0, angle: 135, length: 12, reflect: 50 },
+        { id: 'X', type: 'screen', name: 'Dump', x: -40, y: 30, angle: -90, length: 10 },
+        { id: 'M1', type: 'mirror', name: 'Input mirror', x: 0, y: 0, angle: 0, length: 25, reflect: 99 },
+        { id: 'M2', type: 'mirror', name: 'End mirror', x: +(250 + dx).toFixed(9), y: 0, angle: 180, length: 25, reflect: 99.9, R: 500 },
+        { id: 'P', type: 'detector', name: 'PD', x: -40, y: -40, angle: 90, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9 }];
+      const demod = [{ id: 'O', type: 'elec', kind: 'sig', name: 'LO', x: 0, y: -80, angle: 0, wave: 'sine', f: 2e7, amp: 1 },
+        { id: 'X2', type: 'elec', kind: 'mixer', name: 'Mixer', x: 30, y: -80, angle: 0 },
+        { id: 'F', type: 'elec', kind: 'lpf', name: 'LPF', x: 60, y: -80, angle: 0, fc: Q.lpf_Hz, order: 1 }];
+      const wDemod = [{ a: ['P', 0], b: ['X2', 0] }, { a: ['O', 0], b: ['X2', 1] }, { a: ['X2', 2], b: ['F', 0] }];
+      // where the cavity's resonance is as built, and the end mirror moved onto it
+      J.load(bench('PDH cavity, as built', optics(0), { minPower: 1e-6 })); J.setCavityLock('built'); J.pdSignal('PD');
+      const C = J.shownCavity(), wrap = x => x - 2 * Math.PI * Math.round(x / (2 * Math.PI)), dx = wrap(C.delta - C.dLock) / (4 * Math.PI / 1064e-6);
+      // the error signal's slope: the laser tuned 20 kHz either way by a steady drive
+      const slopeAt = v => { const d = bench('PDH error signal, the laser tuned by ' + v + ' V', [...optics(dx), ...demod, { id: 'D', type: 'elec', kind: 'dc', name: 'Tune', x: 90, y: -80, angle: 0, v }],
+        { minPower: 1e-6, fibres: [...wDemod, { a: ['D', 0], b: ['L', 1] }] }); J.load(d); J.setCavityLock('built'); const s = J.elec.signal('LPF', 0); return s ? s.dc : NaN; };
+      const dv = 0.02, Dgot = (slopeAt(dv) - slopeAt(-dv)) / (2 * dv * Q.fmk_Hz_per_V);
+      checks.push(check('Error signal’s slope on resonance', Q.D_V_per_Hz, Dgot, { rel: 0.01 }, ' V/Hz'));
+      const d = bench('PDH lock: a 20 MHz mixer, a 1 MHz low-pass and an integrator on the laser’s tuning, with frequency noise', [...optics(dx), ...demod,
+        { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 90, y: -80, angle: 0, sign: Dgot > 0 ? -1 : 1, sp: 0, kp: 0, ki: Q.ki, ilim: 10, voff: 0.3, bw: Q.servo_bw_Hz, tsim: 0.05 },
+        { id: 'N', type: 'elec', kind: 'noise', name: 'Frequency noise', x: 90, y: -120, angle: 0, psd: Q.noise_V_rtHz * 1e9, bw: Q.noise_bw_Hz },
+        { id: 'U', type: 'elec', kind: 'sum', name: 'Sum', x: 120, y: -100, angle: 0 }],
+        { minPower: 1e-6, fibres: [...wDemod, { a: ['F', 1], b: ['S', 0] }, { a: ['S', 2], b: ['U', 0] }, { a: ['N', 0], b: ['U', 1] }, { a: ['U', 2], b: ['L', 1] }] });
+      J.load(d); J.setCavityLock('built'); const Lk = J.elec.loop('Servo');
+      const cav = (J.cavitySolve() || [])[0]; if (cav) d.cavityLock = { [cav.id]: 'built' };
+      benches.push(['The lock', d]);
+      if (!Lk) return { checks: checks.concat([check('The loop is solved', 1, 0, { abs: 0 })]), benches, plots };
+      const A = Lk.acts[0], F = Lk.f, rms = p => { let a = 0; for (let i = 1; i < F.length; i++) a += 0.5 * (p[i] + p[i - 1]) * (F[i] - F[i - 1]); return Math.sqrt(a); };
+      const X = A.x, n0 = Math.floor(X.length / 2), tail = X.slice(n0), mean = tail.reduce((a, b) => a + b, 0) / tail.length, sd = Math.sqrt(tail.reduce((a, b) => a + (b - mean) ** 2, 0) / tail.length);
+      const E = Lk.series.e.slice(n0), em = E.reduce((a, b) => a + b, 0) / E.length, esd = Math.sqrt(E.reduce((a, b) => a + (b - em) ** 2, 0) / E.length);
+      checks.push(check('Unity gain', Q.fu_Hz, Lk.fu, { rel: 0.01 }, ' Hz'),
+        check('Residual frequency noise, from the loop gain', Q.nu_rms_Hz, rms(A.psd) * A.k, { rel: 0.02 }, ' Hz'),
+        check('Error signal’s noise, from the loop gain', Q.e_rms_V, rms(Lk.psdE), { rel: 0.02 }, ' V'),
+        check('Residual frequency noise, from the run', Q.nu_rms_Hz, sd * A.k, { rel: 0.12 }, ' Hz'),
+        check('Error signal’s noise, from the run', Q.e_rms_V, esd, { rel: 0.12 }, ' V'),
+        check('Where the laser ends, from the line', 0, mean * A.k, { abs: 5000 }, ' Hz'),
+        check('Loop gain at 0.01 Hz, |L|', Q.L_0p01_abs, Math.hypot(Lk.Lre[0], Lk.Lim[0]), { rel: 0.02 }),
+        check('Phase −180° at', Q.f180_Hz, Lk.f180, { rel: 0.01 }, ' Hz'), check('Gain margin', Q.gm, Lk.gm, { rel: 0.02 }));
+      plots.push(plot({ title: 'The laser’s frequency, pulled onto the line and held there', xlabel: 'time (ms)', ylabel: 'from the line (kHz)',
+        series: [{ name: 'JEKray', x: Lk.t.filter((_, i) => i % 10 === 0).map(t => t * 1e3), y: X.filter((_, i) => i % 10 === 0).map(v => v * A.k / 1e3), colour: GOT_C, width: 1.2 },
+          { name: '± the residual (reference)', x: [0, Lk.t[Lk.t.length - 1] * 1e3], y: [Q.nu_rms_Hz / 1e3, Q.nu_rms_Hz / 1e3], colour: REF_C, dash: '4 3' }] }));
+      return { checks, benches, plots, notes: 'Its first runs found three faults, all fixed: the noise put into a run in time was √2 too small (each frequency’s cosine given half its variance); the linear solve ignored the summing junction between the servo and the laser; and the steady solve read the photodiode’s beat notes from the bench at rest, not where the drives held the laser. A fourth showed on the example bench: the loop gain read zero at some frequencies below a few tenths of a hertz, because the electronics took a sideband 20 MHz + f as the 20 MHz tone itself when f was under a part in a billion of it. The loop’s analysis now keeps such offsets as they are, and the loop gain at 0.01 Hz and where its phase reaches −180° are checked here.' };
+    },
+  },
+  {
+    id: 'servo-osc', area: 'Cavities and locking', title: 'A loop with its gain past its margin',
+    kind: 'Textbook: transfer functions, integrated', ref: 'servo-loops.json', script: 'servo_loops.py',
+    cite: 'G. F. Franklin, J. D. Powell and A. Emami-Naeini, Feedback Control of Dynamic Systems (8th edition, 2019), chapters 6 and 9 (the Nyquist criterion; the describing function of a saturation).',
+    what: 'The plant of the PI case with a second-order Butterworth low-pass at 1 kHz after the photodiode, under proportional gain alone, the servo’s output held to −0.5 ± 0.1 V. Its phase reaches −180° at f180, where its gain is |P(f180)| kp: below kp = 1/|P(f180)| it rings and settles, above it the loop oscillates. At kp = 10 the output swings between its limits; the frequency of that swing from the loop integrated in time with its output’s limits (scipy), and f180 and the critical gain from P.',
+    tolerance: 'f180 within 0.5% and the gain margin within 1%; the oscillation’s frequency within 1% of the integrated loop’s, its swing within 2%; at 0.8 of the critical gain no oscillation.',
+    async run(J, R) {
+      const O = R.osc, checks = [], benches = [], plots = [];
+      const mk = kp => bench('Proportional servo at kp = ' + (+kp.toPrecision(4)) + ', a 1 kHz photodiode and a 1 kHz two-pole low-pass', [
+        { id: 'L', type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.3, z0: 50, power: 1, ext: true, modk: 100 },
+        { id: 'P', type: 'detector', name: 'PD', x: 50, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: O.fp_Hz },
+        { id: 'F', type: 'elec', kind: 'lpf', name: 'LPF', x: 0, y: 30, angle: 0, fc: O.lpf_Hz, order: O.lpf_order },
+        { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 0, y: 60, angle: 0, sign: O.sign, sp: O.sp, kp, ki: 0, voff: O.voff, vmin: O.vmin, vmax: O.vmax, bw: 1e8, tsim: 0.02 }],
+        { fibres: [{ a: ['P', 0], b: ['F', 0] }, { a: ['F', 1], b: ['S', 0] }, { a: ['S', 2], b: ['L', 0] }] });
+      const d = mk(O.kp); J.load(d); const Lk = J.elec.loop('Servo');
+      benches.push(['kp = 10', d]);
+      if (!Lk) return { checks: [check('The loop is solved', 1, 0, { abs: 0 })], benches, plots };
+      checks.push(check('Phase −180° at', O.f180_Hz, Lk.f180, { rel: 0.005 }, ' Hz'), check('Gain margin (critical gain over kp)', O.kcrit / O.kp, Lk.gm, { rel: 0.01 }),
+        check('Oscillates at', O.f_osc_Hz, Lk.osc ? Lk.osc.f : NaN, { rel: 0.01 }, ' Hz'), check('Its swing on the output', O.amp_V, Lk.osc ? Lk.osc.amp : NaN, { rel: 0.02 }, ' V'));
+      const ds = mk(O.kp_stable); J.load(ds); const Ls = J.elec.loop('Servo');
+      benches.push(['kp = 0.8 of critical', ds]);
+      checks.push(check('At 0.8 of the critical gain: oscillating (1) or not (0)', 0, Ls ? (Ls.osc ? 1 : 0) : NaN, { abs: 0 }));
+      const n = Lk.t.length, i0 = Math.floor(0.9 * n);
+      plots.push(plot({ title: 'The output at kp = 10, the run’s last 2 ms', xlabel: 'time (ms)', ylabel: 'output (V)',
+        series: [{ name: 'JEKray', x: Lk.t.slice(i0).map(t => t * 1e3), y: Lk.series.u.slice(i0), colour: GOT_C, width: 1.6 }] }));
+      return { checks, benches, plots, notes: 'The describing function of a saturation is a real gain, so it puts the oscillation at f180; the integrated loop, its square wave’s harmonics through the filters too, has it a little lower.' };
+    },
+  },
+  {
     id: 'cavity-basics', area: 'Cavities and locking', title: 'Free spectral range, finesse and build-up of three cavities',
     kind: 'Textbook: closed forms', ref: 'cavity-basics.json', script: 'cavity_basics.py',
     cite: 'M. Born and E. Wolf, Principles of Optics (7th edition, 1999), section 7.6, multiple-beam interference and the Fabry–Perot; I. H. Malitson, Journal of the Optical Society of America 55, 1205–1209 (1965), the index of fused silica.',

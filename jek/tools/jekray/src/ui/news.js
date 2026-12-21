@@ -37,7 +37,7 @@ export const EXAMPLES = [
     ['mach-zehnder', 'Mach–Zehnder interferometer', 'Two arms, two outputs: the power swaps between them with the path difference.'],
     ['fabry-perot', 'Fabry–Perot cavity', 'Free spectral range, finesse, linewidth and the cavity’s Gaussian mode.'],
     ['fox-li', 'Fox–Li: a cavity finds its mode', 'Light bounced round a cavity settles into its lowest-loss mode.'],
-    ['pdh-lock', 'Pound–Drever–Hall lock', 'Sidebands, a cavity and a photodiode give the classic PDH error signal.'],
+    ['pdh-lock', 'Pound–Drever–Hall lock', 'Sidebands, a cavity and a photodiode give the error signal, and a servo on the laser’s tuning holds it on the cavity.'],
     ['laser-threshold', 'Laser cavity with gain', 'A Nd:YAG gain sheet in a cavity: threshold, output power and the mode.']]],
   ['Diffraction and imaging', false, [
     ['youngs-double-slit', 'Young’s double slit', 'Two slits, one screen, and the fringe spacing you expect.'],

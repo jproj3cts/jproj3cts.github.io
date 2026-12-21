@@ -119,6 +119,7 @@
   "engines/fibre.js",
   "engines/pic.js",
   "engines/elec.js",
+  "engines/loop.js",
   "engines/mods.js",
   "engines/detector.js",
   "engines/spectrometer.js",

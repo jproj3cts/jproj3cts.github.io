@@ -45,6 +45,8 @@ export const MIRROR = {
       ...(e.retro === true ? { retro: true, transmit: 0 } : {}),   // (what a face does not reflect is lost, not passed)
       // steered by a signal (a galvo, a piezo mount): a tilt input for the electronics, turning it steerK degrees a volt
       ...(e.steer === true ? { steer: true, steerK: num(e.steerK, 1) } : {}),
+      // on a piezo (a cavity's mirror, an interferometer's arm): a drive input moving it along its axis, piezoK nm a volt
+      ...(e.piezo === true ? { piezo: true, piezoK: num(e.piezoK, 20) } : {}),
       // its height out of the bench plane, where that is not its width: its outline an ellipse (a Newtonian's diagonal, a
       // flat seen at an angle); left out, as high as it is wide, a round disc
       ...(num(e.height, 0) > 0 && e.retro !== true ? { height: clamp(num(e.height, 0), 0.01, 1e5) } : {}),
@@ -71,6 +73,9 @@ export const MIRROR = {
     gdd: 'fs² added to each reflection (a chirped mirror; negative compresses a pulse); 0 for an ordinary mirror.',
     retro: 'true: a retroreflector, a hollow corner cube of three flat mirrors square to one another, traced as three mirrors: light goes back the way it came, from the point opposite across its middle, at any angle in or out of the bench plane. Its length is the diameter of its round opening, the corner length/√2 behind the middle of it; reflect is each mirror’s reflectance (what is not reflected is lost).',
     steer: 'true: a steering mirror (a galvo or piezo mirror), with turn and tip inputs for the electronics.', steerK: 'degrees the mirror turns (in the bench plane) or tips (out of it) for each volt on its turn or tip input (the reflected beam turns twice that); 1 when left out.',
+    piezo: 'true: the mirror stands on a piezo, with a piezo input for the electronics that moves it along its axis (toward the light its face meets): a cavity\u2019s length, an interferometer\u2019s arm.', piezoK: 'nm the piezo moves the mirror for each volt on its piezo input; 20 when left out.',
+    piezoF0: 'Hz: the piezo\u2019s resonance, the mirror on it (0 or left out: it follows its drive at once).', piezoQ: 'the Q of that resonance; 10 when left out.',
+    steerF0: 'Hz: a steering mirror\u2019s resonance (0 or left out: it follows its drives at once).', steerQ: 'the Q of that resonance; 10 when left out.',
     coat: 'optional: its coating, as a lens face\u2019s (see Coatings): a protected metal is {"mode": "stack", "layers": [{"n": 1.46, "d": 188.4}, {"metal": "Ag", "d": 150}]}. Its reflectance and what it passes then come from its layers at each wavelength, angle and polarisation, and reflect and transmit are not used. Left out: reflect and transmit, the same at every wavelength. A new mirror is protected silver.',
     metal: 'an RF metal mirror: "Al", "Cu", "Au", "brass", "steel" or "ideal", for its loss by surface resistance.',
     film: 'a film beam splitter (RF): { "n": index, "t": mm thickness } of a dielectric sheet, reflecting by its two faces\u2019 interference; then reflect is ignored.',

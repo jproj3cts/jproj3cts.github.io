@@ -1,0 +1,869 @@
+import { TEST_MODE, clamp } from '../core/constants.js';
+import { hooks } from '../core/hooks.js';
+import { cdiv, cmul } from '../core/numeric.js';
+import { ATOM_ISO } from '../core/cells.js';
+import { num, project } from '../state/project.js';
+import { getEl } from '../state/elements.js';
+import { traceScene } from './trace.js';
+import { findCavities } from './cavity.js';
+import { viaCavity } from './pd-cavity.js';
+import { QPD_CH } from './fibre-face.js';
+import { pkey, portsOf } from './fibre.js';
+import { ELEC, ELEC_IN, ELEC_KINDS, actFactors, factorsH, isDet, isLaser, solve } from './elec.js';
+
+/* ---------- Feedback loops: a servo round the light ----------
+   A servo (ELEC_KINDS.servo) whose input comes, by way of the electronics, from a photodiode and whose output, by way of
+   the electronics, drives a part on the bench (a laser's frequency or power, an AOM, an EOM, a steering mirror, a mirror
+   on a piezo) closes a loop through the light. The loop is solved in time: nothing is set to where it should end up, and
+   the drive ends wherever the loop puts it.
+   - The light at each moment is the bench's steady state with the drives where they stand then (the light crosses the
+     bench in nanoseconds), traced on demand where the loop takes the drives (the optics map, below), except that the
+     light a cavity stores follows the drive through the cavity's own decay time: one pole at its half-linewidth.
+   - The electronics are stepped in time, each block by its own dynamics (its poles, worked out exactly over each step),
+     the actuators by their own response (ACT_RESP), the photodiodes by their amplifiers' bandwidth. Tones far quicker
+     than the loop (a PDH modulation, a lock-in's reference) are carried as tones whose amplitudes the loop moves, so a
+     mixer brings them down as it does on the bench; slower tones and the noise are signals in time.
+   - Where the loop ends, it is linearised: its loop gain, margins, and the noise each source leaves on the error and on
+     the drives, closed loop, from 0.01 Hz to 10 GHz. Several servos on one bench are one system, solved together.
+   What it returns is what the steady solve then gives the servo's output (solve, loopSeeds). */
+
+/* ---------- the loops: the wiring from a servo to the light and back ---------- */
+const nInOf = el => ELEC_KINDS[el.kind].ins.length;
+function lpOutKeys(el) {
+  if (el.kind === 'node' || el.kind === 'thru') return [pkey(el.id, 0)];
+  const K = ELEC_KINDS[el.kind], n = K.ins.length, o = K.outs.map((_, j) => pkey(el.id, n + j));
+  for (const q of K.late || []) if (q[1] === 'out') o.push(pkey(el.id, ELEC_IN.lateIx(K, q[0])));
+  return o;
+}
+function lpInIdx(el) {
+  if (el.kind === 'node' || el.kind === 'thru') return [0];
+  const K = ELEC_KINDS[el.kind], o = K.ins.map((_, i) => i);
+  for (const q of K.late || []) if (q[1] === 'in') o.push(ELEC_IN.lateIx(K, q[0]));
+  return o;
+}
+let sysMemo = { key: null, S: null };
+/* The servos round loops through the light, with every block, photodiode and drive in them: null when there are none */
+export function loopSystem() {
+  const wires = (project.fibres || []).filter(F => F.wire), servos = project.elements.filter(e => e.type === 'elec' && e.kind === 'servo');
+  if (!servos.length) return null;
+  const key = JSON.stringify([wires.map(F => [F.a, F.b]), servos.map(e => e.id), project.elements.filter(e => e.type === 'elec').map(e => e.id + e.kind)]);
+  // (kept while the parts it holds are still the bench's own: a bench loaded afresh has new ones under the same ids)
+  if (sysMemo.key === key && (!sysMemo.S || [...sysMemo.S.blocks, ...sysMemo.S.acts.map(a => a.el), ...sysMemo.S.dets.map(d => d.el)].every(e => getEl(e.id) === e))) return sysMemo.S;
+  const feed = new Map(wires.map(F => [pkey(...F.b), F.a])), fan = new Map();
+  for (const F of wires) { const k = pkey(...F.a); if (!fan.has(k)) fan.set(k, []); fan.get(k).push(F.b); }
+  const loops = [];
+  for (const S of servos) {
+    // forward: from its output to the drives
+    const acts = [], fwd = new Set(), seen = new Set();
+    const go = k => { for (const b of fan.get(k) || []) { const bk = pkey(...b); if (seen.has(bk)) continue; seen.add(bk); const E = getEl(b[0]); if (!E) continue;
+      if (E.type === 'elec') { if (!ELEC_KINDS[E.kind] || E.kind === 'scope' || E.kind === 'spec') continue; fwd.add(E); for (const o of lpOutKeys(E)) go(o); continue; }
+      const X = ELEC.extra(E), base = portsOf(E).length - X.length, P = X[b[1] - base];
+      if (P && P.elec === 'in' && E.type !== 'chopper') acts.push({ el: E, port: P.name, idx: b[1] }); } };
+    go(pkey(S.id, nInOf(S)));
+    // back: from its input to the photodiodes
+    const dets = [], back = new Set(), res = new Map();
+    const up = ik => {
+      const src = feed.get(ik); if (!src) return false;
+      const E = getEl(src[0]); if (!E) return false;
+      if (E.type !== 'elec') {
+        if (!isDet(E) || !ELEC.extra(E).length) return false;
+        const n = portsOf(E).length, ch = E.qpd ? QPD_CH[src[1] - (n - QPD_CH.length)] : null;
+        if (!dets.some(d => d.el === E && d.ch === ch)) dets.push({ el: E, ch, idx: src[1] });
+        return true;
+      }
+      if (E === S || !ELEC_KINDS[E.kind]) return false;
+      if (res.has(E.id)) return res.get(E.id);
+      res.set(E.id, false);
+      let any = false;
+      for (const i of lpInIdx(E)) if (up(pkey(E.id, i))) any = true;
+      res.set(E.id, any); if (any) back.add(E);
+      return any;
+    };
+    up(pkey(S.id, 0));
+    if (acts.length && dets.length) loops.push({ servo: S, acts, dets, blocks: new Set([...fwd, ...back]) });
+  }
+  if (!loops.length) { sysMemo = { key, S: null }; return null; }
+  // one system of them all: its servos, drives, photodiodes and blocks, the blocks in the order a step works them out
+  const acts = [], dets = [], blocks = new Set();
+  for (const L of loops) {
+    for (const a of L.acts) if (!acts.some(q => q.el === a.el && q.port === a.port)) acts.push(a);
+    for (const d of L.dets) if (!dets.some(q => q.el === d.el && q.ch === d.ch)) dets.push(d);
+    blocks.add(L.servo); for (const b of L.blocks) blocks.add(b);
+  }
+  const order = [], mark = new Map();
+  const visit = E => {
+    if (mark.get(E.id) === 2) return;
+    if (mark.get(E.id) === 1) return;              // (a loop in the electronics alone: the steady solve says so)
+    mark.set(E.id, 1);
+    for (const i of lpInIdx(E)) { const src = feed.get(pkey(E.id, i)), F = src && getEl(src[0]); if (F && blocks.has(F)) visit(F); }
+    mark.set(E.id, 2); order.push(E);
+  };
+  for (const b of blocks) visit(b);
+  const S = { loops, servos: loops.map(L => L.servo), acts, dets, blocks, order, feed };
+  sysMemo = { key, S };
+  return S;
+}
+/* the port an input of a system block takes its signal from: a block's output, a photodiode's, or one from outside */
+const lpSrc = (Sys, el, i) => Sys.feed.get(pkey(el.id, i)) || null;
+
+/* ---------- linear factors ----------
+   Every block's dynamics as a product of first-order factors d + r / (s - lambda), complex: worked out exactly over a
+   step for a signal held through it, and read at any frequency for a tone */
+const fac = (d, lam, r) => ({ d, lam, r });
+const lpW = f => 2 * Math.PI * f;
+const butterPoles = n => Array.from({ length: n }, (_, k) => { const a = Math.PI * (2 * (k + 1) + n - 1) / (2 * n); return [Math.cos(a), Math.sin(a)]; });
+function filterFactors(el) {
+  const n = Math.max(1, Math.round(el.order || 1)), P = butterPoles(n);
+  if (el.kind === 'lpf') { const w = lpW(el.fc); return P.map(p => fac([0, 0], [w * p[0], w * p[1]], [-w * p[0], -w * p[1]])); }
+  if (el.kind === 'hpf') { const w = lpW(el.fc); return P.map(p => { const q = [p[0], -p[1]]; return fac([1, 0], [w * q[0], w * q[1]], [w * q[0], w * q[1]]); }); }
+  // band-pass: each prototype pole p two factors, x/(x - x1) and (-p b)/(x - x2), x = s / w0, x1 x2 the roots of x^2 - p b x + 1
+  const w0 = lpW(el.f0), b = el.bw / el.f0, F = [];
+  for (const p of P) {
+    const pb = [p[0] * b, p[1] * b], disc = [pb[0] * pb[0] - pb[1] * pb[1] - 4, 2 * pb[0] * pb[1]], sq = csqrt(disc);
+    const x1 = [(pb[0] + sq[0]) / 2, (pb[1] + sq[1]) / 2], x2 = [(pb[0] - sq[0]) / 2, (pb[1] - sq[1]) / 2];
+    F.push(fac([1, 0], [w0 * x1[0], w0 * x1[1]], [w0 * x1[0], w0 * x1[1]]), fac([0, 0], [w0 * x2[0], w0 * x2[1]], [-pb[0] * w0, -pb[1] * w0]));
+  }
+  return F;
+}
+const csqrt = a => { const r = Math.hypot(a[0], a[1]), t = Math.atan2(a[1], a[0]) / 2, s = Math.sqrt(r); return [s * Math.cos(t), s * Math.sin(t)]; };
+const poleFac = (G, B) => fac([0, 0], [-lpW(B), 0], [G * lpW(B), 0]);
+/* a chain of factors run in time: its state, its step's coefficients, and its response */
+function chain(F, dt) {
+  const n = F.length, yr = new Float64Array(n), yi = new Float64Array(n), er = new Float64Array(n), ei = new Float64Array(n), gr = new Float64Array(n), gi = new Float64Array(n);
+  F.forEach((q, k) => {
+    // y' = lambda y + r u, u held over the step: y += (e^{lambda dt} - 1) (y + r u / lambda)
+    const lr = q.lam[0] * dt, li = q.lam[1] * dt, ex = Math.exp(lr), e = [ex * Math.cos(li), ex * Math.sin(li)];
+    er[k] = e[0]; ei[k] = e[1];
+    const em1 = [e[0] - 1, e[1]], L = Math.hypot(q.lam[0], q.lam[1]);
+    const g = L * dt < 1e-6 ? [q.r[0] * dt, q.r[1] * dt] : cmul(q.r, cdiv(em1, q.lam));
+    gr[k] = g[0]; gi[k] = g[1];
+  });
+  const hc = new Map();
+  return {
+    F,
+    // a value held in, the value out at the end of the step
+    step(u) {
+      let ur = u, ui = 0;
+      for (let k = 0; k < n; k++) {
+        const a = yr[k], b = yi[k];
+        yr[k] = er[k] * a - ei[k] * b + gr[k] * ur - gi[k] * ui; yi[k] = er[k] * b + ei[k] * a + gr[k] * ui + gi[k] * ur;
+        const q = F[k], o = yr[k] + q.d[0] * ur - q.d[1] * ui, oi = yi[k] + q.d[0] * ui + q.d[1] * ur;
+        ur = o; ui = oi;
+      }
+      return ur;
+    },
+    // where it would stand for a value held in for ever (its state set to that)
+    hold(u) {
+      let ur = u, ui = 0;
+      for (let k = 0; k < n; k++) {
+        const q = F[k], den = [-q.lam[0], -q.lam[1]];
+        const y = Math.hypot(den[0], den[1]) > 0 ? cdiv(cmul(q.r, [ur, ui]), den) : [0, 0];
+        yr[k] = y[0]; yi[k] = y[1];
+        const o = [y[0] + q.d[0] * ur - q.d[1] * ui, y[1] + q.d[0] * ui + q.d[1] * ur]; ur = o[0]; ui = o[1];
+      }
+      return ur;
+    },
+    H(f) { let h = hc.get(f); if (!h) { h = factorsH(F, f); hc.set(f, h); } return h; },
+  };
+}
+
+/* ---------- noise in time ----------
+   A one-sided density S(f) as a series of n steps of dt: random phases and Gaussian amplitudes on the grid of an FFT */
+function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const seedOf = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+function fftIn(re, im, inv) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = (inv ? 2 : -2) * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const p = i + k, q = p + len / 2, xr = re[q] * cr - im[q] * ci, xi = re[q] * ci + im[q] * cr;
+        re[q] = re[p] - xr; im[q] = im[p] - xi; re[p] += xr; im[p] += xi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+function noiseSeries(S, n, dt, seed) {
+  let N = 1; while (N < n) N <<= 1;
+  const re = new Float64Array(N), im = new Float64Array(N), df = 1 / (N * dt), r = rng(seed);
+  const g = () => { const u = Math.max(1e-300, r()), v = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); };
+  let any = false;
+  for (let k = 1; k < N / 2; k++) {
+    const s = S(k * df);
+    if (!(s > 0)) continue;
+    any = true;
+    // (each bin and its mirror a cosine of variance s df: Re X has variance a^2, the pair gives (2/N)^2 a^2)
+    const a = N / 2 * Math.sqrt(s * df);
+    re[k] = a * g(); im[k] = a * g(); re[N - k] = re[k]; im[N - k] = -im[k];
+  }
+  if (!any) return null;
+  fftIn(re, im, true);
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) out[i] = re[i] / N;
+  return out;
+}
+const psdFn = psd => f => { if (!psd) return 0; const x = (Math.log10(Math.max(f, 1e-300)) + 2) * 20; if (x <= 0) return psd[0]; if (x >= ELEC_IN.NF - 1) return psd[ELEC_IN.NF - 1]; const i = Math.floor(x), t = x - i; return psd[i] * (1 - t) + psd[i + 1] * t; };
+
+/* ---------- the optics map ----------
+   Each photodiode's output (its amplifier's, as the steady solve gives it: DC, beat notes, noise) with the drives set to
+   volts x, traced on demand on a grid fine enough for the narrowest thing the light goes through (a cavity's line, an
+   atom's natural width, a fringe), and read between its points as a straight line */
+const LOOP_EVALS = 400;
+function featureWidth(a) {
+  const el = a.el, port = a.port, W0 = [];
+  const cavs = findCavities().filter(c => c.linewidth > 0);
+  if (isLaser(el) && port === 'fm') {
+    const k = ELEC_IN.fmk(el) * 1e9;
+    for (const c of cavs) W0.push(c.linewidth / Math.abs(k));
+    for (const e of project.elements) if (e.type === 'cell') for (const I of Object.values(ATOM_ISO)) W0.push(1 / (2 * Math.PI * I.D2.tau * 1e-9) / Math.abs(k));
+  }
+  if (el.type === 'mirror' && port === 'piezo') {
+    const K = ELEC_IN.piezoK(el) * 1e-6;                     // mm a volt
+    for (const c of cavs) if (c.surfaces && c.surfaces.includes(el.id) && c.fsr > 0) W0.push(c.lam0 * 1e-6 / 2 * (c.linewidth / c.fsr) / Math.abs(K));
+    const lam = (project.elements.find(isLaser) || {}).wavelength || 1000;
+    W0.push(lam * 1e-6 / 4 / Math.abs(K));                   // a fringe as the arm moves: lambda/2 of path a quarter wave of travel
+  }
+  if (port === 'mod' && (el.type === 'eom' || el.kind === 'eom') || el.kind === 'ps') W0.push(Math.max(1e-6, num(el.vpi, 5)) / 2);
+  return W0.length ? Math.min(...W0) : Infinity;
+}
+function makeMap(Sys, others) {
+  const A = Sys.acts, cache = new Map();
+  let evals = 0, over = false;
+  const exact = xv => ELEC_IN.withOptics(() => {
+    for (const o of others) ELEC_IN.applyDrive(o.el, o.v, o.port);
+    A.forEach((a, k) => ELEC_IN.applyDrive(a.el, xv[k], a.port));
+  }, () => Sys.dets.map(D => { const P = ELEC_IN.zero('W'); P.dc = ELEC_IN.readDet(D); const S = ELEC_IN.detOutput(D.el, P, () => {}, D.ch); return { dc: S.dc, T: S.tones.map(t => ({ f: t.f, re: t.re, im: t.im })), psd: S.psd }; }));
+  // a cell of the grid is split in two along each drive (to a 256th of the grid at most) where the light at its middle
+  // is not the mean of its corners: the light's own kinks and curves (a laser going dark, a line's peak) are met
+  const DEEP = 8, split = new Map(), tones = (d, f) => { const T = d.T.find(t => Math.abs(t.f - f) <= 1e-9 * f); return T || { re: 0, im: 0 }; };
+  const M = {
+    x0: null, h: null, get evals() { return evals; }, get over() { return over; },
+    exact(xv) { evals++; return exact(xv); },
+    at(idx, l = 0) {
+      const k = idx.map(i => i * 2 ** (DEEP - l)).join(',');
+      let v = cache.get(k);
+      if (!v) { if (evals >= LOOP_EVALS) { over = true; return null; } evals++; v = exact(idx.map((i, a) => M.x0[a] + i * M.h[a] / 2 ** l)); cache.set(k, v); }
+      return v;
+    },
+    // is a cell's middle off the mean of its corners?
+    bent(l, i0, C) {
+      const mid = M.at(i0.map(i => 2 * i + 1), l + 1);
+      if (!mid) return false;
+      let dev = 0, scale = 0;
+      mid.forEach((d, j) => {
+        let m = 0; for (const c of C) m += c[j].dc / C.length;
+        dev = Math.max(dev, Math.abs(d.dc - m)); scale = Math.max(scale, Math.abs(d.dc), ...C.map(c => Math.abs(c[j].dc)));
+        for (const t of d.T) {
+          let mr = 0, mi = 0; for (const c of C) { const q = tones(c[j], t.f); mr += q.re / C.length; mi += q.im / C.length; }
+          dev = Math.max(dev, Math.hypot(t.re - mr, t.im - mi)); scale = Math.max(scale, Math.hypot(t.re, t.im), ...C.map(c => { const q = tones(c[j], t.f); return Math.hypot(q.re, q.im); }));
+        }
+      });
+      return dev > 1e-2 * scale;
+    },
+    // the photodiodes at volts x, between the grid's points
+    read(xv) {
+      const n = A.length;
+      for (let l = 0; ; l++) {
+        const i0 = [], fr = [];
+        for (let a = 0; a < n; a++) { const u = (xv[a] - M.x0[a]) / (M.h[a] / 2 ** l), i = Math.floor(u); i0.push(i); fr.push(u - i); }
+        const C = [];
+        for (let c = 0; c < (1 << n); c++) { const v = M.at(i0.map((i, a) => i + ((c >> a) & 1)), l); if (!v) return null; C.push(v); }
+        if (l < DEEP) {
+          const ck = l + ':' + i0.join(',');
+          let sp = split.get(ck);
+          if (sp === undefined) { sp = M.bent(l, i0, C); if (!over) split.set(ck, sp); }
+          if (sp) continue;
+        }
+        const out = Sys.dets.map(() => ({ dc: 0, T: [] }));
+        C.forEach((v, c) => {
+          let w = 1; for (let a = 0; a < n; a++) w *= (c >> a) & 1 ? fr[a] : 1 - fr[a];
+          if (w !== 0) v.forEach((d, j) => { out[j].dc += w * d.dc; for (const t of d.T) addT(out[j].T, t.f, w * t.re, w * t.im); });
+        });
+        return out;
+      }
+    },
+  };
+  return M;
+}
+const addT = (T, f, re, im) => { for (const t of T) if (Math.abs(t.f - f) <= 1e-9 * f) { t.re += re; t.im += im; return; } T.push({ f, re, im }); };
+
+/* ---------- each block in time ----------
+   A signal is a slow value s and the tones too quick for the step, T ([{ f, re, im }]); a block hands on both */
+function lockinRef(el, Ref) {
+  // its reference as lockin() takes it: the lowest tone within a tenth of the strongest, at the harmonic asked for
+  const pk = Math.max(0, ...Ref.tones.map(t => Math.hypot(t.re, t.im)));
+  const fund = Ref.tones.filter(t => Math.hypot(t.re, t.im) >= 0.1 * pk).sort((a, b) => a.f - b.f)[0];
+  if (!fund) return null;
+  const h = Math.max(1, Math.round(el.harm)), fd = h * fund.f, th = h * (Math.atan2(fund.im, fund.re) + Math.PI / 2) - Math.PI / 2 + el.phase * Math.PI / 180;
+  return { fd, th };
+}
+function mixT(A, B, k, fFast, t) {
+  const o = { s: k * A.s * B.s, T: [] };
+  for (const a of A.T) addT(o.T, a.f, k * a.re * B.s, k * a.im * B.s);
+  for (const b of B.T) addT(o.T, b.f, k * b.re * A.s, k * b.im * A.s);
+  for (const a of A.T) for (const b of B.T) {
+    addT(o.T, a.f + b.f, 0.5 * k * (a.re * b.re - a.im * b.im), 0.5 * k * (a.re * b.im + a.im * b.re));
+    const cr = 0.5 * k * (a.re * b.re + a.im * b.im), ci = 0.5 * k * (a.im * b.re - a.re * b.im), d = a.f - b.f;
+    if (Math.abs(d) <= 1e-9 * Math.max(a.f, b.f)) o.s += cr;
+    else if (Math.abs(d) <= fFast) { const w = lpW(d) * t; o.s += cr * Math.cos(w) - ci * Math.sin(w); }
+    else if (d > 0) addT(o.T, d, cr, ci); else addT(o.T, -d, cr, -ci);
+  }
+  return o;
+}
+const scaleT = (T, H) => T.map(q => { const h = H(q.f); return { f: q.f, re: q.re * h[0] - q.im * h[1], im: q.re * h[1] + q.im * h[0] }; });
+/* the signal from outside the loop at an input, in time: its DC, its slow tones as they stand at t, its quick ones as tones,
+   and its noise (a series) */
+function extIn(S, fFast) {
+  const slow = S.tones.filter(q => q.f <= fFast), fast = S.tones.filter(q => q.f > fFast).map(q => ({ f: q.f, re: q.re, im: q.im }));
+  return { dc: S.dc, slow, fast, psd: S.psd };
+}
+
+/* ---------- the solve ---------- */
+const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null };
+const canHere = () => TEST_MODE || !hooks.fieldWorker();
+/* where the loop's solve stands, for the steady solve's key */
+export function loopState(lkey) {
+  if (LS.busy) return '|open';
+  if (!lkey || !loopSystem()) return '';
+  return LS.cache.has(lkey) ? '|loop' : '|loopwait' + LS.gen;
+}
+const flat = (v, unit) => { const S = ELEC_IN.zero(unit || 'V'); S.dc = v; return S; };
+const offOf = el => clamp(el.voff, el.vmin, el.vmax);
+/* each servo's output, for the steady solve: at its offset in the open bench, else where its loop left it */
+export function loopSeeds(lkey) {
+  const M = new Map(), Sys = lkey ? loopSystem() : null;
+  if (!Sys) { if (!LS.busy) LS.last = null; return M; }
+  if (!LS.busy) LS.last = lkey;
+  if (LS.busy) { for (const S of Sys.servos) M.set(S.id, { S: flat(offOf(S)), notes: [] }); return M; }
+  let R = LS.cache.get(lkey);
+  if (!R && canHere()) { R = loopRun(); keepLoop(lkey, R); }
+  if (!R) askLoop(lkey);
+  for (const S of Sys.servos) {
+    const Q = R && R.servos[S.id];
+    if (Q) { const o = flat(Q.u); if (Q.psdU) o.psd = Float64Array.from(Q.psdU); M.set(S.id, { S: o, notes: Q.notes || [] }); }
+    else M.set(S.id, { S: flat(offOf(S)), notes: [R ? 'Not in a loop through the light' : 'Working out the loop\u2026'] });
+  }
+  return M;
+}
+function keepLoop(lkey, R) { LS.cache.set(lkey, R); if (LS.cache.size > 8) LS.cache.delete(LS.cache.keys().next().value); }
+function askLoop(lkey) {
+  if (LS.asked === lkey) return;
+  LS.asked = lkey;
+  hooks.fwRequest('loop', 'loop', {}).then(o => {
+    if (LS.asked === lkey) LS.asked = null;
+    if (!o || !o.R) return;
+    keepLoop(lkey, o.R); LS.gen++;
+    hooks.syncPanel(); hooks.requestRender();
+  }).catch(() => { if (LS.asked === lkey) LS.asked = null; });
+}
+/* the loop's answer for a servo as the bench stands, for its panel: null while it is worked out */
+export function loopOf(el) {
+  solve();
+  const R = LS.last && LS.cache.get(LS.last);
+  return R && R.servos && R.servos[el.id] ? Object.assign({ evals: R.evals, ms: R.ms, t: R.t, acts: R.acts, f: R.f, dt: R.dt, N: R.N, loopNotes: R.notes }, R.servos[el.id]) : null;
+}
+function lpBenchKey() {
+  const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]);
+  return ELEC_IN.restKey() + '|' + JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), (project.fibres || []).filter(F => F.wire).map(F => [F.a, F.b])]);
+}
+
+/* the actuator's drive in the units it moves: a laser's frequency, a piezo's travel, a mirror's turn */
+export function actUnit(el, port) {
+  if (isLaser(el) && port === 'fm') return { k: ELEC_IN.fmk(el) * 1e9, unit: 'Hz', what: 'frequency' };
+  if (isLaser(el) && port === 'mod') return { k: ELEC_IN.modk(el), unit: '%', what: 'power' };
+  if (el.type === 'mirror' && port === 'piezo') return { k: ELEC_IN.piezoK(el), unit: 'nm', what: 'position' };
+  if (el.type === 'mirror' && (port === 'turn' || port === 'tip')) return { k: num(el.steerK, 1), unit: '°', what: port === 'turn' ? 'turn' : 'tip' };
+  return { k: 1, unit: 'V', what: 'drive' };
+}
+
+/* The whole solve: the open bench, the map, the time run, the linear analysis where it ends. Plain data back. */
+export function loopRun() {
+  LS.busy++;
+  try { return loopRun0(); } finally { LS.busy--; }
+}
+function loopRun0() {
+  const t0 = Date.now(), Sys = loopSystem();
+  if (!Sys) return { key: null, servos: {}, notes: [] };
+  const key = lpBenchKey(), notes = [], servoNotes = new Map(Sys.servos.map(S => [S.id, []]));
+  const noteAll = m => { for (const S of Sys.servos) servoNotes.get(S.id).push(m); };
+  // the bench open: what reaches every input from outside the loops, with each servo at its offset
+  const R0 = solve();
+  const sigAt = src => (src && R0.out.get(pkey(...src))) || null;
+  traceScene();
+  const fail = m => { noteAll(m); return { key, servos: Object.fromEntries(Sys.servos.map(S => [S.id, { u: offOf(S), notes: servoNotes.get(S.id) }])), notes, evals: 0, ms: Date.now() - t0 }; };
+  // a cavity held on resonance by the tracer (its "lock" setting, the default) has nothing to lock to: its light is
+  // always where the resonance is. It must stand as built.
+  const cavs = findCavities();
+  if (Sys.dets.some(D => viaCavity(D.el)) && cavs.some(c => ((project.cavityLock || {})[c.id] || 'lock') === 'lock'))
+    return fail('Its photodiode reads the light through a cavity held on resonance (the cavity\u2019s Resonance setting is \u201cLocked\u201d): set it to \u201cAs built\u201d, so the light meets the cavity as the lengths and the wavelength have it');
+  // the other drives on the bench, at their mean
+  const others = [];
+  for (const E of project.elements) {
+    if (E.type === 'elec') continue;
+    const X = ELEC.extra(E), base = portsOf(E).length - X.length;
+    X.forEach((P, k) => { if (P.elec !== 'in' || Sys.acts.some(a => a.el === E && a.port === P.name)) return; const S = sigAt(Sys.feed.get(pkey(E.id, base + k))); if (S) others.push({ el: E, port: P.name, v: S.dc }); });
+  }
+  // where the drives start: as the open bench has them
+  const A = Sys.acts, x0 = A.map(a => { const S = sigAt(Sys.feed.get(pkey(a.el.id, a.idx))); return S ? S.dc : 0; });
+  const Map0 = makeMap(Sys, others);
+  // the drives' range: each servo's output from its lowest to its highest, through the blocks between
+  const range = A.map(() => [Infinity, -Infinity]);
+  for (const ends of [Sys.servos.map(S => S.vmin), Sys.servos.map(S => S.vmax)]) {
+    const P = staticPorts(Sys, R0, ends, null);
+    A.forEach((a, k) => { const S = P.get(srcKey(Sys, a.el, a.idx)); const v = S ? S.dc : x0[k]; range[k][0] = Math.min(range[k][0], v, x0[k]); range[k][1] = Math.max(range[k][1], v, x0[k]); });
+  }
+  Map0.x0 = x0;
+  Map0.h = A.map((a, k) => { const span = Math.max(1e-9, range[k][1] - range[k][0]); return Math.max(span * 1e-9, Math.min(featureWidth(a) / 8, span / 32)); });
+  // the electronics' own signals at the start, and the step
+  const Sv = Sys.servos, tsim = Math.max(...Sv.map(S => Math.max(1e-9, S.tsim))), tOn = Sv.map(S => Math.max(0, S.ton));
+  const corners = [];
+  for (const E of Sys.order) {
+    if (E.kind === 'amp' || E.kind === 'tia') corners.push(E.bw);
+    if (E.kind === 'lpf' || E.kind === 'hpf') corners.push(E.fc);
+    if (E.kind === 'bpf') corners.push(E.f0 + E.bw);
+    if (E.kind === 'servo') { corners.push(E.bw); if (E.ki && E.kp) corners.push(Math.abs(E.ki / E.kp) / (2 * Math.PI)); if (E.kd) corners.push(E.fd); }
+    if (E.kind === 'lockin') corners.push(1 / (2 * Math.PI * Math.max(1e-9, E.tau)));
+  }
+  for (const a of A) for (const q of actFactors(a.el, a.port)) corners.push(Math.hypot(q.lam[0], q.lam[1]) / (2 * Math.PI));
+  for (const D of Sys.dets) corners.push(D.el.bandwidth || 0);
+  const cavPole = D => viaCavity(D.el) ? cavs.filter(c => c.linewidth > 0).map(c => c.linewidth / 2) : [];
+  for (const D of Sys.dets) corners.push(...cavPole(D));
+  // the start's loop gain, for how quickly the loop itself moves
+  const lin0 = linear(Sys, R0, Map0, x0, Sv.map(offOf), cavPole, true);
+  // the step: twenty to the quickest thing that matters, a corner up to thirty times the loop's own frequencies (its unity
+  // gain, where its phase turns through 180 degrees); a pole far past them is still met exactly over a step, its lag kept
+  let fLoop = 0;
+  if (lin0) for (const q of lin0.servos) { if (q.fu > 0) { corners.push(q.fu); fLoop = Math.max(fLoop, q.fu); } if (q.f180 > 0 && isFinite(q.f180)) fLoop = Math.max(fLoop, q.f180); }
+  const dtMin = tsim / 1e6, dtMax = tsim / 2e4;
+  const fine = corners.filter(f => f > 0 && isFinite(f) && 1 / (20 * f) >= dtMin && !(fLoop > 0 && f > 30 * fLoop)).map(f => 1 / (20 * f));
+  const dtSet = Math.min(...Sv.map(S => S.dt > 0 ? S.dt : Infinity));
+  const dt = isFinite(dtSet) ? Math.max(dtMin, dtSet) : Math.max(dtMin, Math.min(dtMax, ...fine));
+  const N = Math.max(10, Math.ceil(tsim / dt)), fFast = 1 / (10 * dt);
+  // the run
+  const run = timeRun(Sys, R0, Map0, { x0, dt, N, fFast, tOn, cavPole, seed: seedOf(key) });
+  if (Map0.over) notes.push('The drive went further than ' + LOOP_EVALS + ' traces of the bench reach: the loop is solved to ' + fmtT(run.tEnd) + ', where the traces ran out');
+  // where it ends: the drives' and the outputs' mean over its last tenth
+  const xEnd = run.xEnd, uEnd = run.uEnd;
+  const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits);
+  const out = { key, t: run.t, f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes };
+  Sv.forEach((S, i) => {
+    const q = lin ? lin.servos[i] : null, nts = servoNotes.get(S.id);
+    if (lin && lin.servos[i].limit) nts.push('Its integrator stands at its limit (' + fmtV(S.ilim) + ')');
+    if (Math.abs(uEnd[i] - S.vmin) < 1e-9 * Math.max(1, Math.abs(S.vmin)) || Math.abs(uEnd[i] - S.vmax) < 1e-9 * Math.max(1, Math.abs(S.vmax))) nts.push('Its output ends at the end of its range');
+    if (q && q.wrongSign) nts.push('Round the loop its gain is negative at low frequencies: it pushes the drive away from where its error is zero (change its Sign)');
+    out.servos[S.id] = Object.assign({ u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], notes: nts.concat(notes) },
+      q ? { Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm, psdE: q.psdE, psdU: q.psdU } : {});
+  });
+  A.forEach((a, k) => { const U = actUnit(a.el, a.port); out.acts.push({ id: a.el.id, name: a.el.name, port: a.port, x: run.x[k], xEnd: xEnd[k], unit: U.unit, k: U.k, what: U.what, psd: lin ? lin.psdX[k] : null }); });
+  out.ms = Date.now() - t0;
+  return out;
+}
+const fmtT = t => (+t.toPrecision(3)) + ' s';
+const fmtV = v => ELEC.fmtSig(v, 'V');
+const srcKey = (Sys, el, i) => { const s = lpSrc(Sys, el, i); return s ? pkey(...s) : null; };
+
+/* ---------- the static solve: every port of the system as a steady signal, the photodiodes at x, the servos at u ---------- */
+function blockStatic(el, In, note) {
+  const I = ELEC_IN, z = I.zero();
+  switch (el.kind) {
+    case 'amp': return I.through(In[0], I.pole(el.gain, el.bw), 'V', () => (el.en * 1e-9) ** 2);
+    case 'tia': return I.through(In[0], I.pole(el.gain, el.bw), 'V', () => (el.inoise * 1e-12) ** 2 + (el.gain > 0 ? 4 * I.KT / el.gain : 0));
+    case 'lpf': case 'hpf': case 'bpf': return I.through(In[0], I.ELEC_FILTER[el.kind](el), In[0].unit);
+    case 'mixer': return I.mixer(In[0], In[1], el.k);
+    case 'att': { const g = Math.pow(10, -Math.max(0, el.db) / 20); return I.through(In[0], () => [g, 0], In[0].unit); }
+    case 'biastee': return I.biasTee(el, In[0], In[1]);
+    case 'comp': return I.comparator(el, In[0], note);
+    case 'custom': return I.customDcSignal(el.customDC, In[0], true, note) || z;
+    case 'daq': return I.daq(el, In[0], note).out;
+    case 'sum': return I.sum(In[0], In[1], el.ga, el.gb);
+    case 'node': return In[0];
+    case 'lockin': { const L = I.lockin(el, In[0], el.refsrc === 'int' ? null : In[1], el.input === 'amb' ? In[ELEC_IN.lateIx(ELEC_KINDS.lockin, 'b')] || I.zero() : null); return [L.outX, L.outY]; }
+    default: note('A ' + (ELEC_KINDS[el.kind] || {}).label + ' in a loop is not solved: it reads nothing'); return z;
+  }
+}
+function staticPorts(Sys, R0, u, dets) {
+  const P = new Map();
+  if (dets) Sys.dets.forEach((D, j) => P.set(pkey(D.el.id, D.idx), dets[j]));
+  Sys.servos.forEach((S, i) => P.set(pkey(S.id, nInOf(S)), flat(u[i])));
+  for (const E of Sys.order) {
+    if (E.kind === 'servo') continue;
+    const In = [];
+    for (const i of lpInIdx(E)) { const s = lpSrc(Sys, E, i); In[i] = s ? (P.get(pkey(...s)) || R0.out.get(pkey(...s)) || ELEC_IN.zero()) : ELEC_IN.zero(); }
+    const o = blockStatic(E, In, () => {}), outs = lpOutKeys(E);
+    if (Array.isArray(o)) o.forEach((S, j) => P.set(outs[j], S)); else P.set(outs[0], o);
+  }
+  return P;
+}
+
+/* ---------- the linear analysis ----------
+   About drives x and outputs u: each servo's output and each source of noise stirred by a tone at f, carried round the
+   loop (opened at the servos' outputs) to every servo's input and every drive, and the loops closed: (I + L)^-1 */
+function linear(Sys, R0, M, x, u, cavPole, quick, limits) {
+  const A = Sys.acts, I = ELEC_IN, nA = A.length;
+  // (at the start, where the grid's points are, from the grid: its first points are the run's own)
+  const E0 = quick ? M.at(A.map(() => 0)) : M.exact(x);
+  if (!E0) return null;
+  const sig = d => { const S = I.zero(); S.dc = d.dc; S.tones = d.T.map(t => ({ f: t.f, re: t.re, im: t.im })); if (d.psd) S.psd = d.psd; return S; };
+  const P0 = staticPorts(Sys, R0, u, E0.map(sig));
+  // each drive's slope: the photodiodes a little either side
+  const dS = A.map((a, k) => {
+    const h = M.h[k] / (quick ? 1 : 4), xp = x.slice(), xm = x.slice(); xp[k] += h; xm[k] -= h;
+    const Ep = quick ? M.read(xp) : M.exact(xp), Em = quick ? M.read(xm) : M.exact(xm);
+    if (!Ep || !Em) return Sys.dets.map(() => ({ dc: 0, T: [] }));
+    return Ep.map((p, j) => { const m = Em[j], T = []; for (const t of p.T) addT(T, t.f, t.re / (2 * h), t.im / (2 * h)); for (const t of m.T) addT(T, t.f, -t.re / (2 * h), -t.im / (2 * h)); return { dc: (p.dc - m.dc) / (2 * h), T }; });
+  });
+  const actF = A.map(a => actFactors(a.el, a.port));
+  // a servo whose integrator stands at its limit integrates nothing more about here
+  const limit = Sys.servos.map((S, i) => !!(limits && limits[i]));
+  const servoC = Sys.servos.map((S, i) => I.servoH(S, !limit[i]));
+  const noiseSrc = [];
+  // the photodiodes' own noise (shot, the amplifier's), at their outputs
+  Sys.dets.forEach((D, j) => { if (E0[j].psd) noiseSrc.push({ key: pkey(D.el.id, D.idx), psd: E0[j].psd }); });
+  // the blocks' own noise, at their outputs; and what comes in from outside the loops, at the inputs it reaches
+  for (const E of Sys.order) {
+    if (E.kind === 'amp') noiseSrc.push({ key: lpOutKeys(E)[0], psd: Float64Array.from(I.FG, f => { const h = I.pole(E.gain, E.bw)(f); return (E.en * 1e-9) ** 2 * (h[0] ** 2 + h[1] ** 2); }) });
+    if (E.kind === 'tia') noiseSrc.push({ key: lpOutKeys(E)[0], psd: Float64Array.from(I.FG, f => { const h = I.pole(E.gain, E.bw)(f); return ((E.inoise * 1e-12) ** 2 + (E.gain > 0 ? 4 * I.KT / E.gain : 0)) * (h[0] ** 2 + h[1] ** 2); }) });
+    for (const i of lpInIdx(E)) {
+      const s = lpSrc(Sys, E, i); if (!s) continue;
+      const F = getEl(s[0]); if (F && (Sys.blocks.has(F) || isDet(F))) continue;
+      const S = R0.out.get(pkey(...s)); if (S && S.psd.some(p => p > 0)) noiseSrc.push({ key: 'in:' + pkey(E.id, i), psd: S.psd });
+    }
+  }
+  const FG = I.FG, nS = Sys.servos.length;
+  // one tone at f put in at a port (or an input, 'in:' key), carried round with the loop open at the servos
+  const carry = (f, inj) => {
+    const D = new Map();
+    for (const [k, v] of inj) if (!k.startsWith('in:')) D.set(k, v);
+    const tone = (c) => { const S = I.zero(); if (c[0] || c[1]) S.tones.push({ f, re: c[0], im: c[1] }); return S; };
+    // (a tone brought down from beside a fast one, 20 MHz + f less 20 MHz, lands at f only to the rounding of the fast
+    // one's frequency, some nanohertz: matched within a micro-hertz, far inside the grid's spacing)
+    const at = (S) => { if (!S) return [0, 0]; let re = 0, im = 0; for (const t of S.tones) if (Math.abs(t.f - f) <= 1e-9 * f + 1e-6) { re += t.re; im += t.im; } return [re, im]; };
+    const ret = [], ein = [];
+    const blocks = last => { for (const E of Sys.order) {
+      const In = [], d = [];
+      for (const i of lpInIdx(E)) {
+        const s = lpSrc(Sys, E, i), k = s ? pkey(...s) : null;
+        In[i] = k ? (P0.get(k) || R0.out.get(k) || I.zero()) : I.zero();
+        let q = k && D.has(k) ? D.get(k) : null;
+        const ik = 'in:' + pkey(E.id, i);
+        if (inj.has(ik)) q = q ? I.sum(q, inj.get(ik), 1, 1) : inj.get(ik);
+        d[i] = q;
+      }
+      if (E.kind === 'servo') {
+        if (!last) continue;
+        const si = Sys.servos.indexOf(E), e = I.sum(d[0] || I.zero(), d[1] || I.zero(), 1, -1);
+        ein[si] = cmul(at(e), [E.sign, 0]);
+        ret[si] = cmul(at(e), servoC[si](f));
+        continue;
+      }
+      if (!d.some(Boolean)) continue;
+      const lin = linBlock(E, In, d.map(q => q || I.zero()));
+      const outs = lpOutKeys(E);
+      // (with what is put in at an output itself: a block's own noise)
+      const put = (k, S) => D.set(k, inj.has(k) ? I.sum(S, inj.get(k), 1, 1) : S);
+      if (Array.isArray(lin)) lin.forEach((S, j) => put(outs[j], S)); else if (lin) put(outs[0], lin);
+    } };
+    // the drives, through their own response
+    let dx = null;
+    const optics = () => {
+    dx = A.map((a, k) => { const s = srcKey(Sys, a.el, a.idx), c = at(s ? D.get(s) : null), h = factorsH(actF[k], f); return cmul(c, h); });
+    // the photodiodes, by the drives' slopes (through the cavity's storage, and their amplifier's own bandwidth)
+    Sys.dets.forEach((Dt, j) => {
+      const key = pkey(Dt.el.id, Dt.idx);
+      if (inj.has(key)) return;
+      const S = I.zero(), B = Dt.el.bandwidth || 1e15, amp = g => cdiv([1, 0], [1, g / B]);
+      const cav = cavPole(Dt).reduce((h, fc) => cmul(h, cdiv([1, 0], [1, f / fc])), [1, 0]);
+      A.forEach((a, k) => {
+        const d = cmul(dx[k], cav);
+        if (!d[0] && !d[1]) return;
+        const g = dS[k][j], a0 = amp(f);
+        const c = cmul([g.dc * d[0], g.dc * d[1]], a0);
+        if (c[0] || c[1]) I.addTone(S.tones, f, c[0], c[1]);
+        for (const t of g.T) {
+          const r = amp(t.f), up = cdiv(amp(t.f + f), r), dn = cdiv(amp(Math.abs(t.f - f)), r);
+          const cu = cmul(cmul([t.re, t.im], d), [0.5 * up[0], 0.5 * up[1]]), cd = cmul(cmul([t.re, t.im], [d[0], -d[1]]), [0.5 * dn[0], 0.5 * dn[1]]);
+          I.sideTone(S, t.f, f, cu[0], cu[1]); I.sideTone(S, t.f, -f, cd[0], cd[1]);
+        }
+      });
+      D.set(key, S);
+    });
+    };
+    // the blocks from the servos to the drives, the drives and the light, then every block again with the light's answer
+    blocks(false); optics(); blocks(true);
+    return { ret: ret.map(c => c || [0, 0]), ein: ein.map(c => c || [0, 0]), dx, tone };
+  };
+  const servoKey = S => pkey(S.id, nInOf(S));
+  const res = { servos: Sys.servos.map(() => ({ Lre: new Float64Array(FG.length), Lim: new Float64Array(FG.length), psdE: new Float64Array(FG.length), psdU: new Float64Array(FG.length) })), psdX: A.map(() => new Float64Array(FG.length)) };
+  // (the tones as they are, a small offset beside a fast one kept apart from it: exactTones in elec.js)
+  I.exactTones(true);
+  try { FG.forEach((f, fi) => {
+    // the loop: each servo's output stirred alone
+    const Lm = [], Xu = [], Eu = [];
+    for (let k = 0; k < nS; k++) {
+      const one = I.zero(); one.tones.push({ f, re: 1, im: 0 });
+      const C = carry(f, new Map([[servoKey(Sys.servos[k]), one]]));
+      Lm.push(C.ret.map(c => [-c[0], -c[1]])); Xu.push(C.dx); Eu.push(C.ein);
+    }
+    // (Lm[k][i]: servo i's return for servo k stirred: L_ik = -return)
+    for (let i = 0; i < nS; i++) { res.servos[i].Lre[fi] = Lm[i][i][0]; res.servos[i].Lim[fi] = Lm[i][i][1]; }
+    if (quick) return;
+    // (I + L)^-1, small and complex
+    const IL = Array.from({ length: nS }, (_, i) => Array.from({ length: nS }, (_, k) => [(i === k ? 1 : 0) + Lm[k][i][0], Lm[k][i][1]]));
+    const inv = cinv(IL);
+    for (const ns of noiseSrc) {
+      const p = psdFn(ns.psd)(f);
+      if (!(p > 0)) continue;
+      const one = I.zero(); one.tones.push({ f, re: 1, im: 0 });
+      const C = carry(f, new Map([[ns.key, one]]));
+      // u = (I + L)^-1 (return); then each drive and each error from the open loop's parts
+      const uu = inv ? inv.map(row => row.reduce((a, c, k) => { const m = cmul(c, C.ret[k]); return [a[0] + m[0], a[1] + m[1]]; }, [0, 0])) : C.ret.map(() => [0, 0]);
+      for (let i = 0; i < nS; i++) {
+        let e = C.ein[i]; for (let k = 0; k < nS; k++) { const m = cmul(Eu[k][i], uu[k]); e = [e[0] + m[0], e[1] + m[1]]; }
+        res.servos[i].psdE[fi] += p * (e[0] ** 2 + e[1] ** 2);
+        res.servos[i].psdU[fi] += p * (uu[i][0] ** 2 + uu[i][1] ** 2);
+      }
+      for (let m = 0; m < nA; m++) { let xv = C.dx[m]; for (let k = 0; k < nS; k++) { const q = cmul(Xu[k][m], uu[k]); xv = [xv[0] + q[0], xv[1] + q[1]]; } res.psdX[m][fi] += p * (xv[0] ** 2 + xv[1] ** 2); }
+    }
+  }); } finally { I.exactTones(false); }
+  // each loop's margins, with the others open
+  res.servos.forEach((q, i) => {
+    q.limit = limit[i];
+    const L = Array.from(FG, (_, j) => [q.Lre[j], q.Lim[j]]), mag = L.map(c => Math.hypot(c[0], c[1]));
+    // the phase unwrapped up from the lowest frequency
+    const ph = []; let prev = null;
+    for (const c of L) { let a = Math.atan2(c[1], c[0]) * 180 / Math.PI; if (prev !== null) { while (a - prev > 180) a -= 360; while (a - prev < -180) a += 360; } ph.push(a); prev = a; }
+    const j0 = mag.findIndex(m => m > 0);
+    q.wrongSign = j0 >= 0 && q.Lre[j0] < 0 && Math.abs(q.Lim[j0]) < Math.abs(q.Lre[j0]) && mag[j0] > 1;
+    // the unity-gain crossing: the highest frequency where |L| falls through 1
+    q.fu = 0; q.pm = null;
+    for (let j = FG.length - 1; j > 0; j--) if (mag[j - 1] >= 1 && mag[j] < 1) { const t = Math.log(mag[j - 1]) / (Math.log(mag[j - 1]) - Math.log(mag[j])); q.fu = FG[j - 1] * Math.pow(FG[j] / FG[j - 1], t); q.pm = 180 + ph[j - 1] + t * (ph[j] - ph[j - 1]); break; }
+    // the phase crossing: where it first reaches -180 (about the lowest frequency's own phase, an integrator's -90 or not)
+    q.f180 = 0; q.gm = null;
+    const base = Math.round(ph[0] / 360) * 360;
+    for (let j = 1; j < FG.length; j++) if (ph[j - 1] - base > -180 && ph[j] - base <= -180) { const t = (ph[j - 1] - base + 180) / (ph[j - 1] - ph[j]); q.f180 = FG[j - 1] * Math.pow(FG[j] / FG[j - 1], t); const m = Math.exp(Math.log(mag[j - 1]) + t * (Math.log(mag[j]) - Math.log(mag[j - 1]))); q.gm = m > 0 ? 1 / m : null; break; }
+  });
+  return res;
+}
+function cinv(M) {
+  const n = M.length, A = M.map((r, i) => r.map(c => c.slice()).concat(Array.from({ length: n }, (_, k) => [i === k ? 1 : 0, 0])));
+  for (let c = 0; c < n; c++) {
+    let p = c; for (let r = c + 1; r < n; r++) if (Math.hypot(...A[r][c]) > Math.hypot(...A[p][c])) p = r;
+    if (!(Math.hypot(...A[p][c]) > 1e-300)) return null;
+    [A[c], A[p]] = [A[p], A[c]];
+    const piv = A[c][c];
+    for (let k = 0; k < 2 * n; k++) A[c][k] = cdiv(A[c][k], piv);
+    for (let r = 0; r < n; r++) if (r !== c) { const m = A[r][c]; for (let k = 0; k < 2 * n; k++) { const q = cmul(m, A[c][k]); A[r][k] = [A[r][k][0] - q[0], A[r][k][1] - q[1]]; } }
+  }
+  return A.map(r => r.slice(n));
+}
+/* a block's response to small changes d on its inputs, about its steady inputs In */
+function linBlock(E, In, d) {
+  const I = ELEC_IN;
+  switch (E.kind) {
+    case 'amp': case 'tia': return I.through(d[0], I.pole(E.gain, E.bw), 'V');
+    case 'lpf': case 'hpf': case 'bpf': return I.through(d[0], I.ELEC_FILTER[E.kind](E), d[0].unit);
+    case 'mixer': return I.sum(I.mixer(d[0], In[1], E.k), I.mixer(In[0], d[1], E.k), 1, 1);
+    case 'att': { const g = Math.pow(10, -Math.max(0, E.db) / 20); return I.through(d[0], () => [g, 0], d[0].unit); }
+    case 'biastee': return I.biasTee(E, d[0], d[1]);
+    case 'sum': return I.sum(d[0], d[1], E.ga, E.gb);
+    case 'node': return d[0];
+    case 'custom': {
+      const x0 = In[0].dc, hh = 1e-6 * Math.max(1e-12, Math.abs(x0)), f = x => I.customDcValue(E.customDC, x);
+      let g = 0; try { g = (f(x0 + hh) - f(x0 - hh)) / (2 * hh); } catch (err) { g = 0; }
+      return I.through(d[0], () => [g, 0], E.customDC.output || 'V');
+    }
+    case 'daq': return d[0];
+    case 'lockin': {
+      const Ref = E.refsrc === 'int' ? null : In[1], bi = I.lateIx(ELEC_KINDS.lockin, 'b');
+      const L = I.lockin(E, d[0], Ref, E.input === 'amb' ? d[bi] || I.zero() : null);
+      // (its reference stirred is not its signal: the reference's tone comes from outside the loop)
+      return [L.outX, L.outY];
+    }
+    default: return null;
+  }
+}
+
+/* ---------- the time run ---------- */
+function timeRun(Sys, R0, M, o) {
+  const { dt, fFast, tOn, cavPole } = o, A = Sys.acts, I = ELEC_IN, nA = A.length, Sv = Sys.servos;
+  let N = o.N;
+  const val = new Map();                          // port -> { s, T } this step
+  const noise = new Map();                        // a port's (or input's) series of noise
+  let seedN = o.seed;
+  const series = psd => noiseSeries(psdFn(psd), N, dt, seedN++);
+  // the photodiodes: a cavity's storage on each drive, their amplifier's own bandwidth, their own noise
+  const dets = Sys.dets.map(D => {
+    const fcs = cavPole(D), lag = A.map(() => chain(fcs.map(fc => poleFac(1, fc)), dt)), amp = chain(D.el.bandwidth > 0 ? [poleFac(1, D.el.bandwidth)] : [], dt);
+    return { D, key: pkey(D.el.id, D.idx), lag, amp, nz: null };
+  });
+  const E0 = M.read(o.x0);
+  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), limits: Sv.map(() => false) };
+  const X0 = M.exact(o.x0);
+  dets.forEach((d, j) => { const ex = X0[j]; d.nz = ex.psd ? series(ex.psd) : null; d.lag.forEach((c, k) => c.hold(o.x0[k])); d.amp.hold(E0[j].dc); });
+  // the drives' own response
+  const act = A.map((a, k) => { const c = chain(actFactors(a.el, a.port), dt); c.hold(o.x0[k]); return c; });
+  // the blocks
+  const run = [];
+  for (const E of Sys.order) {
+    const ins = lpInIdx(E).map(i => {
+      const s = lpSrc(Sys, E, i), k = s ? pkey(...s) : null, F = s ? getEl(s[0]) : null, inside = F && (Sys.blocks.has(F) || isDet(F));
+      if (inside) return { k };
+      const S = k ? R0.out.get(k) : null;
+      if (!S) return { ext: { dc: 0, slow: [], fast: [] } };
+      const X = extIn(S, fFast);
+      if (S.psd.some(p => p > 0)) X.nz = series(S.psd);
+      return { ext: X };
+    });
+    run.push({ E, ins, st: makeRun(E, dt, fFast, series) });
+  }
+  const read = (q, n, t) => {
+    if (q.k) return val.get(q.k) || { s: 0, T: [] };
+    const X = q.ext; let s = X.dc;
+    for (const tn of X.slow) { const w = lpW(tn.f) * t; s += tn.re * Math.cos(w) - tn.im * Math.sin(w); }
+    if (X.nz) s += X.nz[n];
+    return { s, T: X.fast };
+  };
+  // the servos: their states
+  const sv = Sv.map(S => ({ I: 0, d: S.kd ? chain([fac([S.kd * lpW(S.fd), 0], [-lpW(S.fd), 0], [-S.kd * lpW(S.fd) ** 2, 0])], dt) : null, out: chain([poleFac(1, S.bw)], dt) }));
+  sv.forEach((q, i) => q.out.hold(offOf(Sv[i])));
+  // what is kept: about 4000 points of each
+  const every = Math.max(1, Math.floor(N / 4000)), keepT = [], keepE = Sv.map(() => []), keepU = Sv.map(() => []), keepX = A.map(() => []);
+  const tail = Math.max(1, Math.floor(N / 10)), sumX = new Float64Array(nA), sumU = new Float64Array(Sv.length), sumE = new Float64Array(Sv.length), sumE2 = new Float64Array(Sv.length);
+  const half = Math.floor(N / 2), uHalf = Sv.map(() => []);
+  let x = o.x0.slice(), n = 0, tEnd = 0;
+  const xd = A.map(() => 0);
+  for (n = 0; n < N; n++) {
+    const t = n * dt;
+    // the light, from where the drives stand (each photodiode seeing them through its cavity's storage)
+    let bad = false;
+    for (let j = 0; j < dets.length; j++) {
+      const d = dets[j], xs = d.lag.map((c, k) => c.F.length ? c.step(x[k]) : x[k]);
+      const R = M.read(xs);
+      if (!R) { bad = true; break; }
+      const r = R[j];
+      let s = d.amp.F.length ? d.amp.step(r.dc) : r.dc;
+      const T = [];
+      for (const q of r.T) { if (q.f <= fFast) { const w = lpW(q.f) * t; s += q.re * Math.cos(w) - q.im * Math.sin(w); } else T.push(q); }
+      if (d.nz) s += d.nz[n];
+      val.set(d.key, { s, T });
+    }
+    if (bad) break;
+    // the electronics, in order
+    for (const B of run) {
+      const ins = B.ins.map(q => read(q, n, t));
+      if (B.E.kind === 'servo') {
+        const i = Sv.indexOf(B.E), S = B.E, q = sv[i], on = S.lock !== 'off' && t >= tOn[i];
+        const e = S.sign * (ins[0].s - S.sp - (ins[1] ? ins[1].s : 0));
+        let raw = S.voff;
+        if (on) {
+          q.I = clamp(q.I + S.ki * e * dt, -Math.max(0, S.ilim), Math.max(0, S.ilim));
+          raw += S.kp * e + q.I + (q.d ? q.d.step(e) : 0);
+        }
+        const u = q.out.step(clamp(raw, S.vmin, S.vmax));
+        val.set(pkey(S.id, nInOf(S)), { s: u, T: [] });
+        if (n % every === 0) { keepE[i].push(e); keepU[i].push(u); }
+        if (n >= N - tail) { sumU[i] += u; sumE[i] += e; sumE2[i] += e * e; }
+        if (n >= half) uHalf[i].push(u);
+        continue;
+      }
+      const outs = B.st(ins, t, n), keys = lpOutKeys(B.E);
+      outs.forEach((v, j) => val.set(keys[j], v));
+    }
+    // the drives move
+    for (let k = 0; k < nA; k++) {
+      const a = A[k], s = srcKey(Sys, a.el, a.idx), d = s && val.has(s) ? val.get(s).s : (s ? (R0.out.get(s) || { dc: 0 }).dc : 0);
+      xd[k] = d;
+      x[k] = act[k].F.length ? act[k].step(d) : d;
+      if (n % every === 0) keepX[k].push(x[k]);
+      if (n >= N - tail) sumX[k] += x[k];
+    }
+    if (n % every === 0) keepT.push(t);
+    tEnd = t;
+  }
+  const done = Math.max(1, n), ntail = Math.max(1, Math.min(tail, done));
+  const got = n >= N;
+  const xEnd = got ? Array.from(sumX, v => v / ntail) : x.slice();
+  const uEnd = got ? Array.from(sumU, v => v / ntail) : Sv.map((S, i) => keepU[i].length ? keepU[i][keepU[i].length - 1] : offOf(S));
+  const eEnd = got ? Array.from(sumE, v => v / ntail) : Sv.map((S, i) => keepE[i].length ? keepE[i][keepE[i].length - 1] : 0);
+  const eRmsEnd = got ? Array.from(sumE2, (v, i) => Math.sqrt(Math.max(0, v / ntail - eEnd[i] ** 2))) : Sv.map(() => 0);
+  // a swing that keeps going: over the second half, the output crossing its mean, and how far it goes
+  const osc = uHalf.map((U, i) => {
+    if (U.length < 20) return null;
+    const m = U.reduce((a, b) => a + b, 0) / U.length;
+    let lo = Infinity, hi = -Infinity, cross = [];
+    for (let k = 1; k < U.length; k++) { lo = Math.min(lo, U[k]); hi = Math.max(hi, U[k]); if (U[k - 1] < m && U[k] >= m) cross.push(k - 1 + (m - U[k - 1]) / (U[k] - U[k - 1])); }
+    const S = Sv[i], amp = (hi - lo) / 2;
+    if (cross.length < 4 || !(amp > 0.002 * Math.max(1e-12, S.vmax - S.vmin))) return null;
+    // a swing, not noise: its crossings evenly spaced
+    const gaps = cross.slice(1).map((c, k) => c - cross[k]), gm = gaps.reduce((a, b) => a + b, 0) / gaps.length;
+    if (Math.sqrt(gaps.reduce((a, g) => a + (g - gm) ** 2, 0) / gaps.length) > 0.1 * gm) return null;
+    return { f: (cross.length - 1) / ((cross[cross.length - 1] - cross[0]) * dt), amp };
+  });
+  const limits = sv.map((q, i) => Sv[i].ki !== 0 && Math.abs(q.I) >= 0.999 * Math.max(0, Sv[i].ilim));
+  return { t: keepT, n, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, limits };
+}
+/* a block's step in time: (inputs, t, n) -> its outputs, each { s, T } */
+function makeRun(E, dt, fFast, series) {
+  const I = ELEC_IN;
+  const linear1 = (F, nzPsd, clip) => {
+    const c = chain(F, dt), nz = nzPsd ? series(nzPsd) : null;
+    let started = false;
+    return (ins, t, n) => {
+      const a = ins[0];
+      let u = a.s + (nz ? nz[n] : 0);
+      if (!started) { c.hold(a.s); started = true; }
+      let s = c.step(u);
+      if (clip) s = clamp(s, -clip, clip);
+      return [{ s, T: scaleT(a.T, c.H) }];
+    };
+  };
+  const white = v => Float64Array.from(I.FG, () => v);
+  switch (E.kind) {
+    case 'amp': return linear1([poleFac(E.gain, E.bw)], white((E.en * 1e-9) ** 2), E.vmax);
+    case 'tia': return linear1([poleFac(E.gain, E.bw)], white((E.inoise * 1e-12) ** 2 + (E.gain > 0 ? 4 * I.KT / E.gain : 0)), E.vmax);
+    case 'lpf': case 'hpf': case 'bpf': return linear1(filterFactors(E), null, 0);
+    case 'att': { const g = Math.pow(10, -Math.max(0, E.db) / 20); return ins => [{ s: g * ins[0].s, T: ins[0].T.map(q => ({ f: q.f, re: g * q.re, im: g * q.im })) }]; }
+    case 'node': return ins => [ins[0]];
+    case 'sum': return ins => { const T = []; for (const q of ins[0].T) addT(T, q.f, E.ga * q.re, E.ga * q.im); for (const q of ins[1].T) addT(T, q.f, E.gb * q.re, E.gb * q.im); return [{ s: E.ga * ins[0].s + E.gb * ins[1].s, T }]; };
+    case 'mixer': return (ins, t) => [mixT(ins[0], ins[1], E.k, fFast, t)];
+    case 'biastee': {
+      const hp = chain([fac([1, 0], [-lpW(Math.max(1e-6, E.fc)), 0], [-lpW(Math.max(1e-6, E.fc)), 0])], dt), lp = chain([poleFac(1, Math.max(1e-6, E.fc))], dt);
+      return ins => [{ s: hp.step(ins[0].s) + lp.step(ins[1].s), T: scaleT(ins[0].T, hp.H).concat(scaleT(ins[1].T, lp.H)) }];
+    }
+    case 'comp': return ins => [{ s: ins[0].s > E.thr ? E.vhi : E.vlo, T: [] }];
+    case 'custom': return ins => { let s = 0; try { s = I.customDcValue(E.customDC, ins[0].s); } catch (err) { s = 0; } return [{ s, T: [] }]; };
+    case 'daq': {
+      const fs = Math.max(1e-3, E.rate), lsb = 2 * Math.max(1e-9, E.range) / 2 ** Math.round(clamp(E.bits, 1, 32));
+      let held = 0, next = 0;
+      return (ins, t) => { if (t >= next) { held = clamp(Math.round(ins[0].s / lsb) * lsb, -E.range, E.range); next = (Math.floor(t * fs) + 1) / fs; } return [{ s: held, T: [] }]; };
+    }
+    case 'lockin': {
+      // its input stage (current, AC coupling), then its two mixers against its reference, each through n poles
+      const Ii = I.LOCKIN_I[E.input], pre = [];
+      if (Ii) pre.push(poleFac(1, Ii.bw));
+      if (E.couple === 'ac') pre.push(fac([1, 0], [-lpW(I.LOCKIN_AC_FC), 0], [-lpW(I.LOCKIN_AC_FC), 0]));
+      const pc = chain(pre, dt), nP = Math.round(clamp(E.slope, 1, 4)), tau = Math.max(1e-9, E.tau), lpX = chain(Array.from({ length: nP }, () => poleFac(1, 1 / (2 * Math.PI * tau))), dt), lpY = chain(Array.from({ length: nP }, () => poleFac(1, 1 / (2 * Math.PI * tau))), dt);
+      const k = E.sens > 0 ? I.LOCKIN_OUT_FS / E.sens : 1, nz = Ii ? series(white(Ii.in * Ii.in)) : null;
+      let ref = null, refOk = false;
+      return (ins, t, n) => {
+        let a = ins[0];
+        if (E.input === 'amb') { const b = ins[ins.length - 1]; a = { s: a.s - b.s, T: a.T.concat(b.T.map(q => ({ f: q.f, re: -q.re, im: -q.im }))) }; }
+        if (!refOk) {
+          refOk = true;
+          const Rs = E.refsrc === 'int' ? I.lockinSine(E) : (() => { const r = ins[1]; const S = I.zero(); S.dc = 0; S.tones = r.T.map(q => ({ f: q.f, re: q.re, im: q.im })); return S; })();
+          ref = lockinRef(E, Rs);
+        }
+        const s0 = (pc.F.length ? pc.step(a.s + (nz ? nz[n] : 0)) : a.s);
+        const T0 = pc.F.length ? scaleT(a.T, pc.H) : a.T, Sg = { s: s0, T: T0 };
+        if (!ref) return [{ s: 0, T: [] }, { s: 0, T: [] }];
+        const R = th => ref.fd > fFast ? { s: 0, T: [{ f: ref.fd, re: Math.SQRT2 * Math.cos(th), im: Math.SQRT2 * Math.sin(th) }] } : { s: Math.SQRT2 * Math.cos(lpW(ref.fd) * t + th), T: [] };
+        const mx = mixT(Sg, R(ref.th), 1, fFast, t), my = mixT(Sg, R(ref.th + Math.PI / 2), 1, fFast, t);
+        return [{ s: k * lpX.step(mx.s), T: [] }, { s: k * lpY.step(my.s), T: [] }];
+      };
+    }
+    default: return () => lpOutKeys(E).map(() => ({ s: 0, T: [] }));
+  }
+}

@@ -788,3 +788,22 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the water is a part of its own, taken off the bench when drained (a 0.05 mm air gap from the glass:
   RB-53). A JEKcad snow STL floats in the water and is swapped for one settled on the hill when drained. A tag reads
   "AIR inside (drained)".
+
+## RB-58: A receiving horn reads 0 mW from any source but a horn: no far-away (plane-wave) radio source
+- Status: open. Found 21 Dec 2026 (hand-made reel "Why did Arecibo hang a dome over its dish?", chal/areci.cjs in the
+  reel repo), on main 6ed32f88.
+- Area: the RF parts (a detector set up as a millimetre-wave receiving horn, `mmw`) and the sources: the horn's reading
+  is worked out only from a transmitting horn's own beam, not from rays or a field that reach it from a plain source.
+- What happens:
+  - A radio telescope's signal comes from a star: a plane wave. The bench: a plain source (wide, no divergence, any
+    wavelength, the field on or off) pointing at a concave mirror, the receiving horn at the mirror's focus.
+  - The rays land on the horn's mouth (the trace shows them there), but the horn reads 0 mW.
+  - Swap the plain source for a transmitting horn and the receiving horn reads a power. There is no source that stands
+    for a far-away emitter (a plane wave over an aperture) in the RF area.
+- Expected: a receiving horn reads the power of whatever reaches its mouth (rays or the field), or the RF area has a
+  far-field / plane-wave source, so a dish antenna can be shown receiving from the sky.
+- Reproduce: a source 300 mm wide pointing down onto a mirror R 1000 mm facing up; a detector with mmw (a receiving
+  horn) at the focus, 500 mm above the mirror, facing down. `J.detector(name).mw` is 0; with a transmitting horn in the
+  source's place it is not.
+- Reel's handling: the reel is told with the app's ray optics instead (a source of rays standing for the radio signal,
+  a bare photodiode as the receiver), labelled "drawn as rays". The app is not changed.

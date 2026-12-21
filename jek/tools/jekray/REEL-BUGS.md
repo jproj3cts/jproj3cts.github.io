@@ -873,7 +873,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: round mirrors, said in the caption ("drawn round: the simulator's mirrors are round"). The app is not
   changed.
 
-## RB-60: In 3D, the ambient occlusion differs from frame to frame while a part is being moved, even with the view held still
+## RB-62: In 3D, the ambient occlusion differs from frame to frame while a part is being moved, even with the view held still
 - Status: open. Found 21 Dec 2026 (hand-made reel "How do satellites talk by laser across 5,000 km?", vid/rsat.cjs in the
   reel repo), on main 6ed32f88. Related to RB-56, but the RB-56 workaround (run the page clock on after each camera move)
   does not cure it.

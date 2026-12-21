@@ -931,3 +931,27 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: shown as the app draws it (both beams' starting widths are right; the 8 cm beam's near field is drawn a
   little wider than it is); the reel's close-up keeps within 15 mm of the start, and the numbers shown are the far
   screen's readings.
+
+## RB-66: Light that a polariser stops is not drawn at all, even along its path before the polariser
+- Status: reported (21 Dec 2026), confirmed headless and in the 3D view.
+- Area: ray tracing / drawing (engines/trace.js: a ray's entry in `lastTrace.rays` carries one weight `w`, the power it
+  has at its END; ui/render.js and ui/view3d.js draw the whole entry at `powerFade(rayPowerShare(r))` from that `w`). A
+  polariser is not an event that starts a new entry, so a ray it absorbs keeps one entry from its last split to the
+  polariser, with the power left after the polariser.
+- Found: 21 Dec 2026, "Why do polarised sunglasses kill the glare off snow?" (jek-insta vid/rsung.cjs, chal/sung.cjs).
+- What happens: with "Fade weak rays" on (the default), a beam that a polariser blocks disappears from wherever its entry
+  starts (the source, or the last reflection or refraction) up to the polariser, though it carries its full power
+  there. The bench's panel counts it under "Dropped below the power floor". Examples:
+  - 2D, crossed polarisers: a p-polarised laser (1 mW) → P1 (axis 0) → P2 (axis 90): ONE entry from the laser to P2, w
+    3.75e-33, so nothing is drawn between the laser and P2 (P2 at axis 0: the entry runs to the detector with w 1).
+  - 3D, glare off ice into a polariser (axis 90): the s-polarised glare, 3.54e-2 mW from the bounce to the polariser,
+    is one entry with w 1.3e-34, so no glare is drawn between the ice and the polariser; the incoming beam ends on the
+    ice as if nothing bounced. Taking the polariser away draws the glare (w 3.54e-2).
+- Expected: light drawn by the power it carries along each leg: the beam at full strength up to the polariser and only
+  what passes after it (a weight per leg, or the polariser starting a new entry as a coated face does).
+- Reproduce (headless, any bench): `{ source x -100, angle 0, rays 1, power 1, pol 'p', gauss false }`, polarisers at x 0
+  (axis 0) and x 100 (axis 90), a detector at x 200; trace and read `lastTrace.rays`: one entry `[x -100→100] w ~4e-33`.
+  On the page: the same bench in 2D or 3D shows no beam at all from the laser.
+- Reel's handling: the sunglasses' lens is modelled as it is really made, a polarising film behind a clear polycarbonate
+  lens (a 'window' prism, uncoated): the lens's front face splits the ray, so the glare up to the lens is drawn at its
+  true power. Every number is read with that lens on the bench.

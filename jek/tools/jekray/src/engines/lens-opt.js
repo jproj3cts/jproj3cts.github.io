@@ -1,6 +1,7 @@
 import { lensSystem, pupilRings, rayAt, seidel, traceField } from './lens-engine.js';
 import { asphGet, asphSet, cfgApply, cfgCond, designEpd, designOf, objOpts, editable, getV, mcOf, posOf, setV, primaryNm, solveDesign, surfSag, surfaceParts } from './lens-design.js';
 import { glassInfo, glassSearch } from '../core/glass.js';
+import { CATALOG_MAKERS } from '../core/glass-cat.js';
 import { mtfAt, paraxHeight } from './lens-analysis.js';
 import { seededRng, solveCholesky } from '../core/numeric.js';
 
@@ -435,11 +436,10 @@ export function modelOf(mat) {
   const k = mat && mat.glass, I = k && glassInfo(k);
   return { glass: 'Model', nd: I && isFinite(I.nd) ? +I.nd.toFixed(5) : 1.5168, vd: I && isFinite(I.vd) ? +I.vd.toFixed(3) : 64.17 };
 }
-const MAKERS = /^(Schott|Ohara|Hoya|CDGM|Sumita)$/;
 let realGlasses = null;
 const GLASS_REACH = 2;                              // how far (in those units) a model glass may stray from the nearest real one
 export function nearestGlass(nd, vd, withDistance) {
-  if (!realGlasses) realGlasses = glassSearch('').filter(([, maker]) => MAKERS.test(maker)).map(([k]) => { const I = glassInfo(k); return I && isFinite(I.nd) && isFinite(I.vd) && I.vd > 0 ? [k, I.nd, I.vd] : null; }).filter(Boolean);
+  if (!realGlasses) realGlasses = glassSearch('').filter(([, maker]) => CATALOG_MAKERS.includes(maker)).map(([k]) => { const I = glassInfo(k); return I && isFinite(I.nd) && isFinite(I.vd) && I.vd > 0 ? [k, I.nd, I.vd] : null; }).filter(Boolean);
   let best = null, bd = Infinity;
   for (const [k, n, v] of realGlasses) { const d = ((n - nd) / 0.01) ** 2 + (v - vd) ** 2; if (d < bd) { bd = d; best = k; } }
   return withDistance ? { k: best, d: Math.sqrt(bd) } : best;
@@ -452,7 +452,7 @@ export function nearestGlass(nd, vd, withDistance) {
    its merit taken; the best is kept, if it is better than the glass already there (a model glass is
    always replaced). The glasses are taken one after another, and passes made over them all until one
    changes nothing. */
-export const GLASS_MAKERS = ['Schott', 'Ohara', 'Hoya', 'CDGM', 'Sumita'];
+export const GLASS_MAKERS = CATALOG_MAKERS;
 /* the materials marked V, by index */
 export function substIndices(prob) {
   const { P, design: D } = prob, out = [];

@@ -1503,6 +1503,35 @@ const TESTS = [
       return (n(587.5618) - 1) / (n(486.1327) - n(656.2725));
     },
   },
+  {
+    name: 'A glass block’s readout says when the light is outside its glass’s fitted range, and the glass search shows each glass’s maker and range',
+    why: 'an N-BK7 window lit at 1064 nm: its readout gives n there and no warning; lit at 3000 nm, past the 300–2500 nm its formula is fitted over, a row “Outside N-BK7’s range” saying the index is extrapolated; Material › Search the glass catalogues… finds Hikari’s J-LASF016 with its maker and range, and choosing it puts it on the window (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const lit = async nm => {
+        J.load(bench('glass-range', [src({ x: -40, width: 1, rays: 1, wavelength: nm }), { type: 'prism', name: 'Win', x: 0, y: 0, angle: 0, shape: 'window', size: 20, thickness: 5, material: { glass: 'N-BK7' } }]));
+        J.select('Win'); await frame(); await frame();
+        return D.getElementById('panel').textContent;
+      };
+      const p1 = await lit(1064), p3 = await lit(3000);
+      const inside = /n at 1064 nm/.test(p1) && !/Outside N-BK7/.test(p1);
+      const outside = /Outside N-BK7\u2019s range/.test(p3) && /300\u20132500 nm/.test(p3) && /extrapolated/.test(p3);
+      // the search, from the Material list
+      const sel = [...D.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.value === 'search'));
+      sel.value = 'search'; sel.dispatchEvent(new Event('change'));
+      await frame();
+      const q = D.getElementById('glassSearch'), list = D.getElementById('glassList');
+      q.value = 'J-LASF016'; q.dispatchEvent(new Event('input'));
+      const opt = [...list.options].find(o => o.value === 'J-LASF016');
+      const shown = !!opt && /Hikari/.test(opt.textContent) && /\d+\u2013\d+ nm/.test(opt.textContent);
+      list.value = 'J-LASF016'; D.getElementById('glassUse').click();
+      await frame();
+      const chosen = J.byName('Win').material.glass === 'J-LASF016';
+      if (!(inside && outside && shown && chosen)) console.log('glass range', JSON.stringify({ inside, outside, shown, chosen, opt: opt && opt.textContent }));
+      return inside && outside && shown && chosen ? 1 : 0;
+    },
+  },
 
   { group: 'Paraxial optics' },
   {
@@ -8263,6 +8292,30 @@ const TESTS = [
     },
   },
   {
+    name: 'In 3D the picture stays put as a part’s panel opens and closes, near parts and far ones alike',
+    why: 'the Michelson in 3D, seen from the corner: a part picked opens its panel and the canvas narrows; the picture is shifted on the canvas by as much as the canvas’s middle moved (a lens shift), the camera left where it is. Moving the camera instead (a pan) kept the target in place but slid parts nearer and farther by different amounts, the view lurching as the panel opened. Passes if the laser, the far mirror and the near one each stay within a pixel on the screen with the panel opened and closed again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(JSON.parse(getDemo('michelson'))); J.select(null);
+      try {
+        await J.view3d.set(true); J.view3d.view('iso'); await wait(700);
+        const at = () => { const r = doc.getElementById('stage').getBoundingClientRect(); return ['Laser', 'Fixed mirror', 'Moving mirror'].map(n => { const s = J.view3d.screenOf(n); return [r.left + s.x, r.top + s.y]; }); };
+        const settle = async () => { await wait(150); for (let i = 0; i < 4; i++) await new Promise(r => rigWin().requestAnimationFrame(r)); await wait(150); };
+        const a = at(), w0 = doc.getElementById('stage').clientWidth;
+        J.select('50/50 cube'); await settle();
+        const b = at(), w1 = doc.getElementById('stage').clientWidth;
+        J.select(null); await settle();
+        const c = at();
+        const off = (P, Q) => Math.max(...P.map((p, i) => Math.hypot(p[0] - Q[i][0], p[1] - Q[i][1])));
+        const res = { narrowed: w0 - w1, opened: +off(a, b).toFixed(2), closed: +off(a, c).toFixed(2) };
+        const ok = w1 < w0 && res.opened < 1 && res.closed < 1;
+        if (!ok) console.log('3D stays put', JSON.stringify(res));
+        return ok ? 1 : 0;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'In 3D a right-click opens the bench’s menu, and a part added lands in view',
     why: 'the Michelson in 3D: a right-click (no drag) on the fixed mirror opens its menu (Duplicate first), on empty bench the bench’s (Paste here first); a lens added from the menu lands within 25 mm of where the view looks (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -9591,6 +9644,61 @@ const TESTS = [
       return 1;
     },
   },  { group: 'Data export' },
+  {
+    name: 'Video or GIF: a sweep recorded a frame a step, as a GIF from File › Export and as WebM from the sweep’s Record this sweep, leaves the bench as it was',
+    why: 'a screen swept in x on 6 steps: File › Export › Video or GIF… records steps 1 to 4 as a GIF (GIF89a, 4 frames of the size asked, each with its palette); the sweep’s Record this sweep records steps 1 to 3 as WebM (a non-empty video/webm, its EBML header); afterwards the screen is where it was, nothing plays and Undo has nothing new (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(bench('video', [src({ name: 'Laser', rays: 5 }), screen({ name: 'Sc', x: 60, sweeps: { x: { min: 50, max: 70, freq: 1, phase: 0, wave: 'ramp', steps: 6 } } })]));
+      J.trace();
+      const doc = rigDoc(), W = rigWin(), A = W.HTMLAnchorElement.prototype, was = A.click, got = [], blobs = new Map(), mk = W.URL.createObjectURL;
+      W.URL.createObjectURL = b => { const u = mk.call(W.URL, b); blobs.set(u, b); return u; };
+      A.click = function () { if (this.download) got.push({ name: this.download, href: this.href }); else return was.call(this); };
+      const wait = async (f, n = 1200) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
+      const x0 = J.byName('Sc').x, undoWas = doc.getElementById('btnUndo').disabled;
+      // the GIF's blocks walked: its size, its frames (each an image descriptor with its own colour table), the trailer
+      const gifRead = b => {
+        const s = String.fromCharCode(...b.subarray(0, 6)), w = b[6] | (b[7] << 8), hh = b[8] | (b[9] << 8), frames = [];
+        let p = 13 + (b[10] & 0x80 ? 3 * (2 << (b[10] & 7)) : 0);
+        const skip = () => { for (let k = b[p++]; k; k = b[p++]) p += k; };
+        while (p < b.length && b[p] !== 0x3b) {
+          const t = b[p++];
+          if (t === 0x21) { p++; skip(); continue; }
+          if (t !== 0x2c) return null;
+          const fw = b[p + 4] | (b[p + 5] << 8), fh = b[p + 6] | (b[p + 7] << 8), pk = b[p + 8];
+          p += 9; if (pk & 0x80) p += 3 * (2 << (pk & 7));
+          p++; skip(); frames.push({ w: fw, h: fh, palette: !!(pk & 0x80) });
+        }
+        return { s, w, h: hh, frames, end: b[p] === 0x3b };
+      };
+      try {
+        W.localStorage.setItem('jek-rt-video', JSON.stringify({ view: '2d', mode: 'sweep', fmt: 'gif', width: 200, scale: 1, fps: 10, from: 1, to: 4, label: true, readouts: false }));
+        doc.getElementById('btnExportVideo').click();
+        const dlg = doc.getElementById('videoDialog');
+        const asked = dlg.open && /6 steps a cycle/.test(dlg.querySelector('.rt-vidnote').textContent);
+        doc.getElementById('videoGo').click();
+        await wait(() => got.length === 1);
+        const gb = got[0] && blobs.get(got[0].href), G = gb ? gifRead(new Uint8Array(await gb.arrayBuffer())) : null;
+        const okGif = !!G && /\.gif$/.test(got[0].name) && gb.type === 'image/gif' && G.s === 'GIF89a' && G.w === 200 && G.frames.length === 4 && G.frames.every(f => f.w === G.w && f.h === G.h && f.palette) && G.end;
+        // the sweep's own button: its controls opened, Record this sweep, WebM
+        W.localStorage.setItem('jek-rt-video', JSON.stringify({ view: '2d', mode: 'sweep', fmt: 'webm', width: 200, scale: 1, fps: 20, from: 1, to: 3, label: true, readouts: true }));
+        J.select('Sc');
+        await wait(() => !!doc.querySelector('#panel .rt-sweep-line'));
+        doc.querySelector('#panel .rt-sweep-line').click();
+        await wait(() => [...doc.querySelectorAll('#panel button')].some(b => b.textContent === 'Record this sweep'));
+        [...doc.querySelectorAll('#panel button')].find(b => b.textContent === 'Record this sweep').click();
+        const own = doc.getElementById('videoTitle').textContent === 'Record this sweep';
+        doc.getElementById('videoGo').click();
+        await wait(() => got.length === 2);
+        const vb = got[1] && blobs.get(got[1].href), head = vb ? new Uint8Array(await vb.slice(0, 4).arrayBuffer()) : [];
+        const okWebm = !!vb && /\.webm$/.test(got[1].name) && vb.type === 'video/webm' && vb.size > 200 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+        await wait(() => !doc.querySelector('.rt-recbar'));
+        const same = J.byName('Sc').x === x0 && doc.getElementById('btnPauseAll').disabled && doc.getElementById('btnUndo').disabled === undoWas;
+        if (!(asked && okGif && own && okWebm && same)) console.log('video', JSON.stringify({ asked, okGif, G: G && { s: G.s, w: G.w, h: G.h, n: G.frames.length }, own, okWebm, got: got.map(g => g.name), x: J.byName('Sc').x, x0 }));
+        return asked && okGif && own && okWebm && same ? 1 : 0;
+      } finally { A.click = was; W.URL.createObjectURL = mk; W.localStorage.removeItem('jek-rt-video'); }
+    },
+  },
   {
     name: 'File › Export data lists each kind with its count, and exports the kinds ticked in the format chosen, each file saying what it holds',
     why: 'a laser, a lens and a screen: the dialog lists Readouts (1), Plots (the screen’s, counted from its panel), Screen data (1), Beams, Sweep results (0, so not offered) and The bench (3); readouts alone as JSON give one table with its units and the context (the bench, the version, the date, the screen’s settings); readouts and screen data as Excel come as one workbook; Export everything as NumPy one .npz; none leaves a panel made out of sight on the page (1 when all hold)',
@@ -13084,7 +13192,7 @@ const TESTS = [
         const table = !!rigDoc().querySelector('#lensWs .rt-lsublog tbody tr');
         J.undo();
         const back = J.byName('M').materials[0].glass === 'Model';
-        return boxes === 5 && flint && lower && table && back && I && I.vd < 45 ? 1 : 0;
+        return boxes === 6 && flint && lower && table && back && I && I.vd < 45 ? 1 : 0;
       } finally { J.closeLensDesign(); }
     },
   },

@@ -1,6 +1,7 @@
 import { clamp } from '../core/constants.js';
 import { fmtDbm, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/format.js';
-import { absorbAt, glassKey, matLabel, refIndex } from '../core/glass.js';
+import { absorbAt, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
+import { rangeWords } from '../core/glass-cat.js';
 import { beamAt } from '../core/beams-hom.js';
 import { CRYSTALS, bireMat, filterT, gainAt, walkOff } from '../core/crystals.js';
 import { cellPolar } from '../core/zeeman.js';
@@ -44,6 +45,42 @@ function qpdRows(Q, f) {
   const share = C => Q.sum.mA ? ', ' + f(C.mA / Q.sum.mA) + ' of the sum' : '';
   if (!Q.split) return [row('Sum', Q.sum), ['X and Y', 'behind a cavity, read from its solved field, whose quarters are not taken apart: none']];
   return [['X (right less left)', row('', Q.x)[1] + share(Q.x)], ['Y (top less bottom)', row('', Q.y)[1] + share(Q.y)], row('Sum', Q.sum)];
+}
+/* the wavelengths whose light reaches a part (from the last trace); none reaching it, the bench's sources', and
+   whether any reaches it */
+function partNms(el) {
+  const hit = lastTrace.touched && lastTrace.touched[el.id] ? [...lastTrace.touched[el.id]].map(v => +v.toFixed(2)).sort((a, b) => a - b) : [];
+  const wls = hit.length ? [...new Set(hit)] : [...new Set(project.elements.filter(e => e.type === 'source')
+    .flatMap(e => sourceLines(e)).map(v => +v.toFixed(2)))];
+  if (!wls.length) wls.push(587.6);
+  return { wls, lit: hit.length > 0 };
+}
+/* a row for each of a part's glasses that the light meets outside the range its maker's formula is fitted over
+   (or a measured table's wavelengths): the index there is the formula carried on, or the table's end value */
+export function rangeRows(mats, wls) {
+  const rows = [], seen = new Set();
+  for (const m of mats) {
+    if (!m || typeof m !== 'object' || m.glass === 'AIR' || m.glass === 'custom') continue;
+    const name = matLabel(m);
+    if (seen.has(name)) continue;
+    seen.add(name);
+    const out = wls.filter(nm => outOfRange(m, nm));
+    if (!out.length) continue;
+    const r = outOfRange(m, out[0]);
+    rows.push(['Outside ' + name + '\u2019s range', out.slice(0, 4).map(fmtWl).join(', ') + (out.length > 4 ? '\u2026' : '') +
+      (m.table ? ': its measured table runs ' + rangeWords(r) + ', so its index there is the table\u2019s end value'
+        : ': its formula is fitted over ' + rangeWords(r) + ', so its index there is extrapolated')]);
+  }
+  return rows;
+}
+/* a glass block's readout (a prism, a window, a cube, a clear imported body): its index at the light's wavelengths */
+function glassReadout(el, rows0) {
+  const m = el.material;
+  if (!m || typeof m !== 'object') return [rows0 || [], null];
+  const { wls, lit } = partNms(el), rows = (rows0 || []).slice();
+  if (m.glass !== 'AIR') for (const nm of wls.slice(0, 4)) rows.push(['n at ' + fmtWl(nm), refIndex(m, nm).toFixed(5)]);
+  rows.push(...rangeRows([m], wls));
+  return [rows, (lit ? '' : 'No light reaches it: these are at the bench\u2019s wavelengths. ') + matLabel(m) + (m.table ? ', from its measured table.' : '.')];
 }
 export function updateReadouts() {
   const sel = selected();
@@ -217,8 +254,11 @@ function updateReadoutsIn(container, el) {
     parts = [rows, 'At ' + nm + ' nm, for the light ' + (arr ? 'arriving' : 'arriving square on') + '. Angles from the grating’s normal.'];
   } else if (el.type === 'stl') {
     const sz = meshSize(el), M = el.mesh, hit = (lastTrace && lastTrace.blocked && lastTrace.blocked[el.id]) || 0;
-    parts = [[['Size (along, across, up)', sz.map(v => fmtLen(v)).join(' \u00d7 ')], ['Triangles', M ? String(M.n) : 'none'], ['From', M && M.file ? M.file : '\u2014'],
-      ['Stops light', hit > 0 ? 'yes: the rays and beams that meet it end there' : 'none meets it']], null];
+    const base = [['Size (along, across, up)', sz.map(v => fmtLen(v)).join(' \u00d7 ')], ['Triangles', M ? String(M.n) : 'none'], ['From', M && M.file ? M.file : '\u2014']];
+    parts = el.material && typeof el.material === 'object' && !el.stock ? glassReadout(el, base)
+      : [[...base, ['Stops light', hit > 0 ? 'yes: the rays and beams that meet it end there' : 'none meets it']], null];
+  } else if (el.type === 'prism' || el.type === 'cube') {
+    parts = glassReadout(el);
   } else if (el.type === 'crystal') {
     const nm = benchNms()[0], C = CRYSTALS[el.crystal], no = C.o(nm / 1000), ne = C.e(nm / 1000);
     const rows = [['nₒ, nₑ at ' + nm + ' nm', no.toFixed(4) + ', ' + ne.toFixed(4)]];
@@ -257,16 +297,13 @@ function updateReadoutsIn(container, el) {
     parts = [[['Power stopped', (+pct.toPrecision(4)) + '% of what its sources emit']],
       'How much of the light from the sources that reach it this aperture removes.'];
   } else if (el.type === 'lens') {
-    // the wavelengths whose light reaches this lens (from the last trace); none reaching it, the bench's sources'
-    const hit = lastTrace.touched && lastTrace.touched[el.id] ? [...lastTrace.touched[el.id]].map(v => +v.toFixed(2)).sort((a, b) => a - b) : [];
-    const wls = hit.length ? [...new Set(hit)] : [...new Set(project.elements.filter(e => e.type === 'source')
-      .flatMap(e => sourceLines(e)).map(v => +v.toFixed(2)))];
-    if (!wls.length) wls.push(587.6);
+    const { wls, lit } = partNms(el), hit = lit ? wls : [];
     const rows = [];
     for (const nm of wls.slice(0, 4)) {
       const p = paraxial(el, nm);
       rows.push(['EFL at ' + fmtWl(nm), fmtLen(p.efl)], ['BFL', fmtLen(p.bfl)]);
     }
+    rows.push(...rangeRows(el.materials, wls));
     const unlit = hit.length ? '' : ' No light reaches it: these are at the bench\u2019s wavelengths.';
     const n0 = el.materials.filter(m => m.glass !== 'AIR').map(m => (m.glass === 'custom' ? 'A glass of' : matLabel(m)) + ' n = ' + refIndex(m, wls[0]).toFixed(4)).join('; ');
     const approx = el.materials.some(m => !glassKey(m.glass) && !m.table && m.glass !== 'custom' && m.glass !== 'AIR');

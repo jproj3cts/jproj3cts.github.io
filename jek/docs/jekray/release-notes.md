@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 404 changes</p>
+<p class="note">12 October 2026, 406 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -31,6 +31,8 @@ description: "Every change to JEKray, version by version, the newest first."
 
 <ul>
 <li>Fix: a particle’s <b>Caught by</b> list named each of a Photodetector’s housing plates after the detector, so a script asking for the detector’s share got the housing’s front, some twenty times the share on the diode. The housing is now one row, “Detector’s housing” (a covered Box’s walls likewise), and the detector’s row is its diode. The validation page’s benches use the QPD and the Photodiode where they had the old split detector.</li>
+<li><b>Hikari’s glass catalogue</b>: its 375 glasses join Schott, Ohara, Hoya, CDGM and Sumita, some 1,540 in all, by their own dispersion formulas. The glass search lists each with its maker, nd, Vd and the wavelengths its formula is fitted over, as does the Optics designer’s list; a <b>Particle</b> and <b>JEKfilm</b>’s substrate can now be any catalogue glass too. When the light on a lens, prism, window, cube, clear STL object or particle lies outside its glass’s range, the part’s readout says so: the index there is the formula carried on, never held at its end.</li>
+<li><b>Video and GIF</b>: File › Export › <b>Video or GIF…</b> records the 2D bench or the 3D view as WebM, MP4 (where the browser makes it) or GIF, for a set time or a <b>sweep a frame a step</b>, each step taken once it is drawn in full, so a sweep becomes a clip. Choose the width, 1× or 2×, the frame rate, the steps, and whether each frame carries the sweep’s step and the readouts. A sweep’s own <b>Record this sweep</b> does the same for it alone. Recording changes nothing on the bench; Stop keeps what was recorded.</li>
 <li>Fix: an opaque <b>STL object</b> across a beam now casts its shadow on it as a stop’s edge does: the beam keeps the light that misses it, its field is cut to the object’s outline and diffracts from it, and a detector or camera behind it reads what is left. A beam that only grazed an object went on whole before, and one whose middle met it ended, so a fan’s rays then reached a camera one by one and its peak could read several times too high.</li>
 <li>Fix: a <b>Source</b> tipped up or down laid out its hex, cross or grid pattern straight up rather than across the beam, and turned its rays’ divergence as if the beam were level, so a steeply tipped converging fan did not meet at one point and a beam pointed straight down started half its rays above itself. A tipped fan is now the level fan turned.</li>
 <li>A <b>Source</b> has a <b>Body</b>: a laser module as before, a <b>chip</b> a millimetre deep (a VCSEL, an LED), or <b>none</b>, so a source inside a device modelled round it no longer pokes a 20 mm tube out of its back.</li>

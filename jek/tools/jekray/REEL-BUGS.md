@@ -749,3 +749,21 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   mm a frame: the source's disc flickers with dark streaks.
 - Reel's handling: the recorder (vid/rhubble.cjs, NEAR=300) loads the page with the near plane at 300 mm, by replacing
   that one line as the page is served to the recording browser. Nothing else changes, and the closest view is 430 mm away.
+
+## RB-56: In 3D, ambient occlusion comes and goes from one frame to the next when the view moves a little at a time
+- Status: open. Found 21 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", vid/rglobe.cjs in the
+  reel repo), on main 6ed32f88.
+- Area: ui/view3d.js `draw()`: `moving = now - R.lastDraw < 180`. A draw within 180 ms of the one before has no occlusion,
+  and one 220 ms later puts it back.
+- What happens: a recording moves the camera a few mm per frame (`J.view3d.look` then `J.redraw()`, the page's clock
+  stepped 33 ms a frame). Whether a frame gets the occlusion depends on how long the last draw was ago, so some frames
+  have it and the next does not. Every crevice blinks: where Santa's boots meet his hill, his beard meets his head, the
+  trim ring meets the plinth. The picture's mean brightness in a crevice steps by about 2.5 of 255 on those frames. It
+  reads as clipping flicker. A person turning the view slowly in the app sees the same pop each time they pause.
+- Expected: a view that moves slowly (or any view drawn by `J.redraw()` from a script) keeps its occlusion. Or a
+  `J.view3d` option to draw it in every frame, so frame-by-frame output is steady.
+- Reproduce: a bench with a part standing on another. In a loop, `J.view3d.look()` the eye 1 mm further each step,
+  `J.redraw()`, advance the clock 33 ms and take a screenshot. Compare a crevice's brightness frame by frame: it jumps
+  on some frames.
+- Reel's handling: the recorder runs the page's clock 400 ms on after each camera move (AO=400) before its shot, so the
+  occlusion is in every frame. The app is not changed.

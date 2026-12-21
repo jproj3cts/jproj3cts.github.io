@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 408 changes</p>
+<p class="note">12 October 2026, 409 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Fix: a photodetector read from the <b>diffracted field</b> and driven by a circuit (a steering mirror, a modulator) read 0 V for ever: its field is now worked out at each level of the drive in the background, all at once, and its output says it is being worked out until it is. A Gaussian beam’s reading no longer moves in steps as a <b>knife edge</b> or a diode’s rim crosses it: each cell of the grid the light is read on counts by its share inside the edge, so a knife edge stepped across a beam reads the erf to a part in 10⁴.</li>
 <li>Circuits are <b>clipped at their limits</b>: an amplifier, a TIA, a photodetector’s amplifier, a lock-in’s outputs and a DAQ’s range hold the signal there, and the DC and harmonics come from the clipped waveform, with noise taken as Gaussian, so noise near a rail counts. Noise alone through a comparator, a custom function or a drive gives its true mean and rms. A signal whose tones are too far apart to follow through one period is not worked out, and every block downstream says so, so no block shows a wrong number. Tones that share a period by their spacing (2 kHz and 3 kHz) are followed through it everywhere, and a drive’s table of the light adds levels until a spline follows it (an EOM driven past several Vπ now reads right).</li>
 <li>Fix: the <b>3D view</b> opened on a paused sweep of a 2D field could wait for ever for its field: a render worker still at the last step it had rendered was asked for its share of the paused one, answered for another bench, and was asked again. A worker that has rendered a step is now given the bench again before anything else.</li>
 <li>Fix: a particle’s <b>Caught by</b> list named each of a Photodetector’s housing plates after the detector, so a script asking for the detector’s share got the housing’s front, some twenty times the share on the diode. The housing is now one row, “Detector’s housing” (a covered Box’s walls likewise), and the detector’s row is its diode. The validation page’s benches use the QPD and the Photodiode where they had the old split detector.</li>

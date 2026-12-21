@@ -274,14 +274,52 @@ function arrivalConsts(A, cT) {
   return C;
 }
 const NO_FIELD = Object.freeze([0, 0, 0, 0]);
+/* The share of a cell (centre u, v; half its width hu across and hv up) where inside(u, v) holds, worked out from where
+   its edge crosses the cell's sides (found by bisection) and taken as straight between them: so the share moves
+   smoothly as the edge moves across the cell, where counting points would move it in steps. A cell whose corners all
+   agree is all in or all out; one the edge crosses more than twice (a corner of a slit, two edges) is split in four and
+   each quarter taken so, to four splits (the last taken straight between its crossings). */
+export function cellShare(inside, u, v, hu, hv, depth = 0) {
+  const P = [[u - hu, v - hv], [u + hu, v - hv], [u + hu, v + hv], [u - hu, v + hv]], c = P.map(([x, y]) => !!inside(x, y));
+  const n = c.filter(Boolean).length;
+  if (n === 0 || n === 4) return n / 4;
+  const poly = [], cross = [];
+  for (let i = 0; i < 4; i++) {
+    const p = P[i], q = P[(i + 1) % 4];
+    if (c[i]) poly.push(p);
+    if (c[i] === c[(i + 1) % 4]) continue;
+    // where the edge crosses this side: bisection to a millionth of it
+    let a = 0, b = 1;
+    for (let k = 0; k < 20; k++) { const m = (a + b) / 2; if (!!inside(p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m) === c[i]) a = m; else b = m; }
+    const t = (a + b) / 2, X = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    poly.push(X); cross.push(X);
+  }
+  // (straight between its two crossings only if the light changes across the chord's middle: a corner, or an edge that
+  // bends more than a thousandth of the cell there, splits the cell instead)
+  let straight = cross.length === 2;
+  if (straight) {
+    const [X, Y] = cross, mx = (X[0] + Y[0]) / 2, my = (X[1] + Y[1]) / 2, nx = -(Y[1] - X[1]), ny = Y[0] - X[0], L = Math.hypot(nx, ny) || 1, e = 1e-3 * Math.max(hu, hv);
+    straight = !!inside(mx + nx / L * e, my + ny / L * e) !== !!inside(mx - nx / L * e, my - ny / L * e);
+  }
+  if (!straight && (depth < 4 || cross.length !== 2)) {
+    if (depth >= 4) return n / 4;
+    const h2 = hu / 2, v2 = hv / 2;
+    return (cellShare(inside, u - h2, v - v2, h2, v2, depth + 1) + cellShare(inside, u + h2, v - v2, h2, v2, depth + 1) +
+      cellShare(inside, u - h2, v + v2, h2, v2, depth + 1) + cellShare(inside, u + h2, v + v2, h2, v2, depth + 1)) / 4;
+  }
+  let ar = 0;
+  for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; ar += x1 * y2 - x2 * y1; }
+  return Math.min(1, Math.abs(ar) / 2 / (4 * hu * hv));
+}
 export function arrivalField(A, u, v0, raw) {
   // in the shadow of a cut it took (beamCuts)
-  // (at four points a hair round the point, so a point on a cut's very edge, as a grid's points along a slanted edge through
-  // the beam's centre all are, is lit by half and not all lit or all dark)
+  // (by the share of a hair's cell round the point that it lets through (cellShare), so a point on a cut's very edge, as a
+  // grid's points along a slanted edge through the beam's centre all are, is lit by half and not all lit or all dark, and
+  // the light moves smoothly as the edge does)
   if (A.cut && !raw) {
-    const h = A.cutPx / 4, c = (A.cut(u - h, v0 - h) ? 1 : 0) + (A.cut(u + h, v0 - h) ? 1 : 0) + (A.cut(u - h, v0 + h) ? 1 : 0) + (A.cut(u + h, v0 + h) ? 1 : 0);
+    const h = A.cutPx / 4, c = cellShare(A.cut, u, v0, h, h);
     if (!c) return NO_FIELD;
-    if (c < 4) { const E = arrivalField(Object.assign(Object.create(A), { cut: null }), u, v0), g = Math.sqrt(c / 4); return [E[0] * g, E[1] * g, E[2] * g, E[3] * g]; }
+    if (c < 1) { const E = arrivalField(Object.assign(Object.create(A), { cut: null }), u, v0), g = Math.sqrt(c); return [E[0] * g, E[1] * g, E[2] * g, E[3] * g]; }
   }
   // the face's point against the beam's own cross-section: across it level (x), and up it square
   // to that (y); a beam arriving sloped out of the plane has its footprint stretched up the face
@@ -998,26 +1036,34 @@ export function detectorReading(el) {
       const q4 = qpd ? [0, 0, 0, 0] : null;
       // (light cut on its way is lit by its share of each cell across a cut's edge (arrivalField): the disc's own rim then
       // likewise, so a cut the size of the disc, its housing's bore, is the disc's rim and not a ring of half-lit cells)
-      const soft = G.some(A => A.cut), hu = du / 4, hv = dv / 4, in2 = (u, v) => u * u + v * v <= a * a, SUB = [[-hu, -hv], [hu, -hv], [-hu, hv], [hu, hv]];
+      // each cell by the share of it the light reaches: inside the disc's rim and through each arrival's cuts (cellShare,
+      // smooth as an edge moves). Arrivals cut alike share one mask; two masks overlap only where both let light through,
+      // so their fields interfere over that share alone. A cut whose edge is the disc's rim (its housing's bore) is that
+      // rim, once
+      const in2 = (u, v) => u * u + v * v <= a * a, rimBand = Math.hypot(du, dv);
+      const masks = [];
+      for (const A of G) { const f = A.cut || null; let m = masks.find(q => q.f === f); if (!m) masks.push(m = { f, ks: [] }); m.ks.push(G.indexOf(A)); }
+      const plain = masks.length === 1 && !masks[0].f;
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-        const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv;
-        let c;
-        if (!soft) {
-          if (!in2(u, v)) continue;
+        const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv, r = Math.hypot(u, v);
+        if (r > a + rimBand) continue;
+        const nearRim = Math.abs(r - a) < rimBand;
+        let c = 0;
+        if (plain) {
+          const sh = nearRim ? cellShare(in2, u, v, du / 2, dv / 2) : 1;
+          if (!sh) continue;
           let e0 = 0, e1 = 0, e2 = 0, e3 = 0;
-          for (const A of G) { const E = arrivalField(A, u, v); e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; }
-          c = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
+          for (const A of G) { const E = arrivalField(A, u, v, true); e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; }
+          c = sh * (e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3);
         } else {
-          // four points in the cell, each with the disc's rim and each arrival's cuts as they stand there, the field the
-          // cell's own: so a cut whose edge is the disc's rim (its housing's bore) is that rim, once
-          if (!SUB.some(([x, y]) => in2(u + x, v + y))) continue;
           const Es = G.map(A => arrivalField(A, u, v, true));
-          c = 0;
-          for (const [x, y] of SUB) {
-            if (!in2(u + x, v + y)) continue;
-            let e0 = 0, e1 = 0, e2 = 0, e3 = 0;
-            G.forEach((A, k) => { if (A.cut && !A.cut(u + x, v + y)) return; const E = Es[k]; e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; });
-            c += (e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3) / 4;
+          const Em = masks.map(m => { const e = [0, 0, 0, 0]; for (const k of m.ks) for (let q = 0; q < 4; q++) e[q] += Es[k][q]; return e; });
+          const open = (m, n) => (x, y) => (!nearRim || in2(x, y)) && (!m.f || m.f(x, y)) && (!n.f || n.f(x, y));
+          for (let x = 0; x < masks.length; x++) for (let y = x; y < masks.length; y++) {
+            const sh = cellShare(open(masks[x], masks[y]), u, v, du / 2, dv / 2);
+            if (!sh) continue;
+            const dot = Em[x][0] * Em[y][0] + Em[x][1] * Em[y][1] + Em[x][2] * Em[y][2] + Em[x][3] * Em[y][3];
+            c += (x === y ? 1 : 2) * sh * dot;
           }
           if (!c) continue;
         }

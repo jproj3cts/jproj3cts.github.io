@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { TEST_MODE, clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { fmtHz } from '../core/format.js';
 import { MODS } from '../core/modulators.js';
@@ -17,7 +17,10 @@ import { detHoused, detJacks } from '../core/det-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal, qpdTones } from './detector.js';
 import { diffCache } from './diffraction.js';
-import { detFieldGen, detectorFieldResult, statsCache } from './pd-cavity.js';
+import { detFieldGen, detectorField, detectorFieldResult, statsCache } from './pd-cavity.js';
+import { popRun } from './beam-tree.js';
+import { popScreenPrep } from './diffraction.js';
+import { cavLoadKey } from './scatter-cavity.js';
 import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../core/numeric.js';
 import { besselJn } from '../core/special.js';
@@ -775,7 +778,7 @@ export function solve(lite) {
   const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
   // (lite: only what the wires carry to the steering mirrors, which no light decides: see steerLevels)
   if (lite && liteMemo.key === blocks) return liteMemo.R;
-  const key = lite ? '' : (optical ? restKey() + '|' + detFieldGen : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
+  const key = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   if (!lite && memo.key === key) return memo.R;
   const feed = new Map(wires.map(F => [pkey(...F.b), F.a]));     // an input's port, to the output wired to it
   const out = new Map(), warn = new Map(), state = new Map(), lock = new Map();
@@ -840,6 +843,7 @@ export function solve(lite) {
       for (const D of dets) {
         const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
         const P = OS.P.get(detKey(D));
+        if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out from the diffracted field, at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
       }
@@ -859,13 +863,15 @@ export function solve(lite) {
     const In = K.ins.map((_, i) => input(el, i, el.kind === 'custom'));
     // an input that could not be worked out (clipped upstream past what can be followed): nothing is worked out from it
     const refusedIn = caseOff ? -1 : In.findIndex(S => S && S.refused);
+    // (or one still being worked out: so is everything from it)
+    const pendIn = refusedIn >= 0 && !!In[refusedIn].pending;
     if (refusedIn >= 0 && (el.kind === 'scope' || el.kind === 'spec'))
-      In.forEach((S, i) => { if (S && S.refused) note(el, 'Input ' + K.ins[i] + ' is clipped upstream and not worked out: it is not drawn'); });
+      In.forEach((S, i) => { if (S && S.refused) note(el, 'Input ' + K.ins[i] + (S.pending ? ' is still being worked out: it is drawn when it is' : ' is clipped upstream and not worked out: it is not drawn')); });
     if (refusedIn >= 0 && el.kind !== 'scope' && el.kind !== 'spec') {
-      note(el, 'Input ' + K.ins[refusedIn] + ' is clipped upstream and not worked out: neither is this');
-      const why = 'input clipped upstream';
-      K.outs.forEach((_, j) => set(j, refusedSig('V', why)));
-      (K.late || []).forEach(q => { if (q[1] === 'out') setLate(q[0], refusedSig('V', why)); });
+      note(el, 'Input ' + K.ins[refusedIn] + (pendIn ? ' is still being worked out: so is this' : ' is clipped upstream and not worked out: neither is this'));
+      const why = 'input clipped upstream', mk = () => pendIn ? pendingSig('V') : refusedSig('V', why);
+      K.outs.forEach((_, j) => set(j, mk()));
+      (K.late || []).forEach(q => { if (q[1] === 'out') setLate(q[0], mk()); });
       if (el.kind === 'lockin' || el.kind === 'daq') lock.set(el.id, el.kind === 'lockin' ? { ok: false, refused: why } : null);
     }
     else if (K.mod) modBlock(el, K, In, set, m => note(el, m));
@@ -1246,13 +1252,69 @@ function withOptics(apply, read) {
   const keep = { T: lastTrace, K: lastTraceKey, ms: lastTraceMs, V: VSRC };
   const snap = project.elements.map(e => [e, Object.assign({}, e)]);
   steer.hold++;                                     // from the mirrors at rest: each drive is set by hand here
-  try { apply(); traceSceneRaw(); return read(); } finally {
-    steer.hold--;
+  try { apply(); levelSets = setsOf(snap); traceSceneRaw(); return read(); } finally {
+    steer.hold--; levelSets = null;
     for (const [e, s] of snap) { for (const k of Object.keys(e)) if (!(k in s)) delete e[k]; Object.assign(e, s); }
     setLastTrace(keep.T); setLastTraceKey(keep.K); setLastTraceMs(keep.ms); setVSRC(keep.V);
     statsCache.clear(); diffCache.clear(); binCache.clear();
   }
 }
+/* what a level changed on the bench, as [id, the fields set, the fields taken away] a part: what the field worker sets to
+   trace the bench as it was here (detLevels) */
+function setsOf(snap) {
+  const out = [];
+  for (const [e, s] of snap) {
+    const ch = {}, del = [];
+    let any = false;
+    for (const k of Object.keys(e)) if (!(k in s) || e[k] !== s[k]) { ch[k] = e[k]; any = true; }
+    for (const k of Object.keys(s)) if (!(k in e)) { del.push(k); any = true; }
+    if (any) out.push([e.id, ch, del]);
+  }
+  return out;
+}
+/* A detector that reads the diffracted field, read while its drives' levels are traced (withOptics): on the page each
+   level's field is worked out in the field worker, all the levels it lacks asked for at once (askLevels), and until they
+   come its output is being worked out (pendingSig), never the last reading or none taken for this one. In the tests,
+   without a worker, or if the worker failed, on the spot. */
+let levelSets = null;
+const FL = { got: new Map(), want: new Map(), asked: '', gen: 0, failed: false };
+function fieldLevelMw(el) {
+  const J = popScreenPrep(el);
+  if (!J) return 0;
+  const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey();
+  if (FL.got.has(key)) return FL.got.get(key);
+  if (TEST_MODE || FL.failed || !hooks.fieldWorker()) {
+    const mw = detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })).mw;
+    FL.got.set(key, mw);
+    return mw;
+  }
+  FL.want.set(key, { id: el.id, sets: levelSets });
+  return NaN;
+}
+function askLevels() {
+  const list = [...FL.want].map(([key, w]) => ({ key, id: w.id, sets: w.sets })), sig = JSON.stringify(list.map(l => l.key));
+  if (FL.asked === sig) return;                     // (asked already: the answer is on its way)
+  FL.asked = sig;
+  // one trace a level, however many detectors read it
+  const states = [], at = new Map();
+  for (const l of list) { const k = JSON.stringify(l.sets); if (!at.has(k)) { at.set(k, states.length); states.push({ sets: l.sets, ids: [] }); } l.at = [at.get(k), states[at.get(k)].ids.push(l.id) - 1]; }
+  hooks.fwRequest('detlevels', 'detlevels', { states }).then(o => {
+    if (FL.asked !== sig) return;
+    FL.asked = '';
+    if (!o) return;
+    if (FL.got.size > 20000) FL.got.clear();
+    for (const l of list) FL.got.set(l.key, o.mw[l.at[0]][l.at[1]]);
+    FL.gen++;                                       // the electronics read it again
+    hooks.syncPanel(); hooks.requestRender();
+  }).catch(() => { FL.asked = ''; FL.failed = true; FL.gen++; hooks.syncPanel(); hooks.requestRender(); });
+}
+/* the field worker's side: each state's detectors read from the field, with the bench set as the page had it */
+export function detLevels(states) {
+  return states.map(({ sets, ids }) => withOptics(() => {
+    for (const [id, ch, del] of sets) { const e = getEl(id); if (!e) continue; Object.assign(e, ch); for (const k of del) delete e[k]; }
+  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })).mw : 0; })));
+}
+const pendingSig = unit => Object.assign(refusedSig(unit, 'being worked out'), { pending: true });
 export const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd');
 /* the light on a photodiode, mW, as the bench is traced now (D: { el, ch }, a QPD's output ch: what its quarters add to) */
 const detKey = D => D.el.id + (D.ch ? '|' + D.ch : '');
@@ -1262,7 +1324,10 @@ function readDet(D) {
   if (el.type === 'fcomp') return pdNetMw(el);
   if (el.type === 'pic') return lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0;
   // sampled from the field: from the field worker, off the page (the last reading meanwhile)
-  if (el.fieldSample && !hooks.fieldHeld()) { const r = detectorFieldResult(el); return r ? r.mw : 0; }
+  if (el.fieldSample && !hooks.fieldHeld()) {
+    if (levelSets) return fieldLevelMw(el);
+    const r = detectorFieldResult(el); return r ? r.mw : 0;
+  }
   return detectorReading(el).mw;
 }
 const scaled = (S, k, unit) => { const o = zero(unit || S.unit); o.dc = k * S.dc; o.tones = S.tones.map(t => ({ f: t.f, re: k * t.re, im: k * t.im })); for (let i = 0; i < NF; i++) o.psd[i] = k * k * S.psd[i]; return o; };
@@ -1329,8 +1394,12 @@ function driveSpline(xs, ys) {
    null if the light still is not followed then. trace(v) gives every detector's reading at v.
    A trace's reading can itself move in steps as the drive moves (a ray on or off a diode, the grid a beam is read on):
    once levels close enough together show it (rising, flat, rising), the step, the median of the changes between
-   neighbours, is the reading's own resolution, and the levels need only follow it to that: steps[j] says how big. */
-const DRIVE_LV0 = 17, DRIVE_LVMAX = 257, DRIVE_TOL = 1e-5;
+   neighbours, is the reading's own resolution, and the levels need only follow it to that: steps[j] says how big.
+   A reading can also wander a little from level to level with no steps (the diffracted field's own numerical grain):
+   a smooth reading's misses fall about sixteenfold each time the levels are halved where they miss, so two halvings
+   in a row that do not even halve the largest miss show a floor, the reading's resolution. One of at most
+   DRIVE_FLOOR of what it reads is followed to that (floors[j], its share); a larger one is refined on, to the cap. */
+const DRIVE_LV0 = 17, DRIVE_LVMAX = 257, DRIVE_TOL = 1e-5, DRIVE_FLOOR = 0.01;
 function readingStep(y, sc) {
   const d = y.slice(1).map((v, i) => v - y[i]), z = 1e-12 * sc;
   let stair = false;
@@ -1346,18 +1415,32 @@ function readingStep(y, sc) {
 }
 function driveTable(lo, hi, trace) {
   let xs = Array.from({ length: DRIVE_LV0 }, (_, m) => lo + (hi - lo) * m / (DRIVE_LV0 - 1)), ys = xs.map(trace);
+  const hist = [], floors = [];
   for (;;) {
     const nd = ys[0].length, bad = new Set(), steps = [];
     for (let j = 0; j < nd; j++) {
-      const y = ys.map(r => r[j]), sc = Math.max(1e-300, ...y.map(Math.abs)), q = readingStep(y, sc), lim = Math.max(16 * DRIVE_TOL * sc, 2 * q);
+      const y = ys.map(r => r[j]), sc = Math.max(1e-300, ...y.map(Math.abs)), q = readingStep(y, sc), lim = Math.max(16 * DRIVE_TOL * sc, 2 * q, 2 * (floors[j] || 0) * sc);
       steps.push(q > 16 * DRIVE_TOL * sc / 2 ? q / sc : 0);
+      let worst = 0;
+      const miss = [];
       for (let m = 1; m < xs.length - 1 && xs.length > 5; m++) {
-        if (bad.has(m - 1) && bad.has(m)) continue;
-        const S = driveSpline(xs.filter((_, i) => i !== m), y.filter((_, i) => i !== m));
-        if (Math.abs(S.P(xs[m]) - y[m]) > lim) { bad.add(m - 1); bad.add(m); }
+        const S = driveSpline(xs.filter((_, i) => i !== m), y.filter((_, i) => i !== m)), e = Math.abs(S.P(xs[m]) - y[m]);
+        worst = Math.max(worst, e);
+        if (e > lim) miss.push(m);
       }
+      // (a floor: the largest miss not halved by two halvings in a row, and small)
+      const H = hist[j] || (hist[j] = []);
+      if (y.every(Number.isFinite) && miss.length) {
+        H.push(worst);
+        const n = H.length;
+        if (!floors[j] && n >= 3 && H[n - 1] > H[n - 2] / 2 && H[n - 2] > H[n - 3] / 2 && Math.max(H[n - 1], H[n - 2]) <= DRIVE_FLOOR * sc) {
+          floors[j] = Math.max(H[n - 1], H[n - 2]) / sc;
+          miss.length = 0;
+        }
+      }
+      for (const m of miss) { bad.add(m - 1); bad.add(m); }
     }
-    if (!bad.size) return { xs, ys, steps };
+    if (!bad.size) return { xs, ys, steps, floors };
     if (xs.length + bad.size > DRIVE_LVMAX) return null;
     const add = [...bad].map(m => (xs[m] + xs[m + 1]) / 2), ya = add.map(trace);
     const all = [...xs.map((x, i) => [x, ys[i]]), ...add.map((x, i) => [x, ya[i]])].sort((p, q) => p[0] - q[0]);
@@ -1369,6 +1452,7 @@ let optMemo = { key: null, R: null };
 function opticalSignals(drives, dets) {
   const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(detKey);
   if (optMemo.key === key) return optMemo.R;
+  FL.want.clear();
   const analog = drives.filter(d => d.S), chops = drives.filter(d => !d.S);
   const atMean = skip => { for (const d of analog) if (d !== skip) applyDrive(d.el, d.S.dc, d.port); };
   const read = () => dets.map(readDet);
@@ -1419,6 +1503,7 @@ function opticalSignals(drives, dets) {
     per.push(dets.map((_, j) => {
       const y = tb.ys.map(r => r[j]), sc = Math.max(1e-300, ...y.map(Math.abs)), sp = driveSpline(tb.xs, y), P = sp.P;
       if (tb.steps[j] && dets[j].el) notes.push('What it reads moves in steps of about ' + (+(100 * tb.steps[j]).toPrecision(2)) + '% as ' + d.el.name + '\u2019s drive moves (the trace\u2019s own resolution: its rays, or the grid its beam is read on): the light through the drive is followed to that');
+      else if (tb.floors[j] && dets[j].el) notes.push('What it reads wanders by about ' + (+(100 * tb.floors[j]).toPrecision(2)) + '% from one level of ' + d.el.name + '\u2019s drive to the next (its own numerical grain: for the diffracted field, the grid it is worked out on): the light through the drive is followed to that');
       const slope = (y[y.length - 1] - y[0]) / (hi - lo), line = v => y[0] + slope * (v - lo);
       const straight = y.every((r, m) => Math.abs(r - line(tb.xs[m])) <= 1e-9 * sc);
       const out = zero('W');
@@ -1466,7 +1551,14 @@ function opticalSignals(drives, dets) {
     }));
   }
   const R = new Map();
+  // (readings of the field still being worked out: those detectors' light is too, and is asked for)
+  if (FL.want.size) {
+    const ids = new Set([...FL.want.values()].map(w => w.id));
+    askLevels();
+    dets.forEach(D => R.set(detKey(D), ids.has(D.el.id) ? pendingSig('W') : null));
+  }
   dets.forEach((D, j) => {
+    if (R.has(detKey(D)) && R.get(detKey(D))) return;
     let P;
     const no = per.find(q => q[j].refused);
     if (no) { R.set(detKey(D), no[j]); return; }
@@ -1477,7 +1569,9 @@ function opticalSignals(drives, dets) {
     P.unit = 'W';
     R.set(detKey(D), P);
   });
-  optMemo = { key, R: { P: R, notes: [...new Set(notes)] } };
+  const out = { P: R, notes: [...new Set(notes)] };
+  if (!FL.want.size) optMemo = { key, R: out };
+  return out;
   return optMemo.R;
 }
 /* a photodiode's output, from the light on it (mW, through time): a current for a bare
@@ -1593,6 +1687,7 @@ function makeOptic(kind, x, y) {
   return null;
 }
 function describe(S) {
+  if (S.pending) return [['Being worked out', 'From the diffracted field at each level of its drive, in the background']];
   if (S.refused) return [['Not worked out', 'Clipped past what can be followed (' + S.refused + '): see the notes']];
   const u = S.unit, rows = [];
   rows.push(['DC', elecFmtSig(S.dc, u)]);

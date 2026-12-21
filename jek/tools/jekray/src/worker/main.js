@@ -13,6 +13,7 @@ import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
 import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep } from '../engines/scatter.js';
 import { detectorField } from '../engines/pd-cavity.js';
+import { detLevels } from '../engines/elec.js';
 import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
 import { antennaJob } from '../engines/antenna-field.js';
 import { optRun } from '../engines/lens-opt.js';
@@ -97,6 +98,9 @@ export function workerMain() {
       } else if (kind === 'detector') {
         const el = getEl(args.id), J = el && popScreenPrep(el);
         out = J ? { key: J.key + '|' + el.length + cavLoadKey(), r: detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+      } else if (kind === 'detlevels') {
+        // field-sampled detectors at each level of the drives the page traced them at (engines/elec.js askLevels)
+        out = { mw: detLevels(args.states) };
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
         out = true;                                      // (done: the cavities it solved come with it, as cav; none may be)

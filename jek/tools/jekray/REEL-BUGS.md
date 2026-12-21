@@ -897,7 +897,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   - A coated face is drawn as its reflectance colour times a fixed "room" of 0.5 (plus the view lights' small highlights,
     power 30), with opacity 1.3 x its largest reflectance, over whatever is behind it.
   - A 20 nm gold film (a one-layer metal stack: R 29%, 35%, 58% at 450, 550, 650 nm in the app's own trace) is drawn at
-    about 0.3 of white in red and 0.15 in blue, two-thirds opaque: on the dark bench a gold visor reads as smoky grey-brown glass.
+    about 0.3 of white in red and 0.15 in blue, three-quarters opaque: on the dark bench a gold visor reads as smoky grey-brown glass.
   - A real gold visor in sunlight looks gold because it mirrors the bright scene round it. Nothing bright is ever
     reflected in the view: not the bench's own sources (the Sun shining on it), not the parts round it.
 - Expected: a part-reflecting metal film recognisable as a (dimmer) mirror of its colour, e.g. the reflectance drawn

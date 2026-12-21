@@ -767,3 +767,24 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   on some frames.
 - Reel's handling: the recorder runs the page's clock 400 ms on after each camera move (AO=400) before its shot, so the
   occlusion is in every frame. The app is not changed.
+
+## RB-57: In 3D, water and every glass look the same, and a thin glass shell looks as full as a solid ball
+- Status: open. Found 21 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", vid/rglobe.cjs and
+  chal/globe.cjs in the reel repo), on main 6ed32f88.
+- Area: ui/view3d.js `mat.glass` (`0xa9d8e6`, opacity 0.3, both sides drawn) and `mat.of` (core/looks.js
+  `BODY_LOOKS`: only Si, Ge, ZnSe and CaF2 have a look of their own; Water and every glass get the same light blue). The
+  tint is per face, not by thickness.
+- What happens:
+  - A snow globe is a lens part: glass R 50/47 mm, an AIR gap, glass. Drained, it is drawn as its two 3 mm shells.
+  - Each face carries the same 0.3 tint, so the empty shell looks like a ball of blue water.
+  - The water as a part of its own (a 2-surface Water lens inside the shell) adds two more faces of the same blue.
+  - Full and drained differ only slightly; a viewer cannot tell a drained globe from a full one.
+- Expected:
+  - Water drawn as water (a bluer, clearer look in `BODY_LOOKS`).
+  - A part's tint growing with the thickness light goes through (or at least a thin shell drawn clearer than a solid), so
+    an empty glass vessel looks empty.
+- Reproduce: a lens of 4 surfaces R 50, 47, -47, -50 (gaps 3, 94, 3), N-BK7 | AIR | N-BK7, then the same with Water in the
+  middle. In 3D from the side, the two pictures differ by under 3% of their brightness.
+- Reel's handling: the water is a part of its own, taken off the bench when drained (a 0.05 mm air gap from the glass:
+  RB-53). A JEKcad snow STL floats in the water and is swapped for one settled on the hill when drained. A tag reads
+  "AIR inside (drained)".

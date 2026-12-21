@@ -807,3 +807,32 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   source's place it is not.
 - Reel's handling: the reel is told with the app's ray optics instead (a source of rays standing for the radio signal,
   a bare photodiode as the receiver), labelled "drawn as rays". The app is not changed.
+
+## RB-58: The 3D view always draws a breadboard under the parts, with no way to hide it
+- Status: open (a request). Found 21 Dec 2026 (hand-made reel "How do satellites talk by laser across 5,000 km?",
+  vid/rsat.cjs and chal/sat.cjs in the reel repo), on main 6ed32f88.
+- Area: ui/view3d.js `board(box)`: the board is made to cover every part with 75 mm to spare, whatever the bench shows.
+- What happens:
+  - A bench of two satellites 10 m apart (a scale model of a link in space) is drawn sitting on a 10 m breadboard.
+  - The breadboard colour, the holes switch and the theme change its look, but nothing removes it; a scene in space, in
+    the sky or under water still sits on an optical table.
+- Expected: a view option to hide the breadboard (and its shadow), saved with the bench, as the 2D view can leave out the
+  hole grid.
+- Reproduce: two parts 10 m apart, open 3D: a 10 m board under them.
+- Reel's handling: the recorder hides `R.groups.board` on the page it records (visual only); the light and the readings
+  are not touched.
+
+## RB-59: A beam's Gaussian envelope in 3D is too faint to see at metre scale, and has no strength setting
+- Status: open (a request). Found 21 Dec 2026 (the same reel), on main 6ed32f88.
+- Area: ui/view3d.js, the envelope tube (`MeshBasicMaterial`, opacity 0.16 additive in the dark theme, 0.22 otherwise,
+  times the power share).
+- What happens:
+  - The envelope is the only drawing of a beam's diffraction spread (the geometric rays of a Gaussian source stay
+    parallel, as they should), so a link where the spread is the story has to show the envelope.
+  - A beam 3.9 m wide seen from a few metres away is a pale green haze at 0.16; on a dark background it barely shows.
+  - There is no setting for its strength.
+- Expected: a strength (opacity) control for the envelope in the light settings, or a tube drawn stronger when the rays
+  are off.
+- Reproduce: a Gaussian source, w0 0.16 mm, 198,400 nm, a screen 10 m away, rays off, envelope on, 3D dark theme.
+- Reel's handling: the beam is three coincident sources, each a third of the power, with colours a hair apart (so they
+  are not merged into one envelope); the app's reading of the beam's width is the same as with one.

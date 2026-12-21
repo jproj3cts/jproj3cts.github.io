@@ -888,3 +888,23 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: two STL parts touching, one moved 0.4 mm per frame with J.set; screenshot after the clock has run 400 ms each
   time; compare a crevice's brightness frame by frame.
 - Reel's handling: the occlusion is turned off for this reel in the recorder's copy of the page (visual only).
+
+## RB-63: In 3D, a thin metal coating looks like smoky tinted glass, not a (part) mirror of its colour
+- Status: open. Found 21 Dec 2026 (hand-made reel "Why are astronaut visors gold?", vid/rvisor.cjs and chal/visor.cjs in
+  the reel repo), on main 6ed32f88.
+- Area: ui/view3d.js `COAT_FS` / `coatMat` (a coated face's shell), from core/looks.js `coatLook`.
+- What happens:
+  - A coated face is drawn as its reflectance colour times a fixed "room" of 0.5 (plus the view lights' small highlights,
+    power 30), with opacity 1.3 x its largest reflectance, over whatever is behind it.
+  - A 20 nm gold film (a one-layer metal stack: R 29%, 35%, 58% at 450, 550, 650 nm in the app's own trace) is drawn at
+    about a sixth of white in red and a tenth in blue: on the dark bench a gold visor reads as smoky grey-brown glass.
+  - A real gold visor in sunlight looks gold because it mirrors the bright scene round it. Nothing bright is ever
+    reflected in the view: not the bench's own sources (the Sun shining on it), not the parts round it.
+- Expected: a part-reflecting metal film recognisable as a (dimmer) mirror of its colour, e.g. the reflectance drawn
+  against a brighter room term, or lit by the bench's own sources that land on it.
+- Reproduce: a lens part (polycarbonate meniscus, R 165 / 163 mm) with surfaces[0].coat = { mode: 'stack', design: 550,
+  layers: [{ n: 1, d: 20, metal: 'Au' }] }; 3D view on the dark bench; then d: 60. At 20 nm the face is brown-grey; only
+  near 60 nm (R over 70% in red) does it read as gold.
+- Reel's handling: no change to the app's colours. The reel's thin film is 30 nm (the app's numbers for it: 22% of the
+  light and 4% of the heat reach his face), which the view draws a recognisable bronze-gold, and the close-ups face the
+  visor towards the view's main light so its highlight shows.

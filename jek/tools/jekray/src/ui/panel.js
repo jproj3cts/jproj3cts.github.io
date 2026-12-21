@@ -32,6 +32,8 @@ import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toa
 import { checkpoint, selectEl, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from './dom.js';
+import { needMark } from './pro.js';
+import { openVideo } from '../io/video.js';
 
 /* ==========================================================================
    Properties panel
@@ -416,7 +418,10 @@ function sweepControls(el, path, sw, label) {
     readRow({ name: 'Period', read: () => +(1 / sw.freq).toPrecision(3), unit: 's' }),
     num('Phase', 'phase', '\u00b0'),
     h('div', { class: 'rt-pt-row rt-pt-choose' }, h('label', { class: 'rt-pt-name', for: waveId }, 'Waveform'), wave));
-  box.append(h('div', { class: 'rt-actions rt-actions-even' }, h('button', { class: 'rt-btn', type: 'button',
+  // (a clip of it, a frame a step: io/video.js, an export, a free account's)
+  const rec = h('button', { class: 'rt-btn', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', onclick: () => openVideo({ id: el.id, path }) }, 'Record this sweep');
+  needMark(rec, 'account', 'export a video');
+  box.append(h('div', { class: 'rt-actions rt-actions-even' }, rec, h('button', { class: 'rt-btn', type: 'button',
     onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; sweepOpen.delete(key); changed(true); } }, 'Remove sweep')));
   return box;
 }

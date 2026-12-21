@@ -134,6 +134,7 @@ A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. 
 - The beam is a Gaussian beam, or a sum of Hermite–Gauss modes. Light with other profiles (a top hat, a multimode diode's stripe) can be shaped after the source with a [stop](/jek/docs/jekray/free-space/stop/) or a [mask](/jek/docs/jekray/free-space/mask/).
 - Separate sources never interfere. Two sources that should, need one to be split from the other.
 - The ray fan's rays carry equal power: a fan is a uniform pupil, not a Gaussian one.
+- A laser source is its steady output: no relaxation oscillations, no mode-locking dynamics and no semiconductor-laser model (carriers, gain compression, linewidth enhancement). Its light is classical: no squeezed light.
 </div>
 
 ## Related

@@ -91,6 +91,7 @@ The diode's output is also an electrical port, which can be wired to the [electr
 - The amplifier is linear up to its output limit, a single pole in frequency.
 - The diode absorbs everything on its area; it does not reflect.
 - A Photodetector's housing is a box of typical size, absorbing everything that lands on it. It stands upright: tipping or rolling the detector turns the diode but not its housing. A diode set wider than the bore (25.4 mm) is a bare large-area one, with no housing. Its BNC, power jack and gain knob are drawn, not traced.
+- The light is classical. Shot noise is the classical limit of the photocurrent; there is no photon counting, no single-photon detection and no squeezed light below it.
 </div>
 
 ## Related

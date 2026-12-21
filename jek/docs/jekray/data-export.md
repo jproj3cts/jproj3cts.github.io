@@ -2,7 +2,7 @@
 layout: docs
 title: Exporting data
 permalink: /jek/docs/jekray/data-export/
-description: "File › Export data: the numbers behind a bench (its readouts, plots, screens' rays and field maps, Gaussian beams, sweeps and studies, and its parts) as CSV, JSON, Excel, NumPy or MATLAB files; what each holds, column by column with its unit, how each format is laid out, and how to open it in Excel, Python and MATLAB. A script's save() writes the same files."
+description: "File › Export data: the numbers behind a bench (its readouts, plots, screens' rays and field maps, Gaussian beams, sweeps and studies, and its parts) as CSV, JSON, Excel, NumPy or MATLAB files; what each holds, column by column with its unit, how each format is laid out, and how to open it in Excel, Python and MATLAB. A script's save() writes the same files. And File › Export › Video or GIF: the bench or the 3D view as a clip, for a set time or a sweep a frame a step."
 ---
 
 <p class="dx-lead">Everything the bench works out can leave it as numbers: <strong>File › Export data…</strong> writes the readouts, the plots' curves, each screen's rays and field, the Gaussian beams, the sweeps and studies, and the bench itself, as CSV, JSON, Excel, NumPy or MATLAB files. Each file says what it holds: the bench, the JEKray version, the date, every column's unit, and the settings of the parts the numbers come from. A script can write the same files with <a href="/jek/docs/jekray/scripting/#saving-files"><code>save()</code></a>.</p>
@@ -167,9 +167,36 @@ S['Output_port_hits']['across_mm'], S['meta']['bench']
 
 A script writes these same files with `save(name, data, format='csv', meta=None)`, in JavaScript or Python, downloaded when the run ends; the output's **Save as…** saves what a script returned in any of the five formats. The data can be rows, an object of columns, an array, or an object of several named ones, each becoming a sheet, a variable or an entry. See [Scripting: saving files](/jek/docs/jekray/scripting/#saving-files). In Node, `headless.mjs`'s `exportData(kinds, format)` gives the same files' bytes (see [Headless, in Node](/jek/docs/jekray/scripting/#headless-in-node)).
 
+## Video and GIF
+
+**File › Export › Video or GIF…** records the 2D bench, or the 3D view when it is open, as a clip. It needs a free account, as every export does. There are two ways to record.
+
+- **A set time**: a frame every 1/frame-rate seconds for the length chosen, the bench as it stands at that moment. Sweeps that are playing go on playing, so this records them in real time, as you see them.
+- **A sweep, a frame a step**: the sweep plays on its steps (its **Steps** a cycle, or the automatic count), and each step from **From step** to **To step** becomes one frame. A step is taken only once it is drawn in full (its rays, its diffracted field rendered for the step, every screen's field and a particle's scattered light). A slow bench makes a clip that is slow to record, never one with steps missing. With no range given, it records one cycle. The sweep's own **Record this sweep** button, beside **Remove sweep**, opens the same window for that sweep alone. From the File menu, it records the sweeps playing, or every sweep on the bench if none is.
+
+The options:
+
+| Option | What it sets |
+|---|---|
+| Record | The 2D bench (drawn again at the size asked, without the handles) or the 3D view |
+| For | A set time, or a sweep a frame a step |
+| Length, or From step and To step | How long, or which steps |
+| Format | WebM, made by the browser's own recorder; MP4 where the browser can make it (only then is it offered); GIF |
+| Width, Scale | The clip's width in pixels, at 1× or 2× (a 960 px clip at 2× is 1920 pixels wide); the height follows the view's shape |
+| Frame rate | Frames a second; each frame of a sweep is shown for 1/frame-rate seconds, however long the step took to work out |
+| The sweep's step label | A line at the foot of each frame naming each swept setting, its value and, for a sweep, the step |
+| The readouts | The readout of the part whose panel is open (or the bench's), at the top of each frame |
+
+While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording and saves the frames recorded so far.
+
+Recording changes nothing on the bench. A sweep recorded steps through the very steps the play does, so each frame is the trace, field and light the sweep keeps for that step. Afterwards every swept setting, the sweep's clock and what was playing are as they were, and **Undo** has no new step.
+
+A GIF is written by JEKray itself, with no library. Each frame has its own palette: the frame's own colours when it has 256 or fewer (a bench drawing often does), or else 256 chosen from its colours by median cut, each pixel then the nearest. A GIF's frame time is kept in hundredths of a second, so 24 frames a second plays as 25. A WebM or MP4 is made by the browser's MediaRecorder from a canvas the frames are drawn on, in real time: it is paused while a sweep's next step is worked out, so the clip keeps its frame rate.
+
 ## What is not here
 
 - The plots of panels drawn as the bench works them out in the background (a screen's field while it is still being worked out) come out as they stand then; the readouts and the screen data work them out to the end.
 - An Aberrations tab's plots, and the designers' own analyses (in the Optics and RF designers each plot has its own CSV), are not in the export.
 - Complex numbers are given as their real and imaginary parts in two columns, not as one complex column.
 - A zip, NumPy or Excel file is at most 4 GB (no ZIP64), far past anything a bench makes.
+- A clip has no sound, and the 3D view's view cube is left out of it. A sweep recorded in 3D is drawn without the ambient occlusion the view adds once it stands still.

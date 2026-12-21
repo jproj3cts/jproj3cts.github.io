@@ -4309,6 +4309,21 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   function reset() { if (fly) flyStop(); st.clear(); gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
     init, sync, active, eligible, setOn, view, fit, reset, zoomSel, tablePoint, boardBox, fieldReady,
+    // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
+    // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
+    size: () => (R && active() ? [R.w, R.h] : null),
+    snap(c, cw, ch, k) {
+      if (!R || !active()) return false;
+      sync();
+      const { gl, scene, camera } = R, pr = gl.getPixelRatio(), other = k > 0 && Math.abs(k - pr) > 1e-6;
+      try {
+        if (other) gl.setPixelRatio(k);
+        gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false); gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
+        particleSizes(camera); spreadNames(camera); volPass(true); gl.render(scene, camera);
+        c.drawImage(D.cv, 0, 0, cw, ch);
+      } finally { if (other) gl.setPixelRatio(pr); need(); }
+      return true;
+    },
     disposeLight: o => disposeObj(o),
     // the view's own tool (ui/mate3d.js)
     setTool(t) { tool = t || null; if (R) R.selKey = null; hintText(); need0(); },

@@ -1011,6 +1011,14 @@
   .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
   .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
   .rt-figrow select, .rt-figrow input { font: inherit; font-weight: 400; font-size: 0.88rem; padding: 0.3rem 0.4rem; border: 1px solid var(--rt-line, #c9c0b0); border-radius: 4px; background: var(--rt-surface); color: inherit; width: 100%; min-width: 0; box-sizing: border-box; text-overflow: ellipsis; }
+  /* the video and GIF dialog (io/video.js): the figure dialog's rows; a tick beside its name; the bar while it records */
+  .rt-video { max-width: 34rem; }
+  .rt-figrow.rt-vidtick { grid-template-columns: 1fr auto; align-items: center; }
+  .rt-figrow.rt-vidtick input { width: auto; }
+  .rt-recbar { position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0.6rem 0.45rem 0.8rem; background: var(--rt-surface); color: var(--jek-ink); border: 1px solid var(--rt-line, #c9c0b0); border-radius: 6px; box-shadow: 0 4px 16px rgba(0,0,0,0.25); font-size: 0.85rem; }
+  .rt-recdot { width: 0.6rem; height: 0.6rem; border-radius: 50%; background: #d8402c; animation: rt-recblink 1s steps(2) infinite; }
+  @keyframes rt-recblink { 50% { opacity: 0.25; } }
+  @media (prefers-reduced-motion: reduce) { .rt-recdot { animation: none; } }
   .rt-figside { display: grid; gap: 0.4rem; min-width: 0; }
   .rt-figzoom { display: flex; gap: 0.3rem; justify-content: flex-end; }
   .rt-figzoom .rt-btn { font-size: 0.78rem; padding: 0.15rem 0.55rem; }
@@ -5913,7 +5921,7 @@ function usageBrowser() {
 const USAGE_CLICKS = {
   btnView3d: ['view', '3d'], btnMeasure: ['view', 'measure'], btnPlayAll: ['sweep', 'all'], btnOptimise: ['optimise', 'bench'], btnTol: ['tolerance', 'bench'],
   btnShare: ['share', 'link'], btnSave: ['save', 'file'], btnSnaps: ['save', 'versions'], btnOpen: ['import', 'jekray'], btnImport: ['import', 'zmx'], btnImportStl: ['import', 'stl'],
-  btnExportZmx: ['export', 'zmx'], btnHelp: ['help', 'shortcuts'], btnNews: ['news', ''], btnCite: ['help', 'cite'], btnBug: ['help', 'bug'], btnExamples: ['help', 'examples'],
+  btnExportZmx: ['export', 'zmx'], btnExportVideo: ['video', 'dialog'], btnHelp: ['help', 'shortcuts'], btnNews: ['news', ''], btnCite: ['help', 'cite'], btnBug: ['help', 'bug'], btnExamples: ['help', 'examples'],
   btnPacks: ['mod', 'packs'], btnScripts: ['mod', 'scripts'], btnCloudList: ['cloud', 'list'], btnCloudSave: ['cloud', 'save'], btnCloudFork: ['cloud', 'fork'], btnSpace: ['cloud', 'home'],
   btnCart: ['quote', 'cart'], btnAddPart: ['search', 'picker'],
 };

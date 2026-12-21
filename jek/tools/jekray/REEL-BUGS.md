@@ -889,7 +889,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   time; compare a crevice's brightness frame by frame.
 - Reel's handling: the occlusion is turned off for this reel in the recorder's copy of the page (visual only).
 
-## RB-63: In 3D, a thin metal coating looks like smoky tinted glass, not a (part) mirror of its colour
+## RB-64: In 3D, a thin metal coating looks like smoky tinted glass, not a (part) mirror of its colour
 - Status: open. Found 21 Dec 2026 (hand-made reel "Why are astronaut visors gold?", vid/rvisor.cjs and chal/visor.cjs in
   the reel repo), on main 6ed32f88.
 - Area: ui/view3d.js `COAT_FS` / `coatMat` (a coated face's shell), from core/looks.js `coatLook`.

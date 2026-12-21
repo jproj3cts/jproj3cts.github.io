@@ -908,3 +908,19 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: no change to the app's colours. The reel's thin film is 30 nm (the app's numbers for it: 22% of the
   light and 4% of the heat reach his face), which the view draws a recognisable bronze-gold, and the close-ups face the
   visor towards the view's main light so its highlight shows.
+
+## RB-65: In 3D, a Gaussian beam's envelope is drawn as straight lines between samples up to 156 mm apart, so a waist near its start looks like a cone
+- Status: open. Found 21 Dec 2026 (hand-made reel "How do satellites talk by laser across 5,000 km?", vid/rsat.cjs and
+  chal/sat.cjs in the reel repo), on main 6ed32f88.
+- Area: ui/view3d.js, the envelope tubes (`steps = Math.max(8, Math.min(64, Math.round((tb - ta) / 4)))`, samples evenly
+  spaced along the segment).
+- What happens: a 10 m segment is drawn from 64 rings 156 mm apart, joined by straight lines. A beam whose Rayleigh range
+  is shorter than one step is drawn as a cone from its start: a Gaussian source with w0 0.64 mm at 198.4 um (zR 6.5 mm)
+  is drawn 1.40 mm in radius 8 mm out where the app's own beam reads 1.02 mm (and 1.96 vs 1.52 at 14 mm); the
+  hyperbola's near-parallel waist never shows in a close-up.
+- Expected: rings spaced by the beam's own scale near a waist (e.g. a few per zR either side of it, then wider), so a
+  close-up of a long segment shows the waist's shape.
+- Reproduce: chal/sat.cjs's bench (a Gaussian source and a screen 10 m away, envelope on), 3D view close to the source.
+- Reel's handling: shown as the app draws it (both beams' starting widths are right; the 8 cm beam's near field is drawn a
+  little wider than it is); the reel's close-up keeps within 15 mm of the start, and the numbers shown are the far
+  screen's readings.

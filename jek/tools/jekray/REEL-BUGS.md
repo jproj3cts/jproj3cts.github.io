@@ -872,3 +872,19 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: a flat mirror with length 2.3; in 3D it is a disc; rays at its corners (1.1, 1.1) from its middle miss.
 - Reel's handling: round mirrors, said in the caption ("drawn round: the simulator's mirrors are round"). The app is not
   changed.
+
+## RB-60: In 3D, the ambient occlusion differs from frame to frame while a part is being moved, even with the view held still
+- Status: open. Found 21 Dec 2026 (hand-made reel "How do satellites talk by laser across 5,000 km?", vid/rsat.cjs in the
+  reel repo), on main 6ed32f88. Related to RB-56, but the RB-56 workaround (run the page clock on after each camera move)
+  does not cure it.
+- Area: ui/view3d.js `draw` / `aoPass` (GTAO, drawn once the view has stood still 180 ms).
+- What happens:
+  - A part (an imported STL telescope) is moved a little each frame with `J.set(name, { y })` and `J.trace()`.
+  - The dark occlusion round a neighbouring part (a terminal's pedestal on a satellite's face) is there on some frames
+    and missing on others, so it blinks.
+  - Running the page clock 400 ms after each move, waiting 1.2 s in real time for the rebuild first, or running on until
+    the last draw had the occlusion pass, all still give the blinking. With the occlusion off, the frames are steady.
+- Expected: the occlusion the same on every frame where the scene is still, whatever was rebuilt before it.
+- Reproduce: two STL parts touching, one moved 0.4 mm per frame with J.set; screenshot after the clock has run 400 ms each
+  time; compare a crevice's brightness frame by frame.
+- Reel's handling: the occlusion is turned off for this reel in the recorder's copy of the page (visual only).

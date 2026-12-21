@@ -8263,6 +8263,30 @@ const TESTS = [
     },
   },
   {
+    name: 'In 3D the picture stays put as a part’s panel opens and closes, near parts and far ones alike',
+    why: 'the Michelson in 3D, seen from the corner: a part picked opens its panel and the canvas narrows; the picture is shifted on the canvas by as much as the canvas’s middle moved (a lens shift), the camera left where it is. Moving the camera instead (a pan) kept the target in place but slid parts nearer and farther by different amounts, the view lurching as the panel opened. Passes if the laser, the far mirror and the near one each stay within a pixel on the screen with the panel opened and closed again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(JSON.parse(getDemo('michelson'))); J.select(null);
+      try {
+        await J.view3d.set(true); J.view3d.view('iso'); await wait(700);
+        const at = () => { const r = doc.getElementById('stage').getBoundingClientRect(); return ['Laser', 'Fixed mirror', 'Moving mirror'].map(n => { const s = J.view3d.screenOf(n); return [r.left + s.x, r.top + s.y]; }); };
+        const settle = async () => { await wait(150); for (let i = 0; i < 4; i++) await new Promise(r => rigWin().requestAnimationFrame(r)); await wait(150); };
+        const a = at(), w0 = doc.getElementById('stage').clientWidth;
+        J.select('50/50 cube'); await settle();
+        const b = at(), w1 = doc.getElementById('stage').clientWidth;
+        J.select(null); await settle();
+        const c = at();
+        const off = (P, Q) => Math.max(...P.map((p, i) => Math.hypot(p[0] - Q[i][0], p[1] - Q[i][1])));
+        const res = { narrowed: w0 - w1, opened: +off(a, b).toFixed(2), closed: +off(a, c).toFixed(2) };
+        const ok = w1 < w0 && res.opened < 1 && res.closed < 1;
+        if (!ok) console.log('3D stays put', JSON.stringify(res));
+        return ok ? 1 : 0;
+      } finally { await J.view3d.set(false); }
+    },
+  },
+  {
     name: 'In 3D a right-click opens the bench’s menu, and a part added lands in view',
     why: 'the Michelson in 3D: a right-click (no drag) on the fixed mirror opens its menu (Duplicate first), on empty bench the bench’s (Paste here first); a lens added from the menu lands within 25 mm of where the view looks (1 when all hold)',
     want: 1, tol: 0, unit: '',

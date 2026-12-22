@@ -56101,9 +56101,6 @@ function volStitch(list) {
   for (const v of out) delete v.ranges;
   return out;
 }
-/* Volumes of light running the same way along the same line, cut the same: an unpolarised beam's
-   halves (two launches), added as the separate light they are; mates of one launch, each holding
-   the same summed field of them all, kept once */
 /* the irradiance the 3D colours run up to: the brightest but for the brightest 3% of the light's
    length, so a fibre's face or a tight focus (micrometres long, and orders of magnitude brighter)
    shows in the top colour rather than leaving the rest of the beam at the bottom of the scale */
@@ -56129,20 +56126,31 @@ function volRgb(col) {
   const m = typeof col === 'string' && /^#([0-9a-f]{6})$/i.exec(col);
   return m ? [parseInt(m[1].slice(0, 2), 16) / 255, parseInt(m[1].slice(2, 4), 16) / 255, parseInt(m[1].slice(4, 6), 16) / 255] : [1, 1, 1];
 }
+/* Volumes of light running the same way along the same line, cut the same: an unpolarised beam's
+   halves (two launches), added as the separate light they are; mates of one launch, each holding
+   the same summed field of them all, kept once */
 function volMerge(list) {
   const out = [], byK = new Map();
   let peak = 0;
-  for (const v of list) {
+  // Worker shares arrive in a different order from a single run. Use the same representative
+  // and Float32 addition order for both, independent of which worker received each cut.
+  for (const v of list.slice().sort((a, b) => a.i - b.i)) {
     if (!(v.peak > 0)) continue;
-    const k = [v.two, v.M, ...v.o, ...v.e, ...v.ts, ...v.rmax].map(q => typeof q === 'number' ? q.toPrecision(7) : q).join(), same = byK.get(k);
-    if (same && v.coh && same.coh && same.launch === v.launch) continue;
-    if (same) {
+    const k = [v.two, v.M, ...v.o, ...v.e, ...v.ts, ...v.rmax].map(q => typeof q === 'number' ? q.toPrecision(7) : q).join(), group = byK.get(k);
+    if (group) {
+      // Each coherent map already includes all of its launch's partners. The first
+      // beam on this grid may belong to a different launch or be incoherent.
+      if (v.coh) {
+        if (group.launches.has(v.launch)) continue;
+        group.launches.add(v.launch);
+      }
+      const same = group.sum;
       let m = 0; for (let q = 0; q < v.I.length; q++) { same.I[q] += v.I[q]; if (same.I[q] > m) m = same.I[q]; } same.peak = m; peak = Math.max(peak, m);
       // (the colour of the two together: each by its power, so white light before a prism is the sum of its lines)
       if (same.rgb && v.rgb) { const a = same.cw || 0, b2 = v.cw || 0, t = a + b2 || 1; same.rgb = same.rgb.map((c, k) => (c * a + v.rgb[k] * b2) / t); same.cw = a + b2; }
       continue;
     }
-    byK.set(k, v); out.push(v); peak = Math.max(peak, v.peak);
+    byK.set(k, { sum: v, launches: new Set(v.coh ? [v.launch] : []) }); out.push(v); peak = Math.max(peak, v.peak);
   }
   return { segs: out, peak };
 }

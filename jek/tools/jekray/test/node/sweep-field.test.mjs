@@ -5,6 +5,7 @@
    key, and the sweep renders again (ui/sweeps.js sweepBenchEdited). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 import { openBench, engine } from '../../headless.mjs';
 
 const BENCH = { format: 'jekray', version: 1, minPower: 2, light: { rays: true, envelope: false, field: true, scale: 'lin', byPower: true }, elements: [
@@ -344,4 +345,65 @@ test('a render worker that has rendered a sweep’s step is sent the bench again
   ask({ sets: [['L', 'y', 0.4]] });
   assert.equal(ask({ key: 'k' }, 'volpart').proj, P, 'a share of the field asked of a worker that rendered a step since');
   assert.ok(!ask({ sets: [] }).proj && !ask({}, 'warm').proj, 'a step that set nothing leaves the bench as sent');
+});
+
+test('coincident 3D maps count each coherent launch once, even after an independent beam or a different launch', async () => {
+  await engine();
+  const { volMerge } = await import('../../src/engines/volume.js');
+  const segment = (i, launch, coh, rgb) => ({
+    i, launch, coh, rgb, cw: 1, peak: 1, two: true, M: 2, o: [0, 0, 0], e: [1, 0, 0],
+    ts: [0, 1], rmax: [1, 1], I: new Float32Array(8).fill(1),
+  });
+  const a = segment(2, 'A', true, [1, 0, 0]), b = segment(3, 'B', true, [0, 1, 0]);
+  const single = segment(1, 'A', false, [0, 0, 1]);
+  const maps = [single, a, b, { ...a, i: 4 }, { ...b, i: 5 }];
+  for (const order of [maps, maps.slice().reverse(), [b, a, single, maps[4], maps[3]]]) {
+    const V = volMerge(structuredClone(order));
+    assert.equal(V.segs.length, 1);
+    assert.equal(V.peak, 3);
+    assert.equal(V.segs[0].cw, 3);
+    assert.deepEqual(V.segs[0].rgb, [1 / 3, 1 / 3, 1 / 3]);
+    assert.ok(V.segs[0].I.every(x => x === 3));
+  }
+});
+
+test('rotated Michelson: 1 mW unpolarised gives the sum of two 0.5 mW orthogonal launches on every 3D grid', async () => {
+  const E = await engine(), BT = await import('../../src/engines/beam-tree.js'), VOL = await import('../../src/engines/volume.js');
+  const fs = await import('node:fs');
+  const bench = JSON.parse(fs.readFileSync(new URL('../../../demos/michelson.jekray', import.meta.url), 'utf8'));
+  const theta = Math.PI / 6, c = Math.cos(theta), s = Math.sin(theta);
+  for (const el of bench.elements) {
+    const { x, y } = el;
+    el.x = x * c - y * s; el.y = x * s + y * c; el.angle += 30;
+  }
+  const laser = bench.elements.find(el => el.type === 'source');
+  async function volumes(pol, power) {
+    Object.assign(laser, { pol, power });
+    const B = await openBench(bench); B.trace();
+    const R = BT.popRun(E.TRACE.lastTrace.beams, BT.popSources(), {}), tab = E.ST.project.tab;
+    const V = VOL.volData(R.segs, tab, null);
+    if (pol === 'unpolarised') {
+      const shares = VOL.volShare(R.segs, tab, 3, null);
+      const pieces = shares.reverse().flatMap(only => VOL.volData(R.segs, tab, null, only).segs);
+      assert.ok(isDeepStrictEqual(VOL.volMerge(VOL.volStitch(pieces)), V), 'worker completion order must not change the result');
+    }
+    // The two-launch trace has different beam indices. Pair by position, direction and sampling grid.
+    const grids = new Map(V.segs.map(v => [JSON.stringify([v.o, v.e, v.M, v.two, ...v.ts, ...v.rmax]), v]));
+    assert.ok(grids.size > 0 && grids.size === V.segs.length);
+    return grids;
+  }
+  const S = await volumes('s', 0.5), P = await volumes('p', 0.5), U = await volumes('unpolarised', 1);
+  assert.equal(U.size, S.size); assert.equal(U.size, P.size);
+  for (const [grid, v] of U) {
+    const a = S.get(grid), b = P.get(grid);
+    assert.ok(a && b, 'matching grids for both polarisations');
+    // Irradiance in W/mm². Allow Float32 rounding at the scale of each map.
+    const tol = 3e-7 * (a.peak + b.peak);
+    let peak = 0, err = 0;
+    for (let j = 0; j < v.I.length; j++) {
+      const sum = a.I[j] + b.I[j];
+      peak = Math.max(peak, sum); err = Math.max(err, Math.abs(v.I[j] - sum));
+    }
+    assert.ok(Math.abs(v.peak - peak) <= tol && err <= tol, 'segment ' + v.i + ': ' + v.peak + ' vs ' + peak + ' W/mm², max error ' + err);
+  }
 });

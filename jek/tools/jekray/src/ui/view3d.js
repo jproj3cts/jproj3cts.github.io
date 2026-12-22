@@ -18,7 +18,7 @@ import { elecSymbol } from './elec.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
-import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
+import { FREE_3D, NET_3D, applyHolders, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
 import { INST } from './instruments.js';
@@ -4042,6 +4042,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
           else if (drag.key === 'tip') setTip(el, v);
           else setRoll(el, v);
           poseCarry(el, drag.lead0, drag.body.filter(g => g !== el), drag.starts.filter((s, i) => drag.body[i] !== el));
+          if (el.held) applyHolders();      // (its holder brought to the turn now, as on the bench, not at the next trace)
         }
         syncPanel(); requestRender();
         return;

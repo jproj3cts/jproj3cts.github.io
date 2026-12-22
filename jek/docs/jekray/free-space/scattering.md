@@ -135,7 +135,7 @@ with $$Z$$ the medium's impedance, and its two polarisation amplitudes are the c
 
 Where the driving beam goes on into a cone and fills only a small part of it, a second cone of 8 × 24 rays three far-field radii of the beam wide covers that part, and the first leaves it out.
 
-The Scattering tab's readout has a **Caught by** row for each part with a clear line: the share of the scattered power that enters its aperture, and the power. **Not collected** is everything else.
+The Scattering tab's readout has a **Caught by** row for each part with a clear line: the share of the scattered power that enters its aperture, and the power. A Photodetector's or QPD's housing is one row of its own, named for it (“Detector’s housing”), and a covered Box's walls another (“Box’s walls”); the detector's own row is what reaches its diode. **Not collected** is everything else.
 
 ### What a detector reads
 
@@ -163,7 +163,7 @@ $$
 
 Cones driven by different lasers add as powers.
 
-A [photodetector](/jek/docs/jekray/free-space/detector/) set to **Split in four** also reads right less left and top less bottom. Behind a collection lens these follow a particle moved across the focus, the signal a levitation experiment reads its particle's position from.
+A [QPD](/jek/docs/jekray/free-space/qpd/) reads right less left and top less bottom. Behind a collection lens these follow a particle moved across the focus, the signal a levitation experiment reads its particle's position from.
 
 A [fibre tip](/jek/docs/jekray/free-space/fibre-tip/) takes in the overlap of the scattered field with its mode. Where the cone comes to a focus on the tip, the overlap is taken 30 Rayleigh ranges of the mode back from the tip, where the rays are apart.
 

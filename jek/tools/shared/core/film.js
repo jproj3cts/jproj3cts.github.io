@@ -1,6 +1,8 @@
 import { coatPreset, qwot } from './coatings.js';
 import { coatAngles, coatCurve, coatSpec, coatToStack, coatWant } from './coatdesign.js';
 import { METAL_NK } from './metals.js';
+import { CATALOG } from './glass-catalog.js';
+import { catalogN, catalogRange } from './glass-cat.js';
 import { normFilmTol } from './film-tol.js';
 import { normMake } from './film-make.js';
 
@@ -19,9 +21,9 @@ export const FILM_VERSION = 1;
 export const FILM_STORE_KEY = 'jek-film-v1';
 /* what a coating can be for: JEKray's targets but RF's matching layer (the RF designer keeps that) */
 export const FILM_TARGETS = { ar: 'Anti-reflection', hr: 'High reflector', split: 'Beam splitter', edge: 'Dichroic edge' };
-/* the substrates offered, with their dispersion: JEKray's Sellmeier coefficients (core/glass.js GLASS, B1..B3 then
-   C1..C3 in µm²; B270 a Cauchy fit), copied so JEKfilm need not load the whole glass catalogue; a test checks they are
-   JEKray's own */
+/* the substrates listed first, with their dispersion: JEKray's Sellmeier coefficients (core/glass.js GLASS, B1..B3
+   then C1..C3 in µm²; B270 a Cauchy fit), copied as JEKfilm does not load the rest of core/glass.js; a test checks
+   they are JEKray's own. Any glass of the makers' catalogues (core/glass-catalog.js) is a substrate too. */
 export const FILM_GLASSES = {
   'N-BK7': [1.03961212, 0.231792344, 1.01046945, 0.00600069867, 0.0200179144, 103.560653],
   'Fused silica': [0.6961663, 0.4079426, 0.8974794, 0.00467914826, 0.0135120631, 97.9340025],
@@ -40,7 +42,7 @@ export const FILM_GLASSES = {
 /* a glass's index at nm, as JEKray's core/glass.js works it out */
 export function filmGlassIndex(name, nm) {
   const c = FILM_GLASSES[name];
-  if (!c) return 1.5;
+  if (!c) return CATALOG[name] ? catalogN(name, nm) : 1.5;
   const um = nm / 1000, l2 = um * um;
   if (c.cauchy) { const a = c.cauchy; return Math.sqrt(a[0] + a[1] / l2 + a[2] / (l2 * l2)); }
   let n2 = 1;
@@ -51,6 +53,9 @@ export function filmGlassIndex(name, nm) {
 export const subIndex = (sub, nm) => (sub && sub.glass ? filmGlassIndex(sub.glass, nm) : sub && isFinite(sub.n) ? +sub.n : 1.5);
 /* where the infrared materials let light through (nm): outside it their Sellmeier fit means nothing, or fails */
 export const FILM_CLEAR = { Germanium: [1800, 23000], Silicon: [1200, 14000], ZnSe: [550, 18000] };
+/* a catalogue substrate's range ([lo, hi] nm) when some of lo..hi lies outside the range its formula is fitted over
+   (its index there extrapolated, not clamped); null when the band is inside it, or the substrate has no catalogue range */
+export const subOutOfRange = (sub, lo, hi) => { const r = sub && sub.glass ? catalogRange(sub.glass) : null; return r && (lo < r[0] || hi > r[1]) ? r : null; };
 /* whether the substrate is clear at nm, so its index there means something */
 export const subClear = (sub, nm) => { const r = sub && sub.glass && FILM_CLEAR[sub.glass]; return isFinite(subIndex(sub, nm)) && (!r || (nm >= r[0] && nm <= r[1])); };
 
@@ -61,7 +66,7 @@ export function normFilm(d) {
   const s = d.spec && typeof d.spec === 'object' ? d.spec : {};
   const target = FILM_TARGETS[s.target] ? s.target : 'ar';
   const lo = fnum(s.lo, 100, 20000, 450), hi = Math.max(lo, fnum(s.hi, 100, 20000, 650));
-  const sub = s.sub && typeof s.sub === 'object' && FILM_GLASSES[s.sub.glass] ? { glass: s.sub.glass }
+  const sub = s.sub && typeof s.sub === 'object' && (FILM_GLASSES[s.sub.glass] || CATALOG[s.sub.glass]) ? { glass: s.sub.glass }
     : s.sub && typeof s.sub === 'object' && isFinite(+s.sub.n) ? { n: fnum(s.sub.n, 1, 10, 1.5) } : { glass: 'N-BK7' };
   const design = fnum(s.design, 100, 20000, Math.round((lo + hi) / 2));
   // the angles judged: from square on up to theta, or a band of them, theta0 to theta

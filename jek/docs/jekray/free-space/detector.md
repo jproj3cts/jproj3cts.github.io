@@ -13,20 +13,20 @@ element: { palette: Free space, type: detector }
 
 Each is the one or the other, as it was put on the bench; the panel names which.
 
-- The **Photodetector** stands in its housing, at a typical amplified detector's size: 50 mm across, 70 mm tall and 22 mm deep behind the diode's face, the diode's centre 20 mm below its top, with the threaded ring of its mount on the front round a bore 25.4 mm across (an SM1 lens tube's thread). The trace meets the housing as a closed box, the front open only over the bore, so light that misses the bore stops on the housing rather than passing through it, and what comes down the bore meets the diode as it would a bare one (the same plates as a covered [box](/jek/docs/jekray/boxes/)'s walls). Its BNC output is on the top, toward the back; on its post, as one is mounted.
-- The **Photodiode** is the diode in a small round mount, with a BNC on its back. Its output is the photocurrent, in amps, for a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) or a scope. It has no housing in the trace: light beside it goes on.
+- The **Photodetector** stands in its housing, at a typical amplified detector's size: 50 mm across, 70 mm tall and 22 mm deep behind the diode's face, the diode's centre 20 mm below its top, with the threaded ring of its mount on the front round a bore 25.4 mm across (an SM1 lens tube's thread). The trace meets the housing as a closed box, the front open only over the bore, so light that misses the bore stops on the housing rather than passing through it, and what comes down the bore meets the diode as it would a bare one (the same plates as a covered [box](/jek/docs/jekray/boxes/)'s walls). Its BNC output and power socket are on its top, its gain switch and power light on its side; its post is screwed into the middle of its base.
+- The **Photodiode** is the diode in a threaded black housing, with a BNC on its back, screwed into a fixed Ø1" lens mount on a post. A small diode's housing has the SM05 thread and goes into the mount through an SM05-to-SM1 adapter ring; a larger one's has the SM1 thread and goes straight into the mount. Its output is the photocurrent, in amps, for a [transimpedance amplifier](/jek/docs/jekray/electronics/tia/) or a scope. It has no housing in the trace: light beside it goes on.
 
 ## The model
 
 ### The light it takes in
 
-A photodiode takes in $$\lvert E\rvert^2$$ over its active area, a disc of the diameter set. The Gaussian beams that reach it are rebuilt on its face as fields: each beam's $$q$$ in and out of the plane, where it lands, its tilt and its optical path. Beams of one launch add as fields, so a Michelson's output diode sees its fringe, and a beam larger than the diode is clipped. A beam landing above or below the centre, sloped, or on a diode tipped out of the plane is rebuilt where and as it lands (see [heights](/jek/docs/jekray/free-space/#heights)). Separate launches add as powers. Ray fans count ray by ray.
+A photodiode takes in $$\lvert E\rvert^2$$ over its active area, a disc of the diameter set. The Gaussian beams that reach it are rebuilt on its face as fields: each beam's $$q$$ in and out of the plane, where it lands, its tilt and its optical path. Beams of one launch add as fields, so a Michelson's output diode sees its fringe, and a beam larger than the diode is clipped. A beam cut on its way (by an iris, the housing's bore, a part's rim, or the edge of a part it went past) arrives with the cut's shadow on it: the cut's shape carried along the beam to the face, scaled by the beam's width there against its width at the cut and turned over through each focus, and its power restored to the light inside the shadow, so the light that lands is cut once, to its shape. Where a cut's edge or the diode's rim crosses a cell of the grid the light is read on, the cell counts by the share of it inside, so the reading moves smoothly as the beam or the edge moves: a knife edge stepped across a beam reads the erf it should, to a part in 10⁴. A detector behind an iris of its own size reads what it reads without the iris. The shadow is followed back only while the beam goes straight on; past a mirror or a part that turns it, a cut is the beam's power alone, spread over its whole Gaussian. A beam landing above or below the centre, sloped, or on a diode tipped out of the plane is rebuilt where and as it lands (see [heights](/jek/docs/jekray/free-space/#heights)). Separate launches add as powers. Ray fans count ray by ray.
 
-A diode can instead be read through its diffracted field, which is slower but right where rays are not: fringes, or a focus smaller than the diode's edges.
+A diode can instead be read through its diffracted field, which is slower but right where rays are not: fringes, or a focus smaller than the diode's edges. Driven by a circuit, such a diode's field is worked out at each level of the drive in the background, and its output says it is being worked out until it is.
 
-### A split detector
+### Position
 
-Tick **Split in four** and the readout adds **Right less left** and **Top less bottom**: the light on one half of the face less the light on the other, in mW and as a share of the sum. Right and left are across the face in the bench plane. A beam off the middle of the face shows in them, and so does the interference of a particle's forward scatter with the beam that drives it, which moves with the particle.
+A Photodetector or Photodiode reads all of the light on its face as one. To read where a beam lands, use the [QPD](/jek/docs/jekray/free-space/qpd/), a quadrant photodiode with X, Y and sum outputs.
 
 ### A particle's scattered light
 
@@ -44,7 +44,7 @@ with the responsivity $$\mathcal R$$ (A/W) taken from a typical curve for the di
 
 ### The amplifier
 
-A Photodetector's transimpedance amplifier of gain $$G$$ (V/A) turns the current into a voltage, $$V = G I$$, up to its output limit, where it saturates and says so. Its bandwidth $$B$$ is a single pole: a beat note at frequency $$f$$ passes with the factor $$1/(1 + i f/B)$$. A Photodiode has no amplifier: its output is the current itself, through the same single pole of its own bandwidth.
+A Photodetector's transimpedance amplifier of gain $$G$$ (V/A) turns the current into a voltage, $$V = G I$$, up to its output limit, where it is clipped and says so (as an amplifier is: [Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)). Its bandwidth $$B$$ is a single pole: a beat note at frequency $$f$$ passes with the factor $$1/(1 + i f/B)$$. A Photodiode has no amplifier: its output is the current itself, through the same single pole of its own bandwidth.
 
 ### Beat notes
 

@@ -420,6 +420,7 @@ export function findCavities() {
     const c = cavAnalyse(f.path.map(j => beams[j]), f.s, f.p, beams);
     if (!c) continue;
     c.id = canon; c.name = 'Cavity ' + String.fromCharCode(65 + letter++);
+    if (CAV_LASE.has(canon)) c.lase = CAV_LASE.get(canon);
     list.push(c);
   }
   cavCache = { trace: lastTrace, list };
@@ -931,7 +932,8 @@ export function cavModes(res, fsr, count) {
    output coupler, and X is where the round trip is one. What leaves through each partly
    transmitting mirror is the power arriving there times its transmission. */
 export function laserState(c) {
-  if (c.rho === null || !(c.rho > 0)) return null;
+  const rho0 = c.lase ? c.lase.rho : c.rho;           // (the polarisation of least loss, where the probes found it: cavPolProbes)
+  if (rho0 === null || !(rho0 > 0)) return null;
   const count = new Map();
   c.surfaces.forEach((id, j) => { const e = getEl(id); if (e && e.type === 'gain') { const k = count.get(id); count.set(id, k ? { e, k: k.k + 1, j: k.j } : { e, k: 1, j }); } });
   if (!count.size) return null;
@@ -941,7 +943,7 @@ export function laserState(c) {
     const w = a ? Math.sqrt(a.wx * a.wy) : null;
     return { e, k, g0: gainSmall(e, nm), used: gainAt(e, nm), Psat: e.isat > 0 && w ? e.isat * 10 * Math.PI * w * w / 2 : 0, w };
   });
-  const lnPassive = 2 * Math.log(c.rho) - G.reduce((a, g) => a + g.k * Math.log(g.used), 0);
+  const lnPassive = c.lase ? c.lase.lnPassive : 2 * Math.log(rho0) - G.reduce((a, g) => a + g.k * Math.log(g.used), 0);
   const lnNet0 = lnPassive + G.reduce((a, g) => a + g.k * Math.log(g.g0), 0);
   const need = Math.exp(-lnPassive / G.reduce((a, g) => a + g.k, 0) - 0) ;   // one gain element's pass gain at threshold
   const out = { nm, G, lnPassive, lnNet0, above: lnNet0 > 0, need, sat: G.every(g => g.Psat > 0) };
@@ -1012,6 +1014,8 @@ export function laserState(c) {
   const Wt = solve(Math.log(0.995));
   out.clamp = new Map(G.map(g => [g.e.id, Wt && g.g0 > 1 ? Math.log(Wt.Gv.get(g.e.id)) / Math.log(g.g0) : 1]));
   for (const o of out.outs) o.P = W ? W.inc[o.j] * o.T : 0;
+  // the circulating light, for the tracer: the power leaving the output coupler back into the loop, and where
+  if (W) out.loop = { j0, P: W.inc[j0] * Rof(j0), Gv: W.Gv };
   if (oc) {
     const Pof = R => { const S = solve(0, R); return S ? S.inc[oc.j] * (1 - R) : 0; };
     // most of the range is below threshold (no output at all): find the peak on a grid of
@@ -1028,33 +1032,107 @@ export function laserState(c) {
   return out;
 }
 
-/* The beams a lasing cavity sends out: from each partly transmitting mirror, the cavity mode
-   as it arrives there, carried on out through the mirror with the output power */
+/* A cavity's polarisation of least loss, which is the one it lases in (RB-17). The pilot goes round with the seed's
+   polarisation, so a loop whose s and p lose differently (a window at Brewster's angle) shows only the seed's loss. Two
+   probe rays (no power, not drawn) follow the pilot's own path round the loop once, one starting s and one p, and
+   where each is after a round trip gives the round trip's Jones matrix: its eigenvector of the larger eigenvalue is the
+   polarisation that keeps most, and that eigenvalue its amplitude kept a round trip (c.lase). Only cavities with gain,
+   and only the lasing solve uses it: the passive readouts (finesse, build-up) stay those of the light sent in. */
+const CAV_LASE = new Map();                  // cavity id -> its polarisation of least loss, as the latest probes found it
+export function cavPolProbes() {
+  const srcs = [], runs = [];
+  for (const c of findCavities()) {
+    if (!c.surfaces.some(id => { const e = getEl(id); return e && e.type === 'gain'; })) continue;
+    const B = c.segs, B0 = B[0], p = c.p;
+    if (!B0) continue;
+    const d = [B0.dx, B0.dy, B0.uz || 0], l = Math.hypot(d[0], d[1], d[2]) || 1, u = d.map(v => v / l), off = 1e-3;
+    const mk = (tag, J) => {
+      const v = { type: 'source', virtual: true, id: 'cavpol~' + c.id + '~' + tag, name: c.name, bench: B0.bench,
+        x: B0.x0 + u[0] * off, y: B0.y0 + u[1] * off, z: (B0.z0 !== undefined ? B0.z0 : 0) + u[2] * off, angle: 0, wavelength: c.lam0 * 1e6, lines: [],
+        colourAuto: true, colour: wavelengthColour(c.lam0 * 1e6), gauss: false, rays: 1, traceRays: true, width: 0, divergence: 0, pol: 's', polAngle: 0, coh: 0,
+        lineshape: 'lorentz', power: 0, vLp: 0, tau: 0, vJ: [1, 0, 0, 0], vLag: 0, vKey: 'cavpol:q0', vFo: 0, sweeps: {},
+        vRays: [{ d: u, J, draw: 0 }], vPol: { segs: B, p, R: p, off, rec: new Array(p + 1).fill(null) } };
+      v.vRoot = v;
+      v.vPol.rec[0] = { J: J.slice(), par: 0 };
+      srcs.push(v);
+      return v;
+    };
+    runs.push({ c, s: mk('s', [1, 0, 0, 0]), q: mk('p', [0, 0, 1, 0]) });
+  }
+  if (!srcs.length) return null;
+  return {
+    srcs,
+    done() {
+      for (const { c, s, q } of runs) {
+        const a = s.vPol.rec[c.p], b = q.vPol.rec[c.p];
+        if (!a || !b) continue;
+        // M's columns: where s and p went (complex s and p amplitudes)
+        const m00 = [a.J[0], a.J[1]], m10 = [a.J[2], a.J[3]], m01 = [b.J[0], b.J[1]], m11 = [b.J[2], b.J[3]];
+        const tr = cz.a(m00, m11), det = cz.s(cz.m(m00, m11), cz.m(m01, m10));
+        const h = [tr[0] / 2, tr[1] / 2], disc = cz.s(cz.m(h, h), det);
+        const r = Math.hypot(disc[0], disc[1]), sq = [Math.sqrt((r + disc[0]) / 2), Math.sign(disc[1] || 1) * Math.sqrt(Math.max(0, (r - disc[0]) / 2))];
+        const l1 = cz.a(h, sq), l2 = cz.s(h, sq), lam = Math.hypot(...l1) >= Math.hypot(...l2) ? l1 : l2;
+        // its eigenvector: (M - λ) v = 0
+        let v0, v1;
+        const e0 = cz.s(m00, lam), e1 = cz.s(m11, lam);
+        if (Math.hypot(...m01) + Math.hypot(...e0) >= Math.hypot(...m10) + Math.hypot(...e1)) { v0 = m01; v1 = [-e0[0], -e0[1]]; }
+        else { v0 = [-e1[0], -e1[1]]; v1 = m10; }
+        if (!(Math.hypot(...v0) + Math.hypot(...v1) > 1e-12)) { v0 = [1, 0]; v1 = [0, 0]; }
+        // where it is at each surface of the loop: the probes' states there, added in its proportions
+        const at = j => { const A = s.vPol.rec[j], Bq = q.vPol.rec[j]; if (!A || !Bq) return null;
+          const S = cz.a(cz.m([A.J[0], A.J[1]], v0), cz.m([Bq.J[0], Bq.J[1]], v1)), P = cz.a(cz.m([A.J[2], A.J[3]], v0), cz.m([Bq.J[2], Bq.J[3]], v1));
+          const n = Math.hypot(S[0], S[1], P[0], P[1]) || 1; return [S[0] / n, S[1] / n, P[0] / n, P[1] / n]; };
+        // (its loss without the gain: the gain the probes met is the tracer's now, which the next trace may change)
+        const nm = c.lam0 * 1e6, lnG = c.surfaces.reduce((acc, id) => { const e = getEl(id); return acc + (e && e.type === 'gain' ? Math.log(gainAt(e, nm)) : 0); }, 0);
+        CAV_LASE.set(c.id, c.lase = { rho: Math.hypot(...lam), lnPassive: 2 * Math.log(Math.max(1e-300, Math.hypot(...lam))) - lnG, at });
+      }
+    },
+  };
+}
+/* The tracer's hook (engines/trace.js) for a probe ray: at the start of each step after a surface, whether it is still on
+   the loop (where the pilot was after as many surfaces), kept if so; it stops when it leaves the loop or has gone round
+   once. Returns true to stop the ray. */
+export function cavPolStep(VP, b, px, py, zh, dx, dy, sr, si, pr, pi, par) {
+  const B = VP.segs[b % VP.p];
+  if (!B) return true;
+  // (where the pilot was, going its way: the light a mirror lets through starts at the same point, going on)
+  // (back at the start the pilot itself has moved, the loop's axis not quite its path: there, only its way; every
+  // branch that left the loop has stopped already)
+  const far = b >= VP.p, tol = far ? Infinity : 1e-3 + 1e-6 * Math.hypot(B.x0, B.y0), dl = Math.hypot(dx, dy) || 1, bl = Math.hypot(B.dx, B.dy) || 1;
+  if (Math.hypot(px - B.x0, py - B.y0, (zh || 0) - (B.z0 !== undefined ? B.z0 : zh || 0)) > tol || (dx * B.dx + dy * B.dy) / (dl * bl) < 1 - (far ? 1e-3 : 1e-6)) return true;
+  if (!VP.rec[b]) VP.rec[b] = { J: [sr, si, pr, pi], par };
+  return b >= VP.R;
+}
+
+/* The light of a lasing cavity: the steady state's circulating beam, launched once round the loop. It leaves the output
+   coupler into the cavity with the power the steady state has there, as the cavity's mode, and is traced as any light
+   is: reflected by each mirror, amplified by each gain element at its saturated gain (vGain: the steady state's, so the
+   round trip is one), passing out through every partly transmitting mirror as it goes. Back at the output coupler it
+   leaves through it (the laser's output) and its reflection, the next round trip, is where it started (vLoop: not
+   traced again). So the beam inside the cavity is drawn at the power circulating there, and each output is the light
+   that comes through its mirror. */
 export function laserSources() {
   const out = [];
   for (const c of findCavities()) {
     const L = laserState(c);
-    if (!L || !L.P || !L.outs) continue;
-    for (const o of L.outs) {
-      if (!(o.P > 0)) continue;
-      const p = c.p, jm = (o.j - 1 + p) % p, a = c.mode.along[jm], B = c.segs;
-      if (!a || !B[jm] || !B[o.j]) continue;
-      const q = qThrough(mfree(a.len, a.n), a.qx), lam = c.lam0;
-      const dx = B[jm].dx, dy = B[jm].dy, off = 1e-3;
-      const zR = q[1], w0 = Math.sqrt(lam * zR / Math.PI);
-      const J = B[jm].J, jn = Math.hypot(...J) || 1;
-      const nm = L.nm, mir = o.e;
-      const v = {
-        type: 'source', virtual: true, laser: true, id: 'laser~' + c.id + '~' + o.j, name: mir.name + ' (laser output)', bench: mir.bench,
-        x: B[o.j].x0 + dx * off, y: B[o.j].y0 + dy * off, angle: Math.atan2(dy, dx) / deg, wavelength: nm, lines: [], colourAuto: true, colour: wavelengthColour(nm),
-        gauss: true, w0, z0: -q[0] - off, m2: 1, rays: 3, traceRays: true, popN: 256, popModel: 'auto',
-        pol: 's', polAngle: 0, coh: 0, lineshape: 'lorentz', power: o.P * 1000, tau: 0, pshape: 'sech2', rep: 80, gdd0: 0,
-        vJ: J.map(x => x / jn), vLag: 0, vKey: 'laser~' + c.id + ':q', vFo: 0, sweeps: {},
-      };
-      v.vRoot = v;
-      fanFromGauss(v);
-      out.push(v);
-    }
+    if (!L || !L.P || !L.loop || !(L.loop.P > 0)) continue;
+    const j0 = L.loop.j0, a = c.mode.along[j0], B = c.segs, e0 = getEl(c.surfaces[j0]);
+    if (!a || !B[j0] || !e0) continue;
+    const q = a.qx, lam = c.lam0, dx = B[j0].dx, dy = B[j0].dy, off = 1e-3;
+    const zR = q[1], w0 = Math.sqrt(lam * zR / Math.PI);
+    const J = (c.lase && c.lase.at(j0)) || B[j0].J, jn = Math.hypot(...J) || 1;   // (in the polarisation it lases in)
+    const nm = L.nm;
+    const v = {
+      type: 'source', virtual: true, laser: true, id: 'laser~' + c.id, name: (c.name || 'Cavity') + ' (laser light)', bench: e0.bench,
+      x: B[j0].x0 + dx * off, y: B[j0].y0 + dy * off, angle: Math.atan2(dy, dx) / deg, wavelength: nm, lines: [], colourAuto: true, colour: wavelengthColour(nm),
+      gauss: true, w0, z0: -q[0] - off, m2: 1, rays: 3, traceRays: true, popN: 256, popModel: 'auto',
+      pol: 's', polAngle: 0, coh: 0, lineshape: 'lorentz', power: L.loop.P * 1000, tau: 0, pshape: 'sech2', rep: 80, gdd0: 0,
+      vJ: J.map(x => x / jn), vLag: 0, vKey: 'laser~' + c.id + ':q', vFo: 0, sweeps: {},
+      vLoop: e0.id, vGain: L.loop.Gv,
+    };
+    v.vRoot = v;
+    fanFromGauss(v);
+    out.push(v);
   }
   return out;
 }

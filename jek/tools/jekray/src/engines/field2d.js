@@ -310,12 +310,11 @@ function cardCoef(ev, coef, cc) {
 /* the cosine of the critical angle for light going from index n1 to n2 (0: there is none) */
 const cardCrit = (n1, n2) => n1 > n2 && n2 > 0 ? Math.sqrt(1 - (n2 / n1) * (n2 / n1)) : 0;
 
-/* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
-export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
+/* (a Gaussian beam's axes: each mode's amplitude along x and y, and the phase's factors) */
+function gaussSetup(N, qx, qy, n, lam0, comps) {
   const k = 2 * Math.PI * n / lam0, lam = lam0 / n, G = Math.sqrt(Math.PI * N);
   const ax = { d: G * popW(qx[0], qx[1], lam) / N, z: qx[0], zR: qx[1] };
   const ay = { d: G * popW(qy[0], qy[1], lam) / N, z: qy[0], zR: qy[1] };
-  const re = new Float64Array(N * N), im = new Float64Array(N * N);
   // the Hermite-Gauss modes to add, [m, n, re, im] (a plain Gaussian when none are given);
   // modes of one order share a Gouy phase where qx = qy, as at a launch, so none is needed
   const cs = comps && comps.length ? comps : [[0, 0, 1, 0]];
@@ -337,6 +336,12 @@ export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
   const [axA, axP] = part(qx, ax, new Set(cs.map(c => c[0]))), [ayA, ayP] = part(qy, ay, new Set(cs.map(c => c[1])));
   const facs = P => { const c = new Float64Array(N), sn = new Float64Array(N), o = [0, 0]; for (let i = 0; i < N; i++) { sinCosTo(P[i], o); sn[i] = o[0]; c[i] = o[1]; } return [c, sn]; };
   const [axC, axS] = facs(axP), [ayC, ayS] = facs(ayP);
+  return { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS };
+}
+/* A Gaussian beam: qx and qy are the complex beam parameters in the two planes */
+export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
+  const { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS } = gaussSetup(N, qx, qy, n, lam0, comps);
+  const re = new Float64Array(N * N), im = new Float64Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     let ar = 0, ai = 0;
     for (const [m, n2, cr, ci] of cs) { const v = axA.get(m)[i] * ayA.get(n2)[j]; ar += v * cr; ai += v * ci; }
@@ -348,6 +353,24 @@ export function popGaussian2(N, qx, qy, n, lam0, power, comps) {
   const s = Math.sqrt((power === undefined ? 1 : power) / popStats2(F).power);
   for (let i = 0; i < N * N; i++) { re[i] *= s; im[i] *= s; }
   return F;
+}
+/* The same beam made a vector (field2Vector) as its axes alone, for the card to make (gpuLaunch): each axis's factor
+   for each mode along it, [re, im] a sample, and each term's two factors and its coefficients in s and p, the power
+   set from the axes' sums (the phase being the same for every mode, the modes' overlaps are of their amplitudes) */
+export function popGaussAxes(N, qx, qy, n, lam0, power, comps, J) {
+  const { ax, ay, cs, axA, ayA, axC, axS, ayC, ayS } = gaussSetup(N, qx, qy, n, lam0, comps);
+  const ms = [...axA.keys()], ns = [...ayA.keys()];
+  const cx = (A, C, S) => { const o = new Float64Array(2 * N); for (let i = 0; i < N; i++) { o[2 * i] = A[i] * C[i]; o[2 * i + 1] = A[i] * S[i]; } return o; };
+  const gram = (A, a, b) => { let t = 0; const u = A.get(a), v = A.get(b); for (let i = 0; i < N; i++) t += u[i] * v[i]; return t; };
+  let p = 0;
+  for (const [m, n2, cr, ci] of cs) for (const [m2, n3, cr2, ci2] of cs) p += (cr * cr2 + ci * ci2) * gram(axA, m, m2) * gram(ayA, n2, n3);
+  const s = Math.sqrt((power === undefined ? 1 : power) / (p * ax.d * ay.d));
+  const [sr, si, pr, pi] = [J[0], -J[1], J[2], -J[3]];
+  const terms = cs.map(([m, n2, cr, ci]) => {
+    const a = s * cr, b = s * ci;
+    return [ms.indexOf(m), ns.indexOf(n2), a * sr - b * si, a * si + b * sr, a * pr - b * pi, a * pi + b * pr];
+  });
+  return { N, ax, ay, n, lam0, X: ms.map(m => cx(axA.get(m), axC, axS)), Y: ns.map(m => cx(ayA.get(m), ayC, ayS)), terms };
 }
 
 /* One segment of free space: whole fields for the next surface, and fast in-plane cuts
@@ -793,7 +816,8 @@ export function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
       const M = ev.mask, off = Math.abs(ev.ly - M.o);
       const near = M.shape === 'knife' ? off < 3 * wix : M.shape === 'disc' ? off - M.a < 3 * wix : true;
       if (near) { ex = true; ey = M.shape !== 'knife' && (!M.slits || M.h > 0); }
-    } else if (maskFn) {
+    } else if (ev.surf && ev.surf.shadowOf) ex = ey = true;        // an object's shadow: an edge across the beam
+    else if (maskFn) {
       ex = maskJumps(maskFn, ev.ly, 0, 3 * wix / ev.cth, 0, lam0);
       ey = maskJumps(maskFn, ev.ly, 0, 0, 3 * wiy, lam0);
     } else if (isFinite(a) && a < 2.5 * Math.min(wix, wiy)) ex = ey = true;     // a rim that clips

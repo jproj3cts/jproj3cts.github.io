@@ -2,6 +2,7 @@ import { POP_N_MAX } from '../engines/field.js';
 import { clamp } from '../core/constants.js';
 import { fmtGHz, fmtLen } from '../core/format.js';
 import { GLASS, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
+import { catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
@@ -603,7 +604,7 @@ export function askForGlass(apply) {
   const dlg = document.getElementById('glassDialog'), q = document.getElementById('glassSearch'), list = document.getElementById('glassList'), note = document.getElementById('glassNote');
   const fill = () => {
     const hits = glassSearch(q.value).slice(0, 400);
-    list.replaceChildren(...hits.map(([k, maker]) => { const I = glassInfo(k); return h('option', { value: k }, k + ' \u2014 ' + maker + (I && I.nd ? ', nd ' + (+I.nd.toFixed(4)) + (I.vd ? ', Vd ' + (+I.vd.toFixed(1)) : '') : '')); }));
+    list.replaceChildren(...hits.map(([k, maker]) => h('option', { value: k }, k + ' \u2014 ' + glassFacts(k, maker))));
     if (hits.length) list.selectedIndex = 0;
     note.textContent = hits.length ? hits.length + (hits.length === 400 ? '+' : '') + ' glasses match' : 'No glass of that name. Import a material from refractiveindex.info instead, or set a constant index.';
   };
@@ -618,6 +619,11 @@ export function askForGlass(apply) {
   }
   q.value = ''; fill();
   dlg.showModal(); q.focus();
+}
+/* a glass in a picker: its maker, nd and Vd, and the range its formula is fitted over */
+export function glassFacts(k, maker) {
+  const I = glassInfo(k), r = catalogRange(k);
+  return (maker || (I && I.maker) || '') + (I && I.nd ? ', nd ' + (+I.nd.toFixed(4)) + (I.vd ? ', Vd ' + (+I.vd.toFixed(1)) : '') : '') + (r ? ', ' + rangeWords(r) : '');
 }
 /* what a catalogue glass is: its maker, nd and Vd, for a note under the material */
 export function glassNote(m) {
@@ -667,7 +673,7 @@ export function materialOptions(mat, rf) {
   }
   const opts = Object.keys(GLASS).map(k => [k, k]);
   const ck = glassKey(mat.glass);
-  if (ck && !GLASS[ck]) { const I = glassInfo(ck); opts.unshift([ck, ck + (I ? ' (' + I.maker + ')' : '')]); }
+  if (ck && !GLASS[ck]) { const I = glassInfo(ck), r = catalogRange(ck); opts.unshift([ck, ck + (I ? ' (' + I.maker + (r ? ', ' + rangeWords(r) : '') + ')' : '')]); }
   for (const [i, m] of (project.library || []).entries()) opts.push(['lib:' + i, m.glass + ' (imported)']);
   for (const pk of PACKS.list) pk.glasses.forEach((m, i) => opts.push(['pack:' + pk.id + ':' + i, m.glass + ' (' + pk.name + ')']));
   if (RF_MAT[mat.glass]) opts.push(rfOpts.find(o => o[0] === mat.glass));

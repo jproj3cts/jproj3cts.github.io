@@ -21,7 +21,7 @@ const TOKEN = process.env.JEK_OPS_TOKEN;
 // what each event counts, and what its token is
 export const LABELS = {
   open: ['Visits', 'how it began'], leave: ['Visits ended', 'time spent'], screen: ['Screens', 'size'], browser: ['Browsers', 'family'],
-  part: ['Parts added', 'type'], example: ['Examples opened', 'example'], import: ['Files opened', 'kind'], export: ['Exports', 'format'],
+  part: ['Parts added', 'type'], example: ['Examples opened', 'example'], import: ['Files opened', 'kind'], export: ['Exports', 'format'], video: ['Videos and GIFs recorded', 'format.what-view'],
   save: ['Saves', 'where'], share: ['Shares', 'how'], view: ['View switched', 'view'], beam: ['Beam display', 'mode'],
   sweep: ['Sweeps played', ''], field: ['Diffracted field shown', 'where'], designer: ['Designers opened', 'designer'],
   optimise: ['Optimiser runs', 'designer'], analysis: ['Analyses viewed', 'analysis'], tolerance: ['Tolerance runs', 'designer'],

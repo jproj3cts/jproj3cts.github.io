@@ -58,9 +58,9 @@ import { hankel, ihankel, popFieldSeries, popGaussian, popLeg, popPower, popRadi
 import { cavEventABCD, cavModes, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { vfPupil } from '../engines/vector-focus.js';
 import { popScreen } from '../engines/phase-screen.js';
-import { interp2, popGaussian2, popLeg2, popStats2, popSurface2 } from '../engines/field2d.js';
+import { field2Vector, interp2, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2 } from '../engines/field2d.js';
 import { popGroupCut, popGroups, popKeyOf, popPerFor, popRun, popRunCard, popSliceCache, popSources, popStepCache, segW, popState } from '../engines/beam-tree.js';
-import { fieldGpuInfo, fieldGpuStart, setGpuLinePasses } from '../engines/field-gpu.js';
+import { fieldGpuInfo, fieldGpuStart, gpuBegin, gpuDown, gpuEnd, gpuLaunch, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
 import { HEAVY_MS, fieldCost, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
@@ -104,6 +104,7 @@ import { scriptCalls } from './script-calls.js';
 import { runScript, scriptRunning, stopScript, wireScripts } from './scripts.js';
 import { exportData, exportEverything, plotsData, wireDataExport } from '../io/data-export.js';
 import { wireFigure } from '../io/figure.js';
+import { wireVideo } from '../io/video.js';
 import { wireTasters } from '../io/tasters.js';
 import { gatherData } from '../engines/data-export.js';
 import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, wireTours } from './tours.js';
@@ -155,7 +156,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -738,6 +739,29 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       o.full = A.notes.full.size; o.steep = A.notes.steep.size;
       o.lin = C.segs.flatMap(sg => sg.draw ? Array.from(sg.draw.lin) : []);
       return o;
+    },
+    /* (tests) a launched beam made on the card from its axes (gpuLaunch) against the processor's, for a plain Gaussian, an
+       astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist, each with its own polarisation: the
+       worst difference of a sample as a share of the brightest, and the card's power over the processor's less one */
+    async fieldLaunchCheck() {
+      if (!(await fieldGpuStart())) return { none: true };
+      const cases = [
+        [128, [0, 500], [0, 500], null, [1, 0, 0, 0]],
+        [256, [120, 300], [-40, 250], [[1, 2, 1, 0]], [0.6, 0.2, 0.3, -0.71]],
+        [128, [3000, 200], [3000, 200], lgComps(1, 2), [Math.SQRT1_2, 0, 0, Math.SQRT1_2]],
+      ];
+      let worst = 0, power = 0;
+      for (const [N, qx, qy, comps, J] of cases) {
+        const A = field2Vector(popGaussian2(N, qx, qy, 1, 1064e-6, 1, comps), J), L = popGaussAxes(N, qx, qy, 1, 1064e-6, 1, comps, J);
+        gpuBegin();
+        let C;
+        try { C = await gpuDown({ N, ax: L.ax, ay: L.ay, n: 1, lam0: 1064e-6, g: gpuLaunch(N, L) }); } finally { gpuEnd(); }
+        let m = 0, pk = 0;
+        for (const k of ['re', 'im', 're2', 'im2']) for (let i = 0; i < N * N; i++) { pk = Math.max(pk, Math.abs(A[k][i])); m = Math.max(m, Math.abs(A[k][i] - C[k][i])); }
+        worst = Math.max(worst, m / pk);
+        power = Math.max(power, Math.abs(popStats2(C).power / popStats2(A).power - 1));
+      }
+      return { worst, power };
     },
     fieldCard() { return { mode: fieldCardMode(), card: fieldCardLast.card, gpu: fieldCardLast.gpu, key: popState.key }; },
     beamTree() { return lastTrace.beams.map((b, i) => ({ i, parent: b.parent, x0: +b.x0.toFixed(3), y0: +b.y0.toFixed(3), dx: +b.dx.toFixed(4), dy: +b.dy.toFixed(4), len: +b.len.toFixed(3), w: +b.w.toFixed(4), end: b.endEl && getEl(b.endEl) ? getEl(b.endEl).name : null, ev: b.ev ? (b.ev.bypass ? 'bypass' : b.ev.mode + ':' + (getEl(b.ev.el) || {}).name + ' ly ' + (+b.ev.ly).toFixed(2)) : null })); },

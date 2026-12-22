@@ -11,6 +11,7 @@ benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources 
 - JEKfilm, JEKion and JEKray use the numerical helpers and data writers in `../shared/core/numeric.js` and `../shared/core/datafiles.js`.
 - JEKfilm and JEKray share the stack model, metal tables, polarisation and optimiser in `../shared/core/`
   (`coatings.js`, `metals.js`, `face-pol.js` and `coatdesign.js`).
+- The makers’ glass catalogues in `../shared/core/glass-catalog.js` and `../shared/core/glass-cat.js` supply additional substrates. `subOutOfRange` flags wavelengths beyond the fitted range.
 - JEKfilm also uses JEKray’s `core/constants.js`, `core/hooks.js`, `io/pdf.js`,
   `ui/dom.js`, `ui/pro.js` (the Pro and account gates), `io/usage.js` and `io/account.js`.
   A change to one of them is a change to JEKray too: rebuild and test both.

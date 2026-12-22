@@ -6,6 +6,7 @@ The tool is served as one page, `jek/tools/jekray.html`. That page is built from
 - `../shared/base.css` provides common styles. `style.css` contains the bench, designer and RF styles.
 - `../shared/core/src-tag.js` reads the source of a visit. All five apps include it. JEKray also lists it in the worker entry.
 - `../shared/core/numeric.js` provides complex and vector arithmetic, linear solvers and seeded sampling for JEKray, JEKion and JEKfilm.
+- JEKray and JEKfilm share the makers’ glass catalogues and dispersion formulas (`../shared/core/glass-catalog.js` and `glass-cat.js`). Regenerate the data with `glasses.mjs`.
 - JEKray and JEKfilm use the same thin-film and polarisation model in `../shared/core/` (`metals.js`, `coatings.js`, `coatdesign.js`, `face-pol.js`).
 - `../shared/core/datafiles.js` writes ZIP, CSV, JSON, Excel, NumPy and MATLAB files for JEKray, JEKion and JEKfilm.
 - The Optics designer uses the JEKfilm coating format, tolerances and manufacturing limits in `../shared/core/` (`film.js`, `film-tol.js`, `film-make.js`).

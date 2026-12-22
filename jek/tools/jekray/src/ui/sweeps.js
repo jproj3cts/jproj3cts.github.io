@@ -786,7 +786,11 @@ export function swAsk(W, proj, args, kind) {
     const id = ++W.seq;
     W.jobs.set(id, { resolve, reject });
     const msg = { id, kind: kind || 'step', args, mods: modDelta(W.w) };
-    if (W.sent !== proj) { msg.proj = proj; W.sent = proj; }
+    // (a step's swept values change the worker's bench from the one it was sent: until it is sent the bench again, only
+    // another step, which sets them all again, may take it as it is. A 3D view's share of a paused step's field asked of a
+    // worker still at the last step it rendered was answered as another bench's, and asked again, for ever)
+    if (W.sent !== proj || (W.stepped && msg.kind !== 'step')) { msg.proj = proj; W.sent = proj; W.stepped = false; }
+    if (msg.kind === 'step' && args && args.sets && args.sets.length) W.stepped = true;
     W.w.postMessage(msg);
   });
 }

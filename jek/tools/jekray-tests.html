@@ -1503,6 +1503,35 @@ const TESTS = [
       return (n(587.5618) - 1) / (n(486.1327) - n(656.2725));
     },
   },
+  {
+    name: 'A glass block’s readout says when the light is outside its glass’s fitted range, and the glass search shows each glass’s maker and range',
+    why: 'an N-BK7 window lit at 1064 nm: its readout gives n there and no warning; lit at 3000 nm, past the 300–2500 nm its formula is fitted over, a row “Outside N-BK7’s range” saying the index is extrapolated; Material › Search the glass catalogues… finds Hikari’s J-LASF016 with its maker and range, and choosing it puts it on the window (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const lit = async nm => {
+        J.load(bench('glass-range', [src({ x: -40, width: 1, rays: 1, wavelength: nm }), { type: 'prism', name: 'Win', x: 0, y: 0, angle: 0, shape: 'window', size: 20, thickness: 5, material: { glass: 'N-BK7' } }]));
+        J.select('Win'); await frame(); await frame();
+        return D.getElementById('panel').textContent;
+      };
+      const p1 = await lit(1064), p3 = await lit(3000);
+      const inside = /n at 1064 nm/.test(p1) && !/Outside N-BK7/.test(p1);
+      const outside = /Outside N-BK7\u2019s range/.test(p3) && /300\u20132500 nm/.test(p3) && /extrapolated/.test(p3);
+      // the search, from the Material list
+      const sel = [...D.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.value === 'search'));
+      sel.value = 'search'; sel.dispatchEvent(new Event('change'));
+      await frame();
+      const q = D.getElementById('glassSearch'), list = D.getElementById('glassList');
+      q.value = 'J-LASF016'; q.dispatchEvent(new Event('input'));
+      const opt = [...list.options].find(o => o.value === 'J-LASF016');
+      const shown = !!opt && /Hikari/.test(opt.textContent) && /\d+\u2013\d+ nm/.test(opt.textContent);
+      list.value = 'J-LASF016'; D.getElementById('glassUse').click();
+      await frame();
+      const chosen = J.byName('Win').material.glass === 'J-LASF016';
+      if (!(inside && outside && shown && chosen)) console.log('glass range', JSON.stringify({ inside, outside, shown, chosen, opt: opt && opt.textContent }));
+      return inside && outside && shown && chosen ? 1 : 0;
+    },
+  },
 
   { group: 'Paraxial optics' },
   {
@@ -2436,6 +2465,31 @@ const TESTS = [
       if (a.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 0; }
       if (a.segs[0] !== a.segs[1] || a.dark !== 2 || b.dark !== 2 || !a.notes || !(b.worst < 2e-5)) throw new Error(JSON.stringify({ a: [a.segs, a.dark, a.worst], b: [b.segs, b.dark, b.worst] }));
       return a.worst;
+    },
+  },
+  {
+    name: 'The branches of a run go on side by side on the card, their reads made together',
+    why: 'the Michelson on 128 points: its two arms and their returns go through their surfaces side by side, and whatever they ask the card for is read at once, so the run waits for the card 17 times (two reads a surface down the deepest branch, and the cuts) where one branch at a time waited 34; its segments come back in the processor’s order and its slices as before',
+    want: 17, tol: 0, unit: ' reads',
+    run: async J => {
+      const d = JSON.parse(getDemo('michelson'));
+      for (const e of d.elements) if (e.type === 'source') { e.popN = 128; e.popModel = '2d'; }
+      J.load(d);
+      const r = await J.fieldCardCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 17; }
+      if (r.segs[0] !== r.segs[1] || r.dark !== 2 || !r.notes || !(r.worst < 2e-5)) throw new Error(JSON.stringify(r));
+      return r.reads;
+    },
+  },
+  {
+    name: 'A launched beam is made on the card from its axes as on the processor',
+    why: 'a beam starts on the card as each axis’s factors (each mode’s amplitude and the phase along x and along y) and its polarisation, the grid’s samples made there: a plain Gaussian, an astigmatic Hermite-Gauss mode and a Laguerre-Gauss sum far from its waist against the processor’s samples, to 32-bit rounding; its power, set from the axes’ sums, the same',
+    want: 0, tol: 1e-5, unit: '',
+    run: async J => {
+      const r = await J.fieldLaunchCheck();
+      if (r.none) { if (navigator.webdriver) throw new Error('no graphics card in the suite’s browser'); return 0; }
+      if (!(r.power < 1e-5)) throw new Error(JSON.stringify(r));
+      return r.worst;
     },
   },
   {
@@ -4124,6 +4178,25 @@ const TESTS = [
     },
   },
   { group: 'Gratings, fibres, detectors, crystals, filters and gain' },
+  {
+    name: 'A QPD is its own part: added from the Detectors group, its panel sets its gap, its readout gives X, Y and the sum, and a photodetector splits no more',
+    why: 'Add › QPD puts a quadrant photodiode on the bench with a Gap row and three outputs (x, y, sum); a beam 0.2 mm right of its middle (as its face is seen from the light) gives X positive and Y nothing in its readout and in J.detector; a Photodetector’s panel has no Split in four, its readout no right less left (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      J.load(bench('qpd', [src({ x: -40, y: -0.2, width: 1, rays: 1, gauss: true, w0: 0.5 })], { minPower: 1e-6 }));
+      const name = J.add('qpd'), el = J.byName(name);
+      Object.assign(el, { x: 0, y: 0, angle: 180 }); J.select(name); await frame(); await frame();
+      const panel = () => D.getElementById('panel').textContent;
+      const made = el.qpd === true && !el.diode && el.gap > 0 && /Gap/.test(panel()) && /X \(right less left\)/.test(panel()) && !/Split in four/.test(panel());
+      const r = J.detector(name), reads = !!r.qpd && r.qpd.x.mw > 0.1 * r.mw && Math.abs(r.qpd.y.mw) < 1e-6 * r.mw && r.qpd.x.V > 0;
+      J.load(bench('pd', [src({ x: -40, width: 1, rays: 1, gauss: true, w0: 0.5 }), { type: 'detector', name: 'PD', x: 0, y: 0, angle: 180 }], { minPower: 1e-6 }));
+      J.select('PD'); await frame(); await frame();
+      const plain = !/Split in four|less left/.test(panel()) && !J.detector('PD').qpd;
+      if (!(made && reads && plain)) console.log('qpd', JSON.stringify({ made, reads, plain, r: r && r.qpd }));
+      return made && reads && plain ? 1 : 0;
+    },
+  },
   {
     name: 'A grating sends order +1 along the grating equation',
     why: '600 lines/mm at 633 nm, square on: sinθ = λ/d, so 22.321°',
@@ -7443,7 +7516,7 @@ const TESTS = [
     why: 'two LEDs, each square-wave modulated by its own generator, combined onto one photodetector, and a second photodetector joined to nothing: the lit one reads both tones (10 and 20 kHz), the dark one reads 0 (once a sum of each detector’s changes taken whole, which threw and was worked out again every frame); then the lit photodetector moved 30 mm and the combiner turned leaves the trace current (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
-      const led = (id, y) => ({ type: 'fcomp', kind: 'laser', id, name: id, x: 0, y, angle: 0, wavelength: 690, power: 10, led: true, cmode: 'broad', bw: 40, ext: true, modk: 20, pol: 'unpolarised' });
+      const led = (id, y) => ({ type: 'fcomp', kind: 'laser', id, name: id, x: 0, y, angle: 0, wavelength: 690, power: 0.3, led: true, cmode: 'broad', bw: 40, ext: true, modk: 20, pol: 'unpolarised' });
       const gen = (id, y, f) => ({ type: 'elec', kind: 'sig', id, name: id, x: -60, y, angle: 0, wave: 'square', f, amp: 2.5, offset: 2.5, duty: 50 });
       J.load({ format: 'jekray', version: 1, elements: [led('A', 0), led('B', 40), gen('GA', 0, 10000), gen('GB', 40, 20000),
         { type: 'fcomp', kind: 'split', id: 'C', name: 'C', x: 60, y: 20, angle: 0, ways: 2, combine: true, loss: 0.2 },
@@ -8003,7 +8076,7 @@ const TESTS = [
         { type: 'elec', kind: 'dc', id: 'V', name: 'DC', x: -30, y: 0, v: 1, bench: 'b1' },
         { type: 'elec', kind: 'thru', id: 'T1', name: 'Bulkhead A', x: 0, y: 0, pair: 'BNC 1', bench: 'b1' },
         { type: 'elec', kind: 'thru', id: 'T2', name: 'Bulkhead B', x: 0, y: 0, pair: 'BNC 1', bench: 'b2' },
-        { type: 'elec', kind: 'amp', id: 'A', name: 'Amp', x: 30, y: 0, gain: 10, bw: 1e6, bench: 'b2' },
+        { type: 'elec', kind: 'amp', id: 'A', name: 'Amp', x: 30, y: 0, gain: 10, bw: 1e6, vmax: 15, bench: 'b2' },
         { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: -30, y: 20, f: 1000, amp: 0.5, bench: 'b2' }],
         fibres: [{ a: ['V', 0], b: ['T1', 0], wire: true }, { a: ['T2', 1], b: ['A', 0], wire: true }, { a: ['G', 0], b: ['T2', 0], wire: true }] });
       const a = J.elec.signal('Amp', 0), back = J.elec.signal('Bulkhead A', 0), tone = back && back.tones.find(x => Math.abs(x.f - 1000) < 1e-6);
@@ -8216,6 +8289,30 @@ const TESTS = [
         P('pointerup', s.x + r * Math.cos(a0 - Math.PI / 2), s.y + r * Math.sin(a0 - Math.PI / 2), { buttons: 0, shiftKey: true });
         return Math.abs(J.byName('Fixed mirror').angle - 0);
       } finally { await J.view3d.set(false); J.experimental(false); }
+    },
+  },
+  {
+    name: 'In 3D the picture stays put as a part’s panel opens and closes, near parts and far ones alike',
+    why: 'the Michelson in 3D, seen from the corner: a part picked opens its panel and the canvas narrows; the picture is shifted on the canvas by as much as the canvas’s middle moved (a lens shift), the camera left where it is. Moving the camera instead (a pan) kept the target in place but slid parts nearer and farther by different amounts, the view lurching as the panel opened. Passes if the laser, the far mirror and the near one each stay within a pixel on the screen with the panel opened and closed again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(JSON.parse(getDemo('michelson'))); J.select(null);
+      try {
+        await J.view3d.set(true); J.view3d.view('iso'); await wait(700);
+        const at = () => { const r = doc.getElementById('stage').getBoundingClientRect(); return ['Laser', 'Fixed mirror', 'Moving mirror'].map(n => { const s = J.view3d.screenOf(n); return [r.left + s.x, r.top + s.y]; }); };
+        const settle = async () => { await wait(150); for (let i = 0; i < 4; i++) await new Promise(r => rigWin().requestAnimationFrame(r)); await wait(150); };
+        const a = at(), w0 = doc.getElementById('stage').clientWidth;
+        J.select('50/50 cube'); await settle();
+        const b = at(), w1 = doc.getElementById('stage').clientWidth;
+        J.select(null); await settle();
+        const c = at();
+        const off = (P, Q) => Math.max(...P.map((p, i) => Math.hypot(p[0] - Q[i][0], p[1] - Q[i][1])));
+        const res = { narrowed: w0 - w1, opened: +off(a, b).toFixed(2), closed: +off(a, c).toFixed(2) };
+        const ok = w1 < w0 && res.opened < 1 && res.closed < 1;
+        if (!ok) console.log('3D stays put', JSON.stringify(res));
+        return ok ? 1 : 0;
+      } finally { await J.view3d.set(false); }
     },
   },
   {
@@ -8955,7 +9052,7 @@ const TESTS = [
   },
   {
     name: 'On the paper bench, white light is drawn grey where its colours run together, and one colour in its own colour',
-    why: 'a source of three wavelengths sends them along one line: on the Light bench that line is a neutral mid grey (not black, as colours multiplied together would be, nor the colour drawn last); a source of one yellow wavelength is drawn yellow; eight colours through a clear soap film, where some colours’ lines end at the film and one runs on through it, are still grey past it (1 when all hold)',
+    why: 'a source of three wavelengths sends them along one line: on the Light bench that line is a neutral mid grey (not black, as colours multiplied together would be, nor the colour drawn last); a source of one yellow wavelength is drawn yellow; eight colours through a clear soap film, where some colours’ lines end at the film and one runs on through it, are still grey past it, and their reflection, which the film takes in different shares, is tinted (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), frames = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
@@ -8976,8 +9073,21 @@ const TESTS = [
       await frames(); await frames();
       const lens = J.lastTrace().rays.filter(r => Math.abs(r.pts[0] + 60) < 1e-6).map(r => r.pts.length), mixed = Math.min(...lens) < Math.max(...lens);
       const f = across(), past = mixed && Math.max(...f) - Math.min(...f) < 30 && Math.min(...f) > 70 && Math.max(...f) < 215;
-      if (!(grey && yellow && past)) console.log('white light', JSON.stringify({ w, y, f, mixed }));
-      return grey && yellow && past ? 1 : 0;
+      // its reflection, whose colours the film takes in different shares, is tinted by them: the most coloured pixel about the
+      // reflected line 12 mm from the film (its colours still run together there) is no grey
+      const tint = () => {
+        const cv = D.getElementById('bench'), g = cv.getContext('2d'), k = cv.width / cv.clientWidth, sc = 6;
+        const R = J.lastTrace().rays.find(r => r.pts.length >= 4 && Math.abs(r.pts[0] + 20) < 1 && r.pts[2] < r.pts[0]);
+        if (!R) return null;
+        const ux = R.pts[2] - R.pts[0], uy = R.pts[3] - R.pts[1], l = Math.hypot(ux, uy), X = R.pts[0] + 12 * ux / l, Y = R.pts[1] + 12 * uy / l;
+        const px = Math.round((cv.clientWidth / 2 + X * sc) * k), py = Math.round((cv.clientHeight / 2 - Y * sc) * k);
+        const d = g.getImageData(px - 6, py - 6, 13, 13).data;
+        let best = 0; for (let i = 0; i < d.length; i += 4) best = Math.max(best, Math.max(d[i], d[i + 1], d[i + 2]) - Math.min(d[i], d[i + 1], d[i + 2]));
+        return best;
+      };
+      const rt = tint(), tinted = rt > 60;
+      if (!(grey && yellow && past && tinted)) console.log('white light', JSON.stringify({ w, y, f, mixed, rt }));
+      return grey && yellow && past && tinted ? 1 : 0;
     },
   },
   {
@@ -9534,6 +9644,61 @@ const TESTS = [
       return 1;
     },
   },  { group: 'Data export' },
+  {
+    name: 'Video or GIF: a sweep recorded a frame a step, as a GIF from File › Export and as WebM from the sweep’s Record this sweep, leaves the bench as it was',
+    why: 'a screen swept in x on 6 steps: File › Export › Video or GIF… records steps 1 to 4 as a GIF (GIF89a, 4 frames of the size asked, each with its palette); the sweep’s Record this sweep records steps 1 to 3 as WebM (a non-empty video/webm, its EBML header); afterwards the screen is where it was, nothing plays and Undo has nothing new (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(bench('video', [src({ name: 'Laser', rays: 5 }), screen({ name: 'Sc', x: 60, sweeps: { x: { min: 50, max: 70, freq: 1, phase: 0, wave: 'ramp', steps: 6 } } })]));
+      J.trace();
+      const doc = rigDoc(), W = rigWin(), A = W.HTMLAnchorElement.prototype, was = A.click, got = [], blobs = new Map(), mk = W.URL.createObjectURL;
+      W.URL.createObjectURL = b => { const u = mk.call(W.URL, b); blobs.set(u, b); return u; };
+      A.click = function () { if (this.download) got.push({ name: this.download, href: this.href }); else return was.call(this); };
+      const wait = async (f, n = 1200) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
+      const x0 = J.byName('Sc').x, undoWas = doc.getElementById('btnUndo').disabled;
+      // the GIF's blocks walked: its size, its frames (each an image descriptor with its own colour table), the trailer
+      const gifRead = b => {
+        const s = String.fromCharCode(...b.subarray(0, 6)), w = b[6] | (b[7] << 8), hh = b[8] | (b[9] << 8), frames = [];
+        let p = 13 + (b[10] & 0x80 ? 3 * (2 << (b[10] & 7)) : 0);
+        const skip = () => { for (let k = b[p++]; k; k = b[p++]) p += k; };
+        while (p < b.length && b[p] !== 0x3b) {
+          const t = b[p++];
+          if (t === 0x21) { p++; skip(); continue; }
+          if (t !== 0x2c) return null;
+          const fw = b[p + 4] | (b[p + 5] << 8), fh = b[p + 6] | (b[p + 7] << 8), pk = b[p + 8];
+          p += 9; if (pk & 0x80) p += 3 * (2 << (pk & 7));
+          p++; skip(); frames.push({ w: fw, h: fh, palette: !!(pk & 0x80) });
+        }
+        return { s, w, h: hh, frames, end: b[p] === 0x3b };
+      };
+      try {
+        W.localStorage.setItem('jek-rt-video', JSON.stringify({ view: '2d', mode: 'sweep', fmt: 'gif', width: 200, scale: 1, fps: 10, from: 1, to: 4, label: true, readouts: false }));
+        doc.getElementById('btnExportVideo').click();
+        const dlg = doc.getElementById('videoDialog');
+        const asked = dlg.open && /6 steps a cycle/.test(dlg.querySelector('.rt-vidnote').textContent);
+        doc.getElementById('videoGo').click();
+        await wait(() => got.length === 1);
+        const gb = got[0] && blobs.get(got[0].href), G = gb ? gifRead(new Uint8Array(await gb.arrayBuffer())) : null;
+        const okGif = !!G && /\.gif$/.test(got[0].name) && gb.type === 'image/gif' && G.s === 'GIF89a' && G.w === 200 && G.frames.length === 4 && G.frames.every(f => f.w === G.w && f.h === G.h && f.palette) && G.end;
+        // the sweep's own button: its controls opened, Record this sweep, WebM
+        W.localStorage.setItem('jek-rt-video', JSON.stringify({ view: '2d', mode: 'sweep', fmt: 'webm', width: 200, scale: 1, fps: 20, from: 1, to: 3, label: true, readouts: true }));
+        J.select('Sc');
+        await wait(() => !!doc.querySelector('#panel .rt-sweep-line'));
+        doc.querySelector('#panel .rt-sweep-line').click();
+        await wait(() => [...doc.querySelectorAll('#panel button')].some(b => b.textContent === 'Record this sweep'));
+        [...doc.querySelectorAll('#panel button')].find(b => b.textContent === 'Record this sweep').click();
+        const own = doc.getElementById('videoTitle').textContent === 'Record this sweep';
+        doc.getElementById('videoGo').click();
+        await wait(() => got.length === 2);
+        const vb = got[1] && blobs.get(got[1].href), head = vb ? new Uint8Array(await vb.slice(0, 4).arrayBuffer()) : [];
+        const okWebm = !!vb && /\.webm$/.test(got[1].name) && vb.type === 'video/webm' && vb.size > 200 && head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3;
+        await wait(() => !doc.querySelector('.rt-recbar'));
+        const same = J.byName('Sc').x === x0 && doc.getElementById('btnPauseAll').disabled && doc.getElementById('btnUndo').disabled === undoWas;
+        if (!(asked && okGif && own && okWebm && same)) console.log('video', JSON.stringify({ asked, okGif, G: G && { s: G.s, w: G.w, h: G.h, n: G.frames.length }, own, okWebm, got: got.map(g => g.name), x: J.byName('Sc').x, x0 }));
+        return asked && okGif && own && okWebm && same ? 1 : 0;
+      } finally { A.click = was; W.URL.createObjectURL = mk; W.localStorage.removeItem('jek-rt-video'); }
+    },
+  },
   {
     name: 'File › Export data lists each kind with its count, and exports the kinds ticked in the format chosen, each file saying what it holds',
     why: 'a laser, a lens and a screen: the dialog lists Readouts (1), Plots (the screen’s, counted from its panel), Screen data (1), Beams, Sweep results (0, so not offered) and The bench (3); readouts alone as JSON give one table with its units and the context (the bench, the version, the date, the screen’s settings); readouts and screen data as Excel come as one workbook; Export everything as NumPy one .npz; none leaves a panel made out of sight on the page (1 when all hold)',
@@ -10327,8 +10492,26 @@ const TESTS = [
     },
   },
   {
+    name: 'An amplifier past its limit clips: a sine held at its rails, and tones too far apart to follow refused all the way down',
+    why: 'a 1 V sine at 1 kHz into an amplifier of gain 20 limited at 10 V: held there, its fundamental is (2A/π)(asin ½ + ½√¾) = 12.181 V for A = 20 V, and it says it is held. Then 1 kHz and 1.4142 kHz together past the limit: the amplifier and the low-pass after it read nothing worked out, each saying why (12.181 when all hold)',
+    want: 12.181, tol: 0.002, unit: 'V',
+    run: J => {
+      const load = (tones, vmax) => J.load(elecBench([...tones.map(([f, a], i) => elecPart('sig', 'G' + i, { x: -90, y: 30 * i, f, amp: a })),
+        elecPart('sum', 'Sum', { x: -60 }), elecPart('amp', 'Amp', { x: -30, gain: 20, vmax, en: 0, bw: 1e9 }), elecPart('lpf', 'LPF', { x: 0, fc: 10 })],
+        [['G0', 0, 'Sum', 0], ...(tones.length > 1 ? [['G1', 0, 'Sum', 1]] : []), ['Sum', 2, 'Amp', 0], ['Amp', 1, 'LPF', 0]]));
+      load([[1000, 1]], 10);
+      const S = J.elec.signal('Amp', 0), t = S.tones.find(t => Math.abs(t.f - 1000) < 1e-3);
+      const said = J.elec.notes('Amp').some(m => /held at the end of its range/.test(m));
+      load([[1000, 0.5], [1414.2135623, 0.5]], 10);
+      const A = J.elec.signal('Amp', 0), F = J.elec.signal('LPF', 0);
+      const refused = !!(A.refused && F.refused) && J.elec.notes('LPF').some(m => /clipped upstream/.test(m));
+      if (!(said && refused)) throw new Error(JSON.stringify({ said, refused, A, notes: J.elec.notes('Amp') }));
+      return t ? t.amp : 0;
+    },
+  },
+  {
     name: 'A custom component puts tones and noise through its function: a gain doubles them, a squarer makes DC and the second harmonic, a limiter clips',
-    why: 'a 1 kHz sine of 3 V amplitude on a 1 V level. Through 2x: DC 2 V, a 6 V tone at 1 kHz and nothing else, and noise density doubled (its power four times). Through x squared: DC 1 + 9/2 = 5.5 V, 6 V at 1 kHz and 4.5 V at 2 kHz, as (1 + 3 cos)² gives. Through a limiter at 2 V: nothing above 2 V in its waveform, odd and even harmonics both present, DC below 1 V (1 when all hold)',
+    why: 'a 1 kHz sine of 3 V amplitude on a 1 V level. Through 2x: DC 2 V, a 6 V tone at 1 kHz and nothing else, and noise density doubled (its power four times). Through x squared: DC 1 + 9/2 = 5.5 V and the noise’s variance, 6 V at 1 kHz and 4.5 V at 2 kHz, as (1 + 3 cos + n)² gives. Through a limiter at 2 V: nothing above 2 V in its waveform, odd and even harmonics both present, DC below 1 V (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const run = body => {
@@ -10341,7 +10524,9 @@ const TESTS = [
       const g = run('let out = 2 * voltageV;'), a0 = amp(g.inp, 1000);
       const gain = near(g.out.dc, 2 * g.inp.dc) && near(amp(g.out, 1000), 2 * a0) && g.out.tones.length === 1 && near(g.out.psd(1000), 4 * g.inp.psd(1000), 1e-6) && g.inp.psd(1000) > 0;
       const q = run('let out = voltageV * voltageV;'), d = q.inp.dc;
-      const square = near(q.out.dc, d * d + a0 * a0 / 2) && near(amp(q.out, 1000), 2 * d * a0) && near(amp(q.out, 2000), a0 * a0 / 2) && q.out.tones.length === 2;
+      // (the noise's own power is in the DC: the mean of (x + n)^2 has the noise's variance in it)
+      const s2 = q.inp.rms(0.01, 1e10) ** 2, extra = q.out.tones.filter(t => Math.abs(t.f - 1000) > 1 && Math.abs(t.f - 2000) > 1);
+      const square = near(q.out.dc, d * d + a0 * a0 / 2 + s2, 1e-7) && near(amp(q.out, 1000), 2 * d * a0, 1e-7) && near(amp(q.out, 2000), a0 * a0 / 2, 1e-7) && extra.every(t => t.amp < 1e-6) && s2 > 0;
       const c = run('let out = voltageV;\nif (out > 2) {\n  out = 2;\n}');
       // its waveform over a period, from its tones: never above the limit (to the ripple of 99 harmonics)
       let top = -Infinity;
@@ -13027,7 +13212,7 @@ const TESTS = [
         const table = !!rigDoc().querySelector('#lensWs .rt-lsublog tbody tr');
         J.undo();
         const back = J.byName('M').materials[0].glass === 'Model';
-        return boxes === 5 && flint && lower && table && back && I && I.vd < 45 ? 1 : 0;
+        return boxes === 6 && flint && lower && table && back && I && I.vd < 45 ? 1 : 0;
       } finally { J.closeLensDesign(); }
     },
   },
@@ -14426,13 +14611,13 @@ const TESTS = [
       const L = (name, x, y, angle, len) => ({ type: 'mask', name, x, y, angle, length: len, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' });
       const els = o => [src({ name: 'L', x: -30, wavelength: 1550, gauss: true, w0: 1.5, z0: 0, width: 3, rays: 1, pol: 'p', power: 100, popN: 256 }), L('Obj', 0, 0, 0, 5.333),
         Object.assign({ type: 'particle', name: 'P', x: 2, y: 0, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, o), L('Col', 4, 0, 0, 5.333),
-        { type: 'detector', diode: true, name: 'D', x: 10, y: 0, angle: 180, length: 8, quad: true }, { type: 'detector', diode: true, name: 'Side', x: 2, y: 3, angle: 270, length: 2 }];
+        { type: 'detector', diode: true, name: 'D', x: 10, y: 0, angle: 180, length: 8 }, { type: 'detector', diode: true, name: 'Side', x: 2, y: 3, angle: 270, length: 2 }];
       J.load(bench('particle light', els({}), { minPower: 1e-6 }));
       const R = J.scattered('P'), S = J.scatter('P'), d = J.detector('D'), s = J.detector('Side');
       const row = n => R.rows.find(r => r.name === n);
       const rows = R.state === 'ok' && !!row('Col') && !!row('Obj') && !!row('Side') && Math.abs((R.rows.reduce((a, r) => a + r.P, 0) + R.lost) / R.Psca - 1) < 1e-9 && row('Col').share > 0.2 && row('Col').share < 0.35;
       const read = !!d.scattered && Math.abs(d.scattered.interference / (-S.Pext * 1e3) - 1) < 0.01 && Math.abs((d.scattered.mw - d.scattered.interference) / (row('Col').P * 1e3) - 1) < 0.01
-        && Math.abs(s.mw / (row('Side').P * 1e3) - 1) < 0.01 && Math.abs(d.X) < 1e-9;
+        && Math.abs(s.mw / (row('Side').P * 1e3) - 1) < 0.01;
       J.load(bench('particle light', els({ scatFan: false }), { minPower: 1e-6 }));
       const fanOff = J.detector('D').mw === d.mw && J.detector('Side').mw === s.mw;
       J.load(bench('particle light', els({ scatLight: false }), { minPower: 1e-6 }));
@@ -14444,16 +14629,17 @@ const TESTS = [
     },
   },
   {
-    name: 'A split detector follows a particle moved across the focus',
-    why: 'the same bench: moved 20 nm across the focus in the bench plane the detector’s right less left is as far from nothing one way as, moved back 20 nm, the other (to 2%), and twice what 10 nm gives (to 3%); top less bottom stays nothing',
+    name: 'A QPD follows a particle moved across the focus',
+    why: 'the same bench, a QPD behind the collection lens: with the particle on the axis its X is nothing; moved 20 nm across the focus in the bench plane its X (right less left) is as far from nothing one way as, moved back 20 nm, the other (to 2%), and twice what 10 nm gives (to 3%); its Y (top less bottom) stays nothing',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const L = (name, x, len) => ({ type: 'mask', name, x, y: 0, angle: 0, length: len, amp: '1', delay: '-(sqrt(r^2+4)-2)/lambda' });
       const at = y => { J.load(bench('particle place', [src({ name: 'L', x: -30, wavelength: 1550, gauss: true, w0: 1.5, z0: 0, width: 3, rays: 1, pol: 's', power: 100, popN: 256 }), L('Obj', 0, 5.333),
-        { type: 'particle', name: 'P', x: 2, y, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, L('Col', 4, 5.333), { type: 'detector', diode: true, name: 'D', x: 10, y: 0, angle: 180, length: 8, quad: true }], { minPower: 1e-6 })); return J.detector('D'); };
-      const a = at(2e-5), b = at(-2e-5), c = at(1e-5);
-      const ok = Math.abs(a.X) > 1e-6 && Math.abs(a.X + b.X) < 0.02 * Math.abs(a.X) && Math.abs(c.X / a.X - 0.5) < 0.03 && Math.abs(a.Y) < 1e-3 * Math.abs(a.X);
-      if (!ok) console.log('particle place', JSON.stringify({ a: [a.X, a.Y], b: [b.X, b.Y], c: [c.X, c.Y] }));
+        { type: 'particle', name: 'P', x: 2, y, angle: 90, trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, L('Col', 4, 5.333), { type: 'detector', qpd: true, name: 'D', x: 10, y: 0, angle: 180, length: 8 }], { minPower: 1e-6 }));
+        const Q = J.detector('D').qpd; return { X: Q.x.mw, Y: Q.y.mw }; };
+      const a = at(2e-5), b = at(-2e-5), c = at(1e-5), o = at(0);
+      const ok = Math.abs(a.X) > 1e-6 && Math.abs(o.X) < 1e-3 * Math.abs(a.X) && Math.abs(a.X + b.X) < 0.02 * Math.abs(a.X) && Math.abs(c.X / a.X - 0.5) < 0.03 && Math.abs(a.Y) < 1e-3 * Math.abs(a.X);
+      if (!ok) console.log('particle place', JSON.stringify({ a, b, c, o }));
       return ok ? 1 : 0;
     },
   },

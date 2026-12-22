@@ -120,6 +120,10 @@ and that bandwidth sets its coherence length. Reference rays are traced at 33 wa
 
 A source can be a launch from a single-mode fibre, given its core diameter and NA. Its beam is then the fibre's mode, with its waist on the tip, by Marcuse's fit (see [Fibre optics](/jek/docs/jekray/fibre/#into-a-fibre)).
 
+### Its body
+
+A source is drawn in 3D as a laser module, a tube 20 mm long held in a V-clamp. Its **Body** can instead be a **Chip**, a die a millimetre deep with no holder (a VCSEL, an LED, a laser diode), or **None**, only its glowing face, for a source standing inside a device modelled round it (a phone's dot projector, a torch, a scanner). The body is only how it looks: its light is the same.
+
 ## Settings
 
 {% include jekray_params.html group="free" key="source" %}

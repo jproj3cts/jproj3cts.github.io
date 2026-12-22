@@ -21,7 +21,8 @@ test('the designer uses the shared coating model and only these external modules
     '../../shared/core/numeric.js', '../../shared/core/metals.js', '../../shared/core/coatings.js',
     '../../shared/core/coatdesign.js', '../../shared/core/face-pol.js', '../../shared/core/src-tag.js',
     '../../shared/core/datafiles.js', 'io/pdf.js',
-    '../../shared/core/film-tol.js', '../../shared/core/film-make.js', '../../shared/core/film.js',
+    '../../shared/core/film-tol.js', '../../shared/core/film-make.js',
+    '../../shared/core/glass-catalog.js', '../../shared/core/glass-cat.js', '../../shared/core/film.js',
     'io/usage.js', 'ui/dom.js', 'ui/pro.js', 'io/account.js',
     '../../shared/io/film-pages.js',
   ]);

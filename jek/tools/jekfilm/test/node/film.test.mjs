@@ -135,3 +135,14 @@ test('every example meets its own Make it limits, so its coating specification s
     assert.deepEqual(miss.map(r => r.label), [], slug + ' misses ' + miss.map(r => r.label + ' ' + r.design.toFixed(2) + ' vs ' + r.value).join(', '));
   }
 });
+test('a substrate from the makers’ catalogues: kept by name, its index the catalogue’s, a band outside its formula’s range said', () => {
+  const f = F.normFilm({ spec: { sub: { glass: 'J-LASF016' }, lo: 450, hi: 650 } });
+  assert.deepEqual(f.spec.sub, { glass: 'J-LASF016' }, 'a Hikari glass is kept');
+  assert.ok(Math.abs(F.subIndex({ glass: 'S-LAH64' }, 587.5618) - 1.788) < 1e-3, 'an Ohara glass');
+  assert.equal(F.subOutOfRange(f.spec.sub, 450, 650), null, 'the visible is inside its range');
+  const r = F.subOutOfRange(f.spec.sub, 450, 3000);
+  assert.ok(r && r[1] < 3000, 'a band to 3000 nm runs past it: ' + r);
+  assert.deepEqual(F.subOutOfRange({ glass: 'N-BK7' }, 450, 3000), [300, 2500], 'a glass of the list has its catalogue range too');
+  assert.equal(F.subOutOfRange({ glass: 'CaF2' }, 450, 3000), null, 'a crystal has none to flag');
+  assert.deepEqual(F.normFilm({ spec: { sub: { glass: 'Unobtainium' } } }).spec.sub, { glass: 'N-BK7' }, 'a name not known falls back as before');
+});

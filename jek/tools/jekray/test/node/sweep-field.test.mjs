@@ -325,3 +325,23 @@ test('a sweep’s step is kept without its 2D legs’ samples: the grid, pilots 
   const b3 = E.TRACE.lastTrace.beams, R3 = BT.runSlim(BT.popRun(b3, BT.popSources(), {}));
   assert.ok(R3.segs.length && R3.segs.every(sg => sg.eng !== '2d' && sg.leg && views(sg.F0) > 0) && !R3.slim, 'round legs are left as they are');
 });
+
+/* A render worker is sent the bench only when it differs from the one it was sent last (ui/sweeps.js swAsk). A sweep's
+   step changes the worker's bench by its swept values, so after one the worker is no longer at the bench it was sent:
+   the next job of another kind (the 3D view's share of a paused step's field, 'volpart') must send the bench again. It
+   did not when the paused step's bench read as the one sent before (the sweep paused where its render began): the
+   worker, still at the last step it rendered, answered as another bench, the page asked again every frame, and the 3D
+   view never got its field (the browser check "A sweep of a 2D field keeps each step…" failed one run in four). */
+test('a render worker that has rendered a sweep’s step is sent the bench again before any other job', async () => {
+  await engine();
+  const { swAsk } = await import('../../src/ui/sweeps.js');
+  const got = [], W = { w: { postMessage: m => got.push(m) }, sent: null, jobs: new Map(), seq: 0 };
+  const P = '{"bench":"as paused"}', ask = (args, kind) => { swAsk(W, P, args, kind); return got[got.length - 1]; };
+  assert.ok(ask({ sets: [['L', 'y', 0]] }).proj, 'the first job carries the bench');
+  assert.ok(!ask({ sets: [['L', 'y', 0.2]] }).proj, 'another step: its values set again, no need of the bench');
+  assert.equal(ask({}, 'warm').proj, P, 'after a step, the bench again');
+  assert.ok(!ask({ key: 'k' }, 'volpart').proj, 'and not again while nothing has changed it');
+  ask({ sets: [['L', 'y', 0.4]] });
+  assert.equal(ask({ key: 'k' }, 'volpart').proj, P, 'a share of the field asked of a worker that rendered a step since');
+  assert.ok(!ask({ sets: [] }).proj && !ask({}, 'warm').proj, 'a step that set nothing leaves the bench as sent');
+});

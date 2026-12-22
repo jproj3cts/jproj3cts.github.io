@@ -11,6 +11,8 @@
   "../../jekray/src/io/pdf.js",
   "../../shared/core/film-tol.js",
   "../../shared/core/film-make.js",
+  "../../shared/core/glass-catalog.js",
+  "../../shared/core/glass-cat.js",
   "../../shared/core/film.js",
   "core/film-opt.js",
   "core/film-field.js",

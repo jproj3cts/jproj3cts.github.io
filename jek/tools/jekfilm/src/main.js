@@ -11,6 +11,8 @@ import './../../shared/core/datafiles.js';
 import './../../jekray/src/io/pdf.js';
 import './../../shared/core/film-tol.js';
 import './../../shared/core/film-make.js';
+import './../../shared/core/glass-catalog.js';
+import './../../shared/core/glass-cat.js';
 import './../../shared/core/film.js';
 import './core/film-opt.js';
 import './core/film-field.js';

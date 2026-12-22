@@ -19,6 +19,7 @@ import { pulseReport } from '../engines/pulse.js';
 import { screenStats } from '../engines/screen-stats.js';
 import { changed } from './actions.js';
 import { randn, seededRng } from '../../../shared/core/numeric.js';
+import { recHolds } from '../io/video.js';
 
 /* ---------- One-parameter search over a swept range ---------- */
 
@@ -484,6 +485,8 @@ export function stopSweepsFor(el, prefix) {
 }
 export function tick(t) {
   if (!playing.size) { setAnimFrame(null); return; }
+  // (a sweep being recorded: the recording sets each step, io/video.js, and the clock waits for it)
+  if (recHolds()) { setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
   // (a long render held: nothing moves until the whole cycle is ready, the clock with it)
   if (sweepHoldTick()) { setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
   const dt = animLast === null ? 0 : Math.min(0.1, (t - animLast) / 1000);

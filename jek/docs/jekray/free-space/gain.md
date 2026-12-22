@@ -35,7 +35,9 @@ $$
 
 with $$S$$ the power entering it summed over its passes, and $$w$$ the cavity mode's radius at the sheet. Walking the loop with the mirrors' reflectances gives $$S$$ for a power $$X$$ on the output coupler, and $$X$$ is where the round trip is one. The saturated gain then applies across the whole line, as the log of the small-signal gain scaled down: a homogeneous line.
 
-What leaves each partly transmitting mirror is the power arriving there times its transmission. It leaves as a beam, with the cavity's own mode.
+The cavity lases in the polarisation that loses least. The pilot goes round in the seed's polarisation, so two probes (no power, not drawn) follow its path once round, one s and one p, and where each comes back gives the round trip's Jones matrix; its eigenvector with the larger eigenvalue is the polarisation the laser takes, and that eigenvalue its loss. A window at Brewster's angle costs p nothing, so the cavity lases in p whatever the seed's polarisation. The passive readouts (finesse, build-up) stay those of the light sent in.
+
+The light in the cavity is then traced once round the loop: it leaves the output coupler inwards with the power the steady state has there, as the cavity's own mode, and meets each part as any light does, each gain sheet at its saturated gain, so the round trip comes back to one. It is drawn at the power circulating inside, many times the output. What leaves each partly transmitting mirror is the light that comes through it, the power arriving there times its transmission; back at the output coupler, what it reflects is the next round trip, where the trace began.
 
 The saturation intensity is a property of the medium: 2.9 kW/cm² for Nd:YAG, about 10 for Yb:YAG, about 200 for Ti:sapphire. Set it to 0 for gain that does not saturate.
 

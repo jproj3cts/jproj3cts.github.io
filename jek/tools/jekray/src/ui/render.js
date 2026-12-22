@@ -635,9 +635,10 @@ function drawRays(stale) {
 /* White light on paper: a source of several colours sends each colour along the same line until something
    disperses them (a prism, a grating, a lens's glass). Laid on, the colour drawn last would hide the rest, so
    while a launch's colours run together, closer than a pixel and a bit on the screen, they are drawn once, grey,
-   as white light is drawn in a book, and each colour shows only from where it visibly parts from the others
-   (inside a prism they are still a fraction of a pixel apart: grey there too). Gives, for each such ray, its
-   runs: { pts, colour }, the shared ones grey and kept by one ray of the launch only */
+   as white light is drawn in a book (tinted where they no longer come in their source's shares: runColour), and each
+   colour shows only from where it visibly parts from the others (inside a prism they are still a fraction of a pixel
+   apart: grey there too). Gives, for each such ray, its runs: { pts, colour }, the shared ones kept by one ray of the
+   launch only */
 function whiteRuns(rays) {
   const cols = new Map();
   for (const r of rays) if (r.bench === project.tab) { let c = cols.get(r.src); if (!c) cols.set(r.src, c = new Set()); c.add(r.colour); }
@@ -648,7 +649,9 @@ function whiteRuns(rays) {
   // dims one enough to start a new line): the longer one is cut there too, and what is left of it launched again
   // from that point with the lines the others go on as, so it is not drawn in its own colour over their grey
   const tol = 1.3 / V().scale, near = (p, q, i) => Math.abs(p[i] - q[i]) <= tol && Math.abs(p[i + 1] - q[i + 1]) <= tol;
-  const out = new Map();
+  const out = new Map(), tops = new Map();
+  // each colour's strongest line of its source: the light as it was launched, against which a run's spectrum is read
+  for (const r of rays) if (r.bench === project.tab && multi.has(r.src)) { const k = r.src + '|' + r.colour; if (!(tops.get(k) >= r.w)) tops.set(k, r.w); }
   let pieces = [];
   for (const r of rays) if (r.bench === project.tab && multi.has(r.src) && r.pts.length >= 4) { out.set(r, []); pieces.push({ r, p: r.pts }); }
   const group = () => {
@@ -679,11 +682,30 @@ function whiteRuns(rays) {
   }
   for (const L of group().values()) L.forEach((q, qi) => {
     const p = q.p, runs = out.get(q.r);
-    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: PAPER_WHITE_LIGHT });
+    if (L.together && qi === 0) runs.push({ pts: p.slice(0, L.together + 2), colour: runColour(L, tops) });
     const from = L.together;                      // the colour's own line from where it parts (the point it leaves the bundle)
     if (p.length - from >= 4) runs.push({ pts: p.slice(from), colour: q.r.colour });
   });
   return out;
+}
+/* The colour of a launch's colours running together: the source's light as launched is grey, and light whose colours have
+   been taken in different shares (the reflection off a thin film, light through a coloured glass) is tinted by them. Each
+   colour's line is read against its source's strongest of that colour, and the run takes the mix of the colours in those
+   shares over their mix in equal ones, channel by channel: nearly flat stays grey, a real tilt shows its hue (lightInk) */
+function runColour(L, tops) {
+  const mix = [0, 0, 0], flat = [0, 0, 0];
+  let sum = 0;
+  for (const q of L) {
+    const c = cssColour(q.r.colour), s = q.r.w / (tops.get(q.r.src + '|' + q.r.colour) || q.r.w || 1), rgb = [c.r, c.g, c.b];
+    for (let i = 0; i < 3; i++) { mix[i] += s * rgb[i]; flat[i] += rgb[i]; }
+    sum += s;
+  }
+  if (!(sum > 0)) return PAPER_WHITE_LIGHT;
+  const rho = mix.map((m, i) => flat[i] > 0 ? (m / sum) / (flat[i] / L.length) : 1), top = Math.max(...rho);
+  if (!(top > 0)) return PAPER_WHITE_LIGHT;
+  // (a fifth or less between the channels stays grey: light through a clear part, a few percent more of one colour lost)
+  if (Math.min(...rho) / top > 0.8) return PAPER_WHITE_LIGHT;
+  return 'rgb(' + rho.map(v => Math.round(220 * v / top)).join(',') + ')';
 }
 /* a ray of a particle's scattered light, where its power would not show it: a step or two of the twelve, by its share of its cone's strongest */
 export const scatLevel = (r, tops) => (r.w / (tops.get(r.src) || 1) > 0.5 ? 2 : 1);

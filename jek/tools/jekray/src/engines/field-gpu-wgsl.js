@@ -381,6 +381,27 @@ struct U { n: u32, p0: u32, f: f32, p1: f32 }
   let o = g.y * u.n + g.x; fs[o] = fs[o] * u.f; fp[o] = fp[o] * u.f;
 }`;
 
+// ---- a launched beam made on the card (gpuLaunch): each sample the sum over its terms of the term's x factor at its
+// column times its y factor at its row times the term's two coefficients (s, p). d: [n, terms, 0, 0], then each term's
+// [x factor's start, y factor's start, s re, s im, p re, p im, 0, 0], then the factors ([re, im] a sample)
+export const WGSL_LAUNCH = `
+@group(0) @binding(0) var<storage, read> d: array<f32>;
+@group(0) @binding(1) var<storage, read_write> fs: array<vec2f>;
+@group(0) @binding(2) var<storage, read_write> fp: array<vec2f>;
+@compute @workgroup_size(16, 16) fn main(@builtin(global_invocation_id) g: vec3u) {
+  let n = u32(d[0]); let nt = u32(d[1]);
+  if (g.x >= n || g.y >= n) { return; }
+  var s = vec2f(0.0); var p = vec2f(0.0);
+  for (var t = 0u; t < nt; t++) {
+    let b = 4u + 8u * t; let xo = 4u + 8u * nt + 2u * (u32(d[b]) + g.x); let yo = 4u + 8u * nt + 2u * (u32(d[b + 1u]) + g.y);
+    let x = vec2f(d[xo], d[xo + 1u]); let y = vec2f(d[yo], d[yo + 1u]);
+    let v = vec2f(x.x * y.x - x.y * y.y, x.x * y.y + x.y * y.x);
+    s += vec2f(v.x * d[b + 2u] - v.y * d[b + 3u], v.x * d[b + 3u] + v.y * d[b + 2u]);
+    p += vec2f(v.x * d[b + 4u] - v.y * d[b + 5u], v.x * d[b + 5u] + v.y * d[b + 4u]);
+  }
+  let o = g.y * n + g.x; fs[o] = s; fp[o] = p;
+}`;
+
 // ---- how much of its grid a field fills (field2Fill in field2d.js): mode 0 the light down each column (axis 0) or
 // along each row (axis 1); mode 1 the power spectrum of each sampled row or column (u.l of them, hop apart from hop/2),
 // the odd samples turned over so that the zero frequency is in the middle; mode 2 those spectra added up
@@ -447,18 +468,44 @@ struct U { n: u32, slot: u32, mode: u32, p0: u32 }
   rows[j] = f;
 }`;
 
+// (a phase by sample worked out on the card: phaseRec in field-gpu.js)
+const WGSL_PHASE = `
+fn cosSin(turns: f32) -> vec2f {
+  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
+  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
+  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
+  let k = i32(q);
+  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
+  return vec2f(-c, -s);
+}
+// the fraction of A q in turns: (hi, lo) a 64-bit fraction, q an integer; the carry from lo q into the product's top
+// 32 bits of fraction from lo's and q's 16-bit halves, then hi q wrapped; as a 32-bit float, good to 2^-24 of a turn
+fn fracTurns(hi: u32, lo: u32, q: u32) -> f32 {
+  let a0 = lo & 0xFFFFu; let a1 = lo >> 16u; let b0 = q & 0xFFFFu; let b1 = q >> 16u;
+  let p00 = a0 * b0; let p01 = a0 * b1; let p10 = a1 * b0; let p11 = a1 * b1;
+  let mid = (p00 >> 16u) + (p01 & 0xFFFFu) + (p10 & 0xFFFFu);
+  let top = p11 + (p01 >> 16u) + (p10 >> 16u) + (mid >> 16u);
+  // (the bits below the top 32 matter only by what they carry into them)
+  let f = hi * q + top;
+  return f32(f >> 8u) * (1.0 / 16777216.0);
+}
+`;
+
 // ---- a whole axis's plan in one pass (field2d.js axisPlan: transforms, reversals, phases by sample), the lines held in
 // the workgroup's own memory from load to store: u.lines lines a workgroup (2048 samples in all), each op in u.ops
-// ([0: a transform, its sign's bits], [1: a reversal], [2: phases by sample, from tabs at z]); the step's own phase
-// put on as it is stored when u.ph is 1. The same sums in the same order as WGSL_LINE's passes.
+// (two vec4 an op: [0: a transform, its sign's bits], [1: a reversal], [2: phases by sample, worked out here from
+// phaseRec's words]); tabs the transform's own table; the step's own phase put on as it is stored when u.ph is 1. The
+// transforms' sums in the same order as WGSL_LINE's passes.
 export const WGSL_PLAN = `
-struct U { n: u32, axis: u32, nops: u32, bits: u32, c: f32, s: f32, ph: u32, lines: u32, ops: array<vec4u, 16> }
+struct U { n: u32, axis: u32, nops: u32, bits: u32, c: f32, s: f32, ph: u32, lines: u32, ops: array<vec4u, 32> }
 @group(0) @binding(0) var<uniform> u: U;
 @group(0) @binding(1) var<storage, read> src: array<vec2f>;
 @group(0) @binding(2) var<storage, read_write> dst: array<vec2f>;
 @group(0) @binding(3) var<storage, read> tabs: array<vec2f>;
 var<workgroup> L: array<vec2f, 2048>;
+const PI = 3.14159265358979;
 fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
+${WGSL_PHASE}
 // (the place in memory of the idx-th sample loaded: along a row, a line at a time; down columns, the workgroup's
 // columns side by side, so that neighbouring invocations read neighbouring samples either way)
 fn at(idx: u32, l0: u32) -> vec2u {
@@ -472,7 +519,7 @@ fn at(idx: u32, l0: u32) -> vec2u {
   workgroupBarrier();
   var R: array<vec2f, 8>;
   for (var k = 0u; k < u.nops; k++) {
-    let op = u.ops[k];
+    let op = u.ops[2u * k];
     if (op.x == 0u) {
       // into bit-reversed order, the odd samples turned over first (the centred transform)
       var m = 0u;
@@ -503,7 +550,12 @@ fn at(idx: u32, l0: u32) -> vec2u {
       for (var idx = t; idx < tot; idx += 256u) { L[idx] = R[m]; m++; }
       workgroupBarrier();
     } else {
-      for (var idx = t; idx < tot; idx += 256u) { L[idx] = cmul(L[idx], tabs[op.z + idx % n]); }
+      let cc = u.ops[2u * k + 1u]; let C = vec2f(bitcast<f32>(cc.x), bitcast<f32>(cc.y)); let hn = n / 2u;
+      for (var idx = t; idx < tot; idx += 256u) {
+        var e = C;
+        if (op.z != 0u || op.w != 0u) { let d = i32(idx % n) - i32(hn); e = cmul(C, cosSin(fracTurns(op.z, op.w, u32(d * d)))); }
+        L[idx] = cmul(L[idx], e);
+      }
       workgroupBarrier();
     }
   }
@@ -604,25 +656,7 @@ struct U { n: u32, bits: u32, p0: u32, p1: u32 }
 var<workgroup> L: array<vec2f, 2048>;
 const PI = 3.14159265358979;
 fn cmul(a: vec2f, b: vec2f) -> vec2f { return vec2f(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x); }
-fn cosSin(turns: f32) -> vec2f {
-  let t = turns - round(turns); let q = round(4.0 * t); let x = (t - 0.25 * q) * (2.0 * PI); let x2 = x * x;
-  let s = x * (1.0 + x2 * (-1.0 / 6.0 + x2 * (1.0 / 120.0 + x2 * (-1.0 / 5040.0 + x2 * (1.0 / 362880.0)))));
-  let c = 1.0 + x2 * (-0.5 + x2 * (1.0 / 24.0 + x2 * (-1.0 / 720.0 + x2 * (1.0 / 40320.0 + x2 * (-1.0 / 3628800.0)))));
-  let k = i32(q);
-  if (k == 0) { return vec2f(c, s); } if (k == 1) { return vec2f(-s, c); } if (k == -1) { return vec2f(s, -c); }
-  return vec2f(-c, -s);
-}
-// the fraction of A q in turns: (hi, lo) a 64-bit fraction, q an integer; the carry from lo q into the product's top
-// 32 bits of fraction from lo's and q's 16-bit halves, then hi q wrapped; as a 32-bit float, good to 2^-24 of a turn
-fn fracTurns(hi: u32, lo: u32, q: u32) -> f32 {
-  let a0 = lo & 0xFFFFu; let a1 = lo >> 16u; let b0 = q & 0xFFFFu; let b1 = q >> 16u;
-  let p00 = a0 * b0; let p01 = a0 * b1; let p10 = a1 * b0; let p11 = a1 * b1;
-  let mid = (p00 >> 16u) + (p01 & 0xFFFFu) + (p10 & 0xFFFFu);
-  let top = p11 + (p01 >> 16u) + (p10 >> 16u) + (mid >> 16u);
-  // (the bits below the top 32 matter only by what they carry into them)
-  let f = hi * q + top;
-  return f32(f >> 8u) * (1.0 / 16777216.0);
-}
+${WGSL_PHASE}
 @compute @workgroup_size(256) fn main(@builtin(local_invocation_index) t: u32, @builtin(workgroup_id) wg: vec3u) {
   let n = u.n; let base = wg.x * n; let rb = wg.x * 16u; let hn = n / 2u;
   for (var i = t; i < n; i += 256u) { L[i] = lines[base + i]; }

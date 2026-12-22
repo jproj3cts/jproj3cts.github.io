@@ -60,7 +60,7 @@ test('a project survives serialize and loadProject', () => {
 
 /* ---------- the makers' glass catalogues ---------- */
 const GL = await import('../../src/core/glass.js');
-const { CATALOG } = await import('../../src/core/glass-catalog.js');
+const { CATALOG } = await import('../../../shared/core/glass-catalog.js');
 test('glass catalogues: every glass gives its stated nd and Vd by its formula', () => {
   let n = 0;
   for (const [k, row] of Object.entries(CATALOG)) {

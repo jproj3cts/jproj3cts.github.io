@@ -34,3 +34,8 @@ test('a JEKray face keeps the metal in the protected-silver preset', () => {
   const face = normCoat(coatFromFilm(f));
   assert.equal(face.layers[1].metal, 'Ag');
 });
+
+test('Hikari catalogue indices agree on the coating and the bench', () => {
+  const f = F.normFilm({ spec: { sub: { glass: 'J-LASF016' }, lo: 450, hi: 650 } });
+  for (const nm of [450, 587.5618, 1550]) assert.ok(Math.abs(F.subIndex(f.spec.sub, nm) - refIndex({ glass: 'J-LASF016' }, nm)) < 1e-12, 'JEKray’s index at ' + nm + ' nm');
+});

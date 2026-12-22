@@ -763,11 +763,9 @@ export function materialRows(el) {
   rows.append(param('Absorption (per mm)', el, 'material.abs', { wide: true }));
   return rows;
 }
+/* where a glass block came from (its index at the light's wavelengths is in its readout) */
 export function blockNote(el) {
-  const wl = project.elements.find(e => e.type === 'source');
-  const nm = wl ? wl.wavelength : 587.6;
-  return h('p', { style: 'margin-top:0.6rem' }, matLabel(el.material) + ' n = ' + refIndex(el.material, nm).toFixed(4) + ' at ' + fmtWl(nm) + '.' +
-    (el.source ? ' Imported from ' + el.source + '.' : ''));
+  return el.source ? h('p', { style: 'margin-top:0.6rem' }, 'Imported from ' + el.source + '.') : '';
 }
 export const readoutBox = kind => h('div', { class: 'rt-readout', 'data-readout': kind });
 /* a receiving horn's frequency sweep (S21 against frequency, the bench traced at each step) and

@@ -95,6 +95,7 @@
               </div>
             </div>
             <button type="button" role="menuitem" id="btnExportFigure" data-icon="image" data-need="account" data-what="export a figure" title="The bench as a figure for a journal (85 or 174 mm, line art), a technical drawing (dimensions, callouts, parts list, title block) or a slide">Export figure…</button>
+            <button type="button" role="menuitem" id="btnExportVideo" data-icon="video" data-need="account" data-what="export a video" title="The 2D bench or the 3D view as a clip: for a set time, or a sweep a frame a step; WebM, MP4 where the browser has it, or GIF">Video or GIF…</button>
             <button type="button" role="menuitem" id="btnExportZmx" data-icon="export" data-need="account" data-what="export an element" title="The lenses, windows or mirrors selected, as a prescription other optical design programs read">Export an element (.zmx)</button>
             <button type="button" role="menuitem" id="btnExportData" data-icon="export" data-need="pro" data-what="export data" title="The numbers behind the bench (readouts, plots, screens’ rays and fields, beams, sweeps, the parts) as CSV, JSON, Excel, NumPy or MATLAB files">Export data…</button>
             <div class="sep"></div>
@@ -300,7 +301,7 @@
 
   <dialog class="rt-dialog" id="glassDialog">
     <h2>Search the glass catalogues</h2>
-    <p class="rt-hint">Schott, Ohara, Hoya, CDGM and Sumita, by name as the makers and the lens files spell it, with the crystals and plastics.</p>
+    <p class="rt-hint">Schott, Ohara, Hoya, CDGM, Sumita and Hikari, by name as the makers and the lens files spell it, with the crystals and plastics. Each with its maker, nd, Vd and the wavelengths its formula is fitted over.</p>
     <div class="rt-rows">
       <div class="rt-f wide"><label for="glassSearch">Name</label><input id="glassSearch" type="text" spellcheck="false" autocomplete="off" placeholder="e.g. S-LAH64, N-SF11, M-TAF1, PMMA"></div>
       <div class="rt-f wide"><label for="glassList">Matches</label><select id="glassList" size="9"></select></div>

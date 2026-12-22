@@ -872,6 +872,7 @@ export function notRead(el) {
   const mode = lightMode();
   if (el && el.type === 'particle' && mode !== 'field') return 'A particle\u2019s forces and the light it scatters are worked out in the diffracted field: View \u203a Diffracted field';
   if (!el || mode === 'gauss') return '';
+  if (mode === 'rays' && (el.type === 'detector' || el.type === 'ccd') && !el.mmw) return twoPaths(el);
   const tip = el.type === 'fibre' || !!el.mmw;
   if (tip) return mode === 'rays' ? (el.mmw ? 'A horn' : 'A fibre') + '\u2019s mode takes a beam\u2019s field, which rays do not carry: read it with Gaussian beams'
     : (el.mmw ? 'A horn' : 'A fibre tip') + ' is not read from the diffracted field yet: read it with Gaussian beams';
@@ -1041,7 +1042,7 @@ export function detectorReading(el) {
     let I = 0, P = 0, pending = false;
     // (the light model decides what it reads: in the diffracted field, the field on its disc, being worked out meanwhile;
     // in Rays, one laser's light by two paths has a fringe rays cannot give)
-    const no = notRead(el) || (mode === 'rays' ? twoPaths(el) : '');
+    const no = notRead(el);
     if (no) return { mw: 0, mA: 0, V: 0, sat: false, noiseV: 0, noiseI: 0, pending: false, field: false, refused: no, ...(el.qpd ? { qpd: qpdReading(el, [0, 0, 0, 0], [0, 0, 0, 0], 0, 0) } : {}), snr: null };
     const F = mode === 'field' ? detectorFieldResult(el) : null;
     if (mode === 'field' && !F) pending = true;    // being worked out
@@ -1137,9 +1138,9 @@ export function detectorReading(el) {
 }
 
 /* In the Rays model: a laser's light reaching a detector by two paths (a beam split and brought together again) has a
-   fringe there that depends on their phases, which rays do not carry to a detector: it is not read, and this says why.
+   fringe there that depends on their phases, which rays do not carry to a detector or a camera: it is not read, and this says why.
    A lamp's light by two paths adds as power, as it does. '' when nothing stands in the way. */
-function twoPaths(el) {
+export function twoPaths(el) {
   const by = new Map();
   for (const t of (lastTrace.screens[el.id] || [])) {
     if (t.chief) continue;
@@ -1149,7 +1150,7 @@ function twoPaths(el) {
     if (!by.has(k)) by.set(k, { name: root.name, paths: new Set() });
     by.get(k).paths.add(t.id.split(':')[0] + '|' + t.fam + '|' + t.path);
   }
-  for (const v of by.values()) if (v.paths.size > 1) return 'Light of ' + v.name + ' reaches it by ' + v.paths.size + ' paths: rays carry no phase to a detector, so the fringe between them is not worked out in Rays. Read it with Gaussian beams or the diffracted field';
+  for (const v of by.values()) if (v.paths.size > 1) return 'Light of ' + v.name + ' reaches it by ' + v.paths.size + ' paths: rays carry no phase to it, so the fringe between them is not worked out in Rays. Read it with Gaussian beams or the diffracted field';
   return '';
 }
 /* A screen in the Gaussian model: what lands on its face from the beams, each launch's beams added as fields

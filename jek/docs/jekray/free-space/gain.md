@@ -60,7 +60,7 @@ The saturation intensity is hν/(στ) from the emission cross-section and the u
 <div class="dx-warn" markdown="1">
 - The gain is a thin sheet: no thermal lens, no gain guiding, and no spatial hole burning along a standing wave.
 - The line is homogeneous, so a laser runs on one line. Inhomogeneous broadening and multi-line competition are not modelled.
-- The laser's output is its steady state: no relaxation oscillations, Q-switching or mode locking from the gain itself.
+- The laser's output is its steady state: no relaxation oscillations, Q-switching or mode-locking dynamics from the gain itself, and no semiconductor-laser model (carriers, gain compression, linewidth enhancement).
 </div>
 
 ## Related

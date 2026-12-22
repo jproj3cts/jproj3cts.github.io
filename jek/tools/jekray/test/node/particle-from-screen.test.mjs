@@ -13,7 +13,7 @@ const say = (...a) => { if (process.env.SHOW) console.log('#', ...a); };
 const ideal = (name, x, f, dia) => ({ type: 'mask', name, x, y: 0, angle: 0, length: dia, amp: '1', delay: '-(sqrt(r^2+' + f * f + ')-' + f + ')/lambda', preset: 'custom' });
 const laser = o => Object.assign({ type: 'source', name: 'Laser', x: -30, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: 1.5, z0: 0, rays: 0, traceRays: false, power: 100, pol: 'p' }, o);
 const screen = o => Object.assign({ type: 'screen', name: 'S', y: 0, angle: 180, length: 0.02, absorb: false, trap: 'sphere', trapMat: 'Fused silica', trapR: 150, trapMed: 'vacuum' }, o);
-const doc = (name, elements) => ({ format: 'jekray', version: 1, name, maxBounces: 40, minPower: 1e-4, ghosts: false, elements });
+const doc = (name, elements) => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, name, maxBounces: 40, minPower: 1e-4, ghosts: false, elements });
 const CASES = {
   C1: doc('plane wave', [laser({ w0: 2, x: -20 }), screen({ x: 0, length: 0.2 })]),
   C2: doc('NA 0.8 focus', [laser({}), ideal('Objective', 0, 2, 5.333), screen({ x: 2 })]),

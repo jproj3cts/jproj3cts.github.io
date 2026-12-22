@@ -10,7 +10,7 @@ description: Sets of parts and glasses made by others (a maker's catalogue, a co
 
 ## Installing a pack
 
-Choose **File › Part packs and modules…**, then **Install a pack/module from a file…** or **Install a pack/module from a link…**, or drop a `.jekpack` file onto the bench. Before anything is installed, JEKray shows what is in the pack: its name, who made it, its version and licence, how many parts and glasses it has, and anything in it that could not be used (which is left out). Choose **Install** to keep it, or **Cancel**.
+Choose **Tools › Part packs and modules…**, then **Install a pack/module from a file…** or **Install a pack/module from a link…**, or drop a `.jekpack` file onto the bench. Before anything is installed, JEKray shows what is in the pack: its name, who made it, its version and licence, how many parts and glasses it has, and anything in it that could not be used (which is left out). Choose **Install** to keep it, or **Cancel**.
 
 Once installed, a pack's parts are under **+ Add part › Packs**, grouped as the pack groups them, and they turn up in the search there too. Click one to add it in the middle of the view, or drag it onto the bench. A pack's glasses appear in every lens's **Material** menu, marked with the pack's name.
 
@@ -22,7 +22,7 @@ https://jeksys.net/jek/tools/jekray.html?pack=https://example.com/acme.jekpack
 
 offers that pack when the page opens. It is never installed without you choosing **Install**. A pack read from a link must be served by a site that lets other pages read it (with an `Access-Control-Allow-Origin` header); most file hosts and code hosts do.
 
-Installed packs are kept in this browser. **File › Part packs and modules…** lists them, each with its standing (below), and **Remove** takes one away. Installing a newer version of a pack, with the same id, from the same maker updates it.
+Installed packs are kept in this browser. **Tools › Part packs and modules…** lists them, each with its standing (below), and **Remove** takes one away. Installing a newer version of a pack, with the same id, from the same maker updates it.
 
 ## Signed, Verified, Unverified and Revoked
 
@@ -67,11 +67,11 @@ The easiest way is from a bench:
 
 1. Set up each part as it should be: a lens's radii, glass and diameter, a laser's wavelength and power. A part can be several elements: group them (select them, then **Group**) and the group becomes one part of the pack, its fibres included.
 2. Select everything to go in the pack.
-3. Choose **File › Part packs and modules… › Make a pack from the selection…**. Give it a name, an id and a version, then **Make and sign**. Making a pack needs a free account (sign in, top right); installing one needs none.
+3. Choose **Tools › Part packs and modules… › Make a pack from the selection…**. Give it a name, an id and a version, then **Make and sign**. Making a pack needs a free account (sign in, top right); installing one needs none.
 
 The pack is signed with your account: its maker is your account's name, and its id is yours from then on. JEKray saves it as a `.jekpack` file (JSON text, like a `.jekray` bench), with each part centred, a small picture of it, and any measured glasses it uses written once at the top. Share the file, or put it online and share its link.
 
-To add a description, a licence, a home page, part names and summaries, and groups, open the file in any text editor. Any edit leaves it **Unverified: changed after it was signed**, so sign it again afterwards: **File › Part packs and modules… › Sign a pack file…**. A new version is made the same way, with the same id and a new version.
+To add a description, a licence, a home page, part names and summaries, and groups, open the file in any text editor. Any edit leaves it **Unverified: changed after it was signed**, so sign it again afterwards: **Tools › Part packs and modules… › Sign a pack file…**. A new version is made the same way, with the same id and a new version.
 
 If JEKray cannot reach its service to sign the pack, it offers to save it unsigned: it then installs labelled Unverified.
 

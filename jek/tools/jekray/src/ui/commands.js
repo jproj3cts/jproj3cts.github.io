@@ -11,7 +11,7 @@ import { PART_USES } from './part-uses.js';
    the one place a command lives, and this reads them as they stand (an item hidden there is left out, one
    greyed there is shown greyed, a gated one carries its badge and asks as the menu's does). Typed words
    find the parts too (added as the picker adds them) and the examples (opened as the gallery opens them). */
-const CMD_MENUS = ['fileMenu', 'editMenu', 'viewMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu'];
+const CMD_MENUS = ['fileMenu', 'editMenu', 'viewMenu', 'settingsMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu', 'menuPool'];
 let cmdDlg = null, cmdHits = [], cmdAt = 0;
 
 // an item's own words: without its shortcut, its dot, its icon or a submenu's items
@@ -31,7 +31,7 @@ export function commandList() {
       if (n.classList.contains('rt-sub')) { walk(n.querySelector(':scope > .rt-menu'), path.concat(cmdWords(n))); continue; }
       if (!n.matches('button, a') || n.dataset.click === 'btnCmd') continue;
       const k = n.querySelector('.k');
-      out.push({ node: n, label: cmdWords(n), path, key: k ? k.textContent : '', off: !!n.disabled,
+      out.push({ node: n, label: cmdWords(n), path: n.dataset.path ? n.dataset.path.split(' \u203a ') : path, key: k ? k.textContent : '', off: !!n.disabled,
         need: n.classList.contains('rt-proneed') ? 'Pro' : n.classList.contains('rt-acctneed') ? 'Free account' : '' });
     }
   };

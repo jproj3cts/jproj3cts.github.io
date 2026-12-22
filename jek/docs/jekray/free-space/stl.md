@@ -11,7 +11,7 @@ element: { palette: Free space, type: stl }
 
 ## Bringing one in
 
-Choose **File › Import an object (.stl, .step)…**, or drop the .stl, .step or .stp file onto the bench (in 2D or 3D). To fasten objects together, or place one against another, see [Mates and groups in 3D](/jek/docs/jekray/free-space/mates/). The object lands where it was dropped, or in the middle of the view, resting on the breadboard. Binary and text .stl files are both read, up to 200,000 triangles.
+Choose **File › Import › An object (.stl, .step)…**, or drop the .stl, .step or .stp file onto the bench (in 2D or 3D). To fasten objects together, or place one against another, see [Mates and groups in 3D](/jek/docs/jekray/free-space/mates/). The object lands where it was dropped, or in the middle of the view, resting on the breadboard. Binary and text .stl files are both read, up to 200,000 triangles.
 
 An STL file carries no units. JEKray takes them as millimetres, as most CAD exports are; set **Units of the file** to centimetres, metres, inches or any scale if yours are not. The object is centred on its bounding box, and placed and turned as any part: by its **X**, **Y** and **Z** (the height of its centre), and its **Angle**, **Tip** and **Roll**, or with its arrows and rings in the 3D view. **Replace its shape** loads another file into the same place.
 
@@ -36,7 +36,7 @@ The triangles are kept with the bench, so a saved bench, a cloud bench or a shar
 
 ## From your cloud files
 
-An .stl or .step file kept in your cloud folders comes in the same way: **File › Import an object from my files…**, or **From my files…** in the object's panel for a new shape. The dialog opens on the bench's own folder; **From this computer…** in it takes a file from your computer instead, and keeps a copy in the folder too while **Keep it in this folder too** is ticked (that needs JEKrayPro).
+An .stl or .step file kept in your cloud folders comes in the same way: **File › Import › An object from my files…**, or **From my files…** in the object's panel for a new shape. The dialog opens on the bench's own folder; **From this computer…** in it takes a file from your computer instead, and keeps a copy in the folder too while **Keep it in this folder too** is ticked (that needs JEKrayPro).
 
 The bench keeps its own copy of the shape, as always. The panel also says which file it came from and which version. When the file has been uploaded again since, the panel offers the new version (**Version 3 is there now: update its shape**); the bench never changes by itself. A STEP file's object is made again as it came in: the whole file as one object, or the same one of its parts.
 
@@ -125,7 +125,7 @@ The plate turns about the ball, which is 18.9 mm across and 18.9 mm up from the 
 
 Each stands on a post, in a post holder with a knurled steel thumbscrew, on a slotted base. A new holder's base runs out across the optic's axis from the post. Its post and post holder are the pair that stands at the optic's height with the most travel up and down from there.
 
-The posts and post holders are metric or imperial, as the bench's **Hardware** says (in **Tools › Bench settings**, under the snap setting). A new bench is metric. Change it and every stock holder on the bench is given a post and post holder of the other kind that reach its optic, with the optic where it was. A bench saved before the setting that stands on inch posts opens as imperial.
+The posts and post holders are metric or imperial, as the bench's **Hardware** says (in **Settings › Bench settings**, under the snap setting). A new bench is metric. Change it and every stock holder on the bench is given a post and post holder of the other kind that reach its optic, with the optic where it was. A bench saved before the setting that stands on inch posts opens as imperial.
 
 | Piece | Size, mm | Measured from |
 |---|---|---|

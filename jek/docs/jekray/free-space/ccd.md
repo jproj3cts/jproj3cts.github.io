@@ -14,11 +14,11 @@ The settings a new one starts with are a generic sensor, not any maker's. To mod
 
 ### The light on each pixel
 
-A beam arrives as its diffracted field on the sensor's face, the same map a [screen](/jek/docs/jekray/free-space/screen/) shows on its Diffraction tab: beams of one launch add as amplitudes, so fringes land on the pixels as they are, and separate lasers add as powers. Each pixel takes the irradiance added up over its sensitive area. That area is a rectangle at the pixel's middle holding the **fill factor**'s share of the pixel, and light beside it is lost. The map reaches about two beam radii from the light's centre; the light further out, 0.03% of a Gaussian beam, is not counted.
+What arrives follows the bench's [light model](/jek/docs/jekray/free-space/#the-light-model). With Gaussian beams, the beams' own fields are rebuilt on the sensor's face, each launch's added as fields, on a grid an eighth of the narrowest beam's width and a quarter of the closest fringe's period, and gathered into the pixels as below. With rays, each ray carries its share of its source's power to the pixel it lands on, and a laser's light arriving by two paths is not read. In the diffracted field, a beam arrives as its field on the sensor's face, the same map a [screen](/jek/docs/jekray/free-space/screen/) shows on its Diffraction tab: beams of one launch add as amplitudes, so fringes land on the pixels as they are, and separate lasers add as powers. Each pixel takes the irradiance added up over its sensitive area. That area is a rectangle at the pixel's middle holding the **fill factor**'s share of the pixel, and light beside it is lost. The map reaches about two beam radii from the light's centre; the light further out, 0.03% of a Gaussian beam, is not counted.
 
 Where light of several wavelengths arrives, the field is kept a wavelength at a time, so each is read with its own quantum efficiency.
 
-A lamp has no field on the bench. Its rays arrive one by one, each carrying its share of the lamp's power to the pixel it lands on, so a lamp lights only the pixels its rays reach: raise its ray count to fill the picture in.
+A lamp has no field on the bench, in any model. Its rays arrive one by one, each carrying its share of the lamp's power to the pixel it lands on, so a lamp lights only the pixels its rays reach: raise its ray count to fill the picture in.
 
 Column 0 is at the end of the sensor at negative positions along its face, and row 0 is the top row, the one furthest above the bench.
 
@@ -68,7 +68,7 @@ The chip's face shows its pixels where they are wide enough on the page to see, 
 
 - The optimiser and tolerancing can take the light on the pixels, the highest count, the brightest pixel's share of the full well and its signal-to-noise as measures.
 - In a script, `J.ccd(name)` gives the exposure's figures, and `J.ccd(name, { frame: true })` its counts and electrons as well, row by row from the top ([Scripting](/jek/docs/jekray/scripting/)).
-- **File › Export data** gives each sensor's frame and electrons as arrays, and its figures among the readouts ([Data export](/jek/docs/jekray/data-export/)). The CSV button under the picture saves the counts, a row of the file a row of pixels.
+- **File › Export › Data** gives each sensor's frame and electrons as arrays, and its figures among the readouts ([Data export](/jek/docs/jekray/data-export/)). The CSV button under the picture saves the counts, a row of the file a row of pixels.
 
 ## Settings
 

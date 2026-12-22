@@ -1,4 +1,5 @@
 import { BEAM_Z, clamp, mkCanvas } from '../core/constants.js';
+import { accN } from '../state/accuracy.js';
 import { splitRoot } from '../core/coherence.js';
 import { deg, project } from '../state/project.js';
 import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';
@@ -166,7 +167,7 @@ export function volData(segs, tab, bb, only) {
     if (!C) continue;
     const { e, z0, ts } = C, ranges = only instanceof Map ? only.get(sg.i) : null;
     // the launch's share of its laser (half each for an unpolarised one's two halves)
-    const Pw = volPw(sg), M = two ? VOL_M2 : VOL_M;
+    const Pw = volPw(sg), M = two ? accN(VOL_M2, 11, 81, 'vol') : accN(VOL_M, 24, 192, 'vol');     // (at the bench's accuracy)
     const I = new Float32Array(ts.length * (two ? M * M : M)), rmax = new Float32Array(ts.length);
     let pk = 0;
     // the fields of a segment and its mates at a point on the bench (x, y) at height z0 + v

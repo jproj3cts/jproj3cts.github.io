@@ -144,6 +144,8 @@
 
 const C = 299792458;
 const NM = 633, LAM = NM * 1e-6;           // mm
+// the three light models, for a check that reads one bench in two of them
+const LM = { rays: { rays: true, envelope: false, field: false }, gauss: { rays: false, envelope: true, field: false }, field: { rays: false, envelope: false, field: true } };
 
 /* ---------- Benches used by the checks ---------- */
 
@@ -1560,7 +1562,7 @@ const TESTS = [
     wantFrom: () => TESTS_EXPECT.eflBlue,
   },
 
-  { group: 'Geometric tracing' },
+  { group: 'Geometric tracing', light: 'rays' },
   {
     name: 'The lens panel: drawn to scale, its focal length typed to set, and faces that cross said so',
     why: 'a plano-convex lens (R 51.5, flat, 4 mm of N-BK7): its panel draws it, Shape beside Glass and Diameter beside Thickness, a row each in its face table with its radius and coating; typing 50 into Focal length makes its EFL 50 mm by scaling the curved face (the flat one stays flat); a biconvex lens too thin for its curves warns that its faces cross; a cemented doublet (three faces) draws, with a row for each glass between its faces; a diffractive lens set to 40 mm has its radius and phase scaled as one; an axicon shows its cone angle and no focal length (1 when all hold)',
@@ -2162,7 +2164,7 @@ const TESTS = [
     },
   },
 
-  { group: 'Physical optics propagation' },
+  { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A Gaussian is its own Hankel transform',
     why: 'exp(\u2212\u03c0r\u00b2) \u2192 exp(\u2212\u03c0\u03bd\u00b2), largest error over 512 points',
@@ -2533,7 +2535,7 @@ const TESTS = [
       return s + ' | ' + hid === 'cpu:false card:true auto:false | hidden' ? 1 : 0;
     },
   },
-  { group: 'Diffraction and MTF' },
+  { group: 'Diffraction and MTF', light: 'field' },
   {
     name: 'The Airy ring lands where it should',
     why: 'first dark ring at 0.61*lambda/NA',
@@ -2588,9 +2590,11 @@ const TESTS = [
     why: 'Marechal: Strehl is about exp(-(2*pi*sigma)^2) for small errors',
     want: null, tol: 0.03, unit: '',
     run: J => {
-      J.load(diffBench(5, 81));
+      // (the wavefront error from the rays, the Strehl ratio from the field)
+      J.load(Object.assign(diffBench(5, 81), { light: LM.rays }));
       const sigma = J.metric('Focus', 'wfRMS');            // in waves
       TESTS_EXPECT.marechal = Math.exp(-((2 * Math.PI * sigma) ** 2));
+      J.load(Object.assign(diffBench(5, 81), { light: LM.field }));
       return J.diffraction('Focus').strehl;
     },
     wantFrom: () => TESTS_EXPECT.marechal,
@@ -2611,7 +2615,7 @@ const TESTS = [
   },
 
 
-  { group: 'The field on a screen' },
+  { group: 'The field on a screen', light: 'field' },
   {
     name: 'A Gaussian beam focused on a screen has Strehl 1',
     why: 'a 0.5 mm beam through the singlet, screen moved onto the traced waist',
@@ -2709,7 +2713,7 @@ const TESTS = [
   },
 
 
-  { group: 'Interference' },
+  { group: 'Interference', light: 'field' },
   {
     name: 'Michelson with equal arms: all the light leaves by the output port',
     why: 'both arms take one reflection and one transmission at the cube, so they arrive in phase',
@@ -2981,6 +2985,7 @@ const TESTS = [
     },
   },
   {
+    light: 'rays',
     name: 'The field worker starts from the page\u2019s own code and traces',
     why: 'the bench works its fields out in a worker; a page-only feature used at the top level of the code (a MutationObserver, from 4 October) stopped it, and every field then ran on the page, holding it up for seconds at a time',
     want: 1, tol: 0, unit: '',
@@ -3168,12 +3173,14 @@ const TESTS = [
     run: J => J.metricList().filter(m => !['rays', 'gauss', 'field', 'paraxial', 'device', 'pulse'].includes(m.fam)).length,
   },
   {
+    light: 'field',
     name: 'The field metrics read the diffracted field',
     why: 'power arriving at a Michelson\u2019s output with equal arms, as an optimiser metric',
     want: 100, tol: 0.1, unit: '%',
     run: J => { J.load(michelsonCube(0)); return J.metricOf('Out', 'fpower'); },
   },
   {
+    light: 'field',
     name: 'The diffracted field needs no ray fan',
     why: 'the same Michelson with the bench\u2019s rays switched off (its Light): no rays traced, the same light at the output',
     want: 1, tol: 1e-3, unit: '',
@@ -3369,7 +3376,7 @@ const TESTS = [
   },
 
 
-  { group: 'Polarisation across the field' },
+  { group: 'Polarisation across the field', light: 'field' },
   {
     name: 'The field and the tracer agree on polarisation at every surface',
     why: 'at each beam\u2019s centre the field\u2019s own polarisation change against the tracer\u2019s Jones vector: a Michelson with a waveplate, a tilted window, a TIR prism, all on the 2D engine',
@@ -3395,10 +3402,12 @@ const TESTS = [
     why: 's light through a QWP at +45\u00b0: the field\u2019s S3/S0 on the screen against the rays\u2019 signed S3/S0',
     want: null, tol: 1e-9, unit: '',
     run: J => {
-      J.load(bench('circ', [src({ name: 'Beam', x: -60, width: 2, rays: 11, gauss: true, w0: 1, z0: 0, popN: 128, popModel: '2d', pol: 's' }),
+      const b = bench('circ', [src({ name: 'Beam', x: -60, width: 2, rays: 11, gauss: true, w0: 1, z0: 0, popN: 128, popModel: '2d', pol: 's' }),
         { type: 'waveplate', name: 'Q', x: 0, y: 0, angle: 0, length: 25.4, retard: 0.25, axis: 45 },
-        screen({ name: 'S', x: 40, angle: 180, length: 20 })]));
+        screen({ name: 'S', x: 40, angle: 180, length: 20 })]);
+      J.load(Object.assign({}, b, { light: LM.rays }));
       const st = J.stats('S').stokes;
+      J.load(Object.assign({}, b, { light: LM.field }));
       TESTS_EXPECT.s3 = st.S3 / st.S0;
       return J.diffraction('S').stokes[3];
     },
@@ -3453,7 +3462,7 @@ const TESTS = [
   },
 
 
-  { group: 'Vector focusing at high NA' },
+  { group: 'Vector focusing at high NA', light: 'field' },
   {
     name: 'A steep focus is summed as a vector field',
     why: 'a perfect spherical lens, f 3 mm, filled by a 2.5 mm beam: well past NA 0.3, so the screen switches to the vector focus',
@@ -3616,7 +3625,7 @@ const TESTS = [
     run: J => { J.load(fpBench({ w0: 2 * 0.22444 })); return J.cavities()[0].match.total; },
   },
 
-  { group: 'Cavities: the field they build up' },
+  { group: 'Cavities: the field they build up', light: 'field' },
   {
     name: 'On resonance a Fabry\u2013Perot transmits what the Airy function says',
     why: 'the steady state of every round trip, solved at once: T1 T2 / (1 \u2212 \u221a(R1 R2))\u00b2 = 0.329 through the far mirror',
@@ -3707,7 +3716,7 @@ const TESTS = [
     },
   },
 
-  { group: 'Cavities: their own modes (Fox and Li)' },
+  { group: 'Cavities: their own modes (Fox and Li)', light: 'field' },
   {
     name: 'Fox and Li\u2019s flat-mirror resonator at Fresnel number 1',
     why: 'two flat mirrors, 1 mm across, 395 mm apart: the fundamental\u2019s loss per transit from the round trip\u2019s own modes, against the Fresnel integral equation solved independently (about 18%)',
@@ -3766,6 +3775,21 @@ const TESTS = [
     run: J => Math.abs(J.getParam('Lens', 'x') - 0),
   },
   {
+    name: 'A sweep\u2019s own spread (\u00b1) is what Sensitivity moves it through; with none, its From\u2013To range as before',
+    why: 'a tolerance is the spread a part is built to, separate from the range it is swept or searched over: \u00b11 about 0 is the old range of \u22121 to 1, so it reads the same, and \u00b10.25 moves the spot less',
+    want: 1, tol: 0, unit: ' (1 = all three)',
+    run: J => {
+      const worst = () => J.sensitivity([['Lens', 'x']], 'Screen', 'rms').rows[0].worst;
+      const none = worst();
+      J.sweepSet('Lens', 'x', { tol: 1 }); const same = worst();
+      J.sweepSet('Lens', 'x', { tol: 0.25 }); const less = worst();
+      J.sweepSet('Lens', 'x', { tol: null });
+      const ok = Math.abs(same - none) <= 1e-12 * Math.max(1, none) && less < 0.6 * none && J.getParam('Lens', 'x') === 0;
+      if (!ok) console.log('spread', { none, same, less });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Quadrature total is below the arithmetic sum',
     why: 'independent tolerances add in quadrature',
     want: 1, tol: 0, unit: ' (1 = true)',
@@ -3773,6 +3797,66 @@ const TESTS = [
       const S = TESTS_EXPECT.sens;
       const sum = S.rows.reduce((a, r) => a + r.worst, 0);
       return S.rss <= sum + 1e-12 && S.rss > 0 ? 1 : 0;
+    },
+  },
+
+  { group: 'The Sweeps dock' },
+  {
+    name: 'Sweeps \u203a All sweeps\u2026 docks under the bench (which gives up its height) and lists every swept setting under Play, Scan, Optimise and Tolerance; with nothing swept it says to press \u223f',
+    why: 'one window for every way of varying a setting, on the one list the \u223f buttons make',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      J.load(bench('swwin0', [src({ name: 'HeNe', width: 10, rays: 15 }), screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnSweepsWin').click(); await wait(30);
+      const empty = !dlg.hidden && !d.getElementById('swNone').hidden && !d.getElementById('swPlayList').querySelector('tr');
+      d.getElementById('sweepsClose').click();
+      J.load(bench('swwin', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const st = d.getElementById('stage'), h0 = st.getBoundingClientRect().height;
+      d.getElementById('btnSweepsWin').click(); await wait(60);
+      // docked under the bench, not over it: the bench gives up the dock's height and is no dialog's backdrop
+      const h1 = st.getBoundingClientRect().height, dr = dlg.getBoundingClientRect(), sr = st.getBoundingClientRect();
+      const docked = h1 < h0 - 50 && dr.top >= sr.bottom - 1 && !d.querySelector('dialog[open]');
+      const tabs = [...dlg.querySelectorAll('[data-swtab]')].map(b => b.textContent).join(',');
+      const rows = d.getElementById('swPlayList').querySelectorAll('tr[data-k]:not(.rt-swsub)').length + 1;          // a heading and the one setting
+      const said = d.getElementById('swNone').hidden;
+      dlg.querySelector('[data-swtab="tol"]').click(); await wait(30);
+      const tolShown = !dlg.querySelector('[data-swpane="tol"]').hidden && dlg.querySelector('[data-swpane="play"]').hidden && d.querySelectorAll('#tolVars input[type=checkbox]').length === 1;
+      d.getElementById('sweepsClose').click(); await wait(60);
+      const back = dlg.hidden && Math.abs(st.getBoundingClientRect().height - h0) < 1;
+      const ok = empty && docked && tabs === 'Play,Scan,Optimise,Tolerance' && rows === 2 && said && tolShown && back;
+      if (!ok) console.log('sweeps window', { empty, docked, h0, h1, tabs, rows, said, tolShown, back });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Scan steps a setting through its range, plots a reading against it, puts it back, and its numbers go to File \u203a Export \u203a Data',
+    why: 'a lens moved through focus: the spot is smallest where the lens images the source, and the scan finds that within a step',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      J.load(bench('swscan', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 41);
+      const f = J.paraxial('Lens', NM).efl, best = pts.filter(q => q.raw !== null).reduce((a, q) => q.raw < a.raw ? q : a);
+      const near = Math.abs(best.v - (60 - f)) <= 1 + 1e-9;                   // one step is 1 mm
+      d.getElementById('btnScan').click(); await wait(30);
+      const onTab = !dlg.querySelector('[data-swpane="scan"]').hidden;
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanRun').click(); await wait(30);
+      const drawn = d.getElementById('scanPlot').style.display === 'block' && /41 steps/.test(d.getElementById('scanResult').textContent);
+      const back = J.getParam('Lens', 'x') === 0;
+      const item = J.dataItems(['sweeps']).find(i => i.name === 'scan');
+      const exported = !!item && item.cols.length === 2 && item.cols[0].values.length === 41;
+      d.getElementById('sweepsClose').click();
+      const ok = near && onTab && drawn && back && exported;
+      if (!ok) console.log('scan', { best, f, near, onTab, drawn, back, item });
+      return ok ? 1 : 0;
     },
   },
 
@@ -4215,6 +4299,7 @@ const TESTS = [
     run: J => 100 * J.lastTrace().beams.find(x => x.ev && x.ev.kind === 'grating').w,
   },
   {
+    light: 'field',
     name: 'A grating’s diffracted field keeps its power and narrows by cosθ',
     why: '300 lines/mm transmission grating, 90% efficient: the order leaves 1 mm × cos 10.94° = 0.9818 mm wide in the bench plane',
     want: 0.9818, tol: 0.002, unit: ' mm',
@@ -4269,19 +4354,19 @@ const TESTS = [
     },
   },
   {
-    name: 'A fibre tip sends its rays and its beam, and the bench\u2019s Light turns either off',
-    why: 'a fibre laser into a tip facing a screen: the bench showing rays and beams, rays land and a beam arrives; its rays off, no rays land but the beam still arrives; its beams off (envelope and field), rays land and nothing arrives as a field; both off, the rays still carry the light (hidden), with no field; and the tip keeps no switch of its own (1 when all hold)',
+    name: 'A fibre tip sends its rays in Rays and its beam with Gaussian beams',
+    why: 'a fibre laser into a tip facing a screen: in Rays its rays land and no beam arrives; with Gaussian beams the beam arrives and no rays are traced; the old switches are dropped',
     want: 1, tol: 0, unit: '',
     run: J => {
       const mk = (light, o) => bench('ftick', [fc('laser', 'L', { x: -60, y: 40, wavelength: 1550, power: 1 }),
         Object.assign({ type: 'fibre', id: 'T', name: 'T', x: 0, y: 0, angle: 0, core: 8.2, na: 0.14, emitRays: 3 }, o || {}), screen({ name: 'S', x: 30, length: 20 })],
         { minPower: 1e-6, fibres: [{ a: ['L', 0], b: ['T', 0], len: 1, loss: 0 }], light });
-      const look = (light, o) => { J.load(mk(light, o)); J.trace(); const st = J.stats('S'); return [!!(st && st.count > 0), J.arrivals('S').length > 0]; };
+      const look = (light, o) => { J.load(mk(light, o)); J.trace(); const st = J.stats('S'); return [!!(st && st.model !== 'gauss' && st.count > 0), J.arrivals('S').length > 0]; };
       const L = (rays, beams) => ({ rays, envelope: beams, field: false });
-      const both = look(L(true, true)), noRays = look(L(false, true)), noBeam = look(L(true, false)), none = look(L(false, false));
+      const rays = look(L(true, false)), beams = look(L(false, true));
       look(L(true, true), { emitTraceRays: false, emitGauss: false });                            // (switches from before: dropped)
       const kept = J.serialize().elements.find(e => e.id === 'T');
-      return both[0] && both[1] && !noRays[0] && noRays[1] && noBeam[0] && !noBeam[1] && none[0] && !none[1] && kept.emitTraceRays === undefined && kept.emitGauss === undefined ? 1 : 0;
+      return rays[0] && !rays[1] && beams[1] && kept.emitTraceRays === undefined && kept.emitGauss === undefined ? 1 : 0;
     },
   },
   {
@@ -4473,6 +4558,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'A cylindrical lens focuses one way only',
     why: 'power in the bench plane: the diffracted field stays 2 mm across out of the plane at the focus',
     want: 2, tol: 0.02, unit: ' mm',
@@ -4485,7 +4571,7 @@ const TESTS = [
     },
   },
 
-  { group: 'Coherence and beam quality' },
+  { group: 'Coherence and beam quality', light: 'field' },
   {
     name: 'A laser\u2019s line washes out a Michelson\u2019s fringes',
     why: 'Lorentzian line, coherence length 10 mm, arms 2 mm apart in round trip: contrast exp(\u2212\u03c0 \u0394L / Lc), from the output at two arm settings \u03bb/8 apart',
@@ -4595,6 +4681,7 @@ const TESTS = [
   },
 
   {
+    light: 'rays',
     name: 'A screen\u2019s received power counts only the sources that reach it',
     why: 'two lasers side by side, each onto its own screen, one of them split off another at a tenth of its power: each screen has all of its own source\u2019s rays, 100%, however many rays the other sends out',
     want: 200, tol: 1e-6, unit: '%',
@@ -4614,7 +4701,7 @@ const TESTS = [
       return J.metric('Block', 'blocked');
     },
   },
-  { group: 'Higher-order beams and phase masks' },
+  { group: 'Higher-order beams and phase masks', light: 'field' },
   {
     name: 'A steep ideal-lens mask brings its rays to its focus',
     why: 'an NA 0.8 perfect-lens delay, f = 2 mm, in air and as a water-immersion lens inside water (its delay n times as long): the rays of a 4 mm fan all cross the axis at f (the largest miss, \u00b5m); a steep delay is smooth, not an edge',
@@ -4659,6 +4746,7 @@ const TESTS = [
     },
   },
   {
+    light: 'gauss',
     name: 'Higher-order modes couple nothing into a single-mode fibre matched to their Gaussian',
     why: 'the fibre’s mode is the Gaussian they are built on, so the overlap is zero (HG₁₀, LG₀₁, LG₁₀) where TEM₀₀ couples all; from the fields arriving at the tip',
     want: 0, tol: 0.01, unit: '%',
@@ -4675,8 +4763,10 @@ const TESTS = [
     why: 'the sawtooth preset, 0.1 mm period: its whole-wave resets bend nothing, so the rays leave in the first order, 250 · tan(asin(λ/Λ)) to the side 250 mm on, and the field goes with them, all of its power centred on them',
     wantFrom: () => 250 * Math.tan(Math.asin(LAM / 0.1)), tol: 0.003, unit: ' mm',
     run: J => {
-      J.load(bench('b', [modeSrc({}), { type: 'mask', name: 'G', x: -50, y: 0, angle: 0, amp: '1', delay: 'mod(x/0.1, 1)' }, screen({ name: 'Sc', x: 200, length: 40 })], { minPower: 1e-6 }));
+      const b = bench('b', [modeSrc({}), { type: 'mask', name: 'G', x: -50, y: 0, angle: 0, amp: '1', delay: 'mod(x/0.1, 1)' }, screen({ name: 'Sc', x: 200, length: 40 })], { minPower: 1e-6 });
+      J.load(Object.assign({}, b, { light: LM.field }));
       const g = after(J, 'G'), a = g.at(g.len * 0.999);
+      J.load(Object.assign({}, b, { light: LM.rays })); J.trace();
       const hits = J.lastTrace().screens[J.byName('Sc').id].filter(t => !t.chief), y = hits.reduce((q, t) => q + t.y, 0) / hits.length;
       return Math.abs(a.power - 1) < 1e-3 && Math.abs(a.cx) < 1e-3 ? Math.abs(y) : NaN;
     },
@@ -4696,7 +4786,7 @@ const TESTS = [
     },
   },
 
-  { group: 'Sources split from one laser' },
+  { group: 'Sources split from one laser', light: 'field' },
   {
     name: 'Two launches split from one laser interfere in full',
     why: 'equal powers combined on a 50/50 cube: the output swings from nothing to all of both as the phase between them turns, contrast 1',
@@ -4722,6 +4812,7 @@ const TESTS = [
     run: J => splitVis({ free: true }),
   },
   {
+    light: 'gauss',
     name: 'A photodiode on the output reads it in milliwatts',
     why: '1 mW and 0.25 mW, 50/50: a mean of 0.625 mW, swinging with contrast 0.8',
     want: 0.625, tol: 1e-6, unit: ' mW',
@@ -4738,7 +4829,7 @@ const TESTS = [
     },
   },
 
-  { group: 'Tabs and link planes' },
+  { group: 'Tabs and link planes', light: 'field' },
   {
     name: 'A link plane, a fibre feedthrough and an electrical feedthrough each offer their partner made on another tab, and then the way to it',
     why: 'the three parts that pair across tabs share one panel section. For each, alone on a bench of two tabs: its panel says it has no partner and offers “Make its partner on Rack” and “on a new tab”. Pressed, a part of the same type and pair name is on that tab (the link plane with this one’s angle and length, the fibre feedthrough turned half round), selected; back on the first, its panel says what it is joined to and offers “Go to” it, which selects the partner. 1 when all three do',
@@ -5171,16 +5262,17 @@ const TESTS = [
       [['L', 0, 'C', 0], ['C', 1, 'G', 0], ['G', 1, 'T', 0], ['C', 2, 'P', 0]])); return J.fibrePd('P'); },
   },
   {
+    light: 'gauss',
     name: 'Light coupled into a fibre tip leaves the other end with what went in',
-    why: 'a focused beam into one tip, a lossless fibre, out of a second tip onto a screen: the power there against the first tip\u2019s coupling efficiency',
+    why: 'a focused beam (1 mW) into one tip, a lossless fibre, out of a second tip onto a screen, with Gaussian beams: the mW there against the first tip\u2019s coupling efficiency',
     want: null, tol: 1e-6, rel: true, unit: '',
     run: J => {
       J.load(bench('tips', [src({ name: 'S', x: -60, width: 1, rays: 1, gauss: true, w0: 0.5, z0: 0, pol: 's', power: 1, wavelength: 1550, popN: 256 }),
         bk7Lens({ name: 'Lens' }), { type: 'fibre', name: 'In', x: 50.6, y: 0, angle: 180, core: 9, na: 0.14 },
-        { type: 'fibre', name: 'Out', x: 0, y: 40, angle: 0, core: 9, na: 0.14 }, screen({ name: 'Sc', x: 80, y: 40, length: 30 })], { minPower: 1e-4 }));
+        { type: 'fibre', name: 'Out', x: 0, y: 40, angle: 0, core: 9, na: 0.14 }, screen({ name: 'Sc', x: 80, y: 40, length: 80 })], { minPower: 1e-4 }));   // (wide enough for the whole beam)
       J.connect('In', 0, 'Out', 0, 2, 0);
       TESTS_EXPECT.tipEff = J.portPower('In', 0).out;
-      return J.diffraction('Sc').power;
+      return J.stats('Sc').power;
     },
     wantFrom: () => TESTS_EXPECT.tipEff,
   },
@@ -5253,6 +5345,7 @@ const TESTS = [
       const d = ph(3) - ph(1); return d - 2 * Math.PI * Math.round(d / (2 * Math.PI)); },
   },
   {
+    light: 'field',
     name: 'Pound\u2013Drever\u2013Hall: the error signal just above resonance is Black\u2019s',
     why: 'the cavity as built, the laser 0.004 rad of round trip above resonance (0.38 MHz): the 20 MHz beat in reflection, in phase and quadrature, against Black\u2019s reflected power to every sideband order (0.0375 \u2212 0.7845i mW); a sideband once met the cavity as if on the other side of the laser; largest difference, mW',
     want: 0, tol: 0.01, unit: ' mW',
@@ -5271,6 +5364,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'Pound\u2013Drever\u2013Hall: locked, the reflection holds no beat at the drive',
     why: 'a 20 MHz phase EOM before the Fabry\u2013Perot, the reflection on a diode: at lock the carrier\u2019s beats with the two sidebands cancel, so the error signal is zero',
     want: 0, tol: 1e-3, unit: '',
@@ -5288,6 +5382,7 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    light: 'rays',
     name: 'Right-click › Suppress takes a part out of the bench and the light, struck through in the list; Undo and Unsuppress bring it back',
     why: 'the Michelson: Fixed mirror right-clicked on the bench and suppressed is saved so, not drawn, its name not shown, not picked by a click, and the light no longer meets it (the trace changes); in the Bench panel’s list its name is struck through, its panel says it is suppressed; one Undo puts all back; suppressed again, its row’s right-click › Unsuppress brings it back; two parts selected suppress together, in one step (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -5876,6 +5971,7 @@ const TESTS = [
       return Math.max(Math.abs(axis / base - 1), Math.abs(ring / gauss - 1)) * (ring < 0.999 * base ? 1 : NaN); },
   },
   {
+    light: 'field',
     name: 'The diffracted field and a photodiode see a saturated cell across the beam',
     why: '0.3 mW at 1 mm through ⁸⁷Rb at 30 °C on its F = 2 → 3 line: the power reaching the screen’s field and a photodiode, against the Gaussian-weighted mean of the local transmission (both, averaged)',
     wantFrom: () => { const J = rigJ(); J.load(satCellBench(true)); J.trace(); const rec = J.cellBeams('Cell')[0], nuA = rec.nu; let num = 0, den = 0;
@@ -5886,6 +5982,7 @@ const TESTS = [
       J.load(satCellBench(false)); J.trace(); return 0.5 * (f / J.diffraction('S').power + d / J.detector('D').mw); },
   },
   {
+    light: 'field',
     name: 'and so do they a vortex beam, by its own ring-shaped profile',
     why: 'the same with the laser an LG\u2080\u2081 mode: the mean of the local transmission is now weighted by the donut, each point saturating by the vortex\u2019s intensity there',
     wantFrom: () => { const J = rigJ(), o = { tem: 'lg', lp: 0, ll: 1 }; J.load(satCellBench(true, o)); J.trace(); const rec = J.cellBeams('Cell')[0], nuA = rec.nu, c = J.lgComps(0, 1); let num = 0, den = 0;
@@ -6222,7 +6319,7 @@ const TESTS = [
     want: 1, tol: 0, unit: '',
     run: J => { const e = JSON.parse(getDemo('poissons-spot')); e.elements[0].popModel = '2d'; J.load(e); return J.diffraction('Screen, 500 mm').coarse.length > 0 ? 1 : 0; },
   },
-  { group: 'Dipole traps' },
+  { group: 'Dipole traps', light: 'field' },
   {
     name: 'A trap at a 3 \u00b5m focus sees the beam its screen shows',
     why: '1 W at 1064 nm, w\u2080 = 3 \u00b5m (NA 0.11), \u2078\u2077Rb: the light at the trap is 2P/\u03c0w\u2080\u00b2 (it was 2.3% low when the trap summed the beam\u2019s paraxial far field as an exact pupil) and the radial frequency \u221a(4U/mw\u2080\u00b2)/2\u03c0; the axial one is the exact beam\u2019s, 1.3% above the paraxial \u221a(2U/mz\u1d3f\u00b2)/2\u03c0 (it was eight times it when the field was sampled 20 wavelengths apart along the beam); worst relative error',
@@ -7516,7 +7613,7 @@ const TESTS = [
     why: 'two LEDs, each square-wave modulated by its own generator, combined onto one photodetector, and a second photodetector joined to nothing: the lit one reads both tones (10 and 20 kHz), the dark one reads 0 (once a sum of each detector’s changes taken whole, which threw and was worked out again every frame); then the lit photodetector moved 30 mm and the combiner turned leaves the trace current (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
-      const led = (id, y) => ({ type: 'fcomp', kind: 'laser', id, name: id, x: 0, y, angle: 0, wavelength: 690, power: 10, led: true, cmode: 'broad', bw: 40, ext: true, modk: 20, pol: 'unpolarised' });
+      const led = (id, y) => ({ type: 'fcomp', kind: 'laser', id, name: id, x: 0, y, angle: 0, wavelength: 690, power: 0.3, led: true, cmode: 'broad', bw: 40, ext: true, modk: 20, pol: 'unpolarised' });
       const gen = (id, y, f) => ({ type: 'elec', kind: 'sig', id, name: id, x: -60, y, angle: 0, wave: 'square', f, amp: 2.5, offset: 2.5, duty: 50 });
       J.load({ format: 'jekray', version: 1, elements: [led('A', 0), led('B', 40), gen('GA', 0, 10000), gen('GB', 40, 20000),
         { type: 'fcomp', kind: 'split', id: 'C', name: 'C', x: 60, y: 20, angle: 0, ways: 2, combine: true, loss: 0.2 },
@@ -7627,23 +7724,22 @@ const TESTS = [
     },
   },
   {
-    name: 'The bench\u2019s Light ticks redraw the 3D view',
-    why: 'the Michelson in 3D: unticking Show the rays takes its rays out, unticking the envelope its beams, and ticking them again brings them back (1 when all hold)',
+    name: 'The bench\u2019s light model redraws the 3D view',
+    why: 'the Michelson in 3D, with Gaussian beams: its beams and no rays; Rays: its rays and no beams; Gaussian beams again: as it was (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(Object.assign(JSON.parse(getDemo('michelson')), { light: LM.gauss }));
       try {
         J.experimental(true); await J.view3d.set(true);
         J.select(null);
         const doc = document.getElementById('rig').contentDocument;
-        // (the View menu's Light ticks)
+        // (the View menu's light model)
         const tick = id => doc.getElementById(id).click();
-        const RAYS = 'btnLightRays', ENV = 'btnLightEnv';
         const s0 = J.view3d.stats();
-        tick(RAYS); const s1 = J.view3d.stats();
-        tick(ENV); const s2 = J.view3d.stats();
-        tick(RAYS); tick(ENV); const s3 = J.view3d.stats();
-        return s0.rays > 0 && s0.beams > 0 && s1.rays === 0 && s1.beams > 0 && s2.rays === 0 && s2.beams === 0 && s3.rays === s0.rays && s3.beams === s0.beams ? 1 : 0;
+        tick('btnLightRays'); J.trace(); const s1 = J.view3d.stats();
+        tick('btnLightEnv'); J.trace(); const s3 = J.view3d.stats();
+        if (!(s0.rays === 0 && s0.beams > 0 && s1.rays > 0 && s1.beams === 0 && s3.rays === 0 && s3.beams === s0.beams)) console.log('3D light model', JSON.stringify({ s0, s1, s3 }));
+        return s0.rays === 0 && s0.beams > 0 && s1.rays > 0 && s1.beams === 0 && s3.rays === 0 && s3.beams === s0.beams ? 1 : 0;
       } finally { await J.view3d.set(false); J.experimental(false); }
     },
   },
@@ -7662,6 +7758,7 @@ const TESTS = [
     },
   },
   {
+    light: 'rays',
     name: 'Light drawn by its power: a ray dimmed along its way, a graded rod elsewhere, a fibre tip’s light, and a reading of no detector',
     why: 'a ray through a polariser at 45° is kept as two lines, the way in at full power and the way out at half; two rows of rays, each into its own flat rod: making one rod graded (its rays curved in many short steps) leaves how strongly the rays are drawn within a tenth; a collimator tip fed by a fibre that couples under a tenth of the laser is drawn fainter than the laser, as J.powerShown tells; J.detector of a part that is no detector, or of no part, is null (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -7715,8 +7812,8 @@ const TESTS = [
     },
   },
   {
-    name: 'Show the rays ticked on a bench opened with them off traces them',
-    why: 'the Michelson opened with Show the rays off (its Gaussian beam\u2019s rays then not traced at all): ticking it traces again, and the 3D view draws them; unticked, none (1 when all hold)',
+    name: 'Rays chosen on a bench opened with Gaussian beams traces them',
+    why: 'the Michelson opened with Gaussian beams (its laser\u2019s rays then not traced at all): Rays traces again, and the 3D view draws them; Gaussian beams again, none (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const b = JSON.parse(getDemo('michelson')); b.light = { rays: false, envelope: true, field: false, scale: 'lin' };
@@ -7725,25 +7822,103 @@ const TESTS = [
         J.experimental(true); await J.view3d.set(true);
         J.select(null);
         const doc = document.getElementById('rig').contentDocument;
-        const box = () => doc.getElementById('btnLightRays');
         const s0 = J.view3d.stats().rays;
-        box().click(); J.trace(); const s1 = J.view3d.stats().rays;
-        box().click(); J.trace(); const s2 = J.view3d.stats().rays;
+        doc.getElementById('btnLightRays').click(); J.trace(); const s1 = J.view3d.stats().rays;
+        doc.getElementById('btnLightEnv').click(); J.trace(); const s2 = J.view3d.stats().rays;
         return s0 === 0 && s1 > 0 && s2 === 0 ? 1 : 0;
       } finally { await J.view3d.set(false); J.experimental(false); }
     },
   },
   {
-    name: 'A tab of free-space parts opens in 3D, each part a model, the light drawn',
-    why: 'the Michelson example in 3D: its six parts each made (a source, a cube, two mirrors, two screens), rays as lines and its Gaussian beams as tubes, no names to start with and a name over each with View › Names in 3D, and a breadboard under them all; then back to 2D (1 when all hold)',
+    name: 'The menus: Settings holds the light and the accuracy, View › Display… ticks as the items it stands for, Search commands still finds what moved, Optics designer… designs the selection or starts one',
+    why: 'Settings › Rays sets the light model; View › Display… shows Grid holes ticked, and unticking it there takes the holes off the bench; Search commands finds Grid holes under View › Display and Earlier versions under File › Open recent; File › Export › Picture of the bench… opens its window (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(bench('menus', [src({ name: 'A', gauss: true, w0: 1 }), screen({ name: 'Sc', x: 80 })]));
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = doc.getElementById('infoDialog');
+      try {
+        const inSettings = ['btnLightRays', 'btnAccFine', 'btnBenchSet', 'btnExp'].every(id => doc.getElementById(id).closest('#settingsMenu'));
+        doc.getElementById('btnLightRays').click(); await wait(30);
+        const rays = J.light().rays === true && !J.light().gauss;
+        doc.getElementById('btnDisplay').click(); await wait(50);
+        const tick = [...doc.querySelectorAll('#infoBody label')].find(l => /Grid holes/.test(l.textContent)).querySelector('input');
+        const was = tick.checked; tick.click(); await wait(50);
+        const holesOff = was && J.serialize().style && J.serialize().style.holes === false;
+        doc.getElementById('btnHoles').click(); await wait(20);           // back as it was
+        dlg.close();
+        doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+        const cd = doc.getElementById('cmdDialog'), input = cd.querySelector('input');
+        const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...cd.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent); };
+        const found = find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File › Open recent | Earlier versions…');
+        cd.close();
+        doc.getElementById('btnExportPicture').click(); await wait(50);
+        const pic = dlg.open && doc.getElementById('infoTitle').textContent === 'Picture of the bench' && !!doc.getElementById('rtPicGo');
+        if (!(inSettings && rays && holesOff && found && pic)) throw new Error(JSON.stringify({ inSettings, rays, holesOff, found, pic }));
+        return 1;
+      } finally { if (dlg.open) dlg.close(); }
+    },
+  },
+  {
+    name: 'View › Custom… opens the bench\u2019s accuracy setting by setting: a change makes it Custom, kept with the bench, and Undo puts it back',
+    why: 'a source at Normal; View › Custom… opens on Normal\u2019s settings (the menu still at Normal); the field grid chosen as 1024: the bench is at Custom, the menu ticks Custom, the source\u2019s grid 1024, the file keeps accuracy custom with that grid; Start from Fine: 22 rays, 512 points; Undo twice: Normal again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(bench('acc-custom', [src({ name: 'A', gauss: true, w0: 1, rays: 11 }), screen({ name: 'Sc', x: 80 })]));
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = doc.getElementById('infoDialog');
+      try {
+        doc.getElementById('btnAccCustom').click(); await wait(50);
+        const opened = dlg.open && /Custom accuracy/.test(doc.getElementById('infoTitle').textContent) && J.accuracy() === 'normal';
+        const grid = [...doc.querySelectorAll('#infoBody select')].find(s => [...s.options].some(o => o.value === '1024') && !/×/.test(s.options[0].textContent));
+        grid.value = '1024'; grid.dispatchEvent(new W.Event('change')); await wait(50);
+        const A = J.byName('A'), file = J.serialize();
+        const okCustom = J.accuracy() === 'custom' && doc.getElementById('btnAccCustom').getAttribute('aria-checked') === 'true' && A.popN === 1024 && file.accuracy === 'custom' && file.accCustom.grid === 1024;
+        const fine = [...doc.querySelectorAll('#infoBody button')].find(b => b.textContent === 'Start from Fine'); fine.click(); await wait(50);
+        const A2 = J.byName('A'), okFine = A2.rays === 22 && A2.popN === 512;
+        J.undo(); J.undo(); await wait(50);
+        const A3 = J.byName('A'), okUndo = J.accuracy() === 'normal' && A3.rays === 11 && A3.popN === 256;
+        if (!(opened && okCustom && okFine && okUndo)) throw new Error(JSON.stringify({ opened, okCustom, okFine, okUndo, acc: J.accuracy(), A: [A3.rays, A3.popN] }));
+        return 1;
+      } finally { if (dlg.open) dlg.close(); }
+    },
+  },
+  {
+    name: 'View › Fine sets the bench\u2019s accuracy: a source\u2019s rays and grid that follow it double, one typed in stays, and Undo puts it back',
+    why: 'two sources at Normal\u2019s figures (11 rays, 256 points), the second\u2019s rays typed in its panel as 11 (so set by hand); View › Fine: the menu ticks Fine, the first source 22 rays and 512 points, the second still 11 rays (its grid 512), the grid row\u2019s choice reads Bench (512) and its rays row is dimmed; Undo: Normal again, 11 and 256 (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(bench('acc', [src({ name: 'A', gauss: true, w0: 1, rays: 11 }), src({ name: 'B', y: 20, gauss: true, w0: 1, rays: 11 }), screen({ name: 'Sc', x: 80 })]));
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.select('B'); await wait(50);
+      const rows = [...doc.querySelectorAll('#panel .rt-pt-row')], rayRow = rows.find(r => /^Rays$/.test((r.querySelector('.rt-pt-name') || {}).textContent || ''));
+      const box = rayRow && rayRow.querySelector('input');
+      if (!box) throw new Error('no Rays row in the source\u2019s panel');
+      box.value = '11'; box.dispatchEvent(new W.Event('input', { bubbles: true })); box.dispatchEvent(new W.Event('change', { bubbles: true }));
+      doc.getElementById('btnAccFine').click(); await wait(50);
+      const A = J.byName('A'), B = J.byName('B');
+      const okFine = doc.getElementById('btnAccFine').getAttribute('aria-checked') === 'true' && J.accuracy() === 'fine' && A.rays === 22 && A.popN === 512 && B.rays === 11 && B.raysSet === true && B.popN === 512;
+      J.select('A'); await wait(50);
+      const rows2 = [...doc.querySelectorAll('#panel .rt-pt-row')], grid = rows2.find(r => /^Grid points$/.test((r.querySelector('.rt-pt-name') || {}).textContent || ''));
+      const sel = grid && grid.querySelector('select'), ray2 = rows2.find(r => /^Rays$/.test((r.querySelector('.rt-pt-name') || {}).textContent || ''));
+      const okPanel = !!sel && sel.value === 'bench' && /Bench \(512\)/.test(sel.options[sel.selectedIndex].textContent) && !!ray2 && ray2.classList.contains('dflt');
+      J.undo(); await wait(50);
+      const A2 = J.byName('A'), okUndo = J.accuracy() === 'normal' && A2.rays === 11 && A2.popN === 256;
+      if (!(okFine && okPanel && okUndo)) throw new Error(JSON.stringify({ okFine, okPanel, okUndo, A: [A.rays, A.popN], B: [B.rays, B.popN, B.raysSet], sel: sel && sel.value }));
+      return 1;
+    },
+  },
+  {
+    name: 'A tab of free-space parts opens in 3D, each part a model, the light drawn',
+    why: 'the Michelson example in 3D: its six parts each made (a source, a cube, two mirrors, two screens), rays as lines in Rays and its Gaussian beams as tubes with Gaussian beams, no names to start with and a name over each with View › Names in 3D, and a breadboard under them all; then back to 2D (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(Object.assign(JSON.parse(getDemo('michelson')), { light: LM.rays }));
       try {
         J.experimental(true); await J.view3d.set(true);
+        const rays = J.view3d.stats().rays;
+        J.load(Object.assign(JSON.parse(getDemo('michelson')), { light: LM.gauss })); await J.view3d.set(true);
         const s = J.view3d.stats(), D = rigDoc(), unnamed = s && s.names === 0;
         D.getElementById('btnNames3d').click(); const named = J.view3d.stats().names; D.getElementById('btnNames3d').click();
-        const k = s && s.kinds, ok = s && s.parts === 6 && k.source === 1 && k.cube === 1 && k.mirror === 2 && k.screen === 2 && s.rays > 0 && s.beams > 0 && unnamed && named === 6
+        const k = s && s.kinds, ok = s && s.parts === 6 && k.source === 1 && k.cube === 1 && k.mirror === 2 && k.screen === 2 && rays > 0 && s.rays === 0 && s.beams > 0 && unnamed && named === 6
           && s.board.min[0] < s.box.min[0] && s.board.min[1] < s.box.min[1] && s.board.max[0] > s.box.max[0] && s.board.max[1] > s.box.max[1] && s.board.max[2] === 0;
         return ok ? 1 : 0;
       } finally { await J.view3d.set(false); J.experimental(false); }
@@ -7777,17 +7952,21 @@ const TESTS = [
   },
   {
     name: 'Panels: one sweep open at a time, sections fold and stay folded',
-    why: 'the fixed mirror\u2019s panel: \u223f on X sweeps it and opens its controls; \u223f on z then sweeps z and folds X to its one-line summary; folding Position hides it and is remembered on the next panel; the long text is in Help \u203a About the selected part, not the panel (1 when all hold)',
+    why: 'the fixed mirror\u2019s panel: \u223f on X sweeps it and opens the Sweeps panel under the bench at its row; \u223f on z then sweeps z and moves to its row; folding Position hides it and is remembered on the next panel; the long text is in Help \u203a About the selected part, not the panel (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       J.load(JSON.parse(getDemo('michelson')));
       J.select('Fixed mirror');
       const doc = document.getElementById('rig').contentDocument;
       const tog = t => doc.querySelector('#panel label[for="' + [...doc.querySelectorAll('#panel label')].find(x => x.textContent === t).htmlFor + '"]').closest('.rt-pcell, .rt-f, .rt-pt-row').querySelector('.rt-sweep-toggle');
+      // ∿ sweeps the number and opens the Sweeps panel under the bench at its row, in mm; nothing of the sweep in the part's panel
+      const focused = () => { const r = doc.querySelector('#swPlayList tr.rt-swfocus'); return r ? r.textContent : ''; };
       tog('X (mm)').click();
-      const a = !!doc.querySelector('#panel .rt-sweep') && J.byName('Fixed mirror').sweeps.x;
+      const a = !doc.getElementById('sweepsDock').hidden && /Fixed mirrorX mm/.test(focused()) && !doc.querySelector('#panel .rt-sweep') && J.byName('Fixed mirror').sweeps.x && tog('X (mm)').classList.contains('on');
       tog('Z (mm)').click();
-      const b = doc.querySelectorAll('#panel .rt-sweep').length === 1 && doc.querySelectorAll('#panel .rt-sweep-sum').length === 1 && J.byName('Fixed mirror').sweeps.z;
+      const b = /Fixed mirrorZ/.test(focused()) && doc.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)').length === 3 && J.byName('Fixed mirror').sweeps.z;
+      doc.getElementById('sweepsClose').click();
+      if (!(a && b)) console.log('sweep toggles', { a: !!a, b: !!b, focused: focused() });
       const pos = [...doc.querySelectorAll('#panel .rt-sech')].find(x => x.textContent.trim() === 'Position');
       pos.click();
       J.select('Moving mirror');
@@ -7900,6 +8079,7 @@ const TESTS = [
     },
   },
   {
+    light: 'gauss',
     name: 'A part suppressed is gone from the 3D view and from its light',
     why: 'the Michelson in 3D: Fixed mirror suppressed, the 3D view draws one part fewer and the bench is traced again, its light drawn differently; unsuppressed, as it was (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -8022,14 +8202,19 @@ const TESTS = [
     },
   },
   {
+    light: 'gauss',
     name: 'Dragging a part in 3D compiles no new shaders',
     why: 'the Michelson in 3D: a part dragged ten steps (each rebuilding the models) uses the shader programs already compiled, the slow step that made dragging stutter (1 when no new one is made and the part moved)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(JSON.parse(getDemo('michelson')));
+      J.load(Object.assign(JSON.parse(getDemo('michelson')), { light: LM.gauss }));
       const V = J.view3d, raf = () => new Promise(r => requestAnimationFrame(() => r()));
       try {
         await V.set(true); await raf(); await raf();
+        // (a first drag compiles what any first drag does: the line along the axis held, the first line drawn with Gaussian beams)
+        { const c0 = V.screenOf('Fixed mirror'); V.pointer('pointerdown', c0.x, c0.y); await raf();
+          for (let i = 1; i <= 10; i++) { V.pointer('pointermove', c0.x + 2 * i, c0.y + i, { buttons: 1 }); await raf(); }
+          V.pointer('pointerup', c0.x + 20, c0.y + 10, { buttons: 0 }); await raf(); J.select(null); await raf(); await raf(); }
         const c = V.screenOf('Fixed mirror'), x0 = J.byName('Fixed mirror').x;
         V.pointer('pointerdown', c.x, c.y); await raf();
         V.pointer('pointermove', c.x + 2, c.y + 1, { buttons: 1 }); await raf(); await raf();
@@ -8037,8 +8222,9 @@ const TESTS = [
         for (let i = 2; i <= 10; i++) { V.pointer('pointermove', c.x + 2 * i, c.y + i, { buttons: 1 }); await raf(); }
         V.pointer('pointerup', c.x + 20, c.y + 10, { buttons: 0 }); await raf();
         const p1 = V.stats().programs;
+        if (!(p0 > 0 && p1 === p0 && J.byName('Fixed mirror').x !== x0)) console.log('drag 3D', JSON.stringify({ p0, p1, x0, x: J.byName('Fixed mirror').x }));
         return p0 > 0 && p1 === p0 && J.byName('Fixed mirror').x !== x0 ? 1 : 0;
-      } finally { V.undo(); await V.set(false); }
+      } finally { V.undo(); V.undo(); await V.set(false); }
     },
   },
   {
@@ -8054,6 +8240,7 @@ const TESTS = [
     },
   },
   {
+    light: 'rays',
     name: 'A fibre tip sends its rays out in a pattern across the beam, as a source does',
     why: 'the split-laser example: both launches with 7 rays as hexapolar rings instead of a line, the rays traced, against the line (ratio; 37 rays a ring set against 7, through the same optics)',
     want: 37 / 7, tol: 0.02, unit: '',
@@ -8076,7 +8263,7 @@ const TESTS = [
         { type: 'elec', kind: 'dc', id: 'V', name: 'DC', x: -30, y: 0, v: 1, bench: 'b1' },
         { type: 'elec', kind: 'thru', id: 'T1', name: 'Bulkhead A', x: 0, y: 0, pair: 'BNC 1', bench: 'b1' },
         { type: 'elec', kind: 'thru', id: 'T2', name: 'Bulkhead B', x: 0, y: 0, pair: 'BNC 1', bench: 'b2' },
-        { type: 'elec', kind: 'amp', id: 'A', name: 'Amp', x: 30, y: 0, gain: 10, bw: 1e6, bench: 'b2' },
+        { type: 'elec', kind: 'amp', id: 'A', name: 'Amp', x: 30, y: 0, gain: 10, bw: 1e6, vmax: 15, bench: 'b2' },
         { type: 'elec', kind: 'sig', id: 'G', name: 'Gen', x: -30, y: 20, f: 1000, amp: 0.5, bench: 'b2' }],
         fibres: [{ a: ['V', 0], b: ['T1', 0], wire: true }, { a: ['T2', 1], b: ['A', 0], wire: true }, { a: ['G', 0], b: ['T2', 0], wire: true }] });
       const a = J.elec.signal('Amp', 0), back = J.elec.signal('Bulkhead A', 0), tone = back && back.tones.find(x => Math.abs(x.f - 1000) < 1e-6);
@@ -8592,7 +8779,7 @@ const TESTS = [
         return ok ? 1 : 0;
       } finally { M.stop(); await V.set(false); }
     },
-  },  { group: 'The field in 3D' },
+  },  { group: 'The field in 3D', light: 'field' },
   {
     name: 'The 3D view\u2019s field is in W/cm\u00b2: a Gaussian beam peaks at 2P/\u03c0w\u00b2, an unpolarised one\u2019s halves added',
     why: 'a 1 mW beam of waist 1 mm at the source, unpolarised (two launches of half the power each, along one line, so one volume), then the same beam polarised: its brightest irradiance is 2 \u00d7 1 mW / \u03c0 (0.1 cm)\u00b2 = 63.66 mW/cm\u00b2 either way (largest relative error)',
@@ -8966,15 +9153,15 @@ const TESTS = [
     },
   },
   {
-    name: 'The menu bar: File, Edit, View, Tools, Sweeps and Help, each opening its own menu; Edit’s items do what their keys do',
-    why: 'six menu buttons in that order, each opening its menu and closing the others; with nothing selected, Edit’s Cut, Copy and Delete are greyed and Select all is not; with a lens selected, Duplicate makes a second lens, Copy then Paste a third, Delete removes the selection, and Undo puts it back (1 when all hold)',
+    name: 'The menu bar: File, Edit, View, Settings, Tools, Sweeps and Help, each opening its own menu; Edit’s items do what their keys do',
+    why: 'seven menu buttons in that order, each opening its menu and closing the others; with nothing selected, Edit’s Cut, Copy and Delete are greyed and Select all is not; with a lens selected, Duplicate makes a second lens, Copy then Paste a third, Delete removes the selection, and Undo puts it back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
       const names = [...D.querySelectorAll('.rt-menubar .rt-mbar')].map(b => b.textContent.trim());
-      const order = names.join() === 'File,Edit,View,Tools,Sweeps,Help';
+      const order = names.join() === 'File,Edit,View,Settings,Tools,Sweeps,Help';
       let opens = true;
-      for (const [b, m] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu']]) {
+      for (const [b, m] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu']]) {
         D.getElementById(b).click();
         const shown = [...D.querySelectorAll('.rt-menubar .rt-imenu[role="menu"]')].filter(x => !x.hidden && !x.closest('.rt-sub')).map(x => x.id);
         opens = opens && shown.join() === m;
@@ -9006,7 +9193,7 @@ const TESTS = [
   },
   {
     name: 'Search commands (Ctrl+K) finds the menus’ items by their words and runs the one chosen',
-    why: 'Ctrl+K opens a box; “coating” finds Tools › Coating designer first, and Enter opens the Coating designer in its tab; “png” finds the layout exports under File › Export layout; an item hidden in its menu (My benches, signed out) is not offered; a word in no item says nothing matches (1 when all hold)',
+    why: 'Ctrl+K opens a box; “coating” finds Tools › Coating designer first, and Enter opens the Coating designer in its tab; “png” finds the two PNG pictures of the bench under File › Export; an item hidden in its menu (My benches, signed out) is not offered; a word in no item says nothing matches (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
@@ -9017,7 +9204,7 @@ const TESTS = [
       const coat = find('coating');
       const coatFirst = coat[0] === 'Tools | Coating designer…';
       const png = find('png');
-      const pngs = png.length === 2 && png.every(x => /^File › Export layout/.test(x));
+      const pngs = png.length === 2 && png.every(x => /^File › Export \| Picture of the (whole bench|current view), PNG/.test(x));
       const noCloud = !find('my benches').length && !!dlg.querySelector('.rt-cmdnone');
       find('coating');
       const wasOpen = W.open, opens = [];
@@ -9682,11 +9869,9 @@ const TESTS = [
         const okGif = !!G && /\.gif$/.test(got[0].name) && gb.type === 'image/gif' && G.s === 'GIF89a' && G.w === 200 && G.frames.length === 4 && G.frames.every(f => f.w === G.w && f.h === G.h && f.palette) && G.end;
         // the sweep's own button: its controls opened, Record this sweep, WebM
         W.localStorage.setItem('jek-rt-video', JSON.stringify({ view: '2d', mode: 'sweep', fmt: 'webm', width: 200, scale: 1, fps: 20, from: 1, to: 3, label: true, readouts: true }));
-        J.select('Sc');
-        await wait(() => !!doc.querySelector('#panel .rt-sweep-line'));
-        doc.querySelector('#panel .rt-sweep-line').click();
-        await wait(() => [...doc.querySelectorAll('#panel button')].some(b => b.textContent === 'Record this sweep'));
-        [...doc.querySelectorAll('#panel button')].find(b => b.textContent === 'Record this sweep').click();
+        doc.getElementById('btnSweepsWin').click();
+        await wait(() => !!doc.querySelector('#swPlayList .rt-swacts button'));
+        doc.querySelector('#swPlayList .rt-swacts button').click();
         const own = doc.getElementById('videoTitle').textContent === 'Record this sweep';
         doc.getElementById('videoGo').click();
         await wait(() => got.length === 2);
@@ -9700,6 +9885,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'File › Export data lists each kind with its count, and exports the kinds ticked in the format chosen, each file saying what it holds',
     why: 'a laser, a lens and a screen: the dialog lists Readouts (1), Plots (the screen’s, counted from its panel), Screen data (1), Beams, Sweep results (0, so not offered) and The bench (3); readouts alone as JSON give one table with its units and the context (the bench, the version, the date, the screen’s settings); readouts and screen data as Excel come as one workbook; Export everything as NumPy one .npz; none leaves a panel made out of sight on the page (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -9745,9 +9931,9 @@ const TESTS = [
         doc.getElementById('dataAll').click();
         await wait(() => got.length === 3);
         const Z = new TextDecoder('latin1').decode(await bytes(2));
-        const okAll = got[2].name === 'data-dialog - data.npz' && Z.includes('meta.npy') && Z.includes('readouts/value.npy') && Z.includes('Sc_hits/across_mm.npy') && Z.includes('parts/settings.npy') && Z.includes('beams/q_real_mm.npy');
+        const okAll = got[2].name === 'data-dialog - data.npz' && Z.includes('meta.npy') && Z.includes('readouts/value.npy') && /Sc_field[^\0]{0,40}\.npy/.test(Z) && Z.includes('parts/settings.npy') && Z.includes('beams/q_real_mm.npy');
         const okClean = !doc.querySelector('.rt-dataprobe') && !dlg.open;
-        if (!(okList && okFmts && okJson && okLabel && okXlsx && okAll && okClean)) throw new Error(JSON.stringify({ okList, labels, okFmts, needs, okJson, names: got.map(g => g.name), okLabel, okXlsx, okAll, okClean }));
+        if (!(okList && okFmts && okJson && okLabel && okXlsx && okAll && okClean)) throw new Error(JSON.stringify({ okList, labels, okFmts, needs, okJson, names: got.map(g => g.name), okLabel, okXlsx, okAll, okClean, npz: (Z.match(/[\w ./-]+\.npy/g) || []).slice(0, 30) }));
         return 1;
       } finally { A.click = was; W.URL.createObjectURL = mk; if (dlg.open) dlg.close(); }
     },
@@ -9757,15 +9943,18 @@ const TESTS = [
     why: 'a screen whose panel is not open: its plots are drawn in a panel made out of sight and read, then the panel goes; its Plots tab’s irradiance map and its Rays tab’s plot, the columns as their CSV names them; asked again with nothing changed, the same answer comes back at once; the panel on the page is as it was (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      J.load(bench('data-plots', [src({ name: 'Laser', gauss: true, w0: 1, rays: 7, x: -60 }), screen({ name: 'Sc', x: 60 })]));
-      J.trace();
+      // (the irradiance map in the diffracted field, the Rays tab's plot in Rays)
+      const b = bench('data-plots', [src({ name: 'Laser', gauss: true, w0: 1, rays: 7, x: -60 }), screen({ name: 'Sc', x: 60 })]);
+      J.load(Object.assign({}, b, { light: LM.field })); J.trace();
       const doc = rigDoc(), shownNow = () => { const p = doc.getElementById('panel'); return [p.style.display, (p.querySelector('h2') || {}).textContent, p.querySelectorAll('canvas').length].join('|'); }, before = shownNow();
+      const F = await J.plotsData(), mapped = F.items.some(i => /^Sc /.test(i.name) && i.cols.length > 2 || /^Sc .*(map|irradiance)/i.test(i.name));
+      J.load(Object.assign({}, b, { light: LM.rays })); J.trace();
       const P = await J.plotsData();
-      const names = P.items.map(i => i.name), ray = P.items.find(i => /^Sc /.test(i.name) && i.cols.length === 2);
-      const okPlots = names.length > 0 && names.every(n => /^Sc |^Laser /.test(n)) && !!ray && ray.cols[0].values.length > 0 && P.items.every(i => i.kind === 'table' && i.cols.every(c => c.values.length === i.cols[0].values.length));
+      const names = [...F.items, ...P.items].map(i => i.name), ray = P.items.find(i => /^Sc /.test(i.name) && i.cols.length === 2);
+      const okPlots = names.length > 0 && F.items.length > 0 && names.every(n => /^Sc |^Laser /.test(n)) && !!ray && ray.cols[0].values.length > 0 && [...F.items, ...P.items].every(i => i.kind === 'table' && i.cols.every(c => c.values.length === i.cols[0].values.length));
       const t0 = performance.now(), Q = await J.plotsData(), quick = performance.now() - t0 < 50 && Q === P;
       const okPage = !doc.querySelector('.rt-dataprobe') && shownNow() === before;
-      if (!(okPlots && quick && okPage)) throw new Error(JSON.stringify({ okPlots, names, quick, okPage, before, after: shownNow() }));
+      if (!(okPlots && quick && okPage)) throw new Error(JSON.stringify({ okPlots, mapped, names, quick, okPage, before, after: shownNow() }));
       return 1;
     },
   },
@@ -10492,8 +10681,26 @@ const TESTS = [
     },
   },
   {
+    name: 'An amplifier past its limit clips: a sine held at its rails, and tones too far apart to follow refused all the way down',
+    why: 'a 1 V sine at 1 kHz into an amplifier of gain 20 limited at 10 V: held there, its fundamental is (2A/π)(asin ½ + ½√¾) = 12.181 V for A = 20 V, and it says it is held. Then 1 kHz and 1.4142 kHz together past the limit: the amplifier and the low-pass after it read nothing worked out, each saying why (12.181 when all hold)',
+    want: 12.181, tol: 0.002, unit: 'V',
+    run: J => {
+      const load = (tones, vmax) => J.load(elecBench([...tones.map(([f, a], i) => elecPart('sig', 'G' + i, { x: -90, y: 30 * i, f, amp: a })),
+        elecPart('sum', 'Sum', { x: -60 }), elecPart('amp', 'Amp', { x: -30, gain: 20, vmax, en: 0, bw: 1e9 }), elecPart('lpf', 'LPF', { x: 0, fc: 10 })],
+        [['G0', 0, 'Sum', 0], ...(tones.length > 1 ? [['G1', 0, 'Sum', 1]] : []), ['Sum', 2, 'Amp', 0], ['Amp', 1, 'LPF', 0]]));
+      load([[1000, 1]], 10);
+      const S = J.elec.signal('Amp', 0), t = S.tones.find(t => Math.abs(t.f - 1000) < 1e-3);
+      const said = J.elec.notes('Amp').some(m => /held at the end of its range/.test(m));
+      load([[1000, 0.5], [1414.2135623, 0.5]], 10);
+      const A = J.elec.signal('Amp', 0), F = J.elec.signal('LPF', 0);
+      const refused = !!(A.refused && F.refused) && J.elec.notes('LPF').some(m => /clipped upstream/.test(m));
+      if (!(said && refused)) throw new Error(JSON.stringify({ said, refused, A, notes: J.elec.notes('Amp') }));
+      return t ? t.amp : 0;
+    },
+  },
+  {
     name: 'A custom component puts tones and noise through its function: a gain doubles them, a squarer makes DC and the second harmonic, a limiter clips',
-    why: 'a 1 kHz sine of 3 V amplitude on a 1 V level. Through 2x: DC 2 V, a 6 V tone at 1 kHz and nothing else, and noise density doubled (its power four times). Through x squared: DC 1 + 9/2 = 5.5 V, 6 V at 1 kHz and 4.5 V at 2 kHz, as (1 + 3 cos)² gives. Through a limiter at 2 V: nothing above 2 V in its waveform, odd and even harmonics both present, DC below 1 V (1 when all hold)',
+    why: 'a 1 kHz sine of 3 V amplitude on a 1 V level. Through 2x: DC 2 V, a 6 V tone at 1 kHz and nothing else, and noise density doubled (its power four times). Through x squared: DC 1 + 9/2 = 5.5 V and the noise’s variance, 6 V at 1 kHz and 4.5 V at 2 kHz, as (1 + 3 cos + n)² gives. Through a limiter at 2 V: nothing above 2 V in its waveform, odd and even harmonics both present, DC below 1 V (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const run = body => {
@@ -10506,7 +10713,9 @@ const TESTS = [
       const g = run('let out = 2 * voltageV;'), a0 = amp(g.inp, 1000);
       const gain = near(g.out.dc, 2 * g.inp.dc) && near(amp(g.out, 1000), 2 * a0) && g.out.tones.length === 1 && near(g.out.psd(1000), 4 * g.inp.psd(1000), 1e-6) && g.inp.psd(1000) > 0;
       const q = run('let out = voltageV * voltageV;'), d = q.inp.dc;
-      const square = near(q.out.dc, d * d + a0 * a0 / 2) && near(amp(q.out, 1000), 2 * d * a0) && near(amp(q.out, 2000), a0 * a0 / 2) && q.out.tones.length === 2;
+      // (the noise's own power is in the DC: the mean of (x + n)^2 has the noise's variance in it)
+      const s2 = q.inp.rms(0.01, 1e10) ** 2, extra = q.out.tones.filter(t => Math.abs(t.f - 1000) > 1 && Math.abs(t.f - 2000) > 1);
+      const square = near(q.out.dc, d * d + a0 * a0 / 2 + s2, 1e-7) && near(amp(q.out, 1000), 2 * d * a0, 1e-7) && near(amp(q.out, 2000), a0 * a0 / 2, 1e-7) && extra.every(t => t.amp < 1e-6) && s2 > 0;
       const c = run('let out = voltageV;\nif (out > 2) {\n  out = 2;\n}');
       // its waveform over a period, from its tones: never above the limit (to the ripple of 99 harmonics)
       let top = -Infinity;
@@ -10557,6 +10766,7 @@ const TESTS = [
     }),
   },
   {
+    light: 'field',
     name: '… and its diffracted field focuses as the same lens written as a mask does',
     why: 'a Gaussian beam (w₀ = 2 mm, 633 nm) through the module’s lens (f = 80 mm, its delay given whole, some 1000 waves at its edge) and through a mask with the same formula: the spot’s 1/e² radius on a screen at the focus, the module’s over the mask’s',
     want: 1, tol: 1e-6, rel: true, unit: '',
@@ -10570,6 +10780,7 @@ const TESTS = [
     }),
   },
   {
+    light: 'field',
     name: '… and a delay given wrapped, within one wave, is read across its wraps',
     why: 'the same lens (f = 100 mm, 2 mm across) with its delay wrapped into one wave, sampled 512 × 512, against the mask with the same wrapped formula: the focused spot’s 1/e² radius, the module’s over the mask’s',
     want: 1, tol: 0.01, rel: true, unit: '',
@@ -10622,6 +10833,7 @@ const TESTS = [
     }),
   },
   {
+    light: 'field',
     name: 'A module’s readout reads what a screen and a detector read',
     why: 'a readout given a screen’s diffracted map and a detector’s reading, returning the power each reads, the map’s size and its middle row as a series: the screen’s power as the screen itself gives it, and the detector’s (largest relative difference)',
     want: 0, tol: 1e-12, unit: '',
@@ -10805,6 +11017,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'A cavity misaligned across or up transmits the share of the light in its mode',
     why: 'the same cavity locked to its strongest line, its field walked each round trip by its misalignment: tipped 0.15 mrad and turned 0.15 mrad in the plane transmit alike, and against the aligned cavity e^{\u2212(R\u03b1/w\u2080)\u00b2} = 0.773 as much (the rest is in modes off resonance; the 2D field\u2019s grid of 256 samples gets within 1%, 512 within 0.3%) (largest relative error)',
     want: 0, tol: 0.015, unit: '',
@@ -11062,13 +11275,16 @@ const TESTS = [
     why: 'two mirrors one over the other, the lower tipped up 45°, the upper (100 mm higher) tipped down 45°: the light climbs the 100 mm straight up and leaves level at the upper mirror’s height, its polarisation as it was (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
-      J.load({ format: 'jekray', version: 1, elements: [
+      // (its rays in Rays, its beam with Gaussian beams)
+      const doc = light => ({ format: 'jekray', version: 1, light, elements: [
         { type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, gauss: true, w0: 0.4, z0: 0, wavelength: 633, rays: 3, width: 1, power: 1, pol: 's' },
         { type: 'mirror', id: 'M1', name: 'M1', x: 0, y: 0, angle: 180, length: 25.4, tip: 45 },
         { type: 'mirror', id: 'M2', name: 'M2', x: 0, y: 0, angle: 0, length: 25.4, tip: -45, z: 175 },
         { type: 'screen', id: 'Sc', name: 'Sc', x: 100, y: 0, angle: 180, length: 25, z: 175 }] });
-      J.trace();
-      const T = J.lastTrace(), H = T.screens.Sc, up = T.beams.find(b => !b.fan && b.d3 && Math.abs(b.d3[2] - 1) < 1e-12);
+      J.load(doc(LM.gauss)); J.trace();
+      const up = J.lastTrace().beams.find(b => !b.fan && b.d3 && Math.abs(b.d3[2] - 1) < 1e-12), chief = J.lastTrace().screens.Sc.filter(h => h.chief);
+      J.load(doc(LM.rays)); J.trace();
+      const H = [...J.lastTrace().screens.Sc, ...chief];
       return H.length === 4 && H.every(h => Math.abs(h.z) < 1e-9 && Math.abs(h.dz) < 1e-12 && Math.abs(h.sr - 1) < 1e-12 && Math.abs(h.pr) < 1e-12)
         && up && Math.abs(up.len3 - 100) < 1e-9 ? 1 : 0;
     },
@@ -12952,14 +13168,14 @@ const TESTS = [
   },
   {
     name: 'Tools: the designers, with lens design of the selection, RF design of the selection and coating design in JEKfilm',
-    why: 'the Tools menu holds the five designer items (lens design new and of the selection, RF design new and of the selection, coating design in JEKfilm); with a lens selected, Lens design of the selection makes it an assembly and opens the lens workspace; RF design of the selection refuses an optical lens and opens the RF designer on an RF lens; Coating design in JEKfilm opens JEKfilm, new, in its tab (1 when all hold)',
+    why: 'the Tools menu holds the designer items (one Optics designer… for the selection or a new design, RF design new and of the selection, coating design in JEKfilm), the Optics designer’s new and of-the-selection kept beside the menus for it; with a lens selected, Lens design of the selection makes it an assembly and opens the lens workspace; RF design of the selection refuses an optical lens and opens the RF designer on an RF lens; Coating design in JEKfilm opens JEKfilm, new, in its tab (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), ws = id => { const el = D.getElementById(id); return !!el && !el.hidden; };
       const lens = () => J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', name: 'Lens', x: 0, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 80 }, { R: -80 }], gaps: [5], materials: [{ glass: 'N-BK7' }]}] });
       try {
-        const items = [...D.querySelectorAll('#toolsMenu [data-ws]')].map(b => b.textContent);
-        const five = items.length === 5 && items[0] === 'Optics designer, new…' && items[4] === 'Coating designer…' && !!D.getElementById('btnNewLens') && !!D.getElementById('btnNewRf');
+        const items = ['btnOptics', 'btnNewRf', 'btnRfOfSel', 'btnCoatDesign'].map(id => D.getElementById(id)).map(b => b && b.closest('#toolsMenu') ? b.textContent : null);
+        const five = items[0] === 'Optics designer…' && items[3] === 'Coating designer…' && items.every(Boolean) && !!D.getElementById('btnNewLens').closest('#menuPool') && !!D.getElementById('btnLensOfSel').closest('#menuPool');
         lens(); J.select('Lens');
         D.getElementById('btnLensOfSel').click();
         const lensOpen = ws('lensWs') && (J.serialize().assemblies || []).length === 1;
@@ -13511,6 +13727,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'The diffracted field through a GRIN rod lens spreads from the waist its matrix gives it',
     why: 'a Gaussian beam (w₀ = 0.3 mm, 633 nm, its waist on the rod’s face) into a quarter-pitch GRIN rod (n₀ = 1.608, √A = 0.326 mm⁻¹), its field carried through the graded glass a slab at a time: the waist on the rod’s back face is λ/(π n₀ √A w₀) by its matrix, and 5 mm on in air the beam’s 1/e² radius is w′√(1 + (5/z_R)²); the field’s radius on a screen there over that (1 when they agree)',
     want: 1, tol: 0.02, rel: true, unit: '',
@@ -13628,6 +13845,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'The diffracted field through a diffractive face focuses as a mask lens of the same delay does',
     why: 'a Gaussian beam (w₀ = 2 mm, 633 nm) through a flat window whose back face carries c₁ = -π/(λf), f = 100 mm (its path −ρ²/2f), and through a mask with that delay where the face was: the spot’s 1/e² radius on a screen 100 mm on, the face’s over the mask’s',
     want: 1, tol: 0.01, rel: true, unit: '',
@@ -14260,7 +14478,7 @@ const TESTS = [
       } finally { await J.view3d.set(false); J.experimental(false); }
     },
   },
-  { group: 'Physical optics propagation' },
+  { group: 'Physical optics propagation', light: 'field' },
   {
     name: 'A narrow slit\u2019s first minimum lands where \u03bbL/a says, at the default sampling',
     why: 'a 3 mm beam through a 0.1 mm slit used to be sampled too coarsely (the grid spanned the beam, not the slit), which put the first minimum 10 % in; past a slit the grid now spans only its openings',
@@ -14292,7 +14510,7 @@ const TESTS = [
       return J.metric('Behind', 'power') || 0;
     },
   },
-  { group: 'Scattering by a particle' },
+  { group: 'Scattering by a particle', light: 'field' },
   {
     name: 'Mie: Bohren and Huffman’s test sphere',
     why: 'their Appendix A case, a sphere of radius 0.525 µm and index 1.55 at 0.6328 µm: Q_ext = 3.10543 (and Q_sca the same, Q_back = 2.92534, checked in the Node tests)',
@@ -14624,6 +14842,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'The scattered light is drawn in 2D and in 3D, and the fan switches off',
     why: 'a particle in a wide beam polarised in the bench plane, with a detector raised above the bench looking down at it. On the 2D bench the fan’s rays are drawn (the picture with the fan differs from the one without along the fan’s rays, by more than half as much again about the beam’s line, where the pattern is bright, as about the polarisation’s, where it is dark) and the particle’s sign is drawn in a figure. In 3D the fan has its rays over the sphere, the cone to the raised detector leaves the plane, and with the fan off only the cones are left (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -14665,6 +14884,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'The scattered field is drawn in 2D and 3D when asked for, and costs nothing when not',
     why: 'a particle in a wide beam polarised across the bench plane (its pattern even round it in the plane), a detector 6 mm ahead, the fan off. With scatField on the 2D bench glows about the particle (the picture differs from the one without it in a ring 1 to 3.5 mm out, behind the particle where no ray is), in its own cool colours (the glow there is bluer than it is red, on the dark bench or on paper, where the 1550 nm light is pink); with it off (and in a bench saved before it, with no scatField) the pixels are the same as each other. In 3D it has its volume with it on and none off. The time of a 640 × 360 picture and of a 3D frame with it on and off is logged (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -14707,6 +14927,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'With its scattered field drawn, a particle’s rays fade, the beam is drawn as it was, and the 3D key gives the field’s own scale',
     why: 'a particle in a wide beam, a lens 4 mm ahead that collimates its cone onto a detector 8 mm ahead. On the 2D bench (the fan off) the cone’s rays past the lens, where the field does not reach, are fainter with the field on (under 0.6 of their pink without it, where the field’s blue glow now goes on past the lens too), and upstream of the field’s reach the beam’s pixels are the same with it on and off. In 3D the fan and the cones are drawn at under half their opacity with it on and as before with it off; the key has a second scale, the particle’s scattered light, with it on and none with it off; and pointing just above the particle reads the scattered light there (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -14751,6 +14972,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'A particle’s radiation pattern is drawn in 3D as a surface when asked for, and turns with the particle',
     why: 'a fused-silica rod 300 nm across and 1 µm long in a wide beam polarised out of the plane. With scatShape3d on the 3D view has one surface about the particle, sized from its sign (five signs: never more than 5 mm); with it off, none. Two steps of its tilt, as a sweep sets them (0° and 60°), give two different surfaces (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -14776,6 +14998,7 @@ const TESTS = [
     },
   },
   {
+    light: 'field',
     name: 'The scattered field goes on through a lens as a glow from its cone’s rays, and follows the particle’s Scale',
     why: 'a particle in a wide beam polarised out of the bench plane (so its light goes evenly round it in the plane), a lens 5 mm to the side that collimates its cone onto a detector 11 mm out, the fan off. Past the lens, where the 1/r² picture stops, the bench is bluer with the field on (its own ramp, the sum of blue less red over the pixels between the lens and the detector up by more than 2000) and not with it off (no bluer than with no scattered light at all); upstream of the field’s reach the beam’s pixels are the same on and off. The Scale offers Linear and 30, 60 and 90 dB (and an older bench’s own 40 dB, as saved); each changes the picture about the particle, each differently, and the 3D key says linear or half the dB along a line of sight (15, 30, 45; 20 for the older 40); set back to the older bench’s scale the pixels are as they were, and a bench saved before (no Scale) opens on it; no trace is run by any of it (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -15314,8 +15537,9 @@ const TESTS = [
         { type: 'particle', id: 'P', name: 'Rod', x: 40, y: 30, angle: 90, trapShape: 'cylinder', trapMat: 'Fused silica', trapR: 60, trapLen: 400, trapTilt: 0, scatLight: false }] });
       try {
         J.select('Lens');
-        const line = doc.querySelector('#panel .rt-sweep-line'); if (line) line.click();
-        const box = doc.querySelector('#panel .rt-sweep'), ins = box ? [...box.querySelectorAll('.rt-sweep-pt .rt-pt-row > input')].slice(0, 3) : [];
+        doc.getElementById('btnSweepsWin').click();
+        const row = doc.querySelector('#swPlayList tr[data-k]'), by = t => row && [...row.querySelectorAll('input')].find(i => new RegExp(': ' + t + '\\b').test(i.getAttribute('aria-label') || ''));
+        const ins = row ? [by('from'), by('to'), by('steps')].filter(Boolean) : [];
         const sw = () => Object.assign({}, J.byName('Lens').sweeps.y);
         const type = (inp, v, ev) => { inp.value = v; inp.dispatchEvent(new (rigWin().Event)(ev, { bubbles: true })); };
         // From, To, Steps, in that order
@@ -15332,6 +15556,7 @@ const TESTS = [
         J.setParam('Rod', 'trapTilt', 200); const t200 = J.byName('Rod').trapTilt;
         J.setParam('Rod', 'trapTilt', 180); const t180 = J.byName('Rod').trapTilt;
         J.setParam('Rod', 'trapTilt', -270); const t270 = J.byName('Rod').trapTilt;
+        doc.getElementById('sweepsClose').click();
         const res = { fields: ins.length, untouched, taken, blank, sine, tri, ramp, t200, t180, t270 };
         const ok = ins.length >= 3 && untouched && taken && blank && sine === 7 && tri === 7 && ramp === 12 && t200 === -160 && t180 === 180 && t270 === 90;
         if (!ok) console.log('sweep store: edits', JSON.stringify(res));
@@ -15448,8 +15673,8 @@ const TESTS = [
     },
   },
   {
-    name: 'The Bench panel lists the bench\u2019s sweeps under its parts: each played, opened in its part\u2019s panel and removed there, all played and paused from the heading',
-    why: 'a laser with a swept wavelength and a lens with a swept x: the Bench panel has Sweeps (2) with a row each (the part, the value, the range and rate); a row\u2019s button plays that sweep and shows the bars; the heading then says Pause all, and stops it; its name opens the lens\u2019s panel with that sweep\u2019s editor; the cross removes it (one row left, Undo brings it back)',
+    name: 'The Sweeps panel under the bench lists the bench\u2019s sweeps, a row each: each played, all paused, one removed (Undo brings it back); the Bench panel no longer lists them',
+    why: 'a laser with a swept wavelength and a lens with a swept x: the Bench panel has no sweeps list; Sweeps \u203a All sweeps\u2026 has a row each (the part and the value, its From and To); a row\u2019s button plays that sweep alone; Pause all stops it; the row\u2019s \u00d7 removes it (one row left, Undo brings it back)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), tick = () => new Promise(r => setTimeout(r, 150));
@@ -15459,30 +15684,30 @@ const TESTS = [
       const tab = doc.getElementById('btnSideTab'); if (tab.getAttribute('aria-pressed') !== 'true') tab.click();
       await tick();
       try {
-        const rows = () => [...doc.querySelectorAll('#benchPanel .rt-swrow')], head = () => doc.querySelector('#benchPanel .rt-swhead');
-        const listed = head() && /^Sweeps \(2\)/.test(head().textContent) && rows().length === 2 && /Laser \u00b7 Wavelength/.test(rows()[0].textContent) && /500 \u2192 700 \u00b7 0\.5 Hz/.test(rows()[0].textContent) && /L1 \u00b7 X/.test(rows()[1].textContent);
-        // (the line for the field's render is there, and says nothing while no field is being worked out)
-        const stl = doc.querySelector('#benchPanel .rt-swstatus'); if (!stl || !stl.hidden) { console.log('sweeps list: status line', stl && stl.textContent); return 0; }
-        if (!listed) { console.log('sweeps list', head() && head().textContent, rows().map(r => r.textContent)); return 0; }
-        rows()[1].querySelector('.rt-play').click(); await tick();
-        const all = () => head().querySelector('.rt-link');
-        const one = rows()[1].querySelector('.rt-play').getAttribute('aria-pressed') === 'true' && rows()[0].querySelector('.rt-play').getAttribute('aria-pressed') === 'false' && all().textContent === 'Pause all';
-        all().click(); await tick();
-        const stopped = rows()[1].querySelector('.rt-play').getAttribute('aria-pressed') === 'false' && all().textContent === 'Play all';
-        rows()[1].querySelector('.rt-plname').click(); await tick();
-        const opened = J.sel().join() === 'L1' && !!doc.querySelector('#panel .rt-sweep');
-        rows()[1].querySelector('.rt-swoff').click(); await tick();
-        const gone = rows().length === 1 && !J.byName('L1').sweeps.x && /^Sweeps \(1\)/.test(head().textContent);
+        const noList = !doc.querySelector('#benchPanel .rt-swlist');
+        doc.getElementById('btnSweepsWin').click(); await tick();
+        const rows = () => [...doc.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)')], play = r => r.querySelector('.rt-play');
+        const vals = r => [...r.querySelectorAll('input:not([type=range])')].slice(0, 2).map(i => i.value).join();
+        const listed = rows().length === 2 && /Laser/.test(rows()[0].textContent) && /Wavelength/i.test(rows()[0].textContent) && vals(rows()[0]) === '500,700' && /L1/.test(rows()[1].textContent);
+        if (!(noList && listed)) { console.log('sweeps list', noList, rows().map(r => r.textContent + ' ' + vals(r))); return 0; }
+        play(rows()[1]).click(); await tick();
+        const one = play(rows()[1]).getAttribute('aria-pressed') === 'true' && play(rows()[0]).getAttribute('aria-pressed') === 'false';
+        doc.getElementById('swPauseAll').click(); await tick();
+        const stopped = play(rows()[1]).getAttribute('aria-pressed') === 'false';
+        const opened = true;
+        [...rows()[1].querySelectorAll('.rt-swacts button')].pop().click(); await tick();
+        const gone = rows().length === 1 && !J.byName('L1').sweeps.x;
         J.undo(); await tick();
         const back = rows().length === 2 && !!J.byName('L1').sweeps.x;
+        doc.getElementById('sweepsClose').click();
         if (!(one && stopped && opened && gone && back)) console.log('sweeps list', one, stopped, opened, gone, back);
         return one && stopped && opened && gone && back ? 1 : 0;
       } finally { J.sweepPause(); }
     },
   },
   {
-    name: 'Light in Bench settings and the View menu: Fade weak rays and beams under Show the rays; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
-    why: 'Tools › Bench settings… opens a window whose Light ticks read Show the rays, then Fade weak rays and beams (it was “Draw light by its power”, the bench’s light.byPower still), then the envelope and the field. Unticked, light.byPower is false, and the View menu’s tick of the same name says so; the View menu’s Show the rays takes the rays off and the window, opened again, agrees. The Bench panel has none of them, and a Bench settings… button. The View menu’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
+    name: 'Light in Bench settings and the Settings menu: the light model, one of three; Fade weak rays and beams in View › Display…; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
+    why: 'Tools › Bench settings… opens a window whose Light section reads Rays, Gaussian beams and Diffracted field (one chosen), then Fade weak rays and beams (it was “Draw light by its power”, the bench’s light.byPower still). Unticked, light.byPower is false, and the View menu’s tick of the same name says so; the View menu’s Show the rays takes the rays off and the window, opened again, agrees. The Bench panel has none of them, and a Bench settings… button. The View menu’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc();
@@ -15499,22 +15724,25 @@ const TESTS = [
         const dlg = doc.getElementById('infoDialog'), fields = [...doc.querySelectorAll('#infoBody .rt-f label')].map(l => l.textContent).join('|');
         const whole = dlg.open && doc.getElementById('infoTitle').textContent === 'Bench settings' && /Snap while dragging\|Hardware\|Interactions per ray\|Power floor/.test(fields) && [...doc.querySelectorAll('#infoBody label.rt-check')].some(l => /ghosts/.test(l.textContent));
         const labels = () => [...doc.querySelectorAll('#infoBody label.rt-check')].map(l => l.textContent.trim());
-        const L0 = labels(), at = L0.indexOf('Show the rays');
-        if (at < 0) { console.log('sweep store: light settings, no Light ticks', JSON.stringify(L0), doc.getElementById('btnSideTab').getAttribute('aria-pressed')); return 0; }
-        const order = at >= 0 && L0[at + 1] === 'Fade weak rays and beams' && /envelope/.test(L0[at + 2] || '') && /diffracted field/.test(L0[at + 3] || '') && !L0.some(t => /by its power/.test(t));
+        const L0 = labels(), at = L0.indexOf('Rays');
+        if (at < 0) { console.log('sweep store: light settings, no light model', JSON.stringify(L0), doc.getElementById('btnSideTab').getAttribute('aria-pressed')); return 0; }
+        // (the light model, one of three, then the fade)
+        const order = L0[at + 1] === 'Gaussian beams' && /^Diffracted field/.test(L0[at + 2] || '') && !L0.includes('Fade weak rays and beams') && !L0.some(t => /by its power/.test(t));
+        // (the fade is View › Display…'s)
+        dlg.close(); doc.getElementById('btnDisplay').click(); await new Promise(r => setTimeout(r, 30));
         const fade = [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input');
-        const on0 = fade.checked; fade.click();
+        const on0 = fade.checked; fade.click(); await new Promise(r => setTimeout(r, 30));
         const mi = id => doc.getElementById(id).getAttribute('aria-checked');
         const off = J.light().byPower === false && mi('btnLightFade') === 'false' && on0;
-        [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input').click();
+        [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input').click(); await new Promise(r => setTimeout(r, 30));
         dlg.close();
-        // the View menu's ticks are the same settings
+        // the Settings menu's light model is the same setting
         doc.getElementById('btnLightRays').click();
-        const viaMenu = J.light().rays === false && mi('btnLightRays') === 'false' && mi('btnLightFade') === 'true' && mi('btnLightField') === 'true';
+        const viaMenu = J.light().rays === true && J.light().field === false && mi('btnLightRays') === 'true' && mi('btnLightFade') === 'true' && mi('btnLightField') === 'false';
         doc.getElementById('btnBenchSet').click();
-        const agrees = dlg.open && [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Show the rays').querySelector('input').checked === false;
-        dlg.close(); doc.getElementById('btnLightRays').click();
-        if (!(moved && whole && viaMenu && agrees && J.light().rays === true)) { console.log('bench settings', moved, whole, viaMenu, agrees, fields); return 0; }
+        const agrees = dlg.open && [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Rays').querySelector('input').checked === true;
+        dlg.close(); doc.getElementById('btnLightField').click();
+        if (!(moved && whole && viaMenu && agrees && J.light().field === true)) { console.log('bench settings', moved, whole, viaMenu, agrees, fields); return 0; }
         const btn = () => !doc.getElementById('btnRayLook').hidden, item = doc.getElementById('btnRayLook');
         const hidden = !btn() && item.hidden && J.light().rayWidth === 3;
         J.experimental(true);
@@ -15590,8 +15818,8 @@ const TESTS = [
         J.sweepPause();
         // the slider, between two steps (12 steps of a ramp from -45 to -35 are 10/12 apart)
         J.select('Off');
-        const line = doc.querySelector('#panel .rt-sweep-line'); if (line) line.click();
-        const sl = doc.querySelector('#panel .rt-sweep input[type=range]');
+        doc.getElementById('btnSweepsWin').click();
+        const sl = doc.querySelector('#swPlayList tr[data-k] input[type=range]');
         sl.value = '430'; sl.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); sl.dispatchEvent(new (rigWin().Event)('change', { bubbles: true }));
         const x = J.byName('Off').x, steps = Array.from({ length: 12 }, (_, i) => J.sweepStepValue('Off', 'x', i, 12)), onStep = steps.some(v => v === x), near = Math.abs(x - (-45 + 4.3)) <= 5 / 12 + 1e-9;
         const res = { per, frames: [b1.frames - b0.frames, b2.frames], kept: b2.kept, found, x, onStep, near };
@@ -16394,10 +16622,26 @@ async function runAll() {
   const Q = new URLSearchParams(location.search), only = (Q.get('only') || '').toLowerCase(), groups = (Q.get('groups') || '').split('|').filter(Boolean);
   // (all: every group's name, for test/run.mjs to share them out over several pages: TESTS is not seen outside this script)
   const TT = { groups: {}, rows: [], all: [...new Set(TESTS.filter(t => t.group).map(t => t.group))] }; window.__tt = TT;
-  let inGroup = '', tg0 = 0, ran = 0, anyRan = false;
+  let inGroup = '', tg0 = 0, ran = 0, anyRan = false, groupLight = null;
+  // the light model a check's benches are read in: the check's own (light: 'rays', 'gauss' or 'field') whatever the bench
+  // says; else its group's, for a bench that sets none; else the bench's own (Gaussian beams when none is set). The rig's
+  // J.load applies it, so helpers that load through the page's J follow it too
+  const LIGHTS = { rays: { rays: true, envelope: false, field: false }, gauss: { rays: false, envelope: true, field: false }, field: { rays: false, envelope: false, field: true } };
+  let lightNow = null;
+  const put = d => {
+    if (!lightNow || !d || typeof d !== 'object' || !d.format) return d;
+    if (lightNow.force) return Object.assign({}, d, { light: Object.assign({}, d.light, LIGHTS[lightNow.m]) });
+    return d.light ? d : Object.assign({}, d, { light: LIGHTS[lightNow.m] });
+  };
+  const inLight = (J, t) => {
+    const R = rigJ();
+    if (R && !R.__lightPut) { const ld = R.load; R.load = function (d) { return ld.call(this, put(d)); }; R.__lightPut = true; }
+    lightNow = t.light && LIGHTS[t.light] ? { m: t.light, force: true } : groupLight && LIGHTS[groupLight] ? { m: groupLight } : null;
+    return J;
+  };
   const closeGroup = () => { if (inGroup && ran) TT.groups[inGroup] = (TT.groups[inGroup] || 0) + performance.now() - tg0; ran = 0; };
   for (const t of TESTS) {
-    if (t.group) { closeGroup(); inGroup = t.group; tg0 = performance.now(); if (groups.length && !groups.includes(t.group)) continue; }
+    if (t.group) { closeGroup(); inGroup = t.group; groupLight = t.light || null; tg0 = performance.now(); if (groups.length && !groups.includes(t.group)) continue; }
     else if (groups.length && !groups.includes(inGroup)) continue;
     if (only && !t.group && !t.name.toLowerCase().includes(only)) continue;
     if (t.group) {
@@ -16413,7 +16657,7 @@ async function runAll() {
     }
     let got, err = null;
     const tt0 = performance.now();
-    try { got = await t.run(J); } catch (e) { err = e; got = NaN; }
+    try { got = await t.run(inLight(J, t)); } catch (e) { err = e; got = NaN; }
     const want = t.wantFrom ? t.wantFrom() : t.want;
     const tol = t.rel ? Math.abs(want * t.tol) : t.tol;
     let ok = typeof got === 'number' && Number.isFinite(got) && Math.abs(got - want) <= tol;

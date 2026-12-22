@@ -18,7 +18,7 @@ import { elecSymbol } from './elec.js';
 import { DET_HOUSING, detHoused, detJacks, detPowerJack, diodeBarrel } from '../core/det-housing.js';
 import { BASE_SLOT, holderPieces } from '../core/holders.js';
 import { DIODE_FACE, JACKETS, gainGlow, lookR, bodyLook, coatLook, metalRgb, shgAlong, spectrumRgb } from '../core/looks.js';
-import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightOf, srcBody } from '../state/elements.js';
+import { FREE_3D, NET_3D, fieldDec, getEl, heldWhole, holderOf, holderPost, lightMode, lightOf, srcBody } from '../state/elements.js';
 import { FC, fcDepth, fcH, fcLen, fcLive, fibreNetCached, netPower, pkey, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import { ELEC, ELEC_KINDS, elecPortNames, lockinSensList, scopeExt, scopeSignals, solve, specSignal } from '../engines/elec.js';
 import { INST } from './instruments.js';
@@ -80,7 +80,7 @@ export const V3D = (() => {
   let D = null, R = null;                                 // the page's parts, and the renderer's
   const st = new Map();                                   // per tab: { on, cam: { p, t } }
   let ctrl = (() => { try { return localStorage.getItem('jek-3d-mouse') === 'trackpad' ? 'trackpad' : 'default'; } catch (e) { return 'default'; } })();
-  let names = false;                                    // (the parts' names over them: View › Names in 3D)
+  let names = false;                                    // (the parts' names over them: View › In 3D › Names in 3D)
   // a tool of the view's own (the mate tool, ui/mate3d.js): it sees the canvas's presses and the keys first, and takes
   // those it wants (the left button, as a rule: turning and panning stay the view's)
   let tool = null;
@@ -187,7 +187,9 @@ export const V3D = (() => {
     D.cv.hidden = !on || !R; D.hint.hidden = !on;
     for (const n of D.bar) n.hidden = !on || !R;
     if (D.touch) D.mouse.hidden = true;
-    D.nm.hidden = !there; D.tc.hidden = !there; D.tc.setAttribute('aria-checked', String(lightOf().field3d === 'colour'));
+    D.nm.hidden = !there; D.tc.hidden = !there;
+    const sub3 = document.getElementById('view3dSub'); if (sub3) sub3.hidden = !there;      // (View › In 3D, its names and true colour)
+    D.tc.setAttribute('aria-checked', String(lightOf().field3d === 'colour'));
     // drawings are 2D only: the rail's Draw palette goes while the 3D view shows, and comes back after
     if (on !== D.wasOn) { D.wasOn = on; if (on && palette === 'draw') setPalette('free'); else fillRail(); }
     if (!on) D.vkey.hidden = true;
@@ -2673,7 +2675,7 @@ export const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), lightOf().rays, lightOf().envelope, byPowerOn(), lightOf().field, lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -2729,7 +2731,7 @@ export const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = lightOf().rays ? lastTrace.rays || [] : [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+    const groups = new Map(), rays = lastTrace.rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -2798,7 +2800,7 @@ export const V3D = (() => {
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
     const fam = new Map(), lead = new Map();
-    const envOk = seg => lightOf().envelope && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
+    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
       const src = getEl(seg.src);
@@ -2980,7 +2982,7 @@ export const V3D = (() => {
     }
     return magmaTex;
   }
-  // the field in the light's own colours (View › True colour field in 3D; kept with the bench as light.field3d)
+  // the field in the light's own colours (View › In 3D › True colour field in 3D; kept with the bench as light.field3d)
   const trueCol = () => lightOf().field3d === 'colour';
   function volMeshes(G) {
     const V = R.vol, magmaTex = magmaMap();
@@ -3262,7 +3264,7 @@ export const V3D = (() => {
     G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: blend, side: T.DoubleSide, depthWrite: false })));
   }
   function glowMeshes(G, blend) {
-    if (!lightOf().envelope) return;
+    if (lightMode() === 'rays') return;
     // (a beam's shares along one path, its two polarisations, are one beam here)
     const seen = new Map();
     for (const h of lastTrace.cells || []) { if (!(h.T >= 0 && h.T < 1 && h.P > 0)) continue; const k = [h.id, h.src, h.nu, h.ly.toFixed(4), h.dir[0].toFixed(5), h.dir[1].toFixed(5)].join(); const o = seen.get(k); if (o) { o.T = (o.T * o.P + h.T * h.P) / (o.P + h.P); o.P += h.P; } else seen.set(k, Object.assign({}, h)); }

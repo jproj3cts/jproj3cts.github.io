@@ -3,7 +3,8 @@ import { C_SI, HPL, KB } from '../core/cells.js';
 import { EPS0, HBAR, TRAP_ATOMS, gasDamping, particleOf, waterDamping } from '../core/traps.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
-import { getEl } from '../state/elements.js';
+import { getEl, lightMode } from '../state/elements.js';
+import { gaussScreen } from './fibre-face.js';
 import { lastTrace } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
 
@@ -28,6 +29,12 @@ export function binnedField(el) {
 }
 
 function binnedFieldRaw(el) {
+  // (in the Gaussian model, from the beams on its face: gaussScreen)
+  if (lightMode() !== 'rays') {
+    const g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round((el.length) / el.binWidth))) : 96, lampRays(el), lampBins(el));
+    if (!g || g.empty) return null;
+    return { lo: g.lo, hi: g.hi, width: g.width, n: g.n, interp: true, coh: g.coh, inc: g.inc, max: g.max, incMax: g.incMax, visibility: g.visibility, interference: g.interference, total: g.power };
+  }
   const all = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
   if (!all.length) return null;
   let lo = Infinity, hi = -Infinity;
@@ -38,7 +45,30 @@ function binnedFieldRaw(el) {
   const n = el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(span / el.binWidth))) : 96;
   const width = span / n;
   const interp = el.binInterp !== false;
+  const { coh, inc, cross } = rayBins(all, lo, width, n, interp);
 
+  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
+  for (let b = 0; b < n; b++) {
+    sumC += coh[b]; sumI += inc[b];
+    if (coh[b] > cMax) cMax = coh[b];
+    if (inc[b] > iMax) iMax = inc[b];
+  }
+  // fringe visibility, 2|cross terms| over the powers' sum at its deepest where the light is (5% of the peak and up): it needs
+  // light that meets itself by two paths, so separate lasers overlapping, or one beam's own profile, show none
+  let vis = null;
+  if (cMax > 0.05 * iMax) {
+    let vMax = 0;
+    for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
+    if (vMax > 1e-6) vis = vMax;
+  }
+  return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
+    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
+    total: all.reduce((a, t) => a + t.w, 0) };
+}
+
+/* rays binned across a screen (n bins of width from lo): coh, the paths of one launch added as fields; inc, the powers;
+   cross, the size of their cross terms (ray weights). See binnedField. */
+export function rayBins(all, lo, width, n, interp) {
   const coh = new Float64Array(n), inc = new Float64Array(n);
   // the size of the cross terms between the paths of one launch in each bin, so how deep its fringes run there
   const cross = new Float64Array(n);
@@ -104,25 +134,8 @@ function binnedFieldRaw(el) {
     }
   }
 
-  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
-  for (let b = 0; b < n; b++) {
-    sumC += coh[b]; sumI += inc[b];
-    if (coh[b] > cMax) cMax = coh[b];
-    if (inc[b] > iMax) iMax = inc[b];
-  }
-  // fringe visibility, 2|cross terms| over the powers' sum at its deepest where the light is (5% of the peak and up): it needs
-  // light that meets itself by two paths, so separate lasers overlapping, or one beam's own profile, show none
-  let vis = null;
-  if (cMax > 0.05 * iMax) {
-    let vMax = 0;
-    for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
-    if (vMax > 1e-6) vis = vMax;
-  }
-  return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
-    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
-    total: all.reduce((a, t) => a + t.w, 0) };
+  return { coh, inc, cross };
 }
-
 export function screenStats(el) {
   const key = el.type === 'screen' ? binKey(el) : el.id;
   if (statsCache.has(key)) return statsCache.get(key);
@@ -140,6 +153,7 @@ function screenStatsRaw(el) {
   // a Hermite-Gauss mode wider one way than the other: its size out of the plane too (for optics
   // that treat both directions alike; the diffracted field has the rest)
   if (beam && isHigherMode(chiefSrc)) { const [mx, my] = modeM2(chiefSrc); if (mx !== my) beam.wy = beam.w * Math.sqrt(my / mx); }
+  if (lightMode() !== 'rays') return gaussStats(el, beam);
   if (!hits.length) return beam ? { count: 0, power: 0, beam, empty: true } : null;
   let W0 = 0, m = 0, lo = Infinity, hi = -Infinity;
   let S0 = 0, S1 = 0, S2 = 0, S3 = 0;
@@ -229,6 +243,74 @@ function screenStatsRaw(el) {
   };
 }
 
+/* a screen's figures in the Gaussian model (and, until the field gives them, the field's): from the beams on its face
+   (gaussScreen), as the rays give them (screenStatsRaw). A beam has no ray fan across it, so no wavefront's spread
+   (wfPV, wfRMS); its optical path is its axis's. */
+/* the rays on a screen of sources with no beam, in mW (lastTrace.raySc: what a ray of weight 1 carries), for gaussScreen */
+function lampRays(el) {
+  const sc = lastTrace.raySc || {};
+  return ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief).map(t => ({ y: t.y, w: t.w * (sc[t.sid] || sc[t.id.split(':')[0]] || 0), sr: t.sr, si: t.si, pr: t.pr, pi: t.pi, nm: t.nm, sid: t.sid || t.id.split(':')[0], dly: t.dly, opl: t.opl }));
+}
+/* those rays binned as the Rays model bins them, each source's apart (separate launches add as powers), in mW */
+const lampBins = el => (lo, width, n) => {
+  const sc = lastTrace.raySc || {}, hits = ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief), by = new Map();
+  for (const t of hits) { const k = t.sid || t.id.split(':')[0]; if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+  const out = { coh: new Float64Array(n), inc: new Float64Array(n), cross: new Float64Array(n) };
+  for (const [k, list] of by) {
+    const B = rayBins(list, lo, width, n, el.binInterp !== false), f = sc[k] || 0;
+    // (each bin's ray weights to mW: the rays' own power in the bin, by the power they carry)
+    let wr = 0, br = 0; for (const t of list) wr += t.w; for (let b = 0; b < n; b++) br += B.inc[b];
+    const g = br > 0 ? f * wr / br : 0;
+    for (let b = 0; b < n; b++) { out.coh[b] += B.coh[b] * g; out.inc[b] += B.inc[b] * g; out.cross[b] += B.cross[b] * g; }
+  }
+  return out;
+};
+function gaussStats(el, beam) {
+  const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
+  if (!g || g.empty || !(g.power > 0)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
+  const A = g.arr;
+  let dX = 0, dY = 0, tilt = 0, pw = 0, pm = 0;
+  const wOf = a => a.J.reduce((s, v) => s + v * v, 0) * a.b.lmw;
+  for (const a of A) {
+    const w = wOf(a), th = Math.atan2(a.b.dy, a.b.dx);
+    dX += w * Math.cos(th); dY += w * Math.sin(th);
+    let t = el.angle * Math.PI / 180 + Math.PI - th; t = Math.atan2(Math.sin(t), Math.cos(t)); tilt += w * t;
+    pw += w; pm += w * a.opl;
+  }
+  // (and the rays, each its slope across the screen, as screenStatsRaw takes them)
+  for (const t of LR) {
+    const sy = Math.max(-1, Math.min(1, t.dly || 0)), th = el.angle * Math.PI / 180 + Math.atan2(sy, -Math.sqrt(1 - sy * sy));
+    dX += t.w * Math.cos(th); dY += t.w * Math.sin(th); tilt += t.w * Math.asin(sy); pw += t.w; pm += t.w * t.opl;
+  }
+  const nmMain = g.perNm.length ? g.perNm.reduce((x, y) => (y.count > x.count ? y : x)).nm : null;
+  const trips = [], seen = new Map();
+  for (const a of A) { const k = a.src.id; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(a.opl); }
+  for (const t of LR) { if (!seen.has(t.sid)) seen.set(t.sid, []); seen.get(t.sid).push(t.opl); }
+  for (const L of seen.values()) { L.sort((x, y) => x - y); for (let i = 1; i < L.length; i++) if (L[i] - L[i - 1] > 1e-6) trips.push(L[i] - L[i - 1]); }
+  trips.sort((x, y) => x - y);
+  const profile = { lo: g.lo, hi: g.hi, binC: g.coh, binI: g.inc, nb: g.n, max: g.max };
+  return {
+    model: 'gauss',
+    count: new Set(A.map(a => a.b)).size + LR.length,
+    power: g.power,
+    dirDeg: pw > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg: pw > 0 ? tilt / pw * 180 / Math.PI : null,
+    stokes: g.stokes,
+    profile,
+    visibility: g.visibility,
+    interference: g.interference,
+    beam,
+    perNm: g.perNm,
+    // (of what the sources whose beams reach it send out, mW against mW)
+    powerPct: (() => { const by = new Map(A.map(a => [a.src.id, a.b.lmw])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, (lastTrace.srcMw || {})[t.sid] || 0); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
+    centroid: g.centroid,
+    rms: g.rms,
+    full: g.hi - g.lo,
+    nm: nmMain, oplMean: pw > 0 ? pm / pw : null,
+    wfPV: null, wfRMS: null,
+    roundTrip: trips.length ? trips[trips.length >> 1] : null,
+    mixed: g.perNm.length > 1,
+  };
+}
 /* What a trap solution means for its particle: intensity, depth, frequencies, scattering */
 export function trapReport(el, T) {
   if (!T || T.error) return T || null;

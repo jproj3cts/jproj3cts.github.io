@@ -130,5 +130,11 @@
         "screenTab": "trap"
       }
     }
+  },
+  "light": {
+    "rays": false,
+    "envelope": false,
+    "field": true,
+    "scale": "lin"
   }
 }

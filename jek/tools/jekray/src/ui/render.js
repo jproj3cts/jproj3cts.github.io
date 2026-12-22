@@ -8,7 +8,7 @@ import { partTint } from '../core/part-colours.js';
 import { DOVE_RATIO, V, deg, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
-import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
+import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
 import { crystalGeom, elementSurfaces, meshHull } from '../core/stl.js';
@@ -101,7 +101,7 @@ export function requestRender() {
 /* ---------- The theme ----------
    The bench is warm paper (Light, the default) or the dark anodised breadboard (Dark, where the whole
    page goes dark: style.css's tokens under [data-rt-theme="dark"], and inkA / plotPaper / greyInk for
-   what the page draws itself), or as the computer is set (View › Theme): the viewer's own choice, kept in this browser, never the bench's
+   what the page draws itself), or as the computer is set (View › Display… › Theme): the viewer's own choice, kept in this browser, never the bench's
    (a colour an older file was saved with is not used). On the light bench the words (names, the
    scale, captions) are drawn dark and the light is laid on in clear colours rather than glowing (white light grey: whiteRuns), so beams stand
    out as they do on the dark. Exports (PNG, SVG, PDF) come out in the theme they were made in. */
@@ -225,7 +225,7 @@ function inkedText(t, x, y, w) {
   if (w === undefined) proto.fillText.call(this, t, x, y); else proto.fillText.call(this, t, x, y, w);
   this.fillStyle = keep;
 }
-// the View menu's colours and holes, and the bench's own background, as the project has them
+// View › Display…'s colours and holes, and the bench's own background, as the project has them
 export function benchStyleShown() {
   const menu = document.getElementById('themeMenu');
   if (!menu) return;
@@ -468,7 +468,9 @@ export function clipSegPlanes(P, W, c = ctx, sq = false) {
 }
 function drawBeams(fieldShown) {
   const B = lastTrace.beams;
-  if (!B || !B.length || !lightOf().envelope) return;
+  // (with Gaussian beams, each beam's envelope; in the diffracted field, a beam's only until its field is drawn in its place)
+  const mode = lightMode();
+  if (!B || !B.length || mode === 'rays') return;
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();
   // a cavity's round trips land on one another: each envelope once, to the pixel
@@ -482,7 +484,8 @@ function drawBeams(fieldShown) {
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
     if (seg.fan || seg.pol || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
     if (closeupOn && fieldShown && fieldShown.has(seg.src)) continue;   // meaningless at this scale
-    const outline = fieldShown && fieldShown.has(seg.src);   // the field is drawn: just mark 1/e²
+    if (mode === 'field' && fieldShown && fieldShown.has(seg.src)) continue;
+    const outline = false;
     if (!m2.has(seg.src)) m2.set(seg.src, m2Env(getEl(seg.src)));
     const M2 = m2.get(seg.src);
     const bA = beamAt(seg.qr, seg.qi, seg.n, seg.nm, M2), bB = beamAt(seg.qr + seg.len, seg.qi, seg.n, seg.nm, M2);
@@ -1034,7 +1037,7 @@ function drawLabels() {
         const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * (t1 - t0) / (0.5 * cell)));
         for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; lit.add(Math.floor((ax + (bx - ax) * t) / cell) + ',' + Math.floor((ay + (by - ay) * t) / cell)); }
       };
-      if (!figure.noLight && lightOf().rays) for (const r of lastTrace.rays || []) { if (r.bench !== project.tab) continue; const q = r.pts; for (let i = 2; i + 1 < q.length; i += 2) mark(sx(q[i - 2]), sy(q[i - 1]), sx(q[i]), sy(q[i + 1])); }
+      if (!figure.noLight) for (const r of lastTrace.rays || []) { if (r.bench !== project.tab) continue; const q = r.pts; for (let i = 2; i + 1 < q.length; i += 2) mark(sx(q[i - 2]), sy(q[i - 1]), sx(q[i]), sy(q[i + 1])); }
       for (const F of project.fibres || []) { const A = getEl(F.a[0]), B = getEl(F.b[0]); if (!A || !B || !onTab(A) || !onTab(B)) continue; const q = F.path && F.path.length > 1 ? F.path : [A, B]; for (let i = 1; i < q.length; i++) mark(sx(q[i - 1].x), sy(q[i - 1].y), sx(q[i].x), sy(q[i].y)); }
     }
     const onLight = b => { if (!lit.size) return 0; let n = 0; for (let i = Math.floor(b.x / cell); i <= Math.floor((b.x + b.w) / cell); i++) for (let j = Math.floor(b.y / cell); j <= Math.floor((b.y + b.h) / cell); j++) if (lit.has(i + ',' + j)) n++; return n * cell * cell; };
@@ -1363,7 +1366,9 @@ function renderAll(stale) {
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
   // (a particle's scattered field under the rays: laid on paper, over them it would tint the beam's rays)
   if (!stale) drawScatField();
-  if (lightOf().rays) { if (lightOf().trail && !exporting) drawTrail(); drawRays(stale); }
+  // (the rays traced: every source's in Rays, a source's with no beam in the others)
+  if (lightOf().trail && !exporting) drawTrail();
+  drawRays(stale);
   if (!stale) drawScatFans();
   // (a particle is a dot on a beam: drawn over the light, where it can be seen)
   for (const el of els) if (el.type === 'particle') draw(el);

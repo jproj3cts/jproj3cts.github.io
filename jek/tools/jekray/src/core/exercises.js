@@ -4,7 +4,7 @@
    angle…, so a part must be where it is wanted, not deleted), and above, below or within ± a value. Only the
    parts in `unlocked`, and only those settings, can be changed while one is on; everything else is held. Each starts
    from its own bench (core/exercise-benches.js, by `start.reel`), changed as `start` says. In order they make a short
-   course (Help › Exercises). Nothing of
+   course (Help › Tours and exercises › Exercises). Nothing of
    this goes in a bench file: a bench saved during an exercise is an ordinary bench.
    optimiser: the range JEKrayPro's optimiser searches for each setting, offered after the second hint; left out where
    it cannot find the answer (thread-both-irises reads nothing until both irises pass, so it has nothing to climb).
@@ -115,11 +115,11 @@ export const EXERCISES = [
     result: v => fix(v[0] * 100, 0) + '% back into fibre B' },
 ];
 /* Challenges: puzzles kept out of the course so it stays a course, each an exercise in all but its place (the same
-   fields, `teaches` left out), listed under Help › Exercises' Challenges and opened from their own link (?ex=). The
+   fields, `teaches` left out), listed under Help › Tours and exercises › Exercises' Challenges and opened from their own link (?ex=). The
    reels' challenges are gone with the reels' benches; none for now. */
 export const CHALLENGES = [];
 export const isChallenge = ex => CHALLENGES.includes(ex);
-/* how many challenges Help › Exercises lists, newest first, before a "Show older" button; every one still opens from
+/* how many challenges Help › Tours and exercises › Exercises lists, newest first, before a "Show older" button; every one still opens from
    its own link (?ex=), however old */
 export const LISTED_NEWEST = 10;
 export const exerciseById = id => EXERCISES.find(x => x.id === id) || CHALLENGES.find(x => x.id === id) || null;

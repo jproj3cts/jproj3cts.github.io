@@ -28,7 +28,7 @@ test('one laser split and recombined does show fringes', async () => {
 });
 
 test('two beams split from one laser, crossing at a small angle, show full fringes on the rays; unbalanced, less', async () => {
-  const pair = (deg, p2 = 1) => openBench({ format: 'jekray', version: 1, elements: [
+  const pair = (deg, p2 = 1) => openBench({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [
     { type: 'source', id: 'A', name: 'A', x: -60, y: 0, angle: 0, wavelength: 1550, width: 4, rays: 11, power: 1, gauss: true, w0: 2 },
     { type: 'source', id: 'B', name: 'B', x: -60, y: 0.1, angle: deg, wavelength: 1550, width: 4, rays: 11, power: p2, gauss: true, w0: 2, splitFrom: 'A' },
     { type: 'screen', id: 'scr', name: 'Screen', x: 0, y: 0, angle: 180, length: 25.4 }] });
@@ -39,4 +39,17 @@ test('two beams split from one laser, crossing at a small angle, show full fring
   // a quarter of the power in one beam: 2√(I₁I₂)/(I₁ + I₂) = 0.8
   const u = (await pair(0.5, 0.25)).screen('Screen').visibility;
   assert.ok(Math.abs(u - 0.8) < 0.05, 'unbalanced ' + u);
+});
+
+test('in the Gaussian model, two beams of one laser crossing on the screen: full fringes; a quarter of the power in one, 0.8', async () => {
+  // B from where it meets A's axis on the screen, so the two land on one another, the same width
+  const y0 = 60 * Math.tan(0.5 * Math.PI / 180);
+  const pair = p2 => openBench({ format: 'jekray', version: 1, elements: [
+    { type: 'source', id: 'A', name: 'A', x: -60, y: 0, angle: 0, wavelength: 1550, width: 4, rays: 11, power: 1, gauss: true, w0: 2 },
+    { type: 'source', id: 'B', name: 'B', x: -60, y: y0, angle: -0.5, wavelength: 1550, width: 4, rays: 11, power: p2, gauss: true, w0: 2, splitFrom: 'A' },
+    { type: 'screen', id: 'scr', name: 'Screen', x: 0, y: 0, angle: 180, length: 25.4, binWidth: 0.01 }] });
+  const s1 = (await pair(1)).screen('Screen'), s4 = (await pair(0.25)).screen('Screen');
+  assert.equal(s1.model, 'gauss');
+  assert.ok(s1.visibility > 0.99, 'balanced ' + s1.visibility);
+  assert.ok(Math.abs(s4.visibility - 0.8) < 0.01, 'unbalanced ' + s4.visibility);
 });

@@ -177,7 +177,7 @@ function elecPanelFor(el) {
   panel.append(h('h3', null, K.label));
   if (el.kind === 'custom') {
     const settings = exp('customDC') ? customDcEditor(el)
-      : h('p', null, 'This component still runs. To edit it, turn on Custom component under Help › Experimental features.');
+      : h('p', null, 'This component still runs. To edit it, turn on Custom component under Settings › Experimental features.');
     panel.append(settings, readoutBox('elec'));
     return;
   }
@@ -397,8 +397,6 @@ function elecOpticPanel(el) {
     // (a free-space or fibre one is a Photodiode or a Photodetector, as it was put on the bench; a chip's chooses)
     if (el.type === 'pic') rows.append(selectField('Output', [['tia', 'Voltage, amplified'], ['diode', 'Photocurrent, no amplifier']],
       () => el.diode ? 'diode' : 'tia', v => { if (v === 'diode') el.diode = true; else delete el.diode; }, { wide: true }));
-    if (el.type === 'detector') rows.append(selectField('Read the light from', [['rays', 'The trace (fast)'], ['field', 'The diffracted field (slow)']],
-      () => el.fieldSample ? 'field' : 'rays', v => { if (v === 'field') el.fieldSample = true; else delete el.fieldSample; }, { wide: true }));
     what = 'Its out port carries what it reads to the electronics: ' + (el.diode ? 'the photocurrent (amps), for a TIA or a scope; ' : 'the amplifier’s output (volts); ') +
       'drives on the bench (a chopper, a laser’s modulation, an AOM or EOM) move it as the light follows them.';
  } else if (isLaser(el) && !(el.mmw && el.mmw.tx === 'up')) {
@@ -477,6 +475,7 @@ export const ELEC_UI = {
       const X = elecExtra(el), o = X.map((P, k) => [P, k]).filter(([P]) => P.elec === 'out')[j || 0];
       S = o ? solve().out.get(pkey(el.id, portsOf(el).length - X.length + o[1])) || null : null;
     }
+    if (S && S.refused) return Object.assign({ refused: S.refused, unit: S.unit }, S.pending ? { pending: true } : {});
     return S && { dc: S.dc, unit: S.unit, tones: S.tones.map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re) })), psd: f => elecPsdAt(S, f), rms: (f1, f2) => elecNoiseRms(S, f1, f2) };
   },
   notes(name) { const el = project.elements.find(e => e.name === name); return el ? solve().warn.get(el.id) || [] : null; },

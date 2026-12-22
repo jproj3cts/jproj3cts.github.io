@@ -11,6 +11,7 @@ import { RF } from '../parts/rf.js';
 import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
 import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
+import { ACCURACIES, accuracyNew, normAccCustom } from './accuracy.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
 import { holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
@@ -75,6 +76,8 @@ export function normElement(e) {
       if (v.field === true) o.sweeps[k].field = true;
       // steps a cycle: the positions it plays through (and renders, with the field); none, smooth
       if (isFinite(v.steps) && v.steps >= 2) o.sweeps[k].steps = Math.round(clamp(+v.steps, 2, SWEEP_STEPS_MAX));
+      // its spread for a tolerance study: ± about the setting's value (none: the From–To range, as benches had it)
+      if (isFinite(v.tol) && v.tol > 0) o.sweeps[k].tol = +v.tol;
     }
   }
   return o;
@@ -134,7 +137,8 @@ export function makeElement(kind, x, y) {
   if (kind.startsWith('pic:')) return PIC.make(kind.slice(4), x, y);                         // PIC hook
   if (kind.startsWith('elec:')) return ELEC.make(kind.slice(5), x, y);                       // ELEC hook (and the chopper, a free-space part made there)
   const P = PART_BY_KEY[kind];
-  return P ? normElement(P.make(x, y, kind)) : undefined;
+  // (its rays and field grid at the bench's accuracy)
+  return P ? accuracyNew(normElement(P.make(x, y, kind))) : undefined;
 }
 
 /* a bench saved before the hardware setting, its stock holders on inch posts or post holders (25.4 mm, 38.1 mm: no
@@ -156,31 +160,41 @@ export function demoProject() {
   return ensureBenches(p);
 }
 
-/* How the bench shows its light, for every source alike: rays or not, and Gaussian beams as
-   their envelope, as their diffracted field, or not at all, with the field's intensity scale.
-   (Older benches set this source by source: a bench with any source showing its field shows
-   every beam's field.) */
+/* The bench's light model, one for every source alike, drawn and read the same: Rays, the Gaussian beams, or their
+   diffracted field (lightMode), with the field's intensity scale. It is kept as the three ticks it once was (light.rays,
+   .envelope, .field), exactly one of them on; a bench saved with more than one on takes the field over the beams over
+   the rays, which is what it read by. (Older benches set this source by source: a bench with any source showing its
+   field shows every beam's field.) A source with no beam (a lamp, an LED, even illumination) is traced as rays in every
+   model, its light added as power where the others' is a field. */
+export const LIGHT_MODES = ['rays', 'gauss', 'field'];
+export const lightModeOf = L => (L && L.field ? 'field' : L && L.envelope !== false ? 'gauss' : 'rays');
+export const lightMode = () => lightModeOf(lightOf());
+export function setLightMode(m) { const L = lightOf(); L.rays = m === 'rays'; L.envelope = m === 'gauss'; L.field = m === 'field'; }
 /* how many decades a log scale of the field spans: 0 for linear, 3 (30 dB) or 6 (60 dB) */
 export const fieldDec = sc => sc === 'log60' ? 6 : sc === 'log' ? 3 : 0;
-/* what the bench's Light sends from its sources: the ray fans (Show the rays) and the Gaussian beams (their envelope or
-   their field shown); a source has no ticks of its own */
-export const beamOn = src => !!src && !!src.gauss && (lightOf().envelope !== false || !!lightOf().field);
-// (a source with no beam, its field from even illumination, carries its light in its rays alone: they are traced, if hidden)
-export const raysOn = src => !!src && src.traceRays !== false && (lightOf().rays !== false || !beamOn(src));
+/* what the bench's light model sends from its sources: a Gaussian source's beam in the Gaussian and Field models, its
+   ray fan in Rays; a source has no choice of its own */
+export const beamOn = src => !!src && !!src.gauss && lightMode() !== 'rays';
+// (a source with no beam, its field from even illumination, carries its light in its rays alone, in every model)
+export const raysOn = src => !!src && src.traceRays !== false && (lightMode() === 'rays' || !beamOn(src));
 export function normLight(L, els) {
   L = L && typeof L === 'object' ? L : null;
   const any = k => (els || []).some(e => e && (e.beamView === k || e.emitView === k));
   // a bench saved with one choice for its beams (envelope, field or none) takes the same picture
   const was = L && ['envelope', 'field', 'none'].includes(L.beams) ? L.beams : null;
-  return {
-    rays: L ? L.rays !== false : true,
+  // (the ticks as saved, then one model from them: see lightModeOf)
+  const m = lightModeOf({
     envelope: L && typeof L.envelope === 'boolean' ? L.envelope : was ? was !== 'none' : true,
-    field: L && typeof L.field === 'boolean' ? L.field : was ? was === 'field' : any('field'),
+    field: L && typeof L.field === 'boolean' ? L.field : was ? was === 'field' : any('field') });
+  return {
+    rays: m === 'rays',
+    envelope: m === 'gauss',
+    field: m === 'field',
     scale: L && (L.scale === 'log' || L.scale === 'log60' || L.scale === 'lin') ? L.scale : (els || []).some(e => e && e.beamView === 'field' && e.beamScale === 'log') ? 'log' : 'lin',
     // light drawn by the power it carries against the bench's brightest source (rays and envelopes, 2D and 3D): on
     // unless the bench turns it off, so every bench, old or new, has it (ui/render.js powerFade)
     byPower: L ? L.byPower !== false : true,
-    // the 3D view's diffracted field in the light's own colours (View › True colour field in 3D): kept only when on
+    // the 3D view's diffracted field in the light's own colours (View › In 3D › True colour field in 3D): kept only when on
     ...(L && L.field3d === 'colour' ? { field3d: 'colour' } : {}),
     // while sweeps play, fading trails of the frames before: kept only when on
     ...(L && L.trail === true ? { trail: true } : {}),
@@ -556,7 +570,8 @@ export function serialize() {
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
-    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ghosts: project.ghosts, light: lightOf(),
+    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
+    ...(project.accuracy && project.accuracy !== 'normal' ? { accuracy: project.accuracy } : {}), ...(project.accuracy === 'custom' ? { accCustom: normAccCustom(project.accCustom) } : {}),
     library: project.library || [],
     cavityLock: project.cavityLock || {},
     benches: project.benches, tab: project.tab,
@@ -685,6 +700,10 @@ export function loadProject(data) {
     ghosts: data.ghosts === true,
     light: normLight(data.light, data.elements),
     minPower: Math.min(50, Math.max(1e-6, num(data.minPower, 0.1))),
+    ...(data.floorSet === true ? { floorSet: true } : {}),
+    // how finely its light is worked out: Draft, Normal or Fine (state/accuracy.js)
+    accuracy: ACCURACIES.includes(data.accuracy) ? data.accuracy : 'normal',
+    ...(data.accuracy === 'custom' ? { accCustom: normAccCustom(data.accCustom) } : {}),
     library: (Array.isArray(data.library) ? data.library : []).map(normMat).filter(m => m.table),
     cavityLock: data.cavityLock && typeof data.cavityLock === 'object' ? Object.fromEntries(Object.entries(data.cavityLock).filter(([, v]) => v === 'lock' || v === 'built')) : {},
     elements: [],
@@ -715,7 +734,7 @@ export function loadProject(data) {
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high
   if (data.labelFixed === true) { p.labelFixed = true; p.labelPx = isFinite(data.labelPx) ? clamp(Math.round(+data.labelPx), 6, 40) : 12; }   // or px on the screen
-  // the bench's colour and its holes (View › Bench colour)
+  // the bench's colour and its holes (View › Display… › Theme)
   const st = data.style && typeof data.style === 'object' ? data.style : {};
   p.style = {};
   if (typeof st.bg === 'string' && /^#[0-9a-f]{6}$/i.test(st.bg)) p.style.bg = st.bg.toLowerCase();

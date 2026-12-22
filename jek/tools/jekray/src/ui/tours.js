@@ -4,7 +4,7 @@ import { designInFilm } from '../io/film-coats.js';
 import { newOpticDesign, newRfdDesign, openDesign, opticShow } from '../io/designs.js';
 import { asmOfSelection } from '../core/assembly.js';
 import { V, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
-import { getEl, selected } from '../state/elements.js';
+import { getEl, lightMode, selected } from '../state/elements.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, zOf } from '../engines/trace.js';
 import { W, requestRender, selection, stage } from './render.js';
@@ -13,8 +13,10 @@ import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.j
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, sensitivity
+  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanSweep, sensitivity
 } from './optimise.js';
+import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
+import { getPath } from '../state/params.js';
 import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
@@ -66,7 +68,8 @@ export const TOURS = {
     { text: 'Add a <b>Mirror</b> and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
     { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
-      done: () => { const n = Math.max(1, ...tourEls('source').map(e => e.rays || 1)); return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= 1.5 * n; }); } },
+      // (both arms: in Rays, more rays than one arm sends; with beams, two beams)
+      done: () => { const n = lightMode() === 'rays' ? 1.5 * Math.max(1, ...tourEls('source').map(e => e.rays || 1)) : 2; return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= n; }); } },
     { text: 'Click the screen: its plot shows the two beams interfering. Now nudge one mirror with the arrow keys, or give its position a sweep and press Play, and watch the output rise and fall.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
     { text: 'Add a light source: <b>+ Add part</b> (or A), then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },
@@ -360,7 +363,7 @@ export function wireTours() {
   document.getElementById('btnSync').addEventListener('click', syncPhases);
 
   {
-    const dlg = document.getElementById('tolDialog');
+    const dlg = document.getElementById('sweepsDock');
     const varsBox = document.getElementById('tolVars');
     const targetSel = document.getElementById('tolTarget'), metricSel = document.getElementById('tolMetric');
     const result = document.getElementById('tolResult'), hist = document.getElementById('tolHist');
@@ -378,23 +381,31 @@ export function wireTours() {
     };
     const famBox = document.getElementById('tolFam');
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
-    document.getElementById('btnTol').addEventListener('click', () => {
-      if (!designPro('tolerance the bench')) return;
+    // each swept setting: ticked, and its spread, ± about where it is (blank: its From–To range)
+    SW_GATE.tol = () => designPro('tolerance the bench');
+    SW_FILL.tol = () => {
       varsBox.replaceChildren();
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: true, 'data-k': el.id + '|' + path });
-        const sw = el.sweeps[path];
-        varsBox.append(h('label', null, cb, el.name + ': ' + paramLabel(path),
-          h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
+        const sw = el.sweeps[path], name = el.name + ': ' + paramLabel(path);
+        const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
+          value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
+        pm.addEventListener('change', () => {
+          const v = Number(pm.value.trim());
+          checkpoint();
+          if (pm.value.trim() && v > 0 && isFinite(v)) sw.tol = v; else { delete sw.tol; pm.value = ''; }
+          changed(false);
+        });
+        varsBox.append(h('label', null, cb, name, h('span', { class: 'r' }, '\u00b1 ', pm)));
       }
       fillTargets(targetSel);
       fillMetrics(targetSel, metricSel, famBox);
       result.textContent = '';
       hist.style.display = 'none';
       sens.replaceChildren();
-      dlg.showModal();
-    });
-    document.getElementById('tolClose').addEventListener('click', () => { running = false; dlg.close(); });
+    };
+    document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
+    dlg.addEventListener('close', () => { running = false; });
     document.getElementById('tolSensRun').addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
       if (running) return;
@@ -441,7 +452,7 @@ export function wireTours() {
         (samples, nominal) => {
           running = false;
           if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
-          keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform' : 'Gaussian, range = 6 sigma', samples: samples.slice() });
+          keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', samples: samples.slice() });
           const n = samples.length;
           const mean = samples.reduce((a, b) => a + b, 0) / n;
           const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
@@ -454,12 +465,12 @@ export function wireTours() {
             '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
             ', worst ' + metricText(key, samples[n - 1]) + '.';
         },
-        () => running && dlg.open);
+        () => running && !dlg.hidden);
     });
   }
 
   {
-    const dlg = document.getElementById('optDialog');
+    const dlg = document.getElementById('sweepsDock');
     const varsBox = document.getElementById('optVars'), termsBox = document.getElementById('optTerms');
     const result = document.getElementById('optResult'), scanCv = document.getElementById('optScan'), table = document.getElementById('optTable');
     const runBtn = document.getElementById('optRun'), stopBtn = document.getElementById('optStop');
@@ -504,8 +515,9 @@ export function wireTours() {
     // weights and Remove only mean something with more than one goal
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow(termsBox.children.length)); relabel(); });
-    document.getElementById('btnOptimise').addEventListener('click', () => {
-      if (!designPro('optimise the bench')) return;
+    SW_GATE.opt = () => designPro('optimise the bench');
+    document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
+    SW_FILL.opt = () => {
       varsBox.replaceChildren();
       allSweeps().forEach(([el, path], i) => {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
@@ -515,10 +527,9 @@ export function wireTours() {
       });
       termsBox.replaceChildren(termRow(0)); relabel();
       result.textContent = ''; table.hidden = true; scanCv.style.display = 'none';
-      dlg.showModal();
-    });
+    };
     const stop = () => { if (job) job.stop = true; };
-    document.getElementById('optClose').addEventListener('click', () => { stop(); dlg.close(); });
+    dlg.addEventListener('close', stop);
     stopBtn.addEventListener('click', stop);
     const f = v => +(+v).toPrecision(6);
     runBtn.addEventListener('click', () => {
@@ -561,6 +572,44 @@ export function wireTours() {
       };
       result.textContent = 'Searching\u2026';
       setTimeout(step, 20);
+    });
+  }
+
+  // Scan: one swept setting stepped through its From–To range, a reading plotted against it (kept for File › Export › Data)
+  {
+    const varSel = document.getElementById('scanVar'), targetSel = document.getElementById('scanTarget'), metricSel = document.getElementById('scanMetric');
+    const famBox = document.getElementById('scanFam'), cv = document.getElementById('scanPlot'), result = document.getElementById('scanResult');
+    cv.after(plotSaveRow(cv, true));
+    targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
+    SW_FILL.scan = () => {
+      const was = varSel.value;
+      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, el.name + ': ' + paramLabel(path))));
+      if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
+      const tw = targetSel.value;
+      fillTargets(targetSel);
+      if ([...targetSel.options].some(o => o.value === tw)) targetSel.value = tw;
+      fillMetrics(targetSel, metricSel, famBox);
+      result.textContent = ''; cv.style.display = 'none';
+    };
+    document.getElementById('scanRun').addEventListener('click', () => {
+      const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
+      if (!el || !el.sweeps[path]) { result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
+      if (!target || !key) { result.textContent = 'Pick something to measure.'; return; }
+      const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
+      const start = getPath(el, path);
+      const pts = scanSweep(el, path, target, key, n);
+      changed(true);
+      const good = pts.filter(q => q.raw !== null);
+      const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
+      keepStudy('scan', { part: el.name, path, setting: name, target: target.name, metric: m.label || key, start, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
+      cv.style.display = 'block';
+      drawScan(cv, pts, key, start, { name: 'scan', x: name });
+      if (!good.length) { result.textContent = 'Nothing read there at any step.'; return; }
+      const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
+      // a value to as many figures as its step needs (a mirror stepped by nanometres at 50 mm)
+      const span = Math.abs(pts[pts.length - 1].v - pts[0].v) / (pts.length - 1) || 1, at = v => String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
+      result.textContent = n + ' steps of ' + name + '. ' + (m.label || key) + ' on ' + target.name + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
+        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
     });
   }
 

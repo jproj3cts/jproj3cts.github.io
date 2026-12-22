@@ -29,6 +29,6 @@ wireUsage();
 usageStart('space');
 accountShown();
 if (accountLoaded) accountLoaded.then(() => fillHome());
-// #experimental (JEKray's Help › Experimental features): the dialog, once the account is known
+// #experimental (JEKray's Settings › Experimental features): the dialog, once the account is known
 if (location.hash === '#experimental') { window.history.replaceState(null, '', location.pathname); Promise.resolve(accountLoaded).then(() => showExperimental()); }
 window.addEventListener('hashchange', () => { if (location.hash === '#experimental') { window.history.replaceState(null, '', location.pathname); showExperimental(); } });

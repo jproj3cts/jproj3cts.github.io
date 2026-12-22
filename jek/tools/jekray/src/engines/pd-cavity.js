@@ -24,7 +24,10 @@ import { cavLoadKey } from './scatter-cavity.js';
 const cavReach = new WeakMap();
 export function viaCavity(el) {
   // (a cavity's solved field is the Field model's; in the Gaussian model its beams' passes are added as fields)
-  if (lightMode() !== 'field') return false;
+  return lightMode() === 'field' && throughCavity(el);
+}
+/* does light reach this part by way of a cavity on the bench, whatever the light model (its beams' paths)? */
+export function throughCavity(el) {
   let m = cavReach.get(lastTrace);
   if (!m) {
     const B = lastTrace.beams || [], inLoop = new Set();

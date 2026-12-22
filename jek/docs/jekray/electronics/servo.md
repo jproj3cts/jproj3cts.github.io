@@ -68,6 +68,7 @@ A loop is closed only on signals that are worked out. It is not solved, and the 
 - a photodiode's output, or a signal coming into the loop from outside it, is not worked out (clipped upstream with tones too far apart to follow);
 - a block in the loop clips quick tones (a PDH's 20 MHz) too far apart in frequency to follow through one period;
 - its photodiode reads the light through a cavity held on resonance (set the cavity to As built).
+- its photodiode reads light that has come through a cavity and the bench's light model is not the diffracted field. A cavity's storage, its lag and its line are solved only in the diffracted field, so with Gaussian beams or Rays the loop is not solved and the drives stay at rest: **Settings › Diffracted field** solves it.
 
 In the run, every block's output is held to its range at each step, as the steady solve holds it: an amplifier's, a TIA's, a photodetector's amplifier, a lock-in's outputs, a DAQ's range, and the servo's own. Quick tones riding on a signal are held with it over their common period.
 
@@ -104,7 +105,7 @@ The noise goes through the integrator where that is not at its limit, for its sh
 
 ## Example
 
-[Pound–Drever–Hall lock](/jek/tools/jekray.html#demo=pdh-lock): the cavity's reflection, mixed down at 20 MHz and low-passed at 1 MHz, into an integrator on the laser's fm input, with frequency noise added. The laser starts 300 kHz off the line and the loop pulls it on; the loop crosses unity gain near 9.3 kHz.
+[Pound–Drever–Hall lock](/jek/tools/jekray.html#demo=pdh-lock): the cavity's reflection, mixed down at 20 MHz and low-passed at 1 MHz, into an integrator on the laser's fm input, with frequency noise added, in the diffracted field. The laser starts 300 kHz off the line and the loop pulls it on; the loop crosses unity gain near 9.3 kHz.
 
 ## Checked against
 
@@ -119,7 +120,7 @@ The validation page's three servo cases ([Validation](/jek/tools/jekray-validati
 <div class="dx-warn" markdown="1">
 - **The light crosses the bench at once.** The time light takes to go round the bench is not in the loop: at a metre it is a few nanoseconds, a phase lag of a degree at a megahertz.
 - **Atoms answer at once.** A vapour cell's absorption follows the laser's frequency with no delay of its own (its atoms settle in nanoseconds to microseconds).
-- **A cavity's stored light** follows the drive as one pole at its half-linewidth: the slow-change limit of its build-up, good while the drive moves little within a linewidth per decay time.
+- **A cavity's stored light** (in the diffracted field: a loop through a cavity is solved in no other model) follows the drive as one pole at its half-linewidth: the slow-change limit of its build-up, good while the drive moves little within a linewidth per decay time.
 - **The light is quasi-static**: each step's light is the steady state at that step's drives. A fast tone is carried as a tone whose amplitude moves with the loop, so tones well above the loop's speed and the loop itself must be apart (as a PDH's modulation and its loop are).
 - **The margins and noise spectra are linear about where the run ends.** The run in time is not linearised: capture, losing lock, rails and oscillation are in it.
 - **Standing alone, an integrator with no steady error holds a mean of none.** A real one keeps whatever it had: the smallest steady error would carry it to a rail, and the servo shows that as soon as there is one.

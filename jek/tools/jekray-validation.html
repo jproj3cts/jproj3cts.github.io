@@ -1757,7 +1757,7 @@ const ALL_CASES = [
         { type: 'eom', name: 'EOM', x: -60, y: 0, angle: 0, fm: R.fm_Hz / 1e6, beta },
         { type: 'mirror', name: 'Input mirror', x: 0, y: 0, angle: 0, length: 25, reflect: 100 * R.R1 },
         { type: 'mirror', name: 'End mirror', x: +(250 + dx).toFixed(9), y: 0, angle: 180, length: 25, reflect: 100 * R.R2, R: 500 },
-        { type: 'detector', diode: true, name: 'PD', x: -40, y: 0, angle: 0, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9, demodF: R.fm_Hz / 1e6 }], { minPower: 1e-6, cavityLock: {} });
+        { type: 'detector', diode: true, name: 'PD', x: -40, y: 0, angle: 0, length: 10, material: 'custom', resp: 1, gain: 1e3, bandwidth: 1e9, demodF: R.fm_Hz / 1e6 }], { minPower: 1e-6, cavityLock: {}, light: { rays: false, envelope: false, field: true } });   // (the cavity's light is solved in the diffracted field)
       const one = (dx, beta) => { const d = mk(dx, beta); J.load(d); J.setCavityLock('built'); const S = J.pdSignal('PD'), C = J.shownCavity();
         const t = f => { const q = S.tones.find(x => Math.abs(x.f - f) < 1); return q ? [q.amp * Math.cos(q.ph), q.amp * Math.sin(q.ph)] : [0, 0]; };
         return { d, eps: -wrap(C.delta - C.dLock), dc: S.dc, t1: t(R.fm_Hz), t2: t(2 * R.fm_Hz) }; };
@@ -1829,7 +1829,7 @@ const ALL_CASES = [
     kind: 'Paper: closed forms, and transfer functions', ref: 'servo-loops.json', script: 'servo_loops.py',
     cite: 'E. D. Black, “An introduction to Pound–Drever–Hall laser frequency stabilization”, American Journal of Physics 69, 79–87 (2001); P. Fritschel et al., “Readout and control of a power-recycled interferometric gravitational-wave antenna”, Applied Optics 37, 6734 (1998), for the cavity’s pole; J. Bechhoefer, Reviews of Modern Physics 77, 783 (2005).',
     what: 'The cavity and modulation of the Pound–Drever–Hall case (250 mm, 99% and 99.9%, 20 MHz, β = 1.08), with a 50% pick-off sending a quarter of Black’s power to the photodiode; its output mixed with a 1 V 20 MHz sine, through a 1 MHz low-pass, into an integrator (ki = 10⁵ /s) that tunes the laser by 1 MHz a volt, the laser started 0.3 MHz off the line. White frequency noise (1 mV/√Hz on the drive, 1 kHz/√Hz, 3 kHz wide) is added to the drive. The reference has the error signal’s slope from Black’s quadrature beat (all sideband orders), D = −½ · ¼ · dT₁/dψ · 2π/FSR, the cavity’s stored field as a pole at half its linewidth, and the residual frequency noise S_ν |1/(1 + L)|².',
-    tolerance: 'The error signal’s slope within 1% of D; the unity gain within 1%; the residual frequency noise and the error signal’s noise from the loop gain where it ends within 2%; from the run in time within 12% (50 ms of noise 3 kHz wide is about 150 independent frequencies, an rms known to some 6%); the laser ends within 5 kHz of the line. Added after the first runs: the loop gain at 0.01 Hz within 2%, where its phase reaches −180° within 1% and the gain margin there within 2%.',
+    tolerance: 'The error signal’s slope within 1% of D; the unity gain within 1%; the residual frequency noise and the error signal’s noise from the loop gain where it ends within 2%; from the run in time within 12% (the run is 200 ms, its last 100 ms read: noise 3 kHz wide over that is some 300 independent frequencies, and five seeds of it spread by 3% about the reference; at 50 ms they spread by 8%, and one fell outside); the laser ends within 5 kHz of the line. Added after the first runs: the loop gain at 0.01 Hz within 2%, where its phase reaches −180° within 1% and the gain margin there within 2%.',
     async run(J, R) {
       const Q = R.pdh, checks = [], benches = [], plots = [];
       // (a cavity's light is solved in the diffracted field: the benches are read in it)
@@ -1855,7 +1855,7 @@ const ALL_CASES = [
       const dv = 0.02, Dgot = (slopeAt(dv) - slopeAt(-dv)) / (2 * dv * Q.fmk_Hz_per_V);
       checks.push(check('Error signal’s slope on resonance', Q.D_V_per_Hz, Dgot, { rel: 0.01 }, ' V/Hz'));
       const d = bench('PDH lock: a 20 MHz mixer, a 1 MHz low-pass and an integrator on the laser’s tuning, with frequency noise', [...optics(dx), ...demod,
-        { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 90, y: -80, angle: 0, sign: Dgot > 0 ? -1 : 1, sp: 0, kp: 0, ki: Q.ki, ilim: 10, voff: 0.3, bw: Q.servo_bw_Hz, tsim: 0.05 },
+        { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 90, y: -80, angle: 0, sign: Dgot > 0 ? -1 : 1, sp: 0, kp: 0, ki: Q.ki, ilim: 10, voff: 0.3, bw: Q.servo_bw_Hz, tsim: 0.2 },
         { id: 'N', type: 'elec', kind: 'noise', name: 'Frequency noise', x: 90, y: -120, angle: 0, psd: Q.noise_V_rtHz * 1e9, bw: Q.noise_bw_Hz },
         { id: 'U', type: 'elec', kind: 'sum', name: 'Sum', x: 120, y: -100, angle: 0 }],
         { minPower: 1e-6, light: FIELD, fibres: [...wDemod, { a: ['F', 1], b: ['S', 0] }, { a: ['S', 2], b: ['U', 0] }, { a: ['N', 0], b: ['U', 1] }, { a: ['U', 2], b: ['L', 1] }] });

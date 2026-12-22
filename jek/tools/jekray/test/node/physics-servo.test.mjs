@@ -13,7 +13,10 @@ workerShim();
 const { loadProject, getEl } = await import('../../src/state/elements.js');
 const TRACE = await import('../../src/engines/trace.js');
 const { solve, ELEC_IN } = await import('../../src/engines/elec.js');
-const { loopOf } = await import('../../src/engines/loop.js');
+const { loopOf, loopRun } = await import('../../src/engines/loop.js');
+const { setLightMode } = await import('../../src/state/elements.js');
+const PROJ = await import('../../src/state/project.js');
+const { readFileSync } = await import('node:fs');
 
 const W = f => 2 * Math.PI * f;
 const laser = { id: 'L', type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.3, z0: 50, power: 1, ext: true, modk: 100 };
@@ -56,6 +59,19 @@ test('a PI loop: its gain is C P, its step the closed loop integrated', () => {
     // (the integrator is still closing in at 10 ms: the RK4 run above ends as near)
     assert.ok(Math.abs(L.e) < 1e-4 && Math.abs(L.u + 0.5) < 1e-4 && Math.abs(L.e - ref(L.t[L.t.length - 1])) < 1e-5, 'ends at the setpoint: ' + [L.e, L.u]);
   }
+});
+
+test('a loop through a cavity is solved in the diffracted field alone: the PDH example in Gaussian beams is refused, and locks in the field', () => {
+  const pdh = () => JSON.parse(readFileSync(new URL('../../../demos/pdh-lock.jekray', import.meta.url)));
+  loadProject(pdh()); setLightMode('gauss'); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const R = solve(), S = PROJ.project.elements.find(e => e.kind === 'servo'), L = loopOf(S), laserId = PROJ.project.elements.find(e => e.type === 'source').id;
+  assert.ok(L && L.refused && L.notes.some(n => /cavity/.test(n) && /diffracted field/.test(n) && /Gaussian beams/.test(n)), JSON.stringify(L && L.notes));
+  assert.ok(R.out.get(S.id + '#2').refused, 'its output not worked out');
+  assert.ok((R.warn.get(laserId) || []).some(n => /at rest/.test(n)), 'the laser at rest: ' + JSON.stringify(R.warn.get(laserId)));
+  // the diffracted field: the loop's own solve pulls the laser onto the line (as the validation's servo-pdh checks it)
+  loadProject(pdh()); setLightMode('field'); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  const F = loopRun().servos[S.id];
+  assert.ok(!F.refused && F.fu > 8000 && F.fu < 10500 && !F.notes.length, JSON.stringify([F.fu, F.notes]));
 });
 
 test('a servo of the wrong sign runs to its rail, where its loop is open, and says to change its sign', () => {

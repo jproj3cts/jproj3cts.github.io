@@ -3,10 +3,10 @@ import { hooks } from '../core/hooks.js';
 import { cdiv, cmul } from '../core/numeric.js';
 import { ATOM_ISO } from '../core/cells.js';
 import { num, project } from '../state/project.js';
-import { getEl } from '../state/elements.js';
+import { getEl, lightMode } from '../state/elements.js';
 import { traceScene } from './trace.js';
 import { findCavities } from './cavity.js';
-import { viaCavity } from './pd-cavity.js';
+import { throughCavity, viaCavity } from './pd-cavity.js';
 import { QPD_CH, detectorReading } from './fibre-face.js';
 import { pkey, portsOf } from './fibre.js';
 import { ELEC, ELEC_IN, ELEC_KINDS, actFactors, factorsH, isDet, isLaser, solve } from './elec.js';
@@ -424,13 +424,18 @@ function loopRun0() {
   if (!Sys) return { key: null, servos: {}, notes: [] };
   const key = lpBenchKey(), notes = [], servoNotes = new Map(Sys.servos.map(S => [S.id, []]));
   const noteAll = m => { for (const S of Sys.servos) servoNotes.get(S.id).push(m); };
+  // (a loop that cannot be solved is refused, as a block is: its output is not worked out, never left at its offset as
+  // if that were where the loop ends)
+  const fail = (m, evals = 0) => { noteAll(m); return { key, servos: Object.fromEntries(Sys.servos.map(S => [S.id, { u: offOf(S), refused: 'its loop is not solved', notes: servoNotes.get(S.id) }])), notes, evals, ms: Date.now() - t0 }; };
+  traceScene();
+  // a cavity's storage, its lag and its line are solved only in the diffracted field: in the other models a loop through
+  // one is not closed (in Rays, too, its light reaches a photodiode by many paths, which rays do not read)
+  const viaCav = lightMode() !== 'field' && Sys.dets.find(D => throughCavity(D.el));
+  if (viaCav) return fail(viaCav.el.name + ' reads light that has come through a cavity, whose storage, lag and line are solved only in the diffracted field: the loop is not solved in ' + (lightMode() === 'gauss' ? 'Gaussian beams' : 'Rays') + '. Settings \u203a Diffracted field solves it');
   // the bench open: what reaches every input from outside the loops, with each servo at its offset
   const R0 = solve();
   const sigAt = src => (src && R0.out.get(pkey(...src))) || null;
   traceScene();
-  // (a loop that cannot be solved is refused, as a block is: its output is not worked out, never left at its offset as
-  // if that were where the loop ends)
-  const fail = (m, evals = 0) => { noteAll(m); return { key, servos: Object.fromEntries(Sys.servos.map(S => [S.id, { u: offOf(S), refused: 'its loop is not solved', notes: servoNotes.get(S.id) }])), notes, evals, ms: Date.now() - t0 }; };
   // a cavity held on resonance by the tracer (its "lock" setting, the default) has nothing to lock to: its light is
   // always where the resonance is. It must stand as built.
   const cavs = findCavities();

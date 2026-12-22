@@ -60,6 +60,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: The browser suite
         run: node test/run.mjs --full --no-node
+      - name: Cloud conflicts and offline recovery against the test API
+        run: node test/cloud-conflict.mjs
 
   jekray:
     needs: [jekray-node, jekray-browser]

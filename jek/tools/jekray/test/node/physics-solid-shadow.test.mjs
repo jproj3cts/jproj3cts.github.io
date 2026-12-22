@@ -22,11 +22,12 @@ const det = { type: 'detector', id: 'D', name: 'D', x: 40, y: 0, angle: 180, len
 const cam = { type: 'ccd', id: 'C', name: 'C', x: 40, y: 0, angle: 180, nx: 300, ny: 40, pitch: 10, exposure: 1e-6, well: 1e15, noise: false };
 // a solid covering everything across from y = e upwards (side 1) or downwards (side -1), in the beam at x = -20
 const slab = (e, side) => ({ type: 'stl', id: 'T', name: 'T', x: -20, y: e + side * 20, angle: 0, mesh: block(2, 40, 40) });
-const bench = els => openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: els, fibres: [] });
+// (in the diffracted field, unless said: the detector's share is the Gaussian beams')
+const bench = (els, m = 'field') => openBench({ format: 'jekray', version: 1, light: { rays: m === 'rays', envelope: m === 'gauss', field: m === 'field' }, elements: els, fibres: [] });
 
 test('a solid over part of a Gaussian beam passes the share outside it, and only that', async () => {
   for (const [e, side] of [[0.5, 1], [-0.3, -1], [0.9, -1]]) {
-    const B = await bench([laser, slab(e, side), det]);
+    const B = await bench([laser, slab(e, side), det], 'gauss');
     B.trace();
     // the light in y < e (side 1) or y > e (side -1), at the beam's width there
     const w = W0 * Math.hypot(1, 40 * 633e-6 / (Math.PI * W0 * W0)), pass = 0.5 * (1 + side * erf(Math.SQRT2 * e / w));

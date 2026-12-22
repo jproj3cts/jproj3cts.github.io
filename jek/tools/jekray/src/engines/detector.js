@@ -3,7 +3,7 @@ import { C_MM } from '../core/modulators.js';
 import { pdResp, responsivity } from '../core/rf.js';
 import { cohGamma, splitRoot } from '../core/coherence.js';
 import { deg } from '../state/project.js';
-import { benchNms } from '../state/elements.js';
+import { benchNms, lightMode } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { arrivalField, arrivalWindow, detectorReading, deviceMemo, faceArrivals, qpdAdd, qpdOut } from './fibre-face.js';
 import { netPower } from './fibre.js';
@@ -125,7 +125,8 @@ function freePdTones(el, coarse, ch) {
 /* a QPD's output ch ('x', 'y' or 'sum'): the beat notes its quarters' light makes, added and taken from each other as the
    output does (as pdSignal's tones: amp in mW of light, ph); behind a cavity, its sum's from the solved field, X and Y none */
 export function qpdTones(el, ch) {
-  if (viaCavity(el)) { if (ch !== 'sum') return []; const Ff = detectorFieldResult(el); return Ff ? Ff.tones.map(t => Object.assign({}, t)) : []; }
+  // (in the diffracted field: its outputs' beat notes from the field on its quarters)
+  if (lightMode() === 'field') { const Ff = detectorFieldResult(el); return !Ff ? [] : (ch === 'sum' ? Ff.tones : (Ff.qtones || {})[ch] || []).map(t => Object.assign({}, t)); }
   return deviceMemo(Object.assign({}, el, { id: el.id + '#tones' }), () => freePdTones(el, false, ch), 'qpd-' + ch);
 }
 /* An optical spectrum analyser's view: each launch reaching it as a line at its wavelength, as
@@ -185,8 +186,9 @@ function balancedTones(A, B) {
 export function pdSignal(el) {
   const fibre = el.type === 'fcomp' || el.type === 'pic';                                     // PIC hook: an on-chip photodiode reads as a fibre one
   const dc = fibre ? (el.type === 'fcomp' ? pdNetMw(el) : lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0) : detectorReading(el).mw;
-  const Ff = !fibre && viaCavity(el) ? detectorFieldResult(el) : null;
-  const tones = fibre ? (el.balanced ? balancedTones(beatTones(fibrePdParts(el)), beatTones(fibrePdParts(el, true))) : beatTones(fibrePdParts(el))) : Ff ? Ff.tones.map(t => Object.assign({}, t)) : deviceMemo(Object.assign({}, el, { id: el.id + (!fibre && viaCavity(el) ? '#tones~' : '#tones') }), () => freePdTones(el, !fibre && viaCavity(el)));
+  // (in the diffracted field, its tones are the field's on its disc; in Rays a beam's beat notes are none)
+  const Ff = !fibre && lightMode() === 'field' ? detectorFieldResult(el) : null;
+  const tones = fibre ? (el.balanced ? balancedTones(beatTones(fibrePdParts(el)), beatTones(fibrePdParts(el, true))) : beatTones(fibrePdParts(el))) : Ff ? Ff.tones.map(t => Object.assign({}, t)) : !fibre && lightMode() === 'field' ? [] : deviceMemo(Object.assign({}, el, { id: el.id + (!fibre && viaCavity(el) ? '#tones~' : '#tones') }), () => freePdTones(el, !fibre && viaCavity(el)));
   // a free-space diode's responsivity is that of the light arriving (each wavelength at its own)
   const rd = fibre ? null : detectorReading(el);
   // B, the amplifier's 3 dB corner, a single pole (as elec.js filters it): tones roll off by it; white
@@ -194,7 +196,7 @@ export function pdSignal(el) {
   const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), G = el.diode ? 1 : el.gain, B = el.bandwidth, Bn = Math.PI / 2 * B;
   const V = mw => mw * 1e-3 * R * G;
   for (const t of tones) { const Hm = 1 / Math.sqrt(1 + (t.f / B) ** 2); t.V = V(t.amp) * Hm; t.phV = t.ph - Math.atan(t.f / B); }
-  const out = { dc, Vdc: V(dc), tones, vmax: el.vmax, B, Bn };
+  const out = { dc, Vdc: V(dc), tones, vmax: el.vmax, B, Bn, ...(rd && rd.refused ? { refused: rd.refused } : {}), ...(rd && rd.pending ? { pending: true } : {}) };
   if (fibre && lastTrace.net) {
     // noise: shot noise on all the light, the gain resistor's Johnson noise, and where an
     // amplifier's ASE arrives, the signal beating with the ASE of its own polarisation and

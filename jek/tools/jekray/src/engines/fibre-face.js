@@ -5,7 +5,7 @@ import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';
 import { fanFromGauss, srcModes } from '../core/beams-hom.js';
 import { deg } from '../state/project.js';
-import { beamOn, benchNms, getEl } from '../state/elements.js';
+import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamCut, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, tipFrame, zOf } from './trace.js';
 import { beamFrame } from './phase-screen.js';
@@ -628,9 +628,8 @@ export const QPD_CH = ['x', 'y', 'sum'];
 /* A QPD's reading from its quarters' light (mW) and photocurrents (mA): each quarter into its own transimpedance amplifier
    (gain V/A, as the part's), their outputs added and taken from each other at unity gain into the X, Y and sum outputs.
    Each output's noise is all four quarters': shot noise on their photocurrents and dark currents, each amplifier's
-   feedback resistor and input noise, over the noise bandwidth (pi/2 times the bandwidth: a single pole). Behind a cavity
-   (read from its solved field, whose quarters are not taken apart) q4 is null: the sum is the whole disc's (P mW, I mA),
-   X and Y none */
+   feedback resistor and input noise, over the noise bandwidth (pi/2 times the bandwidth: a single pole). q4 null: the sum
+   is the whole disc's (P mW, I mA), X and Y none */
 function qpdReading(el, q4, qI, P, I) {
   const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth;
   const Isum = (qI ? qpdOut(qI, 'sum') : I) * 1e-3;
@@ -646,6 +645,12 @@ function qpdReading(el, q4, qI, P, I) {
    its family that land there, and what two bundles of one family add by interfering with each other; each also in a
    quadrant photodiode's four quarters, g (mm) the gap between them (q4, as qpdAdd). In mW:
    { mw, cross (with the beams), mutual (between bundles), q4, byNm: [[nm, mW]], cones }. */
+/* a particle's scattered light on a detector (mW; a QPD's output ch, or the whole disc), as detectorReading adds it */
+export function scatOnDet(el, ch) {
+  if (el.type !== 'detector' || viaCavity(el)) return 0;
+  const S = scatOnDisc(el, el.length / 2, el.qpd ? el.gap : 0);
+  return ch && S.q4 ? qpdOut(S.q4, ch) : S.mw;
+}
 export function scatOnDisc(el, a, g = 0) {
   const cones = scatFace(el), out = { mw: 0, cross: 0, mutual: 0, q4: [0, 0, 0, 0], byNm: [], cones: cones.filter(C => !C.wave).length };
   if (!cones.length) return out;
@@ -860,7 +865,21 @@ function mmShareOf(el, A) {
   const ang = (t0, t) => 0.5 * (erfA(Math.SQRT2 * (NA - t) / t0) + erfA(Math.SQRT2 * (NA + t) / t0));
   return (all > 0 ? on / all : 0) * ang(th(A.qx), tilt) * ang(th(A.qy), tiltV);
 }
+/* What a part does not read in the bench's light model, and why ('' when it reads it). A fibre tip's or a horn's mode
+   takes a beam's field, which rays do not carry, and is not yet taken from the diffracted field; nor are a spectrometer's
+   lasers. Each such part reads nothing then, and says so, rather than another model's figure. */
+export function notRead(el) {
+  const mode = lightMode();
+  if (el && el.type === 'particle' && mode !== 'field') return 'A particle\u2019s forces and the light it scatters are worked out in the diffracted field: View \u203a Diffracted field';
+  if (!el || mode === 'gauss') return '';
+  const tip = el.type === 'fibre' || !!el.mmw;
+  if (tip) return mode === 'rays' ? (el.mmw ? 'A horn' : 'A fibre') + '\u2019s mode takes a beam\u2019s field, which rays do not carry: read it with Gaussian beams'
+    : (el.mmw ? 'A horn' : 'A fibre tip') + ' is not read from the diffracted field yet: read it with Gaussian beams';
+  if (mode === 'field' && el.type === 'spectrometer' && faceArrivals(el).length) return 'A laser\u2019s spectrum is not read from the diffracted field yet (lamps\u2019 and LEDs\u2019 are): read it with Gaussian beams';
+  return '';
+}
 export function fibreCoupling(el) {
+  if (notRead(el)) return null;
   if (el.mm) return deviceMemo(el, () => {
     const arr = faceArrivals(el);
     if (!arr.length && !scatFace(el).length) return null;
@@ -949,6 +968,7 @@ function hornGrid(H, kind, a, N, L, d, wa) {
   return G;
 }
 export function rfCoupling(el) {
+  if (notRead(el)) return null;
   return deviceMemo(el, () => {
     const arr = faceArrivals(el);
     if (!arr.length) return null;
@@ -1017,17 +1037,25 @@ export function detectorReading(el) {
       return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: false, field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
         snr: V > 0 ? 20 * Math.log10(V / noiseV) : null };
     }
-    const a = el.length / 2;
+    const a = el.length / 2, mode = lightMode();
     let I = 0, P = 0, pending = false;
-    const F = viaCavity(el) ? detectorFieldResult(el) : null;
-    if (viaCavity(el) && !F) pending = true;       // being worked out: the tracer's figure meanwhile
-    if (F) { P = F.mw; I = F.mw * responsivity(el, F.nm || benchNms()[0]); }
+    // (the light model decides what it reads: in the diffracted field, the field on its disc, being worked out meanwhile;
+    // in Rays, one laser's light by two paths has a fringe rays cannot give)
+    const no = notRead(el) || (mode === 'rays' ? twoPaths(el) : '');
+    if (no) return { mw: 0, mA: 0, V: 0, sat: false, noiseV: 0, noiseI: 0, pending: false, field: false, refused: no, ...(el.qpd ? { qpd: qpdReading(el, [0, 0, 0, 0], [0, 0, 0, 0], 0, 0) } : {}), snr: null };
+    const F = mode === 'field' ? detectorFieldResult(el) : null;
+    if (mode === 'field' && !F) pending = true;    // being worked out
     // Gaussian launches: |E|^2 over the active disc, fields added within each launch
     // (a QPD's quarters too, Q4 in mW and QI in mA: a cell of the grid its gap runs through goes to each side by how much of
     // it lies there, the rest to the gap)
     const qpd = !!el.qpd, g = qpd ? el.gap : 0, Q4 = qpd ? [0, 0, 0, 0] : null, QI = qpd ? [0, 0, 0, 0] : null;
+    if (F) {
+      const R = responsivity(el, F.nm || benchNms()[0]);
+      P = F.mw; I = F.mw * R;
+      if (qpd) for (let n = 0; n < 4; n++) { Q4[n] = (F.q4 ? F.q4[n] : 0); QI[n] = Q4[n] * R; }
+    }
     let SCA = null;
-    if (!F) for (const G of groupsOf(faceArrivals(el))) {
+    if (mode === 'gauss') for (const G of groupsOf(faceArrivals(el))) {
       const [u0, u1, v0, v1] = arrivalWindow(G, a);
       if (!(u1 > u0) || !(v1 > v0)) continue;
       // while the cavity's field is worked out in the worker, the figure meanwhile on a coarser grid
@@ -1075,7 +1103,7 @@ export function detectorReading(el) {
       if (q4) for (let n = 0; n < 4; n++) { Q4[n] += q4[n] * k; QI[n] += q4[n] * k * R; }
     }
     // a particle's scattered light: its own power, and its interference with the beams of its laser that land here
-    if (!F) {
+    if (!viaCavity(el)) {
       SCA = scatOnDisc(el, a, g);
       P += SCA.mw;
       let Is = 0;
@@ -1086,9 +1114,12 @@ export function detectorReading(el) {
     }
     // ray fans, ray by ray: each launched ray carries its share of its source's power
     const hits = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
+    // (rays of a source with no beam; in the diffracted field, only of one whose light has no field here, a lamp: an even
+    // illumination's fan arrives as its field)
+    const asField = new Set(mode === 'field' ? (lastTrace.beams || []).filter(b => b.endEl === el.id).map(b => b.src) : []);
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
-      if (!src || beamOn(src)) continue;
+      if (!src || beamOn(src) || asField.has(src.id)) continue;
       const mw = t.w * splitRoot(src).power / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
       P += mw; I += mw * R;
       if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
@@ -1100,11 +1131,27 @@ export function detectorReading(el) {
     const i2 = 2 * q * (Ia + el.dark * 1e-9) * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
     const noiseI = Math.sqrt(i2), V = Ia * el.gain;
     return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
-      ...(qpd ? { qpd: qpdReading(el, F ? null : Q4, F ? null : QI, P, I) } : {}),
+      ...(qpd ? { qpd: qpdReading(el, Q4, QI, P, I) } : {}),
       snr: Ia > 0 ? 20 * Math.log10(Ia / noiseI) : null };
   });
 }
 
+/* In the Rays model: a laser's light reaching a detector by two paths (a beam split and brought together again) has a
+   fringe there that depends on their phases, which rays do not carry to a detector: it is not read, and this says why.
+   A lamp's light by two paths adds as power, as it does. '' when nothing stands in the way. */
+function twoPaths(el) {
+  const by = new Map();
+  for (const t of (lastTrace.screens[el.id] || [])) {
+    if (t.chief) continue;
+    const src = getEl(t.sid || t.id.split(':')[0]);
+    if (!src || src.lamp) continue;
+    const root = splitRoot(src), k = root.id + '|' + t.nm;
+    if (!by.has(k)) by.set(k, { name: root.name, paths: new Set() });
+    by.get(k).paths.add(t.id.split(':')[0] + '|' + t.fam + '|' + t.path);
+  }
+  for (const v of by.values()) if (v.paths.size > 1) return 'Light of ' + v.name + ' reaches it by ' + v.paths.size + ' paths: rays carry no phase to a detector, so the fringe between them is not worked out in Rays. Read it with Gaussian beams or the diffracted field';
+  return '';
+}
 /* A screen in the Gaussian model: what lands on its face from the beams, each launch's beams added as fields
    (groupsOf), launches as powers, as a detector reads them, and the rays of sources with no beam (a lamp, an LED) added
    as powers (rays: [{ y, w (mW), sr, si, pr, pi (their field, of power w), nm }]; bins(lo, width, n): their profile in

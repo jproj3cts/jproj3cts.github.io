@@ -1,4 +1,4 @@
-import { EMBED, PAGE_MODE, TEST_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
+import { EMBED, PAGE_MODE, STORE_KEY, TEST_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
 import { modePage } from './designs.js';
 import { hooks } from '../core/hooks.js';
 import { V, project } from '../state/project.js';
@@ -15,7 +15,7 @@ import { needsShown } from '../ui/pro.js';
 import { fillRail } from '../ui/rail.js';
 import { API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
 import { gateSignIn } from './nudges.js';
-import { keepSnapshot, scheduleSave } from './autosave.js';
+import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
@@ -41,6 +41,8 @@ function cloudKeep() {
 export function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) leaseStop(cloud);
   setCloud(link); clearTimeout(cloudTimer);
+  // the bench here and its new link kept together (io/autosave.js autosaveText): a reload restores the one with the other
+  autosaveNow();
   cloudKeep(); cloudSay(link ? 'Saved to the cloud' : '');
   cloudGates();
   leaseStart();
@@ -550,7 +552,20 @@ export function wireCloud() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && cloud && cloud.dirty) cloudPush({ keepalive: true }); });
 
   {
-    try { const v = !TEST_MODE && !EMBED && JSON.parse(localStorage.getItem(CLOUD_KEY)); if (v && v.id) setCloud(v); } catch (err) { /* none */ }
+    // the link kept for a reload, taken up only when the autosave restored with it is a copy of that same bench: the two
+    // are kept apart and every tab writes both, so after a crash they can come from two tabs, and the bench restored
+    // here would otherwise be saved over the other tab's cloud bench. Not the same (or an autosave from before it said
+    // which): the bench restored stays in this browser alone, and the cloud bench is opened again from My benches.
+    try {
+      const v = !TEST_MODE && !EMBED && JSON.parse(localStorage.getItem(CLOUD_KEY));
+      if (v && v.id) {
+        if (autosaveCloudOf(localStorage.getItem(STORE_KEY)) === v.id) setCloud(v);
+        else {
+          localStorage.removeItem(CLOUD_KEY);
+          setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My benches to carry on with it.'), 2500);
+        }
+      }
+    } catch (err) { /* none */ }
     document.getElementById('btnCloudSave').addEventListener('click', e => { if (!gated(e.currentTarget)) cloudSave(); });
     document.getElementById('btnCloudList').addEventListener('click', e => { if (!gated(e.currentTarget)) openSpace(); });
     // JEKsuite's mark at the bar's far left, always there (JEKsuite signs people in itself): its own tab, the same one

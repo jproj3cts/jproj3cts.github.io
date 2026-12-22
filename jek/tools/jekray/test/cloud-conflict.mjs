@@ -6,7 +6,9 @@
      4  saved from another tab, changes here too: these are saved on top, with a notice that offers the other
      5  saved by someone else: asked, as before
      6  disconnected edits survive a reload and save on reconnection
-     7  signed out on reconnection, the edit stays here without an upload */
+     7  signed out on reconnection, the edit stays here without an upload
+     8  two tabs, one on the cloud bench and one on another bench; the browser crashes: the reload never saves the other
+        bench over the cloud one (the autosave and the link come from different tabs) */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const pw = await import('playwright').catch(async () => (await import('node:module')).createRequire(import.meta.url)('playwright'));
@@ -19,12 +21,14 @@ const bench = (extra = {}) => ({ format: 'jekray', version: 1, name: 'Bench', el
 const b = await pw.chromium.launch(); let failed = 0;
 async function scene(name, run) {
   if (process.argv.includes('--offline') && !/^[67] /.test(name)) return;
+  if (process.argv.includes('--tabs') && !/^8 /.test(name)) return;
   const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), p = await ctx.newPage();
   const S = { versions: [null, JSON.stringify(bench()), JSON.stringify(bench())], by: ME, puts: [], drop: false };   // versions[v]: its content; head: the last
   const head = () => S.versions.length - 1, j = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(body) });
   // Only the local app and this stand-in API may receive requests.
   await ctx.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
-  await p.route('http://localhost:8787/**', async route => {
+  // (on the context, so a second tab, and the page opened after a crash, reach it too)
+  await ctx.route('http://localhost:8787/**', async route => {
     if (S.offline) return route.abort();
     const q = route.request(), u = new URL(q.url()), m = q.method(), path = u.pathname;
     if (m === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true', 'access-control-allow-headers': 'content-type,if-match,accept', 'access-control-allow-methods': 'GET,PUT,POST,DELETE' } });
@@ -53,7 +57,7 @@ async function scene(name, run) {
   // (the versions as the page itself writes a bench: what it opened, saved once, is version 2 and the one before it)
   const mine = () => p.evaluate(() => JSON.stringify(window.JEKray.serialize())), other = async change => { const o = JSON.parse(await mine()); change(o); return JSON.stringify(o); };
   const reload = async () => { await p.reload(); await p.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 }); await p.waitForTimeout(1500); };
-  try { await open(); S.versions[1] = S.versions[2] = await mine(); [ok, why] = await run({ p, S, head, open, reload, other, say, edit, save }); if (errs.length) { ok = false; why += ' errors: ' + errs.join('; '); } }
+  try { await open(); S.versions[1] = S.versions[2] = await mine(); [ok, why] = await run({ p, ctx, S, head, open, reload, other, say, edit, save, errs }); if (errs.length) { ok = false; why += ' errors: ' + errs.join('; '); } }
   catch (e) { why = 'threw: ' + String(e.message).split('\n')[0]; }
   console.log((ok ? 'ok   ' : 'FAIL ') + name + (why ? '  [' + why + ']' : '')); if (!ok) failed++;
   await ctx.close();
@@ -118,6 +122,40 @@ await scene('7 signed out on reconnect keeps the local edit without saving', asy
   await checked;
   const kept = await p.evaluate(() => window.JEKray.byName('C').x === 98 && JSON.parse(localStorage.getItem('jek-cloud-link'))?.dirty);
   return [kept && !S.puts.length && head() === 2, 'cloud revision ' + head()];
+});
+await scene('8 two tabs and a crash: the other tab\u2019s bench is never saved over the cloud one', async ({ p, ctx, S, head, edit, errs }) => {
+  const STORE = 'jek-raytracer-session-v1';
+  const ready = async q => { await q.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 }); await q.waitForTimeout(1500); await q.locator('button', { hasText: 'Got it' }).first().click({ timeout: 1500 }).catch(() => {}); };
+  // a second tab: it comes up on the cloud bench (restored), then another bench is opened in it
+  const q = await ctx.newPage(); q.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
+  await q.goto(origin + '/jek/tools/jekray.html'); await ready(q);
+  // (opened as a person opens a file: File › Open's file input)
+  await q.setInputFiles('#fileJekray', { name: 'other.jekray', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'jekray', version: 1, name: 'Other bench', elements: [{ type: 'source', id: 'S2', name: 'S2', x: 0, y: 30, angle: 0 }, { type: 'screen', id: 'C2', name: 'C2', x: 40, y: 30, angle: 180 }] })) });
+  await q.waitForFunction(() => !!window.JEKray.byName('C2'), null, { timeout: 15000 });
+  await q.locator('.rt-dialog[open] button', { hasText: /Open|Replace|Discard|OK/ }).first().click({ timeout: 1500 }).catch(() => {});
+  await q.fill('#projName', 'Other bench');
+  await q.waitForFunction(k => /Other bench/.test(localStorage.getItem(k) || ''), STORE);
+  // the cloud bench edited in the first tab: its link is kept again, with unsaved changes
+  await edit(91); await p.fill('#projName', 'Bench edited');
+  await p.waitForFunction(k => /Bench edited/.test(localStorage.getItem(k) || '') && JSON.parse(localStorage.getItem('jek-cloud-link') || 'null')?.dirty, STORE);
+  // then the second tab, last: the browser's one autosave is now its bench
+  await q.fill('#projName', 'Other bench, edited');
+  await q.waitForFunction(k => /Other bench, edited/.test(localStorage.getItem(k) || ''), STORE);
+  const putsBefore = S.puts.length;
+  // the crash: both tabs gone without a word (no closing save), and the page opened again
+  S.offline = true; await q.close({ runBeforeUnload: false }); await p.close({ runBeforeUnload: false }); S.offline = false;
+  const r = await ctx.newPage(); r.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
+  await r.goto(origin + '/jek/tools/jekray.html'); await ready(r);
+  await r.evaluate(() => { const J = window.JEKray; J.checkpoint(); J.set('C2', { x: 44 }); });
+  await r.fill('#projName', 'Other bench, after the crash');
+  await r.waitForTimeout(2500);
+  await r.evaluate(() => document.getElementById('btnCloudSave').click()).catch(() => {});
+  await r.waitForTimeout(2000);
+  const st = await r.evaluate(() => ({ name: document.getElementById('projName').value, link: localStorage.getItem('jek-cloud-link'), C2: !!window.JEKray.byName('C2'), toast: (document.getElementById('toast') || {}).textContent || '' }));
+  const overB1 = S.versions.slice(3).some(v => /Other bench/.test(v));
+  await r.close();
+  // nothing went up over the cloud bench after the crash, the bench restored is the other one, and it is linked to nothing
+  return [!overB1 && S.puts.length === putsBefore && st.C2 && !st.link && /not linked/.test(st.toast), JSON.stringify({ overB1, head: head(), st, puts: S.puts.slice(putsBefore) })];
 });
 await b.close(); srv.close();
 console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);

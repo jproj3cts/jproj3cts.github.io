@@ -40,11 +40,27 @@ How to keep it:
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.
 
+## Later (agreed as the proper model, not scheduled)
+
+- **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
+  paths refuses its reading. The proper model: each ray carries an amplitude and its optical path, added as fields.
+- **Mixing of unrelated tones in the electronics.** Two tones with no common period (1 kHz and 1.1 kHz) through a
+  nonlinear block make no mixing products: the electronics work period by period. Needs a solve in time (the servo
+  branch's time solve may be the base). Named in the electronics docs' limits.
+- **The vapour cell's density matrix.** After the sublevel rate equations above: coherences, so crossed linear pump and
+  probe, EIT and a cell in a magnetic field with optical pumping.
+
 ## Known problems
 
 - **Gaussian mode's fibre coupling efficiency behind an aperture**: the light "arriving" is counted before the cut, so
   a fibre behind an iris reads, for example, 54% where the diffracted field reads 75% of what actually arrives. The
   power into the fibre agrees; only the percentage is off.
+- **The diffracted field against the Gaussian beams on two benches**: on the gain-sheet and solid-shadow benches a
+  detector read from the field is about 1% off the Gaussian figure (before the single light model too; those tests
+  run with Gaussian beams). A steering-mirror drive bench reads 1.7% below the ray trace in the field. Both look like
+  the field engine's own accuracy; not looked into further.
+- **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
+  says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
   - "Orbiting the 3D view while a rod's tilt sweep plays…": one long task of 227 ms against its 200 ms limit on a
     loaded CI runner (main, 7c67b9fa). Nothing rebuilt; timing only.

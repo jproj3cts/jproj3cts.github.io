@@ -6,6 +6,11 @@ conventions; `jek/tools/jekray/README.md` has the tool's module rules, `jek/tool
 
 ## Working rules
 Several people work on this repository, each with their own Claude sessions. The owner is jproj3cts.
+- **What is planned and in progress is in `PLANS.md`** (repository root): read it before starting work. Add your work
+  under In progress when you start (branch, whose, state), write a decision down with its reason when one is made, move
+  a bug or flaky check you find and leave to Known problems, and delete an item once it lands (the commit, its pull
+  request and the release notes are the record then). A session's own task list and conversation are gone when it
+  ends and no one else sees them: anything another session should know goes in `PLANS.md`.
 - **Work on a branch and open a pull request into `main`.** `main` is protected: a pull request, an approving review
   and green CI are needed to merge, and every pull request needs the owner's review (`.github/CODEOWNERS`). Never try
   to push to `main` directly or to get round the protection. The owner may push to `main`, and in the owner's own
@@ -51,6 +56,7 @@ The site should read as written by the people who build the things on it. Before
 ## Where things are
 | Area | Path |
 |---|---|
+| Plans, work in progress, decisions not yet built, known problems | `PLANS.md` |
 | The tool (source) | `jek/tools/jekray/src/` — built into `jek/tools/jekray.html` (committed) |
 | Browser test suite | `jek/tools/jekray-tests.html` (`?dev=1` runs it on the unbuilt modules via `jekray-dev.html`) |
 | Example benches | `jek/tools/demos/*.jekray` (+ `thumbs/`) |

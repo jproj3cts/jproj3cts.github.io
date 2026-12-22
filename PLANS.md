@@ -1,0 +1,73 @@
+# Plans and work in progress
+
+What is being worked on, what has been decided but not started, and what is known to be wrong. Every session reads this
+before starting work and keeps it current (CLAUDE.md, "Working rules"). It is for the people building the site and the
+tools: nothing secret, no customer or account details.
+
+How to keep it:
+- **Start of work**: add or update the item under *In progress*, with the branch, whose it is and a one-line state.
+- **A decision**: write it under *Decided, not started* with what was settled and why, so a later session does not
+  argue it again. A decision the owner made carries their name and the date.
+- **Landed**: delete the item. The commit, its pull request and the release notes (`news.mjs`) are the record from
+  then on; this file is not a changelog.
+- **A bug or flaky test found and not fixed**: one line under *Known problems*, with where it shows.
+- Keep each item to a few lines. Detail belongs in the branch, the pull request or the docs.
+
+## In progress
+
+- **Servo block and feedback loops through the light** (JEKray). Branch `claude/servo-loop`, pull request #50 (owner).
+  Main merged in; one local commit not yet pushed (the holder-turn fix, already on main as 26915560, so it merges
+  cleanly). Next: push, CI, owner's review. When it lands, correct "feedback loops are not closed" in
+  `jek/docs/jekray/index.md` (Limits, Dynamics).
+- **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure`, moving shared modules to `jek/tools/shared/`.
+  Restore point `pre-shared-restructure` (see CLAUDE.md). Waiting on Qiongyuan before deciding how it lands.
+
+## Decided, not started
+
+- **Vapour cell: rate equations over every Zeeman sublevel** (owner, 22 Dec 2026; pinned, not needed now). Replaces each
+  hyperfine line saturating on its own (`cellPlan` / `evalPlan` in `core/nlc.js`) for a cell with no field: populations
+  of every m sublevel of the ground and excited levels, Clebsch-Gordan strengths, decay by the branching ratios, and
+  relaxation as atoms cross the beam (transit), integrated over the atoms' velocities; no coherences. Reason: it puts
+  the crossovers at their right heights (optical pumping between hyperfine levels) and keeps Steck's saturation
+  intensity for linear light (2.50 mW/cm² on Rb 87 F=2→3), which the validation "Lamb dips and crossovers of
+  rubidium 87" checks the dip widths against to 3%. Lumping the sublevels was rejected: it moves that intensity to about
+  4.2 mW/cm² and fails the check. Beams must share a polarisation axis (parallel linear, or circular along the cell);
+  crossed linear needs coherences (the density matrix, later) and keeps today's model, the readout saying so. Cost:
+  tables over the beams' intensities, worked out in the worker.
+- **Overhauls 3 to 5** (owner, noted after overhauls 1 and 2):
+  - 3: a screen's readout tabs follow the bench's light model.
+  - 4: a source's kind chosen first (laser beam, ray fan, lamp or LED), its settings following.
+  - 5: saving and keeping routes.
+  Each needs its own plan agreed with the owner before building.
+
+## Later (agreed as the proper model, not scheduled)
+
+- **Coherent ray sums in Rays.** Rays carry no phase today, so in Rays a detector reached by one laser's light by two
+  paths refuses its reading. The proper model: each ray carries an amplitude and its optical path, added as fields.
+- **Mixing of unrelated tones in the electronics.** Two tones with no common period (1 kHz and 1.1 kHz) through a
+  nonlinear block make no mixing products: the electronics work period by period. Needs a solve in time (the servo
+  branch's time solve may be the base). Named in the electronics docs' limits.
+- **The vapour cell's density matrix.** After the sublevel rate equations above: coherences, so crossed linear pump and
+  probe, EIT and a cell in a magnetic field with optical pumping.
+
+## Known problems
+
+- **Gaussian mode's fibre coupling efficiency behind an aperture**: the light "arriving" is counted before the cut, so
+  a fibre behind an iris reads, for example, 54% where the diffracted field reads 75% of what actually arrives. The
+  power into the fibre agrees; only the percentage is off.
+- **The diffracted field against the Gaussian beams on two benches**: on the gain-sheet and solid-shadow benches a
+  detector read from the field is about 1% off the Gaussian figure (before the single light model too; those tests
+  run with Gaussian beams). A steering-mirror drive bench reads 1.7% below the ray trace in the field. Both look like
+  the field engine's own accuracy; not looked into further.
+- **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
+  says to work on it (CLAUDE.md).
+- **Flaky browser checks** (passed on rerun, never reproduced locally):
+  - "Orbiting the 3D view while a rod's tilt sweep plays…": one long task of 227 ms against its 200 ms limit on a
+    loaded CI runner (main, 7c67b9fa). Nothing rebuilt; timing only.
+  - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
+    (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`.
+  - "A held sweep keeps the bench at its true shape when the bench changes size" (Fibre extras): once in a full run.
+
+## Ideas, undecided
+
+(none written down yet)

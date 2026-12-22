@@ -30,7 +30,7 @@ import { deleteAvatar, getAvatar, putAvatar } from './avatars.js';
 import { ApiError, errorResponse, json } from './util.js';
 
 const VERSION = '0.1.0';
-// a bench (2 MB) and its JSON wrapping, with room to spare
+// any request but a bench's (B.BENCH_BODY) or a pack's to sign
 const MAX_BODY = 2 * 1024 * 1024 + 256 * 1024;
 
 async function purgeExpired(env) {
@@ -86,7 +86,7 @@ const router = new Router()
   // benches
   .on('GET', '/v1/workspaces/:w/benches', async (req, env, ctx, { w }) => json(await B.list(req, env, await requireUser(req, env, ctx), w)))
   .on('POST', '/v1/workspaces/:w/benches', async (req, env, ctx, { w }) =>
-    json(await B.create(req, env, await requireUser(req, env, ctx), w), 201),
+    json(await B.create(req, env, await requireUser(req, env, ctx), w), 201), { maxBody: B.BENCH_BODY },
   )
   .on('GET', '/v1/benches/:b', async (req, env, ctx, { b }) => {
     const out = await B.get(env, await requireUser(req, env, ctx), b);
@@ -95,7 +95,7 @@ const router = new Router()
   .on('PUT', '/v1/benches/:b', async (req, env, ctx, { b }) => {
     const out = await B.save(req, env, await requireUser(req, env, ctx), b);
     return json(out, 200, { ETag: `"${out.version}"` });
-  })
+  }, { maxBody: B.BENCH_BODY })
   .on('POST', '/v1/benches/:b/lease', async (req, env, ctx, { b }) => json(await B.lease(req, env, await requireUser(req, env, ctx), b)))
   .on('DELETE', '/v1/benches/:b/lease', async (req, env, ctx, { b }) => json(await B.release(env, await requireUser(req, env, ctx), b)))
   .on('PATCH', '/v1/benches/:b', async (req, env, ctx, { b }) => json(await B.patch(req, env, await requireUser(req, env, ctx), b)))

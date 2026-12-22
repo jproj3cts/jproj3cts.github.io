@@ -5,7 +5,7 @@
 // Works with or without a plan.
 
 import { me } from './users.js';
-import { TOOLS } from './benches.js';
+import { headOf, TOOLS } from './benches.js';
 import { zip } from './zip.js';
 
 // A file or folder name that every unzip tool keeps inside the folder it
@@ -45,7 +45,7 @@ export async function exportAll(env, user) {
       return parts.join('/');
     };
     const { results: benches } = await env.DB.prepare(
-      'SELECT folder_id, name, head_json, tool, file_key FROM benches WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY name',
+      'SELECT folder_id, name, head_json, head_key, tool, file_key FROM benches WHERE workspace_id = ? AND deleted_at IS NULL ORDER BY name',
     )
       .bind(w.id)
       .all();
@@ -58,7 +58,7 @@ export async function exportAll(env, user) {
       let name = `${dir}/${safe(stem)}.${ext}`;
       for (let i = 2; taken.has(name.toLowerCase()); i++) name = `${dir}/${safe(stem)} (${i}).${ext}`;
       taken.add(name.toLowerCase());
-      if (!file) files.push({ name, data: b.head_json });
+      if (!file) files.push({ name, data: await headOf(env, b) });
       else {
         const obj = b.file_key && (await env.BENCHES.get(b.file_key));
         if (obj) files.push({ name, data: new Uint8Array(await obj.arrayBuffer()) });

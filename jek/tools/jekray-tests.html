@@ -16367,7 +16367,7 @@ const TESTS = [
   },
   {
     name: 'Orbiting the 3D view while a rod’s tilt sweep plays its rendered field takes each step’s light as built: nothing built again after the first cycle',
-    why: 'the page as a reader has it (workers on), in a frame of its own, in 3D: a Gaussian beam through a fused-silica rod (a dipole array), its scattered glow on, the rod’s Axis tilt up swept 0 to 180° over 6 steps on a triangle (each tilt on the way up met again on the way down) with Render the diffracted field ticked. Once rendered and a cycle played, the view is orbited back and forth over one arc (gone over once first, so every part has been in view), for two more cycles: no step’s light is built again (the scattered glow’s volumes and ribbons, the beams), no shader program, texture or geometry is added, nothing is traced on the page, and no task on the page is longer than TASK_3D ms. A step and its twin each had a trace of its own with the same light, and the light, filed by the light alone, was built again at every step of every cycle',
+    why: 'the page as a reader has it (workers on), in a frame of its own, in 3D: a Gaussian beam through a fused-silica rod (a dipole array), its scattered glow on, the rod’s Axis tilt up swept 0 to 180° over 6 steps on a triangle (each tilt on the way up met again on the way down) with Render the diffracted field ticked. Once rendered and a cycle played, the view is orbited round one closed loop of pointer positions (gone round once first, so every part has been in view from each of them), for two more cycles: no step’s light is built again (the scattered glow’s volumes and ribbons, the beams), no shader program, texture or geometry is added, nothing is traced on the page, and no task on the page is longer than TASK_3D ms. A step and its twin each had a trace of its own with the same light, and the light, filed by the light alone, was built again at every step of every cycle',
     want: 1, tol: 0, unit: '',
     run: async () => {
       const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), TASK_3D = 200;
@@ -16390,28 +16390,31 @@ const TESTS = [
         // rendered, the particle's steps solved, and playing: then a cycle (2 s) and a little more, each step seen once
         for (let i = 0; i < 1800 && (!J.renderedSteps || J.renderedSteps() < 0 || J.activity().bench || J.activity().scat || J.sweepHold().holding); i++) await wait(100);
         await wait(3000);
-        // orbit (right-drag, a frame apart) back and forth over the same arc, however many frames the machine draws: the
-        // graphics card is handed a part's shape the first time the part comes into view, so the arc is gone over once
-        // before counting (an orbit that went on turning met parts it had not yet seen on a fast machine, one geometry more)
+        // orbit (right-drag, a frame apart) round one closed loop of N pointer positions, whole loops until ms have gone:
+        // the graphics card is handed a part's shape the first time the part comes into view, so the loop is gone round
+        // first, before counting. The positions are the loop's own, not the clock's, and each orbit ends where it began,
+        // so the counted orbit sees just the views the warm-up saw however many frames the machine draws (when the path
+        // followed the clock, and ended wherever the time ran out, a slow machine's second orbit met a view the first had
+        // not, and a part's shape was handed over then, once)
         const raf = () => new Promise(r => W.requestAnimationFrame(() => r()));
+        const N = 90, at = k => [200 + 120 * Math.sin(2 * Math.PI * k / N), 180 + 20 * Math.sin(4 * Math.PI * k / N)];
         const orbit = async ms => {
-          V.pointer('pointerdown', 200, 180, { button: 2, buttons: 2 });
-          const t0 = performance.now(); let x = 200;
-          while (performance.now() - t0 < ms) { const u = (performance.now() - t0) / 1000; x = 200 + 120 * Math.sin(2 * Math.PI * u / 1.6); V.pointer('pointermove', x, 180 + 20 * Math.sin(2 * Math.PI * u / 1.1), { button: 2, buttons: 2 }); await raf(); }
-          V.pointer('pointerup', x, 180, { button: 2, buttons: 0 });
+          V.pointer('pointerdown', ...at(0), { button: 2, buttons: 2 });
+          const t0 = performance.now();
+          do { for (let k = 1; k <= N; k++) { V.pointer('pointermove', ...at(k), { button: 2, buttons: 2 }); await raf(); } } while (performance.now() - t0 < ms);
+          V.pointer('pointerup', ...at(0), { button: 2, buttons: 0 });
         };
-        // (the warm-up as long as the counted orbit, so it goes through the same views of the bench: a shorter one left
-        // some angles of the second orbit unseen on a slow machine, and a part's shape was handed over then, once)
         await orbit(4000);
         await wait(500);
         const b0 = V.builds(), tc0 = J.traceInfo().count;
-        const lt = [], ob = new W.PerformanceObserver(l => { for (const e of l.getEntries()) lt.push(Math.round(e.duration)); });
+        // (each long task's length and when it began, ms into the orbit, so a failure says where the time went)
+        const lt = [], when = [], tl = W.performance.now(), ob = new W.PerformanceObserver(l => { for (const e of l.getEntries()) { lt.push(Math.round(e.duration)); when.push([Math.round(e.startTime - tl), Math.round(e.duration)]); } });
         ob.observe({ type: 'longtask' });
         // then for two cycles
         await orbit(4000);
         ob.disconnect();
         const b1 = V.builds(), tc1 = J.traceInfo().count;
-        const res = { b0, b1, steps: b1.builds - b0.builds, rebuilt: b1.lightBuilt - b0.lightBuilt, reused: b1.lightReused - b0.lightReused, gpu: [b1.programs - b0.programs, b1.textures - b0.textures, b1.geometries - b0.geometries], traced: tc1 - tc0, worst: Math.max(0, ...lt), n: lt.length };
+        const res = { b0, b1, steps: b1.builds - b0.builds, rebuilt: b1.lightBuilt - b0.lightBuilt, reused: b1.lightReused - b0.lightReused, gpu: [b1.programs - b0.programs, b1.textures - b0.textures, b1.geometries - b0.geometries], traced: tc1 - tc0, worst: Math.max(0, ...lt), n: lt.length, longest: when.sort((p, q) => q[1] - p[1]).slice(0, 5) };
         const ok = res.steps >= 2 && res.reused >= 2 && res.rebuilt === 0 && res.gpu.every(d => d <= 0) && res.traced === 0 && res.worst < TASK_3D;
         console.log('orbit while a sweep plays', JSON.stringify(res));
         return ok ? 1 : 0;

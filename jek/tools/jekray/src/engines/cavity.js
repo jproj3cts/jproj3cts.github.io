@@ -1,4 +1,5 @@
 import { gainAt, gainSmall } from '../core/crystals.js';
+import { accN } from '../state/accuracy.js';
 import { hermite, m2Of } from '../core/pulses.js';
 import { fanFromGauss, modeM2 } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
@@ -814,7 +815,7 @@ export function* cavSteady(inst, beams, b, decision0, eng) {
   }
   const at = cavAtOf(H, m, beta);
   // the scan over one free spectral range, and its strongest resonance found finely
-  const nS = 2048, scan = new Float64Array(nS);
+  const nS = accN(2048, 512, 8192, 'cav'), scan = new Float64Array(nS);     // (at the bench's accuracy)
   let kBest = 0;
   for (let i = 0; i < nS; i++) { scan[i] = at(-Math.PI + 2 * Math.PI * i / nS).P; if (scan[i] > scan[kBest]) kBest = i; }
   let lo = -Math.PI + 2 * Math.PI * (kBest - 1) / nS, hi = -Math.PI + 2 * Math.PI * (kBest + 1) / nS;

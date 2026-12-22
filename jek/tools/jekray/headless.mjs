@@ -23,7 +23,8 @@ export async function engine() {
     import('./src/state/params.js'), import('./src/engines/lens-design.js'), import('./src/engines/rf-design.js'), import('./src/engines/rf-sweep.js'), import('./src/core/horns.js'),
     import('./src/engines/lens-analysis.js'), import('./src/core/assembly.js'), import('./src/io/zmx-export.js'), import('./src/engines/lens-opt.js'), import('./src/engines/lens-engine.js'), import('./src/engines/spectrometer.js')]);
   const [DX, DF, CCDE] = await Promise.all([import('./src/engines/data-export.js'), import('../shared/core/datafiles.js'), import('./src/engines/ccd.js')]);
-  ENGINE = { ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, DX, DF, CCDE };
+  const ACC = await import('./src/state/accuracy.js');
+  ENGINE = { ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, DX, DF, CCDE, ACC };
   return ENGINE;
 }
 const round = (v, p = 6) => (typeof v === 'number' && isFinite(v) ? +v.toPrecision(p) : v);
@@ -47,6 +48,8 @@ export async function openBench(data) {
     /* the parts: name, type and place */
     elements() { return E.ST.project.elements.map(e => ({ name: e.name, type: e.type, x: e.x, y: e.y, angle: e.angle })); },
     element(name) { return plain(byName(name)); },
+    /* the bench's accuracy, 'draft', 'normal' or 'fine': read, or set (the parts' counts that follow it with it) */
+    accuracy(level) { if (level !== undefined) { E.ACC.setAccuracy(level); traced = false; } return E.ACC.accuracy(); },
     /* a part suppressed (on, the default) or unsuppressed: out of the bench and every engine, its fibres waiting, until unsuppressed */
     suppress(name, on = true) { E.ST.setSuppressed([byName(name)], !!on); traced = false; return this; },
     /* a parameter by its path (as the panels and sweeps name it: "x", "surfaces.0.R", "mmw.ghz"); setting one traces again */

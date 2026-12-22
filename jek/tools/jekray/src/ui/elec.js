@@ -177,7 +177,7 @@ function elecPanelFor(el) {
   panel.append(h('h3', null, K.label));
   if (el.kind === 'custom') {
     const settings = exp('customDC') ? customDcEditor(el)
-      : h('p', null, 'This component still runs. To edit it, turn on Custom component under Help › Experimental features.');
+      : h('p', null, 'This component still runs. To edit it, turn on Custom component under Settings › Experimental features.');
     panel.append(settings, readoutBox('elec'));
     return;
   }

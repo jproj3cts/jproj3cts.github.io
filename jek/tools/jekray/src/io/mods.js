@@ -182,7 +182,7 @@ export function modPanel(el) {
   const pk = modPack(el), D = modDefOf(el), st = modStatus(el);
   panel.append(h('h3', null, modName(el)));
   panel.append(h('p', { class: 'rt-hint' }, 'A part from the mod ' + (pk ? pk.name + (pk.author ? ' by ' + pk.author : '') + ', version ' + pk.packVersion : el.mod.id) + '.' + (D && D.summary ? ' ' + D.summary : '')));
-  if (st) panel.append(h('p', { class: 'note warn' }, 'Not working: ' + st + '.' + (pk ? '' : ' Its parts stand in, and pass nothing, until it is installed (File › Part packs…, or open a bench that carries it).')));
+  if (st) panel.append(h('p', { class: 'note warn' }, 'Not working: ' + st + '.' + (pk ? '' : ' Its parts stand in, and pass nothing, until it is installed (Tools › Part packs…, or open a bench that carries it).')));
   else if (MODS.waiting.size) panel.append(h('p', { class: 'note' }, 'Working it out…'));
   if (pk && el.mod.hash && pk.hash !== el.mod.hash) panel.append(h('p', { class: 'note' }, 'Made with another version of the module: this browser runs the one installed (' + pk.packVersion + ').'));
   const rows = h('div', { class: 'rt-rows' });

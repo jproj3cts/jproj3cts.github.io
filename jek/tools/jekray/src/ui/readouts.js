@@ -113,7 +113,7 @@ function updateReadoutsIn(container, el) {
       ['Rays from sources', String(T.emitted || 0)], ['Ray segments drawn', String(T.rays.length)],
       ['Stopped at the limit', String(T.limited || 0)], ['Dropped below the power floor', String(T.dropped || 0)],
       ...(T.absorbed > 0.0001 ? [['Absorbed in glass', (+pctOfSources(T.absorbed).toPrecision(3)) + '% of emitted']] : [])],
-      T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Lower the ray count, the interaction limit, or raise the power floor.'
+      T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
         : 'First-order figures come from three thin rays sent in parallel to the first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.'];
   } else if (el.type === 'screen') {
     const st = screenStats(el);

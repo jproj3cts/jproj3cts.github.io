@@ -9,7 +9,7 @@ A box is a group of parts with a cover. Its parts are picked, moved, turned and 
 closed, with the ports of its parts that nothing inside uses on its sides. Its parts are still the bench's own, and the
 light, fibres and signals go through them as they did before.
 
-Boxes are an experimental feature: switch **Boxes** on under **Help › Experimental features**. Making or changing a box
+Boxes are an experimental feature: switch **Boxes** on under **Settings › Experimental features**. Making or changing a box
 needs JEKrayPro. A bench that has boxes is drawn with them for anyone who opens it.
 
 ## Make a box

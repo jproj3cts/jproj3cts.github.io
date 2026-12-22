@@ -23,6 +23,8 @@ export const FIBRE = {
       // how the field of the beam it sends out is worked out, as a source's
       popN: [128, 256, 512, 1024].includes(+e.popN) ? +e.popN : 256,
       popModel: e.popModel === '2d' ? '2d' : 'auto',
+      // its rays and its field grid set by hand: kept whatever the bench's accuracy (state/accuracy.js)
+      ...(e.raysSet === true ? { raysSet: true } : {}), ...(e.popSet === true ? { popSet: true } : {}),
       absorb: true,
     });
   },
@@ -31,7 +33,7 @@ export const FIBRE = {
     angle: 'the direction its face points: towards the light it takes in, and the way it sends light out. Its fibre port is on the back.',
     fields: { length: 'mm: the ferrule face width.', core: 'µm core diameter (mode field set from core and NA).', na: 'numerical aperture.',
     emitRays: 'rays in the fan it sends out, 0 to 51.', emitPattern: '"line" (the default, in the bench plane), "cross", "grid" or "hex": its rays across the beam, up and down it too, as a source\'s pattern.',
-    popN: 'grid points for the field of the beam it sends out: 128, 256, 512 or 1024.', popModel: '"auto" (round when it can be) or "2d" (always 2D, with polarisation).',
+    popN: 'grid points for the field of the beam it sends out: 128, 256, 512 or 1024; at the bench\'s accuracy\'s own figure (Draft 128, Normal 256, Fine 512) it follows the accuracy.', raysSet: 'true: its rays were set by hand, kept whatever the bench\'s accuracy (otherwise 5 at Normal, 3 at Draft, 10 at Fine).', popSet: 'true: its grid points were set by hand, kept whatever the bench\'s accuracy.', popModel: '"auto" (round when it can be) or "2d" (always 2D, with polarisation).',
     coll: 'mm: the focal length of a collimating lens on the tip (0, the default, for a bare tip). With one, a single-mode tip sends out a collimated beam of 1/e² radius λf/(π w), w the fibre mode, and takes in by that beam\'s mode.' },
   },
 };

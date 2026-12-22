@@ -6,7 +6,9 @@ import { catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
-import { benchNms, getEl, lightMode } from '../state/elements.js';
+import { allSources, benchNms, getEl, lightMode } from '../state/elements.js';
+import { finerHint } from './accuracy.js';
+const gaussSrcs = () => allSources().filter(s => s.gauss);
 import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
@@ -355,7 +357,7 @@ export function diffractionSection(el, more) {
     cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
     if (!D) {
       drawDiff(cv, null, el);
-      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (View \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
+      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (Settings \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
         'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
       return;
     }
@@ -403,9 +405,9 @@ export function diffractionSection(el, more) {
     if (D.tilt > 1) notes.push('The screen is tilted ' + (+D.tilt.toPrecision(3)) + '\u00b0 to the beam: the map is the beam\u2019s cross-section projected onto it, without the extra spread along the tilt.');
     if (el.type === 'mirror') notes.push('The field is the light arriving, on the plane where it meets the mirror: before it reflects, and without the mirror\u2019s curvature.');
     else if (D.curved) notes.push('The screen\u2019s curvature is not included in the field.');
-    if (D.coarse.length) notes.push(D.coarse.map(id => (getEl(id) || {}).name).join(', ') + ' has detail finer than three grid samples, so its diffraction here is only roughly right: raise the source\u2019s grid points.');
-    if (D.full && D.full.length) notes.push('After ' + D.full.map(id => (getEl(id) || {}).name).join(', ') + ' the light fills its grid, so the field here can be a few percent out: raise the source\u2019s grid points.');
-    if (D.steep.length) notes.push('The wavefront after ' + D.steep.map(id => (getEl(id) || {}).name).join(', ') + ' turns faster than the grid can follow, so the field is carried on without what that surface does beyond focusing: raise the source\u2019s grid points, or narrow the beam there (the grid holds the whole beam, and at most ' + POP_N_MAX + ' points across it).');
+    if (D.coarse.length) notes.push(D.coarse.map(id => (getEl(id) || {}).name).join(', ') + ' has detail finer than three grid samples, so its diffraction here is only roughly right: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
+    if (D.full && D.full.length) notes.push('After ' + D.full.map(id => (getEl(id) || {}).name).join(', ') + ' the light fills its grid, so the field here can be a few percent out: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + '.');
+    if (D.steep.length) notes.push('The wavefront after ' + D.steep.map(id => (getEl(id) || {}).name).join(', ') + ' turns faster than the grid can follow, so the field is carried on without what that surface does beyond focusing: ' + finerHint(gaussSrcs(), 'raise the source\u2019s grid points') + ', or narrow the beam there (the grid holds the whole beam, and at most ' + POP_N_MAX + ' points across it).');
     if (vs(el).diffView === 'phase') notes.unshift('The phase of the field across the screen, \u2212\u03c0 to \u03c0 as hue, brightness by its amplitude: taken along the polarisation of its brightest point, whose phase is zero. A beam meeting the screen at an angle shows tilt fringes; a diverging or converging one, rings of its curvature; a vortex, its turns of phase round a dark core.' + (D.launches > 1 ? ' Only the strongest laser\u2019s light has a phase here; the others add to the irradiance alone.' : ''));
     if (vs(el).diffView === 'pol') notes.unshift('The polarisation at each point: the colour is how circular it is (S3/S0: red right-handed, blue left-handed, white linear), its brightness the irradiance, and each ellipse the shape the field traces there, its long axis the direction of the polarisation (across the map is in the bench plane, p; up it, out of the plane, s). Separate lasers add as Stokes parameters, so where they overlap the light is partly polarised and the ellipses shrink by its degree of polarisation.');
     if (busy) notes.push('Updating\u2026');

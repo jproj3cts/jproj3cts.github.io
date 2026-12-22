@@ -82,7 +82,7 @@ export const V3D = (() => {
   let D = null, R = null;                                 // the page's parts, and the renderer's
   const st = new Map();                                   // per tab: { on, cam: { p, t } }
   let ctrl = (() => { try { return localStorage.getItem('jek-3d-mouse') === 'trackpad' ? 'trackpad' : 'default'; } catch (e) { return 'default'; } })();
-  let names = false;                                    // (the parts' names over them: View › Names in 3D)
+  let names = false;                                    // (the parts' names over them: View › In 3D › Names in 3D)
   // a tool of the view's own (the mate tool, ui/mate3d.js): it sees the canvas's presses and the keys first, and takes
   // those it wants (the left button, as a rule: turning and panning stay the view's)
   let tool = null;
@@ -189,7 +189,9 @@ export const V3D = (() => {
     D.cv.hidden = !on || !R; D.hint.hidden = !on;
     for (const n of D.bar) n.hidden = !on || !R;
     if (D.touch) D.mouse.hidden = true;
-    D.nm.hidden = !there; D.tc.hidden = !there; D.tc.setAttribute('aria-checked', String(lightOf().field3d === 'colour'));
+    D.nm.hidden = !there; D.tc.hidden = !there;
+    const sub3 = document.getElementById('view3dSub'); if (sub3) sub3.hidden = !there;      // (View › In 3D, its names and true colour)
+    D.tc.setAttribute('aria-checked', String(lightOf().field3d === 'colour'));
     // drawings are 2D only: the rail's Draw palette goes while the 3D view shows, and comes back after
     if (on !== D.wasOn) { D.wasOn = on; if (on && palette === 'draw') setPalette('free'); else fillRail(); }
     if (!on) D.vkey.hidden = true;
@@ -2982,7 +2984,7 @@ export const V3D = (() => {
     }
     return magmaTex;
   }
-  // the field in the light's own colours (View › True colour field in 3D; kept with the bench as light.field3d)
+  // the field in the light's own colours (View › In 3D › True colour field in 3D; kept with the bench as light.field3d)
   const trueCol = () => lightOf().field3d === 'colour';
   function volMeshes(G) {
     const V = R.vol, magmaTex = magmaMap();

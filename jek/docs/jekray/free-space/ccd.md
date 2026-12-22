@@ -68,7 +68,7 @@ The chip's face shows its pixels where they are wide enough on the page to see, 
 
 - The optimiser and tolerancing can take the light on the pixels, the highest count, the brightest pixel's share of the full well and its signal-to-noise as measures.
 - In a script, `J.ccd(name)` gives the exposure's figures, and `J.ccd(name, { frame: true })` its counts and electrons as well, row by row from the top ([Scripting](/jek/docs/jekray/scripting/)).
-- **File › Export data** gives each sensor's frame and electrons as arrays, and its figures among the readouts ([Data export](/jek/docs/jekray/data-export/)). The CSV button under the picture saves the counts, a row of the file a row of pixels.
+- **File › Export › Data** gives each sensor's frame and electrons as arrays, and its figures among the readouts ([Data export](/jek/docs/jekray/data-export/)). The CSV button under the picture saves the counts, a row of the file a row of pixels.
 
 ## Settings
 

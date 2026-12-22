@@ -6,7 +6,7 @@ description: Write and test a function that converts a voltage or a current on a
 element: { palette: Electronics, type: elec, kind: custom }
 ---
 
-Custom component is experimental. Sign in with a free account or JEKrayPro and open **Help › Experimental features**. Turn on experimental features and make sure **Custom component** is ticked. If you turn it off later, saved components still run and show their outputs. Turn it back on to edit their functions.
+Custom component is experimental. Sign in with a free account or JEKrayPro and open **Settings › Experimental features**. Turn on experimental features and make sure **Custom component** is ticked. If you turn it off later, saved components still run and show their outputs. Turn it back on to edit their functions.
 
 Choose **Add › Circuits › Custom component** to place the part. It starts with one input and one output, both set to **None**, and empty body and return fields.
 

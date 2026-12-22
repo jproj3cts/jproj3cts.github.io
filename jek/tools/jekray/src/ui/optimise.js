@@ -544,6 +544,8 @@ export function updateSweepButtons() {
   document.getElementById('btnPlayAll').disabled = !total || playing.size >= total;
   document.getElementById('btnSync').disabled = !total;
   pa.disabled = !playing.size;
+  // one item in the menu: Play all, or Pause all while any plays
+  document.getElementById('btnPlayAll').hidden = playing.size > 0; pa.hidden = !playing.size;
   (pa.querySelector('.lbl') || pa).textContent = playing.size ? 'Pause all (' + playing.size + ')' : 'Pause all';
   // the menu's button shows when sweeps are playing
   const sb = document.getElementById('btnSweeps');

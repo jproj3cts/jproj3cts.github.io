@@ -259,10 +259,10 @@ export function readoutTabs(el, stabs) {
   }
   bindSync(tabs, () => {
     const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
-    const mode = lightMode(), inField = 'read in the diffracted field: View \u203a Diffracted field';
+    const mode = lightMode(), inField = 'read in the diffracted field: Settings \u203a Diffracted field';
     const why = {
-      rays: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Rays are traced in the Rays model: View \u203a Rays' : 'No rays of a fan reach ' + what,
-      aber: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Aberrations are worked out from rays: View \u203a Rays' : 'No rays of a fan reach ' + what + ' to sweep across the field',
+      rays: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Rays are traced in the Rays model: Settings \u203a Rays' : 'No rays of a fan reach ' + what,
+      aber: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Aberrations are worked out from rays: Settings \u203a Rays' : 'No rays of a fan reach ' + what + ' to sweep across the field',
       plots: mode !== 'field' ? 'Its diffraction maps and plots are ' + inField : all.length ? '' : 'Nothing reaches ' + what,
       pulse: ((lastTrace.pulses && lastTrace.pulses[el.id]) || []).length ? '' : 'No pulse reaches ' + what + ' (a source or fibre laser with \u201cPulsed\u201d ticked)',
       trap: mode !== 'field' ? 'A trap is ' + inField : (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what,

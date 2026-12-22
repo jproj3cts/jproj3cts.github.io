@@ -1,4 +1,5 @@
 import { unit3 } from '../../../shared/core/numeric.js';
+import { accN, accuracyKey } from '../state/accuracy.js';
 import { C_SI } from '../core/cells.js';
 import { BEAM_Z } from '../core/constants.js';
 import { IN_WORKER } from '../../../shared/core/runtime.js';
@@ -44,7 +45,7 @@ const SCAT_TINY = 0.1;                    // |m| k (half the longest dimension) 
    or round ends, a spheroid), so a rod tilted by t and by t + 180 degrees is one rod, solved once and kept once. Its
    answer is worked out at the tilt brought into 0 to 180, which is also what its key holds. */
 export const scatTilt = el => { const t = +el.trapTilt || 0; return ((t % 180) + 180) % 180; };
-const scatFields = el => [el.trapShape, el.trapLen, particleAz(el), scatTilt(el), el.scatModel, el.scatDip, el.scatAt, el.scatDx, el.scatDy, el.scatDz, el.scatNA, el.scatDir, el.scatAng];
+const scatFields = el => [el.trapShape, el.trapLen, particleAz(el), scatTilt(el), el.scatModel, el.scatDip, el.scatAt, el.scatDx, el.scatDy, el.scatDz, el.scatNA, el.scatDir, el.scatAng, accuracyKey()];
 /* A Particle part is a point of the bench, in whatever light reaches it: the beams of a trace that pass it, each
    with where along it the particle is nearest (t), how far the particle is off its axis in the bench plane (x, to
    the beam's left) and above it (dz), and the beam's irradiance there against the others'. A beam counts when the
@@ -684,8 +685,8 @@ export function* scatterGen(el, R, opts) {
     ref = refFrom(dirs => dipoleFar(k, p1, dirs), out.rayleigh.Cext, out.rayleigh.Cabs, 1);
     ref.Csca = out.rayleigh.Csca;
   } else {
-    const o = opts || {}, across = el.scatDip > 0 ? el.scatDip : 10;
-    const lat = ddaPlan(P.shape, P.D, P.L, k, mAbs, { across, nMax: Math.min(SCAT_NHARD, o.nMax || (el.scatDip > 0 ? SCAT_NHARD : SCAT_NMAX)) });
+    const o = opts || {}, across = el.scatDip > 0 ? el.scatDip : accN(10, 3, 40, 'dip');     // (automatic: ten across at Normal accuracy)
+    const lat = ddaPlan(P.shape, P.D, P.L, k, mAbs, { across, nMax: Math.min(SCAT_NHARD, o.nMax || (el.scatDip > 0 ? SCAT_NHARD : accN(SCAT_NMAX, 3000, SCAT_NHARD, 'dip'))) });
     const dirB = Array.from(toFrame(body, Float64Array.from(d0), 1)), polB = Array.from(toFrame(body, Float64Array.from(pol), 2));
     const alpha = ddaAlpha(mr, mi, k, lat.d, 'ldr', dirB, polB), S = ddaSolver(lat, k, alpha);
     const D = { N: lat.N, d: lat.d * 1e9, mkd: lat.mkd, across: lat.across, capped: lat.capped, coarse: lat.coarse, iters: 0, resid: 0, converged: true, runs: 0 };

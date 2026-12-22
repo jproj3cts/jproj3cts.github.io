@@ -636,7 +636,7 @@ export function wireActions() {
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
 
   // leaving the page with changes not saved to a file (or the cloud): the browser asks first. This browser keeps
-  // the bench anyway (it opens again next time, and File › Earlier versions), so the question is only a reminder
+  // the bench anyway (it opens again next time, and File › Open recent › Earlier versions), so the question is only a reminder
   window.addEventListener('beforeunload', e => {
     if (TEST_MODE || EMBED || !unsaved || !project.elements.length || (cloud && !cloud.dirty)) return;
     e.preventDefault(); e.returnValue = '';

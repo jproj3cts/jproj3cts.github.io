@@ -21,7 +21,7 @@ import { funnel, track } from '../../../shared/io/usage.js';
    a lock that is never saved) and anything else changed is put back. Solved, the bar says so, in how many changes,
    and offers the next one, a link to share it, and (signed out) a free account, which keeps the list of those solved
    in any browser (jek-api src/exercises.js; signed out, this browser's own list, sent once they sign in).
-   Started from Help › Exercises or from a link (?ex=<id>). Nothing of it is in the bench: leave, and the bench is an
+   Started from Help › Tours and exercises › Exercises or from a link (?ex=<id>). Nothing of it is in the bench: leave, and the bench is an
    ordinary one, every part free. Counted as 'exercise' <id>.<step> and the funnel's 'solve'. */
 let EX = null;                   // { ex, from, snap: Map id -> JSON, fibres, ids: { id: fields }, names, changes, hints, solved, seen, values }
 const SOLVED_KEY = 'jek-exercises';             // this browser's list: { id: { at, changes } }
@@ -254,7 +254,7 @@ export function exercisePanel(box, el) {
   box.prepend(h('p', { class: 'note rt-exnote' }, f.length ? 'In this exercise you can change only its ' + f.map(k => EX_FIELDS[k] || k).join(' and ') + '.' : 'Held in place for this exercise.'));
 }
 
-/* Help › Exercises: the course, in order, each with what it teaches and a tick once solved; then the reels'
+/* Help › Tours and exercises › Exercises: the course, in order, each with what it teaches and a tick once solved; then the reels'
    challenges, newest first, each with its goal (core/exercises.js CHALLENGES), apart so they do not get in its way */
 export function showExercises(from) {
   track('exercise', 'list.' + (from || 'help'));

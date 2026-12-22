@@ -6,7 +6,7 @@ import { requestRender } from './render.js';
 
 /* ---------- Where the 2D diffracted field is worked out ----------
    On the processor (the compiled kernels, in the field workers), on the graphics card (WebGPU, engines/field-gpu.js),
-   or on whichever is likely quicker for the bench: the View menu's three items, shown while the experimental feature
+   or on whichever is likely quicker for the bench: the Settings menu's three items, shown while the experimental feature
    'gpu' is on. The card's fields are for what the page draws and plays; the optimiser, tolerancing, scripts and the
    data export keep to the processor, whose numbers are the ones checked. The choice goes with each request to a field
    worker (args.card), which falls back to the processor where the card cannot take the run (engines/beam-tree.js). */

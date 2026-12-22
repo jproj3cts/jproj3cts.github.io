@@ -156,7 +156,7 @@ export function packTile(pk, i, after) {
 }
 // the Packs tab of the picker: each pack, its parts by group
 export function packsBody(after) {
-  if (!PACKS.list.length) return [h('p', { class: 'rt-pnone' }, 'No part packs or modules installed. File › Part packs and modules… installs one from a file or a link.')];
+  if (!PACKS.list.length) return [h('p', { class: 'rt-pnone' }, 'No part packs or modules installed. Tools › Part packs and modules… installs one from a file or a link.')];
   const out = [];
   for (const pk of PACKS.list) {
     if (!pk.parts.length) continue;
@@ -336,7 +336,7 @@ function packDialogFill() {
       L.cls !== 'ok' ? h('div', null, packReportLink(pk)) : null), rm));
   }
 }
-/* the menus: File, Edit, View, Tools, Sweeps and Help, on the bar's menu bar */
+/* the menus: File, Edit, View, Settings, Tools, Sweeps and Help, on the bar's menu bar */
 /* the menus' icons: small line drawings on a 16 px square, in the text's colour, as a drawing
    program's menus have them; and a tick for an option that is on */
 export const MENU_ICONS = {
@@ -530,7 +530,7 @@ export function wirePacks() {
   });
   // one open at a time; with one of the menu bar's open, pointing at another opens that one instead, as a desktop menu bar does
   const shows = new Map();
-  for (const [bId, mId] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu'], ['btnAcct', 'acctMenu'], ['btnMore', 'moreMenu']]) {
+  for (const [bId, mId] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu'], ['btnAcct', 'acctMenu'], ['btnMore', 'moreMenu']]) {
     const btn = document.getElementById(bId), menu = document.getElementById(mId);
     const show = on => {
       menu.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
@@ -572,7 +572,7 @@ export function wirePacks() {
     if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); barBtns[(i + (e.key === 'ArrowRight' ? 1 : -1) + barBtns.length) % barBtns.length].focus(); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); if (btn.getAttribute('aria-expanded') !== 'true') btn.click(); }
   });
-  for (const [, mId] of [['', 'fileMenu'], ['', 'editMenu'], ['', 'viewMenu'], ['', 'toolsMenu'], ['', 'sweepsMenu'], ['', 'helpMenu'], ['', 'acctMenu'], ['', 'moreMenu']]) {
+  for (const [, mId] of [['', 'fileMenu'], ['', 'editMenu'], ['', 'viewMenu'], ['', 'settingsMenu'], ['', 'toolsMenu'], ['', 'sweepsMenu'], ['', 'helpMenu'], ['', 'acctMenu'], ['', 'moreMenu']]) {
     const top = document.getElementById(mId), btn = document.querySelector('[aria-controls="' + mId + '"]');
     top.addEventListener('keydown', e => {
       if (!['ArrowDown', 'ArrowUp', 'Home', 'End', 'ArrowRight', 'ArrowLeft'].includes(e.key)) return;
@@ -591,15 +591,15 @@ export function wirePacks() {
   document.getElementById('helpMenu').addEventListener('click', e => { const b = e.target.closest('[data-tour]'); if (b) startTour(b.dataset.tour); });
 
   // the menus' stand-ins for the bar's own buttons (a phone hides those)
-  for (const m of ['fileMenu', 'editMenu', 'viewMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu', 'moreMenu']) document.getElementById(m).addEventListener('click', e => { const b = e.target.closest('[data-click]'); if (b) setTimeout(() => document.getElementById(b.dataset.click).click()); });
+  for (const m of ['fileMenu', 'editMenu', 'viewMenu', 'settingsMenu', 'toolsMenu', 'sweepsMenu', 'helpMenu', 'moreMenu']) document.getElementById(m).addEventListener('click', e => { const b = e.target.closest('[data-click]'); if (b) setTimeout(() => document.getElementById(b.dataset.click).click()); });
 
   // the bar's own stand-ins (the beta pill, the fit and measure icons): they do what their menu items do
   for (const b of document.querySelectorAll('.rt-bar > [data-click], .rt-quick [data-click]')) b.addEventListener('click', e => { e.stopPropagation(); document.getElementById(b.dataset.click).click(); });
 
   menuIcons(document);
 
-  // the experimental features' box opens from the Help menu, which closes as it does
-  document.getElementById('btnExp').addEventListener('click', () => { document.getElementById('helpMenu').hidden = true; document.getElementById('btnHelpMenu').setAttribute('aria-expanded', 'false'); });
+  // the experimental features' box opens from the Settings menu, which closes as it does
+  document.getElementById('btnExp').addEventListener('click', () => { document.getElementById('settingsMenu').hidden = true; document.getElementById('btnSettings').setAttribute('aria-expanded', 'false'); });
 
   document.getElementById('btnSave').addEventListener('click', saveFile);
 

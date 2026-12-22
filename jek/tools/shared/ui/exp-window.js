@@ -5,7 +5,7 @@ import { h } from './dom.js';
    The Experimental features window, the same in JEKsuite and in an app
    A window of two panes, as a module selector is: every feature a row of a list (its tick, its name, where it is),
    found by the search box or the filters above it, and the row picked described in full beside the list. JEKsuite's
-   (its account menu) lists every app's; an app's own (JEKray's Help menu) only that app's (only: 'JEKray'), with a
+   (its account menu) lists every app's; an app's own (JEKray's Settings menu) only that app's (only: 'JEKray'), with a
    button to JEKsuite's for the rest. The switch and the ticks are the one store's either way (core/exp-list.js).
    expWindow({ id, only, signedIn, changed(S), toast, more }): changed keeps what was set (S: { on, picks }).
    ========================================================================== */

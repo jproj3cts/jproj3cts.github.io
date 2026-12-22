@@ -17,7 +17,7 @@ import { track } from '../../../shared/io/usage.js';
    ========================================================================== */
 /* the picker opens on the bench's own folder, when the bench is in the cloud */
 const here = () => (filmFolder.ws ? { ws: filmFolder.ws, folder: filmFolder.folder } : {});
-/* File › Import an object from my files…: an .stl or a .step, as from this computer */
+/* File › Import › An object from my files…: an .stl or a .step, as from this computer */
 export async function importObjectFromCloud(at) {
   const got = await pickCloudFile(Object.assign({ kinds: ['stl', 'step'], title: 'Import an object from my files' }, here()));
   if (!got) return;

@@ -8,7 +8,7 @@ description: Parts whose behaviour is code, written by anyone and run in a sandb
 
 <p class="dx-lead">A module is a part pack that carries code. Its code defines new parts: a plate with any amplitude and phase across its face, a polarisation plate, a fibre component, an electronics block, or a readout for screens and detectors. Anyone can write one and share it as a file or a link.</p>
 
-Modules are an experimental feature: sign in to use it (a free account is enough). Switch them on under **Experimental features…** in [JEKsuite](/jek/tools/jeksuite.html)’s account menu (or **Help › Experimental features (in JEKsuite)…** in JEKray, which opens it).
+Modules are an experimental feature: sign in to use it (a free account is enough). Switch them on under **Experimental features…** in [JEKsuite](/jek/tools/jeksuite.html)’s account menu (or **Settings › Experimental features (in JEKsuite)…** in JEKray, which opens it).
 
 ## How modules are kept safe
 
@@ -23,7 +23,7 @@ What a module is given is only the settings of its own parts and what it is aske
 
 ## Installing a module
 
-A module is a `.jekpack` file, installed as any [part pack](/jek/docs/jekray/part-packs/) is, from **File › Part packs and modules…**, a link, or by dropping it on the bench.
+A module is a `.jekpack` file, installed as any [part pack](/jek/docs/jekray/part-packs/) is, from **Tools › Part packs and modules…**, a link, or by dropping it on the bench.
 
 A module installs only when it is **signed and unchanged**: signed with its maker's JEKray account (shown as **✓ Signed by the JEKray account ‘*name*’**) or a verified organisation's (**✓ Verified: *organisation* (*domain*)**), unchanged since, and not revoked. A signature says which account made it, not who is behind that account: install a module only from a maker you trust. An unsigned module, or one changed after it was signed, is refused, from a file, a link or a bench, before any of its code runs. JEKray also checks that it has not been revoked, so a module installs only when you are online. A module installed before signing began keeps working, labelled **Unverified**; one that is revoked is turned off. See [Signed, Verified, Unverified and Revoked](/jek/docs/jekray/part-packs/#signed-verified-unverified-and-revoked).
 
@@ -51,7 +51,7 @@ A module is a version 2 part pack with a `code` entry:
 }
 ```
 
-Then sign it: **File › Part packs and modules… › Sign a pack file…** (with a free account). Signing sets its `author` to your account's name, claims its `id` for you, and adds its `sig`. Sign it again after every change: an edited module will not install until it is.
+Then sign it: **Tools › Part packs and modules… › Sign a pack file…** (with a free account). Signing sets its `author` to your account's name, claims its `id` for you, and adds its `sig`. Sign it again after every change: an edited module will not install until it is.
 
 The code is a script of at most 512 KB. It defines its parts by calling `jek.element`, `jek.plate`, `jek.component`, `jek.block` and `jek.readout`, each with a key (letters, digits, dashes and underscores) and a definition. Every definition can have:
 

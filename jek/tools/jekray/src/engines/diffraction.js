@@ -1,5 +1,6 @@
 import { fanEdge } from '../core/fan-edge.js';
 import { clamp } from '../../../shared/core/limits.js';
+import { accN } from '../state/accuracy.js';
 import { refIndex } from '../core/glass.js';
 import { AMU, C_SI } from '../core/cells.js';
 import { EPS0, TRAP_ATOMS, airIndex, particleOf, sphereAlpha, trapAlpha } from '../core/traps.js';
@@ -763,7 +764,8 @@ export function popDiffraction(el, R, opts) {
   }
   // (a size that is not a number, from an extent or fringe that is not, is the usual one: a NaN size made an empty map that
   // the page could not draw)
-  const MNc = coherent ? Math.max(256, Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_N, MN = Number.isFinite(MNc) ? MNc : MAP_N;
+  // (its size at the bench's accuracy: 128 incoherent at Normal, at least 256 coherent, fringes three pixels apart)
+  const MAP_NA = accN(MAP_N, 32, 512, 'map'), MNc = coherent ? Math.max(accN(256, 64, 1024, 'map'), Math.min(1024, Math.ceil(3 * 2 * H / pFine))) : MAP_NA, MN = Number.isFinite(MNc) ? MNc : MAP_NA;
   const map = new Float32Array(MN * MN), inc = new Float32Array(MN * MN), pm = polMaps(MN);
   // Stokes parameters over the whole spot, from the fields as they add at each point:
   // S1 = |Ep|^2 - |Es|^2 (in the bench plane against out of it), S2 at 45 degrees, S3 the

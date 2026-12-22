@@ -15,7 +15,7 @@ import { h } from '../../../shared/ui/dom.js';
 import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
-   File › Export figure…: the bench as a figure made for where it is going.
+   File › Export › Figure…: the bench as a figure made for where it is going.
    - Journal: white, no holes, the parts as line art (in their colours, or black lines and white fills), the light in
      its colour or black, the names in
      Helvetica all at one size in points, each clear of the parts and of the other names (render.js
@@ -431,7 +431,7 @@ export async function figureBlob(F) {
   if (f === 'pdf') return pdfDoc([F.g], project.name);
   return figurePng(F);
 }
-/* File › Export figure…'s Export */
+/* File › Export › Figure…'s Export */
 export async function exportFigure(preset, o) {
   if (!accountGate('export a figure')) return null;
   try {

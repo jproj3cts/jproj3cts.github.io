@@ -871,7 +871,7 @@ function mmShareOf(el, A) {
    lasers. Each such part reads nothing then, and says so, rather than another model's figure. */
 export function notRead(el) {
   const mode = lightMode();
-  if (el && el.type === 'particle' && mode !== 'field') return 'A particle\u2019s forces and the light it scatters are worked out in the diffracted field: View \u203a Diffracted field';
+  if (el && el.type === 'particle' && mode !== 'field') return 'A particle\u2019s forces and the light it scatters are worked out in the diffracted field: Settings \u203a Diffracted field';
   if (!el || mode === 'gauss') return '';
   if (mode === 'rays' && (el.type === 'detector' || el.type === 'ccd') && !el.mmw) return twoPaths(el);
   const tip = el.type === 'fibre' || !!el.mmw;

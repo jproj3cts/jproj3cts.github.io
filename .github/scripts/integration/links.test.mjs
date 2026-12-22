@@ -1,0 +1,24 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+test('the site forwards short links and JEKsuite manages personal links', () => {
+  const nf = readFileSync(new URL('../../../404.html', import.meta.url), 'utf8');
+  const m = /var short = (\/.*\/)\.exec\(path\);/.exec(nf);
+  assert.ok(m, 'the 404 page forwards /s/');
+  const re = eval(m[1]);
+  assert.ok(re.test('/s/ABCDEFGHJK') && re.test('/S/abcdefghjk/') && !re.test('/s/ABC') && !re.test('/s/ABCDEFGHJ1'));
+  assert.match(nf, /\/jek\/tools\/jekray\.html#s=" \+ short\[1\]\.toUpperCase\(\)/);
+  assert.match(nf, /var bench = \/\^\\\/R\\\//);
+  // My links, on JEKsuite (which took over My benches): the person's links, opened, copied and deleted there, with their personal workspace only
+  const cl = readFileSync(new URL('../../../jek/tools/jeksuite/src/ui/home.js', import.meta.url), 'utf8');
+  assert.match(cl, /P\.view === 'links' \? api\('\/v1\/me\/links'\)/);
+  assert.match(cl, /wsInfo && wsInfo\.kind === 'personal' \? railBtn\('My links', 'link'/);
+  assert.match(cl, /api\('\/v1\/links\/' \+ l\.id, \{ method: 'DELETE' \}\)/);
+});
+
+test('the API reports remaining share links without monthly usage counters', () => {
+  const api = readFileSync(new URL('../../../jek-api/src/tasters.js', import.meta.url), 'utf8');
+  assert.match(api, /TASTERS = \{\}/, 'the API keeps no month\u2019s uses');
+  assert.match(api, /left\.share = /, 'the API reports a free account\u2019s share links left');
+});

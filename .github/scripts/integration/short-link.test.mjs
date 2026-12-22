@@ -3,9 +3,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { srcTag, fromIgTag } from '../../../shared/core/src-tag.js';
+import { srcTag, fromIgTag } from '../../../jek/tools/shared/core/src-tag.js';
 
-const PAGE = fs.readFileSync(new URL('../../../../../jekray/index.html', import.meta.url), 'utf8');
+const PAGE = fs.readFileSync(new URL('../../../jekray/index.html', import.meta.url), 'utf8');
 const src = /function jekTarget[\s\S]*?\n}\n/.exec(PAGE)[0];
 const jekTarget = new Function(src + 'return jekTarget;')();
 

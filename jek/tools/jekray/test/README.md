@@ -28,7 +28,10 @@ change to a shared file (the data model, the project, the page boot, the registr
 to a file no area claims always runs everything. A test file changed itself is run as it is.
 
 The shared numerical helpers run in the page and workers. Changes to them select the full suite.
-The `io` area runs the shared source tag tests along with the short link and landing page checks.
+The `io` area runs the shared source tag tests along with the landing page checks.
+From the site root, `node .github/scripts/test-isolated.mjs jekray` builds and runs the full app suite in a clean copy.
+Cross-app, site and API checks run separately with `node --test .github/scripts/integration/*.test.mjs`.
+
 To run just the shared tests, use `node --test ../shared/test/*.test.mjs`.
 
 ## The areas
@@ -50,7 +53,7 @@ runs the checks whose names hold a text).
 | lens-design | the Optics designer: assemblies, the sequential engine, analyses, optimiser, tolerancing, drawings | the lens-* tests, assembly, cad-export, zmx-cb | The Optics designer (two groups), Surfaces: holes, stacks and mirror coatings; Import, files and tools |
 | rf | RF parts, antennas, graded and zoned lenses, the RF designer | rf-*, antenna, grin, zoned | RF: millimetre-wave quasi-optics; RF parts on the bench; The RF designer (two groups) |
 | scripts | scripts run against the bench | — | Scripts |
-| site | the documentation pages and their data | site-pages | Projects written elsewhere, and the AI guide |
+| site | the documentation pages and their data | site checks run in the integration suite | Projects written elsewhere, and the AI guide |
 | shared | the shared builder, lint and parser, both stylesheets, the data model, the project, the page boot, the registry, constants, hooks, the tests page, this runner | all | all |
 
 ## Stress runs

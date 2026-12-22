@@ -1,7 +1,7 @@
 /* A source's body (RB-48): a laser module, a chip or none, kept in the file; only a module stands in a V-clamp */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

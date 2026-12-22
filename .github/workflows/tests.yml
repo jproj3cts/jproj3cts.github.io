@@ -38,6 +38,9 @@ jobs:
       - name: JEKfilm and JEKray agree on materials and transferred coatings
         working-directory: .
         run: node --test .github/scripts/film-integration.test.mjs
+      - name: Site, account, usage and pack integration tests
+        working-directory: .
+        run: node --test .github/scripts/integration/*.test.mjs
       - name: The page is built from its sources
         run: node build.mjs --check
       - name: The docs tables and AI guide are the tool's own
@@ -57,7 +60,8 @@ jobs:
           cd "$isolated/shared"
           node --test test/*.test.mjs
       - name: Node tests
-        run: node test/run.mjs --full --no-browser
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jekray --no-browser
 
   jekray-browser:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
@@ -75,7 +79,8 @@ jobs:
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: The browser suite
-        run: node test/run.mjs --full --no-node
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jekray --no-node
 
   jekray:
     needs: [jekray-node, jekray-browser]

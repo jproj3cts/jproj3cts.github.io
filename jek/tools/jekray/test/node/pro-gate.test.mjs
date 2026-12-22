@@ -117,9 +117,9 @@ test('each piece of the designers’ work asks for JEKrayPro before it is done, 
   assert.ok(!astOf('ui/coat-workspace.js').body.some(s => s.type === 'ImportDeclaration' && /(^|\/)pro\.js$/.test(s.source.value)), 'the coating designer is not gated');
 });
 
-test('share links are JEKrayPro’s: made through the API with a plan, the QR code a short link, old links still opened, /s/ forwarded', () => {
+test('share links are JEKrayPro’s: made through the API with a plan, the QR code a short link, old links still opened', () => {
   const read = p => p.startsWith('src/') ? readSrc(p.slice(4)) : readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
-  const boot = read('src/ui/boot.js'), nf = read('../../../404.html');
+  const boot = read('src/ui/boot.js');
   // signed out, Share asks for a sign-in first (or offers a file); signed in without a plan, it says JEKrayPro is needed
   const sl = assertGated('io/share.js', 'shareLink', 'share a link');
   assert.ok(sl.before.some(s => s.type === 'IfStatement' && has(s.test, n => n.type === 'BinaryExpression' && n.operator === '===' && n.left.name === 'account' && n.right.type === 'Literal' && n.right.value === null)
@@ -133,17 +133,6 @@ test('share links are JEKrayPro’s: made through the API with a plan, the QR co
   // links opened: the short ones fetched, the long ones and the QR codes' /R/ read as before
   assert.match(boot, /#s=\(\[A-Za-z2-7\]\{10\}\)\$/);
   assert.match(boot, /#p=\(\[zjq\]\[A-Za-z0-9_-\]\+\)/);
-  const m = /var short = (\/.*\/)\.exec\(path\);/.exec(nf);
-  assert.ok(m, 'the 404 page forwards /s/');
-  const re = eval(m[1]);
-  assert.ok(re.test('/s/ABCDEFGHJK') && re.test('/S/abcdefghjk/') && !re.test('/s/ABC') && !re.test('/s/ABCDEFGHJ1'));
-  assert.match(nf, /\/jek\/tools\/jekray\.html#s=" \+ short\[1\]\.toUpperCase\(\)/);
-  assert.match(nf, /var bench = \/\^\\\/R\\\//);
-  // My links, on JEKsuite (which took over My benches): the person's links, opened, copied and deleted there, with their personal workspace only
-  const cl = readFileSync(new URL('../../../jeksuite/src/ui/home.js', import.meta.url), 'utf8');
-  assert.match(cl, /P\.view === 'links' \? api\('\/v1\/me\/links'\)/);
-  assert.match(cl, /wsInfo && wsInfo\.kind === 'personal' \? railBtn\('My links', 'link'/);
-  assert.match(cl, /api\('\/v1\/links\/' \+ l\.id, \{ method: 'DELETE' \}\)/);
 });
 
 test('a script, in JavaScript or Python, runs from the Scripts window only with JEKrayPro', () => {
@@ -291,9 +280,6 @@ test('a script’s save() files and its Save as… are made on the page behind t
 test('share links are a free account\u2019s few, counted by the API; no work in the browser is counted by the month', async () => {
   const { TASTER_NAMES, tasterOf } = await import('../../src/core/tasters.js');
   const { freeWork } = await import('../../src/ui/pro.js');
-  const api = readFileSync(new URL('../../../../../jek-api/src/tasters.js', import.meta.url), 'utf8');
-  assert.match(api, /TASTERS = \{\}/, 'the API keeps no month\u2019s uses');
-  assert.match(api, /left\.share = /, 'the API reports a free account\u2019s share links left');
   assert.deepEqual(Object.keys(TASTER_NAMES), ['share']);
   const whats = new Set();
   for (const file of srcFiles(fileURLToPath(srcUrl('.')))) {

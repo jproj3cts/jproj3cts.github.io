@@ -15,10 +15,6 @@ How to keep it:
 
 ## In progress
 
-- **Servo block and feedback loops through the light** (JEKray). Branch `claude/servo-loop`, pull request #50 (owner).
-  Main merged in; one local commit not yet pushed (the holder-turn fix, already on main as 26915560, so it merges
-  cleanly). Next: push, CI, owner's review. When it lands, correct "feedback loops are not closed" in
-  `jek/docs/jekray/index.md` (Limits, Dynamics).
 - **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure`, moving shared modules to `jek/tools/shared/`.
   Restore point `pre-shared-restructure` (see CLAUDE.md). Waiting on Qiongyuan before deciding how it lands.
 
@@ -62,8 +58,12 @@ How to keep it:
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
-  - "Orbiting the 3D view while a rod's tilt sweep plays…": one long task of 227 ms against its 200 ms limit on a
-    loaded CI runner (main, 7c67b9fa). Nothing rebuilt; timing only.
+  - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit
+    on a loaded CI runner (227 ms on main 7c67b9fa, 204 ms on the servo branch), and one GPU geometry more after the
+    counted orbit than before it (`gpu: [0,0,1]`). The orbit now goes round one closed loop, the warm-up and the counted
+    orbit alike (so not a view the warm-up missed), and it still failed once that way: the geometries' count goes down
+    as well as up between runs (64, 65), so something is likely freed and made again during the orbit. Next: log each
+    geometry made and freed, on CI. The log names the five longest tasks and when they began.
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`.
   - "A held sweep keeps the bench at its true shape when the bench changes size" (Fibre extras): once in a full run.

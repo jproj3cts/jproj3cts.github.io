@@ -45,7 +45,7 @@ export function parseSTL(src) {
 const b64OfBytes = u8 => { let s = ''; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000)); return btoa(s); };
 const bytesOfB64 = b => { const s = atob(b), u8 = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u8[i] = s.charCodeAt(i); return u8; };
 /* The mesh as kept with the bench: centred on its bounding box, its size, in file units. Kept
-   compact, so a bench with a CAD part in it still fits the cloud's 2 MB and a part My parts'
+   compact, so a bench with a CAD part in it still fits the cloud's 10 MB and a part My parts'
    256 KB: corners shared by triangles are kept once (welded), each coordinate a 16-bit step
    across the object's size (a 65535th of it: 1.5 µm on a 100 mm part), and the triangles as
    indices into them ('q16'). A mesh of more than `budget` triangles is simplified first, by

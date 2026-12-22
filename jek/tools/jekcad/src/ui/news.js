@@ -6,6 +6,7 @@ import { h } from '../../../jekray/src/ui/dom.js';
 export const APP_VERSION = '0.12.0';
 export const NEWS = [
   { v: '0.12.0', date: '23 Nov 2026', items: [
+    'A document in the cloud can now be up to <b>10 MB</b> (it was 2 MB), so a Part Studio can hold a larger imported STEP or STL file.',
     '<b>STL import</b>: File › Import STEP or STL brings in an .stl as solid parts, its flat triangles merged into faces (up to 20,000 triangles, taken as millimetres).',
     '<b>Files in your cloud folders</b>: Import STEP or STL, and a sketch’s DXF and Picture, open your folders when you are signed in, beside the file from your computer. An Import feature says which file and version it came from, and offers the new one when the file is uploaded again. <b>My parts</b> is gone: each part kept there is now its Part Studio, a document of its own in a My parts folder.',
     '<b>Sub-assemblies</b>: Insert puts another Assembly in as one piece. It moves as one, and a mate can join any part inside it.',

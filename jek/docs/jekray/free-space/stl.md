@@ -32,7 +32,7 @@ The choice you make is kept as the default for the next file. A file of one soli
 
 ## Kept with the bench
 
-The triangles are kept with the bench, so a saved bench, a cloud bench or a share link carries the object. They are kept compactly: corners shared by triangles once, and each coordinate as one of 65 536 steps across the object (1.5 µm on a 100 mm part). A mesh of more than 40 000 triangles is simplified as it comes in, by merging the corners that fall in each cell of a grid just coarse enough, so that a bench with a CAD part in it still fits the cloud's 2 MB. The panel says when it was, and to what detail; since the object only stops light, its outline is what matters.
+The triangles are kept with the bench, so a saved bench, a cloud bench or a share link carries the object. They are kept compactly: corners shared by triangles once, and each coordinate as one of 65 536 steps across the object (1.5 µm on a 100 mm part). A mesh of more than 40 000 triangles is simplified as it comes in, by merging the corners that fall in each cell of a grid just coarse enough, so that a bench with a CAD part in it still fits the cloud's 10 MB. The panel says when it was, and to what detail; since the object only stops light, its outline is what matters.
 
 ## From your cloud files
 

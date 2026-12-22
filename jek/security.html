@@ -78,7 +78,7 @@
 <li>Data is encrypted in transit and at rest: all traffic to the website and the service is over HTTPS, and stored data is encrypted by our infrastructure provider.</li>
 <li>API keys and other secrets are held encrypted, never in our source code. Our Stripe key has only the permissions the service needs.</li>
 <li>The app can load code from, and send data to, jeksys.net and the service only. Benches, including ones opened from share links, are only ever treated as data, never run; the formulas in masks allow arithmetic and named maths functions only.</li>
-<li>Uploaded data is checked: a bench must be a valid bench file of at most 2 MB, and a thumbnail must really be an image of at most 128 KB, and is served back so that browsers cannot treat it as anything else.</li>
+<li>Uploaded data is checked: a bench must be a valid bench file of at most 10 MB, and a thumbnail must really be an image of at most 128 KB, and is served back so that browsers cannot treat it as anything else.</li>
 <li>Payment events are accepted only when Stripe&rsquo;s signature on them is valid and recent, each is processed once, and the subscription&rsquo;s state is always fetched from Stripe rather than trusted from the message.</li>
 </ul>
 

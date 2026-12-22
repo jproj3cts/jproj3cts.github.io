@@ -184,6 +184,15 @@ name and first bytes (`src/files.js`: `POST /v1/workspaces/:w/files?name=&folder
 parts" in a team); the parts routes only read for a release (keeping or renaming one answers 410). Turning it on:
 `npm run migrate:remote` (0023), then `npm run deploy`, then the pages. No new secret.
 
+## Projects up to 10 MB (migration 0024)
+
+A project (a bench, a Part Studio, any app's document) can be up to 10 MB (`MAX_BENCH` in `src/benches.js`; its
+request up to `BENCH_BODY`). D1 keeps a string of at most 2,000,000 bytes, so a head over 1 MB (`HEAD_INLINE`) is kept
+in R2 under `head_key`, a key of its own for each save, with `head_json` left empty (`stowHead`, read by `headOf`); a
+smaller one stays in `head_json`. A save drops the head it replaced; the bin's purge, deleting a team and deleting an
+account drop what is left. Turning it on: `npm run migrate:remote` (0024), then `npm run deploy`, then the pages. No new
+secret. The migration must come first: the API writes `head_key`.
+
 ## Working on it
 
 ```sh

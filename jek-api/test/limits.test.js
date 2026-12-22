@@ -45,7 +45,7 @@ describe('rate limits', () => {
   it('cap a request body however it is sent', async () => {
     const s = await signedIn('Ada');
     await withPlan(s.workspaceId);
-    const big = JSON.stringify({ name: 'B', content: bench('B', { pad: 'x'.repeat(2.5 * 1024 * 1024) }) });
+    const big = JSON.stringify({ name: 'B', content: bench('B', { pad: 'x'.repeat(21 * 1024 * 1024) }) });
     // a streamed body says no length
     const stream = new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(big)); c.close(); } });
     const r = await call(`/v1/workspaces/${s.workspaceId}/benches`, { method: 'POST', token: s.token, body: stream, headers: { 'Content-Type': 'application/json' } });

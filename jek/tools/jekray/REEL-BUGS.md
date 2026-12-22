@@ -774,6 +774,11 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   A, B, A, B; 19% of the picture's 16 px blocks flip at 10.6–10.9 s, 5% in the view from above). The same frames
   rendered with the occlusion pass off are steady. That reel's handling: the occlusion off in the recorder's copy of
   the page (`NOAO=1`, visual only), as RB-62's.
+- Seen again (22 Dec 2026, "How does a car's head-up display put numbers on the road?", jek-insta vid/rhudup.cjs,
+  page from the reel server 8766): not only close up. Wide views 5–7 m from a car (JEKcad parts on a road slab), the
+  camera moving ~3 mm a frame, clock run 400 ms on after each move: the whole picture's shading jumps on single frames
+  (mean grey level ±7.5 of 255, A, B, A), 95 times in 25 s, up to 38% of 16 px blocks flipping at 17.6–18.6 s. With
+  the occlusion off the same views are steady. Handling: `NOAO=1` for the whole reel.
 
 ## RB-57: In 3D, water and every glass look the same, and a thin glass shell looks as full as a solid ball
 - Status: open. Found 21 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", vid/rglobe.cjs and

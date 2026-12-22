@@ -3,7 +3,8 @@ import { FIBRE_COLOUR } from '../../state/elements.js';
 import { frame } from '../../core/mask.js';
 import { RAY_PATTERNS } from '../../engines/trace.js';
 import { bodyFill, ctx, drawPorts, pathLocal, selInk } from '../render.js';
-import { bindSync, panel, param, readRow, selectField } from '../panel.js';
+import { bindSync, panel, param, propTable, readRow } from '../panel.js';
+import { gridRow, raysRow } from '../accuracy.js';
 import { h } from '../dom.js';
 import { fibreMode } from '../../engines/fibre-face.js';
 import { fibreBody, portsOfOptic } from '../../engines/fibre.js';
@@ -48,14 +49,13 @@ function fibrePanel(el) {
     panel.append(note);
   }
   // the light it sends out, as a source's: its ray fan and its Gaussian beam (both always; the bench's Light turns them off)
-  panel.append(h('h3', el.emitPattern || el.emitRays !== undefined && el.emitRays !== 5 || el.popModel === '2d' || el.popN && el.popN !== 256 ? null : { 'data-shut': '' }, 'Light from the fibre network'));
-  panel.append(h('div', { class: 'rt-rows', style: 'margin: 0.4rem 0 0.6rem' },
-    param('Rays', el, 'emitRays'),
+  panel.append(h('h3', el.emitPattern || el.raysSet || el.popSet || el.popModel === '2d' ? null : { 'data-shut': '' }, 'Light from the fibre network'));
+  panel.append(propTable(el, [raysRow(el, 'Rays', 'emitRays'),
     // across the beam: the line of the 2D bench, or up and down it too (in 3D), as a source's
-    selectField('Rays across the beam', RAY_PATTERNS, () => el.emitPattern || 'line', v => { if (v === 'line') delete el.emitPattern; else el.emitPattern = v; }, { wide: true }),
+    { name: 'Rays across', choose: RAY_PATTERNS, get: () => el.emitPattern || 'line', set: v => { if (v === 'line') delete el.emitPattern; else el.emitPattern = v; }, title: 'Rays across the beam: the line of the 2D bench, or up and down it too' },
     // its beam's diffracted field, worked out as a source's is
-    selectField('Field model', [['auto', 'Round when it can be'], ['2d', 'Always 2D, with polarisation']], () => el.popModel || 'auto', v => { el.popModel = v; }),
-    selectField('Grid points', [128, 256, 512, 1024].map(v => [String(v), String(v)]), () => String(el.popN || 256), v => { el.popN = +v; })));
+    { name: 'Field model', choose: [['auto', 'Round if it can'], ['2d', 'Always 2D']], get: () => el.popModel || 'auto', set: v => { el.popModel = v; }, title: 'Round when it can be, or always 2D, with polarisation' },
+    gridRow(el)]));
   panel.append(readoutBox('fibre'));
   if (anyPulse()) pulseSection(el); else pulseSectionEmpty();
   panel.append(h('p', { style: 'margin-top:0.6rem' }, 'Takes in the overlap of the light arriving on its face with its own mode, for each polarisation, with the beams of one launch added as fields first. The mode size comes from the core and NA (Marcuse’s formula for the fundamental mode), so offset, tilt, a mismatched waist and a wrong focus all cost what they should. It needs a Gaussian source; a ray fan has no field to overlap.'));

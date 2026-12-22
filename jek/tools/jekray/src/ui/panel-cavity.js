@@ -4,6 +4,8 @@ import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
 import { allSources, getEl, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
+import { accuracy, setAccuracy } from '../state/accuracy.js';
+import { ACC_CHOICES } from './accuracy.js';
 import { lastTrace } from '../engines/trace.js';
 import { hooks } from '../core/hooks.js';
 import { getCss, inkA, requestRender, selection, setSelection } from './render.js';
@@ -358,7 +360,14 @@ export function showBenchSettings() {
   const limId = 'rtf' + (setFid(fid + 1));
   const lim = numInput(limId, () => project.maxBounces, v => { project.maxBounces = Math.round(clamp(v, 1, 100000)); });
   const floorId = 'rtf' + (setFid(fid + 1));
-  const floor = numInput(floorId, () => project.minPower, v => { if (v > 0) project.minPower = clamp(v, 1e-6, 50); });
+  // (a floor typed in is the bench's own, kept whatever its accuracy)
+  const floor = numInput(floorId, () => project.minPower, v => { if (v > 0) { project.minPower = clamp(v, 1e-6, 50); project.floorSet = true; } });
+  // how finely the light is worked out, one choice for the bench: its parts' rays and grids, its power floor and the
+  // samples the engines take (state/accuracy.js)
+  nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
+    selectField('Accuracy', ACC_CHOICES, () => accuracy(), v => { setAccuracy(v); lightMenuShown(); }, { wide: true,
+      title: 'How finely the light is worked out: Draft half the rays and samples (a field grid of 128, a 1% power floor), Normal as always (256, 0.1%), Fine twice (512, 0.01%). A count set by hand in a part\u2019s panel stays as set' })),
+    h('p', { class: 'note', style: 'margin-top:0.2rem' }, 'The rays and field grid of each part, the power floor and the samples each reading takes: Draft for a quick look, Fine to check a figure. A count set by hand in a part\u2019s panel stays as set.'));
   nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
     selectField('Snap while dragging', [['0', 'Off'], ['0.1', '0.1 mm'], ['1', '1 mm'], ['5', '5 mm'], ['12.5', '12.5 mm'], ['25', '25 mm (hole pitch)']],
       () => String(project.snap), v => project.snap = +v, { wide: true }),
@@ -396,10 +405,17 @@ export function showBenchSettings() {
 }
 /* View's light model (one of three) and the fading by power */
 const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
+const ACC_ITEMS = [['btnAccDraft', 'draft'], ['btnAccNormal', 'normal'], ['btnAccFine', 'fine']];
+/* the bench's accuracy set, as one Undo step: the parts' counts that followed it and the power floor with it */
+export function applyAccuracy(level) {
+  if (level === accuracy()) return;
+  checkpoint(); setAccuracy(level); changed(true); lightMenuShown();
+}
 export function lightMenuShown() {
   if (!project) return;
   const m = lightMode();
   for (const [id, k] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', m === k ? 'true' : 'false'); }
+  for (const [id, k] of ACC_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', accuracy() === k ? 'true' : 'false'); }
   const f = document.getElementById('btnLightFade');
   if (f) f.setAttribute('aria-checked', lightOf().byPower !== false ? 'true' : 'false');
 }
@@ -409,6 +425,7 @@ export function wireBenchSettings() {
     if (lightMode() === k) return;
     checkpoint(); setLightMode(k); changed(false); lightMenuShown();
   });
+  for (const [id, k] of ACC_ITEMS) document.getElementById(id).addEventListener('click', () => applyAccuracy(k));
   document.getElementById('btnLightFade').addEventListener('click', () => {
     const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();
   });

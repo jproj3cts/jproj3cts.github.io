@@ -11,6 +11,7 @@ import { RF } from '../parts/rf.js';
 import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
 import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
+import { ACCURACIES, accuracyNew } from './accuracy.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
 import { holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
@@ -134,7 +135,8 @@ export function makeElement(kind, x, y) {
   if (kind.startsWith('pic:')) return PIC.make(kind.slice(4), x, y);                         // PIC hook
   if (kind.startsWith('elec:')) return ELEC.make(kind.slice(5), x, y);                       // ELEC hook (and the chopper, a free-space part made there)
   const P = PART_BY_KEY[kind];
-  return P ? normElement(P.make(x, y, kind)) : undefined;
+  // (its rays and field grid at the bench's accuracy)
+  return P ? accuracyNew(normElement(P.make(x, y, kind))) : undefined;
 }
 
 /* a bench saved before the hardware setting, its stock holders on inch posts or post holders (25.4 mm, 38.1 mm: no
@@ -566,7 +568,8 @@ export function serialize() {
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
-    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ghosts: project.ghosts, light: lightOf(),
+    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
+    ...(project.accuracy && project.accuracy !== 'normal' ? { accuracy: project.accuracy } : {}),
     library: project.library || [],
     cavityLock: project.cavityLock || {},
     benches: project.benches, tab: project.tab,
@@ -695,6 +698,9 @@ export function loadProject(data) {
     ghosts: data.ghosts === true,
     light: normLight(data.light, data.elements),
     minPower: Math.min(50, Math.max(1e-6, num(data.minPower, 0.1))),
+    ...(data.floorSet === true ? { floorSet: true } : {}),
+    // how finely its light is worked out: Draft, Normal or Fine (state/accuracy.js)
+    accuracy: ACCURACIES.includes(data.accuracy) ? data.accuracy : 'normal',
     library: (Array.isArray(data.library) ? data.library : []).map(normMat).filter(m => m.table),
     cavityLock: data.cavityLock && typeof data.cavityLock === 'object' ? Object.fromEntries(Object.entries(data.cavityLock).filter(([, v]) => v === 'lock' || v === 'built')) : {},
     elements: [],

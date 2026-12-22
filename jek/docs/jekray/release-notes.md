@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 410 changes</p>
+<p class="note">12 October 2026, 411 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li><b>One accuracy</b> for the whole bench: View and Bench settings choose <b>Draft</b>, <b>Normal</b> or <b>Fine</b>, which sets every source’s rays and field grid, the power floor and the samples the engines take for a screen’s map, the 3D view, a steep focus and a particle’s scattering, all at once. Normal is the bench as it was; a count set by hand in a part’s panel stays as set, and the notes that asked for more grid points now point to Fine.</li>
 <li><b>One light model</b> for the whole bench: View and Bench settings choose <b>Rays</b>, <b>Gaussian beams</b> or the <b>Diffracted field</b>, one at a time, and what is drawn is what every part reads. A photodiode, a QPD (its quarters and its X and Y beat notes too), a screen and a camera read the diffracted field in the field, the beams’ own fields with Gaussian beams, and ray hits in Rays. A part with no reading in the model chosen (a fibre tip in Rays, a particle outside the field) reads nothing and says which model reads it, rather than borrowing another model’s figure; in Rays a laser’s light reaching a detector by two paths is not read, as its fringe needs phases rays do not carry. A bench saved with the old ticks opens in the model it was showing, and a photodiode’s own <b>Read the light from</b> setting is gone.</li>
 <li>Fix: a photodetector read from the <b>diffracted field</b> and driven by a circuit (a steering mirror, a modulator) read 0 V for ever: its field is now worked out at each level of the drive in the background, all at once, and its output says it is being worked out until it is. A Gaussian beam’s reading no longer moves in steps as a <b>knife edge</b> or a diode’s rim crosses it: each cell of the grid the light is read on counts by its share inside the edge, so a knife edge stepped across a beam reads the erf to a part in 10⁴.</li>
 <li>Circuits are <b>clipped at their limits</b>: an amplifier, a TIA, a photodetector’s amplifier, a lock-in’s outputs and a DAQ’s range hold the signal there, and the DC and harmonics come from the clipped waveform, with noise taken as Gaussian, so noise near a rail counts. Noise alone through a comparator, a custom function or a drive gives its true mean and rms. A signal whose tones are too far apart to follow through one period is not worked out, and every block downstream says so, so no block shows a wrong number. Tones that share a period by their spacing (2 kHz and 3 kHz) are followed through it everywhere, and a drive’s table of the light adds levels until a spline follows it (an EOM driven past several Vπ now reads right).</li>

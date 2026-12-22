@@ -154,13 +154,13 @@ A light source: a fan of rays and, its field starting from a Gaussian beam ("gau
 | gauss | `false` | true (a new source’s): its field starts from a Gaussian beam, w0 and z0; false: from even illumination across the fan (a uniform pupil, its edge soft). |
 | w0 | `0.35` | mm: the 1/e² waist radius. |
 | z0 | `0` | mm: how far ahead of the source the waist is (negative: behind it). |
-| popN | `256` | grid points for the field: 128, 256, 512 or 1024. |
+| popN | `256` | grid points for the field: 128, 256, 512 or 1024. At the bench's accuracy's own figure (Draft 128, Normal 256, Fine 512) it follows the accuracy. |
 | popModel | `"auto"` | "auto" (round when it can be) or "2d". |
 | traceRays | `true` | always true: the bench’s light (rays) turns the rays off, for every source. |
 | pol | `"unpolarised"` | "unpolarised", "s" (out of the bench plane), "p" (in the plane) or "linear" (then polAngle). |
 | polAngle | `45` | degrees from p, for pol "linear". |
 | lines | `[]` | extra wavelengths in nm, up to 12. |
-| rays | `11` | number of rays in the fan, 1 to 501 (use 1 to 11 with gauss). |
+| rays | `11` | number of rays in the fan, 1 to 1001 (use 1 to 11 with gauss); a lamp's rays in all. Left at the bench's accuracy's own figure (11, a lamp 500, a flat lamp 180 at Normal; half at Draft, twice at Fine) it follows the accuracy. |
 | power | `1` | mW. |
 | coh | `0` | coherence length in mm, with cmode "line"; 0 for a single frequency. |
 | splitFrom | `null` | id of another source this one is split from (same laser, so they interfere); null for a laser of its own. |
@@ -358,7 +358,7 @@ A fibre tip: takes free-space light into a fibre by mode overlap, and sends a fi
 | na | `0.12` | numerical aperture. |
 | emitRays | `5` | rays in the fan it sends out, 0 to 51. |
 | coll | `0` | mm: the focal length of a collimating lens on the tip (0, the default, for a bare tip). With one, a single-mode tip sends out a collimated beam of 1/e² radius λf/(π w), w the fibre mode, and takes in by that beam's mode. |
-| popN | `256` | grid points for the field of the beam it sends out: 128, 256, 512 or 1024. |
+| popN | `256` | grid points for the field of the beam it sends out: 128, 256, 512 or 1024; at the bench's accuracy's own figure (Draft 128, Normal 256, Fine 512) it follows the accuracy. |
 | popModel | `"auto"` | "auto" (round when it can be) or "2d" (always 2D, with polarisation). |
 
 ### "detector": Photodetector

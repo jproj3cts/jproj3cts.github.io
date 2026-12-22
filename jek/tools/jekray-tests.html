@@ -7755,6 +7755,31 @@ const TESTS = [
     },
   },
   {
+    name: 'View › Fine sets the bench\u2019s accuracy: a source\u2019s rays and grid that follow it double, one typed in stays, and Undo puts it back',
+    why: 'two sources at Normal\u2019s figures (11 rays, 256 points), the second\u2019s rays typed in its panel as 11 (so set by hand); View › Fine: the menu ticks Fine, the first source 22 rays and 512 points, the second still 11 rays (its grid 512), the grid row\u2019s choice reads Bench (512) and its rays row is dimmed; Undo: Normal again, 11 and 256 (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(bench('acc', [src({ name: 'A', gauss: true, w0: 1, rays: 11 }), src({ name: 'B', y: 20, gauss: true, w0: 1, rays: 11 }), screen({ name: 'Sc', x: 80 })]));
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.select('B'); await wait(50);
+      const rows = [...doc.querySelectorAll('#panel .rt-pt-row')], rayRow = rows.find(r => /^Rays$/.test((r.querySelector('.rt-pt-name') || {}).textContent || ''));
+      const box = rayRow && rayRow.querySelector('input');
+      if (!box) throw new Error('no Rays row in the source\u2019s panel');
+      box.value = '11'; box.dispatchEvent(new W.Event('input', { bubbles: true })); box.dispatchEvent(new W.Event('change', { bubbles: true }));
+      doc.getElementById('btnAccFine').click(); await wait(50);
+      const A = J.byName('A'), B = J.byName('B');
+      const okFine = doc.getElementById('btnAccFine').getAttribute('aria-checked') === 'true' && J.accuracy() === 'fine' && A.rays === 22 && A.popN === 512 && B.rays === 11 && B.raysSet === true && B.popN === 512;
+      J.select('A'); await wait(50);
+      const rows2 = [...doc.querySelectorAll('#panel .rt-pt-row')], grid = rows2.find(r => /^Grid points$/.test((r.querySelector('.rt-pt-name') || {}).textContent || ''));
+      const sel = grid && grid.querySelector('select'), ray2 = rows2.find(r => /^Rays$/.test((r.querySelector('.rt-pt-name') || {}).textContent || ''));
+      const okPanel = !!sel && sel.value === 'bench' && /Bench \(512\)/.test(sel.options[sel.selectedIndex].textContent) && !!ray2 && ray2.classList.contains('dflt');
+      J.undo(); await wait(50);
+      const A2 = J.byName('A'), okUndo = J.accuracy() === 'normal' && A2.rays === 11 && A2.popN === 256;
+      if (!(okFine && okPanel && okUndo)) throw new Error(JSON.stringify({ okFine, okPanel, okUndo, A: [A.rays, A.popN], B: [B.rays, B.popN, B.raysSet], sel: sel && sel.value }));
+      return 1;
+    },
+  },
+  {
     name: 'A tab of free-space parts opens in 3D, each part a model, the light drawn',
     why: 'the Michelson example in 3D: its six parts each made (a source, a cube, two mirrors, two screens), rays as lines in Rays and its Gaussian beams as tubes with Gaussian beams, no names to start with and a name over each with View › Names in 3D, and a breadboard under them all; then back to 2D (1 when all hold)',
     want: 1, tol: 0, unit: '',

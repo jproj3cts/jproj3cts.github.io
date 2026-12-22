@@ -1,4 +1,5 @@
 import { Z0_OHM, gaussLegendre } from '../core/scatter.js';
+import { accN } from '../state/accuracy.js';
 import { wavelengthColour } from '../core/colour.js';
 import { lagOf, splitRoot } from '../core/coherence.js';
 import { toWorld } from '../core/mask.js';
@@ -77,18 +78,20 @@ export function farAt(far, L, dirs, out) {
    round, phi from the level direction across the axis) and the solid angle each stands for. flat[i]: 1 for the rays of the two spokes nearest the level plane through the axis, one either side,
    which stand for the cone where a 2D view shows it. */
 export function coneDirs(axis, half) {
-  const g = gaussLegendre(SC_RINGS), n = SC_RINGS * SC_SPOKES, dirs = new Float64Array(3 * n), w = new Float64Array(n), flat = new Uint8Array(n);
+  // (rings and spokes at the bench's accuracy: SC_RINGS x SC_SPOKES at Normal, the spokes an even number)
+  const SC_R = accN(SC_RINGS, 4, 32), SC_S = 2 * accN(SC_SPOKES / 2, 6, 48);
+  const g = gaussLegendre(SC_R), n = SC_R * SC_S, dirs = new Float64Array(3 * n), w = new Float64Array(n), flat = new Uint8Array(n);
   const t = Math.abs(axis[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], ex = unit3(cross3(t, axis)), ey = cross3(axis, ex);
-  for (let i = 0; i < SC_RINGS; i++) {
+  for (let i = 0; i < SC_R; i++) {
     const th = 0.5 * half * (g.x[i] + 1), s = Math.sin(th), mu = Math.cos(th);
-    for (let j = 0; j < SC_SPOKES; j++) {
-      const ph = 2 * Math.PI * (j + 0.5) / SC_SPOKES, c = Math.cos(ph) * s, sn = Math.sin(ph) * s, o = i * SC_SPOKES + j;
+    for (let j = 0; j < SC_S; j++) {
+      const ph = 2 * Math.PI * (j + 0.5) / SC_S, c = Math.cos(ph) * s, sn = Math.sin(ph) * s, o = i * SC_S + j;
       for (let q = 0; q < 3; q++) dirs[3 * o + q] = c * ex[q] + sn * ey[q] + mu * axis[q];
-      w[o] = g.w[i] * 0.5 * half * s * 2 * Math.PI / SC_SPOKES;
+      w[o] = g.w[i] * 0.5 * half * s * 2 * Math.PI / SC_S;
     }
-    for (const j of [0, SC_SPOKES / 2]) flat[i * SC_SPOKES + j] = 1;
+    for (const j of [0, SC_S / 2]) flat[i * SC_S + j] = 1;
   }
-  return { dirs, w, flat, n, th: Array.from(g.x, x => 0.5 * half * (x + 1)), nP: SC_SPOKES };
+  return { dirs, w, flat, n, th: Array.from(g.x, x => 0.5 * half * (x + 1)), nP: SC_S };
 }
 /* The power (W) of launch L into each ray of a set (dirs, with the solid angle w of each), and the rays'
    amplitudes on the tracer's own s and p (polFrame): the far field along the ray turned by the phase `rot`

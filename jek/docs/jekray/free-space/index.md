@@ -32,6 +32,22 @@ A bench saved with the old ticks (rays, envelope and field each on or off) opens
 - A particle's scattered light on a photodiode is added to the field there with its interference against the Gaussian beams of its laser.
 </div>
 
+## Accuracy
+
+How finely the light is worked out is one choice for the bench too, in **View** or **Tools › Bench settings**: **Draft**, **Normal** or **Fine**. Normal is what a bench has always had. The choice changes the numbers that are the model's resolution, never its physics.
+
+| | Draft | Normal | Fine |
+|---|---|---|---|
+| A source's rays (a lamp's rays in all) | 6 (250, a flat lamp 90) | 11 (500, 180) | 22 (1000, 360) |
+| A fibre tip's rays | 3 | 5 | 10 |
+| Field grid points, a source's and a fibre tip's | 128 | 256 | 512 |
+| Power floor | 1% | 0.1% | 0.01% |
+| What the engines choose for themselves: a screen's field map, the 3D view's volume, a steep focus's pupil, a particle's dipoles (when automatic) and the cone of its scattered light, a cavity's scan | half | as always | twice |
+
+A part's **Rays** or **Grid points** set by hand in its panel, and a **Power floor** typed in Bench settings, stay as set whatever the accuracy. A count that still follows the bench is dimmed in the panel. To give a source's grid back to the bench, choose **Bench** in its **Grid points**; to give its rays back, empty the box. A new part is placed at the bench's accuracy. On a bench saved before this choice, a count at Normal's own figure follows the bench and any other count is taken as set by hand.
+
+Draft is for a quick look while a bench is laid out, Fine to check that a figure has settled. A slit's diffracted light read 200 mm on by a 1 mm photodiode reads 0.808, 0.840 and 0.849 mW at the three levels: each step closer to the last. The notes that ask for a finer field (detail finer than the grid, light filling it) point to **Fine** while the source follows the bench, and the banner shown while a large field is worked out offers **Draft**. Following weak reflections is its own setting: it changes which light is followed, not how finely.
+
 ## Rays
 
 ### Geometry

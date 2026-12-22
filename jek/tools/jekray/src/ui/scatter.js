@@ -376,7 +376,7 @@ const scatPct = v => scatSig(100 * v, 3) + '%';
 const scatCplx = c => (c[1] > 1e-9 ? scatSig(c[0], 4) + ' + ' + scatSig(c[1], 4) + 'i' : String(+c[0].toPrecision(5)));
 const MODEL_NAME = { mie: 'Lorenz–Mie', dda: 'Dipole array', rayleigh: 'Rayleigh (one dipole)' };
 const FLAG_TEXT = {
-  coarse: 'The dipole lattice is coarse for this particle (|m|kd above 0.5, or fewer than 6 dipoles across it): take the figures as rough, or set more dipoles across.',
+  coarse: 'The dipole lattice is coarse for this particle (|m|kd above 0.5, or fewer than 6 dipoles across it): take the figures as rough, or choose View \u203a Fine accuracy (or set more dipoles across).',
   capped: 'The run was held to its limit of dipoles, so the lattice is coarser than asked for.',
   noconv: 'The dipole array’s solver did not reach its tolerance: the figures are not to be trusted.',
   highIndex: 'An index this far from the medium’s (|m| above 2.5) is hard for a dipole array: it converges slowly and its error can reach tens of percent. For a sphere, Mie is exact.',

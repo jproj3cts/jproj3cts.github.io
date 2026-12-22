@@ -122,6 +122,7 @@ The page exposes `window.JEKray` (the old name `JEKray2D` still works). Its func
 |---|---|
 | `JEKray.load(data)` | Opens a bench from its data (the object a `.jekray` file holds). |
 | `JEKray.serialize()` | The bench as a `.jekray` object. |
+| `JEKray.accuracy(level)` | The bench's accuracy, `'draft'`, `'normal'` or `'fine'`: read it, or set it (the parts' counts that follow it change with it). Node's `B.accuracy(level)` is the same. |
 | `JEKray.trace()` | Traces it now (loading and changing a part trace on their own; this forces one). |
 | `JEKray.select(name)` | Selects a part, so its panel is open; `select(null)` clears the selection. |
 | `await JEKray.settled(ms)` | Waits until the page has caught up with the bench: the trace is current, nothing is being worked out in the background (the field, a cavity, a particle's scattering) and the bench and the readouts have been drawn since. `true` when so, `false` if `ms` (30 s unless given) pass first. Use it after a change and before reading a readout or taking a picture. |

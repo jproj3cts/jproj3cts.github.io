@@ -1,4 +1,5 @@
 import { popFieldSeries, popInside, popRadii, popStats, qdht } from './field.js';
+import { accN } from '../state/accuracy.js';
 import { polCoeff, polMatrix } from './polarisation.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { cdft, interp2, popStats2 } from './field2d.js';
@@ -30,7 +31,7 @@ export const VF_NA = 0.3;          // above this, automatically
 export function vfPupil(sg, R, opts) {
   // how far out the pupil reaches, in beam radii (a gently focused beam's axial profile feels
   // an edge even where its light is a thousandth), and samples across it
-  const reach = (opts && opts.reach) || 2.4, Mp = (opts && opts.M) || 64;
+  const reach = (opts && opts.reach) || 2.4, Mp = (opts && opts.M) || accN(64, 32, 128);     // (64 at Normal accuracy)
   const F = sg.F0, two = !!F.ax, k = 2 * Math.PI * F.n / F.lam0, lamM = F.lam0 / F.n, lam0 = F.lam0;
   const zx = two ? F.ax.z : F.z, zy = two ? F.ay.z : F.z;
   const Rf = -0.5 * (zx + zy);                          // distance from the segment's start to its focus

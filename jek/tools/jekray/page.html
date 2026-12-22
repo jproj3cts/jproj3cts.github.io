@@ -140,6 +140,10 @@
             <button type="button" role="menuitemradio" id="btnLightEnv" aria-checked="true" data-icon="check" title="The light as Gaussian beams, drawn by their 1/e² edge; every reading is the beams’, added as fields where they come from one laser. A lamp or an LED is rays, added as power">Gaussian beams</button>
             <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower); every reading is the field’s. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
             <button type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench">Fade weak rays and beams</button>
+            <div class="sep"></div>
+            <button type="button" role="menuitemradio" id="btnAccDraft" aria-checked="false" data-icon="check" title="Accuracy: half the rays and samples, a coarser field grid (128) and a 1% power floor, for a quick look">Draft</button>
+            <button type="button" role="menuitemradio" id="btnAccNormal" aria-checked="true" data-icon="check" title="Accuracy: the rays, grids and samples as they have always been (a field grid of 256, a 0.1% power floor)">Normal accuracy</button>
+            <button type="button" role="menuitemradio" id="btnAccFine" aria-checked="false" data-icon="check" title="Accuracy: twice the rays and samples, a finer field grid (512) and a 0.01% power floor (slower)">Fine</button>
             <div class="sep" id="fieldOnSep" hidden></div>
             <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">Field on the processor</button>
             <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the graphics card, for what is drawn and played">Field on the graphics card</button>

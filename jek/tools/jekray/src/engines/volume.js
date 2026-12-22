@@ -167,7 +167,7 @@ export function volData(segs, tab, bb, only) {
     if (!C) continue;
     const { e, z0, ts } = C, ranges = only instanceof Map ? only.get(sg.i) : null;
     // the launch's share of its laser (half each for an unpolarised one's two halves)
-    const Pw = volPw(sg), M = two ? accN(VOL_M2, 21, 81) : accN(VOL_M, 48, 192);     // (at the bench's accuracy)
+    const Pw = volPw(sg), M = two ? accN(VOL_M2, 11, 81, 'vol') : accN(VOL_M, 24, 192, 'vol');     // (at the bench's accuracy)
     const I = new Float32Array(ts.length * (two ? M * M : M)), rmax = new Float32Array(ts.length);
     let pk = 0;
     // the fields of a segment and its mates at a point on the bench (x, y) at height z0 + v

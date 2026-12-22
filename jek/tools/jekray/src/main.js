@@ -265,6 +265,7 @@ import './ui/python.js';
 import './ui/script-calls.js';
 import './ui/scripts.js';
 import './ui/tours.js';
+import './ui/menus.js';
 import './ui/challenge.js';
 import './ui/commands.js';
 import './io/recent.js';

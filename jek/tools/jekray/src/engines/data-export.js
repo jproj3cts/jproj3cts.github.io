@@ -13,7 +13,7 @@ import { screenStats } from './screen-stats.js';
 import { scatterCached } from './scatter.js';
 
 /* ==========================================================================
-   The bench's numbers as data: tables and arrays for File › Export data (io/data-export.js), a script's
+   The bench's numbers as data: tables and arrays for File › Export › Data (io/data-export.js), a script's
    J.data(), and Node (headless.mjs). Each kind gives { items, parts }: the items (core/datafiles.js's tables,
    arrays and values, each column with its unit, as the panels give it) and the ids of the parts they come
    from, whose settings go with the file. The plots are the page's own (io/data-export.js reads them from the
@@ -21,7 +21,7 @@ import { scatterCached } from './scatter.js';
    script worker and Node.
    ========================================================================== */
 
-/* The kinds, as File › Export data lists them */
+/* The kinds, as File › Export › Data lists them */
 export const DATA_KINDS = [['readouts', 'Readouts'], ['plots', 'Plots'], ['screens', 'Screen data'], ['beams', 'Beams'], ['sweeps', 'Sweep results'], ['bench', 'The bench']];
 
 /* What the bench's studies found, kept for the export as they are run (ui/tours.js): the sensitivity table,

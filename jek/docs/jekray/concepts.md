@@ -75,19 +75,19 @@ The two meet where the field engine takes in the tracer's Jones vectors, which e
 
 ## The 2D field on the graphics card
 
-This is an experimental feature: switch on **Diffracted field on the graphics card** under **Help › Experimental features** (a free account is enough). It needs a browser with WebGPU.
+This is an experimental feature: switch on **Diffracted field on the graphics card** under **Settings › Experimental features** (a free account is enough). It needs a browser with WebGPU.
 
-A source whose field is worked out in 2D can have that work done on the graphics card. With the feature on, the **View** menu has three choices:
+A source whose field is worked out in 2D can have that work done on the graphics card. With the feature on, the **Settings** menu has a submenu, **Field rendering**, with three choices:
 
 | Choice | What it does |
 |---|---|
-| **Field on the processor** | Every field is worked out by the compiled kernels on the processor, as without the feature. |
-| **Field on the graphics card** | The field the bench draws, and each step a sweep plays, is worked out on the card where it can be. |
-| **Field on whichever is quicker** | The card for the bench's field and for sweep steps on a 512 grid or finer; the processor for smaller steps and where the browser's card is a software renderer. |
+| **The processor** | Every field is worked out by the compiled kernels on the processor, as without the feature. |
+| **The graphics card** | The field the bench draws, and each step a sweep plays, is worked out on the card where it can be. |
+| **Whichever is quicker** | The card for the bench's field and for sweep steps on a 512 grid or finer; the processor for smaller steps and where the browser's card is a software renderer. |
 
 On a real card a 512 grid's field comes about three times sooner and a 1024 grid's about five times (the Michelson example in Firefox 162 on one machine: 1029 ms against 292 ms, and 3747 ms against 718 ms; yours will differ).
 
-**What stays on the processor.** The optimiser, tolerancing, scripts and File › Export data never use the card, so their numbers do not depend on the choice. A bench with a cavity is worked out on the processor, and so is the 3D field. A face with a mask, a stop, an outline or a coating that varies across it is done on the processor in the middle of a card run: the field is brought back for that face and sent to the card again.
+**What stays on the processor.** The optimiser, tolerancing, scripts and File › Export › Data never use the card, so their numbers do not depend on the choice. A bench with a cavity is worked out on the processor, and so is the 3D field. A face with a mask, a stop, an outline or a coating that varies across it is done on the processor in the middle of a card run: the field is brought back for that face and sent to the card again.
 
 **Assumptions.** The card works in 32-bit numbers where the processor works in 64. On the example benches at a 128 grid the drawn field through flat faces agrees with the processor's to about 6 parts in a million of each slice's brightest point, and through curved faces (lenses, curved mirrors) to about 1 part in 100,000 on most benches, 8 in 10,000 on the worst. A bench that sits on a threshold can be drawn differently by more than that: where a beam's edge only just reaches a part's rim, a difference in the sixth figure decides whether the beam counts as clipped, and the field after it follows from that decision. A part of the picture that is exactly dark (a dark port, crossed polarisers) is rounding noise on either, scaled up to the faintest shade drawn. The notes under a source's field that say its grid is full or its phase is too steep to sample are not yet made on the card.
 

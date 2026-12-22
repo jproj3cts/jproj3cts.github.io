@@ -35,7 +35,7 @@ return J.sweep('Lens', 'x', J.range(x0 - 20, x0 + 20, 21), () => ({ rms: J.stats
 
 ### Saving files
 
-`save(name, data, format='csv', meta=null)` keeps what a script makes as a file: it is downloaded **when the run ends**, named `name` with the format's extension, and the output says what was saved. A run that is **stopped saves nothing**; one that fails saves what it asked for before it failed. The format is one of `'csv'`, `'json'`, `'xlsx'`, `'npz'` or `'mat'`, laid out as [File › Export data](/jek/docs/jekray/data-export/#how-each-format-is-laid-out) lays them out, and `data` can be
+`save(name, data, format='csv', meta=null)` keeps what a script makes as a file: it is downloaded **when the run ends**, named `name` with the format's extension, and the output says what was saved. A run that is **stopped saves nothing**; one that fails saves what it asked for before it failed. The format is one of `'csv'`, `'json'`, `'xlsx'`, `'npz'` or `'mat'`, laid out as [File › Export › Data](/jek/docs/jekray/data-export/#how-each-format-is-laid-out) lays them out, and `data` can be
 
 - rows, a list of objects (`[{ x: 1, rms: 0.2 }, …]`): a table, one column for each key;
 - an object of equal-length lists (`{ x: xs, rms: rms }`): a table;
@@ -202,7 +202,7 @@ B.arrivals('Sensor');                        // the Gaussian beams arriving at a
 await B.step('mount.step', null, 0, 0, { as: 'parts' });   // a STEP file's solids as STL objects (OpenCascade, as on the page)
 ```
 
-The data File › Export data writes is there too: `B.data(['readouts', 'screens', 'beams', 'sweeps', 'bench'])` gives its tables and arrays (each column with its unit), and `await B.exportData(kinds, 'npz')` the bytes of the file, in any of the five formats (`fs.writeFileSync('bench.npz', …)`); given rows, arrays or an object of named ones in place of the kinds, it writes those, as `save()` does. The plots are the page's own, so they are not here. See [Exporting data](/jek/docs/jekray/data-export/).
+The data File › Export › Data writes is there too: `B.data(['readouts', 'screens', 'beams', 'sweeps', 'bench'])` gives its tables and arrays (each column with its unit), and `await B.exportData(kinds, 'npz')` the bytes of the file, in any of the five formats (`fs.writeFileSync('bench.npz', …)`); given rows, arrays or an object of named ones in place of the kinds, it writes those, as `save()` does. The plots are the page's own, so they are not here. See [Exporting data](/jek/docs/jekray/data-export/).
 
 `openBench(data)` takes the bench's data instead of a file. `set` traces again on the next read; `sweep` sets each value, reads, and puts the parameter back. Every number is what the panel shows, rounded to six figures.
 

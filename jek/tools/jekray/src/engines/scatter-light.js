@@ -79,7 +79,7 @@ export function farAt(far, L, dirs, out) {
    which stand for the cone where a 2D view shows it. */
 export function coneDirs(axis, half) {
   // (rings and spokes at the bench's accuracy: SC_RINGS x SC_SPOKES at Normal, the spokes an even number)
-  const SC_R = accN(SC_RINGS, 4, 32), SC_S = 2 * accN(SC_SPOKES / 2, 6, 48);
+  const SC_R = accN(SC_RINGS, 2, 32, 'cone'), SC_S = 2 * accN(SC_SPOKES / 2, 3, 48, 'cone');
   const g = gaussLegendre(SC_R), n = SC_R * SC_S, dirs = new Float64Array(3 * n), w = new Float64Array(n), flat = new Uint8Array(n);
   const t = Math.abs(axis[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0], ex = unit3(cross3(t, axis)), ey = cross3(axis, ex);
   for (let i = 0; i < SC_R; i++) {

@@ -11,7 +11,7 @@ import { RF } from '../parts/rf.js';
 import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
 import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
-import { ACCURACIES, accuracyNew } from './accuracy.js';
+import { ACCURACIES, accuracyNew, normAccCustom } from './accuracy.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';
 import { holderAdj, holderBodies, holderHold, holderKey, holderRide, kinLimit, kinShift } from '../core/holders.js';
 import { SWEEP_STEPS_MAX, getPath } from './params.js';
@@ -192,7 +192,7 @@ export function normLight(L, els) {
     // light drawn by the power it carries against the bench's brightest source (rays and envelopes, 2D and 3D): on
     // unless the bench turns it off, so every bench, old or new, has it (ui/render.js powerFade)
     byPower: L ? L.byPower !== false : true,
-    // the 3D view's diffracted field in the light's own colours (View › True colour field in 3D): kept only when on
+    // the 3D view's diffracted field in the light's own colours (View › In 3D › True colour field in 3D): kept only when on
     ...(L && L.field3d === 'colour' ? { field3d: 'colour' } : {}),
     // while sweeps play, fading trails of the frames before: kept only when on
     ...(L && L.trail === true ? { trail: true } : {}),
@@ -569,7 +569,7 @@ export function serialize() {
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
     view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
-    ...(project.accuracy && project.accuracy !== 'normal' ? { accuracy: project.accuracy } : {}),
+    ...(project.accuracy && project.accuracy !== 'normal' ? { accuracy: project.accuracy } : {}), ...(project.accuracy === 'custom' ? { accCustom: normAccCustom(project.accCustom) } : {}),
     library: project.library || [],
     cavityLock: project.cavityLock || {},
     benches: project.benches, tab: project.tab,
@@ -701,6 +701,7 @@ export function loadProject(data) {
     ...(data.floorSet === true ? { floorSet: true } : {}),
     // how finely its light is worked out: Draft, Normal or Fine (state/accuracy.js)
     accuracy: ACCURACIES.includes(data.accuracy) ? data.accuracy : 'normal',
+    ...(data.accuracy === 'custom' ? { accCustom: normAccCustom(data.accCustom) } : {}),
     library: (Array.isArray(data.library) ? data.library : []).map(normMat).filter(m => m.table),
     cavityLock: data.cavityLock && typeof data.cavityLock === 'object' ? Object.fromEntries(Object.entries(data.cavityLock).filter(([, v]) => v === 'lock' || v === 'built')) : {},
     elements: [],
@@ -731,7 +732,7 @@ export function loadProject(data) {
   p.notes = typeof data.notes === 'string' ? data.notes.slice(0, 20000) : '';
   if (isFinite(data.labelMm) && data.labelMm > 0) p.labelMm = clamp(+data.labelMm, 1e-6, 1e4);     // parts' names, mm high
   if (data.labelFixed === true) { p.labelFixed = true; p.labelPx = isFinite(data.labelPx) ? clamp(Math.round(+data.labelPx), 6, 40) : 12; }   // or px on the screen
-  // the bench's colour and its holes (View › Bench colour)
+  // the bench's colour and its holes (View › Display… › Theme)
   const st = data.style && typeof data.style === 'object' ? data.style : {};
   p.style = {};
   if (typeof st.bg === 'string' && /^#[0-9a-f]{6}$/i.test(st.bg)) p.style.bg = st.bg.toLowerCase();

@@ -1424,6 +1424,8 @@
   .rt-imenu > button:hover .ic, .rt-imenu > .rt-sub:hover > .ic { opacity: 1; }
   .rt-imenu > button:disabled, .rt-imenu > button:disabled:hover { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
   .rt-imenu .sep { height: 1px; margin: 4px 0; background: var(--jek-line); }
+  /* a group's name over its choices (View's Light, Accuracy), in line with the items' words */
+  .rt-imenu > .rt-mhead { padding: 0.35rem 0.9rem 0.15rem 0.6rem; font: 600 0.72rem/1.3 var(--jek-sans); color: var(--jek-ink-soft); cursor: default; }
   /* an item present but not possible now (not signed in, no plan): a greyed box that says why, and offers the way */
   /* greyed only when it cannot be had: one with a Pro or Free account chip looks as any other, the chip saying what it needs */
   .rt-imenu > button.rt-off:not(.rt-proneed):not(.rt-acctneed), .rt-ctx button.rt-off:not(.rt-proneed):not(.rt-acctneed) { color: var(--jek-ink-soft); background: var(--jek-well); box-shadow: inset 0 0 0 1px var(--jek-line); border-radius: 2px; cursor: default; }

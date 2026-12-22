@@ -11,12 +11,12 @@ import { APP_VERSION } from '../ui/news.js';
 import { snapshot } from '../ui/tabs.js';
 import { track } from './usage.js';
 
-/* ---------- File › Export data ----------
+/* ---------- File › Export › Data ----------
    The numbers behind the bench as files: its readouts (every screen, detector, spectrometer and antenna as one
    table), its plots' curves, each screen's ray hits and field map, its Gaussian beams, its sweeps and studies,
    and the bench itself, as CSV (a zip of CSV files with README.txt), JSON, Excel, NumPy or MATLAB
    (core/datafiles.js writes them; engines/data-export.js gathers all but the plots, which are the panels' own).
-   File › Export data is JEKrayPro's, every format and any number of kinds (a plot's or a screen's own CSV, saved from
+   File › Export › Data is JEKrayPro's, every format and any number of kinds (a plot's or a screen's own CSV, saved from
    its panel, needs only a free account). The tests, and a build without accounts, are not gated. */
 export const DATA_PRO = new Set(['xlsx', 'npz', 'mat']);
 export const DATA_FMT_LIST = [['csv', 'CSV (zip)'], ['json', 'JSON'], ['xlsx', 'Excel (.xlsx)'], ['npz', 'NumPy (.npz)'], ['mat', 'MATLAB (.mat)']];

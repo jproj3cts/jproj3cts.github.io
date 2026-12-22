@@ -4,7 +4,7 @@ import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
 import { allSources, getEl, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
-import { accuracy, setAccuracy } from '../state/accuracy.js';
+import { ACC_PRESETS, accSpec, accuracy, normAccCustom, setAccuracy } from '../state/accuracy.js';
 import { ACC_CHOICES } from './accuracy.js';
 import { lastTrace } from '../engines/trace.js';
 import { hooks } from '../core/hooks.js';
@@ -346,15 +346,15 @@ export function renderOverview() {
   } else if (every.length) panel.append(h('p', { class: 'rt-note rt-swnone' }, 'No sweeps on this bench. The ∿ beside a value in a part’s panel sweeps it; its sweeps are then listed and run here.'));
 
   // (its settings, snapping, hardware, the rays' limits and how the light is drawn, are a window of their own:
-  // Tools › Bench settings…, showBenchSettings)
+  // Settings › Bench settings…, showBenchSettings)
   panel.append(h('div', { class: 'rt-readout', 'data-readout': 'bench' }));
 
   updateReadouts();
 }
 
-/* Tools › Bench settings…: what is set once for a bench. Snapping, the hardware its
+/* Settings › Bench settings…: what is set once for a bench. Snapping, the hardware its
    stock holders stand on, how far each ray is followed, and how the light is drawn for every source alike. The four
-   Light ticks are in the View menu too (lightMenuShown). Kept with the bench. */
+   Light ticks are in the Settings menu too (lightMenuShown). Kept with the bench. */
 export function showBenchSettings() {
   const nodes = [];
   const limId = 'rtf' + (setFid(fid + 1));
@@ -365,7 +365,7 @@ export function showBenchSettings() {
   // how finely the light is worked out, one choice for the bench: its parts' rays and grids, its power floor and the
   // samples the engines take (state/accuracy.js)
   nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
-    selectField('Accuracy', ACC_CHOICES, () => accuracy(), v => { setAccuracy(v); lightMenuShown(); }, { wide: true,
+    selectField('Accuracy', ACC_CHOICES, () => accuracy(), v => { setAccuracy(v); lightMenuShown(); if (v === 'custom') setTimeout(showAccCustom); }, { wide: true,
       title: 'How finely the light is worked out: Draft half the rays and samples (a field grid of 128, a 1% power floor), Normal as always (256, 0.1%), Fine twice (512, 0.01%). A count set by hand in a part\u2019s panel stays as set' })),
     h('p', { class: 'note', style: 'margin-top:0.2rem' }, 'The rays and field grid of each part, the power floor and the samples each reading takes: Draft for a quick look, Fine to check a figure. A count set by hand in a part\u2019s panel stays as set.'));
   nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
@@ -386,13 +386,8 @@ export function showBenchSettings() {
     c.addEventListener('change', () => { if (!c.checked) return; checkpoint(); setLightMode(m); changed(false); lightMenuShown(); showBenchSettings(); });
     return h('label', { class: 'rt-check', style: m === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
   };
-  // under the rays, on unless turned off: every ray and beam outline as bright as the power it carries, against the
-  // brightest source (saved as light.byPower; it was "Draw light by its power")
-  const bp = h('input', { type: 'checkbox' });
-  bp.checked = L.byPower !== false;
-  bp.addEventListener('change', () => { checkpoint(); L.byPower = bp.checked; changed(false); lightMenuShown(); showBenchSettings(); });
-  const fade = h('label', { class: 'rt-check', style: 'margin:0.3rem 0 0 1.4rem', title: 'Each ray and each Gaussian beam\u2019s outline is drawn as bright as the power it carries, against the brightest source on the bench: weakened light fades, and light below a ten-thousandth of it is not drawn. It does not change the diffracted field or a particle\u2019s glow. Untick to draw every ray and beam at full strength (the geometry alone).' }, bp, 'Fade weak rays and beams');
-  nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'), fade);
+  // (the fading by power is View › Display's)
+  nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'));
   if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
     selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
   nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench, and what every part reads: a detector, a screen or a fibre takes its light from the model chosen. Rays carry power but no phase, so a detector reached by one laser\u2019s light along two paths reads nothing in Rays (its fringe needs the beams or the field). A lamp or an LED is rays in every model, its light added as power. A part with no reading in a model yet says so.'));
@@ -400,12 +395,56 @@ export function showBenchSettings() {
   gh.checked = project.ghosts;
   gh.addEventListener('change', () => { checkpoint(); project.ghosts = gh.checked; changed(false); });
   nodes.push(h('label', { class: 'rt-check', style: 'margin-top:0.5rem' }, gh, 'Follow weak reflections (ghosts), in rays and beams'));
+  // (a choice of yours, kept in this browser: the item it was in the menu is clicked, which says what it does)
+  const sq = h('input', { type: 'checkbox' }), sqb = document.getElementById('btnSquare');
+  sq.checked = sqb.getAttribute('aria-checked') === 'true';
+  sq.addEventListener('change', () => sqb.click());
+  const sqRow = h('label', { class: 'rt-check', style: 'margin-top:0.5rem', title: sqb.title }, sq, 'Lay new fibres, wires and waveguides square');
   nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'The few percent a bare glass surface reflects. Its loss always counts against the power; with this on, the reflected light is followed too, which is how ghosts and back-reflections show up. Each one is another branch of a Gaussian beam to work out, so with the diffracted field shown it can slow the bench down a lot, a retroreflector\u2019s most of all.'));
+  nodes.push(h('h3', null, 'Links'), sqRow);
   infoDialog('Bench settings', nodes);
 }
-/* View's light model (one of three) and the fading by power */
+/* Settings' light model (one of three) and the fading by power */
 const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
-const ACC_ITEMS = [['btnAccDraft', 'draft'], ['btnAccNormal', 'normal'], ['btnAccFine', 'fine']];
+const ACC_ITEMS = [['btnAccDraft', 'draft'], ['btnAccNormal', 'normal'], ['btnAccFine', 'fine'], ['btnAccCustom', 'custom']];
+/* Settings › Custom…: the bench's accuracy setting by setting, in a window of its own. It opens on the level the bench is
+   at; the first change makes the bench Custom, and each change is a step Undo takes back. */
+const FACTORS = [0.25, 0.5, 1, 2, 4];
+const fx = f => '\u00d7' + (f === 0.25 ? '\u00bc' : f === 0.5 ? '\u00bd' : String(f));
+const ACC_ROWS = [
+  ['rays', 'Rays', f => Math.round(11 * f) + ' a source, ' + Math.round(500 * f) + ' a lamp', 'Each source\u2019s rays (a lamp\u2019s rays in all) and a fibre tip\u2019s, while they follow the bench'],
+  ['map', 'Screen\u2019s field map', f => Math.round(128 * f) + ' points across (' + Math.round(256 * f) + ' at least for fringes)', 'The map a screen\u2019s Diffraction tab, a camera and the readouts read the field on'],
+  ['vol', '3D field', f => Math.round(96 * f) + ' samples across', 'The glowing field in the 3D view, across each segment of beam'],
+  ['pupil', 'Steep focus', f => Math.round(64 * f) + ' pupil samples across', 'The vector focus\u2019s pupil, for a beam focused steeper than NA 0.3'],
+  ['dip', 'Particle\u2019s dipoles', f => Math.round(10 * f) + ' across, when automatic', 'A particle\u2019s dipole array, when its own Dipoles across is automatic (0)'],
+  ['cone', 'Particle\u2019s scattered light', f => Math.round(8 * f) + ' \u00d7 ' + 2 * Math.round(12 * f) + ' rays a cone', 'The cone of rays a particle\u2019s scattered light is sent to each part as'],
+  ['cav', 'Cavity scan', f => Math.round(2048 * f) + ' points a free spectral range', 'The scan that finds a cavity\u2019s resonance'],
+];
+export function showAccCustom() {
+  // (the field's own handler keeps the Undo step and redraws: a choice redraws this window too, a typed floor not while typing)
+  const S = accSpec(), set = (k, v, again = true) => {
+    setAccuracy('custom', normAccCustom(Object.assign({}, accSpec(), { [k]: v }))); lightMenuShown();
+    if (again) setTimeout(showAccCustom);
+  };
+  const fsel = ([k, name, what, title]) => {
+    const opts = FACTORS.includes(S[k]) ? FACTORS : FACTORS.concat([S[k]]).sort((a, b) => a - b);
+    return selectField(name, opts.map(f => [String(f), fx(f) + ' \u00b7 ' + what(f)]), () => String(S[k]), v => set(k, +v), { wide: true, title });
+  };
+  const floorId = 'rtf' + (setFid(fid + 1));
+  const floor = numInput(floorId, () => accSpec().floor, v => { if (v > 0) set('floor', clamp(v, 1e-6, 50), false); });
+  const from = a => h('button', { type: 'button', class: 'rt-btn', onclick: () => { checkpoint(); setAccuracy('custom', ACC_PRESETS[a]); changed(true); lightMenuShown(); showAccCustom(); } }, 'Start from ' + ({ draft: 'Draft', normal: 'Normal', fine: 'Fine' })[a]);
+  infoDialog('Custom accuracy', [
+    h('p', { class: 'note', style: 'margin-top:0' }, accuracy() === 'custom' ? 'The bench is at Custom accuracy: each setting below as chosen. Normal is \u00d71 throughout.'
+      : 'The bench is at ' + ({ draft: 'Draft', normal: 'Normal', fine: 'Fine' })[accuracy()] + ' accuracy, shown below. Change any setting and the bench is at Custom. Normal is \u00d71 throughout.'),
+    h('h3', null, 'The light'),
+    h('div', { class: 'rt-rows' }, fsel(ACC_ROWS[0]),
+      selectField('Field grid points', [128, 256, 512, 1024].map(v => [String(v), String(v)]), () => String(S.grid), v => set('grid', +v), { wide: true, title: 'Each source\u2019s and fibre tip\u2019s field grid, while it follows the bench' }),
+      h('div', { class: 'rt-f' }, h('label', { for: floorId }, 'Power floor (%)'), floor)),
+    h('h3', null, 'What each reading samples'),
+    h('div', { class: 'rt-rows' }, ...ACC_ROWS.slice(1).map(fsel)),
+    h('p', { class: 'note', style: 'margin-top:0.6rem' }, 'A part\u2019s rays or grid points set by hand in its panel, and a power floor typed in Bench settings, stay as set. Higher is slower: the field grid and the 3D field most of all.'),
+    h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine'))]);
+}
 /* the bench's accuracy set, as one Undo step: the parts' counts that followed it and the power floor with it */
 export function applyAccuracy(level) {
   if (level === accuracy()) return;
@@ -425,13 +464,13 @@ export function wireBenchSettings() {
     if (lightMode() === k) return;
     checkpoint(); setLightMode(k); changed(false); lightMenuShown();
   });
-  for (const [id, k] of ACC_ITEMS) document.getElementById(id).addEventListener('click', () => applyAccuracy(k));
+  for (const [id, k] of ACC_ITEMS) document.getElementById(id).addEventListener('click', () => (k === 'custom' ? showAccCustom() : applyAccuracy(k)));
   document.getElementById('btnLightFade').addEventListener('click', () => {
     const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();
   });
-  document.getElementById('btnView').addEventListener('click', lightMenuShown);
+  document.getElementById('btnSettings').addEventListener('click', lightMenuShown);
 }
-/* View › How the rays look…: for figures and recordings. Kept with the bench; they change only how the rays are
+/* View › Display… › How the rays look…: for figures and recordings. Kept with the bench; they change only how the rays are
    drawn, in the 2D view (the light is traced and measured the same) */
 export function showRayLook() {
   const dlg = document.getElementById('rayDialog'), L = lightOf();
@@ -450,7 +489,7 @@ export function showRayLook() {
     h('p', { class: 'note', style: 'margin-top:0.6rem' }, 'Kept with this bench. They change how the rays are drawn in the 2D view; the light is traced and measured the same.'));
   if (!dlg.open) dlg.showModal();
 }
-/* Help › Using the bench */
+/* Help › Documentation */
 export function showUsingBench() {
   infoDialog('Using the bench', [h('ul', { class: 'rt-keys' },
     h('li', null, 'Click an element to edit it; drag it to move and drag the blue handle to rotate. Hold ', h('kbd', null, 'Shift'), ' for free movement or 15° steps.'),
@@ -460,11 +499,11 @@ export function showUsingBench() {
     h('li', null, 'Drag across empty bench to select a boxful; Shift- or Ctrl-click to add to the selection. Right-click for copy, paste, rotate, lock and more.'),
     h('li', null, 'Drag with the middle button, or hold Space and drag, to pan (one finger on a touch screen). Scroll or pinch to zoom; below 50 \u00b5m across, a beam shown as its diffracted field is drawn pixel by pixel, standing waves and all.'),
     h('li', null, 'On a screen\u2019s plots, scroll to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan and double-click to see the whole plot again; the buttons under each plot zoom one axis at a time. Curves that rise from zero stretch up from their baseline.'),
-    h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (the parts list and the count of rays; snapping and the light\u2019s ticks are in Tools \u203a Bench settings\u2026); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
+    h('li', null, 'The tab on the bench\u2019s left edge brings out the Bench panel (the parts list and the count of rays; snapping and the light\u2019s ticks are in Settings \u203a Bench settings\u2026); a part\u2019s panel opens on the right. The pin in a panel\u2019s title keeps it open: what you select next opens beside it, so a screen\u2019s plots stay in view while you change other things. Click a pinned panel\u2019s title to select its element.'),
     h('li', null, h('kbd', null, '\u2190\u2191\u2192\u2193'), ' nudge, ', h('kbd', null, 'Del'), ' delete, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'D'), ' duplicate, ', h('kbd', null, 'Ctrl'), ' ', h('kbd', null, 'Z'), ' undo.')),
     h('p', { style: 'margin-top:0.75rem' }, 'Your work is kept in this browser automatically. To move a project to another browser or share it, use Save .jekray and open the file there.')]);
 }
-/* Edit › Bench notes…: what the bench is, where it came from, what was assumed (the author's, or an assistant's) */
+/* File › Bench notes…: what the bench is, where it came from, what was assumed (the author's, or an assistant's) */
 export function showNotes() {
   const notes = h('textarea', { class: 'rt-notes', rows: '10', spellcheck: 'true', style: 'width:100%;box-sizing:border-box', 'aria-label': 'Notes on this bench',
     placeholder: 'What this bench is, where it comes from, what was assumed\u2026' });

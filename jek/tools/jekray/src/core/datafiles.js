@@ -1,6 +1,6 @@
 /* ==========================================================================
    Data files, written here with no library: a zip (stored, or deflated where the browser can), CSV, JSON,
-   an Excel workbook (.xlsx), NumPy's .npz and MATLAB's .mat (Level 5). File › Export data and a script's
+   an Excel workbook (.xlsx), NumPy's .npz and MATLAB's .mat (Level 5). File › Export › Data and a script's
    save() hand these a set of named items, each a table (columns, each with its unit), an array (a shape and
    its numbers) or a value (anything JSON holds), with the context every file carries: the bench, JEKray's
    version, the date, the units, and the settings of the parts the numbers come from. Nothing here touches

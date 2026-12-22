@@ -2,10 +2,10 @@
 layout: docs
 title: Figures for papers, drawings and slides
 permalink: /jek/docs/jekray/figures/
-description: "File › Export figure: the bench as a journal figure (85 or 174 mm wide, white, line art in the parts' colours or black and white, names in Helvetica at a size in points, lines at least 0.5 pt, a scale bar; PDF, SVG or 600 dpi PNG), a technical drawing on an A4 or A3 sheet (to a standard scale, the parts' centres dimensioned, numbered callouts, a parts list and a title block), or a 16:9 or 4:3 slide. And the Draw palette's lines, arrows, shapes and notes for marking a figure up."
+description: "File › Export › Figure: the bench as a journal figure (85 or 174 mm wide, white, line art in the parts' colours or black and white, names in Helvetica at a size in points, lines at least 0.5 pt, a scale bar; PDF, SVG or 600 dpi PNG), a technical drawing on an A4 or A3 sheet (to a standard scale, the parts' centres dimensioned, numbered callouts, a parts list and a title block), or a 16:9 or 4:3 slide. And the Draw palette's lines, arrows, shapes and notes for marking a figure up."
 ---
 
-<p class="dx-lead"><strong>File › Export figure…</strong> makes the bench into a figure for where it is going: a column of a journal, a drawing to build from, or a slide. Each kind is drawn afresh for its page, not shrunk from the screen, so its words and lines come out at the sizes asked for. A preview beside the choices shows the figure as it will come down: <strong>Whole</strong>, at <strong>Full width</strong>, or at <strong>2×</strong> to read its small type. A figure is the bench seen from above, and is the same one when the 3D view is up.</p>
+<p class="dx-lead"><strong>File › Export › Figure…</strong> makes the bench into a figure for where it is going: a column of a journal, a drawing to build from, or a slide. Each kind is drawn afresh for its page, not shrunk from the screen, so its words and lines come out at the sizes asked for. A preview beside the choices shows the figure as it will come down: <strong>Whole</strong>, at <strong>Full width</strong>, or at <strong>2×</strong> to read its small type. A figure is the bench seen from above, and is the same one when the 3D view is up.</p>
 
 ## Journal
 
@@ -17,7 +17,7 @@ The numbers follow the light: the source is 1, then each part in the order the l
 
 A [mounted optic](/jek/docs/jekray/free-space/stl/) is one part with one name or number: its holder's bodies are drawn and never named. Other imported bodies (a breadboard, an enclosure) are drawn and left unnamed unless **Hardware** is set to **Named, after the parts**, which numbers them last.
 
-The light is drawn as on the bench: by default as bright as the power it carries, so a weak ghost or a stray reflection is faint and light below a ten-thousandth of the brightest source is left out. For a figure of the paths alone, untick **Fade weak rays and beams** (in **Tools › Bench settings**, or the View menu) first, and every ray and beam is drawn at full strength.
+The light is drawn as on the bench: by default as bright as the power it carries, so a weak ghost or a stray reflection is faint and light below a ten-thousandth of the brightest source is left out. For a figure of the paths alone, untick **Fade weak rays and beams** (in **View › Display…**) first, and every ray and beam is drawn at full strength.
 
 It comes down as **PDF** or **SVG**, vector (the lines stay lines at any zoom; a diffracted field, a picture on the bench, stays a picture in it), or as a **PNG at 600 dpi**. A name that sits badly can be moved on the bench first (drag it with the select tool), and the figure keeps it there when that place is clear at the figure's size. A name placed by hand gives its place up only when it stands beside another part whose name would otherwise have to be led out on a line.
 
@@ -35,7 +35,7 @@ The light is drawn in grey (or in its colour: **Light**), and the parts in their
 
 The bench as it looks on screen, in your theme, its holes and all, on a **16:9 (1920 × 1080)** or **4:3 (1600 × 1200)** slide: framed to fit, the names a size that reads from the back of a room, and a small credit line in the corner. PNG, SVG or PDF.
 
-Exports need a free account, as the layout's do; **File › Export layout** still saves the bench just as it is on screen.
+Exports need a free account, as the layout's do; **File › Export › Picture of the bench** still saves the bench just as it is on screen.
 
 ## Marking a figure up
 

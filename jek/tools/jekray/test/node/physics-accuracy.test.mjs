@@ -71,3 +71,24 @@ test('A slit\u2019s diffracted light on a far detector: each finer level closer 
   assert.ok(Math.abs(f - n) < 0.5 * Math.abs(n - d), JSON.stringify({ d, n, f }));
   assert.ok(Math.abs(f - n) < 0.02 * n, JSON.stringify({ d, n, f }));
 });
+
+test('Custom: each setting its own, saved with the bench; a follower moves to the custom grid and rays, the engines\u2019 knobs to their factors', async () => {
+  const B = await openBench(bench([src(), screen()]));
+  const E = await engine(), A = E.ACC;
+  A.setAccuracy('custom', { rays: 3, grid: 1024, floor: 0.05, vol: 2, map: 0.5 });
+  assert.equal(B.accuracy(), 'custom');
+  assert.deepEqual([B.element('S').rays, B.element('S').popN], [33, 1024]);
+  assert.equal(E.ST.project.minPower, 0.05);
+  assert.equal(A.accN(96, 24, 192, 'vol'), 192);
+  assert.equal(A.accN(128, 32, 512, 'map'), 64);
+  assert.equal(A.accN(64, 16, 256, 'pupil'), 64);                    // left out: Normal's
+  const S = JSON.parse(JSON.stringify(E.EL.serialize()));
+  assert.equal(S.accuracy, 'custom');
+  assert.deepEqual(S.accCustom, { rays: 3, grid: 1024, floor: 0.05, map: 0.5, vol: 2, pupil: 1, dip: 1, cone: 1, cav: 1 });
+  const B2 = await openBench(S);
+  assert.equal(B2.accuracy(), 'custom');
+  B2.accuracy('normal');
+  assert.deepEqual([B2.element('S').rays, B2.element('S').popN, E.ST.project.minPower], [11, 256, 0.1]);
+  // (a Custom spec read from a file kept in its ranges)
+  assert.deepEqual(A.normAccCustom({ rays: 99, grid: 300, vol: 0 }), { rays: 10, grid: 256, floor: 0.1, map: 1, vol: 1, pupil: 1, dip: 1, cone: 1, cav: 1 });
+});

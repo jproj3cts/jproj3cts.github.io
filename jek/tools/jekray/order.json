@@ -265,6 +265,7 @@
   "ui/script-calls.js",
   "ui/scripts.js",
   "ui/tours.js",
+  "ui/menus.js",
   "ui/challenge.js",
   "ui/commands.js",
   "io/recent.js",

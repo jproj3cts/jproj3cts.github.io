@@ -7755,6 +7755,58 @@ const TESTS = [
     },
   },
   {
+    name: 'The menus: Settings holds the light and the accuracy, View › Display… ticks as the items it stands for, Search commands still finds what moved, Optics designer… designs the selection or starts one',
+    why: 'Settings › Rays sets the light model; View › Display… shows Grid holes ticked, and unticking it there takes the holes off the bench; Search commands finds Grid holes under View › Display and Earlier versions under File › Open recent; File › Export › Picture of the bench… opens its window (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(bench('menus', [src({ name: 'A', gauss: true, w0: 1 }), screen({ name: 'Sc', x: 80 })]));
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = doc.getElementById('infoDialog');
+      try {
+        const inSettings = ['btnLightRays', 'btnAccFine', 'btnBenchSet', 'btnExp'].every(id => doc.getElementById(id).closest('#settingsMenu'));
+        doc.getElementById('btnLightRays').click(); await wait(30);
+        const rays = J.light().rays === true && !J.light().gauss;
+        doc.getElementById('btnDisplay').click(); await wait(50);
+        const tick = [...doc.querySelectorAll('#infoBody label')].find(l => /Grid holes/.test(l.textContent)).querySelector('input');
+        const was = tick.checked; tick.click(); await wait(50);
+        const holesOff = was && J.serialize().style && J.serialize().style.holes === false;
+        doc.getElementById('btnHoles').click(); await wait(20);           // back as it was
+        dlg.close();
+        doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+        const cd = doc.getElementById('cmdDialog'), input = cd.querySelector('input');
+        const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...cd.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent); };
+        const found = find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File › Open recent | Earlier versions…');
+        cd.close();
+        doc.getElementById('btnExportPicture').click(); await wait(50);
+        const pic = dlg.open && doc.getElementById('infoTitle').textContent === 'Picture of the bench' && !!doc.getElementById('rtPicGo');
+        if (!(inSettings && rays && holesOff && found && pic)) throw new Error(JSON.stringify({ inSettings, rays, holesOff, found, pic }));
+        return 1;
+      } finally { if (dlg.open) dlg.close(); }
+    },
+  },
+  {
+    name: 'View › Custom… opens the bench\u2019s accuracy setting by setting: a change makes it Custom, kept with the bench, and Undo puts it back',
+    why: 'a source at Normal; View › Custom… opens on Normal\u2019s settings (the menu still at Normal); the field grid chosen as 1024: the bench is at Custom, the menu ticks Custom, the source\u2019s grid 1024, the file keeps accuracy custom with that grid; Start from Fine: 22 rays, 512 points; Undo twice: Normal again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(bench('acc-custom', [src({ name: 'A', gauss: true, w0: 1, rays: 11 }), screen({ name: 'Sc', x: 80 })]));
+      const doc = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = doc.getElementById('infoDialog');
+      try {
+        doc.getElementById('btnAccCustom').click(); await wait(50);
+        const opened = dlg.open && /Custom accuracy/.test(doc.getElementById('infoTitle').textContent) && J.accuracy() === 'normal';
+        const grid = [...doc.querySelectorAll('#infoBody select')].find(s => [...s.options].some(o => o.value === '1024') && !/×/.test(s.options[0].textContent));
+        grid.value = '1024'; grid.dispatchEvent(new W.Event('change')); await wait(50);
+        const A = J.byName('A'), file = J.serialize();
+        const okCustom = J.accuracy() === 'custom' && doc.getElementById('btnAccCustom').getAttribute('aria-checked') === 'true' && A.popN === 1024 && file.accuracy === 'custom' && file.accCustom.grid === 1024;
+        const fine = [...doc.querySelectorAll('#infoBody button')].find(b => b.textContent === 'Start from Fine'); fine.click(); await wait(50);
+        const A2 = J.byName('A'), okFine = A2.rays === 22 && A2.popN === 512;
+        J.undo(); J.undo(); await wait(50);
+        const A3 = J.byName('A'), okUndo = J.accuracy() === 'normal' && A3.rays === 11 && A3.popN === 256;
+        if (!(opened && okCustom && okFine && okUndo)) throw new Error(JSON.stringify({ opened, okCustom, okFine, okUndo, acc: J.accuracy(), A: [A3.rays, A3.popN] }));
+        return 1;
+      } finally { if (dlg.open) dlg.close(); }
+    },
+  },
+  {
     name: 'View › Fine sets the bench\u2019s accuracy: a source\u2019s rays and grid that follow it double, one typed in stays, and Undo puts it back',
     why: 'two sources at Normal\u2019s figures (11 rays, 256 points), the second\u2019s rays typed in its panel as 11 (so set by hand); View › Fine: the menu ticks Fine, the first source 22 rays and 512 points, the second still 11 rays (its grid 512), the grid row\u2019s choice reads Bench (512) and its rays row is dimmed; Undo: Normal again, 11 and 256 (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -9022,15 +9074,15 @@ const TESTS = [
     },
   },
   {
-    name: 'The menu bar: File, Edit, View, Tools, Sweeps and Help, each opening its own menu; Edit’s items do what their keys do',
-    why: 'six menu buttons in that order, each opening its menu and closing the others; with nothing selected, Edit’s Cut, Copy and Delete are greyed and Select all is not; with a lens selected, Duplicate makes a second lens, Copy then Paste a third, Delete removes the selection, and Undo puts it back (1 when all hold)',
+    name: 'The menu bar: File, Edit, View, Settings, Tools, Sweeps and Help, each opening its own menu; Edit’s items do what their keys do',
+    why: 'seven menu buttons in that order, each opening its menu and closing the others; with nothing selected, Edit’s Cut, Copy and Delete are greyed and Select all is not; with a lens selected, Duplicate makes a second lens, Copy then Paste a third, Delete removes the selection, and Undo puts it back (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
       const names = [...D.querySelectorAll('.rt-menubar .rt-mbar')].map(b => b.textContent.trim());
-      const order = names.join() === 'File,Edit,View,Tools,Sweeps,Help';
+      const order = names.join() === 'File,Edit,View,Settings,Tools,Sweeps,Help';
       let opens = true;
-      for (const [b, m] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu']]) {
+      for (const [b, m] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu']]) {
         D.getElementById(b).click();
         const shown = [...D.querySelectorAll('.rt-menubar .rt-imenu[role="menu"]')].filter(x => !x.hidden && !x.closest('.rt-sub')).map(x => x.id);
         opens = opens && shown.join() === m;
@@ -9062,7 +9114,7 @@ const TESTS = [
   },
   {
     name: 'Search commands (Ctrl+K) finds the menus’ items by their words and runs the one chosen',
-    why: 'Ctrl+K opens a box; “coating” finds Tools › Coating designer first, and Enter opens the Coating designer in its tab; “png” finds the layout exports under File › Export layout; an item hidden in its menu (My benches, signed out) is not offered; a word in no item says nothing matches (1 when all hold)',
+    why: 'Ctrl+K opens a box; “coating” finds Tools › Coating designer first, and Enter opens the Coating designer in its tab; “png” finds the two PNG pictures of the bench under File › Export; an item hidden in its menu (My benches, signed out) is not offered; a word in no item says nothing matches (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const W = rigWin(), D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
@@ -9073,7 +9125,7 @@ const TESTS = [
       const coat = find('coating');
       const coatFirst = coat[0] === 'Tools | Coating designer…';
       const png = find('png');
-      const pngs = png.length === 2 && png.every(x => /^File › Export layout/.test(x));
+      const pngs = png.length === 2 && png.every(x => /^File › Export \| Picture of the (whole bench|current view), PNG/.test(x));
       const noCloud = !find('my benches').length && !!dlg.querySelector('.rt-cmdnone');
       find('coating');
       const wasOpen = W.open, opens = [];
@@ -13039,14 +13091,14 @@ const TESTS = [
   },
   {
     name: 'Tools: the designers, with lens design of the selection, RF design of the selection and coating design in JEKfilm',
-    why: 'the Tools menu holds the five designer items (lens design new and of the selection, RF design new and of the selection, coating design in JEKfilm); with a lens selected, Lens design of the selection makes it an assembly and opens the lens workspace; RF design of the selection refuses an optical lens and opens the RF designer on an RF lens; Coating design in JEKfilm opens JEKfilm, new, in its tab (1 when all hold)',
+    why: 'the Tools menu holds the designer items (one Optics designer… for the selection or a new design, RF design new and of the selection, coating design in JEKfilm), the Optics designer’s new and of-the-selection kept beside the menus for it; with a lens selected, Lens design of the selection makes it an assembly and opens the lens workspace; RF design of the selection refuses an optical lens and opens the RF designer on an RF lens; Coating design in JEKfilm opens JEKfilm, new, in its tab (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), ws = id => { const el = D.getElementById(id); return !!el && !el.hidden; };
       const lens = () => J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', name: 'Lens', x: 0, y: 0, angle: 0, diameter: 25, surfaces: [{ R: 80 }, { R: -80 }], gaps: [5], materials: [{ glass: 'N-BK7' }]}] });
       try {
-        const items = [...D.querySelectorAll('#toolsMenu [data-ws]')].map(b => b.textContent);
-        const five = items.length === 5 && items[0] === 'Optics designer, new…' && items[4] === 'Coating designer…' && !!D.getElementById('btnNewLens') && !!D.getElementById('btnNewRf');
+        const items = ['btnOptics', 'btnNewRf', 'btnRfOfSel', 'btnCoatDesign'].map(id => D.getElementById(id)).map(b => b && b.closest('#toolsMenu') ? b.textContent : null);
+        const five = items[0] === 'Optics designer…' && items[3] === 'Coating designer…' && items.every(Boolean) && !!D.getElementById('btnNewLens').closest('#menuPool') && !!D.getElementById('btnLensOfSel').closest('#menuPool');
         lens(); J.select('Lens');
         D.getElementById('btnLensOfSel').click();
         const lensOpen = ws('lensWs') && (J.serialize().assemblies || []).length === 1;
@@ -15575,7 +15627,7 @@ const TESTS = [
     },
   },
   {
-    name: 'Light in Bench settings and the View menu: the light model, one of three, then Fade weak rays and beams; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
+    name: 'Light in Bench settings and the Settings menu: the light model, one of three; Fade weak rays and beams in View › Display…; How the rays look… with the experimental features; True colour field in 3D in the View menu, kept with the bench',
     why: 'Tools › Bench settings… opens a window whose Light section reads Rays, Gaussian beams and Diffracted field (one chosen), then Fade weak rays and beams (it was “Draw light by its power”, the bench’s light.byPower still). Unticked, light.byPower is false, and the View menu’s tick of the same name says so; the View menu’s Show the rays takes the rays off and the window, opened again, agrees. The Bench panel has none of them, and a Bench settings… button. The View menu’s How the rays look… is not shown until the experimental feature is on, and a bench with a ray width set keeps it either way. In 3D, View › True colour field in 3D sets the bench’s light.field3d to “colour” (saved with it), the key says the field is in the light’s own colours, and a three-colour beam’s volume has a segment of each colour. 1 when all hold',
     want: 1, tol: 0, unit: '',
     run: async J => {
@@ -15596,14 +15648,16 @@ const TESTS = [
         const L0 = labels(), at = L0.indexOf('Rays');
         if (at < 0) { console.log('sweep store: light settings, no light model', JSON.stringify(L0), doc.getElementById('btnSideTab').getAttribute('aria-pressed')); return 0; }
         // (the light model, one of three, then the fade)
-        const order = L0[at + 1] === 'Gaussian beams' && /^Diffracted field/.test(L0[at + 2] || '') && L0[at + 3] === 'Fade weak rays and beams' && !L0.some(t => /by its power/.test(t));
+        const order = L0[at + 1] === 'Gaussian beams' && /^Diffracted field/.test(L0[at + 2] || '') && !L0.includes('Fade weak rays and beams') && !L0.some(t => /by its power/.test(t));
+        // (the fade is View › Display…'s)
+        dlg.close(); doc.getElementById('btnDisplay').click(); await new Promise(r => setTimeout(r, 30));
         const fade = [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input');
-        const on0 = fade.checked; fade.click();
+        const on0 = fade.checked; fade.click(); await new Promise(r => setTimeout(r, 30));
         const mi = id => doc.getElementById(id).getAttribute('aria-checked');
         const off = J.light().byPower === false && mi('btnLightFade') === 'false' && on0;
-        [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input').click();
+        [...doc.querySelectorAll('#infoBody label.rt-check')].find(l => l.textContent.trim() === 'Fade weak rays and beams').querySelector('input').click(); await new Promise(r => setTimeout(r, 30));
         dlg.close();
-        // the View menu's light model is the same setting
+        // the Settings menu's light model is the same setting
         doc.getElementById('btnLightRays').click();
         const viaMenu = J.light().rays === true && J.light().field === false && mi('btnLightRays') === 'true' && mi('btnLightFade') === 'true' && mi('btnLightField') === 'false';
         doc.getElementById('btnBenchSet').click();

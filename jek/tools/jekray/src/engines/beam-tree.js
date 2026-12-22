@@ -1,5 +1,5 @@
 import { meshMark } from '../core/stl.js';
-import { accuracy } from '../state/accuracy.js';
+import { accuracyKey } from '../state/accuracy.js';
 import { fanEdge } from '../core/fan-edge.js';
 import { clamp } from '../core/constants.js';
 import { C_MM, JONES_TYPES, MODS } from '../core/modulators.js';
@@ -67,7 +67,7 @@ const keySorted = (k, v) => { if (!v || typeof v !== 'object' || Array.isArray(v
 let popKeyMemo = { beams: null, cfg: '', key: '' };
 export function popKeyOf(beams, srcs) {
   const ids = new Set(srcs.map(e => e.id));
-  const cfg = accuracy() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)]));
+  const cfg = accuracyKey() + JSON.stringify(srcs.map(e => [e.id, e.popN, e.coh, e.lineshape, m2Of(e), splitRoot(e).id, lagOf(e), isHigherMode(e) ? [e.tem, e.hm, e.hn, e.lp, e.ll] : 0, e.gauss ? 0 : fanEdge(e)]));
   if (popKeyMemo.beams === beams && popKeyMemo.cfg === cfg) return popKeyMemo.key;
   const key = '[' + cfg + ',' + JSON.stringify(beams.filter(b => ids.has(b.src)).map(b =>
     [b.parent, b.x0, b.y0, b.dx, b.dy, b.len, b.qr, b.qi, b.n, b.nm, b.w, b.colour, b.ev, b.J, b.coh, evElementKey(b.ev), b.z0, b.uz, b.len3, b.d3]), keySorted) + ']';

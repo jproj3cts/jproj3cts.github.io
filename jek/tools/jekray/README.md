@@ -10,7 +10,7 @@ The tool is served as one page, `jek/tools/jekray.html`. That page is built from
   - `parts/`: one module per part type (`mirror.js`, `lens.js`, ...) and `registry.js`, which gathers them;
   - `engines/`: ray tracing, the diffracted field, cavities, fibre, electronics, photonic circuits, modules' results, screen figures, an RF receiver's frequency sweep and link budget, the bench's numbers gathered as data (`data-export.js`);
   - `ui/`: rendering, drawings, the pointer, panels, readouts, plots, sweeps, tabs, the close-up, the 3D view, wiring, and `ui/parts/`, one module per part (how it is drawn, picked and edited) with its own `registry.js`;
-  - `io/`: saving and opening, autosave, share links, .zmx, part packs, modules, the cloud, the AI guide, File › Export data (`data-export.js`);
+  - `io/`: saving and opening, autosave, share links, .zmx, part packs, modules, the cloud, the AI guide, File › Export › Data (`data-export.js`);
   - `page/`: the page's workers (the field worker's client, the trace worker, the shim) and the script worker, where Tools › Scripts runs a script on a copy of the bench (`script-worker.js`, a module worker of the same script, so that Pyodide runs in it and Stop can end it);
   - `worker/`: the field worker's side, and the dev page's worker entry.
 

@@ -12,11 +12,11 @@ description: Common questions about JEKray, its models and its limits.
 
 ### Is JEKray free?
 
-The simulator is free under the [JEKray Licence](/jek/tools/jekray-licence.html), and so are its Optics and Coating designers. With a free account you save files, export images, plots and CAD files, and make design reports and lens drawings. JEKrayPro is a subscription. It has what is kept on our servers: benches saved online with version history, forks, folders, team workspaces and any number of share links (a free account keeps three at once). It also has the optimisers and tolerancing (the bench's and the designers'), scripts, and **File › Export data…**. Universities can cover everyone with one licence.
+The simulator is free under the [JEKray Licence](/jek/tools/jekray-licence.html), and so are its Optics and Coating designers. With a free account you save files, export images, plots and CAD files, and make design reports and lens drawings. JEKrayPro is a subscription. It has what is kept on our servers: benches saved online with version history, forks, folders, team workspaces and any number of share links (a free account keeps three at once). It also has the optimisers and tolerancing (the bench's and the designers'), scripts, and **File › Export › Data…**. Universities can cover everyone with one licence.
 
 ### What does a free account give?
 
-Saving a bench as a .jekray file (**Save**, Ctrl+S). Exporting images and data: **File › Export layout** (PNG, SVG or PDF), the 3D view's picture (the camera icon in the bar), every plot's **PNG** and **CSV**, a screen's **Export data (CSV)**, **File › Export an element (.zmx)** and an assembly's CAD files (.step, .stl). The designers' reports and lens drawings. Three share links kept at once. Making (and signing) a part pack from your parts. The experimental features under **Experimental features…** in [JEKsuite](/jek/tools/jeksuite.html)’s account menu (or **Help › Experimental features (in JEKsuite)…** in JEKray, which opens it). And a place in a team workspace when someone invites you (a seat paid for by the team gives you JEKrayPro). If your university has a JEKray licence, signing in with your university email gives you JEKrayPro at no cost; if it has none, a university email gets you the academic price. Saving to the cloud, keeping files in your cloud folders, more than three share links, the optimisers and tolerancing (the bench's and the designers'), scripts and **File › Export data…** need JEKrayPro. The first time you sign in, with Google, Microsoft or a code emailed to your address, makes the account; the account menu, top right (**⋯** on a phone), has the ways in. Without an account your bench is kept in this browser alone; a free account also saves it as a .jekray file to keep it safe. In the menus and panels, a **Free account** badge marks what needs one and a **Pro** badge what needs JEKrayPro, each shown only until you have it.
+Saving a bench as a .jekray file (**Save**, Ctrl+S). Exporting images and data: **File › Export › Picture of the bench** (PNG, SVG or PDF), the 3D view's picture (the camera icon in the bar), every plot's **PNG** and **CSV**, a screen's **Export data (CSV)**, **File › Export › Element (.zmx)** and an assembly's CAD files (.step, .stl). The designers' reports and lens drawings. Three share links kept at once. Making (and signing) a part pack from your parts. The experimental features under **Experimental features…** in [JEKsuite](/jek/tools/jeksuite.html)’s account menu (or **Settings › Experimental features (in JEKsuite)…** in JEKray, which opens it). And a place in a team workspace when someone invites you (a seat paid for by the team gives you JEKrayPro). If your university has a JEKray licence, signing in with your university email gives you JEKrayPro at no cost; if it has none, a university email gets you the academic price. Saving to the cloud, keeping files in your cloud folders, more than three share links, the optimisers and tolerancing (the bench's and the designers'), scripts and **File › Export › Data…** need JEKrayPro. The first time you sign in, with Google, Microsoft or a code emailed to your address, makes the account; the account menu, top right (**⋯** on a phone), has the ways in. Without an account your bench is kept in this browser alone; a free account also saves it as a .jekray file to keep it safe. In the menus and panels, a **Free account** badge marks what needs one and a **Pro** badge what needs JEKrayPro, each shown only until you have it.
 
 ### Does my bench leave my computer?
 
@@ -54,7 +54,7 @@ Because the paths differ by more than the laser's coherence length. A source wit
 
 ### My cavity shows no resonance. What is wrong?
 
-A cavity is found from the light's own path, so the light has to make at least two round trips before the tracer stops following it. In **Tools › Bench settings** raise **Interactions per ray** to about 40 and lower **Power floor** to about 1e-4, so faint round trips are kept. Then check that the mirrors face each other and the cavity is stable: the Bench panel's Cavity tab says so.
+A cavity is found from the light's own path, so the light has to make at least two round trips before the tracer stops following it. In **Settings › Bench settings** raise **Interactions per ray** to about 40 and lower **Power floor** to about 1e-4, so faint round trips are kept. Then check that the mirrors face each other and the cavity is stable: the Bench panel's Cavity tab says so.
 
 ### What is the difference between rays and the beam?
 
@@ -64,7 +64,7 @@ A source can launch a *ray fan*, many rays across its width, and a *Gaussian bea
 
 ### How do I model a part from a catalogue?
 
-Type in its prescription: radii, thicknesses, glass and diameter for a lens. Or import a lens file: **File › Import an element (.zmx)…** reads the files lens makers publish. **File › Export an element (.zmx)** goes the other way, writing the selected lenses as a prescription that lens-design programs open (see [Lens](/jek/docs/jekray/free-space/lens/#exporting-a-lens)). A lens file kept in your cloud folders can be imported from there too: **From my files…** in the same dialog.
+Type in its prescription: radii, thicknesses, glass and diameter for a lens. Or import a lens file: **File › Import › An element (.zmx)…** reads the files lens makers publish. **File › Export › Element (.zmx)** goes the other way, writing the selected lenses as a prescription that lens-design programs open (see [Lens](/jek/docs/jekray/free-space/lens/#exporting-a-lens)). A lens file kept in your cloud folders can be imported from there too: **From my files…** in the same dialog.
 
 ### Is a part pack safe to install?
 
@@ -76,7 +76,7 @@ Yes. Give it the [guide for AI assistants](/jek/tools/jekray-ai-guide.md), ask f
 
 ### How do I cite JEKray?
 
-**Help › Cite JEKray** gives a reference to copy with the version you used, and a BibTeX entry.
+**Help › About JEKray… › Cite JEKray** gives a reference to copy with the version you used, and a BibTeX entry.
 
 ### I found something wrong.
 

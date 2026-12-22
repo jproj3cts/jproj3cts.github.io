@@ -514,7 +514,7 @@ export function pinTitle(title, id, onSelect) {
     onclick: () => togglePinId(id) });
   pinBtn.innerHTML = PIN_SVG;
   // and closed: a pinned panel is unpinned; the main one goes, the selection with it, until
-  // something is selected again (or View › Show the side panel). On a wide screen the Bench panel's
+  // something is selected again (or View › Side panel). On a wide screen the Bench panel's
   // × is not shown: the tab on the bench's left edge (sideTab) closes it
   const host = panel, main = host === mainPanel || host === benchBox;
   const closeBtn = h('button', { class: 'rt-pin rt-close' + (main ? ' rt-mainclose' : '') + (main && id === BENCH_PIN ? ' rt-benchclose' : ''), type: 'button', title: main ? 'Close this panel' : 'Close: unpin this panel',
@@ -697,7 +697,7 @@ function renderInto(box, el) {
   refs = [];
   try { renderPanelBody(el); hooks.exercisePanel(box, el); } finally { box._refs = refs; panel = saved; refs = []; }
 }
-/* a part's panel made in a box of the caller's, apart from the page's own (File › Export data reads the plots drawn in it) */
+/* a part's panel made in a box of the caller's, apart from the page's own (File › Export › Data reads the plots drawn in it) */
 export function panelInto(box, el) { renderInto(box, el); }
 /* ---------- A panel's sections ----------
    Each heading and what follows it is a section that folds away, remembered for the kind of

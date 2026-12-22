@@ -10,7 +10,7 @@ description: How JEKray traces rays, propagates Gaussian beams and the diffracte
 
 ## The light model
 
-A bench is worked out in one of the three, chosen in **View** or **Tools › Bench settings**: **Rays**, **Gaussian beams** or **Diffracted field (slower)**. The one chosen is drawn and is what every part reads, so the picture and the numbers never come from different models.
+A bench is worked out in one of the three, chosen in the **Settings** menu or **Settings › Bench settings…**: **Rays**, **Gaussian beams** or **Diffracted field (slower)**. The one chosen is drawn and is what every part reads, so the picture and the numbers never come from different models.
 
 | | Rays | Gaussian beams | Diffracted field |
 |---|---|---|---|
@@ -34,7 +34,7 @@ A bench saved with the old ticks (rays, envelope and field each on or off) opens
 
 ## Accuracy
 
-How finely the light is worked out is one choice for the bench too, in **View** or **Tools › Bench settings**: **Draft**, **Normal** or **Fine**. Normal is what a bench has always had. The choice changes the numbers that are the model's resolution, never its physics.
+How finely the light is worked out is one choice for the bench too, in the **Settings** menu or **Settings › Bench settings…**: **Draft**, **Normal**, **Fine** or **Custom…**. Normal is what a bench has always had. The choice changes the numbers that are the model's resolution, never its physics.
 
 | | Draft | Normal | Fine |
 |---|---|---|---|
@@ -45,6 +45,8 @@ How finely the light is worked out is one choice for the bench too, in **View** 
 | What the engines choose for themselves: a screen's field map, the 3D view's volume, a steep focus's pupil, a particle's dipoles (when automatic) and the cone of its scattered light, a cavity's scan | half | as always | twice |
 
 A part's **Rays** or **Grid points** set by hand in its panel, and a **Power floor** typed in Bench settings, stay as set whatever the accuracy. A count that still follows the bench is dimmed in the panel. To give a source's grid back to the bench, choose **Bench** in its **Grid points**; to give its rays back, empty the box. A new part is placed at the bench's accuracy. On a bench saved before this choice, a count at Normal's own figure follows the bench and any other count is taken as set by hand.
+
+**Custom…** opens a window with each of these on its own: the rays (a quarter to four times Normal's), the field grid (128 to 1024 points), the power floor, and each sample count in the last row of the table (a quarter to four times). It opens on the level the bench is at; the first change makes the bench Custom, and **Start from Draft**, **Normal** or **Fine** fills it from a level. A Custom bench keeps its settings in its file.
 
 Draft is for a quick look while a bench is laid out, Fine to check that a figure has settled. A slit's diffracted light read 200 mm on by a 1 mm photodiode reads 0.808, 0.840 and 0.849 mW at the three levels: each step closer to the last. The notes that ask for a finer field (detail finer than the grid, light filling it) point to **Fine** while the source follows the bench, and the banner shown while a large field is worked out offers **Draft**. Following weak reflections is its own setting: it changes which light is followed, not how finely.
 
@@ -74,7 +76,7 @@ r_s = \frac{n_1\cos\theta_i - n_2\cos\theta_t}{n_1\cos\theta_i + n_2\cos\theta_t
 r_p = \frac{n_1\cos\theta_t - n_2\cos\theta_i}{n_2\cos\theta_i + n_1\cos\theta_t}
 $$
 
-in the parity convention for p (see [Concepts](/jek/docs/jekray/concepts/#polarisation)). The reflected light becomes a branch of its own, so ghosts and back-reflections can be followed (**Follow weak reflections** in **Tools › Bench settings**). Its loss always counts against the transmitted light.
+in the parity convention for p (see [Concepts](/jek/docs/jekray/concepts/#polarisation)). The reflected light becomes a branch of its own, so ghosts and back-reflections can be followed (**Follow weak reflections** in **Settings › Bench settings**). Its loss always counts against the transmitted light.
 
 ### Coatings
 

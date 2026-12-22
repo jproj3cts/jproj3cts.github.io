@@ -1,5 +1,5 @@
 /* ---------- The exercises' benches ----------
-   The bench each exercise in Help › Exercises starts from (core/exercises.js EXERCISES, its start.reel), by that id: a
+   The bench each exercise in Help › Tours and exercises › Exercises starts from (core/exercises.js EXERCISES, its start.reel), by that id: a
    whole bench as a .jekray file's JSON, which the exercise then changes as its start says (exerciseBench). They began
    as the benches of the Instagram reels the course was built from; the reels no longer have benches of their own. */
 export const EXERCISE_BENCHES = {

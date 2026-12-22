@@ -232,6 +232,13 @@ export const V3D = (() => {
     gl.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     // (filtered over a few texels, sun.shadow.radius: a shadow's edge soft, as a lab's broad lamps give, not a point sun's)
     gl.shadowMap.enabled = true; gl.shadowMap.type = T.PCFShadowMap;
+    // the picture's range pressed into the screen's (toneCurve): a highlight on steel rolls off instead of clipping white,
+    // and a face in shadow is lifted a little, so a black mount shows its shape and a knob does not glare. Only the
+    // brightness is pressed, never the hue or the saturation, so a part keeps its colour. The breadboard, the light
+    // itself (beams, the field, the glow), the names and the handles are drawn as they are (untoned)
+    toneCurve();
+    gl.toneMapping = T.CustomToneMapping;
+    gl.toneMappingExposure = 1;
     gl.shadowMap.autoUpdate = false;                      // shadows are drawn again only when the scene is (see build), not as the view turns
     gl.autoClear = false;
     gl.localClippingEnabled = true;                      // beams cut along the surfaces they meet (see segPlanes)
@@ -245,7 +252,10 @@ export const V3D = (() => {
     const sun = new T.DirectionalLight(0xffffff, 1.6);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 4; sun.shadow.blurSamples = 12;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
-    scene.add(sun, sun.target, hemi);
+    // the sun's light that no part shades (from where it is), and a soft light from the far side: a part in another's
+    // shadow, or a face turned from the sun, is dimmed, not lost to black, as under a lab's broad lamps and pale walls
+    const sunSoft = new T.DirectionalLight(0xffffff, 0), back = new T.DirectionalLight(0xffffff, 0);
+    scene.add(sun, sun.target, hemi, sunSoft, sunSoft.target, back, back.target);
     const groups = { board: new T.Group(), parts: new T.Group(), wires: new T.Group(), light: new T.Group(), names: new T.Group(), sel: new T.Group() };
     for (const g of Object.values(groups)) scene.add(g);
     // a beam that is never rebuilt, too small to see, for each way beams are blended: it keeps the
@@ -273,7 +283,7 @@ export const V3D = (() => {
       axes.add(new T.Line(g, new T.LineBasicMaterial({ color: c })));
     }
     cube.add(axes);
-    R = { gl, scene, camera, sun, hemi, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
+    R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
   const CUBE_PX = 104, CUBE_M = 8;
@@ -310,9 +320,36 @@ export const V3D = (() => {
     lensShift();
     R.key = null;                                         // the names are sized to the canvas
   }
+  /* the tone curve, on the brightness alone (linear light, before the screen's encoding): straight up to TONE.knee, then
+     a shoulder that runs smoothly up to white (1 − e^−x, its slope 1 where it starts), and a toe that lifts the dark
+     (brightness to the power TONE.toe, below 1); the colour scaled by the new brightness over the old, so its hue and
+     saturation are kept (a channel past white clipped) */
+  const TONE = { knee: 0.45, toe: 0.8 };
+  function toneCurve() {
+    const C = T.ShaderChunk, was = 'vec3 CustomToneMapping( vec3 color ) { return color; }';
+    if (!C.tonemapping_pars_fragment.includes(was)) return;
+    C.tonemapping_pars_fragment = C.tonemapping_pars_fragment.replace(was, `vec3 CustomToneMapping( vec3 color ) {
+      color *= toneMappingExposure;
+      float L = dot( color, vec3( 0.2126, 0.7152, 0.0722 ) );
+      if ( L <= 1e-6 ) return color;
+      float k = ${TONE.knee.toFixed(3)};
+      float S = L < k ? L : k + ( 1.0 - k ) * ( 1.0 - exp( - ( L - k ) / ( 1.0 - k ) ) );
+      float O = pow( S, ${TONE.toe.toFixed(3)} );
+      return clamp( color * ( O / L ), 0.0, 1.0 );
+    }`);
+  }
+  /* the breadboard (its colour the bench's own), the light, the names, the handles and the view cube kept out of the
+     tone mapping (each material once) */
+  const toneSeen = new WeakSet();
+  function untoned() {
+    const off = o => { for (const m of [].concat(o.material || [])) if (m && !toneSeen.has(m)) { toneSeen.add(m); if (m.toneMapped !== false) { m.toneMapped = false; m.needsUpdate = true; } } };
+    for (const g of [R.groups.board, R.groups.light, R.groups.names, R.groups.sel]) g.traverse(off);
+    R.cube.traverse(off);
+  }
   function draw() {
     if (!R || !active()) return;
     R.draws = (R.draws || 0) + 1;
+    untoned();
     const { gl, scene, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
     gl.setClearColor(new T.Color(sceneBg()), 1); gl.clear();
@@ -443,7 +480,7 @@ export const V3D = (() => {
   }
   const mat = {
     glass: (c = 0xa9d8e6, o = 0.3) => new T.MeshStandardMaterial({ color: col(c), transparent: true, opacity: o, roughness: 0.05, metalness: 0, side: T.DoubleSide, depthWrite: false }),
-    metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 1, roughness: benchLight() ? Math.max(r, 0.35) : r, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.6 : 1 }),   // satin on paper: a sharp mirror shows the dark it faces
+    metal: (c = 0xe6eaee, r = 0.12) => new T.MeshStandardMaterial({ color: col(c), metalness: 0.9, roughness: benchLight() ? Math.max(r, 0.35) : Math.max(r, 0.2), side: T.DoubleSide, envMapIntensity: benchLight() ? 3.2 : 1.4 }),   // (a little of it lit as paint, and more of the room: a mirror seen from above showed the room's dark as a grey disc)   // satin on paper: a sharp mirror shows the dark it faces
     body: (c = 0x262b30) => new T.MeshStandardMaterial({ color: paperBody3(c), metalness: 0.35, roughness: benchLight() ? 0.45 : 0.55, side: T.DoubleSide }),
     matte: c => new T.MeshStandardMaterial({ color: col(c), metalness: 0, roughness: 0.8, side: T.DoubleSide }),
     glow: c => new T.MeshStandardMaterial({ color: col(c), emissive: col(c), emissiveIntensity: 0.7, roughness: 0.4, side: T.DoubleSide }),
@@ -457,11 +494,11 @@ export const V3D = (() => {
     // a black-anodised part: dyed oxide on aluminium. The oxide is a dielectric, dark and diffuse, sealed under a thin
     // clear sheen: lit as paint is (every face shaded by the lamps and the room), not as a dark mirror, which showed a
     // flat face turned from the sun as a black hole wherever it reflected a dark part of the room
-    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x16191c : 0x14171a, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
+    anodised: () => grain(new T.MeshPhysicalMaterial({ color: benchLight() ? 0x2a2e33 : 0x24282c, metalness: 0, roughness: 0.5, clearcoat: 0.6, clearcoatRoughness: 0.28, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.2 : 1.4 }), 'blast'),   // black anodising stays black in either theme: its sheen shows its form
     // black-oxide steel (a cap screw's head): a dark finish over the metal, some of it still a mirror
     oxide: () => new T.MeshPhysicalMaterial({ color: 0x33383d, metalness: 0.35, roughness: 0.4, clearcoat: 0.4, clearcoatRoughness: 0.25, side: T.DoubleSide, envMapIntensity: 1.3 }),
     // ground stainless steel (a post, an adjuster): bright, its highlights drawn out by the grinding
-    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.42 : 0.34, anisotropy: 0.6, side: T.DoubleSide, envMapIntensity: benchLight() ? 2.4 : 1.1 }), 'ground'),
+    steel: () => grain(new T.MeshPhysicalMaterial({ color: col(0xc9ced3), metalness: 1, roughness: benchLight() ? 0.5 : 0.45, anisotropy: 0.3, side: T.DoubleSide, envMapIntensity: benchLight() ? 1.5 : 0.9 }), 'ground'),   // (rougher and less of the room than it was: a small knob caught the sun and the room's lamps as a white blaze)
     lamp: c => new T.MeshStandardMaterial({ color: col(c).lerp(new T.Color(0xffffff), 0.5), emissive: col(c), emissiveIntensity: 0.25, roughness: 0.9, metalness: 0, side: T.FrontSide }),
   };
   const mesh = (g, m) => { const o = new T.Mesh(g, m); o.castShadow = !m.transparent; o.receiveShadow = true; return o; };
@@ -2655,11 +2692,17 @@ export const V3D = (() => {
     (box.isEmpty() ? new T.Vector3(200, 200, 100) : box.getSize(s));
     const rad = Math.max(150, Math.hypot(s.x, s.y) / 2 + 60);
     R.sun.position.set(c.x - 0.45 * rad, c.y - 0.75 * rad, 2.2 * rad); R.sun.target.position.copy(c);
+    R.sunSoft.position.copy(R.sun.position); R.sunSoft.target.position.copy(c);
+    R.back.position.set(c.x + 0.6 * rad, c.y + 0.9 * rad, 1.4 * rad); R.back.target.position.copy(c);
+    for (const l of [R.sun.target, R.sunSoft.target, R.back.target]) l.updateMatrixWorld();
     // the lab's light: brighter, from a warm sky and a pale floor, in the Light theme. Soft: less of it from the sun,
     // more from the sky and the room, so a face turned from the sun is still seen and a highlight does not glare
     const paper = benchLight();
-    R.sun.intensity = paper ? 1.3 : 1.15;
-    R.hemi.intensity = paper ? 1.35 : 0.85; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x404850);
+    // (the sun split in two: half of it shaded by the parts, half not, so a shadow takes half its light, not all)
+    const sunAll = paper ? 1.3 : 1.15;
+    R.sun.intensity = sunAll * 0.5; R.sunSoft.intensity = sunAll * 0.5;
+    R.back.intensity = paper ? 0.45 : 0.4;
+    R.hemi.intensity = paper ? 1.4 : 1.05; R.hemi.color.set(paper ? 0xfffaf4 : 0xffffff); R.hemi.groundColor.set(paper ? 0xb9b0a2 : 0x5a6470);
     const sc = R.sun.shadow.camera; sc.left = -rad * 1.2; sc.right = rad * 1.2; sc.top = rad * 1.2; sc.bottom = -rad * 1.2; sc.near = 1; sc.far = 6 * rad; sc.updateProjectionMatrix();
     R.content = box;
     R.selKey = null;
@@ -3708,6 +3751,16 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     if (b) return b;
     const p = new T.Vector3(); return rc.ray.intersectPlane(new T.Plane(new T.Vector3(0, 0, 1), -BEAM_H), p) ? { point: p } : null;
   }
+  /* what a drag from the pointer turns, pans or zooms about: the part or the breadboard under it, else (pressed on the sky
+     or on the table far off the board) the middle of what is on the bench, so a drag begun beside the bench turns it in
+     place rather than swinging it out of sight about a point at the horizon */
+  function turnAbout(e, h0) {
+    const hit = h0 && h0.object ? h0 : null;
+    if (hit) return hit.point.clone();
+    const box = R.content;
+    if (box && !box.isEmpty()) { const c = box.getCenter(new T.Vector3()); c.z = Math.min(Math.max(c.z, 0), BEAM_H); return c; }
+    return R.target.clone();
+  }
   /* the fibre, wire or waveguide under the pointer (a part in front of it wins) */
   function fibreAt(e) {
     if (!R.groups.wires.children.length) return null;
@@ -3860,10 +3913,10 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         if (drag && drag.started) { changed(); }
         const [a, b] = [...P.values()], h0 = pick(e);
         // (two fingers after one that was turning the view: the pinch is about the point it turned about)
-        drag = { mode: 'touch2', moved: 99, pivot: drag && drag.mode === 'orbit' && drag.pivot ? drag.pivot : h0 ? h0.point.clone() : R.target.clone(), pinch: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+        drag = { mode: 'touch2', moved: 99, pivot: drag && drag.mode === 'orbit' && drag.pivot ? drag.pivot : turnAbout(e, h0), pinch: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
         return;
       }
-      const h0 = pick(e), pivot = h0 ? h0.point.clone() : R.target.clone();
+      const h0 = pick(e), pivot = turnAbout(e, h0);
       // the left button (or one finger) on the ring turns the part; on a part, moves it
       if (e.button === 0 && !noParts()) {
         const hk = handleAt(e);

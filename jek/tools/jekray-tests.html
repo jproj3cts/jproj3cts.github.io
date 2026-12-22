@@ -7834,6 +7834,29 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'Turning the 3D view by a right-drag begun on the sky turns it about the middle of the bench, which stays in sight',
+    why: 'pressed where neither a part nor the breadboard is, the view turned about the point where the pointer met the beam\u2019s height, near the horizon, so a short drag swung the whole bench out of view. It now turns about the middle of what is on the bench; pressed on a part, it still turns about the part',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const V = J.view3d;
+      J.load(JSON.parse(getDemo('michelson'))); J.select(null);
+      try {
+        await V.set(true); V.view('iso');
+        const b = rigDoc().getElementById('stage').getBoundingClientRect();
+        const inView = () => ['Laser', '50/50 cube', 'Moving mirror', 'Fixed mirror'].every(n => { const q = V.screenOf(n); return q && q.x > 0 && q.x < b.width && q.y > 0 && q.y < b.height; });
+        const before = inView();
+        // the top left corner: the sky above the far edge of the bench
+        V.pointer('pointerdown', 30, 20, { button: 2, buttons: 2 });
+        for (let i = 1; i <= 15; i++) V.pointer('pointermove', 30, 20 + 15 * i, { button: 2, buttons: 2 });
+        V.pointer('pointerup', 30, 245, { button: 2, buttons: 0 });
+        const after = inView(), cube = V.screenOf('50/50 cube');
+        const ok = before && after;
+        if (!ok) console.log('sky orbit', JSON.stringify({ before, after, cube, w: b.width, h: b.height }));
+        return ok ? 1 : 0;
+      } finally { await V.set(false); }
+    },
+  },
+  {
     name: 'Arrow keys pan an angled 3D camera along the screen axes',
     why: 'The old target moves left and down on screen as the camera moves right and up. Opposite arrows with Space return the camera without nudging the selected mirror.',
     want: 1, tol: 0, unit: '',

@@ -251,6 +251,22 @@ const hArmTris = (qx, qy, cx, cy, z0, zt, q) => {
 };
 /* a round bar standing up (from z0 to z1), radius r, at x, y */
 const hStandTris = (x, y, r, z0, z1, n = 64) => hShift(hUpright(hPlateTris(z0, z1, hRound(r), null, n, false)), x, y, 0);
+/* a turned piece standing up at x, y: its outline from the axis at the foot round to the axis at the top, [r, z] in
+   order, turned about the vertical (n sides) */
+function hLatheTris(x, y, prof, n = 64) {
+  const T = [], c = i => Math.cos(2 * Math.PI * i / n), s = i => Math.sin(2 * Math.PI * i / n);
+  for (let k = 0; k + 1 < prof.length; k++) {
+    const [r0, z0] = prof[k], [r1, z1] = prof[k + 1];
+    for (let i = 0; i < n; i++) {
+      const a = [x + r0 * c(i), y + r0 * s(i), z0], b = [x + r0 * c(i + 1), y + r0 * s(i + 1), z0], d = [x + r1 * c(i), y + r1 * s(i), z1], e = [x + r1 * c(i + 1), y + r1 * s(i + 1), z1];
+      T.push(...a, ...b, ...e, ...a, ...e, ...d);
+    }
+  }
+  return Float32Array.from(T);
+}
+/* a post holder's barrel, z0 to z1: its top edge chamfered wide at 45° down to the post's bore, as Thorlabs' are */
+const HOLD_CHAMFER = 3.2;
+const hHolderTris = (x, y, z0, z1) => { const c = Math.min(HOLD_CHAMFER, (z1 - z0) / 3); return hLatheTris(x, y, [[0, z0], [HOLD_R, z0], [HOLD_R, z1 - c], [HOLD_R - c, z1], [POST_R, z1], [0, z1]]); };
 
 /* The pieces of the stock holder for an optic standing zc above the breadboard: each { piece, name, colour, T } with
    T its triangles in the optic's frame. null when the part takes none, or sits too low for one. */
@@ -425,7 +441,7 @@ export function holderPieces(el, zc, style, opts) {
   // (hUpright turns x, y, z into y, z, x: the plate's y is the bench's x, its z the bench's y; the plate is made about its slot's middle)
   const sc = HOLD_R + 4 + SLOT[0] / 2, along = t => hSlot(SLOT[0], SLOT[1])(t - Math.PI / 2);
   const bar = hUpright(hPlateTris(-zc, BASE[2] - zc, hRect(-BASE[0] / 2, BASE[0] / 2, -(HOLD_R + sc), BASE[1] - HOLD_R - sc, H_ROUND * 2), along, 160));
-  out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin([hStandTris(px, py, HOLD_R, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)]), unit: true, hold: hl });
+  out.push({ piece: 'base', name: 'post holder', colour: BLACK, T: hJoin([hHolderTris(px, py, BASE[2] - zc, hold - zc), hShift(bar, px, py + sc, 0)]), unit: true, hold: hl });
   // (its thumbscrew, steel and knurled as a mount's adjusters are: a piece of its own, for its colour)
   if (hold - BASE[2] > 20) out.push({ piece: 'screw', name: 'thumbscrew', colour: STEEL, unit: true,
     T: hShift(hTurned(hPlateTris(HOLD_R - 1, SCREW_OUT, t => SCREW_R * (1 + 0.04 * Math.cos(20 * t)), null, 80), Math.PI / 2), px, py, hold - zc - SCREW_DOWN) });

@@ -17,7 +17,7 @@ import {
 import { mateSpread } from '../core/mates.js';
 import { pkey } from '../engines/fibre.js';
 import { lastTrace } from '../engines/trace.js';
-import { getEl, holderOf, holderPost } from '../state/elements.js';
+import { applyHolders, getEl, holderOf, holderPost } from '../state/elements.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { hitSurface } from './parts/hits.js';
@@ -440,6 +440,9 @@ export function wirePointer() {
         f = e.shiftKey ? Math.round(f / 15) * 15 : Math.round(f * 10) / 10;
         if (drag.base) drag.el.held.base = +(((f % 360) + 540) % 360 - 180).toFixed(6);
         else if (drag.unit) drag.el.angle = +(((f % 360) + 540) % 360 - 180).toFixed(6); else drag.el.held.post = +(drag.post0 + f - drag.face0).toFixed(6);
+        // (the holder's pieces and the optic brought to the turn now, not at the next frame's trace: the panel's
+        // position rows and anything that reads the parts before then see where they stand)
+        applyHolders();
         syncPanel(); requestRender(); return;
       }
       let a = Math.atan2(-(py - sy(drag.el.y)), px - sx(drag.el.x)) / deg;

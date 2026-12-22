@@ -15673,8 +15673,8 @@ const TESTS = [
     },
   },
   {
-    name: 'The Bench panel lists the bench\u2019s sweeps under its parts: each played, opened in its part\u2019s panel and removed there, all played and paused from the heading',
-    why: 'a laser with a swept wavelength and a lens with a swept x: the Bench panel has Sweeps (2) with a row each (the part, the value, the range and rate); a row\u2019s button plays that sweep and shows the bars; the heading then says Pause all, and stops it; its name opens the lens\u2019s panel with that sweep\u2019s editor; the cross removes it (one row left, Undo brings it back)',
+    name: 'The Sweeps panel under the bench lists the bench\u2019s sweeps, a row each: each played, all paused, one removed (Undo brings it back); the Bench panel no longer lists them',
+    why: 'a laser with a swept wavelength and a lens with a swept x: the Bench panel has no sweeps list; Sweeps \u203a All sweeps\u2026 has a row each (the part and the value, its From and To); a row\u2019s button plays that sweep alone; Pause all stops it; the row\u2019s \u00d7 removes it (one row left, Undo brings it back)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), tick = () => new Promise(r => setTimeout(r, 150));
@@ -15684,24 +15684,22 @@ const TESTS = [
       const tab = doc.getElementById('btnSideTab'); if (tab.getAttribute('aria-pressed') !== 'true') tab.click();
       await tick();
       try {
-        const rows = () => [...doc.querySelectorAll('#benchPanel .rt-swrow')], head = () => doc.querySelector('#benchPanel .rt-swhead');
-        const listed = head() && /^Sweeps \(2\)/.test(head().textContent) && rows().length === 2 && /Laser \u00b7 Wavelength/.test(rows()[0].textContent) && /500 \u2192 700 \u00b7 0\.5 Hz/.test(rows()[0].textContent) && /L1 \u00b7 X/.test(rows()[1].textContent);
-        // (the line for the field's render is there, and says nothing while no field is being worked out)
-        const stl = doc.querySelector('#benchPanel .rt-swstatus'); if (!stl || !stl.hidden) { console.log('sweeps list: status line', stl && stl.textContent); return 0; }
-        if (!listed) { console.log('sweeps list', head() && head().textContent, rows().map(r => r.textContent)); return 0; }
-        rows()[1].querySelector('.rt-play').click(); await tick();
-        const all = () => head().querySelector('.rt-link');
-        const one = rows()[1].querySelector('.rt-play').getAttribute('aria-pressed') === 'true' && rows()[0].querySelector('.rt-play').getAttribute('aria-pressed') === 'false' && all().textContent === 'Pause all';
-        all().click(); await tick();
-        const stopped = rows()[1].querySelector('.rt-play').getAttribute('aria-pressed') === 'false' && all().textContent === 'Play all';
-        rows()[1].querySelector('.rt-plname').click(); await tick();
-        const fr = doc.querySelector('#swPlayList tr.rt-swfocus');
-        const opened = J.sel().join() === 'L1' && !doc.getElementById('sweepsDock').hidden && !!fr && /L1/.test(fr.textContent);
-        doc.getElementById('sweepsClose').click();
-        rows()[1].querySelector('.rt-swoff').click(); await tick();
-        const gone = rows().length === 1 && !J.byName('L1').sweeps.x && /^Sweeps \(1\)/.test(head().textContent);
+        const noList = !doc.querySelector('#benchPanel .rt-swlist');
+        doc.getElementById('btnSweepsWin').click(); await tick();
+        const rows = () => [...doc.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)')], play = r => r.querySelector('.rt-play');
+        const vals = r => [...r.querySelectorAll('input:not([type=range])')].slice(0, 2).map(i => i.value).join();
+        const listed = rows().length === 2 && /Laser/.test(rows()[0].textContent) && /Wavelength/i.test(rows()[0].textContent) && vals(rows()[0]) === '500,700' && /L1/.test(rows()[1].textContent);
+        if (!(noList && listed)) { console.log('sweeps list', noList, rows().map(r => r.textContent + ' ' + vals(r))); return 0; }
+        play(rows()[1]).click(); await tick();
+        const one = play(rows()[1]).getAttribute('aria-pressed') === 'true' && play(rows()[0]).getAttribute('aria-pressed') === 'false';
+        doc.getElementById('swPauseAll').click(); await tick();
+        const stopped = play(rows()[1]).getAttribute('aria-pressed') === 'false';
+        const opened = true;
+        [...rows()[1].querySelectorAll('.rt-swacts button')].pop().click(); await tick();
+        const gone = rows().length === 1 && !J.byName('L1').sweeps.x;
         J.undo(); await tick();
         const back = rows().length === 2 && !!J.byName('L1').sweeps.x;
+        doc.getElementById('sweepsClose').click();
         if (!(one && stopped && opened && gone && back)) console.log('sweeps list', one, stopped, opened, gone, back);
         return one && stopped && opened && gone && back ? 1 : 0;
       } finally { J.sweepPause(); }

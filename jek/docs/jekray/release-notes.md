@@ -16,7 +16,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <div class="dx-release">
 <div class="dx-version"><h3 id="version-11">Version 1.1</h3><span>12 October 2026</span></div>
 <details>
-<summary>3D benches, STL models and data export <small>413 changes</small></summary>
+<summary>3D benches, STL models and data export <small>414 changes</small></summary>
 <details>
 <summary>Version highlights</summary>
 <ul>
@@ -31,6 +31,7 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 </ul>
 </details>
 <ul>
+<li>If you edit a cloud bench and reload the page while offline, JEKray now checks your session again when the connection returns. It retries the save if you are signed in. If you are signed out, the edit stays in this browser.</li>
 <li>Fix: in the <b>3D view</b>, overlapping beams from an unpolarised source could make the diffracted field look too bright. Reopen the bench to recalculate the field. In the Michelson example rotated by 30°, the affected segment now peaks at 0.6273 mW/mm² for 1 mW of input power, down from 0.9410 mW/mm².</li>
 <li><b>One accuracy</b> for the whole bench: the Settings menu and Bench settings choose <b>Draft</b>, <b>Normal</b> or <b>Fine</b>, which sets every source’s rays and field grid, the power floor and the samples the engines take for a screen’s map, the 3D view, a steep focus and a particle’s scattering, all at once. <b>Custom…</b> sets each of them on its own. Normal is the bench as it was; a count set by hand in a part’s panel stays as set, and the notes that asked for more grid points now point to Fine.</li>
 <li>The menus are fewer and shorter: a new <b>Settings</b> menu holds the light model, the accuracy and <b>Bench settings…</b>; <b>View › Display…</b> holds the names, the theme, the grid holes, the rail and the fading of weak light; <b>File</b> has one <b>Import</b> and one <b>Export</b> (a <b>Picture of the bench…</b> in place of six layout items); <b>Measure</b> and <b>Part packs</b> are in <b>Tools</b>, with one <b>Optics designer…</b> for the selection or a new design; <b>Help › About JEKray…</b> holds the citation and the licence. Search commands still finds every item that moved.</li>
@@ -50,11 +51,11 @@ description: "Version history for JEKray, JEKion and JEKcad, with milestones for
 <li>A lasing cavity’s light is drawn inside it, at the power circulating there, in 2D and 3D: the steady state’s beam is traced once round the loop at the saturated gain, and each output is the light that comes through its mirror. Only the output beam was drawn before. A cavity lases in the polarisation that loses least, found from probes of s and p round it, so a window at Brewster’s angle lets it lase in p whatever the seed’s polarisation (it stopped the laser before).</li>
 <li>In 3D the black-anodised hardware (mounts, post holders, bases, platforms, stops, a detector’s or laser’s housing, a CCD, a spectrometer, a chopper) is lit as the dyed oxide it is, near-black and diffuse under a thin sheen, so every face shows its shape in either theme; a face turned away from the light used to show as a flat black hole. The stock holders’ edges are broken as machined parts’ are: blocks and platforms rounded at every edge and corner, plates’ outlines rounded and their faces’ edges chamfered. Their surfaces have a finish: anodising a fine bead-blasted grain under its clear seal, steel posts and adjusters ground along their length. The room’s light is kept out of the corners (ambient occlusion), so a clamp sits on its post, a screw in its plate and a base on the table. The light is softer: less from the sun and more from the sky and the room, with soft-edged shadows.</li>
 <li>In 3D every post holder’s base is held to the table by a <b>cap screw</b> and washer through its slot. A bare <b>Photodiode</b> is a threaded housing with a BNC on its back, screwed into a fixed lens mount on a post, through an SM05-to-SM1 adapter ring when it is the smaller thread; the amplified detectors’ housings have a front plate, BNC jacks, a gain knob and a power light, and stand on a post under their middle.</li>
-<li>A particle’s scattered light now always reaches a detector in its housing: the housing’s sides no longer crowd out the faint cone that reaches the diode, which had read the wrong amount at some distances. In 3D the diode now shows down the housing’s bore (a QPD’s with the cross of its gap).</li>
 </ul>
 <details>
-<summary>Earlier changes <small>393</small></summary>
+<summary>Earlier changes <small>394</small></summary>
 <ul>
+<li>A particle’s scattered light now always reaches a detector in its housing: the housing’s sides no longer crowd out the faint cone that reaches the diode, which had read the wrong amount at some distances. In 3D the diode now shows down the housing’s bore (a QPD’s with the cross of its gap).</li>
 <li>A new detector, the <b>QPD</b> (quadrant photodiode): a disc of photodiode in four quarters with a gap between them, each quarter its own amplifier, and three outputs, <b>X</b> (right less left), <b>Y</b> (top less bottom) and the <b>sum</b>, to wire to a lock-in, a scope or a feedback loop. The Photodetector and Photodiode no longer split in four; a bench that split one opens with a QPD in its place.</li>
 <li>A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.</li>
 <li>On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.</li>

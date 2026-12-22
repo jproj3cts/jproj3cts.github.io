@@ -421,6 +421,13 @@ function sweepControls(el, path, sw, label) {
     readRow({ name: 'Period', read: () => +(1 / sw.freq).toPrecision(3), unit: 's' }),
     num('Phase', 'phase', '\u00b0'),
     h('div', { class: 'rt-pt-row rt-pt-choose' }, h('label', { class: 'rt-pt-name', for: waveId }, 'Waveform'), wave));
+  // its spread for a tolerance study (Sweeps › Tolerance): ± about the setting's value; blank, the From–To range
+  {
+    const id = 'rtf' + (++fid);
+    const inp = numInput(id, () => sw.tol > 0 ? sw.tol : null, v => { if (v === null) delete sw.tol; else if (v > 0) sw.tol = v; }, { blank: null, commit: true });
+    inp.placeholder = 'From\u2013To';
+    table.append(row('Tolerance \u00b1', inp, unit, 'How far a tolerance study (Sweeps \u203a Tolerance) moves it either way of where it is set. Blank: anywhere in its From\u2013To range'));
+  }
   // (a clip of it, a frame a step: io/video.js, an export, a free account's)
   const rec = h('button', { class: 'rt-btn', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', onclick: () => openVideo({ id: el.id, path }) }, 'Record this sweep');
   needMark(rec, 'account', 'export a video');

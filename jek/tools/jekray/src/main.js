@@ -264,6 +264,7 @@ import './ui/news.js';
 import './ui/python.js';
 import './ui/script-calls.js';
 import './ui/scripts.js';
+import './ui/sweeps-window.js';
 import './ui/tours.js';
 import './ui/menus.js';
 import './ui/challenge.js';

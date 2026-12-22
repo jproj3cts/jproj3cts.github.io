@@ -2162,3 +2162,12 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-boxnum input { width: 5.5rem; text-align: right; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink); background: transparent; border: 1px solid transparent; border-radius: 2px; }
 .rt-boxnum input:hover, .rt-boxnum input:focus { border-color: var(--jek-line-2); background: var(--rt-surface); outline: none; }
 .rt-boxpart { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--jek-line); }
+  /* the Sweeps window (ui/sweeps-window.js): its Play list and Tolerance's spreads */
+  .rt-swlist { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .rt-swlist th { text-align: left; font-weight: 600; color: var(--jek-ink-soft); padding: 0.2rem 0.3rem; border-bottom: 1px solid var(--jek-line); }
+  .rt-swlist td { padding: 0.2rem 0.3rem; vertical-align: middle; }
+  .rt-swlist td:first-child { width: 2.2rem; }
+  .rt-swlist td:first-child .rt-btn { padding: 0.25rem 0.5rem; }
+  .rt-swlist td input, .rt-swlist td select { width: 100%; min-width: 4.5rem; box-sizing: border-box; }
+  .rt-swlist td:nth-child(2) { white-space: nowrap; }
+  .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }

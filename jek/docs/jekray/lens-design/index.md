@@ -335,7 +335,7 @@ A face with a thin-film stack but no coating specification (one typed in by hand
 
 ### The bench's own tools
 
-**Optimise the bench** and **Tolerance the bench** (the Sweeps menu) work on the whole bench, its positions, alignment and coupling, over the swept values. A lens design is optimised in its workspace, against its own conditions.
+The **Sweeps** window's **Optimise** and **Tolerance** tabs work on the whole bench, its positions, alignment and coupling, over the swept values. A lens design is optimised in its workspace, against its own conditions.
 
 ### Analyses
 

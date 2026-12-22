@@ -3775,6 +3775,21 @@ const TESTS = [
     run: J => Math.abs(J.getParam('Lens', 'x') - 0),
   },
   {
+    name: 'A sweep\u2019s own spread (\u00b1) is what Sensitivity moves it through; with none, its From\u2013To range as before',
+    why: 'a tolerance is the spread a part is built to, separate from the range it is swept or searched over: \u00b11 about 0 is the old range of \u22121 to 1, so it reads the same, and \u00b10.25 moves the spot less',
+    want: 1, tol: 0, unit: ' (1 = all three)',
+    run: J => {
+      const worst = () => J.sensitivity([['Lens', 'x']], 'Screen', 'rms').rows[0].worst;
+      const none = worst();
+      J.sweepSet('Lens', 'x', { tol: 1 }); const same = worst();
+      J.sweepSet('Lens', 'x', { tol: 0.25 }); const less = worst();
+      J.sweepSet('Lens', 'x', { tol: null });
+      const ok = Math.abs(same - none) <= 1e-12 * Math.max(1, none) && less < 0.6 * none && J.getParam('Lens', 'x') === 0;
+      if (!ok) console.log('spread', { none, same, less });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Quadrature total is below the arithmetic sum',
     why: 'independent tolerances add in quadrature',
     want: 1, tol: 0, unit: ' (1 = true)',
@@ -3782,6 +3797,61 @@ const TESTS = [
       const S = TESTS_EXPECT.sens;
       const sum = S.rows.reduce((a, r) => a + r.worst, 0);
       return S.rss <= sum + 1e-12 && S.rss > 0 ? 1 : 0;
+    },
+  },
+
+  { group: 'The Sweeps window' },
+  {
+    name: 'Sweeps \u203a All sweeps\u2026 lists every swept setting under Play, Scan, Optimise and Tolerance; with nothing swept it says to press \u223f',
+    why: 'one window for every way of varying a setting, on the one list the \u223f buttons make',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDialog');
+      J.load(bench('swwin0', [src({ name: 'HeNe', width: 10, rays: 15 }), screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnSweepsWin').click(); await wait(30);
+      const empty = dlg.open && !d.getElementById('swNone').hidden && !d.getElementById('swPlayList').querySelector('tr');
+      d.getElementById('sweepsClose').click();
+      J.load(bench('swwin', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnSweepsWin').click(); await wait(30);
+      const tabs = [...dlg.querySelectorAll('[data-swtab]')].map(b => b.textContent).join(',');
+      const rows = d.getElementById('swPlayList').querySelectorAll('tr').length;          // a heading and the one setting
+      const said = d.getElementById('swNone').hidden;
+      dlg.querySelector('[data-swtab="tol"]').click(); await wait(30);
+      const tolShown = !dlg.querySelector('[data-swpane="tol"]').hidden && dlg.querySelector('[data-swpane="play"]').hidden && d.querySelectorAll('#tolVars input[type=checkbox]').length === 1;
+      d.getElementById('sweepsClose').click();
+      const ok = empty && tabs === 'Play,Scan,Optimise,Tolerance' && rows === 2 && said && tolShown;
+      if (!ok) console.log('sweeps window', { empty, tabs, rows, said, tolShown });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Scan steps a setting through its range, plots a reading against it, puts it back, and its numbers go to File \u203a Export \u203a Data',
+    why: 'a lens moved through focus: the spot is smallest where the lens images the source, and the scan finds that within a step',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDialog');
+      J.load(bench('swscan', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 41);
+      const f = J.paraxial('Lens', NM).efl, best = pts.filter(q => q.raw !== null).reduce((a, q) => q.raw < a.raw ? q : a);
+      const near = Math.abs(best.v - (60 - f)) <= 1 + 1e-9;                   // one step is 1 mm
+      d.getElementById('btnScan').click(); await wait(30);
+      const onTab = !dlg.querySelector('[data-swpane="scan"]').hidden;
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanRun').click(); await wait(30);
+      const drawn = d.getElementById('scanPlot').style.display === 'block' && /41 steps/.test(d.getElementById('scanResult').textContent);
+      const back = J.getParam('Lens', 'x') === 0;
+      const item = J.dataItems(['sweeps']).find(i => i.name === 'scan');
+      const exported = !!item && item.cols.length === 2 && item.cols[0].values.length === 41;
+      d.getElementById('sweepsClose').click();
+      const ok = near && onTab && drawn && back && exported;
+      if (!ok) console.log('scan', { best, f, near, onTab, drawn, back, item });
+      return ok ? 1 : 0;
     },
   },
 

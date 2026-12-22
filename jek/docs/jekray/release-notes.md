@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 420 changes</p>
+<p class="note">12 October 2026, 421 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>A bench being opened from the cloud or a share link shows an empty bench and a loading bar until it comes, never the bench that was there before. That bench is kept in Earlier versions first, and comes back as it was if the bench cannot be opened.</li>
 <li>Fix: with JEKray open in two tabs, one on a cloud bench and one on another bench, reloading after the browser or a tab crashed could save the other tab’s bench over the cloud bench. The autosave now records which cloud bench it is a copy of, and a reload links the restored bench to that one only. If they differ, the bench stays in this browser alone and a notice says to open the cloud bench again from My benches. A bench loaded by a script in place of a cloud bench is no longer linked to it either. A bench overwritten this way has its earlier versions in its history in JEKsuite.</li>
 <li>A new circuit block, the <b>Servo (PID)</b>: proportional, integral and derivative gains, an integrator that stops at its limit, and an output range. Wired from a photodiode round to a drive (a laser’s frequency or power, a mirror on a <b>piezo</b>, a steering mirror, an AOM or an EOM), it closes a <b>feedback loop through the light</b>, solved in time: the bench traced again where the loop takes the drive, a cavity’s stored light lagging by its linewidth, each drive through its own response. The laser ends wherever the loop puts it: locked, at a rail, or oscillating. Its readout gives the unity gain, the phase and gain margins and the noise left on the error and the drive; its panel plots the run and the loop gain. The <b>Pound–Drever–Hall lock</b> example now locks. Its output is held to its range as every block’s is, in the loop and standing alone (a generator into it, a scope on its output), so the scope shows the flat tops at its rails and the harmonics they make. A loop is not closed on a photodiode the bench’s light model does not read, or on a signal that is not worked out: the servo says why, and its output is not worked out either. A loop through a cavity is solved in the diffracted field alone (Settings › Diffracted field), where the cavity’s storage and line are.</li>
 <li>A <b>fibre tip</b>, a receiving <b>horn</b> and a <b>spectrometer</b>’s laser lines are read from the <b>diffracted field</b>: the field propagated to the face, overlapped with the tip’s or horn’s mode, or taken over the slit. An iris, an aberration or a grating before them now costs what it does to the light. A multimode tip keeps the part of the field on its core whose plane waves come within its NA.</li>

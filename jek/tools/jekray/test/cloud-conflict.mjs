@@ -8,7 +8,9 @@
      6  disconnected edits survive a reload and save on reconnection
      7  signed out on reconnection, the edit stays here without an upload
      8  two tabs, one on the cloud bench and one on another bench; the browser crashes: the reload never saves the other
-        bench over the cloud one (the autosave and the link come from different tabs) */
+        bench over the cloud one (the autosave and the link come from different tabs)
+     9  a cloud bench slow to come: an empty bench and a loading bar meanwhile, never the bench kept here; then the bench
+    10  a cloud bench that cannot be opened: the bench that was here comes back, as it was */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const pw = await import('playwright').catch(async () => (await import('node:module')).createRequire(import.meta.url)('playwright'));
@@ -21,7 +23,7 @@ const bench = (extra = {}) => ({ format: 'jekray', version: 1, name: 'Bench', el
 const b = await pw.chromium.launch(); let failed = 0;
 async function scene(name, run) {
   if (process.argv.includes('--offline') && !/^[67] /.test(name)) return;
-  if (process.argv.includes('--tabs') && !/^8 /.test(name)) return;
+  if (process.argv.includes('--tabs') && !/^(8|9|10) /.test(name)) return;
   const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), p = await ctx.newPage();
   const S = { versions: [null, JSON.stringify(bench()), JSON.stringify(bench())], by: ME, puts: [], drop: false };   // versions[v]: its content; head: the last
   const head = () => S.versions.length - 1, j = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(body) });
@@ -36,6 +38,8 @@ async function scene(name, run) {
     if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: true, plan: { plan: 'individual', billing: true, status: 'active' } }] });
     let mm = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
     if (mm) return j(route, { version: +mm[1], content: S.versions[+mm[1]] });
+    if (path === '/v1/benches/b1' && m === 'GET' && S.missing) return j(route, { error: { code: 'not_found', message: 'Not found' } }, 404);
+    if (path === '/v1/benches/b1' && m === 'GET' && S.delay) await new Promise(r => setTimeout(r, S.delay));
     if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: 'Bench', tool: 'jekray', workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
     if (path === '/v1/benches/b1' && m === 'PUT') {
       const match = +(q.headers()['if-match'] || '').replace(/"/g, ''), body = JSON.parse(q.postData());
@@ -156,6 +160,34 @@ await scene('8 two tabs and a crash: the other tab\u2019s bench is never saved o
   await r.close();
   // nothing went up over the cloud bench after the crash, the bench restored is the other one, and it is linked to nothing
   return [!overB1 && S.puts.length === putsBefore && st.C2 && !st.link && /not linked/.test(st.toast), JSON.stringify({ overB1, head: head(), st, puts: S.puts.slice(putsBefore) })];
+});
+// a bench of this browser's own (opened from a file, not linked), then the cloud bench asked for by the address
+async function another(p) {
+  await p.setInputFiles('#fileJekray', { name: 'mine.jekray', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'jekray', version: 1, name: 'My own bench', elements: [{ type: 'source', id: 'S3', name: 'S3', x: 0, y: -30, angle: 0 }, { type: 'screen', id: 'C3', name: 'C3', x: 50, y: -30, angle: 180 }] })) });
+  await p.waitForFunction(() => !!window.JEKray.byName('C3'), null, { timeout: 15000 });
+  await p.waitForFunction(() => /My own bench/.test(localStorage.getItem('jek-raytracer-session-v1') || ''));
+}
+const onScreen = p => p.evaluate(() => ({ parts: window.JEKray.serialize().elements.map(e => e.name).join(','), bar: !!document.querySelector('#benchOpening .rt-pbar'), barText: (document.getElementById('benchOpening') || {}).textContent || '', name: document.getElementById('projName').value }));
+await scene('9 a cloud bench slow to come: an empty bench and a loading bar, then the bench', async ({ p, S }) => {
+  await another(p);
+  S.delay = 4000;
+  await p.goto(origin + '/jek/tools/jekray.html#cloud=b1');
+  await p.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 });
+  await p.waitForTimeout(800);
+  const during = await onScreen(p);
+  await p.waitForFunction(() => !!window.JEKray.byName('C') && !document.getElementById('benchOpening'), null, { timeout: 20000 });
+  const after = await onScreen(p);
+  const snap = await p.evaluate(() => (JSON.parse(localStorage.getItem('jek-raytracer-snapshots') || '[]')[0] || {}).name);
+  return [during.parts === '' && during.bar && /Opening/.test(during.barText) && after.parts === 'S,C' && !after.bar && snap === 'My own bench', JSON.stringify({ during, after, snap })];
+});
+await scene('10 a cloud bench that cannot be opened: the bench that was here comes back', async ({ p, S }) => {
+  await another(p);
+  S.missing = true;
+  await p.goto(origin + '/jek/tools/jekray.html#cloud=b1');
+  await p.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 });
+  await p.waitForFunction(() => !document.getElementById('benchOpening') && !!window.JEKray.byName('C3'), null, { timeout: 20000 }).catch(() => {});
+  const st = await onScreen(p);
+  return [st.parts === 'S3,C3' && !st.bar && st.name === 'My own bench' && !S.puts.length, JSON.stringify({ st, puts: S.puts })];
 });
 await b.close(); srv.close();
 console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);

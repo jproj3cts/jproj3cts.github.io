@@ -26,7 +26,8 @@ import { AREAS, areasOf, planFor } from './areas.mjs';
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
 const args = process.argv.slice(2), flag = n => args.includes(n), val = n => { const i = args.indexOf(n); return i >= 0 && !args[i + 1]?.startsWith('--') ? args[i + 1] : null; };
 const FULL_EVERY = 5, runsFile = join(here, '.runs.json'), timesFile = join(here, '.times.json');
-const SOLO = ['Smoothness'];                    // groups that time the page: run alone, after the rest
+// The automatic sweep samples animation frames over a fixed interval. Run it without a competing test page.
+const SOLO = ['Smoothness', 'Sweeps in layers'];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.md': 'text/markdown', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.wasm': 'application/wasm', '.stl': 'application/octet-stream', '.zmx': 'text/plain', '.jekray': 'application/json', '.txt': 'text/plain', '.woff2': 'font/woff2' };
 const nodeFiles = readdirSync(join(here, 'node')).filter(f => f.endsWith('.test.mjs')).sort();
 

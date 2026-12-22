@@ -351,21 +351,21 @@
           <div class="rt-dock-body">
             <p id="swNone" class="rt-hint" hidden>Nothing is swept yet. Press <b>∿</b> beside a setting in a part’s panel to give it a range: every tab here works on the settings swept.</p>
             <section data-swpane="play" role="tabpanel">
-              <p class="rt-hint">Each setting moves between its From and To on one shared clock, as its waveform and rate say. The ∿ beside a number in a part’s panel adds it here.</p>
+              <p class="rt-hint">Each setting moves between its From and To on one shared clock.</p>
               <p class="rt-hint" id="swPlayNote" hidden></p>
               <div id="swPlayList"></div>
             </section>
             <section data-swpane="scan" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Steps one setting through its From–To range, tracing the bench at each step, and plots a reading against it.</p>
+                <p class="rt-hint">Steps one setting through its range and plots a reading against it.</p>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="scanVar">Setting</label><select id="scanVar"></select></div>
                   <div class="rt-f"><label for="scanTarget">Measured on</label><select id="scanTarget"></select></div>
-                  <div class="rt-f wide"><label>Measured with</label><div class="rt-tabs" id="scanFam" style="margin:0"></div></div>
+                  <div class="rt-f"><label for="scanFam">Measured with</label><select id="scanFam"></select></div>
                   <div class="rt-f"><label for="scanMetric">Metric</label><select id="scanMetric"></select></div>
                   <div class="rt-f"><label for="scanN">Steps</label><input id="scanN" type="text" inputmode="numeric" value="41"></div>
                 </div>
-                <div class="rt-actions"><button class="rt-btn primary" type="button" id="scanRun">Scan</button></div>
+                <div class="rt-actions"><button class="rt-btn primary" type="button" id="scanRun">Scan</button><span id="scanSet" class="rt-swset" hidden></span></div>
               </div>
               <div>
                 <canvas id="scanPlot" data-fill height="160" style="width:100%;display:none"></canvas>
@@ -374,7 +374,7 @@
             </section>
             <section data-swpane="opt" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Varies the swept settings you tick, each within its From–To range, for the best result on the goals below. With several goals, each counts against its size at the start, times its weight.</p>
+                <p class="rt-hint">Searches the ticked settings, each within its From–To range, for the best result on the goals.</p>
                 <h3 class="rt-opt-h">Vary</h3>
                 <div id="optVars" class="rt-tol-vars"></div>
                 <h3 class="rt-opt-h">Goals</h3>
@@ -392,11 +392,11 @@
             </section>
             <section data-swpane="tol" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Moves the ticked settings at random within their spread and traces the bench many times, to see how much the result moves. Each setting’s spread is ± around where it is now; left blank, it is its From–To range.</p>
+                <p class="rt-hint">Moves the ticked settings within their spread, ± about where each is set, to see how far the reading moves.</p>
                 <div id="tolVars" class="rt-tol-vars"></div>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="tolTarget">Measured on</label><select id="tolTarget"></select></div>
-                  <div class="rt-f wide"><label>Measured with</label><div class="rt-tabs" id="tolFam" style="margin:0"></div></div>
+                  <div class="rt-f"><label for="tolFam">Measured with</label><select id="tolFam"></select></div>
                   <div class="rt-f"><label for="tolMetric">Metric</label><select id="tolMetric"></select></div>
                   <div class="rt-f"><label for="tolDist">Distribution</label><select id="tolDist">
                     <option value="gauss">Gaussian, the spread 3 sigma</option>

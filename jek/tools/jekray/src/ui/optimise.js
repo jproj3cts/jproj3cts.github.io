@@ -383,7 +383,8 @@ export function drawScan(cv, scan, key, best, opts = {}) {
   plotCsv(cv, opts.name || 'optimiser scan', [opts.x ? opts.x.replace(/[^\w.]+/g, '_') : 'value_tried', key], () => pts.map(q => [q.v, q.raw]));
   if (pts.length < 2) return;
   const vs = pts.map(q => q.v), ys = pts.map(q => q.raw);
-  const v0 = Math.min(...vs), v1 = Math.max(...vs);
+  // (opts.range: the x axis over the whole range from the start, for a scan drawn as it goes)
+  const v0 = opts.range ? Math.min(...opts.range) : Math.min(...vs), v1 = opts.range ? Math.max(...opts.range) : Math.max(...vs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
   const m = METRICS.find(q => q.key === key);
@@ -408,12 +409,12 @@ export function drawScan(cv, scan, key, best, opts = {}) {
    [{ v, raw }] (raw null where nothing reads) */
 export function scanSweep(el, path, target, key, n) { return runSteps(scanSteps(el, path, target, key, n)); }
 /* the same a step at a time (yielding how many are done), for the page to run in slices with a bar and Stop: the
-   setting is put back however it ends (finished, stopped or failed) */
-export function* scanSteps(el, path, target, key, n) {
+   setting is put back however it ends (finished, stopped or failed). out, if given, gathers the points as they come
+   (the page draws them as it goes, and keeps them when stopped) */
+export function* scanSteps(el, path, target, key, n, out = []) {
   pauseAll();
   const sw = el.sweeps[path], start = getPath(el, path);
   n = Math.round(clamp(n || 41, 2, 1001));
-  const out = [];
   try {
     for (let i = 0; i < n; i++) {
       const v = sw.min + (sw.max - sw.min) * i / (n - 1);
@@ -434,8 +435,9 @@ function runSteps(gen) { let r; do r = gen.next(); while (!r.done); return r.val
 export let studyJob = null;
 export function setStudy(j) { studyJob = j; }
 /* a study's steps run on the page in slices of about 50 ms, so the page paints between them and Stop can be pressed:
-   gen yields how many of n steps are done and returns its answer, given to done(answer, stopped) */
-export function runStudy(gen, what, n, done) {
+   gen yields how many of n steps are done and returns its answer, given to done(answer, stopped); onSlice(), if
+   given, after each slice but the last (a plot drawn as it goes) */
+export function runStudy(gen, what, n, done, onSlice) {
   const job = { what, i: 0, n, t0: performance.now(), stopped: false };
   job.stop = () => { job.stopped = true; };
   setStudy(job);
@@ -447,6 +449,7 @@ export function runStudy(gen, what, n, done) {
       do { r = gen.next(); if (!r.done) job.i = r.value; } while (!r.done && !job.stopped && performance.now() < until);
     } catch (err) { if (studyJob === job) setStudy(null); throw err; }
     if (r.done) { job.i = n; if (studyJob === job) setStudy(null); done(r.value, false); return; }
+    if (onSlice && !job.stopped) onSlice(job);
     setTimeout(step, 0);
   };
   setTimeout(step, 0);

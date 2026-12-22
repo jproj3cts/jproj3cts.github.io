@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 421 changes</p>
+<p class="note">12 October 2026, 422 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The <b>Scan</b> plot is drawn as the scan goes, over the whole range from the start, so you can stop it once its shape shows; a stopped scan keeps what it drew. When it ends, a button sets the setting where the reading was best, as one Undo step. Each tab of the <b>Sweeps</b> panel keeps its last result while the same settings are swept, across tabs and when the panel is closed and opened again. <b>Measured with</b> is a list, and a setting’s tolerance ± is set on the Tolerance tab alone.</li>
 <li>A <b>scan</b>, an <b>optimisation</b> and a <b>tolerance study</b> show a bar under the <b>Sweeps</b> panel’s head, on every tab and folded too: what is running, how many steps of how many and the time left, with a square to stop it (the bench goes back as it was). A scan no longer holds the page until it ends, and each tab’s Run stays in sight. On the Play tab, play, pause and sync every sweep are icons in the panel’s head.</li>
 <li>Fix: in the <b>3D view</b>, opening, closing or dragging the Sweeps panel zoomed the picture out and in; the bench now stays where it was on the screen, at its size, as it does in 2D.</li>
 <li>A new circuit block, the <b>Servo (PID)</b>: proportional, integral and derivative gains, an integrator that stops at its limit, and an output range. Wired from a photodiode round to a drive (a laser’s frequency or power, a mirror on a <b>piezo</b>, a steering mirror, an AOM or an EOM), it closes a <b>feedback loop through the light</b>, solved in time: the bench traced again where the loop takes the drive, a cavity’s stored light lagging by its linewidth, each drive through its own response. The laser ends wherever the loop puts it: locked, at a rail, or oscillating. Its readout gives the unity gain, the phase and gain margins and the noise left on the error and the drive; its panel plots the run and the loop gain. The <b>Pound–Drever–Hall lock</b> example now locks. Its output is held to its range as every block’s is, in the loop and standing alone (a generator into it, a scope on its output), so the scope shows the flat tops at its rails and the harmonics they make. A loop is not closed on a photodiode the bench’s light model does not read, or on a signal that is not worked out: the servo says why, and its output is not worked out either. A loop through a cavity is solved in the diffracted field alone (Settings › Diffracted field), where the cavity’s storage and line are.</li>

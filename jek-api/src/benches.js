@@ -1,4 +1,5 @@
-// Cloud benches: the current .jekray (the head) in D1, earlier versions in R2.
+// Cloud benches: the current .jekray (the head) in D1, earlier versions in R2. A head over 1 MB is kept in R2 too
+// (stowHead), as D1 keeps strings of at most 2,000,000 bytes.
 //
 // Every save carries the version it was based on (If-Match); a save based on
 // an older one gets 409 with the newer number, so two tabs or two devices
@@ -15,7 +16,12 @@ import { planActive, teamSeatActive } from './users.js';
 import { kindOfName } from './files.js';
 import { ApiError, newId, now } from './util.js';
 
-export const MAX_BENCH = 2 * 1024 * 1024;
+export const MAX_BENCH = 10 * 1024 * 1024;
+const MAX_MB = MAX_BENCH / 1024 / 1024;
+// the largest head kept in D1 itself (its strings are at most 2,000,000 bytes); a larger one goes to R2
+export const HEAD_INLINE = 1024 * 1024;
+// a bench's request: its text as a JSON string (each quote in it escaped, so up to twice as long) and the rest
+export const BENCH_BODY = 2 * MAX_BENCH + 256 * 1024;
 export const QUOTA = { personal: 1024 ** 3, team: 10 * 1024 ** 3, institution: 10 * 1024 ** 3 };
 const CUT_EVERY = 10 * 60 * 1000;
 const KEEP_RECENT = 50;
@@ -28,6 +34,25 @@ export const LEASE_MS = 2 * 60 * 1000;
 
 const r2Key = (ws, bench, version) => `w/${ws}/b/${bench}/v/${version}.jekray`;
 const bytes = (s) => new TextEncoder().encode(s).length;
+const headR2Key = (ws, bench, version) => `w/${ws}/b/${bench}/h/${version}-${newId()}.json`;
+
+// Where a head of this size is kept: in D1 (head_json) when it is small, else in R2 under a key of its own (no two
+// saves share one, so a save that loses a race cannot overwrite the winner's), written before the row that names it,
+// so a reader never meets a key with nothing behind it.
+async function stowHead(env, ws, bench, version, content) {
+  if (bytes(content) <= HEAD_INLINE) return { json: content, key: null };
+  const key = headR2Key(ws, bench, version);
+  await env.BENCHES.put(key, content, { httpMetadata: { contentType: 'application/json' } });
+  return { json: '', key };
+}
+// a row's head (head_json, head_key), wherever it is kept
+export async function headOf(env, row) {
+  if (!row.head_key) return row.head_json;
+  const obj = await env.BENCHES.get(row.head_key);
+  if (!obj) throw new ApiError(500, 'lost', 'This bench could not be read just now.');
+  return obj.text();
+}
+const dropHead = async (env, key) => { if (key) await env.BENCHES.delete(key); };
 
 // ---------- access ----------
 
@@ -61,7 +86,7 @@ export async function benchAccess(env, user, benchId, { bin = false } = {}) {
   const row = await env.DB.prepare(
     `SELECT b.id, b.workspace_id, b.folder_id, b.name, b.head_version, b.size_bytes, b.created_at,
             b.updated_at, b.deleted_at, u.name AS updated_by_name, u.avatar_key AS updated_by_avatar, b.updated_by, b.thumb_key,
-            b.forked_from, b.forked_version, b.forked_name, b.tool, w.kind, m.role, s.plan, s.status, s.period_end, s.past_due_since, s.stripe_customer,
+            b.forked_from, b.forked_version, b.forked_name, b.tool, b.head_key, w.kind, m.role, s.plan, s.status, s.period_end, s.past_due_since, s.stripe_customer,
             l.user_id AS lease_user, l.since AS lease_since, l.until AS lease_until, lu.name AS lease_name, lu.avatar_key AS lease_avatar
        FROM benches b
        JOIN workspaces w ON w.id = b.workspace_id
@@ -111,7 +136,7 @@ const meta = (b) => ({
 
 export async function readJson(req) {
   const len = Number(req.headers.get('Content-Length') || 0);
-  if (len > MAX_BENCH + 64 * 1024) throw new ApiError(413, 'too_large', 'A bench can be at most 2 MB.');
+  if (len > BENCH_BODY) throw new ApiError(413, 'too_large', `A bench can be at most ${MAX_MB} MB.`);
   try {
     return await req.json();
   } catch {
@@ -140,11 +165,11 @@ export function toolOf(content) {
   }
 }
 
-// The .jekray or .jekion text, checked to be a JSON object of at most 2 MB.
+// The .jekray or .jekion text, checked to be a JSON object of at most MAX_BENCH.
 function benchContent(body) {
   const c = body && body.content;
   if (typeof c !== 'string') throw new ApiError(400, 'bad_request', 'content must be the .jekray text.');
-  if (bytes(c) > MAX_BENCH) throw new ApiError(413, 'too_large', 'A bench can be at most 2 MB.');
+  if (bytes(c) > MAX_BENCH) throw new ApiError(413, 'too_large', `A bench can be at most ${MAX_MB} MB.`);
   let data;
   try {
     data = JSON.parse(c);
@@ -296,12 +321,13 @@ export async function create(req, env, user, wsId) {
   await checkQuota(env, a.ws, a.kind, 2 * bytes(content));
   const id = newId();
   const t = now();
+  const head = await stowHead(env, a.ws, id, 1, content);
   await env.DB.prepare(
-    `INSERT INTO benches (id, workspace_id, folder_id, name, head_json, head_version, size_bytes,
+    `INSERT INTO benches (id, workspace_id, folder_id, name, head_json, head_key, head_version, size_bytes,
                           created_at, created_by, updated_at, updated_by, tool)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, a.ws, folder, name, content, bytes(content), t, user.id, t, user.id, toolOf(content))
+    .bind(id, a.ws, folder, name, head.json, head.key, bytes(content), t, user.id, t, user.id, toolOf(content))
     .run();
   await cutVersion(env, a.ws, id, 1, content, user.id, body.label ? cleanName(body.label, null) : null);
   const { bench } = await benchAccess(env, user, id);
@@ -317,8 +343,8 @@ export async function metaOf(env, user, id) {
 // GET /v1/benches/:b
 export async function get(env, user, benchId) {
   const { bench } = await benchAccess(env, user, benchId, { bin: true });
-  const row = await env.DB.prepare('SELECT head_json FROM benches WHERE id = ?').bind(bench.id).first();
-  return { ...meta(bench), content: row.head_json };
+  const row = await env.DB.prepare('SELECT head_json, head_key FROM benches WHERE id = ?').bind(bench.id).first();
+  return { ...meta(bench), content: await headOf(env, row) };
 }
 
 // PUT /v1/benches/:b  If-Match: <version>  {content, name?, checkpoint?, label?}
@@ -347,14 +373,16 @@ export async function save(req, env, user, benchId) {
   if (growth > 0) await checkQuota(env, b.workspace_id, a.kind, growth);
   const t = now();
   const next = b.head_version + 1;
+  const head = await stowHead(env, b.workspace_id, b.id, next, content);
   // Only succeeds if nobody saved since the version the app started from.
   const r = await env.DB.prepare(
-    `UPDATE benches SET head_json = ?, head_version = ?, size_bytes = ?, updated_at = ?, updated_by = ?, name = ?
+    `UPDATE benches SET head_json = ?, head_key = ?, head_version = ?, size_bytes = ?, updated_at = ?, updated_by = ?, name = ?
       WHERE id = ? AND head_version = ? AND deleted_at IS NULL`,
   )
-    .bind(content, next, bytes(content), t, user.id, cleanName(body.name, b.name), b.id, match)
+    .bind(head.json, head.key, next, bytes(content), t, user.id, cleanName(body.name, b.name), b.id, match)
     .run();
   if (!r.meta.changes) {
+    await dropHead(env, head.key);   // this save's own head, which no row names
     const cur = await env.DB.prepare('SELECT b.head_version, b.updated_at, b.updated_by, u.name, u.avatar_key FROM benches b LEFT JOIN users u ON u.id = b.updated_by WHERE b.id = ?').bind(b.id).first();
     throw new ApiError(409, 'conflict', 'This bench was saved somewhere else since you opened it.', {
       version: cur ? cur.head_version : null,
@@ -362,6 +390,9 @@ export async function save(req, env, user, benchId) {
       updated_by: cur ? person(cur.updated_by, cur.name, cur.avatar_key) : null,
     });
   }
+  // the head this save replaced, when it was the one read above (else a save between left it; the bin's purge or the
+  // workspace's deletion clears what is left)
+  if (b.head_version === match && b.head_key) await dropHead(env, b.head_key);
   const label = typeof body.label === 'string' ? cleanName(body.label, null) : null;
   if (body.checkpoint || label || t - (await lastCut(env, b.id)) >= CUT_EVERY) {
     await cutVersion(env, b.workspace_id, b.id, next, content, user.id, label);
@@ -478,20 +509,25 @@ export async function restore(env, user, benchId, v) {
   canWrite(a);
   const b = a.bench;
   const old = await versionContent(env, b.id, Number(v));
-  const head = await env.DB.prepare('SELECT head_json FROM benches WHERE id = ?').bind(b.id).first();
+  const head = await headOf(env, await env.DB.prepare('SELECT head_json, head_key FROM benches WHERE id = ?').bind(b.id).first());
   const cut = await env.DB.prepare('SELECT 1 FROM bench_versions WHERE bench_id = ? AND version = ?')
     .bind(b.id, b.head_version)
     .first();
-  if (!cut) await cutVersion(env, b.workspace_id, b.id, b.head_version, head.head_json, b.updated_by);
+  if (!cut) await cutVersion(env, b.workspace_id, b.id, b.head_version, head, b.updated_by);
   const next = b.head_version + 1;
   const t = now();
+  const stowed = await stowHead(env, b.workspace_id, b.id, next, old);
   const r = await env.DB.prepare(
-    `UPDATE benches SET head_json = ?, head_version = ?, size_bytes = ?, updated_at = ?, updated_by = ?
+    `UPDATE benches SET head_json = ?, head_key = ?, head_version = ?, size_bytes = ?, updated_at = ?, updated_by = ?
       WHERE id = ? AND head_version = ?`,
   )
-    .bind(old, next, bytes(old), t, user.id, b.id, b.head_version)
+    .bind(stowed.json, stowed.key, next, bytes(old), t, user.id, b.id, b.head_version)
     .run();
-  if (!r.meta.changes) throw new ApiError(409, 'conflict', 'This bench was saved somewhere else meanwhile; try again.');
+  if (!r.meta.changes) {
+    await dropHead(env, stowed.key);
+    throw new ApiError(409, 'conflict', 'This bench was saved somewhere else meanwhile; try again.');
+  }
+  if (b.head_key && b.head_key !== stowed.key) await dropHead(env, b.head_key);
   await cutVersion(env, b.workspace_id, b.id, next, old, user.id, `Restored from version ${Number(v)}`);
   await audit(env, b.workspace_id, user.id, 'bench.restore', `${b.id}@${Number(v)}`);
   return { id: b.id, version: next, updated_at: t, size_bytes: bytes(old) };
@@ -516,7 +552,11 @@ export async function fork(req, env, user, benchId) {
   if (v !== null && !(Number.isInteger(v) && v >= 1)) throw new ApiError(400, 'bad_request', 'version must be a version number.');
   // the head and its number read together, so a save meanwhile cannot pair one with the other
   let content, from = v;
-  if (v === null) ({ head_json: content, head_version: from } = await env.DB.prepare('SELECT head_json, head_version FROM benches WHERE id = ?').bind(src.id).first());
+  if (v === null) {
+    const row = await env.DB.prepare('SELECT head_json, head_key, head_version FROM benches WHERE id = ?').bind(src.id).first();
+    content = await headOf(env, row);
+    from = row.head_version;
+  }
   else content = await versionContent(env, src.id, v);
   // the original's version the fork leaves from is kept in its history (by whoever saved it)
   if (v === null && !(await env.DB.prepare('SELECT 1 FROM bench_versions WHERE bench_id = ? AND version = ?').bind(src.id, from).first())) {
@@ -527,12 +567,13 @@ export async function fork(req, env, user, benchId) {
   await checkQuota(env, a.ws, a.kind, 2 * bytes(content));
   const id = newId();
   const t = now();
+  const head = await stowHead(env, a.ws, id, 1, content);
   await env.DB.prepare(
-    `INSERT INTO benches (id, workspace_id, folder_id, name, head_json, head_version, size_bytes,
+    `INSERT INTO benches (id, workspace_id, folder_id, name, head_json, head_key, head_version, size_bytes,
                           created_at, created_by, updated_at, updated_by, forked_from, forked_version, forked_name, tool)
-     VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, a.ws, folder, name, content, bytes(content), t, user.id, t, user.id, src.id, from, src.name, src.tool || 'jekray')
+    .bind(id, a.ws, folder, name, head.json, head.key, bytes(content), t, user.id, t, user.id, src.id, from, src.name, src.tool || 'jekray')
     .run();
   await cutVersion(env, a.ws, id, 1, content, user.id, `Forked from “${src.name}”, version ${from}`);
   // the original's picture, when the fork is of how it is now
@@ -737,11 +778,12 @@ export async function deleteFolder(env, user, wsId, folderId) {
 // ---------- the bin, emptied daily ----------
 
 export async function purgeBin(env, t = now()) {
-  const { results } = await env.DB.prepare('SELECT id, thumb_key, file_key FROM benches WHERE deleted_at IS NOT NULL AND deleted_at < ?')
+  const { results } = await env.DB.prepare('SELECT id, thumb_key, file_key, head_key FROM benches WHERE deleted_at IS NOT NULL AND deleted_at < ?')
     .bind(t - BIN_MS)
     .all();
-  for (const { id, thumb_key, file_key } of results) {
+  for (const { id, thumb_key, file_key, head_key } of results) {
     if (thumb_key) await env.BENCHES.delete(thumb_key);
+    await dropHead(env, head_key);
     if (file_key) await env.BENCHES.delete(file_key);
     const { results: vs } = await env.DB.prepare('SELECT r2_key FROM bench_versions WHERE bench_id = ?').bind(id).all();
     for (let i = 0; i < vs.length; i += 1000) await env.BENCHES.delete(vs.slice(i, i + 1000).map((v) => v.r2_key));

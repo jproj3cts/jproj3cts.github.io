@@ -26,7 +26,8 @@ import { AREAS, areasOf, planFor } from './areas.mjs';
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
 const args = process.argv.slice(2), flag = n => args.includes(n), val = n => { const i = args.indexOf(n); return i >= 0 && !args[i + 1]?.startsWith('--') ? args[i + 1] : null; };
 const FULL_EVERY = 5, runsFile = join(here, '.runs.json'), timesFile = join(here, '.times.json');
-const SOLO = ['Smoothness'];                    // groups that time the page: run alone, after the rest
+// The automatic sweep samples animation frames over a fixed interval. Run it without a competing test page.
+const SOLO = ['Smoothness', 'Sweeps in layers'];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.md': 'text/markdown', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.wasm': 'application/wasm', '.stl': 'application/octet-stream', '.zmx': 'text/plain', '.jekray': 'application/json', '.txt': 'text/plain', '.woff2': 'font/woff2' };
 const nodeFiles = readdirSync(join(here, 'node')).filter(f => f.endsWith('.test.mjs')).sort();
 
@@ -100,11 +101,13 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     const runPage = async groups => {
       const ctx = await b.newContext({ viewport: { width: 1400, height: 900 } }), p = await ctx.newPage();
       p.on('pageerror', e => errs.push(e.message));
-      if (flag('--console')) p.on('console', m => console.log('  console: ' + m.text().slice(0, 600)));     // what the tests log, to see why one failed
+      // what the tests log, to see why one failed: all of it with --console, else the last lines of a page whose checks failed
+      const said = [];
+      p.on('console', m => { const t = '  console: ' + m.text().slice(0, 600); if (flag('--console')) console.log(t); else { said.push(t); if (said.length > 40) said.shift(); } });
       await p.goto(page + (groups ? '?groups=' + encodeURIComponent(groups.join('|')) : ''));
       try { await p.waitForFunction(() => /passed|failed|did not/.test(document.getElementById('summary').textContent), null, { timeout: 1800000 }); } catch { console.log('the browser suite did not finish in 30 minutes'); failed = true; }
       const sum = await p.textContent('#summary');
-      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (on a page with: ' + groups.join(' | ') + ')' : '')); }
+      if (!/^all /.test(sum)) { failed = true; console.log('  ' + sum + (groups ? ' (on a page with: ' + groups.join(' | ') + ')' : '')); said.slice(-15).forEach(t => console.log(t)); }
       const tt = await p.evaluate(() => window.__tt ? { rows: window.__tt.rows.map(r => r.ok), groups: window.__tt.groups } : null);
       if (tt) { pass += tt.rows.filter(Boolean).length; fail += tt.rows.filter(x => !x).length; Object.assign(times, tt.groups); }
       bad.push(...await p.$$eval('tbody#rows tr.failed', rs => rs.map(r => r.innerText.replace(/\s+/g, ' ').slice(0, 220))));

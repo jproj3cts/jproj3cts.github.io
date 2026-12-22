@@ -82,5 +82,11 @@
         }
       }
     }
-  ]
+  ],
+  "light": {
+    "rays": false,
+    "envelope": false,
+    "field": true,
+    "scale": "lin"
+  }
 }

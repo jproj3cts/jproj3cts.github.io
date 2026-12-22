@@ -2294,10 +2294,10 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitem" data-icon="beam" id="btnRayLook" hidden title="Fading trails, glow and width, for figures and recordings (an experimental feature)">How the rays look…</button>
             <button type="button" role="menuitem" data-click="btnSideTab" data-icon="parts" title="The Bench panel: every part on the bench, and the count of its rays">Parts list and readout</button>
             <div class="sep"></div>
-            <button type="button" role="menuitemcheckbox" id="btnLightRays" aria-checked="true" data-icon="check" title="For every source on the bench. Hidden, the light is traced and measured all the same">Show the rays</button>
+            <button type="button" role="menuitemradio" id="btnLightRays" aria-checked="false" data-icon="check" title="The light as rays: each carries its power, with no phase, so two paths of one laser to a detector are not added. Every reading is the rays’">Rays</button>
+            <button type="button" role="menuitemradio" id="btnLightEnv" aria-checked="true" data-icon="check" title="The light as Gaussian beams, drawn by their 1/e² edge; every reading is the beams’, added as fields where they come from one laser. A lamp or an LED is rays, added as power">Gaussian beams</button>
+            <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower); every reading is the field’s. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
             <button type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench">Fade weak rays and beams</button>
-            <button type="button" role="menuitemcheckbox" id="btnLightEnv" aria-checked="true" data-icon="check" title="The Gaussian beams’ 1/e² edge">Show the Gaussian beams’ envelope</button>
-            <button type="button" role="menuitemcheckbox" id="btnLightField" aria-checked="false" data-icon="check" title="The beams’ diffracted field, worked out only while it is shown or a screen reads it">Show the diffracted field (slower)</button>
             <div class="sep" id="fieldOnSep" hidden></div>
             <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">Field on the processor</button>
             <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the graphics card, for what is drawn and played">Field on the graphics card</button>
@@ -11549,13 +11549,13 @@ const EXERCISE_BENCHES = {
   'ig-90-turn-always': {"format":"jekray","version":1,"name":"Elegant: a 90° turn, always","view":{"cx":-20,"cy":-8,"scale":5},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-20,"cy":-8,"scale":5}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-46,"y":0,"angle":0,"bench":"b1","wavelength":532,"colourAuto":true,"colour":"#65ff00","width":0.5,"softAuto":true,"soft":0,"divergence":0,"gauss":false,"w0":0.35,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"s","polAngle":45,"lines":[],"rays":1,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"mirror","name":"Mirror 1","x":0,"y":0,"angle":157.5,"bench":"b1","length":20,"reflect":100,"offset":0,"k":0,"R":null,"gdd":0,"mapScale":"lin","vectorFocus":"auto","mtfFreq":50,"sweeps":{}},{"id":"e2","type":"mirror","name":"Mirror 2","x":-21.2,"y":21.2,"angle":292.5,"bench":"b1","length":20,"reflect":100,"offset":0,"k":0,"R":null,"gdd":0,"mapScale":"lin","vectorFocus":"auto","mtfFreq":50,"sweeps":{}},{"id":"e3","type":"screen","name":"Screen","x":-21.2,"y":-42,"angle":90,"bench":"b1","length":40,"absorb":true,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","trapMat":"Fused silica","trapR":100,"trapRho":2200,"trapMed":"bench","trapP":1013.25,"trapT":295,"mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61,"sweeps":{}}],"fibres":[],"measures":[],"notes":"","labelMm":3.27},
   'ig-focus-ring': {"format":"jekray","version":1,"name":"What does a focus ring do?","view":{"cx":-52,"cy":-18,"scale":2.4},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-52,"cy":-18,"scale":2.4}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Object","x":-120,"y":0,"angle":0,"bench":"b1","wavelength":560,"colourAuto":true,"colour":"#c3ff00","width":0,"softAuto":true,"soft":0,"divergence":4.9936,"gauss":false,"w0":0.35,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":61,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"stop","name":"Aperture","x":-3,"y":0,"angle":0,"bench":"b1","aperture":6,"outer":30,"shape":"round","sep":0.5,"pitch":0.2,"count":5,"offset":0,"height":0,"side":1,"sweeps":{}},{"id":"e2","type":"lens","name":"Lens","x":0,"y":0,"angle":0,"bench":"b1","diameter":14,"surfaces":[{"R":31,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-31,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e3","type":"screen","name":"Sensor","x":30.8,"y":0,"angle":180,"bench":"b1","length":20,"absorb":true,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","trapMat":"Fused silica","trapR":100,"trapRho":2200,"trapMed":"bench","trapP":1013.25,"trapT":295,"mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61,"sweeps":{}}],"fibres":[],"measures":[],"notes":"","labelMm":3.27},
   'ig-one-mirror-finds-f': {"format":"jekray","version":1,"name":"Precise: one mirror finds f","view":{"cx":-38,"cy":-2,"scale":5},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-38,"cy":-2,"scale":5}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Point source","x":-60,"y":0,"angle":0,"bench":"b1","wavelength":532,"colourAuto":true,"colour":"#65ff00","width":0,"softAuto":true,"soft":0,"divergence":14,"gauss":false,"w0":0.35,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":41,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"mirror","name":"Splitter","x":-48,"y":0,"angle":315,"bench":"b1","length":10,"reflect":50,"offset":0,"k":0,"R":null,"gdd":0,"mapScale":"lin","vectorFocus":"auto","mtfFreq":50,"sweeps":{}},{"id":"e2","type":"lens","name":"Lens","x":-33.599999999999994,"y":0,"angle":0,"bench":"b1","diameter":14,"surfaces":[{"R":31,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-31,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e3","type":"mirror","name":"Mirror","x":-18.599999999999994,"y":0,"angle":180,"bench":"b1","length":20,"reflect":100,"offset":0,"k":0,"R":null,"gdd":0,"mapScale":"lin","vectorFocus":"auto","mtfFreq":50,"sweeps":{}},{"id":"e4","type":"screen","name":"Screen","x":-48,"y":-12,"angle":90,"bench":"b1","length":10,"absorb":true,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","trapMat":"Fused silica","trapR":100,"trapRho":2200,"trapMed":"bench","trapP":1013.25,"trapT":295,"mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61,"sweeps":{}},{"id":"e5","type":"screen","name":"Beam dump","x":-48,"y":16,"angle":270,"bench":"b1","length":8,"absorb":true,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","trapMat":"Fused silica","trapR":100,"trapRho":2200,"trapMed":"bench","trapP":1013.25,"trapT":295,"mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61,"sweeps":{}}],"fibres":[],"measures":[],"notes":"","labelMm":3.27},
-  'ig-hairs-gap': {"format":"jekray","version":1,"name":"Strange: a hair's gap","view":{"cx":-12,"cy":-45,"scale":3.8},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-12,"cy":-45,"scale":3.8}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-45,"y":0,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":4,"softAuto":true,"soft":0,"divergence":0,"gauss":true,"w0":1.8,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":11,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"lens","name":"Lens","x":0.007,"y":0,"angle":0,"bench":"b1","diameter":12,"surfaces":[{"R":20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e2","type":"fibre","name":"Fibre A in","x":21,"y":0,"angle":180,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e3","type":"fibre","name":"End A","x":-10,"y":-40,"angle":0,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e4","type":"fibre","name":"End B","x":-9.995,"y":-40,"angle":180,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e5","type":"fibre","name":"Fibre B out","x":-20,"y":-70,"angle":0,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":10,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e6","type":"detector","name":"Detector","x":15,"y":-70,"angle":180,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}}],"fibres":[{"id":"fa","a":["e2",0],"b":["e3",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"smf","conn":"splice","key":0,"beat":4,"per":25,"seed":1,"path":[{"x":30,"y":-8,"h1":[0,0],"h2":[0,0]},{"x":26,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-30,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-30,"y":-40,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null},{"id":"fb","a":["e4",0],"b":["e5",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"smf","conn":"splice","key":0,"beat":4,"per":25,"seed":1,"path":[{"x":8,"y":-40,"h1":[0,0],"h2":[0,0]},{"x":8,"y":-56,"h1":[0,0],"h2":[0,0]},{"x":-34,"y":-56,"h1":[0,0],"h2":[0,0]},{"x":-34,"y":-70,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null}],"measures":[],"notes":"","labelMm":3.27},
+  'ig-hairs-gap': {"format":"jekray","version":1,"name":"Strange: a hair's gap","view":{"cx":-12,"cy":-45,"scale":3.8},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":false,"envelope":true,"field":false,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-12,"cy":-45,"scale":3.8}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-45,"y":0,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":4,"softAuto":true,"soft":0,"divergence":0,"gauss":true,"w0":1.8,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":11,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"lens","name":"Lens","x":0.007,"y":0,"angle":0,"bench":"b1","diameter":12,"surfaces":[{"R":20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e2","type":"fibre","name":"Fibre A in","x":21,"y":0,"angle":180,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e3","type":"fibre","name":"End A","x":-10,"y":-40,"angle":0,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e4","type":"fibre","name":"End B","x":-9.995,"y":-40,"angle":180,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e5","type":"fibre","name":"Fibre B out","x":-20,"y":-70,"angle":0,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":10,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e6","type":"detector","name":"Detector","x":15,"y":-70,"angle":180,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}}],"fibres":[{"id":"fa","a":["e2",0],"b":["e3",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"smf","conn":"splice","key":0,"beat":4,"per":25,"seed":1,"path":[{"x":30,"y":-8,"h1":[0,0],"h2":[0,0]},{"x":26,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-30,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-30,"y":-40,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null},{"id":"fb","a":["e4",0],"b":["e5",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"smf","conn":"splice","key":0,"beat":4,"per":25,"seed":1,"path":[{"x":8,"y":-40,"h1":[0,0],"h2":[0,0]},{"x":8,"y":-56,"h1":[0,0],"h2":[0,0]},{"x":-34,"y":-56,"h1":[0,0],"h2":[0,0]},{"x":-34,"y":-70,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null}],"measures":[],"notes":"","labelMm":3.27},
   'ig-lens-steer': {"format":"jekray","version":1,"name":"Odd: slide a lens, steer light","view":{"cx":28,"cy":-30,"scale":1.44},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":28,"cy":-30,"scale":1.44}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-90,"y":0,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":2,"softAuto":true,"soft":0,"divergence":0,"gauss":false,"w0":0.35,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":11,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"lens","name":"Lens 1","x":-77.5,"y":0,"angle":0,"bench":"b1","diameter":10,"surfaces":[{"R":25.8,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-25.8,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e2","type":"lens","name":"Lens 2","x":0,"y":0,"angle":0,"bench":"b1","diameter":16,"surfaces":[{"R":51.7,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-51.7,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[4],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e3","type":"screen","name":"Target","x":200,"y":0,"angle":180,"bench":"b1","length":30,"absorb":true,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","trapMat":"Fused silica","trapR":100,"trapRho":2200,"trapMed":"bench","trapP":1013.25,"trapT":295,"mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61,"sweeps":{}}],"fibres":[],"measures":[],"notes":"","labelMm":3.27},
   'ig-double-beam': {"format":"jekray","version":1,"name":"Can you double this beam?","view":{"cx":28,"cy":-30,"scale":1.44},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":28,"cy":-30,"scale":1.44}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-90,"y":0,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":2,"softAuto":true,"soft":0,"divergence":0,"gauss":false,"w0":0.35,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":11,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"lens","name":"Lens 1","x":-77.5,"y":0,"angle":0,"bench":"b1","diameter":10,"surfaces":[{"R":25.8,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-25.8,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e2","type":"lens","name":"Lens 2","x":-17.5,"y":0,"angle":0,"bench":"b1","diameter":16,"surfaces":[{"R":51.7,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-51.7,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[4],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e3","type":"screen","name":"Near card","x":25,"y":0,"angle":180,"bench":"b1","length":14,"absorb":false,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","trapMat":"Fused silica","trapR":100,"trapRho":2200,"trapMed":"bench","trapP":1013.25,"trapT":295,"mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61,"sweeps":{}},{"id":"e4","type":"screen","name":"Far card","x":200,"y":0,"angle":180,"bench":"b1","length":14,"absorb":true,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","trapMat":"Fused silica","trapR":100,"trapRho":2200,"trapMed":"bench","trapP":1013.25,"trapT":295,"mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61,"sweeps":{}}],"fibres":[],"measures":[],"notes":"","labelMm":3.27},
   'ig-thread-both-irises': {"format":"jekray","version":1,"name":"Can you thread both irises?","view":{"cx":-8,"cy":-14,"scale":2.6},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-8,"cy":-14,"scale":2.6}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-64,"y":-2,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":0.6,"softAuto":true,"soft":0,"divergence":0,"gauss":false,"w0":0.35,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":3,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"mirror","name":"Mirror 1","x":-30,"y":0,"angle":135,"bench":"b1","length":16,"reflect":100,"offset":0,"k":0,"R":null,"gdd":0,"mapScale":"lin","vectorFocus":"auto","mtfFreq":50,"sweeps":{}},{"id":"e2","type":"mirror","name":"Mirror 2","x":-30,"y":40,"angle":315,"bench":"b1","length":16,"reflect":100,"offset":0,"k":0,"R":null,"gdd":0,"mapScale":"lin","vectorFocus":"auto","mtfFreq":50,"sweeps":{}},{"id":"e3","type":"stop","name":"Iris 1","x":10,"y":40,"angle":0,"bench":"b1","aperture":1.2,"outer":14,"shape":"round","sep":0.5,"pitch":0.2,"count":5,"offset":0,"height":0,"side":1,"sweeps":{}},{"id":"e4","type":"stop","name":"Iris 2","x":60,"y":40,"angle":0,"bench":"b1","aperture":1.2,"outer":14,"shape":"round","sep":0.5,"pitch":0.2,"count":5,"offset":0,"height":0,"side":1,"sweeps":{}},{"id":"e5","type":"detector","name":"Detector","x":75,"y":40,"angle":180,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}}],"fibres":[],"measures":[],"notes":"","labelMm":3.27},
   'ig-both-sharp': {"format":"jekray","version":1,"name":"Can you get both sharp?","view":{"cx":-60,"cy":-35,"scale":1.7},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-60,"cy":-35,"scale":1.7}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Near object","x":-150,"y":8,"angle":-3.1471,"bench":"b1","wavelength":532,"colourAuto":true,"colour":"#65ff00","width":0,"softAuto":true,"soft":0,"divergence":3.4752,"gauss":false,"w0":0.35,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":81,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"source","name":"Far object","x":-400,"y":-24,"angle":3.4726,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":0,"softAuto":true,"soft":0,"divergence":1.2783,"gauss":false,"w0":0.35,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":81,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e2","type":"stop","name":"Aperture","x":-4.5,"y":0,"angle":0,"bench":"b1","aperture":6,"outer":30,"shape":"round","sep":0.5,"pitch":0.2,"count":5,"offset":0,"height":0,"side":1,"sweeps":{}},{"id":"e3","type":"lens","name":"Lens","x":-1.5,"y":0,"angle":0,"bench":"b1","diameter":14,"surfaces":[{"R":31,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-31,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e4","type":"screen","name":"Sensor","x":34,"y":0,"angle":180,"bench":"b1","length":20,"absorb":true,"R":null,"binWidth":0,"binInterp":true,"mapScale":"lin","vectorFocus":"auto","trap":"none","trapF":"avg","trapMat":"Fused silica","trapR":100,"trapRho":2200,"trapMed":"bench","trapP":1013.25,"trapT":295,"mtfFreq":50,"abSrc":"","abAng":2,"abH":1,"abN":7,"abRays":61,"sweeps":{}}],"fibres":[],"measures":[],"notes":"","labelMm":3.27},
-  'ig-fibre-two-plates': {"format":"jekray","version":1,"name":"Strange: a fibre, two plates","view":{"cx":-12,"cy":-45,"scale":3.8},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-12,"cy":-45,"scale":3.8}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-45,"y":0,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":4,"softAuto":true,"soft":0,"divergence":0,"gauss":true,"w0":1.8,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"p","polAngle":45,"lines":[],"rays":11,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"lens","name":"Lens","x":0.007,"y":0,"angle":0,"bench":"b1","diameter":12,"surfaces":[{"R":20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e2","type":"fibre","name":"Fibre in","x":21,"y":0,"angle":180,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e3","type":"fibre","name":"Fibre out","x":-20,"y":-40,"angle":0,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":10,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e4","type":"waveplate","name":"Quarter-wave","x":-12,"y":-40,"angle":0,"bench":"b1","length":8,"retard":0.25,"retardCustom":false,"axis":0,"sweeps":{}},{"id":"e5","type":"waveplate","name":"Half-wave","x":-5,"y":-40,"angle":0,"bench":"b1","length":8,"retard":0.5,"retardCustom":false,"axis":0,"sweeps":{}},{"id":"e6","type":"cube","name":"Polarising splitter","x":5,"y":-40,"angle":90,"bench":"b1","size":10,"mode":"pbs","reflect":50,"reflectS":100,"reflectP":0,"material":{"glass":"N-BK7","abs":0},"coat":{"mode":"custom","R":0},"sweeps":{}},{"id":"e7","type":"detector","name":"p light","x":25,"y":-40,"angle":180,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}},{"id":"e8","type":"detector","name":"s light","x":5,"y":-60,"angle":90,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}}],"fibres":[{"id":"f1","a":["e2",0],"b":["e3",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"random","conn":"splice","key":0,"beat":4,"per":25,"seed":6,"path":[{"x":30,"y":-8,"h1":[0,0],"h2":[0,0]},{"x":26,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-36,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-36,"y":-40,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null}],"measures":[],"notes":"","labelMm":3.27},
-  'ig-get-it-back-in': {"format":"jekray","version":1,"name":"Can you get it back in?","view":{"cx":80,"cy":-40,"scale":2},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":true,"envelope":true,"field":true,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":80,"cy":-40,"scale":2}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-22,"y":0,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":4,"softAuto":true,"soft":0,"divergence":0,"gauss":true,"w0":1.8,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":11,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"lens","name":"Lens","x":0.007,"y":0,"angle":0,"bench":"b1","diameter":12,"surfaces":[{"R":20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e2","type":"fibre","name":"Fibre A in","x":21,"y":0,"angle":180,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e3","type":"fibre","name":"Collimator A","x":-10,"y":-40,"angle":0,"bench":"b1","length":6,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":11,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e4","type":"fibre","name":"Collimator B","x":190,"y":-40,"angle":180,"bench":"b1","length":6,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":11,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e5","type":"fibre","name":"Fibre B out","x":25,"y":-75,"angle":0,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":10,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e6","type":"detector","name":"Detector","x":50,"y":-75,"angle":180,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}},{"id":"e7","type":"prism","name":"Filter","x":70,"y":-40,"angle":25,"bench":"b1","shape":"window","size":14,"thickness":6,"material":{"glass":"N-BK7","abs":0},"coat":{"mode":"custom","R":1},"sweeps":{}},{"id":"f2","type":"prism","name":"Filter 2","x":110,"y":-40,"angle":25,"bench":"b1","shape":"window","size":14,"thickness":6,"material":{"glass":"N-BK7","abs":0},"coat":{"mode":"custom","R":1},"sweeps":{}}],"fibres":[{"id":"fa","a":["e2",0],"b":["e3",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"smf","conn":"splice","key":0,"beat":4,"per":25,"seed":1,"path":[{"x":30,"y":-8,"h1":[0,0],"h2":[0,0]},{"x":26,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-30,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-30,"y":-40,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null},{"id":"fb","a":["e4",0],"b":["e5",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"smf","conn":"splice","key":0,"beat":4,"per":25,"seed":1,"path":[{"x":199,"y":-40,"h1":[0,0],"h2":[0,0]},{"x":199,"y":-58,"h1":[0,0],"h2":[0,0]},{"x":14,"y":-58,"h1":[0,0],"h2":[0,0]},{"x":14,"y":-75,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null}],"measures":[],"notes":"","labelMm":3.27},
+  'ig-fibre-two-plates': {"format":"jekray","version":1,"name":"Strange: a fibre, two plates","view":{"cx":-12,"cy":-45,"scale":3.8},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":false,"envelope":true,"field":false,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":-12,"cy":-45,"scale":3.8}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-45,"y":0,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":4,"softAuto":true,"soft":0,"divergence":0,"gauss":true,"w0":1.8,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"p","polAngle":45,"lines":[],"rays":11,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"lens","name":"Lens","x":0.007,"y":0,"angle":0,"bench":"b1","diameter":12,"surfaces":[{"R":20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e2","type":"fibre","name":"Fibre in","x":21,"y":0,"angle":180,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e3","type":"fibre","name":"Fibre out","x":-20,"y":-40,"angle":0,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":10,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e4","type":"waveplate","name":"Quarter-wave","x":-12,"y":-40,"angle":0,"bench":"b1","length":8,"retard":0.25,"retardCustom":false,"axis":0,"sweeps":{}},{"id":"e5","type":"waveplate","name":"Half-wave","x":-5,"y":-40,"angle":0,"bench":"b1","length":8,"retard":0.5,"retardCustom":false,"axis":0,"sweeps":{}},{"id":"e6","type":"cube","name":"Polarising splitter","x":5,"y":-40,"angle":90,"bench":"b1","size":10,"mode":"pbs","reflect":50,"reflectS":100,"reflectP":0,"material":{"glass":"N-BK7","abs":0},"coat":{"mode":"custom","R":0},"sweeps":{}},{"id":"e7","type":"detector","name":"p light","x":25,"y":-40,"angle":180,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}},{"id":"e8","type":"detector","name":"s light","x":5,"y":-60,"angle":90,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}}],"fibres":[{"id":"f1","a":["e2",0],"b":["e3",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"random","conn":"splice","key":0,"beat":4,"per":25,"seed":6,"path":[{"x":30,"y":-8,"h1":[0,0],"h2":[0,0]},{"x":26,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-36,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-36,"y":-40,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null}],"measures":[],"notes":"","labelMm":3.27},
+  'ig-get-it-back-in': {"format":"jekray","version":1,"name":"Can you get it back in?","view":{"cx":80,"cy":-40,"scale":2},"snap":0,"maxBounces":40,"minPower":0.001,"ghosts":false,"light":{"rays":false,"envelope":true,"field":false,"scale":"lin"},"library":[],"cavityLock":{},"benches":[{"id":"b1","name":"Bench 1","view":{"cx":80,"cy":-40,"scale":2}}],"tab":"b1","elements":[{"id":"e0","type":"source","name":"Laser","x":-22,"y":0,"angle":0,"bench":"b1","wavelength":635,"colourAuto":true,"colour":"#ff3900","width":4,"softAuto":true,"soft":0,"divergence":0,"gauss":true,"w0":1.8,"z0":0,"popN":256,"popModel":"auto","traceRays":true,"pol":"unpolarised","polAngle":45,"lines":[],"rays":11,"power":1,"coh":0,"splitFrom":null,"splitPhase":0,"splitPath":0,"lineshape":"lorentz","cmode":"single","bw":40,"m2":1,"tem":"gauss","hm":1,"hn":0,"lp":0,"ll":1,"tau":0,"pshape":"sech2","rep":80,"gdd0":0,"sweeps":{}},{"id":"e1","type":"lens","name":"Lens","x":0.007,"y":0,"angle":0,"bench":"b1","diameter":12,"surfaces":[{"R":20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}},{"R":-20.6,"k":0,"a2":0,"A":[],"semi":null,"hole":0,"coat":{"mode":"custom","R":0}}],"gaps":[3],"materials":[{"glass":"N-BK7","abs":0}],"sweeps":{}},{"id":"e2","type":"fibre","name":"Fibre A in","x":21,"y":0,"angle":180,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":0,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e3","type":"fibre","name":"Collimator A","x":-10,"y":-40,"angle":0,"bench":"b1","length":6,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":11,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e4","type":"fibre","name":"Collimator B","x":190,"y":-40,"angle":180,"bench":"b1","length":6,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":11,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e5","type":"fibre","name":"Fibre B out","x":25,"y":-75,"angle":0,"bench":"b1","length":2.5,"core":4.4,"na":0.12,"emitRays":5,"mm":false,"coll":10,"popN":256,"popModel":"auto","absorb":true,"sweeps":{}},{"id":"e6","type":"detector","name":"Detector","x":50,"y":-75,"angle":180,"bench":"b1","length":8,"material":"si","resp":0.5,"gain":10000,"bandwidth":1000000,"dark":1,"ampNoise":2,"vmax":10,"demodF":0,"demodPhase":0,"absorb":true,"sweeps":{}},{"id":"e7","type":"prism","name":"Filter","x":70,"y":-40,"angle":25,"bench":"b1","shape":"window","size":14,"thickness":6,"material":{"glass":"N-BK7","abs":0},"coat":{"mode":"custom","R":1},"sweeps":{}},{"id":"f2","type":"prism","name":"Filter 2","x":110,"y":-40,"angle":25,"bench":"b1","shape":"window","size":14,"thickness":6,"material":{"glass":"N-BK7","abs":0},"coat":{"mode":"custom","R":1},"sweeps":{}}],"fibres":[{"id":"fa","a":["e2",0],"b":["e3",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"smf","conn":"splice","key":0,"beat":4,"per":25,"seed":1,"path":[{"x":30,"y":-8,"h1":[0,0],"h2":[0,0]},{"x":26,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-30,"y":-24,"h1":[0,0],"h2":[0,0]},{"x":-30,"y":-40,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null},{"id":"fb","a":["e4",0],"b":["e5",0],"len":1,"loss":0.2,"disp":null,"gamma":null,"ftype":"smf","conn":"splice","key":0,"beat":4,"per":25,"seed":1,"path":[{"x":199,"y":-40,"h1":[0,0],"h2":[0,0]},{"x":199,"y":-58,"h1":[0,0],"h2":[0,0]},{"x":14,"y":-58,"h1":[0,0],"h2":[0,0]},{"x":14,"y":-75,"h1":[0,0],"h2":[0,0]}],"ta":null,"tb":null}],"measures":[],"notes":"","labelMm":3.27},
 };
 /* ---------- Exercises ----------
    Short exercises on the bench, each with a goal the bench itself checks (ui/challenge.js): a part, what is measured
@@ -13993,26 +13993,36 @@ function demoProject() {
   return ensureBenches(p);
 }
 
-/* How the bench shows its light, for every source alike: rays or not, and Gaussian beams as
-   their envelope, as their diffracted field, or not at all, with the field's intensity scale.
-   (Older benches set this source by source: a bench with any source showing its field shows
-   every beam's field.) */
+/* The bench's light model, one for every source alike, drawn and read the same: Rays, the Gaussian beams, or their
+   diffracted field (lightMode), with the field's intensity scale. It is kept as the three ticks it once was (light.rays,
+   .envelope, .field), exactly one of them on; a bench saved with more than one on takes the field over the beams over
+   the rays, which is what it read by. (Older benches set this source by source: a bench with any source showing its
+   field shows every beam's field.) A source with no beam (a lamp, an LED, even illumination) is traced as rays in every
+   model, its light added as power where the others' is a field. */
+const LIGHT_MODES = ['rays', 'gauss', 'field'];
+const lightModeOf = L => (L && L.field ? 'field' : L && L.envelope !== false ? 'gauss' : 'rays');
+const lightMode = () => lightModeOf(lightOf());
+function setLightMode(m) { const L = lightOf(); L.rays = m === 'rays'; L.envelope = m === 'gauss'; L.field = m === 'field'; }
 /* how many decades a log scale of the field spans: 0 for linear, 3 (30 dB) or 6 (60 dB) */
 const fieldDec = sc => sc === 'log60' ? 6 : sc === 'log' ? 3 : 0;
-/* what the bench's Light sends from its sources: the ray fans (Show the rays) and the Gaussian beams (their envelope or
-   their field shown); a source has no ticks of its own */
-const beamOn = src => !!src && !!src.gauss && (lightOf().envelope !== false || !!lightOf().field);
-// (a source with no beam, its field from even illumination, carries its light in its rays alone: they are traced, if hidden)
-const raysOn = src => !!src && src.traceRays !== false && (lightOf().rays !== false || !beamOn(src));
+/* what the bench's light model sends from its sources: a Gaussian source's beam in the Gaussian and Field models, its
+   ray fan in Rays; a source has no choice of its own */
+const beamOn = src => !!src && !!src.gauss && lightMode() !== 'rays';
+// (a source with no beam, its field from even illumination, carries its light in its rays alone, in every model)
+const raysOn = src => !!src && src.traceRays !== false && (lightMode() === 'rays' || !beamOn(src));
 function normLight(L, els) {
   L = L && typeof L === 'object' ? L : null;
   const any = k => (els || []).some(e => e && (e.beamView === k || e.emitView === k));
   // a bench saved with one choice for its beams (envelope, field or none) takes the same picture
   const was = L && ['envelope', 'field', 'none'].includes(L.beams) ? L.beams : null;
-  return {
-    rays: L ? L.rays !== false : true,
+  // (the ticks as saved, then one model from them: see lightModeOf)
+  const m = lightModeOf({
     envelope: L && typeof L.envelope === 'boolean' ? L.envelope : was ? was !== 'none' : true,
-    field: L && typeof L.field === 'boolean' ? L.field : was ? was === 'field' : any('field'),
+    field: L && typeof L.field === 'boolean' ? L.field : was ? was === 'field' : any('field') });
+  return {
+    rays: m === 'rays',
+    envelope: m === 'gauss',
+    field: m === 'field',
     scale: L && (L.scale === 'log' || L.scale === 'log60' || L.scale === 'lin') ? L.scale : (els || []).some(e => e && e.beamView === 'field' && e.beamScale === 'log') ? 'log' : 'lin',
     // light drawn by the power it carries against the bench's brightest source (rays and envelopes, 2D and 3D): on
     // unless the bench turns it off, so every bench, old or new, has it (ui/render.js powerFade)
@@ -17926,14 +17936,14 @@ function setLastTraceKey(v) { return (lastTraceKey = v); }
 // the electronics (their blocks and wires) carry no light, so moving or changing them does not call for a new trace
 /* RF parts met past their model (a grid or mesh with its pitch over the wavelength: a grating), by id, from the last trace */
 const rfNotes = new Set();
-// (the bench's Show the rays among it: with it off, a Gaussian beam's rays are not traced at all, so ticking it traces again)
+// (the bench's light model among it: in Rays a Gaussian source sends rays and no beam, in the others a beam and no rays)
 // (a sweep's particles' scattered light held while it is worked out for every step: a trace without it, kept apart)
 const heldMark = () => (hooks.scatHeld() ? 'H|' : '');
 const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() + '|' + heldMark() + traceKeyRest();
 /* the bench's key without the particles' answers' count: what a kept trace is filed under (traceStore), whose particles'
    answers are looked up again when it is taken */
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
-const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
+const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + lightMode() + '|' + project.benches.map(b => b.id).join(',') + '|' +
   JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.steerKey();   // (and where the steering mirrors' drives put them)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
@@ -20876,7 +20886,9 @@ function clipSegPlanes(P, W, c = ctx, sq = false) {
 }
 function drawBeams(fieldShown) {
   const B = lastTrace.beams;
-  if (!B || !B.length || !lightOf().envelope) return;
+  // (with Gaussian beams, each beam's envelope; in the diffracted field, a beam's only until its field is drawn in its place)
+  const mode = lightMode();
+  if (!B || !B.length || mode === 'rays') return;
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();
   // a cavity's round trips land on one another: each envelope once, to the pixel
@@ -20890,7 +20902,8 @@ function drawBeams(fieldShown) {
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
     if (seg.fan || seg.pol || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
     if (closeupOn && fieldShown && fieldShown.has(seg.src)) continue;   // meaningless at this scale
-    const outline = fieldShown && fieldShown.has(seg.src);   // the field is drawn: just mark 1/e²
+    if (mode === 'field' && fieldShown && fieldShown.has(seg.src)) continue;
+    const outline = false;
     if (!m2.has(seg.src)) m2.set(seg.src, m2Env(getEl(seg.src)));
     const M2 = m2.get(seg.src);
     const bA = beamAt(seg.qr, seg.qi, seg.n, seg.nm, M2), bB = beamAt(seg.qr + seg.len, seg.qi, seg.n, seg.nm, M2);
@@ -21442,7 +21455,7 @@ function drawLabels() {
         const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * (t1 - t0) / (0.5 * cell)));
         for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; lit.add(Math.floor((ax + (bx - ax) * t) / cell) + ',' + Math.floor((ay + (by - ay) * t) / cell)); }
       };
-      if (!figure.noLight && lightOf().rays) for (const r of lastTrace.rays || []) { if (r.bench !== project.tab) continue; const q = r.pts; for (let i = 2; i + 1 < q.length; i += 2) mark(sx(q[i - 2]), sy(q[i - 1]), sx(q[i]), sy(q[i + 1])); }
+      if (!figure.noLight) for (const r of lastTrace.rays || []) { if (r.bench !== project.tab) continue; const q = r.pts; for (let i = 2; i + 1 < q.length; i += 2) mark(sx(q[i - 2]), sy(q[i - 1]), sx(q[i]), sy(q[i + 1])); }
       for (const F of project.fibres || []) { const A = getEl(F.a[0]), B = getEl(F.b[0]); if (!A || !B || !onTab(A) || !onTab(B)) continue; const q = F.path && F.path.length > 1 ? F.path : [A, B]; for (let i = 1; i < q.length; i++) mark(sx(q[i - 1].x), sy(q[i - 1].y), sx(q[i].x), sy(q[i].y)); }
     }
     const onLight = b => { if (!lit.size) return 0; let n = 0; for (let i = Math.floor(b.x / cell); i <= Math.floor((b.x + b.w) / cell); i++) for (let j = Math.floor(b.y / cell); j <= Math.floor((b.y + b.h) / cell); j++) if (lit.has(i + ',' + j)) n++; return n * cell * cell; };
@@ -21771,7 +21784,9 @@ function renderAll(stale) {
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
   // (a particle's scattered field under the rays: laid on paper, over them it would tint the beam's rays)
   if (!stale) drawScatField();
-  if (lightOf().rays) { if (lightOf().trail && !exporting) drawTrail(); drawRays(stale); }
+  // (the rays traced: every source's in Rays, a source's with no beam in the others)
+  if (lightOf().trail && !exporting) drawTrail();
+  drawRays(stale);
   if (!stale) drawScatFans();
   // (a particle is a dot on a beam: drawn over the light, where it can be seen)
   for (const el of els) if (el.type === 'particle') draw(el);
@@ -26184,9 +26199,8 @@ const QPD_CH = ['x', 'y', 'sum'];
 /* A QPD's reading from its quarters' light (mW) and photocurrents (mA): each quarter into its own transimpedance amplifier
    (gain V/A, as the part's), their outputs added and taken from each other at unity gain into the X, Y and sum outputs.
    Each output's noise is all four quarters': shot noise on their photocurrents and dark currents, each amplifier's
-   feedback resistor and input noise, over the noise bandwidth (pi/2 times the bandwidth: a single pole). Behind a cavity
-   (read from its solved field, whose quarters are not taken apart) q4 is null: the sum is the whole disc's (P mW, I mA),
-   X and Y none */
+   feedback resistor and input noise, over the noise bandwidth (pi/2 times the bandwidth: a single pole). q4 null: the sum
+   is the whole disc's (P mW, I mA), X and Y none */
 function qpdReading(el, q4, qI, P, I) {
   const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth;
   const Isum = (qI ? qpdOut(qI, 'sum') : I) * 1e-3;
@@ -26202,6 +26216,12 @@ function qpdReading(el, q4, qI, P, I) {
    its family that land there, and what two bundles of one family add by interfering with each other; each also in a
    quadrant photodiode's four quarters, g (mm) the gap between them (q4, as qpdAdd). In mW:
    { mw, cross (with the beams), mutual (between bundles), q4, byNm: [[nm, mW]], cones }. */
+/* a particle's scattered light on a detector (mW; a QPD's output ch, or the whole disc), as detectorReading adds it */
+function scatOnDet(el, ch) {
+  if (el.type !== 'detector' || viaCavity(el)) return 0;
+  const S = scatOnDisc(el, el.length / 2, el.qpd ? el.gap : 0);
+  return ch && S.q4 ? qpdOut(S.q4, ch) : S.mw;
+}
 function scatOnDisc(el, a, g = 0) {
   const cones = scatFace(el), out = { mw: 0, cross: 0, mutual: 0, q4: [0, 0, 0, 0], byNm: [], cones: cones.filter(C => !C.wave).length };
   if (!cones.length) return out;
@@ -26416,7 +26436,22 @@ function mmShareOf(el, A) {
   const ang = (t0, t) => 0.5 * (erfA(Math.SQRT2 * (NA - t) / t0) + erfA(Math.SQRT2 * (NA + t) / t0));
   return (all > 0 ? on / all : 0) * ang(th(A.qx), tilt) * ang(th(A.qy), tiltV);
 }
+/* What a part does not read in the bench's light model, and why ('' when it reads it). A fibre tip's or a horn's mode
+   takes a beam's field, which rays do not carry, and is not yet taken from the diffracted field; nor are a spectrometer's
+   lasers. Each such part reads nothing then, and says so, rather than another model's figure. */
+function notRead(el) {
+  const mode = lightMode();
+  if (el && el.type === 'particle' && mode !== 'field') return 'A particle\u2019s forces and the light it scatters are worked out in the diffracted field: View \u203a Diffracted field';
+  if (!el || mode === 'gauss') return '';
+  if (mode === 'rays' && (el.type === 'detector' || el.type === 'ccd') && !el.mmw) return twoPaths(el);
+  const tip = el.type === 'fibre' || !!el.mmw;
+  if (tip) return mode === 'rays' ? (el.mmw ? 'A horn' : 'A fibre') + '\u2019s mode takes a beam\u2019s field, which rays do not carry: read it with Gaussian beams'
+    : (el.mmw ? 'A horn' : 'A fibre tip') + ' is not read from the diffracted field yet: read it with Gaussian beams';
+  if (mode === 'field' && el.type === 'spectrometer' && faceArrivals(el).length) return 'A laser\u2019s spectrum is not read from the diffracted field yet (lamps\u2019 and LEDs\u2019 are): read it with Gaussian beams';
+  return '';
+}
 function fibreCoupling(el) {
+  if (notRead(el)) return null;
   if (el.mm) return deviceMemo(el, () => {
     const arr = faceArrivals(el);
     if (!arr.length && !scatFace(el).length) return null;
@@ -26505,6 +26540,7 @@ function hornGrid(H, kind, a, N, L, d, wa) {
   return G;
 }
 function rfCoupling(el) {
+  if (notRead(el)) return null;
   return deviceMemo(el, () => {
     const arr = faceArrivals(el);
     if (!arr.length) return null;
@@ -26573,17 +26609,25 @@ function detectorReading(el) {
       return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: false, field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
         snr: V > 0 ? 20 * Math.log10(V / noiseV) : null };
     }
-    const a = el.length / 2;
+    const a = el.length / 2, mode = lightMode();
     let I = 0, P = 0, pending = false;
-    const F = viaCavity(el) ? detectorFieldResult(el) : null;
-    if (viaCavity(el) && !F) pending = true;       // being worked out: the tracer's figure meanwhile
-    if (F) { P = F.mw; I = F.mw * responsivity(el, F.nm || benchNms()[0]); }
+    // (the light model decides what it reads: in the diffracted field, the field on its disc, being worked out meanwhile;
+    // in Rays, one laser's light by two paths has a fringe rays cannot give)
+    const no = notRead(el);
+    if (no) return { mw: 0, mA: 0, V: 0, sat: false, noiseV: 0, noiseI: 0, pending: false, field: false, refused: no, ...(el.qpd ? { qpd: qpdReading(el, [0, 0, 0, 0], [0, 0, 0, 0], 0, 0) } : {}), snr: null };
+    const F = mode === 'field' ? detectorFieldResult(el) : null;
+    if (mode === 'field' && !F) pending = true;    // being worked out
     // Gaussian launches: |E|^2 over the active disc, fields added within each launch
     // (a QPD's quarters too, Q4 in mW and QI in mA: a cell of the grid its gap runs through goes to each side by how much of
     // it lies there, the rest to the gap)
     const qpd = !!el.qpd, g = qpd ? el.gap : 0, Q4 = qpd ? [0, 0, 0, 0] : null, QI = qpd ? [0, 0, 0, 0] : null;
+    if (F) {
+      const R = responsivity(el, F.nm || benchNms()[0]);
+      P = F.mw; I = F.mw * R;
+      if (qpd) for (let n = 0; n < 4; n++) { Q4[n] = (F.q4 ? F.q4[n] : 0); QI[n] = Q4[n] * R; }
+    }
     let SCA = null;
-    if (!F) for (const G of groupsOf(faceArrivals(el))) {
+    if (mode === 'gauss') for (const G of groupsOf(faceArrivals(el))) {
       const [u0, u1, v0, v1] = arrivalWindow(G, a);
       if (!(u1 > u0) || !(v1 > v0)) continue;
       // while the cavity's field is worked out in the worker, the figure meanwhile on a coarser grid
@@ -26631,7 +26675,7 @@ function detectorReading(el) {
       if (q4) for (let n = 0; n < 4; n++) { Q4[n] += q4[n] * k; QI[n] += q4[n] * k * R; }
     }
     // a particle's scattered light: its own power, and its interference with the beams of its laser that land here
-    if (!F) {
+    if (!viaCavity(el)) {
       SCA = scatOnDisc(el, a, g);
       P += SCA.mw;
       let Is = 0;
@@ -26642,9 +26686,12 @@ function detectorReading(el) {
     }
     // ray fans, ray by ray: each launched ray carries its share of its source's power
     const hits = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
+    // (rays of a source with no beam; in the diffracted field, only of one whose light has no field here, a lamp: an even
+    // illumination's fan arrives as its field)
+    const asField = new Set(mode === 'field' ? (lastTrace.beams || []).filter(b => b.endEl === el.id).map(b => b.src) : []);
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
-      if (!src || beamOn(src)) continue;
+      if (!src || beamOn(src) || asField.has(src.id)) continue;
       const mw = t.w * splitRoot(src).power / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
       P += mw; I += mw * R;
       if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
@@ -26656,11 +26703,84 @@ function detectorReading(el) {
     const i2 = 2 * q * (Ia + el.dark * 1e-9) * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
     const noiseI = Math.sqrt(i2), V = Ia * el.gain;
     return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
-      ...(qpd ? { qpd: qpdReading(el, F ? null : Q4, F ? null : QI, P, I) } : {}),
+      ...(qpd ? { qpd: qpdReading(el, Q4, QI, P, I) } : {}),
       snr: Ia > 0 ? 20 * Math.log10(Ia / noiseI) : null };
   });
 }
 
+/* In the Rays model: a laser's light reaching a detector by two paths (a beam split and brought together again) has a
+   fringe there that depends on their phases, which rays do not carry to a detector or a camera: it is not read, and this says why.
+   A lamp's light by two paths adds as power, as it does. '' when nothing stands in the way. */
+function twoPaths(el) {
+  const by = new Map();
+  for (const t of (lastTrace.screens[el.id] || [])) {
+    if (t.chief) continue;
+    const src = getEl(t.sid || t.id.split(':')[0]);
+    if (!src || src.lamp) continue;
+    const root = splitRoot(src), k = root.id + '|' + t.nm;
+    if (!by.has(k)) by.set(k, { name: root.name, paths: new Set() });
+    by.get(k).paths.add(t.id.split(':')[0] + '|' + t.fam + '|' + t.path);
+  }
+  for (const v of by.values()) if (v.paths.size > 1) return 'Light of ' + v.name + ' reaches it by ' + v.paths.size + ' paths: rays carry no phase to it, so the fringe between them is not worked out in Rays. Read it with Gaussian beams or the diffracted field';
+  return '';
+}
+/* A screen in the Gaussian model: what lands on its face from the beams, each launch's beams added as fields
+   (groupsOf), launches as powers, as a detector reads them, and the rays of sources with no beam (a lamp, an LED) added
+   as powers (rays: [{ y, w (mW), sr, si, pr, pi (their field, of power w), nm }]; bins(lo, width, n): their profile in
+   the same bins, coh, inc, cross in mW, each such source's rays binned as the Rays model bins them). Its power, polarisation, centroid and
+   width from a grid over the light on its face (cut to its square), and its profile across it in nb bins, the light in
+   each across the whole face's height: coh, the fields added; inc, the powers added; cross, how deep the fringes between
+   one launch's beams run there. The same figures a screen's rays give (screenStats, binnedField), mW. */
+function gaussScreen(el, nb, rays, bins) {
+  const arr = faceArrivals(el), R = rays || [];
+  if (!arr.length && !R.length) return null;
+  const a = el.length / 2, G = groupsOf(arr), NV = 128, n = nb || 96;
+  let lo = Infinity, hi = -Infinity, vlo = Infinity, vhi = -Infinity;
+  for (const g of G) { const W = arrivalWindow(g, a); if (W[1] > W[0]) { lo = Math.min(lo, W[0]); hi = Math.max(hi, W[1]); vlo = Math.min(vlo, W[2]); vhi = Math.max(vhi, W[3]); } }
+  for (const t of R) { lo = Math.min(lo, t.y); hi = Math.max(hi, t.y); }
+  if (!(hi >= lo)) return { arr, power: 0, empty: true };
+  if (!(hi > lo)) { lo -= 0.005; hi += 0.005; }
+  const width = (hi - lo) / n, dv = vhi > vlo ? (vhi - vlo) / NV : 0;
+  const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
+  let W0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;
+  const perNm = new Map(), nmAdd = (nm, w, u, c) => { const P = perNm.get(nm) || { w: 0, m: 0, q: 0, count: 0 }; P.w += w; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  if (dv > 0) for (const g of G) {
+    const k = g[0].b.lmw * width * dv, nm = g[0].nm || g[0].b.nm;
+    nmAdd(nm, 0, 0, g.length);
+    for (let b = 0; b < n; b++) {
+      const u = lo + (b + 0.5) * width;
+      for (let j = 0; j < NV; j++) {
+        const v = vlo + (j + 0.5) * dv;
+        let sr = 0, si = 0, pr = 0, pi = 0, xr = 0, xi = 0, ii = 0;
+        const Es = g.length > 1 ? [] : null;
+        for (const A of g) { const E = arrivalField(A, u, v); sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; ii += E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3]; if (Es) Es.push(E); }
+        if (!ii) continue;
+        if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
+        const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
+        coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
+        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0);
+        S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (pr * sr + pi * si) * k; S3 -= 2 * (pi * sr - pr * si) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
+      }
+    }
+  }
+  // the rays of sources with no beam: their power where they land
+  const RB = R.length && bins ? bins(lo, width, n) : null;
+  if (RB) for (let b = 0; b < n; b++) { coh[b] += RB.coh[b]; inc[b] += RB.inc[b]; cross[b] += RB.cross[b]; }
+  for (const t of R) {
+    const b = Math.min(n - 1, Math.max(0, Math.floor((t.y - lo) / width))), Is = t.sr * t.sr + t.si * t.si, Ip = t.pr * t.pr + t.pi * t.pi, f = Is + Ip > 0 ? t.w / (Is + Ip) : 0;
+    if (!RB) { coh[b] += t.w; inc[b] += t.w; }
+    W0 += t.w; m1 += t.w * t.y; m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
+    S0 += t.w; S1 += (Ip - Is) * f; S2 += 2 * (t.pr * t.sr + t.pi * t.si) * f; S3 += 2 * (t.pi * t.sr - t.pr * t.si) * f;
+  }
+  const centroid = W0 > 0 ? m1 / W0 : 0, rms = W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
+  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
+  for (let b = 0; b < n; b++) { sumC += coh[b]; sumI += inc[b]; cMax = Math.max(cMax, coh[b]); iMax = Math.max(iMax, inc[b]); }
+  let vis = null;
+  if (cMax > 0.05 * iMax) { let v = 0; for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) v = Math.max(v, Math.min(1, cross[b] / inc[b])); if (v > 1e-6) vis = v; }
+  return { arr, power: W0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
+    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
+    perNm: [...perNm.entries()].map(([nm, P]) => ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
+}
 /* ==========================================================================
    Fibre subsystems
    Fibre components sit on the bench as boxes with ports; fibres join ports and are drawn
@@ -26999,6 +27119,7 @@ function thruPartner(el) {
    so the network weighs them against each other by gamma. */
 function tipInputs(el) {
   const out = [];
+  if (notRead(el)) return out;
   // multimode: each beam's own polarisation, scaled to the share it gets in
   if (el.mm) {
     for (const A of faceArrivals(el)) { const f = Math.sqrt(mmShare(el, A)); out.push({ E: A.J.map(v => v * f), key: A.coh, nm: A.nm, dl: A.gpl + A.lag, root: splitRoot(A.src), lp: A.b.lmw }); }
@@ -28658,7 +28779,8 @@ function solve(lite) {
       const OS = opticalSignals(drives, dets);
       for (const D of dets) {
         const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
-        const P = OS.P.get(detKey(D));
+        const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(E).refused : '';
+        if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model')); continue; }
         if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out from the diffracted field, at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
@@ -29026,7 +29148,7 @@ function elecExtra(el) {
 /* the settings an optical part keeps for the electronics, saved only when set */
 function elecNormExtra(e, o) {
   if ((o.type === 'detector' || ((o.type === 'fcomp' || o.type === 'pic') && o.kind === 'pd')) && e.diode === true && !o.qpd) o.diode = true;   // no amplifier: a current out (a QPD always has its amplifiers)
-  if (o.type === 'detector' && e.fieldSample === true) o.fieldSample = true;
+  // (a detector once chose to read the diffracted field, fieldSample: the bench's light model decides now, and it is dropped)
   if (isLaser(o) && e.ext === true) o.ext = true;            // under external control: its mod and fm inputs
   for (const k of ['modk', 'fmk', 'vsat', 'vpi']) if (e[k] !== undefined && e[k] !== null && isFinite(e[k])) o[k] = +e[k];
 }
@@ -29094,15 +29216,18 @@ function setsOf(snap) {
    without a worker, or if the worker failed, on the spot. */
 let levelSets = null;
 const FL = { got: new Map(), want: new Map(), asked: '', gen: 0, failed: false };
-function fieldLevelMw(el) {
+// (what a level keeps: the whole disc's mW, and a QPD's X and Y outputs' too; a particle's scattered light on it added on
+// the page, as detectorReading adds it, from the level's own trace)
+const levelOf = (el, r) => el.qpd ? { sum: r.mw, x: r.q4 ? qpdOut(r.q4, 'x') : 0, y: r.q4 ? qpdOut(r.q4, 'y') : 0 } : r.mw;
+function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
   if (!J) return 0;
-  const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey();
-  if (FL.got.has(key)) return FL.got.get(key);
+  const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey(), pick = v => typeof v === 'number' ? v : v[ch || 'sum'];
+  if (FL.got.has(key)) return pick(FL.got.get(key)) + scatOnDet(el, ch);
   if (TEST_MODE || FL.failed || !hooks.fieldWorker()) {
-    const mw = detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })).mw;
-    FL.got.set(key, mw);
-    return mw;
+    const v = levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })));
+    FL.got.set(key, v);
+    return pick(v) + scatOnDet(el, ch);
   }
   FL.want.set(key, { id: el.id, sets: levelSets });
   return NaN;
@@ -29128,7 +29253,7 @@ function askLevels() {
 function detLevels(states) {
   return states.map(({ sets, ids }) => withOptics(() => {
     for (const [id, ch, del] of sets) { const e = getEl(id); if (!e) continue; Object.assign(e, ch); for (const k of del) delete e[k]; }
-  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })).mw : 0; })));
+  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) : 0; })));
 }
 const pendingSig = unit => Object.assign(refusedSig(unit, 'being worked out'), { pending: true });
 const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd');
@@ -29136,14 +29261,11 @@ const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type =
 const detKey = D => D.el.id + (D.ch ? '|' + D.ch : '');
 function readDet(D) {
   const el = D.el;
+  // in the diffracted field, a drive's levels from the field worker, off the page (all asked for at once; see fieldLevelMw)
+  if (el.type === 'detector' && levelSets && lightMode() === 'field' && !hooks.fieldHeld() && !notRead(el)) return fieldLevelMw(el, D.ch);
   if (D.ch) return detectorReading(el).qpd[D.ch].mw;
   if (el.type === 'fcomp') return pdNetMw(el);
   if (el.type === 'pic') return lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0;
-  // sampled from the field: from the field worker, off the page (the last reading meanwhile)
-  if (el.fieldSample && !hooks.fieldHeld()) {
-    if (levelSets) return fieldLevelMw(el);
-    const r = detectorFieldResult(el); return r ? r.mw : 0;
-  }
   return detectorReading(el).mw;
 }
 const scaled = (S, k, unit) => { const o = zero(unit || S.unit); o.dc = k * S.dc; o.tones = S.tones.map(t => ({ f: t.f, re: k * t.re, im: k * t.im })); for (let i = 0; i < NF; i++) o.psd[i] = k * k * S.psd[i]; return o; };
@@ -30002,7 +30124,8 @@ function freePdTones(el, coarse, ch) {
 /* a QPD's output ch ('x', 'y' or 'sum'): the beat notes its quarters' light makes, added and taken from each other as the
    output does (as pdSignal's tones: amp in mW of light, ph); behind a cavity, its sum's from the solved field, X and Y none */
 function qpdTones(el, ch) {
-  if (viaCavity(el)) { if (ch !== 'sum') return []; const Ff = detectorFieldResult(el); return Ff ? Ff.tones.map(t => Object.assign({}, t)) : []; }
+  // (in the diffracted field: its outputs' beat notes from the field on its quarters)
+  if (lightMode() === 'field') { const Ff = detectorFieldResult(el); return !Ff ? [] : (ch === 'sum' ? Ff.tones : (Ff.qtones || {})[ch] || []).map(t => Object.assign({}, t)); }
   return deviceMemo(Object.assign({}, el, { id: el.id + '#tones' }), () => freePdTones(el, false, ch), 'qpd-' + ch);
 }
 /* An optical spectrum analyser's view: each launch reaching it as a line at its wavelength, as
@@ -30062,8 +30185,9 @@ function balancedTones(A, B) {
 function pdSignal(el) {
   const fibre = el.type === 'fcomp' || el.type === 'pic';                                     // PIC hook: an on-chip photodiode reads as a fibre one
   const dc = fibre ? (el.type === 'fcomp' ? pdNetMw(el) : lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0) : detectorReading(el).mw;
-  const Ff = !fibre && viaCavity(el) ? detectorFieldResult(el) : null;
-  const tones = fibre ? (el.balanced ? balancedTones(beatTones(fibrePdParts(el)), beatTones(fibrePdParts(el, true))) : beatTones(fibrePdParts(el))) : Ff ? Ff.tones.map(t => Object.assign({}, t)) : deviceMemo(Object.assign({}, el, { id: el.id + (!fibre && viaCavity(el) ? '#tones~' : '#tones') }), () => freePdTones(el, !fibre && viaCavity(el)));
+  // (in the diffracted field, its tones are the field's on its disc; in Rays a beam's beat notes are none)
+  const Ff = !fibre && lightMode() === 'field' ? detectorFieldResult(el) : null;
+  const tones = fibre ? (el.balanced ? balancedTones(beatTones(fibrePdParts(el)), beatTones(fibrePdParts(el, true))) : beatTones(fibrePdParts(el))) : Ff ? Ff.tones.map(t => Object.assign({}, t)) : !fibre && lightMode() === 'field' ? [] : deviceMemo(Object.assign({}, el, { id: el.id + (!fibre && viaCavity(el) ? '#tones~' : '#tones') }), () => freePdTones(el, !fibre && viaCavity(el)));
   // a free-space diode's responsivity is that of the light arriving (each wavelength at its own)
   const rd = fibre ? null : detectorReading(el);
   // B, the amplifier's 3 dB corner, a single pole (as elec.js filters it): tones roll off by it; white
@@ -30071,7 +30195,7 @@ function pdSignal(el) {
   const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), G = el.diode ? 1 : el.gain, B = el.bandwidth, Bn = Math.PI / 2 * B;
   const V = mw => mw * 1e-3 * R * G;
   for (const t of tones) { const Hm = 1 / Math.sqrt(1 + (t.f / B) ** 2); t.V = V(t.amp) * Hm; t.phV = t.ph - Math.atan(t.f / B); }
-  const out = { dc, Vdc: V(dc), tones, vmax: el.vmax, B, Bn };
+  const out = { dc, Vdc: V(dc), tones, vmax: el.vmax, B, Bn, ...(rd && rd.refused ? { refused: rd.refused } : {}), ...(rd && rd.pending ? { pending: true } : {}) };
   if (fibre && lastTrace.net) {
     // noise: shot noise on all the light, the gain resistor's Johnson noise, and where an
     // amplifier's ASE arrives, the signal beating with the ASE of its own polarisation and
@@ -30176,7 +30300,7 @@ function specLines(el) {
     let face = 0, thru = 0;
     const sinNA = el.na;
     // Gaussian launches: |E|^2 over the entrance, the beam's fields added within each launch, if it comes within the NA
-    for (const G of groupsOf(faceArrivals(el))) {
+    for (const G of notRead(el) ? [] : groupsOf(faceArrivals(el))) {
       const root = splitRoot(G[0].src), P0 = G[0].b.lmw || 0;
       const W = arrivalWindow(G, Infinity), sinA = Math.sqrt(Math.max(0, 1 - G[0].ldx * G[0].ldx));
       const integrate = (u0, u1, v0, v1, keep) => {
@@ -32933,7 +33057,7 @@ const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), lightOf().rays, lightOf().envelope, byPowerOn(), lightOf().field, lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -32989,7 +33113,7 @@ const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = lightOf().rays ? lastTrace.rays || [] : [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+    const groups = new Map(), rays = lastTrace.rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -33058,7 +33182,7 @@ const V3D = (() => {
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
     const fam = new Map(), lead = new Map();
-    const envOk = seg => lightOf().envelope && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
+    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
       const src = getEl(seg.src);
@@ -33522,7 +33646,7 @@ const V3D = (() => {
     G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: blend, side: T.DoubleSide, depthWrite: false })));
   }
   function glowMeshes(G, blend) {
-    if (!lightOf().envelope) return;
+    if (lightMode() === 'rays') return;
     // (a beam's shares along one path, its two polarisations, are one beam here)
     const seen = new Map();
     for (const h of lastTrace.cells || []) { if (!(h.T >= 0 && h.T < 1 && h.P > 0)) continue; const k = [h.id, h.src, h.nu, h.ly.toFixed(4), h.dir[0].toFixed(5), h.dir[1].toFixed(5)].join(); const o = seen.get(k); if (o) { o.T = (o.T * o.P + h.T * h.P) / (o.P + h.P); o.P += h.P; } else seen.set(k, Object.assign({}, h)); }
@@ -35968,8 +36092,6 @@ function elecOpticPanel(el) {
     // (a free-space or fibre one is a Photodiode or a Photodetector, as it was put on the bench; a chip's chooses)
     if (el.type === 'pic') rows.append(selectField('Output', [['tia', 'Voltage, amplified'], ['diode', 'Photocurrent, no amplifier']],
       () => el.diode ? 'diode' : 'tia', v => { if (v === 'diode') el.diode = true; else delete el.diode; }, { wide: true }));
-    if (el.type === 'detector') rows.append(selectField('Read the light from', [['rays', 'The trace (fast)'], ['field', 'The diffracted field (slow)']],
-      () => el.fieldSample ? 'field' : 'rays', v => { if (v === 'field') el.fieldSample = true; else delete el.fieldSample; }, { wide: true }));
     what = 'Its out port carries what it reads to the electronics: ' + (el.diode ? 'the photocurrent (amps), for a TIA or a scope; ' : 'the amplifier’s output (volts); ') +
       'drives on the bench (a chopper, a laser’s modulation, an AOM or EOM) move it as the light follows them.';
  } else if (isLaser(el) && !(el.mmw && el.mmw.tx === 'up')) {
@@ -36495,7 +36617,7 @@ function sourcePanel(el) {
     panel.append(pn);
   }
   // what its field starts from: a Gaussian beam along its axis (a new source's), or even illumination across the fan (a
-  // uniform pupil: a lens's Airy pattern, Strehl and MTF); the bench's Light turns the rays, or the beams, off for every source
+  // uniform pupil: a lens's Airy pattern, Strehl and MTF); the bench's light model is the same for every source
   panel.append(h('h3', null, 'Field'));
   panel.append(propTable(el, [{ name: 'Starts from', choose: [['gauss', 'A Gaussian beam'], ['flat', 'Even illumination']], title: 'A Gaussian beam along its axis, or even illumination across the ray fan: a uniform pupil, as a lens\u2019s Airy pattern, Strehl and MTF are worked out from',
     get: () => (el.gauss ? 'gauss' : 'flat'), set: v => { el.gauss = v === 'gauss'; if (el.gauss) gaussFromFan(el); } }]));
@@ -36543,7 +36665,7 @@ function sourcePanel(el) {
     panel.append(propTable(el, [
       { name: 'Field model', choose: [['auto', 'Round if it can'], ['2d', 'Always 2D']], get: () => el.popModel, set: v => { el.popModel = v; }, title: 'Round if it can: a radial profile while the beam stays round, 2D once it is not; Always 2D: a 2D field throughout, with polarisation' },
       { name: 'Grid points', choose: [128, 256, 512, 1024].map(v => [String(v), String(v)]), get: () => String(el.popN), set: v => { el.popN = +v; } }]));
-    panel.append(helpLine('Rays, envelope and field are shown or hidden for the whole bench.', ['Whether the rays, the beams\u2019 envelope and their diffracted field show is set for the whole bench: the ticks under the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
+    panel.append(helpLine('Rays, beams or field: one model for the whole bench.', ['Whether the light is rays, Gaussian beams or their diffracted field, drawn and read, is set for the whole bench: View, or the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
     if (lightOf().field) {
       const pn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
       bindSync(pn, () => { pn.textContent = popNote(el); });
@@ -38202,7 +38324,7 @@ function nlcPanel(el) {
       rows.push([who + 'Boyd\u2013Kleinman h (best 1.068)', String(+r.h.toPrecision(3))]);
       if (Math.abs(r.mu) > 0.2) rows.push([who + 'Waist from the middle', (+(r.mu * 50).toPrecision(2)) + '% of the length']);
     }
-    if (!hits.length) rows.push(['', 'No Gaussian beam crosses it. Send a laser through it focused near its middle (the bench’s Light showing the beams’ envelope or field).']);
+    if (!hits.length) rows.push(['', 'No Gaussian beam crosses it. Send a laser through it focused near its middle (the bench’s light model, Gaussian beams or the diffracted field).']);
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawNlcTuning(cv, el, hits);
@@ -38713,7 +38835,9 @@ function updateReadoutsIn(container, el) {
     const r = detectorReading(el), nm = benchNms()[0];
     const f = v => v === 0 ? '0' : Math.abs(v) >= 0.01 ? String(+v.toPrecision(4)) : v.toExponential(3);
     const twisted = faceArrivals(el).some(A => A.QM && A.QM.twisted), twistNote = ['Note', 'a higher-order beam arrives twisted (parts at odd angles to each other turned its axes apart): its modes are only roughly placed; read it from the diffracted field'];
-    parts = [[...(twisted && !r.field ? [twistNote] : []), ...(r.pending ? [['Behind a cavity', 'working out its steady state\u2026']] : r.field ? [['Behind a cavity', 'read from the solved field']] : []),
+    const model = lightMode() === 'field' ? 'the diffracted field' : lightMode() === 'gauss' ? 'the Gaussian beams' : 'the rays';
+    if (r.refused) parts = [[['Not read', r.refused]], 'What a detector reads follows the bench\u2019s light model (View).'];
+    else parts = [[...(twisted && lightMode() === 'gauss' ? [twistNote] : []), ['Read from', model + (r.pending ? ', being worked out\u2026' : '')],
       ['Optical power', f(r.mw) + ' mW'],
       ...(r.scat ? [['Scattered light', f(r.scat.mw - r.scat.cross) + ' mW from a particle' + (Math.abs(r.scat.cross) > 0 ? '; its interference with the beam ' + (r.scat.cross < 0 ? 'takes ' : 'adds ') + f(Math.abs(r.scat.cross)) + ' mW' : '')]] : []),
       ...(r.qpd ? qpdRows(r.qpd, f) : []),
@@ -38806,6 +38930,9 @@ function updateReadoutsIn(container, el) {
     parts = ELEC.chopperReadout(el);                                                           // ELEC hook
   } else return;
   if (el && el.type !== 'elec') parts = ELEC.moreReadout(el, parts);                // ELEC hook
+  // what the bench's light model does not read here says so, first
+  const no = el && notRead(el);
+  if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
   if (live && box._rows) {
@@ -40013,7 +40140,7 @@ function sweepControls(el, path, sw, label) {
     bindSync(inp, () => { inp.placeholder = 'auto (' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + ')'; });
     table.append(row('Steps', inp, '', 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown; every cycle comes back to the same ones, so each is worked out once'));
   }
-  // the diffracted field: rendered ahead for the steps when the bench shows it (Light › Show the diffracted field), the
+  // the diffracted field: rendered ahead for the steps when the bench shows it (the light model, Diffracted field), the
   // sweep playing meanwhile without it, added once every step's is there (ui/sweeps.js: a sweep plays in layers)
   {
     const shows = () => sweepShowsField();
@@ -40835,13 +40962,14 @@ function readoutTabs(el, stabs) {
   }
   bindSync(tabs, () => {
     const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
+    const mode = lightMode(), inField = 'read in the diffracted field: View \u203a Diffracted field';
     const why = {
-      rays: all.some(t => !t.chief) ? '' : 'No rays of a fan reach ' + what + ' (the bench\u2019s Light, Show the rays, on)',
-      aber: all.some(t => !t.chief) ? '' : 'No rays of a fan reach ' + what + ' to sweep across the field',
-      plots: all.length ? '' : 'Nothing reaches ' + what,
+      rays: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Rays are traced in the Rays model: View \u203a Rays' : 'No rays of a fan reach ' + what,
+      aber: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Aberrations are worked out from rays: View \u203a Rays' : 'No rays of a fan reach ' + what + ' to sweep across the field',
+      plots: mode !== 'field' ? 'Its diffraction maps and plots are ' + inField : all.length ? '' : 'Nothing reaches ' + what,
       pulse: ((lastTrace.pulses && lastTrace.pulses[el.id]) || []).length ? '' : 'No pulse reaches ' + what + ' (a source or fibre laser with \u201cPulsed\u201d ticked)',
-      trap: (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what + ' (the bench\u2019s Light showing the beams\u2019 envelope or field)',
-      scatter: (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what + ' (the bench\u2019s Light showing the beams\u2019 envelope or field)',
+      trap: mode !== 'field' ? 'A trap is ' + inField : (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what,
+      scatter: mode !== 'field' ? 'A particle\u2019s light is ' + inField : scatterPrep(el) ? '' : 'No Gaussian beam reaches ' + what,
     };
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
   });
@@ -47361,7 +47489,7 @@ function diffractionSection(el, more) {
     cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
     if (!D) {
       drawDiff(cv, null, el);
-      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' :
+      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (View \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
         'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
       return;
     }
@@ -48735,12 +48863,12 @@ function showBenchSettings() {
   // how the light is shown, for every source on the bench alike
   nodes.push(h('h3', null, 'Light'));
   const L = lightOf();
-  // each a tick of its own: the rays, the Gaussian beams' envelope, their diffracted field (over it, the envelope marks 1/e\u00b2)
-  const tick = (key, text) => {
-    const c = h('input', { type: 'checkbox' });
-    c.checked = !!L[key];
-    c.addEventListener('change', () => { checkpoint(); L[key] = c.checked; changed(false); lightMenuShown(); showBenchSettings(); });
-    return h('label', { class: 'rt-check', style: key === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
+  // one model of the light, drawn and read alike: the rays, the Gaussian beams or their diffracted field
+  const pick = (m, text) => {
+    const c = h('input', { type: 'radio', name: 'rtLightMode' });
+    c.checked = lightMode() === m;
+    c.addEventListener('change', () => { if (!c.checked) return; checkpoint(); setLightMode(m); changed(false); lightMenuShown(); showBenchSettings(); });
+    return h('label', { class: 'rt-check', style: m === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
   };
   // under the rays, on unless turned off: every ray and beam outline as bright as the power it carries, against the
   // brightest source (saved as light.byPower; it was "Draw light by its power")
@@ -48748,10 +48876,10 @@ function showBenchSettings() {
   bp.checked = L.byPower !== false;
   bp.addEventListener('change', () => { checkpoint(); L.byPower = bp.checked; changed(false); lightMenuShown(); showBenchSettings(); });
   const fade = h('label', { class: 'rt-check', style: 'margin:0.3rem 0 0 1.4rem', title: 'Each ray and each Gaussian beam\u2019s outline is drawn as bright as the power it carries, against the brightest source on the bench: weakened light fades, and light below a ten-thousandth of it is not drawn. It does not change the diffracted field or a particle\u2019s glow. Untick to draw every ray and beam at full strength (the geometry alone).' }, bp, 'Fade weak rays and beams');
-  nodes.push(tick('rays', 'Show the rays'), fade, tick('envelope', 'Show the Gaussian beams\u2019 envelope'), tick('field', 'Show the diffracted field (slower)'));
+  nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'), fade);
   if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
     selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
-  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench. With the field and the envelope both on, the envelope is drawn as its 1/e\u00b2 edge over the field. Hiding any of them changes only what is drawn: the light is traced, and measured, all the same (the diffracted field is worked out only while it is shown, or a screen reads it).'));
+  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench, and what every part reads: a detector, a screen or a fibre takes its light from the model chosen. Rays carry power but no phase, so a detector reached by one laser\u2019s light along two paths reads nothing in Rays (its fringe needs the beams or the field). A lamp or an LED is rays in every model, its light added as power. A part with no reading in a model yet says so.'));
   const gh = h('input', { type: 'checkbox' });
   gh.checked = project.ghosts;
   gh.addEventListener('change', () => { checkpoint(); project.ghosts = gh.checked; changed(false); });
@@ -48759,18 +48887,23 @@ function showBenchSettings() {
   nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'The few percent a bare glass surface reflects. Its loss always counts against the power; with this on, the reflected light is followed too, which is how ghosts and back-reflections show up. Each one is another branch of a Gaussian beam to work out, so with the diffracted field shown it can slow the bench down a lot, a retroreflector\u2019s most of all.'));
   infoDialog('Bench settings', nodes);
 }
-/* View's Light ticks: the rays, their fading by power, the Gaussian beams' envelope, the diffracted field */
-const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightFade', 'byPower'], ['btnLightEnv', 'envelope'], ['btnLightField', 'field']];
-const lightOn = (L, key) => (key === 'byPower' ? L.byPower !== false : !!L[key]);
+/* View's light model (one of three) and the fading by power */
+const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
 function lightMenuShown() {
   if (!project) return;
-  const L = lightOf();
-  for (const [id, key] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', lightOn(L, key) ? 'true' : 'false'); }
+  const m = lightMode();
+  for (const [id, k] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', m === k ? 'true' : 'false'); }
+  const f = document.getElementById('btnLightFade');
+  if (f) f.setAttribute('aria-checked', lightOf().byPower !== false ? 'true' : 'false');
 }
 function wireBenchSettings() {
   document.getElementById('btnBenchSet').addEventListener('click', showBenchSettings);
-  for (const [id, key] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
-    const L = lightOf(); checkpoint(); L[key] = !lightOn(L, key); changed(false); lightMenuShown();
+  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
+    if (lightMode() === k) return;
+    checkpoint(); setLightMode(k); changed(false); lightMenuShown();
+  });
+  document.getElementById('btnLightFade').addEventListener('click', () => {
+    const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();
   });
   document.getElementById('btnView').addEventListener('click', lightMenuShown);
 }
@@ -56817,6 +56950,8 @@ function popFan2(N, q, n, lam0, power, shape) {
    defocus against the screen counts, as it always has. */
 const MAP_N = 128;
 function popScreenPrep(el) {
+  // (the diffracted field is the Field model's: in the others nothing is read from it)
+  if (lightMode() !== 'field') return null;
   const B = lastTrace.beams || [];
   const a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   const arrive = [];
@@ -58729,6 +58864,8 @@ function particleBeams(el, B = lastTrace.beams || []) {
   return out;
 }
 function particlePrep(el) {
+  // (a particle's light is the diffracted field's, the Field model's: in the others it takes none)
+  if (lightMode() !== 'field') return null;
   const B = lastTrace.beams || [], near = particleBeams(el, B);
   if (!near.length) return null;
   const keep = new Set();
@@ -65245,6 +65382,8 @@ function rfGrinDrawing(D, opts) {
    are summed over the diode as a screen sums them, and beat against each other. */
 const cavReach = new WeakMap();
 function viaCavity(el) {
+  // (a cavity's solved field is the Field model's; in the Gaussian model its beams' passes are added as fields)
+  if (lightMode() !== 'field') return false;
   let m = cavReach.get(lastTrace);
   if (!m) {
     const B = lastTrace.beams || [], inLoop = new Set();
@@ -65279,32 +65418,44 @@ function detectorField(el, R) {
   const E = hits.map(h2 => { const fn = segFieldAt(h2, sYx, sYy); return pts.map(([u, v]) => fn(u, v) || [0, 0, 0, 0]); });
   const L = h2 => (h2.sg.b.gpl || 0) + (h2.sg.b.ng || h2.sg.b.n) * h2.sg.b.len + lagOf(h2.sg.src), root = h2 => splitRoot(h2.sg.src);
   const base = h2 => h2.sg.coh.replace(/@[^#]*/, ''), fo = h2 => h2.sg.b.fo || 0;
-  // each pair's overlap over the diode, in the beam's own cross-section
-  const ov = (i, j) => {
+  // each point's weight in what is read (1 over the disc; a QPD's quarter, or its X or Y output, the share of the point's
+  // cell it takes, as qpdAdd and qpdOut give it, the gap none)
+  const Wq = el.qpd ? pts.map(([u, v]) => { const q = [0, 0, 0, 0]; qpdAdd(q, u, v, 1, el.gap, du, dv); return q; }) : null;
+  // each pair's overlap over the diode, in the beam's own cross-section, weighed by wt (per point)
+  const ov = (i, j, wt) => {
     let re = 0, im = 0;
-    for (let k = 0; k < pts.length; k++) { const c = cdotc(E[i][k], E[j][k]); re += c[0]; im += c[1]; }
+    for (let k = 0; k < pts.length; k++) { const w = wt ? wt[k] : 1; if (!w) continue; const c = cdotc(E[i][k], E[j][k]); re += w * c[0]; im += w * c[1]; }
     const hxOf = h2 => h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;      // a beam met sloped up the face lights more of it, less brightly
     const w = du * dv * Math.sqrt(Math.abs(hits[i].p * hits[j].p) * hxOf(hits[i]) * hxOf(hits[j])) / Math.sqrt(hits[i].sg.repr * hits[j].sg.repr);
     return [re * w, im * w];
   };
-  const tones = new Map(), add = (fq, re, im, incoh) => { const k = (incoh ? 'x' : '') + Math.round(fq), t = tones.get(k) || { f: fq, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t); };
-  for (let i = 0; i < hits.length; i++) for (let j = i; j < hits.length; j++) {
-    const A = hits[i], B = hits[j], rA = root(A), rB = root(B);
-    if (A.sg.coh === B.sg.coh) {                      // one launch at one frequency: its DC
-      const c = ov(i, j), g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
-      out.mw += (i === j ? 1 : 2) * gam * c[0] * (A.sg.b.lmw || 0);
-    } else if (base(A) === base(B) && fo(A) !== fo(B)) {
-      // ov(i, j) is <E_i conj(E_j)>; the beat's phase is that of conj(E_X) E_Y, X the lower
-      let c = ov(i, j), X = A, Y = B;
-      if (fo(A) > fo(B)) { X = B; Y = A; } else c = [c[0], -c[1]];
-      const g = cohGamma(rA), w = 2 * (g ? g(L(X) - L(Y)) : 1) * (A.sg.b.lmw || 0);
-      add(fo(Y) - fo(X), w * c[0], w * c[1], false);
-    } else if (rA !== rB) {
-      const df = Math.abs(C_MM / (B.sg.b.nm * 1e-6) + fo(B) - C_MM / (A.sg.b.nm * 1e-6) - fo(A));
-      if (df < 1e12) { const c = ov(i, j); add(df, 2 * Math.sqrt((A.sg.b.lmw || 0) * (B.sg.b.lmw || 0)) * Math.hypot(c[0], c[1]), 0, true); }
+  const read = wt => {
+    let mw = 0;
+    const tones = new Map(), add = (fq, re, im, incoh) => { const k = (incoh ? 'x' : '') + Math.round(fq), t = tones.get(k) || { f: fq, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t); };
+    for (let i = 0; i < hits.length; i++) for (let j = i; j < hits.length; j++) {
+      const A = hits[i], B = hits[j], rA = root(A), rB = root(B);
+      if (A.sg.coh === B.sg.coh) {                      // one launch at one frequency: its DC
+        const c = ov(i, j, wt), g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
+        mw += (i === j ? 1 : 2) * gam * c[0] * (A.sg.b.lmw || 0);
+      } else if (base(A) === base(B) && fo(A) !== fo(B)) {
+        // ov(i, j) is <E_i conj(E_j)>; the beat's phase is that of conj(E_X) E_Y, X the lower
+        let c = ov(i, j, wt), X = A, Y = B;
+        if (fo(A) > fo(B)) { X = B; Y = A; } else c = [c[0], -c[1]];
+        const g = cohGamma(rA), w = 2 * (g ? g(L(X) - L(Y)) : 1) * (A.sg.b.lmw || 0);
+        add(fo(Y) - fo(X), w * c[0], w * c[1], false);
+      } else if (rA !== rB) {
+        const df = Math.abs(C_MM / (B.sg.b.nm * 1e-6) + fo(B) - C_MM / (A.sg.b.nm * 1e-6) - fo(A));
+        if (df < 1e12) { const c = ov(i, j, wt); add(df, 2 * Math.sqrt((A.sg.b.lmw || 0) * (B.sg.b.lmw || 0)) * Math.hypot(c[0], c[1]), 0, true); }
+      }
     }
+    return { mw, tones: [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f) };
+  };
+  Object.assign(out, read(null));
+  // a QPD: its quarters' light, and the beat notes on its X and Y outputs, each output's own weights
+  if (Wq) {
+    out.q4 = [0, 1, 2, 3].map(n => read(Wq.map(q => q[n])).mw);
+    out.qtones = { x: read(Wq.map(q => qpdOut(q, 'x'))).tones, y: read(Wq.map(q => qpdOut(q, 'y'))).tones };
   }
-  out.tones = [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f);
   out.nm = hits[0].sg.b.nm;
   return out;
 }
@@ -65892,6 +66043,12 @@ function binnedField(el) {
 }
 
 function binnedFieldRaw(el) {
+  // (in the Gaussian model, from the beams on its face: gaussScreen)
+  if (lightMode() !== 'rays') {
+    const g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round((el.length) / el.binWidth))) : 96, lampRays(el), lampBins(el));
+    if (!g || g.empty) return null;
+    return { lo: g.lo, hi: g.hi, width: g.width, n: g.n, interp: true, coh: g.coh, inc: g.inc, max: g.max, incMax: g.incMax, visibility: g.visibility, interference: g.interference, total: g.power };
+  }
   const all = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
   if (!all.length) return null;
   let lo = Infinity, hi = -Infinity;
@@ -65902,7 +66059,30 @@ function binnedFieldRaw(el) {
   const n = el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(span / el.binWidth))) : 96;
   const width = span / n;
   const interp = el.binInterp !== false;
+  const { coh, inc, cross } = rayBins(all, lo, width, n, interp);
 
+  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
+  for (let b = 0; b < n; b++) {
+    sumC += coh[b]; sumI += inc[b];
+    if (coh[b] > cMax) cMax = coh[b];
+    if (inc[b] > iMax) iMax = inc[b];
+  }
+  // fringe visibility, 2|cross terms| over the powers' sum at its deepest where the light is (5% of the peak and up): it needs
+  // light that meets itself by two paths, so separate lasers overlapping, or one beam's own profile, show none
+  let vis = null;
+  if (cMax > 0.05 * iMax) {
+    let vMax = 0;
+    for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
+    if (vMax > 1e-6) vis = vMax;
+  }
+  return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
+    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
+    total: all.reduce((a, t) => a + t.w, 0) };
+}
+
+/* rays binned across a screen (n bins of width from lo): coh, the paths of one launch added as fields; inc, the powers;
+   cross, the size of their cross terms (ray weights). See binnedField. */
+function rayBins(all, lo, width, n, interp) {
   const coh = new Float64Array(n), inc = new Float64Array(n);
   // the size of the cross terms between the paths of one launch in each bin, so how deep its fringes run there
   const cross = new Float64Array(n);
@@ -65968,25 +66148,8 @@ function binnedFieldRaw(el) {
     }
   }
 
-  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
-  for (let b = 0; b < n; b++) {
-    sumC += coh[b]; sumI += inc[b];
-    if (coh[b] > cMax) cMax = coh[b];
-    if (inc[b] > iMax) iMax = inc[b];
-  }
-  // fringe visibility, 2|cross terms| over the powers' sum at its deepest where the light is (5% of the peak and up): it needs
-  // light that meets itself by two paths, so separate lasers overlapping, or one beam's own profile, show none
-  let vis = null;
-  if (cMax > 0.05 * iMax) {
-    let vMax = 0;
-    for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
-    if (vMax > 1e-6) vis = vMax;
-  }
-  return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
-    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
-    total: all.reduce((a, t) => a + t.w, 0) };
+  return { coh, inc, cross };
 }
-
 function screenStats(el) {
   const key = el.type === 'screen' ? binKey(el) : el.id;
   if (statsCache.has(key)) return statsCache.get(key);
@@ -66004,6 +66167,7 @@ function screenStatsRaw(el) {
   // a Hermite-Gauss mode wider one way than the other: its size out of the plane too (for optics
   // that treat both directions alike; the diffracted field has the rest)
   if (beam && isHigherMode(chiefSrc)) { const [mx, my] = modeM2(chiefSrc); if (mx !== my) beam.wy = beam.w * Math.sqrt(my / mx); }
+  if (lightMode() !== 'rays') return gaussStats(el, beam);
   if (!hits.length) return beam ? { count: 0, power: 0, beam, empty: true } : null;
   let W0 = 0, m = 0, lo = Infinity, hi = -Infinity;
   let S0 = 0, S1 = 0, S2 = 0, S3 = 0;
@@ -66093,6 +66257,74 @@ function screenStatsRaw(el) {
   };
 }
 
+/* a screen's figures in the Gaussian model (and, until the field gives them, the field's): from the beams on its face
+   (gaussScreen), as the rays give them (screenStatsRaw). A beam has no ray fan across it, so no wavefront's spread
+   (wfPV, wfRMS); its optical path is its axis's. */
+/* the rays on a screen of sources with no beam, in mW (lastTrace.raySc: what a ray of weight 1 carries), for gaussScreen */
+function lampRays(el) {
+  const sc = lastTrace.raySc || {};
+  return ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief).map(t => ({ y: t.y, w: t.w * (sc[t.sid] || sc[t.id.split(':')[0]] || 0), sr: t.sr, si: t.si, pr: t.pr, pi: t.pi, nm: t.nm, sid: t.sid || t.id.split(':')[0], dly: t.dly, opl: t.opl }));
+}
+/* those rays binned as the Rays model bins them, each source's apart (separate launches add as powers), in mW */
+const lampBins = el => (lo, width, n) => {
+  const sc = lastTrace.raySc || {}, hits = ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief), by = new Map();
+  for (const t of hits) { const k = t.sid || t.id.split(':')[0]; if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+  const out = { coh: new Float64Array(n), inc: new Float64Array(n), cross: new Float64Array(n) };
+  for (const [k, list] of by) {
+    const B = rayBins(list, lo, width, n, el.binInterp !== false), f = sc[k] || 0;
+    // (each bin's ray weights to mW: the rays' own power in the bin, by the power they carry)
+    let wr = 0, br = 0; for (const t of list) wr += t.w; for (let b = 0; b < n; b++) br += B.inc[b];
+    const g = br > 0 ? f * wr / br : 0;
+    for (let b = 0; b < n; b++) { out.coh[b] += B.coh[b] * g; out.inc[b] += B.inc[b] * g; out.cross[b] += B.cross[b] * g; }
+  }
+  return out;
+};
+function gaussStats(el, beam) {
+  const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
+  if (!g || g.empty || !(g.power > 0)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
+  const A = g.arr;
+  let dX = 0, dY = 0, tilt = 0, pw = 0, pm = 0;
+  const wOf = a => a.J.reduce((s, v) => s + v * v, 0) * a.b.lmw;
+  for (const a of A) {
+    const w = wOf(a), th = Math.atan2(a.b.dy, a.b.dx);
+    dX += w * Math.cos(th); dY += w * Math.sin(th);
+    let t = el.angle * Math.PI / 180 + Math.PI - th; t = Math.atan2(Math.sin(t), Math.cos(t)); tilt += w * t;
+    pw += w; pm += w * a.opl;
+  }
+  // (and the rays, each its slope across the screen, as screenStatsRaw takes them)
+  for (const t of LR) {
+    const sy = Math.max(-1, Math.min(1, t.dly || 0)), th = el.angle * Math.PI / 180 + Math.atan2(sy, -Math.sqrt(1 - sy * sy));
+    dX += t.w * Math.cos(th); dY += t.w * Math.sin(th); tilt += t.w * Math.asin(sy); pw += t.w; pm += t.w * t.opl;
+  }
+  const nmMain = g.perNm.length ? g.perNm.reduce((x, y) => (y.count > x.count ? y : x)).nm : null;
+  const trips = [], seen = new Map();
+  for (const a of A) { const k = a.src.id; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(a.opl); }
+  for (const t of LR) { if (!seen.has(t.sid)) seen.set(t.sid, []); seen.get(t.sid).push(t.opl); }
+  for (const L of seen.values()) { L.sort((x, y) => x - y); for (let i = 1; i < L.length; i++) if (L[i] - L[i - 1] > 1e-6) trips.push(L[i] - L[i - 1]); }
+  trips.sort((x, y) => x - y);
+  const profile = { lo: g.lo, hi: g.hi, binC: g.coh, binI: g.inc, nb: g.n, max: g.max };
+  return {
+    model: 'gauss',
+    count: new Set(A.map(a => a.b)).size + LR.length,
+    power: g.power,
+    dirDeg: pw > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg: pw > 0 ? tilt / pw * 180 / Math.PI : null,
+    stokes: g.stokes,
+    profile,
+    visibility: g.visibility,
+    interference: g.interference,
+    beam,
+    perNm: g.perNm,
+    // (of what the sources whose beams reach it send out, mW against mW)
+    powerPct: (() => { const by = new Map(A.map(a => [a.src.id, a.b.lmw])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, (lastTrace.srcMw || {})[t.sid] || 0); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
+    centroid: g.centroid,
+    rms: g.rms,
+    full: g.hi - g.lo,
+    nm: nmMain, oplMean: pw > 0 ? pm / pw : null,
+    wfPV: null, wfRMS: null,
+    roundTrip: trips.length ? trips[trips.length >> 1] : null,
+    mixed: g.perNm.length > 1,
+  };
+}
 /* What a trap solution means for its particle: intensity, depth, frequencies, scattering */
 function trapReport(el, T) {
   if (!T || T.error) return T || null;
@@ -66129,9 +66361,10 @@ function trapReport(el, T) {
 
 const lastTraceNm = el => { const all = (lastTrace.screens && lastTrace.screens[el.id]) || []; const c = all.find(t => t.chief); return c ? c.nm : 1064; };
 /* A CCD sensor on the bench: the light the bench puts on each pixel, handed to the sensor's chain (core/ccd.js).
-   Beams arrive as the diffracted field on the sensor's face (the screen's own map, engines/diffraction.js, a wavelength
-   at a time), added up over each pixel's sensitive area; a source with no field there (a lamp) arrives ray by ray, each
-   ray's power in the pixel it lands on. Nothing here decides what a pixel reads: the watts go in, the chain gives the counts. */
+   What arrives follows the bench's light model. In the diffracted field, beams arrive as the field on the sensor's face
+   (the screen's own map, engines/diffraction.js, a wavelength at a time), added up over each pixel's sensitive area; with
+   Gaussian beams, as the beams' own fields on the face, each launch's added as fields (gaussOnSensor); in Rays, ray by
+   ray. A source with no field there (a lamp) arrives ray by ray in every model, each ray's power in the pixel it lands on. Nothing here decides what a pixel reads: the watts go in, the chain gives the counts. */
 
 /* the quantum efficiency curves of a sensor: one, or with a colour mosaic the three behind its filters (each filter a
    Gaussian passband over the sensor's own curve) */
@@ -66184,6 +66417,8 @@ function ccdGather(G, M, v, k, W) {
 function ccdBands(el, D) {
   const G = ccdGrid(el), n = G.nx * G.ny, by = new Map();
   const band = nm => { if (!by.has(nm)) by.set(nm, new Float64Array(n)); return by.get(nm); };
+  if (notRead(el)) return [];
+  if (lightMode() === 'gauss') gaussOnSensor(el, G, band);
   if (D && D.map && D.map.n && D.laser) {
     // the map is per mm² for each mW of its strongest laser: its watts are that laser's power times it
     const k = D.laser.mW * 1e-3;
@@ -66204,6 +66439,35 @@ function ccdBands(el, D) {
     band(t.nm)[j * G.nx + i] += t.w * (splitRoot(src).power || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
   }
   return [...by].map(([nm, W]) => ({ nm, W }));
+}
+
+/* With Gaussian beams: each launch's beams on the face added as fields (groupsOf), launches as powers. A map of
+   irradiance over where they land, its cells an eighth of the narrowest beam's width, a quarter of the closest fringe's
+   period (two beams' ways along the face apart by ds make fringes lambda / ds apart) and a pixel at most, gathered into
+   the pixels as the field's map is (ccdGather). */
+function gaussOnSensor(el, G, band) {
+  const hu = G.nx * G.px / 2 + G.px, hv = G.ny * G.py / 2 + G.py, N = 1024;
+  for (const g of groupsOf(faceArrivals(el))) {
+    const W = arrivalWindow(g, Infinity);
+    const u0 = Math.max(W[0], -hu), u1 = Math.min(W[1], hu), v0 = Math.max(W[2], -hv), v1 = Math.min(W[3], hv);
+    if (!(u1 > u0) || !(v1 > v0)) continue;
+    let fu = G.px, fv = G.py;
+    for (const A of g) { const w = arrivalWindow([A], Infinity); fu = Math.min(fu, (w[1] - w[0]) / 64); fv = Math.min(fv, (w[3] - w[2]) / 64); }
+    for (let x = 0; x < g.length; x++) for (let y = x + 1; y < g.length; y++) {
+      const A = g[x], B = g[y], su = Math.abs(A.ldy - B.ldy), sv = Math.abs((A.vs || 0) - (B.vs || 0));
+      if (su > 0) fu = Math.min(fu, A.lam0 / su / 4); if (sv > 0) fv = Math.min(fv, A.lam0 / sv / 4);
+    }
+    const n = Math.min(N, Math.max(16, Math.ceil((u1 - u0) / fu), Math.ceil((v1 - v0) / fv)));
+    const du = (u1 - u0) / n, dv = (v1 - v0) / n, v = new Float64Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const u = u0 + (i + 0.5) * du, w = v0 + (j + 0.5) * dv;
+      let sr = 0, si = 0, pr = 0, pi = 0;
+      for (const A of g) { const E = arrivalField(A, u, w); sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; }
+      v[j * n + i] = sr * sr + si * si + pr * pr + pi * pi;
+    }
+    // (the map per mm² for each mW of the launch: its watts the launch's power times it)
+    ccdGather(G, { n, u0, u1, v0, v1 }, v, (g[0].b.lmw || 0) * 1e-3, band(g[0].nm || g[0].b.nm));
+  }
 }
 
 /* One exposure: the frame and what it comes to. Kept until the light or the sensor changes. */
@@ -68799,7 +69063,7 @@ function aiGuideText(examples) {
   const ex = AI_GUIDE_EXAMPLES.map(k => '### ' + (examples[k] ? JSON.parse(examples[k]).name : k) + '\n\n' + (AI_EXAMPLE_NOTES[k] || '') + '\n\n```json\n' + (examples[k] ? aiCompact(JSON.parse(examples[k])) : '') + '\n```\n').join('\n');
   return AI_GUIDE_PROSE.replace('{{VERSION}}', VERSION) + '\n' + aiReference() + '\n## Examples\n\nFour complete projects from the tool’s own examples, shortened to what differs from the defaults. Each opens as it is.\n\n' + ex;
 }
-const AI_GUIDE_PROSE = "# JEKray: a guide for AI assistants\n\nThis file teaches you, an AI assistant, how to write projects for **JEKray**, a free bench simulator for optics, fibre and electronics that runs in the browser (https://jeksys.net/jek/tools/jekray.html). A person has given it to you so that you can design an optical system for them, or rebuild one from a paper or thesis, as a `.jekray` file they can open. It describes file format version {{VERSION}}.\n\nRead all of it before writing a file. The parts that matter most are **Coordinates and angles** and the **Checklist**.\n\n## What JEKray is\n\n- A 2D optical bench: everything lies in one plane, the bench, seen from above. x is to the right, y is up, lengths are in millimetres and angles in degrees, anticlockwise from +x.\n- It traces rays exactly through real surfaces and glass, with polarisation (s is out of the bench plane, p is in it), optical path, Fresnel losses and coatings.\n- A source can also be a Gaussian beam. Its diffracted field is propagated through the system by physical optics, so interference, diffraction, cavities (found and solved automatically), fibre coupling and photodiode signals come out as on a real bench.\n- Fibre subsystems (fibre lasers, couplers, circulators, AOMs, EOMs, photodiodes and more) sit on the bench too, joined port to port by fibres.\n- A project can have several tabs (benches), joined by pairs of link planes or fibre feedthroughs.\n\nIt works in 3D: every free-space part is placed freely in space, by its x and y, its height \"z\" and its facing, tip and roll (below), and light is followed through all of it: up a periscope, along a raised beam, through a part rolled about it. So a periscope, a beam raised to another height or a beam sent up into a vertical microscope is built as it is. What it cannot do: put fibre, electronic or chip parts in 3D (the 3D view leaves them out), or model mechanics (no forces on particles, no thermal effects).\n\n## How to work\n\n1. **Understand the system.** List every source, optic and detector with its numbers: wavelengths, powers, focal lengths, beam sizes, distances, reflectivities, frequencies. If you are rebuilding a published setup, take the numbers from the text, the figures, the methods and the supplementary material, and write down which you had to assume.\n2. **Lay it out on paper first.** Choose the optical axis, place elements in order along it with their real spacings, and work out every angle from the rules below. Keep folds at 45 degrees where the real setup has them. Leave room between elements; two parts share an x and y only when one is above the other at a different \"z\", as in a periscope.\n3. **Write the file.** Use only the types, fields and values in the reference. Leave out any field whose default is right.\n4. **Record your assumptions.** Put in \"notes\" what the bench is, its source (a citation), each assumption and simplification, and any catalogue part numbers the person should check.\n5. **Hand it over.** Give the whole file in one fenced `json` block. Tell the person to open JEKray and either paste it with Ctrl+V on the bench, or save it as `name.jekray` and use **File › Open a .jekray file…**.\n6. **Fix what the tool reports.** When a file opens with changes, the tool lists them in an import report. If the person pastes that report back to you, correct every line and give the whole file again.\n\n## The file\n\nA `.jekray` file is one JSON object:\n\n```json\n{\n  \"format\": \"jekray\",\n  \"version\": 1,\n  \"name\": \"Short title of the bench\",\n  \"notes\": \"What it is, where it comes from, what was assumed.\",\n  \"elements\": [ ... ],\n  \"fibres\": [ ... ]\n}\n```\n\n| field | meaning |\n|---|---|\n| format | always \"jekray\" |\n| version | {{VERSION}} |\n| name | the project's title |\n| notes | free text shown under Edit › Bench notes…: purpose, citation, assumptions, parts to check |\n| elements | the elements (see the reference) |\n| fibres | optional: fibres between ports, each {\"a\": [element id, port], \"b\": [element id, port], \"len\": metres, \"loss\": dB/km, \"disp\": ps/(nm km) or leave out for standard single-mode fibre, \"gamma\": the Kerr nonlinearity in 1/(W km) or leave out (1.3 for standard fibre at 1550 nm; pulses strong enough undergo self-phase modulation), \"ftype\": \"smf\" (keeps polarisation, the default) or \"random\" (standard fibre as laid, with a \"seed\") or \"pm\" (with \"key\" degrees, \"beat\" mm and \"per\" dB) or \"mm\" (multimode), \"conn\": its ends, \"splice\" (no reflection, the default), \"pc\" or \"apc\" connectors (45 or 65 dB return loss) or \"flat\" cleaves (4%), \"path\": [{\"x\", \"y\"}, ...]} |\n| assemblies | optional: lens assemblies, lenses and round stops on one axis designed together, each {\"id\": the group its parts carry as \"group\", \"name\", \"ref\": the id of a lens whose facing sets the axis, \"rev\": true if the light runs against that lens's facing, \"cond\": {\"aperture\": {\"kind\": \"epd\" (entrance pupil diameter, mm) or \"fno\", \"v\"}, \"fields\": [{\"deg\", \"w\"}], \"waves\": [{\"nm\", \"w\"}], \"primary\": index of the primary wavelength}}; the tool adds \"design\" (its element data\u2019s solves, variables and merit function) itself, so leave that out. Leave it out unless asked for an assembly |\n| benches | optional, for several tabs: [{\"id\": \"b1\", \"name\": \"Laser table\"}, ...]; then give each element \"bench\": its tab's id |\n| maxBounces | optional: interactions per ray (default 200). Raise it for high-finesse cavities |\n| minPower | optional: rays weaker than this % of their source are dropped (default 0.1). Lower it (to 1e-4) for cavities and faint ports |\n| view | optional: {\"cx\", \"cy\", \"scale\"}. Leave it out and the tool fits the view |\n| style | optional: the bench's look, {\"bg\": a colour \"#rrggbb\" (dark as it is; light, such as \"#ffffff\" for a figure, drawn light with dark lines), \"holes\": false to hide the grid holes}. Leave it out for the dark breadboard |\n| light | optional: how the light is shown, for every source alike: {\"rays\": false to hide the rays, \"envelope\": false to hide the Gaussian beams' outlines, \"field\": true to show the diffracted field, \"scale\": \"lin\", \"log\" (30 dB) or \"log60\" (60 dB) for the field, \"byPower\": false to draw every beam at full strength rather than as bright as the power it carries}. Leave it out for rays and envelopes drawn by their power |\n\nGive every element a unique \"id\" (short words like \"laser\" or \"m1\" are best) and a clear \"name\". Fibres and split sources refer to elements by id; a name also works.\n\nA free-space part may also take \"z\": the height of its optical centre above the breadboard, in mm (75, the beam height, by default). Leave it out unless the setup really has parts at different heights: light passing above or below a part misses it, and a curved surface met off its centre turns the light up or down. Any free-space part but a link plane may take \"tip\": degrees it is tipped up (positive) or down out of the plane about its own across axis (a mirror as a mount's vertical knob tips it; a source sends its light up at that angle); leave it out for an upright part. It may also take \"roll\": degrees it is turned about its own axis (the way it faces, right-handed), which turns a cylindrical lens\u2019s power, a grating\u2019s grooves (rolled 90°, its orders go up and down), a waveplate\u2019s or polariser\u2019s axis (as for an isolator\u2019s polarisers: a roll r acts as \"axis\" less r, so rolling one with a rolled source keeps them aligned), a crystal\u2019s optic axis (a beam displacer rolled 90\u00b0 walks its beam up; a doubling crystal converts the light along its turned axis) or a Dove prism\u2019s image (by twice the roll); a rolled source turns its rays and its polarisation with it. A periscope is two mirrors one over the other at the same x and y. For a beam going along +x (\"angle\": 0): the lower mirror \"angle\": 180 (facing the beam that comes in) with \"tip\": 45, which sends the light straight up; the upper, at its own \"z\", \"angle\": 0 (facing the way the beam leaves) with \"tip\": -45, which sends it on along +x again at the new height. For a beam along another angle A, the lower mirror faces A + 180 and the upper A, with the same tips. A source may take \"pattern\": \"cross\", \"grid\" or \"hex\" (hexapolar rings) to spread its rays up and down the beam as well as across it (\"line\", the default, keeps them in the plane).\n\n## Coordinates and angles\n\nThis is where most mistakes happen. \"angle\" means different things for different elements:\n\n| elements | \"angle\" is |\n|---|---|\n| source | the direction the light leaves in |\n| mirror, grating | the direction the reflecting face points: its normal, towards the light |\n| screen, detector, fibre tip | the direction the face points: towards the light arriving |\n| lens | the direction of its axis; light travelling that way meets surfaces[0] first |\n| stop, waveplate, polariser, mask, filter, gain, aom, eom, link | the plane's normal: 0 (or 180) for a beam travelling along x, 90 for one along y |\n| isolator | its forward direction: light travelling along it passes |\n| cube | turns the diagonal: at 0 it runs like \"/\" |\n\nRules for folding a beam:\n\n- **Mirror:** to turn light travelling in direction a (degrees) into direction b, give the mirror angle (a + 180 + b) / 2, and add 180 if the result points away from the incoming light. For example, a beam travelling +x (a = 0) sent up to +y (b = 90) needs a mirror at 135; sent down to −y (b = 270, or −90) it needs 225 (or −135). A mirror sending light straight back along −x faces 180.\n- **Cube at angle 0** (\"/\"): light travelling +x is split into +x (transmitted) and +y (reflected); travelling −x into −x and −y; travelling +y into +y and +x. **At angle 90** (\"\\\"): +x reflects to −y.\n- **Screens and detectors** face the light: a beam travelling +x is caught by a screen at angle 180.\n- **Plane elements** (waveplates, polarisers and so on) at angle 0 sit across a beam travelling along x.\n\nSigns:\n\n- **Mirror \"R\"** is positive when concave towards the light it faces (focal length R/2) and negative when convex.\n- **Lens surfaces** follow the usual optical convention along the lens axis: R > 0 has its centre downstream. A biconvex lens is [{\"R\": 51.5}, {\"R\": −51.5}]; a plano-convex lens with its curved side first is [{\"R\": 51.5}, {\"R\": null}].\n- A source's **\"z0\"** is how far ahead of the source its waist is.\n- **Polarisation:** s is out of the bench plane and p is in it. A free-space source takes \"pol\": \"s\" or \"p\" (or \"linear\" with \"polAngle\" counted from p); a fibre laser takes \"pol\": \"s\", \"p\", \"linear\" (with \"polAngle\" counted from s), \"rcp\" or \"lcp\". When a paper's polarisation lies along the direction you have drawn in the plane, that is p.\n\n## Building blocks\n\n- **Lens from a catalogue:** a singlet is two surfaces, one gap and one material. Thorlabs LA1509 (N-BK7, f = 100 mm, Ø25.4 mm) is {\"type\": \"lens\", \"diameter\": 25.4, \"surfaces\": [{\"R\": 51.5}, {\"R\": null}], \"gaps\": [3.6], \"materials\": [{\"glass\": \"N-BK7\"}]}. Take R, the centre thickness, the glass and the diameter from the catalogue, put the part number in the name, and list parts you are unsure of in the notes. An achromatic doublet is three surfaces, two gaps and two materials.\n- **Ideal lens or microscope objective:** when the prescription is unknown, use a mask with a perfect-lens delay: {\"type\": \"mask\", \"name\": \"Objective, f 3 mm, NA 0.8\", \"length\": 2 × f × tan(asin(NA)), \"delay\": \"-(sqrt(r^2+9)-3)/lambda\"}. Here 9 is f² and 3 is f, in mm; the length is the entrance pupil's diameter. It focuses without aberration, and a screen at its focus shows the vector focal field.\n- **Gaussian laser:** {\"type\": \"source\", \"gauss\": true, \"w0\": waist radius mm, \"z0\": mm to the waist, \"wavelength\": nm, \"power\": mW, \"pol\": \"s\", \"rays\": 1, \"width\": 2 × w0}. To see the diffracted beam, give the file \"light\": {\"field\": true} (it is the bench's, for every source), and use a few rays (1 to 5) with gauss.\n- **Collimated launch from a fibre:** a fibre tip (\"fibre\") joined to a fibre network, facing a lens one focal length away.\n- **Two beams from one laser:** give the second source \"splitFrom\": the first's id. They then interfere, with \"splitPhase\" (degrees) and \"splitPath\" (mm of extra fibre) between them, and fringes wash out over the laser's \"coh\".\n- **Beam dump:** a small screen facing the beam. A closed stop masks the field, but the thin guide line of a Gaussian beam still passes it.\n- **Cavity:** two or more mirrors facing each other. The tool finds it, reports finesse, FSR, modes and stability, and solves the steady state. Set \"maxBounces\" to about 40 and \"minPower\" to 1e-4.\n- **Photodiode signals:** a \"detector\" (free space) or an fcomp \"pd\" (fibre) reads DC and beat notes. \"demodF\" in MHz mixes the output down: with an EOM at the same frequency on the light going to a cavity, the reflected light gives a Pound–Drever–Hall error signal.\n- **Short pulses:** give a source (or a fibre laser) \"tau\" in fs, with \"pshape\", \"rep\" and \"power\" as the average power. Glass, prisms, gratings, chirped mirrors (\"gdd\" on a mirror) and fibres then disperse it, and screens and detectors show the pulse that arrives: its duration, chirp (GDD, TOD) and arrival time. A grating compressor is two parallel gratings facing each other, the order chosen by \"blaze\"; a prism compressor is two equilateral prisms near minimum deviation, the second turned by 180 degrees with its faces parallel to the first's. Use few rays (1 to 3): each pulsed source also traces 33 reference rays across its spectrum.\n- **A laser from parts:** a gain element (\"g0\", \"isat\", \"centre\" on the lasing line) between two mirrors, one partly transmitting, and a weak seed source at the lasing wavelength to find the cavity. Above threshold the output leaves the partly transmitting mirror as a beam.\n- **Vapour cell spectroscopy:** a \"cell\" on the beam, the source's wavelength on the line in vacuum nm. For saturated absorption, a weak probe and a strong pump from one laser (\"splitFrom\") crossing the cell in opposite directions along the same line, the probe onto a detector. A magnetic field along the cell (\"bField\", gauss) splits the lines: for a DAVLL lock, a linearly polarised probe through a cell at about 50 to 100 G, a quarter-wave plate at 45 degrees, a polarising cube and a detector on each port; for a Faraday filter, the cell (heated, a few hundred gauss) between crossed polarisers. Polarisation spectroscopy needs no field: a circularly polarised pump (a quarter-wave plate on it) against a linearly polarised probe, the probe then through a cube at 45 degrees onto two detectors.\n- **Higher-order and vortex beams:** give a Gaussian source \"tem\": \"hg\" with \"hm\" and \"hn\", or \"tem\": \"lg\" with \"lp\" and \"ll\" (the vortex charge); \"w0\" is the waist of the Gaussian the mode is built on. For an SLM, use a mask: \"delay\" \"theta/(2*pi)\" is a spiral phase plate of charge 1, \"mod(x/0.1 + theta/(2*pi), 1)\" a fork hologram of period 0.1 mm, and \"mod(x/0.1, 1)\" a blazed grating. Raise the source's \"popN\" if the tool flags the mask's detail as finer than its grid.\n- **Optical traps (atoms, nanoparticles):** focus the trapping light. For atoms, put a small screen at the focus with \"absorb\": false and \"trap\" set to the atom (\"Rb87\", \"Cs133\" and so on). For a nanoparticle, put a \"particle\" part at the focus with \"trapMat\", \"trapR\" (nm) and \"trapMed\". Its Trap tab finds where it sits and gives the depth, trap frequencies each way and scattering, from every beam through its region (so two counter-propagating beams of one laser make a standing-wave trap). For a sphere in water, put the focus inside a block of \"Water\" so the optics are right too.\n- **Light scattered by a particle:** the same \"particle\" part; its Scattering tab gives the cross-sections, the power it scatters and the pattern. \"trapShape\" makes it a rod (\"cylinder\", \"capsule\") or a \"spheroid\" with \"trapLen\" (nm), its \"angle\" (the axis in the bench plane) and \"trapTilt\"; the diameter is twice \"trapR\". \"scatModel\" \"auto\" takes Lorenz\u2013Mie for a sphere and a dipole array for other shapes. A tight focus (NA above 0.3) is taken as its full vector field, a gentler beam as a plane wave. \"scatNA\" and \"scatDir\" set the cone whose share of the scattered light is read.\n- **Aberrations of an imaging system:** a fan source (collimated for an object at infinity, or with a \"divergence\" for a point object), the optics, and a screen at the image. The screen's Aberrations tab sweeps the source across the field (\"abAng\" degrees, or \"abH\" mm of object height) and gives Seidel's coefficients (W040, W131, W22T, W311), Zernike terms along the meridian, spot diagrams, field curvature and distortion, for the tangential section. Put a \"stop\" where the system's aperture stop is (in front of, between or behind the lenses): each field's chief ray is aimed through its centre.\n- **Frequency doubling:** a Gaussian laser focused into an \"nlc\" (a periodically poled crystal: \"material\" \"ppln\" or \"ppktp\", \"nlLen\" mm, \"temp\" °C, \"axis\" the polarisation that converts), its waist in the crystal's middle (the crystal is a block of index n, about 2.1 for PPLN, so a focus aimed at its middle in air lands further in: aim L/(2n) past its entrance face); leave \"period\" at 0 for the best period for that beam, or give it in µm (then the temperature tunes it). The second harmonic leaves as its own beam; separate it with a short-pass \"filter\". Focus so the crystal is about 2.84 confocal parameters long for the most harmonic.\n- **Self-phase modulation and solitons:** a pulsed fibre laser (\"tau\", \"rep\", \"power\") into fibre long and strong enough for a nonlinear phase (standard fibre has \"gamma\" 1.3 /(W km)); the fibre tip's beam carries the reshaped spectrum to a screen's Pulse tab. Anomalous dispersion (standard fibre at 1.55 µm) with peak power |β₂|/(γT₀²) makes a soliton.\n- **Fibre amplifier:** an fcomp \"amp\" between fibres; its spontaneous emission reaches the fibre photodiodes and sets their noise.\n- **Millimetre waves (RF):** these are the parts of JEKrf, JEKray's page opened as jekray.html?rf (a bench with them still opens in JEKray). A feed horn is a source with \"mmw\": {\"kind\": \"corrugated\" (or \"smooth\", \"diagonal\", \"gauss\"), \"ghz\": frequency, 1 to 3000, \"dbm\": power, \"a\": aperture radius mm, \"L\": slant length mm}; it sets its own wavelength, waist and power, so leave those out. A receiving horn is a detector with \"mmw\": {\"kind\", \"a\", \"L\"}, \"material\": \"custom\" and \"resp\" in A/W; it reads the power its mode takes in. Its front end, \"rx\": \"video\" (a square-law detector: \"rv\" V/W, \"nep\" pW/\u221aHz, \"vbw\" MHz, a single pole) or \"mixer\" (\"lo\" GHz, \"cl\" dB of conversion loss, \"trx\" K, \"ifbw\" MHz, a single pole, \"tant\" K looked into, and \"sideband\": \"ssb\", the default, with \"trx\" an SSB temperature and the image terminated cold, or \"dsb\", with \"trx\" a DSB temperature and the noise of both sidebands). An RF lens is a lens with \"mmw\": {}, drawn white, and takes the RF dielectrics as its glass: \"HDPE\", \"PTFE\", \"Rexolite\", \"TPX\", \"HR silicon\", \"Fused quartz (RF)\", \"Alumina\", \"Nylon\". Other parts (mirrors, polarisers as wire grids, screens as loads) are used as they are; give them \"mmw\": {} to list them under the RF tab. An optical source cannot go past 1 mm (1e6 nm).\n- **Several tabs:** give \"benches\" and each element's \"bench\". Join tabs with two \"link\" elements sharing a \"pair\" name (free space), or two fibre feedthroughs (fcomp \"thru\") sharing a \"pair\" (fibre).\n\n## Checklist\n\nBefore you answer, check each of these:\n\n- [ ] Every element's \"type\" and every field is in the reference below, spelt exactly, with values in range and the listed options for strings.\n- [ ] Every \"id\" is unique; every fibre end and \"splitFrom\" names an existing element; every fibre uses a port that exists, and no port twice.\n- [ ] Every angle follows the rules above. Trace the main beam by hand, element by element, and check where it goes after each one.\n- [ ] Mirrors face the light they reflect, and screens and detectors face the light they catch.\n- [ ] Distances and focal lengths match the source material, and lenses sit at the right distance from foci and waists.\n- [ ] No two elements share a position (x, y and height); elements are not inside each other. Parts one over the other, such as a periscope's two mirrors, differ in \"z\".\n- [ ] \"notes\" records the source, every assumption, anything simplified to fit the plane, and parts to check.\n- [ ] The output is a single valid JSON object: no comments, no trailing commas.\n\n## The import report\n\nWhen a file is opened, JEKray lists anything it could not use as written: an unknown type or field, a value out of range, an unknown glass (which falls back to n = 1.5), a fibre that could not be joined, a link plane without a partner, two elements in one place (the same x, y and height). The person can copy this report back to you. Fix every item and give the whole corrected file again.\n\n## Part packs\n\nA person may instead ask for a **part pack**: a set of ready-made parts and glasses (a catalogue, a course kit) that they install with **File \u203a Part packs and modules\u2026** and then add from **+ Add part \u203a Packs**. A pack is one JSON object, {\"format\": \"jekpack\", \"version\": 1, \"id\": \"maker.name\" (2 to 64 lower-case letters, digits, dots, dashes or underscores), \"name\", \"author\", \"packVersion\", \"description\", \"licence\", \"glasses\": [{\"glass\": a name, \"table\": {\"wl\": [\u00b5m], \"n\": [...]}} or {\"glass\", \"nd\", \"vd\"}], \"parts\": [{\"name\", \"summary\", \"group\", \"elements\": [elements exactly as in a .jekray file, positioned about (0, 0)], \"fibres\": [...]}]}. A material naming one of the pack's glasses gets its data. Packs hold data only: never add \"code\" or \"scripts\", which make the tool refuse the pack.\n";
+const AI_GUIDE_PROSE = "# JEKray: a guide for AI assistants\n\nThis file teaches you, an AI assistant, how to write projects for **JEKray**, a free bench simulator for optics, fibre and electronics that runs in the browser (https://jeksys.net/jek/tools/jekray.html). A person has given it to you so that you can design an optical system for them, or rebuild one from a paper or thesis, as a `.jekray` file they can open. It describes file format version {{VERSION}}.\n\nRead all of it before writing a file. The parts that matter most are **Coordinates and angles** and the **Checklist**.\n\n## What JEKray is\n\n- A 2D optical bench: everything lies in one plane, the bench, seen from above. x is to the right, y is up, lengths are in millimetres and angles in degrees, anticlockwise from +x.\n- It traces rays exactly through real surfaces and glass, with polarisation (s is out of the bench plane, p is in it), optical path, Fresnel losses and coatings.\n- A source can also be a Gaussian beam. Its diffracted field is propagated through the system by physical optics, so interference, diffraction, cavities (found and solved automatically), fibre coupling and photodiode signals come out as on a real bench.\n- Fibre subsystems (fibre lasers, couplers, circulators, AOMs, EOMs, photodiodes and more) sit on the bench too, joined port to port by fibres.\n- A project can have several tabs (benches), joined by pairs of link planes or fibre feedthroughs.\n\nIt works in 3D: every free-space part is placed freely in space, by its x and y, its height \"z\" and its facing, tip and roll (below), and light is followed through all of it: up a periscope, along a raised beam, through a part rolled about it. So a periscope, a beam raised to another height or a beam sent up into a vertical microscope is built as it is. What it cannot do: put fibre, electronic or chip parts in 3D (the 3D view leaves them out), or model mechanics (no forces on particles, no thermal effects).\n\n## How to work\n\n1. **Understand the system.** List every source, optic and detector with its numbers: wavelengths, powers, focal lengths, beam sizes, distances, reflectivities, frequencies. If you are rebuilding a published setup, take the numbers from the text, the figures, the methods and the supplementary material, and write down which you had to assume.\n2. **Lay it out on paper first.** Choose the optical axis, place elements in order along it with their real spacings, and work out every angle from the rules below. Keep folds at 45 degrees where the real setup has them. Leave room between elements; two parts share an x and y only when one is above the other at a different \"z\", as in a periscope.\n3. **Write the file.** Use only the types, fields and values in the reference. Leave out any field whose default is right.\n4. **Record your assumptions.** Put in \"notes\" what the bench is, its source (a citation), each assumption and simplification, and any catalogue part numbers the person should check.\n5. **Hand it over.** Give the whole file in one fenced `json` block. Tell the person to open JEKray and either paste it with Ctrl+V on the bench, or save it as `name.jekray` and use **File › Open a .jekray file…**.\n6. **Fix what the tool reports.** When a file opens with changes, the tool lists them in an import report. If the person pastes that report back to you, correct every line and give the whole file again.\n\n## The file\n\nA `.jekray` file is one JSON object:\n\n```json\n{\n  \"format\": \"jekray\",\n  \"version\": 1,\n  \"name\": \"Short title of the bench\",\n  \"notes\": \"What it is, where it comes from, what was assumed.\",\n  \"elements\": [ ... ],\n  \"fibres\": [ ... ]\n}\n```\n\n| field | meaning |\n|---|---|\n| format | always \"jekray\" |\n| version | {{VERSION}} |\n| name | the project's title |\n| notes | free text shown under Edit › Bench notes…: purpose, citation, assumptions, parts to check |\n| elements | the elements (see the reference) |\n| fibres | optional: fibres between ports, each {\"a\": [element id, port], \"b\": [element id, port], \"len\": metres, \"loss\": dB/km, \"disp\": ps/(nm km) or leave out for standard single-mode fibre, \"gamma\": the Kerr nonlinearity in 1/(W km) or leave out (1.3 for standard fibre at 1550 nm; pulses strong enough undergo self-phase modulation), \"ftype\": \"smf\" (keeps polarisation, the default) or \"random\" (standard fibre as laid, with a \"seed\") or \"pm\" (with \"key\" degrees, \"beat\" mm and \"per\" dB) or \"mm\" (multimode), \"conn\": its ends, \"splice\" (no reflection, the default), \"pc\" or \"apc\" connectors (45 or 65 dB return loss) or \"flat\" cleaves (4%), \"path\": [{\"x\", \"y\"}, ...]} |\n| assemblies | optional: lens assemblies, lenses and round stops on one axis designed together, each {\"id\": the group its parts carry as \"group\", \"name\", \"ref\": the id of a lens whose facing sets the axis, \"rev\": true if the light runs against that lens's facing, \"cond\": {\"aperture\": {\"kind\": \"epd\" (entrance pupil diameter, mm) or \"fno\", \"v\"}, \"fields\": [{\"deg\", \"w\"}], \"waves\": [{\"nm\", \"w\"}], \"primary\": index of the primary wavelength}}; the tool adds \"design\" (its element data\u2019s solves, variables and merit function) itself, so leave that out. Leave it out unless asked for an assembly |\n| benches | optional, for several tabs: [{\"id\": \"b1\", \"name\": \"Laser table\"}, ...]; then give each element \"bench\": its tab's id |\n| maxBounces | optional: interactions per ray (default 200). Raise it for high-finesse cavities |\n| minPower | optional: rays weaker than this % of their source are dropped (default 0.1). Lower it (to 1e-4) for cavities and faint ports |\n| view | optional: {\"cx\", \"cy\", \"scale\"}. Leave it out and the tool fits the view |\n| style | optional: the bench's look, {\"bg\": a colour \"#rrggbb\" (dark as it is; light, such as \"#ffffff\" for a figure, drawn light with dark lines), \"holes\": false to hide the grid holes}. Leave it out for the dark breadboard |\n| light | optional: the bench's light model, one of three, drawn and read by every part: {\"rays\": true, \"envelope\": false, \"field\": false} for Rays, {\"rays\": false, \"envelope\": true, \"field\": false} for Gaussian beams, {\"rays\": false, \"envelope\": false, \"field\": true} for the diffracted field (needed for a particle, a screen's Trap or Diffraction maps and a cavity's solved field); \"scale\": \"lin\", \"log\" (30 dB) or \"log60\" (60 dB) for the field, \"byPower\": false to draw every beam at full strength rather than as bright as the power it carries. Leave it out for Gaussian beams drawn by their power. Lamps and LEDs are rays in every model |\n\nGive every element a unique \"id\" (short words like \"laser\" or \"m1\" are best) and a clear \"name\". Fibres and split sources refer to elements by id; a name also works.\n\nA free-space part may also take \"z\": the height of its optical centre above the breadboard, in mm (75, the beam height, by default). Leave it out unless the setup really has parts at different heights: light passing above or below a part misses it, and a curved surface met off its centre turns the light up or down. Any free-space part but a link plane may take \"tip\": degrees it is tipped up (positive) or down out of the plane about its own across axis (a mirror as a mount's vertical knob tips it; a source sends its light up at that angle); leave it out for an upright part. It may also take \"roll\": degrees it is turned about its own axis (the way it faces, right-handed), which turns a cylindrical lens\u2019s power, a grating\u2019s grooves (rolled 90°, its orders go up and down), a waveplate\u2019s or polariser\u2019s axis (as for an isolator\u2019s polarisers: a roll r acts as \"axis\" less r, so rolling one with a rolled source keeps them aligned), a crystal\u2019s optic axis (a beam displacer rolled 90\u00b0 walks its beam up; a doubling crystal converts the light along its turned axis) or a Dove prism\u2019s image (by twice the roll); a rolled source turns its rays and its polarisation with it. A periscope is two mirrors one over the other at the same x and y. For a beam going along +x (\"angle\": 0): the lower mirror \"angle\": 180 (facing the beam that comes in) with \"tip\": 45, which sends the light straight up; the upper, at its own \"z\", \"angle\": 0 (facing the way the beam leaves) with \"tip\": -45, which sends it on along +x again at the new height. For a beam along another angle A, the lower mirror faces A + 180 and the upper A, with the same tips. A source may take \"pattern\": \"cross\", \"grid\" or \"hex\" (hexapolar rings) to spread its rays up and down the beam as well as across it (\"line\", the default, keeps them in the plane).\n\n## Coordinates and angles\n\nThis is where most mistakes happen. \"angle\" means different things for different elements:\n\n| elements | \"angle\" is |\n|---|---|\n| source | the direction the light leaves in |\n| mirror, grating | the direction the reflecting face points: its normal, towards the light |\n| screen, detector, fibre tip | the direction the face points: towards the light arriving |\n| lens | the direction of its axis; light travelling that way meets surfaces[0] first |\n| stop, waveplate, polariser, mask, filter, gain, aom, eom, link | the plane's normal: 0 (or 180) for a beam travelling along x, 90 for one along y |\n| isolator | its forward direction: light travelling along it passes |\n| cube | turns the diagonal: at 0 it runs like \"/\" |\n\nRules for folding a beam:\n\n- **Mirror:** to turn light travelling in direction a (degrees) into direction b, give the mirror angle (a + 180 + b) / 2, and add 180 if the result points away from the incoming light. For example, a beam travelling +x (a = 0) sent up to +y (b = 90) needs a mirror at 135; sent down to −y (b = 270, or −90) it needs 225 (or −135). A mirror sending light straight back along −x faces 180.\n- **Cube at angle 0** (\"/\"): light travelling +x is split into +x (transmitted) and +y (reflected); travelling −x into −x and −y; travelling +y into +y and +x. **At angle 90** (\"\\\"): +x reflects to −y.\n- **Screens and detectors** face the light: a beam travelling +x is caught by a screen at angle 180.\n- **Plane elements** (waveplates, polarisers and so on) at angle 0 sit across a beam travelling along x.\n\nSigns:\n\n- **Mirror \"R\"** is positive when concave towards the light it faces (focal length R/2) and negative when convex.\n- **Lens surfaces** follow the usual optical convention along the lens axis: R > 0 has its centre downstream. A biconvex lens is [{\"R\": 51.5}, {\"R\": −51.5}]; a plano-convex lens with its curved side first is [{\"R\": 51.5}, {\"R\": null}].\n- A source's **\"z0\"** is how far ahead of the source its waist is.\n- **Polarisation:** s is out of the bench plane and p is in it. A free-space source takes \"pol\": \"s\" or \"p\" (or \"linear\" with \"polAngle\" counted from p); a fibre laser takes \"pol\": \"s\", \"p\", \"linear\" (with \"polAngle\" counted from s), \"rcp\" or \"lcp\". When a paper's polarisation lies along the direction you have drawn in the plane, that is p.\n\n## Building blocks\n\n- **Lens from a catalogue:** a singlet is two surfaces, one gap and one material. Thorlabs LA1509 (N-BK7, f = 100 mm, Ø25.4 mm) is {\"type\": \"lens\", \"diameter\": 25.4, \"surfaces\": [{\"R\": 51.5}, {\"R\": null}], \"gaps\": [3.6], \"materials\": [{\"glass\": \"N-BK7\"}]}. Take R, the centre thickness, the glass and the diameter from the catalogue, put the part number in the name, and list parts you are unsure of in the notes. An achromatic doublet is three surfaces, two gaps and two materials.\n- **Ideal lens or microscope objective:** when the prescription is unknown, use a mask with a perfect-lens delay: {\"type\": \"mask\", \"name\": \"Objective, f 3 mm, NA 0.8\", \"length\": 2 × f × tan(asin(NA)), \"delay\": \"-(sqrt(r^2+9)-3)/lambda\"}. Here 9 is f² and 3 is f, in mm; the length is the entrance pupil's diameter. It focuses without aberration, and a screen at its focus shows the vector focal field.\n- **Gaussian laser:** {\"type\": \"source\", \"gauss\": true, \"w0\": waist radius mm, \"z0\": mm to the waist, \"wavelength\": nm, \"power\": mW, \"pol\": \"s\", \"rays\": 1, \"width\": 2 × w0}. To see the diffracted beam, give the file \"light\": {\"field\": true} (it is the bench's, for every source), and use a few rays (1 to 5) with gauss.\n- **Collimated launch from a fibre:** a fibre tip (\"fibre\") joined to a fibre network, facing a lens one focal length away.\n- **Two beams from one laser:** give the second source \"splitFrom\": the first's id. They then interfere, with \"splitPhase\" (degrees) and \"splitPath\" (mm of extra fibre) between them, and fringes wash out over the laser's \"coh\".\n- **Beam dump:** a small screen facing the beam. A closed stop masks the field, but the thin guide line of a Gaussian beam still passes it.\n- **Cavity:** two or more mirrors facing each other. The tool finds it, reports finesse, FSR, modes and stability, and solves the steady state. Set \"maxBounces\" to about 40 and \"minPower\" to 1e-4.\n- **Photodiode signals:** a \"detector\" (free space) or an fcomp \"pd\" (fibre) reads DC and beat notes. \"demodF\" in MHz mixes the output down: with an EOM at the same frequency on the light going to a cavity, the reflected light gives a Pound–Drever–Hall error signal.\n- **Short pulses:** give a source (or a fibre laser) \"tau\" in fs, with \"pshape\", \"rep\" and \"power\" as the average power. Glass, prisms, gratings, chirped mirrors (\"gdd\" on a mirror) and fibres then disperse it, and screens and detectors show the pulse that arrives: its duration, chirp (GDD, TOD) and arrival time. A grating compressor is two parallel gratings facing each other, the order chosen by \"blaze\"; a prism compressor is two equilateral prisms near minimum deviation, the second turned by 180 degrees with its faces parallel to the first's. Use few rays (1 to 3): each pulsed source also traces 33 reference rays across its spectrum.\n- **A laser from parts:** a gain element (\"g0\", \"isat\", \"centre\" on the lasing line) between two mirrors, one partly transmitting, and a weak seed source at the lasing wavelength to find the cavity. Above threshold the output leaves the partly transmitting mirror as a beam.\n- **Vapour cell spectroscopy:** a \"cell\" on the beam, the source's wavelength on the line in vacuum nm. For saturated absorption, a weak probe and a strong pump from one laser (\"splitFrom\") crossing the cell in opposite directions along the same line, the probe onto a detector. A magnetic field along the cell (\"bField\", gauss) splits the lines: for a DAVLL lock, a linearly polarised probe through a cell at about 50 to 100 G, a quarter-wave plate at 45 degrees, a polarising cube and a detector on each port; for a Faraday filter, the cell (heated, a few hundred gauss) between crossed polarisers. Polarisation spectroscopy needs no field: a circularly polarised pump (a quarter-wave plate on it) against a linearly polarised probe, the probe then through a cube at 45 degrees onto two detectors.\n- **Higher-order and vortex beams:** give a Gaussian source \"tem\": \"hg\" with \"hm\" and \"hn\", or \"tem\": \"lg\" with \"lp\" and \"ll\" (the vortex charge); \"w0\" is the waist of the Gaussian the mode is built on. For an SLM, use a mask: \"delay\" \"theta/(2*pi)\" is a spiral phase plate of charge 1, \"mod(x/0.1 + theta/(2*pi), 1)\" a fork hologram of period 0.1 mm, and \"mod(x/0.1, 1)\" a blazed grating. Raise the source's \"popN\" if the tool flags the mask's detail as finer than its grid.\n- **Optical traps (atoms, nanoparticles):** focus the trapping light. For atoms, put a small screen at the focus with \"absorb\": false and \"trap\" set to the atom (\"Rb87\", \"Cs133\" and so on). For a nanoparticle, put a \"particle\" part at the focus with \"trapMat\", \"trapR\" (nm) and \"trapMed\". Its Trap tab finds where it sits and gives the depth, trap frequencies each way and scattering, from every beam through its region (so two counter-propagating beams of one laser make a standing-wave trap). For a sphere in water, put the focus inside a block of \"Water\" so the optics are right too.\n- **Light scattered by a particle:** the same \"particle\" part; its Scattering tab gives the cross-sections, the power it scatters and the pattern. \"trapShape\" makes it a rod (\"cylinder\", \"capsule\") or a \"spheroid\" with \"trapLen\" (nm), its \"angle\" (the axis in the bench plane) and \"trapTilt\"; the diameter is twice \"trapR\". \"scatModel\" \"auto\" takes Lorenz\u2013Mie for a sphere and a dipole array for other shapes. A tight focus (NA above 0.3) is taken as its full vector field, a gentler beam as a plane wave. \"scatNA\" and \"scatDir\" set the cone whose share of the scattered light is read.\n- **Aberrations of an imaging system:** a fan source (collimated for an object at infinity, or with a \"divergence\" for a point object), the optics, and a screen at the image. The screen's Aberrations tab sweeps the source across the field (\"abAng\" degrees, or \"abH\" mm of object height) and gives Seidel's coefficients (W040, W131, W22T, W311), Zernike terms along the meridian, spot diagrams, field curvature and distortion, for the tangential section. Put a \"stop\" where the system's aperture stop is (in front of, between or behind the lenses): each field's chief ray is aimed through its centre.\n- **Frequency doubling:** a Gaussian laser focused into an \"nlc\" (a periodically poled crystal: \"material\" \"ppln\" or \"ppktp\", \"nlLen\" mm, \"temp\" °C, \"axis\" the polarisation that converts), its waist in the crystal's middle (the crystal is a block of index n, about 2.1 for PPLN, so a focus aimed at its middle in air lands further in: aim L/(2n) past its entrance face); leave \"period\" at 0 for the best period for that beam, or give it in µm (then the temperature tunes it). The second harmonic leaves as its own beam; separate it with a short-pass \"filter\". Focus so the crystal is about 2.84 confocal parameters long for the most harmonic.\n- **Self-phase modulation and solitons:** a pulsed fibre laser (\"tau\", \"rep\", \"power\") into fibre long and strong enough for a nonlinear phase (standard fibre has \"gamma\" 1.3 /(W km)); the fibre tip's beam carries the reshaped spectrum to a screen's Pulse tab. Anomalous dispersion (standard fibre at 1.55 µm) with peak power |β₂|/(γT₀²) makes a soliton.\n- **Fibre amplifier:** an fcomp \"amp\" between fibres; its spontaneous emission reaches the fibre photodiodes and sets their noise.\n- **Millimetre waves (RF):** these are the parts of JEKrf, JEKray's page opened as jekray.html?rf (a bench with them still opens in JEKray). A feed horn is a source with \"mmw\": {\"kind\": \"corrugated\" (or \"smooth\", \"diagonal\", \"gauss\"), \"ghz\": frequency, 1 to 3000, \"dbm\": power, \"a\": aperture radius mm, \"L\": slant length mm}; it sets its own wavelength, waist and power, so leave those out. A receiving horn is a detector with \"mmw\": {\"kind\", \"a\", \"L\"}, \"material\": \"custom\" and \"resp\" in A/W; it reads the power its mode takes in. Its front end, \"rx\": \"video\" (a square-law detector: \"rv\" V/W, \"nep\" pW/\u221aHz, \"vbw\" MHz, a single pole) or \"mixer\" (\"lo\" GHz, \"cl\" dB of conversion loss, \"trx\" K, \"ifbw\" MHz, a single pole, \"tant\" K looked into, and \"sideband\": \"ssb\", the default, with \"trx\" an SSB temperature and the image terminated cold, or \"dsb\", with \"trx\" a DSB temperature and the noise of both sidebands). An RF lens is a lens with \"mmw\": {}, drawn white, and takes the RF dielectrics as its glass: \"HDPE\", \"PTFE\", \"Rexolite\", \"TPX\", \"HR silicon\", \"Fused quartz (RF)\", \"Alumina\", \"Nylon\". Other parts (mirrors, polarisers as wire grids, screens as loads) are used as they are; give them \"mmw\": {} to list them under the RF tab. An optical source cannot go past 1 mm (1e6 nm).\n- **Several tabs:** give \"benches\" and each element's \"bench\". Join tabs with two \"link\" elements sharing a \"pair\" name (free space), or two fibre feedthroughs (fcomp \"thru\") sharing a \"pair\" (fibre).\n\n## Checklist\n\nBefore you answer, check each of these:\n\n- [ ] Every element's \"type\" and every field is in the reference below, spelt exactly, with values in range and the listed options for strings.\n- [ ] Every \"id\" is unique; every fibre end and \"splitFrom\" names an existing element; every fibre uses a port that exists, and no port twice.\n- [ ] Every angle follows the rules above. Trace the main beam by hand, element by element, and check where it goes after each one.\n- [ ] Mirrors face the light they reflect, and screens and detectors face the light they catch.\n- [ ] Distances and focal lengths match the source material, and lenses sit at the right distance from foci and waists.\n- [ ] No two elements share a position (x, y and height); elements are not inside each other. Parts one over the other, such as a periscope's two mirrors, differ in \"z\".\n- [ ] \"notes\" records the source, every assumption, anything simplified to fit the plane, and parts to check.\n- [ ] The output is a single valid JSON object: no comments, no trailing commas.\n\n## The import report\n\nWhen a file is opened, JEKray lists anything it could not use as written: an unknown type or field, a value out of range, an unknown glass (which falls back to n = 1.5), a fibre that could not be joined, a link plane without a partner, two elements in one place (the same x, y and height). The person can copy this report back to you. Fix every item and give the whole corrected file again.\n\n## Part packs\n\nA person may instead ask for a **part pack**: a set of ready-made parts and glasses (a catalogue, a course kit) that they install with **File \u203a Part packs and modules\u2026** and then add from **+ Add part \u203a Packs**. A pack is one JSON object, {\"format\": \"jekpack\", \"version\": 1, \"id\": \"maker.name\" (2 to 64 lower-case letters, digits, dots, dashes or underscores), \"name\", \"author\", \"packVersion\", \"description\", \"licence\", \"glasses\": [{\"glass\": a name, \"table\": {\"wl\": [\u00b5m], \"n\": [...]}} or {\"glass\", \"nd\", \"vd\"}], \"parts\": [{\"name\", \"summary\", \"group\", \"elements\": [elements exactly as in a .jekray file, positioned about (0, 0)], \"fibres\": [...]}]}. A material naming one of the pack's glasses gets its data. Packs hold data only: never add \"code\" or \"scripts\", which make the tool refuse the pack.\n";
 
 /* ---------- Sharing a bench as a link ----------
    The project, less everything that is its default, compressed. A share link is JEKrayPro's: the
@@ -74558,7 +74822,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Fix: a photodetector read from the <b>diffracted field</b> and driven by a circuit (a steering mirror, a modulator) read 0 V for ever: its field is now worked out at each level of the drive in the background, all at once, and its output says it is being worked out until it is. A Gaussian beam’s reading no longer moves in steps as a <b>knife edge</b> or a diode’s rim crosses it: each cell of the grid the light is read on counts by its share inside the edge, so a knife edge stepped across a beam reads the erf to a part in 10⁴.","Circuits are <b>clipped at their limits</b>: an amplifier, a TIA, a photodetector’s amplifier, a lock-in’s outputs and a DAQ’s range hold the signal there, and the DC and harmonics come from the clipped waveform, with noise taken as Gaussian, so noise near a rail counts. Noise alone through a comparator, a custom function or a drive gives its true mean and rms. A signal whose tones are too far apart to follow through one period is not worked out, and every block downstream says so, so no block shows a wrong number. Tones that share a period by their spacing (2 kHz and 3 kHz) are followed through it everywhere, and a drive’s table of the light adds levels until a spline follows it (an EOM driven past several Vπ now reads right).","Fix: the <b>3D view</b> opened on a paused sweep of a 2D field could wait for ever for its field: a render worker still at the last step it had rendered was asked for its share of the paused one, answered for another bench, and was asked again. A worker that has rendered a step is now given the bench again before anything else.","Fix: a particle’s <b>Caught by</b> list named each of a Photodetector’s housing plates after the detector, so a script asking for the detector’s share got the housing’s front, some twenty times the share on the diode. The housing is now one row, “Detector’s housing” (a covered Box’s walls likewise), and the detector’s row is its diode. The validation page’s benches use the QPD and the Photodiode where they had the old split detector.","<b>Hikari’s glass catalogue</b>: its 375 glasses join Schott, Ohara, Hoya, CDGM and Sumita, some 1,540 in all, by their own dispersion formulas. The glass search lists each with its maker, nd, Vd and the wavelengths its formula is fitted over, as does the Optics designer’s list; a <b>Particle</b> and <b>JEKfilm</b>’s substrate can now be any catalogue glass too. When the light on a lens, prism, window, cube, clear STL object or particle lies outside its glass’s range, the part’s readout says so: the index there is the formula carried on, never held at its end.","<b>Video and GIF</b>: File › Export › <b>Video or GIF…</b> records the 2D bench or the 3D view as WebM, MP4 (where the browser makes it) or GIF, for a set time or a <b>sweep a frame a step</b>, each step taken once it is drawn in full, so a sweep becomes a clip. Choose the width, 1× or 2×, the frame rate, the steps, and whether each frame carries the sweep’s step and the readouts. A sweep’s own <b>Record this sweep</b> does the same for it alone. Recording changes nothing on the bench; Stop keeps what was recorded.","Fix: an opaque <b>STL object</b> across a beam now casts its shadow on it as a stop’s edge does: the beam keeps the light that misses it, its field is cut to the object’s outline and diffracts from it, and a detector or camera behind it reads what is left. A beam that only grazed an object went on whole before, and one whose middle met it ended, so a fan’s rays then reached a camera one by one and its peak could read several times too high.","Fix: a <b>Source</b> tipped up or down laid out its hex, cross or grid pattern straight up rather than across the beam, and turned its rays’ divergence as if the beam were level, so a steeply tipped converging fan did not meet at one point and a beam pointed straight down started half its rays above itself. A tipped fan is now the level fan turned.","A <b>Source</b> has a <b>Body</b>: a laser module as before, a <b>chip</b> a millimetre deep (a VCSEL, an LED), or <b>none</b>, so a source inside a device modelled round it no longer pokes a 20 mm tube out of its back.","Fix: a photodetector smaller than a Gaussian beam read too little, the share of the beam on its face counted twice (once by its housing’s bore, once over its face): a 60 mm beam on a 23 mm detector read half what lands on it. A beam cut on its way (an iris, a housing, a part’s rim, the edge of a part it went past) now arrives with the cut’s shadow on it, so the light that lands is cut once, to the cut’s shape; a fibre, a camera and a quadrant diode read it the same way.","An <b>STL object</b> (from a .stl or STEP file, or from JEKcad) can be made of a glass or plastic: set <b>Made of</b> to Glass or plastic and choose the material. Its faces then refract as any glass’s, in 3D, with the Fresnel loss of each polarisation and total reflection inside, so a printed light pipe, a cast prism or the window of a housing passes light. A Gaussian beam goes through it too.","A <b>Lamp</b> can stand in a <b>housing</b>: set its <b>Opening across</b> and every ray goes out through the opening, a cone about its direction (tipped up if you like), each carrying its share of the light that gets out. A lens in front of a housed lamp catches many rays where it caught a few, and a detector reads what it read before. The housing is drawn round the lamp on the bench and as a black can in 3D.","A lasing cavity’s light is drawn inside it, at the power circulating there, in 2D and 3D: the steady state’s beam is traced once round the loop at the saturated gain, and each output is the light that comes through its mirror. Only the output beam was drawn before. A cavity lases in the polarisation that loses least, found from probes of s and p round it, so a window at Brewster’s angle lets it lase in p whatever the seed’s polarisation (it stopped the laser before).","In 3D the black-anodised hardware (mounts, post holders, bases, platforms, stops, a detector’s or laser’s housing, a CCD, a spectrometer, a chopper) is lit as the dyed oxide it is, near-black and diffuse under a thin sheen, so every face shows its shape in either theme; a face turned away from the light used to show as a flat black hole. The stock holders’ edges are broken as machined parts’ are: blocks and platforms rounded at every edge and corner, plates’ outlines rounded and their faces’ edges chamfered. Their surfaces have a finish: anodising a fine bead-blasted grain under its clear seal, steel posts and adjusters ground along their length. The room’s light is kept out of the corners (ambient occlusion), so a clamp sits on its post, a screw in its plate and a base on the table. The light is softer: less from the sun and more from the sky and the room, with soft-edged shadows.","In 3D every post holder’s base is held to the table by a <b>cap screw</b> and washer through its slot. A bare <b>Photodiode</b> is a threaded housing with a BNC on its back, screwed into a fixed lens mount on a post, through an SM05-to-SM1 adapter ring when it is the smaller thread; the amplified detectors’ housings have a front plate, BNC jacks, a gain knob and a power light, and stand on a post under their middle.","A particle’s scattered light now always reaches a detector in its housing: the housing’s sides no longer crowd out the faint cone that reaches the diode, which had read the wrong amount at some distances. In 3D the diode now shows down the housing’s bore (a QPD’s with the cross of its gap).","A new detector, the <b>QPD</b> (quadrant photodiode): a disc of photodiode in four quarters with a gap between them, each quarter its own amplifier, and three outputs, <b>X</b> (right less left), <b>Y</b> (top less bottom) and the <b>sum</b>, to wire to a lock-in, a scope or a feedback loop. The Photodetector and Photodiode no longer split in four; a bench that split one opens with a QPD in its place.","A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.","On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey.","Fixes: a lock-in’s internal oscillator driving a steering mirror, with the light coming back into the lock-in, no longer reads as a loop when the parts were added in another order; a stop tipped and rolled (a knife edge rolled level) cuts a Gaussian beam above or below it as it cuts the rays."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],409],
+  ["1.1","12 October 2026",["<b>One light model</b> for the whole bench: View and Bench settings choose <b>Rays</b>, <b>Gaussian beams</b> or the <b>Diffracted field</b>, one at a time, and what is drawn is what every part reads. A photodiode, a QPD (its quarters and its X and Y beat notes too), a screen and a camera read the diffracted field in the field, the beams’ own fields with Gaussian beams, and ray hits in Rays. A part with no reading in the model chosen (a fibre tip in Rays, a particle outside the field) reads nothing and says which model reads it, rather than borrowing another model’s figure; in Rays a laser’s light reaching a detector by two paths is not read, as its fringe needs phases rays do not carry. A bench saved with the old ticks opens in the model it was showing, and a photodiode’s own <b>Read the light from</b> setting is gone.","Fix: a photodetector read from the <b>diffracted field</b> and driven by a circuit (a steering mirror, a modulator) read 0 V for ever: its field is now worked out at each level of the drive in the background, all at once, and its output says it is being worked out until it is. A Gaussian beam’s reading no longer moves in steps as a <b>knife edge</b> or a diode’s rim crosses it: each cell of the grid the light is read on counts by its share inside the edge, so a knife edge stepped across a beam reads the erf to a part in 10⁴.","Circuits are <b>clipped at their limits</b>: an amplifier, a TIA, a photodetector’s amplifier, a lock-in’s outputs and a DAQ’s range hold the signal there, and the DC and harmonics come from the clipped waveform, with noise taken as Gaussian, so noise near a rail counts. Noise alone through a comparator, a custom function or a drive gives its true mean and rms. A signal whose tones are too far apart to follow through one period is not worked out, and every block downstream says so, so no block shows a wrong number. Tones that share a period by their spacing (2 kHz and 3 kHz) are followed through it everywhere, and a drive’s table of the light adds levels until a spline follows it (an EOM driven past several Vπ now reads right).","Fix: the <b>3D view</b> opened on a paused sweep of a 2D field could wait for ever for its field: a render worker still at the last step it had rendered was asked for its share of the paused one, answered for another bench, and was asked again. A worker that has rendered a step is now given the bench again before anything else.","Fix: a particle’s <b>Caught by</b> list named each of a Photodetector’s housing plates after the detector, so a script asking for the detector’s share got the housing’s front, some twenty times the share on the diode. The housing is now one row, “Detector’s housing” (a covered Box’s walls likewise), and the detector’s row is its diode. The validation page’s benches use the QPD and the Photodiode where they had the old split detector.","<b>Hikari’s glass catalogue</b>: its 375 glasses join Schott, Ohara, Hoya, CDGM and Sumita, some 1,540 in all, by their own dispersion formulas. The glass search lists each with its maker, nd, Vd and the wavelengths its formula is fitted over, as does the Optics designer’s list; a <b>Particle</b> and <b>JEKfilm</b>’s substrate can now be any catalogue glass too. When the light on a lens, prism, window, cube, clear STL object or particle lies outside its glass’s range, the part’s readout says so: the index there is the formula carried on, never held at its end.","<b>Video and GIF</b>: File › Export › <b>Video or GIF…</b> records the 2D bench or the 3D view as WebM, MP4 (where the browser makes it) or GIF, for a set time or a <b>sweep a frame a step</b>, each step taken once it is drawn in full, so a sweep becomes a clip. Choose the width, 1× or 2×, the frame rate, the steps, and whether each frame carries the sweep’s step and the readouts. A sweep’s own <b>Record this sweep</b> does the same for it alone. Recording changes nothing on the bench; Stop keeps what was recorded.","Fix: an opaque <b>STL object</b> across a beam now casts its shadow on it as a stop’s edge does: the beam keeps the light that misses it, its field is cut to the object’s outline and diffracts from it, and a detector or camera behind it reads what is left. A beam that only grazed an object went on whole before, and one whose middle met it ended, so a fan’s rays then reached a camera one by one and its peak could read several times too high.","Fix: a <b>Source</b> tipped up or down laid out its hex, cross or grid pattern straight up rather than across the beam, and turned its rays’ divergence as if the beam were level, so a steeply tipped converging fan did not meet at one point and a beam pointed straight down started half its rays above itself. A tipped fan is now the level fan turned.","A <b>Source</b> has a <b>Body</b>: a laser module as before, a <b>chip</b> a millimetre deep (a VCSEL, an LED), or <b>none</b>, so a source inside a device modelled round it no longer pokes a 20 mm tube out of its back.","Fix: a photodetector smaller than a Gaussian beam read too little, the share of the beam on its face counted twice (once by its housing’s bore, once over its face): a 60 mm beam on a 23 mm detector read half what lands on it. A beam cut on its way (an iris, a housing, a part’s rim, the edge of a part it went past) now arrives with the cut’s shadow on it, so the light that lands is cut once, to the cut’s shape; a fibre, a camera and a quadrant diode read it the same way.","An <b>STL object</b> (from a .stl or STEP file, or from JEKcad) can be made of a glass or plastic: set <b>Made of</b> to Glass or plastic and choose the material. Its faces then refract as any glass’s, in 3D, with the Fresnel loss of each polarisation and total reflection inside, so a printed light pipe, a cast prism or the window of a housing passes light. A Gaussian beam goes through it too.","A <b>Lamp</b> can stand in a <b>housing</b>: set its <b>Opening across</b> and every ray goes out through the opening, a cone about its direction (tipped up if you like), each carrying its share of the light that gets out. A lens in front of a housed lamp catches many rays where it caught a few, and a detector reads what it read before. The housing is drawn round the lamp on the bench and as a black can in 3D.","A lasing cavity’s light is drawn inside it, at the power circulating there, in 2D and 3D: the steady state’s beam is traced once round the loop at the saturated gain, and each output is the light that comes through its mirror. Only the output beam was drawn before. A cavity lases in the polarisation that loses least, found from probes of s and p round it, so a window at Brewster’s angle lets it lase in p whatever the seed’s polarisation (it stopped the laser before).","In 3D the black-anodised hardware (mounts, post holders, bases, platforms, stops, a detector’s or laser’s housing, a CCD, a spectrometer, a chopper) is lit as the dyed oxide it is, near-black and diffuse under a thin sheen, so every face shows its shape in either theme; a face turned away from the light used to show as a flat black hole. The stock holders’ edges are broken as machined parts’ are: blocks and platforms rounded at every edge and corner, plates’ outlines rounded and their faces’ edges chamfered. Their surfaces have a finish: anodising a fine bead-blasted grain under its clear seal, steel posts and adjusters ground along their length. The room’s light is kept out of the corners (ambient occlusion), so a clamp sits on its post, a screw in its plate and a base on the table. The light is softer: less from the sun and more from the sky and the room, with soft-edged shadows.","In 3D every post holder’s base is held to the table by a <b>cap screw</b> and washer through its slot. A bare <b>Photodiode</b> is a threaded housing with a BNC on its back, screwed into a fixed lens mount on a post, through an SM05-to-SM1 adapter ring when it is the smaller thread; the amplified detectors’ housings have a front plate, BNC jacks, a gain knob and a power light, and stand on a post under their middle.","A particle’s scattered light now always reaches a detector in its housing: the housing’s sides no longer crowd out the faint cone that reaches the diode, which had read the wrong amount at some distances. In 3D the diode now shows down the housing’s bore (a QPD’s with the cross of its gap).","A new detector, the <b>QPD</b> (quadrant photodiode): a disc of photodiode in four quarters with a gap between them, each quarter its own amplifier, and three outputs, <b>X</b> (right less left), <b>Y</b> (top less bottom) and the <b>sum</b>, to wire to a lock-in, a scope or a feedback loop. The Photodetector and Photodiode no longer split in four; a bench that split one opens with a QPD in its place.","A part only partly inside another part’s glass, or tipped in it, meets the glass where it is: a ball lens standing half out of a block of water has water round the half inside and air round the rest, and the block’s face where it runs through the ball is no face at all.","On the Light theme, white light whose colours a part has taken in different shares is drawn tinted by them: the reflection off a soap film shows its colour, and light through a clear part stays grey."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],410],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -75810,7 +76074,8 @@ const TOURS = {
     { text: 'Add a <b>Mirror</b> and drag it into the straight-through beam. Then turn it to face the splitter: click it and set its <b>Angle</b> to 180 in the panel (the way it faces), or drag its round handle.', target: 'mirror', done: () => tourEls('mirror').some(tourRetro) },
     { text: 'Add a second <b>Mirror</b> in the beam the splitter turned, and turn it to face the splitter too (Angle 90 or −90, whichever points back at it).', target: 'mirror', done: () => tourEls('mirror').filter(tourRetro).length >= 2 },
     { text: 'Light from both arms now meets again at the splitter. Add a <b>Screen</b> on the splitter’s fourth side, the output port, and turn it to face the splitter (its Angle is the way it faces).', target: 'screen',
-      done: () => { const n = Math.max(1, ...tourEls('source').map(e => e.rays || 1)); return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= 1.5 * n; }); } },
+      // (both arms: in Rays, more rays than one arm sends; with beams, two beams)
+      done: () => { const n = lightMode() === 'rays' ? 1.5 * Math.max(1, ...tourEls('source').map(e => e.rays || 1)) : 2; return tourEls('screen').some(e => { const st = screenStats(e); return st && st.count >= n; }); } },
     { text: 'Click the screen: its plot shows the two beams interfering. Now nudge one mirror with the arrow keys, or give its position a sweep and press Play, and watch the output rise and fall.', final: true }] },
   periscope: { title: 'Build a periscope in 3D', tab: 'Tour: periscope', steps: [
     { text: 'Add a light source: <b>+ Add part</b> (or A), then <b>Source</b>. It sends its beam to the right, 75 mm above the breadboard.', target: 'source', done: () => tourEls('source').length, after: () => tourPlace('source', -90, 0) },

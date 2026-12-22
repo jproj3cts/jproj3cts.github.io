@@ -94,7 +94,7 @@ test('a matched cavity on its lock passes the Airy value at a finesse of 3,000 a
   const PD = await import('../../src/engines/pd-cavity.js'), ST = await import('../../src/state/project.js'), { openBench } = await import('../../headless.mjs');
   const w0 = Math.sqrt(633e-6 / Math.PI * Math.sqrt(250 * 550));
   for (const [R, tol] of [[99.9, 1e-3], [99.99, 6e-3]]) {
-    const B = await openBench({ format: 'jekray', version: 1, snap: 0, maxBounces: 40, minPower: 1e-16, ghosts: false, elements: [
+    const B = await openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, snap: 0, maxBounces: 40, minPower: 1e-16, ghosts: false, elements: [
       { type: 'source', id: 'S', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 633, width: 0.5, divergence: 0, rays: 1, gauss: true, w0, z0: 50, pol: 's', popN: 256 },
       { type: 'mirror', id: 'M1', name: 'M1', x: 0, y: 0, angle: 0, length: 25, reflect: R },
       { type: 'mirror', id: 'M2', name: 'M2', x: 250, y: 0, angle: 180, length: 25, reflect: R, R: 800 },

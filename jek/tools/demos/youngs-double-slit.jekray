@@ -81,5 +81,11 @@
       "mtfFreq": 50,
       "sweeps": {}
     }
-  ]
+  ],
+  "light": {
+    "rays": false,
+    "envelope": false,
+    "field": true,
+    "scale": "lin"
+  }
 }

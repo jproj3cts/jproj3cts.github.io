@@ -388,7 +388,7 @@ function sweepControls(el, path, sw, label) {
     bindSync(inp, () => { inp.placeholder = 'auto (' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + ')'; });
     table.append(row('Steps', inp, '', 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown; every cycle comes back to the same ones, so each is worked out once'));
   }
-  // the diffracted field: rendered ahead for the steps when the bench shows it (Light › Show the diffracted field), the
+  // the diffracted field: rendered ahead for the steps when the bench shows it (the light model, Diffracted field), the
   // sweep playing meanwhile without it, added once every step's is there (ui/sweeps.js: a sweep plays in layers)
   {
     const shows = () => sweepShowsField();

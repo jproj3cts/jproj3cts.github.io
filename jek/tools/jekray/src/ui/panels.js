@@ -20,7 +20,7 @@ import { cabs2 } from '../../../shared/core/numeric.js';
 import { filmSubCost } from '../../../shared/core/coatdesign.js';
 import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
-import { benchNms, getEl, normElement } from '../state/elements.js';
+import { benchNms, getEl, lightMode, normElement } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
 import { linkBudget, rfSweep } from '../engines/rf-sweep.js';
 import { getCss, inkA, removeFibre } from './render.js';
@@ -259,13 +259,14 @@ export function readoutTabs(el, stabs) {
   }
   bindSync(tabs, () => {
     const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
+    const mode = lightMode(), inField = 'read in the diffracted field: View \u203a Diffracted field';
     const why = {
-      rays: all.some(t => !t.chief) ? '' : 'No rays of a fan reach ' + what + ' (the bench\u2019s Light, Show the rays, on)',
-      aber: all.some(t => !t.chief) ? '' : 'No rays of a fan reach ' + what + ' to sweep across the field',
-      plots: all.length ? '' : 'Nothing reaches ' + what,
+      rays: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Rays are traced in the Rays model: View \u203a Rays' : 'No rays of a fan reach ' + what,
+      aber: all.some(t => !t.chief) ? '' : mode !== 'rays' ? 'Aberrations are worked out from rays: View \u203a Rays' : 'No rays of a fan reach ' + what + ' to sweep across the field',
+      plots: mode !== 'field' ? 'Its diffraction maps and plots are ' + inField : all.length ? '' : 'Nothing reaches ' + what,
       pulse: ((lastTrace.pulses && lastTrace.pulses[el.id]) || []).length ? '' : 'No pulse reaches ' + what + ' (a source or fibre laser with \u201cPulsed\u201d ticked)',
-      trap: (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what + ' (the bench\u2019s Light showing the beams\u2019 envelope or field)',
-      scatter: (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what + ' (the bench\u2019s Light showing the beams\u2019 envelope or field)',
+      trap: mode !== 'field' ? 'A trap is ' + inField : (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what,
+      scatter: mode !== 'field' ? 'A particle\u2019s light is ' + inField : scatterPrep(el) ? '' : 'No Gaussian beam reaches ' + what,
     };
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
   });

@@ -1,7 +1,7 @@
 {
   "format": "jekray",
   "version": 1,
-  "name": "Fox\u2013Li resonator, N = 1",
+  "name": "Fox–Li resonator, N = 1",
   "view": {
     "cx": 197.47235387045814,
     "cy": 0,
@@ -85,5 +85,11 @@
       "mtfFreq": 50,
       "sweeps": {}
     }
-  ]
+  ],
+  "light": {
+    "rays": false,
+    "envelope": false,
+    "field": true,
+    "scale": "lin"
+  }
 }

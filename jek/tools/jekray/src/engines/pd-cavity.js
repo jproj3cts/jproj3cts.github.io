@@ -4,10 +4,10 @@ import { cdotc } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { deg, project } from '../state/project.js';
-import { getEl } from '../state/elements.js';
+import { getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceLines, traceScene } from './trace.js';
-import { arrival3, deviceCache } from './fibre-face.js';
+import { arrival3, deviceCache, qpdAdd, qpdOut } from './fibre-face.js';
 import { popStats } from './field.js';
 import { cavLoops } from './cavity.js';
 import { popStats2 } from './field2d.js';
@@ -23,6 +23,8 @@ import { cavLoadKey } from './scatter-cavity.js';
    are summed over the diode as a screen sums them, and beat against each other. */
 const cavReach = new WeakMap();
 export function viaCavity(el) {
+  // (a cavity's solved field is the Field model's; in the Gaussian model its beams' passes are added as fields)
+  if (lightMode() !== 'field') return false;
   let m = cavReach.get(lastTrace);
   if (!m) {
     const B = lastTrace.beams || [], inLoop = new Set();
@@ -57,32 +59,44 @@ export function detectorField(el, R) {
   const E = hits.map(h2 => { const fn = segFieldAt(h2, sYx, sYy); return pts.map(([u, v]) => fn(u, v) || [0, 0, 0, 0]); });
   const L = h2 => (h2.sg.b.gpl || 0) + (h2.sg.b.ng || h2.sg.b.n) * h2.sg.b.len + lagOf(h2.sg.src), root = h2 => splitRoot(h2.sg.src);
   const base = h2 => h2.sg.coh.replace(/@[^#]*/, ''), fo = h2 => h2.sg.b.fo || 0;
-  // each pair's overlap over the diode, in the beam's own cross-section
-  const ov = (i, j) => {
+  // each point's weight in what is read (1 over the disc; a QPD's quarter, or its X or Y output, the share of the point's
+  // cell it takes, as qpdAdd and qpdOut give it, the gap none)
+  const Wq = el.qpd ? pts.map(([u, v]) => { const q = [0, 0, 0, 0]; qpdAdd(q, u, v, 1, el.gap, du, dv); return q; }) : null;
+  // each pair's overlap over the diode, in the beam's own cross-section, weighed by wt (per point)
+  const ov = (i, j, wt) => {
     let re = 0, im = 0;
-    for (let k = 0; k < pts.length; k++) { const c = cdotc(E[i][k], E[j][k]); re += c[0]; im += c[1]; }
+    for (let k = 0; k < pts.length; k++) { const w = wt ? wt[k] : 1; if (!w) continue; const c = cdotc(E[i][k], E[j][k]); re += w * c[0]; im += w * c[1]; }
     const hxOf = h2 => h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;      // a beam met sloped up the face lights more of it, less brightly
     const w = du * dv * Math.sqrt(Math.abs(hits[i].p * hits[j].p) * hxOf(hits[i]) * hxOf(hits[j])) / Math.sqrt(hits[i].sg.repr * hits[j].sg.repr);
     return [re * w, im * w];
   };
-  const tones = new Map(), add = (fq, re, im, incoh) => { const k = (incoh ? 'x' : '') + Math.round(fq), t = tones.get(k) || { f: fq, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t); };
-  for (let i = 0; i < hits.length; i++) for (let j = i; j < hits.length; j++) {
-    const A = hits[i], B = hits[j], rA = root(A), rB = root(B);
-    if (A.sg.coh === B.sg.coh) {                      // one launch at one frequency: its DC
-      const c = ov(i, j), g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
-      out.mw += (i === j ? 1 : 2) * gam * c[0] * (A.sg.b.lmw || 0);
-    } else if (base(A) === base(B) && fo(A) !== fo(B)) {
-      // ov(i, j) is <E_i conj(E_j)>; the beat's phase is that of conj(E_X) E_Y, X the lower
-      let c = ov(i, j), X = A, Y = B;
-      if (fo(A) > fo(B)) { X = B; Y = A; } else c = [c[0], -c[1]];
-      const g = cohGamma(rA), w = 2 * (g ? g(L(X) - L(Y)) : 1) * (A.sg.b.lmw || 0);
-      add(fo(Y) - fo(X), w * c[0], w * c[1], false);
-    } else if (rA !== rB) {
-      const df = Math.abs(C_MM / (B.sg.b.nm * 1e-6) + fo(B) - C_MM / (A.sg.b.nm * 1e-6) - fo(A));
-      if (df < 1e12) { const c = ov(i, j); add(df, 2 * Math.sqrt((A.sg.b.lmw || 0) * (B.sg.b.lmw || 0)) * Math.hypot(c[0], c[1]), 0, true); }
+  const read = wt => {
+    let mw = 0;
+    const tones = new Map(), add = (fq, re, im, incoh) => { const k = (incoh ? 'x' : '') + Math.round(fq), t = tones.get(k) || { f: fq, re: 0, im: 0, incoh }; t.re += re; t.im += im; tones.set(k, t); };
+    for (let i = 0; i < hits.length; i++) for (let j = i; j < hits.length; j++) {
+      const A = hits[i], B = hits[j], rA = root(A), rB = root(B);
+      if (A.sg.coh === B.sg.coh) {                      // one launch at one frequency: its DC
+        const c = ov(i, j, wt), g = cohGamma(rA), gam = i === j || !g ? 1 : g(L(A) - L(B));
+        mw += (i === j ? 1 : 2) * gam * c[0] * (A.sg.b.lmw || 0);
+      } else if (base(A) === base(B) && fo(A) !== fo(B)) {
+        // ov(i, j) is <E_i conj(E_j)>; the beat's phase is that of conj(E_X) E_Y, X the lower
+        let c = ov(i, j, wt), X = A, Y = B;
+        if (fo(A) > fo(B)) { X = B; Y = A; } else c = [c[0], -c[1]];
+        const g = cohGamma(rA), w = 2 * (g ? g(L(X) - L(Y)) : 1) * (A.sg.b.lmw || 0);
+        add(fo(Y) - fo(X), w * c[0], w * c[1], false);
+      } else if (rA !== rB) {
+        const df = Math.abs(C_MM / (B.sg.b.nm * 1e-6) + fo(B) - C_MM / (A.sg.b.nm * 1e-6) - fo(A));
+        if (df < 1e12) { const c = ov(i, j, wt); add(df, 2 * Math.sqrt((A.sg.b.lmw || 0) * (B.sg.b.lmw || 0)) * Math.hypot(c[0], c[1]), 0, true); }
+      }
     }
+    return { mw, tones: [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f) };
+  };
+  Object.assign(out, read(null));
+  // a QPD: its quarters' light, and the beat notes on its X and Y outputs, each output's own weights
+  if (Wq) {
+    out.q4 = [0, 1, 2, 3].map(n => read(Wq.map(q => q[n])).mw);
+    out.qtones = { x: read(Wq.map(q => qpdOut(q, 'x'))).tones, y: read(Wq.map(q => qpdOut(q, 'y'))).tones };
   }
-  out.tones = [...tones.values()].map(t => ({ f: t.f, amp: Math.hypot(t.re, t.im), ph: Math.atan2(t.im, t.re), incoh: t.incoh })).filter(t => t.amp > 1e-12).sort((x, y) => x.f - y.f);
   out.nm = hits[0].sg.b.nm;
   return out;
 }

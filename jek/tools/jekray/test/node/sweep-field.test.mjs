@@ -88,7 +88,7 @@ test('a screen’s figures made without the Strehl ratio (a sweep’s steps) are
   const { popDiffraction, popScreenPrep, popStrehlFill, popStrehlIdeal, popStrehlSet } = await import('../../src/engines/diffraction.js');
   const { strehlOf, popScreenCache } = await import('../../src/engines/pd-cavity.js');
   for (const round of [true, false]) {
-    E2.EL.loadProject({ format: 'jekray', version: 1, elements: [
+    E2.EL.loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
       { type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 2, popN: 256, rays: 3, width: 6, ...(round ? {} : { popModel: '2d' }) },
       { type: 'lens', id: 'L', name: 'L1', x: 0, y: round ? 0 : 0.8, angle: 0, diameter: 12.7, surfaces: [{ R: 51.5 }, { R: null }], gaps: [4], materials: [{ glass: 'N-BK7' }] },
       { type: 'screen', id: 'C', name: 'Sc', x: 100, y: 0, angle: 180, length: 10 }] });

@@ -8,7 +8,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { deg, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { frame, toWorld, toWorldDir } from '../core/mask.js';
-import { arrivalField, faceArrivals, fanFromFibre, mmShare, tipModeW } from './fibre-face.js';
+import { arrivalField, faceArrivals, fanFromFibre, mmShare, notRead, tipModeW } from './fibre-face.js';
 import { PIC } from './pic.js';
 import { ELEC } from './elec.js';
 import { modS } from './mods.js';
@@ -355,6 +355,7 @@ export function thruPartner(el) {
    so the network weighs them against each other by gamma. */
 function tipInputs(el) {
   const out = [];
+  if (notRead(el)) return out;
   // multimode: each beam's own polarisation, scaled to the share it gets in
   if (el.mm) {
     for (const A of faceArrivals(el)) { const f = Math.sqrt(mmShare(el, A)); out.push({ E: A.J.map(v => v * f), key: A.coh, nm: A.nm, dl: A.gpl + A.lag, root: splitRoot(A.src), lp: A.b.lmw }); }

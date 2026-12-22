@@ -9,7 +9,7 @@ import { ddaAlpha, ddaExtAbs, ddaFar, ddaPlan, ddaPlaneWave, ddaSolver } from '.
 import { Z0_OHM, coneGrid, dipoleFar, farPower, farPowerAlong, mieFarWaves, smallAlpha, sphereGrid, sphereTotals } from '../core/scatter.js';
 import { LIN_TOL, arrSig, linCombine, linFit, linStore } from '../core/linmemo.js';
 import { deg, project } from '../state/project.js';
-import { allSources, beamOn, getEl } from '../state/elements.js';
+import { allSources, beamOn, getEl, lightMode } from '../state/elements.js';
 import { lastTrace, zOf } from './trace.js';
 import { popKeyOf, popRun } from './beam-tree.js';
 import { trapBeams, trapLegAt, trapMedium, trapSolve } from './diffraction.js';
@@ -65,6 +65,8 @@ export function particleBeams(el, B = lastTrace.beams || []) {
   return out;
 }
 function particlePrep(el) {
+  // (a particle's light is the diffracted field's, the Field model's: in the others it takes none)
+  if (lightMode() !== 'field') return null;
   const B = lastTrace.beams || [], near = particleBeams(el, B);
   if (!near.length) return null;
   const keep = new Set();

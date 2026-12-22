@@ -10,7 +10,9 @@ const { diffraction, popScreenCache } = await import('../../src/engines/pd-cavit
 const { ccdPhotons, ccdCurve } = await import('../../src/core/ccd.js');
 const { SPEC_SENSORS } = await import('../../src/parts/spectrometer.js');
 
-const bench = elements => ({ format: 'jekray', version: 1, name: 'ccd', maxBounces: 40, minPower: 1e-6, ghosts: false, elements });
+// the light model the benches are read in: the diffracted field, or with Gaussian beams when physics-ccd-gauss runs this file
+const MODE = globalThis.JEK_CCD_MODE || 'field';
+const bench = elements => ({ format: 'jekray', version: 1, light: { rays: false, envelope: MODE === 'gauss', field: MODE === 'field' }, name: 'ccd', maxBounces: 40, minPower: 1e-6, ghosts: false, elements });
 const laser = o => Object.assign({ type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 633, width: 1, gauss: true, w0: 0.5, z0: 50, pol: 's', rays: 1, power: 2 }, o);
 const ccd = o => Object.assign({ type: 'ccd', name: 'C', x: 50, y: 0, angle: 180, nx: 400, ny: 400, pitch: 10, exposure: 1e-6, noise: false }, o);
 function run(elements) {
@@ -58,8 +60,7 @@ test('two beams of one laser crossing on the sensor: fringes at the wavelength o
     { type: 'mirror', name: 'M1', x: -60, y: 40, angle: -90 + th / 2 * 180 / Math.PI, length: 20 },
     { type: 'mirror', name: 'M2', x: -20, y: 0, angle: 180, length: 20 },
     ccd({ x: -60, y: -40, angle: 90, nx: 512, ny: 64, pitch: 5 })]);
-  const D = diffraction(c);
-  assert.ok(D && D.arrivals >= 2, 'both arms arrive: ' + (D && D.arrivals));
+  if (MODE === 'field') { const D = diffraction(c); assert.ok(D && D.arrivals >= 2, 'both arms arrive: ' + (D && D.arrivals)); }
   const r = ccdRead(c), row = Array.from(r.mu.subarray(32 * r.nx, 33 * r.nx));
   // the fringe period from the row's strongest Fourier component (away from zero)
   let best = 0, at = 0;
@@ -93,7 +94,7 @@ test('a lamp has no field on the sensor: its rays arrive one by one, each with i
   assert.deepEqual(lit, [Math.floor(200 - step), 200, Math.floor(200 + step)], 'the pixels lit: ' + lit);
 });
 
-test('a beam drawn as rays is still read as its field, once: a top-hat beam’s power, not its rays’ on top', () => {
+test('a beam drawn as rays is still read as its field, once: a top-hat beam’s power, not its rays’ on top', { skip: MODE !== 'field' && 'a top-hat beam has a field only in the diffracted field' }, () => {
   const c = run([{ type: 'source', name: 'Fan', x: -50, y: 0, angle: 0, wavelength: 633, width: 2, rays: 5, power: 1 }, ccd({ nx: 400, ny: 400, pitch: 10 })]), r = ccdRead(c);
   near(r.mW, 1, 0.01, 'mW on the pixels');
   let lit = 0; r.mu.forEach(v => { if (v > 0.01 * r.peak) lit++; });

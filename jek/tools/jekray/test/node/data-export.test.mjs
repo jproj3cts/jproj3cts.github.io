@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { engine, openFile } from '../../headless.mjs';
+import { engine, openBench, openFile } from '../../headless.mjs';
 
 const DEMO = n => fileURLToPath(new URL('../../../demos/' + n + '.jekray', import.meta.url));
 const DIR = fileURLToPath(new URL('../../../../assets/vendor/pyodide/314.0.7/', import.meta.url));
@@ -25,17 +25,23 @@ const colOf = (T, n) => T.cols.find(c => c.name === n);
 const rowsOf = T => T.cols[0].values.map((_, i) => Object.fromEntries(T.cols.map(c => [c.name, c.values[i]])));
 
 test('a Michelson: its two screens’ readouts, ray hits and field maps, its beams, its sweep, its parts', async () => {
-  const B = await openFile(DEMO('michelson'));
+  // each light model's own: in Rays the screens' ray hits, in Gaussian beams the beams, in the diffracted field its maps
+  const inModel = async m => openBench(Object.assign(JSON.parse(fs.readFileSync(DEMO('michelson'), 'utf8')), { light: { rays: m === 'rays', envelope: m === 'gauss', field: m === 'field' } }));
+  const G = await inModel('gauss'), Gi = G.data();
+  assert.deepEqual(Gi.map(i => i.name), ['readouts', 'beams', 'sweeps', 'parts', 'bench']);
+  const Fi = (await inModel('field')).data();
+  assert.deepEqual(Fi.map(i => i.name), ['readouts', 'Output port field', 'Output port field along', 'Output port field up', 'Input port field', 'Input port field along', 'Input port field up', 'beams', 'sweeps', 'parts', 'bench']);
+  const B = await inModel('rays');
   const items = B.data();
-  assert.deepEqual(items.map(i => i.name), ['readouts', 'Output port hits', 'Output port field', 'Output port field along', 'Output port field up',
-    'Input port hits', 'Input port field', 'Input port field along', 'Input port field up', 'beams', 'sweeps', 'parts', 'bench']);
+  assert.deepEqual(items.map(i => i.name), ['readouts', 'Output port hits', 'Input port hits', 'sweeps', 'parts', 'bench']);
   const R = rowsOf(byName(items, 'readouts'));
   const read = (part, what) => R.find(r => r.part === part && r.reading === what);
   assert.deepEqual([read('Output port', 'Rays hitting').value, read('Output port', 'RMS spot').unit, read('Output port', 'Power received').unit], [14, 'mm', '%']);   // 7 hexapolar rays from each arm
   // the same figures the panel and J.stats give
   const st = B.screen('Output port');
   assert.ok(Math.abs(read('Output port', 'RMS spot').value - st.rms) <= 1e-5 * st.rms && Math.abs(read('Output port', 'Power received').value - st.powerPct) < 1e-3);
-  assert.ok(read('Output port', 'Beam radius (1/e²)').value > 0.9 && read('Output port', 'Strehl ratio').unit === '');
+  const RG = rowsOf(byName(Gi, 'readouts')), RF = rowsOf(byName(Fi, 'readouts'));
+  assert.ok(RG.find(r => r.part === 'Output port' && r.reading === 'Beam radius (1/e²)').value > 0.9 && RF.find(r => r.part === 'Output port' && r.reading === 'Strehl ratio').unit === '');
   assert.ok(R.every(r => typeof r.unit === 'string' && r.type === 'Screen' && r.tab === 'Bench 1'));
   // the hits: a row for each ray, every column with its unit
   const H = byName(items, 'Output port hits');
@@ -45,15 +51,15 @@ test('a Michelson: its two screens’ readouts, ray hits and field maps, its bea
   const pw = colOf(H, 'power').values.reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(pw - st.powerPct) < 1e-6, 'the hits’ shares add up to the screen’s');
   // the field map: square, its axes in mm, as the plot draws it
-  const F = byName(items, 'Output port field'), U = byName(items, 'Output port field along');
+  const F = byName(Fi, 'Output port field'), U = byName(Fi, 'Output port field along');
   assert.deepEqual(F.shape, [256, 256]); assert.equal(U.unit, 'mm'); assert.equal(U.shape[0], 256);
   assert.ok(Math.max(...F.data) > 0 && U.data[0] < 0 && U.data[255] > 0);
   // beams: q and the radius at both ends, the waist and divergence in the medium
-  const Bm = rowsOf(byName(items, 'beams'));
+  const Bm = rowsOf(byName(Gi, 'beams'));
   assert.ok(Bm.length > 3 && Bm.every(b => b.wavelength === 633 && b['radius at the start'] > 0.9 && b['waist radius'] > 0.99 && b['waist radius'] < 1.01));
   const b0 = Bm.find(b => b.parent === -1);
   assert.ok(b0 && b0.source === 'Laser' && Math.abs(b0['divergence (half angle)'] - 1000 * 633e-6 / (Math.PI * 1)) < 1e-6, 'θ = λ / (π w0), in mrad');
-  assert.ok(byName(items, 'beams').cols.every(c => c.unit !== undefined) && colOf(byName(items, 'beams'), 'q real').unit === 'mm');
+  assert.ok(byName(Gi, 'beams').cols.every(c => c.unit !== undefined) && colOf(byName(Gi, 'beams'), 'q real').unit === 'mm');
   // the sweep on the moving mirror, and the parts with all their settings
   const Sw = rowsOf(byName(items, 'sweeps'));
   assert.deepEqual([Sw.length, Sw[0].part, Sw[0].parameter], [1, 'Moving mirror', 'x']);
@@ -61,7 +67,7 @@ test('a Michelson: its two screens’ readouts, ray hits and field maps, its bea
   assert.equal(P.length, 6); assert.equal(JSON.parse(P.find(p => p.name === 'Laser').settings).wavelength, B.element('Laser').wavelength);
   assert.equal(byName(items, 'bench').value.elements.length, 6);
   // the counts the dialog shows
-  assert.deepEqual(DX.dataCounts(), { readouts: 2, screens: 2, beams: Bm.length, sweeps: 1, bench: 6 });
+  assert.deepEqual(DX.dataCounts(), { readouts: 2, screens: 2, beams: 0, sweeps: 1, bench: 6 });   // (the bench in Rays: no beams)
 });
 
 test('RF: an antenna’s and a receiving horn’s readouts, its link budget, and its frequency sweep', async () => {

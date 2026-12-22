@@ -52,7 +52,7 @@ export function nlcPanel(el) {
       rows.push([who + 'Boyd\u2013Kleinman h (best 1.068)', String(+r.h.toPrecision(3))]);
       if (Math.abs(r.mu) > 0.2) rows.push([who + 'Waist from the middle', (+(r.mu * 50).toPrecision(2)) + '% of the length']);
     }
-    if (!hits.length) rows.push(['', 'No Gaussian beam crosses it. Send a laser through it focused near its middle (the bench’s Light showing the beams’ envelope or field).']);
+    if (!hits.length) rows.push(['', 'No Gaussian beam crosses it. Send a laser through it focused near its middle (the bench’s light model, Gaussian beams or the diffracted field).']);
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawNlcTuning(cv, el, hits);

@@ -24,7 +24,7 @@ const say = (...a) => { if (process.env.SHOW) console.log('#', ...a); };
 const LASER = { id: 'laser', type: 'source', name: 'Laser', x: -40, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: 0.02, z0: 40, rays: 0, traceRays: false, power: 1, pol: 's' };
 const mirrors = (kind, d = 0) => { const [R, k] = kind === 'concentric' ? [10, 0] : [20, -1];
   return [{ id: 'm1', type: 'mirror', name: 'M1', x: -10, y: 0, angle: 0, length: 5, reflect: 90, transmit: 10, R, k }, { id: 'm2', type: 'mirror', name: 'M2', x: 10 - d, y: 0, angle: 180, length: 5, reflect: 90, transmit: 10, R, k }]; };
-const doc = els => ({ format: 'jekray', version: 1, name: 't', maxBounces: 60, minPower: 1e-6, benches: [{ id: 'b1', name: 'B' }], tab: 'b1', elements: els.map(e => Object.assign({ bench: 'b1' }, e)) });
+const doc = els => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, name: 't', maxBounces: 60, minPower: 1e-6, benches: [{ id: 'b1', name: 'B' }], tab: 'b1', elements: els.map(e => Object.assign({ bench: 'b1' }, e)) });
 
 for (const [name, model, rn] of [['concentric', 'rayleigh', 'dipole'], ['concentric', 'mie', 'mie'], ['concentric', 'dda', 'mie'], ['concentric-along', 'rayleigh', 'dipole'], ['concentric-across', 'rayleigh', 'dipole'],
   ['concentric-2um', 'rayleigh', 'dipole'], ['concentric-10um', 'rayleigh', 'dipole'], ['concentric-50um', 'rayleigh', 'dipole'], ['confocal', 'rayleigh', 'dipole'], ['confocal', 'mie', 'mie'],

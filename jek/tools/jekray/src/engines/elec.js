@@ -5,20 +5,20 @@ import { fmtHz } from '../core/format.js';
 import { MODS } from '../core/modulators.js';
 import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
 import { V, nextName, num, project } from '../state/project.js';
-import { VSRC, benchNms, detR, getEl, normElement, setVSRC, srcBody } from '../state/elements.js';
+import { VSRC, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
   lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey, setLastTraceMs, traceKeyNow,
   traceScene, traceSceneRaw
 } from './trace.js';
-import { QPD_CH, detectorReading, rfCoupling } from './fibre-face.js';
+import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
 import { NET_SIZE, netFit, netPlace } from '../core/net-size.js';
 import { detHoused, detJacks } from '../core/det-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal, qpdTones } from './detector.js';
 import { diffCache } from './diffraction.js';
-import { detFieldGen, detectorField, detectorFieldResult, statsCache } from './pd-cavity.js';
+import { detFieldGen, detectorField, statsCache } from './pd-cavity.js';
 import { popRun } from './beam-tree.js';
 import { popScreenPrep } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
@@ -843,7 +843,8 @@ export function solve(lite) {
       const OS = opticalSignals(drives, dets);
       for (const D of dets) {
         const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
-        const P = OS.P.get(detKey(D));
+        const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(E).refused : '';
+        if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model')); continue; }
         if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out from the diffracted field, at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
@@ -1211,7 +1212,7 @@ export function elecExtra(el) {
 /* the settings an optical part keeps for the electronics, saved only when set */
 function elecNormExtra(e, o) {
   if ((o.type === 'detector' || ((o.type === 'fcomp' || o.type === 'pic') && o.kind === 'pd')) && e.diode === true && !o.qpd) o.diode = true;   // no amplifier: a current out (a QPD always has its amplifiers)
-  if (o.type === 'detector' && e.fieldSample === true) o.fieldSample = true;
+  // (a detector once chose to read the diffracted field, fieldSample: the bench's light model decides now, and it is dropped)
   if (isLaser(o) && e.ext === true) o.ext = true;            // under external control: its mod and fm inputs
   for (const k of ['modk', 'fmk', 'vsat', 'vpi']) if (e[k] !== undefined && e[k] !== null && isFinite(e[k])) o[k] = +e[k];
 }
@@ -1279,15 +1280,18 @@ function setsOf(snap) {
    without a worker, or if the worker failed, on the spot. */
 let levelSets = null;
 const FL = { got: new Map(), want: new Map(), asked: '', gen: 0, failed: false };
-function fieldLevelMw(el) {
+// (what a level keeps: the whole disc's mW, and a QPD's X and Y outputs' too; a particle's scattered light on it added on
+// the page, as detectorReading adds it, from the level's own trace)
+const levelOf = (el, r) => el.qpd ? { sum: r.mw, x: r.q4 ? qpdOut(r.q4, 'x') : 0, y: r.q4 ? qpdOut(r.q4, 'y') : 0 } : r.mw;
+function fieldLevelMw(el, ch) {
   const J = popScreenPrep(el);
   if (!J) return 0;
-  const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey();
-  if (FL.got.has(key)) return FL.got.get(key);
+  const key = el.id + '|' + J.key + '|' + el.length + cavLoadKey(), pick = v => typeof v === 'number' ? v : v[ch || 'sum'];
+  if (FL.got.has(key)) return pick(FL.got.get(key)) + scatOnDet(el, ch);
   if (TEST_MODE || FL.failed || !hooks.fieldWorker()) {
-    const mw = detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })).mw;
-    FL.got.set(key, mw);
-    return mw;
+    const v = levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })));
+    FL.got.set(key, v);
+    return pick(v) + scatOnDet(el, ch);
   }
   FL.want.set(key, { id: el.id, sets: levelSets });
   return NaN;
@@ -1313,7 +1317,7 @@ function askLevels() {
 export function detLevels(states) {
   return states.map(({ sets, ids }) => withOptics(() => {
     for (const [id, ch, del] of sets) { const e = getEl(id); if (!e) continue; Object.assign(e, ch); for (const k of del) delete e[k]; }
-  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })).mw : 0; })));
+  }, () => ids.map(id => { const el = getEl(id), J = el && popScreenPrep(el); return J ? levelOf(el, detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep }))) : 0; })));
 }
 const pendingSig = unit => Object.assign(refusedSig(unit, 'being worked out'), { pending: true });
 export const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd');
@@ -1321,14 +1325,11 @@ export const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el
 const detKey = D => D.el.id + (D.ch ? '|' + D.ch : '');
 function readDet(D) {
   const el = D.el;
+  // in the diffracted field, a drive's levels from the field worker, off the page (all asked for at once; see fieldLevelMw)
+  if (el.type === 'detector' && levelSets && lightMode() === 'field' && !hooks.fieldHeld() && !notRead(el)) return fieldLevelMw(el, D.ch);
   if (D.ch) return detectorReading(el).qpd[D.ch].mw;
   if (el.type === 'fcomp') return pdNetMw(el);
   if (el.type === 'pic') return lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0;
-  // sampled from the field: from the field worker, off the page (the last reading meanwhile)
-  if (el.fieldSample && !hooks.fieldHeld()) {
-    if (levelSets) return fieldLevelMw(el);
-    const r = detectorFieldResult(el); return r ? r.mw : 0;
-  }
   return detectorReading(el).mw;
 }
 const scaled = (S, k, unit) => { const o = zero(unit || S.unit); o.dc = k * S.dc; o.tones = S.tones.map(t => ({ f: t.f, re: k * t.re, im: k * t.im })); for (let i = 0; i < NF; i++) o.psd[i] = k * k * S.psd[i]; return o; };

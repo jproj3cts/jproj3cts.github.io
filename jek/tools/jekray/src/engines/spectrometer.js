@@ -1,7 +1,7 @@
 import { splitRoot } from '../core/coherence.js';
 import { beamOn, getEl } from '../state/elements.js';
 import { lastTrace, raysLaunched, sourceLines } from './trace.js';
-import { arrivalField, arrivalWindow, deviceMemo, erfA, faceArrivals, groupsOf } from './fibre-face.js';
+import { arrivalField, arrivalWindow, deviceMemo, erfA, faceArrivals, groupsOf, notRead } from './fibre-face.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
 
 /* ==========================================================================
@@ -47,7 +47,7 @@ export function specLines(el) {
     let face = 0, thru = 0;
     const sinNA = el.na;
     // Gaussian launches: |E|^2 over the entrance, the beam's fields added within each launch, if it comes within the NA
-    for (const G of groupsOf(faceArrivals(el))) {
+    for (const G of notRead(el) ? [] : groupsOf(faceArrivals(el))) {
       const root = splitRoot(G[0].src), P0 = G[0].b.lmw || 0;
       const W = arrivalWindow(G, Infinity), sinA = Math.sqrt(Math.max(0, 1 - G[0].ldx * G[0].ldx));
       const integrate = (u0, u1, v0, v1, keep) => {

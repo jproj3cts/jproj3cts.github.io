@@ -13,7 +13,7 @@ const { popStats2 } = await import('../../src/engines/field2d.js');
 
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ': ' + a + ' vs ' + b);
 const bench = elements => ({ format: 'jekray', version: 1, name: 'gain aperture', view: { cx: 0, cy: 0, scale: 4 }, snap: 0, maxBounces: 200, minPower: 2, ghosts: false,
-  light: { rays: false, envelope: false, field: true, scale: 'lin', byPower: false }, elements });
+  light: { rays: false, envelope: true, field: false, scale: 'lin', byPower: false }, elements });
 // a Gaussian beam of 1/e² radius 2 mm (1 mW, unpolarised) along +x at the height 76, and a detector far wider than it
 const SRC = nm => ({ id: 'src', type: 'source', name: 'Source', x: -33, y: -36, z: 76, angle: 0, wavelength: nm, width: 4, w0: 2, gauss: true, divergence: 0, pattern: 'hex', rays: 11, power: 1, pol: 'unpolarised', popN: 256 });
 const DET = { id: 'det', type: 'detector', name: 'Det', x: 40, y: -36, z: 76, angle: 180, length: 40 };

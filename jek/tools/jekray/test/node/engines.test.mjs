@@ -21,7 +21,7 @@ const { hooks } = await import('../../src/core/hooks.js');
 
 const demo = name => JSON.parse(fs.readFileSync(new URL('../../../demos/' + name + '.jekray', import.meta.url), 'utf8'));
 const byName = name => STATE.project.elements.find(e => e.name === name);
-function trace(name) { loadProject(demo(name)); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; }
+function trace(name, light) { loadProject(light ? Object.assign(demo(name), { light }) : demo(name)); TRACE.setLastTraceKey(null); TRACE.traceScene(); return TRACE.lastTrace; }
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
 
 test('Node is not a page: test mode, no page hooks installed', () => {
@@ -36,7 +36,8 @@ test('glass: N-BK7 at the d line, by its Sellmeier terms', () => {
   assert.equal(refIndex({ glass: 'AIR' }, 633), 1);
 });
 test('michelson: traced as the page traces it', () => {
-  const T = trace('michelson');
+  // (in the Rays model: its rays are what this counts)
+  const T = trace('michelson', { rays: true, envelope: false, field: false });
   assert.equal(T.beams.length, 19);
   assert.equal(T.rays.length, 70);                     // hexapolar, 3 across: 7 rays a pass (a line begun again wherever the splitter halves it)
   near(metricRaw(byName('Output port'), 'rms'), Math.sqrt(3 / 7), 1e-9, 'rms spot at the output port (7 rays, a ring of 6 about the middle: across, sqrt(3/7) mm)');

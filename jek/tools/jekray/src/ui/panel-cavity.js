@@ -3,7 +3,7 @@ import { clamp } from '../core/constants.js';
 import { fmtHz, fmtLen, fmtNum, fmtW } from '../core/format.js';
 import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
-import { allSources, getEl, holderOf, lightOf } from '../state/elements.js';
+import { allSources, getEl, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import { hooks } from '../core/hooks.js';
@@ -371,12 +371,12 @@ export function showBenchSettings() {
   // how the light is shown, for every source on the bench alike
   nodes.push(h('h3', null, 'Light'));
   const L = lightOf();
-  // each a tick of its own: the rays, the Gaussian beams' envelope, their diffracted field (over it, the envelope marks 1/e\u00b2)
-  const tick = (key, text) => {
-    const c = h('input', { type: 'checkbox' });
-    c.checked = !!L[key];
-    c.addEventListener('change', () => { checkpoint(); L[key] = c.checked; changed(false); lightMenuShown(); showBenchSettings(); });
-    return h('label', { class: 'rt-check', style: key === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
+  // one model of the light, drawn and read alike: the rays, the Gaussian beams or their diffracted field
+  const pick = (m, text) => {
+    const c = h('input', { type: 'radio', name: 'rtLightMode' });
+    c.checked = lightMode() === m;
+    c.addEventListener('change', () => { if (!c.checked) return; checkpoint(); setLightMode(m); changed(false); lightMenuShown(); showBenchSettings(); });
+    return h('label', { class: 'rt-check', style: m === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
   };
   // under the rays, on unless turned off: every ray and beam outline as bright as the power it carries, against the
   // brightest source (saved as light.byPower; it was "Draw light by its power")
@@ -384,10 +384,10 @@ export function showBenchSettings() {
   bp.checked = L.byPower !== false;
   bp.addEventListener('change', () => { checkpoint(); L.byPower = bp.checked; changed(false); lightMenuShown(); showBenchSettings(); });
   const fade = h('label', { class: 'rt-check', style: 'margin:0.3rem 0 0 1.4rem', title: 'Each ray and each Gaussian beam\u2019s outline is drawn as bright as the power it carries, against the brightest source on the bench: weakened light fades, and light below a ten-thousandth of it is not drawn. It does not change the diffracted field or a particle\u2019s glow. Untick to draw every ray and beam at full strength (the geometry alone).' }, bp, 'Fade weak rays and beams');
-  nodes.push(tick('rays', 'Show the rays'), fade, tick('envelope', 'Show the Gaussian beams\u2019 envelope'), tick('field', 'Show the diffracted field (slower)'));
+  nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'), fade);
   if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
     selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
-  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench. With the field and the envelope both on, the envelope is drawn as its 1/e\u00b2 edge over the field. Hiding any of them changes only what is drawn: the light is traced, and measured, all the same (the diffracted field is worked out only while it is shown, or a screen reads it).'));
+  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench, and what every part reads: a detector, a screen or a fibre takes its light from the model chosen. Rays carry power but no phase, so a detector reached by one laser\u2019s light along two paths reads nothing in Rays (its fringe needs the beams or the field). A lamp or an LED is rays in every model, its light added as power. A part with no reading in a model yet says so.'));
   const gh = h('input', { type: 'checkbox' });
   gh.checked = project.ghosts;
   gh.addEventListener('change', () => { checkpoint(); project.ghosts = gh.checked; changed(false); });
@@ -395,18 +395,23 @@ export function showBenchSettings() {
   nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'The few percent a bare glass surface reflects. Its loss always counts against the power; with this on, the reflected light is followed too, which is how ghosts and back-reflections show up. Each one is another branch of a Gaussian beam to work out, so with the diffracted field shown it can slow the bench down a lot, a retroreflector\u2019s most of all.'));
   infoDialog('Bench settings', nodes);
 }
-/* View's Light ticks: the rays, their fading by power, the Gaussian beams' envelope, the diffracted field */
-const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightFade', 'byPower'], ['btnLightEnv', 'envelope'], ['btnLightField', 'field']];
-const lightOn = (L, key) => (key === 'byPower' ? L.byPower !== false : !!L[key]);
+/* View's light model (one of three) and the fading by power */
+const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
 export function lightMenuShown() {
   if (!project) return;
-  const L = lightOf();
-  for (const [id, key] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', lightOn(L, key) ? 'true' : 'false'); }
+  const m = lightMode();
+  for (const [id, k] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', m === k ? 'true' : 'false'); }
+  const f = document.getElementById('btnLightFade');
+  if (f) f.setAttribute('aria-checked', lightOf().byPower !== false ? 'true' : 'false');
 }
 export function wireBenchSettings() {
   document.getElementById('btnBenchSet').addEventListener('click', showBenchSettings);
-  for (const [id, key] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
-    const L = lightOf(); checkpoint(); L[key] = !lightOn(L, key); changed(false); lightMenuShown();
+  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
+    if (lightMode() === k) return;
+    checkpoint(); setLightMode(k); changed(false); lightMenuShown();
+  });
+  document.getElementById('btnLightFade').addEventListener('click', () => {
+    const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();
   });
   document.getElementById('btnView').addEventListener('click', lightMenuShown);
 }

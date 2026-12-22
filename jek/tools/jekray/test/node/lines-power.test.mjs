@@ -8,7 +8,8 @@ import { openBench, engine } from '../../headless.mjs';
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' against ' + b);
 const src = o => ({ type: 'source', id: 's', name: 's', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, z0: 50, width: 2, rays: 1, pol: 's', power: 2, ...o });
 const det = (id, x, y, angle) => ({ type: 'detector', id, name: id, x, y, angle, length: 10, gain: 1000, material: 'custom', resp: 1 });
-const bench = elements => openBench({ format: 'jekray', version: 1, name: 'lines', maxBounces: 40, minPower: 0.001, elements });
+// (with Gaussian beams; a ray fan's in Rays, the screen's field in the diffracted field)
+const bench = (elements, m = elements.some(e => e.type === 'screen') ? 'field' : elements.some(e => e.type === 'source' && e.gauss === false) ? 'rays' : 'gauss') => openBench({ format: 'jekray', version: 1, light: { rays: m === 'rays', envelope: m === 'gauss', field: m === 'field' }, name: 'lines', maxBounces: 40, minPower: 0.001, elements });
 const dichroic = { type: 'filter', id: 'F', name: 'F', x: 0, y: 0, angle: 45, length: 25.4, ftype: 'longpass', edge: 600, tmax: 100, reflect: true };
 
 test('a detector reads the source’s power, however many lines it has', async () => {

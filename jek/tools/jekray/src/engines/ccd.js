@@ -1,6 +1,7 @@
 import { ccdCurve, ccdDemosaic, ccdFrame, ccdMean, ccdNoise } from '../core/ccd.js';
 import { splitRoot } from '../core/coherence.js';
-import { getEl } from '../state/elements.js';
+import { getEl, lightMode } from '../state/elements.js';
+import { arrivalField, arrivalWindow, faceArrivals, groupsOf, notRead } from './fibre-face.js';
 import { popScreenPrep } from './diffraction.js';
 import { CCD_BAYER, ccdRows } from '../parts/ccd.js';
 import { SPEC_SENSORS } from '../parts/spectrometer.js';
@@ -8,9 +9,10 @@ import { lastTrace, raysLaunched, sourceLines } from './trace.js';
 import { diffraction, diffractionLater } from './pd-cavity.js';
 
 /* A CCD sensor on the bench: the light the bench puts on each pixel, handed to the sensor's chain (core/ccd.js).
-   Beams arrive as the diffracted field on the sensor's face (the screen's own map, engines/diffraction.js, a wavelength
-   at a time), added up over each pixel's sensitive area; a source with no field there (a lamp) arrives ray by ray, each
-   ray's power in the pixel it lands on. Nothing here decides what a pixel reads: the watts go in, the chain gives the counts. */
+   What arrives follows the bench's light model. In the diffracted field, beams arrive as the field on the sensor's face
+   (the screen's own map, engines/diffraction.js, a wavelength at a time), added up over each pixel's sensitive area; with
+   Gaussian beams, as the beams' own fields on the face, each launch's added as fields (gaussOnSensor); in Rays, ray by
+   ray. A source with no field there (a lamp) arrives ray by ray in every model, each ray's power in the pixel it lands on. Nothing here decides what a pixel reads: the watts go in, the chain gives the counts. */
 
 /* the quantum efficiency curves of a sensor: one, or with a colour mosaic the three behind its filters (each filter a
    Gaussian passband over the sensor's own curve) */
@@ -63,6 +65,8 @@ export function ccdGather(G, M, v, k, W) {
 export function ccdBands(el, D) {
   const G = ccdGrid(el), n = G.nx * G.ny, by = new Map();
   const band = nm => { if (!by.has(nm)) by.set(nm, new Float64Array(n)); return by.get(nm); };
+  if (notRead(el)) return [];
+  if (lightMode() === 'gauss') gaussOnSensor(el, G, band);
   if (D && D.map && D.map.n && D.laser) {
     // the map is per mm² for each mW of its strongest laser: its watts are that laser's power times it
     const k = D.laser.mW * 1e-3;
@@ -83,6 +87,35 @@ export function ccdBands(el, D) {
     band(t.nm)[j * G.nx + i] += t.w * (splitRoot(src).power || 0) / (raysLaunched(src) * sourceLines(src).length) * 1e-3;
   }
   return [...by].map(([nm, W]) => ({ nm, W }));
+}
+
+/* With Gaussian beams: each launch's beams on the face added as fields (groupsOf), launches as powers. A map of
+   irradiance over where they land, its cells an eighth of the narrowest beam's width, a quarter of the closest fringe's
+   period (two beams' ways along the face apart by ds make fringes lambda / ds apart) and a pixel at most, gathered into
+   the pixels as the field's map is (ccdGather). */
+function gaussOnSensor(el, G, band) {
+  const hu = G.nx * G.px / 2 + G.px, hv = G.ny * G.py / 2 + G.py, N = 1024;
+  for (const g of groupsOf(faceArrivals(el))) {
+    const W = arrivalWindow(g, Infinity);
+    const u0 = Math.max(W[0], -hu), u1 = Math.min(W[1], hu), v0 = Math.max(W[2], -hv), v1 = Math.min(W[3], hv);
+    if (!(u1 > u0) || !(v1 > v0)) continue;
+    let fu = G.px, fv = G.py;
+    for (const A of g) { const w = arrivalWindow([A], Infinity); fu = Math.min(fu, (w[1] - w[0]) / 64); fv = Math.min(fv, (w[3] - w[2]) / 64); }
+    for (let x = 0; x < g.length; x++) for (let y = x + 1; y < g.length; y++) {
+      const A = g[x], B = g[y], su = Math.abs(A.ldy - B.ldy), sv = Math.abs((A.vs || 0) - (B.vs || 0));
+      if (su > 0) fu = Math.min(fu, A.lam0 / su / 4); if (sv > 0) fv = Math.min(fv, A.lam0 / sv / 4);
+    }
+    const n = Math.min(N, Math.max(16, Math.ceil((u1 - u0) / fu), Math.ceil((v1 - v0) / fv)));
+    const du = (u1 - u0) / n, dv = (v1 - v0) / n, v = new Float64Array(n * n);
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const u = u0 + (i + 0.5) * du, w = v0 + (j + 0.5) * dv;
+      let sr = 0, si = 0, pr = 0, pi = 0;
+      for (const A of g) { const E = arrivalField(A, u, w); sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; }
+      v[j * n + i] = sr * sr + si * si + pr * pr + pi * pi;
+    }
+    // (the map per mm² for each mW of the launch: its watts the launch's power times it)
+    ccdGather(G, { n, u0, u1, v0, v1 }, v, (g[0].b.lmw || 0) * 1e-3, band(g[0].nm || g[0].b.nm));
+  }
 }
 
 /* One exposure: the frame and what it comes to. Kept until the light or the sensor changes. */

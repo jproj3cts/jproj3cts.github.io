@@ -2231,6 +2231,26 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-dock-head .rt-tabs { margin: 0; border-bottom: 0; flex: 1 1 auto; }
   .rt-dock-btn { align-self: center; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--jek-ink-soft); font: 1.1rem/1 var(--jek-sans); cursor: pointer; }
   .rt-dock-btn:hover { background: var(--rt-chip); color: var(--jek-ink); }
+  /* the dock's icon buttons: every sweep played, paused or synced (in its head, on the Play tab, folded or not), a
+     study stopped, a row's clip and Remove */
+  .rt-ico { display: inline-flex; align-items: center; justify-content: center; }
+  .rt-ico svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .rt-ico svg .fill { fill: currentColor; stroke: none; }
+  .rt-swhead-acts { display: flex; gap: 0.1rem; align-self: center; padding-right: 0.4rem; margin-right: 0.2rem; border-right: 1px solid var(--jek-line); }
+  .rt-dock:not([data-tab="play"]) .rt-swhead-acts { display: none; }
+  /* a study or a render at work: what, how far, the time left, and Stop, under the head on every tab, folded too */
+  .rt-swbusy { display: flex; align-items: center; gap: 0.75rem; padding: 0.3rem 0.6rem 0.3rem 1rem; border-bottom: 1px solid var(--jek-line); background: var(--rt-chip); font-size: 0.85rem; flex: 0 0 auto; }
+  .rt-swbusy[hidden] { display: none; }
+  .rt-swbusy > span { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-swbusy > .rt-pbar { flex: 1 1 8rem; min-width: 4rem; }
+  .rt-swbusy > .rt-dock-btn { width: 1.6rem; height: 1.6rem; }
+  .rt-swbusy:not(.rt-stoppable) > .rt-dock-btn { display: none; }
+  /* the tab whose study is running: a dot beside its name */
+  .rt-dock-head .rt-tab.rt-working::after { content: ""; display: inline-block; width: 6px; height: 6px; margin-left: 0.35rem; vertical-align: 0.15em; border-radius: 50%; background: var(--jek-cyan, #4fc0d8); animation: rt-swdot 1s ease-in-out infinite alternate; }
+  @keyframes rt-swdot { from { opacity: 0.35; } to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .rt-dock-head .rt-tab.rt-working::after { animation: none; } }
+  /* a tab's Run kept in sight at the foot of its column, however far its settings go */
+  .rt-dock-two > div > .rt-actions { position: sticky; bottom: -0.8rem; z-index: 1; margin: 0.6rem 0 -0.8rem; padding: 0.45rem 0 0.8rem; background: var(--jek-panel); }
   .rt-dock-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
   .rt-dock-body > .rt-hint { margin: 0.5rem 1rem 0; }
   /* each tab scrolls by itself; a tab of two columns scrolls each column by itself, so its results stay in view */
@@ -2602,8 +2622,18 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
               <button class="rt-tab" type="button" role="tab" data-swtab="opt" aria-selected="false">Optimise</button>
               <button class="rt-tab" type="button" role="tab" data-swtab="tol" aria-selected="false">Tolerance</button>
             </div>
+            <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
+              <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Sync phases: every sweep back to the start of its cycle together" aria-label="Sync the sweeps' phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11"/><path d="M3.2 2.5v2.8H6M12.8 13.5v-2.8H10"/></svg></button>
+            </div>
             <button class="rt-dock-btn" type="button" id="sweepsFold" aria-expanded="true" title="Fold the sweeps down to their tabs">&#x2304;</button>
             <button class="rt-dock-btn" type="button" id="sweepsClose" title="Close the sweeps" aria-label="Close the sweeps">&#xd7;</button>
+          </div>
+          <div class="rt-swbusy" id="swBusy" hidden role="status">
+            <span id="swBusyText"></span>
+            <div class="rt-pbar" role="progressbar" aria-label="How far it has got"><i></i></div>
+            <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
           </div>
           <div class="rt-dock-body">
             <p id="swNone" class="rt-hint" hidden>Nothing is swept yet. Press <b>∿</b> beside a setting in a part’s panel to give it a range: every tab here works on the settings swept.</p>
@@ -2611,11 +2641,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
               <p class="rt-hint">Each setting moves between its From and To on one shared clock, as its waveform and rate say. The ∿ beside a number in a part’s panel adds it here.</p>
               <p class="rt-hint" id="swPlayNote" hidden></p>
               <div id="swPlayList"></div>
-              <div class="rt-actions" style="justify-content:flex-start;margin-top:0.5rem">
-                <button class="rt-btn" type="button" id="swPlayAll">Play all</button>
-                <button class="rt-btn" type="button" id="swPauseAll">Pause all</button>
-                <button class="rt-btn" type="button" id="swSync">Sync phases</button>
-              </div>
             </section>
             <section data-swpane="scan" role="tabpanel" class="rt-dock-two" hidden>
               <div>
@@ -2643,7 +2668,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
                 <div id="optTerms"></div>
                 <div class="rt-actions">
                   <button class="rt-btn" type="button" id="optAddTerm">Add a goal</button>
-                  <button class="rt-btn" type="button" id="optStop" hidden>Stop</button>
                   <button class="rt-btn primary" type="button" id="optRun">Run</button>
                 </div>
               </div>
@@ -25621,7 +25645,7 @@ function activityNow() {
       frac: (j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n };
   }
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
-  if (mcJob) return { text: 'Tolerance study: ' + mcJob.i + ' of ' + mcJob.n + ' trials', frac: mcJob.i / mcJob.n };
+  if (studyJob) return { text: studyText(studyJob), frac: studyJob.n ? studyJob.i / studyJob.n : null };
   const jobs = [];
   if (popState.job) jobs.push('the diffracted field on the bench');
   const J0 = [...popScreenState.jobs.values()], scr = J0.map(J => J.el.name);
@@ -25633,6 +25657,12 @@ function activityNow() {
   if (!jobs.length) return null;
   const text = jobs.join(', ');
   return { text: 'Computing ' + text, frac: null };
+}
+/* a study at work said in words: what, how far, and the time left once it has run long enough to tell */
+function studyText(j) {
+  const el = (performance.now() - j.t0) / 1000, left = j.i > 0 && j.i < j.n && el > 1 ? el * (j.n - j.i) / j.i : null;
+  const lt = left !== null ? leftText(left) : '';
+  return j.what + ': ' + j.i + ' of ' + j.n + (j.unit ? ' ' + j.unit : '') + (lt ? ' (' + lt + ')' : '');
 }
 /* two bars: what the bench is working out, and below it, apart, the particles' scattering (ui/scatter.js scatActivity:
    a sweep's steps solved ahead, or a solve on show), so a slow particle is seen to be at work beside the field */
@@ -32185,26 +32215,34 @@ const V3D = (() => {
   const CUBE_PX = 104, CUBE_M = 8;
 // css px, from the top left: clear of the parts rail across the top (its height, --rt-top, however many rows it takes)
   const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10), w: CUBE_PX, h: CUBE_PX });
-  /* the picture R.shift css px right of the canvas's middle (what keeps the view in place as panels open and close) */
+  /* the picture R.shift css px right of the canvas's middle and R.shiftY px below it (what keeps the view in place as
+     panels and the Sweeps dock open, close or are dragged) */
   function lensShift() {
-    const s = R.shift || 0;
-    if (Math.abs(s) < 0.5) { R.shift = 0; R.camera.clearViewOffset(); }
-    else R.camera.setViewOffset(R.w, R.h, -s, 0, R.w, R.h);
+    const s = R.shift || 0, sy = R.shiftY || 0;
+    if (Math.abs(s) < 0.5) R.shift = 0;
+    if (Math.abs(sy) < 0.5) R.shiftY = 0;
+    if (!R.shift && !R.shiftY) R.camera.clearViewOffset();
+    else R.camera.setViewOffset(R.w, R.h, -R.shift, -R.shiftY, R.w, R.h);
     R.camera.updateProjectionMatrix();
   }
   function resize() {
-    const w = D.stage.clientWidth, hgt = D.stage.clientHeight, mid = D.stage.getBoundingClientRect().left + w / 2;
-    if (!w || !hgt || (w === R.w && hgt === R.h && mid === R.mid)) return;
-    const w0 = R.w, mid0 = R.mid;
-    R.mid = mid;
+    const box = D.stage.getBoundingClientRect(), w = D.stage.clientWidth, hgt = D.stage.clientHeight, mid = box.left + w / 2, midY = box.top + hgt / 2;
+    if (!w || !hgt || (w === R.w && hgt === R.h && mid === R.mid && midY === R.midY)) return;
+    const w0 = R.w, h0 = R.h, mid0 = R.mid, midY0 = R.midY;
+    R.mid = mid; R.midY = midY;
     R.w = w; R.h = hgt;
     R.gl.setSize(w, hgt, false);
     R.camera.aspect = w / hgt;
+    // the canvas made taller or shorter (the Sweeps dock opened, closed or dragged under it, the window resized): the
+    // field of view widened or narrowed with it, so a millimetre at the target stays as many pixels as it was (a fixed
+    // field of view zoomed the picture in and out as the dock moved); in 2D the scale is kept the same way
+    if (h0 > 0 && hgt !== h0) R.camera.fov = 2 * Math.atan(Math.tan(R.camera.fov * deg / 2) * hgt / h0) / deg;
     // as in 2D, what is drawn stays where it was on the screen when a panel opens or closes on either side: the picture
     // shifted on the canvas by as much as the canvas's middle moved, the camera left where it is (a lens shift), so
     // near parts and far ones stay put alike (moving the camera instead slid them by different amounts)
     // (not while flying: a first-person view stays on its course)
     if (w0 > 0 && mid0 !== undefined && mid !== mid0 && !fly) R.shift = (R.shift || 0) + (mid0 - mid);
+    if (h0 > 0 && midY0 !== undefined && midY !== midY0 && !fly) R.shiftY = (R.shiftY || 0) + (midY0 - midY);
     lensShift();
     R.key = null;                                         // the names are sized to the canvas
   }
@@ -32333,7 +32371,7 @@ const V3D = (() => {
     const s = tabState(); if (s) s.cam = { p: R.camera.position.toArray(), t: R.target.toArray() };
     // the tab's 2D view centred where this one looks: a part added from the menu lands in sight
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
-    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, 0), v = curBench().view;
+    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
     if (c && v) { v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2); }
   }
 
@@ -35599,8 +35637,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   /* the camera to a new place, turning smoothly about the target there */
   function go(p, t, animate) {
     // (a view chosen afresh is centred on the canvas again: the shift that kept the old one in place goes with the move)
-    const s0 = R.shift || 0;
-    if (!animate) { R.shift = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
+    const s0 = R.shift || 0, sy0 = R.shiftY || 0;
+    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
     const p0 = R.camera.position.clone(), t0 = R.target.clone(), d0 = p0.clone().sub(t0), d1 = p.clone().sub(t);
     const l0 = d0.length(), l1 = d1.length(), q = new T.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize()), I = new T.Quaternion();
     const t1 = performance.now(), dur = 320, id = {};
@@ -35609,7 +35647,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (R.anim !== id) return;
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
-      R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0) { R.shift = s0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
+      R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
       if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); }
     };
     step();
@@ -41137,19 +41175,51 @@ function drawScan(cv, scan, key, best, opts = {}) {
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
    [{ v, raw }] (raw null where nothing reads) */
-function scanSweep(el, path, target, key, n) {
+function scanSweep(el, path, target, key, n) { return runSteps(scanSteps(el, path, target, key, n)); }
+/* the same a step at a time (yielding how many are done), for the page to run in slices with a bar and Stop: the
+   setting is put back however it ends (finished, stopped or failed) */
+function* scanSteps(el, path, target, key, n) {
   pauseAll();
   const sw = el.sweeps[path], start = getPath(el, path);
   n = Math.round(clamp(n || 41, 2, 1001));
   const out = [];
-  for (let i = 0; i < n; i++) {
-    const v = sw.min + (sw.max - sw.min) * i / (n - 1);
-    setParam(el, path, v); traceScene();
-    const m = metricRaw(target, key);
-    out.push({ v, raw: m !== null && isFinite(m) ? m : null });
-  }
-  setParam(el, path, start); traceScene();
+  try {
+    for (let i = 0; i < n; i++) {
+      const v = sw.min + (sw.max - sw.min) * i / (n - 1);
+      setParam(el, path, v); traceScene();
+      const m = metricRaw(target, key);
+      out.push({ v, raw: m !== null && isFinite(m) ? m : null });
+      yield i + 1;
+    }
+  } finally { setParam(el, path, start); traceScene(); }
   return out;
+}
+/* a step-at-a-time study run to its end at once (scripts, the old calls) */
+function runSteps(gen) { let r; do r = gen.next(); while (!r.done); return r.value; }
+
+/* ---------- A study at work: a scan, a sensitivity run, a tolerance study or the optimiser ----------
+   { what, i, n, t0, stop } while one runs on the page, so the Sweeps dock's bar and the window's activity bar say so;
+   stop() ends it (it puts the bench back as it was) */
+let studyJob = null;
+function setStudy(j) { studyJob = j; }
+/* a study's steps run on the page in slices of about 50 ms, so the page paints between them and Stop can be pressed:
+   gen yields how many of n steps are done and returns its answer, given to done(answer, stopped) */
+function runStudy(gen, what, n, done) {
+  const job = { what, i: 0, n, t0: performance.now(), stopped: false };
+  job.stop = () => { job.stopped = true; };
+  setStudy(job);
+  const step = () => {
+    let r;
+    try {
+      if (job.stopped) { gen.return(); if (studyJob === job) setStudy(null); done(null, true); return; }
+      const until = performance.now() + 50;
+      do { r = gen.next(); if (!r.done) job.i = r.value; } while (!r.done && !job.stopped && performance.now() < until);
+    } catch (err) { if (studyJob === job) setStudy(null); throw err; }
+    if (r.done) { job.i = n; if (studyJob === job) setStudy(null); done(r.value, false); return; }
+    setTimeout(step, 0);
+  };
+  setTimeout(step, 0);
+  return job;
 }
 
 /* ---------- Tolerances: each setting's spread ---------- */
@@ -41163,7 +41233,9 @@ function tolSpread(el, path, start) {
 
 /* Move each parameter alone to the ends of its spread and see what the metric does.
    Ranked worst first, with a root-sum-square of the individual swings. */
-function sensitivity(vars, target, key) {
+function sensitivity(vars, target, key) { return runSteps(sensitivitySteps(vars, target, key)); }
+/* the same a setting at a time (yielding how many are done) */
+function* sensitivitySteps(vars, target, key) {
   pauseAll();
   traceScene();
   const base = metricRaw(target, key);
@@ -41171,13 +41243,14 @@ function sensitivity(vars, target, key) {
   for (const [el, path] of vars) {
     const start = getPath(el, path), [a, b] = tolSpread(el, path, start);
     const at = v => { setParam(el, path, v); traceScene(); return metricRaw(target, key); };
-    const lo = at(a);
-    const hi = at(b);
-    setParam(el, path, start);
+    let lo, hi;
+    try { lo = at(a); hi = at(b); } finally { setParam(el, path, start); }
     const d = v => (v === null || base === null) ? null : v - base;
     const dl = d(lo), dh = d(hi);
     const worst = Math.max(Math.abs(dl === null ? 0 : dl), Math.abs(dh === null ? 0 : dh));
     rows.push({ el, path, lo, hi, dLo: dl, dHi: dh, worst, dead: lo === null || hi === null });
+    // (stopped here: the bench traced again as it is now, each setting already put back)
+    let on = false; try { yield rows.length; on = true; } finally { if (!on) traceScene(); }
   }
   traceScene();
   rows.sort((a, b) => b.worst - a.worst);
@@ -41188,18 +41261,20 @@ function sensitivity(vars, target, key) {
 // seeded by the number of trials asked for, so a study repeats
 let mcRnd = seededRng(1);
 
-/* Runs in slices so the page keeps painting; `onDone` gets the sorted samples. */
-let mcJob = null;                       // { i, n } while a tolerance study runs
+/* Runs in slices so the page keeps painting; `onDone` gets the sorted samples (none if stopped: studyJob's stop, or
+   alive() false). */
 function monteCarlo(vars, target, key, trials, dist, onProgress, onDone, alive) {
   pauseAll();
-  const job = mcJob = { i: 0, n: trials };
+  const job = { what: 'Tolerance study', i: 0, n: trials, t0: performance.now(), stopped: false };
+  job.stop = () => { job.stopped = true; };
+  setStudy(job);
   const start = vars.map(([el, path]) => getPath(el, path));
   const samples = [];
   mcRnd = seededRng(trials);
   const nominal = (traceScene(), metricRaw(target, key));
   let i = 0;
   const step = () => {
-    if (!alive()) { if (mcJob === job) mcJob = null; restore(); return; }
+    if (job.stopped || !alive()) { if (studyJob === job) setStudy(null); restore(); onDone(null, nominal, true); return; }
     const until = Math.min(trials, i + 15);
     for (; i < until; i++) {
       vars.forEach(([el, path], k) => {
@@ -41216,7 +41291,7 @@ function monteCarlo(vars, target, key, trials, dist, onProgress, onDone, alive) 
     onProgress(i, trials);
     job.i = i;
     if (i < trials) requestAnimationFrame(step);
-    else { if (mcJob === job) mcJob = null; restore(); samples.sort((a, b) => a - b); onDone(samples, nominal); }
+    else { if (studyJob === job) setStudy(null); restore(); samples.sort((a, b) => a - b); onDone(samples, nominal); }
   };
   const restore = () => {
     vars.forEach(([el, path], k) => setParam(el, path, start[k]));
@@ -76513,7 +76588,7 @@ function scheduleSave() {
 
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["A new circuit block, the <b>Servo (PID)</b>: proportional, integral and derivative gains, an integrator that stops at its limit, and an output range. Wired from a photodiode round to a drive (a laser’s frequency or power, a mirror on a <b>piezo</b>, a steering mirror, an AOM or an EOM), it closes a <b>feedback loop through the light</b>, solved in time: the bench traced again where the loop takes the drive, a cavity’s stored light lagging by its linewidth, each drive through its own response. The laser ends wherever the loop puts it: locked, at a rail, or oscillating. Its readout gives the unity gain, the phase and gain margins and the noise left on the error and the drive; its panel plots the run and the loop gain. The <b>Pound–Drever–Hall lock</b> example now locks. Its output is held to its range as every block’s is, in the loop and standing alone (a generator into it, a scope on its output), so the scope shows the flat tops at its rails and the harmonics they make. A loop is not closed on a photodiode the bench’s light model does not read, or on a signal that is not worked out: the servo says why, and its output is not worked out either. A loop through a cavity is solved in the diffracted field alone (Settings › Diffracted field), where the cavity’s storage and line are.","A <b>fibre tip</b>, a receiving <b>horn</b> and a <b>spectrometer</b>’s laser lines are read from the <b>diffracted field</b>: the field propagated to the face, overlapped with the tip’s or horn’s mode, or taken over the slit. An iris, an aberration or a grating before them now costs what it does to the light. A multimode tip keeps the part of the field on its core whose plane waves come within its NA.","The <b>Sweeps</b> panel along the bottom of the bench matches the parts’ panels: its settings are rows of a table, the numbers plain until pointed at. Opening, closing or dragging it no longer moves the bench: what is drawn stays where it was on the screen, at its scale, as it does when a side panel opens. The Scan, Optimise and Tolerance plots fill their column and are drawn again at their new size as the panel or the window changes, where they used to stretch.","The <b>arrow keys</b> pan the view in 2D and 3D when no part is selected. With parts selected, hold <b>Space</b> and press an arrow to pan. The arrows alone still nudge the parts.","If you edit a cloud bench and reload the page while offline, JEKray now checks your session again when the connection returns. It retries the save if you are signed in. If you are signed out, the edit stays in this browser.","Fix: in the <b>3D view</b>, overlapping beams from an unpolarised source could make the diffracted field look too bright. Reopen the bench to recalculate the field. In the Michelson example rotated by 30°, the affected segment now peaks at 0.6273 mW/mm² for 1 mW of input power, down from 0.9410 mW/mm².","<b>One place for every way of varying a setting.</b> <b>Sweeps › All sweeps…</b> opens a panel docked along the bottom of the bench, which stays in view and in use (drag its top edge for more or less room, fold it to its tabs). It lists every setting given a range with the ∿ beside it, with four tabs, and is where a sweep is now edited: ∿ in a part’s panel sweeps the number and opens the panel at its row, and the part’s panel no longer holds the sweep’s settings, nor the Bench panel a list of the sweeps. <b>Play</b> sets each one’s range, waveform, rate and phase and plays it. <b>Scan</b> is new: it steps one setting through its range, traces the bench at each step and plots a reading against it, and the numbers go to File › Export › Data. <b>Optimise</b> and <b>Tolerance</b> are the old Optimise the bench and Tolerance the bench, on the same list. Each sweep now has a <b>Tolerance ±</b> of its own: how far a tolerance study moves it either way of where it is set, separate from the range it is played and searched over. A sweep with none set uses its range, as before, so a saved bench gives the same tolerance result. With nothing swept, the panel says to press ∿ first, where the menu items used to sit greyed out.","<b>One accuracy</b> for the whole bench: the Settings menu and Bench settings choose <b>Draft</b>, <b>Normal</b> or <b>Fine</b>, which sets every source’s rays and field grid, the power floor and the samples the engines take for a screen’s map, the 3D view, a steep focus and a particle’s scattering, all at once. <b>Custom…</b> sets each of them on its own. Normal is the bench as it was; a count set by hand in a part’s panel stays as set, and the notes that asked for more grid points now point to Fine.","The menus are fewer and shorter: a new <b>Settings</b> menu holds the light model, the accuracy and <b>Bench settings…</b>; <b>View › Display…</b> holds the names, the theme, the grid holes, the rail and the fading of weak light; <b>File</b> has one <b>Import</b> and one <b>Export</b> (a <b>Picture of the bench…</b> in place of six layout items); <b>Measure</b> and <b>Part packs</b> are in <b>Tools</b>, with one <b>Optics designer…</b> for the selection or a new design; <b>Help › About JEKray…</b> holds the citation and the licence. Search commands still finds every item that moved.","<b>One light model</b> for the whole bench: the Settings menu and Bench settings choose <b>Rays</b>, <b>Gaussian beams</b> or the <b>Diffracted field</b>, one at a time, and what is drawn is what every part reads. A photodiode, a QPD (its quarters and its X and Y beat notes too), a screen and a camera read the diffracted field in the field, the beams’ own fields with Gaussian beams, and ray hits in Rays. A part with no reading in the model chosen (a fibre tip in Rays, a particle outside the field) reads nothing and says which model reads it, rather than borrowing another model’s figure; in Rays a laser’s light reaching a detector by two paths is not read, as its fringe needs phases rays do not carry. A bench saved with the old ticks opens in the model it was showing, and a photodiode’s own <b>Read the light from</b> setting is gone.","Fix: a photodetector read from the <b>diffracted field</b> and driven by a circuit (a steering mirror, a modulator) read 0 V for ever: its field is now worked out at each level of the drive in the background, all at once, and its output says it is being worked out until it is. A Gaussian beam’s reading no longer moves in steps as a <b>knife edge</b> or a diode’s rim crosses it: each cell of the grid the light is read on counts by its share inside the edge, so a knife edge stepped across a beam reads the erf to a part in 10⁴.","Circuits are <b>clipped at their limits</b>: an amplifier, a TIA, a photodetector’s amplifier, a lock-in’s outputs and a DAQ’s range hold the signal there, and the DC and harmonics come from the clipped waveform, with noise taken as Gaussian, so noise near a rail counts. Noise alone through a comparator, a custom function or a drive gives its true mean and rms. A signal whose tones are too far apart to follow through one period is not worked out, and every block downstream says so, so no block shows a wrong number. Tones that share a period by their spacing (2 kHz and 3 kHz) are followed through it everywhere, and a drive’s table of the light adds levels until a spline follows it (an EOM driven past several Vπ now reads right).","Fix: the <b>3D view</b> opened on a paused sweep of a 2D field could wait for ever for its field: a render worker still at the last step it had rendered was asked for its share of the paused one, answered for another bench, and was asked again. A worker that has rendered a step is now given the bench again before anything else.","Fix: a particle’s <b>Caught by</b> list named each of a Photodetector’s housing plates after the detector, so a script asking for the detector’s share got the housing’s front, some twenty times the share on the diode. The housing is now one row, “Detector’s housing” (a covered Box’s walls likewise), and the detector’s row is its diode. The validation page’s benches use the QPD and the Photodiode where they had the old split detector.","<b>Hikari’s glass catalogue</b>: its 375 glasses join Schott, Ohara, Hoya, CDGM and Sumita, some 1,540 in all, by their own dispersion formulas. The glass search lists each with its maker, nd, Vd and the wavelengths its formula is fitted over, as does the Optics designer’s list; a <b>Particle</b> and <b>JEKfilm</b>’s substrate can now be any catalogue glass too. When the light on a lens, prism, window, cube, clear STL object or particle lies outside its glass’s range, the part’s readout says so: the index there is the formula carried on, never held at its end.","<b>Video and GIF</b>: File › Export › <b>Video or GIF…</b> records the 2D bench or the 3D view as WebM, MP4 (where the browser makes it) or GIF, for a set time or a <b>sweep a frame a step</b>, each step taken once it is drawn in full, so a sweep becomes a clip. Choose the width, 1× or 2×, the frame rate, the steps, and whether each frame carries the sweep’s step and the readouts. A sweep’s own <b>Record this sweep</b> does the same for it alone. Recording changes nothing on the bench; Stop keeps what was recorded.","Fix: an opaque <b>STL object</b> across a beam now casts its shadow on it as a stop’s edge does: the beam keeps the light that misses it, its field is cut to the object’s outline and diffracts from it, and a detector or camera behind it reads what is left. A beam that only grazed an object went on whole before, and one whose middle met it ended, so a fan’s rays then reached a camera one by one and its peak could read several times too high.","Fix: a <b>Source</b> tipped up or down laid out its hex, cross or grid pattern straight up rather than across the beam, and turned its rays’ divergence as if the beam were level, so a steeply tipped converging fan did not meet at one point and a beam pointed straight down started half its rays above itself. A tipped fan is now the level fan turned.","A <b>Source</b> has a <b>Body</b>: a laser module as before, a <b>chip</b> a millimetre deep (a VCSEL, an LED), or <b>none</b>, so a source inside a device modelled round it no longer pokes a 20 mm tube out of its back.","Fix: a photodetector smaller than a Gaussian beam read too little, the share of the beam on its face counted twice (once by its housing’s bore, once over its face): a 60 mm beam on a 23 mm detector read half what lands on it. A beam cut on its way (an iris, a housing, a part’s rim, the edge of a part it went past) now arrives with the cut’s shadow on it, so the light that lands is cut once, to the cut’s shape; a fibre, a camera and a quadrant diode read it the same way."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],419],
+  ["1.1","12 October 2026",["A <b>scan</b>, an <b>optimisation</b> and a <b>tolerance study</b> show a bar under the <b>Sweeps</b> panel’s head, on every tab and folded too: what is running, how many steps of how many and the time left, with a square to stop it (the bench goes back as it was). A scan no longer holds the page until it ends, and each tab’s Run stays in sight. On the Play tab, play, pause and sync every sweep are icons in the panel’s head.","Fix: in the <b>3D view</b>, opening, closing or dragging the Sweeps panel zoomed the picture out and in; the bench now stays where it was on the screen, at its size, as it does in 2D.","A new circuit block, the <b>Servo (PID)</b>: proportional, integral and derivative gains, an integrator that stops at its limit, and an output range. Wired from a photodiode round to a drive (a laser’s frequency or power, a mirror on a <b>piezo</b>, a steering mirror, an AOM or an EOM), it closes a <b>feedback loop through the light</b>, solved in time: the bench traced again where the loop takes the drive, a cavity’s stored light lagging by its linewidth, each drive through its own response. The laser ends wherever the loop puts it: locked, at a rail, or oscillating. Its readout gives the unity gain, the phase and gain margins and the noise left on the error and the drive; its panel plots the run and the loop gain. The <b>Pound–Drever–Hall lock</b> example now locks. Its output is held to its range as every block’s is, in the loop and standing alone (a generator into it, a scope on its output), so the scope shows the flat tops at its rails and the harmonics they make. A loop is not closed on a photodiode the bench’s light model does not read, or on a signal that is not worked out: the servo says why, and its output is not worked out either. A loop through a cavity is solved in the diffracted field alone (Settings › Diffracted field), where the cavity’s storage and line are.","A <b>fibre tip</b>, a receiving <b>horn</b> and a <b>spectrometer</b>’s laser lines are read from the <b>diffracted field</b>: the field propagated to the face, overlapped with the tip’s or horn’s mode, or taken over the slit. An iris, an aberration or a grating before them now costs what it does to the light. A multimode tip keeps the part of the field on its core whose plane waves come within its NA.","The <b>Sweeps</b> panel along the bottom of the bench matches the parts’ panels: its settings are rows of a table, the numbers plain until pointed at. Opening, closing or dragging it no longer moves the bench: what is drawn stays where it was on the screen, at its scale, as it does when a side panel opens. The Scan, Optimise and Tolerance plots fill their column and are drawn again at their new size as the panel or the window changes, where they used to stretch.","The <b>arrow keys</b> pan the view in 2D and 3D when no part is selected. With parts selected, hold <b>Space</b> and press an arrow to pan. The arrows alone still nudge the parts.","If you edit a cloud bench and reload the page while offline, JEKray now checks your session again when the connection returns. It retries the save if you are signed in. If you are signed out, the edit stays in this browser.","Fix: in the <b>3D view</b>, overlapping beams from an unpolarised source could make the diffracted field look too bright. Reopen the bench to recalculate the field. In the Michelson example rotated by 30°, the affected segment now peaks at 0.6273 mW/mm² for 1 mW of input power, down from 0.9410 mW/mm².","<b>One place for every way of varying a setting.</b> <b>Sweeps › All sweeps…</b> opens a panel docked along the bottom of the bench, which stays in view and in use (drag its top edge for more or less room, fold it to its tabs). It lists every setting given a range with the ∿ beside it, with four tabs, and is where a sweep is now edited: ∿ in a part’s panel sweeps the number and opens the panel at its row, and the part’s panel no longer holds the sweep’s settings, nor the Bench panel a list of the sweeps. <b>Play</b> sets each one’s range, waveform, rate and phase and plays it. <b>Scan</b> is new: it steps one setting through its range, traces the bench at each step and plots a reading against it, and the numbers go to File › Export › Data. <b>Optimise</b> and <b>Tolerance</b> are the old Optimise the bench and Tolerance the bench, on the same list. Each sweep now has a <b>Tolerance ±</b> of its own: how far a tolerance study moves it either way of where it is set, separate from the range it is played and searched over. A sweep with none set uses its range, as before, so a saved bench gives the same tolerance result. With nothing swept, the panel says to press ∿ first, where the menu items used to sit greyed out.","<b>One accuracy</b> for the whole bench: the Settings menu and Bench settings choose <b>Draft</b>, <b>Normal</b> or <b>Fine</b>, which sets every source’s rays and field grid, the power floor and the samples the engines take for a screen’s map, the 3D view, a steep focus and a particle’s scattering, all at once. <b>Custom…</b> sets each of them on its own. Normal is the bench as it was; a count set by hand in a part’s panel stays as set, and the notes that asked for more grid points now point to Fine.","The menus are fewer and shorter: a new <b>Settings</b> menu holds the light model, the accuracy and <b>Bench settings…</b>; <b>View › Display…</b> holds the names, the theme, the grid holes, the rail and the fading of weak light; <b>File</b> has one <b>Import</b> and one <b>Export</b> (a <b>Picture of the bench…</b> in place of six layout items); <b>Measure</b> and <b>Part packs</b> are in <b>Tools</b>, with one <b>Optics designer…</b> for the selection or a new design; <b>Help › About JEKray…</b> holds the citation and the licence. Search commands still finds every item that moved.","<b>One light model</b> for the whole bench: the Settings menu and Bench settings choose <b>Rays</b>, <b>Gaussian beams</b> or the <b>Diffracted field</b>, one at a time, and what is drawn is what every part reads. A photodiode, a QPD (its quarters and its X and Y beat notes too), a screen and a camera read the diffracted field in the field, the beams’ own fields with Gaussian beams, and ray hits in Rays. A part with no reading in the model chosen (a fibre tip in Rays, a particle outside the field) reads nothing and says which model reads it, rather than borrowing another model’s figure; in Rays a laser’s light reaching a detector by two paths is not read, as its fringe needs phases rays do not carry. A bench saved with the old ticks opens in the model it was showing, and a photodiode’s own <b>Read the light from</b> setting is gone.","Fix: a photodetector read from the <b>diffracted field</b> and driven by a circuit (a steering mirror, a modulator) read 0 V for ever: its field is now worked out at each level of the drive in the background, all at once, and its output says it is being worked out until it is. A Gaussian beam’s reading no longer moves in steps as a <b>knife edge</b> or a diode’s rim crosses it: each cell of the grid the light is read on counts by its share inside the edge, so a knife edge stepped across a beam reads the erf to a part in 10⁴.","Circuits are <b>clipped at their limits</b>: an amplifier, a TIA, a photodetector’s amplifier, a lock-in’s outputs and a DAQ’s range hold the signal there, and the DC and harmonics come from the clipped waveform, with noise taken as Gaussian, so noise near a rail counts. Noise alone through a comparator, a custom function or a drive gives its true mean and rms. A signal whose tones are too far apart to follow through one period is not worked out, and every block downstream says so, so no block shows a wrong number. Tones that share a period by their spacing (2 kHz and 3 kHz) are followed through it everywhere, and a drive’s table of the light adds levels until a spline follows it (an EOM driven past several Vπ now reads right).","Fix: the <b>3D view</b> opened on a paused sweep of a 2D field could wait for ever for its field: a render worker still at the last step it had rendered was asked for its share of the paused one, answered for another bench, and was asked again. A worker that has rendered a step is now given the bench again before anything else.","Fix: a particle’s <b>Caught by</b> list named each of a Photodetector’s housing plates after the detector, so a script asking for the detector’s share got the housing’s front, some twenty times the share on the diode. The housing is now one row, “Detector’s housing” (a covered Box’s walls likewise), and the detector’s row is its diode. The validation page’s benches use the QPD and the Photodiode where they had the old split detector.","<b>Hikari’s glass catalogue</b>: its 375 glasses join Schott, Ohara, Hoya, CDGM and Sumita, some 1,540 in all, by their own dispersion formulas. The glass search lists each with its maker, nd, Vd and the wavelengths its formula is fitted over, as does the Optics designer’s list; a <b>Particle</b> and <b>JEKfilm</b>’s substrate can now be any catalogue glass too. When the light on a lens, prism, window, cube, clear STL object or particle lies outside its glass’s range, the part’s readout says so: the index there is the formula carried on, never held at its end.","<b>Video and GIF</b>: File › Export › <b>Video or GIF…</b> records the 2D bench or the 3D view as WebM, MP4 (where the browser makes it) or GIF, for a set time or a <b>sweep a frame a step</b>, each step taken once it is drawn in full, so a sweep becomes a clip. Choose the width, 1× or 2×, the frame rate, the steps, and whether each frame carries the sweep’s step and the readouts. A sweep’s own <b>Record this sweep</b> does the same for it alone. Recording changes nothing on the bench; Stop keeps what was recorded.","Fix: an opaque <b>STL object</b> across a beam now casts its shadow on it as a stop’s edge does: the beam keeps the light that misses it, its field is cut to the object’s outline and diffracts from it, and a detector or camera behind it reads what is left. A beam that only grazed an object went on whole before, and one whose middle met it ended, so a fan’s rays then reached a camera one by one and its peak could read several times too high.","Fix: a <b>Source</b> tipped up or down laid out its hex, cross or grid pattern straight up rather than across the beam, and turned its rays’ divergence as if the beam were level, so a steeply tipped converging fan did not meet at one point and a beam pointed straight down started half its rays above itself. A tipped fan is now the level fan turned."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],421],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -77759,6 +77834,29 @@ const SW_KEY = 'jek-sweeps-dock';
 const swPrefs = () => { try { return JSON.parse(localStorage.getItem(SW_KEY) || '{}') || {}; } catch (err) { return {}; } };
 const swKeep = o => { try { localStorage.setItem(SW_KEY, JSON.stringify(Object.assign(swPrefs(), o))); } catch (err) { /* private window: not kept */ } };
 const swDock = () => document.getElementById('sweepsDock');
+/* a small line icon for a button (16 units square, drawn in the text's colour; .fill parts filled) */
+const SW_ICONS = {
+  rec: '<circle cx="8" cy="8" r="5.5"/><circle class="fill" cx="8" cy="8" r="2.6"/>',
+  del: '<path d="M4 4l8 8M12 4l-8 8"/>'
+};
+function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
+
+/* what is being worked out, under the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
+   its Stop, or the field rendered for a sweep's steps; the tab whose study it is marked with a dot */
+function swBusyNow() {
+  const box = document.getElementById('swBusy'), dock = swDock();
+  if (!box || dock.hidden) return;
+  const j = studyJob, a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob ? activityNow() : null;
+  box.hidden = !a;
+  for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
+  if (!a) return;
+  box.classList.toggle('rt-stoppable', !!j || !!sweepJob);
+  document.getElementById('swBusyText').textContent = a.text;
+  const bar = box.querySelector('.rt-pbar'), f = a.frac === null || a.frac === undefined ? null : Math.max(0, Math.min(1, a.frac));
+  bar.classList.toggle('rt-busy', f === null);
+  bar.firstElementChild.style.width = f === null ? '' : (100 * f).toFixed(1) + '%';
+  if (f === null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
+}
 
 function swShow(tab) {
   const dock = swDock();
@@ -77798,6 +77896,7 @@ function openSweeps(tab, focus) {
   if (dock.classList.contains('rt-folded')) swFold(false);
   if (focus) { swFilled.delete('play'); swSig = swSigNow(); }
   swShow(tab);
+  swBusyNow();
   if (focus) {
     const row = [...document.querySelectorAll('#swPlayList tr[data-k]')].find(r => r.dataset.k === focus);
     if (row) {
@@ -77813,6 +77912,8 @@ function closeSweeps() {
   const dock = swDock();
   if (dock.hidden) return;
   dock.hidden = true;
+  // (a study at work stops with it: the bench put back as it was)
+  if (studyJob) studyJob.stop();
   dock.dispatchEvent(new Event('close'));
 }
 const sweepsOpen = () => !swDock().hidden;
@@ -77873,10 +77974,10 @@ function fillPlay() {
         changed(false);
       });
       slider.addEventListener('change', endEdit);
-      const rec = h('button', { class: 'rt-btn rt-swicon', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', 'aria-label': 'Record ' + label + ' as a video', onclick: () => openVideo({ id: el.id, path }) }, '\u25cf');
+      const rec = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', 'aria-label': 'Record ' + label + ' as a video', onclick: () => openVideo({ id: el.id, path }) }, swIcon('rec'));
       needMark(rec, 'account', 'export a video');
-      const del = h('button', { class: 'rt-btn rt-swicon', type: 'button', title: 'Remove this sweep: the setting stays where it is', 'aria-label': 'Remove the sweep of ' + label,
-        onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, '\u00d7');
+      const del = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Remove this sweep: the setting stays where it is', 'aria-label': 'Remove the sweep of ' + label,
+        onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, swIcon('del'));
       const steps = num(el, path, 'steps', label + ': steps a cycle', { blank: null, get: s => s.steps || null,
         set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return false; },
         title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
@@ -77954,6 +78055,10 @@ function wireSweepsWindow() {
   document.getElementById('swPlayAll').addEventListener('click', playAll);
   document.getElementById('swPauseAll').addEventListener('click', pauseAll);
   document.getElementById('swSync').addEventListener('click', syncPhases);
+  // the bar of what is being worked out: read a few times a second while the dock is open; Stop ends a study, or the
+  // render of a sweep's field
+  document.getElementById('swBusyStop').addEventListener('click', () => { if (studyJob) studyJob.stop(); else if (sweepJob) sweepJob.cancel(); swBusyNow(); });
+  setInterval(swBusyNow, 200);
   if (swPrefs().folded) swFold(true);
 }
 /* ---------- Guided tours ----------
@@ -78320,7 +78425,8 @@ function wireTours() {
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     dlg.addEventListener('close', () => { running = false; });
-    document.getElementById('tolSensRun').addEventListener('click', () => {
+    const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
+    senBtn.addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
       if (running) return;
       const vars = pickedVars();
@@ -78328,8 +78434,12 @@ function wireTours() {
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       hist.style.display = 'none';
       checkpoint();
-      const S = sensitivity(vars, target, key);
+      running = true; senBtn.disabled = mcBtn.disabled = true;
+      result.textContent = '';
+      runStudy(sensitivitySteps(vars, target, key), 'Sensitivity', vars.length, (S, stopped) => {
+      running = false; senBtn.disabled = mcBtn.disabled = false;
       changed(true);
+      if (stopped) { result.textContent = 'Stopped: the bench is as it was.'; return; }
       keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss,
         rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
       const head = h('tr', null, h('th', null, 'Parameter'), h('th', null, 'At the low end'),
@@ -78349,8 +78459,9 @@ function wireTours() {
       result.textContent = 'Nominal ' + metricText(key, S.base) + '. Worst case if every tolerance went the wrong way at once: ' +
         metricText(key, S.rows.reduce((a, r) => a + r.worst, 0)) + ' of change; ' + metricText(key, S.rss) +
         ' added in quadrature, which is the realistic figure.';
+      }).tab = 'tol';
     });
-    document.getElementById('tolRun').addEventListener('click', () => {
+    mcBtn.addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
       if (running) return;
       const vars = pickedVars();
@@ -78359,12 +78470,13 @@ function wireTours() {
       const trials = Math.round(clamp(Number(document.getElementById('tolN').value) || 200, 10, 5000));
       const dist = document.getElementById('tolDist').value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      running = true;
-      result.textContent = 'Running\u2026';
+      running = true; senBtn.disabled = mcBtn.disabled = true;
+      result.textContent = '';
       monteCarlo(vars, target, key, trials, dist,
-        (i, n) => { result.textContent = 'Trial ' + i + ' of ' + n + '\u2026'; },
-        (samples, nominal) => {
-          running = false;
+        () => {},
+        (samples, nominal, stopped) => {
+          running = false; senBtn.disabled = mcBtn.disabled = false;
+          if (stopped) { result.textContent = 'Stopped: the bench is as it was.'; return; }
           if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
           keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', samples: samples.slice() });
           const n = samples.length;
@@ -78380,6 +78492,7 @@ function wireTours() {
             ', worst ' + metricText(key, samples[n - 1]) + '.';
         },
         () => running && !dlg.hidden);
+      if (studyJob) studyJob.tab = 'tol';
     });
   }
 
@@ -78387,7 +78500,7 @@ function wireTours() {
     const dlg = document.getElementById('sweepsDock');
     const varsBox = document.getElementById('optVars'), termsBox = document.getElementById('optTerms');
     const result = document.getElementById('optResult'), scanCv = document.getElementById('optScan'), table = document.getElementById('optTable');
-    const runBtn = document.getElementById('optRun'), stopBtn = document.getElementById('optStop');
+    const runBtn = document.getElementById('optRun');
     scanCv.after(plotSaveRow(scanCv, true));
     let job = null;
     // one goal: what it is measured on, with what, which way, and its weight among several
@@ -78444,7 +78557,6 @@ function wireTours() {
     };
     const stop = () => { if (job) job.stop = true; };
     dlg.addEventListener('close', stop);
-    stopBtn.addEventListener('click', stop);
     const f = v => +(+v).toPrecision(6);
     runBtn.addEventListener('click', () => {
       if (!designPro('optimise the bench')) return;
@@ -78457,9 +78569,13 @@ function wireTours() {
       checkpoint();
       const me = job = { stop: false };
       const gen = optimiseGen(vars, terms, { stop: () => me.stop });
-      runBtn.disabled = true; stopBtn.hidden = false; table.hidden = true;
+      runBtn.disabled = true; table.hidden = true;
+      // (the dock's bar says how far it has got, its Stop ends the search with the best found so far)
+      const study = { what: 'Optimising', tab: 'opt', i: 0, n: 0, unit: 'traces', t0: performance.now(), stop: () => { me.stop = true; } };
+      setStudy(study);
       const finish = r => {
-        job = null; runBtn.disabled = false; stopBtn.hidden = true;
+        job = null; runBtn.disabled = false;
+        if (studyJob === study) setStudy(null);
         changed(true);
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
@@ -78481,10 +78597,11 @@ function wireTours() {
         let r;
         do r = gen.next(); while (!r.done && performance.now() < until);
         if (r.done) return finish(r.value);
-        result.textContent = 'Searching: ' + r.value.evals + ' of about ' + r.value.budget + ' traces, best merit ' + f(r.value.best) + '\u2026';
+        study.i = r.value.evals; study.n = Math.max(r.value.evals, r.value.budget);
+        result.textContent = 'Best merit so far ' + f(r.value.best) + '.';
         setTimeout(step, 0);
       };
-      result.textContent = 'Searching\u2026';
+      result.textContent = '';
       setTimeout(step, 20);
     });
   }
@@ -78505,14 +78622,19 @@ function wireTours() {
       fillMetrics(targetSel, metricSel, famBox);
       result.textContent = ''; cv.style.display = 'none';
     };
-    document.getElementById('scanRun').addEventListener('click', () => {
+    const runBtn = document.getElementById('scanRun');
+    runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
       if (!target || !key) { result.textContent = 'Pick something to measure.'; return; }
       const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
+      if (studyJob) return;
       const start = getPath(el, path);
-      const pts = scanSweep(el, path, target, key, n);
+      runBtn.disabled = true; result.textContent = '';
+      runStudy(scanSteps(el, path, target, key, n), 'Scanning ' + el.name + ': ' + paramLabel(path), n, (pts, stopped) => {
+      runBtn.disabled = false;
       changed(true);
+      if (stopped) { result.textContent = 'Stopped: the bench is as it was.'; return; }
       const good = pts.filter(q => q.raw !== null);
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
       keepStudy('scan', { part: el.name, path, setting: name, target: target.name, metric: m.label || key, start, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
@@ -78524,6 +78646,7 @@ function wireTours() {
       const span = Math.abs(pts[pts.length - 1].v - pts[0].v) / (pts.length - 1) || 1, at = v => String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
       result.textContent = n + ' steps of ' + name + '. ' + (m.label || key) + ' on ' + target.name + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
         metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
+      }).tab = 'scan';
     });
   }
 

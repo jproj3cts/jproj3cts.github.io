@@ -337,8 +337,18 @@
               <button class="rt-tab" type="button" role="tab" data-swtab="opt" aria-selected="false">Optimise</button>
               <button class="rt-tab" type="button" role="tab" data-swtab="tol" aria-selected="false">Tolerance</button>
             </div>
+            <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
+              <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Sync phases: every sweep back to the start of its cycle together" aria-label="Sync the sweeps' phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11"/><path d="M3.2 2.5v2.8H6M12.8 13.5v-2.8H10"/></svg></button>
+            </div>
             <button class="rt-dock-btn" type="button" id="sweepsFold" aria-expanded="true" title="Fold the sweeps down to their tabs">&#x2304;</button>
             <button class="rt-dock-btn" type="button" id="sweepsClose" title="Close the sweeps" aria-label="Close the sweeps">&#xd7;</button>
+          </div>
+          <div class="rt-swbusy" id="swBusy" hidden role="status">
+            <span id="swBusyText"></span>
+            <div class="rt-pbar" role="progressbar" aria-label="How far it has got"><i></i></div>
+            <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
           </div>
           <div class="rt-dock-body">
             <p id="swNone" class="rt-hint" hidden>Nothing is swept yet. Press <b>∿</b> beside a setting in a part’s panel to give it a range: every tab here works on the settings swept.</p>
@@ -346,11 +356,6 @@
               <p class="rt-hint">Each setting moves between its From and To on one shared clock, as its waveform and rate say. The ∿ beside a number in a part’s panel adds it here.</p>
               <p class="rt-hint" id="swPlayNote" hidden></p>
               <div id="swPlayList"></div>
-              <div class="rt-actions" style="justify-content:flex-start;margin-top:0.5rem">
-                <button class="rt-btn" type="button" id="swPlayAll">Play all</button>
-                <button class="rt-btn" type="button" id="swPauseAll">Pause all</button>
-                <button class="rt-btn" type="button" id="swSync">Sync phases</button>
-              </div>
             </section>
             <section data-swpane="scan" role="tabpanel" class="rt-dock-two" hidden>
               <div>
@@ -378,7 +383,6 @@
                 <div id="optTerms"></div>
                 <div class="rt-actions">
                   <button class="rt-btn" type="button" id="optAddTerm">Add a goal</button>
-                  <button class="rt-btn" type="button" id="optStop" hidden>Stop</button>
                   <button class="rt-btn primary" type="button" id="optRun">Run</button>
                 </div>
               </div>

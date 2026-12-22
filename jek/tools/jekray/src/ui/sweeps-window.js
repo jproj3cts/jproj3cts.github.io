@@ -1,14 +1,15 @@
 import { h } from './dom.js';
 import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
-  WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepEdited, sweepEta,
-  sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
+  WAVES, activityNow, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepEdited, sweepEta,
+  studyText, sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { SWEEP_STEPS_MAX, setParam } from '../state/params.js';
 import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
 import { needMark } from './pro.js';
 import { openVideo } from '../io/video.js';
+import { studyJob } from './optimise.js';
 
 /* ---------- The Sweeps dock ----------
    Every swept setting (a setting given a range by the ∿ beside it in its part's panel), in one list, for each way
@@ -28,6 +29,29 @@ const SW_KEY = 'jek-sweeps-dock';
 const swPrefs = () => { try { return JSON.parse(localStorage.getItem(SW_KEY) || '{}') || {}; } catch (err) { return {}; } };
 const swKeep = o => { try { localStorage.setItem(SW_KEY, JSON.stringify(Object.assign(swPrefs(), o))); } catch (err) { /* private window: not kept */ } };
 const swDock = () => document.getElementById('sweepsDock');
+/* a small line icon for a button (16 units square, drawn in the text's colour; .fill parts filled) */
+const SW_ICONS = {
+  rec: '<circle cx="8" cy="8" r="5.5"/><circle class="fill" cx="8" cy="8" r="2.6"/>',
+  del: '<path d="M4 4l8 8M12 4l-8 8"/>'
+};
+function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
+
+/* what is being worked out, under the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
+   its Stop, or the field rendered for a sweep's steps; the tab whose study it is marked with a dot */
+function swBusyNow() {
+  const box = document.getElementById('swBusy'), dock = swDock();
+  if (!box || dock.hidden) return;
+  const j = studyJob, a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob ? activityNow() : null;
+  box.hidden = !a;
+  for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
+  if (!a) return;
+  box.classList.toggle('rt-stoppable', !!j || !!sweepJob);
+  document.getElementById('swBusyText').textContent = a.text;
+  const bar = box.querySelector('.rt-pbar'), f = a.frac === null || a.frac === undefined ? null : Math.max(0, Math.min(1, a.frac));
+  bar.classList.toggle('rt-busy', f === null);
+  bar.firstElementChild.style.width = f === null ? '' : (100 * f).toFixed(1) + '%';
+  if (f === null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
+}
 
 function swShow(tab) {
   const dock = swDock();
@@ -67,6 +91,7 @@ export function openSweeps(tab, focus) {
   if (dock.classList.contains('rt-folded')) swFold(false);
   if (focus) { swFilled.delete('play'); swSig = swSigNow(); }
   swShow(tab);
+  swBusyNow();
   if (focus) {
     const row = [...document.querySelectorAll('#swPlayList tr[data-k]')].find(r => r.dataset.k === focus);
     if (row) {
@@ -82,6 +107,8 @@ export function closeSweeps() {
   const dock = swDock();
   if (dock.hidden) return;
   dock.hidden = true;
+  // (a study at work stops with it: the bench put back as it was)
+  if (studyJob) studyJob.stop();
   dock.dispatchEvent(new Event('close'));
 }
 export const sweepsOpen = () => !swDock().hidden;
@@ -142,10 +169,10 @@ function fillPlay() {
         changed(false);
       });
       slider.addEventListener('change', endEdit);
-      const rec = h('button', { class: 'rt-btn rt-swicon', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', 'aria-label': 'Record ' + label + ' as a video', onclick: () => openVideo({ id: el.id, path }) }, '\u25cf');
+      const rec = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', 'aria-label': 'Record ' + label + ' as a video', onclick: () => openVideo({ id: el.id, path }) }, swIcon('rec'));
       needMark(rec, 'account', 'export a video');
-      const del = h('button', { class: 'rt-btn rt-swicon', type: 'button', title: 'Remove this sweep: the setting stays where it is', 'aria-label': 'Remove the sweep of ' + label,
-        onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, '\u00d7');
+      const del = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Remove this sweep: the setting stays where it is', 'aria-label': 'Remove the sweep of ' + label,
+        onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, swIcon('del'));
       const steps = num(el, path, 'steps', label + ': steps a cycle', { blank: null, get: s => s.steps || null,
         set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return false; },
         title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
@@ -223,5 +250,9 @@ export function wireSweepsWindow() {
   document.getElementById('swPlayAll').addEventListener('click', playAll);
   document.getElementById('swPauseAll').addEventListener('click', pauseAll);
   document.getElementById('swSync').addEventListener('click', syncPhases);
+  // the bar of what is being worked out: read a few times a second while the dock is open; Stop ends a study, or the
+  // render of a sweep's field
+  document.getElementById('swBusyStop').addEventListener('click', () => { if (studyJob) studyJob.stop(); else if (sweepJob) sweepJob.cancel(); swBusyNow(); });
+  setInterval(swBusyNow, 200);
   if (swPrefs().folded) swFold(true);
 }

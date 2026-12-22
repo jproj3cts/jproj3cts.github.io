@@ -3854,7 +3854,9 @@ const TESTS = [
       d.getElementById('btnScan').click(); await wait(30);
       const onTab = !dlg.querySelector('[data-swpane="scan"]').hidden;
       d.getElementById('scanMetric').value = 'rms';
-      d.getElementById('scanRun').click(); await wait(30);
+      // (the scan runs in slices, its bar under the dock's head: waited for until its result is written)
+      d.getElementById('scanRun').click();
+      for (let i = 0; i < 200 && !d.getElementById('scanResult').textContent; i++) await wait(20);
       const drawn = d.getElementById('scanPlot').style.display === 'block' && /41 steps/.test(d.getElementById('scanResult').textContent);
       const back = J.getParam('Lens', 'x') === 0;
       const item = J.dataItems(['sweeps']).find(i => i.name === 'scan');
@@ -3893,6 +3895,61 @@ const TESTS = [
     },
   },
   {
+    name: 'In 3D, opening and dragging the Sweeps dock leaves the bench where it was on the screen, at its size',
+    why: 'the dock takes the bench\u2019s lower part; a fixed field of view zoomed the 3D picture out and in as the canvas grew shorter and taller. A point on the table should stay on the same pixel',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), frame = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r))), dlg = d.getElementById('sweepsDock');
+      J.load(bench('sw3dstill', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      J.view3d.set(true); await frame(); await frame();
+      // where the lens and the screen are drawn on the page (css px), from the 3D view's own projection
+      const at = () => { const b = d.getElementById('stage').getBoundingClientRect(); return ['Lens', 'Screen'].map(n => { const q = J.view3d.screenOf(n); return q ? [b.left + q.x, b.top + q.y] : null; }); };
+      const p0 = at();
+      d.getElementById('btnSweepsWin').click(); await frame(); await frame();
+      const p1 = at();
+      dlg.style.setProperty('--dock-h', '380px'); await frame(); await frame();
+      const p2 = at();
+      d.getElementById('sweepsClose').click(); await frame(); await frame();
+      const p3 = at();
+      dlg.style.removeProperty('--dock-h');
+      J.view3d.set(false);
+      const same = (a, b) => a.every((q, i) => q && b[i] && Math.hypot(q[0] - b[i][0], q[1] - b[i][1]) < 1.5);
+      const ok = same(p0, p1) && same(p0, p2) && same(p0, p3);
+      if (!ok) console.log('dock still 3d', JSON.stringify({ p0, p1, p2, p3 }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A scan runs with a bar under the dock\u2019s head that fills as it goes, and Stop puts the bench back as it was',
+    why: 'a scan of many steps on a slow bench held the page with nothing to say it was working. It now runs in slices: the bar shows how far it has got, the Scan tab carries a dot, and Stop ends it with the setting where it started and no result drawn',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('swscanbar', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnScan').click(); await wait(30);
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanN').value = '1001';
+      d.getElementById('scanRun').click();
+      const box = d.getElementById('swBusy');
+      let seen = null;
+      for (let i = 0; i < 100 && !seen; i++) { await wait(20); const w = parseFloat(box.querySelector('.rt-pbar > i').style.width) || 0; if (!box.hidden && w > 0 && w < 100) seen = { text: d.getElementById('swBusyText').textContent, w, dot: d.querySelector('[data-swtab="scan"]').classList.contains('rt-working'), disabled: d.getElementById('scanRun').disabled }; }
+      d.getElementById('swBusyStop').click();
+      for (let i = 0; i < 100 && !d.getElementById('scanResult').textContent; i++) await wait(20);
+      await wait(250);
+      const back = J.getParam('Lens', 'x') === 0, said = /Stopped/.test(d.getElementById('scanResult').textContent), gone = box.hidden && !d.querySelector('.rt-working') && !d.getElementById('scanRun').disabled;
+      d.getElementById('sweepsClose').click();
+      const ok = !!seen && /Scanning Lens/.test(seen.text) && / of 1001/.test(seen.text) && seen.dot && seen.disabled && back && said && gone;
+      if (!ok) console.log('scan bar', JSON.stringify({ seen, back, said, gone }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -3906,7 +3963,9 @@ const TESTS = [
       d.getElementById('btnScan').click(); await frame();
       d.getElementById('scanMetric').value = 'rms';
       d.getElementById('scanN').value = '11';
-      d.getElementById('scanRun').click(); await frame();
+      d.getElementById('scanRun').click();
+      for (let i = 0; i < 200 && !d.getElementById('scanResult').textContent; i++) await frame();
+      await frame();
       const cv = d.getElementById('scanPlot'), dpr = W.devicePixelRatio || 1;
       const fits = () => cv.clientWidth > 0 && Math.abs(cv.width - Math.round(cv.clientWidth * dpr)) <= 1 && Math.abs(cv.height - Math.round(Math.max(80, cv.clientHeight) * dpr)) <= 1;
       const a = fits(), h0 = cv.clientHeight;

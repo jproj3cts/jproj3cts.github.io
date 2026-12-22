@@ -281,26 +281,34 @@ export const V3D = (() => {
   const CUBE_PX = 104, CUBE_M = 8;
 // css px, from the top left: clear of the parts rail across the top (its height, --rt-top, however many rows it takes)
   const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10), w: CUBE_PX, h: CUBE_PX });
-  /* the picture R.shift css px right of the canvas's middle (what keeps the view in place as panels open and close) */
+  /* the picture R.shift css px right of the canvas's middle and R.shiftY px below it (what keeps the view in place as
+     panels and the Sweeps dock open, close or are dragged) */
   function lensShift() {
-    const s = R.shift || 0;
-    if (Math.abs(s) < 0.5) { R.shift = 0; R.camera.clearViewOffset(); }
-    else R.camera.setViewOffset(R.w, R.h, -s, 0, R.w, R.h);
+    const s = R.shift || 0, sy = R.shiftY || 0;
+    if (Math.abs(s) < 0.5) R.shift = 0;
+    if (Math.abs(sy) < 0.5) R.shiftY = 0;
+    if (!R.shift && !R.shiftY) R.camera.clearViewOffset();
+    else R.camera.setViewOffset(R.w, R.h, -R.shift, -R.shiftY, R.w, R.h);
     R.camera.updateProjectionMatrix();
   }
   function resize() {
-    const w = D.stage.clientWidth, hgt = D.stage.clientHeight, mid = D.stage.getBoundingClientRect().left + w / 2;
-    if (!w || !hgt || (w === R.w && hgt === R.h && mid === R.mid)) return;
-    const w0 = R.w, mid0 = R.mid;
-    R.mid = mid;
+    const box = D.stage.getBoundingClientRect(), w = D.stage.clientWidth, hgt = D.stage.clientHeight, mid = box.left + w / 2, midY = box.top + hgt / 2;
+    if (!w || !hgt || (w === R.w && hgt === R.h && mid === R.mid && midY === R.midY)) return;
+    const w0 = R.w, h0 = R.h, mid0 = R.mid, midY0 = R.midY;
+    R.mid = mid; R.midY = midY;
     R.w = w; R.h = hgt;
     R.gl.setSize(w, hgt, false);
     R.camera.aspect = w / hgt;
+    // the canvas made taller or shorter (the Sweeps dock opened, closed or dragged under it, the window resized): the
+    // field of view widened or narrowed with it, so a millimetre at the target stays as many pixels as it was (a fixed
+    // field of view zoomed the picture in and out as the dock moved); in 2D the scale is kept the same way
+    if (h0 > 0 && hgt !== h0) R.camera.fov = 2 * Math.atan(Math.tan(R.camera.fov * deg / 2) * hgt / h0) / deg;
     // as in 2D, what is drawn stays where it was on the screen when a panel opens or closes on either side: the picture
     // shifted on the canvas by as much as the canvas's middle moved, the camera left where it is (a lens shift), so
     // near parts and far ones stay put alike (moving the camera instead slid them by different amounts)
     // (not while flying: a first-person view stays on its course)
     if (w0 > 0 && mid0 !== undefined && mid !== mid0 && !fly) R.shift = (R.shift || 0) + (mid0 - mid);
+    if (h0 > 0 && midY0 !== undefined && midY !== midY0 && !fly) R.shiftY = (R.shiftY || 0) + (midY0 - midY);
     lensShift();
     R.key = null;                                         // the names are sized to the canvas
   }
@@ -429,7 +437,7 @@ export const V3D = (() => {
     const s = tabState(); if (s) s.cam = { p: R.camera.position.toArray(), t: R.target.toArray() };
     // the tab's 2D view centred where this one looks: a part added from the menu lands in sight
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
-    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, 0), v = curBench().view;
+    const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
     if (c && v) { v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2); }
   }
 
@@ -3695,8 +3703,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   /* the camera to a new place, turning smoothly about the target there */
   function go(p, t, animate) {
     // (a view chosen afresh is centred on the canvas again: the shift that kept the old one in place goes with the move)
-    const s0 = R.shift || 0;
-    if (!animate) { R.shift = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
+    const s0 = R.shift || 0, sy0 = R.shiftY || 0;
+    if (!animate) { R.shift = 0; R.shiftY = 0; lensShift(); setCam(p.toArray(), t.toArray()); keepCam(); need(); return; }
     const p0 = R.camera.position.clone(), t0 = R.target.clone(), d0 = p0.clone().sub(t0), d1 = p.clone().sub(t);
     const l0 = d0.length(), l1 = d1.length(), q = new T.Quaternion().setFromUnitVectors(d0.clone().normalize(), d1.clone().normalize()), I = new T.Quaternion();
     const t1 = performance.now(), dur = 320, id = {};
@@ -3705,7 +3713,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       if (R.anim !== id) return;
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
-      R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0) { R.shift = s0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
+      R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
       if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); }
     };
     step();

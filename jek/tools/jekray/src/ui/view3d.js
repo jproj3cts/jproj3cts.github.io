@@ -76,7 +76,7 @@ export const V3D = (() => {
   const BEAM_H = BEAM_Z;                                 // mm: the beam above the breadboard's top, unless a part says otherwise
   const BOARD_T = 12.7, PITCH = 25;
   const VIEWS = { front: [0, -1, 0], back: [0, 1, 0], left: [-1, 0, 0], right: [1, 0, 0], top: [0, -1e-4, 1], bottom: [0, -1e-4, -1], iso: [1, -1, 0.85] };
-  let T = null, RoomEnv = null, GTAO = null, loading = null;           // three.js, once loaded
+  let T = null, RoomEnv = null, loading = null;           // three.js, once loaded
   let D = null, R = null;                                 // the page's parts, and the renderer's
   const st = new Map();                                   // per tab: { on, cam: { p, t } }
   let ctrl = (() => { try { return localStorage.getItem('jek-3d-mouse') === 'trackpad' ? 'trackpad' : 'default'; } catch (e) { return 'default'; } })();
@@ -109,9 +109,8 @@ export const V3D = (() => {
     if (T) return Promise.resolve();
     if (!loading) {
       const base = new URL('../assets/vendor/three/', location.href).href;
-      // (the ambient occlusion's pass, three.js's GTAO, loaded beside it: without it the view is drawn as before)
-      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js'), import(base + 'GTAOPass.js').catch(() => null)])
-        .then(([m, r, g]) => { T = m; RoomEnv = r.RoomEnvironment; GTAO = g && g.GTAOPass; });
+      loading = Promise.all([import(base + 'three.module.min.js'), import(base + 'RoomEnvironment.js')])
+        .then(([m, r]) => { T = m; RoomEnv = r.RoomEnvironment; });
       loading.catch(() => { loading = null; });
     }
     return loading;
@@ -247,7 +246,6 @@ export const V3D = (() => {
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.radius = 4; sun.shadow.blurSamples = 12;
     const hemi = new T.HemisphereLight(0xffffff, 0x404850, 0.5);
     scene.add(sun, sun.target, hemi);
-    for (const l of [sun, hemi]) l.layers.enable(3);      // (layer 3: what is drawn after the occlusion, see draw)
     const groups = { board: new T.Group(), parts: new T.Group(), wires: new T.Group(), light: new T.Group(), names: new T.Group(), sel: new T.Group() };
     for (const g of Object.values(groups)) scene.add(g);
     // a beam that is never rebuilt, too small to see, for each way beams are blended: it keeps the
@@ -312,36 +310,6 @@ export const V3D = (() => {
     lensShift();
     R.key = null;                                         // the names are sized to the canvas
   }
-  /* Ambient occlusion: the light of the room and the sky kept out of the corners, where a clamp meets its post, a
-     screw its plate, a part the bench (three.js's GTAO, from the solid parts' depth and normals, at half the canvas's
-     size, its noise smoothed, then multiplied into the picture). Its reach is a few millimetres, as a holder's are. */
-  const AO = { radius: 10, thickness: 8, distanceFallOff: 1, scale: 1.2, samples: 16, strength: 1 };
-  function aoPass() {
-    if (!GTAO || !R || R.aoFailed) return null;
-    const { gl, scene, camera } = R, sz = gl.getDrawingBufferSize(new T.Vector2());
-    const w = Math.max(1, Math.round(sz.x / 2)), hh = Math.max(1, Math.round(sz.y / 2));
-    try {
-      if (!R.ao) {
-        R.ao = new GTAO(scene, camera, w, hh, undefined, { radius: AO.radius, thickness: AO.thickness, distanceFallOff: AO.distanceFallOff, scale: AO.scale, samples: AO.samples });
-        R.ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
-      }
-      const p = R.ao;
-      if (p.width !== w || p.height !== hh) p.setSize(w, hh);
-      return () => {
-        const u = p.gtaoMaterial.uniforms;
-        p.overrideVisibility(); p.renderOverride(gl, p.normalMaterial, p.normalRenderTarget, 0x7777ff, 1.0); p.restoreVisibility();
-        u.cameraNear.value = camera.near; u.cameraFar.value = camera.far;
-        u.cameraProjectionMatrix.value.copy(camera.projectionMatrix); u.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
-        u.cameraWorldMatrix.value.copy(camera.matrixWorld);
-        p.renderPass(gl, p.gtaoMaterial, p.gtaoRenderTarget, 0xffffff, 1.0);
-        p.pdMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse);
-        p.renderPass(gl, p.pdMaterial, p.pdRenderTarget, 0xffffff, 1.0);
-        p.blendMaterial.uniforms.intensity.value = AO.strength;
-        p.blendMaterial.uniforms.tDiffuse.value = p.pdRenderTarget.texture;
-        p.renderPass(gl, p.blendMaterial, null);
-      };
-    } catch (e) { R.aoFailed = true; return null; }      // (a graphics card without half floats: drawn as before)
-  }
   function draw() {
     if (!R || !active()) return;
     R.draws = (R.draws || 0) + 1;
@@ -357,30 +325,8 @@ export const V3D = (() => {
     particleSizes(camera);
     spreadNames(camera);
     volPass();
-    // (not while the view is moving, turned, flown or played through a sweep, frame after frame: those frames are
-    // drawn plain, and the picture once it has stood still for a moment, with the occlusion)
-    const now = performance.now(), moving = now - (R.lastDraw || -1e9) < 180;
-    R.lastDraw = now;
-    const ao = moving ? null : aoPass();
-    if (moving && GTAO && !R.aoFailed) {
-      clearTimeout(R.aoT);
-      R.aoT = setTimeout(() => { R.aoT = null; if (R && performance.now() - R.lastDraw >= 180) draw(); }, 220);
-    }
-    if (!ao) gl.render(scene, camera);
-    else {
-      // the solid parts first, then their occlusion laid over them, then what is seen through or over them (glass,
-      // beams, the field, lines, names) on layer 3 for the moment, so the light and the glass are never darkened by it
-      const moved = [];
-      scene.traverse(o => {
-        if (!o.visible || !(o.isMesh || o.isLine || o.isPoints || o.isSprite) || !o.layers.isEnabled(0)) return;
-        const m = [].concat(o.material)[0];
-        if (!o.isMesh || !m || m.transparent || m.depthWrite === false || m.depthTest === false) { moved.push([o, o.layers.mask]); o.layers.set(3); }
-      });
-      gl.render(scene, camera);
-      ao();
-      camera.layers.set(3); gl.render(scene, camera); camera.layers.set(0);
-      for (const [o, k] of moved) o.layers.mask = k;
-    }
+    // (no ambient occlusion: it darkened corners only once the view stood still, so the picture changed as it stopped)
+    gl.render(scene, camera);
     // a tool's own overlay kept with the picture (as the view turns)
     if (tool && tool.frame) tool.frame();
     // the view cube, looking the way the camera looks

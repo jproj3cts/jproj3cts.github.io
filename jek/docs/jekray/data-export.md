@@ -199,4 +199,4 @@ A GIF is written by JEKray itself, with no library. Each frame has its own palet
 - An Aberrations tab's plots, and the designers' own analyses (in the Optics and RF designers each plot has its own CSV), are not in the export.
 - Complex numbers are given as their real and imaginary parts in two columns, not as one complex column.
 - A zip, NumPy or Excel file is at most 4 GB (no ZIP64), far past anything a bench makes.
-- A clip has no sound, and the 3D view's view cube is left out of it. A sweep recorded in 3D is drawn without the ambient occlusion the view adds once it stands still.
+- A clip has no sound, and the 3D view's view cube is left out of it.

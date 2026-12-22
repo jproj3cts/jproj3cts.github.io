@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 413 changes</p>
+<p class="note">12 October 2026, 414 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,7 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>The <b>Sweeps</b> panel along the bottom of the bench matches the parts’ panels: its settings are rows of a table, the numbers plain until pointed at. Opening, closing or dragging it no longer moves the bench: what is drawn stays where it was on the screen, at its scale, as it does when a side panel opens. The Scan, Optimise and Tolerance plots fill their column and are drawn again at their new size as the panel or the window changes, where they used to stretch.</li>
 <li><b>One place for every way of varying a setting.</b> <b>Sweeps › All sweeps…</b> opens a panel docked along the bottom of the bench, which stays in view and in use (drag its top edge for more or less room, fold it to its tabs). It lists every setting given a range with the ∿ beside it, with four tabs, and is where a sweep is now edited: ∿ in a part’s panel sweeps the number and opens the panel at its row, and the part’s panel no longer holds the sweep’s settings, nor the Bench panel a list of the sweeps. <b>Play</b> sets each one’s range, waveform, rate and phase and plays it. <b>Scan</b> is new: it steps one setting through its range, traces the bench at each step and plots a reading against it, and the numbers go to File › Export › Data. <b>Optimise</b> and <b>Tolerance</b> are the old Optimise the bench and Tolerance the bench, on the same list. Each sweep now has a <b>Tolerance ±</b> of its own: how far a tolerance study moves it either way of where it is set, separate from the range it is played and searched over. A sweep with none set uses its range, as before, so a saved bench gives the same tolerance result. With nothing swept, the panel says to press ∿ first, where the menu items used to sit greyed out.</li>
 <li><b>One accuracy</b> for the whole bench: the Settings menu and Bench settings choose <b>Draft</b>, <b>Normal</b> or <b>Fine</b>, which sets every source’s rays and field grid, the power floor and the samples the engines take for a screen’s map, the 3D view, a steep focus and a particle’s scattering, all at once. <b>Custom…</b> sets each of them on its own. Normal is the bench as it was; a count set by hand in a part’s panel stays as set, and the notes that asked for more grid points now point to Fine.</li>
 <li>The menus are fewer and shorter: a new <b>Settings</b> menu holds the light model, the accuracy and <b>Bench settings…</b>; <b>View › Display…</b> holds the names, the theme, the grid holes, the rail and the fading of weak light; <b>File</b> has one <b>Import</b> and one <b>Export</b> (a <b>Picture of the bench…</b> in place of six layout items); <b>Measure</b> and <b>Part packs</b> are in <b>Tools</b>, with one <b>Optics designer…</b> for the selection or a new design; <b>Help › About JEKray…</b> holds the citation and the licence. Search commands still finds every item that moved.</li>

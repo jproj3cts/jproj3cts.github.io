@@ -3924,7 +3924,7 @@ const TESTS = [
   },
   {
     name: 'A scan runs with a bar under the dock\u2019s head that fills as it goes, and Stop puts the bench back as it was',
-    why: 'a scan of many steps on a slow bench held the page with nothing to say it was working. It now runs in slices: the bar shows how far it has got, the Scan tab carries a dot, and Stop ends it with the setting where it started and no result drawn',
+    why: 'a scan of many steps on a slow bench held the page with nothing to say it was working. It now runs in slices: the bar shows how far it has got, the Scan tab carries a dot, and Stop ends it with the setting where it started',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -3977,6 +3977,164 @@ const TESTS = [
       d.getElementById('sweepsClose').click();
       const ok = a && b && c;
       if (!ok) console.log('scan plot size', { a, b, c, h0, h: cv.clientHeight, w: cv.clientWidth, cw: cv.width, ch: cv.height });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Scan plot is drawn as the scan goes, over the whole From\u2013To range from the start; stopped, it keeps what it drew and says how many steps it got through',
+    why: 'a long scan showed nothing until it ended. Drawn after each slice, with its x axis already spanning the range (so it does not rescale sideways), the curve grows from the left and the shape shows early enough to stop it. Mid-run the curve\u2019s pixels end well short of the plot\u2019s right edge, and the plot holds fewer points than the scan asks for',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('swscanlive', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnScan').click(); await wait(30);
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanN').value = '1001';
+      const cv = d.getElementById('scanPlot');
+      d.getElementById('scanRun').click();
+      // the rightmost column of the canvas with the curve's colour in it, as a share of the width
+      const cyan = W.getComputedStyle(d.documentElement).getPropertyValue('--jek-cyan').trim();
+      const probe = d.createElement('canvas').getContext('2d'); probe.fillStyle = cyan; probe.fillRect(0, 0, 1, 1); const [cr, cg, cb] = probe.getImageData(0, 0, 1, 1).data;
+      const reach = () => {
+        const c = cv.getContext('2d'), w = cv.width, hh = cv.height, px = c.getImageData(0, 0, w, hh).data;
+        for (let x = w - 1; x >= 0; x--) for (let y = 0; y < hh; y++) { const i = 4 * (y * w + x); if (px[i + 3] > 200 && Math.abs(px[i] - cr) < 30 && Math.abs(px[i + 1] - cg) < 30 && Math.abs(px[i + 2] - cb) < 30) return x / w; }
+        return 0;
+      };
+      let mid = null;
+      for (let i = 0; i < 300 && !mid; i++) {
+        await wait(20);
+        const n = cv._csv ? cv._csv.rows().length : 0;
+        if (cv.style.display === 'block' && n >= 20 && n < 600 && !d.getElementById('scanResult').textContent) mid = { n, reach: reach() };
+      }
+      d.getElementById('swBusyStop').click();
+      for (let i = 0; i < 100 && !d.getElementById('scanResult').textContent; i++) await wait(20);
+      const text = d.getElementById('scanResult').textContent, m = /Stopped after (\d+) of 1001 steps/.exec(text);
+      const kept = cv.style.display === 'block' && !!m && +m[1] > 0 && +m[1] < 1001 && cv._csv.rows().length > 1;
+      const back = J.getParam('Lens', 'x') === 0;
+      d.getElementById('sweepsClose').click();
+      const ok = !!mid && mid.reach > 0.05 && mid.reach < 0.8 && kept && back;
+      if (!ok) console.log('scan live', JSON.stringify({ mid, text, kept, back }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Measured with is a list on Scan, Tolerance and each optimiser goal: picking a kind fills Metric with that kind\u2019s readings and tells it',
+    why: 'the kinds were a row of tabs that wrapped over several lines in a narrow column. A list takes one row, as Metric does, and does what the tabs did',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      J.load(bench('swfam', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const pick = (fam, metric) => {
+        let told = 0; const on = () => told++;
+        metric.addEventListener('change', on);
+        fam.value = 'gauss'; fam.dispatchEvent(new W.Event('change'));
+        metric.removeEventListener('change', on);
+        const keys = [...metric.options].map(o => o.value);
+        return fam.tagName === 'SELECT' && [...fam.options].some(o => o.value === 'rays') && told === 1 && keys.includes('bw') && !keys.includes('rms');
+      };
+      d.getElementById('btnScan').click(); await wait(30);
+      const scan = pick(d.getElementById('scanFam'), d.getElementById('scanMetric')) && !dlg.querySelector('[data-swpane="scan"] .rt-tabs');
+      dlg.querySelector('[data-swtab="tol"]').click(); await wait(30);
+      const tol = pick(d.getElementById('tolFam'), d.getElementById('tolMetric'));
+      dlg.querySelector('[data-swtab="opt"]').click(); await wait(30);
+      const row = d.querySelector('#optTerms .rt-opt-term'), sels = row ? [...row.querySelectorAll('select')] : [];
+      const by = l => sels.find(x => x.getAttribute('aria-label') === l), fam = by('Measured with'), metric = by('Metric'), goal = by('Looking for');
+      const opt = !!fam && !!metric && pick(fam, metric) && !!goal && goal.options.length > 0 && !row.querySelector('.rt-tabs');
+      d.getElementById('sweepsClose').click();
+      const ok = scan && tol && opt;
+      if (!ok) console.log('measured with', { scan, tol, opt });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'After a scan, a button sets the setting where the reading was best (smallest for a spot, both ends for a reading matched first), as one Undo step',
+    why: 'the scan found the best place but left the setting where it was, to be typed in by hand. For the RMS spot (made small) one button, at the scan\u2019s smallest; for the mean optical path (matched to a target first, made small or large) one for each end. Undo puts it back',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('swscanset', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 41), best = pts.filter(q => q.raw !== null).reduce((a, q) => q.raw < a.raw ? q : a);
+      const box = d.getElementById('scanSet'), res = d.getElementById('scanResult');
+      const scan = async (fam, key) => {
+        res.textContent = '';
+        const f = d.getElementById('scanFam'); f.value = fam; f.dispatchEvent(new (rigWin().Event)('change'));
+        d.getElementById('scanMetric').value = key; d.getElementById('scanN').value = '41';
+        d.getElementById('scanRun').click();
+        for (let i = 0; i < 200 && !res.textContent; i++) await wait(20);
+        return [...box.querySelectorAll('button')];
+      };
+      d.getElementById('btnScan').click(); await wait(30);
+      const hiddenBefore = box.hidden;
+      const one = await scan('rays', 'rms');
+      const label = one.length === 1 ? one[0].textContent : '';
+      const named = /^Set Lens: x to /.test(label) && Math.abs(parseFloat(label.replace(/^Set Lens: x to /, '')) - best.v) < 1e-6;
+      if (one[0]) one[0].click();
+      await wait(30);
+      const moved = Math.abs(J.getParam('Lens', 'x') - best.v) < 1e-9 && best.v !== 0;
+      d.getElementById('btnUndo').click(); await wait(30);
+      const undone = J.getParam('Lens', 'x') === 0;
+      const two = await scan('rays', 'opl');
+      const ends = two.length === 2 && /\(smallest\)$/.test(two[0].textContent) && /\(largest\)$/.test(two[1].textContent);
+      d.getElementById('sweepsClose').click();
+      const ok = hiddenBefore && named && moved && undone && ends;
+      if (!ok) console.log('scan set', { hiddenBefore, label, best, moved, undone, two: two.map(b => b.textContent) });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Each Sweeps tab keeps its last result across tabs and the dock closed and opened again while the same settings are swept; removing a sweep or another bench clears it',
+    why: 'the scan\u2019s plot and text went each time the dock was opened again. They belong to the swept settings they were made on: kept while that list is the same, cleared when it changes. Nothing of it is in the file',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      const mk = () => bench('swkeep', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' }, y: { min: -1, max: 1, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]);
+      J.load(mk());
+      const res = d.getElementById('scanResult'), cv = d.getElementById('scanPlot');
+      const shown = () => !!res.textContent && cv.style.display === 'block' && !d.getElementById('scanSet').hidden;
+      const run = async () => {
+        d.getElementById('scanVar').value = J.byName('Lens').id + '|x';
+        d.getElementById('scanMetric').value = 'rms'; d.getElementById('scanN').value = '21';
+        d.getElementById('scanRun').click();
+        for (let i = 0; i < 200 && !res.textContent; i++) await wait(20);
+      };
+      d.getElementById('btnScan').click(); await wait(30);
+      await run();
+      const text = res.textContent, metric = d.getElementById('scanMetric').value;
+      dlg.querySelector('[data-swtab="tol"]').click(); await wait(30);
+      dlg.querySelector('[data-swtab="scan"]').click(); await wait(30);
+      const acrossTabs = shown() && res.textContent === text;
+      d.getElementById('sweepsClose').click(); await wait(30);
+      d.getElementById('btnScan').click(); await wait(30);
+      const reopened = shown() && res.textContent === text && d.getElementById('scanMetric').value === metric;
+      const notSaved = !JSON.stringify(J.serialize()).includes('steps of');
+      // a sweep removed (Play's Remove on the second row) while the dock is open: cleared
+      dlg.querySelector('[data-swtab="play"]').click(); await wait(30);
+      const rows = d.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)');
+      rows[1].querySelector('.rt-swacts button:last-child').click(); await wait(60);
+      dlg.querySelector('[data-swtab="scan"]').click(); await wait(30);
+      const removed = !J.byName('Lens').sweeps.y && !res.textContent && cv.style.display === 'none' && d.getElementById('scanSet').hidden;
+      // a new result, then another bench (the same file again: other parts) while the dock is closed: cleared on opening
+      await run();
+      const again = shown();
+      d.getElementById('sweepsClose').click(); await wait(30);
+      J.load(mk());
+      d.getElementById('btnScan').click(); await wait(30);
+      const other = !res.textContent && cv.style.display === 'none';
+      d.getElementById('sweepsClose').click();
+      const ok = !!text && acrossTabs && reopened && notSaved && removed && again && other;
+      if (!ok) console.log('dock keeps', { text, acrossTabs, reopened, notSaved, removed, again, other });
       return ok ? 1 : 0;
     },
   },

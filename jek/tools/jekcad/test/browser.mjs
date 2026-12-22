@@ -1,3 +1,5 @@
+import { checkRetry, mockAccount } from '../../shared/test/cloud.mjs';
+import { mockStudio } from './studio.mjs';
 /* JEKcad in a browser (Playwright): the Part Studio driven as a person would, with the mouse and the keys. A sketch
    drawn on the Top plane, constrained and dimensioned until it is fully defined; extruded; an edge filleted; the
    sketch edited and the model following; the rollback bar; saving and opening the .jekcad; STEP and STL out; the
@@ -106,13 +108,19 @@ export async function check(pw, base, shots) {
     await shot(p, 'jekcad-fillet');
     // the sketch edited: double-click it, double-click its 40 dimension, type 60
     await p.dblclick('.cad-frow-f[data-i="0"]');
-    await p.waitForFunction(() => window.JEKcad.sketchOn() && window.JEKcad.app.sketch.F, null, { timeout: 10000 }).catch(() => {});
-    await p.waitForTimeout(300);
-    const lab = await p.evaluate(() => { const L = window.JEKcad.sk.labels.find(x => x.item.t === 'dim' && window.JEKcad.app.sketch.f.dims.find(d => d.id === x.item.id).x === '40'); return L && [(L.x0 + L.x1) / 2, (L.y0 + L.y1) / 2]; });
-    const box = await p.locator('#over').boundingBox();
-    if (lab) { await p.keyboard.press('s'); await p.mouse.dblclick(box.x + lab[0], box.y + lab[1]); }
-    await p.waitForSelector('#dimInput', { timeout: 3000 }).catch(() => {});
-    if (await p.$('#dimInput')) { await p.fill('#dimInput', '60'); await p.keyboard.press('Enter'); }
+    await p.waitForFunction(() => window.JEKcad.app.sketch?.F && !window.JEKcad.view.anim);
+    await p.keyboard.press('s');
+    // Switching to Select redraws the labels. Take the target from the finished sketch overlay.
+    const lab = await (await p.waitForFunction(() => {
+      const { sk, app, view } = window.JEKcad;
+      if (sk.tool !== 'select' || view.dirty || view.anim) return null;
+      const dim = app.sketch.f.dims.find(d => d.x === '40');
+      const label = sk.labels.find(l => l.item.t === 'dim' && l.item.id === dim?.id);
+      return label && [(label.x0 + label.x1) / 2, (label.y0 + label.y1) / 2];
+    })).jsonValue();
+    await p.locator('#over').dblclick({ position: { x: lab[0], y: lab[1] } });
+    await p.fill('#dimInput', '60');
+    await p.press('#dimInput', 'Enter');
     await p.click('#sketchOk');
     await regen();
     v = await vol();
@@ -524,27 +532,6 @@ export async function check(pw, base, shots) {
     ok('Share a link: the Part Studio travels in the link, and a fresh page opened at it has the same Part Studio', /#p=c[A-Za-z0-9_-]+$/.test(link) && shAfter.text === shBefore && !shAfter.hash, link.slice(0, 60) + ' … ' + link.length + ' chars; ' + (() => { let k = 0; while (k < shBefore.length && shBefore[k] === shAfter.text[k]) k++; return 'differs at ' + k + ': …' + shBefore.slice(Math.max(0, k - 60), k + 60) + '… / …' + shAfter.text.slice(Math.max(0, k - 60), k + 60) + '…'; })());
     ok('No page errors', !errs.length, errs.slice(0, 5).join(' | '));
     await p.close();
-    // a part studio from the cloud that the API marked JEKray's (as one from before JEKcad was), opened by its link in
-    // each app: JEKcad keeps it by its content; JEKray, JEKion and JEKfilm hand it to JEKcad's tab
-    const studio = { id: 'bcad', name: 'Routed studio', tool: 'jekray', workspace_id: 'w_me', version: 1, updated_at: Date.now(),
-      content: JSON.stringify({ format: 'jekcad', version: 1, name: 'Routed studio', units: 'mm', variables: [], features: [], rollback: null, parts: {} }) };
-    const me = { user: { id: 'u1', name: 'Jo', email: 'jo@example.ac.uk', created_at: 0 }, identities: [], workspaces: [{ id: 'w_me', kind: 'personal', name: 'Jo', role: 'owner', active: true,
-      plan: { plan: 'individual', billing: true, status: 'active', interval: 'month', period_end: Date.now() + 9e9 } }] };
-    const routed = async app => {
-      const q = await b.newPage({ viewport: { width: 1200, height: 800 } });
-      await q.addInitScript(() => { window.__opened = []; window.open = (u, n) => { window.__opened.push([u, n]); return { focus() {} }; }; });
-      await q.route('http://localhost:8787/**', r => {
-        const req = r.request(), path = new URL(req.url()).pathname, cors = { 'Access-Control-Allow-Origin': req.headers().origin || '*', 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE' };
-        if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
-        const body = path === '/v1/me' ? me : path === '/v1/benches/bcad' ? studio : /lease$/.test(path) ? { ok: true, held: true } : {};
-        return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
-      });
-      await q.goto(base + '/jek/tools/' + app + '.html#cloud=bcad');
-      await q.waitForFunction(a => a === 'jekcad' ? window.JEKcad && window.JEKcad.app.doc && window.JEKcad.app.file.name === 'Routed studio' : window.__opened.length > 0, app, { timeout: 30000 }).catch(() => {});
-      const res = await q.evaluate(a => ({ opened: window.__opened, name: a === 'jekcad' && window.JEKcad ? window.JEKcad.app.file.name : null }), app);
-      await q.close();
-      return res;
-    };
     // Extrude straight from a face of the model: a face clicked with the dialog open, and a face chosen beforehand
     {
       const q = await b.newPage({ viewport: { width: 1200, height: 800 } });
@@ -705,7 +692,7 @@ export async function check(pw, base, shots) {
         const req = r.request(), path = new URL(req.url()).pathname, cors = { 'Access-Control-Allow-Origin': req.headers().origin || '*', 'Access-Control-Allow-Credentials': 'true', 'Access-Control-Allow-Headers': 'Content-Type, If-Match', 'Access-Control-Allow-Methods': 'GET,POST,PUT,PATCH,DELETE' };
         if (req.method() === 'OPTIONS') return r.fulfill({ status: 204, headers: cors });
         let body = {};
-        if (path === '/v1/me') body = me;
+        if (path === '/v1/me') body = mockAccount();
         else if (path === '/v1/links' && req.method() === 'POST') { kept = JSON.parse(req.postData()); posts.push(kept.name); body = { id: 'ABCDE23456', name: kept.name }; }
         else if (path === '/v1/links/ABCDE23456') body = { id: 'ABCDE23456', name: kept.name, data: kept.data };
         return r.fulfill({ status: 200, contentType: 'application/json', headers: cors, body: JSON.stringify(body) });
@@ -1021,11 +1008,17 @@ export async function check(pw, base, shots) {
       await q.close();
       ok('Signed out: Sketch asks for a free account and starts nothing', gate.dlg && /needs a free account/.test(gate.title || '') && !gate.editing && !gate.sketch, JSON.stringify(gate));
     }
-    const here = await routed('jekcad');
-    ok('A part studio the API marked JEKray’s opens in JEKcad, by its content, and goes nowhere else', here.name === 'Routed studio' && !here.opened.length, JSON.stringify(here));
-    for (const app of ['jekray', 'jekion', 'jekfilm']) {
-      const r = await routed(app), last = r.opened.slice(-1)[0];
-      ok('Opened by its link in ' + app + ': handed to JEKcad’s tab', last && last[0] === '/jek/tools/jekcad.html#cloud=bcad' && last[1] === 'jekcad', JSON.stringify(r.opened));
+    {
+      const q = await b.newPage({ viewport: { width: 1200, height: 800 } });
+      const saves = await mockStudio(q);
+      await q.goto(base + '/jek/tools/jekcad.html#cloud=bcad');
+      await q.waitForFunction(() => window.JEKcad?.app.file?.name === 'Routed studio');
+      const here = await q.evaluate(() => ({ opened: window.__opened, name: window.JEKcad.app.file.name }));
+      await q.fill('#docName', 'Edited studio');
+      await q.locator('#docName').blur();
+      await checkRetry(q, saves, () => window.JEKcad.cloudPush(), 'jek-cad', 'bcad', 'Edited studio');
+      await q.close();
+      ok('A part studio the API marked JEKray’s opens in JEKcad, by its content, and saves on retry without opening another app', here.name === 'Routed studio' && !here.opened.length, JSON.stringify(here));
     }
     // what is selected shows the step that made it: a fillet's face its Fillet, the top its Extrude, an edge between
     // them the later (the Fillet), a region of the sketch its Sketch; in an assembly a mate is deleted from its row

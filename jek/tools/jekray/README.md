@@ -12,6 +12,8 @@ The tool is served as one page, `jek/tools/jekray.html`. That page is built from
 - The Optics designer uses the JEKfilm coating format, tolerances and manufacturing limits in `../shared/core/` (`film.js`, `film-tol.js`, `film-make.js`).
 - `../shared/io/film-pages.js` lays out the two coating specification pages for both apps. JEKray supplies its PDF drawing context.
 - `../shared/worker/shim.js` supplies page stand-ins for the field and script workers, the headless runner and the docs generator. JEKion and JEKcad use it too.
+- The STEP reader in `../shared/io/step-reader.js` uses `../shared/core/step.js` and `limits.js` with JEKion.
+- JEKsuite also uses the experimental app settings, merge logic and cloud file picker under `../shared/`. JEKcad uses the picker too.
 - `../shared/core/runtime.js` detects workers, embedded pages and tests. Bench modes and project state stay in `src/core/constants.js`.
 - `../shared/core/app-hooks.js` holds the account and reporting callbacks. `src/core/hooks.js` adds the bench callbacks.
 - `../shared/io/usage.js` reports the buttons listed in `src/io/usage-clicks.js`. Account handling, the PDF writer, DOM helper and gates are in `../shared/io/` and `../shared/ui/`.

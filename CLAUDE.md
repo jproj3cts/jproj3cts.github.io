@@ -57,9 +57,9 @@ The site should read as written by the people who build the things on it. Before
 | Physics validation against external references | `jek/tools/validation/` |
 | Docs (Jekyll, `layout: docs`) | `jek/docs/jekray/**.md`; sidebar/prev-next from `_data/jekray_docs.yml` |
 | Docs parameter tables / AI guide (generated) | `_data/jekray_params.json`, `jek/tools/jekray-ai-guide.md` |
-| JEKion (source) | `jek/tools/jekion/src/` — built into `jek/tools/jekion.html` (committed); shares JEKray's modules by path in its `order.json`; tests `jek/tools/jekion/test/` + `jek/tools/jekion-tests.html`; demos `jek/tools/demos/*.jekion`; docs `jek/docs/jekion/` (`_data/jekion_docs.yml`, `docs: jekion` in front matter) |
+| JEKion (source) | `jek/tools/jekion/src/` — built into `jek/tools/jekion.html` (committed); lists local and shared modules in `order.json`; tests `jek/tools/jekion/test/` + `jek/tools/jekion-tests.html`; demos `jek/tools/demos/*.jekion`; docs `jek/docs/jekion/` (`_data/jekion_docs.yml`, `docs: jekion` in front matter) |
 | Site pages (HTML built by Jekyll; nav from `_includes/site-nav.html`) | `jek/*.html`, `jek/products/`, `jek/calculators/`, `index.html`, `404.html` (old-URL map) |
-| The Optics designer (`.optic`, format `jekoptic`), JEKrf (`.jekrf`, `jekrf`) and its RF designer (`.rfd`, `jekrfd`); cloud tools of the same names | JEKray's own page opened with `?optic`, `?rf` or `?rfd` (`PAGE_MODE`, `OPTIC`, `RFAPP`, `RFD`, `DESIGNER` in `core/constants.js`; each mode's stores' keys end `-<mode>`, `appStoreKey`; its file `PAGE_FORMAT`). A designer is the lens workspace (`ui/lens-workspace.js`) or the RF one (`ui/rf-workspace.js`) as the whole page, the bar moved into its head (`barPiece`). JEKrf offers the RF and circuits palettes and RF examples; JEKray no longer offers RF (its old RF benches still open). Files, links and hand-overs in `io/designs.js`: a bench's assembly keeps `src { uid, id, v }`, follows its designer live on BroadcastChannel `jek-optic` / `jek-rfd` (an RF design's horns kept), is offered a newer cloud version; Design… opens the designer's tab at `#take`; Use on a bench opens the bench's tab at `#place-optic` / `#place-rfd`; test pages keep the designers on the bench (`opticTabs`). JEKrf and JEKion are experimental apps (`core/exp-list.js`, set in JEKsuite's account menu for every app, and JEKray's own in its Help menu, one window `ui/exp-window.js`; in JEKsuite only while switched on, and not on the site at all until they are ready to sell); docs `jek/docs/jekray/lens-design/`, `jek/docs/jekray/rf/` |
+| The Optics designer (`.optic`, format `jekoptic`), JEKrf (`.jekrf`, `jekrf`) and its RF designer (`.rfd`, `jekrfd`); cloud tools of the same names | JEKray's own page opened with `?optic`, `?rf` or `?rfd` (`PAGE_MODE`, `OPTIC`, `RFAPP`, `RFD`, `DESIGNER` in `core/constants.js`; each mode's stores' keys end `-<mode>`, `appStoreKey`; its file `PAGE_FORMAT`). A designer is the lens workspace (`ui/lens-workspace.js`) or the RF one (`ui/rf-workspace.js`) as the whole page, the bar moved into its head (`barPiece`). JEKrf offers the RF and circuits palettes and RF examples; JEKray no longer offers RF (its old RF benches still open). Files, links and hand-overs in `io/designs.js`: a bench's assembly keeps `src { uid, id, v }`, follows its designer live on BroadcastChannel `jek-optic` / `jek-rfd` (an RF design's horns kept), is offered a newer cloud version; Design… opens the designer's tab at `#take`; Use on a bench opens the bench's tab at `#place-optic` / `#place-rfd`; test pages keep the designers on the bench (`opticTabs`). JEKrf and JEKion are experimental apps (`shared/core/exp-list.js`, set in JEKsuite's account menu for every app, and JEKray's own in its Help menu, one window `shared/ui/exp-window.js`; in JEKsuite only while switched on, and not on the site at all until they are ready to sell); docs `jek/docs/jekray/lens-design/`, `jek/docs/jekray/rf/` |
 | JEKsuite, the JEK hub (the apps and every cloud bench, account, plans, teams) | `jek/tools/jeksuite/` — built into `jek/tools/jeksuite.html` (committed), as JEKion is; `README.md` there; the file system (folder tree, drag and drop, picking, the table, names in place) in `src/ui/home.js`, its arithmetic in `src/core/files.js`; the apps' colours there are JEKsuite's alone (`--app` in its `style.css`); tests `node test/run.mjs` (build, Node, a Playwright check against `test/fake-api.mjs`); docs `jek/docs/jekray/jeksuite.md` |
 | JEKfilm, the coating designer (`.jekfilm`; a cloud bench with tool `jekfilm`) | `jek/tools/jekfilm/` — built into `jek/tools/jekfilm.html` (committed), as JEKsuite is; `README.md` there; shares `shared/core/coatings.js`, `shared/core/coatdesign.js` and the makers’ glass catalogues (`shared/core/glass-catalog.js`, `shared/core/glass-cat.js`) with JEKray; saving and optimising need a free account, the cloud Pro; tests `node test/run.mjs`; docs `jek/docs/jekray/jekfilm.md` |
 | JEKcad, the Part Studio CAD app (`.jekcad`; a cloud bench with tool `jekcad`, also known by its content's format) | `jek/tools/jekcad/` — built into `jek/tools/jekcad.html` (committed), as JEKfilm is; `README.md` there; OpenCascade (replicad-opencascadejs, LGPL-2.1) vendored in `jek/assets/vendor/replicad-opencascadejs/<version>/`, run in a worker, loaded on first use; feature list, sketch solver and tools in `src/core/`; a document is tabs, Part Studios, Assemblies and Drawings (`normFile` in `core/doc.js`, mates in `core/assembly.js`, `ui/assembly.js`; views, dimensions and the PDF in `core/drawing.js`, `ui/drawing.js`); exports need a free account, the cloud Pro (as JEKion); share links short with an account (`io/share.js`, the API's `links.js` letters c and d, `/c/<id>` forwarded by `404.html`); tests `node test/run.mjs`; docs `jek/docs/jekcad/` (`_data/jekcad_docs.yml`); demo `jek/tools/demos/*.jekcad` |
@@ -108,8 +108,8 @@ through `core/hooks.js`.
   parts still in the Box); JEKsuite lists it as `BOX_APP`. Docs `jek/docs/jekray/boxes.md`.
 - **Files in the cloud folders** (an .stl, .step, .zmx/.zar, .dxf or picture an app reads in, kept beside the projects: a
   `benches` row with tool `file`, bytes in R2, the latest upload only; API `jek-api/src/files.js`, migration 0023, which
-  also made each old My parts row a project in a "My parts" folder — My parts itself is gone): shared by every app,
-  `io/my-files.js` (`pickCloudFile`, the one dialog, opening on the project's folder, with From this computer and Keep it
+  also made each old My parts row a project in a "My parts" folder — My parts itself is gone): used by JEKray, JEKcad and JEKsuite,
+  `../../shared/io/my-files.js` (`pickCloudFile`, the one dialog, opening on the project's folder, with From this computer and Keep it
   in this folder too; `chooseFile` for apps that offer one button; `readCloudFile`, `newerCloudFile`). What took a file
   in keeps its own copy and `src { id, v, name }`, and offers a newer upload, never forced: JEKray's STL/STEP objects
   (`io/cloud-files.js`, `parts/stl.js` `src`), the .zmx dialog and stock lenses; JEKcad's Import feature, DXF and
@@ -291,7 +291,7 @@ new sections with `propTable`. When adding to a panel:
 - JEKray, JEKfilm and JEKion use `jek/tools/shared/core/numeric.js` and `datafiles.js`, including the JEKray and JEKion workers.
 - JEKray, JEKion and JEKcad start their workers with `jek/tools/shared/worker/shim.js`. Keep the function self-contained.
   Built pages turn it into source text. Development workers import it before loading their app.
-- JEKion still uses JEKray's `core/constants.js`, `core/step.js` and `io/step-reader.js`. Rebuild and test both for changes there.
+- JEKion and JEKray use `shared/core/limits.js`, `shared/core/step.js` and `shared/io/step-reader.js`. Each owns its cloud state.
   All apps use `shared/core/app-hooks.js` for account callbacks and `shared/io/usage.js` for reporting.
   Add automatic button counts only to the relevant editor's `src/io/usage-clicks.js`.
   JEKion's usage tokens are prefixed `ion-`, JEKfilm's (and JEKray's about JEKfilm) `film-`: the usage
@@ -303,16 +303,16 @@ new sections with `propTable`. When adding to a panel:
   `jeksuite/src/ui/home.js`): its benches alone, the one picked beside them; New › Open opens the apps. The project browser’s
   CSS lives in `jeksuite/style.css`. All five apps load `shared/base.css` before their own styles. JEKray keeps the
   merge dialog for a save conflict. JEKsuite compares versions and merges forks.
-- One account for every app: `jek/tools/jekray/src/io/account.js` (sign-in incl. the email dialog, the account menu's
+- One account for every app: `jek/tools/shared/io/account.js` (sign-in incl. the email dialog, the account menu's
   rows `accountMenuRows`, plans and billing, the account dialog, teams, invitations, a university's licence, deleting
-  the account, `authOutcome` for the ?jekauth/?jekbilling return) is shared as it is by JEKray, JEKion and JEKsuite,
-  with `ui/dom.js` (`h`, which every module imports from there). It reaches each app only through `core/hooks.js`:
+  the account, `authOutcome` for the ?jekauth/?jekbilling return) is shared by all five apps,
+  with `shared/ui/dom.js` (`h`). Each app installs its callbacks through `shared/core/app-hooks.js`, including
   `appName`, `toast`, `keepWork` (the autosave before the page leaves to sign in or pay), `planActive`,
   `accountLoadedHere`, `accountChanged`, `accountMenu(rows)` / `accountMenuExtra` / `accountMenuDone` /
   `openAccountMenu` (where the menu goes), `sayUnreachable`, `accountDeleted`. JEKray installs them in `io/nudges.js`
   (`wireNudges`, which also holds its bench sign-in prompts: shareSignIn, exportSignIn, gateSignIn, the save/return/work
   notes), JEKion in `io/ion-account.js` (`wireIonAccount`, with its own sign-in prompt `showSignIn`), JEKsuite in
-  `src/ui/boot.js`. A change to sign-in, plans, billing or teams is made once, there; rebuild all three.
+  `src/ui/boot.js`. Rebuild and test all five for changes to the common account module.
 - Site search: the box in the nav bar (`_includes/site-nav.html`, `.nav-search`) sends `?q=` to `jek/search-results.html`, which reads
   only the pages listed in its `PAGES`: add a new page there.
 - Thorlabs/vendor files are not committed; reproduce them in tests with synthetic text.

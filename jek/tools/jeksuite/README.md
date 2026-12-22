@@ -1,5 +1,7 @@
 # JEKsuite
 
+From the site root, run `node .github/scripts/test-isolated.mjs jeksuite` to build and test without sibling apps. See CONTRIBUTING.md for prerequisites.
+
 The JEK hub: the apps (JEKray and JEKion) and every bench kept in the cloud, of every app, with the account, plans,
 billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources here as JEKion is built.
 
@@ -7,7 +9,7 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   whether they are current. The modules in `order.json` are joined into one scope, with the lint in `../shared/`: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
 - All five apps use `../shared/core/src-tag.js` to read the source of a visit.
-- JEKsuite still uses JEKray's `core/exp-list.js`, `ui/exp-window.js`, `io/merge.js` and `io/my-files.js`.
+- JEKsuite uses `core/exp-list.js`, `ui/exp-window.js`, `io/merge.js` and `io/my-files.js` under `../shared/`.
   The runtime, callbacks, DOM helper and reporting live under `../shared/`. The hub counts its opening
   as `open` `space` and supplies no editor button list. It uses `../shared/io/account.js`, the account all the apps share (sign-in, plans, billing, the account dialog, teams, a
   university's licence, deleting the account), whose hooks are installed in `src/ui/boot.js`: the hub's name and
@@ -17,7 +19,7 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   opens, each in its own named tab (`jekray`, `jekion`).
   `src/ui/home.js`: the benches, from what was JEKray's My benches page (folders, history, compare, merge, fork,
   copy, move, rename, bin, My links; files beside the benches: tagged by kind, downloaded, uploaded from the bar or
-  dropped in, uploaded again over, through JEKray's shared `io/my-files.js`), New (what can be started: a JEKray or JEKion bench, or one of JEKray's designers), the
+  dropped in, uploaded again over, through `../shared/io/my-files.js`), New (what can be started: a JEKray or JEKion bench, or one of JEKray's designers), the
   apps under the sign-in panel when signed out, and each app's launch page (`#app=<id>`, `showApp`: the app's
   description and starts, its benches alone through the same `fillHome` path, the bench picked shown in `#appPreview`).
   The file system: the rail has the workspace's folders as a tree (open folders kept in `jek-home-view`), a list has

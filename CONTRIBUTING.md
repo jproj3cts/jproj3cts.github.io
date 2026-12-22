@@ -70,19 +70,28 @@ run the following checks. JEKray's export tests also use Python with numpy, scip
 ```sh
 node .github/scripts/test-isolated.mjs jekray
 node .github/scripts/test-isolated.mjs jekfilm
+node .github/scripts/test-isolated.mjs jekion
+node .github/scripts/test-isolated.mjs jekcad
+node .github/scripts/test-isolated.mjs jeksuite
 ```
 
 Each command makes a fresh directory, copies the app's manifest inputs, build tools, tests,
 fixtures and browser assets, builds and checks the page, compares it byte for byte with
 the committed output in the checkout and runs the app suite. Use `--no-browser` for the
 Node phase and, for JEKray, `--no-node` for the browser phase. JEKray opens a demo directly
-on both pages, adds a mirror and checks the work survives reload. JEKfilm opens the designer
-directly and tests editing, exports and recovery from a refused cloud save with a stand-in API.
-Site navigation, public links, API compatibility, account behaviour across editors and coating
-transfers are checked separately in the full checkout.
+on both pages, adds a mirror and checks that all four modes restore their own work.
+JEKfilm opens the designer directly and tests editing, exports and recovery from a refused cloud save with a stand-in API.
+JEKion solves a bench and adds a detector. JEKcad models parts and reopens a document.
+Both check that a failed save preserves the edit and that retry sends the same content
+against the original version. JEKsuite manages projects against its test API.
 
-The quick build check still accepts the named JEKray files used by JEKion, JEKcad and JEKsuite.
-It checks the development workers and a subset of Node tests. It does not prove independence.
+Check site navigation, public links, API compatibility, coating transfers and handoffs
+in the full checkout. The CAD routing check uses the Playwright installation for JEKcad.
+
+```sh
+node --test .github/scripts/film-integration.test.mjs .github/scripts/integration/*.test.mjs
+node --test .github/scripts/cad-routing.browser.mjs
+```
 
 ### Keeping changes local
 
@@ -93,15 +102,14 @@ report labels. Each page installs its own account callbacks through `shared/core
 Keep mode selection, project state and editor behaviour in the app.
 
 `.github/scripts/integration/rebuilds.test.mjs` compares all five generated pages after private
-style and button edits and a shared coating edit. For the next two comparable product changes,
-record unrelated apps edited, changed production pages and required rebuilds separately from
-one-time migration work. A full CI run can still check unchanged apps.
+reporting edits in each app, a JEKray style edit and shared edits to coatings, STEP and the file picker.
+For the next two comparable product changes, record unrelated apps edited, changed production
+pages and required rebuilds separately from one-time migration work. A full CI run can still check unchanged apps.
 
-The dependency check compares manifests, imports and literal file references with
-[`app-dependencies.txt`](.github/scripts/app-dependencies.txt). Each line names the caller and the
-file it still uses in another app, or a computed import that needs review. Remove a line when its
-dependency goes away. For a new dependency, use a local module or a named module in `shared/`.
-The check cannot follow arbitrary paths assembled at runtime.
+The dependency check rejects references to sibling source in manifests, imports and literal file paths.
+Use a local module or declare a module in `shared/`. Keep cross-app tests in `.github/scripts/`.
+[`app-dependencies.txt`](.github/scripts/app-dependencies.txt) records only reviewed computed imports.
+Remove an entry when the import goes away. The clean-directory runs also exercise paths built at runtime.
 
 ## Making a change
 

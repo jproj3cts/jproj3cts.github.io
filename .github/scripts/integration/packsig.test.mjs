@@ -1,10 +1,8 @@
-// Signed part packs (core/packsig.js): the canonical form and hash, the same as the API's; signatures checked
-// with the test key (valid, changed, forged, another key's); which key a host may check with; whether a pack
-// may be installed (a module only verified and not revoked, an id kept to its maker); and how each standing reads.
+// Verify that the editor and the API agree on signed part packs.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PACK_PUBLIC_KEY, PACK_TEST_KEY, packCanon, packDecide, packHashOf, packKeyFor, packSigMessage, packTrustHelp, packTrustLabel, packVerify } from '../../../jek/tools/jekray/src/core/packsig.js';
+import { PACK_TEST_KEY, packCanon, packHashOf, packSigMessage, packVerify } from '../../../jek/tools/jekray/src/core/packsig.js';
 import * as API from '../../../jek-api/src/packsig.js';
 
 // the test key's private half is kept in the API's test config alone; read from there

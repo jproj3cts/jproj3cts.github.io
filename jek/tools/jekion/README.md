@@ -1,9 +1,10 @@
 # JEKion source
 
+From the site root, run `node .github/scripts/test-isolated.mjs jekion` to build and test without sibling apps. See CONTRIBUTING.md for prerequisites.
+
 JEKion, the charged-particle optics simulator, is served as one page, `jek/tools/jekion.html`, built from what is
-here and committed alongside it. It is built the way JEKray is (`../jekray/README.md`), and shares JEKray's
-modules where it can. Paths in `order.json` are relative to `src/`. They include local modules (`core/units.js`),
-shared helpers (`../../shared/core/src-tag.js` and `../../shared/core/numeric.js`) and JEKray modules (`../../jekray/src/core/constants.js`).
+here and committed alongside it. Paths in `order.json` are relative to `src/`. They name local modules such
+as `core/units.js` and shared modules such as `../../shared/core/numeric.js`.
 The build uses the parser and lint in `../shared/`. Top-level names must be unique and imports must come from the
 module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `state`, `parts`, `engines` and
 `worker` layers never import from `ui`, `io` or `page`. Engines reach the page through `../shared/core/app-hooks.js`.
@@ -20,10 +21,10 @@ module that declares each name. Only `ui/boot.js` may run code at load. The `cor
 - `src/worker/`, `src/page/`: the worker's side and the page's client of it.
 - `src/ui/`: the panel framework, the 2D view, the pointer, the actions and menus, the simulation controller
   (`sim.js`), the panels, plots, the Add menu, the 3D view, scripts, news and examples, and `boot.js`.
-- `src/io/`: files and autosave, CAD import (JEKray's STEP reader), the account's hooks (`io/ion-account.js`: the account itself is in `../shared/io/account.js`) and data export.
+- `src/io/`: files and autosave, CAD import (`../shared/io/step-reader.js`), the account's hooks (`io/ion-account.js`: the account itself is in `../shared/io/account.js`) and data export.
 
 JEKion uses the data writers in `../shared/core/datafiles.js` and starts its worker with `../shared/worker/shim.js`.
-The remaining JEKray inputs are `core/constants.js`, `core/step.js` and `io/step-reader.js`.
+The shared STEP reader uses `../shared/core/step.js` and `limits.js`. The cloud link belongs to `src/state/project.js`.
 The common runtime, gates, DOM helper and reporting live under `../shared/`. Button definitions are in `src/io/usage-clicks.js`.
 
 ## Working on it

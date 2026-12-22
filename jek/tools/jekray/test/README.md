@@ -28,7 +28,7 @@ change to a shared file (the data model, the project, the page boot, the registr
 to a file no area claims always runs everything. A test file changed itself is run as it is.
 
 The shared numerical helpers run in the page and workers. Changes to them select the full suite.
-The `io` area runs the shared source tag tests along with the landing page checks.
+The `io` area runs the shared source tag tests. Site navigation checks live in the integration suite.
 From the site root, `node .github/scripts/test-isolated.mjs jekray` builds and runs the full app suite in a clean copy.
 Cross-app, site and API checks run separately with `node --test .github/scripts/integration/*.test.mjs`.
 

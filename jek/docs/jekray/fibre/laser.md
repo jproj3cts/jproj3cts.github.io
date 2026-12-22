@@ -82,7 +82,7 @@ The panel gives its linewidth or band, its coherence length, and for a pulse its
 
 <div class="dx-warn" markdown="1">
 - Light coming back into the laser does not disturb it: no feedback, no injection locking. Use an isolator to make that explicit.
-- Its power and wavelength are what are set: there is no threshold, no relaxation oscillation and no intensity noise of its own.
+- Its power and wavelength are what are set: there is no threshold, no relaxation oscillation, no mode-locking dynamics, no semiconductor-laser model (carriers, gain compression, linewidth enhancement) and no intensity noise of its own.
 - A pulse's spectrum is a smooth sech² or Gaussian, without the structure of a real mode-locked spectrum.
 </div>
 

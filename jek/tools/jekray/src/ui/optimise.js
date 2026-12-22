@@ -335,8 +335,7 @@ export function optimiseMany(vars, terms, opts) {
 }
 /* how the best merit fell, trace by trace */
 export function drawConvergence(cv, hist) {
-  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, hgt = 120;
-  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
+  const { w, hgt, dpr } = plotSize(cv, () => drawConvergence(cv, hist));
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
   const ys = hist.filter(isFinite);
   plotCsv(cv, 'optimiser merit', ['trace', 'best_merit'], () => hist.map((m, i) => [i, m]));
@@ -355,10 +354,28 @@ function metricAxis(key, title) {
   return m && m.fmt === fmtLen ? { kind: 'len', title } : { kind: 'plain', title, fmt: v => metricText(key, v) };
 }
 /* The coarse scan, drawn so a comb or a plateau is obvious at a glance */
-export function drawScan(cv, scan, key, best, opts = {}) {
+/* a study's plot drawn to the size its box has now, and again whenever that changes (the dock dragged taller, a side
+   panel opened or closed, the window resized), as the panels' plots are; a canvas marked data-fill takes the height
+   its CSS gives it, any other the 120 px these plots have always had */
+function plotSize(cv, draw) {
+  cv._redraw = draw;
+  const fill = 'fill' in cv.dataset, w = cv.clientWidth, hgt = fill ? Math.max(80, cv.clientHeight) : 120;
   const dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, hgt = 120;
-  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
+  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr);
+  if (!fill) cv.style.height = hgt + 'px';
+  cv._drawn = w + 'x' + hgt;
+  if (!cv._sized && typeof ResizeObserver === 'function') {
+    cv._sized = true;
+    // (redrawn on the next frame, not inside the observer, so a redraw cannot loop it)
+    new ResizeObserver(() => requestAnimationFrame(() => {
+      const now = cv.clientWidth + 'x' + ('fill' in cv.dataset ? Math.max(80, cv.clientHeight) : 120);
+      if (cv.clientWidth && cv.offsetParent !== null && now !== cv._drawn && cv._redraw) cv._redraw();
+    })).observe(cv);
+  }
+  return { w, hgt, dpr };
+}
+export function drawScan(cv, scan, key, best, opts = {}) {
+  const { w, hgt, dpr } = plotSize(cv, () => drawScan(cv, scan, key, best, opts));
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, hgt);
@@ -478,9 +495,7 @@ export function monteCarlo(vars, target, key, trials, dist, onProgress, onDone, 
 }
 
 export function drawHistogram(cv, samples, key) {
-  const dpr = window.devicePixelRatio || 1;
-  const w = cv.clientWidth, hgt = 120;
-  cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
+  const { w, hgt, dpr } = plotSize(cv, () => drawHistogram(cv, samples, key));
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, hgt);

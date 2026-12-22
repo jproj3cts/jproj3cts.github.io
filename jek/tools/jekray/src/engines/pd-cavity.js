@@ -129,6 +129,53 @@ export function detectorFieldResult(el) {
   return c && c.r ? c.r : null;
 }
 
+/* ---------- The diffracted field on a fibre tip, a receiving horn or a spectrometer's entrance ----------
+   What arrives on the face, leg by leg: each leg's field where it ends (its samples and how they are laid out, as
+   segFieldAt reads them), where it lands and how it meets the face, its launch, wavelength, power and path. Plain data,
+   so the field worker can send it to the page; fibre-face.js makes arrivals of it that answer arrivalField as a Gaussian
+   beam's do, so a tip's mode overlap, a horn's and a spectrometer's slit are the same sums in either model. */
+const plainOf = o => Object.fromEntries(Object.entries(o).filter(([, v]) => typeof v !== 'function'));
+const LEG_B = ['dx', 'dy', 'par', 'J', 'nm', 'lmw', 'gpl', 'ng', 'n', 'len', 'fo', 'x0', 'y0', 'src'];
+export function faceFieldLegs(el, R) {
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), nX = Math.cos(a0), nY = Math.sin(a0);
+  return R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0).map(sg => {
+    const G = sg.leg.at(sg.b.len), st = sg.eng === '2d' ? popStats2(G) : popStats(G);
+    const [, ly] = toLocal(f, sg.b.x0 + sg.b.dx * sg.b.len, sg.b.y0 + sg.b.dy * sg.b.len);
+    const b = {}; for (const k of LEG_B) if (sg.b[k] !== undefined) b[k] = sg.b[k];
+    return Object.assign({ G: plainOf(G), sg: { i: sg.i, eng: sg.eng, b, coh: sg.coh, src: sg.src.id, repr: sg.repr }, ly, p: sYx * -sg.b.dy + sYy * sg.b.dx,
+      st: { w: st.w, wx: st.wx, wy: st.wy }, lag: lagOf(sg.src) }, arrival3(el, sg.b));
+  });
+}
+const faceKey = (el, J) => J.key + '|face' + JSON.stringify([el.x, el.y, el.angle, el.length]) + cavLoadKey();
+/* its legs now: at once in the tests and the worker, from the worker on the page (null while they are worked out) */
+const faceFieldCache = new Map();
+export let faceFieldGen = 0;
+export function faceFieldResult(el) {
+  const J = popScreenPrep(el);
+  if (!J) return [];
+  const key = faceKey(el, J), c = faceFieldCache.get(el.id);
+  if (c && c.key === key) return c.r;
+  const now = () => { const r = faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); faceFieldCache.set(el.id, { key, r }); return r; };
+  if (TEST_MODE || !hooks.fieldWorker()) return now();
+  if (!c || !c.asked) {
+    faceFieldCache.set(el.id, { key: c ? c.key : null, r: c ? c.r : null, asked: key });
+    hooks.fwRequest('face', 'face:' + el.id, { id: el.id }).then(o => {
+      const cur = faceFieldCache.get(el.id);
+      if (!cur || cur.asked !== key) return;
+      faceFieldCache.set(el.id, o && o.key === key ? { key, r: o.r } : { key: cur.key, r: cur.r });
+      faceFieldGen++;
+      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
+    }).catch(() => { faceFieldCache.delete(el.id); hooks.syncPanel(); });
+  }
+  // (the legs of the bench as it was, while those of the bench now are worked out, as a detector's reading is: none the first time)
+  return c && c.r ? c.r : null;
+}
+/* the worker's answer for a face, its key with it */
+export function faceFieldJob(el) {
+  const J = popScreenPrep(el);
+  return J ? { key: faceKey(el, J), r: faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })) } : null;
+}
+
 /* The screen's answer, now: for the optimiser, the tests and the export */
 export const popScreenCache = new Map();
 export let liveScreens = 0;                   // screen fields worked out on the spot (for the tests)

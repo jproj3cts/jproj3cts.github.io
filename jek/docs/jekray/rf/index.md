@@ -69,7 +69,7 @@ A horn is drawn as it would be built. Its flare is the cone whose slant length $
 
 ## Receiving horns
 
-A receiving horn takes in the overlap of the field arriving on its aperture with its own mode: the field its horn would launch, sent backwards, on a phase front converging on the apex, $$L$$ behind the aperture. With the beams of one launch added as fields first, and launches added as powers,
+A receiving horn takes in the overlap of the field arriving on its aperture with its own mode: the field its horn would launch, sent backwards, on a phase front converging on the apex, $$L$$ behind the aperture. The arriving field is rebuilt from the Gaussian beams, or, with the diffracted field, is the field itself propagated to the aperture, so a lens's or a grid's edge clipping the beam is in it. With the beams of one launch added as fields first, and launches added as powers,
 
 $$
 P_\text{in} = \left| \iint \mathbf E(u, v) \cdot \mathbf M^*(u, v)\, \mathrm du\, \mathrm dv \right|^2 .

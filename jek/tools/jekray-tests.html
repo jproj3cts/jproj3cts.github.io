@@ -3865,6 +3865,62 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'Opening, dragging and closing the Sweeps dock leaves the bench where it was on the screen, at its scale, as a side panel does',
+    why: 'the dock takes the bench\u2019s lower part: what is drawn should not jump up, refit or zoom as it comes and goes',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), frame = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r))), dlg = d.getElementById('sweepsDock');
+      J.load(bench('swstill', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      await frame(); await frame();
+      // where the lens (at 0, 0) is drawn on the page, and the scale
+      const at = () => { const v = J.setView({}), b = d.getElementById('stage').getBoundingClientRect(); return { x: b.left + b.width / 2 - v.cx * v.scale, y: b.top + b.height / 2 + v.cy * v.scale, s: v.scale, h: b.height }; };
+      const p0 = at();
+      d.getElementById('btnSweepsWin').click(); await frame(); await frame();
+      const p1 = at();
+      dlg.style.setProperty('--dock-h', '380px'); await frame(); await frame();
+      const p2 = at();
+      d.getElementById('sweepsClose').click(); await frame(); await frame();
+      const p3 = at();
+      dlg.style.removeProperty('--dock-h');
+      const same = (a, b) => Math.abs(a.x - b.x) < 1 && Math.abs(a.y - b.y) < 1 && a.s === b.s;
+      const ok = p1.h < p0.h - 50 && p2.h < p1.h && same(p0, p1) && same(p0, p2) && same(p0, p3) && Math.abs(p3.h - p0.h) < 1;
+      if (!ok) console.log('dock still', { p0, p1, p2, p3 });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
+    why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      const frame = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.load(bench('swplot', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnScan').click(); await frame();
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanN').value = '11';
+      d.getElementById('scanRun').click(); await frame();
+      const cv = d.getElementById('scanPlot'), dpr = W.devicePixelRatio || 1;
+      const fits = () => cv.clientWidth > 0 && Math.abs(cv.width - Math.round(cv.clientWidth * dpr)) <= 1 && Math.abs(cv.height - Math.round(Math.max(80, cv.clientHeight) * dpr)) <= 1;
+      const a = fits(), h0 = cv.clientHeight;
+      dlg.style.setProperty('--dock-h', '460px'); await frame(); await frame(); await wait(30);
+      const b = fits() && cv.clientHeight > h0 + 40;
+      dlg.style.setProperty('--dock-h', '300px'); await frame(); await frame(); await wait(30);
+      const c = fits();
+      dlg.style.removeProperty('--dock-h');
+      d.getElementById('sweepsClose').click();
+      const ok = a && b && c;
+      if (!ok) console.log('scan plot size', { a, b, c, h0, h: cv.clientHeight, w: cv.clientWidth, cw: cv.width, ch: cv.height });
+      return ok ? 1 : 0;
+    },
+  },
 
   { group: 'System, absorption and screens' },
   {

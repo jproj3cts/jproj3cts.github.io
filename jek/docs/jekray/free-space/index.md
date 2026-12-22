@@ -19,8 +19,8 @@ A bench is worked out in one of the three, chosen in the **Settings** menu or **
 | Photodiode, QPD | ray hits as power | the beams' fields over its face | the field over its face |
 | Screen | ray hits, binned as fields | the beams' fields across it | the field's map, the Diffraction and Trap tabs |
 | Camera | ray hits, a pixel each | the beams' fields over each pixel | the field's map over each pixel |
-| Fibre tip, horn | not read | mode overlap with the beams | not read yet |
-| Spectrometer | ray hits | the beams | lamps' rays; lasers not read yet |
+| Fibre tip, horn | not read | mode overlap with the beams | mode overlap with the field |
+| Spectrometer | ray hits | the beams | the field through the entrance; lamps' rays |
 | Particle, trap, a cavity's solved field | not read | not read | read |
 
 A part that has no reading in the model chosen reads nothing and says so in its readout, with the model that reads it; it never takes another model's figure. In **Rays**, a laser's light reaching a photodiode or a camera by two paths (a split beam brought back together) is not read, and the readout says why: the fringe between the paths depends on their phases, which rays do not carry to the face. A lamp's light by two paths adds as power there, as it does.
@@ -373,6 +373,11 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
 - The round field assumes a figure of revolution about the axis. Off-axis and tilted cases use the 2D field, which is paraxial in free space and slower.
 - Rays and fields agree at the beam's centre by construction. Far from it, the Gaussian beam's paraxial model and the exact rays can differ, as they should.
 - Light from separate sources never interferes. Two paths of one launch interfere as far as the source's coherence allows.
+- The beam does not heat what it passes through: no thermal lensing, no absorbed power warming a part, and nothing changes with a part's temperature on the bench. The Optics designer's Thermal analysis is separate: it takes a design to another temperature, in its housing, but the bench does not.
+- Light leaves a surface only by reflection and refraction (Fresnel's equations, coatings, gratings), and ghosts from weak reflections are followed. There is no scattered light from rough or dusty surfaces or from the bulk of a material. The one scatterer on the bench is a [Particle](/jek/docs/jekray/free-space/scattering/).
+- Nothing moves unless it is set to: parts do not vibrate, drift or flex, and mounts, posts and the table are rigid. Tolerances are studied by sweeping a part's settings, and by **Sweeps › Tolerance**, which varies each swept setting over its own spread; both move parts as set, not by vibration or drift.
+- Lasers are solved in their steady state. A lasing cavity has no relaxation oscillations and no mode-locking dynamics, and there is no semiconductor-laser model (carriers, gain compression, linewidth enhancement).
+- The light is classical: powers, fields and their classical noise. There is no squeezed or other non-classical light, and no photon counting or single-photon detector; a detector's shot noise is the classical limit of the photocurrent.
 </div>
 
 ## Elements

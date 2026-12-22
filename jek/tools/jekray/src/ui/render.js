@@ -57,17 +57,21 @@ export function setW(v) { return (W = v); }
 export function setH(v) { return (H = v); }
 export function setDPR(v) { return (DPR = v); }
 
-let benchMid = 0, benchMidView = null;       // where the bench's middle was on the page, and the view it showed, for resize
+let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
   DPR = window.devicePixelRatio || 1;
-  // the bench grown or narrowed (a side panel opened or closed on either side, the window resized): what is drawn
-  // stays where it was on the screen, the view moved by as much as the bench's middle moved
+  // the bench grown or narrowed (a side panel opened or closed on either side, the Sweeps dock opened, closed or
+  // dragged under it, the window resized): what is drawn stays where it was on the screen, at its scale, the view
+  // moved by as much as the bench's middle moved, across and up or down
   // (only a view already on the screen: one just opened, a file or a link, keeps the place it was saved with)
-  const mid = r.left + r.width / 2;
+  const mid = r.left + r.width / 2, midY = r.top + r.height / 2;
   let v = null; try { v = V(); } catch (err) { /* no bench yet */ }
-  if (W > 0 && r.width > 0 && v && v === benchMidView && mid !== benchMid && v.scale > 0) v.cx += (mid - benchMid) / v.scale;
-  benchMid = mid; benchMidView = v;
+  if (W > 0 && H > 0 && r.width > 0 && r.height > 0 && v && v === benchMidView && v.scale > 0) {
+    if (mid !== benchMid) v.cx += (mid - benchMid) / v.scale;
+    if (midY !== benchMidY) v.cy -= (midY - benchMidY) / v.scale;
+  }
+  benchMid = mid; benchMidY = midY; benchMidView = v;
   const was = W;
   W = r.width; H = r.height;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
@@ -1332,7 +1336,7 @@ export function render() {
   drawCount++;
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the
   // bench is the size it is drawn at (a resize still to come, as the panels change, leaves the new view as saved)
-  if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidView = V(); } }
+  if (V() !== benchMidView) { const r = stage.getBoundingClientRect(); if (r.width === W && r.height === H) { benchMid = r.left + r.width / 2; benchMidY = r.top + r.height / 2; benchMidView = V(); } }
   // stale: the bench moved on and a background trace is catching up; its rays are drawn,
   // and the beams and fields, which need the full trace, wait for it
   const stale = traceLater();

@@ -1,5 +1,5 @@
 import { refIndex } from './glass.js';
-import { clamp } from './constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { ffTurn } from './freeform.js';
 import { normOrder, normPh } from './diffractive.js';
 import { grH } from './gradient.js';

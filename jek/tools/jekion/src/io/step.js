@@ -1,4 +1,4 @@
-import { stepImportBytes } from '../../../jekray/src/io/step-reader.js';
+import { stepImportBytes } from '../../../shared/io/step-reader.js';
 import { nf } from '../core/units.js';
 import { meshPack, meshUnpack, parseStl } from '../core/mesh.js';
 import { project } from '../state/project.js';

@@ -1,12 +1,12 @@
-import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../jekray/src/io/merge.js';
+import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
 import { track } from '../../../shared/io/usage.js';
-import { expRead, expWrite } from '../../../jekray/src/core/exp-list.js';
-import { expWindow } from '../../../jekray/src/ui/exp-window.js';
+import { expRead, expWrite } from '../../../shared/core/exp-list.js';
+import { expWindow } from '../../../shared/ui/exp-window.js';
 import { APPS, OTHER_KINDS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
 import { h } from '../../../shared/ui/dom.js';
 import { SORTS, countOf, folderCounts, folderFits, folderKids, runOf, sortBenches } from '../core/files.js';
 import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../shared/io/account.js';
-import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../jekray/src/io/my-files.js';
+import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../shared/io/my-files.js';
 
 /* ==========================================================================
    JEKsuite's home: every cloud bench of every app, as a CAD system's documents page. Places down the left (the

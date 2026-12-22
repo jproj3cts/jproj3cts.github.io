@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { normGrad } from '../core/gradient.js';
 import { CRYSTAL_SHAPES, FILTER_TYPES } from '../core/crystals.js';
 import { DRAW_SHAPES } from './drawings.js';

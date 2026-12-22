@@ -1,5 +1,5 @@
 import { faceRNormal } from '../../../shared/core/face-pol.js';
-import { clamp } from './constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { C_NM_GHZ, PRINTER, RF_MAT, mixA, mixEps, mixFill } from './rf.js';
 import { solveLinear } from '../../../shared/core/numeric.js';
 

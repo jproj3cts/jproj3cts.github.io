@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { DETECTOR_MATERIALS } from '../core/rf.js';
 import { CMODES } from '../core/pulses.js';
 import { allParts, nextName, num } from '../state/project.js';

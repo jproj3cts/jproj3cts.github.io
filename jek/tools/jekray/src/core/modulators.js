@@ -1,4 +1,4 @@
-import { clamp } from './constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { deg, num } from '../state/project.js';
 import { jonesOf } from '../engines/polarisation.js';
 import { besselJn } from './special.js';

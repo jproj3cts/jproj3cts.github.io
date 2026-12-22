@@ -8,7 +8,7 @@ import { app, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenN
 import { V, fit, normalTo, pickAt, project, pxToMm, rayAt, rayPlane, redraw } from './view3d.js';
 import { kernelAsk } from '../page/kernel.js';
 import { h } from '../../../shared/ui/dom.js';
-import { chooseFile } from '../../../jekray/src/io/my-files.js';
+import { chooseFile } from '../../../shared/io/my-files.js';
 
 /* ==========================================================================
    The sketcher, and the overlay it shares with the model view: the standard and datum planes, every visible

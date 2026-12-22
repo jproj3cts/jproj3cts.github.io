@@ -54,8 +54,8 @@ export function moduleRefs(ast) {
 }
 /* what each module declares, exports, imports and refers to at module scope */
 export function scanModules(app, files, read) {
-  // Anchor the paths before resolving imports. A sibling module can import back into this app.
-  const root = '/' + app + '/src';
+  // Leave a parent above tools so an extra ../ cannot silently resolve back into shared/.
+  const root = '/tools/' + app + '/src';
   const mods = new Map();
   for (const f of files) {
     const text = read(f), ast = parse(text);
@@ -78,8 +78,8 @@ export function scanModules(app, files, read) {
   return mods;
 }
 
-// Keep the layer of both shared files and legacy sibling imports relative to their source root.
-const externalRoot = /^\.\.\/\.\.\/(?:shared|[^/]+\/src)\//;
+// Classify layers relative to the app or shared source root.
+const externalRoot = /^\.\.\/\.\.\/shared\//;
 export const isShared = f => externalRoot.test(f);
 export const layerPath = f => f.replace(externalRoot, '');
 const engineSide = f => /^(core|state|parts|engines|worker)\//.test(layerPath(f));

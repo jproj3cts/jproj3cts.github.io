@@ -3,7 +3,7 @@ import { FEATURE_KINDS, MATERIALS, STD_PLANES, appliedCount, featureLabel, newFe
 import { defaultRegionPts, regionAt } from '../core/sketch-tools.js';
 import { evalExpr, exprIsFormula, fmtNum } from '../core/units.js';
 import { h } from '../../../shared/ui/dom.js';
-import { chooseFile, newerCloudFile, readCloudFile } from '../../../jekray/src/io/my-files.js';
+import { chooseFile, newerCloudFile, readCloudFile } from '../../../shared/io/my-files.js';
 import { importData } from '../io/files.js';
 import { app, changed, checkpoint, editGate, emit, on, regenNow, regenSoon, toast } from './app.js';
 import { regionsCached, regionsShown, splitDefaultPts, splitPts, startSketch } from './sketcher.js';

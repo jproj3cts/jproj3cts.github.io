@@ -1,5 +1,5 @@
 import { h } from '../../../shared/ui/dom.js';
-import { expHas, expRead } from '../../../jekray/src/core/exp-list.js';
+import { expHas, expRead } from '../../../shared/core/exp-list.js';
 /* ==========================================================================
    JEKsuite's page helpers: elements, icons, the note at the foot, the pop-up menus, the theme, and the apps it
    opens (each in a tab of its own, named, so a second bench opens in the same tab rather than a new one each time).

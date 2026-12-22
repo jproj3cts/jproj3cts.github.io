@@ -1,7 +1,7 @@
 import { meshMark } from '../core/stl.js';
 import { hooks } from '../core/hooks.js';
 import { LOCKED } from '../../../shared/core/runtime.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId, setFuture } from '../state/project.js';
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';

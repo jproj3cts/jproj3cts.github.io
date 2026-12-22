@@ -1,6 +1,6 @@
 import { applyGrin } from '../core/grin.js';
 import { normMount } from '../core/rf.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { hooks } from '../core/hooks.js';
 import { applyRf, normRf } from '../core/rf.js';
 import { applyPulse } from '../core/pulses.js';

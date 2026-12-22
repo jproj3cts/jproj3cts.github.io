@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { nextName, num } from '../state/project.js';
 import { STOP_SHAPES } from '../core/mask.js';
 

@@ -1,4 +1,5 @@
-import { BEAM_Z, clamp, mkCanvas } from '../core/constants.js';
+import { BEAM_Z, mkCanvas } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { splitRoot } from '../core/coherence.js';
 import { deg, project } from '../state/project.js';
 import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';

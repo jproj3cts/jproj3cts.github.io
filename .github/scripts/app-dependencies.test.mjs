@@ -3,15 +3,16 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { check, dependencies } from './check-app-dependencies.mjs';
 
-test('only the listed cross-app dependencies and computed imports remain', () => {
+test('no sibling source references and only reviewed computed imports remain', () => {
   assert.deepEqual(check(), []);
 });
 
-test('a new caller of an existing dependency still fails', () => {
+test('sibling imports fail even if listed, and stale entries must be removed', () => {
   const allowed = new Set(['jekcad/order.json -> jekray/src/core/hooks.js']);
   const actual = dependencies('jekcad/order.json', '["../../jekray/src/core/hooks.js"]');
   for (const edge of dependencies('jekcad/src/core/new.js', "import '../../../jekray/src/core/hooks.js';")) actual.add(edge);
-  assert.deepEqual(check(actual, allowed), ['New dependency: jekcad/src/core/new.js -> jekray/src/core/hooks.js']);
+  assert.deepEqual(check(actual, allowed), ['New dependency: jekcad/order.json -> jekray/src/core/hooks.js',
+    'New dependency: jekcad/src/core/new.js -> jekray/src/core/hooks.js']);
   assert.match(check(new Set(), allowed)[0], /Remove obsolete exception/);
 });
 

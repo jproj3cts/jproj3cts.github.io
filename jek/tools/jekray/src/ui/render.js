@@ -1,5 +1,6 @@
 import { hooks } from '../core/hooks.js';
-import { BEAM_Z, clamp } from '../core/constants.js';
+import { BEAM_Z } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { fmtHz, fmtLen } from '../core/format.js';
 import { hornGeom } from '../core/rf.js';

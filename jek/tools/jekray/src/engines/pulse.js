@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fwhmOf, polyFit } from '../core/maths.js';
 import { lagOf, splitRoot } from '../core/coherence.js';
 import { C_FS, PULSE_SAMPLES, pulseGrid, pulseHalf, pulseOf, pulseSpectrum, specAt } from '../core/pulses.js';

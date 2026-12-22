@@ -9,7 +9,7 @@ import { saveFile, toast, typingIn } from './actions.js';
 import { shareBase, shareHash } from '../io/share.js';
 import { openProjectData } from '../io/open.js';
 import { exp, expOn, expWhy, setExperimental } from './experimental.js';
-import { expWindow } from './exp-window.js';
+import { expWindow } from '../../../shared/ui/exp-window.js';
 import { readSnaps } from '../io/autosave.js';
 import { openDemo, startTour } from './tours.js';
 import { API_BASE } from '../../../shared/io/account.js';

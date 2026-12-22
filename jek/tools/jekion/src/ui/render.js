@@ -1,4 +1,4 @@
-import { clamp } from '../../../jekray/src/core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { fmtVolt, nf } from '../core/units.js';
 import { PLANES, meshSections, shapeSections } from '../core/geom.js';

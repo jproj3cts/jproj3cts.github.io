@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fmtDbm, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/format.js';
 import { absorbAt, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
 import { rangeWords } from '../../../shared/core/glass-cat.js';

@@ -1,6 +1,6 @@
-import { appHooks } from '../../../shared/core/app-hooks.js';
-import { h } from '../../../shared/ui/dom.js';
-import { API_BASE, account, api } from '../../../shared/io/account.js';
+import { appHooks } from '../core/app-hooks.js';
+import { h } from '../ui/dom.js';
+import { API_BASE, account, api } from './account.js';
 
 /* ==========================================================================
    Files in the cloud folders, for every app (JEKray, JEKcad, JEKsuite)

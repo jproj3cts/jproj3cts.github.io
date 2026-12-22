@@ -14,13 +14,10 @@ test('jeksuite.html, its dev page and main.js are current (node build.mjs)', () 
   assert.equal(fs.readFileSync(MAIN, 'utf8'), mainModule());
 });
 test('the manifest stays within the declared source roots', () => {
-  const legacy = new Set(['core/exp-list.js', 'io/merge.js', 'ui/exp-window.js', 'io/my-files.js']);
+  const local = new URL('../../src/', import.meta.url), common = new URL('../../../shared/', import.meta.url);
   for (const f of order()) {
-    const url = new URL('../../src/' + f, import.meta.url);
-    if (url.href.startsWith(new URL('../../src/', import.meta.url).href)) continue;
-    if (url.href.startsWith(new URL('../../../shared/', import.meta.url).href)) continue;
-    const prefix = '../../jekray/src/';
-    assert.ok(f.startsWith(prefix) && legacy.has(f.slice(prefix.length)), f);
+    const path = new URL(f, local).href;
+    assert.ok(path.startsWith(local.href) || path.startsWith(common.href), f);
   }
 });
 test('a bench opens in its own app, in that app’s named tab', async () => {

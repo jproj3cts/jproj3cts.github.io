@@ -1,6 +1,6 @@
 import { RFAPP, appStoreKey } from '../core/constants.js';
 import { TEST_MODE } from '../../../shared/core/runtime.js';
-import { EXPERIMENTAL, expRead, expWrite } from '../core/exp-list.js';
+import { EXPERIMENTAL, expRead, expWrite } from '../../../shared/core/exp-list.js';
 import { PALETTE_GROUPS, PALETTE_PARTS, pickerRows } from '../parts/registry.js';
 import { V, project, selectOne } from '../state/project.js';
 import { makeElement, normElement, selected } from '../state/elements.js';

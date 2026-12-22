@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { nextName, normCoat, num } from '../state/project.js';
 import { protectedCoat } from '../../../shared/core/coatings.js';
 import { RF_METALS } from '../core/rf.js';

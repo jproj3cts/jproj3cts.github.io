@@ -1,6 +1,7 @@
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { detHoused, detHousingParts } from '../core/det-housing.js';
-import { BEAM_Z, EPS, FAR, TRACE_BUDGET, clamp } from '../core/constants.js';
+import { BEAM_Z, EPS, FAR, TRACE_BUDGET } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';

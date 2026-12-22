@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { build, lint, PAGE, order, mainModule, workerModule, devPage, MAIN, WORKER_MAIN, DEV_PAGE, isShared } from '../../build.mjs';
 
-test('every module imports what it uses from where it is declared, across JEKion’s and JEKray’s shared modules', () => {
+test('every module imports what it uses from where it is declared, across local and shared modules', () => {
   const { errors } = lint();
   assert.deepEqual(errors, []);
 });
@@ -24,12 +24,9 @@ test('order.json lists every module once, every module exists, including the sha
   assert.ok(shared.includes('../../shared/core/numeric.js'));
   assert.ok(shared.includes('../../shared/core/datafiles.js'));
   assert.ok(shared.includes('../../shared/worker/shim.js'));
-  const legacy = new Set(['core/constants.js', 'core/step.js', 'io/step-reader.js']);
+  const local = new URL('../../src/', import.meta.url), common = new URL('../../../shared/', import.meta.url);
   for (const f of order()) {
-    const url = new URL('../../src/' + f, import.meta.url);
-    if (url.href.startsWith(new URL('../../src/', import.meta.url).href)) continue;
-    if (url.href.startsWith(new URL('../../../shared/', import.meta.url).href)) continue;
-    const prefix = '../../jekray/src/';
-    assert.ok(f.startsWith(prefix) && legacy.has(f.slice(prefix.length)), f);
+    const path = new URL(f, local).href;
+    assert.ok(path.startsWith(local.href) || path.startsWith(common.href), f);
   }
 });

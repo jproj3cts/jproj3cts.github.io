@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { FILTER_TYPES } from '../core/crystals.js';
 import { MESH_TYPES } from '../core/rf.js';
 import { nextName, num } from '../state/project.js';

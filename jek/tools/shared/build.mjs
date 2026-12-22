@@ -35,6 +35,13 @@ export function createBuild(url, { worker, loadOK = {}, sharedState = () => new 
 
   function order() {
     const files = JSON.parse(read('order.json')).map(f => path.posix.normalize(f));
+    for (const file of files) {
+      const target = path.posix.join(app, 'src', file);
+      if (path.posix.isAbsolute(file) || file.includes('\\') ||
+          !(target.startsWith(app + '/src/') || target.startsWith('shared/'))) {
+        throw new Error('module outside app src/ and shared/ in order.json: ' + file);
+      }
+    }
     if (new Set(files).size !== files.length) throw new Error('duplicate module in order.json');
     if (files.includes('worker/main.js') !== Boolean(worker)) throw new Error('worker/main.js in order.json must match the worker setting');
     return files;

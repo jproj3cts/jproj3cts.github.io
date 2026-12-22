@@ -1,5 +1,5 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { m2Of } from '../core/pulses.js';
 import { isHigherMode, srcModes } from '../core/beams-hom.js';
 import { V, project } from '../state/project.js';

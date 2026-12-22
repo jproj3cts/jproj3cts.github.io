@@ -1,9 +1,8 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
-import { cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
-import { project } from '../state/project.js';
+import { cloud, project, setCloud } from '../state/project.js';
 import { serialize } from '../state/elements.js';
 import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, setStatus, toast } from '../ui/actions.js';
@@ -11,6 +10,8 @@ import { canvas } from '../ui/render.js';
 import { openProjectData, scheduleSave } from './open.js';
 import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
+
+let cloudOpening = false;
 
 /* ==========================================================================
    Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My benches holds both tools'
@@ -269,9 +270,9 @@ async function cloudOpen(id, version) {
       : { url: JEKRAY_URL, tab: 'jekray', what: 'a JEKray bench', name: 'JEKray' };
     const w = window.open(app.url + '#cloud=' + id + (version ? '@' + version : ''), app.tab); if (w) w.focus(); toast('“' + meta.name + '” is ' + app.what + ': opened in ' + app.name); return;
   }
-  setCloudOpening(true);
+  cloudOpening = true;
   try { if (!openProjectData(JSON.parse(b.content), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud')) return; }
-  finally { setCloudOpening(false); }
+  finally { cloudOpening = false; }
   // an old version opens as a copy: Save to cloud makes it a new bench
   if (version) { cloudLink(null); toast('Version ' + version + ' of “' + meta.name + '” opened as a copy: Save to cloud puts it in the cloud as a bench of its own'); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); markUnsaved(false); }

@@ -1,5 +1,6 @@
 import { bxClone, bxNorm } from '../core/boxes.js';
-import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, ZOOM_MAX, clamp } from '../core/constants.js';
+import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION } from '../core/constants.js';
+import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
 import { keptAssemblies, normAssemblies } from '../core/assembly.js';
 import { keptMates, normMates } from '../core/mates.js';
 import { hooks } from '../core/hooks.js';

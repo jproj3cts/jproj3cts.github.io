@@ -1,6 +1,7 @@
 import { bxCopyRecords, bxPasteRecords } from '../core/boxes.js';
 import { EMBED, LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
-import { PAGE_FORMAT, PAGE_MODE, clamp, cloud } from '../core/constants.js';
+import { PAGE_FORMAT, PAGE_MODE, cloud } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { asmCheck, asmKind, asmOf, asmOfSelection, normAssemblies, remapDesign } from '../core/assembly.js';
 import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js';
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';

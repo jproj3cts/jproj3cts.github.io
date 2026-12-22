@@ -1,11 +1,10 @@
 import { USAGE_CLICKS } from '../io/usage-clicks.js';
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
-import { cloud } from '../../../jekray/src/core/constants.js';
 import { installHooks } from '../../../shared/core/app-hooks.js';
 import { needsShown } from '../../../shared/ui/pro.js';
 import { usageDrawn, usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { shapeBounds } from '../core/geom.js';
-import { future, history, project, setFuture, setHistory } from '../state/project.js';
+import { cloud, future, history, project, setFuture, setHistory } from '../state/project.js';
 import { checkpoint, demoProject, loadProject, serialize } from '../state/elements.js';
 import { buildArray, fieldSetOf, solveArray } from '../engines/session.js';
 import { flyAll } from '../engines/fly.js';

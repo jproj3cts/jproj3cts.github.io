@@ -1,4 +1,4 @@
-import { clamp } from '../../core/constants.js';
+import { clamp } from '../../../../shared/core/limits.js';
 import { fmtLen } from '../../core/format.js';
 import { DETECTOR_MATERIALS } from '../../core/rf.js';
 import { applyPulse } from '../../core/pulses.js';

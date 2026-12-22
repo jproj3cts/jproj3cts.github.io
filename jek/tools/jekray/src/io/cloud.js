@@ -10,7 +10,7 @@ import { H, W, canvas, halfSize, render, requestRender, setThumbing, sx, sy } fr
 import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, setStatus, toast } from '../ui/actions.js';
 import { openProjectData } from './open.js';
-import { KIND_WORD, diffProject, merge3, resolve, showValue } from './merge.js';
+import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
 import { setExpGate } from '../ui/experimental.js';
 import { needsShown } from '../../../shared/ui/pro.js';
 import { fillRail } from '../ui/rail.js';

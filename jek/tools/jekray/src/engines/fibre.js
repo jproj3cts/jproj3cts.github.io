@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { C_SI, HPL } from '../core/cells.js';
 import { C_MM, MODS, eomSidebands, famAt } from '../core/modulators.js';
 import { FIBRE_NG, cohGamma, splitRoot } from '../core/coherence.js';

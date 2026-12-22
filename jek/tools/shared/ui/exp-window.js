@@ -1,5 +1,5 @@
 import { EXPERIMENTAL, expRead } from '../core/exp-list.js';
-import { h } from '../../../shared/ui/dom.js';
+import { h } from './dom.js';
 
 /* ==========================================================================
    The Experimental features window, the same in JEKsuite and in an app

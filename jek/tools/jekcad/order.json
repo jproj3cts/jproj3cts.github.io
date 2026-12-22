@@ -1,6 +1,5 @@
 [
   "../../shared/core/runtime.js",
-  "../../jekray/src/core/constants.js",
   "../../shared/core/app-hooks.js",
   "../../shared/core/src-tag.js",
   "core/units.js",
@@ -32,7 +31,7 @@
   "io/files.js",
   "io/share.js",
   "../../shared/io/account.js",
-  "../../jekray/src/io/my-files.js",
+  "../../shared/io/my-files.js",
   "io/cad-account.js",
   "io/cloud.js",
   "ui/boot.js"

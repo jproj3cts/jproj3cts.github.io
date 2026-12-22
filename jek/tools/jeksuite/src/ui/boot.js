@@ -3,7 +3,7 @@ import { usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { closeMenu, themeApply, toast } from './dom.js';
 import { account, accountKnown, accountLoaded, accountShown, authOutcome, wireAccount } from '../../../shared/io/account.js';
 import { fillHome, openAccountMenu, showExperimental, spaceAccountExtra, wireHome } from './home.js';
-import { EXP_KEY, EXP_PICKS } from '../../../jekray/src/core/exp-list.js';
+import { EXP_KEY, EXP_PICKS } from '../../../shared/core/exp-list.js';
 
 /* ==========================================================================
    JEKsuite's start: the theme (JEKray's, so the hub and the apps look alike), the account and the home wired, the

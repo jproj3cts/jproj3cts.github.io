@@ -1,6 +1,7 @@
 import { hooks } from '../core/hooks.js';
 import { EMBED, IN_WORKER } from '../../../shared/core/runtime.js';
-import { clamp, mkCanvas } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { mkCanvas } from '../core/constants.js';
 import { DRAW_DASH, DRAW_FONTS, DRAW_SHAPES, hexColour, normDraw } from '../state/drawings.js';
 import { V, deg, extraSel, nextName, project, selectOne, selectedId, typeLabel, uid } from '../state/project.js';
 import { getEl, holderOf, normElement, selected, srcBody } from '../state/elements.js';

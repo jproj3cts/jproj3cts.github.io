@@ -60,3 +60,16 @@ test('shared and local layers, scope and initialisation order are checked togeth
   assert.match(errors, /early is declared in both/);
   assert.match(errors, /runs code as it loads/);
 });
+
+test('the builder rejects a manifest that depends on another app', t => {
+  const app = fixture(t, { '../../another/src/core/value.js': 'export const value = 7;\n' });
+  assert.throws(() => app.order(), /outside app src/);
+});
+
+test('an import above the tools directory cannot resolve back into shared by accident', t => {
+  const app = fixture(t, {
+    '../../shared/core/value.js': 'export const value = 7;\n',
+    '../../shared/core/reader.js': "import { value } from '../../../shared/core/value.js';\n\nexport function read() { return value; }\n",
+  });
+  assert.match(app.lint().errors.join('\n'), /imports value from .*but it is declared in/);
+});

@@ -1,4 +1,4 @@
-import { clamp } from '../../../jekray/src/core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { accountGate, acctMark } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
 import { shapeTriangles } from '../core/geom.js';

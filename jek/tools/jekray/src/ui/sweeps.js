@@ -1,5 +1,5 @@
 import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf } from '../state/elements.js';

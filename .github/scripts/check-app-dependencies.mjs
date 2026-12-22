@@ -1,5 +1,5 @@
 // Run node .github/scripts/check-app-dependencies.mjs from the repository root.
-// Delete a line from app-dependencies.txt as soon as its caller stops using it.
+// The inventory permits reviewed computed imports only. No app may depend on sibling source.
 // Paths on both sides are relative to jek/tools. Computed imports are listed verbatim.
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix as path } from 'node:path';
@@ -96,7 +96,7 @@ export function check(actual = inventory(), allowed = baseline()) {
   const errors = [];
   for (const edge of actual) {
     if (edge.startsWith('shared/')) errors.push('Shared code must be independent of apps: ' + edge);
-    else if (!allowed.has(edge)) errors.push('New dependency: ' + edge);
+    else if (!edge.includes(' -> import(') || !allowed.has(edge)) errors.push('New dependency: ' + edge);
   }
   for (const edge of allowed) {
     if (!actual.has(edge)) errors.push('Remove obsolete exception from app-dependencies.txt: ' + edge);

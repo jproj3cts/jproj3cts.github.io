@@ -4,9 +4,9 @@ import { checkpoint } from '../ui/tabs.js';
 import { importStl } from '../ui/experimental.js';
 import { meshCache, meshHullCache } from '../core/stl.js';
 import { importStep, stepElements } from './step.js';
-import { stepImportBytes } from './step-reader.js';
+import { stepImportBytes } from '../../../shared/io/step-reader.js';
 import { filmFolder } from './film-coats.js';
-import { newerCloudFile, pickCloudFile, readCloudFile } from './my-files.js';
+import { newerCloudFile, pickCloudFile, readCloudFile } from '../../../shared/io/my-files.js';
 import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================

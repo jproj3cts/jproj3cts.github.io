@@ -1,4 +1,5 @@
-import { BEAM_Z, clamp } from '../core/constants.js';
+import { BEAM_Z } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { C_NM_GHZ, responsivity, rfBeam } from '../core/rf.js';
 import { HORN_FIELDS } from '../core/horns.js';
 import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';

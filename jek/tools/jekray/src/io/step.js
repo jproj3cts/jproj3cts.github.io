@@ -1,7 +1,7 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { STL_UNITS } from '../core/stl.js';
-import { stepPlan } from '../core/step.js';
-import { stepImportBytes } from './step-reader.js';
+import { stepPlan } from '../../../shared/core/step.js';
+import { stepImportBytes } from '../../../shared/io/step-reader.js';
 import { V, extraSel, project, selectOne, uid } from '../state/project.js';
 import { canvas, wx, wy } from '../ui/render.js';
 import { snapVal } from '../ui/pointer.js';

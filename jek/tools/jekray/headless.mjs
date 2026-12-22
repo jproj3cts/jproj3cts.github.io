@@ -142,7 +142,7 @@ export async function openBench(data) {
        occt-import-js) as the page reads one: o.as 'parts' (one object each, grouped; the default) or 'one' */
     async step(src, name, x, y, o) {
       const bytes = typeof src === 'string' ? new Uint8Array(fs.readFileSync(src)) : new Uint8Array(src), file = name || (typeof src === 'string' ? src.split(/[\\/]/).pop() : 'model.step');
-      const [occt, SC, SI] = await Promise.all([occtReader(), import('./src/core/step.js'), import('./src/io/step.js')]);
+      const [occt, SC, SI] = await Promise.all([occtReader(), import('../shared/core/step.js'), import('./src/io/step.js')]);
       const res = await SC.stepRead(bytes, file, p => occt.ReadStepFile(bytes, p));
       const els = SI.stepElements(res, file, x || 0, y || 0, (o && o.as) === 'one' ? 'one' : 'parts');
       E.ST.project.elements.push(...els); traced = false;

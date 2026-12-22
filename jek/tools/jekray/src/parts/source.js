@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { CMODES } from '../core/pulses.js';
 import { wavelengthColour } from '../core/colour.js';
 import { nextName, num } from '../state/project.js';

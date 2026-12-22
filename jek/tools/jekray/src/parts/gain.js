@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { nextName, num } from '../state/project.js';
 
 /* The laser crystals it can be set as: each fills in its line and saturation, and gives the crystal its colour in the 3D

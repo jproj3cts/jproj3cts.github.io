@@ -1,4 +1,4 @@
-import { clamp } from './constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { allParts, deg, num, project, uid } from '../state/project.js';
 import { NET_3D, getEl } from '../state/elements.js';
 import { meshOf } from './stl.js';

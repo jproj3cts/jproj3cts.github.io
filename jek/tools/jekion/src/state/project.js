@@ -2,6 +2,9 @@
    The project: what is on the bench, the selection and the undo history. One module holds the bindings the rest
    read; another module changes them through the setters.
    ========================================================================== */
+// Link to the cloud bench. Opening and saving are coordinated by io/cloud.js.
+export let cloud = null;
+export function setCloud(v) { cloud = v; }
 export let project = null;
 export function setProject(v) { return (project = v); }
 export let selectedId = null;             // an electrode's, ion group's or detector's id

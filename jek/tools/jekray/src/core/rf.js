@@ -1,4 +1,4 @@
-import { clamp } from './constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fanFromGauss } from './beams-hom.js';
 import { hornComps } from './horns.js';
 import { num } from '../state/project.js';

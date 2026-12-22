@@ -1,9 +1,8 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
-import { cloud } from '../../../jekray/src/core/constants.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { goal, track } from '../../../shared/io/usage.js';
 import { ION_FORMAT, ION_STORE_KEY } from '../core/units.js';
-import { project, setFuture, setHistory, setSelectedId } from '../state/project.js';
+import { cloud, project, setFuture, setHistory, setSelectedId } from '../state/project.js';
 import { checkpoint, demoProject, loadProject, serialize } from '../state/elements.js';
 import { changed, downloadFile, markUnsaved, safeFileName, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
 import { fitView } from '../ui/render.js';

@@ -1,4 +1,5 @@
-import { BEAM_Z, DESIGNER, clamp, cloud } from '../core/constants.js';
+import { BEAM_Z, DESIGNER, cloud } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { EMBED, IN_WORKER, LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { makeAssembly } from './assembly.js';
 import { designInFilm } from '../io/film-coats.js';

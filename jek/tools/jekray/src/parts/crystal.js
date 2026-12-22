@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { CRYSTALS, CRYSTAL_SHAPES } from '../core/crystals.js';
 import { nextName, num } from '../state/project.js';
 

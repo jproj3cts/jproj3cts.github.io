@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-test('private UI and tracking edits stay local, coating changes reach both optical tools', async t => {
+test('private edits stay local and shared edits reach exactly their consumers', async t => {
   const apps = ['jekray', 'jekfilm', 'jekion', 'jekcad', 'jeksuite'];
   const source = resolve(import.meta.dirname, '../../../jek/tools');
   const root = mkdtempSync(join(tmpdir(), 'jek-rebuilds-'));
@@ -33,5 +33,10 @@ test('private UI and tracking edits stay local, coating changes reach both optic
   check('jekray/style.css', '.rt-video {', '.rt-video { ', ['jekray']);
   check('jekray/src/io/usage-clicks.js', "['video', 'dialog']", "['video', 'dialog-open']", ['jekray']);
   check('jekfilm/src/io/usage-clicks.js', "['save', 'file']", "['save', 'coating']", ['jekfilm']);
+  check('jekion/src/io/usage-clicks.js', "['save', 'file']", "['save', 'ion']", ['jekion']);
+  check('jekcad/src/io/usage-clicks.js', "['save', 'file']", "['save', 'studio']", ['jekcad']);
+  check('jeksuite/src/ui/boot.js', "usageStart('space')", "usageStart('space-test')", ['jeksuite']);
+  check('shared/core/step.js', 'function stepText(', 'function stepText (', ['jekray', 'jekion']);
+  check('shared/io/my-files.js', 'function fileKind(', 'function fileKind (', ['jekray', 'jekcad', 'jeksuite']);
   check('shared/core/coatings.js', 'function stackAmp(', 'function stackAmp (', ['jekray', 'jekfilm']);
 });

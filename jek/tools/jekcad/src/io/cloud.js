@@ -1,5 +1,4 @@
 import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
-import { cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
 import { appHooks } from '../../../shared/core/app-hooks.js';
 import { designPro, needsShown } from '../../../shared/ui/pro.js';
 import { track } from '../../../shared/io/usage.js';
@@ -8,6 +7,8 @@ import { app, emit, fileText, setStatus, toast } from '../ui/app.js';
 import { openDocData, scheduleSave } from './files.js';
 import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
+
+let cloud = null, cloudOpening = false;
 
 /* ==========================================================================
    Cloud documents, as JEKion's benches: the same accounts, workspaces and API, so a person's JEKsuite holds every
@@ -42,11 +43,11 @@ function cloudKeep() {
 }
 export function cloudRestore() {
   if (TEST_MODE || EMBED) return;
-  try { const l = JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null'); if (l && l.id) setCloud(l); } catch (err) { setCloud(null); }
+  try { const l = JSON.parse(localStorage.getItem(CLOUD_KEY) || 'null'); if (l && l.id) cloud = l; } catch (err) { cloud = null; }
 }
 export function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) leaseStop(cloud);
-  setCloud(link); clearTimeout(cloudTimer);
+  cloud = link; clearTimeout(cloudTimer);
   cloudKeep(); cloudSay(link ? 'Saved to the cloud' : '');
   cloudGates();
   leaseStart();
@@ -269,9 +270,9 @@ async function cloudOpen(id, version) {
     const tool = fmt === 'jekfilm' || fmt === 'jekion' ? fmt : OTHER_APPS[meta.tool] ? meta.tool : 'jekray', [url, nm] = OTHER_APPS[tool], w = window.open(url + '#cloud=' + id + (version ? '@' + version : ''), tool);
     if (w) w.focus(); toast('“' + meta.name + '” is a ' + nm + ' ' + (tool === 'jekfilm' ? 'coating' : 'bench') + ': opened in ' + nm); return;
   }
-  setCloudOpening(true);
+  cloudOpening = true;
   try { if (!openDocData(JSON.parse(b.content), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud')) return; }
-  finally { setCloudOpening(false); }
+  finally { cloudOpening = false; }
   // an old version opens as a copy: Save to cloud makes it a new bench
   if (version) { cloudLink(null); toast('Version ' + version + ' of “' + meta.name + '” opened as a copy: Save to cloud puts it in the cloud as a bench of its own'); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); (app.unsaved = false, emit('saved')); }

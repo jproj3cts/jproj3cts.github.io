@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtLen, fmtMw } from '../core/format.js';
 import { V, deg } from '../state/project.js';
 import { FIBRE_COLOUR, getEl } from '../state/elements.js';

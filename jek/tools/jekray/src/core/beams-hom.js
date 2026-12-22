@@ -1,4 +1,4 @@
-import { clamp } from './constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { gsmModes, hermite, laguerre, m2Of } from './pulses.js';
 import { hornComps } from './horns.js';
 import { deg } from '../state/project.js';

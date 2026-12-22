@@ -1,4 +1,4 @@
-import { clamp } from './constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { ATOMS, C_SI, KB, VAPOUR } from './cells.js';
 import { EPS0, FACT, atomLines } from './traps.js';
 import { zeemanLines } from './zeeman.js';

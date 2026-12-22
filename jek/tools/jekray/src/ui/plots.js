@@ -1,5 +1,5 @@
 import { POP_N_MAX } from '../engines/field.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fmtGHz, fmtLen } from '../core/format.js';
 import { GLASS, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
 import { catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';

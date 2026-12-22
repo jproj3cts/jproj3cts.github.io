@@ -1,5 +1,5 @@
 import { TEST_MODE } from '../../../shared/core/runtime.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtLen, fmtNum, fmtW } from '../core/format.js';
 import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';

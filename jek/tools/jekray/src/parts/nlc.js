@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { NLC } from '../core/nlc.js';
 import { nextName, num } from '../state/project.js';
 

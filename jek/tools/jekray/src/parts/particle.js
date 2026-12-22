@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { SPHERE_DENSITY, particleMat } from '../core/traps.js';
 import { nextName, num } from '../state/project.js';
 

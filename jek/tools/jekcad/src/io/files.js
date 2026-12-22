@@ -8,7 +8,7 @@ import { editGate } from '../ui/app.js';
 import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
 import { h } from '../../../shared/ui/dom.js';
-import { chooseFile } from '../../../jekray/src/io/my-files.js';
+import { chooseFile } from '../../../shared/io/my-files.js';
 import { app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
 import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';

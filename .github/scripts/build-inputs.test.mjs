@@ -1,11 +1,10 @@
-// Build each page from its declared inputs. Legacy sibling modules in order.json
-// are still allowed, but a sibling's builder, parser and release notes are absent.
+// Check each build and its development worker before running the full isolated app suites.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 
 const tools = resolve(import.meta.dirname, '../../jek/tools');
 const read = f => readFileSync(join(tools, f), 'utf8');
@@ -21,7 +20,11 @@ for (const app of ['jekray', 'jekion', 'jekcad', 'jekfilm', 'jeksuite']) {
       copy('jekray/src/state/shared.md');
     }
     const order = JSON.parse(read(app + '/order.json'));
-    for (const f of order) copy(join(app, 'src', f));
+    for (const f of order) {
+      const file = posix.join(app, 'src', f);
+      assert.ok(file.startsWith(app + '/src/') || file.startsWith('shared/'), file);
+      copy(file);
+    }
     const cwd = join(root, app);
     execFileSync(process.execPath, ['build.mjs'], { cwd });
     execFileSync(process.execPath, ['build.mjs', '--check'], { cwd });

@@ -1,7 +1,7 @@
 /* Comparing and merging benches: the pure module, on hand-built benches. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { diffProject, merge3, resolve } from '../../src/io/merge.js';
+import { diffProject, merge3, resolve } from '../../../shared/io/merge.js';
 
 const el = (id, type, extra = {}) => ({ id, type, name: type, x: 0, y: 0, angle: 0, bench: 'b1', ...extra });
 const bench = (elements, extra = {}) => ({ format: 'jekray', version: 3, name: 'B', benches: [{ id: 'b1', name: 'Bench 1' }], tab: 'b1', elements, fibres: [], notes: '', snap: 1, ...extra });
@@ -70,7 +70,7 @@ test('merge: fibres and tabs are keyed lists too; a field removed on one side go
 });
 
 test('a JEKfilm coating: compared setting by setting and layer by layer; merged setting by setting with its layers whole', async () => {
-  const { diffProject, merge3, resolve } = await import('../../src/io/merge.js');
+  const { diffProject, merge3, resolve } = await import('../../../shared/io/merge.js');
   const film = (spec, layers) => ({ format: 'jekfilm', version: 1, name: 'BBAR', spec: Object.assign({ target: 'ar', sub: { glass: 'N-BK7' }, lo: 450, hi: 650, design: 550, theta: 0 }, spec), layers });
   const L = [{ n: 1.38, d: 99.6 }, { n: 2.1, d: 65.5 }, { n: 1.63, d: 84.4 }];
   const base = film({}, L);

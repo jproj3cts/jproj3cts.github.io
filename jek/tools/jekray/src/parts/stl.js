@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { normMat, num } from '../state/project.js';
 import { STL_UNITS, stlMeshNorm } from '../core/stl.js';
 

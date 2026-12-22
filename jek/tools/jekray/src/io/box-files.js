@@ -13,7 +13,7 @@ import { selection, setSelection } from '../ui/render.js';
 import { startNewBench } from '../ui/tours.js';
 import { account, accountLoaded, api } from '../../../shared/io/account.js';
 import { filmFolder } from './film-coats.js';
-import { pickCloudFile } from './my-files.js';
+import { pickCloudFile } from '../../../shared/io/my-files.js';
 
 /* ==========================================================================
    Boxes kept in the cloud folders

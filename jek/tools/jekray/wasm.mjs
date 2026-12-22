@@ -10,7 +10,9 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 const here = fileURLToPath(new URL('.', import.meta.url)), crate = here + 'wasm/', out = here + 'src/engines/field-wasm-bin.js';
-const env = Object.assign({}, process.env, { RUSTFLAGS: '-C target-feature=+simd128 --remap-path-prefix=' + crate + '=wasm/', CARGO_TERM_COLOR: 'never' });
+// Cargo splits RUSTFLAGS on spaces, including those in the checkout path.
+const flags = ['-C', 'target-feature=+simd128', '--remap-path-prefix=' + crate + '=wasm/'];
+const env = { ...process.env, CARGO_ENCODED_RUSTFLAGS: flags.join('\x1f'), CARGO_TERM_COLOR: 'never' };
 try { execFileSync('cargo', ['build', '--release', '--target', 'wasm32-unknown-unknown', '--quiet'], { cwd: crate, env, stdio: ['ignore', 'inherit', 'inherit'] }); }
 catch (err) { console.error('the Rust build failed (is rustup installed? see wasm/README.md)'); process.exit(1); }
 const bin = fs.readFileSync(crate + 'target/wasm32-unknown-unknown/release/jekray_field.wasm');

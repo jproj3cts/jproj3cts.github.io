@@ -13,7 +13,7 @@ import { KIND_WORD, diffProject, merge3, resolve, showValue } from './merge.js';
 import { setExpGate } from '../ui/experimental.js';
 import { needsShown } from '../ui/pro.js';
 import { fillRail } from '../ui/rail.js';
-import { API_BASE, AUTH_OUTCOMES, account, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
+import { API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
 import { gateSignIn } from './nudges.js';
 import { keepSnapshot, scheduleSave } from './autosave.js';
 import { loadTasters } from './tasters.js';
@@ -532,7 +532,20 @@ export function cloudMenuShown() {
 export function wireCloud() {
   hooks.proWhy = proWhy; hooks.proFix = proFix;
   setExpGate(() => (accountsOn() && !account ? 'Sign in, top right, to use experimental features: a free account is enough' : ''));    // any account: a free one or JEKrayPro
-  window.addEventListener('online', () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); });
+  window.addEventListener('online', async () => {
+    const link = cloud;
+    if (!link || !link.dirty || !accountsOn()) return;
+    if (account) { cloudPush({ quiet: true }); return; }
+    // A reload while offline restored the edit but could not check the session.
+    // Retry only an unreachable account. A confirmed sign-out stays signed out.
+    // accountLoadedHere pushes the pending edit once the session is confirmed.
+    const pending = accountLoaded;
+    await pending;
+    if (pending === accountLoaded && !accountKnown && !account && cloud === link && link.dirty) {
+      setAccount(undefined);
+      accountShown();
+    }
+  });
 
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && cloud && cloud.dirty) cloudPush({ keepalive: true }); });
 

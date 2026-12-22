@@ -6,7 +6,7 @@ import { catalogRange, rangeWords } from '../core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
-import { benchNms, getEl } from '../state/elements.js';
+import { benchNms, getEl, lightMode } from '../state/elements.js';
 import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
@@ -355,7 +355,7 @@ export function diffractionSection(el, more) {
     cv.style.opacity = busy && !playing.size ? '0.5' : '1';      // while sweeps play, each field shows as it arrives
     if (!D) {
       drawDiff(cv, null, el);
-      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' :
+      box.replaceChildren(h('p', { class: 'note' }, busy ? 'Computing the field\u2026' : lightMode() !== 'field' ? 'The diffracted field is worked out in the Diffracted field light model (View \u203a Diffracted field). In this model the readout reads the ' + (lightMode() === 'gauss' ? 'Gaussian beams.' : 'rays.') :
         'No beam reaches the front of this screen. The field comes from Gaussian sources and from ray fans with a width or a divergence: a single ray has no aperture to diffract.'));
       return;
     }

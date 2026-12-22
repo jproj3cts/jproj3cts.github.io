@@ -8501,12 +8501,17 @@ const TESTS = [
         { type: 'screen', name: 'Phosphor', x: 25, y: 30, angle: -90, length: 30, phosphor: true, decay: 0.3, glow: '#4dff7a' }] });
       J.trace(); J.redraw(); await pause(300);
       const A = J.phosphor('Phosphor');
-      J.setParam('Scan mirror', 'angle', 137); J.trace(); J.redraw(); await pause(60);
-      const B = J.phosphor('Phosphor');
+      // (the glow moves on a frame at a time: read every frame until the new spot glows beside the old one, as a slow
+      // machine may take a few frames to get there; the old spot fades over 0.3 s, so both are seen within that)
+      J.setParam('Scan mirror', 'angle', 137); J.trace(); J.redraw();
+      const frame = () => new Promise(r => requestAnimationFrame(() => r()));
+      let B = null;
+      for (const t0 = performance.now(); performance.now() - t0 < 1500;) { await frame(); const b = J.phosphor('Phosphor'); if (A && b && b.lit > 1.6 * A.lit) { B = b; break; } }
       await pause(2000);
       const C = J.phosphor('Phosphor');
-      if (!A || !B || !C) return 0;
+      if (!A || !B || !C) { console.log('phosphor', JSON.stringify({ A, B, C })); return 0; }
       const between = (B.centre - A.centre) * (C.centre - B.centre) > 0, el = J.byName('Phosphor');
+      if (!(between && C.lit < 0.7 * B.lit)) console.log('phosphor', JSON.stringify({ A, B, C }));
       return A.peak === 1 && B.lit > 1.6 * A.lit && between && C.lit < 0.7 * B.lit && Math.abs(Math.abs(C.centre - A.centre) - 2 * 30 * Math.tan(4 * Math.PI / 180)) < 0.6
         && el.phosphor === true && el.decay === 0.3 ? 1 : 0;
     },

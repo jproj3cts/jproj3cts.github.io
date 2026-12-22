@@ -77,6 +77,8 @@ export function normElement(e) {
       if (v.field === true) o.sweeps[k].field = true;
       // steps a cycle: the positions it plays through (and renders, with the field); none, smooth
       if (isFinite(v.steps) && v.steps >= 2) o.sweeps[k].steps = Math.round(clamp(+v.steps, 2, SWEEP_STEPS_MAX));
+      // its spread for a tolerance study: ± about the setting's value (none: the From–To range, as benches had it)
+      if (isFinite(v.tol) && v.tol > 0) o.sweeps[k].tol = +v.tol;
     }
   }
   return o;

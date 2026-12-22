@@ -268,6 +268,7 @@
   "ui/python.js",
   "ui/script-calls.js",
   "ui/scripts.js",
+  "ui/sweeps-window.js",
   "ui/tours.js",
   "ui/menus.js",
   "ui/challenge.js",

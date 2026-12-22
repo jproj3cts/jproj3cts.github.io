@@ -1,3 +1,4 @@
+import { sweepsListChanged } from './sweeps-window.js';
 import { clamp } from '../core/constants.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { project } from '../state/project.js';
@@ -354,7 +355,7 @@ function metricAxis(key, title) {
   return m && m.fmt === fmtLen ? { kind: 'len', title } : { kind: 'plain', title, fmt: v => metricText(key, v) };
 }
 /* The coarse scan, drawn so a comb or a plateau is obvious at a glance */
-export function drawScan(cv, scan, key, best) {
+export function drawScan(cv, scan, key, best, opts = {}) {
   const dpr = window.devicePixelRatio || 1;
   const w = cv.clientWidth, hgt = 120;
   cv.width = Math.round(w * dpr); cv.height = Math.round(hgt * dpr); cv.style.height = hgt + 'px';
@@ -362,14 +363,14 @@ export function drawScan(cv, scan, key, best) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, hgt);
   const pts = scan.filter(q => q.raw !== null && isFinite(q.raw));
-  plotCsv(cv, 'optimiser scan', ['value_tried', key], () => pts.map(q => [q.v, q.raw]));
+  plotCsv(cv, opts.name || 'optimiser scan', [opts.x ? opts.x.replace(/[^\w.]+/g, '_') : 'value_tried', key], () => pts.map(q => [q.v, q.raw]));
   if (pts.length < 2) return;
   const vs = pts.map(q => q.v), ys = pts.map(q => q.raw);
   const v0 = Math.min(...vs), v1 = Math.max(...vs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
   const m = METRICS.find(q => q.key === key);
-  const sx = { kind: 'plain', title: 'value tried' }, sy = metricAxis(key, m ? m.label : '');
+  const sx = { kind: 'plain', title: opts.x || 'value tried' }, sy = metricAxis(key, m ? m.label : '');
   const A = plotArea(c, w, hgt, [y0, y1], sy, { top: 20 });
   const X = v => A.l + ((v - v0) / (v1 - v0 || 1)) * A.w;
   const Y = y => A.t + A.h - ((y - y0) / (y1 - y0)) * A.h;
@@ -385,9 +386,34 @@ export function drawScan(cv, scan, key, best) {
   drawAxes(c, A, [v0, v1], [y0, y1], sx, sy);
 }
 
-/* ---------- Monte Carlo over the swept ranges ---------- */
+/* ---------- A scan: one swept setting stepped through its range ---------- */
+/* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
+   [{ v, raw }] (raw null where nothing reads) */
+export function scanSweep(el, path, target, key, n) {
+  pauseAll();
+  const sw = el.sweeps[path], start = getPath(el, path);
+  n = Math.round(clamp(n || 41, 2, 1001));
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const v = sw.min + (sw.max - sw.min) * i / (n - 1);
+    setParam(el, path, v); traceScene();
+    const m = metricRaw(target, key);
+    out.push({ v, raw: m !== null && isFinite(m) ? m : null });
+  }
+  setParam(el, path, start); traceScene();
+  return out;
+}
 
-/* Move each parameter alone to the ends of its range and see what the metric does.
+/* ---------- Tolerances: each setting's spread ---------- */
+/* the spread a tolerance study moves a setting through: ± its tol about where it is (start), or, with none set,
+   its From–To range, as benches had it before a sweep kept a spread of its own */
+export function tolSpread(el, path, start) {
+  const sw = el.sweeps[path];
+  if (sw.tol > 0) return [start - sw.tol, start + sw.tol];
+  return [Math.min(sw.min, sw.max), Math.max(sw.min, sw.max)];
+}
+
+/* Move each parameter alone to the ends of its spread and see what the metric does.
    Ranked worst first, with a root-sum-square of the individual swings. */
 export function sensitivity(vars, target, key) {
   pauseAll();
@@ -395,11 +421,10 @@ export function sensitivity(vars, target, key) {
   const base = metricRaw(target, key);
   const rows = [];
   for (const [el, path] of vars) {
-    const sw = el.sweeps[path];
-    const start = getPath(el, path);
+    const start = getPath(el, path), [a, b] = tolSpread(el, path, start);
     const at = v => { setParam(el, path, v); traceScene(); return metricRaw(target, key); };
-    const lo = at(Math.min(sw.min, sw.max));
-    const hi = at(Math.max(sw.min, sw.max));
+    const lo = at(a);
+    const hi = at(b);
     setParam(el, path, start);
     const d = v => (v === null || base === null) ? null : v - base;
     const dl = d(lo), dh = d(hi);
@@ -430,8 +455,7 @@ export function monteCarlo(vars, target, key, trials, dist, onProgress, onDone, 
     const until = Math.min(trials, i + 15);
     for (; i < until; i++) {
       vars.forEach(([el, path], k) => {
-        const sw = el.sweeps[path];
-        const lo = Math.min(sw.min, sw.max), hi = Math.max(sw.min, sw.max);
+        const [lo, hi] = tolSpread(el, path, start[k]);
         let v;
         if (dist === 'uniform') v = lo + mcRnd() * (hi - lo);
         else v = clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
@@ -537,9 +561,6 @@ export function tick(t) {
 }
 export function updateSweepButtons() {
   const total = allSweeps().length;
-  const canStudy = !total || !measurable().length;
-  document.getElementById('btnOptimise').disabled = canStudy;
-  document.getElementById('btnTol').disabled = canStudy;
   const pa = document.getElementById('btnPauseAll');
   document.getElementById('btnPlayAll').disabled = !total || playing.size >= total;
   document.getElementById('btnSync').disabled = !total;
@@ -551,5 +572,6 @@ export function updateSweepButtons() {
   const sb = document.getElementById('btnSweeps');
   sb.classList.toggle('playing', playing.size > 0);
   sb.textContent = playing.size ? 'Sweeps \u25b6 ' + playing.size : 'Sweeps';
+  sweepsListChanged();
 }
 

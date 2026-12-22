@@ -14,11 +14,8 @@ import { tippable, zOf } from '../engines/trace.js';
 import { NET_SIZE } from '../core/net-size.js';
 import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
-import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
-import {
-  WAVES, fieldFramesOf, sweepEdited, sweepShowsField, sweepSnap, isPlaying, jobHas, pause, play, swPool,
-  fieldRendered, swRelease, sweepDefault, sweepEta, sweepFrac, sweepJob, sweepKey
-} from './sweeps.js';
+import { getPath, setParam } from '../state/params.js';
+import { isPlaying, jobHas, pause, play, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
 import { V3D } from './view3d.js';
 import { ELEC_UI } from './elec.js';
 import { PIC_UI } from './pic.js';
@@ -32,8 +29,7 @@ import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toa
 import { checkpoint, selectEl, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from './dom.js';
-import { needMark } from './pro.js';
-import { openVideo } from '../io/video.js';
+import { SWEEP_LABELS, openSweeps } from './sweeps-window.js';
 
 /* ==========================================================================
    Properties panel
@@ -107,6 +103,8 @@ export function stackLongSelects(root) {
   }
 }
 export function bindSync(node, sync) { refs.push({ node, sync }); sync(); }
+/* what fn binds, kept apart from a panel being drawn: for a box outside the panels that syncPanel keeps up too (the sweeps dock's Play list) */
+export function withRefs(fn) { const saved = refs; refs = []; try { fn(); return refs; } finally { refs = saved; } }
 
 /* A plain number input. `onValue` receives a number (or `blank` when emptied). */
 export const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
@@ -140,33 +138,27 @@ export function numInput(id, get, onValue, opts = {}) {
   return inp;
 }
 
-/* An element parameter with its optional sweep controls */
-/* A number's input, its sweep button (∿) and, when it is swept, its sweep: folded to one line,
-   or open to edit (one sweep open at a time) */
-const sweepOpen = new Set();
-/* a sweep's editor open in its part's panel, the next time that is drawn (the Bench panel's list of sweeps) */
-export function showSweep(el, path) { sweepOpen.clear(); sweepOpen.add(sweepKey(el, path)); }
+/* An element parameter with its optional sweep button */
+/* A number's input and its sweep button (∿): pressed, it sweeps the number over a range (if it is not swept yet) and
+   opens the Sweeps dock under the bench at that sweep's row, where the whole of a sweep is edited and played
+   (ui/sweeps-window.js). Lit while the number is swept. */
 function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
-  const sw = sweeps[path], key = sweepKey(el, path), open = !!sw && sweepOpen.has(key);
+  const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
   const inp = numInput(id, () => getPath(el, path), v => { const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); }, opts);
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
-  const tip = sw ? (open ? 'Fold the sweep of ' : 'Edit the sweep of ') + name : 'Sweep ' + name + ' over a range';
+  if (!opts.noSweep) SWEEP_LABELS.set(key, label);           // (the dock names its row, and its unit, by it)
+  const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
   const toggle = opts.noSweep ? null : h('button', {
-    class: 'rt-sweep-toggle' + (sw ? ' on' : ''), type: 'button', 'aria-pressed': sw ? 'true' : 'false',
-    'aria-expanded': sw ? String(open) : undefined, title: tip, 'aria-label': tip,
+    class: 'rt-sweep-toggle' + (sw ? ' on' : ''), type: 'button', 'aria-pressed': sw ? 'true' : 'false', title: tip, 'aria-label': tip,
     onclick: () => {
-      if (sweeps[path]) { sweepOpen.clear(); if (!open) sweepOpen.add(key); renderPanel(); return; }
-      checkpoint();
-      sweeps[path] = sweepDefault(path, getPath(el, path));
-      sweepOpen.clear(); sweepOpen.add(key);
-      changed(true);
+      if (!sweeps[path]) { checkpoint(); sweeps[path] = sweepDefault(path, getPath(el, path)); changed(true); }
+      openSweeps('play', key);
     },
   }, '\u223f');
-  const box = !sw ? null : open ? sweepControls(el, path, sw, label) : sweepSummary(el, path, sw, label, opts.prefix);
-  return { inp, toggle, box, sw };
+  return { inp, toggle, box: null, sw };
 }
 /* a number with no name row of its own (a table's cell: the lens's faces), named for a screen reader; its sweep's ∿ and
    controls given back to place */
@@ -337,98 +329,6 @@ export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a
   });
   return btn;
 }
-/* a sweep folded to one line: its range, waveform and rate, with play; click to edit */
-function sweepSummary(el, path, sw, label, prefix) {
-  const key = sweepKey(el, path);
-  const txt = h('button', { class: 'rt-sweep-line', type: 'button', title: 'Edit this sweep',
-    onclick: () => { sweepOpen.clear(); sweepOpen.add(key); renderPanel(); } });
-  bindSync(txt, () => {
-    txt.textContent = (prefix ? prefix + ': ' : '') + fmtNum(sw.min) + ' \u2192 ' + fmtNum(sw.max) + ' \u00b7 ' +
-      (WAVES[sw.wave] || '').replace(/ \(.*\)$/, '').toLowerCase() + ' \u00b7 ' + (+(+sw.freq).toPrecision(3)) + ' Hz';
-  });
-  return h('div', { class: 'rt-sweep-sum' }, sweepPlay(el, path, label), txt);
-}
-
-function sweepControls(el, path, sw, label) {
-  const box = h('div', { class: 'rt-sweep' });
-  // (taken once typed, Enter or leaving the box, not at each key: a change to a sweep's steps starts whatever is being
-  // worked out for them again, a long render discarded at every digit otherwise)
-  // its settings, a table as the part's own are (a row a setting: name, value, unit)
-  const unit = (/\(([^()]+)\)\s*$/.exec(label) || [])[1] || '';
-  const row = (name, c, u, title) => h('div', { class: 'rt-pt-row', title },
-    h('label', { class: 'rt-pt-name', for: c.id }, name, u ? h('span', { class: 'rt-sr' }, ' (' + u + ')') : null), c, h('span', { class: 'rt-pt-unit' }, u || ''), h('span'));
-  const num = (name, key, u, check, title) => {
-    const id = 'rtf' + (++fid);
-    return row(name, numInput(id, () => sw[key], v => { if (check && !check(v)) return; sw[key] = v; sweepEdited(el, path, key); }, { commit: true }), u, title);
-  };
-  const table = h('div', { class: 'rt-pt rt-sweep-pt' }, num('From', 'min', unit), num('To', 'max', unit));
-  box.append(table);
-
-  const btn = sweepPlay(el, path, label);
-  const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
-  const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', 'aria-label': label + ' within the sweep range' });
-  slider.addEventListener('input', () => {
-    if (isPlaying(el, path) || rendering()) pause(el, path);
-    beginEdit();
-    setParam(el, path, sweepSnap(el, path, slider.value / 1000));
-    changed(false);
-  });
-  slider.addEventListener('change', endEdit);
-  bindSync(slider, () => { slider.value = String(Math.round(sweepFrac(el, path) * 1000)); });
-  const play = h('div', { class: 'rt-sweep-play' }, btn, slider);
-
-  // steps a cycle: blank plays smoothly (or renders the usual number), a number steps through
-  // that many positions, the same ones the whole sweep is rendered at
-  {
-    const id = 'rtf' + (++fid);
-    const inp = numInput(id, () => sw.steps || null, v => {
-      if (v === null) delete sw.steps; else if (v >= 2) sw.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return;
-      // rendering or playing: worked out again at the new steps, then played on (not left working it out live)
-      sweepEdited(el, path, 'steps');
-    }, { blank: null, commit: true });
-    // (blank: the automatic count, shown as the placeholder)
-    bindSync(inp, () => { inp.placeholder = 'auto (' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + ')'; });
-    table.append(row('Steps', inp, '', 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown; every cycle comes back to the same ones, so each is worked out once'));
-  }
-  // the diffracted field: rendered ahead for the steps when the bench shows it (the light model, Diffracted field), the
-  // sweep playing meanwhile without it, added once every step's is there (ui/sweeps.js: a sweep plays in layers)
-  {
-    const shows = () => sweepShowsField();
-    const status = h('p', { class: 'rt-hint', style: 'margin:0.2rem 0 0' }), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field', style: 'margin:0.25rem 0 0.1rem' }, pfill);
-    bindSync(status, () => {
-      status.textContent = rendering() ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '') + '\u2026'
-        : shows() && isPlaying(el, path) && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
-          ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
-        : shows() ? 'The bench shows the diffracted field, so Play renders it at ' + fieldFramesOf(sw) + ' points of the cycle, on the bench and on every screen it reaches. The sweep plays at once without it, and the field is added once every step is ready.'
-        : '';
-      status.hidden = !status.textContent;
-      // its bar, pulsing while the render goes on (style.css .rt-busy)
-      const r = rendering(), f = r ? Math.max(0, Math.min(1, (sweepJob.i + (sweepJob.part || 0) + (sweepJob.pool ? 1 : 0)) / sweepJob.n)) : 0;
-      pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
-    });
-    box.append(play, status, pbar);
-    // the render workers warmed up while the sweep is in view, so Play does not wait for them to start
-    if (shows() && swPool()) swRelease();
-  }
-
-  const key = sweepKey(el, path);
-  const waveId = 'rtf' + (++fid);
-  const wave = h('select', { id: waveId });
-  for (const [v, t] of Object.entries(WAVES)) wave.append(h('option', { value: v }, t));
-  wave.value = sw.wave;
-  wave.addEventListener('change', () => { checkpoint(); sw.wave = wave.value; sweepEdited(el, path, 'wave'); changed(false); });
-  table.append(num('Frequency', 'freq', 'Hz', v => v > 0 && v <= 50),
-    readRow({ name: 'Period', read: () => +(1 / sw.freq).toPrecision(3), unit: 's' }),
-    num('Phase', 'phase', '\u00b0'),
-    h('div', { class: 'rt-pt-row rt-pt-choose' }, h('label', { class: 'rt-pt-name', for: waveId }, 'Waveform'), wave));
-  // (a clip of it, a frame a step: io/video.js, an export, a free account's)
-  const rec = h('button', { class: 'rt-btn', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', onclick: () => openVideo({ id: el.id, path }) }, 'Record this sweep');
-  needMark(rec, 'account', 'export a video');
-  box.append(h('div', { class: 'rt-actions rt-actions-even' }, rec, h('button', { class: 'rt-btn', type: 'button',
-    onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; sweepOpen.delete(key); changed(true); } }, 'Remove sweep')));
-  return box;
-}
-
 export function textField(label, get, set, opts = {}) {
   const id = 'rtf' + (++fid);
   const inp = h('input', { id, type: 'text', spellcheck: 'false', placeholder: opts.placeholder });
@@ -490,7 +390,7 @@ export function routeField(F) {
 export function syncPanel() {
   // skip the input the person is typing in or dragging; buttons always refresh
   // (the Bench panel too: its list of sweeps has their play buttons)
-  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values()])) if (box)
+  for (const box of new Set([mainPanel, benchBox, ...pinBoxes.values(), document.getElementById('swPlayList')])) if (box)
     for (const r of box._refs || []) if (document.activeElement !== r.node || r.node.tagName === 'BUTTON') r.sync();
 }
 

@@ -3775,6 +3775,21 @@ const TESTS = [
     run: J => Math.abs(J.getParam('Lens', 'x') - 0),
   },
   {
+    name: 'A sweep\u2019s own spread (\u00b1) is what Sensitivity moves it through; with none, its From\u2013To range as before',
+    why: 'a tolerance is the spread a part is built to, separate from the range it is swept or searched over: \u00b11 about 0 is the old range of \u22121 to 1, so it reads the same, and \u00b10.25 moves the spot less',
+    want: 1, tol: 0, unit: ' (1 = all three)',
+    run: J => {
+      const worst = () => J.sensitivity([['Lens', 'x']], 'Screen', 'rms').rows[0].worst;
+      const none = worst();
+      J.sweepSet('Lens', 'x', { tol: 1 }); const same = worst();
+      J.sweepSet('Lens', 'x', { tol: 0.25 }); const less = worst();
+      J.sweepSet('Lens', 'x', { tol: null });
+      const ok = Math.abs(same - none) <= 1e-12 * Math.max(1, none) && less < 0.6 * none && J.getParam('Lens', 'x') === 0;
+      if (!ok) console.log('spread', { none, same, less });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Quadrature total is below the arithmetic sum',
     why: 'independent tolerances add in quadrature',
     want: 1, tol: 0, unit: ' (1 = true)',
@@ -3782,6 +3797,66 @@ const TESTS = [
       const S = TESTS_EXPECT.sens;
       const sum = S.rows.reduce((a, r) => a + r.worst, 0);
       return S.rss <= sum + 1e-12 && S.rss > 0 ? 1 : 0;
+    },
+  },
+
+  { group: 'The Sweeps dock' },
+  {
+    name: 'Sweeps \u203a All sweeps\u2026 docks under the bench (which gives up its height) and lists every swept setting under Play, Scan, Optimise and Tolerance; with nothing swept it says to press \u223f',
+    why: 'one window for every way of varying a setting, on the one list the \u223f buttons make',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      J.load(bench('swwin0', [src({ name: 'HeNe', width: 10, rays: 15 }), screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnSweepsWin').click(); await wait(30);
+      const empty = !dlg.hidden && !d.getElementById('swNone').hidden && !d.getElementById('swPlayList').querySelector('tr');
+      d.getElementById('sweepsClose').click();
+      J.load(bench('swwin', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const st = d.getElementById('stage'), h0 = st.getBoundingClientRect().height;
+      d.getElementById('btnSweepsWin').click(); await wait(60);
+      // docked under the bench, not over it: the bench gives up the dock's height and is no dialog's backdrop
+      const h1 = st.getBoundingClientRect().height, dr = dlg.getBoundingClientRect(), sr = st.getBoundingClientRect();
+      const docked = h1 < h0 - 50 && dr.top >= sr.bottom - 1 && !d.querySelector('dialog[open]');
+      const tabs = [...dlg.querySelectorAll('[data-swtab]')].map(b => b.textContent).join(',');
+      const rows = d.getElementById('swPlayList').querySelectorAll('tr[data-k]:not(.rt-swsub)').length + 1;          // a heading and the one setting
+      const said = d.getElementById('swNone').hidden;
+      dlg.querySelector('[data-swtab="tol"]').click(); await wait(30);
+      const tolShown = !dlg.querySelector('[data-swpane="tol"]').hidden && dlg.querySelector('[data-swpane="play"]').hidden && d.querySelectorAll('#tolVars input[type=checkbox]').length === 1;
+      d.getElementById('sweepsClose').click(); await wait(60);
+      const back = dlg.hidden && Math.abs(st.getBoundingClientRect().height - h0) < 1;
+      const ok = empty && docked && tabs === 'Play,Scan,Optimise,Tolerance' && rows === 2 && said && tolShown && back;
+      if (!ok) console.log('sweeps window', { empty, docked, h0, h1, tabs, rows, said, tolShown, back });
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Scan steps a setting through its range, plots a reading against it, puts it back, and its numbers go to File \u203a Export \u203a Data',
+    why: 'a lens moved through focus: the spot is smallest where the lens images the source, and the scan finds that within a step',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), dlg = d.getElementById('sweepsDock');
+      J.load(bench('swscan', [
+        src({ name: 'HeNe', width: 10, rays: 15 }),
+        bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }),
+        screen({ name: 'Screen', x: 60 })]));
+      const pts = J.scan('Lens', 'x', 'Screen', 'rms', 41);
+      const f = J.paraxial('Lens', NM).efl, best = pts.filter(q => q.raw !== null).reduce((a, q) => q.raw < a.raw ? q : a);
+      const near = Math.abs(best.v - (60 - f)) <= 1 + 1e-9;                   // one step is 1 mm
+      d.getElementById('btnScan').click(); await wait(30);
+      const onTab = !dlg.querySelector('[data-swpane="scan"]').hidden;
+      d.getElementById('scanMetric').value = 'rms';
+      d.getElementById('scanRun').click(); await wait(30);
+      const drawn = d.getElementById('scanPlot').style.display === 'block' && /41 steps/.test(d.getElementById('scanResult').textContent);
+      const back = J.getParam('Lens', 'x') === 0;
+      const item = J.dataItems(['sweeps']).find(i => i.name === 'scan');
+      const exported = !!item && item.cols.length === 2 && item.cols[0].values.length === 41;
+      d.getElementById('sweepsClose').click();
+      const ok = near && onTab && drawn && back && exported;
+      if (!ok) console.log('scan', { best, f, near, onTab, drawn, back, item });
+      return ok ? 1 : 0;
     },
   },
 
@@ -7877,17 +7952,21 @@ const TESTS = [
   },
   {
     name: 'Panels: one sweep open at a time, sections fold and stay folded',
-    why: 'the fixed mirror\u2019s panel: \u223f on X sweeps it and opens its controls; \u223f on z then sweeps z and folds X to its one-line summary; folding Position hides it and is remembered on the next panel; the long text is in Help \u203a About the selected part, not the panel (1 when all hold)',
+    why: 'the fixed mirror\u2019s panel: \u223f on X sweeps it and opens the Sweeps panel under the bench at its row; \u223f on z then sweeps z and moves to its row; folding Position hides it and is remembered on the next panel; the long text is in Help \u203a About the selected part, not the panel (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       J.load(JSON.parse(getDemo('michelson')));
       J.select('Fixed mirror');
       const doc = document.getElementById('rig').contentDocument;
       const tog = t => doc.querySelector('#panel label[for="' + [...doc.querySelectorAll('#panel label')].find(x => x.textContent === t).htmlFor + '"]').closest('.rt-pcell, .rt-f, .rt-pt-row').querySelector('.rt-sweep-toggle');
+      // ∿ sweeps the number and opens the Sweeps panel under the bench at its row, in mm; nothing of the sweep in the part's panel
+      const focused = () => { const r = doc.querySelector('#swPlayList tr.rt-swfocus'); return r ? r.textContent : ''; };
       tog('X (mm)').click();
-      const a = !!doc.querySelector('#panel .rt-sweep') && J.byName('Fixed mirror').sweeps.x;
+      const a = !doc.getElementById('sweepsDock').hidden && /Fixed mirrorX mm/.test(focused()) && !doc.querySelector('#panel .rt-sweep') && J.byName('Fixed mirror').sweeps.x && tog('X (mm)').classList.contains('on');
       tog('Z (mm)').click();
-      const b = doc.querySelectorAll('#panel .rt-sweep').length === 1 && doc.querySelectorAll('#panel .rt-sweep-sum').length === 1 && J.byName('Fixed mirror').sweeps.z;
+      const b = /Fixed mirrorZ/.test(focused()) && doc.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)').length === 3 && J.byName('Fixed mirror').sweeps.z;
+      doc.getElementById('sweepsClose').click();
+      if (!(a && b)) console.log('sweep toggles', { a: !!a, b: !!b, focused: focused() });
       const pos = [...doc.querySelectorAll('#panel .rt-sech')].find(x => x.textContent.trim() === 'Position');
       pos.click();
       J.select('Moving mirror');
@@ -9790,11 +9869,9 @@ const TESTS = [
         const okGif = !!G && /\.gif$/.test(got[0].name) && gb.type === 'image/gif' && G.s === 'GIF89a' && G.w === 200 && G.frames.length === 4 && G.frames.every(f => f.w === G.w && f.h === G.h && f.palette) && G.end;
         // the sweep's own button: its controls opened, Record this sweep, WebM
         W.localStorage.setItem('jek-rt-video', JSON.stringify({ view: '2d', mode: 'sweep', fmt: 'webm', width: 200, scale: 1, fps: 20, from: 1, to: 3, label: true, readouts: true }));
-        J.select('Sc');
-        await wait(() => !!doc.querySelector('#panel .rt-sweep-line'));
-        doc.querySelector('#panel .rt-sweep-line').click();
-        await wait(() => [...doc.querySelectorAll('#panel button')].some(b => b.textContent === 'Record this sweep'));
-        [...doc.querySelectorAll('#panel button')].find(b => b.textContent === 'Record this sweep').click();
+        doc.getElementById('btnSweepsWin').click();
+        await wait(() => !!doc.querySelector('#swPlayList .rt-swacts button'));
+        doc.querySelector('#swPlayList .rt-swacts button').click();
         const own = doc.getElementById('videoTitle').textContent === 'Record this sweep';
         doc.getElementById('videoGo').click();
         await wait(() => got.length === 2);
@@ -15460,8 +15537,9 @@ const TESTS = [
         { type: 'particle', id: 'P', name: 'Rod', x: 40, y: 30, angle: 90, trapShape: 'cylinder', trapMat: 'Fused silica', trapR: 60, trapLen: 400, trapTilt: 0, scatLight: false }] });
       try {
         J.select('Lens');
-        const line = doc.querySelector('#panel .rt-sweep-line'); if (line) line.click();
-        const box = doc.querySelector('#panel .rt-sweep'), ins = box ? [...box.querySelectorAll('.rt-sweep-pt .rt-pt-row > input')].slice(0, 3) : [];
+        doc.getElementById('btnSweepsWin').click();
+        const row = doc.querySelector('#swPlayList tr[data-k]'), by = t => row && [...row.querySelectorAll('input')].find(i => new RegExp(': ' + t + '\\b').test(i.getAttribute('aria-label') || ''));
+        const ins = row ? [by('from'), by('to'), by('steps')].filter(Boolean) : [];
         const sw = () => Object.assign({}, J.byName('Lens').sweeps.y);
         const type = (inp, v, ev) => { inp.value = v; inp.dispatchEvent(new (rigWin().Event)(ev, { bubbles: true })); };
         // From, To, Steps, in that order
@@ -15478,6 +15556,7 @@ const TESTS = [
         J.setParam('Rod', 'trapTilt', 200); const t200 = J.byName('Rod').trapTilt;
         J.setParam('Rod', 'trapTilt', 180); const t180 = J.byName('Rod').trapTilt;
         J.setParam('Rod', 'trapTilt', -270); const t270 = J.byName('Rod').trapTilt;
+        doc.getElementById('sweepsClose').click();
         const res = { fields: ins.length, untouched, taken, blank, sine, tri, ramp, t200, t180, t270 };
         const ok = ins.length >= 3 && untouched && taken && blank && sine === 7 && tri === 7 && ramp === 12 && t200 === -160 && t180 === 180 && t270 === 90;
         if (!ok) console.log('sweep store: edits', JSON.stringify(res));
@@ -15594,8 +15673,8 @@ const TESTS = [
     },
   },
   {
-    name: 'The Bench panel lists the bench\u2019s sweeps under its parts: each played, opened in its part\u2019s panel and removed there, all played and paused from the heading',
-    why: 'a laser with a swept wavelength and a lens with a swept x: the Bench panel has Sweeps (2) with a row each (the part, the value, the range and rate); a row\u2019s button plays that sweep and shows the bars; the heading then says Pause all, and stops it; its name opens the lens\u2019s panel with that sweep\u2019s editor; the cross removes it (one row left, Undo brings it back)',
+    name: 'The Sweeps panel under the bench lists the bench\u2019s sweeps, a row each: each played, all paused, one removed (Undo brings it back); the Bench panel no longer lists them',
+    why: 'a laser with a swept wavelength and a lens with a swept x: the Bench panel has no sweeps list; Sweeps \u203a All sweeps\u2026 has a row each (the part and the value, its From and To); a row\u2019s button plays that sweep alone; Pause all stops it; the row\u2019s \u00d7 removes it (one row left, Undo brings it back)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), tick = () => new Promise(r => setTimeout(r, 150));
@@ -15605,22 +15684,22 @@ const TESTS = [
       const tab = doc.getElementById('btnSideTab'); if (tab.getAttribute('aria-pressed') !== 'true') tab.click();
       await tick();
       try {
-        const rows = () => [...doc.querySelectorAll('#benchPanel .rt-swrow')], head = () => doc.querySelector('#benchPanel .rt-swhead');
-        const listed = head() && /^Sweeps \(2\)/.test(head().textContent) && rows().length === 2 && /Laser \u00b7 Wavelength/.test(rows()[0].textContent) && /500 \u2192 700 \u00b7 0\.5 Hz/.test(rows()[0].textContent) && /L1 \u00b7 X/.test(rows()[1].textContent);
-        // (the line for the field's render is there, and says nothing while no field is being worked out)
-        const stl = doc.querySelector('#benchPanel .rt-swstatus'); if (!stl || !stl.hidden) { console.log('sweeps list: status line', stl && stl.textContent); return 0; }
-        if (!listed) { console.log('sweeps list', head() && head().textContent, rows().map(r => r.textContent)); return 0; }
-        rows()[1].querySelector('.rt-play').click(); await tick();
-        const all = () => head().querySelector('.rt-link');
-        const one = rows()[1].querySelector('.rt-play').getAttribute('aria-pressed') === 'true' && rows()[0].querySelector('.rt-play').getAttribute('aria-pressed') === 'false' && all().textContent === 'Pause all';
-        all().click(); await tick();
-        const stopped = rows()[1].querySelector('.rt-play').getAttribute('aria-pressed') === 'false' && all().textContent === 'Play all';
-        rows()[1].querySelector('.rt-plname').click(); await tick();
-        const opened = J.sel().join() === 'L1' && !!doc.querySelector('#panel .rt-sweep');
-        rows()[1].querySelector('.rt-swoff').click(); await tick();
-        const gone = rows().length === 1 && !J.byName('L1').sweeps.x && /^Sweeps \(1\)/.test(head().textContent);
+        const noList = !doc.querySelector('#benchPanel .rt-swlist');
+        doc.getElementById('btnSweepsWin').click(); await tick();
+        const rows = () => [...doc.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub)')], play = r => r.querySelector('.rt-play');
+        const vals = r => [...r.querySelectorAll('input:not([type=range])')].slice(0, 2).map(i => i.value).join();
+        const listed = rows().length === 2 && /Laser/.test(rows()[0].textContent) && /Wavelength/i.test(rows()[0].textContent) && vals(rows()[0]) === '500,700' && /L1/.test(rows()[1].textContent);
+        if (!(noList && listed)) { console.log('sweeps list', noList, rows().map(r => r.textContent + ' ' + vals(r))); return 0; }
+        play(rows()[1]).click(); await tick();
+        const one = play(rows()[1]).getAttribute('aria-pressed') === 'true' && play(rows()[0]).getAttribute('aria-pressed') === 'false';
+        doc.getElementById('swPauseAll').click(); await tick();
+        const stopped = play(rows()[1]).getAttribute('aria-pressed') === 'false';
+        const opened = true;
+        [...rows()[1].querySelectorAll('.rt-swacts button')].pop().click(); await tick();
+        const gone = rows().length === 1 && !J.byName('L1').sweeps.x;
         J.undo(); await tick();
         const back = rows().length === 2 && !!J.byName('L1').sweeps.x;
+        doc.getElementById('sweepsClose').click();
         if (!(one && stopped && opened && gone && back)) console.log('sweeps list', one, stopped, opened, gone, back);
         return one && stopped && opened && gone && back ? 1 : 0;
       } finally { J.sweepPause(); }
@@ -15739,8 +15818,8 @@ const TESTS = [
         J.sweepPause();
         // the slider, between two steps (12 steps of a ramp from -45 to -35 are 10/12 apart)
         J.select('Off');
-        const line = doc.querySelector('#panel .rt-sweep-line'); if (line) line.click();
-        const sl = doc.querySelector('#panel .rt-sweep input[type=range]');
+        doc.getElementById('btnSweepsWin').click();
+        const sl = doc.querySelector('#swPlayList tr[data-k] input[type=range]');
         sl.value = '430'; sl.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); sl.dispatchEvent(new (rigWin().Event)('change', { bubbles: true }));
         const x = J.byName('Off').x, steps = Array.from({ length: 12 }, (_, i) => J.sweepStepValue('Off', 'x', i, 12)), onStep = steps.some(v => v === x), near = Math.abs(x - (-45 + 4.3)) <= 5 / 12 + 1e-9;
         const res = { per, frames: [b1.frames - b0.frames, b2.frames], kept: b2.kept, found, x, onStep, near };

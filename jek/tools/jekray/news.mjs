@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The <b>Sweeps</b> panel along the bottom of the bench matches the parts\u2019 panels: its settings are rows of a table, the numbers plain until pointed at. Opening, closing or dragging it no longer moves the bench: what is drawn stays where it was on the screen, at its scale, as it does when a side panel opens. The Scan, Optimise and Tolerance plots fill their column and are drawn again at their new size as the panel or the window changes, where they used to stretch.',
     'The <b>arrow keys</b> pan the view in 2D and 3D when no part is selected. With parts selected, hold <b>Space</b> and press an arrow to pan. The arrows alone still nudge the parts.',
     'If you edit a cloud bench and reload the page while offline, JEKray now checks your session again when the connection returns. It retries the save if you are signed in. If you are signed out, the edit stays in this browser.',
     'Fix: in the <b>3D view</b>, overlapping beams from an unpolarised source could make the diffracted field look too bright. Reopen the bench to recalculate the field. In the Michelson example rotated by 30°, the affected segment now peaks at 0.6273 mW/mm² for 1 mW of input power, down from 0.9410 mW/mm².',

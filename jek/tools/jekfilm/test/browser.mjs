@@ -148,6 +148,32 @@ export async function check(pw, base, shots) {
       ok('A free account: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }
+    // A refused save must leave both the edited coating and the previous cloud version recoverable.
+    for (const status of [503, 401]) {
+      const opts = { signedIn: true, pro: true, saveError: status };
+      const { p, api, errs } = await page('#cloud=c1', opts);
+      await p.waitForFunction(() => window.JEKfilm.link()?.version === 3);
+      await p.click('#filmAddLayer');
+      await p.keyboard.press('Control+s');
+      await p.waitForFunction(() => document.getElementById('filmStatus').textContent.includes('not saved'));
+      await p.waitForFunction(() => JSON.parse(localStorage.getItem('jek-film-v1'))?.layers.length === 3);
+      const state = await p.evaluate(() => ({
+        link: window.JEKfilm.link(), layers: window.JEKfilm.film().layers,
+        kept: JSON.parse(localStorage.getItem('jek-film-v1')).layers, status: document.getElementById('filmStatus').textContent,
+      }));
+      ok('Save refused (' + status + '): visible failure, edits and local copy kept, cloud version unchanged',
+        state.link?.dirty && state.link.version === 3 && api.benches.c1.version === 3 && state.layers.length === 3
+        && JSON.stringify(state.kept) === JSON.stringify(state.layers) && (status !== 401 || state.status.includes('signed out')), JSON.stringify(state));
+      if (status === 503) {
+        opts.saveError = 0;
+        await p.keyboard.press('Control+s');
+        await p.waitForFunction(() => window.JEKfilm.link()?.version === 4);
+        ok('Retry saves the same edits once and clears the unsaved mark', api.bodies.length === 2
+          && api.bodies[0].content === api.bodies[1].content && !await p.evaluate(() => window.JEKfilm.link().dirty), JSON.stringify(api.calls));
+      }
+      ok('No page errors after a refused save (' + status + ')', !errs.length, errs.join('; '));
+      await p.close();
+    }
     // JEKrayPro: a cloud coating opened, edited and saved; a new one saved into a folder; another app's bench sent to it
     {
       const { p, errs, api } = await page('#cloud=c1', { signedIn: true, pro: true });

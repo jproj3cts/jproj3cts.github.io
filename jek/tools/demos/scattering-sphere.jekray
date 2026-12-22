@@ -12,8 +12,8 @@
   "maxBounces": 20,
   "ghosts": false,
   "light": {
-    "rays": true,
-    "envelope": true,
+    "rays": false,
+    "envelope": false,
     "field": true,
     "scale": "lin",
     "byPower": true

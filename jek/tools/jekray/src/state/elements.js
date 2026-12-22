@@ -156,26 +156,36 @@ export function demoProject() {
   return ensureBenches(p);
 }
 
-/* How the bench shows its light, for every source alike: rays or not, and Gaussian beams as
-   their envelope, as their diffracted field, or not at all, with the field's intensity scale.
-   (Older benches set this source by source: a bench with any source showing its field shows
-   every beam's field.) */
+/* The bench's light model, one for every source alike, drawn and read the same: Rays, the Gaussian beams, or their
+   diffracted field (lightMode), with the field's intensity scale. It is kept as the three ticks it once was (light.rays,
+   .envelope, .field), exactly one of them on; a bench saved with more than one on takes the field over the beams over
+   the rays, which is what it read by. (Older benches set this source by source: a bench with any source showing its
+   field shows every beam's field.) A source with no beam (a lamp, an LED, even illumination) is traced as rays in every
+   model, its light added as power where the others' is a field. */
+export const LIGHT_MODES = ['rays', 'gauss', 'field'];
+export const lightModeOf = L => (L && L.field ? 'field' : L && L.envelope !== false ? 'gauss' : 'rays');
+export const lightMode = () => lightModeOf(lightOf());
+export function setLightMode(m) { const L = lightOf(); L.rays = m === 'rays'; L.envelope = m === 'gauss'; L.field = m === 'field'; }
 /* how many decades a log scale of the field spans: 0 for linear, 3 (30 dB) or 6 (60 dB) */
 export const fieldDec = sc => sc === 'log60' ? 6 : sc === 'log' ? 3 : 0;
-/* what the bench's Light sends from its sources: the ray fans (Show the rays) and the Gaussian beams (their envelope or
-   their field shown); a source has no ticks of its own */
-export const beamOn = src => !!src && !!src.gauss && (lightOf().envelope !== false || !!lightOf().field);
-// (a source with no beam, its field from even illumination, carries its light in its rays alone: they are traced, if hidden)
-export const raysOn = src => !!src && src.traceRays !== false && (lightOf().rays !== false || !beamOn(src));
+/* what the bench's light model sends from its sources: a Gaussian source's beam in the Gaussian and Field models, its
+   ray fan in Rays; a source has no choice of its own */
+export const beamOn = src => !!src && !!src.gauss && lightMode() !== 'rays';
+// (a source with no beam, its field from even illumination, carries its light in its rays alone, in every model)
+export const raysOn = src => !!src && src.traceRays !== false && (lightMode() === 'rays' || !beamOn(src));
 export function normLight(L, els) {
   L = L && typeof L === 'object' ? L : null;
   const any = k => (els || []).some(e => e && (e.beamView === k || e.emitView === k));
   // a bench saved with one choice for its beams (envelope, field or none) takes the same picture
   const was = L && ['envelope', 'field', 'none'].includes(L.beams) ? L.beams : null;
-  return {
-    rays: L ? L.rays !== false : true,
+  // (the ticks as saved, then one model from them: see lightModeOf)
+  const m = lightModeOf({
     envelope: L && typeof L.envelope === 'boolean' ? L.envelope : was ? was !== 'none' : true,
-    field: L && typeof L.field === 'boolean' ? L.field : was ? was === 'field' : any('field'),
+    field: L && typeof L.field === 'boolean' ? L.field : was ? was === 'field' : any('field') });
+  return {
+    rays: m === 'rays',
+    envelope: m === 'gauss',
+    field: m === 'field',
     scale: L && (L.scale === 'log' || L.scale === 'log60' || L.scale === 'lin') ? L.scale : (els || []).some(e => e && e.beamView === 'field' && e.beamScale === 'log') ? 'log' : 'lin',
     // light drawn by the power it carries against the bench's brightest source (rays and envelopes, 2D and 3D): on
     // unless the bench turns it off, so every bench, old or new, has it (ui/render.js powerFade)

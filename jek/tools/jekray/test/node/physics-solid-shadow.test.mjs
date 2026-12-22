@@ -22,7 +22,7 @@ const det = { type: 'detector', id: 'D', name: 'D', x: 40, y: 0, angle: 180, len
 const cam = { type: 'ccd', id: 'C', name: 'C', x: 40, y: 0, angle: 180, nx: 300, ny: 40, pitch: 10, exposure: 1e-6, well: 1e15, noise: false };
 // a solid covering everything across from y = e upwards (side 1) or downwards (side -1), in the beam at x = -20
 const slab = (e, side) => ({ type: 'stl', id: 'T', name: 'T', x: -20, y: e + side * 20, angle: 0, mesh: block(2, 40, 40) });
-const bench = els => openBench({ format: 'jekray', version: 1, elements: els, fibres: [] });
+const bench = els => openBench({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: els, fibres: [] });
 
 test('a solid over part of a Gaussian beam passes the share outside it, and only that', async () => {
   for (const [e, side] of [[0.5, 1], [-0.3, -1], [0.9, -1]]) {

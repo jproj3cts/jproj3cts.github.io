@@ -12,7 +12,7 @@ const { popStats } = await import('../../src/engines/field.js');
 const { vfAt, vfPupil } = await import('../../src/engines/vector-focus.js');
 
 const NM = 633, LAM = NM * 1e-6, k = 2 * Math.PI / LAM;
-const bench = (name, elements) => ({ format: 'jekray', version: 1, name, view: { cx: 0, cy: 0, scale: 6 }, snap: 0, maxBounces: 400, minPower: 1e-6, ghosts: false, elements });
+const bench = (name, elements) => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, name, view: { cx: 0, cy: 0, scale: 6 }, snap: 0, maxBounces: 400, minPower: 1e-6, ghosts: false, elements });
 const src = o => Object.assign({ type: 'source', name: 'Beam', x: -20, y: 0, angle: 0, wavelength: NM, divergence: 0, rays: 3, pol: 'p', gauss: true, z0: 20, popN: 256, power: 1 }, o);
 // the pupil of the light reaching the screen through a part met in the given mode
 async function pupil(B, mode, opts) {

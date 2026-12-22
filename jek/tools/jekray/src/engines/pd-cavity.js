@@ -4,7 +4,7 @@ import { cdotc } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';
 import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { deg, project } from '../state/project.js';
-import { getEl } from '../state/elements.js';
+import { getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace, sourceLines, traceScene } from './trace.js';
 import { arrival3, deviceCache } from './fibre-face.js';
@@ -23,6 +23,8 @@ import { cavLoadKey } from './scatter-cavity.js';
    are summed over the diode as a screen sums them, and beat against each other. */
 const cavReach = new WeakMap();
 export function viaCavity(el) {
+  // (a cavity's solved field is the Field model's; in the Gaussian model its beams' passes are added as fields)
+  if (lightMode() !== 'field') return false;
   let m = cavReach.get(lastTrace);
   if (!m) {
     const B = lastTrace.beams || [], inLoop = new Set();

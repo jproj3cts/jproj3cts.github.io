@@ -72,7 +72,7 @@ const { detectorField } = await import('../../src/engines/pd-cavity.js');
 const { popRun } = await import('../../src/engines/beam-tree.js');
 const { popScreenPrep } = await import('../../src/engines/diffraction.js');
 const steerBench = (angle, gen) => {
-  loadProject({ format: 'jekray', version: 1, name: 'f' + Math.random(), elements: [
+  loadProject({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, name: 'f' + Math.random(), elements: [
     { type: 'source', id: 'S', name: 'Laser', x: -100, y: 0, angle: 0, wavelength: 633, width: 0.5, rays: 5, gauss: true, w0: 0.5, power: 1 },
     { type: 'mirror', id: 'M', name: 'Steer', x: 0, y: 0, angle, steer: true, length: 10, steerK: 0.05 },
     { type: 'stop', id: 'K', name: 'Knife', x: 0, y: 60, angle: 90, shape: 'knife', offset: 0 },

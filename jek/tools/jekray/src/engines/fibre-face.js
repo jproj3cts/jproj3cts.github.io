@@ -1105,3 +1105,60 @@ export function detectorReading(el) {
   });
 }
 
+/* A screen in the Gaussian model: what lands on its face from the beams, each launch's beams added as fields
+   (groupsOf), launches as powers, as a detector reads them, and the rays of sources with no beam (a lamp, an LED) added
+   as powers (rays: [{ y, w (mW), sr, si, pr, pi (their field, of power w), nm }]; bins(lo, width, n): their profile in
+   the same bins, coh, inc, cross in mW, each such source's rays binned as the Rays model bins them). Its power, polarisation, centroid and
+   width from a grid over the light on its face (cut to its square), and its profile across it in nb bins, the light in
+   each across the whole face's height: coh, the fields added; inc, the powers added; cross, how deep the fringes between
+   one launch's beams run there. The same figures a screen's rays give (screenStats, binnedField), mW. */
+export function gaussScreen(el, nb, rays, bins) {
+  const arr = faceArrivals(el), R = rays || [];
+  if (!arr.length && !R.length) return null;
+  const a = el.length / 2, G = groupsOf(arr), NV = 128, n = nb || 96;
+  let lo = Infinity, hi = -Infinity, vlo = Infinity, vhi = -Infinity;
+  for (const g of G) { const W = arrivalWindow(g, a); if (W[1] > W[0]) { lo = Math.min(lo, W[0]); hi = Math.max(hi, W[1]); vlo = Math.min(vlo, W[2]); vhi = Math.max(vhi, W[3]); } }
+  for (const t of R) { lo = Math.min(lo, t.y); hi = Math.max(hi, t.y); }
+  if (!(hi >= lo)) return { arr, power: 0, empty: true };
+  if (!(hi > lo)) { lo -= 0.005; hi += 0.005; }
+  const width = (hi - lo) / n, dv = vhi > vlo ? (vhi - vlo) / NV : 0;
+  const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
+  let W0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;
+  const perNm = new Map(), nmAdd = (nm, w, u, c) => { const P = perNm.get(nm) || { w: 0, m: 0, q: 0, count: 0 }; P.w += w; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  if (dv > 0) for (const g of G) {
+    const k = g[0].b.lmw * width * dv, nm = g[0].nm || g[0].b.nm;
+    nmAdd(nm, 0, 0, g.length);
+    for (let b = 0; b < n; b++) {
+      const u = lo + (b + 0.5) * width;
+      for (let j = 0; j < NV; j++) {
+        const v = vlo + (j + 0.5) * dv;
+        let sr = 0, si = 0, pr = 0, pi = 0, xr = 0, xi = 0, ii = 0;
+        const Es = g.length > 1 ? [] : null;
+        for (const A of g) { const E = arrivalField(A, u, v); sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; ii += E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3]; if (Es) Es.push(E); }
+        if (!ii) continue;
+        if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
+        const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
+        coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
+        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0);
+        S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (pr * sr + pi * si) * k; S3 += 2 * (pi * sr - pr * si) * k;
+      }
+    }
+  }
+  // the rays of sources with no beam: their power where they land
+  const RB = R.length && bins ? bins(lo, width, n) : null;
+  if (RB) for (let b = 0; b < n; b++) { coh[b] += RB.coh[b]; inc[b] += RB.inc[b]; cross[b] += RB.cross[b]; }
+  for (const t of R) {
+    const b = Math.min(n - 1, Math.max(0, Math.floor((t.y - lo) / width))), Is = t.sr * t.sr + t.si * t.si, Ip = t.pr * t.pr + t.pi * t.pi, f = Is + Ip > 0 ? t.w / (Is + Ip) : 0;
+    if (!RB) { coh[b] += t.w; inc[b] += t.w; }
+    W0 += t.w; m1 += t.w * t.y; m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
+    S0 += t.w; S1 += (Ip - Is) * f; S2 += 2 * (t.pr * t.sr + t.pi * t.si) * f; S3 += 2 * (t.pi * t.sr - t.pr * t.si) * f;
+  }
+  const centroid = W0 > 0 ? m1 / W0 : 0, rms = W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
+  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
+  for (let b = 0; b < n; b++) { sumC += coh[b]; sumI += inc[b]; cMax = Math.max(cMax, coh[b]); iMax = Math.max(iMax, inc[b]); }
+  let vis = null;
+  if (cMax > 0.05 * iMax) { let v = 0; for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) v = Math.max(v, Math.min(1, cross[b] / inc[b])); if (v > 1e-6) vis = v; }
+  return { arr, power: W0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
+    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
+    perNm: [...perNm.entries()].map(([nm, P]) => ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
+}

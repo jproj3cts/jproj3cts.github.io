@@ -218,7 +218,7 @@ function sourcePanel(el) {
     panel.append(pn);
   }
   // what its field starts from: a Gaussian beam along its axis (a new source's), or even illumination across the fan (a
-  // uniform pupil: a lens's Airy pattern, Strehl and MTF); the bench's Light turns the rays, or the beams, off for every source
+  // uniform pupil: a lens's Airy pattern, Strehl and MTF); the bench's light model is the same for every source
   panel.append(h('h3', null, 'Field'));
   panel.append(propTable(el, [{ name: 'Starts from', choose: [['gauss', 'A Gaussian beam'], ['flat', 'Even illumination']], title: 'A Gaussian beam along its axis, or even illumination across the ray fan: a uniform pupil, as a lens\u2019s Airy pattern, Strehl and MTF are worked out from',
     get: () => (el.gauss ? 'gauss' : 'flat'), set: v => { el.gauss = v === 'gauss'; if (el.gauss) gaussFromFan(el); } }]));
@@ -266,7 +266,7 @@ function sourcePanel(el) {
     panel.append(propTable(el, [
       { name: 'Field model', choose: [['auto', 'Round if it can'], ['2d', 'Always 2D']], get: () => el.popModel, set: v => { el.popModel = v; }, title: 'Round if it can: a radial profile while the beam stays round, 2D once it is not; Always 2D: a 2D field throughout, with polarisation' },
       { name: 'Grid points', choose: [128, 256, 512, 1024].map(v => [String(v), String(v)]), get: () => String(el.popN), set: v => { el.popN = +v; } }]));
-    panel.append(helpLine('Rays, envelope and field are shown or hidden for the whole bench.', ['Whether the rays, the beams\u2019 envelope and their diffracted field show is set for the whole bench: the ticks under the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
+    panel.append(helpLine('Rays, beams or field: one model for the whole bench.', ['Whether the light is rays, Gaussian beams or their diffracted field, drawn and read, is set for the whole bench: View, or the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
     if (lightOf().field) {
       const pn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
       bindSync(pn, () => { pn.textContent = popNote(el); });

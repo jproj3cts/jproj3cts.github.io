@@ -5,7 +5,7 @@ import { AMU, C_SI } from '../core/cells.js';
 import { EPS0, TRAP_ATOMS, airIndex, particleOf, sphereAlpha, trapAlpha } from '../core/traps.js';
 import { cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { deg, project } from '../state/project.js';
-import { allSources, beamOn, getEl } from '../state/elements.js';
+import { allSources, beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace } from './trace.js';
 import { arrival3 } from './fibre-face.js';
@@ -112,6 +112,8 @@ export function popFan2(N, q, n, lam0, power, shape) {
    defocus against the screen counts, as it always has. */
 const MAP_N = 128;
 export function popScreenPrep(el) {
+  // (the diffracted field is the Field model's: in the others nothing is read from it)
+  if (lightMode() !== 'field') return null;
   const B = lastTrace.beams || [];
   const a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   const arrive = [];

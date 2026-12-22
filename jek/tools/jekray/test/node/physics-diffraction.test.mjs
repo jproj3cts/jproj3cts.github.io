@@ -11,7 +11,7 @@ const { diffraction, popScreenCache } = await import('../../src/engines/pd-cavit
 const { maskBeamFit, maskFns } = await import('../../src/core/mask.js');
 
 const NM = 633, LAM = NM * 1e-6;
-const bench = (name, elements) => ({ format: 'jekray', version: 1, name, maxBounces: 40, minPower: 1e-6, ghosts: false, elements });
+const bench = (name, elements) => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, name, maxBounces: 40, minPower: 1e-6, ghosts: false, elements });
 const laser = o => Object.assign({ type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: NM, width: 1, gauss: true, w0: 0.5, z0: 50, popN: 512, pol: 's', rays: 1, power: 1 }, o);
 const mask = (delay, o) => Object.assign({ type: 'mask', name: 'Mask', x: 0, y: 0, angle: 0, length: 25.4, amp: '1', delay, preset: 'custom' }, o);
 const screen = (x, o) => Object.assign({ type: 'screen', name: 'Screen', x, y: 0, angle: 180, length: 60 }, o);

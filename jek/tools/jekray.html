@@ -2297,10 +2297,10 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitem" data-icon="beam" id="btnRayLook" hidden title="Fading trails, glow and width, for figures and recordings (an experimental feature)">How the rays look…</button>
             <button type="button" role="menuitem" data-click="btnSideTab" data-icon="parts" title="The Bench panel: every part on the bench, and the count of its rays">Parts list and readout</button>
             <div class="sep"></div>
-            <button type="button" role="menuitemcheckbox" id="btnLightRays" aria-checked="true" data-icon="check" title="For every source on the bench. Hidden, the light is traced and measured all the same">Show the rays</button>
+            <button type="button" role="menuitemradio" id="btnLightRays" aria-checked="false" data-icon="check" title="The light as rays: each carries its power, with no phase, so two paths of one laser to a detector are not added. Every reading is the rays’">Rays</button>
+            <button type="button" role="menuitemradio" id="btnLightEnv" aria-checked="true" data-icon="check" title="The light as Gaussian beams, drawn by their 1/e² edge; every reading is the beams’, added as fields where they come from one laser. A lamp or an LED is rays, added as power">Gaussian beams</button>
+            <button type="button" role="menuitemradio" id="btnLightField" aria-checked="false" data-icon="check" title="The light as its diffracted field, worked out on a grid (slower); every reading is the field’s. A lamp or an LED is rays, added as power">Diffracted field (slower)</button>
             <button type="button" role="menuitemcheckbox" id="btnLightFade" aria-checked="true" data-icon="check" title="Each ray and beam outline as bright as the power it carries, against the brightest source on the bench">Fade weak rays and beams</button>
-            <button type="button" role="menuitemcheckbox" id="btnLightEnv" aria-checked="true" data-icon="check" title="The Gaussian beams’ 1/e² edge">Show the Gaussian beams’ envelope</button>
-            <button type="button" role="menuitemcheckbox" id="btnLightField" aria-checked="false" data-icon="check" title="The beams’ diffracted field, worked out only while it is shown or a screen reads it">Show the diffracted field (slower)</button>
             <div class="sep" id="fieldOnSep" hidden></div>
             <button type="button" role="menuitemradio" id="btnFieldOnCpu" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the processor (an experimental feature gives the choice)">Field on the processor</button>
             <button type="button" role="menuitemradio" id="btnFieldOnCard" aria-checked="false" data-icon="check" hidden title="The 2D diffracted field on the graphics card, for what is drawn and played">Field on the graphics card</button>
@@ -13989,26 +13989,36 @@ function demoProject() {
   return ensureBenches(p);
 }
 
-/* How the bench shows its light, for every source alike: rays or not, and Gaussian beams as
-   their envelope, as their diffracted field, or not at all, with the field's intensity scale.
-   (Older benches set this source by source: a bench with any source showing its field shows
-   every beam's field.) */
+/* The bench's light model, one for every source alike, drawn and read the same: Rays, the Gaussian beams, or their
+   diffracted field (lightMode), with the field's intensity scale. It is kept as the three ticks it once was (light.rays,
+   .envelope, .field), exactly one of them on; a bench saved with more than one on takes the field over the beams over
+   the rays, which is what it read by. (Older benches set this source by source: a bench with any source showing its
+   field shows every beam's field.) A source with no beam (a lamp, an LED, even illumination) is traced as rays in every
+   model, its light added as power where the others' is a field. */
+const LIGHT_MODES = ['rays', 'gauss', 'field'];
+const lightModeOf = L => (L && L.field ? 'field' : L && L.envelope !== false ? 'gauss' : 'rays');
+const lightMode = () => lightModeOf(lightOf());
+function setLightMode(m) { const L = lightOf(); L.rays = m === 'rays'; L.envelope = m === 'gauss'; L.field = m === 'field'; }
 /* how many decades a log scale of the field spans: 0 for linear, 3 (30 dB) or 6 (60 dB) */
 const fieldDec = sc => sc === 'log60' ? 6 : sc === 'log' ? 3 : 0;
-/* what the bench's Light sends from its sources: the ray fans (Show the rays) and the Gaussian beams (their envelope or
-   their field shown); a source has no ticks of its own */
-const beamOn = src => !!src && !!src.gauss && (lightOf().envelope !== false || !!lightOf().field);
-// (a source with no beam, its field from even illumination, carries its light in its rays alone: they are traced, if hidden)
-const raysOn = src => !!src && src.traceRays !== false && (lightOf().rays !== false || !beamOn(src));
+/* what the bench's light model sends from its sources: a Gaussian source's beam in the Gaussian and Field models, its
+   ray fan in Rays; a source has no choice of its own */
+const beamOn = src => !!src && !!src.gauss && lightMode() !== 'rays';
+// (a source with no beam, its field from even illumination, carries its light in its rays alone, in every model)
+const raysOn = src => !!src && src.traceRays !== false && (lightMode() === 'rays' || !beamOn(src));
 function normLight(L, els) {
   L = L && typeof L === 'object' ? L : null;
   const any = k => (els || []).some(e => e && (e.beamView === k || e.emitView === k));
   // a bench saved with one choice for its beams (envelope, field or none) takes the same picture
   const was = L && ['envelope', 'field', 'none'].includes(L.beams) ? L.beams : null;
-  return {
-    rays: L ? L.rays !== false : true,
+  // (the ticks as saved, then one model from them: see lightModeOf)
+  const m = lightModeOf({
     envelope: L && typeof L.envelope === 'boolean' ? L.envelope : was ? was !== 'none' : true,
-    field: L && typeof L.field === 'boolean' ? L.field : was ? was === 'field' : any('field'),
+    field: L && typeof L.field === 'boolean' ? L.field : was ? was === 'field' : any('field') });
+  return {
+    rays: m === 'rays',
+    envelope: m === 'gauss',
+    field: m === 'field',
     scale: L && (L.scale === 'log' || L.scale === 'log60' || L.scale === 'lin') ? L.scale : (els || []).some(e => e && e.beamView === 'field' && e.beamScale === 'log') ? 'log' : 'lin',
     // light drawn by the power it carries against the bench's brightest source (rays and envelopes, 2D and 3D): on
     // unless the bench turns it off, so every bench, old or new, has it (ui/render.js powerFade)
@@ -17922,14 +17932,14 @@ function setLastTraceKey(v) { return (lastTraceKey = v); }
 // the electronics (their blocks and wires) carry no light, so moving or changing them does not call for a new trace
 /* RF parts met past their model (a grid or mesh with its pitch over the wavelength: a grating), by id, from the last trace */
 const rfNotes = new Set();
-// (the bench's Show the rays among it: with it off, a Gaussian beam's rays are not traced at all, so ticking it traces again)
+// (the bench's light model among it: in Rays a Gaussian source sends rays and no beam, in the others a beam and no rays)
 // (a sweep's particles' scattered light held while it is worked out for every step: a trace without it, kept apart)
 const heldMark = () => (hooks.scatHeld() ? 'H|' : '');
 const traceKeyNow = () => loadGen + '|' + MODS.rev + '|' + scatRevNow() + '|' + heldMark() + traceKeyRest();
 /* the bench's key without the particles' answers' count: what a kept trace is filed under (traceStore), whose particles'
    answers are looked up again when it is taken */
 const traceKeyBase = () => loadGen + '|' + MODS.rev + '|' + heldMark() + traceKeyRest();
-const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + (lightOf().rays !== false ? 'R' : '-') + (lightOf().envelope !== false || lightOf().field ? 'B' : '-') + '|' + project.benches.map(b => b.id).join(',') + '|' +
+const traceKeyRest = () => (coversOff ? '' : bxLightKey(project)) + '|' + project.maxBounces + '|' + project.minPower + '|' + project.ghosts + '|' + lightMode() + '|' + project.benches.map(b => b.id).join(',') + '|' +
   JSON.stringify(project.elements.filter(e => e.type !== 'elec' && e.type !== 'draw'), keyCut) + '|' + JSON.stringify((project.fibres || []).filter(F => !F.wire), keyCut) + ELEC.steerKey();   // (and where the steering mirrors' drives put them)
 // what changes nothing in the light: a part's name and where it is written, its import notes, drawings; where a
 // fibre component or a chip part sits (their networks are solved by what joins what: a fibre's length is its own
@@ -20872,7 +20882,7 @@ function clipSegPlanes(P, W, c = ctx, sq = false) {
 }
 function drawBeams(fieldShown) {
   const B = lastTrace.beams;
-  if (!B || !B.length || !lightOf().envelope) return;
+  if (!B || !B.length || lightMode() !== 'gauss') return;
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();
   // a cavity's round trips land on one another: each envelope once, to the pixel
@@ -21438,7 +21448,7 @@ function drawLabels() {
         const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) * (t1 - t0) / (0.5 * cell)));
         for (let i = 0; i <= n; i++) { const t = t0 + (t1 - t0) * i / n; lit.add(Math.floor((ax + (bx - ax) * t) / cell) + ',' + Math.floor((ay + (by - ay) * t) / cell)); }
       };
-      if (!figure.noLight && lightOf().rays) for (const r of lastTrace.rays || []) { if (r.bench !== project.tab) continue; const q = r.pts; for (let i = 2; i + 1 < q.length; i += 2) mark(sx(q[i - 2]), sy(q[i - 1]), sx(q[i]), sy(q[i + 1])); }
+      if (!figure.noLight) for (const r of lastTrace.rays || []) { if (r.bench !== project.tab) continue; const q = r.pts; for (let i = 2; i + 1 < q.length; i += 2) mark(sx(q[i - 2]), sy(q[i - 1]), sx(q[i]), sy(q[i + 1])); }
       for (const F of project.fibres || []) { const A = getEl(F.a[0]), B = getEl(F.b[0]); if (!A || !B || !onTab(A) || !onTab(B)) continue; const q = F.path && F.path.length > 1 ? F.path : [A, B]; for (let i = 1; i < q.length; i++) mark(sx(q[i - 1].x), sy(q[i - 1].y), sx(q[i].x), sy(q[i].y)); }
     }
     const onLight = b => { if (!lit.size) return 0; let n = 0; for (let i = Math.floor(b.x / cell); i <= Math.floor((b.x + b.w) / cell); i++) for (let j = Math.floor(b.y / cell); j <= Math.floor((b.y + b.h) / cell); j++) if (lit.has(i + ',' + j)) n++; return n * cell * cell; };
@@ -21767,7 +21777,9 @@ function renderAll(stale) {
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle') draw(el);
   // (a particle's scattered field under the rays: laid on paper, over them it would tint the beam's rays)
   if (!stale) drawScatField();
-  if (lightOf().rays) { if (lightOf().trail && !exporting) drawTrail(); drawRays(stale); }
+  // (the rays traced: every source's in Rays, a source's with no beam in the others)
+  if (lightOf().trail && !exporting) drawTrail();
+  drawRays(stale);
   if (!stale) drawScatFans();
   // (a particle is a dot on a beam: drawn over the light, where it can be seen)
   for (const el of els) if (el.type === 'particle') draw(el);
@@ -26657,6 +26669,63 @@ function detectorReading(el) {
   });
 }
 
+/* A screen in the Gaussian model: what lands on its face from the beams, each launch's beams added as fields
+   (groupsOf), launches as powers, as a detector reads them, and the rays of sources with no beam (a lamp, an LED) added
+   as powers (rays: [{ y, w (mW), sr, si, pr, pi (their field, of power w), nm }]; bins(lo, width, n): their profile in
+   the same bins, coh, inc, cross in mW, each such source's rays binned as the Rays model bins them). Its power, polarisation, centroid and
+   width from a grid over the light on its face (cut to its square), and its profile across it in nb bins, the light in
+   each across the whole face's height: coh, the fields added; inc, the powers added; cross, how deep the fringes between
+   one launch's beams run there. The same figures a screen's rays give (screenStats, binnedField), mW. */
+function gaussScreen(el, nb, rays, bins) {
+  const arr = faceArrivals(el), R = rays || [];
+  if (!arr.length && !R.length) return null;
+  const a = el.length / 2, G = groupsOf(arr), NV = 128, n = nb || 96;
+  let lo = Infinity, hi = -Infinity, vlo = Infinity, vhi = -Infinity;
+  for (const g of G) { const W = arrivalWindow(g, a); if (W[1] > W[0]) { lo = Math.min(lo, W[0]); hi = Math.max(hi, W[1]); vlo = Math.min(vlo, W[2]); vhi = Math.max(vhi, W[3]); } }
+  for (const t of R) { lo = Math.min(lo, t.y); hi = Math.max(hi, t.y); }
+  if (!(hi >= lo)) return { arr, power: 0, empty: true };
+  if (!(hi > lo)) { lo -= 0.005; hi += 0.005; }
+  const width = (hi - lo) / n, dv = vhi > vlo ? (vhi - vlo) / NV : 0;
+  const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
+  let W0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;
+  const perNm = new Map(), nmAdd = (nm, w, u, c) => { const P = perNm.get(nm) || { w: 0, m: 0, q: 0, count: 0 }; P.w += w; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  if (dv > 0) for (const g of G) {
+    const k = g[0].b.lmw * width * dv, nm = g[0].nm || g[0].b.nm;
+    nmAdd(nm, 0, 0, g.length);
+    for (let b = 0; b < n; b++) {
+      const u = lo + (b + 0.5) * width;
+      for (let j = 0; j < NV; j++) {
+        const v = vlo + (j + 0.5) * dv;
+        let sr = 0, si = 0, pr = 0, pi = 0, xr = 0, xi = 0, ii = 0;
+        const Es = g.length > 1 ? [] : null;
+        for (const A of g) { const E = arrivalField(A, u, v); sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; ii += E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3]; if (Es) Es.push(E); }
+        if (!ii) continue;
+        if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
+        const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
+        coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
+        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0);
+        S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (pr * sr + pi * si) * k; S3 += 2 * (pi * sr - pr * si) * k;
+      }
+    }
+  }
+  // the rays of sources with no beam: their power where they land
+  const RB = R.length && bins ? bins(lo, width, n) : null;
+  if (RB) for (let b = 0; b < n; b++) { coh[b] += RB.coh[b]; inc[b] += RB.inc[b]; cross[b] += RB.cross[b]; }
+  for (const t of R) {
+    const b = Math.min(n - 1, Math.max(0, Math.floor((t.y - lo) / width))), Is = t.sr * t.sr + t.si * t.si, Ip = t.pr * t.pr + t.pi * t.pi, f = Is + Ip > 0 ? t.w / (Is + Ip) : 0;
+    if (!RB) { coh[b] += t.w; inc[b] += t.w; }
+    W0 += t.w; m1 += t.w * t.y; m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
+    S0 += t.w; S1 += (Ip - Is) * f; S2 += 2 * (t.pr * t.sr + t.pi * t.si) * f; S3 += 2 * (t.pi * t.sr - t.pr * t.si) * f;
+  }
+  const centroid = W0 > 0 ? m1 / W0 : 0, rms = W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
+  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
+  for (let b = 0; b < n; b++) { sumC += coh[b]; sumI += inc[b]; cMax = Math.max(cMax, coh[b]); iMax = Math.max(iMax, inc[b]); }
+  let vis = null;
+  if (cMax > 0.05 * iMax) { let v = 0; for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) v = Math.max(v, Math.min(1, cross[b] / inc[b])); if (v > 1e-6) vis = v; }
+  return { arr, power: W0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
+    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
+    perNm: [...perNm.entries()].map(([nm, P]) => ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
+}
 /* ==========================================================================
    Fibre subsystems
    Fibre components sit on the bench as boxes with ports; fibres join ports and are drawn
@@ -32929,7 +32998,7 @@ const V3D = (() => {
     // (filed by the trace's light and the particle's scattered field it carries: a triangle sweep's step on the way up and its
     // twin on the way down trace to the same light but each with a field of its own, and filed by the light alone the two
     // took turns, the light built again at every step of every cycle)
-    const lk = [R.boardKey, benchLight(), lightOf().rays, lightOf().envelope, byPowerOn(), lightOf().field, lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
+    const lk = [R.boardKey, benchLight(), lightMode(), byPowerOn(), lightOf().field3d || '', picsKey(), lightOf().scale, VL.data ? VL.data.id : VL.busy ? 'b' : '-', project.tab, (volShared() || {}).top, scatVolKey()].join('|'), sig0 = traceStoreOn() ? lightSig(lastTrace) : null;
     const sig = sig0 !== null ? sig0 + '|' + scatVolKey() : null, got = sig !== null ? lc.get(sig) : null;
     if (got && got.k === lk) { stepTouch('light3d', sig); stepClaim('light3d', sig); for (const o of got.objs) G.light.add(o); R.nRays = got.nRays; R.nBeams = got.nBeams; R.lightReused = (R.lightReused || 0) + 1; }
     else {
@@ -32985,7 +33054,7 @@ const V3D = (() => {
   function light(box, bb) {
     const G = R.groups.light, add = !benchLight();
     const blend = add ? T.AdditiveBlending : T.NormalBlending;
-    const groups = new Map(), rays = lightOf().rays ? lastTrace.rays || [] : [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
+    const groups = new Map(), rays = lastTrace.rays || [], byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
     let segs = 0; for (const r of rays) if (r.bench === project.tab && r.pts) segs += rayLegs(r) + 1;
     const dens = rayDensity(segs), tops = rayTops(rays, project.tab);
     // a ray that meets nothing ends a little past the parts, not at the board's far edge
@@ -33054,7 +33123,7 @@ const V3D = (() => {
        line and alike to a few per cent. Drawn each on the last they were tens of see-through tubes to fill for one
        that looks the same; the strongest of each family is drawn, as bright as the family's power together. */
     const fam = new Map(), lead = new Map();
-    const envOk = seg => lightOf().envelope && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
+    const envOk = seg => lightMode() === 'gauss' && !seg.fan && !seg.pol && seg.bench === project.tab && (seg.len3 || seg.len) > 0;
     B.forEach((seg, i) => {
       if (!envOk(seg)) return;
       const src = getEl(seg.src);
@@ -33518,7 +33587,7 @@ const V3D = (() => {
     G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: blend, side: T.DoubleSide, depthWrite: false })));
   }
   function glowMeshes(G, blend) {
-    if (!lightOf().envelope) return;
+    if (lightMode() === 'rays') return;
     // (a beam's shares along one path, its two polarisations, are one beam here)
     const seen = new Map();
     for (const h of lastTrace.cells || []) { if (!(h.T >= 0 && h.T < 1 && h.P > 0)) continue; const k = [h.id, h.src, h.nu, h.ly.toFixed(4), h.dir[0].toFixed(5), h.dir[1].toFixed(5)].join(); const o = seen.get(k); if (o) { o.T = (o.T * o.P + h.T * h.P) / (o.P + h.P); o.P += h.P; } else seen.set(k, Object.assign({}, h)); }
@@ -36491,7 +36560,7 @@ function sourcePanel(el) {
     panel.append(pn);
   }
   // what its field starts from: a Gaussian beam along its axis (a new source's), or even illumination across the fan (a
-  // uniform pupil: a lens's Airy pattern, Strehl and MTF); the bench's Light turns the rays, or the beams, off for every source
+  // uniform pupil: a lens's Airy pattern, Strehl and MTF); the bench's light model is the same for every source
   panel.append(h('h3', null, 'Field'));
   panel.append(propTable(el, [{ name: 'Starts from', choose: [['gauss', 'A Gaussian beam'], ['flat', 'Even illumination']], title: 'A Gaussian beam along its axis, or even illumination across the ray fan: a uniform pupil, as a lens\u2019s Airy pattern, Strehl and MTF are worked out from',
     get: () => (el.gauss ? 'gauss' : 'flat'), set: v => { el.gauss = v === 'gauss'; if (el.gauss) gaussFromFan(el); } }]));
@@ -36539,7 +36608,7 @@ function sourcePanel(el) {
     panel.append(propTable(el, [
       { name: 'Field model', choose: [['auto', 'Round if it can'], ['2d', 'Always 2D']], get: () => el.popModel, set: v => { el.popModel = v; }, title: 'Round if it can: a radial profile while the beam stays round, 2D once it is not; Always 2D: a 2D field throughout, with polarisation' },
       { name: 'Grid points', choose: [128, 256, 512, 1024].map(v => [String(v), String(v)]), get: () => String(el.popN), set: v => { el.popN = +v; } }]));
-    panel.append(helpLine('Rays, envelope and field are shown or hidden for the whole bench.', ['Whether the rays, the beams\u2019 envelope and their diffracted field show is set for the whole bench: the ticks under the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
+    panel.append(helpLine('Rays, beams or field: one model for the whole bench.', ['Whether the light is rays, Gaussian beams or their diffracted field, drawn and read, is set for the whole bench: View, or the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
     if (lightOf().field) {
       const pn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
       bindSync(pn, () => { pn.textContent = popNote(el); });
@@ -38198,7 +38267,7 @@ function nlcPanel(el) {
       rows.push([who + 'Boyd\u2013Kleinman h (best 1.068)', String(+r.h.toPrecision(3))]);
       if (Math.abs(r.mu) > 0.2) rows.push([who + 'Waist from the middle', (+(r.mu * 50).toPrecision(2)) + '% of the length']);
     }
-    if (!hits.length) rows.push(['', 'No Gaussian beam crosses it. Send a laser through it focused near its middle (the bench’s Light showing the beams’ envelope or field).']);
+    if (!hits.length) rows.push(['', 'No Gaussian beam crosses it. Send a laser through it focused near its middle (the bench’s light model, Gaussian beams or the diffracted field).']);
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawNlcTuning(cv, el, hits);
@@ -40009,7 +40078,7 @@ function sweepControls(el, path, sw, label) {
     bindSync(inp, () => { inp.placeholder = 'auto (' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + ')'; });
     table.append(row('Steps', inp, '', 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown; every cycle comes back to the same ones, so each is worked out once'));
   }
-  // the diffracted field: rendered ahead for the steps when the bench shows it (Light › Show the diffracted field), the
+  // the diffracted field: rendered ahead for the steps when the bench shows it (the light model, Diffracted field), the
   // sweep playing meanwhile without it, added once every step's is there (ui/sweeps.js: a sweep plays in layers)
   {
     const shows = () => sweepShowsField();
@@ -40832,12 +40901,12 @@ function readoutTabs(el, stabs) {
   bindSync(tabs, () => {
     const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
     const why = {
-      rays: all.some(t => !t.chief) ? '' : 'No rays of a fan reach ' + what + ' (the bench\u2019s Light, Show the rays, on)',
+      rays: all.some(t => !t.chief) ? '' : 'No rays of a fan reach ' + what + ' (the bench\u2019s light model, Rays)',
       aber: all.some(t => !t.chief) ? '' : 'No rays of a fan reach ' + what + ' to sweep across the field',
       plots: all.length ? '' : 'Nothing reaches ' + what,
       pulse: ((lastTrace.pulses && lastTrace.pulses[el.id]) || []).length ? '' : 'No pulse reaches ' + what + ' (a source or fibre laser with \u201cPulsed\u201d ticked)',
-      trap: (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what + ' (the bench\u2019s Light showing the beams\u2019 envelope or field)',
-      scatter: (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what + ' (the bench\u2019s Light showing the beams\u2019 envelope or field)',
+      trap: (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what + ' (the bench\u2019s light model, Gaussian beams or the diffracted field)',
+      scatter: (el.type === 'particle' ? scatterPrep(el) : all.some(t => t.chief)) ? '' : 'No Gaussian beam reaches ' + what + ' (the bench\u2019s light model, Gaussian beams or the diffracted field)',
     };
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
   });
@@ -48731,12 +48800,12 @@ function showBenchSettings() {
   // how the light is shown, for every source on the bench alike
   nodes.push(h('h3', null, 'Light'));
   const L = lightOf();
-  // each a tick of its own: the rays, the Gaussian beams' envelope, their diffracted field (over it, the envelope marks 1/e\u00b2)
-  const tick = (key, text) => {
-    const c = h('input', { type: 'checkbox' });
-    c.checked = !!L[key];
-    c.addEventListener('change', () => { checkpoint(); L[key] = c.checked; changed(false); lightMenuShown(); showBenchSettings(); });
-    return h('label', { class: 'rt-check', style: key === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
+  // one model of the light, drawn and read alike: the rays, the Gaussian beams or their diffracted field
+  const pick = (m, text) => {
+    const c = h('input', { type: 'radio', name: 'rtLightMode' });
+    c.checked = lightMode() === m;
+    c.addEventListener('change', () => { if (!c.checked) return; checkpoint(); setLightMode(m); changed(false); lightMenuShown(); showBenchSettings(); });
+    return h('label', { class: 'rt-check', style: m === 'rays' ? null : 'margin-top:0.35rem' }, c, text);
   };
   // under the rays, on unless turned off: every ray and beam outline as bright as the power it carries, against the
   // brightest source (saved as light.byPower; it was "Draw light by its power")
@@ -48744,10 +48813,10 @@ function showBenchSettings() {
   bp.checked = L.byPower !== false;
   bp.addEventListener('change', () => { checkpoint(); L.byPower = bp.checked; changed(false); lightMenuShown(); showBenchSettings(); });
   const fade = h('label', { class: 'rt-check', style: 'margin:0.3rem 0 0 1.4rem', title: 'Each ray and each Gaussian beam\u2019s outline is drawn as bright as the power it carries, against the brightest source on the bench: weakened light fades, and light below a ten-thousandth of it is not drawn. It does not change the diffracted field or a particle\u2019s glow. Untick to draw every ray and beam at full strength (the geometry alone).' }, bp, 'Fade weak rays and beams');
-  nodes.push(tick('rays', 'Show the rays'), fade, tick('envelope', 'Show the Gaussian beams\u2019 envelope'), tick('field', 'Show the diffracted field (slower)'));
+  nodes.push(pick('rays', 'Rays'), pick('gauss', 'Gaussian beams'), pick('field', 'Diffracted field (slower)'), fade);
   if (L.field) nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.4rem' },
     selectField('Field intensity', [['lin', 'Linear'], ['log', 'Logarithmic, 30 dB'], ['log60', 'Logarithmic, 60 dB']], () => L.scale, v => { L.scale = v; }, { wide: true })));
-  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench. With the field and the envelope both on, the envelope is drawn as its 1/e\u00b2 edge over the field. Hiding any of them changes only what is drawn: the light is traced, and measured, all the same (the diffracted field is worked out only while it is shown, or a screen reads it).'));
+  nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'For every source on the bench, and what every part reads: a detector, a screen or a fibre takes its light from the model chosen. Rays carry power but no phase, so a detector reached by one laser\u2019s light along two paths reads nothing in Rays (its fringe needs the beams or the field). A lamp or an LED is rays in every model, its light added as power. A part with no reading in a model yet says so.'));
   const gh = h('input', { type: 'checkbox' });
   gh.checked = project.ghosts;
   gh.addEventListener('change', () => { checkpoint(); project.ghosts = gh.checked; changed(false); });
@@ -48755,18 +48824,23 @@ function showBenchSettings() {
   nodes.push(h('p', { style: 'margin-top:0.35rem', class: 'note' }, 'The few percent a bare glass surface reflects. Its loss always counts against the power; with this on, the reflected light is followed too, which is how ghosts and back-reflections show up. Each one is another branch of a Gaussian beam to work out, so with the diffracted field shown it can slow the bench down a lot, a retroreflector\u2019s most of all.'));
   infoDialog('Bench settings', nodes);
 }
-/* View's Light ticks: the rays, their fading by power, the Gaussian beams' envelope, the diffracted field */
-const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightFade', 'byPower'], ['btnLightEnv', 'envelope'], ['btnLightField', 'field']];
-const lightOn = (L, key) => (key === 'byPower' ? L.byPower !== false : !!L[key]);
+/* View's light model (one of three) and the fading by power */
+const LIGHT_ITEMS = [['btnLightRays', 'rays'], ['btnLightEnv', 'gauss'], ['btnLightField', 'field']];
 function lightMenuShown() {
   if (!project) return;
-  const L = lightOf();
-  for (const [id, key] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', lightOn(L, key) ? 'true' : 'false'); }
+  const m = lightMode();
+  for (const [id, k] of LIGHT_ITEMS) { const b = document.getElementById(id); if (b) b.setAttribute('aria-checked', m === k ? 'true' : 'false'); }
+  const f = document.getElementById('btnLightFade');
+  if (f) f.setAttribute('aria-checked', lightOf().byPower !== false ? 'true' : 'false');
 }
 function wireBenchSettings() {
   document.getElementById('btnBenchSet').addEventListener('click', showBenchSettings);
-  for (const [id, key] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
-    const L = lightOf(); checkpoint(); L[key] = !lightOn(L, key); changed(false); lightMenuShown();
+  for (const [id, k] of LIGHT_ITEMS) document.getElementById(id).addEventListener('click', () => {
+    if (lightMode() === k) return;
+    checkpoint(); setLightMode(k); changed(false); lightMenuShown();
+  });
+  document.getElementById('btnLightFade').addEventListener('click', () => {
+    const L = lightOf(); checkpoint(); L.byPower = L.byPower === false; changed(false); lightMenuShown();
   });
   document.getElementById('btnView').addEventListener('click', lightMenuShown);
 }
@@ -56813,6 +56887,8 @@ function popFan2(N, q, n, lam0, power, shape) {
    defocus against the screen counts, as it always has. */
 const MAP_N = 128;
 function popScreenPrep(el) {
+  // (the diffracted field is the Field model's: in the others nothing is read from it)
+  if (lightMode() !== 'field') return null;
   const B = lastTrace.beams || [];
   const a = el.angle * deg, nX = Math.cos(a), nY = Math.sin(a);
   const arrive = [];
@@ -58725,6 +58801,8 @@ function particleBeams(el, B = lastTrace.beams || []) {
   return out;
 }
 function particlePrep(el) {
+  // (a particle's light is the diffracted field's, the Field model's: in the others it takes none)
+  if (lightMode() !== 'field') return null;
   const B = lastTrace.beams || [], near = particleBeams(el, B);
   if (!near.length) return null;
   const keep = new Set();
@@ -65241,6 +65319,8 @@ function rfGrinDrawing(D, opts) {
    are summed over the diode as a screen sums them, and beat against each other. */
 const cavReach = new WeakMap();
 function viaCavity(el) {
+  // (a cavity's solved field is the Field model's; in the Gaussian model its beams' passes are added as fields)
+  if (lightMode() !== 'field') return false;
   let m = cavReach.get(lastTrace);
   if (!m) {
     const B = lastTrace.beams || [], inLoop = new Set();
@@ -65888,6 +65968,12 @@ function binnedField(el) {
 }
 
 function binnedFieldRaw(el) {
+  // (in the Gaussian model, from the beams on its face: gaussScreen)
+  if (lightMode() !== 'rays') {
+    const g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round((el.length) / el.binWidth))) : 96, lampRays(el), lampBins(el));
+    if (!g || g.empty) return null;
+    return { lo: g.lo, hi: g.hi, width: g.width, n: g.n, interp: true, coh: g.coh, inc: g.inc, max: g.max, incMax: g.incMax, visibility: g.visibility, interference: g.interference, total: g.power };
+  }
   const all = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
   if (!all.length) return null;
   let lo = Infinity, hi = -Infinity;
@@ -65898,7 +65984,30 @@ function binnedFieldRaw(el) {
   const n = el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(span / el.binWidth))) : 96;
   const width = span / n;
   const interp = el.binInterp !== false;
+  const { coh, inc, cross } = rayBins(all, lo, width, n, interp);
 
+  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
+  for (let b = 0; b < n; b++) {
+    sumC += coh[b]; sumI += inc[b];
+    if (coh[b] > cMax) cMax = coh[b];
+    if (inc[b] > iMax) iMax = inc[b];
+  }
+  // fringe visibility, 2|cross terms| over the powers' sum at its deepest where the light is (5% of the peak and up): it needs
+  // light that meets itself by two paths, so separate lasers overlapping, or one beam's own profile, show none
+  let vis = null;
+  if (cMax > 0.05 * iMax) {
+    let vMax = 0;
+    for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
+    if (vMax > 1e-6) vis = vMax;
+  }
+  return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
+    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
+    total: all.reduce((a, t) => a + t.w, 0) };
+}
+
+/* rays binned across a screen (n bins of width from lo): coh, the paths of one launch added as fields; inc, the powers;
+   cross, the size of their cross terms (ray weights). See binnedField. */
+function rayBins(all, lo, width, n, interp) {
   const coh = new Float64Array(n), inc = new Float64Array(n);
   // the size of the cross terms between the paths of one launch in each bin, so how deep its fringes run there
   const cross = new Float64Array(n);
@@ -65964,25 +66073,8 @@ function binnedFieldRaw(el) {
     }
   }
 
-  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
-  for (let b = 0; b < n; b++) {
-    sumC += coh[b]; sumI += inc[b];
-    if (coh[b] > cMax) cMax = coh[b];
-    if (inc[b] > iMax) iMax = inc[b];
-  }
-  // fringe visibility, 2|cross terms| over the powers' sum at its deepest where the light is (5% of the peak and up): it needs
-  // light that meets itself by two paths, so separate lasers overlapping, or one beam's own profile, show none
-  let vis = null;
-  if (cMax > 0.05 * iMax) {
-    let vMax = 0;
-    for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) vMax = Math.max(vMax, Math.min(1, cross[b] / inc[b]));
-    if (vMax > 1e-6) vis = vMax;
-  }
-  return { lo, hi, width, n, interp, coh, inc, max: cMax, incMax: iMax,
-    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
-    total: all.reduce((a, t) => a + t.w, 0) };
+  return { coh, inc, cross };
 }
-
 function screenStats(el) {
   const key = el.type === 'screen' ? binKey(el) : el.id;
   if (statsCache.has(key)) return statsCache.get(key);
@@ -66000,6 +66092,7 @@ function screenStatsRaw(el) {
   // a Hermite-Gauss mode wider one way than the other: its size out of the plane too (for optics
   // that treat both directions alike; the diffracted field has the rest)
   if (beam && isHigherMode(chiefSrc)) { const [mx, my] = modeM2(chiefSrc); if (mx !== my) beam.wy = beam.w * Math.sqrt(my / mx); }
+  if (lightMode() !== 'rays') return gaussStats(el, beam);
   if (!hits.length) return beam ? { count: 0, power: 0, beam, empty: true } : null;
   let W0 = 0, m = 0, lo = Infinity, hi = -Infinity;
   let S0 = 0, S1 = 0, S2 = 0, S3 = 0;
@@ -66089,6 +66182,74 @@ function screenStatsRaw(el) {
   };
 }
 
+/* a screen's figures in the Gaussian model (and, until the field gives them, the field's): from the beams on its face
+   (gaussScreen), as the rays give them (screenStatsRaw). A beam has no ray fan across it, so no wavefront's spread
+   (wfPV, wfRMS); its optical path is its axis's. */
+/* the rays on a screen of sources with no beam, in mW (lastTrace.raySc: what a ray of weight 1 carries), for gaussScreen */
+function lampRays(el) {
+  const sc = lastTrace.raySc || {};
+  return ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief).map(t => ({ y: t.y, w: t.w * (sc[t.sid] || sc[t.id.split(':')[0]] || 0), sr: t.sr, si: t.si, pr: t.pr, pi: t.pi, nm: t.nm, sid: t.sid || t.id.split(':')[0], dly: t.dly, opl: t.opl }));
+}
+/* those rays binned as the Rays model bins them, each source's apart (separate launches add as powers), in mW */
+const lampBins = el => (lo, width, n) => {
+  const sc = lastTrace.raySc || {}, hits = ((lastTrace.screens && lastTrace.screens[el.id]) || []).filter(t => !t.chief), by = new Map();
+  for (const t of hits) { const k = t.sid || t.id.split(':')[0]; if (!by.has(k)) by.set(k, []); by.get(k).push(t); }
+  const out = { coh: new Float64Array(n), inc: new Float64Array(n), cross: new Float64Array(n) };
+  for (const [k, list] of by) {
+    const B = rayBins(list, lo, width, n, el.binInterp !== false), f = sc[k] || 0;
+    // (each bin's ray weights to mW: the rays' own power in the bin, by the power they carry)
+    let wr = 0, br = 0; for (const t of list) wr += t.w; for (let b = 0; b < n; b++) br += B.inc[b];
+    const g = br > 0 ? f * wr / br : 0;
+    for (let b = 0; b < n; b++) { out.coh[b] += B.coh[b] * g; out.inc[b] += B.inc[b] * g; out.cross[b] += B.cross[b] * g; }
+  }
+  return out;
+};
+function gaussStats(el, beam) {
+  const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
+  if (!g || g.empty || !(g.power > 0)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;
+  const A = g.arr;
+  let dX = 0, dY = 0, tilt = 0, pw = 0, pm = 0;
+  const wOf = a => a.J.reduce((s, v) => s + v * v, 0) * a.b.lmw;
+  for (const a of A) {
+    const w = wOf(a), th = Math.atan2(a.b.dy, a.b.dx);
+    dX += w * Math.cos(th); dY += w * Math.sin(th);
+    let t = el.angle * Math.PI / 180 + Math.PI - th; t = Math.atan2(Math.sin(t), Math.cos(t)); tilt += w * t;
+    pw += w; pm += w * a.opl;
+  }
+  // (and the rays, each its slope across the screen, as screenStatsRaw takes them)
+  for (const t of LR) {
+    const sy = Math.max(-1, Math.min(1, t.dly || 0)), th = el.angle * Math.PI / 180 + Math.atan2(sy, -Math.sqrt(1 - sy * sy));
+    dX += t.w * Math.cos(th); dY += t.w * Math.sin(th); tilt += t.w * Math.asin(sy); pw += t.w; pm += t.w * t.opl;
+  }
+  const nmMain = g.perNm.length ? g.perNm.reduce((x, y) => (y.count > x.count ? y : x)).nm : null;
+  const trips = [], seen = new Map();
+  for (const a of A) { const k = a.src.id; if (!seen.has(k)) seen.set(k, []); seen.get(k).push(a.opl); }
+  for (const t of LR) { if (!seen.has(t.sid)) seen.set(t.sid, []); seen.get(t.sid).push(t.opl); }
+  for (const L of seen.values()) { L.sort((x, y) => x - y); for (let i = 1; i < L.length; i++) if (L[i] - L[i - 1] > 1e-6) trips.push(L[i] - L[i - 1]); }
+  trips.sort((x, y) => x - y);
+  const profile = { lo: g.lo, hi: g.hi, binC: g.coh, binI: g.inc, nb: g.n, max: g.max };
+  return {
+    model: 'gauss',
+    count: new Set(A.map(a => a.b)).size + LR.length,
+    power: g.power,
+    dirDeg: pw > 0 ? Math.atan2(dY, dX) * 180 / Math.PI : null, tiltDeg: pw > 0 ? tilt / pw * 180 / Math.PI : null,
+    stokes: g.stokes,
+    profile,
+    visibility: g.visibility,
+    interference: g.interference,
+    beam,
+    perNm: g.perNm,
+    // (of what the sources whose beams reach it send out, mW against mW)
+    powerPct: (() => { const by = new Map(A.map(a => [a.src.id, a.b.lmw])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, (lastTrace.srcMw || {})[t.sid] || 0); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
+    centroid: g.centroid,
+    rms: g.rms,
+    full: g.hi - g.lo,
+    nm: nmMain, oplMean: pw > 0 ? pm / pw : null,
+    wfPV: null, wfRMS: null,
+    roundTrip: trips.length ? trips[trips.length >> 1] : null,
+    mixed: g.perNm.length > 1,
+  };
+}
 /* What a trap solution means for its particle: intensity, depth, frequencies, scattering */
 function trapReport(el, T) {
   if (!T || T.error) return T || null;

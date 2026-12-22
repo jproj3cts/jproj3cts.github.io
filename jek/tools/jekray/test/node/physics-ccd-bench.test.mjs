@@ -10,7 +10,7 @@ const { diffraction, popScreenCache } = await import('../../src/engines/pd-cavit
 const { ccdPhotons, ccdCurve } = await import('../../src/core/ccd.js');
 const { SPEC_SENSORS } = await import('../../src/parts/spectrometer.js');
 
-const bench = elements => ({ format: 'jekray', version: 1, name: 'ccd', maxBounces: 40, minPower: 1e-6, ghosts: false, elements });
+const bench = elements => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, name: 'ccd', maxBounces: 40, minPower: 1e-6, ghosts: false, elements });
 const laser = o => Object.assign({ type: 'source', name: 'Laser', x: -50, y: 0, angle: 0, wavelength: 633, width: 1, gauss: true, w0: 0.5, z0: 50, pol: 's', rays: 1, power: 2 }, o);
 const ccd = o => Object.assign({ type: 'ccd', name: 'C', x: 50, y: 0, angle: 180, nx: 400, ny: 400, pitch: 10, exposure: 1e-6, noise: false }, o);
 function run(elements) {

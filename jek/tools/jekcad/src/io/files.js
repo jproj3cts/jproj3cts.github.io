@@ -78,7 +78,7 @@ export async function importStep(file, src) {
   if (!editGate()) return false;
   if (!file) { chooseFile({ kinds: ['step', 'stl'], title: 'Import a STEP or STL file' }).then(got => { if (got) importStep(got.file, got.src); }); return false; }
   const { data, format } = await importData(file);
-  if (data.length > 1.8e6) toast('That file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 2 MB', true);
+  if (data.length > 9.5e6) toast('That file is large: the Part Studio can be saved as a file, but the cloud keeps documents up to 10 MB', true);
   checkpoint();
   const at = appliedCount(app.doc), f = newFeature(app.doc, 'import', Object.assign({ file: file.name, data, format, name: 'Import ' + file.name.replace(/\.(step|stp|stl)$/i, '') }, src ? { src } : {}));
   app.doc.features.splice(at, 0, f);

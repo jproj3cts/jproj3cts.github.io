@@ -8,6 +8,30 @@ description: How JEKray traces rays, propagates Gaussian beams and the diffracte
 
 <p class="dx-lead">Free-space light is worked out three ways, each building on the one before: exact rays, Gaussian beams carried along the rays, and the diffracted field propagated along the beams. This page sets out each model and its equations.</p>
 
+## The light model
+
+A bench is worked out in one of the three, chosen in **View** or **Tools › Bench settings**: **Rays**, **Gaussian beams** or **Diffracted field (slower)**. The one chosen is drawn and is what every part reads, so the picture and the numbers never come from different models.
+
+| | Rays | Gaussian beams | Diffracted field |
+|---|---|---|---|
+| Lasers | a fan of rays each | a beam each, its axis ray not drawn | the beam's field, propagated |
+| Lamps and LEDs | rays | rays, added as power | rays, added as power |
+| Photodiode, QPD | ray hits as power | the beams' fields over its face | the field over its face |
+| Screen | ray hits, binned as fields | the beams' fields across it | the field's map, the Diffraction and Trap tabs |
+| Camera | ray hits, a pixel each | the beams' fields over each pixel | the field's map over each pixel |
+| Fibre tip, horn | not read | mode overlap with the beams | not read yet |
+| Spectrometer | ray hits | the beams | lamps' rays; lasers not read yet |
+| Particle, trap, a cavity's solved field | not read | not read | read |
+
+A part that has no reading in the model chosen reads nothing and says so in its readout, with the model that reads it; it never takes another model's figure. In **Rays**, a laser's light reaching a photodiode or a camera by two paths (a split beam brought back together) is not read, and the readout says why: the fringe between the paths depends on their phases, which rays do not carry to the face. A lamp's light by two paths adds as power there, as it does.
+
+A bench saved with the old ticks (rays, envelope and field each on or off) opens in the model it was showing: the field if that was ticked, else the beams if the envelope was, else rays. A photodiode's old **Read the light from** setting is no longer read.
+
+<div class="dx-warn" markdown="1">
+- Lamps and LEDs are traced as rays in every model, and their rays add as power where they land: a lamp's light has no field on the bench, so it makes no fringes.
+- A particle's scattered light on a photodiode is added to the field there with its interference against the Gaussian beams of its laser.
+</div>
+
 ## Rays
 
 ### Geometry

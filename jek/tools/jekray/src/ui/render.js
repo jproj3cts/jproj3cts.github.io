@@ -468,7 +468,9 @@ export function clipSegPlanes(P, W, c = ctx, sq = false) {
 }
 function drawBeams(fieldShown) {
   const B = lastTrace.beams;
-  if (!B || !B.length || lightMode() !== 'gauss') return;
+  // (with Gaussian beams, each beam's envelope; in the diffracted field, a beam's only until its field is drawn in its place)
+  const mode = lightMode();
+  if (!B || !B.length || mode === 'rays') return;
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();
   // a cavity's round trips land on one another: each envelope once, to the pixel
@@ -482,7 +484,8 @@ function drawBeams(fieldShown) {
     const seg = stray && !seg0.endEl && seg0.len > stray ? Object.assign({}, seg0, { len: stray }) : seg0;
     if (seg.fan || seg.pol || seg.bench !== project.tab) continue;       // a ray fan's pilot is not a beam; one envelope per beam
     if (closeupOn && fieldShown && fieldShown.has(seg.src)) continue;   // meaningless at this scale
-    const outline = fieldShown && fieldShown.has(seg.src);   // the field is drawn: just mark 1/e²
+    if (mode === 'field' && fieldShown && fieldShown.has(seg.src)) continue;
+    const outline = false;
     if (!m2.has(seg.src)) m2.set(seg.src, m2Env(getEl(seg.src)));
     const M2 = m2.get(seg.src);
     const bA = beamAt(seg.qr, seg.qi, seg.n, seg.nm, M2), bB = beamAt(seg.qr + seg.len, seg.qi, seg.n, seg.nm, M2);

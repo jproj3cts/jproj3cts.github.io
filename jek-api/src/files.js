@@ -144,8 +144,11 @@ const fileMeta = (env, user, id) => metaOf(env, user, id);
 
 // every file object a workspace's rows name, for deleting the workspace (or a person's own)
 export async function fileKeys(env, ws) {
-  const { results } = await env.DB.prepare('SELECT file_key FROM benches WHERE workspace_id = ? AND file_key IS NOT NULL').bind(ws).all();
-  return results.map((r) => r.file_key);
+  // a file's bytes, and a large project's head (src/benches.js, stowHead)
+  const { results } = await env.DB.prepare(
+    'SELECT file_key, head_key FROM benches WHERE workspace_id = ? AND (file_key IS NOT NULL OR head_key IS NOT NULL)',
+  ).bind(ws).all();
+  return results.flatMap((r) => [r.file_key, r.head_key].filter(Boolean));
 }
 export async function deleteKeys(env, keys) {
   for (let i = 0; i < keys.length; i += 1000) await env.BENCHES.delete(keys.slice(i, i + 1000));

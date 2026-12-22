@@ -2,7 +2,7 @@
 
 JEKcad, the JEK Part Studio (parametric CAD), is served as one page, `jek/tools/jekcad.html`, built from what is here
 and committed alongside it, as JEKion and JEKfilm are. `order.json` lists each module by its path from `src/`:
-JEKcad's own, `../../shared/core/src-tag.js` or a JEKray module such as `../../jekray/src/core/hooks.js`.
+JEKcad's own, `../../shared/core/src-tag.js` or a JEKray module such as `../../jekray/src/core/constants.js`.
 The build uses the parser and lint in `../shared/`. Top-level names must be unique and imports must come from the
 module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `engines` and `worker`
 layers never import from `ui`, `io` or `page`.
@@ -42,14 +42,14 @@ behind `../shared/worker/shim.js` (`page/kernel.js`), or on the dev page the mod
   `carryRegions` in `core/sketch-tools.js`). Dimensions drawn on the model, and typed there, are `modelDims` and
   `modelDimEdit`; fly mode is `flyStart` in `view3d.js` (a perspective camera of its own).
 - `src/io/`: files and autosave, STEP import, exports (`files.js`); the account's hooks (`cad-account.js`: the
-  account itself is JEKray's `io/account.js`, shared); cloud part studios (`cloud.js`, as JEKion's). Import STEP and a sketch's DXF and
+  account itself is in `../shared/io/account.js`); cloud part studios (`cloud.js`, as JEKion's). Import STEP and a sketch's DXF and
   Picture take a file through JEKray's `io/my-files.js` `chooseFile` (signed in: the cloud folders or this computer); an
   Import feature from the folders keeps `src { id, v, name }` and its dialog offers a newer upload (`fileRow` in
   `ui/dialog.js`). My parts is gone (migration 0023 made each kept part its Part Studio, a document in a My parts
   folder); a tab marked `mine` from before still opens.
 
-JEKcad also uses JEKray’s `core/constants.js`, `core/hooks.js`, `ui/pro.js`, `ui/dom.js`,
-`io/usage.js`, `io/account.js` and `io/my-files.js`.
+JEKcad still uses JEKray’s `core/constants.js` and `io/my-files.js`.
+The runtime, callbacks, gates, DOM helper and reporting live under `../shared/`. Button definitions are in `src/io/usage-clicks.js`.
 
 Gates (as JEKion's): modelling, .jekcad files and STEP import need nothing; STEP and STL exports need a free account
 (`accountGate`); the cloud needs JEKrayPro (`designPro`). A cloud document's tool is `jekcad` (the API reads it from

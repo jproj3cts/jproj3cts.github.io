@@ -7,9 +7,9 @@ billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources h
   whether they are current. The modules in `order.json` are joined into one scope, with the lint in `../shared/`: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
 - All five apps use `../shared/core/src-tag.js` to read the source of a visit.
-- Shared from JEKray, as they are: `core/constants.js`, `core/hooks.js`, `ui/dom.js` (`h`),
-  `io/merge.js` (comparing and merging versions), `io/usage.js` (usage counts, the visit counted as `open` `space`)
-  and `io/account.js`, the account all the apps share (sign-in, plans, billing, the account dialog, teams, a
+- JEKsuite still uses JEKray's `core/exp-list.js`, `ui/exp-window.js`, `io/merge.js` and `io/my-files.js`.
+  The runtime, callbacks, DOM helper and reporting live under `../shared/`. The hub counts its opening
+  as `open` `space` and supplies no editor button list. It uses `../shared/io/account.js`, the account all the apps share (sign-in, plans, billing, the account dialog, teams, a
   university's licence, deleting the account), whose hooks are installed in `src/ui/boot.js`: the hub's name and
   toasts, its pop-up account menu made as it opens (`openAccountMenu` in `src/ui/home.js`, with the theme in it).
   The page loads `../shared/base.css` first. The project browser and app colours live in `style.css` here.

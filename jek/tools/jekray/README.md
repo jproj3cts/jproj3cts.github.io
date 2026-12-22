@@ -12,6 +12,9 @@ The tool is served as one page, `jek/tools/jekray.html`. That page is built from
 - The Optics designer uses the JEKfilm coating format, tolerances and manufacturing limits in `../shared/core/` (`film.js`, `film-tol.js`, `film-make.js`).
 - `../shared/io/film-pages.js` lays out the two coating specification pages for both apps. JEKray supplies its PDF drawing context.
 - `../shared/worker/shim.js` supplies page stand-ins for the field and script workers, the headless runner and the docs generator. JEKion and JEKcad use it too.
+- `../shared/core/runtime.js` detects workers, embedded pages and tests. Bench modes and project state stay in `src/core/constants.js`.
+- `../shared/core/app-hooks.js` holds the account and reporting callbacks. `src/core/hooks.js` adds the bench callbacks.
+- `../shared/io/usage.js` reports the buttons listed in `src/io/usage-clicks.js`. Account handling, the PDF writer, DOM helper and gates are in `../shared/io/` and `../shared/ui/`.
 - `src/`: the script, as ES modules, in the order `order.json` gives:
   - `core/`: constants, maths, formats, glasses, materials physics, geometry, masks, STL meshes, and `hooks.js`;
   - `state/`: the project, its elements, drawings, benches, parameters, installed packs;
@@ -32,6 +35,8 @@ The first five of those are layers. `core/`, `state/`, `parts/`, `engines/` and 
 `parts/<type>.js` says what a part is: its `label`; how the picker lists it (`picker`, and its place in its palette's groups: the registry's `FREE_GROUPS` for a free-space part, the part's own `groups` for the fibre, circuit, RF and photonic palettes; `PALETTE_PARTS` and `PALETTE_GROUPS` gather all five); the keys that make one (`keys`) and what a new one is (`make(x, y, kind)`); what a saved one is taken to be (`norm(e, base)`: every field checked and given its default, so a file from any version loads); its extent out of the bench plane (`zHalf`, `zSquare`); and what the AI guide says of it (`guide`). `registry.js` gathers them into `PARTS` (by type), `PART_BY_KEY` (by picker key), `TYPE_LABEL` and the free-space palette's tables, which `state/elements.js`, the picker, the rail, the trace and the guide read. Its page side is `ui/parts/<type>.js`: `draw(el, sel)` on the bench, `hit(el, lx, ly, tol)` for the pointer (and `rank`, which is picked first where parts overlap), `panel(el)` for its own sections of the panel; `ui/parts/registry.js` gathers those into `PART_UI`, which the renderer, the pointer and the panel read. To add a part: write `parts/<type>.js` and `ui/parts/<type>.js`, list both in `order.json` and their registries, and give it a group. How the light meets it (`engines/trace.js`) and its 3D model (`ui/view3d.js`) are still written by type there. The fibre components, the electronics and the photonic circuits are families: `fcomp.js`, `elec.js` and `pic.js` hand on to their own tables (`FC`, `ELEC`, `PIC`); `rf.js` is the RF palette, whose parts are ordinary ones marked as its own.
 
 ## Working on it
+
+Run `node .github/scripts/test-isolated.mjs jekray` from the site root for the complete standalone suite. See CONTRIBUTING.md for dependencies and integration checks.
 
 Edit the modules, then build the page:
 

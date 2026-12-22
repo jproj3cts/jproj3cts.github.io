@@ -6,7 +6,7 @@ modules where it can. Paths in `order.json` are relative to `src/`. They include
 shared helpers (`../../shared/core/src-tag.js` and `../../shared/core/numeric.js`) and JEKray modules (`../../jekray/src/core/constants.js`).
 The build uses the parser and lint in `../shared/`. Top-level names must be unique and imports must come from the
 module that declares each name. Only `ui/boot.js` may run code at load. The `core`, `state`, `parts`, `engines` and
-`worker` layers never import from `ui`, `io` or `page`. Engines reach the page through JEKray's `core/hooks.js`.
+`worker` layers never import from `ui`, `io` or `page`. Engines reach the page through `../shared/core/app-hooks.js`.
 
 - `page.html` contains the markup. The build inlines `../shared/base.css` followed by JEKion’s `style.css`.
 - `src/core/`: units and constants (`units.js`), the electrode shapes (`geom.js`: inside tests, sections, triangles),
@@ -20,11 +20,11 @@ module that declares each name. Only `ui/boot.js` may run code at load. The `cor
 - `src/worker/`, `src/page/`: the worker's side and the page's client of it.
 - `src/ui/`: the panel framework, the 2D view, the pointer, the actions and menus, the simulation controller
   (`sim.js`), the panels, plots, the Add menu, the 3D view, scripts, news and examples, and `boot.js`.
-- `src/io/`: files and autosave, CAD import (JEKray's STEP reader), the account's hooks (`io/ion-account.js`: the account itself is JEKray's `io/account.js`, shared) and data export.
+- `src/io/`: files and autosave, CAD import (JEKray's STEP reader), the account's hooks (`io/ion-account.js`: the account itself is in `../shared/io/account.js`) and data export.
 
 JEKion uses the data writers in `../shared/core/datafiles.js` and starts its worker with `../shared/worker/shim.js`.
-It also uses JEKray’s `core/constants.js`, `core/hooks.js`, `core/step.js`, `ui/pro.js`, `ui/dom.js`,
-`io/usage.js`, `io/account.js` and `io/step-reader.js`.
+The remaining JEKray inputs are `core/constants.js`, `core/step.js` and `io/step-reader.js`.
+The common runtime, gates, DOM helper and reporting live under `../shared/`. Button definitions are in `src/io/usage-clicks.js`.
 
 ## Working on it
 

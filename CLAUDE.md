@@ -119,7 +119,7 @@ through `core/hooks.js`.
   folder's `.jekfilm` coatings in a face's Coating list as ◆, a .jekfilm file; the face keeps a copy, `coat.src` `{ id, v }`
   links it, updates offered never forced; `coatFromFilm` in `../../shared/core/coatdesign.js`; JEKfilm's saves heard on BroadcastChannel
   `jek-film`), usage counts
-  `io/usage.js`, AI guide/docs tables `io/guide.js`.
+  `../../shared/io/usage.js`, AI guide/docs tables `io/guide.js`.
   STEP import: `io/step.js` (blob worker, dialog, `importStep`) + `core/step.js` (units, tessellation passes, bodies);
   OpenCascade's occt-import-js vendored in `jek/assets/vendor/occt-import-js/<version>/` (LGPL-2.1, loaded on first use).
 - **Data export** (File › Export data, `save()` in scripts; docs `jek/docs/jekray/data-export.md`): the writers, pure,
@@ -141,7 +141,7 @@ through `core/hooks.js`.
   agree), migration 0015; the private key is the `PACK_SIGNING_KEY` Worker secret (`scripts/pack-key.mjs`). Teams verify
   their domain themselves (owner/admin, active plan): `POST|DELETE /v1/teams/:id/domain`, `POST …/domain/verify`, a TXT
   record `_jekray-verify.<domain>` looked up over DNS-over-HTTPS (`DOH_URL`), re-checked on signing every 30 days; UI
-  `teamSigningSection` in `io/account.js`. Ops (revoke, the reserved-ids flag for `jek`/`jekray`/`jeksys`, a team's
+  `teamSigningSection` in `../../shared/io/account.js`. Ops (revoke, the reserved-ids flag for `jek`/`jekray`/`jeksys`, a team's
   domain by hand or freed, signing our own packs) `scripts/packs.mjs`. `PACK_PUBLIC_KEY` is the live key (set 22 Oct 2026); the
   TEST key (private half only in `jek-api/vitest.config.js`) is used in TEST_MODE, and on localhost only if passed. Modules install only verified; ids are claimed by their first signer.
 - **Scripting**: `window.JEKray` in `ui/boot.js`; in-page scripts `ui/scripts.js` (`CALLS`, `makeJ`, `execScript`), in
@@ -256,8 +256,8 @@ new sections with `propTable`. When adding to a panel:
 - The build joins every module into one scope: top-level names must be unique across modules; a module may not act at
   load (only `ui/boot.js`); another module's binding is changed through its setter (`setProject`, …).
 - A new usage event goes in three places: `EVENTS` in `jek-api/src/usage.js`, `LABELS` in `jek-api/scripts/usage.mjs`,
-  and `src/io/usage.js`.
-- People step by step, with no id: `funnel(step)` in `io/usage.js` counts each step once per browser per source and
+  and the emitting app (for button events, `src/io/usage-clicks.js`).
+- People step by step, with no id: `funnel(step)` in `../shared/io/usage.js` counts each step once per browser per source and
   device ('funnel' <src>.<step>, dev-<device>.<step>; steps in `FUNNEL` of `jek-api/scripts/usage.mjs`); first visits
   'cohort' <src>.<week> and 'back' ….d1/d7/d30 (`backMarks` in `jek/tools/shared/core/src-tag.js`); the bench drawn 'load' drawn.<band>,
   and visits that end before it 'early.<band>', sent by page.html's early script (`#jekEarly`, kept like `deviceOf`
@@ -284,18 +284,16 @@ new sections with `propTable`. When adding to a panel:
 - Site nav and CSS stamp are single-sourced: edit the nav in `_includes/site-nav.html`; after changing `jek.css` bump
   `css_v` in `_config.yml`. Pages get them via front matter + `{% include site-nav.html %}` / `?v={{ site.css_v }}`
   (so no stray `{{`/`{%` in a page: wrap in `{% raw %}`). Unbuilt copies to update by hand: `jekray-tests.html` and
-  `jekion-tests.html` (nav + stamp) and `jekray/page.html`, `jekion/page.html`, `jeksuite/page.html` (stamp; rebuild). `test/node/site-nav.test.mjs`
+  `jekion-tests.html` (nav + stamp) and `jekray/page.html`, `jekion/page.html`, `jeksuite/page.html` (stamp; rebuild). `.github/scripts/integration/site-nav.test.mjs`
   checks all of it. Preview: README.
 - All five apps use `jek/tools/shared/core/src-tag.js`. Keep shared modules independent of apps. Check every
   `order.json` for consumers, rebuild and test each one. See CONTRIBUTING.md for the shared tests and dependency check.
 - JEKray, JEKfilm and JEKion use `jek/tools/shared/core/numeric.js` and `datafiles.js`, including the JEKray and JEKion workers.
 - JEKray, JEKion and JEKcad start their workers with `jek/tools/shared/worker/shim.js`. Keep the function self-contained.
   Built pages turn it into source text. Development workers import it before loading their app.
-- JEKion shares JEKray's modules as they are (`core/constants.js`, `hooks.js`,
-  `step.js`, `ui/pro.js`, `ui/dom.js`, `io/usage.js`, `io/account.js`, `io/step-reader.js`): a change to one of those is a change
-  to both tools, so rebuild and test both (`cd jek/tools/jekion && node build.mjs && node test/run.mjs`). A shared module
-  reaches the page only through `core/hooks.js` (JEKion installs its own entries: `ionChanged`, `apiBase`, `usageTier`…).
-  Top-level names must be unique across both tools' modules in JEKion's build. Accounts and usage counts are JEKray's.
+- JEKion still uses JEKray's `core/constants.js`, `core/step.js` and `io/step-reader.js`. Rebuild and test both for changes there.
+  All apps use `shared/core/app-hooks.js` for account callbacks and `shared/io/usage.js` for reporting.
+  Add automatic button counts only to the relevant editor's `src/io/usage-clicks.js`.
   JEKion's usage tokens are prefixed `ion-`, JEKfilm's (and JEKray's about JEKfilm) `film-`: the usage
   report's "Visits by app" (`byApp` in `jek-api/scripts/usage.mjs`) tells the apps apart by that prefix.
 - My benches is JEKsuite (`jek/tools/jeksuite.html`): every app's My benches opens it in the tab named `jeksuite`

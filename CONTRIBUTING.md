@@ -50,6 +50,7 @@ node --test jek/tools/shared/test/*.test.mjs
 node --test .github/scripts/app-dependencies.test.mjs
 node --test .github/scripts/build-inputs.test.mjs
 node --test .github/scripts/film-integration.test.mjs
+node --test .github/scripts/integration/*.test.mjs
 ```
 
 The dev pages load `jek/tools/shared/base.css` first and the app’s own `style.css` second. The production
@@ -60,11 +61,41 @@ Each app keeps its own `build.mjs`. The common builder and lint live in `jek/too
 its licences under `vendor/`. The build input test rebuilds each app in a temporary directory using the
 source files listed in its manifest. For JEKray, JEKion and JEKcad it also loads the development worker
 entry in Node and checks that the app takes over from the startup queue after `shared/worker/shim.js` runs.
-JEKray builds from its own files and `shared/` alone. Its isolated
-tests cover the build, command line, coating model and lens drawings. The other apps still list some
-JEKray modules. The JEKfilm and JEKion copies run their Node tests with their own examples from
-`demos/`. Cross-app comparisons of the glass catalogue and coatings transferred to a JEKray face
-run in the full checkout.
+
+### Testing a standalone app
+
+From the site root, with Node 22, Playwright 1.56.1 and its Chromium installed locally,
+run the following checks. JEKray's export tests also use Python with numpy, scipy, openpyxl and pandas.
+
+```sh
+node .github/scripts/test-isolated.mjs jekray
+node .github/scripts/test-isolated.mjs jekfilm
+```
+
+Each command makes a fresh directory, copies the app's manifest inputs, build tools, tests,
+fixtures and browser assets, builds and checks the page, compares it byte for byte with
+the committed output in the checkout and runs the app suite. Use `--no-browser` for the
+Node phase and, for JEKray, `--no-node` for the browser phase. JEKray opens a demo directly
+on both pages, adds a mirror and checks the work survives reload. JEKfilm opens the designer
+directly and tests editing, exports and recovery from a refused cloud save with a stand-in API.
+Site navigation, public links, API compatibility, account behaviour across editors and coating
+transfers are checked separately in the full checkout.
+
+The quick build check still accepts the named JEKray files used by JEKion, JEKcad and JEKsuite.
+It checks the development workers and a subset of Node tests. It does not prove independence.
+
+### Keeping changes local
+
+The editors supply button IDs and reporting labels in their own `src/io/usage-clicks.js`.
+Keep existing labels stable. The hub has no automatic click definitions. Reporting, opt-out
+and batching live in `shared/io/usage.js`. New event types also need the API allowlist and
+report labels. Each page installs its own account callbacks through `shared/core/app-hooks.js`.
+Keep mode selection, project state and editor behaviour in the app.
+
+`.github/scripts/integration/rebuilds.test.mjs` compares all five generated pages after private
+style and button edits and a shared coating edit. For the next two comparable product changes,
+record unrelated apps edited, changed production pages and required rebuilds separately from
+one-time migration work. A full CI run can still check unchanged apps.
 
 The dependency check compares manifests, imports and literal file references with
 [`app-dependencies.txt`](.github/scripts/app-dependencies.txt). Each line names the caller and the

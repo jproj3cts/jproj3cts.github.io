@@ -20,7 +20,7 @@ It works in 3D: every free-space part is placed freely in space, by its x and y,
 2. **Lay it out on paper first.** Choose the optical axis, place elements in order along it with their real spacings, and work out every angle from the rules below. Keep folds at 45 degrees where the real setup has them. Leave room between elements; two parts share an x and y only when one is above the other at a different "z", as in a periscope.
 3. **Write the file.** Use only the types, fields and values in the reference. Leave out any field whose default is right.
 4. **Record your assumptions.** Put in "notes" what the bench is, its source (a citation), each assumption and simplification, and any catalogue part numbers the person should check.
-5. **Hand it over.** Give the whole file in one fenced `json` block. Tell the person to open JEKray and either paste it with Ctrl+V on the bench, or save it as `name.jekray` and use **File › Open a .jekray file…**.
+5. **Hand it over.** Give the whole file in one fenced `json` block. Tell the person to open JEKray and either paste it with Ctrl+V on the bench, or save it as `name.jekray` and use **File › Open……**.
 6. **Fix what the tool reports.** When a file opens with changes, the tool lists them in an import report. If the person pastes that report back to you, correct every line and give the whole file again.
 
 ## The file
@@ -43,16 +43,17 @@ A `.jekray` file is one JSON object:
 | format | always "jekray" |
 | version | {{VERSION}} |
 | name | the project's title |
-| notes | free text shown under Edit › Bench notes…: purpose, citation, assumptions, parts to check |
+| notes | free text shown under File › Bench notes…: purpose, citation, assumptions, parts to check |
 | elements | the elements (see the reference) |
 | fibres | optional: fibres between ports, each {"a": [element id, port], "b": [element id, port], "len": metres, "loss": dB/km, "disp": ps/(nm km) or leave out for standard single-mode fibre, "gamma": the Kerr nonlinearity in 1/(W km) or leave out (1.3 for standard fibre at 1550 nm; pulses strong enough undergo self-phase modulation), "ftype": "smf" (keeps polarisation, the default) or "random" (standard fibre as laid, with a "seed") or "pm" (with "key" degrees, "beat" mm and "per" dB) or "mm" (multimode), "conn": its ends, "splice" (no reflection, the default), "pc" or "apc" connectors (45 or 65 dB return loss) or "flat" cleaves (4%), "path": [{"x", "y"}, ...]} |
 | assemblies | optional: lens assemblies, lenses and round stops on one axis designed together, each {"id": the group its parts carry as "group", "name", "ref": the id of a lens whose facing sets the axis, "rev": true if the light runs against that lens's facing, "cond": {"aperture": {"kind": "epd" (entrance pupil diameter, mm) or "fno", "v"}, "fields": [{"deg", "w"}], "waves": [{"nm", "w"}], "primary": index of the primary wavelength}}; the tool adds "design" (its element data’s solves, variables and merit function) itself, so leave that out. Leave it out unless asked for an assembly |
 | benches | optional, for several tabs: [{"id": "b1", "name": "Laser table"}, ...]; then give each element "bench": its tab's id |
 | maxBounces | optional: interactions per ray (default 200). Raise it for high-finesse cavities |
 | minPower | optional: rays weaker than this % of their source are dropped (default 0.1). Lower it (to 1e-4) for cavities and faint ports |
+| accuracy | optional: how finely the light is worked out, "draft", "normal" (the default) or "fine": half or twice the rays and samples, a field grid of 128 or 512 points and a power floor of 1% or 0.01% for the sources that leave their rays and popN at the level's own figures. "custom" with "accCustom": {"rays": a factor on 11, "grid": 128 to 1024, "floor": %, "map", "vol", "pupil", "dip", "cone", "cav": factors 0.25 to 4}. Leave it out unless asked |
 | view | optional: {"cx", "cy", "scale"}. Leave it out and the tool fits the view |
 | style | optional: the bench's look, {"bg": a colour "#rrggbb" (dark as it is; light, such as "#ffffff" for a figure, drawn light with dark lines), "holes": false to hide the grid holes}. Leave it out for the dark breadboard |
-| light | optional: how the light is shown, for every source alike: {"rays": false to hide the rays, "envelope": false to hide the Gaussian beams' outlines, "field": true to show the diffracted field, "scale": "lin", "log" (30 dB) or "log60" (60 dB) for the field, "byPower": false to draw every beam at full strength rather than as bright as the power it carries}. Leave it out for rays and envelopes drawn by their power |
+| light | optional: the bench's light model, one of three, drawn and read by every part: {"rays": true, "envelope": false, "field": false} for Rays, {"rays": false, "envelope": true, "field": false} for Gaussian beams, {"rays": false, "envelope": false, "field": true} for the diffracted field (needed for a particle, a screen's Trap or Diffraction maps and a cavity's solved field); "scale": "lin", "log" (30 dB) or "log60" (60 dB) for the field, "byPower": false to draw every beam at full strength rather than as bright as the power it carries. Leave it out for Gaussian beams drawn by their power. Lamps and LEDs are rays in every model |
 
 Give every element a unique "id" (short words like "laser" or "m1" are best) and a clear "name". Fibres and split sources refer to elements by id; a name also works.
 
@@ -128,7 +129,7 @@ When a file is opened, JEKray lists anything it could not use as written: an unk
 
 ## Part packs
 
-A person may instead ask for a **part pack**: a set of ready-made parts and glasses (a catalogue, a course kit) that they install with **File › Part packs and modules…** and then add from **+ Add part › Packs**. A pack is one JSON object, {"format": "jekpack", "version": 1, "id": "maker.name" (2 to 64 lower-case letters, digits, dots, dashes or underscores), "name", "author", "packVersion", "description", "licence", "glasses": [{"glass": a name, "table": {"wl": [µm], "n": [...]}} or {"glass", "nd", "vd"}], "parts": [{"name", "summary", "group", "elements": [elements exactly as in a .jekray file, positioned about (0, 0)], "fibres": [...]}]}. A material naming one of the pack's glasses gets its data. Packs hold data only: never add "code" or "scripts", which make the tool refuse the pack.
+A person may instead ask for a **part pack**: a set of ready-made parts and glasses (a catalogue, a course kit) that they install with **Tools › Part packs and modules…** and then add from **+ Add part › Packs**. A pack is one JSON object, {"format": "jekpack", "version": 1, "id": "maker.name" (2 to 64 lower-case letters, digits, dots, dashes or underscores), "name", "author", "packVersion", "description", "licence", "glasses": [{"glass": a name, "table": {"wl": [µm], "n": [...]}} or {"glass", "nd", "vd"}], "parts": [{"name", "summary", "group", "elements": [elements exactly as in a .jekray file, positioned about (0, 0)], "fibres": [...]}]}. A material naming one of the pack's glasses gets its data. Packs hold data only: never add "code" or "scripts", which make the tool refuse the pack.
 
 ## Element reference
 
@@ -154,13 +155,13 @@ A light source: a fan of rays and, its field starting from a Gaussian beam ("gau
 | gauss | `false` | true (a new source’s): its field starts from a Gaussian beam, w0 and z0; false: from even illumination across the fan (a uniform pupil, its edge soft). |
 | w0 | `0.35` | mm: the 1/e² waist radius. |
 | z0 | `0` | mm: how far ahead of the source the waist is (negative: behind it). |
-| popN | `256` | grid points for the field: 128, 256, 512 or 1024. |
+| popN | `256` | grid points for the field: 128, 256, 512 or 1024. At the bench's accuracy's own figure (Draft 128, Normal 256, Fine 512) it follows the accuracy. |
 | popModel | `"auto"` | "auto" (round when it can be) or "2d". |
 | traceRays | `true` | always true: the bench’s light (rays) turns the rays off, for every source. |
 | pol | `"unpolarised"` | "unpolarised", "s" (out of the bench plane), "p" (in the plane) or "linear" (then polAngle). |
 | polAngle | `45` | degrees from p, for pol "linear". |
 | lines | `[]` | extra wavelengths in nm, up to 12. |
-| rays | `11` | number of rays in the fan, 1 to 501 (use 1 to 11 with gauss). |
+| rays | `11` | number of rays in the fan, 1 to 1001 (use 1 to 11 with gauss); a lamp's rays in all. Left at the bench's accuracy's own figure (11, a lamp 500, a flat lamp 180 at Normal; half at Draft, twice at Fine) it follows the accuracy. |
 | power | `1` | mW. |
 | coh | `0` | coherence length in mm, with cmode "line"; 0 for a single frequency. |
 | splitFrom | `null` | id of another source this one is split from (same laser, so they interfere); null for a laser of its own. |
@@ -358,7 +359,7 @@ A fibre tip: takes free-space light into a fibre by mode overlap, and sends a fi
 | na | `0.12` | numerical aperture. |
 | emitRays | `5` | rays in the fan it sends out, 0 to 51. |
 | coll | `0` | mm: the focal length of a collimating lens on the tip (0, the default, for a bare tip). With one, a single-mode tip sends out a collimated beam of 1/e² radius λf/(π w), w the fibre mode, and takes in by that beam's mode. |
-| popN | `256` | grid points for the field of the beam it sends out: 128, 256, 512 or 1024. |
+| popN | `256` | grid points for the field of the beam it sends out: 128, 256, 512 or 1024; at the bench's accuracy's own figure (Draft 128, Normal 256, Fine 512) it follows the accuracy. |
 | popModel | `"auto"` | "auto" (round when it can be) or "2d" (always 2D, with polarisation). |
 
 ### "detector": Photodetector
@@ -1082,7 +1083,7 @@ Optical parts have electrical ports after their fibre ports: a "detector" (free 
 
 **ports:** 0 = in (in), 1 = out (out)
 
-Custom component is experimental. To add or edit one, enable it under Help › Experimental features. Set `customDC` to `{"input":"V","output":"V","body":"let output = 2 * voltageV;","returnName":"output"}`. Either unit can be `"V"` (a voltage) or `"A"` (a current). A new part starts with both units `null` (None) and empty body and return fields. Use `voltageV` for a voltage input or `currentA` for a current input. The body supports numeric `let` and `const` declarations, assignments and `if/else`. The named variable must hold a finite number at the return line. The body can be at most 2048 characters: a longer one is kept in the file but does not run. The function is applied to the signal as it is in time, so tones on the input come out as the function makes them (their harmonics too), and noise passes by the function’s slope.
+Custom component is experimental. To add or edit one, enable it under Settings › Experimental features. Set `customDC` to `{"input":"V","output":"V","body":"let output = 2 * voltageV;","returnName":"output"}`. Either unit can be `"V"` (a voltage) or `"A"` (a current). A new part starts with both units `null` (None) and empty body and return fields. Use `voltageV` for a voltage input or `currentA` for a current input. The body supports numeric `let` and `const` declarations, assignments and `if/else`. The named variable must hold a finite number at the return line. The body can be at most 2048 characters: a longer one is kept in the file but does not run. The function is applied to the signal as it is in time, so tones on the input come out as the function makes them (their harmonics too), and noise passes by the function’s slope.
 
 ### kind "mixer": Mixer
 

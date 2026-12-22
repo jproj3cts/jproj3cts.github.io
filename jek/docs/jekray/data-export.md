@@ -2,14 +2,14 @@
 layout: docs
 title: Exporting data
 permalink: /jek/docs/jekray/data-export/
-description: "File › Export data: the numbers behind a bench (its readouts, plots, screens' rays and field maps, Gaussian beams, sweeps and studies, and its parts) as CSV, JSON, Excel, NumPy or MATLAB files; what each holds, column by column with its unit, how each format is laid out, and how to open it in Excel, Python and MATLAB. A script's save() writes the same files. And File › Export › Video or GIF: the bench or the 3D view as a clip, for a set time or a sweep a frame a step."
+description: "File › Export › Data: the numbers behind a bench (its readouts, plots, screens' rays and field maps, Gaussian beams, sweeps and studies, and its parts) as CSV, JSON, Excel, NumPy or MATLAB files; what each holds, column by column with its unit, how each format is laid out, and how to open it in Excel, Python and MATLAB. A script's save() writes the same files. And File › Export › Video or GIF: the bench or the 3D view as a clip, for a set time or a sweep a frame a step."
 ---
 
-<p class="dx-lead">Everything the bench works out can leave it as numbers: <strong>File › Export data…</strong> writes the readouts, the plots' curves, each screen's rays and field, the Gaussian beams, the sweeps and studies, and the bench itself, as CSV, JSON, Excel, NumPy or MATLAB files. Each file says what it holds: the bench, the JEKray version, the date, every column's unit, and the settings of the parts the numbers come from. A script can write the same files with <a href="/jek/docs/jekray/scripting/#saving-files"><code>save()</code></a>.</p>
+<p class="dx-lead">Everything the bench works out can leave it as numbers: <strong>File › Export › Data…</strong> writes the readouts, the plots' curves, each screen's rays and field, the Gaussian beams, the sweeps and studies, and the bench itself, as CSV, JSON, Excel, NumPy or MATLAB files. Each file says what it holds: the bench, the JEKray version, the date, every column's unit, and the settings of the parts the numbers come from. A script can write the same files with <a href="/jek/docs/jekray/scripting/#saving-files"><code>save()</code></a>.</p>
 
 ## Exporting
 
-Choose **File › Export data…**. The window lists each kind of data with how many the bench has, as *Screens (3)*; one the bench has none of is greyed. Tick what to export, pick a format, and choose **Export**: one file comes down, named after the bench (*Michelson - readouts.zip*, or *Michelson - data.xlsx* for several kinds). **Export everything** puts every kind there is into one file in the format picked.
+Choose **File › Export › Data…**. The window lists each kind of data with how many the bench has, as *Screens (3)*; one the bench has none of is greyed. Tick what to export, pick a format, and choose **Export**: one file comes down, named after the bench (*Michelson - readouts.zip*, or *Michelson - data.xlsx* for several kinds). **Export everything** puts every kind there is into one file in the format picked.
 
 | Format | What comes down | Needs |
 |---|---|---|
@@ -19,7 +19,7 @@ Choose **File › Export data…**. The window lists each kind of data with how 
 | NumPy | one `.npz` file | JEKrayPro |
 | MATLAB | one `.mat` file (Level 5) | JEKrayPro |
 
-**File › Export data…** needs [JEKrayPro](/jek/products/design-software/jekray/#pricing), in every format. A plot's own **CSV** and a screen's **Export data (CSV)**, in their panels, need only a free account.
+**File › Export › Data…** needs [JEKrayPro](/jek/products/design-software/jekray/#pricing), in every format. A plot's own **CSV** and a screen's **Export data (CSV)**, in their panels, need only a free account.
 
 The numbers are the ones the panels show, worked out for the bench as it is when you export: a screen's diffracted field is worked out to the end first if it has not been yet, so a big field can take a few seconds.
 
@@ -69,7 +69,7 @@ One table, a row for each Gaussian beam segment, from the face it starts at to t
 
 ### Sweep results
 
-Each parameter given a sweep (its part, path, range, wave, frequency in Hz, phase and its value now); each receiving horn's frequency sweep (frequency in GHz, S21 in dB, coupling); and what the bench's studies last found: **Tolerance the bench**'s sensitivity table and Monte Carlo trials, and **Optimise the bench**'s values and goals at the start and at the best, with its merit trace by trace and its scan.
+Each parameter given a sweep (its part, path, range, wave, frequency in Hz, phase and its value now); each receiving horn's frequency sweep (frequency in GHz, S21 in dB, coupling); and what the bench's studies last found: **Sweeps › Scan**'s steps and readings, **Sweeps › Tolerance**'s sensitivity table and Monte Carlo trials, and **Sweeps › Optimise**'s values and goals at the start and at the best, with its merit trace by trace and its scan.
 
 ### The bench
 

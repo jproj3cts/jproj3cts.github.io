@@ -193,7 +193,7 @@ export function tolCard(ctx) {
     }
     right.append(h('div', { class: 'rt-readout' }, h('dl', null, ...rr.flatMap(([a, b]) => [h('dt', null, a), h('dd', { class: 'mono' }, b)]))));
   }
-  card.append(helpLine('Tolerances the design against its own conditions.', ['Tolerance the bench, in the Sweeps menu, varies the bench’s parts as they stand there; this tab tolerances the lens design against its own conditions.'], 'rt-lsub'));
+  card.append(helpLine('Tolerances the design against its own conditions.', ['Sweeps › Tolerance varies the bench’s parts as they stand there; this tab tolerances the lens design against its own conditions.'], 'rt-lsub'));
   return card;
 }
 

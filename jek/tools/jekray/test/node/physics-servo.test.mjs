@@ -2,7 +2,8 @@
    gain is C P and its step the closed loop integrated here; a disturbance on the drive is cut by |1 / (1 + L)|; a
    loop past its gain margin oscillates near f180, and not below it; white noise on the drive, solved in time,
    has the spectrum the loop gain gives it; the grid the light is read on splits where a laser goes dark; a cavity
-   held on its resonance by the tracer is refused; a mirror's piezo moves it along its normal. */
+   held on its resonance by the tracer is refused, as is a loop on a photodiode the light model does not read or on a
+   signal refused upstream; a mirror's piezo moves it along its normal; standing alone, it clips or refuses as any block. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { workerShim } from '../../src/worker/shim.js';
@@ -57,6 +58,15 @@ test('a PI loop: its gain is C P, its step the closed loop integrated', () => {
   }
 });
 
+test('a servo of the wrong sign runs to its rail, where its loop is open, and says to change its sign', () => {
+  // (kp 3: its gain round the loop, off the rail, is -3)
+  const L = run([laser, pd(1000), servo({ sign: 1, kp: 3, ki: 2000, tsim: 0.01 })], wires(['P', 0, 'S', 0], ['S', 2, 'L', 0]));
+  assert.ok(L && Math.abs(L.u - 10) < 1e-9, 'at its rail: ' + (L && L.u));
+  // (held at its rail it passes nothing on about there: no unity gain, no margins)
+  assert.ok(!(L.fu > 0) && L.Lre.every(v => v === 0), 'loop open at the rail');
+  assert.ok(L.notes.some(n => /end of its range/.test(n)) && L.notes.some(n => /change its Sign/.test(n)), JSON.stringify(L.notes));
+});
+
 test('a disturbance on the drive is cut by |1 / (1 + L)|', () => {
   const swing = lock => {
     const L = run([laser, pd(1000), servo({ kp: 1, ki: 2000, tsim: 0.05, lock }), { id: 'G', type: 'elec', kind: 'sig', name: 'G', x: 0, y: 100, angle: 0, wave: 'sine', f: 200, amp: 0.05 },
@@ -104,8 +114,31 @@ test('a cavity held on its resonance by the tracer has nothing to lock to', () =
     { id: 'M1', type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25, reflect: 99 },
     { id: 'M2', type: 'mirror', name: 'M2', x: 250, y: 0, angle: 180, length: 25, reflect: 99.9, R: 500 },
     { id: 'P', type: 'detector', name: 'PD', x: 300, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1e6 },
-    servo({ sign: 1, sp: 0.1, kp: 0, ki: 1e4, tsim: 1e-3 })], wires(['P', 0, 'S', 0], ['S', 2, 'L', 1]), { minPower: 1e-6 });
+    servo({ sign: 1, sp: 0.1, kp: 0, ki: 1e4, tsim: 1e-3 })], wires(['P', 0, 'S', 0], ['S', 2, 'L', 1]), { minPower: 1e-6, light: { field: true } });
   assert.ok(L && L.notes.some(n => /As built/.test(n)) && L.evals === 0, JSON.stringify(L && L.notes));
+  // (and its output is not worked out: never left at its offset as if the loop ended there)
+  assert.ok(solve().out.get('S#2').refused, 'refused');
+});
+
+test('a loop is not closed on a reading the light model does not give, nor on a signal refused upstream', () => {
+  // the cavity's light in Rays: one laser's light on the photodiode by many paths, whose fringe rays cannot give
+  const cav = [
+    { id: 'L', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.290988, z0: 80, pol: 's', power: 1, ext: true, fmk: 0.001 },
+    { id: 'M1', type: 'mirror', name: 'M1', x: 0, y: 0, angle: 0, length: 25, reflect: 99 },
+    { id: 'M2', type: 'mirror', name: 'M2', x: 250, y: 0, angle: 180, length: 25, reflect: 99.9, R: 500 },
+    { id: 'P', type: 'detector', name: 'PD', x: 300, y: 0, angle: 180, length: 10, material: 'custom', resp: 1, gain: 1000, bandwidth: 1e6 },
+    servo({ sign: 1, sp: 0.1, kp: 0, ki: 1e4, tsim: 1e-3 })];
+  const A = run(cav, wires(['P', 0, 'S', 0], ['S', 2, 'L', 1]), { minPower: 1e-6, light: { rays: true, envelope: false, field: false } });
+  assert.ok(A && A.notes.some(n => /light model/.test(n) && /not solved/.test(n)) && !A.series, JSON.stringify(A && A.notes));
+  const R = solve();
+  assert.ok(R.out.get('S#2').refused, 'its output refused');
+  // the PI loop with its setpoint from an amplifier clipping two tones too far apart to follow
+  const gens = [{ id: 'G0', type: 'elec', kind: 'sig', name: 'G0', x: 0, y: 100, angle: 0, wave: 'sine', f: 1000, amp: 6 }, { id: 'G1', type: 'elec', kind: 'sig', name: 'G1', x: 0, y: 140, angle: 0, wave: 'sine', f: 2e7, amp: 6 },
+    { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: 30, y: 120, angle: 0 }, { id: 'A', type: 'elec', kind: 'amp', name: 'Amp', x: 60, y: 120, angle: 0, gain: 1, bw: 1e9, vmax: 5 }];
+  const B = run([laser, pd(1000), servo({ kp: 1, ki: 2000, tsim: 0.01 }), ...gens],
+    wires(['P', 0, 'S', 0], ['S', 2, 'L', 0], ['G0', 0, 'M', 0], ['G1', 0, 'M', 1], ['M', 2, 'A', 0], ['A', 1, 'S', 1]));
+  assert.ok(B && B.notes.some(n => /Amp/.test(n) && /not solved/.test(n)), JSON.stringify(B && B.notes));
+  assert.ok(solve().out.get('S#2').refused, 'its output refused');
 });
 
 test('a mirror on a piezo moves along its normal by its nm a volt', () => {
@@ -172,13 +205,47 @@ test('a servo alone, past its range: stepped in time, its waveform as a brute-fo
     assert.ok(Math.abs(A.o.dc - B.dc) < 2e-3, 'dc ' + A.o.dc + ' for ' + B.dc);
     for (const f of C.fs) near(A.at(f), B.at(f), 2e-3, JSON.stringify(C.gens) + ' at ' + f + ' Hz');
     assert.ok(A.notes.some(n => /end of its range/.test(n)), JSON.stringify(A.notes));
-    // fast enough to follow a knob: a few milliseconds
-    assert.ok(A.ms < 50, A.ms + ' ms');
+    // fast enough to follow a knob: some milliseconds, the second time it is asked (the first compiles the code)
+    const ms = Math.min(A.ms, alone(C.gens, Object.assign({}, C.sv, { voff: 1e-9 })).ms);
+    assert.ok(ms < 50, ms + ' ms');
   }
 });
 
-test('a servo alone with tones too far apart to step through: shown unclipped, and said so', () => {
+test('a servo alone with tones too far apart to step through: refused, as any block clipping them is', () => {
+  // its output past its range
   const A = alone([{ f: 1000, amp: 6 }, { f: 2e7, amp: 6 }], { kp: 1, ki: 0, voff: 0 });
-  near(A.at(1000), [0, -6], 1e-6, 'unclipped');
-  assert.ok(A.notes.some(n => /too far apart/.test(n)), JSON.stringify(A.notes));
+  assert.ok(A.o.refused && A.notes.some(n => /too far apart/.test(n)), JSON.stringify([A.o.refused, A.notes]));
+  // its integrator past its limit
+  const B = alone([{ f: 1000, amp: 1 }, { f: 2e7, amp: 0.1 }], { kp: 0.1, ki: 1e5, voff: 0 });
+  assert.ok(B.o.refused && B.notes.some(n => /integrator/.test(n) && /too far apart/.test(n)), JSON.stringify([B.o.refused, B.notes]));
+  // inside its range they are linear, and worked out
+  const C = alone([{ f: 1000, amp: 1 }, { f: 2e7, amp: 1 }], { kp: 1, ki: 0, voff: 0 });
+  assert.ok(!C.o.refused && !C.notes.length, JSON.stringify(C.notes));
+  near(C.at(1000), [0, -1], 1e-6, 'linear');
+  // and a block it feeds is refused too
+  loadProject({ format: 'jekray', version: 1, name: 't', elements: [
+    { id: 'G0', type: 'elec', kind: 'sig', name: 'G0', x: 0, y: 0, angle: 0, wave: 'sine', f: 1000, amp: 6 }, { id: 'G1', type: 'elec', kind: 'sig', name: 'G1', x: 0, y: 40, angle: 0, wave: 'sine', f: 2e7, amp: 6 },
+    { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: 30, y: 0, angle: 0 },
+    { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 50, y: 0, angle: 0, sign: 1, sp: 0, kp: 1, ki: 0, ilim: 10, vmin: -10, vmax: 10, bw: 1e12 },
+    { id: 'F', type: 'elec', kind: 'lpf', name: 'F', x: 80, y: 0, angle: 0, fc: 100, order: 1 }],
+    fibres: [{ a: ['G0', 0], b: ['M', 0] }, { a: ['G1', 0], b: ['M', 1] }, { a: ['M', 2], b: ['S', 0] }, { a: ['S', 2], b: ['F', 0] }] });
+  const R = solve();
+  assert.ok(R.out.get('F#1').refused && R.warn.get('F').some(n => /not worked out/.test(n)), JSON.stringify(R.warn.get('F')));
+});
+
+test('a servo alone near its rail with noise: held there as an amplifier is (Gaussian noise, its mean and rms)', () => {
+  // the same signal into a servo of kp 1 and into an amplifier of gain 1, both held to +-10 V
+  const mk = (kind, o) => Object.assign({ id: 'X', type: 'elec', kind, name: 'X', x: 50, y: 0, angle: 0 }, o);
+  const one = X => {
+    loadProject({ format: 'jekray', version: 1, name: 't', elements: [
+      { id: 'D', type: 'elec', kind: 'dc', name: 'D', x: 0, y: 0, angle: 0, v: 9.98 }, { id: 'N', type: 'elec', kind: 'noise', name: 'N', x: 0, y: 40, angle: 0, psd: 1e5, bw: 1e5 },
+      { id: 'M', type: 'elec', kind: 'sum', name: 'M', x: 30, y: 0, angle: 0 }, X],
+      fibres: [{ a: ['D', 0], b: ['M', 0] }, { a: ['N', 0], b: ['M', 1] }, { a: ['M', 2], b: ['X', 0] }] });
+    const R = solve(), S = R.out.get(X.kind === 'servo' ? 'X#2' : 'X#1');
+    return { S, rms: ELEC_IN.FG.reduce((a, f, i, F) => i ? a + 0.5 * (S.psd[i] + S.psd[i - 1]) * (f - F[i - 1]) : a, 0) ** 0.5, notes: R.warn.get('X') || [] };
+  };
+  const A = one(mk('servo', { sign: 1, sp: 0, kp: 1, ki: 0, ilim: 10, vmin: -10, vmax: 10, bw: 1e12 })), B = one(mk('amp', { gain: 1, bw: 1e12, vmax: 10, en: 0 }));
+  // (31.6 mV rms of noise 20 mV below the rail: much of it clipped)
+  assert.ok(A.S.dc < 9.98 && A.rms < 0.0316 && Math.abs(A.S.dc - B.S.dc) < 1e-9 && Math.abs(A.rms - B.rms) < 1e-6 * B.rms, [A.S.dc, B.S.dc, A.rms, B.rms].join(' '));
+  assert.ok(A.notes.some(n => /held to its range/.test(n)), JSON.stringify(A.notes));
 });

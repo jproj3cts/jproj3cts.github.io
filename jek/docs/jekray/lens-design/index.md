@@ -39,7 +39,7 @@ A lens off the axis by less than its half-width is *decentred*, one turned from 
 
 An assembly is picked and moved as one, drawn with a dashed outline and its name. Its panel places it by its **X** and **Y** (its first vertex), **Angle** (the way its axis runs) and **Height z**: these move or turn every part together, leaving the design unchanged. Ctrl-click a part to edit it alone; a part moved off the axis turns the outline red. **Split into parts** gives back the separate lenses and stops where they are.
 
-**Starting from nothing.** **Tools › Optics designer, new…** in JEKray, **File › New design** in the Optics designer, or **New › Optical design** in JEKsuite starts a design (a 10 mm stop and a biconvex N-BK7 singlet of about 50 mm focal length, designed for the F, d and C lines) in the Optics designer. **Optics designer, of the selection** opens the selected lenses and stops as one design, making them an assembly if they are not one already. The same menu opens the [RF designer](/jek/docs/jekray/rf/designer/) and the [Coating designer](/jek/docs/jekray/jekfilm/).
+**Starting from nothing.** **Tools › Optics designer…** in JEKray, **File › New design** in the Optics designer, or **New › Optical design** in JEKsuite starts a design (a 10 mm stop and a biconvex N-BK7 singlet of about 50 mm focal length, designed for the F, d and C lines) in the Optics designer. **Optics designer, of the selection** opens the selected lenses and stops as one design, making them an assembly if they are not one already. The same menu opens the [RF designer](/jek/docs/jekray/rf/designer/) and the [Coating designer](/jek/docs/jekray/jekfilm/).
 
 ## The prescription
 
@@ -104,7 +104,7 @@ in three dimensions, so skew rays are traced as exactly as meridional ones. A ra
 
 The Optics designer's bar has the design's name (edited there; it is the file's name too), **File**, Undo and Redo, **Keep as a part…**, **Report (PDF)**, **Save** and **Use on a bench**, which puts the design on JEKray's bench with a source for each field (collimated, as wide as the entrance pupil) and a screen at the image. A bench using the design follows every change made here, as above.
 
-In JEKray, **File › Import an element (.zmx)…** with **Open it in the Optics designer** ticked reads a lens file as an assembly on the bench and opens it here.
+In JEKray, **File › Import › An element (.zmx)…** with **Open it in the Optics designer** ticked reads a lens file as an assembly on the bench and opens it here.
 
 ### Design conditions
 
@@ -335,7 +335,7 @@ A face with a thin-film stack but no coating specification (one typed in by hand
 
 ### The bench's own tools
 
-**Optimise the bench** and **Tolerance the bench** (the Sweeps menu) work on the whole bench, its positions, alignment and coupling, over the swept values. A lens design is optimised in its workspace, against its own conditions.
+The **Sweeps** window's **Optimise** and **Tolerance** tabs work on the whole bench, its positions, alignment and coupling, over the swept values. A lens design is optimised in its workspace, against its own conditions.
 
 ### Analyses
 
@@ -433,7 +433,7 @@ An assembly's panel compares the light the bench sends it with its design condit
 
 ## Lens files
 
-**File › Import an element (.zmx)…** reads a file of several lenses, or one with a stop of its own, as an assembly with the file's aperture, fields and wavelengths as its conditions. **Export as an element file** from an assembly's panel writes its prescription with the stop where it is and its conditions (a finite object as the object surface's thickness, its fields as object heights). A folded, tilted or decentred assembly is written with coordinate breaks, each surface in its own frame: the step along the current z is the previous thickness, then a break decentres along x and y and tilts about x, the new y and the new z, right-handed, in degrees. After an odd number of mirrors the light runs along −z, with negative thicknesses and sags of the other sign, as the format has it. Coatings are not written.
+**File › Import › An element (.zmx)…** reads a file of several lenses, or one with a stop of its own, as an assembly with the file's aperture, fields and wavelengths as its conditions. **Export as an element file** from an assembly's panel writes its prescription with the stop where it is and its conditions (a finite object as the object surface's thickness, its fields as object heights). A folded, tilted or decentred assembly is written with coordinate breaks, each surface in its own frame: the step along the current z is the previous thickness, then a break decentres along x and y and tilts about x, the new y and the new z, right-handed, in degrees. After an odd number of mirrors the light runs along −z, with negative thicknesses and sags of the other sign, as the format has it. Coatings are not written.
 
 **Export for CAD (.step)** (with a free account) writes the parts as solids for mechanical design, in the design's own frame (first vertex at the origin, light along +z, folds and tilts as designed), to ISO 10303-21 and the AP214 protocol, in millimetres; **Export as a mesh (.stl)** writes the same solids in triangles. Each glass between two faces is a solid (a cemented doublet gives two), its faces run out to the diameter with a flat shoulder where a steep face cannot, and its edge a cylinder; a mirror is a disk with a flat back; a stop a washer 1 mm thick. A sphere is written as a sphere, a flat as a plane, and a conic or asphere as its profile turned about the axis, a cubic B-spline through 33 points. Cylindrical and freeform faces are left out, and the export says so.
 

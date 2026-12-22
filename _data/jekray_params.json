@@ -49,7 +49,7 @@
     {
      "k": "popN",
      "def": "256",
-     "meaning": "grid points for the field: 128, 256, 512 or 1024."
+     "meaning": "grid points for the field: 128, 256, 512 or 1024. At the bench's accuracy's own figure (Draft 128, Normal 256, Fine 512) it follows the accuracy."
     },
     {
      "k": "popModel",
@@ -79,7 +79,7 @@
     {
      "k": "rays",
      "def": "11",
-     "meaning": "number of rays in the fan, 1 to 501 (use 1 to 11 with gauss)."
+     "meaning": "number of rays in the fan, 1 to 1001 (use 1 to 11 with gauss); a lamp's rays in all. Left at the bench's accuracy's own figure (11, a lamp 500, a flat lamp 180 at Normal; half at Draft, twice at Fine) it follows the accuracy."
     },
     {
      "k": "power",
@@ -651,7 +651,7 @@
     {
      "k": "popN",
      "def": "256",
-     "meaning": "grid points for the field of the beam it sends out: 128, 256, 512 or 1024."
+     "meaning": "grid points for the field of the beam it sends out: 128, 256, 512 or 1024; at the bench's accuracy's own figure (Draft 128, Normal 256, Fine 512) it follows the accuracy."
     },
     {
      "k": "popModel",

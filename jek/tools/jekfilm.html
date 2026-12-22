@@ -1438,6 +1438,8 @@
   .rt-imenu > button:hover .ic, .rt-imenu > .rt-sub:hover > .ic { opacity: 1; }
   .rt-imenu > button:disabled, .rt-imenu > button:disabled:hover { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
   .rt-imenu .sep { height: 1px; margin: 4px 0; background: var(--jek-line); }
+  /* a group's name over its choices (View's Light, Accuracy), in line with the items' words */
+  .rt-imenu > .rt-mhead { padding: 0.35rem 0.9rem 0.15rem 0.6rem; font: 600 0.72rem/1.3 var(--jek-sans); color: var(--jek-ink-soft); cursor: default; }
   /* an item present but not possible now (not signed in, no plan): a greyed box that says why, and offers the way */
   /* greyed only when it cannot be had: one with a Pro or Free account chip looks as any other, the chip saying what it needs */
   .rt-imenu > button.rt-off:not(.rt-proneed):not(.rt-acctneed), .rt-ctx button.rt-off:not(.rt-proneed):not(.rt-acctneed) { color: var(--jek-ink-soft); background: var(--jek-well); box-shadow: inset 0 0 0 1px var(--jek-line); border-radius: 2px; cursor: default; }
@@ -1988,6 +1990,10 @@
   .rt-app .rt-wrap { height: 100vh; height: 100dvh; min-height: 0; }
   .rt-app .rt-grid { display: block; position: relative; flex: 1; min-height: 0; }
   .rt-app .rt-stage { position: absolute; inset: 0; height: auto; min-height: 0; }
+  /* (the sweeps dock under it, at most half the screen) */
+  .rt-app .rt-stagecol { position: absolute; inset: 0; }
+  .rt-app .rt-stagecol > .rt-stage { position: relative; inset: auto; }
+  .rt-app .rt-dock { flex-basis: min(var(--dock-h, 300px), 50%); z-index: 31; }
   .rt-app .rt-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 50%; padding: 0.55rem 1rem calc(1rem + env(safe-area-inset-bottom));
     border-width: 1px 0 0; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,0.28); overscroll-behavior: contain; }
   .rt-app .rt-panel.rt-tall { max-height: calc(100% - 0.75rem); }
@@ -2174,6 +2180,77 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 .rt-boxnum input { width: 5.5rem; text-align: right; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink); background: transparent; border: 1px solid transparent; border-radius: 2px; }
 .rt-boxnum input:hover, .rt-boxnum input:focus { border-color: var(--jek-line-2); background: var(--rt-surface); outline: none; }
 .rt-boxpart { margin-top: 0.6rem; padding-top: 0.4rem; border-top: 1px solid var(--jek-line); }
+  /* the Sweeps dock (ui/sweeps-window.js), under the bench: the bench and the dock share the bench's column, the
+     bench giving up the dock's height (--dock-h, dragged by its grip); folded, only its head shows */
+  .rt-stagecol { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+  .rt-stagecol > .rt-stage { flex: 1 1 auto; min-height: 0; }
+  .rt-app .rt-stagecol > .rt-stage { flex: 1 1 0; }
+  .rt-dock { position: relative; flex: 0 0 var(--dock-h, 300px); display: flex; flex-direction: column; min-height: 0;
+    background: var(--jek-panel); border-top: 1px solid var(--jek-line-2); box-shadow: 0 -2px 8px rgba(0,0,0,0.08); }
+  .rt-dock[hidden] { display: none; }
+  .rt-dock.rt-folded { flex-basis: auto; }
+  .rt-dock.rt-folded .rt-dock-body { display: none; }
+  .rt-dock-grip { position: absolute; left: 0; right: 0; top: -4px; height: 8px; cursor: ns-resize; z-index: 3; touch-action: none; }
+  .rt-dock-grip::after { content: ""; position: absolute; left: 50%; top: 2px; width: 2.5rem; height: 4px; margin-left: -1.25rem; border-radius: 2px; background: var(--jek-line-2); }
+  .rt-dock-grip:hover::after, .rt-dock-grip:focus-visible::after { background: var(--jek-cyan); }
+  .rt-dock-grip:focus-visible { outline: none; }
+  .rt-dock.rt-folded .rt-dock-grip { display: none; }
+  .rt-dock-head { display: flex; align-items: flex-end; gap: 0.75rem; padding: 0.35rem 0.6rem 0 1rem; border-bottom: 1px solid var(--jek-line); flex: 0 0 auto; }
+  .rt-dock-head h2 { margin: 0 0.25rem 0.45rem 0; font-size: 0.95rem; }
+  .rt-dock-head .rt-tabs { margin: 0; border-bottom: 0; flex: 1 1 auto; }
+  .rt-dock-btn { align-self: center; width: 1.9rem; height: 1.9rem; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--jek-ink-soft); font: 1.1rem/1 var(--jek-sans); cursor: pointer; }
+  .rt-dock-btn:hover { background: var(--rt-chip); color: var(--jek-ink); }
+  .rt-dock-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+  .rt-dock-body > .rt-hint { margin: 0.5rem 1rem 0; }
+  /* each tab scrolls by itself; a tab of two columns scrolls each column by itself, so its results stay in view */
+  .rt-dock-body > section:not([hidden]) { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 0.6rem 1rem 0.8rem; }
+  .rt-dock-body > .rt-dock-two:not([hidden]) { overflow: hidden; padding: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .rt-dock-two > div { min-height: 0; overflow: auto; padding: 0.6rem 0 0.8rem; }
+  .rt-dock-two > div:first-child { padding-left: 1rem; }
+  .rt-dock-two > div:last-child { padding-right: 1rem; }
+  .rt-dock-body > section > .rt-hint:first-child, .rt-dock-two > div > .rt-hint:first-child { margin-top: 0; }
+  .rt-dock-two > div > canvas:first-child { margin-top: 0.2rem; }
+  .rt-dock-two:not([hidden]) { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(0, 1.5fr); gap: 0 1.5rem; align-items: start; }
+  .rt-dock-two .rt-actions { justify-content: flex-start; margin-top: 0.6rem; }
+  @media (max-width: 900px) {
+    .rt-dock-body > .rt-dock-two:not([hidden]) { display: block; overflow: auto; padding: 0 1rem 0.8rem; }
+    .rt-dock-two > div { overflow: visible; padding: 0.6rem 0 0 !important; }
+    .rt-dock-head { gap: 0.25rem; padding-left: 0.5rem; }
+    .rt-dock-head h2 { display: none; }
+    .rt-dock-head .rt-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    .rt-dock-head .rt-tab { flex: none; }
+    #swPlayList { overflow-x: auto; }
+    #swPlayList .rt-swtable { min-width: 40rem; }
+  }
+  /* its settings a row each, the name beside the box, so a tab's form fits the dock's height */
+  .rt-dock .rt-rows { gap: 0.2rem; }
+  .rt-dock .rt-rows > .rt-f { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; column-gap: 0.6rem; margin: 0; }
+  #sweepsDock .rt-rows > .rt-f > label { grid-column: 1; grid-row: 1; margin: 0; }
+  #sweepsDock .rt-rows > .rt-f > :nth-child(2) { grid-column: 2 / 3; grid-row: 1; width: 100%; min-width: 0; box-sizing: border-box; }
+  .rt-dock .rt-rows > .rt-f select, .rt-dock .rt-rows > .rt-f input { padding-top: 0.2rem; padding-bottom: 0.2rem; }
+  .rt-dock .rt-rows > .rt-f > .rt-tabs { flex-wrap: wrap; border-bottom: 0; }
+  .rt-dock .rt-rows > .rt-f > .rt-tabs .rt-tab { padding-top: 0.15rem; padding-bottom: 0.25rem; }
+  .rt-dock .rt-opt-h { margin: 0.5rem 0 0.25rem; font-size: 0.85rem; }
+  .rt-dock .rt-opt-term { padding: 0.4rem 0.6rem; }
+  /* the Sweeps dock's Play list and Tolerance's spreads */
+  .rt-swtable { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+  .rt-swtable th { white-space: nowrap; text-align: left; font-weight: 600; color: var(--jek-ink-soft); padding: 0.2rem 0.3rem; border-bottom: 1px solid var(--jek-line); }
+  .rt-swtable td { padding: 0.2rem 0.3rem; vertical-align: middle; }
+  .rt-swtable td:first-child { width: 2.2rem; }
+  .rt-swtable td:first-child > * { width: 2rem; min-width: 0; height: 1.7rem; padding: 0; }
+  .rt-swtable td input, .rt-swtable td select { width: 100%; min-width: 3.3rem; box-sizing: border-box; }
+  .rt-swtable td.rt-swname { max-width: 10rem; line-height: 1.2; overflow-wrap: anywhere; }
+  .rt-swtable td.rt-swname b { display: block; font-weight: 600; }
+  .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8em; }
+  .rt-swtable td.rt-swslider { min-width: 4.5rem; }
+  .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; }
+  .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; }
+  .rt-swtable .rt-swicon { width: 1.7rem; height: 1.7rem; padding: 0; margin-left: 0.15rem; font-size: 0.85rem; }
+  .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }
+  .rt-swtable tr.rt-swsub > td { padding-top: 0; font-size: 0.8rem; color: var(--jek-ink-soft); }
+  .rt-swtable tr.rt-swsub .rt-pbar { margin-top: 0.2rem; }
+  .rt-swtable td input[type=text] { font-family: var(--jek-mono); font-size: 0.82rem; padding: 0.15rem 0.3rem; }
+  .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }
 /* JEKfilm: on top of JEKray's style.css (its tokens, buttons, menus, dialogs, and the designer's cards it grew from) */
 html, body { margin: 0; background: var(--jek-well); }
 .film-ws { z-index: 1; }
@@ -3059,7 +3136,7 @@ function backMarks(now, first) {
 }
 /* ==========================================================================
    Data files, written here with no library: a zip (stored, or deflated where the browser can), CSV, JSON,
-   an Excel workbook (.xlsx), NumPy's .npz and MATLAB's .mat (Level 5). File › Export data and a script's
+   an Excel workbook (.xlsx), NumPy's .npz and MATLAB's .mat (Level 5). File › Export › Data and a script's
    save() hand these a set of named items, each a table (columns, each with its unit), an array (a shape and
    its numbers) or a value (anything JSON holds), with the context every file carries: the bench, JEKray's
    version, the date, the units, and the settings of the parts the numbers come from. Nothing here touches
@@ -6060,7 +6137,7 @@ function h(tag, attrs, ...kids) {
    What is JEKrayPro's, and what a free account does
    JEKrayPro is what lives on JEK's servers (benches saved to the cloud with their history, forks, teams) and, of the
    work done in the browser, the bench's and the designers' optimisers (with the global search and glass substitution) and tolerancing,
-   scripts and File › Export data, in every app. The rest of the designers' work is a free account's (freeWork):
+   scripts and File › Export › Data, in every app. The rest of the designers' work is a free account's (freeWork):
    design reports, drawings and exporting a design, JEKfilm's file and specification, making a part. Each goes
    through designPro(what) / proMark, which ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
    (jek-api FREE_LINKS): signed out they ask for an account; signed in the API says when they are used up (JEKray

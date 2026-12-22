@@ -6,7 +6,7 @@ description: Write and test a function that converts a voltage or a current on a
 element: { palette: Electronics, type: elec, kind: custom }
 ---
 
-Custom component is experimental. Sign in with a free account or JEKrayPro and open **Help › Experimental features**. Turn on experimental features and make sure **Custom component** is ticked. If you turn it off later, saved components still run and show their outputs. Turn it back on to edit their functions.
+Custom component is experimental. Sign in with a free account or JEKrayPro and open **Settings › Experimental features**. Turn on experimental features and make sure **Custom component** is ticked. If you turn it off later, saved components still run and show their outputs. Turn it back on to edit their functions.
 
 Choose **Add › Circuits › Custom component** to place the part. It starts with one input and one output, both set to **None**, and empty body and return fields.
 
@@ -34,8 +34,8 @@ The function is applied to the signal as it is in time, with no memory: the outp
 
 - **DC alone.** The output is the function of the DC level.
 - **Tones.** The input's waveform over one period is put through the function, and the output's DC and harmonics (up to the 99th) are read from the result. A gain of 2 doubles a tone. The limiter above clips a sine that reaches past 5 V, which puts odd harmonics on the output and lowers its DC. `voltageV * voltageV` turns a 1 kHz tone into a DC level and a 2 kHz tone.
-- **Noise.** Noise passes by the function's slope at the signal: its density is multiplied by the slope squared, averaged over the period.
+- **Noise.** With no tones, the output's mean and rms are the function's over the noise, taken as Gaussian, and its density keeps the noise's shape. With tones, the function is averaged over the noise at each moment of the period, so the DC and tones are exact (`voltageV * voltageV` puts the noise's variance in the DC). The noise in step with the input's is moved by the function's mean slope through the period, and the rest takes the input noise's spectrum ([Limits and clipping](/jek/docs/jekray/electronics/#limits-and-clipping)).
 
 ## Assumptions
 
-The function has no memory, so it cannot filter or delay. Tones that share no period (they are not all harmonics of the lowest) are read by the DC level and the strongest tone alone, and the part says so. Noise is taken as small beside the signal, so it follows the slope and makes no harmonics or mixing products of its own. Harmonics above the 99th, or above 10 GHz, are left off. Its return variable must be in scope and have a finite numeric value for the input. A mismatch or function error leaves the output unavailable and shows a note in the part panel. The wired output of a configured component with an open input is zero.
+The function has no memory, so it cannot filter or delay. Tones too far apart in frequency to share a period (they are not all harmonics of one frequency) are not worked out, and the part says so. Noise is taken as Gaussian, and the part of the output's noise not in step with the input's is given the input noise's spectrum. Harmonics above the 99th (the 511th with noise on the input), or above 10 GHz, are left off. Its return variable must be in scope and have a finite numeric value for the input. A mismatch or function error leaves the output unavailable and shows a note in the part panel. The wired output of a configured component with an open input is zero.

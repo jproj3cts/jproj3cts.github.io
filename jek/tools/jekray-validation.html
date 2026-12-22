@@ -1832,6 +1832,8 @@ const ALL_CASES = [
     tolerance: 'The error signal’s slope within 1% of D; the unity gain within 1%; the residual frequency noise and the error signal’s noise from the loop gain where it ends within 2%; from the run in time within 12% (50 ms of noise 3 kHz wide is about 150 independent frequencies, an rms known to some 6%); the laser ends within 5 kHz of the line. Added after the first runs: the loop gain at 0.01 Hz within 2%, where its phase reaches −180° within 1% and the gain margin there within 2%.',
     async run(J, R) {
       const Q = R.pdh, checks = [], benches = [], plots = [];
+      // (a cavity's light is solved in the diffracted field: the benches are read in it)
+      const FIELD = { rays: false, envelope: false, field: true };
       const optics = dx => [
         { id: 'L', type: 'source', name: 'Laser', x: -80, y: 0, angle: 0, wavelength: 1064, width: 0.5, rays: 1, gauss: true, w0: 0.290988, z0: 80, pol: 's', power: 1, popN: 256, ext: true, fmk: Q.fmk_Hz_per_V / 1e9 },
         { id: 'E', type: 'eom', name: 'EOM', x: -60, y: 0, angle: 0, fm: 20, beta: Q.beta },
@@ -1845,18 +1847,18 @@ const ALL_CASES = [
         { id: 'F', type: 'elec', kind: 'lpf', name: 'LPF', x: 60, y: -80, angle: 0, fc: Q.lpf_Hz, order: 1 }];
       const wDemod = [{ a: ['P', 0], b: ['X2', 0] }, { a: ['O', 0], b: ['X2', 1] }, { a: ['X2', 2], b: ['F', 0] }];
       // where the cavity's resonance is as built, and the end mirror moved onto it
-      J.load(bench('PDH cavity, as built', optics(0), { minPower: 1e-6 })); J.setCavityLock('built'); J.pdSignal('PD');
+      J.load(bench('PDH cavity, as built', optics(0), { minPower: 1e-6, light: FIELD })); J.setCavityLock('built'); J.pdSignal('PD');
       const C = J.shownCavity(), wrap = x => x - 2 * Math.PI * Math.round(x / (2 * Math.PI)), dx = wrap(C.delta - C.dLock) / (4 * Math.PI / 1064e-6);
       // the error signal's slope: the laser tuned 20 kHz either way by a steady drive
       const slopeAt = v => { const d = bench('PDH error signal, the laser tuned by ' + v + ' V', [...optics(dx), ...demod, { id: 'D', type: 'elec', kind: 'dc', name: 'Tune', x: 90, y: -80, angle: 0, v }],
-        { minPower: 1e-6, fibres: [...wDemod, { a: ['D', 0], b: ['L', 1] }] }); J.load(d); J.setCavityLock('built'); const s = J.elec.signal('LPF', 0); return s ? s.dc : NaN; };
+        { minPower: 1e-6, light: FIELD, fibres: [...wDemod, { a: ['D', 0], b: ['L', 1] }] }); J.load(d); J.setCavityLock('built'); const s = J.elec.signal('LPF', 0); return s ? s.dc : NaN; };
       const dv = 0.02, Dgot = (slopeAt(dv) - slopeAt(-dv)) / (2 * dv * Q.fmk_Hz_per_V);
       checks.push(check('Error signal’s slope on resonance', Q.D_V_per_Hz, Dgot, { rel: 0.01 }, ' V/Hz'));
       const d = bench('PDH lock: a 20 MHz mixer, a 1 MHz low-pass and an integrator on the laser’s tuning, with frequency noise', [...optics(dx), ...demod,
         { id: 'S', type: 'elec', kind: 'servo', name: 'Servo', x: 90, y: -80, angle: 0, sign: Dgot > 0 ? -1 : 1, sp: 0, kp: 0, ki: Q.ki, ilim: 10, voff: 0.3, bw: Q.servo_bw_Hz, tsim: 0.05 },
         { id: 'N', type: 'elec', kind: 'noise', name: 'Frequency noise', x: 90, y: -120, angle: 0, psd: Q.noise_V_rtHz * 1e9, bw: Q.noise_bw_Hz },
         { id: 'U', type: 'elec', kind: 'sum', name: 'Sum', x: 120, y: -100, angle: 0 }],
-        { minPower: 1e-6, fibres: [...wDemod, { a: ['F', 1], b: ['S', 0] }, { a: ['S', 2], b: ['U', 0] }, { a: ['N', 0], b: ['U', 1] }, { a: ['U', 2], b: ['L', 1] }] });
+        { minPower: 1e-6, light: FIELD, fibres: [...wDemod, { a: ['F', 1], b: ['S', 0] }, { a: ['S', 2], b: ['U', 0] }, { a: ['N', 0], b: ['U', 1] }, { a: ['U', 2], b: ['L', 1] }] });
       J.load(d); J.setCavityLock('built'); const Lk = J.elec.loop('Servo');
       const cav = (J.cavitySolve() || [])[0]; if (cav) d.cavityLock = { [cav.id]: 'built' };
       benches.push(['The lock', d]);

@@ -26,7 +26,7 @@ const { getEl } = await import('../../src/state/elements.js');
 const REF = JSON.parse(readFileSync(new URL('../../../validation/ref/scatter-cavity.json', import.meta.url), 'utf8'));
 const say = (...a) => { if (process.env.SHOW) console.log('#', ...a); };
 const LAM = 1550e-6, K = 2 * Math.PI / LAM, W0 = REF.w0_um * 1e-3;
-const doc = (els, lock) => ({ format: 'jekray', version: 1, name: 't', maxBounces: 60, minPower: 1e-6, benches: [{ id: 'b1', name: 'B' }], tab: 'b1', cavityLock: lock || {},
+const doc = (els, lock) => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, name: 't', maxBounces: 60, minPower: 1e-6, benches: [{ id: 'b1', name: 'B' }], tab: 'b1', cavityLock: lock || {},
   elements: els.map(e => Object.assign({ bench: 'b1', angle: 0 }, e)) });
 const laser = (nm = 1550) => ({ id: 'laser', type: 'source', name: 'Laser', x: -30, y: 0, wavelength: nm, gauss: true, w0: 0.08, z0: 30, rays: 0, traceRays: false, power: 1, pol: 's' });
 const cavity = (R = 25, refl = 90) => [{ id: 'm1', type: 'mirror', name: 'M1', x: -5, y: 0, angle: 0, length: 5, reflect: refl, transmit: 100 - refl, ...(R ? { R } : {}) },

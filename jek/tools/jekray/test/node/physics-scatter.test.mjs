@@ -214,7 +214,7 @@ test('a Rayleigh sphere in a tight focus radiates as the dipole of the field whe
 });
 
 /* ---------- On the bench ---------- */
-const bench = (name, elements) => ({ format: 'jekray', version: 1, name, view: { cx: 0, cy: 0, scale: 6 }, snap: 0, maxBounces: 400, minPower: 1e-6, ghosts: false, elements });
+const bench = (name, elements) => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, name, view: { cx: 0, cy: 0, scale: 6 }, snap: 0, maxBounces: 400, minPower: 1e-6, ghosts: false, elements });
 const laser = o => Object.assign({ type: 'source', name: 'L', x: -20, y: 0, angle: 0, wavelength: 1550, gauss: true, w0: 0.8, z0: 0, width: 1.6, rays: 1, pol: 's', power: 100, popN: 256 }, o);
 const objective = { type: 'mask', name: 'Obj', x: 0, y: 0, angle: 0, length: 4.13, amp: '1', delay: '-(sqrt(r^2+1)-1)/lambda' };         // an ideal lens, f = 1 mm
 // (a Particle part; its axis direction is its angle, as a screen's particle's trapAz was)

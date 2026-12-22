@@ -82,7 +82,7 @@ $$
 V_x = 10\ \text{V}\ \frac{X}{S}, \qquad V_y = 10\ \text{V}\ \frac{Y}{S}.
 $$
 
-Past it the output overloads: the OVERLOAD light comes on and a note says the outputs would clip at ±10 V. In 3D the SENSITIVITY field's ▼ ▲ keys step through 1-2-5 sensitivities from 2 nV to 1 V (on a current input, each over the stage's gain), and AUTO GAIN picks the least that holds R with a tenth to spare.
+Past it the output overloads: the OVERLOAD light comes on and the outputs are clipped at ±10 V, and a note says so. In 3D the SENSITIVITY field's ▼ ▲ keys step through 1-2-5 sensitivities from 2 nV to 1 V (on a current input, each over the stage's gain), and AUTO GAIN picks the least that holds R with a tenth to spare.
 
 ### SINE OUT
 

@@ -1,4 +1,7 @@
 import { TEST_MODE, clamp } from '../core/constants.js';
+import { accuracy, floorFollows, popFollows } from '../state/accuracy.js';
+import { finerHint } from './accuracy.js';
+import { applyAccuracy } from './panel-cavity.js';
 import { m2Of } from '../core/pulses.js';
 import { isHigherMode, srcModes } from '../core/beams-hom.js';
 import { V, project } from '../state/project.js';
@@ -75,8 +78,11 @@ function heavyShow(key, est, held) {
   const act = (label, fn) => h('button', { type: 'button', class: 'rt-btn', onclick: () => { fn(); } }, label);
   const acts = [];
   if (est.ghost && project.ghosts) acts.push(act('Stop following weak reflections', () => { checkpoint(); project.ghosts = false; changed(true); toast('Weak reflections are no longer followed'); }));
-  if (el && N >= 512) acts.push(act('Use ' + N / 2 + ' points', () => { checkpoint(); el.popN = N / 2; changed(true); toast(el.name + ': ' + N / 2 + ' grid points'); }));
-  if (est.segs > 12 && project.minPower < 2) {
+  // (a grid and a floor that follow the bench: the bench's accuracy, a step down; set by hand: the part's own)
+  const down = accuracy() === 'fine' ? 'normal' : 'draft';
+  if (accuracy() !== 'draft' && (el && popFollows(el) || est.segs > 12 && floorFollows())) acts.push(act(down === 'draft' ? 'Switch to Draft accuracy' : 'Switch to Normal accuracy', () => { applyAccuracy(down); toast('Accuracy: ' + (down === 'draft' ? 'Draft' : 'Normal')); }));
+  else if (el && N >= 512) acts.push(act('Use ' + N / 2 + ' points', () => { checkpoint(); el.popN = N / 2; el.popSet = true; changed(true); toast(el.name + ': ' + N / 2 + ' grid points'); }));
+  if (est.segs > 12 && project.minPower < 2 && !floorFollows()) {
     const f = +Math.min(2, project.minPower * 10).toPrecision(2);
     acts.push(act('Raise the power floor to ' + f + '%', () => { checkpoint(); project.minPower = f; changed(true); toast('Power floor ' + f + '%'); }));
   }
@@ -282,11 +288,11 @@ export function popNote(el) {
   const cl = [...R.notes.clipped].map(name);
   if (cl.length) t += ' Clipped at ' + cl.join(', ') + '; the pilot beam is refitted after each.';
   const st = [...R.notes.steep].map(name);
-  if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow: use more points.';
+  if (st.length) t += ' The wavefront after ' + st.join(', ') + ' turns faster than the grid can follow: ' + finerHint([el], 'use more points') + '.';
   const co = [...R.notes.coarse].map(name);
-  if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: use more points.';
+  if (co.length) t += ' ' + co.join(', ') + (co.length > 1 ? ' have' : ' has') + ' detail finer than three grid samples, so its diffraction is only roughly right: ' + finerHint([el], 'use more points') + '.';
   const fu = [...(R.notes.full || [])].map(name);
-  if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: use more points.';
+  if (fu.length) t += ' After ' + fu.join(', ') + ' the light fills its grid, so the field from there on can be a few percent out: ' + finerHint([el], 'use more points') + '.';
   if (R.truncated) t += ' Stopped after ' + (two ? POP_MAX_SEGS_2D : POP_MAX_SEGS) + ' segments; the weakest branches were left out.';
   return t;
 }

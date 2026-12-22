@@ -1,4 +1,5 @@
 import { allParts, project, setSuppressed, typeLabel } from '../state/project.js';
+import { accuracy, setAccuracy } from '../state/accuracy.js';
 import { normElement, normFibres, serialize } from '../state/elements.js';
 import { lastTrace, paraxial, setLastTraceKey, sourceLines, subFrame, traceScene } from '../engines/trace.js';
 import { elementSurfaces } from '../core/stl.js';
@@ -142,6 +143,8 @@ export function scriptCalls() {
     // dB lost in one turn of standard single-mode fibre round a radius (mm) at a wavelength (nm): Marcuse's formula, core/bend.js
     bendDbPerTurn(Rmm, nm) { return bendDbPerTurn(+Rmm, +nm); },
     serialize() { return serialize(); },
+    // the bench's accuracy, 'draft', 'normal' or 'fine': read, or set (the parts' counts that follow it with it)
+    accuracy(level) { if (level !== undefined) setAccuracy(level); return accuracy(); },
     trace() { setLastTraceKey(null); traceScene(); },
     benches() { return project.benches.map(b => ({ id: b.id, name: b.name, on: b.id === project.tab })); },
     arrivals(name) { return faceArrivals(this.byName(name)).map(A => ({ qx: A.qx, qy: A.qy, u0: A.u0, ldx: A.ldx, ldy: A.ldy, J: A.J, coh: A.coh, opl: A.opl, fo: A.fo })); },

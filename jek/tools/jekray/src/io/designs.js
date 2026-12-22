@@ -285,7 +285,7 @@ export function opticPageSetup() {
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
     const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current bench will be cleared. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
-    hide(['#btnNewLens', '#btnLensOfSel', '#btnCoatDesign', '#btnShare', '#fileMenu [data-click="btnShare"]']);
+    hide(['#btnNewLens', '#btnLensOfSel', '#btnOptics', '#btnCoatDesign', '#btnShare', '#fileMenu [data-click="btnShare"]']);
     return;
   }
   const K = PAGE_KIND;

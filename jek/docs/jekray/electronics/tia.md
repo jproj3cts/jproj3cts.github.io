@@ -29,7 +29,7 @@ $$
 
 A larger gain lowers the resistor's noise current, $$\sqrt{4kT/G}$$, which is why sensitive photodetectors use a large one, and pay for it in bandwidth.
 
-Wire a [photodetector](/jek/docs/jekray/free-space/detector/) set to a bare photodiode into it. Its input should be a current: a voltage is read as amps, and the TIA notes it. Past its output limit, it says it would clip.
+Wire a [photodetector](/jek/docs/jekray/free-space/detector/) set to a bare photodiode into it. Its input should be a current: a voltage is read as amps, and the TIA notes it. Past its output limit it is clipped, as an amplifier is.
 
 ## Settings
 
@@ -43,7 +43,7 @@ The panel gives its output in the steady state: the DC level, the five strongest
 
 <div class="dx-warn" markdown="1">
 - One pole: the photodiode's capacitance does not shape the bandwidth or raise the noise at high frequency (no $$e_n C$$ noise).
-- Linear up to its limit, and flagged, not clipped, past it.
+- Linear up to its limit and clipped at it, the same at both ends.
 </div>
 
 ## Related

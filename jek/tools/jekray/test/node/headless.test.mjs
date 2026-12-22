@@ -9,7 +9,8 @@ const DEMO = new URL('../../../demos/rf-24ghz-grin-lens.jekray', import.meta.url
 test('a bench opened headless traces and reads as the page does; a sweep leaves the part as it was', async () => {
   const B = await openFile(DEMO);
   const t = B.trace();
-  assert.ok(t.rays > 0 && t.rayPower > 0 && t.beams > 0, JSON.stringify(t));
+  // (in the Gaussian model, as saved: beams and no rays)
+  assert.ok(t.rays === 0 && t.beams > 0, JSON.stringify(t));
   assert.ok(B.elements().some(e => e.name === 'GRIN lens' && e.type === 'mask'));
   const A = B.antenna('GRIN lens');
   assert.ok(Math.abs(A.Gdbi - 25.31) < 0.05 && A.eta.ap > 0.5 && A.eta.ap < 0.56, JSON.stringify(A));

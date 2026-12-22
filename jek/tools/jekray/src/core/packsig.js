@@ -89,8 +89,8 @@ export function packDecide(o) {
     const ok = oldSigned ? verified && packSameSigner(old.by, v.by) : verified && (!owner || packSameSigner(owner, v.by));
     if (!ok) {
       return no('other_maker', oldSigned
-        ? 'A different maker’s pack uses this id (' + o.id + '): ' + (o.oldName || 'the one installed') + ', by ' + old.by.name + ', is installed here, and this one is ' + (verified ? 'by ' + v.by.name : 'not signed by them') + '. Remove the installed one first (File › Part packs and modules…) if you want this one instead.'
-        : 'A pack with this id (' + o.id + ') is installed here already, and JEKray cannot tell this one is by the same maker' + (verified ? ' (its id is registered to ' + (owner ? owner.name : 'someone else') + ')' : ': ' + (o.oldName || 'the installed one') + ' is unverified, and so is this one') + '. Remove the installed one first (File › Part packs and modules…) if you want this one instead.');
+        ? 'A different maker’s pack uses this id (' + o.id + '): ' + (o.oldName || 'the one installed') + ', by ' + old.by.name + ', is installed here, and this one is ' + (verified ? 'by ' + v.by.name : 'not signed by them') + '. Remove the installed one first (Tools › Part packs and modules…) if you want this one instead.'
+        : 'A pack with this id (' + o.id + ') is installed here already, and JEKray cannot tell this one is by the same maker' + (verified ? ' (its id is registered to ' + (owner ? owner.name : 'someone else') + ')' : ': ' + (o.oldName || 'the installed one') + ' is unverified, and so is this one') + '. Remove the installed one first (Tools › Part packs and modules…) if you want this one instead.');
     }
   }
   // an id registered to a maker is theirs: a copy not signed by them could pose as their pack, installed or not

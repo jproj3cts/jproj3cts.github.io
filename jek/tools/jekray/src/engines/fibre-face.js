@@ -5,7 +5,7 @@ import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';
 import { fanFromGauss, srcModes } from '../core/beams-hom.js';
 import { deg } from '../state/project.js';
-import { beamOn, benchNms, getEl } from '../state/elements.js';
+import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamCut, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, tipFrame, zOf } from './trace.js';
 import { beamFrame } from './phase-screen.js';
@@ -274,14 +274,52 @@ function arrivalConsts(A, cT) {
   return C;
 }
 const NO_FIELD = Object.freeze([0, 0, 0, 0]);
+/* The share of a cell (centre u, v; half its width hu across and hv up) where inside(u, v) holds, worked out from where
+   its edge crosses the cell's sides (found by bisection) and taken as straight between them: so the share moves
+   smoothly as the edge moves across the cell, where counting points would move it in steps. A cell whose corners all
+   agree is all in or all out; one the edge crosses more than twice (a corner of a slit, two edges) is split in four and
+   each quarter taken so, to four splits (the last taken straight between its crossings). */
+export function cellShare(inside, u, v, hu, hv, depth = 0) {
+  const P = [[u - hu, v - hv], [u + hu, v - hv], [u + hu, v + hv], [u - hu, v + hv]], c = P.map(([x, y]) => !!inside(x, y));
+  const n = c.filter(Boolean).length;
+  if (n === 0 || n === 4) return n / 4;
+  const poly = [], cross = [];
+  for (let i = 0; i < 4; i++) {
+    const p = P[i], q = P[(i + 1) % 4];
+    if (c[i]) poly.push(p);
+    if (c[i] === c[(i + 1) % 4]) continue;
+    // where the edge crosses this side: bisection to a millionth of it
+    let a = 0, b = 1;
+    for (let k = 0; k < 20; k++) { const m = (a + b) / 2; if (!!inside(p[0] + (q[0] - p[0]) * m, p[1] + (q[1] - p[1]) * m) === c[i]) a = m; else b = m; }
+    const t = (a + b) / 2, X = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+    poly.push(X); cross.push(X);
+  }
+  // (straight between its two crossings only if the light changes across the chord's middle: a corner, or an edge that
+  // bends more than a thousandth of the cell there, splits the cell instead)
+  let straight = cross.length === 2;
+  if (straight) {
+    const [X, Y] = cross, mx = (X[0] + Y[0]) / 2, my = (X[1] + Y[1]) / 2, nx = -(Y[1] - X[1]), ny = Y[0] - X[0], L = Math.hypot(nx, ny) || 1, e = 1e-3 * Math.max(hu, hv);
+    straight = !!inside(mx + nx / L * e, my + ny / L * e) !== !!inside(mx - nx / L * e, my - ny / L * e);
+  }
+  if (!straight && (depth < 4 || cross.length !== 2)) {
+    if (depth >= 4) return n / 4;
+    const h2 = hu / 2, v2 = hv / 2;
+    return (cellShare(inside, u - h2, v - v2, h2, v2, depth + 1) + cellShare(inside, u + h2, v - v2, h2, v2, depth + 1) +
+      cellShare(inside, u - h2, v + v2, h2, v2, depth + 1) + cellShare(inside, u + h2, v + v2, h2, v2, depth + 1)) / 4;
+  }
+  let ar = 0;
+  for (let i = 0; i < poly.length; i++) { const [x1, y1] = poly[i], [x2, y2] = poly[(i + 1) % poly.length]; ar += x1 * y2 - x2 * y1; }
+  return Math.min(1, Math.abs(ar) / 2 / (4 * hu * hv));
+}
 export function arrivalField(A, u, v0, raw) {
   // in the shadow of a cut it took (beamCuts)
-  // (at four points a hair round the point, so a point on a cut's very edge, as a grid's points along a slanted edge through
-  // the beam's centre all are, is lit by half and not all lit or all dark)
+  // (by the share of a hair's cell round the point that it lets through (cellShare), so a point on a cut's very edge, as a
+  // grid's points along a slanted edge through the beam's centre all are, is lit by half and not all lit or all dark, and
+  // the light moves smoothly as the edge does)
   if (A.cut && !raw) {
-    const h = A.cutPx / 4, c = (A.cut(u - h, v0 - h) ? 1 : 0) + (A.cut(u + h, v0 - h) ? 1 : 0) + (A.cut(u - h, v0 + h) ? 1 : 0) + (A.cut(u + h, v0 + h) ? 1 : 0);
+    const h = A.cutPx / 4, c = cellShare(A.cut, u, v0, h, h);
     if (!c) return NO_FIELD;
-    if (c < 4) { const E = arrivalField(Object.assign(Object.create(A), { cut: null }), u, v0), g = Math.sqrt(c / 4); return [E[0] * g, E[1] * g, E[2] * g, E[3] * g]; }
+    if (c < 1) { const E = arrivalField(Object.assign(Object.create(A), { cut: null }), u, v0), g = Math.sqrt(c); return [E[0] * g, E[1] * g, E[2] * g, E[3] * g]; }
   }
   // the face's point against the beam's own cross-section: across it level (x), and up it square
   // to that (y); a beam arriving sloped out of the plane has its footprint stretched up the face
@@ -590,9 +628,8 @@ export const QPD_CH = ['x', 'y', 'sum'];
 /* A QPD's reading from its quarters' light (mW) and photocurrents (mA): each quarter into its own transimpedance amplifier
    (gain V/A, as the part's), their outputs added and taken from each other at unity gain into the X, Y and sum outputs.
    Each output's noise is all four quarters': shot noise on their photocurrents and dark currents, each amplifier's
-   feedback resistor and input noise, over the noise bandwidth (pi/2 times the bandwidth: a single pole). Behind a cavity
-   (read from its solved field, whose quarters are not taken apart) q4 is null: the sum is the whole disc's (P mW, I mA),
-   X and Y none */
+   feedback resistor and input noise, over the noise bandwidth (pi/2 times the bandwidth: a single pole). q4 null: the sum
+   is the whole disc's (P mW, I mA), X and Y none */
 function qpdReading(el, q4, qI, P, I) {
   const q = 1.602176634e-19, kT = 1.380649e-23 * 295, B = Math.PI / 2 * el.bandwidth;
   const Isum = (qI ? qpdOut(qI, 'sum') : I) * 1e-3;
@@ -608,6 +645,12 @@ function qpdReading(el, q4, qI, P, I) {
    its family that land there, and what two bundles of one family add by interfering with each other; each also in a
    quadrant photodiode's four quarters, g (mm) the gap between them (q4, as qpdAdd). In mW:
    { mw, cross (with the beams), mutual (between bundles), q4, byNm: [[nm, mW]], cones }. */
+/* a particle's scattered light on a detector (mW; a QPD's output ch, or the whole disc), as detectorReading adds it */
+export function scatOnDet(el, ch) {
+  if (el.type !== 'detector' || viaCavity(el)) return 0;
+  const S = scatOnDisc(el, el.length / 2, el.qpd ? el.gap : 0);
+  return ch && S.q4 ? qpdOut(S.q4, ch) : S.mw;
+}
 export function scatOnDisc(el, a, g = 0) {
   const cones = scatFace(el), out = { mw: 0, cross: 0, mutual: 0, q4: [0, 0, 0, 0], byNm: [], cones: cones.filter(C => !C.wave).length };
   if (!cones.length) return out;
@@ -822,7 +865,22 @@ function mmShareOf(el, A) {
   const ang = (t0, t) => 0.5 * (erfA(Math.SQRT2 * (NA - t) / t0) + erfA(Math.SQRT2 * (NA + t) / t0));
   return (all > 0 ? on / all : 0) * ang(th(A.qx), tilt) * ang(th(A.qy), tiltV);
 }
+/* What a part does not read in the bench's light model, and why ('' when it reads it). A fibre tip's or a horn's mode
+   takes a beam's field, which rays do not carry, and is not yet taken from the diffracted field; nor are a spectrometer's
+   lasers. Each such part reads nothing then, and says so, rather than another model's figure. */
+export function notRead(el) {
+  const mode = lightMode();
+  if (el && el.type === 'particle' && mode !== 'field') return 'A particle\u2019s forces and the light it scatters are worked out in the diffracted field: Settings \u203a Diffracted field';
+  if (!el || mode === 'gauss') return '';
+  if (mode === 'rays' && (el.type === 'detector' || el.type === 'ccd') && !el.mmw) return twoPaths(el);
+  const tip = el.type === 'fibre' || !!el.mmw;
+  if (tip) return mode === 'rays' ? (el.mmw ? 'A horn' : 'A fibre') + '\u2019s mode takes a beam\u2019s field, which rays do not carry: read it with Gaussian beams'
+    : (el.mmw ? 'A horn' : 'A fibre tip') + ' is not read from the diffracted field yet: read it with Gaussian beams';
+  if (mode === 'field' && el.type === 'spectrometer' && faceArrivals(el).length) return 'A laser\u2019s spectrum is not read from the diffracted field yet (lamps\u2019 and LEDs\u2019 are): read it with Gaussian beams';
+  return '';
+}
 export function fibreCoupling(el) {
+  if (notRead(el)) return null;
   if (el.mm) return deviceMemo(el, () => {
     const arr = faceArrivals(el);
     if (!arr.length && !scatFace(el).length) return null;
@@ -911,6 +969,7 @@ function hornGrid(H, kind, a, N, L, d, wa) {
   return G;
 }
 export function rfCoupling(el) {
+  if (notRead(el)) return null;
   return deviceMemo(el, () => {
     const arr = faceArrivals(el);
     if (!arr.length) return null;
@@ -979,17 +1038,25 @@ export function detectorReading(el) {
       return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: false, field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
         snr: V > 0 ? 20 * Math.log10(V / noiseV) : null };
     }
-    const a = el.length / 2;
+    const a = el.length / 2, mode = lightMode();
     let I = 0, P = 0, pending = false;
-    const F = viaCavity(el) ? detectorFieldResult(el) : null;
-    if (viaCavity(el) && !F) pending = true;       // being worked out: the tracer's figure meanwhile
-    if (F) { P = F.mw; I = F.mw * responsivity(el, F.nm || benchNms()[0]); }
+    // (the light model decides what it reads: in the diffracted field, the field on its disc, being worked out meanwhile;
+    // in Rays, one laser's light by two paths has a fringe rays cannot give)
+    const no = notRead(el);
+    if (no) return { mw: 0, mA: 0, V: 0, sat: false, noiseV: 0, noiseI: 0, pending: false, field: false, refused: no, ...(el.qpd ? { qpd: qpdReading(el, [0, 0, 0, 0], [0, 0, 0, 0], 0, 0) } : {}), snr: null };
+    const F = mode === 'field' ? detectorFieldResult(el) : null;
+    if (mode === 'field' && !F) pending = true;    // being worked out
     // Gaussian launches: |E|^2 over the active disc, fields added within each launch
     // (a QPD's quarters too, Q4 in mW and QI in mA: a cell of the grid its gap runs through goes to each side by how much of
     // it lies there, the rest to the gap)
     const qpd = !!el.qpd, g = qpd ? el.gap : 0, Q4 = qpd ? [0, 0, 0, 0] : null, QI = qpd ? [0, 0, 0, 0] : null;
+    if (F) {
+      const R = responsivity(el, F.nm || benchNms()[0]);
+      P = F.mw; I = F.mw * R;
+      if (qpd) for (let n = 0; n < 4; n++) { Q4[n] = (F.q4 ? F.q4[n] : 0); QI[n] = Q4[n] * R; }
+    }
     let SCA = null;
-    if (!F) for (const G of groupsOf(faceArrivals(el))) {
+    if (mode === 'gauss') for (const G of groupsOf(faceArrivals(el))) {
       const [u0, u1, v0, v1] = arrivalWindow(G, a);
       if (!(u1 > u0) || !(v1 > v0)) continue;
       // while the cavity's field is worked out in the worker, the figure meanwhile on a coarser grid
@@ -998,26 +1065,34 @@ export function detectorReading(el) {
       const q4 = qpd ? [0, 0, 0, 0] : null;
       // (light cut on its way is lit by its share of each cell across a cut's edge (arrivalField): the disc's own rim then
       // likewise, so a cut the size of the disc, its housing's bore, is the disc's rim and not a ring of half-lit cells)
-      const soft = G.some(A => A.cut), hu = du / 4, hv = dv / 4, in2 = (u, v) => u * u + v * v <= a * a, SUB = [[-hu, -hv], [hu, -hv], [-hu, hv], [hu, hv]];
+      // each cell by the share of it the light reaches: inside the disc's rim and through each arrival's cuts (cellShare,
+      // smooth as an edge moves). Arrivals cut alike share one mask; two masks overlap only where both let light through,
+      // so their fields interfere over that share alone. A cut whose edge is the disc's rim (its housing's bore) is that
+      // rim, once
+      const in2 = (u, v) => u * u + v * v <= a * a, rimBand = Math.hypot(du, dv);
+      const masks = [];
+      for (const A of G) { const f = A.cut || null; let m = masks.find(q => q.f === f); if (!m) masks.push(m = { f, ks: [] }); m.ks.push(G.indexOf(A)); }
+      const plain = masks.length === 1 && !masks[0].f;
       for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
-        const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv;
-        let c;
-        if (!soft) {
-          if (!in2(u, v)) continue;
+        const u = u0 + (i + 0.5) * du, v = v0 + (j + 0.5) * dv, r = Math.hypot(u, v);
+        if (r > a + rimBand) continue;
+        const nearRim = Math.abs(r - a) < rimBand;
+        let c = 0;
+        if (plain) {
+          const sh = nearRim ? cellShare(in2, u, v, du / 2, dv / 2) : 1;
+          if (!sh) continue;
           let e0 = 0, e1 = 0, e2 = 0, e3 = 0;
-          for (const A of G) { const E = arrivalField(A, u, v); e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; }
-          c = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;
+          for (const A of G) { const E = arrivalField(A, u, v, true); e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; }
+          c = sh * (e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3);
         } else {
-          // four points in the cell, each with the disc's rim and each arrival's cuts as they stand there, the field the
-          // cell's own: so a cut whose edge is the disc's rim (its housing's bore) is that rim, once
-          if (!SUB.some(([x, y]) => in2(u + x, v + y))) continue;
           const Es = G.map(A => arrivalField(A, u, v, true));
-          c = 0;
-          for (const [x, y] of SUB) {
-            if (!in2(u + x, v + y)) continue;
-            let e0 = 0, e1 = 0, e2 = 0, e3 = 0;
-            G.forEach((A, k) => { if (A.cut && !A.cut(u + x, v + y)) return; const E = Es[k]; e0 += E[0]; e1 += E[1]; e2 += E[2]; e3 += E[3]; });
-            c += (e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3) / 4;
+          const Em = masks.map(m => { const e = [0, 0, 0, 0]; for (const k of m.ks) for (let q = 0; q < 4; q++) e[q] += Es[k][q]; return e; });
+          const open = (m, n) => (x, y) => (!nearRim || in2(x, y)) && (!m.f || m.f(x, y)) && (!n.f || n.f(x, y));
+          for (let x = 0; x < masks.length; x++) for (let y = x; y < masks.length; y++) {
+            const sh = cellShare(open(masks[x], masks[y]), u, v, du / 2, dv / 2);
+            if (!sh) continue;
+            const dot = Em[x][0] * Em[y][0] + Em[x][1] * Em[y][1] + Em[x][2] * Em[y][2] + Em[x][3] * Em[y][3];
+            c += (x === y ? 1 : 2) * sh * dot;
           }
           if (!c) continue;
         }
@@ -1029,7 +1104,7 @@ export function detectorReading(el) {
       if (q4) for (let n = 0; n < 4; n++) { Q4[n] += q4[n] * k; QI[n] += q4[n] * k * R; }
     }
     // a particle's scattered light: its own power, and its interference with the beams of its laser that land here
-    if (!F) {
+    if (!viaCavity(el)) {
       SCA = scatOnDisc(el, a, g);
       P += SCA.mw;
       let Is = 0;
@@ -1040,9 +1115,12 @@ export function detectorReading(el) {
     }
     // ray fans, ray by ray: each launched ray carries its share of its source's power
     const hits = (lastTrace.screens[el.id] || []).filter(t => !t.chief);
+    // (rays of a source with no beam; in the diffracted field, only of one whose light has no field here, a lamp: an even
+    // illumination's fan arrives as its field)
+    const asField = new Set(mode === 'field' ? (lastTrace.beams || []).filter(b => b.endEl === el.id).map(b => b.src) : []);
     for (const t of hits) {
       const src = getEl(t.id.split(':')[0]);
-      if (!src || beamOn(src)) continue;
+      if (!src || beamOn(src) || asField.has(src.id)) continue;
       const mw = t.w * splitRoot(src).power / (raysLaunched(src) * sourceLines(src).length), R = responsivity(el, t.nm);
       P += mw; I += mw * R;
       if (qpd) { const q4 = [0, 0, 0, 0]; qpdAdd(q4, t.y, t.z || 0, mw, g); for (let n = 0; n < 4; n++) { Q4[n] += q4[n]; QI[n] += q4[n] * R; } }
@@ -1054,8 +1132,81 @@ export function detectorReading(el) {
     const i2 = 2 * q * (Ia + el.dark * 1e-9) * B + (el.gain > 0 ? 4 * kT * B / el.gain : 0) + (el.ampNoise * 1e-12) ** 2 * B;
     const noiseI = Math.sqrt(i2), V = Ia * el.gain;
     return { mw: P, mA: I, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV: noiseI * el.gain, noiseI, pending, field: !!F, ...(SCA && SCA.cones ? { scat: { mw: SCA.mw, cross: SCA.cross, mutual: SCA.mutual, cones: SCA.cones } } : {}),
-      ...(qpd ? { qpd: qpdReading(el, F ? null : Q4, F ? null : QI, P, I) } : {}),
+      ...(qpd ? { qpd: qpdReading(el, Q4, QI, P, I) } : {}),
       snr: Ia > 0 ? 20 * Math.log10(Ia / noiseI) : null };
   });
 }
 
+/* In the Rays model: a laser's light reaching a detector by two paths (a beam split and brought together again) has a
+   fringe there that depends on their phases, which rays do not carry to a detector or a camera: it is not read, and this says why.
+   A lamp's light by two paths adds as power, as it does. '' when nothing stands in the way. */
+export function twoPaths(el) {
+  const by = new Map();
+  for (const t of (lastTrace.screens[el.id] || [])) {
+    if (t.chief) continue;
+    const src = getEl(t.sid || t.id.split(':')[0]);
+    if (!src || src.lamp) continue;
+    const root = splitRoot(src), k = root.id + '|' + t.nm;
+    if (!by.has(k)) by.set(k, { name: root.name, paths: new Set() });
+    by.get(k).paths.add(t.id.split(':')[0] + '|' + t.fam + '|' + t.path);
+  }
+  for (const v of by.values()) if (v.paths.size > 1) return 'Light of ' + v.name + ' reaches it by ' + v.paths.size + ' paths: rays carry no phase to it, so the fringe between them is not worked out in Rays. Read it with Gaussian beams or the diffracted field';
+  return '';
+}
+/* A screen in the Gaussian model: what lands on its face from the beams, each launch's beams added as fields
+   (groupsOf), launches as powers, as a detector reads them, and the rays of sources with no beam (a lamp, an LED) added
+   as powers (rays: [{ y, w (mW), sr, si, pr, pi (their field, of power w), nm }]; bins(lo, width, n): their profile in
+   the same bins, coh, inc, cross in mW, each such source's rays binned as the Rays model bins them). Its power, polarisation, centroid and
+   width from a grid over the light on its face (cut to its square), and its profile across it in nb bins, the light in
+   each across the whole face's height: coh, the fields added; inc, the powers added; cross, how deep the fringes between
+   one launch's beams run there. The same figures a screen's rays give (screenStats, binnedField), mW. */
+export function gaussScreen(el, nb, rays, bins) {
+  const arr = faceArrivals(el), R = rays || [];
+  if (!arr.length && !R.length) return null;
+  const a = el.length / 2, G = groupsOf(arr), NV = 128, n = nb || 96;
+  let lo = Infinity, hi = -Infinity, vlo = Infinity, vhi = -Infinity;
+  for (const g of G) { const W = arrivalWindow(g, a); if (W[1] > W[0]) { lo = Math.min(lo, W[0]); hi = Math.max(hi, W[1]); vlo = Math.min(vlo, W[2]); vhi = Math.max(vhi, W[3]); } }
+  for (const t of R) { lo = Math.min(lo, t.y); hi = Math.max(hi, t.y); }
+  if (!(hi >= lo)) return { arr, power: 0, empty: true };
+  if (!(hi > lo)) { lo -= 0.005; hi += 0.005; }
+  const width = (hi - lo) / n, dv = vhi > vlo ? (vhi - vlo) / NV : 0;
+  const coh = new Float64Array(n), inc = new Float64Array(n), cross = new Float64Array(n);
+  let W0 = 0, m1 = 0, m2 = 0, S0 = 0, S1 = 0, S2 = 0, S3 = 0;
+  const perNm = new Map(), nmAdd = (nm, w, u, c) => { const P = perNm.get(nm) || { w: 0, m: 0, q: 0, count: 0 }; P.w += w; P.m += w * u; P.q += w * u * u; P.count += c; perNm.set(nm, P); };
+  if (dv > 0) for (const g of G) {
+    const k = g[0].b.lmw * width * dv, nm = g[0].nm || g[0].b.nm;
+    nmAdd(nm, 0, 0, g.length);
+    for (let b = 0; b < n; b++) {
+      const u = lo + (b + 0.5) * width;
+      for (let j = 0; j < NV; j++) {
+        const v = vlo + (j + 0.5) * dv;
+        let sr = 0, si = 0, pr = 0, pi = 0, xr = 0, xi = 0, ii = 0;
+        const Es = g.length > 1 ? [] : null;
+        for (const A of g) { const E = arrivalField(A, u, v); sr += E[0]; si += E[1]; pr += E[2]; pi += E[3]; ii += E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3]; if (Es) Es.push(E); }
+        if (!ii) continue;
+        if (Es) for (let x = 0; x < Es.length; x++) for (let y = x + 1; y < Es.length; y++) { const E = Es[x], F = Es[y]; xr += E[0] * F[0] + E[1] * F[1] + E[2] * F[2] + E[3] * F[3]; xi += E[1] * F[0] - E[0] * F[1] + E[3] * F[2] - E[2] * F[3]; }
+        const Is = sr * sr + si * si, Ip = pr * pr + pi * pi, w = (Is + Ip) * k;
+        coh[b] += w; inc[b] += ii * k; cross[b] += 2 * Math.hypot(xr, xi) * k;
+        W0 += w; m1 += w * u; m2 += w * u * u; nmAdd(nm, w, u, 0);
+        S0 += w; S1 += (Ip - Is) * k; S2 += 2 * (pr * sr + pi * si) * k; S3 -= 2 * (pi * sr - pr * si) * k;   // (the field's e^{-ikz} against the rays' convention: Im(Ep conj(Es)) the other way round)
+      }
+    }
+  }
+  // the rays of sources with no beam: their power where they land
+  const RB = R.length && bins ? bins(lo, width, n) : null;
+  if (RB) for (let b = 0; b < n; b++) { coh[b] += RB.coh[b]; inc[b] += RB.inc[b]; cross[b] += RB.cross[b]; }
+  for (const t of R) {
+    const b = Math.min(n - 1, Math.max(0, Math.floor((t.y - lo) / width))), Is = t.sr * t.sr + t.si * t.si, Ip = t.pr * t.pr + t.pi * t.pi, f = Is + Ip > 0 ? t.w / (Is + Ip) : 0;
+    if (!RB) { coh[b] += t.w; inc[b] += t.w; }
+    W0 += t.w; m1 += t.w * t.y; m2 += t.w * t.y * t.y; nmAdd(t.nm, t.w, t.y, 1);
+    S0 += t.w; S1 += (Ip - Is) * f; S2 += 2 * (t.pr * t.sr + t.pi * t.si) * f; S3 += 2 * (t.pi * t.sr - t.pr * t.si) * f;
+  }
+  const centroid = W0 > 0 ? m1 / W0 : 0, rms = W0 > 0 ? Math.sqrt(Math.max(0, m2 / W0 - centroid * centroid)) : 0;
+  let cMax = 0, iMax = 0, sumC = 0, sumI = 0;
+  for (let b = 0; b < n; b++) { sumC += coh[b]; sumI += inc[b]; cMax = Math.max(cMax, coh[b]); iMax = Math.max(iMax, inc[b]); }
+  let vis = null;
+  if (cMax > 0.05 * iMax) { let v = 0; for (let b = 0; b < n; b++) if (inc[b] >= 0.05 * iMax) v = Math.max(v, Math.min(1, cross[b] / inc[b])); if (v > 1e-6) vis = v; }
+  return { arr, power: W0, centroid, rms, stokes: { S0, S1, S2, S3 }, lo, hi, width, n, coh, inc, max: cMax, incMax: iMax,
+    visibility: vis, interference: sumI > 0 ? sumC / sumI : null,
+    perNm: [...perNm.entries()].map(([nm, P]) => ({ nm, centroid: P.w > 0 ? P.m / P.w : 0, rms: P.w > 0 ? Math.sqrt(Math.max(0, P.q / P.w - (P.m / P.w) ** 2)) : 0, count: P.count })).sort((x, y) => x.nm - y.nm) };
+}

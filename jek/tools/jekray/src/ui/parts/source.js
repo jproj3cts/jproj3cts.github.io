@@ -16,6 +16,7 @@ import { h } from '../dom.js';
 import { pulseLine, pulseToggle } from '../panels.js';
 import { popNote } from '../heavy.js';
 import { changed } from '../actions.js';
+import { gridRow, raysRow } from '../accuracy.js';
 
 /* Source on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/source.js */
 
@@ -82,7 +83,7 @@ function lampHousing(el) {
 }
 function flatLampPanel(el) {
   panel.append(h('h3', null, 'Lamp'), propTable(el, [lampShines(el),
-    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, { name: el.lampCone > 0 ? 'Rays across it' : 'Rays round it', path: 'rays' }, ...wlRows(el)]));
+    { name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, raysRow(el, el.lampCone > 0 ? 'Rays across it' : 'Rays round it'), ...wlRows(el)]));
   lampHousing(el);
   panel.append(helpLine('A point shining round the bench plane only: quick, for 2D benches.', ['A point whose rays leave round the bench plane only, 360° over their number apart, the first along its direction: the plain fan of a 2D bench, traced quickly. For light every way, from a lamp with a shape and size, set Shines to every way. Its power is shared by its rays, so a detector reads the share that reaches it.'], 'note', 'margin-top:0.2rem'));
 }
@@ -100,7 +101,7 @@ function lampPanel(el) {
   panel.append(propTable(el, [{ name: 'Wavelength', path: 'wavelength', unit: 'nm' }, { name: 'Power', path: 'power', unit: 'mW' }, ...wlRows(el)]));
   // its rays: spread evenly over the directions it shines in, rings of them above and below the plane (0: a flat fan)
   panel.append(h('h3', null, 'Rays'));
-  panel.append(propTable(el, [{ name: 'Rays in all', path: 'rays' }, { name: 'Up and down to', path: 'elev', unit: '°', opts: { placeholder: '0: flat' } },
+  panel.append(propTable(el, [raysRow(el, 'Rays in all'), { name: 'Up and down to', path: 'elev', unit: '°', opts: { placeholder: '0: flat' } },
     el.elev > 0 ? { name: 'Rings each way', path: 'rings', opts: { placeholder: 'auto', blank: 0, fmt: v => (v > 0 ? String(v) : '') } } : null]));
   const tot = h('p', { class: 'note', style: 'margin-top:0.1rem' });
   bindSync(tot, () => { const W = 1 + (el.lines || []).length, L = lampRaysOf(el), rings = new Set(L.map(q => q[4].toFixed(6))).size; tot.textContent = L.length + ' rays' + (el.lampCone > 0 ? ' through its housing\u2019s opening' : rings > 1 ? ' over ' + rings + ' rings' + (el.elev >= 90 ? ', every way' : ', to ' + el.elev + '° up and down') : ' round it') + (W > 1 ? ', at each of ' + W + ' wavelengths' : '') + (el.pol === 'unpolarised' ? ', each in two halves (unpolarised)' : '') + '.'; });
@@ -199,7 +200,7 @@ function sourcePanel(el) {
     panel.append(propTable(el, [
       { name: 'Beam width', path: 'width', unit: 'mm' },
       { name: 'Divergence', path: 'divergence', unit: '°', dflt: 0, title: 'Its full angle of spread: 0 collimated, negative converging' },
-      { name: 'Rays', path: 'rays' },
+      raysRow(el, 'Rays'),
       // how wide the source looks (the sun, half a degree): rays across that angle from each point of the beam
       { name: 'Angular size', path: 'angularSize', unit: '°', dflt: 0, opts: { placeholder: 'a point', blank: 0 } },
       el.angularSize > 0 ? { name: 'Rays across it', path: 'angularRays' } : null,
@@ -218,7 +219,7 @@ function sourcePanel(el) {
     panel.append(pn);
   }
   // what its field starts from: a Gaussian beam along its axis (a new source's), or even illumination across the fan (a
-  // uniform pupil: a lens's Airy pattern, Strehl and MTF); the bench's Light turns the rays, or the beams, off for every source
+  // uniform pupil: a lens's Airy pattern, Strehl and MTF); the bench's light model is the same for every source
   panel.append(h('h3', null, 'Field'));
   panel.append(propTable(el, [{ name: 'Starts from', choose: [['gauss', 'A Gaussian beam'], ['flat', 'Even illumination']], title: 'A Gaussian beam along its axis, or even illumination across the ray fan: a uniform pupil, as a lens\u2019s Airy pattern, Strehl and MTF are worked out from',
     get: () => (el.gauss ? 'gauss' : 'flat'), set: v => { el.gauss = v === 'gauss'; if (el.gauss) gaussFromFan(el); } }]));
@@ -265,8 +266,8 @@ function sourcePanel(el) {
     // how it is shown (envelope, field) is the bench's, for every source alike; how its field is worked out is its own
     panel.append(propTable(el, [
       { name: 'Field model', choose: [['auto', 'Round if it can'], ['2d', 'Always 2D']], get: () => el.popModel, set: v => { el.popModel = v; }, title: 'Round if it can: a radial profile while the beam stays round, 2D once it is not; Always 2D: a 2D field throughout, with polarisation' },
-      { name: 'Grid points', choose: [128, 256, 512, 1024].map(v => [String(v), String(v)]), get: () => String(el.popN), set: v => { el.popN = +v; } }]));
-    panel.append(helpLine('Rays, envelope and field are shown or hidden for the whole bench.', ['Whether the rays, the beams\u2019 envelope and their diffracted field show is set for the whole bench: the ticks under the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
+      gridRow(el)]));
+    panel.append(helpLine('Rays, beams or field: one model for the whole bench.', ['Whether the light is rays, Gaussian beams or their diffracted field, drawn and read, is set for the whole bench: View, or the Bench panel\u2019s Light (click empty bench).'], 'note', 'margin-top:0.4rem'));
     if (lightOf().field) {
       const pn = h('p', { class: 'note', style: 'margin-top:0.5rem' });
       bindSync(pn, () => { pn.textContent = popNote(el); });

@@ -27,6 +27,7 @@
   "ui/assembly.js",
   "ui/drawing.js",
   "ui/pointer.js",
+  "ui/news-data.js",
   "ui/news.js",
   "io/files.js",
   "io/share.js",

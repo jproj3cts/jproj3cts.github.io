@@ -41,6 +41,7 @@ import './ui/panels.js';
 import './ui/picker.js';
 import './io/open.js';
 import './io/step.js';
+import './ui/news-data.js';
 import './ui/news.js';
 import './ui/scripts.js';
 import './ui/view3d.js';

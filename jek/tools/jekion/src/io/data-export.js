@@ -6,7 +6,7 @@ import { ION_DATA_KINDS, gatherIonData, ionDataCounts } from '../engines/data.js
 import { h } from '../../../shared/ui/dom.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
 import { SIM } from '../ui/sim.js';
-import { APP_VERSION } from '../ui/news.js';
+import { APP_VERSION } from '../ui/news-data.js';
 
 /* ==========================================================================
    File › Export data: the bench's numbers as CSV (a zip), JSON, Excel, NumPy or MATLAB files, written by JEKray's

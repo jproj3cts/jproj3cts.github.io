@@ -41,6 +41,7 @@
   "ui/picker.js",
   "io/open.js",
   "io/step.js",
+  "ui/news-data.js",
   "ui/news.js",
   "ui/scripts.js",
   "ui/view3d.js",

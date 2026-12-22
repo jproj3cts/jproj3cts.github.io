@@ -19,7 +19,8 @@ import { changed, toast, updateUndoButtons, viewMenuShown, wireActions, addElect
 import { SIM, flyNow, requestSlice, stopFly, trapNow, wireSim } from './sim.js';
 import { setPotPlot, wirePanels } from './panels.js';
 import { wirePicker } from './picker.js';
-import { wireNews, openGallery, APP_VERSION } from './news.js';
+import { wireNews, openGallery } from './news.js';
+import { APP_VERSION } from './news-data.js';
 import { wireScripts, runScript } from './scripts.js';
 import { V3D, wireView3d } from './view3d.js';
 import { newProject, openDemo, openProjectData, restoreSaved, scheduleSave, wireOpen } from '../io/open.js';

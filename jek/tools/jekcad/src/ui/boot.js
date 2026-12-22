@@ -18,7 +18,8 @@ import { wireCadAccount } from '../io/cad-account.js';
 import { cadOpenShare, cadOpenShort, cadReadShare, cadShare, cadShareHash, wireShare } from '../io/share.js';
 import { cloudPush, openCloudBench, openCloudList, wireCloud } from '../io/cloud.js';
 import { kernelAsk } from '../page/kernel.js';
-import { APP_VERSION, wireNews } from './news.js';
+import { wireNews } from './news.js';
+import { APP_VERSION } from './news-data.js';
 
 /* ==========================================================================
    The page put together: the hooks, every module's wiring, the Part Studio restored (or a new one), the hashes the

@@ -27,6 +27,7 @@ import './ui/panel.js';
 import './ui/assembly.js';
 import './ui/drawing.js';
 import './ui/pointer.js';
+import './ui/news-data.js';
 import './ui/news.js';
 import './io/files.js';
 import './io/share.js';

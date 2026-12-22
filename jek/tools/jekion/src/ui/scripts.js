@@ -7,7 +7,7 @@ import { checkpoint, serialize } from '../state/elements.js';
 import { gatherIonData } from '../engines/data.js';
 import { changed, downloadFile, safeFileName, toast } from './actions.js';
 import { SIM, flyNow, trapNow } from './sim.js';
-import { APP_VERSION } from './news.js';
+import { APP_VERSION } from './news-data.js';
 
 /* ==========================================================================
    Tools › Scripts: JavaScript run on the page against the bench through J (JEKrayPro). set changes a thing by name,

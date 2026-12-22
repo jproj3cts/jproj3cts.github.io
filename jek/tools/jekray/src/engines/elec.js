@@ -1,4 +1,5 @@
-import { TEST_MODE, clamp } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { fmtHz } from '../core/format.js';
 import { MODS } from '../core/modulators.js';

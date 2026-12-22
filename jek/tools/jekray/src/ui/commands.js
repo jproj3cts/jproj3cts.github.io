@@ -1,5 +1,5 @@
-import { EMBED } from '../core/constants.js';
-import { h } from './dom.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { h } from '../../../shared/ui/dom.js';
 import { editCan } from './actions.js';
 import { PALETTE_NAMES, addPart, exp, palettesOn, partsOf } from './experimental.js';
 import { examplesShown } from './news.js';

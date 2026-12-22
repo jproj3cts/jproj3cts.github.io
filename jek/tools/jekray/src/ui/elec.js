@@ -12,7 +12,7 @@ import {
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
 import { helpLine, bindSync, panel, param, propTable, readRow, selectField, textField } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { readoutBox, partnerSection } from './panels.js';
 import { plotSaveRow } from './plots.js';
 import { changed } from './actions.js';

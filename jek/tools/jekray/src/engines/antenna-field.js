@@ -1,4 +1,4 @@
-import { TEST_MODE } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { deg, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';

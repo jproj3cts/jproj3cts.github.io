@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { hooks } from '../../src/core/hooks.js';
-import { keepHere } from '../../src/ui/pro.js';
+import { keepHere } from '../../../shared/ui/pro.js';
 
 const TOOLS = new URL('../../../', import.meta.url);
 const src = f => fs.readFileSync(new URL(f, TOOLS), 'utf8');
@@ -18,7 +18,7 @@ test('work is kept in the browser signed in or not (signed out too, so a bench s
     }
   } finally { hooks.account = was; }
   // the one switch that would turn signed-out keeping off again
-  assert.match(src('jekray/src/ui/pro.js'), /const KEEP_SIGNED_OUT = true;/);
+  assert.match(src('shared/ui/pro.js'), /const KEEP_SIGNED_OUT = true;/);
 });
 
 test('JEKray: the autosave, the earlier versions and Open recent each ask before they write', () => {
@@ -38,8 +38,8 @@ test('JEKray: Open recent lists kept files only where keepHere allows, and Earli
 });
 
 test('the sign beside Save is made only for someone signed out for sure, in an app whose Save needs an account or a plan', () => {
-  const sign = fnBody(src('jekray/src/ui/pro.js'), 'keepSign');
+  const sign = fnBody(src('shared/ui/pro.js'), 'keepSign');
   assert.match(sign, /a\.on && a\.known && !a\.signedIn && save && save\.dataset\.need/);
-  assert.match(sign, /hooks\.exportSignIn\('keep your work'\)/);
+  assert.match(sign, /appHooks\.exportSignIn\('keep your work'\)/);
   assert.match(src('jekray/page.html'), /id="btnSave"[^>]*data-need="(account|pro)"/);
 });

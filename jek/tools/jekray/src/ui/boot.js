@@ -1,8 +1,11 @@
+import { USAGE_CLICKS } from '../io/usage-clicks.js';
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
 import { scheduleSave } from '../io/autosave.js';
-import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, STORE_KEY, TEST_MODE } from '../core/constants.js';
-import { hooks, installHooks } from '../core/hooks.js';
+import { DESIGNER, PAGE_MODE, PAGE_QUERY, STORE_KEY } from '../core/constants.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { hooks } from '../core/hooks.js';
+import { installHooks } from '../../../shared/core/app-hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
 import { atomLines, gasDamping, sphereAlpha, trapAlpha, trapPhysics, waterViscosity } from '../core/traps.js';
 import { zeemanLines, zeemanStates } from '../core/zeeman.js';
@@ -94,7 +97,7 @@ import { wirePicker } from './picker.js';
 import { wireRail } from './rail.js';
 import { normPack, packAssess, packFromSelection, packPut, packRemove, packTrustOf, placePackPart, wirePacks } from '../io/packs.js';
 import { packTrustLabel } from '../core/packsig.js';
-import { accountLoaded, accountsOn, proLink, wireAccount } from '../io/account.js';
+import { accountLoaded, accountsOn, proLink, wireAccount } from '../../../shared/io/account.js';
 import { returnNudge, wireNudges } from '../io/nudges.js';
 import { openCloudBench, openSpace, wireCloud } from '../io/cloud.js';
 import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, setOpticTabs, wireOptic } from '../io/designs.js';
@@ -124,7 +127,7 @@ import { benchCoats, designInFilm, filmDocOn, filmFolder, filmStale, updateFilms
 import { designFigures, designPrescription } from '../engines/lens-design.js';
 import { anaSystems, footprints, huygensPsf, mtfAnalysis, psfAnalysis, relIllum, spotDiagram } from '../engines/lens-analysis.js';
 import { besselJ01, besselZerosJ0 } from '../core/special.js';
-import { goal, usageDrawn, usageStart, wireUsage } from '../io/usage.js';
+import { goal, usageDrawn, usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { fromIgTag, srcTag } from '../../../shared/core/src-tag.js';
 import { phosphorRead } from './phosphor.js';
 import { fieldWasmStart } from '../engines/field-wasm.js';
@@ -156,7 +159,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 

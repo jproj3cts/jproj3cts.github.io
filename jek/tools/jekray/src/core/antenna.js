@@ -1,4 +1,4 @@
-import { besselJ0 } from '../core/special.js';
+import { besselJ0 } from './special.js';
 
 /* ---------- Closed forms for a lens antenna, to check the bench's against ----------
    The panels' figures come from the bench's own diffracted field (engines/antenna-field.js). These

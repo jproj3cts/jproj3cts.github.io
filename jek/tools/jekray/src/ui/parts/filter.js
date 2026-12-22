@@ -4,7 +4,7 @@ import { benchNms } from '../../state/elements.js';
 import { drawPlate, filterColour } from '../render.js';
 import { hitPlate } from './hits.js';
 import { panel, param, selectField } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { readoutBox } from '../panels.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';

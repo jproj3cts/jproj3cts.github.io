@@ -1,4 +1,5 @@
-import { BEAM_Z, DESIGNER, FORMAT, OPTIC_FORMAT, PAGE_FORMAT, PAGE_MODE, RFD_FORMAT, RF_FORMAT, TEST_MODE, VERSION, cloud, cloudOpening } from '../core/constants.js';
+import { BEAM_Z, DESIGNER, FORMAT, OPTIC_FORMAT, PAGE_FORMAT, PAGE_MODE, RFD_FORMAT, RF_FORMAT, VERSION, cloud, cloudOpening } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { GLASS, glassKey } from '../core/glass.js';
 import { RF_MAT } from '../core/rf.js';
 import { TYPE_LABEL } from '../parts/registry.js';

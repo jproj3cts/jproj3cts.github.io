@@ -1,26 +1,23 @@
 // The site integration suite also checks the API event list.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { USAGE_CLICKS } from '../../src/io/usage-clicks.js';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = fileURLToPath(new URL('.', import.meta.url)), src = join(here, '../../src');
-const files = d => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith('.js') ? [join(d, f)] : []);
-
 test('every button counted is on the page', () => {
-  const used = new Set();
-  for (const f of files(src)) for (const m of readFileSync(f, 'utf8').matchAll(/\btrack\('([a-z]+)'/g)) used.add(m[1]);
-  const usage = readFileSync(join(src, 'io/usage.js'), 'utf8'), page = readFileSync(join(here, '../../page.html'), 'utf8');
-  const clicks = usage.match(/USAGE_CLICKS = \{([\s\S]*?)\};/)[1];
-  // a button in the page's markup, or one the page makes (the rail's Add part: id: 'btnAddPart' in its module)
-  const made = files(src).map(f => readFileSync(f, 'utf8')).join('\n');
-  for (const m of clicks.matchAll(/(\w+): \['([a-z]+)'/g)) { used.add(m[2]); assert.ok(page.includes(`id="${m[1]}"`) || made.includes(`id: '${m[1]}'`), `${m[1]} is not on the page`); }
-  assert.ok(used.size >= 20);
+  const page = readFileSync(join(here, '../../page.html'), 'utf8');
+  const picker = readFileSync(join(src, 'ui/picker.js'), 'utf8');
+  for (const id of Object.keys(USAGE_CLICKS)) {
+    assert.ok(page.includes(`id="${id}"`) || picker.includes(`id: '${id}'`), id);
+  }
+  assert.deepEqual(USAGE_CLICKS.btnExportVideo, ['video', 'dialog']);
 });
 
 test('the counts go without credentials, as plain text, and not from an embed, the tests or a browser that says no', () => {
-  const u = readFileSync(join(src, 'io/usage.js'), 'utf8');
+  const u = readFileSync(join(here, '../../../shared/io/usage.js'), 'utf8');
   assert.match(u, /credentials: 'omit'/);
   assert.match(u, /'Content-Type': 'text\/plain'/);
   assert.match(u, /const usageOn = \(\) => !TEST_MODE && !EMBED && !usageBrowserSaysNo\(\) && !usageOff\(\);/);

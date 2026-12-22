@@ -2,9 +2,9 @@ import { getEl } from '../state/elements.js';
 import { designPrescription } from '../engines/lens-design.js';
 import { lensSystem } from '../engines/lens-engine.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
-import { accountGate } from '../ui/pro.js';
+import { accountGate } from '../../../shared/ui/pro.js';
 import { sagR2 } from '../core/sag.js';
-import { track } from './usage.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    CAD export: a design's parts as solids, placed as the design has them

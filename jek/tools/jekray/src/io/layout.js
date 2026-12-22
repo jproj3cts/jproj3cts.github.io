@@ -4,8 +4,8 @@ import { DPR, H, W, canvas, ctx, render, requestRender, setCtx, setDPR } from '.
 import { diffraction } from '../engines/pd-cavity.js';
 import { binnedField, screenStats } from '../engines/screen-stats.js';
 import { downloadFile, fitView, safeFileName, toast } from '../ui/actions.js';
-import { accountGate } from '../ui/pro.js';
-import { VecCtx, pdfDoc } from './pdf.js';
+import { accountGate } from '../../../shared/ui/pro.js';
+import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
 
 /* ---------- The layout as a vector drawing ----------
    The bench is drawn again into a context that keeps what it is told (paths, text, and the

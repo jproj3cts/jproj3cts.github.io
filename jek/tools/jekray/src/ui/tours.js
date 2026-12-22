@@ -1,4 +1,5 @@
-import { BEAM_Z, EMBED, IN_WORKER, DESIGNER, LOCKED, TEST_MODE, clamp, cloud } from '../core/constants.js';
+import { BEAM_Z, DESIGNER, clamp, cloud } from '../core/constants.js';
+import { EMBED, IN_WORKER, LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { makeAssembly } from './assembly.js';
 import { designInFilm } from '../io/film-coats.js';
 import { newOpticDesign, newRfdDesign, openDesign, opticShow } from '../io/designs.js';
@@ -16,8 +17,8 @@ import {
   metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, sensitivity
 } from './optimise.js';
 import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
-import { h } from './dom.js';
-import { designPro } from './pro.js';
+import { h } from '../../../shared/ui/dom.js';
+import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
@@ -36,8 +37,8 @@ import { packInstallText } from '../io/packs.js';
 import { cloudLink } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { hideWelcome } from './news.js';
-import { track } from '../io/usage.js';
-import { account, accountsOn, signInRow } from '../io/account.js';
+import { track } from '../../../shared/io/usage.js';
+import { account, accountsOn, signInRow } from '../../../shared/io/account.js';
 import { noteRecent } from '../io/recent.js';
 
 /* ---------- Guided tours ----------

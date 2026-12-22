@@ -1,6 +1,6 @@
 import { rpWrap } from './lens-report.js';
 import { getEl } from '../state/elements.js';
-import { VecCtx, pdfDoc } from '../io/pdf.js';
+import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
 import { dfZip } from '../../../shared/core/datafiles.js';
 import { PART_FINISHES, normPartMake, sdValid } from '../core/part-make.js';
 import { coatFilmDoc, drawingRec, lensDrawings } from './lens-drawing.js';
@@ -10,9 +10,9 @@ import { filmTolerance } from '../../../shared/core/film-tol.js';
 import { filmYield } from '../../../shared/core/film-make.js';
 import { filmSpec } from '../../../shared/core/film.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
-import { h } from './dom.js';
-import { designPro, proMark } from './pro.js';
-import { track } from '../io/usage.js';
+import { h } from '../../../shared/ui/dom.js';
+import { designPro, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    Make the part: what an optics maker needs to quote and make one lens or window of a design, as one zip

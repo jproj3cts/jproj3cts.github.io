@@ -21,6 +21,7 @@ import { cpSync, createReadStream, existsSync, mkdtempSync, readFileSync, readdi
 import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, extname, join, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { checkDirect } from './direct.mjs';
 import { AREAS, areasOf, planFor } from './areas.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url)), root = resolve(here, '..'), repo = resolve(root, '../../..');
@@ -93,6 +94,10 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
     const page = `http://localhost:${port}/jek/tools/jekray-tests.html`;
     // (WebGPU, on the software renderer Chromium carries: the 2D field's graphics-card path is checked on it)
     const b = await pw.chromium.launch({ args: ['--enable-unsafe-webgpu'] });
+    if (plan.full) {
+      try { await checkDirect(b, 'http://localhost:' + port); }
+      catch (error) { console.error('Direct workflow failed', error); failed = true; }
+    }
     const errs = [], bad = [], times = {}; let pass = 0, fail = 0;
     // one page working through some groups (null: all of them), in a context of its own
     const runPage = async groups => {

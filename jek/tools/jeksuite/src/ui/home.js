@@ -1,11 +1,11 @@
 import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../jekray/src/io/merge.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { track } from '../../../shared/io/usage.js';
 import { expRead, expWrite } from '../../../jekray/src/core/exp-list.js';
 import { expWindow } from '../../../jekray/src/ui/exp-window.js';
 import { APPS, OTHER_KINDS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { SORTS, countOf, folderCounts, folderFits, folderKids, runOf, sortBenches } from '../core/files.js';
-import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../jekray/src/io/account.js';
+import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../shared/io/account.js';
 import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../jekray/src/io/my-files.js';
 
 /* ==========================================================================
@@ -1041,7 +1041,7 @@ export function wireHome() {
 }
 
 /* ---------- the account, in the hub ----------
-   The account is the apps' own (jekray/src/io/account.js, shared): its menu here is a pop-up made as it opens from the
+   The account is the apps' own (shared/io/account.js): its menu here is a pop-up made as it opens from the
    rows it gives, with the theme in it (the hub has no View menu), and the plans for someone signed out */
 export function openAccountMenu() {
   const btn = document.getElementById('btnAcct');

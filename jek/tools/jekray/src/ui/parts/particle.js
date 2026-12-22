@@ -2,7 +2,7 @@ import { V, deg } from '../../state/project.js';
 import { METAL_NAMES } from '../../../../shared/core/metals.js';
 import { SPHERE_DENSITY } from '../../core/traps.js';
 import { ctx, getCss, selInk, sx, sy } from '../render.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { fid, helpLine, numInput, panel, param, selectField, setFid } from '../panel.js';
 import { readoutTabs } from '../panels.js';
 import { askForGlass } from '../plots.js';

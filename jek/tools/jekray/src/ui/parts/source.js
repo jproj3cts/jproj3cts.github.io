@@ -12,7 +12,7 @@ import { applyFibre } from '../../engines/fibre-face.js';
 import { gaussFromFan } from '../../engines/cavity.js';
 import { fanEdgeAuto } from '../../core/fan-edge.js';
 import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { pulseLine, pulseToggle } from '../panels.js';
 import { popNote } from '../heavy.js';
 import { changed } from '../actions.js';

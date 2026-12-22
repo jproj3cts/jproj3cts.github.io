@@ -1,4 +1,4 @@
-import { TEST_MODE } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { greyInk, inkA } from './render.js';
 import { hooks } from '../core/hooks.js';
 import { normTol } from '../core/assembly.js';
@@ -7,11 +7,11 @@ import { cloneP, optProblem } from '../engines/lens-opt.js';
 import { compensated, compsFor, mcStats, opValues, rssEstimate, tolOps, tolRun, yieldOf } from '../engines/lens-tol.js';
 import { surfaceParts } from '../engines/lens-design.js';
 import { helpLine, stopButton, throttle } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { plotCsv, plotSaveRow } from './plots.js';
 import { fmtSig } from '../core/format.js';
-import { designPro, proMark } from './pro.js';
-import { track } from '../io/usage.js';
+import { designPro, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    Tolerance the design: the workspace's tab for how the design holds up as it is made

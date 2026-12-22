@@ -1,11 +1,11 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { accountGate, designPro, keepHere, workChanged } from '../../../jekray/src/ui/pro.js';
-import { goal, track } from '../../../jekray/src/io/usage.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { accountGate, designPro, keepHere, workChanged } from '../../../shared/ui/pro.js';
+import { goal, track } from '../../../shared/io/usage.js';
 import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, newFilm, normFilm } from '../../../shared/core/film.js';
 import { film, setFilm } from '../ui/designer.js';
 import { setStatus, toast } from '../ui/bar.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 
 /* ==========================================================================
    Files: the coating kept in this browser as it changes (the autosave, which needs no account), a .jekfilm file
@@ -61,13 +61,13 @@ export function openFilmFile(file) {
   rd.onload = () => {
     let d = null;
     try { d = JSON.parse(rd.result); } catch (err) { toast('Could not read ' + file.name + ': it is not a coating file', true); return; }
-    if (openFilmData(d, file.name)) { hooks.filmUnlink(); filmAutosave(); toast('Opened ' + file.name); track('import', 'film-file'); }
+    if (openFilmData(d, file.name)) { appHooks.filmUnlink(); filmAutosave(); toast('Opened ' + file.name); track('import', 'film-file'); }
   };
   rd.readAsText(file);
 }
 export function newFilmHere() {
   setFilm(newFilm());
-  hooks.filmUnlink(); filmAutosave();
+  appHooks.filmUnlink(); filmAutosave();
   toast('A new coating. Undo brings the last one back.');
 }
 /* the curves as CSV, one heading row with units: wavelength against R, and angle against R(s), R(p) */
@@ -100,7 +100,7 @@ export async function openFilmExample(slug) {
     if (!res.ok) throw new Error('that example could not be fetched');
     const d = await res.json();
     if (!openFilmData(d)) return false;
-    hooks.filmUnlink(); filmAutosave(); track('example', 'film-' + slug);
+    appHooks.filmUnlink(); filmAutosave(); track('example', 'film-' + slug);
     toast('Opened the example “' + d.name + '”. Undo brings yours back.');
     return true;
   } catch (err) { toast('Could not open the example: ' + err.message, true); return false; }

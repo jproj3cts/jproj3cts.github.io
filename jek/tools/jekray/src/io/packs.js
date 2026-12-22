@@ -1,4 +1,4 @@
-import { EMBED, TEST_MODE } from '../core/constants.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { packText } from '../core/format.js';
 import { V, normMat, num, project, typeLabel, uid } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
@@ -7,17 +7,17 @@ import { canvas, selection, wx, wy } from '../ui/render.js';
 import { snapVal } from '../ui/pointer.js';
 import { MOD_CODE_MAX } from '../engines/mods.js';
 import { V3D } from '../ui/view3d.js';
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { clipOf, downloadFile, pasteClip, saveFile, toast } from '../ui/actions.js';
 import { PART_DRAG, exp } from '../ui/experimental.js';
 import { fillPicker, picker } from '../ui/picker.js';
 import { clipIcon, palOf } from '../ui/part-icon.js';
 import { startTour } from '../ui/tours.js';
 import { modConfirmText, modPrepare, modsSync } from './mods.js';
-import { track } from './usage.js';
-import { accountGate } from '../ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
+import { accountGate } from '../../../shared/ui/pro.js';
 import { packDecide, packKeyFor, packTrustHelp, packTrustLabel, packVerify } from '../core/packsig.js';
-import { API_BASE, account, api } from './account.js';
+import { API_BASE, account, api } from '../../../shared/io/account.js';
 
 /* ==========================================================================
    Part packs: sets of parts and glasses made by others (a maker's catalogue, a course's kit),

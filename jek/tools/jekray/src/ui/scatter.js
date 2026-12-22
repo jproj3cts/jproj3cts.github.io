@@ -1,4 +1,4 @@
-import { TEST_MODE } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { fmtLen } from '../core/format.js';
 import { GLASS, glassInfo, outOfRange } from '../core/glass.js';
 import { rangeWords } from '../../../shared/core/glass-cat.js';
@@ -16,7 +16,7 @@ import { project } from '../state/project.js';
 import { DPR, H, W, benchLight, ctx, getCss, glowA, glowOp, inkA, lightLayer, requestRender, sx, sy } from './render.js';
 import { SCAT_SCALES, scatDbOf, scatFieldLevel, scatPlaneAt, scatReach } from '../engines/scatter-field.js';
 import { bindSync, helpLine, panel, param, selectField, syncPanel, vs } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { axisFont, drawAxes, magma, plotArea, plotCsv, plotSaveRow, scatRamp } from './plots.js';
 import { WORKERS_OK, fwProject, midDrag, newAppWorker } from '../page/workers.js';
 import { TRACE_SHARE_MS, traceAhead } from './sweeps.js';

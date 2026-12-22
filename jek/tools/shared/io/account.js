@@ -1,19 +1,19 @@
-import { EMBED, TEST_MODE } from '../core/constants.js';
-import { hooks } from '../core/hooks.js';
+import { EMBED, TEST_MODE } from '../core/runtime.js';
+import { appHooks } from '../core/app-hooks.js';
 import { goal, setUsageOff, track, usageBrowserSaysNo, usageFlush, usageOff } from './usage.js';
 import { h } from '../ui/dom.js';
 
 /* ==========================================================================
-   The account, shared as it is by JEKray, JEKion and JEKsuite (each lists this module in its order.json): the same
+   The account, shared by all five apps (each lists this module in its order.json): the same
    API, the same cookie on its host, so signing in to one signs in to all. Sign-in (Google, Microsoft, an email link,
    code or password), the account menu, JEKrayPro's plans and billing, the account's own page, teams (members,
    invitations, roles, billing, signing packs as the team), a university's licence for those who look after it, and
-   deleting the account. What each app does around it goes through core/hooks.js: keeping its work before the page
+   deleting the account. What each app does around it goes through core/app-hooks.js: keeping its work before the page
    leaves to sign in or pay (keepWork), where its account menu goes (accountMenu, accountMenuExtra, accountMenuDone,
    openAccountMenu), what follows a plan or a sign-in (planActive, accountLoadedHere, accountChanged), its name
    (appName) and its toasts. JEKray's own sign-in prompts on the bench are in io/nudges.js.
    ========================================================================== */
-const acctSay = (msg, bad) => hooks.toast(msg, bad);
+const acctSay = (msg, bad) => appHooks.toast(msg, bad);
 /* ---------- JEKrayPro account ----------
    Sign-in is handled by the API at api.jeksys.net: the button sends the person there, the
    provider sends them back here with ?jekauth=<outcome>, and the session lives in a cookie
@@ -46,7 +46,7 @@ export const AUTH_OUTCOMES = {
 export function signIn(provider, link) {
   track('signin', provider); goal('signin'); usageFlush();
   const ret = new URL(location.href); ret.hash = ''; ret.searchParams.delete('jekauth');
-  hooks.keepWork();
+  appHooks.keepWork();
   location.href = API_BASE + '/auth/' + provider + '/start?' + new URLSearchParams(Object.assign({ return: ret.toString() }, link ? { link: '1' } : {}));
 }
 const initials = name => (name || '?').split(/\s+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).slice(0, 2).join('').toUpperCase() || (name || '?')[0];
@@ -139,7 +139,7 @@ async function buyNow(tier, email, btn, errBox) {
   btn.disabled = true; btn.textContent = 'Opening secure payment…';
   if (errBox) errBox.hidden = true;
   const ret = new URL(location.href); ret.hash = ''; ret.searchParams.delete('jekbilling'); ret.searchParams.delete('jekauth');
-  hooks.keepWork();
+  appHooks.keepWork();
   try {
     const mine = account && account.workspaces.find(w => w.kind === 'personal');
     try { if (mine) sessionStorage.setItem('jekcheckout', mine.id); } catch (err) { /* the personal workspace is assumed on return */ }
@@ -159,7 +159,7 @@ async function startCheckout(ws, tier, btn) {
   try {
     try { sessionStorage.setItem('jekcheckout', ws); } catch (err) { /* the personal workspace is assumed on return */ }
     const ret = new URL(location.href); ret.hash = ''; ret.searchParams.delete('jekbilling'); ret.searchParams.delete('jekauth');
-    hooks.keepWork();
+    appHooks.keepWork();
     const { url } = await api('/v1/workspaces/' + ws + '/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, return: ret.toString() }) });
     location.href = url;
   } catch (err) { acctSay(err.message, true); btn.disabled = false; btn.textContent = was; }
@@ -192,7 +192,7 @@ export async function awaitPlan(tries = 12) {
         showTeam(mine.id);
       } else acctSay('Welcome to JEKrayPro. Thank you!');
       goal('pro');
-      hooks.planActive(); return;
+      appHooks.planActive(); return;
     }
   }
   fillAccount(); acctSay('Payment received. Your plan will show here in a minute or two; reload if it does not.');
@@ -210,22 +210,22 @@ export function fillAccount() {
       if (u.avatar) btn.replaceChildren(h('img', { src: API_BASE + u.avatar, alt: '' })); else btn.textContent = initials(u.name);
     }
   }
-  hooks.accountMenu(accountMenuRows());
-  hooks.accountChanged();
+  appHooks.accountMenu(accountMenuRows());
+  appHooks.accountChanged();
 }
 /* the account menu's rows (each item with its icon named as data-icon, for the app to draw): signed out, what a free
    account gives and the ways in (each counted as the menu's), the university line; signed in, the plans of each
    workspace, the account, its teams, the plan's billing, linking more sign-ins, signing out. The app's own rows
-   (hooks.accountMenuExtra) come before the usage line and the legal links */
+   (appHooks.accountMenuExtra) come before the usage line and the legal links */
 export function accountMenuRows() {
-  const item = (icon, label, fn) => h('button', { type: 'button', role: 'menuitem', 'data-icon': icon, onclick: () => { hooks.accountMenuDone(); fn(); } }, label);
+  const item = (icon, label, fn) => h('button', { type: 'button', role: 'menuitem', 'data-icon': icon, onclick: () => { appHooks.accountMenuDone(); fn(); } }, label);
   const legal = h('span', { class: 'rt-menunote' }, h('a', { href: '/jek/privacy.html', target: '_blank' }, 'Privacy'), ' · ', h('a', { href: '/jek/terms.html', target: '_blank' }, 'Terms'), ' · ', h('a', { href: '/jek/accessibility.html', target: '_blank' }, 'Accessibility'));
   // usage counts: on unless turned off here (or by the browser's Do Not Track or Global Privacy Control)
   const dnt = usageBrowserSaysNo(), usage = h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(!dnt && !usageOff()), 'data-icon': 'check', disabled: dnt ? '' : null,
-    title: dnt ? 'Your browser asks sites not to track it, so none are sent' : 'Counts of what is used in ' + hooks.appName + ', with nothing that says who: see the privacy policy',
-    onclick: () => { hooks.accountMenuDone(); const off = !usageOff(); setUsageOff(off); fillAccount(); acctSay(off ? 'Usage counts off in this browser' : 'Usage counts on. Thank you!'); } }, 'Share anonymous usage counts');
+    title: dnt ? 'Your browser asks sites not to track it, so none are sent' : 'Counts of what is used in ' + appHooks.appName + ', with nothing that says who: see the privacy policy',
+    onclick: () => { appHooks.accountMenuDone(); const off = !usageOff(); setUsageOff(off); fillAccount(); acctSay(off ? 'Usage counts off in this browser' : 'Usage counts on. Thank you!'); } }, 'Share anonymous usage counts');
   const sep = () => h('div', { class: 'sep' });
-  const extra = hooks.accountMenuExtra(!!account) || [];
+  const extra = appHooks.accountMenuExtra(!!account) || [];
   if (!account) {
     const via = (p, fn) => () => { track('prompt', 'menu.' + p); fn(); };
     return [h('span', { class: 'rt-menunote' }, h('b', null, 'Create a free account or sign in.'), ' ' + FREE_GIVES),
@@ -729,7 +729,7 @@ async function loadAccount() {
     account = null;
     if (err.status === 401) accountKnown = true;          // signed out for sure; the API out of reach says nothing
     // said only to someone whose bench here saves to the cloud; anyone else just sees Sign in
-    if (err.status !== 401 && hooks.sayUnreachable()) acctSay('Could not reach your account: ' + err.message, true);
+    if (err.status !== 401 && appHooks.sayUnreachable()) acctSay('Could not reach your account: ' + err.message, true);
   }
   // someone who signs in with ORCID alone is told, once a session, that it is ending
   if (account && account.orcid_ends && !(account.identities || []).some(i => i.provider !== 'orcid') && !orcidWarned) {
@@ -741,7 +741,7 @@ async function loadAccount() {
     if (account && Date.now() - account.user.created_at < 30 * 60e3 && !localStorage.getItem('jek-goal-account')) { localStorage.setItem('jek-goal-account', '1'); goal('account'); }
   } catch (err) { /* not counted */ }
   fillAccount();
-  hooks.accountLoadedHere();
+  appHooks.accountLoadedHere();
   handleInvite();
 }
 export const FREE_GIVES = 'A free account lets you save files and export images, make part packs and use the experimental features, and join a team when invited.';
@@ -766,11 +766,11 @@ export async function proLink() {
   showSubscribe();
 }
 // sign in from the plans (an existing account, or to make a team)
-function proSignIn() { hooks.openAccountMenu(); }
+function proSignIn() { appHooks.openAccountMenu(); }
 export function accountShown() {
   const on = accountsOn();
   const box = document.getElementById('acct'); if (box) box.hidden = !on;
-  hooks.accountChanged();
+  appHooks.accountChanged();
   if (on && account === undefined && !TEST_MODE) { account = null; fillAccount(); accountLoaded = loadAccount(); }
 }
 
@@ -778,8 +778,8 @@ export function accountShown() {
 export function wireAccount() {
   const gp = document.getElementById('btnGetPro');
   if (gp) gp.addEventListener('click', () => { track('prompt', 'getpro.plans'); showSubscribe(); });
-  hooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });
-  hooks.apiBase = () => API_BASE; hooks.usageTier = () => (!account ? 'anon' : (account.workspaces || []).some(w => w.active && w.kind !== 'institution') ? 'pro' : 'free');
+  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });
+  appHooks.apiBase = () => API_BASE; appHooks.usageTier = () => (!account ? 'anon' : (account.workspaces || []).some(w => w.active && w.kind !== 'institution') ? 'pro' : 'free');
   for (const [d, c] of [['uniDialog', 'uniClose'], ['teamDialog', 'teamClose'], ['acctDialog', 'acctClose'], ['subDialog', 'subClose']]) {
     const b = document.getElementById(c); if (b) b.addEventListener('click', () => document.getElementById(d).close());
   }
@@ -798,7 +798,7 @@ export function wireAccount() {
       try {
         await api('/v1/me', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: DELETE_WORDS }) });
         dlg.close(); account = null;
-        hooks.accountDeleted();
+        appHooks.accountDeleted();
         fillAccount(); acctSay('Your account has been deleted');
       } catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
       go.textContent = 'Delete my account';

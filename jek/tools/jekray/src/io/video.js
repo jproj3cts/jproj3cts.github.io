@@ -14,9 +14,9 @@ import {
   sampleShown, setClockT, stepValue, sweepHolding, sweepJob,
 } from '../ui/sweeps.js';
 import { downloadFile, markUnsaved, safeFileName, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
-import { accountGate, needMark } from '../ui/pro.js';
-import { h } from '../ui/dom.js';
-import { track } from './usage.js';
+import { accountGate, needMark } from '../../../shared/ui/pro.js';
+import { h } from '../../../shared/ui/dom.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    Video and GIF: the 2D bench or the 3D view recorded, for a set time as it stands (and plays), or a sweep one frame a

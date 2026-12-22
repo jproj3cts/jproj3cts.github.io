@@ -1,4 +1,4 @@
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 
 /* ==========================================================================
    The version, and what is new in it (Help › What’s new)

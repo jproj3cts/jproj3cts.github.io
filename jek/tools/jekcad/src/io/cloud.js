@@ -1,11 +1,12 @@
-import { EMBED, TEST_MODE, cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, needsShown } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro, needsShown } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
+import { h } from '../../../shared/ui/dom.js';
 import { app, emit, fileText, setStatus, toast } from '../ui/app.js';
 import { openDocData, scheduleSave } from './files.js';
-import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
+import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
 
 /* ==========================================================================
@@ -313,8 +314,8 @@ export function cloudGates() {
   fork.disabled = !cloud; fork.title = cloud ? 'Carry on in a new cloud document, leaving this one as it is' : 'This Part Studio is not in the cloud yet: Save to cloud first';
 }
 export function wireCloud() {
-  hooks.cadCloudChanged = cloudChanged; hooks.cadCloudLinked = () => !!cloud;
-  hooks.cadAccountChanged = () => { cloudGates(); leaseStart(); if (cloud && cloud.dirty && cloudOn()) cloudPush({ quiet: true }); };
+  appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
+  appHooks.cadAccountChanged = () => { cloudGates(); leaseStart(); if (cloud && cloud.dirty && cloudOn()) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();
   cloudGates();

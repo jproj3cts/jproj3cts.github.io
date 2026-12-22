@@ -1,6 +1,6 @@
-import { EMBED, TEST_MODE } from '../core/constants.js';
-import { hooks } from '../core/hooks.js';
-import { backMarks, deviceOf, loadBand, srcTag, visitorMarks } from '../../../shared/core/src-tag.js';
+import { EMBED, TEST_MODE } from '../core/runtime.js';
+import { appHooks } from '../core/app-hooks.js';
+import { backMarks, deviceOf, loadBand, srcTag, visitorMarks } from '../core/src-tag.js';
 
 /* ---------- Usage counts ----------
    How the tool is used, so it can be made better: which parts are added, which designers and analyses are
@@ -30,7 +30,7 @@ export function track(event, prop) {
   usageQ.set(k, (usageQ.get(k) || 0) + 1);
   if (!usageTimer) usageTimer = setTimeout(usageFlush, 30000);
 }
-const usageTier = () => hooks.usageTier();
+const usageTier = () => appHooks.usageTier();
 export function usageFlush() {
   clearTimeout(usageTimer); usageTimer = 0;
   if (!usageOn() || (!usageQ.size && !usageErrs.length)) return;
@@ -38,17 +38,17 @@ export function usageFlush() {
   const body = JSON.stringify({ tier: usageTier(), ev: ev.slice(0, 200), err: usageErrs.splice(0, 20) });
   usageQ.clear();
   // text/plain, without credentials: a simple request, with nothing that says who
-  try { fetch(hooks.apiBase() + '/v1/events', { method: 'POST', body, credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {}); } catch (err) { /* not sent: fine */ }
+  try { fetch(appHooks.apiBase() + '/v1/events', { method: 'POST', body, credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {}); } catch (err) { /* not sent: fine */ }
 }
 // the tool's own errors: the message with anything quoted and every number taken out, and where in the tool
-function usageError(msg, file, line) {
+function usageError(source, msg, file, line) {
   if (!usageOn() || usageErrs.length >= 5) return;
   const m = String(msg || '').replace(/(["'`‘“]).*?(["'`’”])/g, '…').replace(/\d+(\.\d+)?/g, 'N').replace(/https?:\S+/g, 'URL').slice(0, 160);
   const src = String(file || '').split(/[?#]/)[0].split('/').pop() + ':' + (line || 0);
   // only the tool's own scripts: not extensions, not mods, and not what a browser runs in the page itself, which
   // reports the page's line 1 (an in-app browser's injected autofill script) or no line at all (a ResizeObserver
   // loop notice); the tool's own code starts well below the head
-  if (!/jek(ray|ion)/.test(src) || !(line > 1) || usageSeen.has(m + src)) return;
+  if (!source || !src.includes(source) || !(line > 1) || usageSeen.has(m + src)) return;
   usageSeen.add(m + src); usageErrs.push([m, src]);
   if (!usageTimer) usageTimer = setTimeout(usageFlush, 30000);
 }
@@ -59,14 +59,6 @@ function usageBrowser() {
   return /Instagram/.test(u) ? 'instagram' : /FBAN|FBAV|FB_IAB/.test(u) ? 'facebook' : /musical_ly|BytedanceWebview|TikTok/i.test(u) ? 'tiktok' : /LinkedInApp/.test(u) ? 'linkedin'
     : /Edg\//.test(u) ? 'edge' : /OPR\//.test(u) ? 'opera' : /SamsungBrowser/.test(u) ? 'samsung' : /Firefox\//.test(u) ? 'firefox' : /Chrome\//.test(u) ? 'chrome' : /Safari\//.test(u) ? 'safari' : 'other';
 }
-// buttons counted wherever they are pressed: [event, token]
-const USAGE_CLICKS = {
-  btnView3d: ['view', '3d'], btnMeasure: ['view', 'measure'], btnPlayAll: ['sweep', 'all'], btnOptimise: ['optimise', 'bench'], btnTol: ['tolerance', 'bench'],
-  btnShare: ['share', 'link'], btnSave: ['save', 'file'], btnSnaps: ['save', 'versions'], btnOpen: ['import', 'jekray'], btnImport: ['import', 'zmx'], btnImportStl: ['import', 'stl'],
-  btnExportZmx: ['export', 'zmx'], btnExportVideo: ['video', 'dialog'], btnHelp: ['help', 'shortcuts'], btnNews: ['news', ''], btnCite: ['help', 'cite'], btnBug: ['help', 'bug'], btnExamples: ['help', 'examples'],
-  btnPacks: ['mod', 'packs'], btnScripts: ['mod', 'scripts'], btnCloudList: ['cloud', 'list'], btnCloudSave: ['cloud', 'save'], btnCloudFork: ['cloud', 'fork'], btnSpace: ['cloud', 'home'],
-  btnCart: ['quote', 'cart'], btnAddPart: ['search', 'picker'],
-};
 /* Where a visit came from: the tag on the link that brought it (?src=ig-spectrometer, from a post), or the
    social site it came through, and what it went on to do ('goal'). The tag names a post, never a person: it
    is kept in this browser for 30 days, so a visit that signs in, goes off to the sign-in page and comes back
@@ -168,15 +160,15 @@ function usageBack(now, isNew, week) {
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
-export function wireUsage() {
+export function wireUsage(clicks = {}, errorSource = null) {
   if (TEST_MODE || EMBED) return;
-  addEventListener('error', e => usageError(e.message, e.filename, e.lineno));
+  addEventListener('error', e => usageError(errorSource, e.message, e.filename, e.lineno));
   addEventListener('unhandledrejection', e => {
     const r = e.reason, at = r && r.stack ? /([\w.-]+\.(?:html|js)):(\d+)/.exec(r.stack) : null;
-    usageError(r && r.message || r, at && at[1], at && at[2]);
+    usageError(errorSource, r && r.message || r, at && at[1], at && at[2]);
   });
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('button[id],a[id]'), c = b && USAGE_CLICKS[b.id];
+    const b = e.target.closest && e.target.closest('button[id],a[id]'), c = b && Object.hasOwn(clicks, b.id) && clicks[b.id];
     if (c && !b.disabled) track(c[0], c[1]);
   }, true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') usageFlush(); });

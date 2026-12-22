@@ -1,4 +1,4 @@
-import { hooks } from '../../../jekray/src/core/hooks.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
 import { STD_PLANES, appliedCount } from '../core/doc.js';
 import { curveIsClosed, definedEnts, dimMeasure, inside, entKeys, hpt, lineDir, sketchId, solveNear, solveSketch } from '../core/sketch.js';
 import { alignedRectEnts, arc3, arcSweep, carryRegions, defaultRegionPts, centreArc, chamferCorner, circularPattern, distToEnt, entCross, dxfEnts, entOutline, extendEnt, filletCorner, imageCorners, linearPattern, mirrorEnts, offsetEnts, polygonEnts, rectEnts, regionAt, regionsOf, slotEnts, silhouetteOf, splitEnt, tangentArc, textFonts, textRings, transformEnts, trimEnt } from '../core/sketch-tools.js';
@@ -7,7 +7,7 @@ import { toWorld } from '../engines/kernel.js';
 import { app, changed, checkpoint, editGate, emit, isDark, on, regenDone, regenNow, toast } from './app.js';
 import { V, fit, normalTo, pickAt, project, pxToMm, rayAt, rayPlane, redraw } from './view3d.js';
 import { kernelAsk } from '../page/kernel.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { chooseFile } from '../../../jekray/src/io/my-files.js';
 
 /* ==========================================================================
@@ -1012,7 +1012,7 @@ export function drawOverlay() {
   c.clearRect(0, 0, V.w, V.h);
   c.lineCap = 'round'; c.lineJoin = 'round';
   // (a drawing open: the overlay is its sheet of paper)
-  if (app.drw && hooks.cadSheet) { hooks.cadSheet(c); V.overlays = []; return; }
+  if (app.drw && appHooks.cadSheet) { appHooks.cadSheet(c); V.overlays = []; return; }
   const ed = app.editing, field = ed && ed.field, selKey = x => JSON.stringify(x);
   const selected = new Set(app.sel.filter(s => s.kind === 'plane' || s.kind === 'region').map(selKey));
   // planes
@@ -1060,7 +1060,7 @@ export function drawOverlay() {
   for (const { f, F } of shownSketches()) for (const e of f.ents) for (const p of entOutline(e, 45)) V.overlays.push(toWorld(F, p));
   if (app.sketch && app.sketch.F) for (const e of ents()) for (const p of entOutline(e, 45)) V.overlays.push(toWorld(app.sketch.F, p));
   // (what an assembly draws over the view: the handle on the part selected)
-  if (hooks.cadOverlay) hooks.cadOverlay(c);
+  if (appHooks.cadOverlay) appHooks.cadOverlay(c);
 }
 /* ---------- dimensions on the model: a sketch's, shown without opening it, and changed by a double-click ---------- */
 const DIMS_KEY = 'jekcad-dims';

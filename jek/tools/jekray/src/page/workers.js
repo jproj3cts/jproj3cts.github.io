@@ -1,4 +1,4 @@
-import { APP_SRC, DEV_WORKER, TEST_MODE } from '../core/constants.js';
+import { APP_SRC, DEV_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {

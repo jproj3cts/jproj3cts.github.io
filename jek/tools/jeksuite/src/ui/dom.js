@@ -1,4 +1,4 @@
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { expHas, expRead } from '../../../jekray/src/core/exp-list.js';
 /* ==========================================================================
    JEKsuite's page helpers: elements, icons, the note at the foot, the pop-up menus, the theme, and the apps it

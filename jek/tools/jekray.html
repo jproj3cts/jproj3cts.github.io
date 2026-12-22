@@ -2750,13 +2750,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 (() => {
 'use strict';
 
-/* ==========================================================================
-   Constants
-   ========================================================================== */
-
-let cloud = null, cloudOpening = false;       // the cloud bench this one is linked to (see Cloud benches)
-function setCloudOpening(v) { return (cloudOpening = v); }
-function setCloud(v) { return (cloud = v); }
 // This same script also runs as the field worker (see "The field worker" near the end): there
 // it has no page, and runs the way the tests do, without timers or drawing
 const IN_WORKER = typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope;
@@ -2770,6 +2763,13 @@ const TEST_MODE = IN_WORKER || !IN_PAGE || /(^|[#?&])test\b/.test(QUERY);
 const EMBED = IN_PAGE && !TEST_MODE && /(^|[?&])embed\b/.test(QUERY);
 // ?embed=locked: the parts stay where they are; the reader pans, zooms, turns the 3D view and plays the sweeps
 const LOCKED = EMBED && /(^|[?&])embed=locked\b/.test(QUERY);
+/* ==========================================================================
+   Constants
+   ========================================================================== */
+
+let cloud = null, cloudOpening = false;       // the cloud bench this one is linked to (see Cloud benches)
+function setCloudOpening(v) { return (cloudOpening = v); }
+function setCloud(v) { return (cloud = v); }
 const FORMAT = 'jekray';
 /* The page as another program, by its query (each keeps its work apart from JEKray's bench in this browser: each
    store's key, appStoreKey, has the mode after it):
@@ -2935,13 +2935,43 @@ function expWrite(on, picks) {
 }
 /* a feature is on when the switch is and its own tick is (ticked unless unticked) */
 const expHas = (S, key) => !!S && S.on && (S.picks || {})[key] !== false && EXPERIMENTAL.some(f => f.key === key);
+// One set of callbacks per loaded app. Its boot module supplies the implementations.
+// Workers and Node tests start with inert defaults and no account.
+const appHooks = {
+  toast() {},
+  // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
+  proWhy: () => '', proFix(what, kind) {},
+  // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
+  tasterLeft: () => null, tasterUse: () => false, tasterOut: () => false, tasterRefresh() {},
+  // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said); and its sign-in prompt
+  account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
+  // the usage counts (io/usage.js, all apps): the API's address, and the plan tier the counts are filed under
+  apiBase: () => '', usageTier: () => 'anon',
+  // the account (io/account.js, all apps): what each app adds to it or does around it
+  appName: '',                    // the app, in words ('usage counts of what is used in …')
+  keepWork() {},                        // the app's work kept (its autosave) before the page leaves to sign in or to pay
+  planActive() {},                      // a plan has just become active, back from paying
+  accountLoadedHere() {},               // the account has just been looked at (signed in or not)
+  accountChanged() {},                  // signed in or out, or the plan changed: the app's own menus and badges
+  accountMenu(rows) {},                 // the account menu's rows, put where the app's menu is
+  accountMenuExtra: () => [],           // the app's own rows in that menu (signed in or not), before the usage line
+  accountMenuDone() {},                 // an item in it chosen: a pop-up menu closes
+  openAccountMenu() {},                 // open that menu (to sign in from the plans)
+  sayUnreachable: () => true,           // say so when the API cannot be reached
+  accountDeleted() {},                  // the account deleted: what the app keeps of it goes
+  // vector pages (io/pdf.js): whether the field's glow layer is drawn light, without the screen blend (ui/render.js lightLayer)
+  vecLightLayer: () => false,
+};
+function installHooks(h) { return Object.assign(appHooks, h); }
 /* ==========================================================================
    Hooks: what the engines tell the page, and what they ask of it. The page installs its own at
    boot (ui/boot.js); without a page (the field worker, the Node tests) these do nothing, so
    core/, state/ and engines/ never reach for the DOM themselves. The build checks that they
    import nothing from ui/, io/ or page/.
    ========================================================================== */
-const hooks = {
+// The bench adds its own callbacks to the same object that the page wires at boot.
+const hooks = Object.assign(appHooks, {
+  appName: 'JEKray',
   // boxes (ui/boxes.js; core/boxes.js): a group under a cover with a floor of its own. What the bench asks of them:
   // kept right after a change, drawn, a covered one's parts out of sight and its cover met in their place, its members
   // (picked as one), its menu rows and panel, where a covered one shows a port, a wire inside it hidden, its frame for
@@ -2953,7 +2983,7 @@ const hooks = {
   boxSave() {}, boxUpdate() {}, boxNewer: () => null, boxInsert() {}, boxOpened() {},
   // the page redraws, or rebuilds a panel, after something the engines worked out
   requestRender() {}, renderPanel() {}, syncPanel() {}, showActivityNow() {}, cavityLater() {},
-  toast() {}, benchStyleShown() {}, view3dReset() {},
+  benchStyleShown() {}, view3dReset() {},
   // an exercise on the bench (ui/challenge.js): drawn, read after each render, a part's panel limited, a change counted
   exerciseDraw() {}, exerciseTick() {}, exercisePanel() {}, exerciseStep() {},
   // the line under a part's name in its panel: what it reads now (ui/optimise.js partHeadline)
@@ -2968,34 +2998,11 @@ const hooks = {
   cavExperimental: () => true,
   // the field worker, when the page has one
   fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
-  // the cloud: why a saving, forking or keeping action is not possible now ('' when it is), and the way to make it so (sign in, or subscribe)
-  proWhy: () => '', proFix(what, kind) {},
-  // a free account's tasters of that work (io/tasters.js): how many are left, spend one, and the card once spent
-  tasterLeft: () => null, tasterUse: () => false, tasterOut: () => false, tasterRefresh() {},
-  // the account as an export asks after it (ui/pro.js): accounts here, signed in, known (the API has said); and its sign-in prompt
-  account: () => ({ on: false, signedIn: false, known: false }), exportSignIn() {},
-  // the usage counts (io/usage.js, shared with JEKion): the API's address, and the plan tier the counts are filed under
-  apiBase: () => '', usageTier: () => 'anon',
-  // the account (io/account.js, shared by JEKray, JEKion and JEKsuite): what each app adds to it or does around it
-  appName: 'JEKray',                    // the app, in words ('usage counts of what is used in …')
-  keepWork() {},                        // the app's work kept (its autosave) before the page leaves to sign in or to pay
-  planActive() {},                      // a plan has just become active, back from paying
-  accountLoadedHere() {},               // the account has just been looked at (signed in or not)
-  accountChanged() {},                  // signed in or out, or the plan changed: the app's own menus and badges
-  accountMenu(rows) {},                 // the account menu's rows, put where the app's menu is
-  accountMenuExtra: () => [],           // the app's own rows in that menu (signed in or not), before the usage line
-  accountMenuDone() {},                 // an item in it chosen: a pop-up menu closes
-  openAccountMenu() {},                 // open that menu (to sign in from the plans)
-  sayUnreachable: () => true,           // say so when the API cannot be reached
-  accountDeleted() {},                  // the account deleted: what the app keeps of it goes
-  // vector pages (io/pdf.js): whether the field's glow layer is drawn light, without the screen blend (ui/render.js lightLayer)
-  vecLightLayer: () => false,
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)
   cloudLinked() {},
   // mods run in their sandbox on the page
   modAsk: () => Promise.reject(new Error('no modules here')),
-};
-function installHooks(h) { return Object.assign(hooks, h); }
+});
 /* ==========================================================================
    Boxes: a group of parts under a cover, kept with the bench
    A Box is a group with more to it: its members are picked, moved, copied and turned as one (as a group's are), it can
@@ -20210,7 +20217,7 @@ function phosphorRead(el) {
    VecCtx is a 2D canvas context that keeps what it is told (paths, text, and a raster layer for the diffracted field's
    glow) rather than pixels; pdfDoc writes pages of them as one PDF, in the standard fonts (nothing to embed). Shared
    by JEKray's layout, figures, reports and drawings, and by JEKfilm's coating specification; whether the glow layer
-   is drawn light (no screen blend) comes through hooks.vecLightLayer.
+   is drawn light (no screen blend) comes through appHooks.vecLightLayer.
    ========================================================================== */
 const cssColour = (() => {
   const g = document.createElement('canvas').getContext('2d'), memo = new Map();
@@ -20317,7 +20324,7 @@ class VecCtx {
   drawImage(img, ...a) {
     if (!this.layer) {
       const c = document.createElement('canvas'); c.width = Math.round(this.w * this.res); c.height = Math.round(this.h * this.res);
-      this.layer = c; this.ops.push({ k: 'layer', blend: hooks.vecLightLayer() || this.plain ? null : 'screen', alpha: 1 });
+      this.layer = c; this.ops.push({ k: 'layer', blend: appHooks.vecLightLayer() || this.plain ? null : 'screen', alpha: 1 });
     }
     const g = this.layer.getContext('2d'), M = this.M, r = this.res;
     g.setTransform(r * M[0], r * M[1], r * M[2], r * M[3], r * M[4], r * M[5]);
@@ -20387,7 +20394,7 @@ async function pdfDoc(recs, title, opts) {
         const f = (o.mono ? (o.bold ? 'F4' : 'F3') : (o.bold ? 'F2' : 'F1')), c = Math.cos(o.rot), s = Math.sin(o.rot);
         // the standard font's own width differs from the browser's: squeeze it to fit
         // (a page drawn for print, in the standard fonts themselves, keeps their own widths)
-        const est = o.t.length * (o.mono ? 0.6 : 0.52) * o.size, tz = rec.plain ? 100 : clamp(100 * o.w / (est || 1), 70, 130);
+        const est = o.t.length * (o.mono ? 0.6 : 0.52) * o.size, tz = rec.plain ? 100 : Math.min(130, Math.max(70, 100 * o.w / (est || 1)));
         C.push('q /' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg BT /' + f + ' ' + n(o.size) + ' Tf ' + n(tz) + ' Tz ' +
           [n(c), n(s), n(s), n(-c), n(o.x), n(o.y)].join(' ') + ' Tm (' + pdfText(o.t) + ') Tj ET Q');
       } else if (o.k === 'layer') {
@@ -20424,7 +20431,7 @@ async function pdfDoc(recs, title, opts) {
   }
   obj(1, '<</Type/Catalog/Pages 2 0 R>>');
   obj(2, '<</Type/Pages/Kids[' + pages.map(p => p.id + ' 0 R').join(' ') + ']/Count ' + pages.length + '>>');
-  obj(3, '<</Title(' + pdfText(title || 'Untitled') + ')/Producer(' + pdfText(hooks.appName || 'JEKray') + ')>>');
+  obj(3, '<</Title(' + pdfText(title || 'Untitled') + ')/Producer(' + pdfText(appHooks.appName || 'JEKray') + ')>>');
   for (const k in fonts) obj(fontIds[k], '<</Type/Font/Subtype/Type1/BaseFont/' + fonts[k] + '/Encoding/WinAnsiEncoding>>');
   gsList.forEach((g, i) => obj(gsIds[i], '<</Type/ExtGState/ca ' + g.ca + '/CA ' + g.CA + (g.bm ? (g.bm === 'multiply' ? '/BM/Multiply' : '/BM/Screen') : '') + '>>'));
   pages.forEach((pg, i) => {
@@ -39545,8 +39552,8 @@ function updateSweepButtons() {
 }
 
 /* ==========================================================================
-   The page's elements, made: h(tag, attrs, ...kids). Shared as it is by JEKray, JEKion and JEKsuite (each lists it
-   in its order.json), so the account (io/account.js), which all three share, makes its menus and dialogs the same
+   The page's elements, made: h(tag, attrs, ...kids). Shared by the apps (each lists it
+   in its order.json), so the account (io/account.js), which they share, makes its menus and dialogs the same
    way in each. attrs: class, on<event> handlers, and attributes (true for a bare one; null, undefined and false are
    left out); kids: nodes or text, with null, undefined and false left out.
    ========================================================================== */
@@ -41849,24 +41856,24 @@ function designWhyOf(why, what) {
   return /^Sign in/.test(why) ? 'Sign in with JEKrayPro, top right, to ' + what : 'JEKrayPro is needed to ' + what + ': subscribe from the account menu, or join a team with a plan';
 }
 function designWhy(what) {
-  const a = hooks.account();
+  const a = appHooks.account();
   if (!a.on) return '';
   if (freeWork(what) || (shareWork(what) && !a.signedIn)) return acctWhy(what);
-  if (!hooks.proWhy) return '';
-  const why = designWhyOf(hooks.proWhy(), what);
+  if (!appHooks.proWhy) return '';
+  const why = designWhyOf(appHooks.proWhy(), what);
   // a free account's share links, where the app keeps no count of them: the API says when they are used up
-  return why && shareWork(what) && a.signedIn && hooks.tasterLeft(what) === null ? '' : why;
+  return why && shareWork(what) && a.signedIn && appHooks.tasterLeft(what) === null ? '' : why;
 }
 /* before the work is done: true when it may be; otherwise it says why and offers the way (sign in, or subscribe) */
 function designPro(what) {
-  if (freeWork(what) || (shareWork(what) && !hooks.account().signedIn)) return accountGate(what);
+  if (freeWork(what) || (shareWork(what) && !appHooks.account().signedIn)) return accountGate(what);
   const why = designWhy(what);
   if (!why) return true;
   // a free account's share links, while it has any left (io/tasters.js)
-  if (!/^Sign in/.test(why) && hooks.tasterUse(what)) return true;
+  if (!/^Sign in/.test(why) && appHooks.tasterUse(what)) return true;
   // signed out, the sign-in card says what is needed (cloud.js proFix); signed in, why, and the plans (or the card for share links all in use)
-  if (!/^Sign in/.test(why) && !(hooks.tasterLeft(what) === 0)) hooks.toast(why, true);
-  if (hooks.proFix) hooks.proFix(what);
+  if (!/^Sign in/.test(why) && !(appHooks.tasterLeft(what) === 0)) appHooks.toast(why, true);
+  if (appHooks.proFix) appHooks.proFix(what);
   return false;
 }
 
@@ -41876,17 +41883,17 @@ function designPro(what) {
    needs an account, a free one being enough. Saving the bench as a .jekray file needs none. Only someone signed
    out for sure is asked: while the account is not known yet, or the API is out of reach, exports stay open (an
    outage is not the person's fault). The tests, and a build without accounts, are not gated. The account comes
-   through hooks (io/account.js installs them), so what exports does not load the account's modules.
+   through appHooks (io/account.js installs them), so what exports does not load the account's modules.
    ========================================================================== */
 /* why the export named is not open now: on (accounts here), signedIn, known (the API has said): '' when it is */
 function acctWhyOf(on, signedIn, known, what) {
   return on && !signedIn && known ? 'Needs a free account: sign in, top right, to ' + what : '';
 }
-const acctWhy = what => { const a = hooks.account(); return acctWhyOf(a.on, a.signedIn, a.known, what); };
+const acctWhy = what => { const a = appHooks.account(); return acctWhyOf(a.on, a.signedIn, a.known, what); };
 /* before the export is done: true when it may be; otherwise the sign-in prompt, saying why */
 function accountGate(what) {
   if (!acctWhy(what)) return true;
-  hooks.exportSignIn(what);
+  appHooks.exportSignIn(what);
   return false;
 }
 
@@ -41894,10 +41901,10 @@ function accountGate(what) {
    el.dataset.need is 'pro' or 'account', el.dataset.what the work; needsShown() redoes them all as the account changes */
 function needShow(el) {
   // (work marked Pro that a free account does, and a share link asked for signed out, carry the Free account badge)
-  const what = el.dataset.what, pro = el.dataset.need === 'pro' && !freeWork(what) && !(shareWork(what) && !hooks.account().signedIn), why = el.dataset.need === 'pro' ? designWhy(what) : acctWhy(what);
+  const what = el.dataset.what, pro = el.dataset.need === 'pro' && !freeWork(what) && !(shareWork(what) && !appHooks.account().signedIn), why = el.dataset.need === 'pro' ? designWhy(what) : acctWhy(what);
   el.classList.toggle('rt-proneed', pro && !!why); el.classList.toggle('rt-acctneed', !pro && !!why);
   // a free account's share links left, on the badge ("3 free"; none left: Pro again)
-  const left = pro && why && !/^Sign in/.test(why) ? hooks.tasterLeft(el.dataset.what) : null;
+  const left = pro && why && !/^Sign in/.test(why) ? appHooks.tasterLeft(el.dataset.what) : null;
   if (left > 0) el.dataset.free = String(left); else delete el.dataset.free;
   // the reason in the title: the control's own, or, for a group with one badge, each button's in it
   for (const b of el.matches('button, [role="menuitem"]') ? [el] : [el, ...el.querySelectorAll('button')]) {
@@ -41911,7 +41918,7 @@ function needMark(el, need, what) {
   needShow(el);
   return el;
 }
-function needsShown() { for (const el of document.querySelectorAll('[data-need]')) needShow(el); keepSign(); if (keepSkipped && keepHere()) { keepSkipped = false; if (hooks.keepNow) hooks.keepNow(); } }
+function needsShown() { for (const el of document.querySelectorAll('[data-need]')) needShow(el); keepSign(); if (keepSkipped && keepHere()) { keepSkipped = false; if (appHooks.keepNow) appHooks.keepNow(); } }
 
 /* ---- What this browser keeps ----
    Every app keeps the work in the browser as it goes (its autosave, and in JEKray the earlier versions and Open
@@ -41922,7 +41929,7 @@ function needsShown() { for (const el of document.querySelectorAll('[data-need]'
    Nov 2026. */
 const KEEP_SIGNED_OUT = true;
 function keepHere() {
-  const a = hooks.account();
+  const a = appHooks.account();
   if (KEEP_SIGNED_OUT || !a.on || a.signedIn) return true;
   return a.known ? false : performance.now() >= 8000;
 }
@@ -41935,13 +41942,13 @@ function workChanged() {
   keepSign();
 }
 function keepSign() {
-  const a = hooks.account(), save = document.getElementById('btnSave'), out = !keepHere() && a.on && a.known && !a.signedIn && save && save.dataset.need;
+  const a = appHooks.account(), save = document.getElementById('btnSave'), out = !keepHere() && a.on && a.known && !a.signedIn && save && save.dataset.need;
   let el = document.getElementById('keepSign');
   if (!out) { if (el) el.remove(); tryChanged = false; return; }
   if (!el) {
     el = document.createElement('button');
     el.type = 'button'; el.id = 'keepSign'; el.className = 'rt-btn rt-keepsign';
-    el.addEventListener('click', () => hooks.exportSignIn('keep your work'));
+    el.addEventListener('click', () => appHooks.exportSignIn('keep your work'));
     save.before(el);
   }
   const dot = document.getElementById('saveDot'), changed = dot ? !dot.hidden : tryChanged;
@@ -72023,16 +72030,16 @@ function resolve(merge) {
   return merge.film ? filmBack(out, merge.film) : out;
 }
 /* ==========================================================================
-   The account, shared as it is by JEKray, JEKion and JEKsuite (each lists this module in its order.json): the same
+   The account, shared by all five apps (each lists this module in its order.json): the same
    API, the same cookie on its host, so signing in to one signs in to all. Sign-in (Google, Microsoft, an email link,
    code or password), the account menu, JEKrayPro's plans and billing, the account's own page, teams (members,
    invitations, roles, billing, signing packs as the team), a university's licence for those who look after it, and
-   deleting the account. What each app does around it goes through core/hooks.js: keeping its work before the page
+   deleting the account. What each app does around it goes through core/app-hooks.js: keeping its work before the page
    leaves to sign in or pay (keepWork), where its account menu goes (accountMenu, accountMenuExtra, accountMenuDone,
    openAccountMenu), what follows a plan or a sign-in (planActive, accountLoadedHere, accountChanged), its name
    (appName) and its toasts. JEKray's own sign-in prompts on the bench are in io/nudges.js.
    ========================================================================== */
-const acctSay = (msg, bad) => hooks.toast(msg, bad);
+const acctSay = (msg, bad) => appHooks.toast(msg, bad);
 /* ---------- JEKrayPro account ----------
    Sign-in is handled by the API at api.jeksys.net: the button sends the person there, the
    provider sends them back here with ?jekauth=<outcome>, and the session lives in a cookie
@@ -72065,7 +72072,7 @@ const AUTH_OUTCOMES = {
 function signIn(provider, link) {
   track('signin', provider); goal('signin'); usageFlush();
   const ret = new URL(location.href); ret.hash = ''; ret.searchParams.delete('jekauth');
-  hooks.keepWork();
+  appHooks.keepWork();
   location.href = API_BASE + '/auth/' + provider + '/start?' + new URLSearchParams(Object.assign({ return: ret.toString() }, link ? { link: '1' } : {}));
 }
 const initials = name => (name || '?').split(/\s+/).filter(w => /^\p{L}/u.test(w)).map(w => w[0]).slice(0, 2).join('').toUpperCase() || (name || '?')[0];
@@ -72158,7 +72165,7 @@ async function buyNow(tier, email, btn, errBox) {
   btn.disabled = true; btn.textContent = 'Opening secure payment…';
   if (errBox) errBox.hidden = true;
   const ret = new URL(location.href); ret.hash = ''; ret.searchParams.delete('jekbilling'); ret.searchParams.delete('jekauth');
-  hooks.keepWork();
+  appHooks.keepWork();
   try {
     const mine = account && account.workspaces.find(w => w.kind === 'personal');
     try { if (mine) sessionStorage.setItem('jekcheckout', mine.id); } catch (err) { /* the personal workspace is assumed on return */ }
@@ -72178,7 +72185,7 @@ async function startCheckout(ws, tier, btn) {
   try {
     try { sessionStorage.setItem('jekcheckout', ws); } catch (err) { /* the personal workspace is assumed on return */ }
     const ret = new URL(location.href); ret.hash = ''; ret.searchParams.delete('jekbilling'); ret.searchParams.delete('jekauth');
-    hooks.keepWork();
+    appHooks.keepWork();
     const { url } = await api('/v1/workspaces/' + ws + '/billing/checkout', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan: tier, interval: subInterval, return: ret.toString() }) });
     location.href = url;
   } catch (err) { acctSay(err.message, true); btn.disabled = false; btn.textContent = was; }
@@ -72211,7 +72218,7 @@ async function awaitPlan(tries = 12) {
         showTeam(mine.id);
       } else acctSay('Welcome to JEKrayPro. Thank you!');
       goal('pro');
-      hooks.planActive(); return;
+      appHooks.planActive(); return;
     }
   }
   fillAccount(); acctSay('Payment received. Your plan will show here in a minute or two; reload if it does not.');
@@ -72229,22 +72236,22 @@ function fillAccount() {
       if (u.avatar) btn.replaceChildren(h('img', { src: API_BASE + u.avatar, alt: '' })); else btn.textContent = initials(u.name);
     }
   }
-  hooks.accountMenu(accountMenuRows());
-  hooks.accountChanged();
+  appHooks.accountMenu(accountMenuRows());
+  appHooks.accountChanged();
 }
 /* the account menu's rows (each item with its icon named as data-icon, for the app to draw): signed out, what a free
    account gives and the ways in (each counted as the menu's), the university line; signed in, the plans of each
    workspace, the account, its teams, the plan's billing, linking more sign-ins, signing out. The app's own rows
-   (hooks.accountMenuExtra) come before the usage line and the legal links */
+   (appHooks.accountMenuExtra) come before the usage line and the legal links */
 function accountMenuRows() {
-  const item = (icon, label, fn) => h('button', { type: 'button', role: 'menuitem', 'data-icon': icon, onclick: () => { hooks.accountMenuDone(); fn(); } }, label);
+  const item = (icon, label, fn) => h('button', { type: 'button', role: 'menuitem', 'data-icon': icon, onclick: () => { appHooks.accountMenuDone(); fn(); } }, label);
   const legal = h('span', { class: 'rt-menunote' }, h('a', { href: '/jek/privacy.html', target: '_blank' }, 'Privacy'), ' · ', h('a', { href: '/jek/terms.html', target: '_blank' }, 'Terms'), ' · ', h('a', { href: '/jek/accessibility.html', target: '_blank' }, 'Accessibility'));
   // usage counts: on unless turned off here (or by the browser's Do Not Track or Global Privacy Control)
   const dnt = usageBrowserSaysNo(), usage = h('button', { type: 'button', role: 'menuitemcheckbox', 'aria-checked': String(!dnt && !usageOff()), 'data-icon': 'check', disabled: dnt ? '' : null,
-    title: dnt ? 'Your browser asks sites not to track it, so none are sent' : 'Counts of what is used in ' + hooks.appName + ', with nothing that says who: see the privacy policy',
-    onclick: () => { hooks.accountMenuDone(); const off = !usageOff(); setUsageOff(off); fillAccount(); acctSay(off ? 'Usage counts off in this browser' : 'Usage counts on. Thank you!'); } }, 'Share anonymous usage counts');
+    title: dnt ? 'Your browser asks sites not to track it, so none are sent' : 'Counts of what is used in ' + appHooks.appName + ', with nothing that says who: see the privacy policy',
+    onclick: () => { appHooks.accountMenuDone(); const off = !usageOff(); setUsageOff(off); fillAccount(); acctSay(off ? 'Usage counts off in this browser' : 'Usage counts on. Thank you!'); } }, 'Share anonymous usage counts');
   const sep = () => h('div', { class: 'sep' });
-  const extra = hooks.accountMenuExtra(!!account) || [];
+  const extra = appHooks.accountMenuExtra(!!account) || [];
   if (!account) {
     const via = (p, fn) => () => { track('prompt', 'menu.' + p); fn(); };
     return [h('span', { class: 'rt-menunote' }, h('b', null, 'Create a free account or sign in.'), ' ' + FREE_GIVES),
@@ -72748,7 +72755,7 @@ async function loadAccount() {
     account = null;
     if (err.status === 401) accountKnown = true;          // signed out for sure; the API out of reach says nothing
     // said only to someone whose bench here saves to the cloud; anyone else just sees Sign in
-    if (err.status !== 401 && hooks.sayUnreachable()) acctSay('Could not reach your account: ' + err.message, true);
+    if (err.status !== 401 && appHooks.sayUnreachable()) acctSay('Could not reach your account: ' + err.message, true);
   }
   // someone who signs in with ORCID alone is told, once a session, that it is ending
   if (account && account.orcid_ends && !(account.identities || []).some(i => i.provider !== 'orcid') && !orcidWarned) {
@@ -72760,7 +72767,7 @@ async function loadAccount() {
     if (account && Date.now() - account.user.created_at < 30 * 60e3 && !localStorage.getItem('jek-goal-account')) { localStorage.setItem('jek-goal-account', '1'); goal('account'); }
   } catch (err) { /* not counted */ }
   fillAccount();
-  hooks.accountLoadedHere();
+  appHooks.accountLoadedHere();
   handleInvite();
 }
 const FREE_GIVES = 'A free account lets you save files and export images, make part packs and use the experimental features, and join a team when invited.';
@@ -72785,11 +72792,11 @@ async function proLink() {
   showSubscribe();
 }
 // sign in from the plans (an existing account, or to make a team)
-function proSignIn() { hooks.openAccountMenu(); }
+function proSignIn() { appHooks.openAccountMenu(); }
 function accountShown() {
   const on = accountsOn();
   const box = document.getElementById('acct'); if (box) box.hidden = !on;
-  hooks.accountChanged();
+  appHooks.accountChanged();
   if (on && account === undefined && !TEST_MODE) { account = null; fillAccount(); accountLoaded = loadAccount(); }
 }
 
@@ -72797,8 +72804,8 @@ function accountShown() {
 function wireAccount() {
   const gp = document.getElementById('btnGetPro');
   if (gp) gp.addEventListener('click', () => { track('prompt', 'getpro.plans'); showSubscribe(); });
-  hooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });
-  hooks.apiBase = () => API_BASE; hooks.usageTier = () => (!account ? 'anon' : (account.workspaces || []).some(w => w.active && w.kind !== 'institution') ? 'pro' : 'free');
+  appHooks.account = () => ({ on: accountsOn(), signedIn: !!account, known: accountKnown });
+  appHooks.apiBase = () => API_BASE; appHooks.usageTier = () => (!account ? 'anon' : (account.workspaces || []).some(w => w.active && w.kind !== 'institution') ? 'pro' : 'free');
   for (const [d, c] of [['uniDialog', 'uniClose'], ['teamDialog', 'teamClose'], ['acctDialog', 'acctClose'], ['subDialog', 'subClose']]) {
     const b = document.getElementById(c); if (b) b.addEventListener('click', () => document.getElementById(d).close());
   }
@@ -72817,7 +72824,7 @@ function wireAccount() {
       try {
         await api('/v1/me', { method: 'DELETE', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ confirm: DELETE_WORDS }) });
         dlg.close(); account = null;
-        hooks.accountDeleted();
+        appHooks.accountDeleted();
         fillAccount(); acctSay('Your account has been deleted');
       } catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = false; }
       go.textContent = 'Delete my account';
@@ -72907,7 +72914,7 @@ const PICK = { ws: null, folder: null };
 function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
-  if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
+  if (!places.length) { appHooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
   if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
   return new Promise(done => {
@@ -72927,7 +72934,7 @@ function pickCloudFile(opts = {}) {
       try {
         const m = await uploadFile(at.ws, at.folder, f);
         finish({ file: f, src: { id: m.id, v: m.version, name: m.name } });
-      } catch (err) { hooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
+      } catch (err) { appHooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
     });
     const take = async (b, btn) => {
       if (tool !== 'file') { finish({ bench: b }); return; }
@@ -72935,7 +72942,7 @@ function pickCloudFile(opts = {}) {
       try {
         const { bytes, version } = await readCloudFile(b.id);
         finish({ file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } });
-      } catch (err) { btn.disabled = false; hooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
+      } catch (err) { btn.disabled = false; appHooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
     };
     const fill = async () => {
       list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));
@@ -72982,6 +72989,35 @@ function chooseFile(opts = {}) {
     inp.click();
   });
 }
+// Button IDs and the event and token recorded for each. Keep existing reporting labels stable.
+const USAGE_CLICKS = {
+  btnView3d: ['view', '3d'],
+  btnMeasure: ['view', 'measure'],
+  btnPlayAll: ['sweep', 'all'],
+  btnOptimise: ['optimise', 'bench'],
+  btnTol: ['tolerance', 'bench'],
+  btnShare: ['share', 'link'],
+  btnSave: ['save', 'file'],
+  btnSnaps: ['save', 'versions'],
+  btnOpen: ['import', 'jekray'],
+  btnImport: ['import', 'zmx'],
+  btnImportStl: ['import', 'stl'],
+  btnExportZmx: ['export', 'zmx'],
+  btnExportVideo: ['video', 'dialog'],
+  btnHelp: ['help', 'shortcuts'],
+  btnNews: ['news', ''],
+  btnCite: ['help', 'cite'],
+  btnBug: ['help', 'bug'],
+  btnExamples: ['help', 'examples'],
+  btnPacks: ['mod', 'packs'],
+  btnScripts: ['mod', 'scripts'],
+  btnCloudList: ['cloud', 'list'],
+  btnCloudSave: ['cloud', 'save'],
+  btnCloudFork: ['cloud', 'fork'],
+  btnSpace: ['cloud', 'home'],
+  btnCart: ['quote', 'cart'],
+  btnAddPart: ['search', 'picker'],
+};
 /* ---------- Usage counts ----------
    How the tool is used, so it can be made better: which parts are added, which designers and analyses are
    opened, what is exported, and the tool's own errors. Only counts leave the page: an event from a fixed list
@@ -73010,7 +73046,7 @@ function track(event, prop) {
   usageQ.set(k, (usageQ.get(k) || 0) + 1);
   if (!usageTimer) usageTimer = setTimeout(usageFlush, 30000);
 }
-const usageTier = () => hooks.usageTier();
+const usageTier = () => appHooks.usageTier();
 function usageFlush() {
   clearTimeout(usageTimer); usageTimer = 0;
   if (!usageOn() || (!usageQ.size && !usageErrs.length)) return;
@@ -73018,17 +73054,17 @@ function usageFlush() {
   const body = JSON.stringify({ tier: usageTier(), ev: ev.slice(0, 200), err: usageErrs.splice(0, 20) });
   usageQ.clear();
   // text/plain, without credentials: a simple request, with nothing that says who
-  try { fetch(hooks.apiBase() + '/v1/events', { method: 'POST', body, credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {}); } catch (err) { /* not sent: fine */ }
+  try { fetch(appHooks.apiBase() + '/v1/events', { method: 'POST', body, credentials: 'omit', keepalive: true, headers: { 'Content-Type': 'text/plain' } }).catch(() => {}); } catch (err) { /* not sent: fine */ }
 }
 // the tool's own errors: the message with anything quoted and every number taken out, and where in the tool
-function usageError(msg, file, line) {
+function usageError(source, msg, file, line) {
   if (!usageOn() || usageErrs.length >= 5) return;
   const m = String(msg || '').replace(/(["'`‘“]).*?(["'`’”])/g, '…').replace(/\d+(\.\d+)?/g, 'N').replace(/https?:\S+/g, 'URL').slice(0, 160);
   const src = String(file || '').split(/[?#]/)[0].split('/').pop() + ':' + (line || 0);
   // only the tool's own scripts: not extensions, not mods, and not what a browser runs in the page itself, which
   // reports the page's line 1 (an in-app browser's injected autofill script) or no line at all (a ResizeObserver
   // loop notice); the tool's own code starts well below the head
-  if (!/jek(ray|ion)/.test(src) || !(line > 1) || usageSeen.has(m + src)) return;
+  if (!source || !src.includes(source) || !(line > 1) || usageSeen.has(m + src)) return;
   usageSeen.add(m + src); usageErrs.push([m, src]);
   if (!usageTimer) usageTimer = setTimeout(usageFlush, 30000);
 }
@@ -73039,14 +73075,6 @@ function usageBrowser() {
   return /Instagram/.test(u) ? 'instagram' : /FBAN|FBAV|FB_IAB/.test(u) ? 'facebook' : /musical_ly|BytedanceWebview|TikTok/i.test(u) ? 'tiktok' : /LinkedInApp/.test(u) ? 'linkedin'
     : /Edg\//.test(u) ? 'edge' : /OPR\//.test(u) ? 'opera' : /SamsungBrowser/.test(u) ? 'samsung' : /Firefox\//.test(u) ? 'firefox' : /Chrome\//.test(u) ? 'chrome' : /Safari\//.test(u) ? 'safari' : 'other';
 }
-// buttons counted wherever they are pressed: [event, token]
-const USAGE_CLICKS = {
-  btnView3d: ['view', '3d'], btnMeasure: ['view', 'measure'], btnPlayAll: ['sweep', 'all'], btnOptimise: ['optimise', 'bench'], btnTol: ['tolerance', 'bench'],
-  btnShare: ['share', 'link'], btnSave: ['save', 'file'], btnSnaps: ['save', 'versions'], btnOpen: ['import', 'jekray'], btnImport: ['import', 'zmx'], btnImportStl: ['import', 'stl'],
-  btnExportZmx: ['export', 'zmx'], btnExportVideo: ['video', 'dialog'], btnHelp: ['help', 'shortcuts'], btnNews: ['news', ''], btnCite: ['help', 'cite'], btnBug: ['help', 'bug'], btnExamples: ['help', 'examples'],
-  btnPacks: ['mod', 'packs'], btnScripts: ['mod', 'scripts'], btnCloudList: ['cloud', 'list'], btnCloudSave: ['cloud', 'save'], btnCloudFork: ['cloud', 'fork'], btnSpace: ['cloud', 'home'],
-  btnCart: ['quote', 'cart'], btnAddPart: ['search', 'picker'],
-};
 /* Where a visit came from: the tag on the link that brought it (?src=ig-spectrometer, from a post), or the
    social site it came through, and what it went on to do ('goal'). The tag names a post, never a person: it
    is kept in this browser for 30 days, so a visit that signs in, goes off to the sign-in page and comes back
@@ -73148,15 +73176,15 @@ function usageBack(now, isNew, week) {
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
-function wireUsage() {
+function wireUsage(clicks = {}, errorSource = null) {
   if (TEST_MODE || EMBED) return;
-  addEventListener('error', e => usageError(e.message, e.filename, e.lineno));
+  addEventListener('error', e => usageError(errorSource, e.message, e.filename, e.lineno));
   addEventListener('unhandledrejection', e => {
     const r = e.reason, at = r && r.stack ? /([\w.-]+\.(?:html|js)):(\d+)/.exec(r.stack) : null;
-    usageError(r && r.message || r, at && at[1], at && at[2]);
+    usageError(errorSource, r && r.message || r, at && at[1], at && at[2]);
   });
   document.addEventListener('click', e => {
-    const b = e.target.closest && e.target.closest('button[id],a[id]'), c = b && USAGE_CLICKS[b.id];
+    const b = e.target.closest && e.target.closest('button[id],a[id]'), c = b && Object.hasOwn(clicks, b.id) && clicks[b.id];
     if (c && !b.disabled) track(c[0], c[1]);
   }, true);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') usageFlush(); });
@@ -78437,7 +78465,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 

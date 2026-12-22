@@ -4,7 +4,7 @@ import { frame } from '../../core/mask.js';
 import { RAY_PATTERNS } from '../../engines/trace.js';
 import { bodyFill, ctx, drawPorts, pathLocal, selInk } from '../render.js';
 import { bindSync, panel, param, readRow, selectField } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { fibreMode } from '../../engines/fibre-face.js';
 import { fibreBody, portsOfOptic } from '../../engines/fibre.js';
 import { anyPulse, pulseSection, pulseSectionEmpty, readoutBox } from '../panels.js';

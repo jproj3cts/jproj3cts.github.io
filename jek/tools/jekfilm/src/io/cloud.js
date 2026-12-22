@@ -1,9 +1,9 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { API_BASE, account, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
+import { API_BASE, account, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { h } from '../../../shared/ui/dom.js';
 import { filmCurves, filmText } from '../../../shared/core/film.js';
 import { film, render } from '../ui/designer.js';
 import { setStatus, toast } from '../ui/bar.js';
@@ -296,7 +296,7 @@ export function openSpace() {
 }
 export function wireCloud() {
   linkRestore();
-  Object.assign(hooks, { filmLinked: () => !!filmLink, filmUnlink: () => setFilmLink(null), filmCloudShown: cloudShown });
+  Object.assign(appHooks, { filmLinked: () => !!filmLink, filmUnlink: () => setFilmLink(null), filmCloudShown: cloudShown });
   document.getElementById('btnCloudSave').addEventListener('click', saveToCloud);
   document.getElementById('btnSpace').addEventListener('click', e => { if (accountsOn()) { e.preventDefault(); openSpace(); } });
   // the page hidden: anything not saved goes up now

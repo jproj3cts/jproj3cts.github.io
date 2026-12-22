@@ -3,7 +3,7 @@ import { frame } from '../../core/mask.js';
 import { V } from '../../state/project.js';
 import { hitSlab } from './hits.js';
 import { panel, param } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 
 /* Faraday rotator on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/faraday.js */
 

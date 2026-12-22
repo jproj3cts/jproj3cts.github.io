@@ -9,16 +9,18 @@ import { dirname, join, posix, resolve } from 'node:path';
 
 const [app, ...flags] = process.argv.slice(2);
 const inputs = {
+  jekfilm: { files: [], sharedTests: ['film'], fixtures: [], args: [] },
   jekray: {
     files: ['news.mjs', 'src/state/shared.md', 'headless.mjs', 'cli.mjs', 'glasses.mjs', 'src/worker/entry.js'],
     sharedTests: ['coatdesign', 'datafiles', 'face-pol', 'film-pages', 'numeric', 'physics-metal-films', 'src-tag'],
     fixtures: ['jek/tools/jekray-tests.html', 'jek/tools/jekray-ai-guide.md', 'jek/tools/modules/example.jekpack',
-      'jek/tools/validation/ref', 'jek/docs/jekray/params.json', '_data/jekray_params.json',
+      'jek/tools/demos/thumbs', 'jek/tools/validation/ref', 'jek/docs/jekray/params.json', '_data/jekray_params.json',
       'jek/assets/vendor/pyodide', 'jek/assets/vendor/three', 'jek/assets/vendor/occt-import-js', 'jek/assets/vendor/qrcode'],
     args: ['--full', '--live'],
   },
 };
 assert.ok(Object.hasOwn(inputs, app), 'No standalone test inputs for ' + app);
+assert.ok(app !== 'jekfilm' || !flags.includes('--no-node'), 'JEKfilm runs Node tests before browser checks');
 assert.ok(flags.length <= 1 && flags.every(f => ['--no-browser', '--no-node'].includes(f)), 'Choose one test phase or both');
 const site = resolve(import.meta.dirname, '../..'), source = join(site, 'jek/tools', app);
 const root = mkdtempSync(join(tmpdir(), app + '-isolated-')), cwd = join(root, 'jek/tools', app);

@@ -1,4 +1,5 @@
-import { IN_WORKER, TEST_MODE, clamp } from './constants.js';
+import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from './constants.js';
 import { hooks } from './hooks.js';
 import { C_MM } from './modulators.js';
 import { splitRoot } from './coherence.js';

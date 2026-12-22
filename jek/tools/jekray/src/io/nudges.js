@@ -1,17 +1,18 @@
-import { EMBED, STORE_KEY, cloud } from '../core/constants.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { STORE_KEY, cloud } from '../core/constants.js';
 import { serialize } from '../state/elements.js';
 import { phoneSheet } from '../ui/panel.js';
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { saveFile, toast } from '../ui/actions.js';
 import { cloudLink, cloudMenuShown, cloudPush, newCloudBench, personalWs, proWhy } from './cloud.js';
 import { menuIcons } from './packs.js';
 import { saveTimer, scheduleSave } from './autosave.js';
-import { goal, track } from './usage.js';
+import { goal, track } from '../../../shared/io/usage.js';
 import { WORK_EDITS, WORK_MS, nudgeCapOk, returnDue, workDue } from '../core/nudge.js';
 import { project } from '../state/project.js';
 import { hooks } from '../core/hooks.js';
 import { drag } from '../ui/pointer.js';
-import { FREE_GIVES, UNI_LINE, account, accountKnown, accountsOn, showEmailSignIn, showSubscribe, signIn, signInRow } from './account.js';
+import { FREE_GIVES, UNI_LINE, account, accountKnown, accountsOn, showEmailSignIn, showSubscribe, signIn, signInRow } from '../../../shared/io/account.js';
 
 /* ==========================================================================
    JEKray's own sign-in prompts, on the bench; the account itself is io/account.js, shared with JEKion and JEKsuite,

@@ -1,6 +1,6 @@
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { h } from '../../../jekray/src/ui/dom.js';
-import { acctWhy, keepHere } from '../../../jekray/src/ui/pro.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { h } from '../../../shared/ui/dom.js';
+import { acctWhy, keepHere } from '../../../shared/ui/pro.js';
 import { appliedCount, fileData, normFile } from '../core/doc.js';
 import { carryRegions } from '../core/sketch-tools.js';
 import { kernelAsk, kernelHas } from '../page/kernel.js';
@@ -27,7 +27,7 @@ export const app = {
    (an account not yet known, or the API down, is let through, as an export is). Not in the tests, nor without accounts. */
 export function editGate() {
   if (!acctWhy('change a Part Studio')) return true;
-  if (hooks.cadEditSignIn) hooks.cadEditSignIn();
+  if (appHooks.cadEditSignIn) appHooks.cadEditSignIn();
   return false;
 }
 /* the document set (opened, undone to): the tab that is open bound as app.doc or app.asm */
@@ -65,8 +65,8 @@ function afterHistory() { app.sel = []; emit('tab'); if (app.picked && !app.doc.
 export function changed(opts) {
   app.unsaved = true;
   emit('doc', opts);
-  if (hooks.cadSaveLater) hooks.cadSaveLater();
-  if (hooks.cadCloudChanged) hooks.cadCloudChanged();
+  if (appHooks.cadSaveLater) appHooks.cadSaveLater();
+  if (appHooks.cadCloudChanged) appHooks.cadCloudChanged();
   regenSoon();
 }
 let regenTimer = null, regenQueued = false;
@@ -90,8 +90,8 @@ export const regenDone = () => new Promise(res => regenWaiters.push(res));
 export function regenTold(out) { if (regenPending()) return; const w = regenWaiters; regenWaiters = []; for (const r of w) r(out); }
 export async function regenNow() {
   clearTimeout(regenTimer); regenQueued = false;
-  if (app.asm && hooks.cadAsmRegen) return hooks.cadAsmRegen();
-  if (app.drw && hooks.cadDrwRegen) return hooks.cadDrwRegen();
+  if (app.asm && appHooks.cadAsmRegen) return appHooks.cadAsmRegen();
+  if (app.drw && appHooks.cadDrwRegen) return appHooks.cadDrwRegen();
   const t0 = performance.now(), opts = regenOpts();
   app.busy = true; emit('busy');
   let out;
@@ -123,7 +123,7 @@ export function downloadFile(name, data, type) {
   const a = h('a', { href: URL.createObjectURL(blob), download: name });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  if (hooks.cadSaved) hooks.cadSaved(name);
+  if (appHooks.cadSaved) appHooks.cadSaved(name);
 }
 export const safeName = s => (String(s || 'part-studio').trim().replace(/[\\/:*?"<>|]+/g, '-').replace(/\s+/g, ' ').slice(0, 80) || 'part-studio');
 /* ---------- the menus in the bar: a button opens its menu; a click anywhere else, or Escape, closes it ---------- */
@@ -134,7 +134,7 @@ export function wireMenus() {
   for (const b of document.querySelectorAll('.rt-toolbar [aria-controls]')) {
     const m = document.getElementById(b.getAttribute('aria-controls'));
     if (!m) continue;
-    b.addEventListener('click', e => { e.stopPropagation(); const open = m.hidden; closeMenus(); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open && hooks.cadMenuOpened) hooks.cadMenuOpened(m); });
+    b.addEventListener('click', e => { e.stopPropagation(); const open = m.hidden; closeMenus(); m.hidden = !open; b.setAttribute('aria-expanded', String(open)); if (open && appHooks.cadMenuOpened) appHooks.cadMenuOpened(m); });
   }
   document.addEventListener('click', e => { if (!e.target.closest('.rt-menu .rt-sub, .cad-pop')) closeMenus(); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMenus(); });

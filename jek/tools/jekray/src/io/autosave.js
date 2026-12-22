@@ -1,9 +1,10 @@
-import { EMBED, STORE_KEY, TEST_MODE, cloud, appStoreKey } from '../core/constants.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { STORE_KEY, cloud, appStoreKey } from '../core/constants.js';
 import { allParts, project } from '../state/project.js';
 import { serialize } from '../state/elements.js';
 import { setStatus } from '../ui/actions.js';
 import { cloudChanged, cloudNote, cloudOn } from './cloud.js';
-import { keepHere, workChanged } from '../ui/pro.js';
+import { keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { opticChanged } from './designs.js';
 
 /* ==========================================================================

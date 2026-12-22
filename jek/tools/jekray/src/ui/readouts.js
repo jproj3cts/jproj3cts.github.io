@@ -30,7 +30,7 @@ import { ELEC } from '../engines/elec.js';
 import { pdNetMw, pdSignal } from '../engines/detector.js';
 import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedPct, pctOfSources, viaCavity } from '../engines/pd-cavity.js';
 import { screenStats } from '../engines/screen-stats.js';

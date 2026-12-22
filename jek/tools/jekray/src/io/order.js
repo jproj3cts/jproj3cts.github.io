@@ -6,8 +6,8 @@ import { lensThickness, lensVolume } from '../ui/readouts.js';
 import { shareBase, shareData, shareHash } from './share.js';
 import { toast } from '../ui/actions.js';
 import { helpLine } from '../ui/panel.js';
-import { h } from '../ui/dom.js';
-import { track } from './usage.js';
+import { h } from '../../../shared/ui/dom.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ---------- A custom RF lens, asked for by quote ----------
    An RF lens in one of the made-to-order plastics, or a graded-index lens, that can be made:

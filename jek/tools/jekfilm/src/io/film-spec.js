@@ -1,6 +1,6 @@
-import { VecCtx, pdfDoc } from '../../../jekray/src/io/pdf.js';
-import { designPro } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
+import { designPro } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 import { film, filmTolResult, filmYieldResult } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { downloadBlob, filmFileName } from './files.js';

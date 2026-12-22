@@ -1,14 +1,15 @@
-import { EMBED, TEST_MODE, cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, needsShown } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro, needsShown } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 import { project } from '../state/project.js';
 import { serialize } from '../state/elements.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, setStatus, toast } from '../ui/actions.js';
 import { canvas } from '../ui/render.js';
 import { openProjectData, scheduleSave } from './open.js';
-import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
+import { API_BASE, account, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
 
 /* ==========================================================================
@@ -313,7 +314,7 @@ export function cloudGates() {
   fork.disabled = !cloud; fork.title = cloud ? 'Carry on in a new cloud bench, leaving this one as it is' : 'This bench is not in the cloud yet: Save to cloud first';
 }
 export function wireCloud() {
-  hooks.ionAccountChanged = () => { cloudGates(); leaseStart(); if (cloud && cloud.dirty && cloudOn()) cloudPush({ quiet: true }); };
+  appHooks.ionAccountChanged = () => { cloudGates(); leaseStart(); if (cloud && cloud.dirty && cloudOn()) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();
   cloudGates();

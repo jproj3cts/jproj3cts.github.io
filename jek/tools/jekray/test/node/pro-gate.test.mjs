@@ -13,7 +13,7 @@ const srcUrl = p => process.env.JEKRAY_SRC ? pathToFileURL(join(process.env.JEKR
 const readSrc = p => readFileSync(srcUrl(p), 'utf8');
 
 // designWhyOf is a pure function: read it from the module's source, without the page it needs to load
-const src = readSrc('ui/pro.js');
+const src = readSrc('../../shared/ui/pro.js');
 const body = src.slice(src.indexOf('export function designWhyOf'), src.indexOf('export function designWhy('));
 const designWhyOf = new Function(body.replace('export ', '') + '\nreturn designWhyOf;')();
 const acctBody = src.slice(src.indexOf('export function acctWhyOf'), src.indexOf('export const acctWhy ='));
@@ -118,8 +118,7 @@ test('each piece of the designers’ work asks for JEKrayPro before it is done, 
 });
 
 test('share links are JEKrayPro’s: made through the API with a plan, the QR code a short link, old links still opened', () => {
-  const read = p => p.startsWith('src/') ? readSrc(p.slice(4)) : readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
-  const boot = read('src/ui/boot.js');
+  const boot = readSrc('ui/boot.js');
   // signed out, Share asks for a sign-in first (or offers a file); signed in without a plan, it says JEKrayPro is needed
   const sl = assertGated('io/share.js', 'shareLink', 'share a link');
   assert.ok(sl.before.some(s => s.type === 'IfStatement' && has(s.test, n => n.type === 'BinaryExpression' && n.operator === '===' && n.left.name === 'account' && n.right.type === 'Literal' && n.right.value === null)
@@ -209,7 +208,7 @@ test('each export, and saving the bench as a .jekray file, asks for an account b
   assert.ok(!hasGate(fnOf('ui/actions.js', 'saveFile'), undefined, GATES), 'saving the .jekray file does not ask for JEKrayPro');
   // the gate is the account's alone: it asks nothing of JEKrayPro's
   const ids = new Set();
-  walk.full(fnOf('ui/pro.js', 'accountGate'), n => { if (n.type === 'Identifier') ids.add(n.name); });
+  walk.full(fnOf('../../shared/ui/pro.js', 'accountGate'), n => { if (n.type === 'Identifier') ids.add(n.name); });
   for (const pro of ['proWhy', 'designPro', 'designWhy']) assert.ok(!ids.has(pro), 'accountGate does not ask for JEKrayPro (' + pro + ')');
 });
 
@@ -279,7 +278,7 @@ test('a script’s save() files and its Save as… are made on the page behind t
 
 test('share links are a free account\u2019s few, counted by the API; no work in the browser is counted by the month', async () => {
   const { TASTER_NAMES, tasterOf } = await import('../../src/core/tasters.js');
-  const { freeWork } = await import('../../src/ui/pro.js');
+  const { freeWork } = await import('../../../shared/ui/pro.js');
   assert.deepEqual(Object.keys(TASTER_NAMES), ['share']);
   const whats = new Set();
   for (const file of srcFiles(fileURLToPath(srcUrl('.')))) {
@@ -297,7 +296,7 @@ test('share links are a free account\u2019s few, counted by the API; no work in 
 // What is JEKrayPro's: what lives on the server, and the optimisers, tolerancing, scripts and the data export.
 test('the work a free account does asks for the account alone; the cloud, the optimisers, tolerancing, scripts and the data export are JEKrayPro’s; a free account has share links', async () => {
   const { hooks } = await import('../../src/core/hooks.js');
-  const { designWhy, freeWork } = await import('../../src/ui/pro.js');
+  const { designWhy, freeWork } = await import('../../../shared/ui/pro.js');
   const FREE = ['save a design report', 'save drawings', 'export a design', 'save a coating file', 'make a coating specification', 'make the part'];
   // JEKrayPro's: the cloud, and the optimisers, tolerancing, scripts and the data export
   const CLOUD = ['save to the cloud', 'fork a bench', 'fork a Part Studio', 'optimise a design', 'search for designs', 'substitute glasses', 'tolerance a design', 'optimise a coating', 'tolerance a coating',

@@ -1,6 +1,6 @@
-import { h } from '../../../jekray/src/ui/dom.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { proMark } from '../../../jekray/src/ui/pro.js';
+import { h } from '../../../shared/ui/dom.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { proMark } from '../../../shared/ui/pro.js';
 import { FILM_TARGETS, subLabelOf } from '../../../shared/core/film.js';
 import { MAKE_DURABILITY, drawingNote, makeLimits } from '../../../shared/core/film-make.js';
 import { edit, film } from './designer.js';
@@ -58,4 +58,4 @@ export function makeCards(spec) {
   const draw = mkPart('Drawing note', h('p', { class: 'rt-lsub' }, 'The coating as the part’s optical drawing carries it, in the manner of ISO 10110-9: marked on its surface by λ in a circle, its requirements as ρ(λ) for reflectance and τ(λ) for transmittance. Check the layout against the standard itself before relying on it.'), pre, copy);
   return [mkSec('Make it', mkPart('Coating and substrate', sub), perf, mkPart('Durability and checks', dur), draw, out)];
 }
-export function wireMake() { hooks.filmMakeCards = makeCards; }
+export function wireMake() { appHooks.filmMakeCards = makeCards; }

@@ -1,13 +1,13 @@
-import { EMBED } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { goal, track } from '../../../jekray/src/io/usage.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { goal, track } from '../../../shared/io/usage.js';
 import { PLANES, SHAPES } from '../core/geom.js';
 import { project, selectedId, setSelectedId, V, selectedItem, kindOf, nextName, uid } from '../state/project.js';
 import { checkpoint, redoStep, undoStep } from '../state/elements.js';
 import { makeElectrode } from '../parts/electrodes.js';
 import { normDetector, normIon } from '../parts/ions.js';
 import { renderPanel, setPanelClosed, syncPanel } from './panel.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { fitView, requestRender, pointOf } from './render.js';
 import { simChanged, flyNow } from './sim.js';
 import { scheduleSave } from '../io/open.js';
@@ -46,7 +46,7 @@ export function fitName() {
   inp.style.width = px; inp.style.flexBasis = px;
 }
 /* fit whichever view is showing: the 3D view when it is on (through its hook), else the bench */
-export function fitAny() { if (!(hooks.ionFit3d && hooks.ionFit3d())) fitView(); }
+export function fitAny() { if (!(appHooks.ionFit3d && appHooks.ionFit3d())) fitView(); }
 /* cut through another plane; a cut outside the array is brought inside by the slice request */
 export function setPlane(plane) { V().plane = plane; viewMenuShown(); changed(false); }
 export function changed(rebuildPanel) {
@@ -60,7 +60,7 @@ export function changed(rebuildPanel) {
   goal('edit');
 }
 export function updateUndoButtons() {
-  const { history, future } = hooks.ionHistory();
+  const { history, future } = appHooks.ionHistory();
   for (const id of ['btnUndo', 'editUndo']) { const b = document.getElementById(id); if (b) b.disabled = !history.length; }
   for (const id of ['btnRedo', 'editRedo']) { const b = document.getElementById(id); if (b) b.disabled = !future.length; }
 }
@@ -128,7 +128,7 @@ export function showCtxMenu(x, y, items) {
 export function benchMenu(X, Y, hit, at) {
   const point = { label: 'Analysis point here', fn: () => { checkpoint(); project.point = at.map(v => snapTo(v)); changed(true); toast('The trap analysis is done at this point'); } };
   if (!hit) {
-    showCtxMenu(X, Y, [{ label: 'Insert here…', fn: () => hooks.ionAddMenu(at) }, { label: 'Add an ion group here', fn: () => addIon(at) }, { label: 'Add a detector here', fn: () => addDetector(at) }, '-', point,
+    showCtxMenu(X, Y, [{ label: 'Insert here…', fn: () => appHooks.ionAddMenu(at) }, { label: 'Add an ion group here', fn: () => addIon(at) }, { label: 'Add a detector here', fn: () => addDetector(at) }, '-', point,
       { label: 'Clear the analysis point', off: !project.point, fn: () => { checkpoint(); project.point = null; changed(true); } }, '-', { label: 'Fit the view', key: 'F', fn: fitAny }, { label: 'Fly the ions', key: 'Space', fn: () => flyNow() }]);
     return;
   }
@@ -203,7 +203,7 @@ export function wireActions() {
   // the keyboard
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); hooks.ionSave(); return; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); appHooks.ionSave(); return; }
     if (typingIn(e.target) || EMBED) return;
     if (document.querySelector('dialog[open]')) return;
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -211,7 +211,7 @@ export function wireActions() {
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSel(false); return; }
     if (mod) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { if (selectedId) { e.preventDefault(); removeSel(); } return; }
-    if (e.key === 'Escape') { if (hooks.ionBusy()) hooks.ionStop(); else { setSelectedId(null); renderPanel(); requestRender(); } return; }
+    if (e.key === 'Escape') { if (appHooks.ionBusy()) appHooks.ionStop(); else { setSelectedId(null); renderPanel(); requestRender(); } return; }
     if (e.key === ' ') { e.preventDefault(); flyNow(true); return; }
     if (e.key === 'f' || e.key === 'F') { fitAny(); return; }
     if (e.key === 'a' || e.key === 'A') { document.getElementById('btnAdd').click(); return; }

@@ -7,7 +7,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { TEST_MODE, IN_PAGE } from '../../src/core/constants.js';   // first, before any stand-in: Node is not a page
+import { TEST_MODE, IN_PAGE } from '../../../shared/core/runtime.js';   // first, before any stand-in: Node is not a page
 import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };   // a worker has one; the shim leaves it

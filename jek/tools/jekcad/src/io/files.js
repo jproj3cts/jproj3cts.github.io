@@ -1,13 +1,13 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { accountGate, keepHere } from '../../../jekray/src/ui/pro.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
 import { asmItems, bomOf } from '../ui/assembly.js';
 import { bomCsv } from '../core/drawing.js';
 import { editGate } from '../ui/app.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { chooseFile } from '../../../jekray/src/io/my-files.js';
 import { app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
 import { kernelAsk } from '../page/kernel.js';
@@ -24,7 +24,7 @@ export function scheduleSave() {
   if (TEST_MODE || EMBED) return;
   clearTimeout(saveTimer);
   // (ui/pro.js keepHere: kept signed in or not; signed out, a Part Studio cannot be changed anyway)
-  saveTimer = setTimeout(() => { if (!keepHere()) return; try { localStorage.setItem(CAD_STORE_KEY, fileText()); setStatus(hooks.cadCloudLinked && hooks.cadCloudLinked() ? '' : 'Autosaved in this browser'); } catch (err) { setStatus('Not autosaved: this browser’s storage is full'); } }, SAVE_EVERY);
+  saveTimer = setTimeout(() => { if (!keepHere()) return; try { localStorage.setItem(CAD_STORE_KEY, fileText()); setStatus(appHooks.cadCloudLinked && appHooks.cadCloudLinked() ? '' : 'Autosaved in this browser'); } catch (err) { setStatus('Not autosaved: this browser’s storage is full'); } }, SAVE_EVERY);
 }
 export function restoreSaved() {
   if (TEST_MODE || EMBED) return null;
@@ -140,10 +140,10 @@ export function exportBom() {
   return true;
 }
 export function wireFiles() {
-  hooks.cadExportBom = exportBom;
-  hooks.cadExportPdf = exportPdf;
-  hooks.cadExportDxf = exportDxf;
-  hooks.cadSaveLater = scheduleSave;
+  appHooks.cadExportBom = exportBom;
+  appHooks.cadExportPdf = exportPdf;
+  appHooks.cadExportDxf = exportDxf;
+  appHooks.cadSaveLater = scheduleSave;
   on('exportPart', x => exportParts(x.fmt, [x.id]));
   const stage = document.getElementById('stage');
   stage.addEventListener('dragover', e => { if ([...e.dataTransfer.types].includes('Files')) { e.preventDefault(); stage.classList.add('dropping'); } });

@@ -12,7 +12,7 @@ import {
 } from '../engines/pic.js';
 import { signalSection } from './instruments.js';
 import { helpLine, bindSync, fid, numInput, panel, param, selectField, setFid, vs } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { portRows, readoutBox } from './panels.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 

@@ -1,4 +1,4 @@
-import { TEST_MODE } from './constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    The experimental features, as every app reads them

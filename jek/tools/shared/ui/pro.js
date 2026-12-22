@@ -1,4 +1,4 @@
-import { hooks } from '../core/hooks.js';
+import { appHooks } from '../core/app-hooks.js';
 
 /* ==========================================================================
    What is JEKrayPro's, and what a free account does
@@ -19,24 +19,24 @@ export function designWhyOf(why, what) {
   return /^Sign in/.test(why) ? 'Sign in with JEKrayPro, top right, to ' + what : 'JEKrayPro is needed to ' + what + ': subscribe from the account menu, or join a team with a plan';
 }
 export function designWhy(what) {
-  const a = hooks.account();
+  const a = appHooks.account();
   if (!a.on) return '';
   if (freeWork(what) || (shareWork(what) && !a.signedIn)) return acctWhy(what);
-  if (!hooks.proWhy) return '';
-  const why = designWhyOf(hooks.proWhy(), what);
+  if (!appHooks.proWhy) return '';
+  const why = designWhyOf(appHooks.proWhy(), what);
   // a free account's share links, where the app keeps no count of them: the API says when they are used up
-  return why && shareWork(what) && a.signedIn && hooks.tasterLeft(what) === null ? '' : why;
+  return why && shareWork(what) && a.signedIn && appHooks.tasterLeft(what) === null ? '' : why;
 }
 /* before the work is done: true when it may be; otherwise it says why and offers the way (sign in, or subscribe) */
 export function designPro(what) {
-  if (freeWork(what) || (shareWork(what) && !hooks.account().signedIn)) return accountGate(what);
+  if (freeWork(what) || (shareWork(what) && !appHooks.account().signedIn)) return accountGate(what);
   const why = designWhy(what);
   if (!why) return true;
   // a free account's share links, while it has any left (io/tasters.js)
-  if (!/^Sign in/.test(why) && hooks.tasterUse(what)) return true;
+  if (!/^Sign in/.test(why) && appHooks.tasterUse(what)) return true;
   // signed out, the sign-in card says what is needed (cloud.js proFix); signed in, why, and the plans (or the card for share links all in use)
-  if (!/^Sign in/.test(why) && !(hooks.tasterLeft(what) === 0)) hooks.toast(why, true);
-  if (hooks.proFix) hooks.proFix(what);
+  if (!/^Sign in/.test(why) && !(appHooks.tasterLeft(what) === 0)) appHooks.toast(why, true);
+  if (appHooks.proFix) appHooks.proFix(what);
   return false;
 }
 
@@ -46,17 +46,17 @@ export function designPro(what) {
    needs an account, a free one being enough. Saving the bench as a .jekray file needs none. Only someone signed
    out for sure is asked: while the account is not known yet, or the API is out of reach, exports stay open (an
    outage is not the person's fault). The tests, and a build without accounts, are not gated. The account comes
-   through hooks (io/account.js installs them), so what exports does not load the account's modules.
+   through appHooks (io/account.js installs them), so what exports does not load the account's modules.
    ========================================================================== */
 /* why the export named is not open now: on (accounts here), signedIn, known (the API has said): '' when it is */
 export function acctWhyOf(on, signedIn, known, what) {
   return on && !signedIn && known ? 'Needs a free account: sign in, top right, to ' + what : '';
 }
-export const acctWhy = what => { const a = hooks.account(); return acctWhyOf(a.on, a.signedIn, a.known, what); };
+export const acctWhy = what => { const a = appHooks.account(); return acctWhyOf(a.on, a.signedIn, a.known, what); };
 /* before the export is done: true when it may be; otherwise the sign-in prompt, saying why */
 export function accountGate(what) {
   if (!acctWhy(what)) return true;
-  hooks.exportSignIn(what);
+  appHooks.exportSignIn(what);
   return false;
 }
 
@@ -64,10 +64,10 @@ export function accountGate(what) {
    el.dataset.need is 'pro' or 'account', el.dataset.what the work; needsShown() redoes them all as the account changes */
 function needShow(el) {
   // (work marked Pro that a free account does, and a share link asked for signed out, carry the Free account badge)
-  const what = el.dataset.what, pro = el.dataset.need === 'pro' && !freeWork(what) && !(shareWork(what) && !hooks.account().signedIn), why = el.dataset.need === 'pro' ? designWhy(what) : acctWhy(what);
+  const what = el.dataset.what, pro = el.dataset.need === 'pro' && !freeWork(what) && !(shareWork(what) && !appHooks.account().signedIn), why = el.dataset.need === 'pro' ? designWhy(what) : acctWhy(what);
   el.classList.toggle('rt-proneed', pro && !!why); el.classList.toggle('rt-acctneed', !pro && !!why);
   // a free account's share links left, on the badge ("3 free"; none left: Pro again)
-  const left = pro && why && !/^Sign in/.test(why) ? hooks.tasterLeft(el.dataset.what) : null;
+  const left = pro && why && !/^Sign in/.test(why) ? appHooks.tasterLeft(el.dataset.what) : null;
   if (left > 0) el.dataset.free = String(left); else delete el.dataset.free;
   // the reason in the title: the control's own, or, for a group with one badge, each button's in it
   for (const b of el.matches('button, [role="menuitem"]') ? [el] : [el, ...el.querySelectorAll('button')]) {
@@ -81,7 +81,7 @@ export function needMark(el, need, what) {
   needShow(el);
   return el;
 }
-export function needsShown() { for (const el of document.querySelectorAll('[data-need]')) needShow(el); keepSign(); if (keepSkipped && keepHere()) { keepSkipped = false; if (hooks.keepNow) hooks.keepNow(); } }
+export function needsShown() { for (const el of document.querySelectorAll('[data-need]')) needShow(el); keepSign(); if (keepSkipped && keepHere()) { keepSkipped = false; if (appHooks.keepNow) appHooks.keepNow(); } }
 
 /* ---- What this browser keeps ----
    Every app keeps the work in the browser as it goes (its autosave, and in JEKray the earlier versions and Open
@@ -92,7 +92,7 @@ export function needsShown() { for (const el of document.querySelectorAll('[data
    Nov 2026. */
 const KEEP_SIGNED_OUT = true;
 export function keepHere() {
-  const a = hooks.account();
+  const a = appHooks.account();
   if (KEEP_SIGNED_OUT || !a.on || a.signedIn) return true;
   return a.known ? false : performance.now() >= 8000;
 }
@@ -105,13 +105,13 @@ export function workChanged() {
   keepSign();
 }
 export function keepSign() {
-  const a = hooks.account(), save = document.getElementById('btnSave'), out = !keepHere() && a.on && a.known && !a.signedIn && save && save.dataset.need;
+  const a = appHooks.account(), save = document.getElementById('btnSave'), out = !keepHere() && a.on && a.known && !a.signedIn && save && save.dataset.need;
   let el = document.getElementById('keepSign');
   if (!out) { if (el) el.remove(); tryChanged = false; return; }
   if (!el) {
     el = document.createElement('button');
     el.type = 'button'; el.id = 'keepSign'; el.className = 'rt-btn rt-keepsign';
-    el.addEventListener('click', () => hooks.exportSignIn('keep your work'));
+    el.addEventListener('click', () => appHooks.exportSignIn('keep your work'));
     save.before(el);
   }
   const dot = document.getElementById('saveDot'), changed = dot ? !dot.hidden : tryChanged;

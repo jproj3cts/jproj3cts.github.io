@@ -1,5 +1,5 @@
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { h } from '../../../shared/ui/dom.js';
 import { MATE_KINDS, MATE_NAMES, asmHolds, asmLeaves, edgeConnector, faceConnector, leafInSub, normAsm, pickConnector, placed, qFromEuler, qToEuler, qabout, qnormal, qtimes, solveMates, turned3 } from '../core/assembly.js';
 import { normDoc, partLook } from '../core/doc.js';
 import { bomRows, newDrawing } from '../core/drawing.js';
@@ -8,7 +8,7 @@ import { evalExpr, fmtNum } from '../core/units.js';
 import { kernelAsk } from '../page/kernel.js';
 import { app, bindTab, changed, checkpoint, editGate, emit, on, regenNow, regenTold, toast } from './app.js';
 import { V, camAxes, fit, project } from './view3d.js';
-import { keepHere } from '../../../jekray/src/ui/pro.js';
+import { keepHere } from '../../../shared/ui/pro.js';
 
 /* ==========================================================================
    Tabs and assemblies. The document's tabs run along the bottom: Part Studios and Assemblies, one open at a time.
@@ -138,12 +138,12 @@ function showAsm() {
 export function switchTab(id) {
   if (id === app.file.active) return true;
   if (app.sketch) { toast('Finish the sketch first'); return false; }
-  if (app.editing && hooks.cadCloseDialog) hooks.cadCloseDialog();
+  if (app.editing && appHooks.cadCloseDialog) appHooks.cadCloseDialog();
   mateClose();
   app.file.active = id; app.sel = []; app.picked = null; app.hover = null;
   bindTab();
   emit('tab'); emit('sel');
-  if (hooks.cadSaveLater) hooks.cadSaveLater();
+  if (appHooks.cadSaveLater) appHooks.cadSaveLater();
   const r = regenNow(); if (r && r.then) r.then(() => fit());
   return true;
 }
@@ -178,7 +178,7 @@ export function deleteTab(id) {
   for (const a of app.file.tabs) if (a.kind === 'assembly') { a.instances = a.instances.filter(I => I.studio !== id && I.asm !== id); const live = new Set(a.instances.map(I => I.id)); a.mates = a.mates.filter(m => live.has(m.a.inst) && live.has(m.b.inst)); }
   STUDIO.delete(id);
   for (const a of app.file.tabs) if (a.kind === 'drawing' && a.of === id) { a.of = studios()[0].id; a.part = null; for (const sh of a.sheets) { sh.dims = sh.dims.filter(d => d.t === 'ext'); sh.balloons = []; sh.notes = sh.notes.map(n => { const { view, a: at2, ...rest } = n; void view; void at2; return rest; }); } }
-  if (app.file.active === id) { app.file.active = (app.file.tabs[Math.max(0, i - 1)] || app.file.tabs[0]).id; app.sel = []; app.picked = null; if (app.editing && hooks.cadCloseDialog) hooks.cadCloseDialog(); bindTab(); emit('tab'); }
+  if (app.file.active === id) { app.file.active = (app.file.tabs[Math.max(0, i - 1)] || app.file.tabs[0]).id; app.sel = []; app.picked = null; if (app.editing && appHooks.cadCloseDialog) appHooks.cadCloseDialog(); bindTab(); emit('tab'); }
   changed();
   return true;
 }
@@ -514,7 +514,7 @@ function bomSection() {
     h('table', { class: 'cad-bom', id: 'bomTable' }, h('thead', null, h('tr', null, ...['Item', 'Name', 'Qty', 'Material', 'Mass'].map(t => h('th', null, t)))),
       h('tbody', null, ...rows.map(r => h('tr', { 'data-item': String(r.item) }, h('td', null, String(r.item)), h('td', null, r.name), h('td', null, String(r.qty)), h('td', null, r.material || '—'), h('td', null, Number.isFinite(r.mass) ? fmtG(r.mass * r.qty) : '—'))))),
     h('p', { class: 'rt-subsmall' }, (some ? 'All told ' + fmtG(total) + '. ' : 'Set a part’s material in its Part Studio for its mass. ') + 'A drawing of ' + A.name + ' can show this list, and balloons with its item numbers.'),
-    h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn', id: 'bomExport', 'data-need': 'account', 'data-what': 'export a bill of materials', onclick: () => { if (hooks.cadExportBom) hooks.cadExportBom(); } }, 'Export CSV'))];
+    h('div', { class: 'rt-actions' }, h('button', { type: 'button', class: 'rt-btn', id: 'bomExport', 'data-need': 'account', 'data-what': 'export a bill of materials', onclick: () => { if (appHooks.cadExportBom) appHooks.cadExportBom(); } }, 'Export CSV'))];
 }
 /* which parts run into each other, as they are placed now: listed in the side panel, and selected */
 export async function checkClash() {
@@ -603,8 +603,8 @@ export function asmDragEnd() { const d = AS.drag; AS.drag = null; if (d && d.mov
 /* where the handle's arrows end and its arcs' handles are, on the screen (for the tests) */
 export const triadPoints = () => { const T0 = triad(); return T0 ? { o: T0.o2, tips: T0.tips, arcs: T0.arcs.map(a => a[5]) } : null; };
 export function wireAssembly() {
-  hooks.cadAsmRegen = asmRegen;
-  hooks.cadOverlay = c => { if (app.asm) drawTriad(c); };
+  appHooks.cadAsmRegen = asmRegen;
+  appHooks.cadOverlay = c => { if (app.asm) drawTriad(c); };
   on('tab', renderTabs); on('doc', renderTabs); on('history', renderTabs); on('sketch', renderTabs);
   on('sel', () => { if (app.asm) renderAsm(); });
   document.addEventListener('pointerdown', e => { if (tabMenu && !tabMenu.contains(e.target) && !e.target.closest('#tabAdd')) closeTabMenu(); }, true);

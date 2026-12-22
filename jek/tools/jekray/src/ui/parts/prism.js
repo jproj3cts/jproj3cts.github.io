@@ -2,7 +2,7 @@ import { PRISM_SHAPES } from '../../state/project.js';
 import { hitBlock } from './hits.js';
 import { drawBlock } from './cube.js';
 import { panel, param, selectField, readRow } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { blockNote, coatingRows, materialRows, readoutBox } from '../panels.js';
 import { removeSweeps } from '../plots.js';
 import { prismMirrored } from '../../core/geometry.js';

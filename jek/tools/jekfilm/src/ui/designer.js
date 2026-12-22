@@ -1,7 +1,7 @@
-import { h } from '../../../jekray/src/ui/dom.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, proMark } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { h } from '../../../shared/ui/dom.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
 import { coatMerit, coatOptimise, stackR } from '../../../shared/core/coatdesign.js';
@@ -19,7 +19,7 @@ import { stackField } from '../core/film-field.js';
    The designer: the coating being worked on (film), its undo history, and the page drawn from it. What the stack is
    for, what it sits on and the light it is judged in (the settings card); the figures; the reflectance across the
    band and against the angle; the layers, with the optimiser. Every change goes through edit(fn): a step of undo, the
-   page drawn again, and the change told to the files and the cloud (hooks.filmChanged).
+   page drawn again, and the change told to the files and the cloud (appHooks.filmChanged).
    ========================================================================== */
 export let film = newFilm();
 let filmPast = [], filmFuture = [];
@@ -40,10 +40,10 @@ export function edit(fn, quiet) {
   if (snap() === before) { render(); return; }
   filmPast.push(before); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = [];
   render();
-  if (!quiet) hooks.filmChanged();
+  if (!quiet) appHooks.filmChanged();
 }
-export function undo() { if (!filmPast.length) return; filmFuture.push(snap()); film = normFilm(JSON.parse(filmPast.pop())); render(); hooks.filmChanged(); }
-export function redo() { if (!filmFuture.length) return; filmPast.push(snap()); film = normFilm(JSON.parse(filmFuture.pop())); render(); hooks.filmChanged(); }
+export function undo() { if (!filmPast.length) return; filmFuture.push(snap()); film = normFilm(JSON.parse(filmPast.pop())); render(); appHooks.filmChanged(); }
+export function redo() { if (!filmFuture.length) return; filmPast.push(snap()); film = normFilm(JSON.parse(filmFuture.pop())); render(); appHooks.filmChanged(); }
 export const canUndo = () => filmPast.length > 0, canRedo = () => filmFuture.length > 0;
 
 /* ---------- the controls ---------- */
@@ -74,8 +74,8 @@ export function render() {
   const body = document.getElementById('filmBody');
   if (!body) return;
   const scroll = body.scrollTop, spec = filmSpec(film);
-  // the tab shown: the design itself, its tolerancing, or what a maker needs (ui/make.js, through hooks.filmMakeCards)
-  const main = filmTab === 'tolerance' ? [tolCard(), fieldCard(spec)] : filmTab === 'make' ? hooks.filmMakeCards(spec) : [plotsCard(), layersCard(spec)];
+  // the tab shown: the design itself, its tolerancing, or what a maker needs (ui/make.js, through appHooks.filmMakeCards)
+  const main = filmTab === 'tolerance' ? [tolCard(), fieldCard(spec)] : filmTab === 'make' ? appHooks.filmMakeCards(spec) : [plotsCard(), layersCard(spec)];
   body.replaceChildren(settingsCard(spec), h('div', { class: 'rt-lmain' }, ...main));
   for (const b of document.querySelectorAll('.film-tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === filmTab));
   body.scrollTop = scroll;

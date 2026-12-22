@@ -144,14 +144,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The page is built from its sources (and JEKray's shared modules)
+      - name: The page is built from its sources
         run: node build.mjs --check
       - name: Playwright for the browser check
         run: |
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Node tests and the browser check
-        run: node test/run.mjs
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jekfilm
 
   jekcad:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet

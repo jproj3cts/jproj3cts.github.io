@@ -1,5 +1,6 @@
 import { hooks } from '../core/hooks.js';
-import { EMBED, IN_WORKER, clamp, mkCanvas } from '../core/constants.js';
+import { EMBED, IN_WORKER } from '../../../shared/core/runtime.js';
+import { clamp, mkCanvas } from '../core/constants.js';
 import { DRAW_DASH, DRAW_FONTS, DRAW_SHAPES, hexColour, normDraw } from '../state/drawings.js';
 import { V, deg, extraSel, nextName, project, selectOne, selectedId, typeLabel, uid } from '../state/project.js';
 import { getEl, holderOf, normElement, selected, srcBody } from '../state/elements.js';
@@ -14,7 +15,7 @@ import { drag, hitTest, inPolygon, setDrag, snapVal } from './pointer.js';
 import { fcDepth, fcLen } from '../engines/fibre.js';
 import { elecFit } from '../engines/elec.js';
 import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, renderPanel, setFid, syncPanel, vs } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { changed, moveEls, rotateEls, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { palette } from './experimental.js';

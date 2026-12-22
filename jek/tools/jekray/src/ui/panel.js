@@ -1,5 +1,6 @@
 import { hooks } from '../core/hooks.js';
-import { BEAM_Z, TEST_MODE } from '../core/constants.js';
+import { BEAM_Z } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
@@ -31,8 +32,8 @@ import { cavitiesOf } from '../engines/cavity.js';
 import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toast } from './actions.js';
 import { checkpoint, selectEl, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
-import { h } from './dom.js';
-import { needMark } from './pro.js';
+import { h } from '../../../shared/ui/dom.js';
+import { needMark } from '../../../shared/ui/pro.js';
 import { openVideo } from '../io/video.js';
 
 /* ==========================================================================

@@ -1,4 +1,4 @@
-import { TEST_MODE } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { STL_UNITS } from '../core/stl.js';
 import { stepPlan } from '../core/step.js';
 import { stepImportBytes } from './step-reader.js';

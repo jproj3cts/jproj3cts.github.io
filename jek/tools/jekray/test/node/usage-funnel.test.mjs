@@ -88,5 +88,5 @@ test('the early script’s device rule is core/src-tag.js’s', () => {
     assert.equal(got, 'dev-' + deviceOf(ua, w) + '.early');
   }
   // the drawn mark the early script waits for is set by the app
-  assert.match(readFileSync(join(here, '../../src/io/usage.js'), 'utf8'), /window\.JEK_DRAWN = true/);
+  assert.match(readFileSync(join(here, '../../../shared/io/usage.js'), 'utf8'), /window\.JEK_DRAWN = true/);
 });

@@ -5,10 +5,10 @@ import { designLenses, stockBaseline, stockCandidates, stockNominal, stockOf, st
 import { parseZmx, readZmxFile } from '../io/zmx-import.js';
 import { zmxPart } from '../io/zmx-export.js';
 import { helpLine } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { fmtSig } from '../core/format.js';
 import { zmxFromCloud } from '../io/cloud-files.js';
-import { acctMark } from './pro.js';
+import { acctMark } from '../../../shared/ui/pro.js';
 
 /* ---------- Stock lenses: the user's own lens files, matched to the lenses of a design ----------
    The lens files are the user's: chosen here, read in the browser, kept in this browser only (its local storage),

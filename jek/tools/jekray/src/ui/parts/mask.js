@@ -8,7 +8,7 @@ import { GRIN_PROFILES, grinDesign } from '../../core/grin.js';
 import { PRINTER, RF_MAT, mountedDia } from '../../core/rf.js';
 import { hitThin } from './hits.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { mountSection, rfLensPatternSection } from '../panels.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';

@@ -1,12 +1,12 @@
-import { TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
 import { nf } from '../core/units.js';
 import { PLANES } from '../core/geom.js';
 import { project, V } from '../state/project.js';
 import { serialize } from '../state/elements.js';
 import { geometryKey, voltageKey } from '../engines/session.js';
 import { IW, iwRequest } from '../page/workers.js';
-import { accountGate } from '../../../jekray/src/ui/pro.js';
+import { accountGate } from '../../../shared/ui/pro.js';
 
 /* ==========================================================================
    The simulation's controller: when the bench changes, the fields are solved (if the geometry changed) and the
@@ -23,7 +23,7 @@ function say(msg, busy) {
   text().textContent = msg;
   b.classList.toggle('busy', !!busy); b.classList.toggle('quiet', !msg);
   document.getElementById('simStop').hidden = !busy;
-  hooks.ionStatus(msg);
+  appHooks.ionStatus(msg);
 }
 const projData = () => serialize();
 /* the geometry or voltages changed: solve (if need be) and fly after a pause; the cut is fetched sooner */
@@ -49,7 +49,7 @@ export function requestSlice() {
       const S = await iwRequest('slice', projData(), { plane: V().plane, slice: V().slice, efield: project.show.efield, t: 0 }, 'slice', p => progress(p));
       if (!S) return;
       S.plane = V().plane; S.id = ++SIM.seq; SIM.slice = S; SIM.skey = key;
-      hooks.requestRender(); hooks.ionLegend();
+      appHooks.requestRender(); appHooks.ionLegend();
       // the solve was for this cut alone (no flight running): its progress message goes, with the bar's Stop
       if (SIM.busy && !flights) say(project.fly.auto || !SIM.stale ? '' : 'Changed: press Fly (Space), or turn on Tools › Fly after every change', false);
     } catch (err) { console.warn('JEKion slice:', err); say('Could not compute the fields: ' + err.message, false); }
@@ -65,7 +65,7 @@ export function cutInside() {
   if (V().slice >= lo && V().slice <= hi) return;
   const pt = project.point && project.point[ip], at = pt >= lo && pt <= hi ? pt : (lo + hi) / 2;
   V().slice = +(Math.round(at / G.h) * G.h).toPrecision(8);
-  hooks.requestRender();
+  appHooks.requestRender();
 }
 function progress(p) {
   if (!p) return;
@@ -76,7 +76,7 @@ function progress(p) {
    looked up (a moment after the page opens); '': it may fly (signed in, no accounts here, or the API not answering) */
 function flyBar() {
   if (TEST_MODE) return '';
-  const a = hooks.account ? hooks.account() : null;
+  const a = appHooks.account ? appHooks.account() : null;
   if (!a || !a.on || a.signedIn) return '';
   return a.known ? 'no' : performance.now() < 8000 ? 'wait' : '';
 }
@@ -89,12 +89,12 @@ export async function flyNow(asked) {
   if (held) {
     SIM.result = null; SIM.stale = true;
     say('Flying the ions needs a free account: sign in, top right. The fields are solved and drawn without one.', false);
-    hooks.requestRender(); hooks.ionResults();
+    appHooks.requestRender(); appHooks.ionResults();
     if (asked) accountGate('fly the ions');
     return;
   }
   const gk = geometryKey(project), vk = voltageKey(project), t0 = performance.now();
-  if (!project.ions.some(g => g.on !== false)) { SIM.result = null; SIM.stale = false; say(project.electrodes.length ? 'No ion group to fly: Insert › Ion group' : '', false); hooks.requestRender(); hooks.ionResults(); return; }
+  if (!project.ions.some(g => g.on !== false)) { SIM.result = null; SIM.stale = false; say(project.electrodes.length ? 'No ion group to fly: Insert › Ion group' : '', false); appHooks.requestRender(); appHooks.ionResults(); return; }
   say(gk !== SIM.gkey ? 'Solving the fields…' : 'Flying…', true);
   flights++;
   try {
@@ -103,7 +103,7 @@ export async function flyNow(asked) {
     SIM.result = R; SIM.gkey = gk; SIM.vkey = vk; SIM.stale = false; SIM.when = Date.now();
     const n = R.particles.length, splat = R.particles.filter(p => p.end.why === 'splat' || p.end.why === 'start').length, det = R.particles.filter(p => p.end.why === 'det').length, out = R.particles.filter(p => p.end.why === 'out').length, time = n - splat - det - out;
     say('Flew ' + n + ' ion' + (n === 1 ? '' : 's') + ' in ' + nf((performance.now() - t0) / 1000, 2) + ' s: ' + [det && det + ' at detectors', splat && splat + ' on electrodes', out && out + ' out of the array', time && time + ' still flying at tₘₐₓ'].filter(Boolean).join(', '), false);
-    hooks.requestRender(); hooks.ionResults();
+    appHooks.requestRender(); appHooks.ionResults();
     if (project.point || hasTrap()) trapNow();
   } catch (err) { console.warn('JEKion fly:', err); say('Could not fly: ' + err.message, false); } finally { flights--; }
 }
@@ -114,7 +114,7 @@ export async function trapNow() {
   const G = project.grid, p = project.point || [(G.x0 + G.x1) / 2, G.sym === 'cyl' ? 0 : (G.y0 + G.y1) / 2, G.sym === '3d' ? (G.z0 + G.z1) / 2 : 0];
   try {
     const T = await iwRequest('trap', projData(), { point: p, species: project.species, axes: project.trapAxes }, 'trap');
-    if (T) { SIM.trap = T; hooks.ionResults(); }
+    if (T) { SIM.trap = T; appHooks.ionResults(); }
     return T;
   } catch (err) { console.warn('JEKion trap:', err); return null; }
 }
@@ -124,7 +124,7 @@ export const probeAt = p => iwRequest('probe', projData(), { p }, 'probe');
 export const potentialAtPoints = (pts, t, ts) => iwRequest('probes', projData(), { pts, t: t || 0, ts: ts || null }, 'probes');
 /* the line picked on the bench for a potential plot (ui/panels.js), drawn there while it stands: { a, b } or null */
 export let pickedLine = null;
-export function setPickedLine(v) { pickedLine = v; hooks.requestRender(); return v; }
+export function setPickedLine(v) { pickedLine = v; appHooks.requestRender(); return v; }
 export function stopFly() {
   clearTimeout(timer);
   if (IW.busy && IW.busy.kind === 'fly') { if (IW.w) IW.w.postMessage({ cancel: IW.busy.id }); else if (IW.busy.local) IW.busy.local.cancelled = true; }
@@ -135,6 +135,6 @@ export function wireSim() {
   document.getElementById('simStop').addEventListener('click', stopFly);
   document.getElementById('btnStop').addEventListener('click', stopFly);
   document.getElementById('btnFly').addEventListener('click', () => flyNow(true));
-  hooks.ionFlyAllowed = () => { if (project && SIM.stale !== false && (project.fly.auto || !SIM.result)) flyNow(); };
+  appHooks.ionFlyAllowed = () => { if (project && SIM.stale !== false && (project.fly.auto || !SIM.result)) flyNow(); };
   if (TEST_MODE) say('', false);
 }

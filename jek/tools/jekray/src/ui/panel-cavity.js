@@ -1,4 +1,5 @@
-import { TEST_MODE, clamp } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from '../core/constants.js';
 import { fmtHz, fmtLen, fmtNum, fmtW } from '../core/format.js';
 import { cavLine } from '../core/beams-hom.js';
 import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
@@ -10,7 +11,7 @@ import { getCss, inkA, requestRender, selection, setSelection } from './render.j
 import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
 import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, showSweep, sweepPlay, syncPanel } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { allSweeps, paramLabel, pause, pauseAll, playAll, playing, sweepStatus, sweepStatusLine, syncPhases } from './sweeps.js';
 import {
   axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls,

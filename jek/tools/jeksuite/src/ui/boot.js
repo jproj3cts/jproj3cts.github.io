@@ -1,7 +1,7 @@
-import { installHooks } from '../../../jekray/src/core/hooks.js';
-import { usageStart, wireUsage } from '../../../jekray/src/io/usage.js';
+import { installHooks } from '../../../shared/core/app-hooks.js';
+import { usageStart, wireUsage } from '../../../shared/io/usage.js';
 import { closeMenu, themeApply, toast } from './dom.js';
-import { account, accountKnown, accountLoaded, accountShown, authOutcome, wireAccount } from '../../../jekray/src/io/account.js';
+import { account, accountKnown, accountLoaded, accountShown, authOutcome, wireAccount } from '../../../shared/io/account.js';
 import { fillHome, openAccountMenu, showExperimental, spaceAccountExtra, wireHome } from './home.js';
 import { EXP_KEY, EXP_PICKS } from '../../../jekray/src/core/exp-list.js';
 

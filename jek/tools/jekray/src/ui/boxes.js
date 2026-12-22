@@ -1,7 +1,8 @@
 import { BOX_FLOOR_T, bxMake, bxMembers, bxNorm, bxOuterPorts, bxOwner, bxSetFloor, bxTurned, setBxDue } from '../core/boxes.js';
 import { frame, toWorld } from '../core/mask.js';
 import { mateSpread } from '../core/mates.js';
-import { hooks, installHooks } from '../core/hooks.js';
+import { hooks } from '../core/hooks.js';
+import { installHooks } from '../../../shared/core/app-hooks.js';
 import { PAGE_MODE } from '../core/constants.js';
 import { zOf } from '../engines/trace.js';
 import { V, project } from '../state/project.js';
@@ -13,10 +14,10 @@ import { changed, rotateEls, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { panelInto, propTable, renderPanel } from './panel.js';
 import { benchBg, bodyOutline, getCss, requestRender, selInk, selection, setSelection, sx, sy } from './render.js';
-import { designPro, proMark } from './pro.js';
+import { designPro, proMark } from '../../../shared/ui/pro.js';
 import { exp } from './experimental.js';
 import { playing, sweepJob } from './sweeps.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 
 /* ==========================================================================
    Boxes on the bench (core/boxes.js has what a box is)

@@ -1,4 +1,5 @@
-import { EMBED, FORMAT, LOCKED, PAGE_QUERY, VERSION } from '../core/constants.js';
+import { EMBED, LOCKED } from '../../../shared/core/runtime.js';
+import { FORMAT, PAGE_QUERY, VERSION } from '../core/constants.js';
 import { history, project, selectOne, selectedId } from '../state/project.js';
 import { getEl, normElementBase, serialize } from '../state/elements.js';
 import { traceScene } from '../engines/trace.js';
@@ -6,15 +7,15 @@ import { requestRender } from '../ui/render.js';
 import { allSweeps, pauseAll, playAll, playing } from '../ui/sweeps.js';
 import { V3D } from '../ui/view3d.js';
 import { holdScroll, mainPanel, pinBoxes, pinOk, pins, renderPanel, setPins, viewState, vs } from '../ui/panel.js';
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { saveFile, toast } from '../ui/actions.js';
 import { undo } from '../ui/tabs.js';
 import { openProjectData } from './open.js';
-import { account, accountsOn, api } from './account.js';
+import { account, accountsOn, api } from '../../../shared/io/account.js';
 import { shareSignIn, sharedCopyPrompt } from './nudges.js';
 import { cloudOn, copyPlaces, newCloudBench, proWhy } from './cloud.js';
-import { designPro, designWhy } from '../ui/pro.js';
-import { goal, track } from './usage.js';
+import { designPro, designWhy } from '../../../shared/ui/pro.js';
+import { goal, track } from '../../../shared/io/usage.js';
 import { hooks } from '../core/hooks.js';
 
 /* ---------- Sharing a bench as a link ----------

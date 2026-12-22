@@ -7,7 +7,7 @@ import { ctx, getCss, lightLayer, metal, bodyViews, paintTopView, pathLocal, sel
 import { hitSurface } from './hits.js';
 import { mirrorSolid } from '../../core/part-solids.js';
 import { panel, param, propTable, selectField } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 import { removeSweeps } from '../plots.js';

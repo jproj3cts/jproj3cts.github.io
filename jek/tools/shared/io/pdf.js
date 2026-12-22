@@ -1,12 +1,11 @@
-import { clamp } from '../core/constants.js';
-import { hooks } from '../core/hooks.js';
+import { appHooks } from '../core/app-hooks.js';
 
 /* ==========================================================================
    Vector pages, and PDF written here with no library
    VecCtx is a 2D canvas context that keeps what it is told (paths, text, and a raster layer for the diffracted field's
    glow) rather than pixels; pdfDoc writes pages of them as one PDF, in the standard fonts (nothing to embed). Shared
    by JEKray's layout, figures, reports and drawings, and by JEKfilm's coating specification; whether the glow layer
-   is drawn light (no screen blend) comes through hooks.vecLightLayer.
+   is drawn light (no screen blend) comes through appHooks.vecLightLayer.
    ========================================================================== */
 export const cssColour = (() => {
   const g = document.createElement('canvas').getContext('2d'), memo = new Map();
@@ -113,7 +112,7 @@ export class VecCtx {
   drawImage(img, ...a) {
     if (!this.layer) {
       const c = document.createElement('canvas'); c.width = Math.round(this.w * this.res); c.height = Math.round(this.h * this.res);
-      this.layer = c; this.ops.push({ k: 'layer', blend: hooks.vecLightLayer() || this.plain ? null : 'screen', alpha: 1 });
+      this.layer = c; this.ops.push({ k: 'layer', blend: appHooks.vecLightLayer() || this.plain ? null : 'screen', alpha: 1 });
     }
     const g = this.layer.getContext('2d'), M = this.M, r = this.res;
     g.setTransform(r * M[0], r * M[1], r * M[2], r * M[3], r * M[4], r * M[5]);
@@ -183,7 +182,7 @@ export async function pdfDoc(recs, title, opts) {
         const f = (o.mono ? (o.bold ? 'F4' : 'F3') : (o.bold ? 'F2' : 'F1')), c = Math.cos(o.rot), s = Math.sin(o.rot);
         // the standard font's own width differs from the browser's: squeeze it to fit
         // (a page drawn for print, in the standard fonts themselves, keeps their own widths)
-        const est = o.t.length * (o.mono ? 0.6 : 0.52) * o.size, tz = rec.plain ? 100 : clamp(100 * o.w / (est || 1), 70, 130);
+        const est = o.t.length * (o.mono ? 0.6 : 0.52) * o.size, tz = rec.plain ? 100 : Math.min(130, Math.max(70, 100 * o.w / (est || 1)));
         C.push('q /' + gs(o.fill.a * o.alpha, 1, o.blend) + ' gs ' + col(o.fill) + ' rg BT /' + f + ' ' + n(o.size) + ' Tf ' + n(tz) + ' Tz ' +
           [n(c), n(s), n(s), n(-c), n(o.x), n(o.y)].join(' ') + ' Tm (' + pdfText(o.t) + ') Tj ET Q');
       } else if (o.k === 'layer') {
@@ -220,7 +219,7 @@ export async function pdfDoc(recs, title, opts) {
   }
   obj(1, '<</Type/Catalog/Pages 2 0 R>>');
   obj(2, '<</Type/Pages/Kids[' + pages.map(p => p.id + ' 0 R').join(' ') + ']/Count ' + pages.length + '>>');
-  obj(3, '<</Title(' + pdfText(title || 'Untitled') + ')/Producer(' + pdfText(hooks.appName || 'JEKray') + ')>>');
+  obj(3, '<</Title(' + pdfText(title || 'Untitled') + ')/Producer(' + pdfText(appHooks.appName || 'JEKray') + ')>>');
   for (const k in fonts) obj(fontIds[k], '<</Type/Font/Subtype/Type1/BaseFont/' + fonts[k] + '/Encoding/WinAnsiEncoding>>');
   gsList.forEach((g, i) => obj(gsIds[i], '<</Type/ExtGState/ca ' + g.ca + '/CA ' + g.CA + (g.bm ? (g.bm === 'multiply' ? '/BM/Multiply' : '/BM/Screen') : '') + '>>'));
   pages.forEach((pg, i) => {

@@ -1,4 +1,4 @@
-import { TEST_MODE } from './constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    Signed part packs: who made a pack, and that it is as they made it.

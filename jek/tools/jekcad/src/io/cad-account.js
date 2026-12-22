@@ -1,14 +1,14 @@
-import { EMBED } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRow, wireAccount } from '../../../jekray/src/io/account.js';
-import { h } from '../../../jekray/src/ui/dom.js';
-import { needsShown } from '../../../jekray/src/ui/pro.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { track } from '../../../shared/io/usage.js';
+import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRow, wireAccount } from '../../../shared/io/account.js';
+import { h } from '../../../shared/ui/dom.js';
+import { needsShown } from '../../../shared/ui/pro.js';
 import { CAD_STORE_KEY } from '../core/doc.js';
 import { cadIcons, fileText, toast } from '../ui/app.js';
 
 /* ==========================================================================
-   JEKcad's part in the account. The account itself is JEKray's, shared as it is (jekray/src/io/account.js: the same
+   JEKcad's part in the account. The account is common to the apps (shared/io/account.js: the same
    API and the same cookie, so signing in here signs in to every app; sign-in, the plans, billing, teams): here are
    its hooks for JEKcad (the bench kept before the page leaves, the menu in the bar, what the cloud does once the
    account is known), JEKrayPro's reasons for ui/pro.js (shared), and the sign-in an export or a Pro feature asks for.
@@ -35,9 +35,9 @@ export function cadSignIn(kind, what) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', where + '.no'); close(); } }, 'Not now')));
   dlg.showModal();
 }
-/* JEKcad's hooks for the account, and the account wired and looked up */
+/* JEKcad's appHooks for the account, and the account wired and looked up */
 export function wireCadAccount() {
-  Object.assign(hooks, {
+  Object.assign(appHooks, {
     appName: 'JEKcad',
     exportSignIn: what => cadSignIn('export', what),
     cadEditSignIn: () => cadSignIn('edit', 'change a Part Studio'),
@@ -54,12 +54,12 @@ export function wireCadAccount() {
     openAccountMenu: () => { const btn = document.getElementById('btnAcct'), m = document.getElementById('acctMenu'); if (btn && m && m.hidden) btn.click(); },
     accountChanged: () => {
       const mi = document.getElementById('moreAcct'); if (mi) mi.querySelector('.lbl').textContent = account ? 'Your account…' : 'Sign in…';
-      needsShown(); if (hooks.cadAccountChanged) hooks.cadAccountChanged();
+      needsShown(); if (appHooks.cadAccountChanged) appHooks.cadAccountChanged();
     },
   });
   wireAccount();
-  // the account's own hooks (the API, the tier) are set by wireAccount: JEKcad's tier stands
-  hooks.usageTier = () => (!account ? 'anon' : cadProActive() ? 'pro' : 'free');
+  // the account callbacks (the API, the tier) are set by wireAccount: JEKcad's tier stands
+  appHooks.usageTier = () => (!account ? 'anon' : cadProActive() ? 'pro' : 'free');
   if (!accountsOn()) { const a = document.getElementById('acct'); if (a) a.hidden = true; return; }
   authOutcome();
   accountShown();

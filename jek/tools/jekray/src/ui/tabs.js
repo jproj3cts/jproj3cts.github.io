@@ -1,6 +1,7 @@
 import { meshMark } from '../core/stl.js';
 import { hooks } from '../core/hooks.js';
-import { LOCKED, clamp } from '../core/constants.js';
+import { LOCKED } from '../../../shared/core/runtime.js';
+import { clamp } from '../core/constants.js';
 import { allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId, setFuture } from '../state/project.js';
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
@@ -9,7 +10,7 @@ import { requestRender } from './render.js';
 import { pauseAll } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { changed, markUnsaved, updateUndoButtons } from './actions.js';
 import { scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';

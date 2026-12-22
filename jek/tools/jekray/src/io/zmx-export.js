@@ -11,7 +11,7 @@ import { designFigures, designPrescription, objectOf } from '../engines/lens-des
 import { lensSystem } from '../engines/lens-engine.js';
 import { parseZmx, readZmxFile, zmxToElement } from './zmx-import.js';
 import { designOne } from '../ui/assembly.js';
-import { accountGate, designPro } from '../ui/pro.js';
+import { accountGate, designPro } from '../../../shared/ui/pro.js';
 import { openDesign } from './designs.js';
 
 /* ==========================================================================

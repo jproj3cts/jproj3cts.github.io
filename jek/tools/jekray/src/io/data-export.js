@@ -6,10 +6,10 @@ import { DATA_KINDS, dataCounts, gatherData, partsMeta } from '../engines/data-e
 import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
-import { designPro, designWhy, needMark } from '../ui/pro.js';
+import { designPro, designWhy, needMark } from '../../../shared/ui/pro.js';
 import { APP_VERSION } from '../ui/news.js';
 import { snapshot } from '../ui/tabs.js';
-import { track } from './usage.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ---------- File › Export data ----------
    The numbers behind the bench as files: its readouts (every screen, detector, spectrometer and antenna as one

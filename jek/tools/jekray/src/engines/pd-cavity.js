@@ -1,4 +1,4 @@
-import { TEST_MODE } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { cdotc } from '../core/maths.js';
 import { C_MM } from '../core/modulators.js';

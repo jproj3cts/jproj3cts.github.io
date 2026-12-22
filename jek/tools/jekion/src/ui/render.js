@@ -1,5 +1,5 @@
 import { clamp } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
 import { fmtVolt, nf } from '../core/units.js';
 import { PLANES, meshSections, shapeSections } from '../core/geom.js';
 import { project, selectedId, V } from '../state/project.js';
@@ -39,7 +39,7 @@ export function setDrawnOnce(fn) { return (drawnOnce = fn); }
 export function requestRender() {
   if (renderQueued || !canvas) return;
   renderQueued = true;
-  requestAnimationFrame(() => { renderQueued = false; render(); if (hooks.ionDraw3d) hooks.ionDraw3d(); });    // the 3D view follows every redraw: a new cut, a View option
+  requestAnimationFrame(() => { renderQueued = false; render(); if (appHooks.ionDraw3d) appHooks.ionDraw3d(); });    // the 3D view follows every redraw: a new cut, a View option
 }
 /* ---------- theme ---------- */
 const THEME_KEY = 'jek-rt-theme';
@@ -308,7 +308,7 @@ export function render() {
     c.restore();
   }
   drawScaleBar(c);
-  if (legendDirty) { legendDirty = false; hooks.ionLegend(); }        // the colour bar follows the map just drawn
+  if (legendDirty) { legendDirty = false; appHooks.ionLegend(); }        // the colour bar follows the map just drawn
   if (!lastDrawn) { lastDrawn = true; drawnOnce(); }
 }
 /* the paths flown, projected onto the plane; coloured by group, energy or time */

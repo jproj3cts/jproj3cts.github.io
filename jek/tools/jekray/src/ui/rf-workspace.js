@@ -17,7 +17,7 @@ import { diverge, heat, linePlot } from './lens-analyses.js';
 import { HOUSINGS } from '../engines/lens-thermal.js';
 import { magma } from './plots.js';
 import { helpLine, justStopped, stopButton, throttle } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { matchLayer } from './panels.js';
 import { greyInk, setSelection } from './render.js';
 import { changed, saveFile, toast } from './actions.js';
@@ -26,8 +26,8 @@ import { checkpoint, redo, undo } from './tabs.js';
 import { barPiece, openLensDesign, shareBar } from './lens-workspace.js';
 import { fmtWs } from '../core/format.js';
 import { saveRfReport } from './rf-report.js';
-import { designPro, keepSign, proMark } from './pro.js';
-import { track } from '../io/usage.js';
+import { designPro, keepSign, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    The RF designer

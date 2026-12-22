@@ -1,6 +1,6 @@
-import { hooks } from '../core/hooks.js';
-import { h } from '../ui/dom.js';
-import { API_BASE, account, api } from './account.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { h } from '../../../shared/ui/dom.js';
+import { API_BASE, account, api } from '../../../shared/io/account.js';
 
 /* ==========================================================================
    Files in the cloud folders, for every app (JEKray, JEKcad, JEKsuite)
@@ -70,7 +70,7 @@ const PICK = { ws: null, folder: null };
 export function pickCloudFile(opts = {}) {
   const kinds = opts.kinds || Object.keys(FILE_KINDS), tool = opts.tool || 'file';
   const places = account ? account.workspaces.filter(w => w.kind !== 'institution') : [];
-  if (!places.length) { hooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
+  if (!places.length) { appHooks.toast('Sign in to use the files in your cloud folders', true); return Promise.resolve(null); }
   const at = { ws: opts.ws || PICK.ws || (places.find(w => w.kind === 'personal') || places[0]).id, folder: opts.ws ? opts.folder || null : PICK.folder };
   if (!places.some(w => w.id === at.ws)) Object.assign(at, { ws: places[0].id, folder: null });
   return new Promise(done => {
@@ -90,7 +90,7 @@ export function pickCloudFile(opts = {}) {
       try {
         const m = await uploadFile(at.ws, at.folder, f);
         finish({ file: f, src: { id: m.id, v: m.version, name: m.name } });
-      } catch (err) { hooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
+      } catch (err) { appHooks.toast('Not kept in the folder (' + err.message + '): used from this computer only', true); finish({ file: f, src: null }); }
     });
     const take = async (b, btn) => {
       if (tool !== 'file') { finish({ bench: b }); return; }
@@ -98,7 +98,7 @@ export function pickCloudFile(opts = {}) {
       try {
         const { bytes, version } = await readCloudFile(b.id);
         finish({ file: new File([bytes], b.name), src: { id: b.id, v: version || b.version, name: b.name } });
-      } catch (err) { btn.disabled = false; hooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
+      } catch (err) { btn.disabled = false; appHooks.toast('Could not read “' + b.name + '”: ' + err.message, true); }
     };
     const fill = async () => {
       list.replaceChildren(h('p', { class: 'rt-subsmall' }, 'Loading…'));

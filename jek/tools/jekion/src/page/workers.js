@@ -1,4 +1,4 @@
-import { APP_SRC, DEV_WORKER, TEST_MODE } from '../../../jekray/src/core/constants.js';
+import { APP_SRC, DEV_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 import { workerShim } from '../../../shared/worker/shim.js';
 import { jobsState, runJob } from '../engines/jobs.js';
 

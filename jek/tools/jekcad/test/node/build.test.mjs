@@ -16,9 +16,15 @@ test('jekcad.html, its dev page, main.js and worker-main.js are current (node bu
   assert.equal(fs.readFileSync(MAIN, 'utf8'), mainModule());
   assert.equal(fs.readFileSync(WORKER_MAIN, 'utf8'), workerModule());
 });
-test('it uses the shared source tag and worker shim and only the listed JEKray modules', () => {
-  const shared = order().filter(f => f.startsWith('../')).map(f => f.replace(/^\.\.\/\.\.\/jekray\/src\//, ''));
-  assert.deepEqual(shared.sort(), ['../../shared/core/src-tag.js', '../../shared/worker/shim.js', 'core/constants.js', 'core/hooks.js', 'io/account.js', 'io/my-files.js', 'io/usage.js', 'ui/dom.js', 'ui/pro.js']);
+test('the manifest stays within the declared source roots', () => {
+  const legacy = new Set(['core/constants.js', 'io/my-files.js']);
+  for (const f of order()) {
+    const url = new URL('../../src/' + f, import.meta.url);
+    if (url.href.startsWith(new URL('../../src/', import.meta.url).href)) continue;
+    if (url.href.startsWith(new URL('../../../shared/', import.meta.url).href)) continue;
+    const prefix = '../../jekray/src/';
+    assert.ok(f.startsWith(prefix) && legacy.has(f.slice(prefix.length)), f);
+  }
 });
 test('the kernel is the vendored build, loaded from the site on first use, never a CDN', () => {
   assert.match(src('core/doc.js'), /KERNEL_DIR = '\/jek\/assets\/vendor\/replicad-opencascadejs\/1\.2\.1\/'/);

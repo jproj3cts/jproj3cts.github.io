@@ -53,7 +53,7 @@ for (const app of ['jekray', 'jekion', 'jekcad', 'jekfilm', 'jeksuite']) {
       for (const name of ['coatdesign', 'film-pages']) copy('shared/test/' + name + '.test.mjs');
       for (const name of ['build', 'headless', 'coatdesign', 'lens-drawing', 'lens-make']) copy('jekray/test/node/' + name + '.test.mjs');
     } else if (app === 'jekfilm' || app === 'jekion') {
-      // Limit each suite to its own examples. Neither needs JEKray's glass catalogue or project state.
+      // Limit each suite to its own examples. The film suite uses the shared glass catalogues.
       copy(join(app, 'test/node'));
       if (app === 'jekfilm') copy('shared/test/film.test.mjs');
       for (const f of readdirSync(join(tools, 'demos'))) if (f.endsWith('.' + app)) copy(join('demos', f));

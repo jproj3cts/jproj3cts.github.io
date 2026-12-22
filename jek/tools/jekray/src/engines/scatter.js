@@ -1,6 +1,7 @@
 import { unit3 } from '../../../shared/core/numeric.js';
 import { C_SI } from '../core/cells.js';
-import { BEAM_Z, IN_WORKER } from '../core/constants.js';
+import { BEAM_Z } from '../core/constants.js';
+import { IN_WORKER } from '../../../shared/core/runtime.js';
 import { EPS0, particleAz, particleIndex, particleOf } from '../core/traps.js';
 import { beamAt } from '../core/beams-hom.js';
 import { mieCoeffs, mieQ, mieTable } from '../core/mie.js';

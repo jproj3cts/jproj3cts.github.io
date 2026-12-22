@@ -1,14 +1,14 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro } from '../../../jekray/src/ui/pro.js';
-import { goal, track } from '../../../jekray/src/io/usage.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro } from '../../../shared/ui/pro.js';
+import { goal, track } from '../../../shared/io/usage.js';
 import { ION_FORMAT } from '../core/units.js';
 import { project } from '../state/project.js';
 import { serialize } from '../state/elements.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { toast } from '../ui/actions.js';
 import { openProjectData } from './open.js';
-import { account, accountsOn, api } from '../../../jekray/src/io/account.js';
+import { account, accountsOn, api } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
 
 /* ==========================================================================
@@ -113,5 +113,5 @@ export function wireShare() {
   document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy link'; shareLink().catch(err => toast('Could not make a link: ' + err.message, true)); });
   document.getElementById('shareClose').addEventListener('click', () => dlg.close());
   document.getElementById('shareCopy').addEventListener('click', e => { const box = document.getElementById('shareUrl'); box.select(); navigator.clipboard.writeText(box.value).then(() => { e.target.textContent = 'Copied'; }, () => { document.execCommand('copy'); e.target.textContent = 'Copied'; }); });
-  if (TEST_MODE) hooks.ionShare = shareRoundTrip;
+  if (TEST_MODE) appHooks.ionShare = shareRoundTrip;
 }

@@ -32,7 +32,7 @@ import { CONNS, FIBRE_N, netPower, pkey, portName, portsOf } from '../engines/fi
 import { signalSection } from './instruments.js';
 import { refNm } from './optimise.js';
 import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, renderPanel, selectBox, selectField, setFid, syncPanel, vs } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import {
   askForGlass, askForMaterial, axisFont, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
   plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
@@ -46,7 +46,7 @@ import { scatterPrep } from '../engines/scatter.js';
 import { alignEls, changed, duplicateSel, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
 import { addBench, checkpoint, selectEl } from './tabs.js';
 import { exportScreen } from '../io/layout.js';
-import { acctMark } from './pro.js';
+import { acctMark } from '../../../shared/ui/pro.js';
 import { modReadoutSection } from '../io/mods.js';
 import { fibreBendDb } from '../core/bend.js';
 

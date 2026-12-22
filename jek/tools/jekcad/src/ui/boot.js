@@ -1,8 +1,9 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks, installHooks } from '../../../jekray/src/core/hooks.js';
-import { needsShown } from '../../../jekray/src/ui/pro.js';
-import { usageDrawn, usageStart, wireUsage } from '../../../jekray/src/io/usage.js';
-import { accountLoaded } from '../../../jekray/src/io/account.js';
+import { USAGE_CLICKS } from '../io/usage-clicks.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks, installHooks } from '../../../shared/core/app-hooks.js';
+import { needsShown } from '../../../shared/ui/pro.js';
+import { usageDrawn, usageStart, wireUsage } from '../../../shared/io/usage.js';
+import { accountLoaded } from '../../../shared/io/account.js';
 import { AS, addInstance, addSubAssembly, addTab, checkClash, deleteTab, mateApply, mateEdit, mateOpen, matePick, poseInstance, renameTab, switchTab, triadPoints, wireAssembly } from './assembly.js';
 import { DR, addOverall, addSheet, deleteDim, deleteSheet, drwDxf, drwPdf, editNote, fitSheet, removeView, setDrwTool, setSheet, setTol, wireDrawing } from './drawing.js';
 import { STD_PLANES, normDoc } from '../core/doc.js';
@@ -30,8 +31,8 @@ if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)')
 const saved = restoreSaved();
 setFile(saved || {});
 on('icons', el => cadIcons(el));
-hooks.cadCloseDialog = () => closeDialog();
-wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage();
+appHooks.cadCloseDialog = () => closeDialog();
+wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });

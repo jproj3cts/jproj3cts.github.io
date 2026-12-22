@@ -3,7 +3,7 @@ import { V } from '../../state/project.js';
 import { frame } from '../../core/mask.js';
 import { ctx, pathLocal, selInk } from '../render.js';
 import { helpLine, bindSync, panel, param, selectField, vs, readRow } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { cellInfo, drawCellSpectrum, readoutBox } from '../panels.js';
 import { fmtHz } from '../../core/format.js';
 import { plotSaveRow } from '../plots.js';

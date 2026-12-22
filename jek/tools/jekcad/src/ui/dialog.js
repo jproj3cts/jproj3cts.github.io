@@ -2,7 +2,7 @@ import { THREADS, threadOf } from '../core/threads.js';
 import { FEATURE_KINDS, MATERIALS, STD_PLANES, appliedCount, featureLabel, newFeature, partLook } from '../core/doc.js';
 import { defaultRegionPts, regionAt } from '../core/sketch-tools.js';
 import { evalExpr, exprIsFormula, fmtNum } from '../core/units.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { chooseFile, newerCloudFile, readCloudFile } from '../../../jekray/src/io/my-files.js';
 import { importData } from '../io/files.js';
 import { app, changed, checkpoint, editGate, emit, on, regenNow, regenSoon, toast } from './app.js';

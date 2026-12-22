@@ -1,7 +1,7 @@
-import { hooks } from '../../../jekray/src/core/hooks.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
 import { nf } from '../core/units.js';
 import { checkpoint } from '../state/elements.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 
 /* ==========================================================================
    The properties panel's framework: the element builder h, fields (a number, a choice, a tick, text), sections,
@@ -31,7 +31,7 @@ export function endEdit() { editing = false; flushPanel(); }
 let pendingRender = false;
 const typingHere = () => { const a = document.activeElement; return !!(a && mainPanel && mainPanel.contains(a) && a.tagName === 'INPUT' && a.type === 'text'); };
 export function flushPanel() { if (pendingRender && !typingHere()) renderPanel(); }
-const panelChanged = rebuild => hooks.ionChanged(rebuild);
+const panelChanged = rebuild => appHooks.ionChanged(rebuild);
 /* a number typed: onValue as it is typed (a checkpoint taken at the first keystroke), the field redrawn when left */
 export function numInput(get, onValue, opts = {}) {
   const inp = h('input', { id: 'rtf' + (++fid), type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });

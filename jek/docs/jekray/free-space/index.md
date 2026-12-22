@@ -19,8 +19,8 @@ A bench is worked out in one of the three, chosen in the **Settings** menu or **
 | Photodiode, QPD | ray hits as power | the beams' fields over its face | the field over its face |
 | Screen | ray hits, binned as fields | the beams' fields across it | the field's map, the Diffraction and Trap tabs |
 | Camera | ray hits, a pixel each | the beams' fields over each pixel | the field's map over each pixel |
-| Fibre tip, horn | not read | mode overlap with the beams | not read yet |
-| Spectrometer | ray hits | the beams | lamps' rays; lasers not read yet |
+| Fibre tip, horn | not read | mode overlap with the beams | mode overlap with the field |
+| Spectrometer | ray hits | the beams | the field through the entrance; lamps' rays |
 | Particle, trap, a cavity's solved field | not read | not read | read |
 
 A part that has no reading in the model chosen reads nothing and says so in its readout, with the model that reads it; it never takes another model's figure. In **Rays**, a laser's light reaching a photodiode or a camera by two paths (a split beam brought back together) is not read, and the readout says why: the fringe between the paths depends on their phases, which rays do not carry to the face. A lamp's light by two paths adds as power there, as it does.

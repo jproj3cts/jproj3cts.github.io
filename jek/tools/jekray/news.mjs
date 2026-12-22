@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A <b>fibre tip</b>, a receiving <b>horn</b> and a <b>spectrometer</b>\u2019s laser lines are read from the <b>diffracted field</b>: the field propagated to the face, overlapped with the tip\u2019s or horn\u2019s mode, or taken over the slit. An iris, an aberration or a grating before them now costs what it does to the light. A multimode tip keeps the part of the field on its core whose plane waves come within its NA.',
     'The <b>Sweeps</b> panel along the bottom of the bench matches the parts\u2019 panels: its settings are rows of a table, the numbers plain until pointed at. Opening, closing or dragging it no longer moves the bench: what is drawn stays where it was on the screen, at its scale, as it does when a side panel opens. The Scan, Optimise and Tolerance plots fill their column and are drawn again at their new size as the panel or the window changes, where they used to stretch.',
     'The <b>arrow keys</b> pan the view in 2D and 3D when no part is selected. With parts selected, hold <b>Space</b> and press an arrow to pan. The arrows alone still nudge the parts.',
     'If you edit a cloud bench and reload the page while offline, JEKray now checks your session again when the connection returns. It retries the save if you are signed in. If you are signed out, the edit stays in this browser.',

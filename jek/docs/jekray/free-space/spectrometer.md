@@ -26,7 +26,7 @@ To build a spectrometer from its parts instead (a slit, mirrors, a grating and a
 
 ### The light it takes in
 
-The entrance is a slit, of a width across the bench and a height, or a fibre's core, a disc. It takes in the light falling on the entrance that arrives within its NA. Gaussian beams are rebuilt on its face as fields (as on a [photodetector](/jek/docs/jekray/free-space/detector/)) and their $$\lvert E\rvert^2$$ is taken over the entrance, so a focus wider than the slit loses light; ray fans count ray by ray. The panel says how much gets through and what share of the light reaching its face that is.
+The entrance is a slit, of a width across the bench and a height, or a fibre's core, a disc. It takes in the light falling on the entrance that arrives within its NA. A laser's light is a field on its face: rebuilt from the Gaussian beams (as on a [photodetector](/jek/docs/jekray/free-space/detector/)), or, with the diffracted field, the field itself propagated there. Its $$\lvert E\rvert^2$$ is taken over the entrance, the beams of one launch added as fields, so a focus wider than the slit loses light, and so does one an aberration has spread; ray fans count ray by ray. The panel says how much gets through and what share of the light reaching its face that is.
 
 ### Lines
 

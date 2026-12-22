@@ -10,7 +10,10 @@ import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamCut, lastTrace, polFrame, raysLaunched, rollFrame, sourceLines, tipFrame, zOf } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
-import { detectorFieldResult, viaCavity } from './pd-cavity.js';
+import { detectorFieldResult, faceFieldGen, faceFieldResult, viaCavity } from './pd-cavity.js';
+import { popScreenPrep, segFieldAt } from './diffraction.js';
+import { popJ } from './beam-tree.js';
+import { cdft } from './field2d.js';
 
 /* ---------- Fibres and photodetectors: the field that reaches their face ----------
    A fibre takes in the overlap of the arriving field with its own mode; a photodiode takes
@@ -74,6 +77,7 @@ function faceHit(el, b) {
    slices and a beam of modes that was the larger part of a trace.) */
 const FACE_ARRIVALS = new WeakMap();
 export function faceArrivals(el) {
+  if (lightMode() === 'field' && readsFaceField(el)) return fieldArrivals(el) || [];
   const B = lastTrace.beams;
   if (!B) return faceArrivalsOf(el);
   let M = FACE_ARRIVALS.get(B);
@@ -227,6 +231,7 @@ export const qW = (q, lam0) => Math.sqrt(-lam0 / (Math.PI * (-q[1] / (q[0] * q[0
 export function arrivalWindow(arr, a) {
   let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
   for (const A of arr) {
+    if (A.win) { u0 = Math.min(u0, A.win[0]); u1 = Math.max(u1, A.win[1]); v0 = Math.min(v0, A.win[2]); v1 = Math.max(v1, A.win[3]); continue; }
     let wx = qW(A.qx, A.lam0) / (Math.abs(A.ldx) || 1), wy = qW(A.qy, A.lam0), c = A.v0 || 0;
     if (A.Q) { const P = ccInv(A.Q), m = Math.min(-P[0][1], -P[3][1]) - Math.abs(P[1][1]), w = Math.sqrt(A.lam0 / Math.PI / Math.max(1e-30, m)); wx = w / (Math.abs(A.ldx) || 1); wy = w; }
     const W = A.cutBox;                                            // (cut: only where its cuts let it land)
@@ -312,6 +317,13 @@ export function cellShare(inside, u, v, hu, hv, depth = 0) {
   return Math.min(1, Math.abs(ar) / 2 / (4 * hu * hv));
 }
 export function arrivalField(A, u, v0, raw) {
+  // the diffracted field's own arrival (fieldArrivals): its leg's field at the point, scaled as its J has been (groupsOf)
+  if (A.fieldAt) {
+    const E = A.fieldAt(u, v0);
+    if (!E) return NO_FIELD;
+    const g = A.Jn > 0 ? Math.hypot(A.J[0], A.J[1], A.J[2], A.J[3]) / A.Jn : 1;
+    return g === 1 ? E : [E[0] * g, E[1] * g, E[2] * g, E[3] * g];
+  }
   // in the shadow of a cut it took (beamCuts)
   // (by the share of a hair's cell round the point that it lets through (cellShare), so a point on a cut's very edge, as a
   // grid's points along a slanted edge through the beam's centre all are, is lit by half and not all lit or all dark, and
@@ -838,6 +850,7 @@ function modePower(A) {
    same arrival is asked for many times in one trace, and again on every trace that leaves that beam where it was.) */
 const MM_SHARES = new Map();
 export function mmShare(el, A) {
+  if (A.fieldAt) return fieldMmShare(el, A);
   const M = A.QM, key = JSON.stringify([el.core, el.na, A.lam0, A.u0, A.v0 || 0, A.vs || 0, A.ldx, A.ldy, A.qx, A.qy, A.Q || 0, A.comps || 0, M ? [M.th, M.Q, M.psi, M.comps] : 0]);
   let sh = MM_SHARES.get(key);
   if (sh === undefined) { if (MM_SHARES.size > 30000) MM_SHARES.clear(); sh = mmShareOf(el, A); MM_SHARES.set(key, sh); }
@@ -865,6 +878,95 @@ function mmShareOf(el, A) {
   const ang = (t0, t) => 0.5 * (erfA(Math.SQRT2 * (NA - t) / t0) + erfA(Math.SQRT2 * (NA + t) / t0));
   return (all > 0 ? on / all : 0) * ang(th(A.qx), tilt) * ang(th(A.qy), tiltV);
 }
+/* ---------- The diffracted field on a face ----------
+   A fibre tip, a receiving horn and a spectrometer's entrance read the diffracted field where it arrives (pd-cavity.js
+   faceFieldResult): each leg ending on the face is an arrival whose field at a point of the face is the leg's own
+   (segFieldAt: its samples, with the phase of its path, its slope across the face and its curvature), in power per unit
+   face area like a Gaussian arrival's. So the mode overlaps and the slit's sum below are the same sums in both models, and
+   what clips, aberrates or diffracts the light before the face counts as it does to the light. */
+export const readsFaceField = el => !!el && (el.type === 'fibre' || el.type === 'spectrometer' || (!!el.mmw && !el.mmw.part && el.type === 'detector'));
+const FIELD_ARR = new WeakMap();
+export function fieldArrivals(el) {
+  const legs = faceFieldResult(el);
+  if (!legs) return null;
+  let M = FIELD_ARR.get(legs);
+  if (!M) { M = new Map(); FIELD_ARR.set(legs, M); }
+  const k = JSON.stringify([el.x, el.y, el.z, el.angle, el.tip, el.roll, el.length]);
+  if (!M.has(k)) M.set(k, fieldArrivalsOf(el, legs));
+  return M.get(k);
+}
+function fieldArrivalsOf(el, legs) {
+  const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2;
+  return legs.map((h2, i) => {
+    const b = h2.sg.b, src = getEl(h2.sg.src);
+    if (!src) return null;
+    const fn = segFieldAt(h2, sYx, sYy), hx = h2.vs ? 1 / Math.sqrt(1 + h2.vs * h2.vs) : 1;
+    // power per unit area of the face: |E|^2 over the beam's representative power, the beam's cross-section met at a slant
+    const sc = Math.sqrt(Math.abs(h2.p) * hx / (h2.sg.repr || 1));
+    const fieldAt = (u, v) => { const E = fn(u, v); return E ? [E[0] * sc, E[1] * sc, E[2] * sc, E[3] * sc] : null; };
+    // where it lands: four widths round it, across (stretched by its slant) and up
+    const wx = (h2.st.wx || h2.st.w) / (Math.abs(h2.p) || 1), wy = h2.st.wy || h2.st.w, c = h2.lz || 0;
+    const win = [h2.ly - 4 * wx, h2.ly + 4 * wx, c - 4 * wy, c + 4 * wy];
+    // its power on the whole of it (the face's share of it is the reader's to take)
+    const N = 96, du = (win[1] - win[0]) / N, dv = (win[3] - win[2]) / N;
+    let pin = 0;
+    for (let ii = 0; ii < N; ii++) for (let j = 0; j < N; j++) { const E = fieldAt(win[0] + (ii + 0.5) * du, win[2] + (j + 0.5) * dv); if (E) pin += E[0] ** 2 + E[1] ** 2 + E[2] ** 2 + E[3] ** 2; }
+    pin *= du * dv;
+    const Jb = popJ(b), jn = Math.hypot(Jb[0], Jb[1], Jb[2], Jb[3]) || 1, Jn = Math.sqrt(pin);
+    const [ldx, ldy] = toLocalDir(f, b.dx, b.dy), lam0 = b.nm * 1e-6;
+    return { fieldAt, win: [Math.max(win[0], -half), Math.min(win[1], half), Math.max(win[2], -half), Math.min(win[3], half)],
+      J: Jb.map(v => v / jn * Jn), Jn, nm: b.nm, lam0, coh: h2.sg.coh, src, b: (lastTrace.beams || [])[h2.sg.i] || b,
+      gpl: (b.gpl || 0) + (b.ng || b.n || 1) * b.len, lag: h2.lag || 0, u0: h2.ly, v0: c, vs: h2.vs || 0, ldx, ldy, opl: 0,
+      // (what a network's memo compares: the field's own, leg by leg)
+      qx: 'field' + faceFieldGen + ':' + i, qy: null };
+  }).filter(Boolean);
+}
+/* is a face's field still being worked out (on the page, by the field worker)? */
+export const facePending = el => lightMode() === 'field' && readsFaceField(el) && !!popScreenPrep(el) && !fieldArrivals(el);
+/* A multimode fibre from the field: the light on its core whose plane waves come within its NA. The field on the core is
+   taken to its angular spectrum (a 2D Fourier transform of the core's field, zero-padded round it), and the share of that
+   spectrum within sin(theta) <= NA kept: the guided modes' phase space, the core by the cone, as the field fills it. */
+const MM_FIELD = new WeakMap();
+function fieldMmShare(el, A) {
+  let M = MM_FIELD.get(A);
+  if (!M) { M = new Map(); MM_FIELD.set(A, M); }
+  const key = el.core + '|' + el.na;
+  if (M.has(key)) return M.get(key);
+  const a = el.core / 2 * 1e-3, NA = Math.min(1, el.na), lam = A.lam0;
+  // samples across the core fine enough for the cone (the transform's edge at 2 NA, and at least 64 across), padded four times
+  let n = 64; while (n < 256 && 2 * a / n > lam / (4 * Math.max(NA, 0.05))) n *= 2;
+  const d = 2 * a / n, P = 4 * n, re = new Float64Array(P * P), im = new Float64Array(P * P), re2 = new Float64Array(P * P), im2 = new Float64Array(P * P);
+  let onCore = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+    const u = -a + (i + 0.5) * d, v = -a + (j + 0.5) * d;
+    if (u * u + v * v > a * a) continue;
+    const E = arrivalField(A, u, v), o = (j + (P - n) / 2) * P + i + (P - n) / 2;
+    re[o] = E[0]; im[o] = E[1]; re2[o] = E[2]; im2[o] = E[3];
+    onCore += E[0] ** 2 + E[1] ** 2 + E[2] ** 2 + E[3] ** 2;
+  }
+  onCore *= d * d;
+  const pin = A.Jn * A.Jn;
+  let share = 0;
+  if (onCore > 0 && pin > 0) {
+    fft2c(re, im, P); fft2c(re2, im2, P);
+    // spatial frequency of bin m: (m - P/2) / (P d); its sine (m - P/2) lam / (P d)
+    const s = lam / (P * d);
+    let all = 0, inCone = 0;
+    for (let j = 0; j < P; j++) for (let i = 0; i < P; i++) {
+      const o = j * P + i, w = re[o] ** 2 + im[o] ** 2 + re2[o] ** 2 + im2[o] ** 2, sx = (i - P / 2) * s, sy = (j - P / 2) * s;
+      all += w; if (sx * sx + sy * sy <= NA * NA) inCone += w;
+    }
+    share = all > 0 ? (inCone / all) * Math.min(1, onCore / pin) : 0;
+  }
+  M.set(key, share);
+  return share;
+}
+/* a centred 2D transform of a P by P grid, in place (rows, then columns) */
+function fft2c(re, im, P) {
+  const r = new Float64Array(P), m = new Float64Array(P);
+  for (let j = 0; j < P; j++) { for (let i = 0; i < P; i++) { r[i] = re[j * P + i]; m[i] = im[j * P + i]; } cdft(r, m, -1); for (let i = 0; i < P; i++) { re[j * P + i] = r[i]; im[j * P + i] = m[i]; } }
+  for (let i = 0; i < P; i++) { for (let j = 0; j < P; j++) { r[j] = re[j * P + i]; m[j] = im[j * P + i]; } cdft(r, m, -1); for (let j = 0; j < P; j++) { re[j * P + i] = r[j]; im[j * P + i] = m[j]; } }
+}
 /* What a part does not read in the bench's light model, and why ('' when it reads it). A fibre tip's or a horn's mode
    takes a beam's field, which rays do not carry, and is not yet taken from the diffracted field; nor are a spectrometer's
    lasers. Each such part reads nothing then, and says so, rather than another model's figure. */
@@ -874,9 +976,7 @@ export function notRead(el) {
   if (!el || mode === 'gauss') return '';
   if (mode === 'rays' && (el.type === 'detector' || el.type === 'ccd') && !el.mmw) return twoPaths(el);
   const tip = el.type === 'fibre' || !!el.mmw;
-  if (tip) return mode === 'rays' ? (el.mmw ? 'A horn' : 'A fibre') + '\u2019s mode takes a beam\u2019s field, which rays do not carry: read it with Gaussian beams'
-    : (el.mmw ? 'A horn' : 'A fibre tip') + ' is not read from the diffracted field yet: read it with Gaussian beams';
-  if (mode === 'field' && el.type === 'spectrometer' && faceArrivals(el).length) return 'A laser\u2019s spectrum is not read from the diffracted field yet (lamps\u2019 and LEDs\u2019 are): read it with Gaussian beams';
+  if (tip && mode === 'rays') return (el.mmw ? 'A horn' : 'A fibre') + '\u2019s mode takes a beam\u2019s field, which rays do not carry: read it with Gaussian beams or the diffracted field';
   return '';
 }
 export function fibreCoupling(el) {
@@ -1030,12 +1130,12 @@ export function detectorReading(el) {
         // pole's (pi/2) ifbw (as elec.js filters it); a DSB mixer (T_rx quoted DSB) takes it in from both sidebands, twice
         const g = Math.pow(10, -rf.cl / 10), Tsys = rf.tant + rf.trx, ns = rf.sideband === 'dsb' ? 2 : 1, Bn = Math.PI / 2 * rf.ifbw * 1e6, Pn = ns * kB * Tsys * Bn * 1e3;
         const V = Math.sqrt(2 * 50 * P * 1e-3 * g);                                       // the IF tone's peak volts
-        return { mw: P, ifMw: P * g, V, sat: false, noiseV: Math.sqrt(50 * Pn * 1e-3 * g), pending: false, field: true, rf: C, mixer: true, tsys: Tsys, mds: Pn, bn: Bn,   // noiseV rms
+        return { mw: P, ifMw: P * g, V, sat: false, noiseV: Math.sqrt(50 * Pn * 1e-3 * g), pending: facePending(el), field: true, rf: C, mixer: true, tsys: Tsys, mds: Pn, bn: Bn,   // noiseV rms
           floor: 10 * Math.log10(ns * kB * Tsys * 1e3), snr: P > 0 ? 10 * Math.log10(P / Pn) : null, lines: C ? C.lines.map(ln => Object.assign({ fif: Math.abs(ln.ghz - rf.lo) * 1e9 }, ln)) : [] };
       }
       // the NEP over the video bandwidth's noise bandwidth: a single pole at vbw (as elec.js filters it), (pi/2) vbw
       const V = P * 1e-3 * rf.rv, Bn = Math.PI / 2 * rf.vbw * 1e6, noiseV = rf.rv * rf.nep * 1e-12 * Math.sqrt(Bn);
-      return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: false, field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
+      return { mw: P, V: Math.min(V, el.vmax), sat: V > el.vmax, noiseV, pending: facePending(el), field: true, rf: C, mds: rf.nep * 1e-12 * Math.sqrt(Bn) * 1e3, bn: Bn,
         snr: V > 0 ? 20 * Math.log10(V / noiseV) : null };
     }
     const a = el.length / 2, mode = lightMode();

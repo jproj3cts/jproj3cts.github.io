@@ -16291,7 +16291,9 @@ const TESTS = [
           while (performance.now() - t0 < ms) { const u = (performance.now() - t0) / 1000; x = 200 + 120 * Math.sin(2 * Math.PI * u / 1.6); V.pointer('pointermove', x, 180 + 20 * Math.sin(2 * Math.PI * u / 1.1), { button: 2, buttons: 2 }); await raf(); }
           V.pointer('pointerup', x, 180, { button: 2, buttons: 0 });
         };
-        await orbit(2000);
+        // (the warm-up as long as the counted orbit, so it goes through the same views of the bench: a shorter one left
+        // some angles of the second orbit unseen on a slow machine, and a part's shape was handed over then, once)
+        await orbit(4000);
         await wait(500);
         const b0 = V.builds(), tc0 = J.traceInfo().count;
         const lt = [], ob = new W.PerformanceObserver(l => { for (const e of l.getEntries()) lt.push(Math.round(e.duration)); });

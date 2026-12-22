@@ -2222,34 +2222,61 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     #swPlayList { overflow-x: auto; }
     #swPlayList .rt-swtable { min-width: 40rem; }
   }
-  /* its settings a row each, the name beside the box, so a tab's form fits the dock's height */
-  .rt-dock .rt-rows { gap: 0.2rem; }
-  .rt-dock .rt-rows > .rt-f { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; column-gap: 0.6rem; margin: 0; }
-  #sweepsDock .rt-rows > .rt-f > label { grid-column: 1; grid-row: 1; margin: 0; }
+  /* its settings a row each, as a part's panel has them (.rt-pt): the name, soft, beside its value, plain text until
+     pointed at, a line under each row */
+  .rt-dock .rt-rows { gap: 0; margin-bottom: 0.2rem; }
+  .rt-dock .rt-rows > .rt-f { display: grid; grid-template-columns: 8rem minmax(0, 1fr); align-items: center; column-gap: 0.6rem; margin: 0; min-height: 1.7rem; border-bottom: 1px solid var(--jek-line); }
+  #sweepsDock .rt-rows > .rt-f > label { grid-column: 1; grid-row: 1; margin: 0; font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); line-height: 1.2; padding: 0.15rem 0; }
   #sweepsDock .rt-rows > .rt-f > :nth-child(2) { grid-column: 2 / 3; grid-row: 1; width: 100%; min-width: 0; box-sizing: border-box; }
-  .rt-dock .rt-rows > .rt-f select, .rt-dock .rt-rows > .rt-f input { padding-top: 0.2rem; padding-bottom: 0.2rem; }
-  .rt-dock .rt-rows > .rt-f > .rt-tabs { flex-wrap: wrap; border-bottom: 0; }
-  .rt-dock .rt-rows > .rt-f > .rt-tabs .rt-tab { padding-top: 0.15rem; padding-bottom: 0.25rem; }
-  .rt-dock .rt-opt-h { margin: 0.5rem 0 0.25rem; font-size: 0.85rem; }
+  #sweepsDock .rt-rows > .rt-f > select, #sweepsDock .rt-rows > .rt-f > input { height: 1.5rem; padding: 0 0.3rem; text-align: right; text-align-last: right; background: transparent; border: 1px solid transparent; border-radius: 2px;
+    color: var(--jek-ink); font-size: 0.875rem; font-weight: 600; box-shadow: none; }
+  #sweepsDock .rt-rows > .rt-f > select { font-family: var(--jek-sans); cursor: pointer; }
+  #sweepsDock .rt-rows > .rt-f > input { font-family: var(--jek-mono); }
+  #sweepsDock .rt-rows > .rt-f > select:hover, #sweepsDock .rt-rows > .rt-f > input:hover { border-color: var(--jek-line-2); }
+  #sweepsDock .rt-rows > .rt-f > select:focus, #sweepsDock .rt-rows > .rt-f > input:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
+  #sweepsDock .rt-rows > .rt-f > input:focus { text-align: left; }
+  .rt-dock .rt-rows > .rt-f > .rt-tabs { flex-wrap: wrap; border-bottom: 0; justify-content: flex-end; }
+  .rt-dock .rt-rows > .rt-f > .rt-tabs .rt-tab { padding-top: 0.15rem; padding-bottom: 0.25rem; font-size: 0.8125rem; }
+  /* a study's plot fills the height its column has (redrawn as it changes: plotSize in ui/optimise.js) */
+  .rt-dock-two > div:last-child { display: flex; flex-direction: column; }
+  .rt-dock-two > div:last-child > * { flex: none; }
+  #sweepsDock canvas[data-fill] { flex: 1 1 0; min-height: 110px; max-height: 32rem; }
+  @media (max-width: 900px) { #sweepsDock canvas[data-fill] { flex: none; height: 160px; } }
+  .rt-dock .rt-opt-h { margin: 0.6rem 0 0.1rem; padding-bottom: 0.2rem; font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); border-bottom: 1px solid var(--jek-line-2); }
   .rt-dock .rt-opt-term { padding: 0.4rem 0.6rem; }
+  .rt-dock .rt-tol-vars > label { display: flex; align-items: center; gap: 0.4rem; min-height: 1.7rem; margin: 0; border-bottom: 1px solid var(--jek-line); font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); }
+  .rt-dock .rt-tol-vars > label .r { margin-left: auto; white-space: nowrap; }
+  .rt-dock .rt-tol-vars .rt-tolpm { height: 1.5rem; padding: 0 0.3rem; text-align: right; background: transparent; border: 1px solid transparent; border-radius: 2px; font: 600 0.875rem var(--jek-mono); color: var(--jek-ink); }
+  .rt-dock .rt-tol-vars .rt-tolpm:hover { border-color: var(--jek-line-2); }
+  .rt-dock .rt-tol-vars .rt-tolpm:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; text-align: left; }
+  .rt-dock .rt-tol-vars .rt-tolpm::placeholder { color: var(--jek-ink-soft); font-weight: 400; }
   /* the Sweeps dock's Play list and Tolerance's spreads */
-  .rt-swtable { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
-  .rt-swtable th { white-space: nowrap; text-align: left; font-weight: 600; color: var(--jek-ink-soft); padding: 0.2rem 0.3rem; border-bottom: 1px solid var(--jek-line); }
-  .rt-swtable td { padding: 0.2rem 0.3rem; vertical-align: middle; }
-  .rt-swtable td:first-child { width: 2.2rem; }
-  .rt-swtable td:first-child > * { width: 2rem; min-width: 0; height: 1.7rem; padding: 0; }
+  .rt-swtable { width: 100%; border-collapse: collapse; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .rt-swtable th { white-space: nowrap; text-align: right; font-size: 0.8125rem; font-weight: 700; color: var(--jek-ink); padding: 0.1rem 0.3rem 0.25rem; border-bottom: 1px solid var(--jek-line-2); }
+  .rt-swtable th:nth-child(2), .rt-swtable th:nth-child(7), .rt-swtable th:nth-child(10) { text-align: left; }
+  .rt-swtable td { padding: 0.1rem 0.2rem; vertical-align: middle; border-bottom: 1px solid var(--jek-line); height: 1.7rem; }
+  .rt-swtable td:first-child { width: 1.8rem; padding-left: 0; }
+  .rt-swtable td:first-child > * { width: 1.6rem; min-width: 0; height: 1.4rem; padding: 0; }
   .rt-swtable td input, .rt-swtable td select { width: 100%; min-width: 3.3rem; box-sizing: border-box; }
-  .rt-swtable td.rt-swname { max-width: 10rem; line-height: 1.2; overflow-wrap: anywhere; }
-  .rt-swtable td.rt-swname b { display: block; font-weight: 600; }
-  .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8em; }
+  .rt-swtable td.rt-swname { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
+  .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
+  .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
-  .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; }
-  .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; }
-  .rt-swtable .rt-swicon { width: 1.7rem; height: 1.7rem; padding: 0; margin-left: 0.15rem; font-size: 0.85rem; }
+  .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; height: 1rem; margin: 0; accent-color: var(--jek-cyan); }
+  .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; }
+  .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
+  .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
   .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }
-  .rt-swtable tr.rt-swsub > td { padding-top: 0; font-size: 0.8rem; color: var(--jek-ink-soft); }
+  .rt-swtable tr.rt-swsub > td { padding-top: 0; font-size: 0.8125rem; color: var(--jek-ink-soft); height: auto; }
   .rt-swtable tr.rt-swsub .rt-pbar { margin-top: 0.2rem; }
-  .rt-swtable td input[type=text] { font-family: var(--jek-mono); font-size: 0.82rem; padding: 0.15rem 0.3rem; }
+  /* its numbers as a part's panel has them: plain until pointed at, boxed while typed in */
+  .rt-swtable td input[type=text] { height: 1.5rem; padding: 0 0.3rem; text-align: right; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none;
+    color: var(--jek-ink); font: 600 0.875rem var(--jek-mono); }
+  .rt-swtable td input[type=text]::placeholder { color: var(--jek-ink-soft); font-weight: 400; }
+  .rt-swtable td input[type=text]:hover { border-color: var(--jek-line-2); }
+  .rt-swtable td input[type=text]:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; text-align: left; }
+  .rt-swtable td select { height: 1.5rem; padding: 0 0.2rem; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none; color: var(--jek-ink); font: 600 0.875rem var(--jek-sans); cursor: pointer; }
+  .rt-swtable td select:hover, .rt-swtable td select:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }
 /* JEKfilm: on top of JEKray's style.css (its tokens, buttons, menus, dialogs, and the designer's cards it grew from) */
 html, body { margin: 0; background: var(--jek-well); }

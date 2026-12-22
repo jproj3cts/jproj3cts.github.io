@@ -1,3 +1,4 @@
+import { sweepsListChanged } from './sweeps-window.js';
 import { clamp } from '../core/constants.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { project } from '../state/project.js';
@@ -571,5 +572,6 @@ export function updateSweepButtons() {
   const sb = document.getElementById('btnSweeps');
   sb.classList.toggle('playing', playing.size > 0);
   sb.textContent = playing.size ? 'Sweeps \u25b6 ' + playing.size : 'Sweeps';
+  sweepsListChanged();
 }
 

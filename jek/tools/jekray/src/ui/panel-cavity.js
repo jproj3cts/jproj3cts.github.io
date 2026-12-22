@@ -11,9 +11,10 @@ import { hooks } from '../core/hooks.js';
 import { getCss, inkA, requestRender, selection, setSelection } from './render.js';
 import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
-import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, showSweep, sweepPlay, syncPanel } from './panel.js';
+import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, sweepPlay, syncPanel } from './panel.js';
 import { h } from './dom.js';
-import { allSweeps, paramLabel, pause, pauseAll, playAll, playing, sweepStatus, sweepStatusLine, syncPhases } from './sweeps.js';
+import { allSweeps, paramLabel, sweepKey, pause, pauseAll, playAll, playing, sweepStatus, sweepStatusLine, syncPhases } from './sweeps.js';
+import { openSweeps } from './sweeps-window.js';
 import {
   axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls,
   zoomRange
@@ -333,8 +334,8 @@ export function renderOverview() {
       const line = h('span', { class: 't' });
       bindSync(line, () => { line.textContent = fmtNum(sw.min) + ' → ' + fmtNum(sw.max) + ' · ' + (+(+sw.freq).toPrecision(3)) + ' Hz'; });
       list.append(h('li', { class: 'rt-plrow rt-swrow' }, sweepPlay(el, path, el.name + ' ' + what, true),
-        h('button', { type: 'button', class: 'rt-plname', title: 'The sweep of ' + el.name + '’s ' + what.toLowerCase() + (bn ? ', on ' + bn : '') + ': open it in the part’s panel',
-          onclick: () => { showSweep(el, path); const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); renderPanel(); requestRender(); } },
+        h('button', { type: 'button', class: 'rt-plname', title: 'The sweep of ' + el.name + '’s ' + what.toLowerCase() + (bn ? ', on ' + bn : '') + ': open it in the Sweeps panel under the bench',
+          onclick: () => { const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); renderPanel(); requestRender(); openSweeps('play', sweepKey(el, path)); } },
           h('span', { class: 'nm' }, el.name + ' · ' + what), line),
         h('button', { type: 'button', class: 'rt-swoff', title: 'Remove this sweep', 'aria-label': 'Remove the sweep of ' + el.name + ' ' + what,
           onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, '×')));

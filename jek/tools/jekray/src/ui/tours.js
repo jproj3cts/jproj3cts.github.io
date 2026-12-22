@@ -363,7 +363,7 @@ export function wireTours() {
   document.getElementById('btnSync').addEventListener('click', syncPhases);
 
   {
-    const dlg = document.getElementById('sweepsDialog');
+    const dlg = document.getElementById('sweepsDock');
     const varsBox = document.getElementById('tolVars');
     const targetSel = document.getElementById('tolTarget'), metricSel = document.getElementById('tolMetric');
     const result = document.getElementById('tolResult'), hist = document.getElementById('tolHist');
@@ -404,7 +404,7 @@ export function wireTours() {
       hist.style.display = 'none';
       sens.replaceChildren();
     };
-    document.getElementById('btnTol').addEventListener('click', () => setTimeout(() => openSweeps('tol')));
+    document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     dlg.addEventListener('close', () => { running = false; });
     document.getElementById('tolSensRun').addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
@@ -465,12 +465,12 @@ export function wireTours() {
             '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
             ', worst ' + metricText(key, samples[n - 1]) + '.';
         },
-        () => running && dlg.open);
+        () => running && !dlg.hidden);
     });
   }
 
   {
-    const dlg = document.getElementById('sweepsDialog');
+    const dlg = document.getElementById('sweepsDock');
     const varsBox = document.getElementById('optVars'), termsBox = document.getElementById('optTerms');
     const result = document.getElementById('optResult'), scanCv = document.getElementById('optScan'), table = document.getElementById('optTable');
     const runBtn = document.getElementById('optRun'), stopBtn = document.getElementById('optStop');
@@ -516,7 +516,7 @@ export function wireTours() {
     const relabel = () => { const rows = [...termsBox.children]; rows.forEach(r => { r.querySelector('.rt-opt-del').hidden = rows.length < 2; r.querySelectorAll('.rt-f')[5].hidden = rows.length < 2; }); };
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow(termsBox.children.length)); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
-    document.getElementById('btnOptimise').addEventListener('click', () => setTimeout(() => openSweeps('opt')));
+    document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
     SW_FILL.opt = () => {
       varsBox.replaceChildren();
       allSweeps().forEach(([el, path], i) => {

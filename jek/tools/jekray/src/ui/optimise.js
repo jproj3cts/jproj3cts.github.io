@@ -413,14 +413,15 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, hgt);
   const pts = scan.filter(q => q.raw !== null && isFinite(q.raw));
-  plotCsv(cv, opts.name || 'optimiser scan', [opts.x ? opts.x.replace(/[^\w.]+/g, '_') : 'value_tried', key], () => pts.map(q => [q.v, q.raw]));
+  const xName = (opts.x || 'value tried') + (opts.unit ? ' (' + opts.unit + ')' : '');
+  plotCsv(cv, opts.name || 'optimiser scan', [opts.x ? xName.replace(/\u00b0/g, 'deg').replace(/[\u00b5\u03bc]/g, 'u').replace(/[^\w.]+/g, '_').replace(/_+$/, '') : 'value_tried', key], () => pts.map(q => [q.v, q.raw]));
   if (pts.length < 2) return;
   const vs = pts.map(q => q.v), ys = pts.map(q => q.raw);
   const v0 = Math.min(...vs), v1 = Math.max(...vs);
   let y0 = Math.min(...ys), y1 = Math.max(...ys);
   if (y1 - y0 < 1e-12) { y0 -= 1; y1 += 1; }
   const m = METRICS.find(q => q.key === key);
-  const sx = { kind: 'plain', title: opts.x || 'value tried' }, sy = metricAxis(key, m ? m.label : '');
+  const sx = { kind: 'plain', title: xName }, sy = metricAxis(key, m ? m.label : '');
   const A = plotArea(c, w, hgt, [y0, y1], sy, { top: 20 });
   const X = v => A.l + ((v - v0) / (v1 - v0 || 1)) * A.w;
   const Y = y => A.t + A.h - ((y - y0) / (y1 - y0)) * A.h;
@@ -442,10 +443,19 @@ export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
     if (px === null) { drawScan(cv, scan, key, best, opts); return ''; }
     const v = v0 + (px - A.l) / A.w * (v1 - v0), q = pts.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a);
     drawScan(cv, scan, key, best, opts, q);
-    return sx.title + ' ' + scanValue(q.v, scan) + ' \u00b7 ' + sy.title + ' ' + metricText(key, q.raw);
+    return (opts.x || 'value tried') + ' ' + scanValue(q.v, scan) + (opts.unit ? (opts.unit === '\u00b0' ? '' : ' ') + opts.unit : '') + ' \u00b7 ' + sy.title + ' ' + metricText(key, q.raw);
   };
 }
 
+/* the bench a scan is of, as text to compare: what its light depends on, with the scanned setting at v (moving that is
+   not another bench) and less the sweeps' own ranges and rates; null with the part gone */
+export function scanBench(el, path, v) {
+  const keys = path.split('.'), last = keys.pop();
+  let o = el; for (const k of keys) o = o && o[k];
+  if (!o) return null;
+  const was = o[last]; o[last] = v;
+  try { return project.tab + '|' + traceKeyRestNow().replace(/"sweeps":\{(?:[^{}]|\{[^{}]*\})*\},?/g, ''); } finally { o[last] = was; }
+}
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
    Returns { pts: [{ v, raw }] (raw null where nothing reads), n, moved }.

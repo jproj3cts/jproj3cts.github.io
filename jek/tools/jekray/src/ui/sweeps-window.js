@@ -124,7 +124,8 @@ export function sweepsListChanged() {
    and units its rows by it (a sweep not drawn in a panel yet: by its path) */
 export const SWEEP_LABELS = new Map();
 const swLabel = (el, path) => SWEEP_LABELS.get(sweepKey(el, path)) || paramLabel(path);
-const swUnit = (el, path) => (/\(([^()]+)\)\s*$/.exec(SWEEP_LABELS.get(sweepKey(el, path)) || '') || [])[1] || '';
+export const swUnit = (el, path) => { const l = SWEEP_LABELS.get(sweepKey(el, path)); return l ? (/\(([^()]+)\)\s*$/.exec(l) || [])[1] || '' : PLACE_UNIT[path] || ''; };
+const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (before its panel is drawn)
 
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To, its spread for a
    tolerance study (±), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and

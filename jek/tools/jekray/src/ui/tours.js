@@ -806,7 +806,8 @@ export function wireTours() {
       const el = getEl(S.id), v = el && getPath(el, S.path), now = typeof v === 'number' ? v : null;
       const fresh = shown !== S, { points: pts, key, n, range } = S, good = pts.filter(q => q.raw !== null), cut = pts.length < n;
       shown = S; shownAt = now; shownOld = behind(S);
-      if (fresh || setBox.hidden) offerSets(S, good);
+      // (a scan stopped early has not seen the whole range, and one of another bench not this one: no best place to go to)
+      if (cut || S.moved || shownOld) { setBox.replaceChildren(); setBox.hidden = true; } else if (fresh || setBox.hidden) offerSets(S, good);
       if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, unit: S.unit, range, measure: S.metric }); } else plotGone(cv);
       cv.style.opacity = shownOld ? '0.55' : '';
       const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : '';

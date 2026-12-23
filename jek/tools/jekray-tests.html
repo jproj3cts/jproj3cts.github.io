@@ -4812,6 +4812,32 @@ const TESTS = [
     },
   },
   {
+    name: 'A scan offers its best place only while the bench is the one it scanned, and only once it has seen the whole range',
+    why: 'the button after a scan of an old bench, or of one stopped early, set the part where another bench, or the first few steps, read best. The screen moved: no button, and the line says the bench was changed; Undo: the button again. Stopped early: none',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), box = d.getElementById('scanSet'), res = d.getElementById('scanResult'), n = d.getElementById('scanN');
+      J.load(bench('swscanold', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: -20, max: 20, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+      const start = async steps => { res.textContent = ''; d.getElementById('scanMetric').value = 'rms'; n.value = String(steps); n.dispatchEvent(new W.Event('change')); d.getElementById('scanRun').click(); };
+      const until = async f => { for (let i = 0; i < 300 && !f(); i++) await wait(20); };
+      d.getElementById('btnScan').click(); await wait(30);
+      await start(21); await until(() => res.textContent);
+      const offered = !box.hidden && box.querySelectorAll('button').length === 1;
+      J.select('Screen'); await wait(50);
+      const x = d.querySelector('#panel input[data-path="x"]'); x.focus(); x.value = '70'; x.dispatchEvent(new W.Event('input', { bubbles: true })); x.dispatchEvent(new W.Event('change', { bubbles: true })); x.blur();
+      await until(() => box.hidden);
+      const old = box.hidden && !box.querySelector('button') && /^Of the bench as it was before it was changed/.test(res.textContent);
+      d.getElementById('btnUndo').click(); await until(() => !box.hidden);
+      const again = !box.hidden && /^21 steps/.test(res.textContent);
+      await start(1001); await wait(120); d.getElementById('swBusyStop').click(); await until(() => res.textContent);
+      const cut = /^Stopped after \d+ of 1001/.test(res.textContent) && box.hidden;
+      n.value = '41'; n.dispatchEvent(new W.Event('change')); d.getElementById('sweepsClose').click();
+      const ok = offered && old && again && cut;
+      if (!ok) console.log('scan offers', { offered, old, again, cut, text: res.textContent });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Each Sweeps tab keeps its last result across tabs and the dock closed and opened again while the same settings are swept; removing a sweep or another bench clears it',
     why: 'the scan\u2019s plot and text went each time the dock was opened again. They belong to the swept settings they were made on: kept while that list is the same, cleared when it changes. Nothing of it is in the file',
     want: 1, tol: 0, unit: ' (1 = as described)',

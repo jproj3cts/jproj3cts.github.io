@@ -142,7 +142,7 @@ export const savedAgo = t => {
 };
 
 /* The saver an app makes once. What it gives (app):
-     api, release(link)          the API, and the lease let go of as the page closes
+     api, release(link, tab)     the API, and this tab's lease let go of as the page closes
      link(), setLink(link)       the link (or null); it set, kept and shown (the lease is the saver's)
      on(), me()                  whether saving is possible now, and the person's id
      content(), name(), setName(v)   the bench as it is kept, and its name on the screen
@@ -161,7 +161,7 @@ export const savedAgo = t => {
      thing                       'bench', 'Part Studio', 'coating' */
 export function cloudSaver(app) {
   let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, chan = null;
-  const lease = { held: false, editing: null, timer: null };
+  const lease = { held: false, editing: null, timer: null, keeps: false };        // keeps: the API keeps what a save goes over (else saveOver does, in two steps)
   const page = Math.random().toString(36).slice(2);
   const other = 'another tab or device', lockedBy = () => 'Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing';
   const theirs = by => !!by && by.id !== app.me();
@@ -231,7 +231,8 @@ export function cloudSaver(app) {
     const failed = text => { app.say(text); if (opts.checkpoint && !opts.quiet) app.toast(text + '. It is kept in this browser meanwhile', true); };
     try {
       const body = { content, name: nameToSend(link, typed), checkpoint: !!opts.checkpoint || !!label, label: label || undefined };
-      const { out, kept } = opts.over || link.keepFirst
+      const over = opts.over || link.keepFirst, atOnce = over && lease.keeps && await put(link.version, Object.assign({ over: !!opts.over, keep: !!link.keepFirst }, body));
+      const { out, kept } = atOnce ? { out: atOnce, kept: atOnce.kept } : over
         ? await saveOver({ api: app.api, id: link.id, put, body, seen: link.keepFirst ? null : link.version, only: opts.over ? null : link.version, label: h => (theirs(h.updated_by) ? 'Saved by ' + h.updated_by.name : 'From ' + other) })
         : { out: await put(link.version, body), kept: null };
       if (body.name !== undefined) link.named = typed;
@@ -320,7 +321,7 @@ export function cloudSaver(app) {
   }
   /* ---------- the editing lease ----------
      Whoever has a cloud bench open to edit holds its lease, renewed every minute while the page has it; the API refuses a
-     save against someone else's. It is a person's, not a tab's. A renewal brings back the cloud's version, so a bench
+     save against someone else's. It is the person's, and each tab's of theirs: it goes with the last. A renewal brings back the cloud's version and name, so a bench
      that moved on without this page is noticed within the minute, and at once when it was another tab of this browser
      (the channel, below). Offline, or the API down, nothing changes: the work goes on and is saved when it can be. */
   async function leaseStart() {
@@ -333,7 +334,7 @@ export function cloudSaver(app) {
     const link = app.link();
     if (!link || !app.on()) return;
     let r;
-    try { r = await app.api('/v1/benches/' + link.id + '/lease', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(take ? { take: true } : {}) }); }
+    try { r = await app.api('/v1/benches/' + link.id + '/lease', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(take ? { take: true, tab: page } : { tab: page }) }); }
     catch (err) {
       if (app.link() !== link) return;
       if (err.status === 404) { app.unlink(); return; }
@@ -343,10 +344,11 @@ export function cloudSaver(app) {
     }
     if (!r || app.link() !== link) return;
     const was = lease.held;
-    lease.held = !!r.held; lease.editing = theirs(r.editing) ? r.editing : null;
+    lease.keeps = !!r.keeps; lease.held = !!r.held; lease.editing = theirs(r.editing) ? r.editing : null;
     app.lease(was, take);
     if (!lease.held && lease.editing) app.say(lockedBy());
     else if (!was && lease.held && !link.newer) { app.say(link.dirty ? 'Saving to the cloud\u2026' : 'Saved to the cloud'); if (link.dirty && !timer && !take) later(2000, { quiet: true }); }
+    if (r.version === link.version && !busy && r.name && r.name !== link.name) { takeName(link, r.name); app.keep(); }        // (renamed on another computer)
     if (!(r.version > link.version) || busy) return;             // (busy: the newer one may be the save on its way)
     if (nothingNew(link)) { if (!waiting) await meet(link, { renewed: true }); return; }
     if (take) return;                                            // (taking over: what is here goes on top, below)
@@ -366,7 +368,7 @@ export function cloudSaver(app) {
     clearTimeout(lease.timer); lease.timer = null;
     if (!link || !app.on() || !lease.held) return;
     lease.held = false;
-    app.release(link);
+    app.release(link, page);
     tell({ id: link.id, gone: true });
   }
   /* the tabs of this browser, told of a save (or a name given in JEKsuite) at once, and when one lets the lease go */
@@ -375,7 +377,7 @@ export function cloudSaver(app) {
     const link = app.link();
     if (!m || m.page === page || !link || m.id !== link.id) return;
     if (m.name && !(m.version > link.version)) { takeName(link, m.name); app.keep(); }
-    if (m.gone) setTimeout(() => leaseRenew(), 1500);            // (this tab is still here: the person's lease taken again)
+    if (m.gone) setTimeout(() => leaseRenew(), 1500);            // (this tab is still here: the lease taken again, which an API from before a lease a tab let go of)
     else if (m.version > link.version || m.changed) leaseRenew();
   }
   function wire() {

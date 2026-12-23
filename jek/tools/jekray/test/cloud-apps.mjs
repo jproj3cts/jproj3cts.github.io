@@ -25,6 +25,7 @@ const APPS = {
   jekcad: { file: (name, x) => ({ format: 'jekcad', version: 1, name, features: [{ id: 'f1', type: 'plane', name: 'Plane #x' + x, offset: '5 mm' }] }), store: 'jek-cad-session-v1', snaps: 'jek-cad-snapshots', input: null,
     x: d => { const m = /#x(\d+)/.exec(JSON.stringify(d)); return m ? +m[1] : null; }, set: x => { const J = window.JEKcad; J.checkpoint(); J.app.doc.features[0].name = 'Plane #x' + x; J.changed(); }, now: () => JSON.parse(window.JEKcad.text()), name: '#docName', dlg: '#cloudConflict', mine: '#ccMine', theirs: '#ccTheirs', undo: '#btnUndo' },
 };
+const NEW_API = process.argv.includes('--new-api');       // the API as migration 0025 makes it, else as before
 export async function cloudApps(b, only) {
   const srv = createServer((q, r) => { const f = join(ROOT, decodeURIComponent(q.url.split('?')[0])); readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(d); } }); });
   await new Promise(r => srv.listen(+arg('port') || 0, '127.0.0.1', r));
@@ -47,14 +48,16 @@ export async function cloudApps(b, only) {
         const v = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
         if (v) return S.kept.has(+v[1]) ? j({ version: +v[1], content: S.versions[+v[1]] }) : j({ error: { code: 'not_found', message: 'That version is not kept' } }, 404);
         if (path === '/v1/benches/b1/versions') return j({ versions: [...S.kept].map(version => ({ version, label: S.labels[version] || null })) });
-        if (path === '/v1/benches/b1/lease') return j({ held: true, editing: ME, version: head(), updated_by: ME, updated_at: Date.now() });
+        if (path === '/v1/benches/b1/lease') return j({ held: true, editing: ME, version: head(), updated_by: ME, updated_at: Date.now(), ...(NEW_API ? { name: S.name, keeps: true } : {}) });
         if (path === '/v1/benches/b1' && m === 'GET') return j({ id: 'b1', name: S.name, tool: app, workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now(), updated_by: ME });
         if (path === '/v1/benches/b1' && m === 'PUT') {
           const x = body(); S.puts++;
-          if (+(q.headers()['if-match'] || '').replace(/"/g, '') !== head()) return j({ error: { code: 'conflict', message: 'Newer', version: head(), updated_by: ME } }, 409);
+          const seen = +(q.headers()['if-match'] || '').replace(/"/g, '') === head(); let kept = null;
+          if (NEW_API && (seen ? x.keep : x.over)) { kept = head(); S.kept.add(kept); S.labels[kept] = 'From another tab or device'; }
+          else if (!seen) return j({ error: { code: 'conflict', message: 'Newer', version: head(), updated_by: ME } }, 409);
           S.versions.push(x.content); if (x.name !== undefined) S.name = x.name;
           if (x.checkpoint) { S.kept.add(head()); if (x.label) S.labels[head()] = x.label; }
-          return j({ id: 'b1', name: S.name, version: head() });
+          return j({ id: 'b1', name: S.name, version: head(), ...(NEW_API ? { kept } : {}) });
         }
         if (path === '/v1/workspaces/w1/benches' && m === 'POST') { S.made++; return j({ id: 'n' + S.made, workspace_id: 'w1', name: body().name, version: 1 }, 201); }
         if (path.endsWith('/thumb') && m === 'PUT') { S.pics.push(path.split('/')[3]); return j({ thumb: '/x' }); }

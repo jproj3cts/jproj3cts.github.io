@@ -59,7 +59,7 @@ export const saver = cloudSaver({
   kept: (link, v) => toast('Saved. The one it was saved over is version ' + v + ' in this bench\u2019s history', false, { label: 'Open that version', fn: () => cloudOpen(link.id, v).catch(err => toast(err.message, true)) }),
   refused: (err, opts) => { if (!opts.quiet) toast('Saving to the cloud needs JEKrayPro: Subscribe from the account menu, top right. This bench is still kept in this browser.', true); },
   signedOut: () => { setAccount(null); fillAccount(); },
-  release: link => { fetch(API_BASE + '/v1/benches/' + link.id + '/lease', { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}); },
+  release: (link, tab) => { fetch(API_BASE + '/v1/benches/' + link.id + '/lease?tab=' + tab, { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}); },
 });
 export const lease = saver.lease;
 export const cloudPush = opts => saver.push(opts);

@@ -35,7 +35,9 @@
     32  Share opens on the links there are, making none; Make a link makes one, once for the same bench; one deleted there makes room */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
-const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
+// --new-api: the API as migration 0025 makes it, else as before; --root=<dir>: another build of the site (an old page)
+const NEW_API = process.argv.includes('--new-api'), AT = process.argv.find(a => /^--root=/.test(a));
+const ROOT = AT ? AT.slice(7) : fileURLToPath(new URL('../../../../', import.meta.url));
 const pw = await import('playwright').catch(async () => (await import('node:module')).createRequire(import.meta.url)('playwright'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jekray': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
 const srv = createServer((q, r) => { const f = join(ROOT, decodeURIComponent(q.url.split('?')[0])); readFile(f, (e, d) => { if (e) { r.writeHead(404); r.end(); } else { r.writeHead(200, { 'content-type': TYPES[extname(f)] || 'application/octet-stream' }); r.end(d); } }); });
@@ -69,14 +71,17 @@ async function scene(name, run) {
     if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: S.name, tool: 'jekray', workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
     if (path === '/v1/benches/b1' && m === 'PUT') {
       const match = +(q.headers()['if-match'] || '').replace(/"/g, ''), body = JSON.parse(q.postData());
-      S.puts.push({ match, head: head(), name: body.name, label: body.label });
+      S.puts.push({ match, head: head(), name: body.name, label: body.label, over: body.over });
       if (S.lease) return j(route, { error: { code: 'locked', message: 'Sam is editing this bench.', editing: S.lease } }, 423);
       if (S.third && body.label && !S.thirdDone) { S.thirdDone = true; S.versions.push(S.third); S.by = ME; }
-      if (match !== head()) return j(route, { error: { code: 'conflict', message: 'This bench was saved somewhere else since you opened it.', version: head(), updated_at: Date.now() - 4000, updated_by: S.by } }, 409);
+      if (NEW_API && body.over && S.third && !S.thirdDone) { S.thirdDone = true; S.kept.add(head()); S.versions.push(S.third); S.by = ME; }
+      let kept = null;
+      if (NEW_API && (match !== head() ? body.over : body.keep)) { kept = head(); if (!S.kept.has(kept)) { S.kept.add(kept); S.labels[kept] = S.by.id === ME.id ? 'From another tab or device' : 'Saved by ' + S.by.name; } }
+      else if (match !== head()) return j(route, { error: { code: 'conflict', message: 'This bench was saved somewhere else since you opened it.', version: head(), updated_at: Date.now() - 4000, updated_by: S.by } }, 409);
       S.versions.push(body.content); S.by = ME; if (body.name !== undefined) S.name = body.name;
       if (body.checkpoint || body.label) { S.kept.add(head()); if (body.label) S.labels[head()] = body.label; }
       if (S.drop) { S.drop = false; return route.abort(); }                // (saved, and the answer lost: the page was closing)
-      return j(route, { id: 'b1', name: S.name, version: head() });
+      return j(route, Object.assign({ id: 'b1', name: S.name, version: head() }, NEW_API ? { kept } : {}));
     }
     if (path === '/v1/tasters') return j(route, { month: '2026-12', limits: { share: 3 }, left: { share: 3 - S.links.length } });
     if (path === '/v1/me/links') return j(route, { links: S.links });
@@ -86,7 +91,7 @@ async function scene(name, run) {
     if (path.endsWith('/thumb') && m === 'PUT') { S.pics.push(path.split('/')[3]); return j(route, { thumb: '/x' }); }
     if (path.endsWith('/lease')) {
       if (m === 'POST' && S.lease && JSON.parse(q.postData() || '{}').take) S.lease = null;
-      return j(route, { held: !S.lease, editing: S.lease, version: head(), updated_at: Date.now() - 4000, updated_by: S.by });
+      return j(route, { held: !S.lease, editing: S.lease, version: head(), updated_at: Date.now() - 4000, updated_by: S.by, ...(NEW_API ? { name: S.name, keeps: true } : {}) });
     }
     return j(route, {});
   });
@@ -132,8 +137,8 @@ await scene('4 another tab saved, changes here too', async ({ p, S, head, other,
   await edit(70); await save(); const s = await say();
   if (!s.dialog || head() !== 3) return [false, 'not asked ' + JSON.stringify({ s, head: head() })];
   await p.click('#ccMine'); await p.waitForTimeout(1500); const t = await say();
-  // the other one put in the history (version 4, its content), then this one on top
-  const ok = head() === 5 && S.kept.has(4) && at(S, 4) === 120 && at(S, 5) === 70 && t.x === 70 && /version 4/.test(t.toast) && /Open that version/.test(t.toast);
+  // the other one put in the history (by the API, as the version it is; by the page, before, as version 4), then this one on top
+  const v = NEW_API ? 3 : 4, ok = head() === v + 1 && S.kept.has(v) && at(S, v) === 120 && at(S, v + 1) === 70 && t.x === 70 && t.toast.includes('version ' + v) && /Open that version/.test(t.toast);
   await p.locator('#toast button').click(); await p.waitForTimeout(1200);
   return [ok && (await say()).x === 120, JSON.stringify({ t, head: head(), labels: S.labels })];
 });
@@ -278,9 +283,10 @@ await scene('14 a name given elsewhere', async ({ p, S, head, reload, edit, save
   const shown = await p.inputValue('#projName'), kept = S.name;
   await p.fill('#projName', 'Typed here'); await save();
   // renamed on JEKsuite's page in this browser: shown at once. And its history, from the File menu, on JEKsuite
+  const typed = S.name; S.name = 'Again there';
   await p.evaluate(() => { const c = new BroadcastChannel('jek-cloud'); c.postMessage({ page: 'jeksuite', id: 'b1', name: 'Again there', changed: true }); c.close(); }); await p.waitForTimeout(500);
   const again = await p.inputValue('#projName'), hist = await p.evaluate(() => { let at = ''; window.open = u => { at = u; return null; }; document.getElementById('btnCloudHist').click(); return at; });
-  return [kept === 'Given in JEKsuite' && shown === kept && S.name === 'Typed here' && again === 'Again there' && hist === '/jek/tools/jeksuite.html#history=b1', JSON.stringify({ kept, shown, now: S.name, again, hist })];
+  return [kept === 'Given in JEKsuite' && shown === kept && typed === 'Typed here' && again === 'Again there' && hist === '/jek/tools/jeksuite.html#history=b1', JSON.stringify({ kept, shown, now: typed, again, hist })];
 });
 await scene('15 Undo past a cloud bench opened', async ({ p, S, head, errs }) => {
   await another(p); await p.waitForTimeout(500);

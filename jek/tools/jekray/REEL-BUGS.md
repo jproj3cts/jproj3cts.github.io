@@ -588,7 +588,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   R 150) and `{type:'detector', x:50, angle:180, length:30, material:'si', absorb:true}`; `B.trace()`, `B.detector(...)`.mw.
 
 ## RB-47: Glass indices are evaluated outside their formula's range: N-BK7 at 10 µm gives NaN and its rays vanish silently
-- Status: fixed in fc13a9d3 on `claude/reel-bugs-1`, not on main yet (a glass whose formula gives no index is opaque there and its readout says so; the built-in materials have fitted ranges. RB-46, absorption by wavelength, is still open for them). Fixed 23 Dec 2026. Was: open. Confirmed 20 Dec 2026 (same probe as RB-46).
+- Status: fixed in fc13a9d3, on main (a glass whose formula gives no index is opaque there and its readout says so; the built-in materials have fitted ranges. RB-46, absorption by wavelength, is still open for them). Fixed 23 Dec 2026. Was: open. Confirmed 20 Dec 2026 (same probe as RB-46).
 - Area: core/glass.js (`refIndex` → `sellmeier` / `catalogIndex` with no range check; GLASS entries have no valid range,
   the catalogue rows' lo/hi are not used to clamp or warn), engines/trace.js (a NaN index).
 - What happens: `refIndex({glass:'N-BK7'}, 10000)` is NaN (λ² passes the 103.56 µm² Sellmeier pole at 10.18 µm, n² < 0);
@@ -661,7 +661,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   psfAnalysis), not the bench's CCD; the CCD stays as the camera's place in 3D.
 
 ## RB-51: A part's height (z) is cut to 2000 mm without a word
-- Status: fixed in fc13a9d3 on `claude/reel-bugs-1`, not on main yet (heights go up to 100 m). Fixed 23 Dec 2026. Was: open. Found 20 Dec 2026 (same reel), confirmed on 8239765.
+- Status: fixed in fc13a9d3, on main (heights go up to 100 m). Fixed 23 Dec 2026. Was: open. Found 20 Dec 2026 (same reel), confirmed on 8239765.
 - Area: state/elements.js normElement (`base.z = clamp(+e.z, 0, 2000)`).
 - What happens: a full-size telescope (a 4 m tube) needs its axis about 2.2 m up for its body to clear the table. Loaded
   with z 3000, every part comes back at z 2000 (headless `element('M').z` -> 2000), so the optics sit 1 m lower than the
@@ -700,7 +700,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   the same way is right at any angle. Reel's handling: six 'line' fans at 0, 30, ..., 150 degrees (a spoked cone).
 
 ## RB-53: Two windows face to face (a glass wall flush against a block of water) let no light through
-- Status: fixed in fc13a9d3 on `claude/reel-bugs-1`, not on main yet (faces lying on each other are one face between the two glasses, as in a cemented lens; a gap is still air). Fixed 23 Dec 2026. Was: confirmed 20 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", chal/globe.cjs and chal/globe-probe4.mjs in the reel repo), on the latest build (the reel repo's site/ copy, 20 Dec).
+- Status: fixed in fc13a9d3, on main (faces lying on each other are one face between the two glasses, as in a cemented lens; a gap is still air). Fixed 23 Dec 2026. Was: confirmed 20 Dec 2026 (hand-made reel "Why does Santa look bigger in a snow globe?", chal/globe.cjs and chal/globe-probe4.mjs in the reel repo), on the latest build (the reel repo's site/ copy, 20 Dec).
 - Area: engines/trace.js, two prism parts (shape 'window') whose faces touch (nestGlass / mixGlass: which glass is on
   each side of a face that another part's face lies on).
 - What happens: a block of water (prism, shape 'window', 40 mm thick, material Water) with a 3 mm N-BK7 window placed so
@@ -717,7 +717,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   picture under 1 mm and doesn't change its size), said in the caption.
 
 ## RB-54: Three filters in one plane (stacked gels, or one per height) lose all the light
-- Status: fixed in fc13a9d3 on `claude/reel-bugs-1`, not on main yet (faces in one place are each met once, however many). Fixed 23 Dec 2026. Was: confirmed 20 Dec 2026 (hand-made reel "I'm one fibre in a fibre-optic Christmas tree", chal/ftree.cjs in the reel repo), on 8239765 (the reel repo's site/ copy).
+- Status: fixed in fc13a9d3, on main (faces in one place are each met once, however many). Fixed 23 Dec 2026. Was: confirmed 20 Dec 2026 (hand-made reel "I'm one fibre in a fibre-optic Christmas tree", chal/ftree.cjs in the reel repo), on 8239765 (the reel repo's site/ copy).
 - Area: engines/trace.js, filter parts (kind 'filter', not reflecting) whose surfaces lie in the same plane where a ray
   crosses them (the straight-on pass for a filter, the beam splitting at line 1596).
 - What happens: a beam crosses filters that share one plane. One or two pass it as expected (ND od 0.1 each: 3.97 mW,
@@ -733,7 +733,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   as one gel over one bulb does in the real tree.
 
 ## RB-55: In 3D, faces under a few cm apart flicker when seen from metres away (the camera's near plane is 1 mm)
-- Status: fixed in fc13a9d3 on `claude/reel-bugs-1`, not on main yet (the near plane is up to a quarter of the way to the nearest part; a source's glowing face is drawn clear of its module). Fixed 23 Dec 2026. Was: open. Found 20 Dec 2026 (reel "Why did Hubble need glasses?", seen by the user after approval; the same flicker the user saw on the table in the spin reel), on 8239765.
+- Status: fixed in fc13a9d3, on main (the near plane is up to a quarter of the way to the nearest part; a source's glowing face is drawn clear of its module). Fixed 23 Dec 2026. Was: open. Found 20 Dec 2026 (reel "Why did Hubble need glasses?", seen by the user after approval; the same flicker the user saw on the table in the spin reel), on 8239765.
 - Area: ui/view3d.js line 242, `new T.PerspectiveCamera(35, 1, 1, 2e5)`: near 1 mm, far 200 m, fixed.
 - What happens: with the near plane at 1 mm, a 24-bit depth buffer separates faces about z^2 / (near x 2^24) apart:
   about 1 mm at 4 m and 24 mm at 20 m. Any two faces closer than that fight frame to frame as the camera moves. Seen
@@ -956,7 +956,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   true power. Every number is read with that lens on the bench.
 
 ## RB-67: Suppressing a piece of a stock holder makes a duplicate, and the suppressed piece can't be unsuppressed
-- Status: fixed in fc13a9d3 on `claude/reel-bugs-1`, not on main yet (a suppressed piece stays the holder's, none is made in its stead, and a saved double goes when the bench is opened). Fixed 23 Dec 2026. Was: reported (23 Dec 2026), confirmed on the page (APP_VERSION 1.1).
+- Status: fixed in fc13a9d3, on main (a suppressed piece stays the holder's, none is made in its stead, and a saved double goes when the bench is opened). Fixed 23 Dec 2026. Was: reported (23 Dec 2026), confirmed on the page (APP_VERSION 1.1).
 - Area: stock holders (state/elements.js, the holder re-seat that makes missing pieces again, `H.add`) with suppress
   (`J.suppress`, the bench's right-click Suppress).
 - Found: 23 Dec 2026, scoping a "the bench builds itself" reel (jek-insta /tmp probe sup.cjs, from vid/bldprobe.cjs).
@@ -1029,7 +1029,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: the Laser moved to x −90 (7 mm clear).
 
 ## RB-72: With the mirror square, the screen's 3D face map spreads over the screen's frame
-- Status: fixed in fc13a9d3 on `claude/reel-bugs-1`, not on main yet (the map was cut to the face all along: the orange border showed only where a map was smaller than the face. The face is now painted to its edge whatever the map's size). Fixed 23 Dec 2026. Was: reported (23 Dec 2026).
+- Status: fixed in fc13a9d3, on main (the map was cut to the face all along: the orange border showed only where a map was smaller than the face. The face is now painted to its edge whatever the map's size). Fixed 23 Dec 2026. Was: reported (23 Dec 2026).
 - Area: 3D view, screen face maps (`ui/view3d.js`).
 - Found: 23 Dec 2026, same reel.
 - What happens: in the Michelson with the Moving mirror at 180.00 (one fringe fills the screen), the Output port's face
@@ -1071,7 +1071,7 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reel's handling: to be decided by the user (shown as drawn, or the envelope off for the null beat).
 
 ## RB-75: The frequency-doubling example has two parts with the same name, so name-based calls reach only the first
-- Status: fixed in fc13a9d3 on `claude/reel-bugs-1`, not on main yet (also the two cylindrical lenses of vortex-beams; a test checks every example). Fixed 23 Dec 2026. Was: reported (23 Dec 2026).
+- Status: fixed in fc13a9d3, on main (also the two cylindrical lenses of vortex-beams; a test checks every example). Fixed 23 Dec 2026. Was: reported (23 Dec 2026).
 - Area: example bench `jek/tools/demos/frequency-doubling.jekray`; name lookup (`J.select`, `J.set`, `J.byName`).
 - Found: 23 Dec 2026, trying the example for the JEK400 offer stories (jek-insta vid/rbuildfd.cjs).
 - What happens: both lenses in the example are named "Lens, f ≈ 100 mm". Anything that works by name picks the first

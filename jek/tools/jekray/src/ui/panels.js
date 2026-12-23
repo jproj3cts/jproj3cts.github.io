@@ -266,6 +266,11 @@ export function readoutTabs(el, stabs) {
   const tabs = h('div', { class: 'rt-tabs' });
   // every tab is always there; one with nothing to show here is greyed, and says why
   if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = 'params';
+  // (one left open as the light model changes, with nothing to show in the new one, gives way to the first; chosen
+  // there by hand it stays, and says why it is empty)
+  const S = vs(el), gone = () => !!S.tabLight && S.tabLight !== lightMode() && !!tabWhy(el)[S.screenTab];
+  if (gone()) S.screenTab = 'params';
+  S.tabLight = lightMode();
   const btns = {};
   for (const [key, label] of stabs) {
     btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
@@ -275,6 +280,7 @@ export function readoutTabs(el, stabs) {
   bindSync(tabs, () => {
     const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
+    if (gone()) setTimeout(renderPanel);
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;

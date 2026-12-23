@@ -18645,6 +18645,23 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'A screen\u2019s Diffraction tab gives way to its first tab when the light is changed to Rays',
+    why: 'it stayed selected, greyed, with a hole for its map and controls for a readout it did not have',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, popN: 128 }, { type: 'screen', id: 'C', name: 'Sc', x: 40, y: 0, angle: 180 }] });
+      J.select('Sc', 'plots'); await frames();
+      const on = () => { const b = D.querySelector('#panel .rt-tabs .rt-tab.on'); return b && [b.textContent, b.classList.contains('empty'), b === b.parentElement.firstElementChild]; };
+      const was = on(); D.getElementById('btnLightRays').click(); await frames(10); await new Promise(r => setTimeout(r, 60)); const now = on();
+      // (chosen by hand in Rays, the greyed tab opens and says why)
+      [...D.querySelectorAll('#panel .rt-tabs .rt-tab')].find(b => b.textContent === was[0]).click(); await frames(); const asked = on();
+      const ok = was[0] === 'Diffraction' && !was[1] && now[2] && !now[1] && asked[0] === 'Diffraction';
+      if (!ok) console.log('tab', JSON.stringify({ was, now, asked }));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

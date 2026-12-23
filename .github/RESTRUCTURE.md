@@ -17,7 +17,8 @@ The five apps can now build and run independently. Each app owns its interface, 
 
 | Area | Change | What to verify |
 |---|---|---|
-| JEKray study safety | Isolated trial calculations from the live bench and guarded against stale optimiser and worker results. | Edit a lens during optimisation, then reopen the saved project. The edit should survive. |
+| JEKray study safety | Studies run in slices and put every part back exactly as it was (`holdSettings`) before each step, whenever the page has its turn and at the end. A study ends if the bench changes under it. | Edit a lens during optimisation, then reopen the saved project. The edit should survive. |
+| Code from `main` | Moved cloud saving, Earlier versions, share links, a bench's place in Undo and the glasses' transmission into `shared/` when `main` was merged in. | Save the same cloud bench from two tabs. The second should show the newer version or ask. |
 | JEKsuite folders | Build one folder lookup per count operation and reuse it across benches. | Switch workspaces with reused folder IDs and check the counts. |
 | JEKray dependencies | Moved numerical helpers into core and gave the panel ownership of Sweeps labels. Direct mutual import pairs fell from 121 to 118. Two large cycles remain. | Check field labels, units, focus and restored bench height after closing Sweeps. |
 | JEKion saves | Connected autosave and cloud notifications at startup. Direct mutual imports fell from two pairs to zero. One four-module cycle remains. | Test an offline edit, retry and reload against a simulated service. |

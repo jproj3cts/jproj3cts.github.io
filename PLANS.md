@@ -15,12 +15,9 @@ How to keep it:
 
 ## In progress
 
-- **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure` and its pull request 56, moving shared modules to
-  `jek/tools/shared/`. Restore point `pre-shared-restructure` (see CLAUDE.md). Branch `shared-restructure-merge` (owner,
-  23 Dec 2026) is a copy of it with `main` merged in, the QA campaign included: Qiongyuan's layout, `main`'s behaviour.
-  Saving to the cloud, Earlier versions, share links, a bench's place in Undo and the glasses' transmission moved to
-  `shared/` with it. Waiting for Qiongyuan's review, then it goes into the pull request. Until then keep large changes out
-  of both `shared-restructure` and `main`.
+- **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure`, pull request 56, moving shared modules to
+  `jek/tools/shared/`. Restore point `pre-shared-restructure` (see CLAUDE.md). `main`, the QA campaign included, was merged
+  into it on 23 Dec 2026 (owner): Qiongyuan's layout, `main`'s behaviour. Ready to merge once its checks pass.
 
 ## Decided, not started
 

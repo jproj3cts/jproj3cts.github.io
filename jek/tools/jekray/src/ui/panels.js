@@ -4,7 +4,7 @@ import { clamp } from '../core/constants.js';
 import { makeAssemblyRow } from './assembly.js';
 import { fmtDbm, fmtFs, fmtFs2, fmtFs3, fmtHz, fmtJ, fmtLen, fmtMw, fmtNum, fmtW, fmtWl } from '../core/format.js';
 import { wavelengthColour } from '../core/colour.js';
-import { glassKey, matLabel, refIndex } from '../core/glass.js';
+import { absorbRange, glassKey, matLabel, refIndex } from '../core/glass.js';
 import { ATOMS, ATOM_ISO, C_SI, KB } from '../core/cells.js';
 import { TRAP_ATOMS, atomLines, particleOf, trapFLabel } from '../core/traps.js';
 import { MU_B } from '../core/zeeman.js';
@@ -782,6 +782,13 @@ function coatPath(el, holder) {
   return 'coat';
 }
 
+/* a glass's absorption: its own number, or (blank) what its maker's transmission table gives at each wavelength */
+export function absorbRow(el, path, m) {
+  const maker = !!absorbRange(Object.assign({}, m, { abs: 0 })), k = m.table && m.table.k && m.table.k.some(v => v > 0);
+  const row = param('Absorption (per mm)', el, path, { wide: true, blank: 0, fmt: v => (v > 0 ? fmtNum(v) : ''), placeholder: k || maker ? 'table' : 'none' });
+  row.title = 'The share of the power the glass takes per mm (Beer and Lambert\u2019s law). ' + (k ? 'Its measured table\u2019s k gives it.' : maker ? 'Blank: from its maker\u2019s transmission table, at each wavelength.' : 'Blank: none, as no transmission table is held for it.');
+  return row;
+}
 export function materialRows(el) {
   const m = el.material;
   const rows = h('div', { class: 'rt-rows', style: 'margin-top:0.6rem' },
@@ -794,7 +801,7 @@ export function materialRows(el) {
   const gn = glassNote(m); if (gn) rows.append(gn);
   if (m.glass === 'custom') rows.append(param('Index n', el, 'material.n'));
   if (unknownGlass(m)) rows.append(unknownGlassNote(m));
-  rows.append(param('Absorption (per mm)', el, 'material.abs', { wide: true }));
+  rows.append(absorbRow(el, 'material.abs', m));
   return rows;
 }
 /* where a glass block came from (its index at the light's wavelengths is in its readout) */

@@ -8,7 +8,7 @@ import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } fro
 import { bindSync, fid, numInput, panel, param, paramCell, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
 import { lastTrace, paraxial } from '../../engines/trace.js';
-import { coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
+import { absorbRow, coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
 import { RF_MAT } from '../../core/rf.js';
 import { clipNote } from '../heavy.js';
 import {
@@ -296,7 +296,7 @@ function lensPanel(el) {
     const gn = glassNote(m); if (gn) mrows.append(gn);
     if (m.glass === 'custom') mrows.append(param('Index n', el, `materials.${i}.n`, { wide: true }));
     if (unknownGlass(m)) mrows.append(unknownGlassNote(m));
-    if (m.glass !== 'AIR') mrows.append(param('Absorption (per mm)', el, `materials.${i}.abs`, { wide: true }));
+    if (m.glass !== 'AIR') mrows.append(absorbRow(el, `materials.${i}.abs`, m));
     // a graded lens's glass: its index's terms in r from the axis, those it has and one more to add
     if (el.graded && m.glass !== 'AIR') {
       const G = m.grad || [], unit = ['mm⁻²', 'mm⁻⁴', 'mm⁻⁶'];

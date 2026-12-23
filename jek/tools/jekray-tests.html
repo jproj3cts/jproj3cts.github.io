@@ -1291,11 +1291,13 @@ function gaussStrehl(w, W, rmax) {
   return (re * re + im * im) / (s * s);
 }
 
-/* A Michelson: 50/50 cube, arms along +x and +y, output port down, input port back.
+/* a glass of N-BK7's index at 633 nm that absorbs nothing, for a check of its faces or of interference alone */
+const CLEAR_BK7 = { glass: 'custom', n: 1.51509 };
+/* A Michelson: 50/50 cube of clear glass, arms along +x and +y, output port down, input port back.
    dL lengthens the x arm; tilt turns the y-arm mirror (degrees); extra adds elements. */
 const michelsonCube = (dL, tilt, srcOpts, extra) => bench('mich', [
   src(Object.assign({ name: 'Beam', x: -60, width: 2, rays: 3, gauss: true, w0: 1, z0: 0, popN: 128, pol: 's' }, srcOpts || {})),
-  { type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50, material: { glass: 'N-BK7' }, coat: { mode: 'custom', R: 0 } },
+  { type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50, material: CLEAR_BK7, coat: { mode: 'custom', R: 0 } },
   { type: 'mirror', name: 'M1', x: 50 + (dL || 0), y: 0, angle: 180, length: 25, reflect: 100 },
   { type: 'mirror', name: 'M2', x: 0, y: 50, angle: -90 + (tilt || 0), length: 25, reflect: 100 },
   screen({ name: 'Out', x: 0, y: -50, angle: 90, length: 20 }),
@@ -1513,7 +1515,7 @@ const TESTS = [
   },
   {
     name: 'A glass block’s readout says when the light is outside its glass’s fitted range, and the glass search shows each glass’s maker and range',
-    why: 'an N-BK7 window lit at 1064 nm: its readout gives n there and no warning; lit at 3000 nm, past the 300–2500 nm its formula is fitted over, a row “Outside N-BK7’s range” saying the index is extrapolated; Material › Search the glass catalogues… finds Hikari’s J-LASF016 with its maker and range, and choosing it puts it on the window (1 when all hold)',
+    why: 'an N-BK7 window lit at 1064 nm: its readout gives n there and no warning; lit at 3000 nm, past the 300–2500 nm its formula is fitted over, a row “Outside N-BK7’s range” saying the index is extrapolated and one saying no absorption is held; at 1064 nm what 10 mm of it takes; Material › Search the glass catalogues… finds Hikari’s J-LASF016 with its maker and range, and choosing it puts it on the window (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
@@ -1523,8 +1525,8 @@ const TESTS = [
         return D.getElementById('panel').textContent;
       };
       const p1 = await lit(1064), p3 = await lit(3000);
-      const inside = /n at 1064 nm/.test(p1) && !/Outside N-BK7/.test(p1);
-      const outside = /Outside N-BK7\u2019s range/.test(p3) && /300\u20132500 nm/.test(p3) && /extrapolated/.test(p3);
+      const inside = /n at 1064 nm/.test(p1) && !/Outside N-BK7/.test(p1) && /Absorbed at 1064 nm\s*0\.12\d*% in 10 mm/.test(p1);
+      const outside = /Outside N-BK7\u2019s range/.test(p3) && /300\u20132500 nm/.test(p3) && /extrapolated/.test(p3) && /: none held \(its maker\u2019s table runs 300/.test(p3);
       // the search, from the Material list
       const sel = [...D.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.value === 'search'));
       sel.value = 'search'; sel.dispatchEvent(new Event('change'));
@@ -1797,7 +1799,7 @@ const TESTS = [
     run: J => {
       J.load(bench('ar', [
         src({ width: 4, rays: 5 }),
-        windowBlock(0, { mode: 'ar', R: 0.5 }),
+        Object.assign(windowBlock(0, { mode: 'ar', R: 0.5 }), { material: CLEAR_BK7 }),
         screen({ x: 40 }),
       ]));
       return J.metric('Screen', 'power');
@@ -1832,7 +1834,7 @@ const TESTS = [
       J.load(bench('tir', [
         src({ name: 'Src', x: -60, y: 5, width: 2, rays: 3, pol: 'p' }),
         { type: 'prism', name: 'Prism', shape: 'right', x: 0, y: 0, angle: 0, size: 30,
-          material: { glass: 'N-BK7' }, coat: { mode: 'ar', R: 0 } },
+          material: CLEAR_BK7, coat: { mode: 'ar', R: 0 } },
         screen({ name: 'Below', x: -5, y: -40, angle: 90, length: 40 }),
       ]));
       return J.metric('Below', 'power');
@@ -1937,7 +1939,7 @@ const TESTS = [
       const n1 = 1.38, n2 = n1 * Math.sqrt(ns);
       J.load(bench('vcoat', [
         src({ x: -40, width: 2, rays: 3, wavelength: 550, pol: 's' }),
-        coatedPlate({ mode: 'stack', design: 550, layers: [{ n: n1, d: QW(n1, 550) }, { n: n2, d: QW(n2, 550) }] }),
+        Object.assign(coatedPlate({ mode: 'stack', design: 550, layers: [{ n: n1, d: QW(n1, 550) }, { n: n2, d: QW(n2, 550) }] }), { materials: [{ glass: 'custom', n: ns }] }),
         screen({ x: 40 }),
       ]));
       return J.metric('Screen', 'power');
@@ -2033,7 +2035,7 @@ const TESTS = [
     run: J => {
       J.load(bench('band-in', [
         src({ x: -40, width: 2, rays: 3, wavelength: 1550, pol: 's' }),
-        Object.assign(windowBlock(0), { coat: { mode: 'band', R: 0.5, lo: 1050, hi: 1700 } }),
+        Object.assign(windowBlock(0), { material: CLEAR_BK7, coat: { mode: 'band', R: 0.5, lo: 1050, hi: 1700 } }),
         screen({ x: 40 }),
       ]));
       return J.metric('Screen', 'power');
@@ -5860,7 +5862,8 @@ const TESTS = [
       const n = W.index(g, LAM * 1e6), ng = n - LAM * 1e6 * (W.index(g, LAM * 1e6 + 0.05) - W.index(g, LAM * 1e6 - 0.05)) / 0.1;
       const plate = { type: 'prism', shape: 'window', name: 'W', x: 25, y: 0, angle: 0, size: 20, thickness: 5, material: g, coat: { mode: 'custom', R: 0 } };
       const vis = back => { const P = d => { J.load(michelsonCube(d - back, 0, { coh: 1 }, [plate])); return J.diffraction('Out').power; };
-        const a = P(0), c = P(LAM / 8); return Math.hypot(2 * a - 1, 2 * c - 1); };
+        // (against what the arms' light adds up to, the plate's glass taking a little)
+        const a = P(0), c = P(LAM / 8), s2 = a + P(LAM / 4); return Math.hypot(2 * a / s2 - 1, 2 * c / s2 - 1); };
       const vg = vis(5 * (ng - 1));
       return Math.abs(vg - 1) < 2e-3 ? vis(5 * (n - 1)) : NaN;
     },
@@ -6995,7 +6998,9 @@ const TESTS = [
       const r = cv.getBoundingClientRect(), menuOk = pick(menu(cv, r.left + r.width / 2, r.top + r.height / 2), 'Suppress');
       J.trace(); J.redraw();
       const saved = J.serialize().elements.find(e => e.name === 'Fixed mirror').suppressed === true;
-      const svg1 = J.layoutSvg(), gone = !svg1.includes('>Fixed mirror<') && svg0.includes('>Fixed mirror<') && svg1.length < svg0.length;
+      // the backs of the two mirrors, counted: how long the drawing is turns on whether a dark port's rounding, 1e-26 %, is plotted
+      const mirrors = q => q.split('"#626d75"').length - 1;
+      const svg1 = J.layoutSvg(), gone = !svg1.includes('>Fixed mirror<') && svg0.includes('>Fixed mirror<') && mirrors(svg1) === 1 && mirrors(svg0) === 2;
       const lightMoved = JSON.stringify(J.rays().map(r2 => r2.points)) !== rays0, noHit = J.hitAt(M.x, M.y) === null;
       const panelSays = /Suppressed/.test(D.getElementById('panel').textContent) && [...D.querySelectorAll('#panel button')].some(b => b.textContent === 'Unsuppress');
       if (D.getElementById('benchPanel').style.display === 'none') D.getElementById('btnSideTab').click();

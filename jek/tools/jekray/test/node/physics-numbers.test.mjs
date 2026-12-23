@@ -294,6 +294,7 @@ test('the Bench panel names a glass the light meets outside its range, and the p
   assert.equal(row(632.8), undefined);
   assert.match(row(100), /^100 nm: its formula is fitted over .*extrapolated \(L\)$/);
   assert.match(row(100, [{ ...LENS, id: 'L2', name: 'L2', x: 20 }]), /\(L, L2\)$/, 'one row for one glass');
+  assert.match(benchRows()['N-BK7\u2019s absorption'], /^100 nm: none held \(its maker.s table runs 300.2500 nm\).*\(L, L2\)$/);
   // a lens no light reaches changes no figure
   assert.match(row(100, [{ ...LENS, id: 'L2', name: 'L2', x: 20, y: 200 }]), /\(L\)$/);
 });

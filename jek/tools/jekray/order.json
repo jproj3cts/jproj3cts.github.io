@@ -16,6 +16,7 @@
   "core/gif.js",
   "core/video-file.js",
   "core/glass-catalog.js",
+  "core/glass-trans.js",
   "core/glass-cat.js",
   "core/glass-thermal.js",
   "core/glass.js",

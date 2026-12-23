@@ -1,7 +1,7 @@
 import { tightFaces } from '../core/geometry.js';
 import { clamp } from '../core/constants.js';
 import { fmtGHz, fmtLen, fmtWl } from '../core/format.js';
-import { GLASS, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
+import { GLASS, absorbRange, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
 import { catalogRange, rangeWords } from '../core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
@@ -696,9 +696,9 @@ export function glassFacts(k, maker) {
 }
 /* what a catalogue glass is: its maker, nd and Vd, for a note under the material */
 export function glassNote(m) {
-  const k = glassKey(m && m.glass), I = k && glassInfo(k);
+  const k = glassKey(m && m.glass), I = k && glassInfo(k), t = k && absorbRange({ glass: k });
   if (!I || !(I.nd > 1)) return null;
-  return h('p', { class: 'rt-hint wide', style: 'margin:0.1rem 0 0' }, I.maker + (I.maker === 'built in' ? '' : '\u2019s') + ' ' + k + ': nd ' + (+I.nd.toFixed(4)) + (I.vd > 0 ? ', Vd ' + (+I.vd.toFixed(1)) : '') + (I.lo ? ', fitted over ' + (+(I.lo * 1000).toFixed(0)) + '\u2013' + (+(I.hi * 1000).toFixed(0)) + ' nm' : ''));
+  return h('p', { class: 'rt-hint wide', style: 'margin:0.1rem 0 0' }, I.maker + (I.maker === 'built in' ? '' : '\u2019s') + ' ' + k + ': nd ' + (+I.nd.toFixed(4)) + (I.vd > 0 ? ', Vd ' + (+I.vd.toFixed(1)) : '') + (I.lo ? ', fitted over ' + (+(I.lo * 1000).toFixed(0)) + '\u2013' + (+(I.hi * 1000).toFixed(0)) + ' nm' : '') + (t ? ', absorption held over ' + rangeWords(t) : ', no absorption held'));
 }
 export function askForMaterial(apply) {
   materialWanted = apply;

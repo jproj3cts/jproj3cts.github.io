@@ -499,7 +499,9 @@ export function wirePointer() {
   document.addEventListener('keydown', e => {
     const t = e.target, mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
-    if (typingIn(t) || t?.isContentEditable) return;
+    // (in a number box nothing has been typed in since it was filled, Ctrl+Z is the bench's: _untyped, ui/panel.js)
+    const benchUndo = mod && e.key.toLowerCase() === 'z' && t?._untyped?.();
+    if ((typingIn(t) && !benchUndo) || t?.isContentEditable) return;
     const mv = arrowSteps[e.key];
     if (mv || e.key === ' ') {
       // The context menu can leave focus on the canvas. A drag owns its starting view.

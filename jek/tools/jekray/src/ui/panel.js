@@ -169,7 +169,9 @@ export const EDIT_SETTLE = 140;          // ms of no typing before a number type
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
-  const fill = () => { inp.value = show(get()); fitBox(inp); };
+  let put = '';                          // the text it was last given: still there, nothing has been typed
+  const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
+  inp._untyped = () => inp.value === put;
   // (a box still too narrow for its number: the whole of it on pointing at it)
   inp.addEventListener('pointerenter', () => { const cut = inp.scrollWidth > inp.clientWidth; if (cut) inp.title = inp.value; else if (inp._cut) inp.removeAttribute('title'); inp._cut = cut; });
   const tryValue = v => { if (opts.onTake) opts.onTake(); const r = onValue(v); return r === false ? 'That cannot be used here' : typeof r === 'string' ? r : ''; };
@@ -181,6 +183,8 @@ export function numInput(id, get, onValue, opts = {}) {
   };
   // a double click picks the whole number (the browser's own leaves out a minus sign, or all but one side of the point)
   inp.addEventListener('dblclick', () => inp.select());
+  // Escape leaves the box (in a dialog it closes the dialog, as ever)
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape' && !inp.closest('dialog')) { e.preventDefault(); inp.blur(); } });
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
   // its first digit alone (the 1 of 12 branches) does not take effect on the way
   if (opts.commit) {

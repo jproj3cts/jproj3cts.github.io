@@ -5444,6 +5444,28 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box not typed in leaves Ctrl+Z to the bench, one typed in keeps it for its text, and Escape leaves the box',
+    why: 'Enter moves on to the next box, so Ctrl+Z straight after a change should undo that change (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('undo', [src({ name: 'L', x: -20, rays: 5, wavelength: 500 })]));
+      J.select('L'); await wait(50);
+      const key = (inp, k, ctrlKey) => { const e = new W.KeyboardEvent('keydown', { key: k, ctrlKey: !!ctrlKey, bubbles: true, cancelable: true }); inp.dispatchEvent(e); return e.defaultPrevented; };
+      put(box('Wavelength'), '-5'); const was = J.byName('L').wavelength;
+      const next = box('Power'); next.focus(); next.value = '3'; const own = !key(next, 'z', true) && J.byName('L').wavelength === 100;
+      next.value = '1'; const undone = key(next, 'z', true) && J.byName('L').wavelength === 500;
+      J.select('L'); await wait(50);
+      const x = box('X'); x.focus(); key(x, 'Escape'); const left = d.activeElement !== x && box('X') === x;
+      const ok = was === 100 && own && undone && left;
+      if (!ok) console.log('undo box', JSON.stringify({ was, own, undone, left }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A number box shows the whole of a long number, its exponent too: 100.000158, -0.000018656 and -1.2345679e-9 in a part\u2019s table',
     why: 'a number cut to 1.98867\u2026 reads as a different one (1 when none is wider than its box)',
     want: 1, tol: 0, unit: '',

@@ -11,8 +11,8 @@ import { rayPath } from '../engines/lens-engine.js';
 import { stackOrder } from '../core/sag.js';
 import { ghostPath, ghostsTraceable } from '../engines/lens-ghost.js';
 import { FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf, nearestGlass, optApply, optProblem, optRun, optValues, optVars, sameDesign, substIndices, withGlass } from '../engines/lens-opt.js';
-import { cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue } from '../engines/lens-design.js';
-import { ELEMENT_KINDS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays, designFigures, designOf, designPrescription, editable, gapMayBeNegative, getV, insertMirror, insertSinglet,
+import { cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue, startAs, startOf } from '../engines/lens-design.js';
+import { ELEMENT_KINDS, LENS_STARTS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays, designFigures, designOf, designPrescription, editable, gapMayBeNegative, getV, insertMirror, insertSinglet,
   imageHeld, insertSurface, keyAt, posOf, primaryNm, removeSurface, setV, stackSurface, surfSag, surfaceParts, trackOf } from '../engines/lens-design.js';
 import { helpLine, stopButton, throttle } from './panel.js';
 import { h } from './dom.js';
@@ -536,6 +536,11 @@ function surfaceName(P, sps, i) {
 function dataCard(asm, P) {
   const D = designOf(asm), sps = surfaceParts(P), N = P.surfaces.length;
   const card = h('div', { class: 'rt-lcard rt-ldata', role: 'tabpanel' });
+  // a new design, nothing in it changed yet: what it starts from
+  const start = isRfAsm(asm) ? null : startOf(asm);
+  if (start) card.append(h('div', { class: 'rt-lstart', role: 'group', 'aria-label': 'Start from' }, h('span', null, 'Start from'),
+    ...Object.entries(LENS_STARTS).map(([kind, q]) => h('button', { class: 'rt-btn', type: 'button', 'data-start': kind, 'aria-pressed': String(kind === start), title: q.what,
+      onclick: () => { if (kind === start) return; checkpoint(); startAs(asm, kind); commitDesign(asm, designPrescription(asm)); changed(true); renderWs(); } }, q.label))));
   const tbl = h('table', { class: 'rt-ltable' });
   // tilts and decentres, where a part has them (a fold mirror always)
   const moved = P.surfaces.some(s => s.mirror || s.tilt || s.dec) || !!WS.poseOn;

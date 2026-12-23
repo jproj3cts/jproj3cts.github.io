@@ -396,6 +396,36 @@ export const SURFACE_KINDS = [
   ['graded', 'Graded glass', 'A flat surface, the glass after it graded from the axis (its terms nil to start); the part becomes a graded lens'],
   ['same', 'Duplicate surface type', 'A surface of the same kind as the one selected: its radius and conic, with the same kinds of term, nil'],
 ];
+/* ---------- What a new design starts from ----------
+   A singlet, or a cemented doublet: crown (N-BK7) in front, flint (N-SF5) behind, of the same focal length and diameter.
+   The doublet's radii are the solution of three conditions, worked out by this engine: f = 50 mm at the d line, no
+   primary axial colour between F and C, and no third-order coma with the stop 8 mm in front of its middle; what is left is a
+   little spherical aberration and, off the axis, the field's curvature. Its merit has the axial colour as a term. */
+export const LENS_STARTS = {
+  singlet: { label: 'Singlet', what: 'A biconvex N-BK7 lens, f = 50 mm: blue and red light focus 0.77 mm apart', ops: [],
+    lens: { diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] } },
+  doublet: { label: 'Cemented doublet', what: 'An achromat, f = 50 mm: N-BK7 cemented to N-SF5, blue and red light at one focus, with axial colour in its merit', ops: [{ op: 'CL', target: 0, weight: 100 }],
+    lens: { diameter: 25.4, surfaces: [{ R: 29.45 }, { R: -19.67 }, { R: -62 }], gaps: [9, 2.5], materials: [{ glass: 'N-BK7' }, { glass: 'N-SF5' }] } },
+};
+export const startDesign = kind => normDesign({ solves: { 't:image': { kind: 'focus' } }, merit: { ops: LENS_STARTS[kind].ops } });
+/* which of them a design still is, nothing changed since: its stop and its lens as made, nothing varied, solved or picked up
+   (its conditions may have been set); null once it is a design of its own */
+export function startOf(asm) {
+  const M = asmMembers(asm), lens = M.find(e => e.type === 'lens'), stop = M.find(e => e.type === 'stop'), D = designOf(asm);
+  if (M.length !== 2 || !lens || !stop || lens.asphere || lens.diffractive || lens.graded || lens.coat || D.vars.length || Object.keys(D.pickups).length || Object.keys(D.solves).join() !== 't:image' || D.solves['t:image'].kind !== 'focus' || D.mc) return null;
+  const bare = JSON.stringify(D.merit);
+  return Object.keys(LENS_STARTS).find(kind => {
+    const L = LENS_STARTS[kind].lens, as = normElement(Object.assign({ type: 'lens' }, L)), one = e => JSON.stringify([e.diameter, e.surfaces, e.gaps, e.materials]);
+    return one(lens) === one(as) && bare === JSON.stringify(startDesign(kind).merit);
+  }) || null;
+}
+/* one that is still as it started, started from the other instead: the lens where it stood */
+export function startAs(asm, kind) {
+  const lens = asmMembers(asm).find(e => e.type === 'lens'), as = normElement(Object.assign({ type: 'lens' }, LENS_STARTS[kind].lens));
+  for (const k of ['diameter', 'surfaces', 'gaps', 'materials']) lens[k] = as[k];
+  nameByMakeup(lens.id);
+  asm.design = startDesign(kind);
+}
 const LINKED_MSG = 'That row is the light meeting a face again: the face is edited at its first row.';
 /* a lens still called what it was made as (Singlet, a number after it or not) called by the glasses in it now: a surface put
    inside a singlet makes a cemented doublet of it, and taken out again a singlet. A name given by hand is left alone */

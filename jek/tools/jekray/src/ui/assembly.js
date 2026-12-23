@@ -12,7 +12,7 @@ import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { exportCad } from '../io/cad-export.js';
 import { exportZmx } from '../io/zmx-export.js';
-import { condMismatch } from '../engines/lens-design.js';
+import { LENS_STARTS, condMismatch, startDesign } from '../engines/lens-design.js';
 import { asmBenchLight, openLensDesign } from './lens-workspace.js';
 import { acctMark, proMark } from './pro.js';
 import { designParts, openDesign } from '../io/designs.js';
@@ -57,14 +57,14 @@ export function splitAssembly(asm) {
   toast('Split ' + asm.name + ' into its ' + M.length + ' parts');
   changed(true);
 }
-/* a new design: a stop and a singlet, f about 50 mm at f/5, in the middle of the view */
-export function newLensDesign() {
+/* a new design: a stop and a singlet, or a cemented doublet, f about 50 mm at f/5, in the middle of the view */
+export function newLensDesign(kind = 'singlet') {
   checkpoint();
   const id = 'g' + uid().slice(1), x = Math.round(V().cx), y = Math.round(V().cy);
   const stop = normElement({ type: 'stop', id: uid(), name: 'Stop', x: x - 8, y, angle: 0, aperture: 10, outer: 25.4, group: id, bench: project.tab });
-  const lens = normElement({ type: 'lens', id: uid(), name: 'Singlet', x, y, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }], group: id, bench: project.tab });
+  const lens = normElement(Object.assign({ type: 'lens', id: uid(), name: LENS_STARTS[kind].label, x, y, angle: 0, group: id, bench: project.tab }, JSON.parse(JSON.stringify(LENS_STARTS[kind].lens))));
   project.elements.push(stop, lens);
-  const asm = { id, name: 'New design', bench: project.tab, ref: lens.id, rev: false, cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
+  const asm = { id, name: 'New design', bench: project.tab, ref: lens.id, rev: false, design: startDesign(kind), cond: normCond({ aperture: { kind: 'epd', v: 10 }, fields: [{ deg: 0, w: 1 }, { deg: 5, w: 1 }], waves: [{ nm: 486.13, w: 1 }, { nm: 587.56, w: 2 }, { nm: 656.27, w: 1 }], primary: 1 }) };
   project.assemblies = (project.assemblies || []).concat([asm]);
   setSelection([stop, lens]);
   changed(true);

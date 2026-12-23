@@ -14418,6 +14418,27 @@ const TESTS = [
     },
   },
   {
+    name: 'A new design is a singlet, or a cemented doublet by Start from over its element data, one step of Undo; the choice goes at the first change',
+    why: 'a doublet had to be made from the singlet by inserting a surface and finding its radii, and the merit did not correct its colour (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = () => new Promise(r => setTimeout(r, 40)), pick = k => d.querySelector('#lensWs [data-start="' + k + '"]'), lens = () => J.serialize().elements.find(e => e.type === 'lens');
+      J.load({ format: 'jekray', version: 1, elements: [] }); J.newLensDesign(); await wait();
+      const first = !!pick('singlet') && pick('singlet').getAttribute('aria-pressed') === 'true' && lens().surfaces.length === 2;
+      pick('doublet').click(); await wait();
+      const two = lens().name === 'Cemented doublet' && lens().surfaces.length === 3 && pick('doublet').getAttribute('aria-pressed') === 'true' && [...d.querySelectorAll('#lensWs .rt-ltable tbody tr')].length >= 5;
+      const merit = J.serialize().assemblies[0].design.merit.ops.map(o => o.op).join() === 'CL';
+      J.undo(); const back = lens().surfaces.length === 2 && lens().name === 'Singlet'; J.redo(); await wait();
+      J.closeLensDesign(); J.openLensDesign(J.assemblies()[0].name); await wait();
+      const R = d.querySelector('#lensWs .rt-ltable input[aria-label^="Radius of surface"]'); R.value = '30'; R.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(); await wait();
+      const gone = lens().surfaces[0].R === 30 && !pick('doublet');
+      J.closeLensDesign();
+      const ok = first && two && merit && back && gone;
+      if (!ok) console.log('start from', JSON.stringify({ first, two, merit, back, gone, R: lens().surfaces[0].R }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The lens engine traces the bench’s own rays through an assembly exactly, out of the plane too',
     why: 'the triplet assembly lit by a grid of rays (in the bench plane and above and below it), on the axis and 10° off it: each ray traced by the lens engine from where the source starts it lands on the sensor where the bench’s ray lands, with the same optical path (the largest difference, mm)',
     want: 0, tol: 1e-9, unit: ' mm',

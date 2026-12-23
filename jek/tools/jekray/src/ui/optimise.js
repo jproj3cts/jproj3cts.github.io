@@ -390,6 +390,8 @@ function plotPointer(cv) {
   cv.addEventListener('pointermove', e => { if (cv._pick) cv._read.textContent = cv._pick(e.clientX - cv.getBoundingClientRect().left); });
   cv.addEventListener('pointerleave', () => { cv._read.textContent = '\u00a0'; if (cv._pick) cv._pick(null); });
 }
+/* a study's plot put away, its PNG and CSV with it (plotCsv brings them back as it is drawn) */
+export function plotGone(cv) { cv.style.display = 'none'; if (cv._saveRow) cv._saveRow.hidden = true; }
 export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
   plotPointer(cv);
   const { w, hgt, dpr } = plotSize(cv, () => drawScan(cv, scan, key, best, opts));

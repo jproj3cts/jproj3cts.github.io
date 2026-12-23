@@ -4059,6 +4059,42 @@ const TESTS = [
     },
   },
   {
+    name: 'The last scan, and the last sensitivities or trials, are there again when Sweeps is closed and opened; with none, no PNG or CSV either',
+    why: 'the plot went and its PNG and CSV buttons stayed, over an empty space',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), row = $('scanPlot').parentElement.querySelector('.rt-saverow'), hrow = $('tolHist').parentElement.querySelector('.rt-saverow');
+      J.load(bench('swkeep', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.25, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      $('btnScan').click(); await wait(30);
+      const none = $('scanPlot').style.display === 'none' && row.hidden;
+      $('scanMetric').value = 'rms'; $('scanN').value = '5'; $('scanRun').click();
+      for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(5);
+      const s0 = $('scanResult').textContent;
+      $('sweepsClose').click(); await wait(30); $('btnScan').click(); await wait(60);
+      const scan = $('scanPlot').style.display === 'block' && !row.hidden && $('scanResult').textContent === s0 && $('scanPlot').width > 100;
+      // the tolerances
+      $('btnTol').click(); await wait(30);
+      const tnone = $('tolHist').style.display === 'none' && hrow.hidden;
+      $('tolMetric').value = 'rms'; $('tolSensRun').click(); await wait(30);
+      const t0 = $('tolSens').textContent, r0 = $('tolResult').textContent;
+      const again = async () => { $('sweepsClose').click(); await wait(30); $('btnTol').click(); await wait(60); };
+      await again();
+      const sens = /Lens: x/.test(t0) && $('tolSens').textContent === t0 && $('tolResult').textContent === r0 && hrow.hidden;
+      $('tolN').value = '20'; $('tolRun').click();
+      for (let i = 0; i < 400 && !/^20 trials/.test($('tolResult').textContent); i++) await wait(5);
+      const r1 = $('tolResult').textContent;
+      await again();
+      const trials = /^20 trials/.test(r1) && $('tolResult').textContent === r1 && $('tolHist').style.display === 'block' && !hrow.hidden && !$('tolSens').textContent;
+      J.load(bench('swkeep2', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.25, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      await wait(60);
+      const gone = !$('tolResult').textContent && $('tolHist').style.display === 'none' && hrow.hidden;
+      $('sweepsClose').click();
+      const ok = none && scan && tnone && sens && trials && gone;
+      if (!ok) console.log('kept plots', { none, scan, tnone, sens, trials, gone });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

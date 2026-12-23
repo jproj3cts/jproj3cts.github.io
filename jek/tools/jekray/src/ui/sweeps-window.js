@@ -1,9 +1,10 @@
 import { h } from './dom.js';
 import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
-  WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepEdited, sweepEta,
+  WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepBack, sweepEdited, sweepEta,
   sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
 } from './sweeps.js';
+import { fmtNum } from '../core/format.js';
 import { SWEEP_STEPS_MAX, setParam } from '../state/params.js';
 import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
@@ -170,7 +171,10 @@ function fillPlay() {
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
-      const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '10' }, status, pbar));
+      // paused away from where it began: the way back
+      const back = h('button', { class: 'rt-link', type: 'button', hidden: '', title: 'Pause leaves the setting where it stopped. This puts it back to its value when the sweep began to play',
+        onclick: () => { const v = sweepBack(el, path); if (v === null) return; checkpoint(); setParam(el, path, v); changed(false); } });
+      const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '10' }, status, pbar, back));
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
@@ -180,7 +184,10 @@ function fillPlay() {
           : sweepShowsField() && isPlaying(el, path) && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
             ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
             : '';
-        sub.hidden = !status.textContent;
+        const v0 = r ? null : sweepBack(el, path);
+        back.hidden = v0 === null;
+        if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
+        sub.hidden = !status.textContent && back.hidden;
         const f = r ? Math.max(0, Math.min(1, (sweepJob.i + (sweepJob.part || 0) + (sweepJob.pool ? 1 : 0)) / sweepJob.n)) : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
       };

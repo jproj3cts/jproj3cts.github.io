@@ -9,7 +9,7 @@ import { getPath, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing,
   renderedPeriod, sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince,
-  stepSince, stepValue, sweepHoldTick, sweepJob
+  stepSince, stepValue, sweepHoldTick, sweepJob, sweepMoved
 } from './sweeps.js';
 import { detectorReading, fibreCoupling } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
@@ -615,6 +615,7 @@ export function tick(t) {
     // light and particle's answer are kept and found again, and the rays match the field rendered for the step
     const n = fieldFramesOf(sw), own = P ? 0 : Math.round(clockT * n * sw.freq);
     setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, ((own % n) + n) % n, n, 1 / sw.freq));
+    sweepMoved(el, p.path);
   }
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)

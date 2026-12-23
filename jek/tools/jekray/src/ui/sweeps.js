@@ -137,7 +137,22 @@ function sweepRun(list, n, period) {
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   return stepRunBegin(list.map(([el, path]) => [el.id, path]), n, ask, sweepShapes(list), (k, i) => held[i][k]);
 }
+/* where each setting was as its sweep began to play (v), and where the play last left it (at): paused there, its row in
+   the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept; set by hand meanwhile,
+   the next play begins from that */
+const began = new WeakMap();
+export function sweepMoved(el, path) { const r = began.get(el) && began.get(el)[path]; if (r) r.at = getPath(el, path); }
+export function sweepBack(el, path) {
+  const r = began.get(el) && began.get(el)[path];
+  return r && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
+}
 function startLoop() {
+  for (const p of playing.values()) {
+    const el = getEl(p.id); if (!el) continue;
+    const R = began.get(el) || {}, now = getPath(el, p.path);
+    if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
+    began.set(el, R);
+  }
   playStep = null;
   fieldWantedWas = fieldWanted();      // (whether the bench shows the field as it starts: sweepBenchEdited sees it asked for later)
   if (!animFrame) { animLast = null; animFrame = requestAnimationFrame(tick); }

@@ -4160,6 +4160,31 @@ const TESTS = [
     },
   },
   {
+    name: 'A sweep paused away from where it began says so on its row and goes back when pressed, after one play or two; set by hand since, or playing, it does not',
+    why: 'Pause leaves the setting where it stopped, and nothing on the screen said what it had been',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), x = () => J.getParam('Lens', 'x'), btn = () => d.querySelector('#swPlayList .rt-swsub .rt-link');
+      J.load(bench('swback', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.5, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })]));
+      d.getElementById('btnSweepsWin').click(); await wait(60);
+      const shown = () => { const b = btn(); return !!b && b.getClientRects().length > 0; }, none = !shown();
+      const round = async () => { d.getElementById('swPlayAll').click(); const v = x(); for (let i = 0; i < 200 && Math.abs(x() - v) < 1; i++) await wait(10); const during = shown(); d.getElementById('swPauseAll').click(); await wait(20); return during; };
+      const d1 = await round(), one = shown() && x() !== 20 && /^Back to 20\b/.test(btn().textContent);
+      const d2 = await round(), two = shown() && x() !== 20 && /^Back to 20\b/.test(btn().textContent), stopped = x();
+      if (btn()) btn().click(); await wait(20);
+      const back = x() === 20 && !shown();
+      J.undo(); const undone = x() === stopped; J.redo(); await wait(20);
+      await round();
+      J.setParam('Lens', 'x', 12.5); J.select('Screen'); J.select('Lens'); await wait(20);
+      const s = d.querySelector('#swPlayList input[type=range]'); s.value = '900'; s.dispatchEvent(new (rigWin().Event)('input', { bubbles: true })); await wait(20);
+      const byHand = !shown();
+      d.getElementById('sweepsClose').click();
+      const ok = none && !d1 && one && !d2 && two && back && undone && byHand;
+      if (!ok) console.log('sweep back', { none, d1, one, d2, two, back, undone, byHand, x: x(), t: btn() && btn().textContent });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

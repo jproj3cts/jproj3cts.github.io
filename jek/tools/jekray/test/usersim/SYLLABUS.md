@@ -203,6 +203,12 @@ Each option and the task that must reach it. An option no visit reached is repor
 | Right-click, the bench | Paste here · Select all on this tab · Zoom to fit · Measure · Add a note here · Add an arrow here | F3 |
 | ⋯ (narrow window) | all of its rows | F10 |
 
+**After the campaign (23 December 2026)**, from what the 103 visits wrote: every option was reached but these, which the
+lead then tried by hand with the mouse, and which work: Rotate 90° clockwise, Put the name back, Make an assembly and
+Split the assembly from the right-click menu. Not tested: RF designer (new and of the selection), which JEKray hides
+unless JEKrf is switched on. The plots' data and a screen's field map and hits, as CSV and Excel, were opened in pandas
+and openpyxl.
+
 # How it is run
 
 - **Reset point**: the branch `pre-qa-campaign`. Work goes on `qa-campaign`. `main`, `jek-api/` and `worker/` are not

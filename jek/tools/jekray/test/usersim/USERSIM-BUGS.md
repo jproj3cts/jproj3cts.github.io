@@ -387,7 +387,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: check |R| against the face's clear radius (with its conic constant). Refuse or trim is a modelling choice for the owner.
 
 ## US-32: Lengths have no upper limit
-- Status: open; the limits are the owner's choice
+- Status: by design: the owner chose no upper limit on lengths or sizes
 - Kind: usability, low
 - Area: state/params.js:43-45, 118 (lower limits only)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker

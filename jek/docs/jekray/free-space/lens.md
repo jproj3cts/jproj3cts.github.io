@@ -49,6 +49,8 @@ So chromatic aberration, spherical aberration and the rest come out of the trace
 
 The lens's edges are faces too. A ray that leaves through its rim, outside the clear aperture, is stopped there.
 
+A Gaussian beam met by the rim, a lens turned edge-on or nearly so, loses what the lens covers and goes on with the rest, its field cut to the lens's outline as seen along the beam: its faces and rim as they stand, the glass of a cemented lens as one body, and the air between two elements left open. A flat plate 5 mm thick met edge-on in the middle of a beam of radius 3 mm passes 9.6% of it, as the error function gives, and a biconvex lens passes what rays across the same beam do, to within 2% of the beam.
+
 ### Paraxial readouts
 
 The panel gives the effective and back focal lengths at the wavelengths whose light reaches the lens (a lens nothing reaches says so, and gives them at the bench's wavelengths), from a paraxial trace of a ray at unit height. At each surface,

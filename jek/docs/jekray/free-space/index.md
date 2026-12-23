@@ -161,6 +161,8 @@ Out of the plane the matching sagittal matrices carry a second $$q$$, so a beam 
 
 Wherever the reference ray splits, the beam branches. A beam wider than the element it meets is also split there: the part that lands on the element goes through it, and the part that misses carries on past. Each part keeps its share of the power as the Gaussian lands, so a half-blocked beam is half-blocked.
 
+What misses is what lies outside the element's outline along the beam. A lens met at a slant or on its edge hides what its faces and its rim cover, and a curved mirror met edge-on and a lamp's body what they cover. Where the faces would take less than about a hundredth of the beam, the element is met by its outline alone.
+
 ### Beam quality and higher-order modes
 
 A beam with $$M^2 > 1$$ is a Gaussian Schell-model beam: an incoherent sum of the Hermite–Gauss modes of its embedded Gaussian, whose width is $$1/M$$ of the real beam's. The modes are weighted
@@ -366,7 +368,7 @@ with $$\theta_\parallel$$ the beam's angle to the face's normal across and $$\th
 ## Limits
 
 <div class="dx-warn" markdown="1">
-- Parts sit at heights and can be tipped and rolled, but are placed on the bench plane. The Gaussian beam and the diffracted field follow heights, tips and rolls (see [beams through turned optics](#beams-through-turned-optics) and [the field out of the plane](#the-field-out-of-the-plane)). A tipped lens has no edge for light to meet between its faces. A crystal's faces keep the ray's own polarisation frame.
+- Parts sit at heights and can be tipped and rolled, but are placed on the bench plane. The Gaussian beam and the diffracted field follow heights, tips and rolls (see [beams through turned optics](#beams-through-turned-optics) and [the field out of the plane](#the-field-out-of-the-plane)). A tipped lens has no edge for light to meet between its faces. A lens or curved mirror met so nearly edge-on that its faces would take less than about a hundredth of a Gaussian beam stops what falls on it: the light those faces would bend or reflect at grazing incidence is followed in Rays only. A crystal's faces keep the ray's own polarisation frame.
 - A cavity's built-up field is as good as its round trip on the grid. For a beam matched to the mode, the light through a two-mirror cavity on its lock is within 0.1% of the Airy value at a finesse of 3,000 and 0.5% at 30,000. A beam of the wrong size reads low: with 57% of it in the mode, the transmitted light is 5% low in the round field and 17% low in the 2D field, while the reflected light is right. A cavity whose higher modes come round in step with its lowest (a confocal one) at a finesse of 30,000 is 4% out.
 - Mirrors that each pass 0.005% or less leave the transmitted reference ray too weak to follow, so a screen behind such a cavity reads nothing. The cavity's panel still gives its mode, finesse and scan.
 - A ring cavity whose path leaves the bench plane turns its image each round trip. The cavity's panel takes that into its mode. Its built-up field has not been checked against a reference.

@@ -69,14 +69,15 @@ const layerIn = (L, ldx) => (ldx > 0 ? L[0] : L[L.length - 1]);
    between that sample's own s and p. The chief's amplitudes are scaled to those powers, their phases kept. Where every
    sample sees the chief's angle (a flat face square to a collimated beam) nothing changes. Faces whose transmission
    depends on more than the angle (a graded coating, a crystal, a zone, a diffractive face, a tipped part) keep the chief's. */
-function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire) {
+function beamFootprintT(s, F, n1, n2, nm, ly, lz, d, tn, qr, qi, n, bire, sLoc) {
   if (s.coatAt || s.cyl || s.zone || s.ph || s.tilt || bire || s.kind !== 'refract') return F;
   const bw = beamAt(qr, qi, n, nm, 1), w = bw ? bw.w : 0, q2 = qr * qr + qi * qi, invR = q2 > 0 ? qr / q2 : 0;
   if (!(w > 0)) return F;
   const y0 = s.y0 || 0, semi = s.semi || Infinity, N = 13, h = 2.6 * w / ((N - 1) / 2), sg = Math.sign(tn[0]) || 1;
   const cr = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], un = v => { const l = Math.hypot(v[0], v[1], v[2]); return l > 1e-12 ? [v[0] / l, v[1] / l, v[2] / l] : null; };
-  // the beam's own s (as the trace takes it: polFrame, as near up as it can be; an untipped face's frame shares the world's up)
-  const Sc = polFrame(d, 1)[0];
+  // the s the amplitudes are given in: the face's own where the trace has turned them into its plane of incidence (off the
+  // plane: sLoc), else the beam's own (polFrame, as near up as it can be; an untipped face's frame shares the world's up)
+  const Sc = sLoc || polFrame(d, 1)[0];
   let W = 0, Ts = 0, Tp = 0;
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const u = (i - (N - 1) / 2) * h, v = (j - (N - 1) / 2) * h, r2 = u * u + v * v, wt = Math.exp(-2 * r2 / (w * w));
@@ -800,7 +801,7 @@ export function intersect3(s, px, py, h0, dx, dy, u, tmin) {
   px -= s.z;
   let xmin = s.xmin - s.z, xmax = s.xmax - s.z;
   if (s.cylS) {
-    if (!s._cx) {
+    if (!Object.prototype.hasOwnProperty.call(s, '_cx')) {               // (its own: a surface carried on past its rim reaches further)
       let lo = 0, hi = 0;
       for (let i = 0; i <= 64; i++) { const v = rawSag(cylOut(s), s.semi * (i / 32 - 1)); if (v < lo) lo = v; if (v > hi) hi = v; }
       Object.defineProperty(s, '_cx', { value: [lo - 1e-9, hi + 1e-9], enumerable: false });
@@ -1457,12 +1458,15 @@ function traceSceneAsPosed() {
           if (s.layers && s !== layerIn(s.layers, ldx)) continue;        // layers: the first the way it comes
           const forced = !zb && forceEl && s.el.id === forceEl && splittable(s);
           // a ray off a curved part's centre, or sloping, meets it where it reaches it in 3D
-          const h3 = anyZ && !forced && !zb && zCurved(s) ? zh - zOf(s.el) : 0;
+          // (its surface carried on past the rim as much as the part itself: a face met where it would be at the beam's
+          // height, not at the height of the part's centre, or a beam just out of a face stands the sag short of it and
+          // is bent by it a second time)
+          const in3 = anyZ && zCurved(s) && (zh - zOf(s.el) !== 0 || !!uz), h3 = in3 ? zh - zOf(s.el) : 0;
+          const meet = q => in3 ? intersect3(q, lx, ly, h3, ldx, ldy, uz || 0, tMin(s)) : intersectSurf(q, lx, ly, ldx, ldy, tMin(s));
           wallHit = false;
-          let tt = zb ? intersectSurf(zoneS.ext, lx, ly, ldx, ldy, tMin(s))
+          let tt = zb ? meet(zoneS.ext)
             : s.tilt ? intersectTip(forced ? extendedSurf(s) : s, ...toLocal(s.ef, px, py), zh - zOf(s.el), ...toLocalDir(s.ef, dx, dy), uz, tMin(s))
-            : h3 || (anyZ && uz && !forced && zCurved(s)) ? intersect3(s, lx, ly, h3, ldx, ldy, uz, tMin(s))
-            : intersectSurf(forced ? extendedSurf(s) : s, lx, ly, ldx, ldy, tMin(s));
+            : meet(forced ? extendedSurf(s) : s);
           // out of the plane: light passing above or below the part misses it (a tipped one has been checked)
           if (anyZ && tt !== null && !forced && !zb && s.kind !== 'iris' && !s.tilt) { const hz = zh + uz * tt - zOf(s.el); if (hz !== 0 && !zInside(s, ly + ldy * tt, hz)) tt = null; }
           // a plate with openings anywhere on it (a box's wall): through one, the ray goes on
@@ -1470,12 +1474,12 @@ function traceSceneAsPosed() {
           if (tt !== null && tt < best) { best = tt; hit = zb ? (zoneS.wraps ? zoneS.wraps.get(s) : zoneS.wrap) : s; hitSeg = wallHit; }      // at a step's wall the ray ends, as at a rim
           // a beam's reference ray through a hole in a face: the face's rings still take the beam (stackZones)
           if (zsplits && tt === null && !zb && s.hole > 0 && !s.tilt && s.stack !== undefined) {
-            const th = intersectSurf(holeClosed(s), lx, ly, ldx, ldy, tMin(s));
+            const th = meet(holeClosed(s));
             if (th !== null && th < holeT) { holeT = th; holeS = s; }
           }
           if (splits && tt === null && !forced && splittable(s)) {
             let te = s.tilt ? intersectTip(extendedSurf(s), ...toLocal(s.ef, px, py), zh - zOf(s.el), ...toLocalDir(s.ef, dx, dy), uz, tMin(s))
-              : intersectSurf(extendedSurf(s), lx, ly, ldx, ldy, tMin(s));
+              : meet(extendedSurf(s));
             // a beam passing well above or below a part does not reach round its edge either
             // (one that overlaps it, above or below as much as to the side, is split as its share says)
             if (anyZ && te !== null && !s.tilt) {
@@ -2305,7 +2309,7 @@ function traceSceneAsPosed() {
           let F = faceAmps(s.coatAt ? { coat: s.coatAt(Math.sqrt(grR2)) } : s, n1, n2, ci, nm);
           const total = F.tir;
           // a Gaussian beam (the chief ray carries it) passes what its whole footprint passes, each polarisation its own share
-          if (chief && !total && !probe) F = beamFootprintT(s, F, n1, n2, nm, ly, anyZ ? zh - zOf(s.el) : 0, [ldx, ldy, ldz], [tnx, tny, tnz], qr, qi, nCur, tc || mFrom.bire || mInto.bire);
+          if (chief && !total && !probe) F = beamFootprintT(s, F, n1, n2, nm, ly, anyZ ? zh - zOf(s.el) : 0, [ldx, ldy, ldz], [tnx, tny, tnz], qr, qi, nCur, tc || mFrom.bire || mInto.bire, sLoc);
           const rsr = F.rs[0], rsi = F.rs[1], rpr = F.rp[0], rpi = F.rp[1];
           if (probe && s.kind === 'split' && (s.Rs + s.Rp) / 2 >= 0.5) {
             ldx -= 2 * cosd * nx; ldy -= 2 * cosd * ny; ldz -= 2 * cosd * nz;      // the probe takes the stronger arm

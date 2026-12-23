@@ -10898,6 +10898,36 @@ const TESTS = [
     },
   },
   {
+    name: 'File’s submenus can be read at every width: inside the menu where the menu scrolls, beside it where there is room',
+    why: 'the window made 640, 700 and 760 wide, where the menu scrolls and a submenu placed beside it was cut off, then 900: Open recent, Import and Export each opened in turn, its first and last items the thing under the pointer at their middle (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const rig = document.getElementById('rig'), D = rigDoc(), was = rig.style.width, bad = [], tick = () => new Promise(r => setTimeout(r, 60));
+      try {
+        for (const w of [640, 700, 760, 900]) {
+          rig.style.width = w + 'px'; await tick();
+          D.getElementById('btnFile').click(); await tick();
+          const menu = D.querySelector('#btnFile[aria-expanded="true"]') && D.getElementById('fileMenu');
+          for (const sub of menu ? menu.querySelectorAll(':scope > .rt-sub') : []) {
+            sub.classList.add('rt-held'); await tick();
+            const items = [...sub.querySelectorAll(':scope > .rt-menu > button')].filter(b => b.getClientRects().length);
+            for (const b of [items[0], items[items.length - 1]]) {
+              if (!b) { bad.push(w + ' ' + sub.textContent.trim().slice(0, 12) + ': no items'); continue; }
+              b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menu.scrollLeft = 0;
+              const r = b.getBoundingClientRect(), at = D.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+              if (!b.contains(at)) bad.push(w + ' ' + b.textContent.trim().slice(0, 24));
+            }
+            sub.classList.remove('rt-held');
+          }
+          if (!menu) bad.push(w + ' no menu');
+          D.getElementById('btnFile').click(); await tick();
+        }
+        if (bad.length) console.warn('submenus', JSON.stringify(bad));
+        return bad.length ? 0 : 1;
+      } finally { rig.style.width = was; }
+    },
+  },
+  {
     name: 'A figure holds every part whole, whichever way it is turned, and its name keeps off the body it is drawn with',
     why: 'each of the parts whose face is its line across the beam (a mirror, a parabola, a film and a corner cube, a screen, a stop, plates, a grating, modulators, a detector, a fibre port), alone on the bench facing up and facing down as a journal figure: with no name, every line of it is on the page; with its name beside it, no point of the name’s line of words is inside the box the part is drawn in. A mirror’s was its face alone: half of one facing down was off the top of the page (1 when all hold)',
     want: 1, tol: 0, unit: '',
@@ -10917,7 +10947,7 @@ const TESTS = [
           if (!(b[0] >= 0 && b[1] <= w && b[2] >= 0 && b[3] <= hh && b[1] > b[0])) bad.push(what + ': drawn ' + b.map(v => +v.toFixed(1)) + ' on ' + [w, hh]);
           if (angle === 90) continue;
           const q = fig({ width: 174, names: 'beside', scaleBar: false }), t = [...q.querySelectorAll('text')].find(e => e.textContent === 'The part'), k = box(q);
-          const x = +t.getAttribute('x'), y = +t.getAttribute('y'), tw = cx.measureText('The part').width / 2;
+          const tw = cx.measureText('The part').width / 2, x = +t.getAttribute('x') + ({ middle: 0, end: -tw }[t.getAttribute('text-anchor')] ?? tw), y = +t.getAttribute('y');
           if (x + tw > k[0] && x - tw < k[1] && y > k[2] && y - 5.5 < k[3]) bad.push(what + ': its name at ' + [x, y].map(v => +v.toFixed(1)) + ' on ' + k.map(v => +v.toFixed(1)));
         }
         if (bad.length) console.warn('figure parts', bad.length, JSON.stringify(bad.slice(0, 40)));

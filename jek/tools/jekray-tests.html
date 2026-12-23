@@ -18734,6 +18734,23 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'The bench goes back to where it was when the panel it moved aside for closes, and stays where it has been moved to by hand',
+    why: 'a part picked at the right edge left the view 41 mm along for good',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const half = D.getElementById('bench').getBoundingClientRect().width / 2 / 5, cx = () => J.serialize().view.cx;
+      const pick = async () => { J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: half - 12, y: 0, angle: 180, length: 25 }] }); await frames(); const a = cx(); J.select('M'); await frames(); return [a, cx()]; };
+      const one = await pick(); J.select(null); await frames(); const back = cx();
+      const two = await pick(), cv = D.getElementById('bench'), r = cv.getBoundingClientRect(), ev = (t, x, b) => cv.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 1, buttons: b, clientX: r.left + x, clientY: r.top + r.height * 0.8 }));
+      ev('pointerdown', 200, 4); ev('pointermove', 230, 4); ev('pointermove', 260, 4); ev('pointerup', 260, 0); await frames(); const moved = cx(); J.select(null); await frames();
+      // (closed, the wider bench keeps what is drawn where it is on the screen: its middle moves half the panel)
+      const kept = cx() - moved, ok = one[1] - one[0] > 5 && Math.abs(back - one[0]) < 1e-6 && Math.abs(two[1] - moved - 12) < 0.5 && Math.abs(moved + kept - two[0]) > 5;
+      if (!ok) console.log('view back', JSON.stringify({ one, back, two, moved, kept }));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

@@ -30,6 +30,17 @@ export function fibreMode(coreUm, na, nm) {
   const a = coreUm / 2, V = 2 * Math.PI * a * na / (nm / 1000);
   return { w: 1e-3 * a * (0.65 + 1.619 * Math.pow(V, -1.5) + 2.879 * Math.pow(V, -6)), V };
 }
+/* the other way round, for a mode field diameter off a datasheet: the NA that gives a core that mode at a wavelength, { na },
+   or { least } or { most }, the narrowest or widest it can hold. The core is kept, as with it kept one NA alone does it (the
+   mode narrows steadily as the NA grows); with the NA kept two cores would do, or none. V from 0.8, where the fit starts */
+export function naForMode(coreUm, mfdUm, nm) {
+  const nmV = 2 * Math.PI * (coreUm / 2) / (nm / 1000), mfd = na => 2e3 * fibreMode(coreUm, na, nm).w;
+  let lo = Math.max(0.01, 0.8 / nmV), hi = 0.9;
+  if (lo >= hi || mfdUm > mfd(lo) * (1 + 1e-9)) return { most: mfd(Math.min(lo, hi)) };
+  if (mfdUm < mfd(hi) * (1 - 1e-9)) return { least: mfd(hi) };
+  for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (mfd(m) > mfdUm) lo = m; else hi = m; }
+  return { na: +((lo + hi) / 2).toPrecision(7) };
+}
 /* the mode a single-mode tip sends out and takes in by, its 1/e^2 radius at the face, mm: the fibre's own, or with a collimating
    lens of focal length f, the collimated beam it makes, lambda f / (pi w), its waist taken on the lens (its Rayleigh range is
    metres against the lens's millimetres) */

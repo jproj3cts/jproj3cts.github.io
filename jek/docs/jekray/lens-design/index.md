@@ -15,7 +15,7 @@ The Optics designer opens in a tab of its own, at [jekray.html?optic](/jek/tools
 
 A design is used on a bench as a copy of its parts, an assembly linked to the design:
 
-- **Use on a bench**, in the designer's bar, puts the design on the bench in JEKray's tab (opening one if none is open), with a source for each field and a screen at its image.
+- **Use on a bench**, in the designer's bar, puts the design on the bench in JEKray's tab (opening one if none is open), with a source for each field and a screen at its image. Where parts or beams are in its way there, it goes to the nearest clear space instead, and the view widens to show all of it.
 - **Design…** on an assembly in JEKray (or a double-click on it) opens it in the Optics designer, linked to it. An assembly made on the bench becomes a design of its own the first time.
 - While both are open, each change in the designer reaches the bench at once, where it stands, as a step of Undo there.
 - A bench opened later whose design has moved on in the cloud offers the newer version. It never takes it by itself.

@@ -7,13 +7,16 @@ import { normPartMake } from '../core/part-make.js';
 /* Lens: A lens of any number of surfaces (singlet, doublet, asphere, diffractive, cylinder, axicon) in real glass. */
 export const LENS = {
   type: 'lens', label: 'Lens',
-  picker: [{ key: 'lens', short: 'Lens' }, { key: 'asphere', short: 'Asphere' }, { key: 'diffractive', short: 'Diffractive lens' }, { key: 'grinrod', short: 'GRIN rod lens' }, { key: 'cylinder', short: 'Cylindrical lens' }, { key: 'axicon', short: 'Axicon' }],
-  keys: ['lens', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon'],
+  picker: [{ key: 'lens', short: 'Lens' }, { key: 'diverging', short: 'Diverging lens' }, { key: 'asphere', short: 'Asphere' }, { key: 'diffractive', short: 'Diffractive lens' }, { key: 'grinrod', short: 'GRIN rod lens' }, { key: 'cylinder', short: 'Cylindrical lens' }, { key: 'axicon', short: 'Axicon' }],
+  keys: ['lens', 'diverging', 'asphere', 'diffractive', 'grinrod', 'cylinder', 'axicon'],
   make(x, y, kind) {
     switch (kind) {
       case 'lens':
         return { type: 'lens', name: nextName('Lens'), x, y, diameter: 25.4,
           surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] };
+      case 'diverging':                                    // biconcave, f = -50 mm at 587.6 nm
+        return { type: 'lens', name: nextName('Diverging lens'), x, y, diameter: 25.4,
+          surfaces: [{ R: -52.2 }, { R: 52.2 }], gaps: [3], materials: [{ glass: 'N-BK7' }] };
       case 'asphere':
         return { type: 'lens', name: nextName('Asphere'), asphere: true, x, y, diameter: 12.7,
           surfaces: [{ R: 8.2, k: -0.9 }, { R: null }], gaps: [5], materials: [{ glass: 'S-LAH64' }] };

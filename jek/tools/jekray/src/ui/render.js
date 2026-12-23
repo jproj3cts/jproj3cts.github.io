@@ -25,6 +25,7 @@ import { netAccent } from '../core/net-size.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { V3D } from './view3d.js';
+import { lightSwitchShown } from './light-switch.js';
 import { phosphorKick } from './phosphor.js';
 import { ELEC_UI } from './elec.js';
 import { PART_UI } from './parts/registry.js';
@@ -315,6 +316,7 @@ export function benchStyleShown() {
       h('span', { class: 'rt-swatch' + (c ? '' : ' auto'), style: c ? 'background:' + c : null }), name, v === themePref ? h('span', { class: 'k' }, '✓') : null)),
     h('span', { class: 'rt-menunote' }, 'Yours, kept in this browser: a bench opens in your theme, whoever made it. Exported pictures come out in it too.'));
   document.getElementById('btnHoles').setAttribute('aria-checked', benchHoles() ? 'true' : 'false');
+  const nh = document.getElementById('btnNames'); if (nh) nh.setAttribute('aria-checked', project && project.labelHide ? 'false' : 'true');
   const nf = document.getElementById('btnNamesFixed'); if (nf) nf.setAttribute('aria-checked', project && project.labelFixed ? 'true' : 'false');
   stage.style.background = benchBg();
 }
@@ -1111,6 +1113,13 @@ export function labelFixedSet(on) {
   if (b) b.setAttribute('aria-checked', on ? 'true' : 'false');
   scheduleSave(); requestRender();
 }
+/* names shown or hidden on the 2D bench (project.labelHide), kept with it; a figure has its own choice */
+export function labelHideSet(on) {
+  if (on) project.labelHide = true; else delete project.labelHide;
+  const b = document.getElementById('btnNames');
+  if (b) b.setAttribute('aria-checked', on ? 'false' : 'true');
+  scheduleSave(); requestRender();
+}
 /* a ringed red ! on a part whose import made assumptions (see partAssumptions); not in exports */
 function drawAssumed(els) {
   if (exporting) return;
@@ -1448,6 +1457,7 @@ export function render() {
   // a tab shown in 3D draws there instead (the 2D bench under it waits)
   let in3d = false;
   try { V3D.sync(); in3d = V3D.active(); } catch (e) { in3d = false; }
+  lightSwitchShown();
   // (the empty bench's note is looked at in 3D too: a part added there takes it away)
   // (a figure is of the bench from above whichever view is up: recorded, it is drawn here all the same)
   if (in3d && !exporting) { updateReadouts(); updateEmpty(); return; }
@@ -1493,7 +1503,7 @@ function renderAll(stale) {
   if (!exporting) for (const el of ghosts) draw(el);
   drawAssemblies();
   drawAssumed(els);
-  if (!(figure && figure.labels === false)) drawLabels();
+  if (figure ? figure.labels !== false : !project.labelHide) drawLabels(); else { labelBoxes.clear(); portLabelBoxes.length = 0; }
   drawMeasures();
   updateEmpty();
   if (!exporting && drag && drag.mode === 'box' && drag.cur) {

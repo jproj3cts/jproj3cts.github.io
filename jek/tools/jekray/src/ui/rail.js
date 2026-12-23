@@ -2,13 +2,13 @@ import { EMBED, LOCKED, appStoreKey } from '../core/constants.js';
 import { project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import {
-  benchHoles, benchStyleShown, labelFixedSet, labelSize, requestRender, selFibreId, selection, setSelFibreId,
+  benchHoles, benchStyleShown, labelFixedSet, labelHideSet, labelSize, requestRender, selFibreId, selection, setSelFibreId,
   setSelection, showGhosts, stage
 } from './render.js';
 import { DRAW_TOOLS, drawIcon, drawTool, drawToolsShown, setDrawTool } from './drawings.js';
 import { V3D } from './view3d.js';
 import { h } from './dom.js';
-import { addElement } from './actions.js';
+import { addElement, turnToLight } from './actions.js';
 import {
   PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn,
   partGroups, partIcon, partTile
@@ -151,7 +151,7 @@ export function carryPart(e, key, img, make) {
   let els = [];
   try { els = make().filter(Boolean); } catch (err) { /* placed without being shown first */ }
   const mx = els.reduce((a, q) => a + q.x, 0) / (els.length || 1), my = els.reduce((a, q) => a + q.y, 0) / (els.length || 1);
-  carried = { at: els.map(q => [q, q.x - mx, q.y - my]), x: null, y: null };
+  carried = { at: els.map(q => [q, q.x - mx, q.y - my, q.angle]), x: null, y: null, part: els.length === 1 && !key.startsWith('pack:') };
 }
 function carriedOver(at) {
   if (!carried) return;
@@ -160,6 +160,7 @@ function carriedOver(at) {
   if (q[0] === carried.x && q[1] === carried.y) return;
   [carried.x, carried.y] = q;
   for (const [el, dx, dy] of carried.at) { el.x = q[0] + dx; el.y = q[1] + dy; el.bench = project.tab; }
+  if (carried.part) turnToLight(carried.at[0][0], carried.at[0][3]);      // (shown as it will land)
   showGhosts(carried.at.map(([el]) => el));
 }
 function carryDone() { if (!carried) return; carried = null; showGhosts([]); }
@@ -230,6 +231,7 @@ export function wireRail() {
   document.getElementById('btnNamesUp').addEventListener('click', () => labelSize(1.25));
 
   document.getElementById('btnNamesDown').addEventListener('click', () => labelSize(0.8));
+  document.getElementById('btnNames').addEventListener('click', () => labelHideSet(!project.labelHide));
   document.getElementById('btnNamesFixed').addEventListener('click', () => labelFixedSet(!project.labelFixed));
 
   document.getElementById('btnRailToggle').addEventListener('click', () => {

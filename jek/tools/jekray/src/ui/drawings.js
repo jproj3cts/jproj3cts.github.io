@@ -611,7 +611,7 @@ export function editText(el, kind, fresh) {
   stage.append(box);
   textEdit = { el, kind, box };
   placeTextEdit();
-  box.addEventListener('input', () => { if (multi) el.text = box.value; else el.name = box.value; placeTextEdit(); syncPanel(); requestRender(); });
+  box.addEventListener('input', () => { if (multi) el.text = box.value; else { el.name = box.value; el.named = true; } placeTextEdit(); syncPanel(); requestRender(); });
   box.addEventListener('keydown', e => {
     e.stopPropagation();
     if (e.key === 'Escape' || (e.key === 'Enter' && (!multi || e.ctrlKey || e.metaKey))) { e.preventDefault(); closeTextEdit(); canvas.focus({ preventScroll: true }); }

@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 463 changes</p>
+<p class="note">12 October 2026, 469 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,12 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li>Choose <b>Rays, Gaussian beams or Diffracted field</b> from a switch on the bench, beside 2D and 3D.</li>
+<li>A <b>part dropped on a beam</b> turns to face it, parts move in finer steps as you zoom in, and Use on a bench puts a design in clear space beside what is there.</li>
+<li><b>Names</b> such as “HeNe 633 nm” follow the value when you change it, and part names can be hidden from View › Display.</li>
+<li>Point at a <b>beam</b> to read its radius and waist, and the Bench panel says when parts overlap.</li>
+<li>One click in a <b>number</b> selects all of it, rows that changed with your edit light up briefly, F fits the 2D view, and View has one Panels item.</li>
+<li><b>Add</b> has a diverging lens and a half-wave plate, a lens takes a negative focal length, and a fibre’s mode field diameter can be typed: its NA follows.</li>
 <li><b>Sweeps</b>: a slow sweep runs at the rate you set, each row names its bench tab when there are several, a video starts at the sweep’s own rate, and Stop asks whether to keep the clip or discard it.</li>
 <li>In the <b>Optics designer</b> a new design can start from a singlet or a cemented achromatic doublet; a .zmx export carries the design’s own entrance pupil; and a cemented lens exports to STL as a closed body for each glass.</li>
 <li>A coating designed in <b>JEKfilm</b> for a face goes straight on to it, with a free account.</li>

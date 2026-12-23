@@ -9,6 +9,8 @@ import { frame } from '../../core/mask.js';
 import { RAY_PATTERNS, rayPattern, sourceLines } from '../../engines/trace.js';
 import { ctx, drawHorn, getCss, pathLocal, selInk, sx, sy } from '../render.js';
 import { applyFibre } from '../../engines/fibre-face.js';
+import { mfdRow } from './fibre.js';
+import { setParam } from '../../state/params.js';
 import { gaussFromFan } from '../../engines/cavity.js';
 import { fanEdgeAuto } from '../../core/fan-edge.js';
 import { beginEdit, bindSync, coherenceNote, coherenceRows, endEdit, panel, propTable, renderPanel, helpLine } from '../panel.js';
@@ -239,7 +241,7 @@ function sourcePanel(el) {
     const lam0 = () => el.wavelength * 1e-6;
     panel.append(propTable(el, [
       { name: 'Launch from a single-mode fibre', tick: () => !!el.fibre, set: on => { if (on) { el.fibre = { core: 4.4, na: 0.12 }; applyFibre(el); } else delete el.fibre; } },
-      ...(el.fibre ? [{ name: 'Fibre core', path: 'fibre.core', unit: 'µm' }, { name: 'Fibre NA', path: 'fibre.na' }] : [
+      ...(el.fibre ? [{ name: 'Fibre core', path: 'fibre.core', unit: 'µm' }, { name: 'Fibre NA', path: 'fibre.na' }, mfdRow('Fibre mode field diameter', () => el.fibre.core, () => el.fibre.na, v => setParam(el, 'fibre.na', v), () => el.wavelength)] : [
         { name: 'Waist radius', path: 'w0', unit: 'mm' },
         { name: 'Waist at', path: 'z0', unit: 'mm', dflt: 0, title: 'How far ahead of the source its waist sits; negative puts it behind' },
         { name: 'Beam mode', choose: [['gauss', 'Gaussian TEM₀₀'], ['hg', 'Hermite–Gauss'], ['lg', 'Laguerre–Gauss']], get: () => el.tem, set: v => { el.tem = v; fanFromGauss(el); },

@@ -31,6 +31,7 @@ Signs follow the usual optical convention along the lens's axis: $$R > 0$$ has i
 
 The presets build on this:
 
+- **Diverging lens:** a biconcave lens, $$R_1 < 0,\ R_2 > 0$$, of focal length -50 mm.
 - **Asphere:** a conic surface with $$k \ne 0$$.
 - **Diffractive lens:** a lens whose faces may carry a phase, $$\phi = c_1\rho^2 + c_2\rho^4 + \dots$$ radians, in one order of diffraction: it adds $$m\lambda\phi/2\pi$$ of path and bends rays by the phase's slope, with a power $$-m\lambda c_1/\pi$$ that grows with the wavelength. See [Optics designer › Diffractive surfaces](/jek/docs/jekray/lens-design/#diffractive-surfaces).
 - **Graded (GRIN) lens:** a lens whose glass may grade from its axis, $$n(r) = n + g_2r^2 + g_4r^4 + g_6r^6$$; rays in it curve, traced step by step. A GRIN rod lens, a quarter of its pitch long, focuses a collimated beam on its back face. See [Optics designer › Graded glass](/jek/docs/jekray/lens-design/#graded-glass).
@@ -54,6 +55,8 @@ A lens too thin for its faces has them cross inside its diameter, and cannot be 
 A Gaussian beam met by the rim, a lens turned edge-on or nearly so, loses what the lens covers and goes on with the rest, its field cut to the lens's outline as seen along the beam: its faces and rim as they stand, the glass of a cemented lens as one body, and the air between two elements left open. A flat plate 5 mm thick met edge-on in the middle of a beam of radius 3 mm passes 9.6% of it, as the error function gives, and a biconvex lens passes what rays across the same beam do, to within 2% of the beam.
 
 ### Paraxial readouts
+
+Type a **Focal length** and every face's radius, with its aspheric and diffractive terms, is scaled together until the lens has it, its form and thickness kept. A focal length of the other sign turns the faces the other way: -25 makes a biconvex lens biconcave. A diverging lens made to converge is thickened if its faces would cross.
 
 The panel gives the effective and back focal lengths at the wavelengths whose light reaches the lens (a lens nothing reaches says so, and gives them at the bench's wavelengths), from a paraxial trace of a ray at unit height. At each surface,
 

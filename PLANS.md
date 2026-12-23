@@ -60,16 +60,6 @@ fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork f
 - The Pro prompt says a free account is not enough (US-139).
 - API (US-199 on), in this release, deployed by the owner: the replaced version kept by the server, a lease a tab with the bench's name, the name written on fork and rename, the picture on restore.
 
-**Bench and panels**
-- A switch Rays | Gaussian beams | Diffracted field beside 2D / 3D, small on narrow windows (US-83).
-- A part dropped on a beam turns to it: screens, detectors and lenses square, mirrors at 45° (US-111).
-- A name the program gave follows its value; a typed one never changes (US-26).
-- Snap follows the zoom (1, 0.1, 0.01 mm) and never moves a part against the drag (US-112).
-- F fits the 2D view (US-294); names can be hidden (US-20); a beam's radius and waist on hover in Gaussian beams (US-244); parts that overlap are said so (US-187).
-- The first click in a number selects it (US-264); one ticked item in View for the panels (US-107); the rows that followed are highlighted (US-90).
-- Add: a diverging lens and negative focal lengths (US-143), a half-wave plate (US-196), a fibre by its mode field diameter (US-132). The two "Fibre tip" and "Collimator" keep their names.
-- "Use on a bench" (US-263): where its place is taken, the nearest clear space (the owner's own answer, not a new tab).
-
 **Physics**
 - Less than 1% of a Gaussian beam on a lens or mirror: the figures stay, the part says that most of the beam misses it (US-53).
 - "Width (1/e²)", 4 × RMS, in Gaussian light in place of Full width, in Scan, Optimise and the export too (US-55).

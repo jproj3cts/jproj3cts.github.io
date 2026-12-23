@@ -231,7 +231,7 @@ export async function check(pw, base, shots) {
       await p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }).catch(() => {});
       await p.evaluate(() => { window.__said = []; const ch = new BroadcastChannel('jek-film'); ch.onmessage = e => window.__said.push(e.data); });
       const s = await p.evaluate(() => ({ f: window.JEKfilm.film(), bar: document.getElementById('filmFor').textContent, hash: location.hash }));
-      ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && !s.hash, JSON.stringify(s));
+      ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && /Save it to the cloud/.test(s.bar) && !s.hash, JSON.stringify(s));
       await p.click('#btnFile'); await p.click('#btnCloudSave');
       await p.waitForSelector('#filmCloudNew[open]', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400);
       const place = await p.evaluate(() => [document.getElementById('filmCloudWhere').value, document.getElementById('filmCloudFolder').value]);
@@ -242,6 +242,11 @@ export async function check(pw, base, shots) {
         && said.length === 1 && said[0].face === 'fabc123' && said[0].id === 'cnew' && gone, JSON.stringify([place, said]));
       ok('From a JEKray face: no page errors', !errs.length, errs.join(' | '));
       await p.close();
+      const free = await page(hash, { signedIn: true });
+      await free.p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }).catch(() => {}); await free.p.waitForTimeout(600);
+      const fb = await free.p.evaluate(() => document.getElementById('filmFor').textContent);
+      ok('From a JEKray face on a free account: the line gives the way through a .coat file, and says the cloud is JEKrayPro’s', /Save as \.coat/.test(fb) && /A coating from a file/.test(fb) && /With JEKrayPro/.test(fb) && !/Save it to the cloud/.test(fb), fb);
+      await free.p.close();
     }
     // a short link opened signed out: the coating, a copy linked to nothing
     {

@@ -71,7 +71,7 @@ The coating you are working on is kept in this browser as you go, signed in or n
 
 ## On a JEKray bench
 
-**Designing for a face.** A face's **Design a coating…** (or the lens designer's face table) opens the Coating designer on that face's glass, at the bench's wavelength, with the face's stack, and a line along the top says which face it is for. **Save to cloud…** then starts in the bench's own workspace and folder, and once saved the coating goes onto that face in JEKray, linked to it. Saving to the cloud is JEKrayPro's.
+**Designing for a face.** A face's **Design a coating…** (or the lens designer's face table) opens the Coating designer on that face's glass, at the bench's wavelength, with the face's stack, and a line along the top says which face it is for. **Save to cloud…** then starts in the bench's own workspace and folder, and once saved the coating goes onto that face in JEKray, linked to it. Saving to the cloud is JEKrayPro's. With a free account, save the coating as a .coat file and choose **A coating from a file (.coat)…** in the face's Coating list.
 
 
 A coating face's **Coating** list (a lens or window face, a beamsplitter cube, a prism) offers the designed coatings kept in the same cloud folder as the bench, each marked ◆, and **A coating from a file (.coat)…** for a .jekfilm on your computer. Choosing one puts its layers on the face at its design wavelength; the face keeps its own glass as the substrate. When that glass's index at the design wavelength is more than 0.005 from the one the coating was designed on, a note under it names both and gives the reflectance square on, as designed and on this glass.

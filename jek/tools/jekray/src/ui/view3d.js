@@ -220,6 +220,10 @@ export const V3D = (() => {
     init();
     const id = project.tab;
     st.set(id, Object.assign(st.get(id) || {}, { on }));
+    // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
+    const T0 = st.get(id), f = T0.flat, v = curBench().view;
+    if (!on) T0.flat = null;
+    if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
     show();
     if (on) {
       D.hint.classList.remove('faded');
@@ -429,11 +433,16 @@ export const V3D = (() => {
   }
   function setCam(p, t) { R.camera.position.fromArray(p); R.target.fromArray(t); aim(); }
   function keepCam() {
-    const s = tabState(); if (s) s.cam = { p: R.camera.position.toArray(), t: R.target.toArray() };
+    const s = tabState(), cam = { p: R.camera.position.toArray(), t: R.target.toArray() }, same = s && (!s.cam || [0, 1, 2].every(i => Math.abs(s.cam.p[i] - cam.p[i]) + Math.abs(s.cam.t[i] - cam.t[i]) < 1e-6));
+    if (s) s.cam = cam;
     // the tab's 2D view centred where this one looks: a part added from the menu lands in sight
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
     const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
-    if (c && v) { v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2); }
+    if (!c || !v) return;
+    // (while the camera is only where opening the view put it, the 2D view as it was is kept, to go back to: setOn)
+    if (s) s.flat = same ? s.flat || { cx: v.cx, cy: v.cy } : null;
+    v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);
+    if (s && s.flat) s.flat.put = [v.cx, v.cy];
   }
 
   /* ---------- the models ---------- */

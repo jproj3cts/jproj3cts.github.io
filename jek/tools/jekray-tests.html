@@ -20509,6 +20509,29 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'To 3D and back leaves the 2D view where it was, unless the 3D camera was moved',
+    why: 'a bench off the middle of its 2D view: into 3D and back at once, twice, and the view is where it was to the last digit (it moved a few pixels); while in 3D, a part added lands where the 3D view looks; the 3D camera moved, and the 2D view goes with it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const at = () => { const v = J.serialize().view; return [v.cx, v.cy, v.scale].join(); }, out = {};
+      J.load({ format: 'jekray', version: 1, view: { cx: 21.37, cy: 3.21, scale: 4.3 }, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] }), { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 0, angle: 180, length: 25 }] });
+      const was = at();
+      try {
+        await J.view3d.set(true); const c = J.view3d.camera(); await J.view3d.set(false); out.once = at() === was;
+        await J.view3d.set(true); await J.view3d.set(false); out.twice = at() === was;
+        // the first time again (a tab not yet shown in 3D), a part added there
+        J.load({ format: 'jekray', version: 1, view: { cx: 900, cy: 700, scale: 4.3 }, elements: [bk7Lens({ id: 'L', name: 'Lens', x: 0, gaps: [4] })] });
+        await J.view3d.set(true); const n = J.add('mirror'), m = J.byName(n); out.added = Math.hypot(m.x, m.y) < 60;
+        J.view3d.look([c.p[0] + 80, c.p[1], c.p[2]], [c.t[0] + 80, c.t[1], c.t[2]]); await J.view3d.set(false);
+        const v = J.serialize().view; out.follows = Math.abs(v.cx - 900) > 100;
+        out.v = [m.x, m.y, v.cx, v.cy];
+      } finally { await J.view3d.set(false); }
+      const ok = out.once && out.twice && out.added && out.follows;
+      if (!ok) console.log('3D and back', JSON.stringify(out));
+      return ok ? 1 : 0;
+    },
+  },
 ];
 /* ---------- Lasers, cells and fibre benches ---------- */
 const rigJ = () => document.getElementById('rig').contentWindow.JEKray;

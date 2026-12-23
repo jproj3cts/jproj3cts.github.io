@@ -19302,6 +19302,30 @@ const TESTS = [
       return bad.length ? 0 : 1;
     },
   },
+  {
+    name: 'A script left running when the Scripts window is closed says so on the bench, with Stop; one that ends there has what it wrote kept',
+    why: 'closed on an endless loop, nothing on the bench said a script was running',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), kept = W.localStorage.getItem('jek-raytracer-scripts');
+      const until = async f => { for (let i = 0; i < 200 && !f(); i++) await wait(25); return !!f(); }, chip = () => { const c = D.querySelector('.rt-act-script'); return c && !c.hidden ? c : null; };
+      const open = () => D.getElementById('btnScripts').click(), shut = () => D.getElementById('scriptDialog').close(), put = code => { const e = D.getElementById('scriptCode'); e.value = code; e.dispatchEvent(new W.Event('input')); D.getElementById('scriptRun').click(); };
+      try {
+        W.localStorage.setItem('jek-raytracer-scripts', JSON.stringify([{ name: 'Loop', code: '', lang: 'js' }]));
+        J.load({ format: 'jekray', version: 1, elements: [] });
+        open(); put('while (true) {}'); await until(() => J.scriptBusy()); await wait(150); const inside = !chip();
+        shut(); const shown = await until(chip), says = shown ? chip().firstChild.textContent : '';
+        open(); const away = await until(() => !chip()) && J.scriptBusy(); shut(); await until(chip);
+        [...chip().querySelectorAll('button')].find(b => b.textContent === 'Stop').click(); const stopped = await until(() => !J.scriptBusy() && !chip());
+        open(); put("log('written while away'); await new Promise(r => setTimeout(r, 300)); return 7;"); await until(() => J.scriptBusy()); shut();
+        const done = await until(() => !J.scriptBusy()) && await until(() => /script “Loop” is done/.test(D.getElementById('toast').textContent));
+        open(); const wrote = /written while away/.test(D.getElementById('scriptOut').textContent); shut();
+        const ok = inside && /^Script running: Loop, \d+ s$/.test(says) && away && stopped && done && wrote;
+        if (!ok) console.log('script away', JSON.stringify({ inside, says, away, stopped, done, wrote }));
+        return ok ? 1 : 0;
+      } finally { J.scriptStop(); if (kept === null) W.localStorage.removeItem('jek-raytracer-scripts'); else W.localStorage.setItem('jek-raytracer-scripts', kept); }
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

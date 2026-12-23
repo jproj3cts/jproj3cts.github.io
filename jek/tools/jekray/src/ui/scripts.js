@@ -4,7 +4,7 @@ import { project } from '../state/project.js';
 import { h } from './dom.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
 import { adoptBench, checkpoint, snapshot } from './tabs.js';
-import { playing } from './sweeps.js';
+import { actDock, placeBars, playing } from './sweeps.js';
 import { serialize } from '../state/elements.js';
 import { modDelta } from '../engines/mods.js';
 import { accountsOn } from '../io/account.js';
@@ -398,7 +398,22 @@ export function wireScripts() {
     runBtn.title = on ? 'Stop the script (its changes are not applied)' : 'Ctrl+Enter';
     clearInterval(timer);
     clock.textContent = '';
-    if (on) { const t0 = performance.now(); const tick = () => { clock.textContent = 'Running… ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'; }; tick(); timer = setInterval(tick, 100); }
+    if (on) { const t0 = performance.now(); const tick = () => { const s = (performance.now() - t0) / 1000; clock.textContent = 'Running… ' + s.toFixed(1) + ' s'; chipShow(s); }; tick(); timer = setInterval(tick, 100); }
+    else chipShow(null);
+  };
+  // while the window is closed with a script running: that it is, with Open and Stop, among the bench's bars (ui/sweeps.js)
+  let chip = null, unread = false;
+  const chipShow = s => {
+    const on = s !== null && !dlg.open;
+    if (on && !chip) {
+      chip = h('div', { class: 'rt-activity rt-act-script', role: 'group', 'aria-label': 'The script running' }, h('span'),
+        h('button', { type: 'button', class: 'rt-btn', title: 'Open the Scripts window', onclick: () => btn.click() }, 'Open'),
+        h('button', { type: 'button', class: 'rt-btn', title: 'Stop the script (its changes are not applied)', onclick: () => stopScript() }, 'Stop'));
+      actDock().append(chip);
+    }
+    if (!chip) return;
+    if (on) chip.firstChild.textContent = 'Script running: ' + (current() ? current().name : 'script') + ', ' + Math.floor(s) + ' s';
+    if (chip.hidden === on) { chip.hidden = !on; placeBars(); }
   };
   const run = async (o = {}) => {
     if (scriptsWhy()) { designPro('run scripts'); return; }
@@ -415,6 +430,8 @@ export function wireScripts() {
     try {
       const R = await runScript(ed.value, langOf(), say, { page: o.page, onLog });
       show(R);
+      // (ended with the window closed: said on the bench, what it wrote kept for when the window is opened)
+      if (!dlg.open && !R.stopped) { unread = true; toast('The script “' + (current() ? current().name : 'script') + '” ' + (R.error ? 'failed: ' + R.error : 'is done') + '. Tools › Scripts… has what it wrote', !!R.error); }
       // what it asked save() for, made into files now it has ended (a stopped run saves nothing)
       if (!R.stopped && R.saves && R.saves.length) {
         const names = await saveScriptFiles(R.saves, current() ? current().name : 'script');
@@ -469,7 +486,7 @@ export function wireScripts() {
     gate.hidden = !why;
     if (why) gate.replaceChildren(h('b', null, 'Scripts need JEKrayPro. '), /^Sign in/.test(why) ? 'Sign in, top right, to run one. ' : 'Subscribe from the account menu, or join a team with a plan, to run one. ',
       h('button', { type: 'button', class: 'rt-btn quiet', onclick: () => designPro('run scripts') }, /^Sign in/.test(why) ? 'Sign in' : 'See JEKrayPro'));
-    if (!scriptRunning()) { runBtn.disabled = !!why; out.replaceChildren(); }
+    if (!scriptRunning()) { runBtn.disabled = !!why; if (!unread) out.replaceChildren(); unread = false; }
     if (!why) scriptWarm(langOf());
     dlg.showModal();
     ed.focus();

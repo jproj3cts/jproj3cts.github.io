@@ -1197,13 +1197,13 @@ export function updateActivity() {
    drawing hint, the measuring bar, a note, an embed's bar) puts it above them; it is never higher than just under the
    rail, and never wider than the bench. */
 const DOCK_AVOID = '.rt-minimap, .rt-v3dkey, .rt-drawhint, .rt-measurebar, .rt-welcome, .rt-embedbar';
-function actDock() {
+export function actDock() {
   const stage = document.getElementById('stage');
   let d = stage.querySelector(':scope > .rt-actdock');
   if (!d) { d = h('div', { class: 'rt-actdock' }); stage.append(d); }
   return d;
 }
-function placeBars() {
+export function placeBars() {
   const stage = document.getElementById('stage'), d = stage && stage.querySelector(':scope > .rt-actdock');
   if (!d || ![...d.children].some(c => !c.hidden)) return;
   const S = stage.getBoundingClientRect(), base = 2.6 * 16, gap = 6;

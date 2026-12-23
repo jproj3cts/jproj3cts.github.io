@@ -11,10 +11,11 @@ import { DPR, H, W, ctx, render, requestRender, setCtx, setDPR, benchBg } from '
 import { V3D } from '../ui/view3d.js';
 import { benchBox, mainPanel, syncPanel } from '../ui/panel.js';
 import {
-  allSweeps, clockT, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, play, playAll, playing, renderedPeriod,
+  allSweeps, clockT, fieldFramesOf, fieldRendered, isPlaying, pause, play, playAll, playing, renderedPeriod,
   sampleShown, setClockT, stepValue, sweepHolding, sweepJob,
 } from '../ui/sweeps.js';
 import { downloadFile, markUnsaved, safeFileName, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
+import { settingName } from '../ui/sweeps-window.js';
 import { accountGate, needMark } from '../ui/pro.js';
 import { h } from '../ui/dom.js';
 import { track } from './usage.js';
@@ -140,7 +141,7 @@ function readoutRows() {
 }
 /* the line naming what the sweeps are at: each swept setting and its value, and in a sweep, the step */
 function stepLabel(list, step) {
-  const parts = list.map(([el, path]) => el.name + ': ' + paramLabel(path) + ' = ' + fmtNum(getPath(el, path)));
+  const parts = list.map(([el, path]) => el.name + ': ' + settingName(el, path) + ' = ' + fmtNum(getPath(el, path)));
   if (step) parts.push('step ' + step.i + ' of ' + step.n);
   return parts.join(' \u00b7 ');
 }

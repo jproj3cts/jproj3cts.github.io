@@ -1,9 +1,9 @@
 import { h } from './dom.js';
 import { selected } from '../state/elements.js';
 import { showAboveDock } from './render.js';
-import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
+import { beginEdit, bindSync, endEdit, fid, numInput, panelInto, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
-  WAVES, activityNow, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, studyText, sweepBack,
+  WAVES, activityNow, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll, playAll, studyText, sweepBack,
   sweepEdited, sweepEta, sweepFrac, sweepJob, sweepKey, sweepLimit, sweepShowsField, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease,
   syncPhases
 } from './sweeps.js';
@@ -164,12 +164,24 @@ export function sweepsListChanged() {
   if (swSigCheck()) swShow(dock.dataset.tab || 'play'); else sweepsSync();
 }
 
-/* the label a panel gave a swept setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the dock names
-   and units its rows by it (a sweep not drawn in a panel yet: by its path) */
+/* the label a panel gives a setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the dock names and units
+   its rows by it. A part not looked at since its bench was opened has its panel made once, out of sight, for them */
 export const SWEEP_LABELS = new Map();
-const swLabel = (el, path) => SWEEP_LABELS.get(sweepKey(el, path)) || paramLabel(path);
-export const swUnit = (el, path) => { const l = SWEEP_LABELS.get(sweepKey(el, path)); return l ? (/\(([^()]+)\)\s*$/.exec(l) || [])[1] || '' : PLACE_UNIT[path] || ''; };
-const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (before its panel is drawn)
+const labelled = new WeakSet();
+function swLabel(el, path) {
+  const key = sweepKey(el, path);
+  if (!SWEEP_LABELS.has(key) && !labelled.has(el) && !(path in PLACE_UNIT)) {
+    labelled.add(el);
+    const box = h('aside', { class: 'rt-panel rt-dataprobe', 'aria-hidden': 'true' });
+    document.body.append(box);
+    try { panelInto(box, el); } catch (err) { /* its path will do */ } finally { box.remove(); }
+  }
+  return SWEEP_LABELS.get(key) || paramLabel(path);
+}
+/* a swept setting's name on the other tabs and in a video's caption: the words the page has for it, else its panel's */
+export const settingName = (el, path) => paramNamed(path) ? paramLabel(path) : swLabel(el, path).replace(/\s*\(.*\)$/, '');
+export const swUnit = (el, path) => PLACE_UNIT[path] || (/\(([^()]+)\)\s*$/.exec(swLabel(el, path)) || [])[1] || '';
+const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (known without its panel)
 
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To (its spread for a
    tolerance study, ±, is on the Tolerance tab), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
@@ -178,6 +190,7 @@ function fillPlay() {
   const box = document.getElementById('swPlayList'), note = document.getElementById('swPlayNote');
   const list = allSweeps();
   if (!list.length) { box.replaceChildren(); box._refs = []; note.hidden = true; return; }
+  for (const [el, path] of list) swLabel(el, path);          // (first: a panel made for its names keeps what it refreshes apart)
   box._refs = withRefs(() => {
     const num = (el, path, key, label, opts = {}) => {
       const sw = el.sweeps[path], id = 'rtf' + setFid(fid + 1);

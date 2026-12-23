@@ -8,13 +8,13 @@ import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, zOf } from '../engines/trace.js';
 import { W, requestRender, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
-import { allSweeps, isPlaying, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { allSweeps, isPlaying, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricWhy, scanBench,
   metricKind, metricRaw, metricRead, metricText, metricsFor, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
 } from './optimise.js';
-import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, swUnit, sweepsPref } from './sweeps-window.js';
+import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
 import { boxNote, limitText, mainPanel, phoneSheet, readEntry, refusalText, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
@@ -494,7 +494,7 @@ export function wireTours() {
       varsBox.replaceChildren();
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: !off.has(el.id + '|' + path), 'data-k': el.id + '|' + path });
-        const sw = el.sweeps[path], name = el.name + ': ' + paramLabel(path);
+        const sw = el.sweeps[path], name = el.name + ': ' + settingName(el, path);
         const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
           value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
         pm.addEventListener('change', () => {
@@ -528,7 +528,7 @@ export function wireTours() {
       for (const r of S.rows) {
         const d = v => v === null ? 'no reading' : (v > 0 ? '+' : '') + metricText(key, v);
         table.append(h('tr', null,
-          h('td', null, r.part + ': ' + paramLabel(r.path)),
+          h('td', null, r.part + ': ' + r.name),
           h('td', { class: 'n' }, d(r.dLo)),
           h('td', { class: 'n' }, d(r.dHi)),
           h('td', { class: 'n' }, metricText(key, r.worst)),
@@ -578,7 +578,7 @@ export function wireTours() {
       const read = metricRead([[target, key]]);
       run(sensitivityGen(vars, target, key, true), 'Sensitivity', vars.length, '', S => {
         keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key, read,
-          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, name: settingName(r.el, r.path), lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
         shown = STUDIES.sensitivity; showSens();
       });
     });
@@ -680,7 +680,7 @@ export function wireTours() {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
         cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
         const sw = el.sweeps[path];
-        varsBox.append(h('label', null, cb, el.name + ': ' + paramLabel(path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
+        varsBox.append(h('label', null, cb, el.name + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
       termsBox.replaceChildren();
       for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
@@ -715,7 +715,7 @@ export function wireTours() {
         if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0]);
         else drawConvergence(scanCv, r.history);
         result.textContent = (r.improved ? 'Better' : 'Nothing beat the starting settings; they are kept') + ' (' + r.evals + ' traces' + (r.stopped ? ', stopped early' : '') + ').' + readSaid({ read });
-        const rows = vars.map(([el, path], i) => [el.name + ': ' + paramLabel(path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
+        const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
         terms.forEach((q, i) => rows.push([q.target.name + ', ' + (metricByKey(q.key) || {}).label + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
           metricText(q.key, r.raw0[i]) + (r.improved ? ' \u2192 ' + metricText(q.key, r.rawBest[i]) : '')]));
         if (terms.length > 1) rows.push(['Merit (1 each at the start, weighted)', f(r.startMerit) + (r.improved ? ' \u2192 ' + f(r.bestMerit) : '')]);
@@ -762,7 +762,7 @@ export function wireTours() {
     nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
       const was = varSel.value;
-      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, paramLabel(path) + ' of ' + el.name)));      // (the setting first: a closed box too narrow for both cuts the part's name)
+      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + el.name)));      // (the setting first: a closed box too narrow for both cuts the part's name)
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
       nameVar();
       fillTargets(targetSel);
@@ -837,7 +837,7 @@ export function wireTours() {
       const n = scanSteps();
       if (studyJob) return;
       const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max], read = metricRead([[target, key]]);
-      const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
+      const m = metricByKey(key) || {}, name = el.name + ': ' + settingName(el, path);
       const own = studiesOf(), of = scanBench(el, path, start), unit = swUnit(el, path);
       runBtn.disabled = true; clearScan();
       let had = [], drawn = 0;

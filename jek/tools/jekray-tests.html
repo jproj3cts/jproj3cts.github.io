@@ -19264,6 +19264,22 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'A sweep in a bench just opened is named and has its unit in the dock and the Scan tab, its part not looked at yet',
+    why: 'after a reload a grating’s Bragg wavelength was “centre”, with no nm, until its panel was opened',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), sw = { min: 1549, max: 1551, freq: 0.5, phase: 0, wave: 'sine' };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'fbg', id: 'newG', name: 'Grating A', x: 0, y: 0, centre: 1550, sweeps: { centre: sw } }, { type: 'source', id: 'newS', name: 'Laser A', x: 0, y: 40, wavelength: 1550, sweeps: { wavelength: sw } }] }); J.select(null);
+      D.getElementById('btnSweepsWin').click(); await wait(60);
+      const play = [...D.querySelectorAll('#swPlayList .rt-swname')].map(t => t.textContent);
+      D.getElementById('btnScan').click(); await wait(60);
+      const scan = [...D.getElementById('scanVar').options].map(o => o.textContent), left = D.querySelectorAll('.rt-dataprobe').length; D.getElementById('sweepsClose').click();
+      const ok = play.join('|') === 'Grating ABragg wavelength nm|Laser AWavelength nm' && scan.join('|') === 'Bragg wavelength of Grating A|wavelength of Laser A' && !left;
+      if (!ok) console.log('sweep names', JSON.stringify([play, scan, left]));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

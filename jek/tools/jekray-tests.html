@@ -20392,10 +20392,10 @@ const TESTS = [
           if (up(D.getElementById('swBusy'))) strip++;
           if (row) passes.add(row.split(':')[0]);
           if (bench && row) { n++; if (bench !== row) apart.push([bench, row]); }
-          if (scan === null && passes.has('Full render')) { D.querySelector('[data-swtab="scan"]').click(); await wait(300); scan = up(D.getElementById('swBusy')) && D.getElementById('swBusyText').textContent; D.querySelector('[data-swtab="play"]').click(); await wait(250); }
+          if (scan === null && passes.has('Pass 2 of 2, full render')) { D.querySelector('[data-swtab="scan"]').click(); await wait(300); scan = up(D.getElementById('swBusy')) && D.getElementById('swBusyText').textContent; D.querySelector('[data-swtab="play"]').click(); await wait(250); }
         }
         J.sweepPause();
-        const ok = n > 5 && !apart.length && !moved && !strip && passes.has('Low-resolution preview') && passes.has('Full render') && /^Full render: step \d+ of 10/.test(scan || '');
+        const ok = n > 5 && !apart.length && !moved && !strip && passes.has('Pass 1 of 2, low-resolution preview') && passes.has('Pass 2 of 2, full render') && /^Pass 2 of 2, full render: step \d+ of 10/.test(scan || '');
         if (!ok) console.log('one message', JSON.stringify({ n, apart: apart.slice(0, 3), moved, strip, passes: [...passes], scan }));
         return ok ? 1 : 0;
       } finally { f.remove(); }

@@ -526,8 +526,8 @@ export function drawMeasures() {
   if (!list.length) return;
   ctx.save();
   /* on a figure (white paper): the figure's font at its size, on a white card, in a dark amber that reads on white, or
-     black when the parts are black and white */
-  const paper = figure && figure.tidy, k = paper && figure.labelPx ? figure.labelPx / 11 : 1, INK = paper ? (partsBw() ? '#000000' : '#8a5a00') : '#ffe28a';
+     black when the parts are black and white; that amber on a light bench too */
+  const paper = figure && figure.tidy, k = paper && figure.labelPx ? figure.labelPx / 11 : 1, INK = paper ? (partsBw() ? '#000000' : '#8a5a00') : lightLayer ? '#8a5a00' : '#ffe28a';
   ctx.font = (11 * k).toFixed(3) + 'px ' + (paper ? figure.font : getCss('--jek-mono')); ctx.lineWidth = 1.4 * k;
   // an angle's figure stands inside its arc, or where that would lie on another figure, about its corner where it does
   // not; the rulers' are put first, so it is the angles' that give way

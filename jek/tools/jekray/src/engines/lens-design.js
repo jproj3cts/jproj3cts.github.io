@@ -1,3 +1,4 @@
+import { faceMadeTight, tightestRadius } from '../core/geometry.js';
 import { DESIGN_KEY, MC_MAX, asmApply, asmMembers, asmPrescription, normCond, normDesign, stackRings } from '../core/assembly.js';
 import { deg, nextName, project, uid } from '../state/project.js';
 import { normElement } from '../state/elements.js';
@@ -148,6 +149,17 @@ export function setV(P, at, v) {
   else if (at.image) P.image = isFinite(v) ? v : P.image;
   else if (isFinite(v)) P.gaps[at.i] = gapMayBeNegative(P, at.i) ? v : Math.max(0, v);
 }
+/* how a surface's radius and conic stand to its clear radius: the greatest curvature, and conic, with which it reaches its edge */
+const reachOf = s => { const h = s.own ? s.own.semi : s.semi; return h > 0 && isFinite(h) ? h : 0; };
+export const curvMost = s => { const h = reachOf(s) && !s.sec ? tightestRadius(reachOf(s), s.k || 0, 0) : 0; return h ? 1 / h : Infinity; };
+export const conicMost = s => (reachOf(s) && !s.sec && s.R ? Math.max(-1, (s.R / reachOf(s)) ** 2 - 1) : Infinity);
+/* a design's curved faces as its parts have them, before a change; and why the change cannot be kept (a face it made too tight
+   to reach its edge), or '' */
+export const designFaces = asm => new Map(asmMembers(asm).map(e => [e.id, JSON.parse(JSON.stringify({ type: e.type, diameter: e.diameter, length: e.length, R: e.R, k: e.k, offset: e.offset, retro: e.retro, surfaces: e.surfaces ? e.surfaces.map(s => ({ R: s.R, k: s.k, semi: s.semi })) : [] }))]));
+export function facesRefused(asm, was) {
+  for (const e of asmMembers(asm)) { const no = faceMadeTight(was.get(e.id), e); if (no) return (e.name || 'A part') + ': ' + no.charAt(0).toLowerCase() + no.slice(1); }
+  return '';
+}
 /* a surface's sag at height h in the plane of the fields (core/sag.js; NaN beyond a sphere's edge) */
 export const surfSag = sagInPlane;
 
@@ -217,7 +229,9 @@ export function solveDesign(asm, P) {
         sf.R = 1 / (c0 + d);
         const p1 = 1 / efl(), want = 1 / (s.v * c.aperture.v);
         const c1 = Math.abs(p1 - p0) > 1e-15 ? c0 + (want - p0) * d / (p1 - p0) : c0;
-        sf.R = Math.abs(c1) < 1e-12 ? null : 1 / c1;
+        const most = curvMost(sf), held = Math.abs(c1) > most;         // (no tighter than the face can be and reach its edge)
+        sf.R = Math.abs(c1) < 1e-12 ? null : 1 / (held ? Math.sign(c1) * most : c1);
+        if (held && pass) notes.push('The F-number solve on surface ' + (at.i + 1) + ' wants a radius of ' + (+(1 / c1).toPrecision(4)) + ' mm, too tight for the face to reach its edge: held at ' + (+sf.R.toPrecision(5)) + ' mm.');
         if (!isFinite(c1) && pass) notes.push('The F-number solve on surface ' + (at.i + 1) + ' has no answer.');
       }
     }

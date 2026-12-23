@@ -126,7 +126,7 @@ One row a surface, from the object to the image:
 
 | column | |
 |---|---|
-| Radius | in mm; Flat (or empty) for a plane surface |
+| Radius | in mm; Flat (or empty) for a plane surface. One too tight for the surface to reach its clear radius (see [Lens](/jek/docs/jekray/free-space/lens/)) is refused |
 | Thickness | the gap to the next surface: a lens's centre thickness inside it, the air between parts (negative puts the next part behind this one; after a mirror the distance runs along the turned light, so it is positive); on the last surface, the image distance |
 | Glass | inside a lens, any catalogue glass by name, or a model glass as nd/Vd; air between parts |
 | Clear radius | a lens surface's own (set larger than its lens, the lens grows); the stop's is set by the aperture |

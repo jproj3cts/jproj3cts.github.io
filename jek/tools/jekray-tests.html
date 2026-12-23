@@ -6798,8 +6798,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A number box for a radius refuses one too tight for its face to reach the edge, on a lens and a mirror; a paraboloid may have it',
-    why: 'a sphere of radius R spans 2R at most: under 12.7 mm it cannot cross a 25.4 mm lens, 12.7 mm (a ball) can; a paraboloid has no such limit; a script still sets what it likes (1 when all hold)',
+    name: 'A radius too tight for its face to reach the edge is refused, on a lens and a mirror, and so is a width or conic that would make one; a paraboloid may have it; a file that has one says so',
+    why: 'a sphere of radius R spans 2R at most: under 12.7 mm it cannot cross a 25.4 mm lens, 12.7 mm (a ball) can; a paraboloid has no such limit; a wider diameter, a conic or a mirror’s width typed after the radius is refused as well, a script is told so, and a file that has such a face opens with its part saying so (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -6813,9 +6813,15 @@ const TESTS = [
       J.select('M'); await wait(50);
       S.mirror = put(box('Radius'), '10'); S.kept4 = !J.byName('M').R;
       put(box('Conic'), '-1'); S.para = put(box('Radius'), '10'); S.took2 = J.byName('M').R === 10;
-      J.setParam('Lens', 'surfaces.0.R', 5); S.script = R() === 5;
+      const told = f => { try { f(); return ''; } catch (e) { return e.message; } };
+      J.select('Lens'); await wait(50);
+      S.wide = put(box('Diameter'), '30'); S.dia = J.byName('Lens').diameter === 25.4; S.narrow = put(box('Diameter'), '20'); put(box('Diameter'), '25.4');
+      S.script = /does not reach the edge/.test(told(() => J.setParam('Lens', 'surfaces.0.R', 5))) && /15 mm or more/.test(told(() => J.set('Lens', { diameter: 30 }))) && R() === 12.7;
+      J.select('M'); await wait(50); S.mwide = put(box('Width'), '900'); S.mk = put(box('Conic'), '0'); S.kept5 = J.byName('M').k === -1;
+      J.load(bench('tightfile', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens({ diameter: 25.4, surfaces: [{ R: 5 }, { R: -50 }] })])); J.select('Lens'); await wait(50);
+      S.file = R() === 5 && /A face that cannot be made.*Face 1 has a radius of 5 mm, which does not reach its edge/.test((d.querySelector('#panel .rt-assumed') || {}).textContent || '') && J.assumedOn().join() === 'Lens';
       const no = /^A radius under 12.7 mm does not reach the edge of this face/;
-      const ok = no.test(S.tight) && no.test(S.under) && /too curved/.test(S.focal) && no.test(S.mirror) && !S.ball && !S.para && S.kept && S.kept2 && S.kept3 && S.kept4 && S.took && S.took2 && S.script;
+      const ok = no.test(S.tight) && no.test(S.under) && /too curved/.test(S.focal) && no.test(S.mirror) && !S.ball && !S.para && S.kept && S.kept2 && S.kept3 && S.kept4 && S.took && S.took2 && S.script && /^Wider than 25\.4 mm, a face of radius 12\.7 mm does not reach its edge/.test(S.wide) && S.dia && !S.narrow && !S.mwide && /^With a conic over -0\.9995/.test(S.mk) && S.kept5 && S.file;
       if (!ok) console.log('tight', JSON.stringify(S));
       return ok ? 1 : 0;
     },

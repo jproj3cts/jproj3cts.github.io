@@ -1,3 +1,4 @@
+import { tightFaces } from '../core/geometry.js';
 import { clamp } from '../core/constants.js';
 import { fmtGHz, fmtLen, fmtWl } from '../core/format.js';
 import { GLASS, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
@@ -711,19 +712,19 @@ export function askForMaterial(apply) {
 export const unknownGlass = m => !!m && !m.table && !m.nlc && m.glass !== 'AIR' && m.glass !== 'custom' &&
   !glassKey(m.glass) && !RF_MAT[m.glass] && !isFinite(m.nd);
 export const unknownGlassNote = m => h('p', { class: 'rt-glasswarn wide' }, m.glass + ' is not in the glass catalogue and no index came with it, so it traces as n = 1.5. Choose it, or its equivalent, under Material, or set a constant index.');
-/* everything a part's import assumed, and any glass it has that traces as n = 1.5 */
+/* everything a part's import assumed, any glass it has that traces as n = 1.5, and any face too tight to reach its edge */
 export function partAssumptions(el) {
   const out = [...(el.assumed || [])];
   const mats = el.type === 'lens' ? el.materials || [] : el.material && typeof el.material === 'object' ? [el.material] : [];   // (a detector's material is a name, not a glass)
   for (const m of mats) if (unknownGlass(m)) out.push(m.glass + ' is not in the glass catalogue and no index came with it, so it traces as n = 1.5: choose it under Material.');
-  return [...new Set(out)];
+  return [...new Set(out)].concat(tightFaces(el));
 }
 /* the red box at the top of its panel */
 export function assumedBox(el) {
   const list = partAssumptions(el);
   if (!list.length) return null;
   const box = h('div', { class: 'rt-assumed', role: 'note' },
-    h('strong', null, 'Imported with assumptions'),
+    h('strong', null, list.length > tightFaces(el).length ? 'Imported with assumptions' : 'A face that cannot be made'),
     h('ul', null, ...list.map(t => h('li', null, t))));
   if (el.assumed && el.assumed.length) box.append(h('button', { type: 'button', class: 'rt-link', title: 'Clear the import\u2019s notes once you have checked them (a glass with no index stays flagged until it is chosen)',
     onclick: () => { checkpoint(); delete el.assumed; changed(true); } }, 'Dismiss'));

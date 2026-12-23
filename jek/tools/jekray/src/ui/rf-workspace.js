@@ -8,10 +8,10 @@ import { applyGrin, grinDesign, grinSlab, normGrin } from '../core/grin.js';
 import { openCoatDesign } from './coat-workspace.js';
 import { saveDrawingSvg, saveDrawingsPdf } from './lens-drawing.js';
 import { rfDrawableParts } from '../engines/lens-drawing.js';
-import { V, normCoat, project, uid } from '../state/project.js';
+import { V, normCoat, project, uid, history } from '../state/project.js';
 import { getEl, normElement } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
-import { commitDesign, designOf, designPrescription, insertSinglet, removeSurface, surfSag, surfaceParts } from '../engines/lens-design.js';
+import { commitDesign, designOf, designPrescription, insertSinglet, removeSurface, surfSag, surfaceParts, designFaces, facesRefused } from '../engines/lens-design.js';
 import { RF_LENS_TYPES, RF_MERIT_OPS, RF_MERIT_SENSES, RF_TOL_KINDS, rfGrinInto, rfMeritReport, normRfMeritOps, rfZonesAt, normRfTol, rfMcPlan, rfSensitivity, rfYield, rfBand, rfOptProblem, rfOptStart, rfOptStep, rfOptVars, rfPattern, rfBandSweep, rfScan, rfSynth, rfSyncCond, rfMcOf, rfMcAdd, rfMcRemove, rfMcSwitch, rfMcKey, rfMcValue, rfSetKey, rfPhaseMap, rfCrossPol, rfWaistView, rfThermal, RF_T0 } from '../engines/rf-design.js';
 import { diverge, heat, linePlot } from './lens-analyses.js';
 import { HOUSINGS } from '../engines/lens-thermal.js';
@@ -22,7 +22,7 @@ import { matchLayer } from './panels.js';
 import { greyInk, setSelection } from './render.js';
 import { changed, saveFile, toast } from './actions.js';
 import { opticShow, useOnBench } from '../io/designs.js';
-import { checkpoint, redo, undo } from './tabs.js';
+import { checkpoint, dropStep, redo, undo } from './tabs.js';
 import { barPiece, openLensDesign, shareBar } from './lens-workspace.js';
 import { fmtWs } from '../core/format.js';
 import { saveRfReport } from './rf-report.js';
@@ -210,10 +210,13 @@ function rwDraw() {
 /* a change to the parts: undoable, written to the parts, the horns following, shown */
 function rwEdit(fn) {
   checkpoint();
-  const asm = RW.asm, P = designPrescription(asm);
+  const asm = RW.asm, step = history[history.length - 1], faces = designFaces(asm), P = designPrescription(asm);
   const r = fn(P, asm);
   if (typeof r === 'string') { toast(r, true); return; }
   if (r !== false) commitDesign(asm, P);
+  // (a face made too tight to reach its edge: the design as it was)
+  const no = facesRefused(asm, faces);
+  if (no) { dropStep(step); rwAfterUndo(); toast(no + ' The design is as it was.', true); return; }
   const P2 = designPrescription(asm);
   rfSyncCond(asm, P2); rwToBench(asm, P2);
   changed(false);

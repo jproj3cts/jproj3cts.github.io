@@ -6,6 +6,7 @@ import { applyRf, normRf } from '../core/rf.js';
 import { applyPulse } from '../core/pulses.js';
 import { fanFromGauss } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
+import { reachHeld } from '../core/geometry.js';
 import { project } from './project.js';
 import { ccdSettle } from '../parts/ccd.js';
 import { selected } from './elements.js';
@@ -26,7 +27,24 @@ export function getPath(el, path) {
   for (const k of path.split('.')) { if (o === null || o === undefined) return undefined; o = o[k]; }
   return o;
 }
+/* a face's settings asked for past what it can reach, kept until this run of settings is over: several set one after
+   another (a sweep's step, a bench put back) are each had once the others allow it, whatever their order */
+let asked = null;
+function reachSet(el, path, v) {
+  const h = reachHeld(el, path, v), A = asked && asked.get(el);
+  if (A) delete A[path];
+  if (!h) return v;
+  if (!asked) { asked = new Map(); queueMicrotask(() => { asked = null; }); }
+  if (!asked.has(el)) asked.set(el, {});
+  asked.get(el)[path] = v;
+  return h.v;
+}
 export function setParam(el, path, v) {
+  setOne(el, path, v);
+  const A = asked && asked.get(el);
+  if (A) for (const q of Object.keys(A)) if (q !== path) { const h = reachHeld(el, q, A[q]); if ((h ? h.v : A[q]) !== getPath(el, q)) setOne(el, q, A[q]); }
+}
+function setOne(el, path, v) {
   const keys = path.split('.');
   const last = keys.pop();
   let starWas = null;                                      // a star coupler's counts before, to move its fibres
@@ -116,6 +134,7 @@ export function setParam(el, path, v) {
   }
   if (keys[0] === 'gaps') v = Math.max(0, v);
   if (!keys.length && (last === 'z' || last === 'tip' || last === 'roll')) { ({ z: setZ, tip: setTip, roll: setRoll })[last](el, v); return; }
+  v = reachSet(el, path, v);                              // a face kept to what can be made
   if (path === 'trapD') { el.trapR = Math.max(1, v / 2); return; }
   o[last] = v;
   if (el.type === 'ccd') ccdSettle(el);                   // its pixels kept in range, its width its pixels' own

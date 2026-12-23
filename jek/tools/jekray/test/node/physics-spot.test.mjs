@@ -154,3 +154,37 @@ test('the working f/number is of the light the tightest opening on the way lets 
   near(f(lens({ length: 2 })).fnum, 100, 1e-3, 'the lens\'s own rim');
   near(f({ type: 'mirror', id: 'M', name: 'M', x: -30, y: 0, angle: 135, length: 2 }, lens({ x: -30, y: 40, angle: 90 })).fnum, 200 / Math.SQRT2, 1e-3, 'a small fold mirror at 45°');
 });
+
+test('the Strehl ratio of a Gaussian beam short of its focus and past it is the closed form\'s, on any grid, round or not', () => {
+  // SP-30. A beam of radius w leaves a thin lens of focal length f; L on, it is w' wide, w'^2 = w^2 ((1 - L / f)^2 + (lam L / pi w^2)^2), and
+  // its middle is 2 / (pi w'^2) of its power bright. All of it in step would be (Int |E| dA / lam L)^2 = 2 pi w^2 / (lam L)^2. The ratio is
+  // (lam L / (pi w w'))^2. A beam with no lens (f far off) goes the same way: 5.26e-7 for w 5 mm, 90 mm on
+  const lam = 632.8e-6, want = (w, f, L) => (lam * L) ** 2 / (Math.PI ** 2 * w ** 4 * ((1 - L / f) ** 2 + (lam * L / (Math.PI * w * w)) ** 2));
+  const thin = f => ({ type: 'mask', id: 'A', name: 'A', x: 0, y: 0, angle: 0, length: 40, amp: '1', delay: '-(sqrt(r^2+' + f + '^2)-' + f + ')/lambda' });
+  near(want(2, 55, 35), 2.3491e-5, 1e-4, 'the closed form'); near(want(5, 1e9, 90), 5.2582e-7, 1e-4, 'the closed form');
+  for (const [w, f, Ls] of [[2, 55, [20, 35, 45, 50, 53, 54.8, 55, 57, 70]], [5, 1e9, [90]]]) for (const popModel of ['auto', '2d']) for (const popN of [128, 256, 512]) for (const x of Ls) {
+    if (popModel === '2d' && popN === 512 && x !== 35) continue;                  // (a second each)
+    const D = PC.diffraction(open('field', [laser({ x: -10, w0: w, width: 4 * w, popModel, popN }), thin(f), screen({ x })]).el('C'));
+    near(D.strehl, want(w, f, x), 0.005, D.engine + ' at ' + popN + ', ' + x + ' mm on from f ' + f);
+  }
+});
+test('the Strehl ratio well short of a real lens\'s focus is a ray trace and an integral\'s', () => {
+  // SP-30, the bench it was seen on: 0.0256 was read. Rays by Snell's law to the plane of the last vertex, the light between two of them kept,
+  // and the sum of i U exp(ikr) z / (lam r^2) there to the point on the axis, against every part of it in step
+  const lam = 633e-6, k = 2 * Math.PI / lam, L2 = 0.633 ** 2, R = 56.7, t = 4, w = 2, L = 35 - t / 2, N = 40000, dh = 9 / N;
+  const n = Math.sqrt(1 + 1.03961212 * L2 / (L2 - 0.00600069867) + 0.231792344 * L2 / (L2 - 0.0200179144) + 1.01046945 * L2 / (L2 - 103.560653));
+  const ray = h => {
+    const z1 = R - Math.sqrt(R * R - h * h), a = Math.asin(h / R), th = a - Math.asin(Math.sin(a) / n), dz = Math.cos(th), dy = -Math.sin(th);
+    const c = t - R, b = (z1 - c) * dz + h * dy, s = -b + Math.sqrt(b * b - (z1 - c) ** 2 - h * h + R * R), z2 = z1 + s * dz, y2 = h + s * dy;
+    const nz = (z2 - c) / R, ny = y2 / R, ci = dz * nz + dy * ny, g = Math.sqrt(1 - n * n * (1 - ci * ci)) - n * ci, ez = n * dz + g * nz, ey = n * dy + g * ny, q = (t - z2) / ez;
+    return [y2 + q * ey, z1 + n * s + q];
+  };
+  let re = 0, im = 0, all = 0;
+  for (let i = 0; i < N; i++) {
+    const h = (i + 0.5) * dh, [y, W] = ray(h), dy = ray(h + dh / 2)[0] - ray(h - dh / 2)[0], A = Math.sqrt(Math.exp(-2 * h * h / (w * w)) * h * dh / (y * dy)) * 2 * Math.PI * y * dy, r = Math.hypot(y, L);
+    re += A * L / (r * r) * Math.cos(k * (W + r)); im += A * L / (r * r) * Math.sin(k * (W + r)); all += A / L;
+  }
+  const want = (re * re + im * im) / (all * all);
+  const lens = { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R }, { R: -R }], gaps: [t], materials: [{ glass: 'N-BK7' }] };
+  for (const popN of [128, 256, 512]) near(PC.diffraction(open('field', [laser({ wavelength: 633, w0: w, width: 8, popN }), lens, screen({ x: 35 })]).el('C')).strehl, want, 0.01, 'at ' + popN);
+});

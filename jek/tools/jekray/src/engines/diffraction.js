@@ -543,6 +543,37 @@ function strehlIdeal(sg, len) {
   }
   return Iideal;
 }
+/* What a sum of samples times exp(i b u) (u the square of the distance from the axis) cannot follow: the amplitudes, added up,
+   of the samples from which the light turns by more than SUM_TURN on the way to the next. The light has a curvature of its
+   own, which b may undo (at a focus it does, and nothing turns): found from how far its phase goes from sample to sample.
+   popDiffraction holds it against what the whole sum should come to: more than SUM_LOST of that and the sum is not used. */
+const SUM_TURN = 1.25 * Math.PI, SUM_LOST = 0.005;
+function ownCurve(n, at, u) {
+  let a = 0, w = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const [x, y] = at(i), [p, q] = at(i + 1), c = p * x + q * y, s = q * x - p * y, m = Math.hypot(c, s), du = u(i + 1) - u(i);
+    if (m > 0) { a += m * Math.atan2(s, c) * du; w += m * du * du; }
+  }
+  return w > 0 ? a / w : 0;
+}
+function sumLost(re, im, r, b, wt) {
+  const n = re.length, u = i => r[i] * r[i], B = Math.abs(b + ownCurve(n, i => [re[i], im[i]], u));
+  let S = 0;
+  for (let i = 0; i < n; i++) if (B * (i + 1 < n ? u(i + 1) - u(i) : u(i) - u(i - 1)) > SUM_TURN) S += Math.hypot(re[i], im[i]) * wt(i);
+  return S;
+}
+function sumLost2(F, bx, by) {
+  const N = F.N, M = N / 2, out = [];
+  // each way across, the light's own curvature on the lines through its middle, and how far out the samples keep up with it
+  for (const [b, d, o] of [[bx, F.ax.d, i => M * N + i], [by, F.ay.d, i => i * N + M]]) {
+    const c = fieldComps(F).map(([kr, ki]) => { let p = 0; for (let i = 0; i < N; i++) p += F[kr][o(i)] ** 2 + F[ki][o(i)] ** 2; return [p, F[kr], F[ki]]; }).sort((x, y) => y[0] - x[0])[0];
+    const B = Math.abs(b + ownCurve(N, i => [c[1][o(i)], c[2][o(i)]], i => ((i - M) * d) ** 2));
+    out.push(SUM_TURN / (2 * B * d * d));
+  }
+  let S = 0;
+  for (const [kr, ki] of fieldComps(F)) for (let j = 0; j < N; j++) for (let i = 0, q = j * N, far = Math.abs(j - M) > out[1]; i < N; i++, q++) if (far || Math.abs(i - M) > out[0]) S += Math.hypot(F[kr][q], F[ki][q]);
+  return S;
+}
 export function popDiffraction(el, R, opts) {
   const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
@@ -570,10 +601,13 @@ export function popDiffraction(el, R, opts) {
   const Iideal = noStrehl ? 0 : strehlIdeal(sg, len);
   const kk = 2 * Math.PI * sg.F0.n / sg.F0.lam0, lamT = sg.F0.lam0 / sg.F0.n;
   // The actual field's on-axis value by the same direct sum, against what the transforms
-  // gave: the ratio calibrates the propagated peak, so both sides share one numerics
+  // gave: the ratio calibrates the propagated peak, so both sides share one numerics. Away from a focus the sum's terms
+  // turn from one sample to the next, and where they turn by more than a half turn the sum is not the integral: where that
+  // much light is past it, the propagated peak stands as it is (sumLost)
   let calib = 1;
   {
     const A0 = sg.F0;
+    let lost = 0;
     let Er = 0, Ei = 0, Ew = 0;
     const add = (re, im, ph, wgt) => { const c = Math.cos(ph), s = Math.sin(ph); Er += (re * c - im * s) * wgt; Ei += (re * s + im * c) * wgt; };
     if (sg.eng === '2d') {
@@ -594,16 +628,18 @@ export function popDiffraction(el, R, opts) {
         Ew += Er * Er + Ei * Ei;
       }
       Er = Math.sqrt(Ew); Ei = 0;
+      lost = sumLost2(A0, bx, by) * wgt;
     } else {
       const Q = qdht(A0.re.length), r = popRadii(Q, A0.R), V = Q.S / (2 * Math.PI * A0.R);
       const b = (A0.sphere ? -kk / (2 * A0.z) : 0) - kk / (2 * len);
       for (let i = 0; i < Q.N; i++) add(A0.re[i], A0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
+      lost = sumLost(A0.re, A0.im, r, b, i => Q.inv[i]) / (Math.PI * V * V);
     }
     const direct = (Er * Er + Ei * Ei) / (lamT * len) ** 2;
     // (the round grid has no sample on the axis: its value there is the field's own sum, not a curve through the first three,
     // which on a coarse grid reads a sharp peak a percent or two low)
     const viaT = sg.eng === '2d' ? st.axis : popIntensityAt(G)(0);
-    if (viaT > 0.5 * (st.peak || 1) && direct > 0) calib = direct / viaT;
+    if (viaT > 0.5 * (st.peak || 1) && direct > 0 && lost < SUM_LOST * Math.sqrt(viaT) * lamT * len) calib = direct / viaT;
   }
 
   // The highest frequency the light can carry here, set by the tightest opening on its way (openCutoff), each way across.

@@ -10,7 +10,7 @@ const { loadProject } = await import('../../src/state/elements.js');
 const ST = await import('../../src/state/project.js');
 const TRACE = await import('../../src/engines/trace.js');
 const { refIndex } = await import('../../src/core/glass.js');
-const { faceArrivals, detectorReading } = await import('../../src/engines/fibre-face.js');
+const { faceArrivals, detectorReading, notRead } = await import('../../src/engines/fibre-face.js');
 
 const { screenStats } = await import('../../src/engines/screen-stats.js');
 const { aberrations, diffraction } = await import('../../src/engines/pd-cavity.js');
@@ -201,5 +201,22 @@ test('the Aberrations tab gives the same figures whatever the source draws its r
     near(Math.abs(q.axis.poly[3]) + Math.abs(q.axis.poly[1]), 0, 1e-6, name + ': no odd term on axis');
     for (const k of ['W131', 'W020', 'W22T']) near(q.A.seidel[k], line.A.seidel[k], 1e-6, name + ': ' + k);
     assert.equal(JSON.stringify(byId('S')), q.was, name + ': the source is as it was');
+  }
+});
+
+/* ---------- a detector that is not read ---------- */
+test('a detector or a camera that reads nothing in Rays gives no figure, and says so', async () => {
+  const { metricRaw, partHeadline } = await import('../../src/ui/optimise.js');
+  // two paths of one laser, brought together on what reads them: rays carry no phase to add them with
+  const cube = (id, x, y) => ({ type: 'cube', id, name: id, x, y, angle: 0, size: 25.4 }), mirror = (id, x, y, angle) => ({ type: 'mirror', id, name: id, x, y, angle, length: 40 });
+  const bench = end => [{ ...SRC, width: 2, w0: 1, pol: 's' }, cube('B1', 0, 0), cube('B2', 100, 100), mirror('M1', 100, 0, 135), mirror('M2', 0, 100, -45), end];
+  for (const [end, keys] of [[{ ...DET, x: 200, y: 100, length: 20 }, ['dmw', 'dvolt', 'dsnr']], [{ type: 'ccd', id: 'D', name: 'D', x: 200, y: 100, angle: 180 }, ['cmw', 'cmax', 'cwell', 'csnr']]]) {
+    load(bench(end), RAYS);
+    assert.match(notRead(byId('D')), /path/, 'not read: ' + end.type);
+    for (const k of keys) assert.equal(metricRaw(byId('D'), k), null, end.type + ' ' + k);
+    assert.equal(partHeadline(byId('D')), 'Not read in Rays');
+    load(bench(end), GAUSS);
+    assert.ok(metricRaw(byId('D'), keys[0]) > 0, 'read with Gaussian beams');
+    assert.match(partHeadline(byId('D')), /mW on i?t/);
   }
 });

@@ -11,7 +11,7 @@ import {
   renderedPeriod, sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince,
   stepSince, stepValue, sweepHoldTick, sweepJob
 } from './sweeps.js';
-import { detectorReading, fibreCoupling } from '../engines/fibre-face.js';
+import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
 import { syncPanel } from './panel.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
@@ -93,13 +93,13 @@ export const METRICS = [
   { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const r = fibreCoupling(el); return r ? r.mw : null; } },
   { key: 'dmw', fam: 'device', on: 'detector', label: 'Optical power on the diode (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
-    getEl: el => detectorReading(el).mw },
+    getEl: el => notRead(el) ? null : detectorReading(el).mw },
   { key: 'dvolt', fam: 'device', on: 'detector', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
-    getEl: el => detectorReading(el).V },
-  { key: 'cmw', fam: 'device', on: 'ccd', label: 'Light on the pixels (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => ccdRead(el).mW },
-  { key: 'cmax', fam: 'device', on: 'ccd', label: 'Highest count', fmt: plainTxt, goals: ['match', 'max', 'min'], getEl: el => ccdRead(el).max },
-  { key: 'cwell', fam: 'device', on: 'ccd', label: 'Brightest pixel, share of the full well', fmt: pctTxt, goals: ['match', 'max', 'min'], getEl: el => 100 * ccdRead(el).fillOfWell },
-  { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => ccdRead(el).snr },
+    getEl: el => notRead(el) ? null : detectorReading(el).V },
+  { key: 'cmw', fam: 'device', on: 'ccd', label: 'Light on the pixels (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).mW },
+  { key: 'cmax', fam: 'device', on: 'ccd', label: 'Highest count', fmt: plainTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : ccdRead(el).max },
+  { key: 'cwell', fam: 'device', on: 'ccd', label: 'Brightest pixel, share of the full well', fmt: pctTxt, goals: ['match', 'max', 'min'], getEl: el => notRead(el) ? null : 100 * ccdRead(el).fillOfWell },
+  { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => detectorReading(el).snr },
   { key: 'pdur', fam: 'pulse', on: 'screen', label: 'Pulse duration (fs)', fmt: v => fmtFs(v), goals: ['min', 'match'], getEl: el => { const R = pulseReport(el); return R && R.dur ? R.dur : null; } },
@@ -124,6 +124,9 @@ export const metricByKey = key => METRICS.find(m => m.key === key);
 export function partHeadline(el) {
   if (!el) return '';
   const v = k => metricRaw(el, k), t = (k, x) => metricText(k, x);
+  // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
+  if ((el.type === 'detector' || el.type === 'ccd') && notRead(el)) return 'Not read in Rays';
+  if (el.type === 'detector') { const r = detectorReading(el); if (r.pending && !(r.mw > 0)) return 'Its light is being worked out\u2026'; }
   if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' mW on it' + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : ''); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' mW on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); return r === null ? 'No light reaches it' : 'Spot ' + t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of the light' : ''); }

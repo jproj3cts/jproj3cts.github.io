@@ -184,3 +184,7 @@ Checked, SP-50 to SP-72, 23 Dec 2026 (by an agent that made none of the visits):
 - **As earlier ones**: SP-62 (SP-1, SP-2, SP-11), SP-69 (SP-3).
 - **For the owner**: SP-51 (source files whose width and waist disagree: setting the width on load moves the rays of six examples), SP-58 (what ∿ does on
   Scan), SP-67 ("none: at its limit", or 75.7 dB), SP-70 (names in 3D).
+
+# For the owner, all in the final report (asked for on 23 Dec 2026: no questions before it unless the work is blocked)
+SP-21 smoother sweeps in Rays and Gaussian beams (about 30 steps a second); SP-31 the map's pixels averaged; SP-42 the overview map and panels over parts; SP-43 the wheel over the
+diffraction picture; SP-51 sources whose width and waist disagree in the examples; SP-58 ∿ on Scan; SP-67 signal to noise at the limit; SP-70 names in 3D. Left as they are till then.

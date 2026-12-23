@@ -4332,6 +4332,30 @@ const TESTS = [
 
   { group: 'System, absorption and screens' },
   {
+    name: 'Every choice in the Export figure window shows whole, in a window 1024 px wide',
+    why: '\u201cSingle column, 85 mm\u201d and \u201cBeside the parts, numbered if crowded\u201d were cut short with dots',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.width, bad = [], g = D.createElement('canvas').getContext('2d');
+      J.load(bench('figwords', [src({ name: 'HeNe' }), screen({ name: 'Screen', x: 60 })]));
+      try {
+        rig.style.width = '1024px'; D.getElementById('btnExportFigure').click(); const dlg = D.getElementById('figureDialog');
+        for (const k of ['journal', 'technical', 'slides']) {
+          dlg.querySelector('.rt-figtabs [data-preset="' + k + '"]').click(); await new Promise(r => setTimeout(r, 60));
+          for (const s of dlg.querySelectorAll('.rt-figopts select')) {
+            const c = W.getComputedStyle(s), room = s.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight) - 22;       // (22: the arrow's)
+            g.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily;
+            for (const o of s.options) if (g.measureText(o.text).width > room) bad.push(k + ' ' + o.text + ' ' + Math.round(g.measureText(o.text).width) + ' in ' + Math.round(room));
+          }
+          if (dlg.scrollWidth > dlg.clientWidth + 1) bad.push(k + ' wider than its window');
+        }
+        dlg.querySelector('.rt-figtabs [data-preset="journal"]').click(); dlg.close();
+      } finally { rig.style.width = was; try { W.localStorage.removeItem('jek-rt-figure'); } catch (err) { /* fine */ } }
+      if (bad.length) console.log('figure words', bad.join('; '));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'The steps in the .zmx import window start at one edge, each beside its number',
     why: 'they were centred: \u201c3.\u201d stood far to the left of its words',
     want: 1, tol: 0, unit: ' (1 = as described)',

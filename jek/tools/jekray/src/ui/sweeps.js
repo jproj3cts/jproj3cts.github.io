@@ -8,7 +8,7 @@ import { H, W, requestRender, setDrawHeld } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { modDelta } from '../engines/mods.js';
-import { mcJob, tick, updateSweepButtons } from './optimise.js';
+import { mcJob, scanJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
 import { h } from './dom.js';
 import { cavJob } from './panel-cavity.js';
@@ -137,7 +137,22 @@ function sweepRun(list, n, period) {
   list.forEach(([el, path], k) => setParam(el, path, saved[k]));
   return stepRunBegin(list.map(([el, path]) => [el.id, path]), n, ask, sweepShapes(list), (k, i) => held[i][k]);
 }
+/* where each setting was as its sweep began to play (v), and where the play last left it (at): paused there, its row in
+   the dock offers the way back (ui/sweeps-window.js). Played on from there, the first is kept; set by hand meanwhile,
+   the next play begins from that */
+const began = new WeakMap();
+export function sweepMoved(el, path) { const r = began.get(el) && began.get(el)[path]; if (r) r.at = getPath(el, path); }
+export function sweepBack(el, path) {
+  const r = began.get(el) && began.get(el)[path];
+  return r && !isPlaying(el, path) && r.at !== r.v && r.at === getPath(el, path) ? r.v : null;
+}
 function startLoop() {
+  for (const p of playing.values()) {
+    const el = getEl(p.id); if (!el) continue;
+    const R = began.get(el) || {}, now = getPath(el, p.path);
+    if (!R[p.path] || R[p.path].at !== now) R[p.path] = { v: now, at: now };
+    began.set(el, R);
+  }
   playStep = null;
   fieldWantedWas = fieldWanted();      // (whether the bench shows the field as it starts: sweepBenchEdited sees it asked for later)
   if (!animFrame) { animLast = null; animFrame = requestAnimationFrame(tick); }
@@ -1001,6 +1016,7 @@ export function activityNow() {
       frac: (j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n };
   }
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
+  if (scanJob) return { text: 'Scan: ' + scanJob.i + ' of ' + scanJob.n + ' steps', frac: scanJob.i / scanJob.n };
   if (mcJob) return { text: 'Tolerance study: ' + mcJob.i + ' of ' + mcJob.n + ' trials', frac: mcJob.i / mcJob.n };
   const jobs = [];
   if (popState.job) jobs.push('the diffracted field on the bench');

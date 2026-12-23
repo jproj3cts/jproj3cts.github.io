@@ -1,19 +1,20 @@
-import { sweepsListChanged } from './sweeps-window.js';
+import { sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { clamp } from '../core/constants.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
-import { paraxial, traceScene } from '../engines/trace.js';
+import { holdTrace, paraxial, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { getCss, inkA, requestRender } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing,
   renderedPeriod, sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince,
-  stepSince, stepValue, sweepHoldTick, sweepJob
+  stepSince, stepValue, sweepHoldTick, sweepJob, sweepMoved
 } from './sweeps.js';
 import { detectorReading, fibreCoupling } from '../engines/fibre-face.js';
 import { ccdRead } from '../engines/ccd.js';
 import { syncPanel } from './panel.js';
+import { h } from './dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
 import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
@@ -336,6 +337,7 @@ export function optimiseMany(vars, terms, opts) {
 /* how the best merit fell, trace by trace */
 export function drawConvergence(cv, hist) {
   const { w, hgt, dpr } = plotSize(cv, () => drawConvergence(cv, hist));
+  cv._pick = null;                                                             // (a scan's, drawn here before)
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, w, hgt);
   const ys = hist.filter(isFinite);
   plotCsv(cv, 'optimiser merit', ['trace', 'best_merit'], () => hist.map((m, i) => [i, m]));
@@ -374,8 +376,26 @@ function plotSize(cv, draw) {
   }
   return { w, hgt, dpr };
 }
-export function drawScan(cv, scan, key, best, opts = {}) {
+/* a scanned value to as many figures as its steps need (a mirror stepped by nanometres at 50 mm) */
+export function scanValue(v, pts) {
+  const span = Math.abs(pts[pts.length - 1].v - pts[0].v) / (pts.length - 1) || 1;
+  return String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
+}
+/* the line under a scan's plot: the setting and the reading at the step nearest the pointer, as the designers' plots
+   have it (linePlot in ui/lens-analyses.js); cv._pick, left by each draw, finds the step and draws the line at it */
+function plotPointer(cv) {
+  if (cv._read) return;
+  cv._read = h('div', { class: 'rt-lread mono', 'aria-live': 'off' }, '\u00a0');
+  cv.after(cv._read);
+  cv.addEventListener('pointermove', e => { if (cv._pick) cv._read.textContent = cv._pick(e.clientX - cv.getBoundingClientRect().left); });
+  cv.addEventListener('pointerleave', () => { cv._read.textContent = '\u00a0'; if (cv._pick) cv._pick(null); });
+}
+/* a study's plot put away, its PNG and CSV with it (plotCsv brings them back as it is drawn) */
+export function plotGone(cv) { cv.style.display = 'none'; if (cv._saveRow) cv._saveRow.hidden = true; }
+export function drawScan(cv, scan, key, best, opts = {}, hover = null) {
+  plotPointer(cv);
   const { w, hgt, dpr } = plotSize(cv, () => drawScan(cv, scan, key, best, opts));
+  cv._pick = null;
   const c = cv.getContext('2d');
   c.setTransform(dpr, 0, 0, dpr, 0, 0);
   c.clearRect(0, 0, w, hgt);
@@ -396,30 +416,59 @@ export function drawScan(cv, scan, key, best, opts = {}) {
   c.beginPath();
   pts.forEach((q, i) => i ? c.lineTo(X(q.v), Y(q.raw)) : c.moveTo(X(q.v), Y(q.raw)));
   c.stroke();
-  c.strokeStyle = inkA(0.4);
-  c.setLineDash([3, 3]);
-  c.beginPath(); c.moveTo(X(best), A.t); c.lineTo(X(best), A.t + A.h); c.stroke();
-  c.setLineDash([]);
+  if (best >= v0 && best <= v1) {
+    c.strokeStyle = inkA(0.4);
+    c.setLineDash([3, 3]);
+    c.beginPath(); c.moveTo(X(best), A.t); c.lineTo(X(best), A.t + A.h); c.stroke();
+    c.setLineDash([]);
+  }
+  if (hover) { c.strokeStyle = inkA(0.35); c.beginPath(); c.moveTo(X(hover.v), A.t); c.lineTo(X(hover.v), A.t + A.h); c.stroke(); }
   drawAxes(c, A, [v0, v1], [y0, y1], sx, sy);
+  cv._area = A;
+  cv._pick = px => {
+    if (px === null) { drawScan(cv, scan, key, best, opts); return ''; }
+    const v = v0 + (px - A.l) / A.w * (v1 - v0), q = pts.reduce((a, b) => Math.abs(b.v - v) < Math.abs(a.v - v) ? b : a);
+    drawScan(cv, scan, key, best, opts, q);
+    return sx.title + ' ' + scanValue(q.v, scan) + ' \u00b7 ' + sy.title + ' ' + metricText(key, q.raw);
+  };
 }
 
 /* ---------- A scan: one swept setting stepped through its range ---------- */
 /* n values evenly from From to To, the bench traced at each and the reading taken; the setting put back after.
-   [{ v, raw }] (raw null where nothing reads) */
-export function scanSweep(el, path, target, key, n) {
+   Returns { pts: [{ v, raw }] (raw null where nothing reads), n, moved }.
+   ms given: it yields { i, n, pts } after each so many milliseconds' steps, for the page to go on. The bench is then as
+   it was set, traced so, and is what the page draws, saves and lets be changed meanwhile; the scan takes up again from
+   its own last trace, so it reads what it would have read all at once. The bench changed meanwhile, it ends there
+   (moved), as the steps to come would be another bench's. */
+export function* scanGen(el, path, target, key, n, ms) {
   pauseAll();
-  const sw = el.sweeps[path], start = getPath(el, path);
+  const { min, max } = el.sweeps[path], start = getPath(el, path), pts = [];
   n = Math.round(clamp(n || 41, 2, 1001));
-  const out = [];
+  const as = () => project.tab + '|' + traceKeyRestNow();
+  let own = null, t0 = performance.now();
+  if (ms !== undefined) { traceScene(); own = holdTrace(); }
   for (let i = 0; i < n; i++) {
-    const v = sw.min + (sw.max - sw.min) * i / (n - 1);
+    const v = min + (max - min) * i / (n - 1);
     setParam(el, path, v); traceScene();
     const m = metricRaw(target, key);
-    out.push({ v, raw: m !== null && isFinite(m) ? m : null });
+    pts.push({ v, raw: m !== null && isFinite(m) ? m : null });
+    if (!own || i === n - 1 || performance.now() - t0 < ms) continue;
+    const at = holdTrace();
+    setParam(el, path, start); own(); traceScene();
+    const was = as();
+    yield { i: i + 1, n, pts };
+    if (getEl(el.id) !== el || getEl(target.id) !== target || as() !== was) return { pts, n, moved: true };
+    traceScene(); own = holdTrace();
+    at();
+    t0 = performance.now();
   }
-  setParam(el, path, start); traceScene();
-  return out;
+  setParam(el, path, start); if (own) own(); traceScene();
+  return { pts, n, moved: false };
 }
+/* the whole scan at once (a script, the tests) */
+export function scanSweep(el, path, target, key, n) { return scanGen(el, path, target, key, n).next().value.pts; }
+export let scanJob = null;                     // { i, n } while the Scan tab's scan runs
+export function setScanJob(v) { return (scanJob = v); }
 
 /* ---------- Tolerances: each setting's spread ---------- */
 /* the spread a tolerance study moves a setting through: ± its tol about where it is (start), or, with none set,
@@ -566,11 +615,12 @@ export function tick(t) {
     // light and particle's answer are kept and found again, and the rays match the field rendered for the step
     const n = fieldFramesOf(sw), own = P ? 0 : Math.round(clockT * n * sw.freq);
     setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, ((own % n) + n) % n, n, 1 / sw.freq));
+    sweepMoved(el, p.path);
   }
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
   traceScene();
-  syncPanel();
+  syncPanel(); sweepsSync();
   requestRender();
   setAnimFrame(requestAnimationFrame(tick));
 }

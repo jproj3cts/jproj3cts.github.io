@@ -2247,13 +2247,24 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td:first-child { width: 1.8rem; padding-left: 0; }
   .rt-swtable td:first-child > * { width: 1.6rem; min-width: 0; height: 1.4rem; padding: 0; }
   .rt-swtable td input, .rt-swtable td select { width: 100%; min-width: 3.3rem; box-sizing: border-box; }
+  .rt-swtable td input[type=text] { min-width: max(3.3rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }        /* its value in full (ui/sweeps-window.js) */
   .rt-swtable td.rt-swname { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
   .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; height: 1rem; margin: 0; accent-color: var(--jek-cyan); }
-  .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; }
+  /* (kept in view at the right where long values make the table wider than the dock) */
+  .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
+  /* signed out, the record button is as wide as its badge; where the dock has no room for that the badge rests, its
+     reason in the tooltip, as the bar's do */
+  .rt-swtable .rt-swicon.rt-acctneed { width: auto; min-width: 1.5rem; }
+  #swPlayList { container-type: inline-size; }
+  @container (max-width: 52rem) {
+    .rt-swtable .rt-swicon.rt-acctneed::after { content: none; }
+    .rt-swtable td.rt-swslider { min-width: 3rem; }
+    .rt-swtable td input[type=text]:not(:placeholder-shown) { min-width: max(2.2rem, calc(var(--ch, 0) * 1ch + 0.6rem + 4px)); }
+  }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
   .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }
   .rt-swtable tr.rt-swsub > td { padding-top: 0; font-size: 0.8125rem; color: var(--jek-ink-soft); height: auto; }

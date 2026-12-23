@@ -161,6 +161,13 @@ export function wireRail() {
   });
 
   document.addEventListener('click', e => { if (!flyout.hidden && !flyout.contains(e.target) && !e.target.closest('#ctxMenu')) flyShown(null); });
+  // Escape closes it too, and only it: heard before the bench's own keys, which would drop the selection (the menu on
+  // one of its parts, open over it, goes first)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || flyout.hidden || document.querySelector('dialog[open], #ctxMenu:not([hidden])')) return;
+    e.preventDefault(); e.stopPropagation();
+    const b = flyFor; flyShown(null); if (b && b.isConnected) b.focus();
+  }, true);
 
   document.getElementById('btnHoles').addEventListener('click', () => {
     project.style = Object.assign({}, project.style);

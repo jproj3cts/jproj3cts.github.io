@@ -2,7 +2,7 @@ import { project } from '../state/project.js';
 import { curBench } from '../state/tabs.js';
 import { getEl, selected } from '../state/elements.js';
 import { DATA_FORMATS, dfWrite } from '../core/datafiles.js';
-import { DATA_KINDS, dataCounts, gatherData, partsMeta } from '../engines/data-export.js';
+import { DATA_KINDS, dataCounts, gatherData, partsMeta, sweepsHeld } from '../engines/data-export.js';
 import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
@@ -134,7 +134,7 @@ export async function exportEverything(fmt) {
 
 /* ---- the dialog ---- */
 const DATA_HINT = { readouts: 'every screen, detector, spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits, and its field map',
-  beams: 'each Gaussian beam’s q, size, waist and divergence', sweeps: 'the sweeps set, RF frequency sweeps and the bench’s studies', bench: 'every part and its settings' };
+  beams: 'each Gaussian beam’s q, size, waist and divergence', sweeps: 'sweeps set, scans, tolerances and optimiser runs', bench: 'every part and its settings' };
 export function wireDataExport() {
   const btn = document.getElementById('btnExportData'), dlg = document.getElementById('dataDialog');
   if (!btn || !dlg) return;
@@ -159,10 +159,14 @@ export function wireDataExport() {
     const ks = kindsNow();
     go.disabled = !ks.length;
     note.textContent = !ks.length ? 'Tick at least one kind of data.' : designWhy('export data') ? (/^Sign in/.test(designWhy('export data')) ? 'Exporting data needs JEKrayPro: sign in, top right.' : 'Exporting data needs JEKrayPro: subscribe from the account menu, or join a team with a plan.')
-      : 'Each file says what it holds: the bench, the JEKray version, the date, every column’s unit and the settings of the parts the numbers come from.';
+      : NOTE;
     go.textContent = ks.length > 1 ? 'Export ' + ks.length + ' kinds' : 'Export';
   };
+  // the note's room is its longest text's, so that a shorter one does not move the rows above it
+  const NOTE = 'Each file says what it holds: the bench, the JEKray version, the date, every column’s unit and the settings of the parts the numbers come from.';
+  const noteRoom = () => { note.style.minHeight = ''; note.textContent = NOTE; note.style.minHeight = note.offsetHeight + 'px'; say(); };
   const fill = () => {
+    document.getElementById('dataTabs').hidden = project.benches.length < 2;
     const C = Object.assign(dataCounts(), counts);
     list.replaceChildren();
     for (const [k, label] of DATA_KINDS) {
@@ -170,7 +174,7 @@ export function wireDataExport() {
       lab.className = 'rt-check';
       lab.innerHTML = '<input type="checkbox" value="' + k + '"> <span class="rt-dk"><b></b><i></i></span>';
       lab.querySelector('b').textContent = label + (n === null ? ' (counting…)' : ' (' + n + ')');
-      lab.querySelector('i').textContent = ': ' + DATA_HINT[k];
+      lab.querySelector('i').textContent = ': ' + ((k === 'sweeps' && sweepsHeld()) || DATA_HINT[k]);
       const cb = lab.querySelector('input');
       cb.checked = kept.kinds ? kept.kinds.includes(k) : k === 'readouts';
       if (n === 0) { cb.checked = false; cb.disabled = true; lab.classList.add('off'); }
@@ -187,6 +191,7 @@ export function wireDataExport() {
     if (r) r.checked = true;
     fill();
     dlg.showModal();
+    noteRoom();
     const first = list.querySelector('input:checked') || list.querySelector('input:not(:disabled)');
     if (first) first.focus();
     plotsData().then(P => { counts.plots = P.items.length; if (dlg.open) { const was = kindsNow(); fill(); for (const cb of list.querySelectorAll('input')) if (was.includes(cb.value) && !cb.disabled) cb.checked = true; say(); } })

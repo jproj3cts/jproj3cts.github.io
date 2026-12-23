@@ -108,6 +108,18 @@ test('the bench’s studies are kept for the export as they are run: sensitivity
   } finally { DX.keepStudy('tolerance', null); DX.keepStudy('optimiser', null); }
 });
 
+test('another bench opened leaves none of the studies of the one before; a file that cannot be opened leaves them', async () => {
+  const B = await openFile(DEMO('michelson'));
+  DX.keepStudy('scan', { part: 'Moving mirror', path: 'x', setting: 'Moving mirror: x', target: 'Output port', metric: 'RMS spot', start: 0, points: [{ v: 0, raw: 1 }] });
+  assert.deepEqual(B.data(['sweeps']).map(i => i.name), ['sweeps', 'scan']);
+  const { loadProject } = await import('../../src/state/elements.js'), { project, setProject } = await import('../../src/state/project.js'), prev = project;
+  assert.throws(() => loadProject({ format: 'jekray', version: 1, elements: [{ type: 'source' }], get benches() { throw new Error('broken'); } }), /broken/);
+  setProject(prev);
+  assert.deepEqual(B.data(['sweeps']).map(i => i.name), ['sweeps', 'scan']);
+  const B2 = await openFile(DEMO('czerny-turner'));
+  assert.ok(!B2.data(['sweeps']).some(i => i.name === 'scan'));
+});
+
 test('Node’s exportData: every format, the context with the parts the numbers come from', async () => {
   const B = await openFile(DEMO('michelson'));
   for (const fmt of ['csv', 'json', 'xlsx', 'npz', 'mat']) {

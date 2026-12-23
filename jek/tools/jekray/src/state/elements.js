@@ -1,3 +1,4 @@
+import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
 import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, ZOOM_MAX, clamp } from '../core/constants.js';
 import { keptAssemblies, normAssemblies } from '../core/assembly.js';
@@ -741,6 +742,7 @@ export function loadProject(data) {
   if (st.holes === false) p.style.holes = false;
   hooks.benchStyleShown();      // after the page is set up, on first load
   p.boxes = bxNorm(data.boxes, p);
+  studiesNew();                 // (read whole: what was found on the bench before is not this one's)
   return p;
 }
 

@@ -27,6 +27,12 @@ export const DATA_KINDS = [['readouts', 'Readouts'], ['plots', 'Plots'], ['scree
 /* What the bench's studies found, kept for the export as they are run (ui/tours.js): the sensitivity table,
    the Monte Carlo's trials and the optimiser's search, each with what it measured. Plain data: names, not parts */
 export const STUDIES = { sensitivity: null, tolerance: null, optimiser: null, scan: null };
+/* the bench they are of: another project on the page (loadProject, New bench) is another number, and they go; Undo back
+   over that brings the number back with the bench (ui/tabs.js snapshot), and the studies of the one left go too */
+let studyBench = 0, studyBenches = 0;
+export const studiesOf = () => studyBench;
+export function studiesFor(n) { if (n === studyBench) return; studyBench = n; for (const k of Object.keys(STUDIES)) STUDIES[k] = null; }
+export const studiesNew = () => studiesFor(++studyBenches);
 export function keepStudy(kind, v) { STUDIES[kind] = v ? Object.assign({ when: new Date().toISOString(), bench: project.name }, v) : null; }
 
 const tabName = el => { const b = (project.benches || []).find(x => x.id === el.bench); return b ? b.name : ''; };
@@ -283,6 +289,14 @@ export function dataCounts() {
     sweeps: project.elements.reduce((a, el) => a + Object.keys(el.sweeps || {}).length + (el.type === 'detector' && el.mmw && !el.mmw.part ? 1 : 0), 0) + Object.values(STUDIES).filter(Boolean).length,
     bench: project.elements.length,
   };
+}
+/* what Sweep results holds now, in words: the sweeps set, the receiving horns' and each study found; '' with nothing */
+export function sweepsHeld() {
+  const E = project.elements, out = [];
+  if (E.some(el => Object.keys(el.sweeps || {}).length)) out.push('the sweeps set');
+  if (E.some(el => el.type === 'detector' && el.mmw && !el.mmw.part)) out.push('RF frequency sweeps');
+  for (const [k, t] of [['scan', 'the last scan'], ['sensitivity', 'the sensitivities'], ['tolerance', 'the Monte Carlo trials'], ['optimiser', 'the optimiser’s search']]) if (STUDIES[k]) out.push(t);
+  return out.length > 1 ? out.slice(0, -1).join(', ') + ' and ' + out[out.length - 1] : out.join('');
 }
 /* the kinds named, gathered: { items, parts } (the plots left to the page) */
 export function gatherData(kinds) {

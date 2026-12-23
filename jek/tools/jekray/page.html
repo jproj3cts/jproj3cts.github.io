@@ -362,7 +362,7 @@
                   <div class="rt-f"><label for="scanMetric">Metric</label><select id="scanMetric"></select></div>
                   <div class="rt-f"><label for="scanN">Steps</label><input id="scanN" type="text" inputmode="numeric" value="41"></div>
                 </div>
-                <div class="rt-actions"><button class="rt-btn primary" type="button" id="scanRun">Scan</button></div>
+                <div class="rt-actions"><button class="rt-btn" type="button" id="scanStop" hidden>Stop</button><button class="rt-btn primary" type="button" id="scanRun">Scan</button></div>
               </div>
               <div>
                 <canvas id="scanPlot" data-fill height="160" style="width:100%;display:none"></canvas>
@@ -603,7 +603,7 @@
 
   <dialog class="rt-dialog rt-wide" id="dataDialog" aria-labelledby="dataTitle">
     <h2 id="dataTitle">Export data</h2>
-    <p>The numbers behind this bench, as a file to open in a spreadsheet, in Python or in MATLAB. <a class="rt-link" href="/jek/docs/jekray/data-export/" target="_blank" rel="noopener">What each file holds, and how to open it</a>.</p>
+    <p>The numbers behind this bench<span id="dataTabs" hidden>, from every tab of it</span>, as a file to open in a spreadsheet, in Python or in MATLAB. <a class="rt-link" href="/jek/docs/jekray/data-export/" target="_blank" rel="noopener">What each file holds, and how to open it</a>.</p>
     <h3 class="rt-subhead">What to export</h3>
     <div class="rt-datakinds" id="dataKinds"></div>
     <h3 class="rt-subhead">As</h3>

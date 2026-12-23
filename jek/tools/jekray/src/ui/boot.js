@@ -49,7 +49,7 @@ import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
 import { steerIsPlaying, wireSteer } from './steer.js';
 import { ELEC } from '../engines/elec.js';
-import { METRICS, metricRaw, optimise, optimiseMany, scanSweep, sensitivity, updateSweepButtons } from './optimise.js';
+import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons } from './optimise.js';
 import { pinBoxes, pins, renderPanel, setPins, syncPanel, togglePin, viewState, vs } from './panel.js';
 import { portPower } from './panels.js';
 import { materialOptions, partAssumptions } from './plots.js';
@@ -528,6 +528,8 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // a photodiode's own Spectrum view: its tones as drawn (f, dB at their rms level)
     pdSpectrum(name) { const el = this.byName(name), cv = document.createElement('canvas'); return INST.spectrum(cv, pdInstSignal(el), vs(el).spec || { scale: 'linear', rbw: 1000 }, el.name).tones; },
     // a swept setting stepped through its range: [{ v, raw }] (Sweeps › Scan)
+    // (tests) the same a step at a time, the bench put back between them, as the Scan tab does every few steps
+    scanSliced(name, path, targetName, key, n) { const g = scanGen(this.byName(name), path, this.byName(targetName), key, n, 0); let r; do r = g.next(); while (!r.done); return r.value.pts; },
     scan(name, path, targetName, key, n) { return scanSweep(this.byName(name), path, this.byName(targetName), key, n); },
     sensitivity(names, targetName, key) {
       const vars = names.map(([n, path]) => [this.byName(n), path]);

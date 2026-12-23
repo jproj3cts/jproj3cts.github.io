@@ -13,9 +13,9 @@ import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.j
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanSweep, sensitivity
+  metricKind, metricRaw, metricText, metricsFor, monteCarlo, plotGone, optimiseGen, scanGen, scanJob, scanValue, sensitivity, setScanJob
 } from './optimise.js';
-import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
+import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, sweepsPref } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
 import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
@@ -23,7 +23,7 @@ import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
-import { keepStudy } from '../engines/data-export.js';
+import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
 import { changed, fitView, saveFile, toast, updateUndoButtons } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
@@ -181,7 +181,7 @@ export function updateEmpty() {
   if (c) return;
   const pk = document.getElementById('picker');
   document.getElementById('stage').append(h('div', { class: 'rt-empty', id: 'emptyHint', hidden: !!(pk && !pk.hidden) },
-    h('p', null, h('b', null, 'This bench is empty.'), ' Add a part with Add, at the top of the parts rail on the left (or press A), or:'),
+    h('p', null, h('b', null, 'This bench is empty.'), ' Add a part with Add, the first button of the parts rail across the top (or press A), or:'),
     h('div', { class: 'rt-actions' },
       h('button', { class: 'rt-btn primary', type: 'button', onclick: () => startTour('focus') }, 'Take the 2-minute tour'),
       h('button', { class: 'rt-btn', type: 'button', onclick: () => openGallery() }, 'Browse examples'))));
@@ -240,6 +240,7 @@ export function startNewBench() { if (project.elements.length) keepSnapshot('Bef
 export function newProject() {
   pauseAll();
   checkpoint();
+  studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
   project.benches = [{ id: 'b1', name: 'Bench 1', view: project.view }]; project.tab = 'b1';
   ensureBenches(project); renderBenchTabs();
@@ -383,6 +384,7 @@ export function wireTours() {
     const famBox = document.getElementById('tolFam');
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     // each swept setting: ticked, and its spread, ± about where it is (blank: its From–To range)
+    SW_SYNC.tol = () => { for (const pm of varsBox.querySelectorAll('.rt-tolpm')) pm._show(); };
     SW_GATE.tol = () => designPro('tolerance the bench');
     SW_FILL.tol = () => {
       varsBox.replaceChildren();
@@ -397,28 +399,23 @@ export function wireTours() {
           if (pm.value.trim() && v > 0 && isFinite(v)) sw.tol = v; else { delete sw.tol; pm.value = ''; }
           changed(false);
         });
+        // (typed on Play, or its range changed there: the same here)
+        pm._show = () => { if (document.activeElement === pm) return; pm.value = sw.tol > 0 ? String(sw.tol) : ''; pm.placeholder = (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)); };
         varsBox.append(h('label', null, cb, name, h('span', { class: 'r' }, '\u00b1 ', pm)));
       }
       fillTargets(targetSel);
       fillMetrics(targetSel, metricSel, famBox);
-      result.textContent = '';
-      hist.style.display = 'none';
-      sens.replaceChildren();
+      showTol();
     };
-    document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
-    dlg.addEventListener('close', () => { running = false; });
-    document.getElementById('tolSensRun').addEventListener('click', () => {
-      if (!designPro('tolerance the bench')) return;
-      if (running) return;
-      const vars = pickedVars();
-      const target = getEl(targetSel.value), key = metricSel.value;
-      if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      hist.style.display = 'none';
-      checkpoint();
-      const S = sensitivity(vars, target, key);
-      changed(true);
-      keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss,
-        rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+    // what was last found on this bench, the sensitivities or the trials: as it ends, and again when the dock is next opened
+    const showTol = () => {
+      const a = STUDIES.sensitivity, b = STUDIES.tolerance;
+      if (a && !(b && b.when > a.when)) showSens(); else if (b) showTrials();
+      else { result.textContent = ''; plotGone(hist); sens.replaceChildren(); }
+    };
+    const showSens = () => {
+      const S = STUDIES.sensitivity, key = S.key;
+      plotGone(hist);
       const head = h('tr', null, h('th', null, 'Parameter'), h('th', null, 'At the low end'),
         h('th', null, 'At the high end'), h('th', null, 'Worst swing'), h('th', null, ''));
       const table = h('table', { class: 'rt-sens' }, head);
@@ -426,7 +423,7 @@ export function wireTours() {
       for (const r of S.rows) {
         const d = v => v === null ? 'no reading' : (v > 0 ? '+' : '') + metricText(key, v);
         table.append(h('tr', null,
-          h('td', null, r.el.name + ': ' + paramLabel(r.path)),
+          h('td', null, r.part + ': ' + paramLabel(r.path)),
           h('td', { class: 'n' }, d(r.dLo)),
           h('td', { class: 'n' }, d(r.dHi)),
           h('td', { class: 'n' }, metricText(key, r.worst)),
@@ -436,6 +433,35 @@ export function wireTours() {
       result.textContent = 'Nominal ' + metricText(key, S.base) + '. Worst case if every tolerance went the wrong way at once: ' +
         metricText(key, S.rows.reduce((a, r) => a + r.worst, 0)) + ' of change; ' + metricText(key, S.rss) +
         ' added in quadrature, which is the realistic figure.';
+    };
+    const showTrials = () => {
+      const { samples, nominal, key } = STUDIES.tolerance;
+      const n = samples.length;
+      const mean = samples.reduce((a, b) => a + b, 0) / n;
+      const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
+      const pick = q => samples[Math.min(n - 1, Math.floor(q * n))];
+      sens.replaceChildren();
+      hist.style.display = 'block';
+      drawHistogram(hist, samples, key);
+      result.textContent = n + ' trials of ' + metricByKey(key).label.toLowerCase() + '. Nominal ' + metricText(key, nominal) +
+        '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
+        '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
+        ', worst ' + metricText(key, samples[n - 1]) + '.';
+    };
+    document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
+    dlg.addEventListener('close', () => { running = false; });
+    document.getElementById('tolSensRun').addEventListener('click', () => {
+      if (!designPro('tolerance the bench')) return;
+      if (running) return;
+      const vars = pickedVars();
+      const target = getEl(targetSel.value), key = metricSel.value;
+      if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
+      checkpoint();
+      const S = sensitivity(vars, target, key);
+      changed(true);
+      keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss, key,
+        rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+      showSens();
     });
     document.getElementById('tolRun').addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
@@ -447,26 +473,17 @@ export function wireTours() {
       const dist = document.getElementById('tolDist').value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       running = true;
+      const of = studiesOf();
       result.textContent = 'Running\u2026';
       monteCarlo(vars, target, key, trials, dist,
         (i, n) => { result.textContent = 'Trial ' + i + ' of ' + n + '\u2026'; },
         (samples, nominal) => {
           running = false;
           if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
-          keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', samples: samples.slice() });
-          const n = samples.length;
-          const mean = samples.reduce((a, b) => a + b, 0) / n;
-          const sd = Math.sqrt(samples.reduce((a, b) => a + (b - mean) * (b - mean), 0) / n);
-          const pick = q => samples[Math.min(n - 1, Math.floor(q * n))];
-          sens.replaceChildren();
-          hist.style.display = 'block';
-          drawHistogram(hist, samples, key);
-          result.textContent = n + ' trials of ' + metricByKey(key).label.toLowerCase() + '. Nominal ' + metricText(key, nominal) +
-            '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
-            '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
-            ', worst ' + metricText(key, samples[n - 1]) + '.';
+          keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, samples: samples.slice() });
+          showTrials();
         },
-        () => running && !dlg.hidden);
+        () => { if (studiesOf() !== of) running = false; return running && !dlg.hidden; });       // (another bench opened: it ends, and keeps nothing)
     });
   }
 
@@ -527,7 +544,7 @@ export function wireTours() {
         varsBox.append(h('label', null, cb, el.name + ': ' + paramLabel(path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
       termsBox.replaceChildren(termRow(0)); relabel();
-      result.textContent = ''; table.hidden = true; scanCv.style.display = 'none';
+      result.textContent = ''; table.hidden = true; plotGone(scanCv);
     };
     const stop = () => { if (job) job.stop = true; };
     dlg.addEventListener('close', stop);
@@ -542,12 +559,13 @@ export function wireTours() {
       if (terms.some(q => !q.target || !q.key)) { result.textContent = 'Every goal needs something to measure.'; return; }
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       checkpoint();
-      const me = job = { stop: false };
-      const gen = optimiseGen(vars, terms, { stop: () => me.stop });
+      const me = job = { stop: false }, of = studiesOf();
+      const gen = optimiseGen(vars, terms, { stop: () => me.stop || studiesOf() !== of });
       runBtn.disabled = true; stopBtn.hidden = false; table.hidden = true;
       const finish = r => {
         job = null; runBtn.disabled = false; stopBtn.hidden = true;
         changed(true);
+        if (studiesOf() !== of) { result.textContent = ''; return; }            // (another bench was opened meanwhile)
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
           terms: terms.map((q, i) => ({ target: q.target.name, metric: (metricByKey(q.key) || {}).label || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
@@ -580,9 +598,19 @@ export function wireTours() {
   {
     const varSel = document.getElementById('scanVar'), targetSel = document.getElementById('scanTarget'), metricSel = document.getElementById('scanMetric');
     const famBox = document.getElementById('scanFam'), cv = document.getElementById('scanPlot'), result = document.getElementById('scanResult');
+    const runBtn = document.getElementById('scanRun'), stopBtn = document.getElementById('scanStop');
+    // a scan under way: Stop ends it with what it has read; closing the dock, or its list filled afresh, drops it
+    const ended = () => { setScanJob(null); runBtn.disabled = false; stopBtn.hidden = true; };
+    stopBtn.addEventListener('click', () => { if (scanJob) scanJob.stop = true; });
+    document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
+    // its Steps, kept in the browser
+    const stepsBox = document.getElementById('scanN'), scanSteps = () => Math.round(clamp(Number(stepsBox.value) || 41, 2, 1001));
+    stepsBox.addEventListener('change', () => { stepsBox.value = String(scanSteps()); sweepsPref('scanN', scanSteps()); });
+    if (sweepsPref('scanN') > 0) { stepsBox.value = String(sweepsPref('scanN')); stepsBox.value = String(scanSteps()); }
     SW_FILL.scan = () => {
+      ended();
       const was = varSel.value;
       varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, el.name + ': ' + paramLabel(path))));
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
@@ -590,27 +618,63 @@ export function wireTours() {
       fillTargets(targetSel);
       if ([...targetSel.options].some(o => o.value === tw)) targetSel.value = tw;
       fillMetrics(targetSel, metricSel, famBox);
-      result.textContent = ''; cv.style.display = 'none';
+      showScan();
     };
-    document.getElementById('scanRun').addEventListener('click', () => {
+    // the last scan of this bench, its plot and what it says: as it ends, and again when the dock is next opened
+    const showScan = () => {
+      const S = STUDIES.scan;
+      if (!S) { result.textContent = ''; plotGone(cv); return; }
+      // (where the setting is now: null with its part gone)
+      const el = getEl(S.id), v = el && getPath(el, S.path), now = typeof v === 'number' ? v : null;
+      shown = S; shownAt = now;
+      const { points: pts, key, n } = S, good = pts.filter(q => q.raw !== null), cut = pts.length < n;
+      cv.style.display = 'block';
+      drawScan(cv, pts, key, now, { name: 'scan', x: S.setting });
+      const did = (cut ? 'Stopped after ' + pts.length + ' of ' : '') + n + ' steps of ' + S.setting + (S.moved ? ', as the bench was changed' : '') + '. ';
+      if (!good.length) { result.textContent = (cut ? did : '') + 'Nothing read there at any step.'; return; }
+      const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
+      const at = v => scanValue(v, pts);
+      result.textContent = did + S.metric + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
+        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' +
+        (now === null ? '' : Math.min(good[0].v, good[good.length - 1].v) <= now && now <= Math.max(good[0].v, good[good.length - 1].v) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
+    };
+    // the line follows the setting, by hand or as a sweep plays
+    let shown = null, shownAt = null;
+    SW_SYNC.scan = () => {
+      if (scanJob || !shown || STUDIES.scan !== shown) return;
+      const el = getEl(shown.id), v = el && getPath(el, shown.path);
+      if ((typeof v === 'number' ? v : null) !== shownAt) showScan();
+    };
+    runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
       if (!target || !key) { result.textContent = 'Pick something to measure.'; return; }
-      const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
+      const n = scanSteps();
       const start = getPath(el, path);
-      const pts = scanSweep(el, path, target, key, n);
-      changed(true);
-      const good = pts.filter(q => q.raw !== null);
+      if (scanJob) return;
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
-      keepStudy('scan', { part: el.name, path, setting: name, target: target.name, metric: m.label || key, start, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
-      cv.style.display = 'block';
-      drawScan(cv, pts, key, start, { name: 'scan', x: name });
-      if (!good.length) { result.textContent = 'Nothing read there at any step.'; return; }
-      const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
-      // a value to as many figures as its step needs (a mirror stepped by nanometres at 50 mm)
-      const span = Math.abs(pts[pts.length - 1].v - pts[0].v) / (pts.length - 1) || 1, at = v => String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
-      result.textContent = n + ' steps of ' + name + '. ' + (m.label || key) + ' on ' + target.name + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
+      const me = setScanJob({ i: 0, n, stop: false, of: studiesOf() }), gen = scanGen(el, path, target, key, n, 40);
+      runBtn.disabled = true; stopBtn.hidden = false;
+      const finish = ({ pts, moved }) => {
+        ended();
+        changed(false);
+        keepStudy('scan', { id, part: el.name, path, setting: name, target: target.name, key, metric: m.label || key, start, n, moved, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
+        showScan();
+      };
+      // (a few steps, then the page's turn: ui/optimise.js scanGen)
+      let had = [];
+      const step = () => {
+        if (scanJob !== me) return;                                            // (the dock closed, or its list another)
+        if (studiesOf() !== me.of) { ended(); result.textContent = ''; return; }       // (another bench opened)
+        if (me.stop) return finish({ pts: had });
+        const r = gen.next();
+        if (r.done) return finish(r.value);
+        me.i = r.value.i; had = r.value.pts;
+        result.textContent = 'Scanning: ' + me.i + ' of ' + n + ' steps\u2026';
+        setTimeout(step, 0);
+      };
+      result.textContent = 'Scanning\u2026';
+      setTimeout(step, 0);
     });
   }
 

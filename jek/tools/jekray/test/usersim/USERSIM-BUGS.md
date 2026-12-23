@@ -15,7 +15,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 633 nm off it, as set; none of the program's numbers disagreed with the physics.
 
 ## US-1: The empty bench's hint points to a parts rail on the left; the rail is along the top
-- Status: open. Confirmed 23 Dec 2026.
+- Status: fixed in e3f64959. Confirmed 23 Dec 2026.
 - Kind: usability (the words are out of date).
 - Area: the empty bench's card, `src/ui/tours.js:183`.
 - What happens: "Add a part with Add, at the top of the parts rail on the left (or press A)". The rail runs across the
@@ -24,7 +24,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: File › New bench, close the welcome card.
 
 ## US-2: Escape does not close a parts group's list on the rail
-- Status: open. Confirmed 23 Dec 2026.
+- Status: fixed in 26c64746. Confirmed 23 Dec 2026.
 - Kind: bug.
 - Area: `src/ui/rail.js` (the `rt-flyout`: closed by a click elsewhere only, no key).
 - What happens: with a group's list open (Sources, Lenses), Escape does nothing. Add's panel and the palette switcher
@@ -44,7 +44,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: open JEKray for the first time and read the Bench panel.
 
 ## US-4: A sweep's From and To boxes cut a long value short, so two different values look the same
-- Status: open. Confirmed 23 Dec 2026.
+- Status: fixed in 31e9d27f. Confirmed 23 Dec 2026.
 - Kind: bug (display; the value kept is right).
 - Area: the Sweeps window's Play table, `.rt-swtable td input` in `style.css` (3.3rem at the least).
 - What happens: From 100 and To 100.001 (a mirror moved by 1 µm): To shows "100.0", with no sign that there is more.
@@ -54,7 +54,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: at 1400x900, a mirror's ∿ beside X, type 100.0001 and 100.0002 in From and To, Tab.
 
 ## US-5: The scan's plot gives no value under the pointer
-- Status: open. Confirmed 23 Dec 2026.
+- Status: fixed in 4e867e1e. Confirmed 23 Dec 2026.
 - Kind: usability (something missing).
 - Area: the Scan tab's plot (`src/ui/tours.js`, about line 600; `src/ui/optimise.js`).
 - What happens: resting the pointer on the curve shows nothing. The caption gives only the one lowest and the one
@@ -64,7 +64,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: scan any setting, rest the pointer on the curve.
 
 ## US-6: A scan holds the whole page until it is done
-- Status: open. Confirmed 23 Dec 2026 (4.1 s in the visit, 3.7 s when replayed). Not noted by the user; from the page's
+- Status: fixed in 45de9a42. Confirmed 23 Dec 2026 (4.1 s in the visit, 3.7 s when replayed). Not noted by the user; from the page's
   own record.
 - Kind: bug.
 - Area: `scanSweep`, `src/ui/optimise.js:409`: every step is set and traced in one loop on the page.
@@ -75,7 +75,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Reproduce: a Michelson, Sweeps › Scan, Steps 201, Scan; try to use the page meanwhile.
 
 ## US-7: Signed out, the "Free account" badge covers a sweep's remove button
-- Status: open. Confirmed 23 Dec 2026. Not noted by the user; seen while going through US-4's screens.
+- Status: fixed in b80ccb96. Confirmed 23 Dec 2026. Not noted by the user; seen while going through US-4's screens.
 - Kind: bug (display).
 - Area: the last cell of the Sweeps window's Play table (`rt-swacts`, `src/ui/sweeps-window.js`).
 - What happens: at 1400 wide with a part's panel open, the badge beside the record button lies over the × that removes
@@ -387,7 +387,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take the sweep buttons out of the Tab order (the owner to decide, as keyboard users then need another way to them). Low priority for mouse users.
 
 ## US-37: Closing and reopening Sweeps drops the scan plot and caption but leaves its PNG and CSV buttons
-- Status: open
+- Status: fixed in 753e395e
 - Kind: bug, low
 - Area: ui/tours.js:585-594 (SW_FILL.scan hides the canvas and caption, not the canvas's save row); the same shape in SW_FILL.tol, ui/tours.js:387-406 (likely)
 - Found: visits F7S, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -397,7 +397,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the last scan and redraw it, or hide the save row with the canvas.
 
 ## US-38: The scan's "where it is set now" line does not move with the setting, and is missing if the setting was outside the range
-- Status: open
+- Status: fixed in 18ea25f6
 - Kind: bug, medium (the caption says something untrue)
 - Area: ui/tours.js:600-615 (draws the line at the value held when Scan was pressed, never again); ui/optimise.js drawScan (no handling of a value outside From to To)
 - Found: visits E6S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -407,7 +407,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: redraw from the current value on bench changes; drop or change the sentence when outside.
 
 ## US-39: The scan's Steps and plot are not kept over a reload
-- Status: open
+- Status: fixed in fe0a0619
 - Kind: usability, low
 - Area: ui/tours.js:599 (#scanN is a page field, not saved; the scan is held in memory only)
 - Found: visits D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -417,7 +417,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the scan's step count in the bench or the browser. Owner's choice whether results are kept.
 
 ## US-40: A tolerance ± typed on the Play tab does not show on the Tolerance tab
-- Status: open
+- Status: fixed in 08661e52
 - Kind: bug, medium (the box is empty while the study uses the value)
 - Area: ui/tours.js:387-406 (tab filled once; its boxes not bound to the sweep); ui/sweeps-window.js swShow (swFilled)
 - Found: visits F7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -427,7 +427,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: bindSync the .rt-tolpm boxes, or refill the tab when shown.
 
 ## US-41: Export data keeps the scan of a bench that New bench has cleared
-- Status: open
+- Status: fixed in b17bea1d and 1c487ed4
 - Kind: bug, high (another bench's numbers go out in a file)
 - Area: engines/data-export.js:29-30 (STUDIES is never cleared); ui/tours.js:240 newProject (likely the same on opening a file, not tried)
 - Found: visits G1S (label), G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -437,7 +437,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: clear STUDIES whenever the project is replaced.
 
 ## US-42: The Export data window does not say what Sweep results holds or that its counts cover every tab
-- Status: open
+- Status: fixed in 27374e33
 - Kind: usability, low
 - Area: io/data-export.js:137 and fill(); engines/data-export.js:278-285 (dataCounts)
 - Found: visits G1S, G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -447,7 +447,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: list the studies by name in the hint; say "every tab" when there is more than one.
 
 ## US-43: Rows in Export data move 11 px when nothing is ticked
-- Status: open
+- Status: fixed in 9717b253
 - Kind: usability, low
 - Area: io/data-export.js say() (the note under the formats shrinks from two lines to one and the centred dialog re-centres)
 - Found: visits G2E, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -457,7 +457,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: give #dataNote a fixed minimum height.
 
 ## US-44: A paused sweep leaves the setting where it stopped, and nothing on screen says how to get back
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 46b2f01f (Pause still leaves the setting where it stopped, by design; the row now offers the way back)
 - Kind: usability, low
 - Area: ui/sweeps.js:189-198 (playNow takes a checkpoint at the first play), 303-309 (pause)
 - Found: visits E1N (F7S noted it), 23 Dec 2026 at 8402c8fa; reproduced by a checker

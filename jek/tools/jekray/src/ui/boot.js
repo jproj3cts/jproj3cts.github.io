@@ -130,7 +130,7 @@ import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, to
 import { wireMenus } from './menus.js';
 import { openSweeps, wireSweepsWindow } from './sweeps-window.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
-import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
+import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwDrop, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
 import { setCavDegenCheck } from '../engines/scatter-cavity.js';
 import { scatActivity, scatWork, scatterAsk, wireScatter } from './scatter.js';
@@ -175,7 +175,7 @@ installHooks({
   benchStyleShown: () => requestAnimationFrame(() => benchStyleShown()),
   view3dReset: () => { try { V3D.reset(); } catch (e) { /* not set up yet */ } },
   playing: () => playing.size > 0, sweepJob: () => sweepJob, fieldHeld, scatHeld: scatLayerHeld, frames: () => fieldFrames,
-  fieldWorker, fwRequest, fwMismatch, modAsk, scatterAsk,
+  fieldWorker, fwRequest, fwDrop, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(key => openSweeps('play', key));

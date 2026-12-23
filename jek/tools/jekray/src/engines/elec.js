@@ -10,7 +10,7 @@ import { V, nextName, project } from '../state/project.js';
 import { VSRC, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
-  lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey, setLastTraceMs, traceKeyNow, traceScene,
+  lastTrace, lastTraceKey, lastTraceMs, loadGen, setLastTrace, setLastTraceKey, setLastTraceMs, traceAnswers, traceKeyNow, traceScene,
   traceSceneRaw
 } from './trace.js';
 import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from './fibre-face.js';
@@ -915,12 +915,12 @@ export function solve(lite) {
   const blocks = JSON.stringify([els.map(e => { const { x, y, angle, name, bench, sweeps, ...rest } = e; return rest; }), wires.map(F => [F.a, F.b])]);
   // (lite: only what the wires carry to the steering mirrors, which no light decides: see steerLevels)
   if (lite && liteMemo.key === blocks) return liteMemo.R;
-  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
+  const key0 = lite ? '' : (optical ? restKey() + '|' + detFieldGen + '.' + FL.gen + '.' + DRV.gen + (STUDY.step ? '.study' + STUDY.n : '') : '') + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');   // a mod's block: as its results stand
   // (and where a loop's solve stands: the open bench while it is worked out, the loop's answer once it is; asked for
   // first, as a loop solved here and now changes it)
   // (the loop's own key: the bench and its wiring, not the field results its photodiodes come back with)
   const lkey = lite || !optical ? '' : restKey() + '|' + blocks + (els.some(e => e.mod) ? '|' + MODS.rev : '');
-  const seeds = lite ? null : loopSeeds(lkey), key = lite ? '' : key0 + loopState(lkey);
+  const seeds = lite ? null : loopSeeds(lkey), stand = lite ? '' : loopState(lkey), key = key0 + stand;
   if (!lite && memo.key === key) return memo.R;
   const feed = new Map(wires.map(F => [pkey(...F.b), F.a]));     // an input's port, to the output wired to it
   const out = new Map(), warn = new Map(), state = new Map(), lock = new Map(), light = new Map();   // (light: what each photodetector takes in with the drives as they are, mW)
@@ -982,12 +982,13 @@ export function solve(lite) {
         return;
       }
       curDrives = drives;
-      const OS = opticalSignals(drives, dets);
+      const OS = opticalSignals(drives, dets, stand.startsWith('|loopwait'));
       for (const D of dets) {
         const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
         const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(E).refused : '';
         if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model', 'its light is not read in this light model')); continue; }
-        if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out from the diffracted field, at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
+        if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
+        if (OS.old && !P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Updating: its output with the drives on is of a moment ago');
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
         if (!P.refused && !D.ch) light.set(E.id, P.dc);
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
@@ -1658,11 +1659,60 @@ function driveTable(lo, hi, trace) {
     xs = all.map(q => q[0]); ys = all.map(q => q[1]);
   }
 }
-let optMemo = { key: null, R: null };
-/* each photodiode's light through time, mW, given the drives: Map(id -> signal), and notes */
-function opticalSignals(drives, dets) {
+/* What the photodiodes read with the drives on, as opticalRun works it out: the last few answers kept, so a bench come
+   back to (an Undo) has its own at once. It traces the bench at every level of every drive, up to hundreds of times: on
+   the page for at most DRV.HERE ms, and where that is not enough all of it in the field worker (DRV.slow: the bench whose
+   last was, asked there straight away), the photodiodes pending meanwhile. While a sweep plays the last answer to come
+   is shown instead, said to be old, and the one at work is let finish, as a loop's is (engines/loop.js askLoop). wait: a
+   loop's own answer is still to come, and will move the drives: nothing is asked for until it has.
+   Studies, the tests and a bench with a particle's answers on it (which the worker does not have) are worked out here. */
+export const DRV = { kept: new Map(), landed: null, asked: '', slow: '', here: '', until: 0, gen: 0, failed: false, HERE: 60 };
+const DRV_KEEP = 16, DRV_LATE = { late: true };
+function drvKeep(key, R) { DRV.kept.delete(key); DRV.kept.set(key, R); if (DRV.kept.size > DRV_KEEP) DRV.kept.delete(DRV.kept.keys().next().value); }
+function opticalSignals(drives, dets, wait) {
   const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(detKey);
-  if (optMemo.key === key) return optMemo.R;
+  const had = DRV.kept.get(key), away = !STUDY.step && !TEST_MODE && !DRV.failed && !!hooks.fieldWorker();
+  if (had) {
+    drvKeep(key, had);
+    // (one still at work for a bench since moved on from: dropped)
+    if (away && DRV.asked && DRV.asked !== key && !hooks.playing()) { DRV.asked = ''; hooks.fwDrop('optical'); }
+    return had;
+  }
+  const take = R => { if (!FL.want.size && !readLate.size) drvKeep(key, R); return R; };
+  if (!away || DRV.here === key || traceAnswers().length) return take(opticalRun(drives, dets));
+  const sig = loadGen + '|' + drives.map(d => d.el.id + '.' + d.port) + '|' + dets.map(detKey);
+  // (not even begun here where one trace alone takes that long)
+  if (DRV.slow !== sig && lastTraceMs <= DRV.HERE) {
+    DRV.until = performance.now() + DRV.HERE;
+    try { return take(opticalRun(drives, dets)); } catch (err) { if (err !== DRV_LATE) throw err; DRV.slow = sig; } finally { DRV.until = 0; }
+    FL.want.clear(); readLate.clear();
+  }
+  const playing = hooks.playing();
+  if (DRV.asked !== key && !(DRV.asked && playing) && !(wait && !playing)) {
+    DRV.asked = key;
+    hooks.fwRequest('optical', 'optical', { drives: drives.map(d => ({ id: d.el.id, port: d.port, S: d.S })), dets: dets.map(D => ({ id: D.el.id, ch: D.ch })) }).then(o => {
+      if (DRV.asked === key) DRV.asked = '';
+      if (!o) return;
+      // (one the worker could not finish, a reading there still to come: worked out here after all)
+      if ([...o.P.values()].some(S => S.pending)) DRV.here = key;
+      else { drvKeep(key, { P: o.P, notes: o.notes }); DRV.landed = { sig, P: o.P, notes: o.notes }; }
+      if (o.ms < DRV.HERE / 2 && DRV.slow === sig) DRV.slow = '';
+      DRV.gen++;                                      // the electronics read it again
+      hooks.syncPanel(); hooks.requestRender();
+    }).catch(() => { if (DRV.asked === key) DRV.asked = ''; DRV.failed = true; DRV.gen++; hooks.syncPanel(); hooks.requestRender(); });
+  }
+  if (playing && DRV.landed && DRV.landed.sig === sig) return { P: DRV.landed.P, notes: DRV.landed.notes, old: true };
+  return { P: new Map(dets.map(D => [detKey(D), pendingSig('W')])), notes: [] };
+}
+/* the field worker's side */
+export function opticalJob({ drives, dets }) {
+  const t0 = performance.now(), R = opticalRun(drives.map(d => ({ el: getEl(d.id), port: d.port, S: d.S })), dets.map(D => (D.ch ? { el: getEl(D.id), ch: D.ch } : { el: getEl(D.id) })));
+  return { P: R.P, notes: R.notes, ms: performance.now() - t0 };
+}
+/* each photodiode's light through time, mW, given the drives: Map(id -> signal), and notes */
+function opticalRun(drives, dets) {
+  // (the bench traced at a level and read; given up, on the page, once it has had its time)
+  const level = (apply, read) => { if (DRV.until && performance.now() > DRV.until) throw DRV_LATE; return withOptics(apply, read); };
   FL.want.clear(); readLate.clear();
   const analog = drives.filter(d => d.S), chops = drives.filter(d => !d.S);
   const atMean = skip => { for (const d of analog) if (d !== skip) applyDrive(d.el, d.S.dc, d.port); };
@@ -1671,10 +1721,10 @@ function opticalSignals(drives, dets) {
   // laser's frequency on a cavity's line moves its sidebands' beat)
   let beats = null;
   const beatOf = D => (D.ch ? qpdTones(D.el, D.ch) : pdSignal(D.el).tones).map(t => ({ f: t.f, amp: t.amp, ph: t.ph, incoh: t.incoh }));
-  const ref = drives.length ? withOptics(() => atMean(null), () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }) : read();
+  const ref = drives.length ? level(() => atMean(null), () => { beats = dets.map(D => D.el.mmw && !D.el.mmw.part ? null : beatOf(D)); return read(); }) : read();
   const per = [], notes = [];
   for (const d of chops) {
-    const shut = withOptics(() => { atMean(null); applyDrive(d.el, 0); }, read), W = chopWave(d.el, 1);
+    const shut = level(() => { atMean(null); applyDrive(d.el, 0); }, read), W = chopWave(d.el, 1);
     // P = P_shut + (P_open - P_shut) w(t)
     per.push(dets.map((_, j) => { const S = scaled(W, ref[j] - shut[j], 'W'); S.dc += shut[j]; return S; }));
   }
@@ -1691,7 +1741,7 @@ function opticalSignals(drives, dets) {
     // a laser's power, driven where it stays above zero, on a bench where nothing saturates: the
     // light everywhere is exactly in proportion to it, so its two ends give the whole straight line
     if (linearDrive(d, lo, hi)) {
-      const [y0, y1] = [lo, hi].map(v => withOptics(() => { atMean(d); applyDrive(d.el, v, d.port); }, read));
+      const [y0, y1] = [lo, hi].map(v => level(() => { atMean(d); applyDrive(d.el, v, d.port); }, read));
       per.push(dets.map((_, j) => {
         const k = (y1[j] - y0[j]) / (hi - lo), out = zero('W');
         out.dc = y0[j] + k * (S.dc - lo);
@@ -1703,11 +1753,11 @@ function opticalSignals(drives, dets) {
     }
     if (!S.tones.length && !(sd > 0)) {
       // a steady level and no noise: the bench traced there is all of it
-      const y = withOptics(() => { atMean(d); applyDrive(d.el, S.dc, d.port); }, read);
+      const y = level(() => { atMean(d); applyDrive(d.el, S.dc, d.port); }, read);
       per.push(dets.map((_, j) => Object.assign(zero('W'), { dc: y[j] })));
       continue;
     }
-    const tb = driveTable(lo, hi, v => withOptics(() => { atMean(d); applyDrive(d.el, v, d.port); }, read));
+    const tb = driveTable(lo, hi, v => level(() => { atMean(d); applyDrive(d.el, v, d.port); }, read));
     if (!tb) {
       notes.push('The light changes with ' + d.el.name + '\u2019s drive faster than ' + DRIVE_LVMAX + ' levels across its swing can follow: not worked out');
       per.push(dets.map(() => refusedSig('W', 'the light not followed through its drive')));
@@ -1785,10 +1835,7 @@ function opticalSignals(drives, dets) {
     if (beats && beats[j]) P.beat = beats[j];
     R.set(detKey(D), P);
   });
-  const out = { P: R, notes: [...new Set(notes)] };
-  if (!FL.want.size && !readLate.size) optMemo = { key, R: out };
-  return out;
-  return optMemo.R;
+  return { P: R, notes: [...new Set(notes)] };
 }
 /* a photodiode's output, from the light on it (mW, through time): a current for a bare
    diode, a voltage through the amplifier of a photodetector, with the beat notes the light
@@ -1904,7 +1951,7 @@ function makeOptic(kind, x, y) {
 }
 // from: a filter's input, for what it does to each tone
 function describe(S, from) {
-  if (S.pending) return [['Being worked out', 'From the diffracted field at each level of its drive, in the background']];
+  if (S.pending) return [['Being worked out', 'At each level of its drive, in the background']];
   if (S.refused && S.cause) return [['Not worked out', S.cause[0].toUpperCase() + S.cause.slice(1) + ': see the notes']];
   if (S.refused) return [['Not worked out', 'Clipped past what can be followed (' + S.refused + '): see the notes']];
   const u = S.unit, rows = [];

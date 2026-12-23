@@ -108,6 +108,12 @@ export function fwRequest(kind, slot, args) {
     lanePump(L);
   });
 }
+/* a job no longer wanted (its answer is at hand): out of the queue, or stopped if it is the one running */
+export function fwDrop(slot) {
+  const L = fwLane(slot), k = L.queue.findIndex(j => j.slot === slot);
+  if (k >= 0) L.queue.splice(k, 1)[0].resolve(null);
+  if (L.busy && L.busy.slot === slot) { fwRestart(L); lanePump(L); }
+}
 export const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.started && /^(move|rotate|grip|bend)$/.test(drag.mode));
 function lanePump(L) {
   // A new file may reuse part IDs. Treat old requests as abandoned, including queued ones.

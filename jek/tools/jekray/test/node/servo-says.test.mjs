@@ -54,17 +54,18 @@ test('a run that ends before the loop has settled says so; one that has does not
 
 /* The page's side, with a stand-in for its worker: it takes the bench as it was when asked, and answers when it is let */
 const { hooks } = await import('../../src/core/hooks.js');
+const { DRV, opticalJob } = await import('../../src/engines/elec.js');
 const { loopRun } = await import('../../src/engines/loop.js');
 const { signalOf } = await import('../../src/engines/elec.js');
 async function onPage(fn) {
-  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, playing: hooks.playing }, jobs = [];
-  hooks.fieldWorker = () => true;
+  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, playing: hooks.playing }, jobs = [], HERE = DRV.HERE;
+  hooks.fieldWorker = () => true; DRV.HERE = Infinity;           // (the loop alone is asked for: the drives' levels traced here)
   // (a job the page asks for in the place of one not done yet drops it, as the real one does)
   hooks.fwRequest = kind => { assert.equal(kind, 'loop'); while (jobs.length) jobs.shift().done(null);
     hooks.fieldWorker = () => null; let R; try { R = loopRun(); } finally { hooks.fieldWorker = () => true; }
     return new Promise(done => jobs.push({ R, done })); };
   const land = async () => { const j = jobs.shift(); j.done({ R: j.R }); await new Promise(r => setTimeout(r, 0)); };
-  try { await fn(jobs, land); } finally { Object.assign(hooks, was); }
+  try { await fn(jobs, land); } finally { DRV.HERE = HERE; Object.assign(hooks, was); }
 }
 const at = y => { getEl('m2').y = y; TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); };
 const row = name => (ELEC.readout(getEl('servo'))[0].find(r => r[0] === name) || [])[1];
@@ -133,4 +134,40 @@ test('on the page, a scan with the loop closed waits for the worker\u2019s loop 
     assert.ok(asked >= 2, 'asked of the worker: ' + asked);
     r.value.pts.forEach((q, i) => assert.ok(Math.abs(q.raw - want[i]) < 1e-4, i + ': ' + q.raw + ' for ' + want[i]));
   });
+});
+
+/* The light at each level of the drives, traced in the worker where the page would be held by it (engines/elec.js DRV) */
+test('the light at each level of a drive is worked out off the page, once a bench, and a bench come back to has its own at once', async () => {
+  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, fwDrop: hooks.fwDrop, HERE: DRV.HERE }, jobs = [], asked = [], dropped = [];
+  const V = () => { const S = solve().out.get([...solve().out.keys()].find(k => k.startsWith('pd'))); return S.pending ? 'pending' : { dc: S.dc, n: S.psd[100], tones: S.tones }; };
+  const settle = async () => { while (jobs.length) jobs.shift()(); await new Promise(r => setTimeout(r, 0)); };
+  loadProject(michelson({ servo: { tsim: 0.05 } }));
+  at(25); const A = V(); at(25.00003); const B = V();
+  assert.notEqual(A.n, B.n);
+  DRV.kept.clear();                                              // (the loops' own answers are kept: they are asked for at the last bench)
+  hooks.fieldWorker = () => true; DRV.HERE = -1;                 // (no time on the page at all)
+  hooks.fwDrop = slot => { dropped.push(slot); jobs.length = 0; };
+  hooks.fwRequest = (kind, slot, args) => {
+    asked.push(kind);
+    hooks.fieldWorker = () => null; let o; try { o = structuredClone(kind === 'loop' ? { R: loopRun() } : opticalJob(structuredClone(args))); } finally { hooks.fieldWorker = () => true; }
+    return new Promise(done => jobs.push(() => done(o)));
+  };
+  try {
+    at(25); assert.equal(V(), 'pending');
+    assert.deepEqual(asked, ['optical']);
+    await settle(); assert.deepEqual(V(), A, 'the figures worked out on the page');
+    at(25.00003); assert.equal(V(), 'pending'); await settle();
+    assert.deepEqual(V(), B);
+    at(25);
+    assert.deepEqual(V(), A, 'its own answer, at once');
+    assert.equal(asked.length, 2, 'and nothing asked for');
+    // a bench whose loop is still to be solved: nothing asked of the light until the loop has said where its drive stands
+    at(25.00005); assert.equal(V(), 'pending');
+    assert.deepEqual(asked.slice(2), ['loop']);
+    await settle(); assert.equal(V(), 'pending');
+    assert.deepEqual(asked.slice(2), ['loop', 'optical']);
+    // (and a job at work for a bench since left is dropped)
+    at(25); assert.deepEqual(V(), A); assert.deepEqual(dropped, ['optical']);
+    at(25.00007); V(); at(25); V(); assert.deepEqual(dropped, ['optical', 'loop']);
+  } finally { DRV.HERE = was.HERE; delete was.HERE; DRV.slow = DRV.asked = ''; Object.assign(hooks, was); }
 });

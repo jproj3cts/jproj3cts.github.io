@@ -382,6 +382,8 @@ export function loopSeeds(lkey) {
   else if (!R && canHere()) { R = loopRun(); keepLoop(lkey, R); }
   if (!R && !STUDY.step) askLoop(lkey);
   if (R && !STUDY.step) LS.landed = { Sys, R };
+  // (one still at work for a bench since moved on from, its answer here already: dropped)
+  if (R && !STUDY.step && LS.asked && LS.asked !== lkey && !hooks.playing()) { LS.asked = null; hooks.fwDrop('loop'); }
   const old = R || STUDY.step ? null : landed(Sys);
   for (const S of Sys.servos) {
     const Q = R && R.servos[S.id], was = old && old.servos[S.id];

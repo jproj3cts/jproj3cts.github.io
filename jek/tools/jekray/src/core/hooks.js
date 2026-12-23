@@ -36,7 +36,7 @@ export const hooks = Object.assign(appHooks, {
   // a particle's scattering for the bench as it is now, asked of its own worker for a study: a promise of it kept, or null
   scatterAsk: () => null,
   // the field worker, when the page has one
-  fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwMismatch() {},
+  fieldWorker: () => null, fwRequest: () => Promise.reject(new Error('no field worker')), fwDrop() {}, fwMismatch() {},
   // the bench linked to a cloud bench, or unlinked (io/cloud.js cloudLink): what goes with it (io/film-coats.js)
   cloudLinked() {},
   // mods run in their sandbox on the page

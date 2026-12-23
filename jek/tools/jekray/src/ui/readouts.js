@@ -123,7 +123,7 @@ export function benchReadout() {
   } else if (S && S.collimated) {
     rows.push(['System focal length', 'collimated: the beam leaves parallel']);
   }
-  const rays = T.rays.filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : T.beams.filter(b => b.bench === tab && !b.fan);
+  const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
   if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
   if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
   if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.length)]);

@@ -2,6 +2,7 @@ import { benchName } from '../state/tabs.js';
 import { clamp } from '../core/constants.js';
 import { makeAssemblyRow } from './assembly.js';
 import { fmtDbm, fmtFs, fmtFs2, fmtFs3, fmtHz, fmtJ, fmtLen, fmtMw, fmtNum, fmtW, fmtWl } from '../core/format.js';
+import { wavelengthColour } from '../core/colour.js';
 import { glassKey, matLabel, refIndex } from '../core/glass.js';
 import { ATOMS, ATOM_ISO, C_SI, KB } from '../core/cells.js';
 import { TRAP_ATOMS, atomLines, particleOf, trapFLabel } from '../core/traps.js';
@@ -506,26 +507,26 @@ function drawRayPlot(cv, note, el) {
   let pts = [], xl = 'position (mm)', yl = '', sx = { kind: 'len' }, sy = { kind: 'plain' };
   if (vs(el).rayView === 'spot') {
     // where each ray lands on the face, across it and up it (up is the beam height on a 2D bench)
-    pts = all.map(t => [t.y, t.z || 0]); xl = 'across (mm)'; yl = 'up (mm)'; sx = { kind: 'len', title: 'across' }; sy = { kind: 'len', title: 'up' };
+    pts = all.map(t => [t.y, t.z || 0, t]); xl = 'across (mm)'; yl = 'up (mm)'; sx = { kind: 'len', title: 'across' }; sy = { kind: 'len', title: 'up' };
   } else if (vs(el).rayView === 'power') {
-    pts = all.map(t => [t.y, t.w]); yl = 'power per ray'; sy.title = 'power per ray';
+    pts = all.map(t => [t.y, t.w, t]); yl = 'power per ray'; sy.title = 'power per ray';
   } else if (vs(el).rayView === 'phase') {
-    pts = all.map(t => [t.y, ((t.opl / lam) % 1 + 1) % 1]); yl = 'phase (waves, wrapped)'; sy.title = 'phase, waves (wrapped)';
+    pts = all.map(t => [t.y, ((t.opl / ((t.nm || st.nm) * 1e-6)) % 1 + 1) % 1, t]); yl = 'phase (waves, wrapped)'; sy.title = 'phase, waves (wrapped)';
   } else if (vs(el).rayView === 'wave') {
     const front = all.filter(t => t.nm === st.nm);
     const L = front.map(t => t.opl + t.n * (centroid - t.y) * t.dly);
     const mean = L.reduce((a, b) => a + b, 0) / (L.length || 1);
-    pts = front.map((t, i) => [t.y, (L[i] - mean) / lam]); yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
+    pts = front.map((t, i) => [t.y, (L[i] - mean) / lam, t]); yl = 'wavefront error (waves)'; sy.title = 'wavefront error, waves';
   } else if (vs(el).rayView === 'fan') {
-    pts = all.map(t => [t.k, t.y - centroid]); xl = 'ray number across the fan'; yl = 'position from centroid (mm)';
+    pts = all.map(t => [t.k, t.y - centroid, t]); xl = 'ray number across the fan'; yl = 'position from centroid (mm)';
     sx = { kind: 'plain', title: 'ray number' }; sy = { kind: 'len', title: 'from the centroid' };
   } else if (vs(el).rayView === 'angle') {
-    pts = all.map(t => [t.y, Math.asin(clamp(t.dly, -1, 1)) / deg]); yl = 'angle from the normal (deg)'; sy.title = 'angle from the normal, °';
+    pts = all.map(t => [t.y, Math.asin(clamp(t.dly, -1, 1)) / deg, t]); yl = 'angle from the normal (deg)'; sy.title = 'angle from the normal, °';
   } else {
-    pts = all.map(t => [t.y, t.opl]); yl = 'optical path (mm)'; sy = { kind: 'len', title: 'optical path' };
+    pts = all.map(t => [t.y, t.opl, t]); yl = 'optical path (mm)'; sy = { kind: 'len', title: 'optical path' };
   }
   pts = pts.filter(q => isFinite(q[0]) && isFinite(q[1]));
-  plotCsv(cv, el.name + ' ' + yl.replace(/ \(.*\)$/, ''), [xl, yl], pts);
+  plotCsv(cv, el.name + ' ' + yl.replace(/ \(.*\)$/, ''), [xl, yl, ...(st.mixed ? ['wavelength (nm)'] : [])], pts.map(([x, y, t]) => st.mixed ? [x, y, t.nm] : [x, y]));
   if (!pts.length) { note.textContent = 'That plot has nothing to show for these rays.'; return; }
 
   const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
@@ -542,13 +543,14 @@ function drawRayPlot(cv, note, el) {
     c.strokeStyle = inkA(0.15);
     c.beginPath(); c.moveTo(A.l, Y(0)); c.lineTo(A.l + A.w, Y(0)); c.stroke();
   }
+  // (light of more than one wavelength: each in its own colour)
   c.fillStyle = getCss('--jek-cyan');
-  for (const [x, y] of pts) { const px = X(x), py = Y(y); if (px < A.l - 3 || px > A.l + A.w + 3) continue; c.beginPath(); c.arc(px, py, 1.8, 0, Math.PI * 2); c.fill(); }
+  for (const [x, y, t] of pts) { const px = X(x), py = Y(y); if (st.mixed) c.fillStyle = wavelengthColour(t.nm); if (px < A.l - 3 || px > A.l + A.w + 3) continue; c.beginPath(); c.arc(px, py, 1.8, 0, Math.PI * 2); c.fill(); }
   c.restore();
   drawAxes(c, A, [xa, xb], [ya, yb], sx, sy);
   updateSyncButtons();
   note.textContent = yl + ' against ' + xl + ', ' + pts.length + ' rays' +
-    (st.mixed && vs(el).rayView !== 'power' ? ', one wavelength only' : '') + '.' +
+    (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');
 }

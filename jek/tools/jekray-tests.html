@@ -10694,6 +10694,22 @@ const TESTS = [
     },
   },
   {
+    name: 'A ray plot of two wavelengths gives every ray, each with its wavelength, and says so of the one plot that keeps to one',
+    why: '633 and 532 nm on a 600 per mm grating: the angles of both, m lambda = d sin, 22.3 and 18.6 degrees; only the wavefront is worked out for one wavelength',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      J.load(Object.assign({}, bench('two-nm', [src({ name: 'Laser', x: -40, wavelength: 633, lines: [532], width: 2, rays: 9 }), { type: 'grating', name: 'G', x: 0, y: 0, angle: 0, length: 25, lpmm: 600, blaze: 633, eff: 80, mode: 'transmit' }, screen({ name: 'Sc', x: 40, length: 80 })]), { light: LM.rays })); J.trace();
+      J.select('Sc', 'rays');
+      const doc = rigDoc(), pick = v => { const s = [...doc.querySelectorAll('#panel select')].find(q => [...q.options].some(o => o.value === 'wave')); s.value = v; s.dispatchEvent(new (rigWin().Event)('change')); };
+      const read = () => { const cv = [...doc.querySelectorAll('#panel canvas')].find(c => c._csv); return { csv: cv._csv, note: [...doc.querySelectorAll('#panel p.note')].map(p => p.textContent).find(t => /against/.test(t)) || '' }; };
+      pick('angle'); const A = read(), rows = typeof A.csv.rows === 'function' ? A.csv.rows() : A.csv.rows;
+      const ok = rows.length > 0 && [633, 532].every(nm => rows.some(r => r[2] === nm && Math.abs(Math.abs(r[1]) - Math.asin(nm * 600e-6) * 180 / Math.PI) < 1e-6));
+      pick('wave'); const W = read();
+      if (!(ok && !/only/.test(A.note) && /(633|532) nm only/.test(W.note))) throw new Error(JSON.stringify({ ok, cols: A.csv.cols, first: rows.slice(0, 3), a: A.note, w: W.note }));
+      return 1;
+    },
+  },
+  {
     name: 'A script’s save() becomes files when the run ends, in JavaScript and Python, and none when it is stopped; Save as… keeps a result in any format',
     why: 'save() in the background comes back with the run (a NumPy array with its shape and type); in File › Scripts a run that saves a table as CSV and a matrix as NumPy downloads spot.csv and grid.npz once it ends and says so; Save as… offers CSV, JSON, Excel, NumPy and MATLAB for the table it returned, and MATLAB gives a .mat; a run stopped after a save() downloads nothing (1 when all hold)',
     want: 1, tol: 0, unit: '',

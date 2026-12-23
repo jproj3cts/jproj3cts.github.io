@@ -317,7 +317,7 @@ export const V3D = (() => {
     const w0 = R.w, h0 = R.h, mid0 = R.mid, midY0 = R.midY;
     R.mid = mid; R.midY = midY;
     R.w = w; R.h = hgt;
-    R.gl.setSize(w, hgt, false);
+    R.gl.setSize(w, hgt, false); R.cleared = true;        // (its canvas is blank until it is drawn again: see events)
     R.camera.aspect = w / hgt;
     // the canvas made taller or shorter (the Sweeps dock opened, closed or dragged under it, the window resized): the
     // field of view widened or narrowed with it, so a millimetre at the target stays as many pixels as it was (a fixed
@@ -360,7 +360,7 @@ export const V3D = (() => {
   }
   function draw() {
     if (!R || !active()) return;
-    R.draws = (R.draws || 0) + 1;
+    R.draws = (R.draws || 0) + 1; R.cleared = false;
     untoned();
     const { gl, scene, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
@@ -4164,7 +4164,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     window.addEventListener('resize', () => { if (R && active()) { resize(); requestRender(); } });
     // the bench's own size, as a panel opens or closes beside it: the picture is drawn again at once at its new shape,
     // whether or not the bench is drawn just now (a sweep held while its steps are worked out draws nothing new)
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (R && active()) { resize(); need(); requestRender(); } }).observe(D.stage);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (R && active()) { resize(); if (R.cleared) draw(); else need(); requestRender(); } }).observe(D.stage);
   }
   /* Space and the arrows go to the shared bench shortcuts in pointer.js. */
   function keys(e) {

@@ -20080,6 +20080,34 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'The bench is never blank as a part’s panel opens and closes',
+    why: 'a mirror clicked, then clicked off: its panel takes the side of the bench, then gives it back. The canvas is cleared as its size changes, and the picture was drawn on it only in the next frame, so the whole bench went blank for one. Looked at in every frame after the page has taken in the new size, 2D and 3D: at least two sizes seen, drawn each time (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), W = rigWin(), cv = doc.getElementById('bench'), out = [];
+      const frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(() => r())); };
+      try {
+        for (const three of [false, true]) {
+          J.load(bench('panel resize', [
+            { type: 'source', name: 'Laser', x: 0, y: 0, angle: 0, gauss: true, w0: 0.5, z0: 0, wavelength: 633, rays: 1 },
+            { type: 'mirror', name: 'Mirror', x: 60, y: 0, angle: 135, length: 25 }]));
+          J.select(null); await J.view3d.set(three); await frames(4);
+          const c = three ? doc.querySelector('canvas.rt-v3d') : cv, seen = [];
+          // (what is on the canvas once this frame's sizes are taken in: a later observer than the page's own)
+          const look = () => { if (three) { const g = c.getContext('webgl2'), q = new Uint8Array(4); g.readPixels(c.width >> 1, c.height >> 1, 1, 1, g.RGBA, g.UNSIGNED_BYTE, q); return q[3] > 0; } const d = c.getContext('2d').getImageData(c.width >> 1, 0, 1, c.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) return true; return false; };
+          const ro = new W.ResizeObserver(() => seen.push([c.width, look()])); ro.observe(doc.getElementById('stage'));
+          await frames(2); seen.length = 0;
+          J.select('Mirror'); await frames(4); J.select(null); await frames(4);
+          ro.disconnect();
+          out.push({ three, seen, ok: new Set(seen.map(q => q[0])).size >= 2 && seen.every(q => q[1]) });
+        }
+        const ok = out.every(o => o.ok);
+        if (!ok) console.warn('panel resize', JSON.stringify(out));
+        return ok ? 1 : 0;
+      } finally { await J.view3d.set(false); J.select(null); }
+    },
+  },
+  {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',
     why: 'a 2D field through a lens swept in x over 12 steps, the field rendered, the frames earlier checks left dropped first (what a step takes is measured on this bench alone): once with the usual budget (every step kept), then, its range moved so the frames are new, with the budget lowered to three and a half steps’ frames. It renders every sixth step (two kept, 85% of the budget at most), both stay, what the frames take stays within the budget, and the sweep plays over them. The levitated-trap example’s own sweep (240 steps of about 140 MB) closed the tab before: it ran the page out of memory',
     want: 1, tol: 0, unit: '',

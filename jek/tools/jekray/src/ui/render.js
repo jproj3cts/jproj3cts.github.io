@@ -184,11 +184,24 @@ export const sy = y => H / 2 - (y - V().cy) * V().scale;
 export const wx = px => V().cx + (px - W / 2) / V().scale;
 export const wy = py => V().cy - (py - H / 2) / V().scale;
 
-let renderQueued = false;
+let renderQueued = false, renderDue = false;
 export function requestRender() {
+  renderDue = true;
   if (renderQueued) return;
   renderQueued = true;
-  requestAnimationFrame(() => { renderQueued = false; render(); });
+  requestAnimationFrame(() => { renderQueued = false; if (!renderDue) return; renderDue = false; if (project && roomChanged()) resize(); renderDue = false; render(); });
+}
+/* The bench's room changed (a panel opened or closed, the Sweeps dock dragged, the window resized): the canvas is
+   cleared as its size changes, so it is drawn again there and then. Drawn in the next frame, as it was, the whole bench
+   went blank for one. Seen before a frame that is to be drawn (requestRender), or after its layout (the observer). */
+function roomChanged() {
+  const r = stage.getBoundingClientRect();
+  return r.width !== W || r.height !== H;
+}
+function resized() {
+  if (!project) { resize(); return; }
+  if (!roomChanged()) return;
+  resize(); renderDue = false; render();
 }
 
 /* ---------- The theme ----------
@@ -2434,7 +2447,7 @@ function drawBody(el) {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireRender() {
-  new ResizeObserver(resize).observe(stage);
+  new ResizeObserver(resized).observe(stage);
 
   document.documentElement.classList.add('rt-noscroll');
 

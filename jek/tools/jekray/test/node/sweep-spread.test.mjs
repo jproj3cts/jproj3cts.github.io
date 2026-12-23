@@ -75,7 +75,7 @@ test('Monte Carlo samples about the design as it was set, and edits and saves be
     if (turns === 5) lens.name = 'Renamed';                 // (no change to the light: the study goes on, and the name stays)
   }
   assert.equal(turns, trials - 1);
-  assert.deepEqual(r.value, { samples: expected, nominal });
+  assert.deepEqual(r.value, { samples: expected, nominal, met: 0 });
   assert.deepEqual([lens.x, lens.name], [0, 'Renamed']);
   // the setting changed by hand meanwhile: the study ends there, and the change stands
   g = start(); g.next(); g.next();
@@ -172,4 +172,23 @@ test('a trial with fewer splitter outputs cannot disconnect a fibre on the real 
   O.scanSweep(EL.getEl('F'), 'ways', EL.getEl('Sc'), 'rms', 3);
   assert.equal(EL.getEl('F').ways, 4);
   assert.deepEqual(B.serialize().fibres, before);
+});
+
+test('an end, or a trial, that runs a part into another is said and counted apart', async () => {
+  // (a cube from 11 mm behind the lens, which moves 15 mm either way: only the far end meets it)
+  const b = bench({ tol: 15 }); b.elements.push({ type: 'cube', id: 'C', name: 'Cube', x: 16, y: 0, angle: 0, size: 10, material: { glass: 'N-BK7' }, coat: null });
+  b.elements[1].sweeps.y = { min: -0.1, max: 0.1, freq: 0.25, phase: 0, wave: 'sine' };
+  await openBench(b);
+  const { EL } = await engine(), O = await import('../../src/ui/optimise.js'), L = EL.getEl('L'), Sc = EL.getEl('Sc');
+  const S = O.sensitivity([[L, 'x'], [L, 'y']], Sc, 'rms'), x = S.rows.find(r => r.path === 'x'), y = S.rows.find(r => r.path === 'y');
+  assert.equal(x.meetHi, 'Lens and Cube'); assert.equal(x.meetLo, ''); assert.equal(x.dHi, null);
+  assert.equal(x.worst, Math.abs(x.dLo)); assert.ok(x.dLo !== null && y.dHi !== null && !y.meetLo && !y.meetHi);
+  let r; const g = O.monteCarloGen([[L, 'x']], Sc, 'rms', 60, 'uniform');
+  do r = g.next(); while (!r.done);
+  // (x from -15 to 15, meeting from about 9 to the end: a fifth of them)
+  assert.equal(r.value.samples.length + r.value.met, 60); assert.ok(r.value.met > 4 && r.value.met < 22, r.value.met + ' met');
+  assert.equal(L.x, 0);
+  // two that stood in one another from the start are as the bench has them
+  EL.getEl('C').x = 3;
+  assert.equal(O.sensitivity([[L, 'y']], Sc, 'rms').rows[0].meetHi, '');
 });

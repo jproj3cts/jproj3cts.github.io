@@ -278,9 +278,10 @@ export function sweepsData() {
   const T = STUDIES.sensitivity;
   if (T) items.push({ kind: 'table', name: 'sensitivity', about: 'Sweeps › Tolerance › Sensitivity: each setting alone at each end of its spread, and how far ' + T.metric + ' on ' + T.target + ' moved from ' + T.base + ' (RSS ' + T.rss + ')',
     cols: [col('part', '', T.rows.map(r => r.part), 'str'), col('parameter', '', T.rows.map(r => r.path), 'str'), col('at the low end', '', T.rows.map(r => r.lo)), col('at the high end', '', T.rows.map(r => r.hi)),
-      col('change at the low end', '', T.rows.map(r => r.dLo)), col('change at the high end', '', T.rows.map(r => r.dHi)), col('worst swing', '', T.rows.map(r => r.worst))] });
+      col('change at the low end', '', T.rows.map(r => r.dLo)), col('change at the high end', '', T.rows.map(r => r.dHi)), col('worst swing', '', T.rows.map(r => r.worst)),
+      ...(T.rows.some(r => r.meetLo || r.meetHi) ? [col('parts that meet at the low end', '', T.rows.map(r => r.meetLo || ''), 'str'), col('parts that meet at the high end', '', T.rows.map(r => r.meetHi || ''), 'str')] : [])] });
   const M = STUDIES.tolerance;
-  if (M) items.push({ kind: 'table', name: 'monte carlo', about: 'Sweeps › Tolerance › Monte Carlo: ' + M.samples.length + ' trials of ' + M.metric + ' on ' + M.target + ' (' + M.dist + '), sorted; nominal ' + M.nominal,
+  if (M) items.push({ kind: 'table', name: 'monte carlo', about: 'Sweeps › Tolerance › Monte Carlo: ' + M.samples.length + ' trials of ' + M.metric + ' on ' + M.target + ' (' + M.dist + '), sorted; nominal ' + M.nominal + (M.met ? '; ' + M.met + ' more trials left out, as parts met in them' : ''),
     cols: [col('trial', '', M.samples.map((_, i) => i + 1), 'int'), col(M.metric, '', M.samples.slice())] });
   const Sc = STUDIES.scan;
   if (Sc) items.push({ kind: 'table', name: 'scan', about: 'Sweeps › Scan: ' + Sc.setting + ' stepped through its range, the bench traced at each step, and ' + Sc.metric + ' on ' + Sc.target + ' (set at ' + Sc.start + ')',

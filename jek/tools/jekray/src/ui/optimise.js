@@ -27,6 +27,7 @@ import { laserAt } from '../engines/cavity.js';
 import { darkLine, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { syncPanel } from './panel.js';
+import { nowMeet, overlapping } from './overlaps.js';
 import { scatterAheadStop } from './scatter.js';
 import { h } from '../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
@@ -682,7 +683,8 @@ export function tolSpread(el, path, start) {
 }
 
 /* Move each parameter alone to the ends of its spread and see what the metric does.
-   Ranked worst first, with a root-sum-square of the individual swings. */
+   Ranked worst first, with a root-sum-square of the individual swings. An end that runs a part into another (clear of it
+   as the bench stands) is no spread it can have: said, and left out of both (meetLo, meetHi: the two that meet). */
 export function sensitivity(vars, target, key) { return sensitivityGen(vars, target, key).next().value; }
 /* the same, giving the page its turn (sliced), as scanGen does: it yields { i, n }, how many settings are done, and
    returns null with the bench changed meanwhile */
@@ -691,22 +693,23 @@ export function* sensitivityGen(vars, target, key, sliced) {
   const starts = vars.map(([el, path]) => getPath(el, path));
   const run = studyRun(!!sliced, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
   const rows = [], now = () => ({ i: rows.length, n: vars.length });
-  let moved = false;
+  let moved = false, met = '';
+  const was = overlapping();
   const at = function* (put) {
-    const r = moved ? null : yield* run.read(put, () => metricRaw(target, key), now);
+    const r = moved ? null : yield* run.read(put, () => ((met = nowMeet(was)) ? null : metricRaw(target, key)), now);
     if (!r || r.moved || !(yield* run.turn(now))) { moved = true; return null; }
     return r.v;
   };
   const base = yield* at(() => {});
   for (const [k, [el, path]] of vars.entries()) {
     const [a, b] = tolSpread(el, path, starts[k]);
-    const lo = yield* at(() => setParam(el, path, a));
-    const hi = yield* at(() => setParam(el, path, b));
+    const lo = yield* at(() => setParam(el, path, a)), meetLo = met;
+    const hi = yield* at(() => setParam(el, path, b)), meetHi = met;
     if (moved) return null;
     const d = v => (v === null || base === null) ? null : v - base;
     const dl = d(lo), dh = d(hi);
     const worst = Math.max(Math.abs(dl === null ? 0 : dl), Math.abs(dh === null ? 0 : dh));
-    rows.push({ el, path, lo, hi, dLo: dl, dHi: dh, worst, dead: lo === null || hi === null });
+    rows.push({ el, path, lo, hi, dLo: dl, dHi: dh, worst, meetLo, meetHi, dead: lo === null || hi === null });
   }
   run.end();
   rows.sort((a, b) => b.worst - a.worst);
@@ -718,13 +721,15 @@ export function* sensitivityGen(vars, target, key, sliced) {
 let mcRnd = seededRng(1);
 
 /* The settings moved at random within their spreads, the bench traced for each of so many trials, for the page to run
-   in slices (runStudy): returns { samples (sorted), nominal }, or null with the bench changed meanwhile. */
+   in slices (runStudy): returns { samples (sorted), nominal, met }, or null with the bench changed meanwhile. met: the
+   trials that ran a part into another, counted apart, as no bench could be built so. */
 export function* monteCarloGen(vars, target, key, trials, dist) {
   pauseAll();
   const start = vars.map(([el, path]) => getPath(el, path)), samples = [];
   mcRnd = seededRng(trials);
   const run = studyRun(true, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
-  let i = 0;
+  let i = 0, met = 0, meet = '';
+  const was = overlapping();
   const now = () => ({ i, n: trials }), r0 = yield* run.read(() => {}, () => metricRaw(target, key), now);
   if (r0.moved) return null;
   while (i < trials) {
@@ -732,14 +737,15 @@ export function* monteCarloGen(vars, target, key, trials, dist) {
       const [lo, hi] = tolSpread(el, path, start[k]);
       return dist === 'uniform' ? lo + mcRnd() * (hi - lo) : clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
     });
-    const r = yield* run.read(() => vars.forEach(([el, path], k) => setParam(el, path, at[k])), () => metricRaw(target, key), now);
+    const r = yield* run.read(() => vars.forEach(([el, path], k) => setParam(el, path, at[k])), () => ((meet = nowMeet(was)) ? null : metricRaw(target, key)), now);
     if (r.moved) return null;
-    if (r.v !== null && isFinite(r.v)) samples.push(r.v);
+    if (meet) met++;
+    else if (r.v !== null && isFinite(r.v)) samples.push(r.v);
     i++;
     if (i < trials && !(yield* run.turn(now))) return null;
   }
   run.end();
-  return { samples: samples.sort((a, b) => a - b), nominal: r0.v };
+  return { samples: samples.sort((a, b) => a - b), nominal: r0.v, met };
 }
 
 export function drawHistogram(cv, samples, key) {

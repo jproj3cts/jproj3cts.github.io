@@ -18632,6 +18632,19 @@ const TESTS = [
       return says && one && /right/.test(x.parentElement.title) && /up/.test(y.parentElement.title) && /height/i.test(z.parentElement.title) ? 1 : 0;
     },
   },
+  {
+    name: 'A stop says its share is read from the rays of an evenly lit source, and from the Gaussian beams of a laser',
+    why: 'an evenly lit beam on a 1 mm stop read Gaussian beams, with no Gaussian beam on the bench',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const said = async (light, o) => { J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: light === 'gauss', field: light === 'field' }, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, width: 4, pattern: 'hex', rays: 11, w0: 2, ...o }, { type: 'stop', id: 'T', name: 'Stop', x: 0, y: 0, angle: 0, aperture: 1 }] }); J.trace(); J.select('Stop'); await frames(3); return D.querySelector('#panel [data-readout]').textContent; };
+      const got = [await said('gauss', { gauss: false }), await said('field', { gauss: false }), await said('gauss', { gauss: true })];
+      const ok = got.slice(0, 2).every(t => /Read from\s*the rays\s*Power/.test(t) && /92\.31%/.test(t) && /one by one/.test(t)) && /Read from\s*the Gaussian beams\s*Power/.test(got[2]) && !/one by one/.test(got[2]);
+      if (!ok) console.log('stop reads', JSON.stringify(got));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

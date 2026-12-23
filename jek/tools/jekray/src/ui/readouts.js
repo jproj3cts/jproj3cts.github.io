@@ -33,7 +33,7 @@ import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
-import { blockedPct, viaCavity } from '../engines/pd-cavity.js';
+import { blockedFrom, blockedPct, viaCavity } from '../engines/pd-cavity.js';
 import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
 import { noSource } from '../engines/dark.js';
 
@@ -343,9 +343,9 @@ function updateReadoutsIn(container, el) {
       : '×' + (+gainAt(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
-    const pct = blockedPct(el), mode = lightMode();
-    parts = [[['Read from', mode === 'rays' ? 'the rays' : 'the Gaussian beams'], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
-      'How much of the light from the sources that reach it this aperture removes.' + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
+    const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el);
+    parts = [[['Read from', 'the ' + (from.join(' and the ') || (mode === 'rays' ? 'rays' : 'Gaussian beams'))], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
+      'How much of the light from the sources that reach it this aperture removes.' + (from.includes('rays') ? ' Rays are counted one by one, each an equal share, so a small opening in a wide beam reads coarsely: more rays across the source bring it closer.' : '') + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
   } else if (el.type === 'lens') {
     const { wls, lit } = partNms(el), hit = lit ? wls : [];
     const rows = [];

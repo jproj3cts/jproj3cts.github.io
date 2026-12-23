@@ -1,4 +1,5 @@
-import { TEST_MODE, appStoreKey } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { appStoreKey } from '../core/constants.js';
 import { popState } from '../engines/beam-tree.js';
 import { exp } from './experimental.js';
 import { requestRender } from './render.js';

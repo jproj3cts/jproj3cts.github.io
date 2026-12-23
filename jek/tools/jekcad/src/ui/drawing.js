@@ -1,5 +1,5 @@
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { h } from '../../../shared/ui/dom.js';
 import { asmLeaves, edgeConnector, placed, turned3 } from '../core/assembly.js';
 import { SHEETS, VIEW_DIRS, dimGeom, drawSheet, dxfOfSheets, framePoint, kernelViews, newSheet, nextLetter, pdfOfSheets, scaleText, sheetOf } from '../core/drawing.js';
 import { partLook } from '../core/doc.js';
@@ -534,10 +534,10 @@ export function deleteSheet() {
   return true;
 }
 export function wireDrawing() {
-  hooks.cadDrwRegen = drwRegen;
-  hooks.cadSheet = c => drawDrw(c);
+  appHooks.cadDrwRegen = drwRegen;
+  appHooks.cadSheet = c => drawDrw(c);
   on('tab', () => { DR.cam = null; DR.sel = null; DR.pick = DR.pick2 = DR.detailC = null; DR.lines = []; DR.tool = 'select'; if (app.drw) { DR.key = ''; setDrwTool('select'); } });
   on('model', () => { if (app.drw) { const src = drwTab(app.drw.of); if (src && src.kind === 'studio') studioParts(src).then(ps => { if (!ps) return; const list = ps.map((p, i) => [p.id, partLook(src, p.id, i).name]); if (!DR.partsOf || DR.partsOf.id !== src.id || JSON.stringify(DR.partsOf.list) !== JSON.stringify(list)) { DR.partsOf = { id: src.id, list }; renderDrw(); } }); } });
   const bar = document.getElementById('drwBar');
-  if (bar) bar.addEventListener('click', e => { const b = e.target.closest('[data-drw]'); if (!b) return; const k = b.dataset.drw; if (k === 'overall') addOverall(); else if (k === 'fit') { fitSheet(); emit('view'); } else if (k === 'pdf') { if (hooks.cadExportPdf) hooks.cadExportPdf(); } else if (k === 'dxf') { if (hooks.cadExportDxf) hooks.cadExportDxf(); } else setDrwTool(k); });
+  if (bar) bar.addEventListener('click', e => { const b = e.target.closest('[data-drw]'); if (!b) return; const k = b.dataset.drw; if (k === 'overall') addOverall(); else if (k === 'fit') { fitSheet(); emit('view'); } else if (k === 'pdf') { if (appHooks.cadExportPdf) appHooks.cadExportPdf(); } else if (k === 'dxf') { if (appHooks.cadExportDxf) appHooks.cadExportDxf(); } else setDrwTool(k); });
 }

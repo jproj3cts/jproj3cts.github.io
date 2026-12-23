@@ -3,7 +3,7 @@ import { V } from '../../state/project.js';
 import { STOP_SHAPES, frame, stopBlades, stopSlitLike } from '../../core/mask.js';
 import { ctx, pathLocal, selInk, PLATE_HALF } from '../render.js';
 import { panel, param, selectField, readRow } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 
 /* Stop on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stop.js */
 

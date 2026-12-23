@@ -4,8 +4,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { CATALOG } from '../../src/core/glass-catalog.js';
-import { CATALOG_MAKERS, catalogFind, catalogKey, catalogN, catalogRange } from '../../src/core/glass-cat.js';
+import { CATALOG } from '../../../shared/core/glass-catalog.js';
+import { CATALOG_MAKERS, catalogFind, catalogKey, catalogN, catalogRange } from '../../../shared/core/glass-cat.js';
 import { glassInfo, glassKey, glassRange, glassSearch, outOfRange, refIndex } from '../../src/core/glass.js';
 import { pyNum, readGlass, MAKERS } from '../../glasses.mjs';
 
@@ -14,7 +14,7 @@ const hikari = Object.entries(CATALOG).filter(([, r]) => r[0] === 'Hikari');
 
 test('Hikari’s catalogue is there, about 375 glasses, named in the file’s header', () => {
   assert.equal(hikari.length, 375);
-  const src = fs.readFileSync(new URL('../../src/core/glass-catalog.js', import.meta.url), 'utf8');
+  const src = fs.readFileSync(new URL('../../../shared/core/glass-catalog.js', import.meta.url), 'utf8');
   assert.match(src.slice(0, 1200), /Sumita and Hikari/, 'the header names Hikari');
   assert.match(src, /\/\/ Hikari, 375 glasses/);
   assert.deepEqual(CATALOG_MAKERS, MAKERS.map(m => m[0]), 'the makers are the script’s, in its order');

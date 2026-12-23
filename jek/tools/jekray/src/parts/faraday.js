@@ -1,5 +1,6 @@
 import { rotatorOuter } from '../core/rotator-housing.js';
-import { nextName, num } from '../state/project.js';
+import { nextName } from '../state/project.js';
+import { num } from '../core/maths.js';
 
 /* Faraday rotator: A Faraday rotator (non-reciprocal). */
 export const FARADAY = {

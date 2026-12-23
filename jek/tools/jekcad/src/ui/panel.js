@@ -1,7 +1,7 @@
 import { measureReadout } from '../core/measure.js';
 import { asmItems } from './assembly.js';
 import { MATERIALS, appliedCount, canMove, featureLabel, newFeature, partLook } from '../core/doc.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { app, changed, checkpoint, editGate, emit, on, toast } from './app.js';
 import { editFeature, fieldPick, fieldWants, openFeature, setPartLook } from './dialog.js';
 import { kernelAsk } from '../page/kernel.js';

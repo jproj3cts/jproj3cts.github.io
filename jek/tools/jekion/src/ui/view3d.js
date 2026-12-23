@@ -1,10 +1,10 @@
-import { clamp } from '../../../jekray/src/core/constants.js';
-import { accountGate, acctMark } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { accountGate, acctMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 import { shapeTriangles } from '../core/geom.js';
 import { project, selectedId, setSelectedId, V } from '../state/project.js';
 import { renderPanel } from './panel.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { downloadFile, hideCtxMenu, safeFileName, toast } from './actions.js';
 import { requestRender, cutCanvasFor } from './render.js';
 import { SIM } from './sim.js';

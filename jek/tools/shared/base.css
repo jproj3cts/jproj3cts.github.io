@@ -1,0 +1,967 @@
+  /* Shared app controls and layout. Site tokens come from jek.css. */
+  /* until Source Sans arrives, Arial at its width stands in (Latin only, as the files are), so the bar's menus do not move
+     under the pointer when it does; it is never used once the font is here */
+  @font-face { font-family: 'Source Sans stand-in'; font-weight: 400; src: local('Arial'), local('ArialMT'), local('Liberation Sans'); size-adjust: 92%; unicode-range: U+20-7E, U+A0-FF, U+2013-2026; }
+  @font-face { font-family: 'Source Sans stand-in'; font-weight: 600 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 90%; unicode-range: U+20-7E, U+A0-FF, U+2013-2026; }
+  :root { --jek-sans: "Source Sans 3", "Source Sans stand-in", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  :root {
+    /* the site is flat (no shadows); here menus, popovers and the bench's overlays still float */
+    --jek-shadow: 0 1px 2px rgba(60, 40, 25, 0.06), 0 6px 18px rgba(60, 40, 25, 0.09);
+    /* the theme (View › Theme, ui/render.js): warm paper by default, the anodised breadboard in Dark */
+    --rt-bench: #f6f4ef;      /* the bench */
+    --rt-hole:  rgba(95, 75, 45, 0.11);   /* M6 tapped holes, 25 mm pitch */
+    --rt-over:  rgba(255, 253, 250, 0.92); /* what floats on the bench: the rail, the minimap, the gear */
+    --rt-over-line: rgba(0, 0, 0, 0.13);
+    --rt-over-ink:  rgba(26, 26, 26, 0.82);
+    --rt-over-mute: rgba(26, 26, 26, 0.55);
+    --rt-over-tint: rgba(0, 0, 0, 0.05);
+    /* the page's own surfaces, in either theme: fields and cards, chips, the strong (black) button and the tinted notes */
+    --rt-surface: #fff;
+    --rt-chip: #f4efe9;
+    --rt-strong: #111;
+    --rt-strong-hover: #333;
+    --rt-on-strong: #fff;
+    --rt-warm-bg: #fdf1e6; --rt-warm-ink: #7a3c13; --rt-warm-ink2: #a2501a;
+    --rt-bad-bg: #fdecea; --rt-good-bg: #e5f3ec; --rt-good-ink: #1f5b3c; --rt-violet-bg: #f4f0fb;
+    --rt-glass: #73b9ca;
+    --rt-metal: #d8dee3;
+    --rt-screen: #ffb347;
+    --rt-source: #f47742;
+  }
+
+  :root[data-rt-theme="dark"] {
+    --rt-bench: #2c3439;
+    --rt-hole:  #424d55;
+    --rt-over:  rgba(16, 21, 24, 0.82);
+    --rt-over-line: rgba(255, 255, 255, 0.14);
+    --rt-over-ink:  rgba(255, 255, 255, 0.85);
+    --rt-over-mute: rgba(255, 255, 255, 0.6);
+    --rt-over-tint: rgba(255, 255, 255, 0.08);
+    /* the whole page dark, not just the bench: the site's own tokens, and the browser's controls and scrollbars */
+    color-scheme: dark;
+    --jek-sand: #121518;
+    --jek-panel: #1c2124;
+    --jek-well: #161a1d;
+    --jek-ink: #e7e3db;
+    --jek-ink-soft: #a29d95;
+    --jek-line: rgba(255, 255, 255, 0.10);
+    --jek-line-2: rgba(255, 255, 255, 0.22);
+    --jek-cyan-dark: #2aa3bf;
+    --jek-accent-ink: #3fb5cf;
+    --jek-focus: 0 0 0 3px rgba(0, 146, 178, 0.45);
+    --jek-shadow: 0 1px 2px rgba(0, 0, 0, 0.4), 0 6px 18px rgba(0, 0, 0, 0.45);
+    --rt-surface: #242a2e;
+    --rt-chip: #2a3135;
+    --rt-strong: #e7e3db;
+    --rt-strong-hover: #ffffff;
+    --rt-on-strong: #121518;
+    --rt-warm-bg: #3a2a1d; --rt-warm-ink: #f3c39e; --rt-warm-ink2: #f0a874;
+    --rt-bad-bg: #3d2226; --rt-good-bg: #1d3328; --rt-good-ink: #9fd8b8; --rt-violet-bg: #2e2840;
+  }
+  /* links in running text: the browser's dark blue cannot be read on the dark page */
+  :root[data-rt-theme="dark"] a:not([role]):not(.rt-btn):not(.rt-link), :root[data-rt-theme="dark"] a:not([role]):not(.rt-btn):not(.rt-link):visited { color: #4fc0d8; }
+  .rt-wrap {
+    width: 100%;
+    max-width: 1440px;
+    text-align: left;
+  }
+
+  .rt-toolbar {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.45rem;
+    padding: 0.7rem 0.85rem;
+    margin-bottom: 0.75rem;
+    background: var(--jek-panel);
+    border: 1px solid var(--jek-line);
+    border-radius: var(--jek-radius);
+    box-shadow: var(--jek-shadow);
+  }
+
+  .rt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.75rem; }
+  .rt-row + .rt-row { padding-top: 0.45rem; border-top: 1px solid var(--jek-line); }
+  .rt-right { margin-left: auto; }
+  .rt-group { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+  .rt-group-label { font-size: 0.8125rem; font-weight: 600; color: var(--jek-ink-soft); margin-right: 0.15rem; }
+
+  .rt-btn {
+    padding: 0.4rem 0.7rem;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--jek-ink);
+    background: var(--rt-surface);
+    border: 1px solid var(--jek-line-2);
+    border-radius: 2px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+  }
+  .rt-btn:hover { background: var(--jek-well); border-color: rgba(0,0,0,0.38); }
+  .rt-btn:active { transform: translateY(1px); }
+  .rt-btn:focus-visible { outline: none; box-shadow: var(--jek-focus); border-color: var(--jek-cyan); }
+  .rt-btn:disabled { opacity: 0.45; cursor: default; transform: none; }
+  /* three kinds of button: primary (solid ink, one per area), secondary (this, outlined), and quiet (words
+     or an icon, outlined only under the pointer); orange is kept for ordering (io/order.js) */
+  .rt-btn.primary { color: var(--rt-on-strong); background: var(--rt-strong); border-color: var(--rt-strong); }
+  .rt-btn.primary:hover { background: var(--rt-strong-hover); border-color: var(--rt-strong-hover); }
+  .rt-btn.quiet { background: none; border-color: transparent; }
+  .rt-btn.quiet:hover, .rt-btn.quiet[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); }
+  .rt-btn.quiet:disabled:hover { background: none; border-color: transparent; }
+  /* Save: a cyan dot while there is something it has not saved */
+  .rt-btn .rt-savedot { display: inline-block; width: 7px; height: 7px; margin-right: 0.4rem; border-radius: 50%; background: var(--jek-cyan); vertical-align: 0.1em; }
+  .rt-btn .rt-savedot[hidden] { display: none; }
+  .rt-btn.danger { color: var(--jek-red); }
+  .rt-btn.primary.danger, .rt-btn.primary.danger:hover { color: #fff; background: var(--jek-red); border-color: var(--jek-red); }
+  .rt-btn.primary.danger:disabled { opacity: 0.45; cursor: not-allowed; }
+  #uniBody h3, #teamBody h3 { font-size: 0.95rem; margin: 1.1rem 0 0.4rem; }
+  #uniBody p, #teamBody p { margin: 0.3rem 0 0.6rem; }
+  #uniBody table, #teamBody table { border-collapse: collapse; font-size: 0.85rem; margin: 0.2rem 0 0.4rem; }
+  #uniBody th, #uniBody td, #teamBody th, #teamBody td { padding: 0.2rem 0.9rem 0.2rem 0; text-align: left; font-variant-numeric: tabular-nums; }
+  #uniBody th, #teamBody th { font-weight: 600; color: var(--jek-ink-soft); }
+  #uniBody .uni-row, #teamBody .uni-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.3rem 0; }
+  #uniBody .uni-row input, #teamBody .uni-row input { flex: 1 1 14rem; min-width: 0; padding: 0.4rem; font: inherit; font-size: 0.875rem; }
+  #uniBody .uni-list, #teamBody .uni-list { margin: 0.2rem 0 0.4rem; padding: 0; list-style: none; font-size: 0.875rem; }
+  #teamBody table { width: 100%; }
+  #teamBody td.team-act { white-space: nowrap; text-align: right; padding-right: 0; }
+  #teamBody select, #teamBody .uni-row select { font: inherit; font-size: 0.85rem; padding: 0.3rem; }
+  #teamBody .team-muted { color: var(--jek-ink-soft); }
+  #teamBody .team-link { display: flex; gap: 0.5rem; align-items: center; margin: 0.3rem 0 0.6rem; }
+  #teamBody .team-link input { flex: 1 1 10rem; min-width: 0; font-family: var(--jek-mono); font-size: 0.75rem; padding: 0.3rem; }
+  #teamBody .team-record { display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.6rem; }
+  #teamBody .team-record > span { flex: 0 0 3.5rem; font-weight: 600; font-size: 0.85rem; }
+  #teamBody .team-record .team-link { flex: 1 1 16rem; margin: 0.15rem 0; }
+  #teamBody label.team-domain { display: block; margin: 0.4rem 0 0.1rem; font-size: 0.875rem; }
+  #teamBody p.team-domain .rt-trust { margin-left: 0; }
+  #teamBody .team-log { max-height: 14rem; overflow: auto; }
+  #uniBody .uni-list li, #teamBody .uni-list li { display: flex; gap: 0.75rem; align-items: center; padding: 0.15rem 0; }
+  dialog.rt-dialog #deleteConfirm { width: min(20rem, 100%); box-sizing: border-box; font: inherit; margin-top: 0.3rem; }
+
+  .rt-name {
+    flex: 0 1 18rem;
+    width: 18rem;
+    max-width: 100%;
+    padding: 0.4rem 0.55rem;
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--jek-ink);
+  }
+  .rt-name:hover { border-color: var(--jek-line-2); }
+  .rt-name:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); background: var(--rt-surface); }
+
+  .rt-status { font-size: 0.8125rem; color: var(--jek-ink-soft); text-align: right; }
+
+  .rt-grid {
+    display: grid;
+    grid-template-columns: minmax(240px, 1fr) repeat(var(--rt-cols, 1), 330px);
+    gap: 0.75rem;
+    align-items: start;
+  }
+  .rt-grid.rt-nopanel { grid-template-columns: minmax(240px, 1fr); }
+
+  /* --rt-top: what the parts rail, across the top of the bench, covers; the overlays at the top sit under it */
+  .rt-stage {
+    --rt-top: 0px;
+    position: relative;
+    height: max(460px, calc(100vh - 290px));
+    background: var(--rt-bench);
+    border-radius: var(--jek-radius);
+    box-shadow: var(--jek-shadow);
+    overflow: hidden;
+  }
+  .rt-stage canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+    cursor: grab;
+  }
+  .rt-stage canvas.dragging { cursor: grabbing; }
+  .rt-stage canvas.over { cursor: move; }
+  .rt-stage canvas.rotate { cursor: crosshair; }
+  .rt-stage:focus-within { box-shadow: var(--jek-shadow), var(--jek-focus); }
+
+  /* the tab on the bench's left edge, half way up: brings the Bench panel out on the left, or puts it away (its
+     chevron turns); the parts' panels open on the right, apart, each with its own × */
+  .rt-sidetab { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 7; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+    width: 16px; height: 48px; padding: 0; color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); border-left: 0; border-radius: 0 6px 6px 0;
+    box-shadow: 2px 0 6px rgba(0,0,0,0.12); cursor: pointer; }
+  .rt-sidetab:hover, .rt-sidetab:focus-visible { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); outline: none; }
+  .rt-sidetab .chev { width: 9px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; transition: transform 0.15s ease; transform: scaleX(-1); }
+  .rt-sidetab.open .chev { transform: none; }
+
+  .rt-coords {
+    position: absolute;
+    right: calc(var(--rt-sw, 6rem) + 1rem);
+    bottom: 0.45rem;
+    font-family: var(--jek-mono);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--rt-over-mute);
+    pointer-events: none;
+  }
+
+  .rt-coordsup .rt-coords { right: 0.6rem; bottom: 2.1rem; }
+  .rt-stage:has(.rt-lightswitch.up) .rt-coords { bottom: 4.1rem; }
+
+  /* the 3D view: its canvas over the bench, the 2D / 3D switch, its bar and hint */
+  .rt-v3d { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; outline: none; touch-action: none; }
+  .rt-v3d[hidden] { display: none; }
+  .rt-stage.v3d #minimap, .rt-stage.v3d #measureBar, .rt-stage.v3d #drawHint, .rt-stage.v3d #coords { display: none !important; }
+  .rt-v3dswitch[hidden] { display: none; }
+
+  .rt-v3dswitch { position: absolute; right: 0; bottom: 0; z-index: 6; display: flex; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35)); }
+  .rt-v3dswitch button { height: 1.75rem; margin: 0; border: 0; padding: 0 0.8rem; font: 600 0.75rem var(--jek-sans); color: var(--jek-ink-soft); background: var(--rt-chip); cursor: pointer; }
+  .rt-v3dswitch button:first-child { border-right: 1px solid rgba(0,0,0,0.12); }
+  .rt-v3dswitch button:last-child { border-bottom-right-radius: var(--jek-radius); }
+  .rt-v3dswitch button:hover { background: var(--rt-surface); color: var(--jek-ink); }
+  .rt-v3dswitch button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
+  .rt-v3dswitch button:disabled { opacity: 0.45; cursor: not-allowed; }
+
+  .rt-flyhint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 7; max-width: calc(100% - 32px); font: 0.78rem/1.35 var(--jek-sans); color: rgba(255,255,255,0.9); background: rgba(10,13,16,0.6); padding: 4px 10px; border-radius: 4px; pointer-events: none; text-align: center; }
+
+  /* the tabs, one bench each: a white strip on the bench's top-left corner, its end cut at 45 degrees */
+  .rt-benchtabs {
+    position: absolute; left: 0; bottom: 0; z-index: 5; max-width: calc(100% - var(--rt-sw, 6rem) - 1rem);
+    display: flex; flex-wrap: nowrap; align-items: stretch; overflow: hidden;
+    filter: drop-shadow(0 1px 2px rgba(0,0,0,0.35));
+  }
+  .rt-benchtabs button, .rt-benchtabs input {
+    height: 1.75rem; box-sizing: border-box; margin: 0; flex: none;
+    font: 600 0.75rem var(--jek-sans); line-height: 1; color: var(--jek-ink-soft);
+    background: var(--rt-chip); border: 0; border-right: 1px solid rgba(0,0,0,0.12); border-radius: 0;
+    padding: 0 0.85rem; cursor: pointer; user-select: none; touch-action: none;
+    transition: transform 0.12s ease, background-color 0.12s ease;
+  }
+  .rt-benchtabs button:first-child { border-bottom-left-radius: var(--jek-radius); }
+  .rt-benchtabs button:hover { background: var(--rt-surface); color: var(--jek-ink); }
+  .rt-benchtabs button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 2px 0 var(--jek-orange); }
+  .rt-benchtabs button.dragging { transition: none; z-index: 2; position: relative; background: var(--rt-surface); color: var(--jek-ink); box-shadow: 0 2px 8px rgba(0,0,0,0.3), inset 0 2px 0 var(--jek-orange); cursor: grabbing; }
+  .rt-benchtabs button .x { margin-left: 0.45rem; opacity: 0.5; }
+  .rt-benchtabs button .x:hover { opacity: 1; color: var(--jek-red); }
+  .rt-benchtabs input { cursor: text; width: 9rem; color: var(--jek-ink); background: var(--rt-surface); outline: none; box-shadow: inset 0 2px 0 var(--jek-cyan); }
+  /* the last piece, +, falls to the bench's bottom edge at 45 degrees */
+  .rt-benchtabs .add { padding: 0 2.35rem 0 0.75rem; border-right: 0; font-size: 0.95rem; clip-path: polygon(0 0, calc(100% - 1.75rem) 0, 100% 100%, 0 100%); }
+
+  .rt-drop {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0,146,178,0.25);
+    border: 2px dashed var(--rt-glass);
+    color: #fff;
+    font-weight: 600;
+    pointer-events: none;
+  }
+  .rt-stage.drop .rt-drop { display: flex; }
+
+  .rt-panel {
+    padding: 1rem 1.1rem 1.1rem;
+    background: var(--jek-panel);
+    border: 1px solid var(--jek-line);
+    border-radius: var(--jek-radius);
+    box-shadow: var(--jek-shadow);
+    max-height: max(460px, calc(100vh - 290px));
+    overflow-y: auto;
+    overflow-x: hidden;                           /* nothing in a panel should ever need it */
+  }
+  .rt-panel h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.05rem;
+    line-height: 1.3;
+    display: flex; align-items: baseline; gap: 0 0.35rem;
+  }
+  .rt-panel h2 .kind { flex: 1; }
+
+  /* a locked part's fields: shown, plainly not to be typed in */
+  #panel input:disabled, #panel select:disabled, .rt-pinned input:disabled, .rt-pinned select:disabled { opacity: 0.55 !important; background: var(--jek-well) !important; cursor: not-allowed !important; }
+  #panel button:disabled, .rt-pinned button:disabled { opacity: 0.4 !important; cursor: not-allowed !important; }
+
+  .rt-more { position: relative; }
+  .rt-menu-right { left: auto; right: 0; }
+
+  .rt-exppro { margin: 0.3rem 0 0.5rem; color: var(--jek-ink-soft); }
+  /* the examples: grouped, in two columns where there is room */
+
+  dialog.rt-dialog.rt-gallery { width: min(64rem, calc(100vw - 2rem)); height: min(46rem, calc(100vh - 3rem)); padding: 0; text-align: left; overflow: hidden; }
+  dialog.rt-gallery[open] { display: flex; flex-direction: column; }
+  .rt-ghead { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1.1rem 0.7rem; border-bottom: 1px solid var(--jek-line); }
+  .rt-ghead h2 { margin: 0 !important; }
+  .rt-ghead input { flex: 1; min-width: 6rem; max-width: 20rem; margin-left: auto; padding: 0.4rem 0.6rem; font: inherit; font-size: 0.875rem; border: 1px solid var(--jek-line); border-radius: 2px; background: var(--jek-panel); color: var(--jek-ink); }
+  .rt-ghead input:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+  .rt-gbody { flex: 1; overflow-y: auto; padding: 0.4rem 1.1rem 1rem; }
+  .rt-gbody h3 { display: flex; align-items: center; margin: 0.9rem 0 0.5rem; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; color: var(--jek-ink-soft); }
+  .rt-gcards { display: grid; grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr)); gap: 0.7rem; }
+
+  .rt-gfoot { margin: 0 !important; padding: 0.6rem 1.1rem 0.8rem; border-top: 1px solid var(--jek-line); font-size: 0.8rem !important; }
+
+  .rt-menu .sep { height: 1px; margin: 0.25rem 0.3rem; background: var(--jek-line); }
+  .rt-menu button .k { float: right; margin-left: 1.5rem; color: var(--jek-ink-soft); font-size: 0.78rem; }
+  .rt-menu.rt-ctx { position: fixed; top: 0; left: 0; min-width: 13rem; z-index: 65; }   /* over the picker and the rail's flyout, whose parts it can act on */
+  .rt-btn[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+
+  .rt-menu {
+    position: absolute; z-index: 66; top: calc(100% + 4px); left: 0; min-width: 15rem;
+    display: flex; flex-direction: column; padding: 0.3rem;
+    background: var(--jek-panel); border: 1px solid var(--jek-line-2); border-radius: 2px; box-shadow: var(--jek-shadow);
+  }
+  .rt-menu button {
+    padding: 0.45rem 0.65rem; border: 0; border-radius: 2px; background: none; text-align: left;
+    font: inherit; font-size: 0.875rem; color: var(--jek-ink); cursor: pointer;
+  }
+  .rt-menu button:hover, .rt-menu button:focus-visible { background: var(--jek-well); outline: none; }
+
+  @keyframes rt-breathe { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+
+  .rt-panel h3 {
+    margin: 0.7rem 0 0.4rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--jek-line);
+    font-size: 0.875rem;
+    color: var(--jek-ink);
+  }
+  .rt-panel p { margin: 0 0 0.6rem; font-size: 0.875rem; color: var(--jek-ink-soft); }
+  .rt-panel .kind { font-weight: 400; color: var(--jek-ink-soft); font-size: 0.875rem; margin-left: 0.35rem; }
+
+  /* settings as a list: each a row of its label, its box and its sweep button (\u223f) */
+  .rt-rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+  .rt-rows .wide { grid-column: 1 / -1; }
+  .rt-rows > .rt-f {
+    display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 1.35rem;
+    align-items: center; column-gap: 0.4rem; row-gap: 0.3rem;
+  }
+
+  .rt-rows > .rt-f > label, .rt-rows > .rt-f > .rt-lab > label, .rt-rows > .rt-f > .rt-plab { grid-column: 1; grid-row: 1; line-height: 1.2; }
+  .rt-rows > .rt-f > :nth-child(2) { grid-column: 2; grid-row: 1; }
+
+  /* a box with no sweep button reaches to the edge */
+  .rt-rows > .rt-f:not(:has(.rt-sweep-toggle)):not(.rt-pair) > :nth-child(2) { grid-column: 2 / 4; }
+  .rt-rows > .rt-f > :nth-child(n+3) { grid-column: 1 / -1; }
+
+  .rt-f { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+  .rt-wrap [hidden], .rt-dialog [hidden] { display: none !important; }   /* a styled field must still hide */
+  .rt-f label, .rt-check {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--jek-ink-soft);
+  }
+  .rt-f input, .rt-f select {
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    font-family: var(--jek-mono);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--jek-ink);
+    background: var(--rt-surface);
+    border: 1px solid var(--jek-line-2);
+    border-radius: 2px;
+  }
+  .rt-f select { font-family: var(--jek-sans); cursor: pointer; }
+  /* one height for a typed box and a menu, so side by side they line up */
+  .rt-f > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .rt-f > select { box-sizing: border-box; height: 2.05rem; }
+  .rt-rows > .rt-f > input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=color]), .rt-rows > .rt-f > select { box-sizing: border-box; height: 1.75rem; padding: 0.2rem 0.4rem; width: 100%; min-width: 0; }
+
+  .rt-f input[type=color] { padding: 0.15rem; height: 2.1rem; cursor: pointer; }
+
+  .rt-f input:focus, .rt-f select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+  .rt-check { display: flex; align-items: center; gap: 0.4rem; font-weight: 500; cursor: pointer; }
+  .rt-f .rt-check input { width: auto; flex: none; padding: 0; margin: 0; }   /* a checkbox inside a field, as in a sweep */
+  /* side by side, a field's box sits at the foot of its cell, so a label that wraps to two lines leaves its box level with its neighbour's */
+
+  /* a checkbox level with the first line of a label that wraps */
+  .rt-check { align-items: flex-start; }
+  .rt-check > input[type=checkbox], .rt-check > input[type=radio] { flex: none; margin: 0.1rem 0 0; }
+
+  /* what a part reads: rows as its settings' table has them, a name and the figure worked out for it (in italics, as a
+     table's own worked-out rows), no box round them */
+  .rt-readout { margin-top: 0.4rem; font-size: 0.875rem; color: var(--jek-ink-soft); }
+  /* (the name's column as wide as the names need, up to most of the row: a figure in words has the rest) */
+  .rt-readout dl { display: grid; grid-template-columns: fit-content(62%) minmax(0, 1fr); column-gap: 0; margin: 0; }
+  .rt-readout dt, .rt-readout dd { padding: 0.25rem 0; border-bottom: 1px solid var(--jek-line); line-height: 1.3; }
+  .rt-readout dt { color: var(--jek-ink-soft); font-style: italic; }
+  /* a line with no label (a note) runs the full width */
+  .rt-readout dt:empty { display: none; }
+  .rt-readout dd { order: 0; }
+  .rt-readout dt:empty + dd { grid-column: 1 / -1; justify-content: flex-start !important; text-align: left; font-family: var(--jek-sans); font-style: normal; font-size: 0.8125rem; color: var(--jek-ink-soft); }
+  /* (a figure sits at the right; one in words that runs over a line reads from its left edge, as text does) */
+  .rt-readout dd { margin: 0; padding-left: 0.6rem; display: flex; justify-content: flex-end; text-align: left; font-family: var(--jek-mono); font-style: italic; color: var(--jek-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .rt-readout .note { margin: 0.4rem 0 0; font-size: 0.75rem; }
+
+  .rt-sweep-toggle, .rt-link {
+    padding: 0;
+    font: inherit;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--jek-cyan-dark);
+    background: none;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .rt-link:hover { text-decoration: underline; }
+
+  /* sections that fold */
+  .rt-sech { display: flex; align-items: center; gap: 0.3rem; cursor: pointer; user-select: none; }
+  .rt-secbtn { flex: none; width: 1rem; height: 1rem; padding: 0; background: none; border: none; cursor: pointer; color: var(--jek-ink-soft); }
+  .rt-secbtn::before { content: ''; display: block; margin: 0 auto; width: 0; height: 0; border-left: 4px solid transparent; border-right: 4px solid transparent; border-top: 5px solid currentColor; transition: transform 0.12s; }
+  .rt-sec.shut .rt-secbtn::before { transform: rotate(-90deg); }
+  .rt-secbtn:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
+  .rt-sec.shut > .rt-secbody { display: none; }
+
+  .rt-sweep-toggle:focus-visible, .rt-link:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
+
+  .rt-hint { display: block; margin-top: 0.35rem; font-size: 0.75rem; color: var(--jek-ink-soft); }
+
+  .rt-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 1rem; }
+
+  kbd {
+    font-family: var(--jek-mono);
+    font-size: 0.75rem;
+    padding: 0.05rem 0.3rem;
+    border: 1px solid var(--jek-line-2);
+    border-bottom-width: 2px;
+    border-radius: 2px;
+    background: var(--rt-surface);
+    color: var(--jek-ink);
+  }
+
+  a.rt-btn { text-decoration: none; display: inline-flex; align-items: center; }
+  .rt-menu .rt-menulink { padding: 0.45rem 0.65rem; border-radius: 2px; font-size: 0.875rem; color: var(--jek-ink); text-decoration: none; }
+  .rt-menu .rt-menulink:hover, .rt-menu .rt-menulink:focus-visible { background: var(--jek-well); outline: none; }
+
+  .rt-report { max-height: 50vh; overflow: auto; margin: 0 0 0.8rem; padding-left: 1.2rem; font-size: 0.85rem; line-height: 1.45; text-align: left; }
+  .rt-report li + li { margin-top: 0.25rem; }
+  .rt-report b { font-weight: 600; }
+  .rt-error { color: #c0392b; font-size: 0.85rem; }
+  dialog.rt-dialog #shareUrl, dialog.rt-dialog #shareEmbed { width: 100%; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.8rem; }
+  #shareNote { text-align: left; margin: 0.5rem 0 0.8rem; }
+
+  dialog.rt-dialog.rt-wide { width: min(52rem, calc(100vw - 2rem)); text-align: left; }
+
+  /* the experimental features, set in JEKsuite's dialog for every app */
+  dialog.rt-dialog.rt-expdialog { width: min(58rem, calc(100vw - 2rem)); font-size: 0.875rem; color: var(--jek-ink-soft); }
+  .rt-expdialog p { margin: 0.5rem 0 0.4rem; line-height: 1.45; }
+  .rt-expbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.9rem; margin: 0.55rem 0; }
+  .rt-expdialog label.rt-expmaster { display: flex; align-items: center; gap: 0.45rem; font-weight: 600; color: var(--jek-ink); cursor: pointer; }
+  .rt-expcount { margin-left: auto; font-size: 0.8rem; font-variant-numeric: tabular-nums; }
+  .rt-expdialog input[type="search"] { flex: 1 1 14rem; min-width: 0; padding: 0.4rem 0.6rem; border: 1px solid var(--jek-line); border-radius: 3px; background: var(--rt-surface); color: var(--jek-ink); font: inherit; }
+  .rt-expfilters { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+  .rt-expfilter { padding: 0.3rem 0.65rem; border: 1px solid var(--jek-line); border-radius: 999px; background: none; color: var(--jek-ink-soft); font: inherit; font-size: 0.8rem; cursor: pointer; }
+  .rt-expfilter[aria-pressed="true"] { border-color: var(--jek-ink); background: var(--jek-ink); color: var(--rt-surface); }
+  .rt-expbody { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 4fr); height: min(26rem, 55vh); border: 1px solid var(--jek-line); border-radius: 3px; }
+  .rt-expbody.off .rt-explist, .rt-expbody.off .rt-expabout { opacity: 0.6; }
+  .rt-exppane { overflow-y: auto; border-right: 1px solid var(--jek-line); }
+  .rt-expdialog ul.rt-explist { margin: 0; padding: 0; list-style: none; }
+  .rt-explist li { display: flex; align-items: center; gap: 0.2rem; padding-left: 0.6rem; border-bottom: 1px solid var(--jek-line-2); }
+  .rt-explist li[hidden] { display: none; }
+  .rt-explist li.sel { background: var(--jek-well); }
+  .rt-explist li input { flex: none; }
+  .rt-exprow { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.1rem 0.6rem; align-items: baseline; padding: 0.5rem 0.6rem 0.5rem 0.4rem; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+  .rt-exprow b { color: var(--jek-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-expsum { grid-column: 1 / -1; grid-row: 2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; }
+  .rt-expwhere { font-size: 0.7rem; padding: 0.05rem 0.4rem; border: 1px solid var(--jek-line); border-radius: 2px; white-space: nowrap; }
+  .rt-expabout { overflow-y: auto; padding: 0.8rem 1rem; }
+  .rt-expabout h3 { margin: 0.5rem 0 0.3rem; font-size: 1.05rem; color: var(--jek-ink); }
+  .rt-expabout p { line-height: 1.5; }
+  .rt-expdialog label.rt-exppick { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.8rem; font-weight: 600; color: var(--jek-ink); cursor: pointer; }
+  .rt-expnone { margin: 0; padding: 0.8rem 1rem; }
+  .rt-expnone[hidden] { display: none; }
+  @media (max-width: 640px) {
+    .rt-expbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); height: min(32rem, 62vh); }
+    .rt-exppane { border-right: 0; border-bottom: 1px solid var(--jek-line); }
+  }
+
+  .rt-dot.exp { background: var(--jek-ink-soft); }
+  .rt-link { padding: 0; font: inherit; color: var(--jek-cyan-dark); background: none; border: 0; cursor: pointer; }
+  .rt-link:hover { text-decoration: underline; }
+  .rt-link:focus-visible { outline: none; box-shadow: var(--jek-focus); border-radius: 2px; }
+  .rt-dot { display: inline-block; width: 7px; height: 7px; margin-left: 4px; border-radius: 50%; background: var(--jek-orange); vertical-align: 0.15em; }
+  .rt-news { max-height: 60vh; overflow-y: auto; font-size: 0.875rem; line-height: 1.5; }
+  .rt-news h3 { margin: 0.9rem 0 0.3rem; font-size: 0.95rem; }
+  .rt-news h3:first-child { margin-top: 0; }
+  .rt-news h3 span { margin-left: 0.4rem; font-weight: 400; font-size: 0.8rem; color: var(--jek-ink-soft); }
+  .rt-news ul { margin: 0 0 0.4rem; padding-left: 1.2rem; }
+
+  #scriptRun { min-width: 4.2rem; }
+
+  /* a pack's standing: Verified (an organisation's checked domain), Signed (a person's account, plain), Unverified, Revoked */
+  .rt-trust { display: inline-block; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border-radius: 2px; border: 1px solid currentColor; font-size: 0.66rem; font-weight: 700; letter-spacing: 0.02em; vertical-align: 0.1em; white-space: nowrap; }
+  .rt-trust.ok { color: #17703a; background: #eaf6ee; }
+  .rt-trust.signed { color: var(--jek-ink); background: var(--jek-well); font-weight: 600; }
+  .rt-trust.warn { color: #8a4b0f; background: #fdf3e7; }
+  .rt-trust.bad { color: var(--jek-red); background: #fdecec; }
+
+  .rt-news li { margin-bottom: 0.2rem; }
+  .rt-subhead { margin: 0.6rem 0 0.3rem; font-size: 0.85rem; }
+  /* File › Export data: the kinds, each with its count and what it is; the formats in a row that wraps */
+  .rt-datakinds { display: grid; gap: 0.35rem; margin-bottom: 0.4rem; }
+  .rt-datakinds .rt-check { font-weight: 400; }
+  .rt-datakinds .rt-check.off { opacity: 0.55; cursor: default; }
+
+  .rt-datafmts { display: flex; flex-wrap: wrap; gap: 0.35rem 1.1rem; margin-bottom: 0.6rem; }
+  .rt-datafmts .rt-check { align-items: center; font-weight: 500; }
+  @media (pointer: coarse) { .rt-datakinds .rt-check, .rt-datafmts .rt-check { min-height: 2.2rem; align-items: center; } }
+
+  dialog.rt-dialog #bugWhat, dialog.rt-dialog #bugExpect { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.875rem; }
+  #bugNote:empty { display: none; }
+  dialog.rt-dialog #citeText, dialog.rt-dialog #citeBib { width: 100%; box-sizing: border-box; font-family: var(--jek-mono); font-size: 0.78rem; }
+
+  .rt-hmark { font-weight: 700; letter-spacing: 0.01em; padding-right: 0.5rem; margin-right: 0.25rem; border-right: 1px solid var(--jek-line); }
+  .rt-hmark b { background: var(--rt-strong); color: var(--rt-on-strong); padding: 0 0.25rem; margin-left: 0.1rem; border-radius: 2px; }
+
+  /* Subscribe */
+  .rt-subtabs { display: inline-flex; gap: 0; margin-bottom: 0.8rem; }
+  .rt-subtabs .rt-btn { border-radius: 0; }
+  .rt-subtabs .rt-btn + .rt-btn { margin-left: -1px; }
+  .rt-subtabs .rt-btn[aria-checked="true"] { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
+  .rt-subcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.8rem; margin-bottom: 0.6rem; }
+  .rt-subcard { display: flex; flex-direction: column; gap: 0.35rem; padding: 0.9rem 1rem; border: 1px solid var(--jek-line); border-radius: 2px; }
+  .rt-subcard h3 { margin: 0; font-size: 1rem; }
+  .rt-subcard p { margin: 0 !important; font-size: 0.85rem; }
+  .rt-subcard .rt-subprice b { font-size: 1.5rem; }
+  .rt-subcard .rt-subprice small { color: var(--jek-ink-soft); }
+  .rt-subcard .rt-btn.primary { margin-top: auto; align-self: flex-start; }
+  .rt-subcard .rt-btn:disabled { opacity: 0.45; cursor: default; }
+  .rt-subok { color: #1c7c3c; }
+  .rt-subcheck { color: var(--jek-ink-soft); }
+  .rt-subcheck p { margin: 0 0 0.45rem !important; }
+  .rt-subform { display: flex; flex-direction: column; gap: 0.3rem; margin: 0.35rem 0 0.5rem; font-size: 0.82rem; }
+  .rt-subrow { display: flex; gap: 0.35rem; }
+  .rt-subinput { flex: 1; min-width: 0; padding: 0.4rem 0.5rem; font: inherit; font-size: 0.85rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: var(--jek-ink); }
+  .rt-subinput:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+  .rt-subcode { flex: 0 1 8rem; font-family: var(--jek-mono); letter-spacing: 0.2em; }
+  .rt-subform .rt-error { margin: 0 !important; font-size: 0.8rem; }
+  .rt-subsmall { font-size: 0.78rem; color: var(--jek-ink-soft); }
+
+  .rt-keycols { columns: 2 22rem; column-gap: 1.6rem; }
+  .rt-keycols h3 { break-after: avoid; margin: 0.2rem 0 0.35rem; font-size: 0.9rem; }
+  .rt-shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.8rem; margin: 0 0 0.9rem; font-size: 0.85rem; break-inside: avoid; }
+  .rt-shortcuts dt { font-family: var(--jek-mono); font-size: 0.8rem; color: var(--jek-ink); max-width: 14rem; text-align: left; }
+  .rt-keycols h3 { text-align: left; }
+  .rt-shortcuts dd { margin: 0; color: var(--jek-ink-soft); }
+
+  dialog.rt-dialog {
+    width: min(34rem, calc(100vw - 2rem));
+    padding: 1.25rem 1.4rem;
+    border: 1px solid var(--jek-line);
+    border-radius: var(--jek-radius);
+    background: var(--jek-panel);
+    color: var(--jek-ink);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+  }
+  dialog.rt-dialog::backdrop { background: rgba(20,15,10,0.45); }
+  dialog.rt-dialog h2 { margin: 0 0 0.75rem; font-size: 1.15rem; }
+  #zmxDialog { text-align: left; }          /* (steps to read, not a question: as the wide windows are) */
+  dialog.rt-dialog ol { margin: 0 0 0.75rem; padding-left: 1.25rem; text-align: left; font-size: 0.9375rem; line-height: 1.55; }
+  dialog.rt-dialog li { margin-bottom: 0.35rem; }
+  dialog.rt-dialog textarea {
+    width: 100%;
+    padding: 0.4rem 0.5rem;
+    font-family: var(--jek-mono);
+    font-size: 0.8125rem;
+    color: var(--jek-ink);
+    background: var(--rt-surface);
+    border: 1px solid var(--jek-line-2);
+    border-radius: 2px;
+    resize: vertical;
+  }
+  dialog.rt-dialog:focus { outline: none; }       /* (focused itself when a question opens with no answer chosen) */
+  dialog.rt-dialog textarea:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+  dialog.rt-dialog p { font-size: 0.875rem; color: var(--jek-ink-soft); margin: 0 0 0.75rem; }
+  dialog.rt-dialog .rt-actions { justify-content: flex-end; }
+  .rt-error { color: var(--jek-red); font-weight: 600; }
+
+  /* (under the parts rail, --rt-top, and over it and the boxes that sit there: a note is never behind the rail) */
+  .rt-toast {
+    position: absolute;
+    z-index: 8;
+    left: 50%;
+    top: calc(var(--rt-top) + 0.6rem);
+    transform: translateX(-50%);
+    max-width: calc(100% - 2rem);
+    padding: 0.45rem 0.8rem;
+    font-size: 0.875rem;
+    color: var(--jek-ink);
+    background: var(--jek-panel);
+    border-radius: 2px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+    opacity: 0;
+    transition: opacity 0.2s ease;
+    pointer-events: none;
+  }
+  .rt-toast.show { opacity: 1; }
+  .rt-toast.bad { color: var(--jek-red); font-weight: 600; }
+  /* what a number box says: one line over the box, out of the way of the pointer (boxNote in ui/panel.js) */
+  .rt-boxnote { position: fixed; z-index: 90; max-width: 18rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; line-height: 1.3; color: var(--jek-ink); background: var(--jek-panel);
+    border: 1px solid var(--jek-line-2); border-left: 3px solid var(--jek-orange); border-radius: 2px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); pointer-events: none; }
+  .rt-boxnote[hidden] { display: none; }
+  /* a note with an offer in it (an update to take up): its button can be pressed */
+  .rt-toast.show.act { pointer-events: auto; }
+
+  /* The tool fills the whole window, edge to edge, with no site bar above it: the JEKray logo
+     at the left of the toolbar leads back to its product page, and nothing separates the
+     toolbar, the bench and the panels but a hairline. The panels scroll within it. */
+  .main-content.rt-app { padding: 0; }
+  .rt-app .rt-wrap { max-width: none; width: 100%; display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 520px; }
+  .rt-app .rt-toolbar { margin-bottom: 0; border-radius: 0; box-shadow: none; border-width: 0 0 1px; flex: none; }
+  .rt-app .rt-grid { flex: 1; min-height: 0; gap: 0; align-items: stretch; grid-template-rows: minmax(0, 1fr); }
+  .rt-app .rt-stage { height: auto; min-height: 0; border-radius: 0; box-shadow: none; }
+  .rt-app .rt-stage:focus-within { box-shadow: inset 0 0 0 2px var(--jek-cyan); }
+  .rt-app .rt-panel { max-height: none; min-height: 0; border-radius: 0; box-shadow: none; border-width: 0 0 0 1px; }
+  /* the page does not scroll: the tool is the whole window (on a wide screen) */
+  @media (min-width: 961px) {
+    html.rt-noscroll, html.rt-noscroll body { overflow: hidden; height: 100%; }
+    html.rt-noscroll body > footer { display: none; }
+  }
+
+  @media (max-width: 760px) { .rt-bar .rt-file .rt-name { min-width: 3rem; } }
+
+  .rt-title {
+    flex: 1 1 auto; margin: 0; text-align: center; font-size: 1.3rem; font-weight: 700; line-height: 1.1; letter-spacing: -0.01em; color: var(--jek-ink);
+  }
+  .rt-title::after {
+    content: ""; display: block; width: 64px; height: 3px; margin: 0.3rem auto 0; border-radius: 2px;
+    background: linear-gradient(90deg, var(--jek-amber) 0 20%, var(--jek-orange) 20% 40%, var(--jek-red) 40% 60%, var(--jek-sky) 60% 80%, var(--jek-cyan) 80% 100%);
+  }
+
+  /* one bar: the logo, the menu bar (File, Edit, View, Tools, Sweeps, Help), the one-click icons (undo, redo,
+     fit, measure, search), the bench's name in the middle; + Add part, Share, Save, Examples, the cart and the
+     account at its right */
+  .rt-app .rt-toolbar { padding: 0.2rem 0.75rem; gap: 0; }
+  /* (a thin bar: its buttons a size smaller than the panels') */
+  .rt-app .rt-toolbar .rt-btn { padding-top: 0.22rem; padding-bottom: 0.22rem; }
+  .rt-app .rt-toolbar .rt-btn.rt-tbi { min-width: 1.9rem; height: 1.8rem; padding: 0; }
+  .rt-app .rt-toolbar .rt-menubar .rt-btn.rt-mbar { padding: 0.25rem 0.55rem; }
+  .rt-app .rt-toolbar .rt-name { padding-top: 0.2rem; padding-bottom: 0.2rem; }
+  .rt-bar { flex-wrap: wrap; gap: 0.4rem 0.5rem; }
+  .rt-file { display: flex; align-items: center; gap: 0.1rem; }
+  .rt-file .rt-name { flex: 0 1 15rem; width: 15rem; }
+  .rt-bar .rt-title { flex: 0 0 auto; margin: 0 0.35rem 0 0.1rem; font-size: 1.1rem; }
+  .rt-bar .rt-title::after { width: 100%; margin-top: 0.2rem; }
+  /* an app's name in the bar, the same in every app: JEK, then the app's word in a dark box (no stripe under it) */
+  .jek-wm { display: inline-flex; align-items: center; font-weight: 800; letter-spacing: -0.02em; line-height: 1; }
+  .jek-wm b { margin-left: 0.12em; padding: 0.12em 0.32em 0.14em; border-radius: 0.28em; background: var(--rt-strong, var(--jek-ink)); color: var(--rt-on-strong, #fff); font-weight: 700; font-size: 0.92em; letter-spacing: 0; }   /* the themes' dark box: light on dark, dark on light */
+  .rt-title:has(.jek-wm)::after { display: none; }
+  .rt-title a:hover .jek-wm b { background: var(--jek-cyan-dark); }
+  .rt-title a { color: inherit; text-decoration: none; }
+  .rt-title a:hover { color: var(--jek-cyan-dark); }
+  .rt-title a:focus-visible { outline: 2px solid var(--jek-cyan); outline-offset: 3px; border-radius: 2px; }
+  .rt-btn.rt-icon { min-width: 2.1rem; padding: 0.4rem 0.5rem; text-align: center; }
+  .rt-tight { gap: 0.2rem; }
+
+  .rt-menubar { display: flex; align-items: center; gap: 0.05rem; flex: none; }
+  .rt-menubar .rt-btn.rt-mbar { padding: 0.4rem 0.6rem; font-weight: 500; }
+  #btnHelpMenu { position: relative; }
+  #btnHelpMenu .rt-dot { position: absolute; top: 2px; right: 0; margin: 0; }
+  .rt-quick { flex: none; gap: 0.05rem; }
+  .rt-quick [hidden] { display: none !important; }
+  .rt-qsep { width: 1px; height: 1.3rem; margin: 0 0.25rem; background: var(--jek-line-2); }
+  .rt-btn.rt-tbi { display: inline-grid; place-items: center; position: relative; min-width: 2.1rem; height: 2.1rem; padding: 0; color: var(--jek-ink); }
+  .rt-tbi .ic, .rt-tbl .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* (its word beside it where the bar has room) */
+  .rt-tbword { display: none; }
+  @media (min-width: 1700px) { .rt-app .rt-toolbar #btnExamples { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.5rem; } #btnExamples .rt-tbword { display: inline; } }
+  .rt-btn.rt-tbl { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .rt-tbl .ic { width: 15px; height: 15px; }
+  .rt-bar .rt-file { margin: 0 auto; }
+  /* the name is always there: where the bar is short of room for it (ui/tours.js centreName), Share gives up its word, then
+     the fit and measure icons go (they are in the View menu), then group and ungroup (Edit); a name still too long ends in an ellipsis */
+  .rt-bar.rt-short #btnShare { gap: 0; font-size: 0; }
+  .rt-bar.rt-shorter .rt-quick [data-click], .rt-bar.rt-shortest #btnQGroup, .rt-bar.rt-shortest #btnQUngroup { display: none; }
+  .rt-bar.rt-shortest #projName { min-width: 3.5rem; }
+  @media (min-width: 961px) {
+    .rt-bar { position: relative; }
+  }
+  .rt-bar .rt-right { margin-left: 0; }
+
+  .rt-menu.rt-menu-right { left: auto; right: 0; }
+  /* the account button: Sign in, or the person's initials once signed in */
+  .rt-btn.rt-acct.in { width: 2rem; height: 2rem; min-width: 0; padding: 0; border-radius: 50%; align-self: center; display: inline-grid; place-items: center;
+    font: 700 0.72rem/1 var(--jek-sans); letter-spacing: 0.02em; color: var(--rt-on-strong); background: var(--rt-strong); border-color: var(--rt-strong); }
+  .rt-btn.rt-acct.in:hover { background: var(--rt-strong-hover); border-color: var(--rt-strong-hover); }
+  .rt-btn.rt-acct.in img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
+  /* a person's picture, or their initials */
+  .rt-avatar { flex: none; display: inline-grid; place-items: center; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--rt-strong); color: var(--rt-on-strong); font: 700 0.55rem/1 var(--jek-sans); letter-spacing: 0.02em; overflow: hidden; vertical-align: middle; }
+  .rt-avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rt-avatar.big { width: 5rem; height: 5rem; font-size: 1.6rem; }
+  .rt-avatar.small { width: 1.1rem; height: 1.1rem; font-size: 0.42rem; }
+  .rt-acctmenu .rt-accthead { display: grid; grid-template-columns: auto 1fr; gap: 0.1rem 0.6rem; align-items: center; }
+  .rt-acctmenu .rt-accthead .rt-avatar { grid-row: span 3; width: 2.2rem; height: 2.2rem; font-size: 0.75rem; }
+  #acctBody .rt-acctpic { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.9rem; }
+  #acctBody .rt-acctpic .rt-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  #acctBody > label, #acctBody > p, #acctBody > .rt-row { text-align: left; }
+  #acctBody label { display: block; font-size: 0.85rem; margin: 0.6rem 0 0.2rem; }
+  #acctBody input[type="text"] { width: min(20rem, 100%); box-sizing: border-box; font: inherit; padding: 0.35rem 0.5rem; }
+  #acctBody .rt-row { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  /* comparing and merging versions */
+  #diffBody p, #mergeBody p { margin: 0.3rem 0 0.6rem; }
+  #diffBody h3, #mergeBody h3 { font-size: 0.95rem; margin: 1rem 0 0.4rem; }
+  .rt-difflist { margin: 0; padding: 0; list-style: none; font-size: 0.85rem; max-height: 22rem; overflow: auto; border: 1px solid var(--jek-line); border-radius: 2px; }
+  .rt-difflist li { padding: 0.35rem 0.6rem; border-top: 1px solid var(--jek-line); }
+  .rt-difflist li:first-child { border-top: 0; }
+  .rt-difflist .tag { display: inline-block; min-width: 4.2rem; margin-right: 0.4rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.03em; text-transform: uppercase; color: var(--jek-ink-soft); }
+  .rt-difflist .tag.added { color: #2e8b57; } .rt-difflist .tag.removed { color: var(--jek-red); } .rt-difflist .tag.changed { color: var(--jek-cyan-dark); }
+  .rt-difflist .fields { display: block; color: var(--jek-ink-soft); margin-top: 0.15rem; }
+  .rt-difflist.conflicts li { display: grid; grid-template-columns: 1fr auto auto; gap: 0.3rem 1rem; align-items: center; }
+  .rt-difflist.conflicts label { white-space: nowrap; font-size: 0.82rem; }
+
+  #teamBody td .rt-name { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .rt-acctmenu { min-width: 17rem; }
+  .rt-acctmenu .rt-accthead { padding: 0.4rem 0.9rem 0.45rem 2.35rem; font-size: 0.8125rem; line-height: 1.35; }
+  .rt-acctmenu .rt-accthead b { display: block; }
+  .rt-acctmenu .rt-accthead span { display: block; color: var(--jek-ink-soft); font-size: 0.75rem; overflow: hidden; text-overflow: ellipsis; }
+  .rt-acctmenu .rt-menunote a { color: inherit; }
+  .rt-acctmenu .rt-menunote.rt-warn { color: var(--jek-red); font-weight: 600; }
+
+  /* the bar's menus, as a drawing program's: compact rows, an icon column, shortcuts at the right,
+     the row lit in the accent colour under the pointer, submenus to the side */
+  .rt-imenu { min-width: 15.5rem; padding: 4px 0; border-radius: 3px; box-shadow: 0 8px 24px rgba(0,0,0,0.18), 0 1px 3px rgba(0,0,0,0.12); }
+  .rt-imenu > button, .rt-imenu > .rt-sub, .rt-imenu > a { display: flex; text-decoration: none; align-items: center; gap: 0.55rem; width: 100%; box-sizing: border-box; padding: 0.3rem 0.9rem 0.3rem 0.6rem;
+    font: 400 0.8125rem/1.35 var(--jek-sans); color: var(--jek-ink); background: none; border: 0; border-radius: 0; text-align: left; cursor: pointer; white-space: nowrap; }
+  .rt-imenu .ic { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; opacity: 0.75; }
+  .rt-menu.rt-imenu button .k { float: none; margin-left: auto; padding-left: 1.5rem; font: 0.75rem var(--jek-mono); color: var(--jek-ink-soft); }
+  .rt-imenu > a:hover, .rt-imenu > a:focus-visible, .rt-imenu > button:hover, .rt-imenu > button:focus-visible, .rt-imenu > .rt-sub:hover, .rt-imenu > .rt-sub:focus-within, .rt-imenu > .rt-sub.rt-held { background: var(--jek-cyan); color: #fff; outline: none; }
+  .rt-menu.rt-imenu > button:hover .k, .rt-menu.rt-imenu > button:focus-visible .k { color: rgba(255,255,255,0.85); }
+  .rt-imenu > button:hover .ic, .rt-imenu > .rt-sub:hover > .ic { opacity: 1; }
+  .rt-imenu > button:disabled, .rt-imenu > button:disabled:hover { color: var(--jek-ink); background: none; opacity: 0.4; cursor: default; }
+  .rt-imenu .sep { height: 1px; margin: 4px 0; background: var(--jek-line); }
+  /* an item present but not possible now (not signed in, no plan): a greyed box that says why, and offers the way */
+  /* greyed only when it cannot be had: one with a Pro or Free account chip looks as any other, the chip saying what it needs */
+  .rt-imenu > button.rt-off:not(.rt-proneed):not(.rt-acctneed), .rt-ctx button.rt-off:not(.rt-proneed):not(.rt-acctneed) { color: var(--jek-ink-soft); background: var(--jek-well); box-shadow: inset 0 0 0 1px var(--jek-line); border-radius: 2px; cursor: default; }
+  .rt-imenu > button.rt-off:not(.rt-proneed):not(.rt-acctneed):hover, .rt-imenu > button.rt-off:not(.rt-proneed):not(.rt-acctneed):focus-visible, .rt-ctx button.rt-off:not(.rt-proneed):not(.rt-acctneed):hover { background: var(--jek-well); color: var(--jek-ink-soft); }
+  .rt-imenu > button.rt-off:not(.rt-proneed):not(.rt-acctneed) .ic { opacity: 0.45; }
+  .rt-menu.rt-imenu > button.rt-off .k.rt-why, .rt-ctx button.rt-off .k.rt-why { font: 600 0.68rem var(--jek-sans, inherit); letter-spacing: 0.04em; text-transform: uppercase; color: var(--jek-ink-soft); }
+  .rt-btn.rt-off:not(.rt-proneed):not(.rt-acctneed) { opacity: 0.5; }
+  .rt-imenu .rt-menunote { padding: 0.25rem 0.9rem 0.2rem 2.35rem; font-size: 0.75rem; }
+  .rt-imenu [aria-checked="false"] .ic { opacity: 0; }
+  .rt-imenu .rt-dot { margin-left: 0.35rem; }
+  .rt-sub { position: relative; }
+  .rt-sub::after { content: '\25b8'; margin-left: auto; padding-left: 1.5rem; font-size: 0.7rem; opacity: 0.7; }
+  .rt-sub > .rt-menu { display: none; position: absolute; top: -5px; left: 100%; min-width: 12rem; }
+  .rt-sub.rt-subleft > .rt-menu { left: auto; right: 100%; }
+  .rt-sub:hover > .rt-menu, .rt-sub:focus-within > .rt-menu, .rt-sub.rt-held > .rt-menu { display: flex; }
+  /* (the pointer on its way to an open submenu, over the rows between: ui/menu-aim.js) */
+  .rt-aiming > .rt-sub:not(.rt-held):hover > .rt-menu { display: none; }
+  .rt-sub > .rt-menu > button { color: var(--jek-ink); }
+  /* the menu bar's own items: flat words, lit on hover, as a menu bar's */
+  .rt-btn.rt-mbar { background: none; border-color: transparent; font-weight: 600; }
+  .rt-btn.rt-mbar:hover, .rt-btn.rt-mbar[aria-expanded="true"] { background: var(--jek-well); border-color: var(--jek-line); }
+  /* on a desktop the bar stays one row, giving way as the window narrows so the bench's name keeps room to be
+     read (its box is as wide as the name): Save's ".jekray" goes first, then the beta pill's "Open", then Share
+     and Examples (both in the File menu), then the fit and measure icons (in the View menu); the logo, the menus
+     and the name always stay */
+  @media (min-width: 961px) {
+    .rt-bar { flex-wrap: nowrap; }
+    .rt-bar .rt-group { flex-wrap: nowrap; flex: none; }
+    .rt-file { flex: 0 1 auto; min-width: 0; }
+    .rt-file .rt-name { flex: 0 1 var(--name-w, 15rem); width: var(--name-w, 15rem); min-width: 5rem; max-width: 26rem; text-overflow: ellipsis; }
+  }
+  @media (max-width: 1140px) { #btnExamples, #btnShare { display: none; } }
+  @media (max-width: 1040px) { .rt-quick [data-click], .rt-qsep { display: none; } }
+  .rt-btn.rt-mbar[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
+  @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) {
+    #btnExamples, #btnShare { display: none; }
+  }
+  /* where the menus scroll (the same widths as the phone's rules below), a submenu beside one would be cut off inside it:
+     it opens in place, under its item */
+  @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
+    .rt-sub { flex-wrap: wrap; }
+    /* (by a press on it, not by pointing: opened in place, it would move the rows under the pointer) */
+    .rt-sub:hover:not(:focus-within):not(.rt-held) > .rt-menu { display: none; }
+    .rt-sub > .rt-menu { position: static; flex-basis: 100%; box-shadow: none; border: 0; padding-left: 1.2rem; }
+    /* there its items carry the badge, not the submenu (no room for both) */
+    .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { content: none; }
+  }
+  .rt-menu button:disabled { opacity: 0.45; cursor: default; background: none; }
+  /* a phone: the bar on one row (the name, + Add part, Save and ⋯); undo and redo, the six menus, Search
+     commands, Examples, Share, the cart and the account in the ⋯ menu, whose menus open under the bar's right end */
+  .rt-moremenu { display: none; }
+  @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) {
+    .rt-app .rt-toolbar { position: relative; padding: 0.4rem 0.5rem; }
+    .rt-bar { flex-wrap: nowrap; gap: 0.25rem; }
+    .rt-bar .rt-title { font-size: 1rem; margin: 0 0.15rem 0 0; }
+    .rt-file { flex: 1 1 auto; min-width: 0; }
+    .rt-file .rt-name { flex: 1 1 auto; width: auto; min-width: 3rem; }
+    .rt-bar .rt-tight, #btnCart { display: none; }
+    .rt-bar .rt-group.rt-right { flex: none; gap: 0.25rem; }
+    .rt-moremenu { display: block; }
+    .rt-bar .rt-phonegone { position: static; }
+    .rt-bar .rt-phonegone > .rt-btn { position: absolute; width: 1px; height: 1px; min-width: 0; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+    .rt-bar .rt-phonegone > .rt-menu { top: 100%; left: auto; right: 0.5rem; }
+  }
+
+  #themeMenu { min-width: 17rem; }
+  #themeMenu .rt-menunote { max-width: 16rem; white-space: normal; }
+  .rt-menunote { display: block; padding: 0.3rem 0.65rem 0.25rem; font-size: 0.78rem; line-height: 1.4; color: var(--jek-ink-soft); text-align: left; }
+  #fileMenu .rt-status:empty, #fileMenu .rt-status:empty + * { display: none; }
+
+  @media (max-width: 960px) {
+    .rt-file .rt-name { width: var(--name-w, 9rem); flex: 0 1 auto; min-width: 7rem; max-width: calc(100vw - 7.5rem); }
+    .rt-app .rt-wrap { height: auto; min-height: 0; }
+    .rt-app .rt-grid { grid-template-rows: none; }
+    .rt-app .rt-stage { height: 62vh; min-height: 360px; }
+    .rt-app .rt-panel { border-width: 1px 0 0; }
+    .rt-grid { grid-template-columns: minmax(0, 1fr); }
+    .rt-stage { height: 62vh; min-height: 360px; }
+    .rt-panel { max-height: none; }
+    .rt-right { margin-left: 0; }
+    .rt-status { width: 100%; text-align: left; }
+  }
+
+  /* Workspace layout used by JEKray and JEKfilm. */
+  .rt-lens { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: var(--jek-well); color: var(--jek-ink); font-family: var(--jek-sans); text-align: left; outline: none; }
+  .rt-lens[hidden] { display: none !important; }
+
+  .rt-lens .mono, .rt-lnum, .rt-lglass { font-family: var(--jek-mono); }
+  .rt-lhead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.6rem 1rem; background: var(--jek-panel); border-bottom: 1px solid var(--jek-line); flex: none; }
+
+  .rt-lgap { flex: 1; }
+  .rt-lbody { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 1rem; padding: 1rem; }
+  .rt-lcard { background: var(--jek-panel); border: 1px solid var(--jek-line); border-radius: var(--jek-radius); padding: 0.9rem 1rem; box-sizing: border-box; min-width: 0; }
+  .rt-lcard h2 { margin: 0 0 0.25rem; font-size: 1rem; }
+  .rt-lcard h3 { margin: 0.8rem 0 0.35rem; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--jek-ink-soft); }
+  .rt-lsub { margin: 0; font-size: 0.82rem; line-height: 1.45; color: var(--jek-ink-soft); }
+  .rt-lcond { flex: 1 1 17rem; max-width: 24rem; display: flex; flex-direction: column; }
+  .rt-lmain { flex: 999 1 36rem; min-width: 0; display: flex; flex-direction: column; gap: 0.75rem; }
+
+  .rt-lnum { width: 5.6rem; font-size: 0.85rem; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); color: inherit; text-align: right; box-sizing: border-box; }
+  .rt-lnum.fixed { background: var(--jek-well); color: var(--jek-ink-soft); font-style: italic; }
+  .rt-lcond .rt-lnum { width: 5rem; }
+
+  /* the coating workspace: its settings card down the left, wide enough for its selects and numbers */
+  .rt-coatws .rt-lcond { flex: 0 0 21rem; max-width: 21rem; }
+
+  .rt-lens .rt-link { border: 0; background: none; padding: 0.2rem 0; color: var(--jek-cyan-dark, #007790); font: inherit; font-size: 0.85rem; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; margin-right: 0.8rem; align-self: flex-start; }
+
+  /* work that is JEKrayPro's, marked while it is not open (ui/pro.js) */
+
+  .rt-sharelinks { list-style: none; margin: 0.3rem 0 0; padding: 0; max-height: 12rem; overflow: auto; font-size: 0.82rem; }
+  .rt-sharelinks li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0.15rem 0.6rem; align-items: baseline; padding: 0.25rem 0; border-bottom: 1px solid var(--jek-line); }
+  .rt-sharelinks li.cur .nm { font-weight: 700; }
+  .rt-sharelinks .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rt-sharelinks .rt-lsub { grid-column: 1 / -1; }
+  /* the badges (ui/pro.js): Pro, and Free account, on what needs them, shown only while it is needed */
+  .rt-proneed::after, .rt-acctneed::after, .rt-sub.rt-acctneed::before, .rt-sub.rt-proneed::before { flex: none; margin-left: 0.4em; padding: 0 0.4em; border-radius: 0.6em;
+    font: 700 0.68em/1.5 var(--jek-sans); letter-spacing: 0.04em; text-transform: none; vertical-align: 0.1em; white-space: nowrap; opacity: 1; color: #fff; }
+  .rt-proneed::after, .rt-sub.rt-proneed::before { content: 'Pro'; background: var(--jek-orange, #f47742); }
+  .rt-founding { margin: 0.2rem 0 0.7rem; padding: 0.5rem 0.7rem; border-radius: 6px; background: color-mix(in srgb, var(--jek-orange, #f47742) 12%, transparent); font-size: 0.88rem; }
+  /* a free account's free uses of it left this month (io/tasters.js) */
+  .rt-proneed[data-free]::after, .rt-sub.rt-proneed[data-free]::before { content: attr(data-free) ' free'; background: var(--jek-cyan-dark, #0e6e7a); }
+  .rt-acctneed::after, .rt-sub.rt-acctneed::before { content: 'Free account'; background: var(--jek-cyan-dark, #007893); }
+  /* (a button that is only an icon has no room for one: its tooltip says it, and pressing it asks) */
+  .rt-icon.rt-proneed::after, .rt-icon.rt-acctneed::after, .rt-swicon.rt-proneed::after, .rt-swicon.rt-acctneed::after { content: none; }
+  /* in a menu, at the row's right; a submenu's own arrow (its ::after) stays last, the badge before it */
+  .rt-imenu > .rt-proneed::after, .rt-imenu > .rt-acctneed::after, .rt-ctx > .rt-proneed::after { margin-left: auto; font-size: 0.66rem; }
+  .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { order: 1; margin-left: auto; font-size: 0.66rem; }
+  .rt-imenu > .rt-sub.rt-acctneed::after, .rt-imenu > .rt-sub.rt-proneed::after { content: '\25b8'; order: 2; margin-left: 0; padding: 0 0 0 0.6rem; border-radius: 0; background: none; color: inherit; font: inherit; font-size: 0.7rem; opacity: 0.7; }
+  .rt-sub > .rt-menu { order: 3; }
+  /* the account's badge on the menu's lit row: light on the accent */
+  .rt-imenu > button.rt-acctneed:hover::after, .rt-imenu > button.rt-acctneed:focus-visible::after, .rt-imenu > .rt-sub.rt-acctneed:hover::before, .rt-imenu > .rt-sub.rt-acctneed:focus-within::before { background: var(--rt-surface); color: var(--jek-cyan-dark, #007893); }
+
+  .rt-lnum.wide { width: 7.6rem; }
+
+  .rt-lens .rt-toast { position: fixed; top: 4rem; z-index: 80; }
+
+  .rt-lpair { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; align-items: start; }
+
+  @media (max-width: 640px) {
+    .rt-lbody { padding: 0.6rem; }
+    .rt-lcond { max-width: none; }
+  }
+
+  /* a line of help and its fuller explanation, folded behind an ⓘ (panel.js helpLine) */
+  .rt-helpbtn { border: 0; background: none; padding: 0 0.15rem; margin: 0; font: inherit; line-height: 1; color: var(--rt-accent, #0092b2); cursor: pointer; vertical-align: baseline; }
+  .rt-helpbtn:hover, .rt-helpbtn[aria-expanded="true"] { color: var(--jek-orange, #f07e26); }
+  .rt-helpmore { display: block; margin-top: 0.3rem; }
+  .rt-helpmore[hidden] { display: none; }
+
+/* A phone (or a phone on its side): the bench is the whole window under the bar, and the panel of what is selected a sheet
+   over the bench's lower half, made taller or shorter with its arrow, closed with its ×; pinning is for wide screens */
+.rt-narrownote { display: none !important; }
+
+@media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
+  html.rt-noscroll, html.rt-noscroll body { overflow: hidden; height: 100%; }
+  html.rt-noscroll body > footer { display: none; }
+  .rt-app .rt-wrap { height: 100vh; height: 100dvh; min-height: 0; }
+  .rt-app .rt-grid { display: block; position: relative; flex: 1; min-height: 0; }
+  .rt-app .rt-stage { position: absolute; inset: 0; height: auto; min-height: 0; }
+  .rt-app .rt-panel { position: absolute; left: 0; right: 0; bottom: 0; z-index: 30; max-height: 50%; padding: 0.55rem 1rem calc(1rem + env(safe-area-inset-bottom));
+    border-width: 1px 0 0; border-radius: 12px 12px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,0.28); overscroll-behavior: contain; }
+
+  .rt-app .rt-panel::before { content: ""; display: block; width: 2.5rem; height: 4px; margin: 0 auto 0.55rem; border-radius: 2px; background: var(--jek-line-2); }
+  .rt-app .rt-panel h2 { position: sticky; top: -0.55rem; z-index: 2; margin: -0.2rem -1rem 0.6rem; padding: 0.3rem 1rem 0.45rem; background: var(--jek-panel); }
+
+  .rt-narrownote { display: block !important; }
+
+  .rt-bar .rt-menu { max-height: calc(100vh - 4rem); max-height: calc(100dvh - 4rem); overflow-y: auto; }
+
+  /* The side tab becomes a handle at the bottom of the bench. */
+
+  .rt-sidetab { top: auto; bottom: 0; left: 50%; right: auto; transform: translateX(-50%); flex-direction: row; width: 48px; height: 18px; border: 1px solid var(--rt-over-line); border-bottom: 0; border-radius: 6px 6px 0 0; box-shadow: 0 -2px 6px rgba(0,0,0,0.12); }
+  .rt-sidetab .chev { transform: rotate(90deg); }
+  .rt-sidetab.open { display: none; }
+  /* touch: buttons and fields big enough for a finger */
+  .rt-panel input, .rt-panel select { min-height: 2.25rem; font-size: 16px; }
+}
+
+/* the note on a bench worked on, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
+@media (min-width: 761px) { .rt-app .rt-welcome#workNudge { width: 17.5rem; padding: 0.6rem 0.75rem; font-size: 0.8rem; } #workNudge .rt-actions { justify-content: flex-start; } #workNudge .rt-btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
+dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
+
+/* Get Pro, in the bar: for anyone without JEKrayPro; the plans and prices, signed in or not */
+.rt-btn.rt-getpro { color: #fff; background: var(--jek-orange); border-color: var(--jek-orange); font-weight: 600; }
+.rt-btn.rt-getpro:hover { filter: brightness(1.08); }
+.rt-btn.rt-getpro[hidden] { display: none; }
+
+/* signed out, nothing is kept: the sign beside the bar's Save (ui/pro.js keepSign), which opens the sign-in */
+.rt-btn.rt-keepsign { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; white-space: nowrap; font-size: 0.8125rem; color: var(--jek-ink); background: color-mix(in srgb, var(--jek-orange) 12%, transparent); border: 1px solid var(--jek-orange); }
+.rt-btn.rt-keepsign b { color: var(--jek-orange); font-weight: 700; }
+.rt-btn.rt-keepsign.changed { background: color-mix(in srgb, var(--jek-orange) 24%, transparent); }
+.rt-btn.rt-keepsign:hover { background: color-mix(in srgb, var(--jek-orange) 30%, transparent); }
+/* (the sign says what the Free account chip on Save beside it says, so that chip rests while the sign is up; the
+   sign's second half only where the bar has room for it) */
+.rt-btn.rt-keepsign + #btnSave.rt-acctneed::after { content: none; }
+@media (max-width: 1799px) { .rt-btn.rt-keepsign span { display: none; } }
+
+/* a narrow bar, signed out: the badges on the bar's own buttons (Share, Save, the camera) rest, their reason
+   staying in the tooltip, so that Sign in is not pushed off the end */
+@media (max-width: 1500px) { .rt-toolbar .rt-btn.rt-acctneed::after, .rt-toolbar .rt-btn.rt-proneed::after { content: none; } }
+/* (narrower still, Get Pro leaves the bar: the plans are in the account menu) */
+@media (max-width: 1340px) { .rt-toolbar #btnGetPro { display: none; } }
+
+/* the cloud folders' file picker (io/my-files.js): where, then the folder's folders and files as a list */
+.rt-dialog.rt-filepick { width: min(40rem, calc(100vw - 2rem)); }
+.rt-fpwhere { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem; }
+.rt-fpwhere select { margin-right: 0.4rem; padding: 0.3rem 0.5rem; font: inherit; font-size: 0.875rem; color: var(--jek-ink); background: var(--rt-surface); border: 1px solid var(--jek-line-2); border-radius: 2px; cursor: pointer; }
+.rt-fpwhere select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
+/* the way here as a path in the page's own ink, the folder shown bold */
+.rt-fpwhere .rt-link { color: var(--jek-ink-soft); text-decoration: none; }
+.rt-fpwhere .rt-link:hover, .rt-fpwhere .rt-link:focus-visible { color: var(--jek-ink); text-decoration: underline; }
+.rt-fplist { display: flex; flex-direction: column; max-height: 50vh; min-height: 8rem; overflow: auto; border: 1px solid var(--rt-line, rgba(127,127,127,0.35)); border-radius: 3px; }
+.rt-fprow { display: flex; align-items: baseline; gap: 0.5rem; width: 100%; padding: 0.5rem 0.75rem; border: 0; border-bottom: 1px solid var(--rt-line, rgba(127,127,127,0.2)); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.rt-fprow:hover, .rt-fprow:focus-visible { background: var(--rt-surface); outline: none; }
+.rt-fprow small { margin-left: auto; opacity: 0.7; white-space: nowrap; }
+.rt-fpico { flex: none; width: 1.05rem; height: 1.05rem; align-self: center; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linejoin: round; opacity: 0.8; }
+.rt-fplist > p { margin: 0.75rem; }
+.rt-filepick .rt-actions { align-items: center; }
+.rt-fpkeep { margin-right: auto; display: inline-flex; gap: 0.4rem; align-items: center; }
+
+/* Earlier versions, in every app (io/earlier.js), a notice’s own button, and the Save key’s account chip */
+.rt-snaps { max-height: 50vh; overflow-y: auto; margin-bottom: 0.8rem; border: 1px solid var(--jek-line); border-radius: 2px; }
+.rt-snaps > div { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0.7rem; font-size: 0.85rem; }
+.rt-snaps > div + div { border-top: 1px solid var(--jek-line); }
+.rt-snaps .when { min-width: 8.5rem; font-variant-numeric: tabular-nums; color: var(--jek-ink-soft); }
+.rt-snaps .what { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rt-snaps .what small { color: var(--jek-ink-soft); }
+.rt-snaps .what .how { display: block; overflow: hidden; text-overflow: ellipsis; }
+.rt-snaps p { margin: 0.8rem !important; }
+.rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }
+.rt-save.rt-acctneed { align-items: center; }
+.rt-save.rt-acctneed::after { margin-left: 0.1em; font-size: 0.66rem; }

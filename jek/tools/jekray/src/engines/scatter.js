@@ -1,7 +1,7 @@
-import { unit3 } from '../core/numeric.js';
+import { unit3 } from '../../../shared/core/numeric.js';
 import { accN, accuracyKey } from '../state/accuracy.js';
 import { C_SI } from '../core/cells.js';
-import { BEAM_Z, IN_WORKER } from '../core/constants.js';
+import { BEAM_Z } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { STUDY, studyAnswer } from '../core/study.js';
 import { EPS0, particleAz, particleIndex, particleOf } from '../core/traps.js';
@@ -11,7 +11,8 @@ import { mieCoeffs, mieQ, mieTable } from '../core/mie.js';
 import { ddaAlpha, ddaExtAbs, ddaFar, ddaPlan, ddaPlaneWave, ddaSolver } from '../core/dda.js';
 import { Z0_OHM, coneGrid, dipoleFar, farPower, farPowerAlong, mieFarWaves, smallAlpha, sphereGrid, sphereTotals } from '../core/scatter.js';
 import { LIN_TOL, arrSig, linCombine, linFit, linStore } from '../core/linmemo.js';
-import { deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project } from '../state/project.js';
 import { allSources, beamOn, getEl, lightMode } from '../state/elements.js';
 import { lastTrace, zOf } from './trace.js';
 import { popKeyOf, popRun } from './beam-tree.js';
@@ -20,6 +21,7 @@ import { beamFrame } from './phase-screen.js';
 import { stepClaim, stepKeep, stepMaps, stepTouch } from './sweep-store.js';
 import { cavExperimental, cavUnchecked, cavitySolve, cavityModes, cavityPlan } from './scatter-cavity.js';
 import { PUP_FRESNEL, pupApplyChains, pupChains, pupGmres, pupGrid, pupLock, pupMapAt, pupReturns, pupilPlan } from './scatter-pupil.js';
+import { IN_WORKER } from '../../../shared/core/runtime.js';
 
 /* ---------- The light a particle scatters ----------
    A Particle part (of any of the shapes), in the light the bench

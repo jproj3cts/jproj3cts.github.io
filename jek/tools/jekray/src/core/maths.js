@@ -1,5 +1,8 @@
 
 
+export const num = (v, d) => (typeof v === 'number' && isFinite(v)) ? v : d;
+export const deg = Math.PI / 180;
+
 export function polyFit(xs, ys, deg) {
   // least squares by the normal equations, in a scaled variable (well conditioned for deg <= 6)
   const n = deg + 1, A = Array.from({ length: n }, () => new Float64Array(n + 1));

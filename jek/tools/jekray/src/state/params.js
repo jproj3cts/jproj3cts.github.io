@@ -1,8 +1,7 @@
 import { applyGrin } from '../core/grin.js';
-import { normMount } from '../core/rf.js';
-import { clamp } from '../core/constants.js';
+import { normMount, applyRf, normRf } from '../core/rf.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { hooks } from '../core/hooks.js';
-import { applyRf, normRf } from '../core/rf.js';
 import { applyPulse } from '../core/pulses.js';
 import { fanFromGauss } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
@@ -40,6 +39,23 @@ function reachSet(el, path, v) {
   if (!asked.has(el)) asked.set(el, {});
   asked.get(el)[path] = v;
   return h.v;
+}
+/* Parts as they are now, and the fibres: the function given back puts them so again, whatever was set since. A setting can
+   change more than itself (a lens's diameter clears its faces' own clear radii, a splitter with fewer outputs loses the
+   fibres on them), so a study puts its parts back by this, not by setting each number again. The objects stay the same
+   ones; a long list of numbers (a mesh) is never changed by a setting, so it is kept as it is. */
+export function holdSettings(els) {
+  const plain = v => v !== null && typeof v === 'object' && (Array.isArray(v) ? !(v.length > 500 && typeof v[0] !== 'object') : Object.getPrototypeOf(v) === Object.prototype);
+  const hold = v => plain(v) ? { v, len: v.length, keys: Object.keys(v).map(k => [k, hold(v[k])]) } : { v };
+  const back = q => {
+    if (!q.keys) return q.v;
+    if (Array.isArray(q.v)) q.v.length = q.len;
+    else { const had = new Set(q.keys.map(([k]) => k)); for (const k of Object.keys(q.v)) if (!had.has(k)) delete q.v[k]; }
+    for (const [k, was] of q.keys) { const x = back(was); if (q.v[k] !== x) q.v[k] = x; }
+    return q.v;
+  };
+  const held = [...new Set(els)].filter(Boolean).map(hold), of = project, fibres = hold(project.fibres);
+  return () => { held.forEach(back); if (project === of) { const F = back(fibres); if (project.fibres !== F) project.fibres = F; } };
 }
 export function setParam(el, path, v) {
   setOne(el, path, v);

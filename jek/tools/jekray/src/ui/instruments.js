@@ -1,15 +1,15 @@
 import { fmtHz, fmtMw, fmtTime } from '../core/format.js';
 import { inkA, niceStep } from './render.js';
-import { deg } from '../state/project.js';
 import { loadGen } from '../engines/trace.js';
 import { spectrum } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from '../engines/detector.js';
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { clockT, playing } from './sweeps.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { axisFont, drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
+import { deg } from '../core/maths.js';
 
 /* ==========================================================================
    Instruments: one oscilloscope and one spectrum analyser view, drawn the same wherever a

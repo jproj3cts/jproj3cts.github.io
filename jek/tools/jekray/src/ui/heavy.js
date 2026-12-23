@@ -1,4 +1,5 @@
-import { TEST_MODE, clamp } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { accuracy, floorFollows, popFollows } from '../state/accuracy.js';
 import { finerHint, steepHint } from './accuracy.js';
 import { applyAccuracy } from './panel-cavity.js';
@@ -13,7 +14,7 @@ import { DPR, H, W, clipSegPlanes, ctx, glowA, glowOp, lightLayer, requestRender
 import { drag } from './pointer.js';
 import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob } from './sweeps.js';
 import { syncPanel } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import {
   POP_MAX_SEGS, POP_MAX_SEGS_2D, POP_ROWS, popKeyOf, popPerFor, popRoundEv, popRunGen, popSources,
   popState

@@ -1,15 +1,15 @@
 import { project } from '../state/project.js';
 import { curBench } from '../state/tabs.js';
 import { LIGHT_NAMES, getEl, lightMode, selected } from '../state/elements.js';
-import { DATA_FORMATS, dfWrite } from '../core/datafiles.js';
+import { DATA_FORMATS, dfWrite } from '../../../shared/core/datafiles.js';
 import { DATA_KINDS, dataCounts, gatherData, partsMeta, screensWhy, sweepsHeld } from '../engines/data-export.js';
 import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
-import { designPro, designWhy, needMark } from '../ui/pro.js';
+import { designPro, designWhy, needMark } from '../../../shared/ui/pro.js';
 import { APP_VERSION } from '../ui/news.js';
 import { snapshot } from '../ui/tabs.js';
-import { track } from './usage.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ---------- File › Export › Data ----------
    The numbers behind the bench as files: its readouts (every screen, detector, spectrometer and antenna as one

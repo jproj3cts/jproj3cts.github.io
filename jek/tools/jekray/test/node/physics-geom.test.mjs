@@ -4,17 +4,17 @@
    the Gaussian pilot sees a face curved by a2 alone; the RSS estimate takes a cut normal's true variance. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();
 const E = await import('../../src/engines/lens-engine.js');
-const C = await import('../../src/core/coatings.js');
-const FP = await import('../../src/core/face-pol.js');
+const C = await import('../../../shared/core/coatings.js');
+const FP = await import('../../../shared/core/face-pol.js');
 const G = await import('../../src/core/geometry.js');
 const T = await import('../../src/engines/lens-tol.js');
 const TR = await import('../../src/engines/trace.js');
-const { seededRng } = await import('../../src/core/numeric.js');
+const { seededRng } = await import('../../../shared/core/numeric.js');
 
 const a2 = a => a[0] * a[0] + a[1] * a[1];
 // a flat-backed N-BK7 plate, its front face given

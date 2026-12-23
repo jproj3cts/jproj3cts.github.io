@@ -1,13 +1,13 @@
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { changed, toast } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
 import { importStl } from '../ui/experimental.js';
 import { meshCache, meshHullCache } from '../core/stl.js';
 import { importStep, stepElements } from './step.js';
-import { stepImportBytes } from './step-reader.js';
+import { stepImportBytes } from '../../../shared/io/step-reader.js';
 import { filmFolder } from './film-coats.js';
-import { newerCloudFile, pickCloudFile, readCloudFile } from './my-files.js';
-import { track } from './usage.js';
+import { newerCloudFile, pickCloudFile, readCloudFile } from '../../../shared/io/my-files.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    JEKray's imports from the cloud folders (the files themselves: io/my-files.js)

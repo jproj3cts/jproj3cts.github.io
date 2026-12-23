@@ -7,7 +7,7 @@ import { ccdReadLater, ccdSensorOf } from '../../engines/ccd.js';
 import { ctx, getCss, pathLocal, selInk, sx, sy } from '../render.js';
 import { V } from '../../state/project.js';
 import { bindSync, helpLine, panel, propTable, renderPanel, vs } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from '../plots.js';
 
 /* CCD sensor on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/ccd.js; the

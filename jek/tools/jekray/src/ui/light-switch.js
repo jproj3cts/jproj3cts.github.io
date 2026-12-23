@@ -1,8 +1,8 @@
-import { EMBED } from '../core/constants.js';
 import { project } from '../state/project.js';
 import { lightMode } from '../state/elements.js';
 import { applyLight, LIGHT_ITEMS } from './panel-cavity.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
+import { EMBED } from '../../../shared/core/runtime.js';
 
 /* The light the bench is worked out with, beside the 2D / 3D switch and drawn as it is: Rays | Gaussian beams |
    Diffracted field, the one in use marked. A press is Settings › Light's own (applyLight), as one Undo step. Where the

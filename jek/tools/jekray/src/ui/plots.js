@@ -1,8 +1,7 @@
 import { tightFaces } from '../core/geometry.js';
-import { clamp } from '../core/constants.js';
 import { fmtGHz, fmtLen, fmtWl } from '../core/format.js';
 import { GLASS, absorbRange, glassKey, matLabel, refIndex, glassInfo, glassSearch } from '../core/glass.js';
-import { catalogRange, rangeWords } from '../core/glass-cat.js';
+import { catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
 import { RF_MAT } from '../core/rf.js';
 import { normMat, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
@@ -12,12 +11,13 @@ import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
 import { bindSync, naming, panel, propTable, vs } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { diffractionLater } from '../engines/pd-cavity.js';
 import { changed, downloadFile, safeFileName, toast } from './actions.js';
-import { acctMark, accountGate } from './pro.js';
+import { acctMark, accountGate } from '../../../shared/ui/pro.js';
 import { checkpoint } from './tabs.js';
 import { ffTurn } from '../core/freeform.js';
+import { clamp } from '../../../shared/core/limits.js';
 
 const gaussSrcs = () => allSources().filter(s => s.gauss);
 

@@ -4,18 +4,24 @@ The JEK coating designer: one thin-film coating at a time, kept as a `.jekfilm` 
 benches that use it. Served as `jek/tools/jekfilm.html`, built from the sources here as JEKsuite is (no worker).
 
 - `node build.mjs` writes `../jekfilm.html`, `../jekfilm-dev.html` and `src/main.js` (commit them); `--check` says
-  whether they are current. The modules in `order.json` are joined into one scope with JEKray's lint: unique
+  whether they are current. The modules in `order.json` are joined into one scope with the lint in `../shared/`: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
-- Shared from JEKray, as they are: the physics (`core/coatings.js`, the stack model JEKray traces with, and
-  `core/coatdesign.js`, the targets, merit and optimiser), `core/constants.js`, `core/hooks.js`, `core/numeric.js`,
-  `core/src-tag.js`, the makers' glass catalogues (`core/glass-catalog.js` and `core/glass-trans.js`, read by `core/glass-cat.js`), `ui/dom.js`,
-  `ui/pro.js` (the Pro and account gates), `io/usage.js`, `io/share-links.js` (the Share window's links) and `io/account.js`.
-  A change to one of them is a change to JEKray too: rebuild and test both.
-- `src/core/film.js`: the file (`normFilm`: any input opens, no migrations), the substrates (a short list with JEKray's Sellmeier
-  coefficients, copied, and checked by `test/node/film.test.mjs`; or any catalogue glass, `subOutOfRange` flagging a band
-  past its formula's range), `filmSpec` (what coatdesign.js takes),
+- The build inlines `../shared/base.css` followed by JEKfilm’s `style.css`.
+- All five apps use `../shared/core/src-tag.js` to read the source of a visit.
+- JEKfilm, JEKion and JEKray use the numerical helpers and data writers in `../shared/core/numeric.js` and `../shared/core/datafiles.js`.
+- JEKfilm and JEKray share the stack model, metal tables, polarisation and optimiser in `../shared/core/`
+  (`coatings.js`, `metals.js`, `face-pol.js` and `coatdesign.js`).
+- The makers’ glass catalogues in `../shared/core/glass-catalog.js`, `glass-trans.js` (their measured transmission) and `glass-cat.js` supply additional substrates. `subOutOfRange` flags wavelengths beyond the fitted range.
+- JEKfilm builds and runs its suite without any sibling source. From the site root run
+  `node .github/scripts/test-isolated.mjs jekfilm`. The shared runtime, callbacks, controls,
+  account gates, reporting, cloud saving, share links and PDF writer live under `../shared/`. The designer supplies the
+  account and autosave actions in `src/io/film-account.js` and its button list in `src/io/usage-clicks.js`.
+- `../shared/core/film.js`: the file (`normFilm`: any input opens, no migrations), the substrates (JEKray's Sellmeier
+  coefficients, copied; `.github/scripts/film-integration.test.mjs` checks them against JEKray), `filmSpec` (what coatdesign.js takes),
   `filmToCoat` (what a JEKray face takes: `normCoat` mode `stack`). RF matching layers are not JEKfilm's: they stay
   with the RF designer.
+- `../shared/core/film-tol.js` and `film-make.js` calculate tolerances and manufacturing limits. The editor, extra optimisation tools and field plot stay in JEKfilm.
+- `../shared/io/film-pages.js` lays out the coating specification. `src/io/film-spec.js` supplies the drawing context and saves the PDF.
 - `src/ui/`: `bar.js` (toast, menus, icons, theme), `plot.js` (SVG line plots), `designer.js` (the coating, undo, the
   page; `optimiseNow`), `boot.js` (`window.JEKfilm`, `#cloud=<id>[@v]`, `#new`).
 - `src/io/`: `files.js` (the autosave, `.jekfilm` save/open, the curves as CSV), `film-account.js` (the shared

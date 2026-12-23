@@ -1,18 +1,18 @@
 import { rpWrap } from './lens-report.js';
 import { getEl } from '../state/elements.js';
-import { VecCtx, pdfDoc } from '../io/pdf.js';
-import { dfZip } from '../core/datafiles.js';
+import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
+import { dfZip } from '../../../shared/core/datafiles.js';
 import { PART_FINISHES, normPartMake, sdValid } from '../core/part-make.js';
 import { coatFilmDoc, drawingRec, lensDrawings } from './lens-drawing.js';
 import { filmCoat } from '../io/film-coats.js';
-import { filmSpecRecs } from '../../../jekfilm/src/io/film-pages.js';
-import { filmTolerance } from '../../../jekfilm/src/core/film-tol.js';
-import { filmYield } from '../../../jekfilm/src/core/film-make.js';
-import { filmSpec } from '../../../jekfilm/src/core/film.js';
+import { filmSpecRecs } from '../../../shared/io/film-pages.js';
+import { filmTolerance } from '../../../shared/core/film-tol.js';
+import { filmYield } from '../../../shared/core/film-make.js';
+import { filmSpec } from '../../../shared/core/film.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
-import { h } from './dom.js';
-import { designPro, proMark } from './pro.js';
-import { track } from '../io/usage.js';
+import { h } from '../../../shared/ui/dom.js';
+import { designPro, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    Make the part: what an optics maker needs to quote and make one lens or window of a design, as one zip
@@ -20,7 +20,7 @@ import { track } from '../io/usage.js';
      <part> - part specification.pdf     the order: quantity, glass, dimensions and tolerances, each face's finish,
                                           form, scratch-dig, chamfer and coating, the documents enclosed
      <part> - S<n> coating - <name>.pdf  each JEKfilm coating on it, as JEKfilm writes its specification (its pages,
-                                          jekfilm/src/io/film-pages.js, with its tolerance run and yield)
+                                          shared/io/film-pages.js, with its tolerance run and yield)
    The part's make settings (core/part-make.js) are set in the card under the drawing; one not set follows the design's
    tolerance settings, else the commercial grade, and the card says which. A free account's, as the drawings are.
    ========================================================================== */
@@ -113,7 +113,7 @@ export async function partFiles(D, o) {
     if (!f.doc) continue;
     const spec = filmSpec(f.doc), tol = f.doc.layers.length ? filmTolerance(f.doc.layers, spec, f.doc.tol) : null;
     const yld = tol ? filmYield(tol.stacks, f.doc, spec, f.doc.make) : null;
-    files.push({ name: coatFileName(D.name, f), data: await bytes(await pdfDoc(filmSpecRecs(f.doc, { date: o.date, tol, yield: yld }), f.doc.name + ' coating specification', o)) });
+    files.push({ name: coatFileName(D.name, f), data: await bytes(await pdfDoc(filmSpecRecs(VecCtx, f.doc, { date: o.date, tol, yield: yld }), f.doc.name + ' coating specification', o)) });
   }
   return files;
 }

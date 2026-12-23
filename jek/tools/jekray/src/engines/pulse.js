@@ -1,8 +1,7 @@
-import { clamp } from '../core/constants.js';
-import { fwhmOf, polyFit } from '../core/maths.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { deg, fwhmOf, polyFit } from '../core/maths.js';
 import { lagOf, splitRoot } from '../core/coherence.js';
 import { C_FS, PULSE_SAMPLES, pulseGrid, pulseHalf, pulseOf, pulseSpectrum, specAt } from '../core/pulses.js';
-import { deg } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { lastTrace, lineMw, sourcePol } from './trace.js';
 

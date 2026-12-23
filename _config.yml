@@ -8,6 +8,15 @@ exclude:
   - worker
   - jek-api
   - README.md
+  - node_modules
+  - jek/tools/node_modules
+  - jek/tools/jekcad/
+  - jek/tools/jekcad-dev.html
+  - jek/tools/jekfilm/
+  - jek/tools/jekfilm-dev.html
+  - jek/tools/jeksuite/
+  - jek/tools/jeksuite-dev.html
+  - jek/tools/shared/         # modules bundled into the app pages
   - jek/tools/jekray/         # the tool's source (the slash matters: without it the built page beside it, jekray.html, is excluded too)
   - jek/tools/jekray-dev.html
   - jek/tools/jekion/         # JEKion's source, built into jekion.html beside it

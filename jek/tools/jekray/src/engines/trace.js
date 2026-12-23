@@ -1,7 +1,7 @@
 import { bxDue, bxHoles, bxLightKey, bxWallMargin, bxWallParts, setBxDue } from '../core/boxes.js';
 import { detHoused, detHousingParts } from '../core/det-housing.js';
 import { isHoused, rotatorHousingParts } from '../core/rotator-housing.js';
-import { BEAM_Z, EPS, FAR, IN_WORKER, TEST_MODE, TRACE_BUDGET, clamp } from '../core/constants.js';
+import { BEAM_Z, EPS, FAR, TRACE_BUDGET } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { absorbAt, refIndex } from '../core/glass.js';
 import { bireAxis, birefIndex, filterT, gainAt, gainSat, setGainSat, walkOff } from '../core/crystals.js';
@@ -18,14 +18,18 @@ import { gddPath, isLaserLike, m2Of, pulseGrid, pulseOf, syncLine, syncSplit } f
 import { beamAt, isHigherMode, m2Env, srcModes } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
 import { PARTS } from '../parts/registry.js';
-import { deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project } from '../state/project.js';
+import { faceAmps } from '../../../shared/core/face-pol.js';
 import { accuracyKey } from '../state/accuracy.js';
-import { faceAmps } from '../core/face-pol.js';
 import { scatCache, scatFind, scatRevNow } from './scatter.js';
 import { stepDropLayer, stepKeep, stepMaps, stepNow, stepStore } from './sweep-store.js';
 import { placeFromScreen, scatterLaunch } from './scatter-light.js';
 import { pmapLaunch, pmapStep } from './scatter-pupil-map.js';
-import { FREE_3D, VSRC, applyHolders, applySpins, holdOptic, beamOn, getEl, lampBody, lampEmits, lampRaysOf, lightMode, raysOn, setVSRC } from '../state/elements.js';
+import {
+  FREE_3D, VSRC, applyHolders, applySpins, holdOptic, beamOn, getEl, lampBody, lampEmits, lampRaysOf, lightMode,
+  raysOn, setVSRC
+} from '../state/elements.js';
 import { ensureBenches, linkPairs } from '../state/tabs.js';
 import { dsagFn, kapIn, makeSurf, maskOf, rawDsag, rawSag, sagFn, zoneHit } from '../core/geometry.js';
 import { stackMet, stackOrder } from '../core/sag.js';
@@ -46,9 +50,14 @@ import { jonesOf, jonesRoll, rollJones } from './polarisation.js';
 import { diffCache } from './diffraction.js';
 import { faceFieldGen, statsCache } from './pd-cavity.js';
 import { binCache } from './screen-stats.js';
-import { cabs2, cmul } from '../core/numeric.js';
+import { cabs2, cmul } from '../../../shared/core/numeric.js';
 import { coatOpaque, mirrorCoatAmps, mirrorCoated } from '../core/mirror-coat.js';
-import { wayAxes, facetBody, facetsMet, litShare, regionAt, regionOnFace, regionUpright, shadeAgain, shadeLeg, shadeOn, shadeS, shadeWith } from './beam-cut.js';
+import {
+  wayAxes, facetBody, facetsMet, litShare, regionAt, regionOnFace, regionUpright, shadeAgain, shadeLeg, shadeOn,
+  shadeS, shadeWith
+} from './beam-cut.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* a hole through a face (s.hole): inside it there is no surface, so the light goes on to the next. Nor is a stacked
    surface there where another of its stack is the surface met (stackOrder: a spot set into a face, a primary round a window).

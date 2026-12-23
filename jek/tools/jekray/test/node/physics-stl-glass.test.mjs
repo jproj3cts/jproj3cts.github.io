@@ -2,7 +2,7 @@
    them in 3D, so it refracts, reflects inside and loses to Fresnel as a glass part of the same shape does */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

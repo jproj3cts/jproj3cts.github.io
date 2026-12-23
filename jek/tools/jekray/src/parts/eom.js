@@ -1,4 +1,5 @@
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Electro-optic modulator: A free-space electro-optic modulator: phase (sidebands) or amplitude modulation. */
 export const EOM = {

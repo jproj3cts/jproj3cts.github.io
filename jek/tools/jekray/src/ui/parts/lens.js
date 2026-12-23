@@ -1,12 +1,12 @@
 import { orderRow } from '../../io/order.js';
 import { glassKey } from '../../core/glass.js';
-import { deg, project } from '../../state/project.js';
+import { project } from '../../state/project.js';
 import { curvedFaces, faceTight, lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { facesCross, frame, toLocal } from '../../core/mask.js';
 import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } from '../render.js';
 import { bindSync, fid, numInput, panel, param, paramCell, selectBox, selectField, setFid } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { lastTrace, paraxial } from '../../engines/trace.js';
 import { absorbRow, coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
 import { RF_MAT } from '../../core/rf.js';
@@ -23,6 +23,7 @@ import { checkpoint } from '../tabs.js';
 import { asmOf } from '../../core/assembly.js';
 import { makeAssembly } from '../assembly.js';
 import { openDesign } from '../../io/designs.js';
+import { deg } from '../../core/maths.js';
 
 /* Lens on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/lens.js */
 

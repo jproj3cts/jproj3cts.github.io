@@ -29,6 +29,18 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: No new dependencies between apps
+        working-directory: .
+        run: node --test .github/scripts/app-dependencies.test.mjs
+      - name: Build each app with its declared inputs
+        working-directory: .
+        run: node --test .github/scripts/build-inputs.test.mjs
+      - name: JEKfilm and JEKray agree on materials and transferred coatings
+        working-directory: .
+        run: node --test .github/scripts/film-integration.test.mjs
+      - name: Site, account, usage and pack integration tests
+        working-directory: .
+        run: node --test .github/scripts/integration/*.test.mjs
       - name: The page is built from its sources
         run: node build.mjs --check
       - name: The docs tables and AI guide are the tool's own
@@ -40,8 +52,16 @@ jobs:
         run: node wasm.mjs --check
       - name: Python's readers for the data export tests (numpy, scipy, openpyxl, pandas)
         run: python -m pip install numpy scipy openpyxl pandas
+      - name: Shared module tests without any app source
+        working-directory: .
+        run: |
+          isolated=$(mktemp -d)
+          cp -R jek/tools/shared "$isolated/"
+          cd "$isolated/shared"
+          node --test test/*.test.mjs
       - name: Node tests
-        run: node test/run.mjs --full --no-browser
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jekray --no-browser
 
   jekray-browser:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
@@ -59,7 +79,8 @@ jobs:
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: The browser suite
-        run: node test/run.mjs --full --no-node
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jekray --no-node
       - name: Cloud conflicts and offline recovery against the test API
         run: node test/cloud-conflict.mjs
 
@@ -85,14 +106,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The page is built from its sources (and JEKray's shared modules)
+      - name: The page is built from its sources
         run: node build.mjs --check
       - name: Playwright for the browser suite
         run: |
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Node tests and the browser suite
-        run: node test/run.mjs
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jekion
 
   jeksuite:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
@@ -105,14 +127,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The page is built from its sources (and JEKray's shared modules)
+      - name: The page is built from its sources
         run: node build.mjs --check
       - name: Playwright for the browser check
         run: |
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Node tests and the browser check
-        run: node test/run.mjs
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jeksuite
 
   jekfilm:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
@@ -125,14 +148,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The page is built from its sources (and JEKray's shared modules)
+      - name: The page is built from its sources
         run: node build.mjs --check
       - name: Playwright for the browser check
         run: |
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Node tests and the browser check
-        run: node test/run.mjs
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jekfilm
 
   jekcad:
     runs-on: ubuntu-24.04   # Playwright 1.56.1 has no Chromium for ubuntu-latest (26.04) yet
@@ -145,14 +169,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: The page is built from its sources (and JEKray's shared modules)
+      - name: The page is built from its sources
         run: node build.mjs --check
       - name: Playwright for the browser check
         run: |
           npm i --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium
       - name: Node tests (the kernel on the vendored OpenCascade) and the browser suite
-        run: node test/run.mjs
+        working-directory: .
+        run: node .github/scripts/test-isolated.mjs jekcad
+
+      - name: Other editors route cloud studios to JEKcad
+        working-directory: .
+        run: node --test .github/scripts/cad-routing.browser.mjs
 
   jek-api:
     runs-on: ubuntu-latest

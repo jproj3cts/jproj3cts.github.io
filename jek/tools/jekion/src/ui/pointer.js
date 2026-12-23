@@ -1,4 +1,5 @@
-import { EMBED, ZOOM_MAX } from '../../../jekray/src/core/constants.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { ZOOM_MAX } from '../../../shared/core/limits.js';
 import { nf } from '../core/units.js';
 import { PLANES, shapeInside, shapeSections } from '../core/geom.js';
 import { project, selectedId, setSelectedId, V } from '../state/project.js';

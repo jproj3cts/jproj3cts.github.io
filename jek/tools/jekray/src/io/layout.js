@@ -1,13 +1,14 @@
-import { V, deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { V, project } from '../state/project.js';
 import { lastTrace, setExporting } from '../engines/trace.js';
 import { DPR, H, W, canvas, ctx, render, requestRender, setCtx, setDPR } from '../ui/render.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { binnedField, screenStats } from '../engines/screen-stats.js';
 import { downloadFile, fitView, safeFileName, toast } from '../ui/actions.js';
-import { accountGate } from '../ui/pro.js';
+import { accountGate } from '../../../shared/ui/pro.js';
 import { onTab } from '../state/tabs.js';
 import { V3D } from '../ui/view3d.js';
-import { VecCtx, pdfDoc } from './pdf.js';
+import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
 
 /* ---------- The layout as a vector drawing ----------
    The bench is drawn again into a context that keeps what it is told (paths, text, and the

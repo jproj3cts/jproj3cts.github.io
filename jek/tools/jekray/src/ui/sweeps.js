@@ -1,10 +1,12 @@
 import { reachHeld } from '../core/geometry.js';
-import { IN_WORKER, TEST_MODE, clamp } from '../core/constants.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene } from '../engines/trace.js';
-import { STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete, stepRunBegin, stepStore, stepSwap } from '../engines/sweep-store.js';
+import {
+  STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete,
+  stepRunBegin, stepStore, stepSwap
+} from '../engines/sweep-store.js';
 import { H, W, requestRender, setDrawHeld, viewShut } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
@@ -13,7 +15,7 @@ import { fbgBand } from '../core/fbg.js';
 import { modDelta } from '../engines/mods.js';
 import { studyJob, tick, updateSweepButtons } from './optimise.js';
 import { pins, syncPanel, vs } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { cavJob } from './panel-cavity.js';
 import { popKeyOf, popPerFor, popRun, popRunGen, popSources, popState, runSlim } from '../engines/beam-tree.js';
 import { CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
@@ -24,8 +26,13 @@ import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { TW, WORKERS_OK, fieldWorker, fwBusy, fwProject, fwRequest, fwUnpackRun, newAppWorker } from '../page/workers.js';
-import { track } from '../io/usage.js';
-import { particlesAhead, particlesAheadDone, particlesAheadNow, scatActivity, scatAheadEta, scatAheadOn, scatWork, scatterAheadStop } from "./scatter.js";
+import { track } from '../../../shared/io/usage.js';
+import { clamp } from '../../../shared/core/limits.js';
+import {
+  particlesAhead, particlesAheadDone, particlesAheadNow, scatActivity, scatAheadEta, scatAheadOn, scatWork,
+  scatterAheadStop
+} from './scatter.js';
+import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 import { fieldCardArg } from './field-card.js';
 
 /* ---------- Sweeps: each value oscillates on one shared clock ----------

@@ -1,35 +1,43 @@
-import { h } from '../../../jekray/src/ui/dom.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, proMark } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { COAT_MATERIALS, qwot } from '../../../jekray/src/core/coatings.js';
-import { METAL_NAMES, metalCovers, metalNK } from '../../../jekray/src/core/metals.js';
-import { coatMerit, coatOptimise, stackR } from '../../../jekray/src/core/coatdesign.js';
-import { dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subAbsorbed, subClear, subIndex, subOutOfRange, subTransRange } from '../core/film.js';
-import { CATALOG } from '../../../jekray/src/core/glass-catalog.js';
-import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../jekray/src/core/glass-cat.js';
+import { h } from '../../../shared/ui/dom.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
+import { COAT_MATERIALS, qwot } from '../../../shared/core/coatings.js';
+import { METAL_NAMES, metalCovers, metalNK } from '../../../shared/core/metals.js';
+import { coatMerit, coatOptimise, stackR } from '../../../shared/core/coatdesign.js';
+import {
+  dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subAbsorbed,
+  subClear, subIndex, subOutOfRange, subTransRange
+} from '../../../shared/core/film.js';
+import { CATALOG } from '../../../shared/core/glass-catalog.js';
+import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../shared/core/glass-cat.js';
 import { linePlotSvg } from './plot.js';
 import { filmMaterials, filmNeedle } from '../core/film-opt.js';
-import { filmTolerance } from '../core/film-tol.js';
-import { filmYield, surfaceT } from '../core/film-make.js';
+import { filmTolerance } from '../../../shared/core/film-tol.js';
+import { filmYield, surfaceT } from '../../../shared/core/film-make.js';
 import { toast } from './bar.js';
 import { stackField } from '../core/film-field.js';
-import { placeSplit, placeStep } from '../../../jekray/src/core/bench-place.js';
+import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 
 /* ==========================================================================
    The designer: the coating being worked on (film), its undo history, and the page drawn from it. What the stack is
    for, what it sits on and the light it is judged in (the settings card); the figures; the reflectance across the
    band and against the angle; the layers, with the optimiser. Every change goes through edit(fn): a step of undo, the
-   page drawn again, and the change told to the files and the cloud (hooks.filmChanged).
+   page drawn again, and the change told to the files and the cloud (appHooks.filmChanged).
    ========================================================================== */
 export let film = newFilm();
-let filmPast = [], filmFuture = [];
+const filmPast = [], filmFuture = [];
 const FILM_UNDO_MAX = 100;
 const snap = () => JSON.stringify(film);
+function recordFilmStep(before) {
+  filmPast.push(before);
+  if (filmPast.length > FILM_UNDO_MAX) filmPast.shift();
+  filmFuture.length = 0;
+}
 /* a coating put in place of the one here: opened, new, restored (fresh: its undo history starts again) */
 export function setFilm(f, fresh) {
-  if (!fresh) { filmPast.push(placeStep(snap())); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = []; }
-  else { filmPast = []; filmFuture = []; }
+  if (fresh) { filmPast.length = 0; filmFuture.length = 0; }
+  else recordFilmStep(placeStep(snap()));
   film = normFilm(f);
   render();
 }
@@ -39,9 +47,9 @@ export function edit(fn, quiet) {
   fn(film);
   film = normFilm(film);
   if (snap() === before) { render(); return; }
-  filmPast.push(placeStep(before)); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = [];
+  recordFilmStep(placeStep(before));
   render();
-  if (!quiet) hooks.filmChanged();
+  if (!quiet) appHooks.filmChanged();
 }
 /* (what a step brings back may be another coating, with its own cloud link: core/bench-place.js) */
 function filmStep(from, onto) {
@@ -49,17 +57,16 @@ function filmStep(from, onto) {
   const text = snap(), name = film.name, s = placeSplit(from.pop());
   onto.push(placeStep(text));
   film = normFilm(JSON.parse(s.json)); render();
-  hooks.filmBack(s.at, text, name); hooks.filmChanged();
+  appHooks.filmBack(s.at, text, name); appHooks.filmChanged();
 }
 export function undo() { filmStep(filmPast, filmFuture); }
 export function redo() { filmStep(filmFuture, filmPast); }
 /* a newer version from the cloud taken up: nothing to undo behind it */
-export function forgetUndo() { filmPast = []; filmFuture = []; render(); }
+export function forgetUndo() { filmPast.length = 0; filmFuture.length = 0; render(); }
 export const canUndo = () => filmPast.length > 0, canRedo = () => filmFuture.length > 0;
 
 /* ---------- the controls ---------- */
 const dsFmt = (v, p) => (isFinite(v) ? String(+(+v).toPrecision(p || 5)) : '—');
-const dsPct = v => (isFinite(v) ? (100 * v < 0.01 && v > 0 ? '< 0.01' : (100 * v).toPrecision(3)) + ' %' : '—');
 function dsNum(value, set, label, p) {
   const i = h('input', { type: 'text', inputmode: 'decimal', value: p && p.dp !== undefined ? (+value).toFixed(p.dp) : dsFmt(value, p || 6), class: 'rt-lnum', 'aria-label': label, spellcheck: 'false' });
   const go = () => { const v = +i.value; if (i.value.trim() !== '' && isFinite(v)) edit(() => set(v)); else render(); };
@@ -94,8 +101,8 @@ function drawPage() {
   const body = document.getElementById('filmBody');
   if (!body) return;
   const scroll = body.scrollTop, spec = filmSpec(film);
-  // the tab shown: the design itself, its tolerancing, or what a maker needs (ui/make.js, through hooks.filmMakeCards)
-  const main = filmTab === 'tolerance' ? [tolCard(), fieldCard(spec)] : filmTab === 'make' ? hooks.filmMakeCards(spec) : [plotsCard(), layersCard(spec)];
+  // the tab shown: the design itself, its tolerancing, or what a maker needs (ui/make.js, through appHooks.filmMakeCards)
+  const main = filmTab === 'tolerance' ? [tolCard(), fieldCard(spec)] : filmTab === 'make' ? appHooks.filmMakeCards(spec) : [plotsCard(), layersCard(spec)];
   body.replaceChildren(settingsCard(spec), h('div', { class: 'rt-lmain' }, ...main));
   for (const b of document.querySelectorAll('.film-tabs [role=tab]')) b.setAttribute('aria-selected', String(b.dataset.tab === filmTab));
   body.scrollTop = scroll;

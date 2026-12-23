@@ -2,8 +2,8 @@
 // an older version is refused, and a version is in the history only when it was saved as a kept one.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { placeNew, placeNow } from '../../src/core/bench-place.js';
-import { KEEPALIVE_MAX, benchMark, cloudSaver, meetHow, nameToSend, saveOver } from '../../src/io/cloud-save.js';
+import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
+import { KEEPALIVE_MAX, benchMark, cloudSaver, meetHow, nameToSend, saveOver } from '../../../shared/io/cloud-save.js';
 
 const T = (x, more = {}) => JSON.stringify({ format: 'jekray', name: 'B', saved: 'now', view: { cx: x }, elements: [{ x }], ...more });
 const X = text => JSON.parse(text).elements[0].x;

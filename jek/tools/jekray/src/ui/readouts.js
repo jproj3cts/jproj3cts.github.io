@@ -1,27 +1,28 @@
 import { overlapRows } from './overlaps.js';
-import { clamp } from '../core/constants.js';
 import { fmtDbm, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/format.js';
 import { absorbAt, absorbFrom, absorbRange, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
-import { rangeWords } from '../core/glass-cat.js';
+import { rangeWords } from '../../../shared/core/glass-cat.js';
 import { beamAt } from '../core/beams-hom.js';
 import { CRYSTALS, bireMat, filterT, walkOff } from '../core/crystals.js';
 import { cellPolar } from '../core/zeeman.js';
 import { cellPlanFor, evalPlan, gratingOrders } from '../core/nlc.js';
 import { eomSidebands } from '../core/modulators.js';
-import { C_NM_GHZ, PRINTER, RF_MAT, fibrePdNm, hornLam, lensZones, mountedDia, pdResp, printedMatch, responsivity, rfBeam } from '../core/rf.js';
+import {
+  C_NM_GHZ, PRINTER, RF_MAT, fibrePdNm, hornLam, lensZones, mountedDia, pdResp, printedMatch, responsivity, rfBeam,
+  metalR
+} from '../core/rf.js';
 import { hornComps, hornPattern } from '../core/horns.js';
 import { antennaLater } from '../engines/antenna-field.js';
-import { faceAmps } from '../core/face-pol.js';
-import { cabs2 } from '../core/numeric.js';
-import { metalR } from '../core/rf.js';
-import { toWorld } from '../core/mask.js';
+import { faceAmps } from '../../../shared/core/face-pol.js';
+import { cabs2 } from '../../../shared/core/numeric.js';
+import { toWorld, frame, toLocalDir } from '../core/mask.js';
 import { mirrorFocus } from '../core/assembly.js';
 import { grinDesign, normGrin } from '../core/grin.js';
-import { deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project } from '../state/project.js';
 import { benchNms, getEl, lightMode, selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
-import { frame, toLocalDir } from '../core/mask.js';
 import { lastTrace, paraxial, sourceLines } from '../engines/trace.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
@@ -33,7 +34,7 @@ import { ELEC, loopReading } from '../engines/elec.js';
 import { osaLines, osaPeak, osaSpan, pdNetMw, pdSignal } from '../engines/detector.js';
 import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedFrom, blockedPct, blockedRays, viaCavity } from '../engines/pd-cavity.js';
 import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
@@ -41,6 +42,7 @@ import { lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/d
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
+import { clamp } from '../../../shared/core/limits.js';
 
 /* ==========================================================================
    Readouts: the live numbers in a part's panel, refreshed as the bench plays.

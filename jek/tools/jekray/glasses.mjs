@@ -1,4 +1,4 @@
-/* The glasses script: writes src/core/glass-catalog.js, the makers' glass catalogues, and src/core/glass-trans.js,
+/* The glasses script: writes ../shared/core/glass-catalog.js, the makers' glass catalogues, and ../shared/core/glass-trans.js,
    their internal transmission tables, from the refractiveindex.info database (CC0, public domain:
    github.com/polyanskiy/refractiveindex.info-database).
 
@@ -166,14 +166,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const check = process.argv.includes('--check');
   let same = true;
   for (const [name, src] of [['glass-catalog.js', catalogSource(root)], ['glass-trans.js', transSource(root)]]) {
-    const out = path.join(here, 'src', 'core', name), n = (src.match(/^  '[^']+': /gm) || []).length;
+    const out = path.join(here, '..', 'shared', 'core', name), n = (src.match(/^  '[^']+': /gm) || []).length;
     if (check) {
       const ok = fs.existsSync(out) && fs.readFileSync(out, 'utf8') === src;
       same = same && ok;
       console.log(ok ? name + ' is what the database gives (' + n + ' glasses)' : name + ' differs from what the database gives');
     } else {
       fs.writeFileSync(out, src);
-      console.log('wrote src/core/' + name + ': ' + n + ' glasses');
+      console.log('wrote ../shared/core/' + name + ': ' + n + ' glasses');
     }
   }
   if (!same) process.exit(1);

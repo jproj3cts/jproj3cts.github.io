@@ -1,4 +1,5 @@
-import { IN_WORKER, TEST_MODE, clamp } from './constants.js';
+import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { hooks } from './hooks.js';
 import { STUDY, studyAnswer } from './study.js';
 import { C_MM } from './modulators.js';

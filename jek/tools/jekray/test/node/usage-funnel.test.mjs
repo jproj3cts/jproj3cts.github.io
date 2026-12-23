@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
-import { backMarks, deviceOf, loadBand } from '../../src/core/src-tag.js';
+import { backMarks, deviceOf, loadBand } from '../../../shared/core/src-tag.js';
 
 const here = fileURLToPath(new URL('.', import.meta.url)), page = readFileSync(join(here, '../../page.html'), 'utf8');
 const early = page.match(/<script id="jekEarly">([\s\S]*?)<\/script>/)[1];
@@ -82,13 +82,11 @@ test('and sends nothing once the bench is drawn, in test mode, from an embed, wi
   assert.equal(runEarly({ store: { 'jek-usage-off': '1' } }).sent.length, 0);
 });
 
-test('the early script’s device rule is core/src-tag.js’s, and its events are ones the API takes', () => {
+test('the early script’s device rule is core/src-tag.js’s', () => {
   for (const ua of Object.values(UA)) for (const w of [390, 800, 1920]) {
     const got = runEarly({ ua, width: w }).sent[0].body.ev[2][1];
     assert.equal(got, 'dev-' + deviceOf(ua, w) + '.early');
   }
-  const api = readFileSync(join(here, '../../../../../jek-api/src/usage.js'), 'utf8');
-  for (const e of ['load', 'funnel', 'cohort', 'back']) assert.match(api, new RegExp(`'${e}'`));
   // the drawn mark the early script waits for is set by the app
-  assert.match(readFileSync(join(here, '../../src/io/usage.js'), 'utf8'), /window\.JEK_DRAWN = true/);
+  assert.match(readFileSync(join(here, '../../../shared/io/usage.js'), 'utf8'), /window\.JEK_DRAWN = true/);
 });

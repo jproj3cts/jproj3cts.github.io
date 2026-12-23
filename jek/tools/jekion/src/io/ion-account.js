@@ -1,13 +1,13 @@
-import { EMBED } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRow, wireAccount } from '../../../jekray/src/io/account.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { track } from '../../../shared/io/usage.js';
+import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRow, wireAccount } from '../../../shared/io/account.js';
+import { h } from '../../../shared/ui/dom.js';
 import { keepWorkNow } from './open.js';
 import { toast } from '../ui/actions.js';
 
 /* ==========================================================================
-   JEKion's part in the account. The account itself is JEKray's, shared as it is (jekray/src/io/account.js: the same
+   JEKion's part in the account. The account is common to the apps (shared/io/account.js: the same
    API and the same cookie, so signing in here signs in to every app; sign-in, the plans, billing, teams): here are
    its hooks for JEKion (the bench kept before the page leaves, the menu in the bar, what the cloud does once the
    account is known), JEKrayPro's reasons for ui/pro.js (shared), and the sign-in an export or a Pro feature asks for.
@@ -34,9 +34,9 @@ export function showSignIn(kind, what) {
       h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', kind + '.no'); close(); } }, 'Not now')));
   dlg.showModal();
 }
-/* JEKion's hooks for the account, and the account wired and looked up */
+/* JEKion's appHooks for the account, and the account wired and looked up */
 export function wireIonAccount() {
-  Object.assign(hooks, {
+  Object.assign(appHooks, {
     appName: 'JEKion',
     exportSignIn: what => showSignIn('export', what),
     proWhy: () => (accountsOn() ? proWhy() : ''),
@@ -46,20 +46,20 @@ export function wireIonAccount() {
     // the bench kept in this browser before the page leaves to sign in or pay
     keepWork: () => { if (!EMBED) keepWorkNow(true); },
     // the menu in the bar, its icons drawn (JEKion's set); the More menu's line names it
-    accountMenu: rows => { const menu = document.getElementById('acctMenu'); if (!menu) return; menu.replaceChildren(...rows); hooks.ionMenuIcons(menu); },
+    accountMenu: rows => { const menu = document.getElementById('acctMenu'); if (!menu) return; menu.replaceChildren(...rows); appHooks.ionMenuIcons(menu); },
     // signed out, the way to the plans (JEKion has no Get Pro in its bar)
     accountMenuExtra: signedIn => (signedIn ? [] : [h('button', { type: 'button', role: 'menuitem', 'data-icon': 'star', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices\u2026')]),
     openAccountMenu: () => { const btn = document.getElementById('btnAcct'), m = document.getElementById('acctMenu'); if (btn && m && m.hidden) btn.click(); },
     accountChanged: () => {
       const mi = document.getElementById('moreAcct'); if (mi) mi.querySelector('.lbl').textContent = account ? 'Your account…' : 'Sign in…';
-      hooks.needsShown(); if (hooks.ionAccountChanged) hooks.ionAccountChanged();
+      appHooks.needsShown(); if (appHooks.ionAccountChanged) appHooks.ionAccountChanged();
       // signed in: the ions fly (flying needs an account)
-      if (account && hooks.ionFlyAllowed) hooks.ionFlyAllowed();
+      if (account && appHooks.ionFlyAllowed) appHooks.ionFlyAllowed();
     },
   });
   wireAccount();
-  // the account's own hooks (the API, the tier) are set by wireAccount: JEKion's tier stands
-  hooks.usageTier = () => (!account ? 'anon' : proActive() ? 'pro' : 'free');
+  // the account callbacks (the API, the tier) are set by wireAccount: JEKion's tier stands
+  appHooks.usageTier = () => (!account ? 'anon' : proActive() ? 'pro' : 'free');
   if (!accountsOn()) { const a = document.getElementById('acct'); if (a) a.hidden = true; return; }
   authOutcome();
   accountShown();

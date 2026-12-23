@@ -1,6 +1,7 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtLen, fmtMw } from '../core/format.js';
-import { V, deg } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { V } from '../state/project.js';
 import { FIBRE_COLOUR, getEl } from '../state/elements.js';
 import { frame, toWorld } from '../core/mask.js';
 import { lastTrace } from '../engines/trace.js';
@@ -12,7 +13,7 @@ import {
 } from '../engines/pic.js';
 import { signalSection } from './instruments.js';
 import { helpLine, bindSync, fid, numInput, panel, param, selectField, setFid } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { portRows, readoutBox } from './panels.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 

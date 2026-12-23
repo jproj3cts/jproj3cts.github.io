@@ -1,19 +1,16 @@
-import { EMBED } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { goal, track } from '../../../jekray/src/io/usage.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { goal, track } from '../../../shared/io/usage.js';
 import { PLANES, SHAPES } from '../core/geom.js';
-import { project, selectedId, setSelectedId, V, selectedItem, kindOf, nextName, uid } from '../state/project.js';
+import { project, selectedId, setSelectedId, V, selectedItem, kindOf, nextName, uid, cloud } from '../state/project.js';
 import { checkpoint, redoStep, serialize, undoStep } from '../state/elements.js';
-import { cloud } from '../../../jekray/src/core/constants.js';
-import { placeNow } from '../../../jekray/src/core/bench-place.js';
+import { placeNow } from '../../../shared/core/bench-place.js';
 import { makeElectrode } from '../parts/electrodes.js';
 import { normDetector, normIon } from '../parts/ions.js';
 import { renderPanel, setPanelClosed, syncPanel } from './panel.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { fitView, requestRender, pointOf } from './render.js';
 import { simChanged, flyNow } from './sim.js';
-import { scheduleSave } from '../io/open.js';
-import { cloudChanged, saver } from '../io/cloud.js';
 
 /* ==========================================================================
    What the page does: toasts and status, the changed() everything funnels through, undo and redo, adding,
@@ -39,7 +36,6 @@ export function downloadFile(filename, blob) {
 export const safeFileName = name => (name || 'bench').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'bench';
 export let unsaved = false;
 export function markUnsaved(on) { unsaved = !!on; const d = document.getElementById('saveDot'); if (d) d.hidden = !on; }
-/* after any change: the panel (rebuilt or refreshed), the buttons, the autosave, a redraw, and the simulation told */
 /* the bench's name field is as wide as its text (within the bar's room), so a long name is read whole */
 let nameCtx = null;
 export function fitName() {
@@ -51,21 +47,22 @@ export function fitName() {
   inp.style.width = px; inp.style.flexBasis = px;
 }
 /* fit whichever view is showing: the 3D view when it is on (through its hook), else the bench */
-export function fitAny() { if (!(hooks.ionFit3d && hooks.ionFit3d())) fitView(); }
+export function fitAny() { if (!(appHooks.ionFit3d && appHooks.ionFit3d())) fitView(); }
 /* cut through another plane; a cut outside the array is brought inside by the slice request */
 export function setPlane(plane) { V().plane = plane; viewMenuShown(); changed(false); }
+let scheduleLocalSave, notifyCloudChange, cloudKeeper;   // supplied by boot when it wires the page
 export function changed(rebuildPanel) {
   if (rebuildPanel) renderPanel(); else syncPanel();
   updateUndoButtons();
-  scheduleSave();
+  scheduleLocalSave();
   markUnsaved(true);
-  cloudChanged();
+  notifyCloudChange();
   requestRender();
   simChanged();
   goal('edit');
 }
 export function updateUndoButtons() {
-  const { history, future } = hooks.ionHistory();
+  const { history, future } = appHooks.ionHistory();
   for (const id of ['btnUndo', 'editUndo']) { const b = document.getElementById(id); if (b) b.disabled = !history.length; }
   for (const id of ['btnRedo', 'editRedo']) { const b = document.getElementById(id); if (b) b.disabled = !future.length; }
 }
@@ -73,8 +70,8 @@ function stepped(go, word) {
   const was = cloud ? { text: JSON.stringify(serialize()), name: project.name } : null, old = cloud, s = go();
   if (!s) return;
   document.getElementById('projName').value = project.name;
-  if (was && s.at !== placeNow()) saver.sendLeft(old, was.text, was.name);
-  saver.backTo(s.at);
+  if (was && s.at !== placeNow()) cloudKeeper.sendLeft(old, was.text, was.name);
+  cloudKeeper.backTo(s.at);
   changed(true); toast(word);
 }
 export function undo() { stepped(undoStep, 'Undone'); }
@@ -141,7 +138,7 @@ export function showCtxMenu(x, y, items) {
 export function benchMenu(X, Y, hit, at) {
   const point = { label: 'Analysis point here', fn: () => { checkpoint(); project.point = at.map(v => snapTo(v)); changed(true); toast('The trap analysis is done at this point'); } };
   if (!hit) {
-    showCtxMenu(X, Y, [{ label: 'Insert here…', fn: () => hooks.ionAddMenu(at) }, { label: 'Add an ion group here', fn: () => addIon(at) }, { label: 'Add a detector here', fn: () => addDetector(at) }, '-', point,
+    showCtxMenu(X, Y, [{ label: 'Insert here…', fn: () => appHooks.ionAddMenu(at) }, { label: 'Add an ion group here', fn: () => addIon(at) }, { label: 'Add a detector here', fn: () => addDetector(at) }, '-', point,
       { label: 'Clear the analysis point', off: !project.point, fn: () => { checkpoint(); project.point = null; changed(true); } }, '-', { label: 'Fit the view', key: 'F', fn: fitAny }, { label: 'Fly the ions', key: 'Space', fn: () => flyNow() }]);
     return;
   }
@@ -161,7 +158,10 @@ export function cutTo(v) {
   if (!isFinite(v)) return;
   V().slice = +Math.max(lo, Math.min(hi, v)).toPrecision(8); changed(false);
 }
-export function wireActions() {
+export function wireActions({ scheduleSave, cloudChanged, saver }) {
+  scheduleLocalSave = scheduleSave;
+  notifyCloudChange = cloudChanged;
+  cloudKeeper = saver;
   // the arrow at the bar's left: JEKsuite, in its own tab (named, so the same one each time), brought to the front
   const space = document.getElementById('btnSpace');
   if (space) space.addEventListener('click', e => { e.preventDefault(); const w = window.open(space.href, 'jeksuite'); if (w) w.focus(); });
@@ -211,12 +211,12 @@ export function wireActions() {
   document.getElementById('btnEfield').addEventListener('click', () => { checkpoint(); project.show.efield = !project.show.efield; viewMenuShown(); changed(false); });
   document.getElementById('btnTraj').addEventListener('click', () => { checkpoint(); project.show.traj = !project.show.traj; viewMenuShown(); requestRender(); });
   document.getElementById('btnGridShow').addEventListener('click', () => { checkpoint(); project.show.grid = !project.show.grid; viewMenuShown(); requestRender(); });
-  document.getElementById('btnAuto').addEventListener('click', () => { project.fly.auto = !project.fly.auto; viewMenuShown(); scheduleSave(); if (project.fly.auto) simChanged(); });
-  document.getElementById('projName').addEventListener('input', e => { project.name = e.target.value.slice(0, 80); fitName(); scheduleSave(); cloudChanged(); markUnsaved(true); });
+  document.getElementById('btnAuto').addEventListener('click', () => { project.fly.auto = !project.fly.auto; viewMenuShown(); scheduleLocalSave(); if (project.fly.auto) simChanged(); });
+  document.getElementById('projName').addEventListener('input', e => { project.name = e.target.value.slice(0, 80); fitName(); scheduleLocalSave(); notifyCloudChange(); markUnsaved(true); });
   // the keyboard
   document.addEventListener('keydown', e => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); hooks.ionSave(); return; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); appHooks.ionSave(); return; }
     if (typingIn(e.target) || EMBED) return;
     if (document.querySelector('dialog[open]')) return;
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
@@ -224,7 +224,7 @@ export function wireActions() {
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); duplicateSel(false); return; }
     if (mod) return;
     if (e.key === 'Delete' || e.key === 'Backspace') { if (selectedId) { e.preventDefault(); removeSel(); } return; }
-    if (e.key === 'Escape') { if (hooks.ionBusy()) hooks.ionStop(); else { setSelectedId(null); renderPanel(); requestRender(); } return; }
+    if (e.key === 'Escape') { if (appHooks.ionBusy()) appHooks.ionStop(); else { setSelectedId(null); renderPanel(); requestRender(); } return; }
     if (e.key === ' ') { e.preventDefault(); flyNow(true); return; }
     if (e.key === 'f' || e.key === 'F') { fitAny(); return; }
     if (e.key === 'a' || e.key === 'A') { document.getElementById('btnAdd').click(); return; }

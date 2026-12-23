@@ -4,15 +4,15 @@
    telescope of two stacked faces, the write-back, and the designer's first order against a hand trace. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();
 const E = await import('../../src/engines/lens-engine.js');
 const A = await import('../../src/core/assembly.js');
 const Gm = await import('../../src/core/geometry.js');
-const C = await import('../../src/core/coatings.js');
-const FP = await import('../../src/core/face-pol.js');
+const C = await import('../../../shared/core/coatings.js');
+const FP = await import('../../../shared/core/face-pol.js');
 const { normElement } = await import('../../src/state/elements.js');
 const LD = await import('../../src/engines/lens-design.js');
 

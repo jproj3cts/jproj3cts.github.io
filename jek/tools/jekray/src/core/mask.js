@@ -1,5 +1,5 @@
-import { clamp } from './constants.js';
-import { deg } from '../state/project.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { deg } from './maths.js';
 import { sagFn } from './geometry.js';
 import { modMaskFns } from '../engines/mods.js';
 

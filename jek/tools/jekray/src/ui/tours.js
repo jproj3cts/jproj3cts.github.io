@@ -1,4 +1,4 @@
-import { BEAM_Z, EMBED, IN_WORKER, DESIGNER, LOCKED, TEST_MODE, clamp, cloud } from '../core/constants.js';
+import { BEAM_Z, DESIGNER, cloud } from '../core/constants.js';
 import { designInFilm } from '../io/film-coats.js';
 import { designParts, newOpticDesign, newRfdDesign, opticShow } from '../io/designs.js';
 import { V, allParts, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
@@ -11,14 +11,15 @@ import { drag, snapVal } from './pointer.js';
 import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
-  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy, scanBench,
-  metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
+  GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
+  scanBench, metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen,
+  scanValue, sensitivityGen, studyJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
 import { boxNote, limitText, mainPanel, naming, panelsToggle, phoneSheet, readEntry, refusalText, showAboutPart, sideTab } from './panel.js';
-import { h } from './dom.js';
-import { designPro } from './pro.js';
+import { h } from '../../../shared/ui/dom.js';
+import { designPro } from '../../../shared/ui/pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
@@ -37,9 +38,11 @@ import { packInstallText } from '../io/packs.js';
 import { saveBench, saver } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { hideWelcome } from './news.js';
-import { track } from '../io/usage.js';
-import { account, accountsOn, signInRow } from '../io/account.js';
+import { track } from '../../../shared/io/usage.js';
+import { account, accountsOn, signInRow } from '../../../shared/io/account.js';
 import { noteRecent } from '../io/recent.js';
+import { EMBED, IN_WORKER, LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from '../../../shared/core/limits.js';
 
 /* ---------- Guided tours ----------
    A tour builds a small bench step by step on a tab of its own, so the user's own work is
@@ -699,9 +702,8 @@ export function wireTours() {
       if (!vars.length) { result.textContent = 'Tick at least one parameter to vary.'; return; }
       if (terms.some(q => !q.target || !q.key)) { result.textContent = 'Every goal needs something to measure.'; return; }
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
-      checkpoint();
       const of = studiesOf(), read = metricRead(terms.map(q => [q.target, q.key]));
-      const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stopped || studiesOf() !== of });
+      const gen = optimiseGen(vars, terms, { wait: true, stop: () => me.stopped || studiesOf() !== of, beforeApply: checkpoint });       // (a step of Undo only when it changes the bench)
       runBtn.disabled = true; table.hidden = true;
       const finish = r => {
         runBtn.disabled = false;

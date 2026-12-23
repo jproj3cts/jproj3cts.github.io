@@ -1,10 +1,11 @@
-import { EMBED, appStoreKey } from '../core/constants.js';
-import { h } from '../ui/dom.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { appStoreKey } from '../core/constants.js';
+import { h } from '../../../shared/ui/dom.js';
 import { toast } from '../ui/actions.js';
 import { openDemo } from '../ui/tours.js';
 import { openProjectData } from './open.js';
 import { openCloudBench } from './cloud.js';
-import { keepHere } from '../ui/pro.js';
+import { keepHere } from '../../../shared/ui/pro.js';
 
 /* ---------- Open recent (File › Open recent) ----------
    The last few things opened, newest first: a .jekray file (its text kept here, as a page cannot open a file

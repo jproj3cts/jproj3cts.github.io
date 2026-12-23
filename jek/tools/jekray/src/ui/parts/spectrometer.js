@@ -6,7 +6,7 @@ import { facePending } from '../../engines/fibre-face.js';
 import { ctx, pathLocal, sx, sy } from '../render.js';
 import { V } from '../../state/project.js';
 import { bindSync, helpLine, panel, param, renderPanel, selectField, vs, readRow } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from '../plots.js';
 
 /* Spectrometer on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/spectrometer.js; its

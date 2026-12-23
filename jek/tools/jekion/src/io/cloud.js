@@ -1,17 +1,17 @@
-import { EMBED, TEST_MODE, cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, designWhy, needsShown } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { V, project, selectedId, setFuture, setHistory, setSelectedId } from '../state/project.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
+import { cloud, cloudOpening, setCloud, setCloudOpening, V, project, selectedId, setFuture, setHistory, setSelectedId } from '../state/project.js';
 import { serialize } from '../state/elements.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
 import { canvas, requestRender } from '../ui/render.js';
 import { renderPanel } from '../ui/panel.js';
 import { keepWorkNow, openProjectData, saveFile, savedLink, scheduleSave } from './open.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { showSignIn } from './ion-account.js';
-import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../jekray/src/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 
 /* ==========================================================================
    Cloud benches, as JEKray's: the same accounts, workspaces and API, so a person's My benches holds both tools'
@@ -253,7 +253,7 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
-  hooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
+  appHooks.ionAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();
   cloudGates();

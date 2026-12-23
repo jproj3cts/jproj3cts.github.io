@@ -1,9 +1,8 @@
-import { TEST_MODE, clamp } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
 import { STUDY, studyAnswer } from '../core/study.js';
-import { cdiv, cmul } from '../core/numeric.js';
+import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { ATOM_ISO } from '../core/cells.js';
-import { num, project } from '../state/project.js';
+import { project } from '../state/project.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { traceScene } from './trace.js';
 import { findCavities } from './cavity.js';
@@ -11,6 +10,9 @@ import { throughCavity, viaCavity } from './pd-cavity.js';
 import { QPD_CH, detectorReading } from './fibre-face.js';
 import { pkey, portsOf } from './fibre.js';
 import { ELEC, ELEC_IN, ELEC_KINDS, actFactors, factorsH, isDet, isLaser, solve } from './elec.js';
+import { num } from '../core/maths.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ---------- Feedback loops: a servo round the light ----------
    A servo (ELEC_KINDS.servo) whose input comes, by way of the electronics, from a photodiode and whose output, by way of

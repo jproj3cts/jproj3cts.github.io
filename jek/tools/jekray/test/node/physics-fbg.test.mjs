@@ -5,7 +5,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import '../../src/core/constants.js';                              // first, before any stand-in: Node is not a page
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

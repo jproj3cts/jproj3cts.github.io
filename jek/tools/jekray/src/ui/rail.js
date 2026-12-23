@@ -1,17 +1,18 @@
-import { EMBED, LOCKED, appStoreKey } from '../core/constants.js';
+import { EMBED, LOCKED } from '../../../shared/core/runtime.js';
+import { appStoreKey } from '../core/constants.js';
 import { project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import {
-  benchHoles, benchStyleShown, labelFixedSet, labelHideSet, labelSize, requestRender, selFibreId, selection, setSelFibreId,
-  setSelection, showGhosts, stage
+  benchHoles, benchStyleShown, labelFixedSet, labelHideSet, labelSize, requestRender, selFibreId, selection,
+  setSelFibreId, setSelection, showGhosts, stage
 } from './render.js';
 import { DRAW_TOOLS, drawIcon, drawTool, drawToolsShown, setDrawTool } from './drawings.js';
 import { V3D } from './view3d.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { addElement, turnToLight } from './actions.js';
 import {
-  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn,
-  partGroups, partIcon, partTile
+  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn, partGroups, partIcon,
+  partTile
 } from './experimental.js';
 import { addBtn, fillPicker, picker, pickerShown } from './picker.js';
 import { placePackPart } from '../io/packs.js';

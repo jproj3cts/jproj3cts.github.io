@@ -1,19 +1,18 @@
 import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
-import { designPrescription } from '../engines/lens-design.js';
+import { designPrescription, surfaceParts } from '../engines/lens-design.js';
 import { lensPathed } from '../core/assembly.js';
 import { normRfTol } from '../engines/rf-design.js';
 import { drawableParts, drawingData, drawSag, rfDrawableParts, rfDrawingData } from '../engines/lens-drawing.js';
-import { surfaceParts } from '../engines/lens-design.js';
 import { PART_FINISHES, partMakeOf } from '../core/part-make.js';
-import { filmSpec, normFilm } from '../../../jekfilm/src/core/film.js';
-import { drawingNote } from '../../../jekfilm/src/core/film-make.js';
+import { filmSpec, normFilm } from '../../../shared/core/film.js';
+import { drawingNote } from '../../../shared/core/film-make.js';
 import { layoutSvg } from '../io/layout.js';
-import { VecCtx, pdfDoc } from '../io/pdf.js';
+import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
-import { h } from './dom.js';
-import { designPro, proMark } from './pro.js';
-import { track } from '../io/usage.js';
+import { h } from '../../../shared/ui/dom.js';
+import { designPro, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    Lens drawings: each lens of a design on an A4 sheet, landscape, to be made from

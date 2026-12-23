@@ -1,9 +1,9 @@
 import { lensSystem, pupilRings, rayAt, seidel, traceField } from './lens-engine.js';
 import { asphGet, asphSet, cfgApply, cfgCond, designEpd, designOf, objOpts, editable, getV, mcOf, posOf, setV, primaryNm, solveDesign, surfSag, surfaceParts, conicMost, curvMost } from './lens-design.js';
 import { glassInfo, glassSearch } from '../core/glass.js';
-import { CATALOG_MAKERS } from '../core/glass-cat.js';
+import { CATALOG_MAKERS } from '../../../shared/core/glass-cat.js';
 import { mtfAt, paraxHeight } from './lens-analysis.js';
-import { seededRng, solveCholesky } from '../core/numeric.js';
+import { seededRng, solveCholesky } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================
    Optimising a lens design: its merit function, damped least squares and a global search

@@ -1,15 +1,17 @@
-import { TEST_MODE, clamp } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { hooks } from '../core/hooks.js';
 import { STUDY } from '../core/study.js';
 import { fmtHz } from '../core/format.js';
 import { MODS } from '../core/modulators.js';
 import { hornGeom, pdResp, responsivity, rfBeam } from '../core/rf.js';
-import { V, nextName, num, project } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { V, nextName, project } from '../state/project.js';
 import { VSRC, benchNms, detR, getEl, lightMode, normElement, setVSRC, srcBody } from '../state/elements.js';
 import { makeSurf } from '../core/geometry.js';
 import {
-  lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey, setLastTraceMs, traceKeyNow,
-  traceScene, traceSceneRaw
+  lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey, setLastTraceMs, traceKeyNow, traceScene,
+  traceSceneRaw
 } from './trace.js';
 import { QPD_CH, detectorReading, notRead, qpdOut, rfCoupling, scatOnDet } from './fibre-face.js';
 import { FC_H, FC_W, fcDepth, fcFit, netPower, pkey, portName, portsOf } from './fibre.js';
@@ -17,13 +19,12 @@ import { NET_SIZE, netFit, netPlace } from '../core/net-size.js';
 import { detHoused, detJacks } from '../core/det-housing.js';
 import { modBlockH, modHAt, modNAt, modStatus } from './mods.js';
 import { pdNetMw, pdSignal, qpdTones } from './detector.js';
-import { diffCache } from './diffraction.js';
+import { diffCache, popScreenPrep } from './diffraction.js';
 import { detFieldGen, detectorField, statsCache } from './pd-cavity.js';
 import { popRun } from './beam-tree.js';
-import { popScreenPrep } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
 import { binCache } from './screen-stats.js';
-import { cdiv, cmul } from '../core/numeric.js';
+import { cdiv, cmul } from '../../../shared/core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
 import { loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';

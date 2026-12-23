@@ -7,12 +7,12 @@ import { TYPE_LABEL } from '../parts/registry.js';
 import { W, H, benchBg, figName, benchHoles, benchLight, drawnBox, niceStep, requestRender, setFigure, sx, sy, worldBox } from '../ui/render.js';
 import { V3D } from '../ui/view3d.js';
 import { layoutSvg, recordLayout } from './layout.js';
-import { VecCtx, pdfDoc } from './pdf.js';
+import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
 import { downloadFile, fitView, safeFileName, toast } from '../ui/actions.js';
-import { accountGate, needMark } from '../ui/pro.js';
+import { accountGate, needMark } from '../../../shared/ui/pro.js';
 import { PALETTES } from '../ui/experimental.js';
-import { h } from '../ui/dom.js';
-import { track } from './usage.js';
+import { h } from '../../../shared/ui/dom.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    File › Export › Figure…: the bench as a figure made for where it is going.

@@ -12,13 +12,13 @@ import { V3D } from '../ui/view3d.js';
 import { benchBox, mainPanel, syncPanel } from '../ui/panel.js';
 import {
   allSweeps, clockT, fieldFramesOf, fieldRendered, isPlaying, pause, play, playAll, playing, renderedPeriod,
-  sampleShown, setClockT, stepValue, sweepHolding, sweepJob,
+  sampleShown, setClockT, stepValue, sweepHolding, sweepJob
 } from '../ui/sweeps.js';
 import { downloadFile, markUnsaved, safeFileName, toast, unsaved, updateUndoButtons } from '../ui/actions.js';
 import { settingName } from '../ui/sweeps-window.js';
-import { accountGate, needMark } from '../ui/pro.js';
-import { h } from '../ui/dom.js';
-import { track } from './usage.js';
+import { accountGate, needMark } from '../../../shared/ui/pro.js';
+import { h } from '../../../shared/ui/dom.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    Video and GIF: the 2D bench or the 3D view recorded, for a set time as it stands (and plays), or a sweep one frame a

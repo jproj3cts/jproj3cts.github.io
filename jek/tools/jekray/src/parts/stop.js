@@ -1,6 +1,7 @@
-import { clamp } from '../core/constants.js';
-import { nextName, num } from '../state/project.js';
+import { nextName } from '../state/project.js';
 import { STOP_SHAPES, stopReach } from '../core/mask.js';
+import { num } from '../core/maths.js';
+import { clamp } from '../../../shared/core/limits.js';
 
 /* Stop: An aperture: iris, slit, double slit, slit comb, knife edge or beam block. */
 export const STOP = {

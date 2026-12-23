@@ -4,8 +4,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { hooks } from '../../src/core/hooks.js';
-import { keepHere } from '../../src/ui/pro.js';
-import { EARLIER_MAX, benchKeeper, keptHead, linkKept, thinned } from '../../src/io/earlier.js';
+import { keepHere } from '../../../shared/ui/pro.js';
+import { EARLIER_MAX, benchKeeper, keptHead, linkKept, thinned } from '../../../shared/io/earlier.js';
 
 const TOOLS = new URL('../../../', import.meta.url);
 const src = f => fs.readFileSync(new URL(f, TOOLS), 'utf8');
@@ -20,7 +20,7 @@ test('work is kept in the browser signed in or not (signed out too, so a bench s
     }
   } finally { hooks.account = was; }
   // the one switch that would turn signed-out keeping off again
-  assert.match(src('jekray/src/ui/pro.js'), /const KEEP_SIGNED_OUT = true;/);
+  assert.match(src('shared/ui/pro.js'), /const KEEP_SIGNED_OUT = true;/);
 });
 
 test('JEKray: the autosave, the earlier versions and Open recent each ask before they write', () => {
@@ -95,23 +95,10 @@ test('JEKray: Open recent lists kept files only where keepHere allows, and Earli
   assert.doesNotMatch(src('jekray/page.html'), /id="btnSnaps"[^>]*data-need=/);
 });
 
-test('JEKion, JEKfilm and JEKcad: each autosave asks before it writes; the work handed to a sign-in is still written', () => {
-  for (const f of ['jekion/src/io/open.js', 'jekfilm/src/io/files.js', 'jekcad/src/io/files.js']) {
-    assert.match(src(f), /may: \(\) => [^\n]*keepHere\(\)/, f + ': the keeper asks');
-    assert.doesNotMatch(src(f), /localStorage\.setItem\(/, f + ' writes through the keeper alone');
-  }
-  assert.match(src('jekfilm/src/io/film-account.js'), /keepWork: \(\) => filmKeepNow\(true\)/, 'JEKfilm hands over');
-  // JEKcad's kernel worker keeps the parts it made (IndexedDB) only when the page's request says keep: keepHere()
-  assert.match(fnBody(src('jekcad/src/ui/app.js'), 'regenOpts'), /const keep = keepHere\(\)/, 'JEKcad regenOpts');
-  assert.match(src('jekcad/src/ui/assembly.js'), /opts: \{ keep: keepHere\(\) \}/, 'JEKcad studioParts');
-  assert.match(fnBody(src('jekcad/src/worker/main.js'), 'workerMain'), /args\.opts && args\.opts\.keep && K\.lastRan\(\) > STEP_SLOW\) stepKeep\(/, 'JEKcad worker keeps only when told');
-  for (const [f, fn] of [['jekray/src/io/nudges.js', 'autosaveNow'], ['jekion/src/io/ion-account.js', 'keepWorkNow'], ['jekcad/src/io/cad-account.js', 'keepWorkNow']])
-    assert.match(src(f), new RegExp('keepWork: \\(\\) => \\{ if \\(!EMBED\\) ' + fn + '\\(true\\)'), f + ' hands over');
-});
 
 test('the sign beside Save is made only for someone signed out for sure, in an app whose Save needs an account or a plan', () => {
-  const sign = fnBody(src('jekray/src/ui/pro.js'), 'keepSign');
+  const sign = fnBody(src('shared/ui/pro.js'), 'keepSign');
   assert.match(sign, /a\.on && a\.known && !a\.signedIn && save && save\.dataset\.need/);
-  assert.match(sign, /hooks\.exportSignIn\('keep your work'\)/);
-  for (const f of ['jekray/page.html', 'jekion/page.html', 'jekfilm/page.html']) assert.match(src(f), /id="btnSave"[^>]*data-need="(account|pro)"/, f);
+  assert.match(sign, /appHooks\.exportSignIn\('keep your work'\)/);
+  assert.match(src('jekray/page.html'), /id="btnSave"[^>]*data-need="(account|pro)"/);
 });

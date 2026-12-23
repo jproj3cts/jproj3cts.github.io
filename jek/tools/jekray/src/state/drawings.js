@@ -1,5 +1,5 @@
-import { clamp } from '../core/constants.js';
-import { num } from './project.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { num } from '../core/maths.js';
 
 /* ==========================================================================
    Drawings: the shapes of the Draw palette as elements, normalised. How they are drawn and

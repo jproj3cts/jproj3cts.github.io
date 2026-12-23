@@ -8,7 +8,7 @@ import {
 import { V3D } from './view3d.js';
 import { selection } from './render.js';
 import { helpLine, numInput, panel, renderPanel } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { changed, editCommand, toast } from './actions.js';
 import { checkpointWith, selectEl, snapshot } from './tabs.js';
 

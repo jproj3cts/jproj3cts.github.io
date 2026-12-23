@@ -1,5 +1,5 @@
-import { filmAdmit, filmLayer, filmLayerC } from '../../../jekray/src/core/coatings.js';
-import { metalNK } from '../../../jekray/src/core/metals.js';
+import { filmAdmit, filmLayer, filmLayerC } from '../../../shared/core/coatings.js';
+import { metalNK } from '../../../shared/core/metals.js';
 
 /* ==========================================================================
    The field inside the stack: |E|² against depth, from the outer surface through each layer to the substrate,

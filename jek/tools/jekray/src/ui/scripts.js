@@ -1,18 +1,18 @@
-import { TEST_MODE } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { project } from '../state/project.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { downloadFile, safeFileName, toast } from './actions.js';
 import { adoptBench, checkpoint, snapshot } from './tabs.js';
 import { actDock, placeBars, playing } from './sweeps.js';
 import { serialize } from '../state/elements.js';
 import { modDelta } from '../engines/mods.js';
-import { accountsOn } from '../io/account.js';
-import { designPro, designWhy } from './pro.js';
-import { track } from '../io/usage.js';
+import { accountsOn } from '../../../shared/io/account.js';
+import { designPro, designWhy } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
 import { NUMPY_BYTES, PY_BYTES, PY_DIR, pyReady, pyRun } from './python.js';
 import { WORKERS_OK, newAppWorker } from '../page/workers.js';
-import { DATA_FORMATS, dfArrayCsv, dfItemsOf, dfTableCsv, dfUtf8, dfWrite, dfZip } from '../core/datafiles.js';
+import { DATA_FORMATS, dfArrayCsv, dfItemsOf, dfTableCsv, dfUtf8, dfWrite, dfZip } from '../../../shared/core/datafiles.js';
 import { dataMeta } from '../io/data-export.js';
 
 /* ---------- Scripts: JavaScript or Python run against the bench, in the background (JEKrayPro) ----------

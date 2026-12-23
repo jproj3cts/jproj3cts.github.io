@@ -1,6 +1,7 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { CRYSTALS, CRYSTAL_SHAPES } from '../core/crystals.js';
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Crystal: A birefringent crystal: beam displacer, Wollaston prism or Glan–Taylor polariser. */
 export const CRYSTAL = {

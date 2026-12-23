@@ -6,7 +6,7 @@
    signal refused upstream; a mirror's piezo moves it along its normal; standing alone, it clips or refuses as any block. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

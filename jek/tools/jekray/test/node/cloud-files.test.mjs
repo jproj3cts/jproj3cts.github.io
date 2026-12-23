@@ -27,7 +27,7 @@ test('my files, asked for signed out, opens the sign-in window; while the accoun
   const had = globalThis.location, { hooks } = await import('../../src/core/hooks.js'), was = { account: hooks.account, exportSignIn: hooks.exportSignIn, toast: hooks.toast };
   globalThis.location = had || { hostname: 'localhost' };
   try {
-    const { pickCloudFile } = await import('../../src/io/my-files.js'), said = [];
+    const { pickCloudFile } = await import('../../../shared/io/my-files.js'), said = [];
     hooks.exportSignIn = what => said.push('window: ' + what); hooks.toast = t => said.push('line: ' + t);
     for (const a of [{ on: true, signedIn: false, known: true }, { on: true, signedIn: false, known: false }]) {
       hooks.account = () => a;

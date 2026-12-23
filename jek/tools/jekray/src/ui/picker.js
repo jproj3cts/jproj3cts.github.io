@@ -1,6 +1,6 @@
-import { EMBED } from '../core/constants.js';
+import { EMBED } from '../../../shared/core/runtime.js';
 import { PACKS } from '../state/packs.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { typingIn } from './actions.js';
 import { PALETTE_NAMES, addPart, palette, palettesOn, partGroups, partTile, partsOf, recentParts } from './experimental.js';
 import { setPalette, setRailPopup } from './rail.js';

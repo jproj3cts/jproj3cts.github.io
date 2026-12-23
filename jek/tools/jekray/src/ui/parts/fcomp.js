@@ -1,4 +1,4 @@
-import { clamp } from '../../core/constants.js';
+import { clamp } from '../../../../shared/core/limits.js';
 import { fmtLen } from '../../core/format.js';
 import { DETECTOR_MATERIALS } from '../../core/rf.js';
 import { applyPulse } from '../../core/pulses.js';
@@ -10,7 +10,7 @@ import { FSYM, bodyFill, ctx, drawNetBody, drawPorts, getCss, pathLocal, roundRe
 import { FC, fcDepth, fcFit, fcH, fcLen, portsOf, thruPartner } from '../../engines/fibre.js';
 import { osaSection, signalSection } from '../instruments.js';
 import { helpLine, bindSync, coherenceFields, coherenceNote, panel, param, renderPanel, selectField, textField, readRow } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { pulseLine, pulseToggle, readoutBox, partnerSection } from '../panels.js';
 import { FIBRE_COLOUR } from '../../state/elements.js';
 

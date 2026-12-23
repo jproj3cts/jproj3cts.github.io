@@ -1,4 +1,5 @@
-import { clamp, mkCanvas } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { mkCanvas } from '../core/constants.js';
 import { cohModes, lagOf } from '../core/coherence.js';
 import { sagFn } from '../core/geometry.js';
 import { toLocal } from '../core/mask.js';

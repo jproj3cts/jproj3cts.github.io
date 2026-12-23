@@ -1,14 +1,15 @@
-import { EMBED, TEST_MODE, cloud } from '../core/constants.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { cloud } from '../core/constants.js';
 import { hooks } from '../core/hooks.js';
-import { coatFromFilm } from '../core/coatdesign.js';
+import { coatFromFilm } from '../../../shared/core/coatdesign.js';
 import { normCoat, project } from '../state/project.js';
 import { benchNms, getEl } from '../state/elements.js';
 import { glassKey, refIndex } from '../core/glass.js';
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { changed, toast } from '../ui/actions.js';
 import { checkpoint } from '../ui/tabs.js';
-import { track } from './usage.js';
-import { account, accountLoaded, accountsOn, api } from './account.js';
+import { track } from '../../../shared/io/usage.js';
+import { account, accountLoaded, accountsOn, api } from '../../../shared/io/account.js';
 
 /* ==========================================================================
    JEKfilm's coatings on a bench's faces

@@ -7,7 +7,7 @@
    finite, its merit never rising, and settles within the 200 steps the workspace allows. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();
@@ -17,9 +17,9 @@ const D = await import('../../src/engines/lens-design.js');
 const O = await import('../../src/engines/lens-opt.js');
 const RF = await import('../../src/engines/rf-design.js');
 const C = await import('../../src/core/rf.js');
-const CD = await import('../../src/core/coatdesign.js');
-const { qwot } = await import('../../src/core/coatings.js');
-const { seededRng } = await import('../../src/core/numeric.js');
+const CD = await import('../../../shared/core/coatdesign.js');
+const { qwot } = await import('../../../shared/core/coatings.js');
+const { seededRng } = await import('../../../shared/core/numeric.js');
 const fin = v => typeof v === 'number' && isFinite(v);
 
 test('coatings: from random starts never worse than given, every thickness within its bounds; a blank one starts at a quarter wave', () => {

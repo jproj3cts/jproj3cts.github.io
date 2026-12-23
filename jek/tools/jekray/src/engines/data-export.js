@@ -1,4 +1,4 @@
-import { deg, project, typeLabel } from '../state/project.js';
+import { project, typeLabel } from '../state/project.js';
 import { LIGHT_NAMES, benchNms, getEl, lightMode, serialize } from '../state/elements.js';
 import { beamAt, m2Env } from '../core/beams-hom.js';
 import { mirrorFocus } from '../core/assembly.js';
@@ -13,6 +13,7 @@ import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
 import { popScreenPrep } from './diffraction.js';
 import { screenReadFrom, screenStats, widthName } from './screen-stats.js';
 import { scatterCached } from './scatter.js';
+import { deg } from '../core/maths.js';
 
 /* ==========================================================================
    The bench's numbers as data: tables and arrays for File › Export › Data (io/data-export.js), a script's

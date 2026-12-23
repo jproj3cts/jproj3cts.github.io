@@ -1,19 +1,19 @@
 import { helpLine } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { linePlot } from './lens-analyses.js';
 import { wsRetheme } from './lens-workspace.js';
 import { rwRender } from './rf-workspace.js';
-import { COAT_MATERIALS, coatPreset, qwot } from '../core/coatings.js';
-import { COAT_TARGETS, coatAngles, coatCurve, coatOptimise, coatSpec, coatSummary, coatToStack } from '../core/coatdesign.js';
+import { COAT_MATERIALS, coatPreset, qwot } from '../../../shared/core/coatings.js';
+import { COAT_TARGETS, coatAngles, coatCurve, coatOptimise, coatSpec, coatSummary, coatToStack } from '../../../shared/core/coatdesign.js';
 import { normCoat } from '../state/project.js';
 import { GLASS, glassKey, refIndex } from '../core/glass.js';
 import { C_NM_GHZ, RF_MAT, mixEps } from '../core/rf.js';
 import { benchNms } from '../state/elements.js';
 import { fmtWs } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
-import { track } from '../io/usage.js';
+import { track } from '../../../shared/io/usage.js';
 
 /* ==========================================================================
    The matching-layer workspace

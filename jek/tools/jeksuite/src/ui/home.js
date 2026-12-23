@@ -1,12 +1,13 @@
-import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../jekray/src/io/merge.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { expRead, expWrite } from '../../../jekray/src/core/exp-list.js';
-import { expWindow } from '../../../jekray/src/ui/exp-window.js';
+import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
+import { diffNodes } from '../../../shared/ui/diff.js';
+import { track } from '../../../shared/io/usage.js';
+import { expRead, expWrite } from '../../../shared/core/exp-list.js';
+import { expWindow } from '../../../shared/ui/exp-window.js';
 import { APPS, OTHER_KINDS, appOf, appsShown, shortOf, thingOf, closeMenu, helpLine, iconNode, menuIcons, menuOpenFor, openApp, openMenu, setSpaceTheme, spaceTheme, toast } from './dom.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { SORTS, countOf, folderCounts, folderFits, folderKids, runOf, sortBenches } from '../core/files.js';
-import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../jekray/src/io/account.js';
-import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../jekray/src/io/my-files.js';
+import { API_BASE, account, accountMenuRows, api, avatarNode, fillAccount, setAccount, showSubscribe } from '../../../shared/io/account.js';
+import { FILE_KINDS, MAX_CLOUD_FILE, acceptOf, fileKind, readCloudFile, replaceFile, uploadFile } from '../../../shared/io/my-files.js';
 
 /* ==========================================================================
    JEKsuite's home: every cloud bench of every app, as a CAD system's documents page. Places down the left (the
@@ -194,18 +195,10 @@ function homeFork(b, version, after) {
   });
 }
 /* ---------- compare and merge ----------
-   Compare: two versions of a bench, item by item (src/io/merge.js). Merge: a fork back into
+   Compare: two versions of a bench, item by item (shared/io/merge.js). Merge: a fork back into
    the bench it came from, or that bench's changes into the fork, from the version the fork
    left at. The bench it lands in is checkpointed first ("Before merging"), the merged bench
    is opened on the bench to look at, and its next save is a labelled version. */
-function diffNodes(d, fromName, toName) {
-  if (!d.count) return [h('p', null, 'No difference between ' + fromName + ' and ' + toName + '.')];
-  const word = i => KIND_WORD[i.kind] + ' ' + i.label;
-  const rows = d.items.map(i => h('li', null, h('span', { class: 'tag ' + i.change }, i.change), word(i),
-    i.fields ? h('span', { class: 'fields' }, i.fields.map(f => f.key + ': ' + showValue(f.from) + ' to ' + showValue(f.to)).join(' · ')) : null));
-  const sets = d.settings.map(f => h('li', null, h('span', { class: 'tag changed' }, 'setting'), f.key, h('span', { class: 'fields' }, showValue(f.from) + ' to ' + showValue(f.to))));
-  return [h('p', null, 'From ' + fromName + ' to ' + toName + ': ' + d.count + (d.count === 1 ? ' change.' : ' changes.')), h('ul', { class: 'rt-difflist' }, ...rows, ...sets)];
-}
 const versionContent = async (id, v) => JSON.parse((await api('/v1/benches/' + id + '/versions/' + v)).content);
 async function homeCompare(b, va, vb) {
   const dlg = document.getElementById('diffDialog'), body = document.getElementById('diffBody');
@@ -1075,7 +1068,7 @@ export function wireHome() {
 }
 
 /* ---------- the account, in the hub ----------
-   The account is the apps' own (jekray/src/io/account.js, shared): its menu here is a pop-up made as it opens from the
+   The account is the apps' own (shared/io/account.js): its menu here is a pop-up made as it opens from the
    rows it gives, with the theme in it (the hub has no View menu), and the plans for someone signed out */
 export function openAccountMenu() {
   const btn = document.getElementById('btnAcct');
@@ -1093,7 +1086,7 @@ export function spaceAccountExtra(signedIn) {
 
 /* ---------- Experimental features, for every app ----------
    The one place every app's are switched on and off (core/exp-list.js keeps them in this browser, and each app
-   follows the store as it changes): the window is the apps' own too (jekray/src/ui/exp-window.js), here listing
+   follows the store as it changes): the window is the apps' own too (shared/ui/exp-window.js), here listing
    everything. For a signed-in account (a free one is enough), as they always were. */
 export function showExperimental() {
   expWindow({ id: 'homeExp', signedIn: !!account, toast, changed: S => { expWrite(S.on, S.picks); track('experimental', S.on ? 'on' : 'off'); fillHome(); } });

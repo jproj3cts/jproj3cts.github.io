@@ -1,7 +1,6 @@
 import { C_NM_GHZ, RF_HORNS, RF_MAT, RF_METALS, isMatchCoat, lensZones, metalR, rfBeam, rfTanD } from '../core/rf.js';
-import { faceAmps } from '../core/face-pol.js';
+import { faceAmps, faceRNormal } from '../../../shared/core/face-pol.js';
 import { hornPattern } from '../core/horns.js';
-import { faceRNormal } from '../core/face-pol.js';
 import { RF_MC_MAX, mirrorSecApply, normCond, normRfCond } from '../core/assembly.js';
 import { refIndex } from '../core/glass.js';
 import { getEl } from '../state/elements.js';
@@ -10,7 +9,7 @@ import { commitDesign, designPrescription, surfSag, surfaceParts, mcClone } from
 import { grMatrix } from '../core/gradient.js';
 import { GRIN_LINE, grinLoss, grinSlab, normGrin } from '../core/grin.js';
 import { besselJ0 } from '../core/special.js';
-import { cdiv, randn, seededRng, solveLinear } from '../core/numeric.js';
+import { cdiv, randn, seededRng, solveLinear } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================
    An RF system as its designer sees it: a feed horn's Gaussian beam through the lenses and mirrors

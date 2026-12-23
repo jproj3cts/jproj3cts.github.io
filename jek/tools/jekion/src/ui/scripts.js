@@ -1,13 +1,13 @@
-import { designPro } from '../../../jekray/src/ui/pro.js';
-import { dfWrite, dfItemsOf, DATA_FORMATS } from '../../../jekray/src/core/datafiles.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { designPro } from '../../../shared/ui/pro.js';
+import { dfWrite, dfItemsOf, DATA_FORMATS } from '../../../shared/core/datafiles.js';
+import { track } from '../../../shared/io/usage.js';
 import { nf } from '../core/units.js';
 import { project } from '../state/project.js';
 import { checkpoint, serialize } from '../state/elements.js';
 import { gatherIonData } from '../engines/data.js';
 import { changed, downloadFile, safeFileName, toast } from './actions.js';
 import { SIM, flyNow, trapNow } from './sim.js';
-import { APP_VERSION } from './news.js';
+import { APP_VERSION } from './news-data.js';
 
 /* ==========================================================================
    Tools › Scripts: JavaScript run on the page against the bench through J (JEKrayPro). set changes a thing by name,

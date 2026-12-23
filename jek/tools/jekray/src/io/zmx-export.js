@@ -1,5 +1,6 @@
 import { glassKey, refIndex } from '../core/glass.js';
-import { deg, project, selectOne, typeLabel, uid } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project, selectOne, typeLabel, uid } from '../state/project.js';
 import { benchNms, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { paraxial } from '../engines/trace.js';
@@ -11,7 +12,7 @@ import { designFigures, designPrescription, objectOf } from '../engines/lens-des
 import { lensSystem } from '../engines/lens-engine.js';
 import { parseZmx, readZmxFile, zmxToElement } from './zmx-import.js';
 import { designOne } from '../ui/assembly.js';
-import { accountGate, designPro } from '../ui/pro.js';
+import { accountGate, designPro } from '../../../shared/ui/pro.js';
 import { openDesign } from './designs.js';
 
 /* ==========================================================================

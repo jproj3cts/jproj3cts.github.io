@@ -7,7 +7,7 @@ import { ctx, getCss, lightLayer, metal, inViews, paintTopView, partBody, pathLo
 import { hitSurface } from './hits.js';
 import { inPolygon } from '../pointer.js';
 import { panel, param, propTable, selectField } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 import { removeSweeps } from '../plots.js';

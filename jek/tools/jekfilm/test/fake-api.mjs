@@ -43,6 +43,7 @@ export async function route(page, opts = {}) {
     if (mm && m === 'PUT') {
       const b = benches[mm[1]], v = Number((req.headers()['if-match'] || '').replace(/"/g, ''));
       bodies.push(JSON.parse(req.postData()));
+      if (opts.saveError) return j({ error: { message: 'Save unavailable' } }, opts.saveError);
       if (!opts.pro) return j({ error: { message: 'Needs JEKrayPro' } }, 402);
       if (b.editing && b.editing.id !== 'u1') return j({ error: { code: 'locked', message: 'editing', editing: b.editing } }, 423);
       if (v !== b.version) return j({ error: { code: 'conflict', message: 'newer', version: b.version } }, 409);

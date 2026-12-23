@@ -5,13 +5,13 @@ import { traceScene } from '../engines/trace.js';
 import { cloudLink, saver } from '../io/cloud.js';
 import { benchToSave } from './sweeps.js';
 import { autosaveNow, keepSnapshot, saveTimer } from '../io/autosave.js';
-import { placeBack, placeNew, placeNow } from '../core/bench-place.js';
+import { placeBack, placeNew, placeNow } from '../../../shared/core/bench-place.js';
 import { checkpoint, renderBenchTabs } from './tabs.js';
 import { updateUndoButtons } from './actions.js';
 import { requestRender } from './render.js';
 import { renderPanel } from './panel.js';
 import { nameInput } from './tours.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 
 /* ==========================================================================
    A bench being opened (a cloud bench, a share link) shows an empty bench and a loading bar until it comes, never the

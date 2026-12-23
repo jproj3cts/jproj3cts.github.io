@@ -1,9 +1,11 @@
-import { IN_WORKER, TEST_MODE, clamp } from '../core/constants.js';
+import { IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { hooks } from '../core/hooks.js';
 import { STUDY } from '../core/study.js';
 import { packText } from '../core/format.js';
 import { MODS, MOD_COLOURS, modNames, modText } from '../core/modulators.js';
-import { allParts, num, project } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { allParts, project } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { setLastTraceKey } from './trace.js';
 import { detectorReading } from './fibre-face.js';

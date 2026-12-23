@@ -1,7 +1,7 @@
 import { hitSlab } from './hits.js';
 import { panel, param, readRow, selectField } from '../panel.js';
 import { GAIN_HOSTS } from '../../parts/gain.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { readoutBox } from '../panels.js';
 
 /* Gain medium on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/gain.js */

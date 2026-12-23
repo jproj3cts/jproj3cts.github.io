@@ -14,9 +14,14 @@ test('jekfilm.html, its dev page and main.js are current (node build.mjs)', () =
   assert.equal(fs.readFileSync(DEV_PAGE, 'utf8'), devPage());
   assert.equal(fs.readFileSync(MAIN, 'utf8'), mainModule());
 });
-test('it shares only JEKray modules that reach no bench: the thin-film physics, the glass catalogues, constants, hooks, usage counts, the account and its gates, saving to the cloud and in the browser', () => {
-  const shared = order().filter(f => f.startsWith('../')).map(f => f.replace(/^(\.\.\/)+jekray\/src\//, ''));
-  assert.deepEqual(shared.sort(), ['core/bench-place.js', 'core/coatdesign.js', 'core/coatings.js', 'core/constants.js', 'core/datafiles.js', 'core/face-pol.js', 'core/glass-cat.js', 'core/glass-catalog.js', 'core/glass-trans.js', 'core/hooks.js', 'core/metals.js', 'core/numeric.js', 'core/src-tag.js', 'io/account.js', 'io/cloud-save.js', 'io/earlier.js', 'io/pdf.js', 'io/share-links.js', 'io/usage.js', 'ui/dom.js', 'ui/pro.js']);
+test('JEKfilm uses only local and shared modules', () => {
+  assert.ok(order().includes('../../shared/core/coatings.js'));
+  for (const f of order()) {
+    const url = new URL('../../src/' + f, import.meta.url);
+    if (url.href.startsWith(new URL('../../src/', import.meta.url).href)) continue;
+    if (url.href.startsWith(new URL('../../../shared/', import.meta.url).href)) continue;
+    assert.fail('Undeclared module: ' + f);
+  }
 });
 test('saving a file, saving to the cloud and optimising are JEKrayPro’s, each gated first; exporting the curves a free account’s', () => {
   assert.match(src('io/files.js'), /export function saveFilmFile\(\) \{\n {2}if \(!designPro\('save a coating file'\)\) return false;/);
@@ -30,7 +35,7 @@ test('saving a file, saving to the cloud and optimising are JEKrayPro’s, each 
   assert.match(src('io/film-data.js'), /export async function filmExportData\(fmt\) \{\n {2}if \(!designPro\(FILM_DATA_PRO\.has\(fmt\) \? 'export data as ' \+ DATA_FORMATS\[fmt\]\.label : 'export data'\)\) return false;/);
   // the optimisers, tolerancing and the data export are JEKrayPro's; the file and the specification a free account's
   for (const [w, free] of [['optimise a coating', false], ['tolerance a coating', false], ['export data', false], ['export data as Excel', false], ['save a coating file', true], ['make a coating specification', true]])
-    assert.equal(/const FREE_WORK = \/(.*)\/;/.exec(src('../../jekray/src/ui/pro.js'))[1].split('|').some(t => new RegExp(t).test(w)), free, w);
+    assert.equal(/const FREE_WORK = \/(.*)\/;/.exec(src('../../shared/ui/pro.js'))[1].split('|').some(t => new RegExp(t).test(w)), free, w);
   // the optimisers run from the page only behind the gate: the thicknesses (optimiseNow) and the searches (searchNow)
   assert.equal((src('ui/designer.js').match(/coatOptimise\(/g) || []).length, 1);
   assert.match(src('ui/designer.js'), /if \(!designPro\('optimise a coating'\)\) return null;\n {2}filmSearching = true;/);

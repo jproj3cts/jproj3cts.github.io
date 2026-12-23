@@ -1,21 +1,20 @@
-import { EMBED, TEST_MODE, cloud, cloudOpening } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { accountGate, keepHere } from '../../../jekray/src/ui/pro.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { drwDxf, drwPdf } from '../ui/drawing.js';
 import { asmItems, bomOf } from '../ui/assembly.js';
 import { bomCsv } from '../core/drawing.js';
-import { editGate } from '../ui/app.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { editGate, app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
+import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, CAD_STORE_KEY, appliedCount, newDoc, newFeature, partLook } from '../core/doc.js';
-import { h } from '../../../jekray/src/ui/dom.js';
-import { chooseFile } from '../../../jekray/src/io/my-files.js';
-import { app, changed, checkpoint, downloadFile, emit, fileText, on, regenNow, safeName, setFile, setStatus, toast } from '../ui/app.js';
+import { h } from '../../../shared/ui/dom.js';
+import { chooseFile } from '../../../shared/io/my-files.js';
 import { kernelAsk } from '../page/kernel.js';
 import { fit } from '../ui/view3d.js';
-import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekray/src/io/earlier.js';
-import { placeNew } from '../../../jekray/src/core/bench-place.js';
-import { saver, savesToCloud } from './cloud.js';
-import { downloaded, hereSays } from '../../../jekray/src/io/cloud-save.js';
+import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
+import { placeNew } from '../../../shared/core/bench-place.js';
+import { cloud, cloudOpening, saver, savesToCloud } from './cloud.js';
+import { downloaded, hereSays } from '../../../shared/io/cloud-save.js';
 
 /* ==========================================================================
    Files: the .jekcad (the Part Studio as JSON: saving it needs no account), opened from a file or dropped on the
@@ -162,10 +161,10 @@ export function exportBom() {
   return true;
 }
 export function wireFiles() {
-  hooks.cadExportBom = exportBom;
-  hooks.cadExportPdf = exportPdf;
-  hooks.cadExportDxf = exportDxf;
-  hooks.cadSaveLater = scheduleSave;
+  appHooks.cadExportBom = exportBom;
+  appHooks.cadExportPdf = exportPdf;
+  appHooks.cadExportDxf = exportDxf;
+  appHooks.cadSaveLater = scheduleSave;
   wireKeeper(keeper, () => { const on = !!saveTimer; clearTimeout(saveTimer); saveTimer = null; return on; });
   document.getElementById('btnSnaps').addEventListener('click', earlierVersions);
   on('exportPart', x => exportParts(x.fmt, [x.id]));

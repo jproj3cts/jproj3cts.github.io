@@ -1,5 +1,6 @@
-import { RFAPP, TEST_MODE, appStoreKey } from '../core/constants.js';
-import { EXPERIMENTAL, expRead, expWrite } from '../core/exp-list.js';
+import { RFAPP, appStoreKey } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { EXPERIMENTAL, expRead, expWrite } from '../../../shared/core/exp-list.js';
 import { PALETTE_GROUPS, PALETTE_PARTS, pickerRows } from '../parts/registry.js';
 import { V, project, selectOne } from '../state/project.js';
 import { makeElement, normElement, selected } from '../state/elements.js';
@@ -8,13 +9,13 @@ import { DPR, H, W, asOnBench, benchBg, canvas, ctx, draw, halfSize, requestRend
 import { snapVal } from './pointer.js';
 import { V3D } from './view3d.js';
 import { renderPanel, sheetShows } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { addElement, changed, toast, turnToLight, viewTakes } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { carryPart, layoutPalette, railRecent } from './rail.js';
-import { accountShown } from '../io/account.js';
+import { accountShown } from '../../../shared/io/account.js';
 import { modsSync } from '../io/mods.js';
-import { track } from '../io/usage.js';
+import { track } from '../../../shared/io/usage.js';
 import { fieldCardShown } from './field-card.js';
 
 /* ==========================================================================

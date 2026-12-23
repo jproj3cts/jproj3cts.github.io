@@ -1,10 +1,10 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { designPro } from '../../../jekray/src/ui/pro.js';
-import { goal, track } from '../../../jekray/src/io/usage.js';
-import { account, accountsOn, api } from '../../../jekray/src/io/account.js';
-import { shareLinksInto, shareWords, sharesOpen } from '../../../jekray/src/io/share-links.js';
-import { h } from '../../../jekray/src/ui/dom.js';
-import { FILM_FORMAT, filmText, normFilm } from '../core/film.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { designPro } from '../../../shared/ui/pro.js';
+import { goal, track } from '../../../shared/io/usage.js';
+import { account, accountsOn, api } from '../../../shared/io/account.js';
+import { shareLinksInto, shareWords, sharesOpen } from '../../../shared/io/share-links.js';
+import { h } from '../../../shared/ui/dom.js';
+import { FILM_FORMAT, filmText, normFilm } from '../../../shared/core/film.js';
 import { film } from '../ui/designer.js';
 import { toast } from '../ui/bar.js';
 import { filmSignIn } from './film-account.js';

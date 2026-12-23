@@ -3,7 +3,7 @@ import { accN } from '../state/accuracy.js';
 import { hermite, m2Of } from '../core/pulses.js';
 import { cavLine, fanFromGauss, modeM2 } from '../core/beams-hom.js';
 import { wavelengthColour } from '../core/colour.js';
-import { deg } from '../state/project.js';
+import { deg } from '../core/maths.js';
 import { getEl } from '../state/elements.js';
 import { maskOf } from '../core/geometry.js';
 import { lastTrace, vdot3 } from './trace.js';
@@ -11,7 +11,7 @@ import { popInside, popLeg, popRadii, popSurface, qdht } from './field.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { fft, fieldComps, popLeg2, popSurface2 } from './field2d.js';
 import { popClear } from './beam-tree.js';
-import { solveLinear } from '../core/numeric.js';
+import { solveLinear } from '../../../shared/core/numeric.js';
 import { mirrorRT } from '../core/mirror-coat.js';
 
 /* ---------- Cavities ----------

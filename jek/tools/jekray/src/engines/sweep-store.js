@@ -1,6 +1,6 @@
 import { getEl } from '../state/elements.js';
 import { getPath } from '../state/params.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 
 /* ==========================================================================
    What a sweep keeps for its steps: one store

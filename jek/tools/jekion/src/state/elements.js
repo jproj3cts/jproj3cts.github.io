@@ -4,7 +4,7 @@ import { meshNorm, meshUnpack } from '../core/mesh.js';
 import { normElectrode } from '../parts/electrodes.js';
 import { normDetector, normIon } from '../parts/ions.js';
 import { future, history, num, project, setFuture, setProject, setSelectedId, str } from './project.js';
-import { placeSplit, placeStep } from '../../../jekray/src/core/bench-place.js';
+import { placeSplit, placeStep } from '../../../shared/core/bench-place.js';
 
 /* ==========================================================================
    The project as a whole: a saved one read in with every field checked (normProject), the one on the bench

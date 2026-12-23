@@ -4,13 +4,13 @@ import { frame } from '../../core/mask.js';
 import { bodyInk, ctx, paintTopView, pathLocal, selInk } from '../render.js';
 import { inPolygon } from '../pointer.js';
 import { helpLine, fid, panel, param, selectField, setFid } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { materialRows, readoutBox } from '../panels.js';
 import { changed } from '../actions.js';
 import { checkpoint } from '../tabs.js';
 import { importStl } from '../experimental.js';
 import { replaceShapeFromCloud, shapeSourceLine } from '../../io/cloud-files.js';
-import { acctMark } from '../pro.js';
+import { acctMark } from '../../../../shared/ui/pro.js';
 
 /* STL object on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/stl.js */
 

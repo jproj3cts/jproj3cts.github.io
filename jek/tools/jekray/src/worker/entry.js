@@ -3,7 +3,7 @@
    anything loads, as it does there; started with ?script, it is a script's worker (page/script-worker.js).
    Messages that arrive while the modules load are kept and answered once they have (a message
    posted to a module worker still awaiting is lost). */
-import { workerShim } from './shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 workerShim();
 const early = [];
 self.onmessage = e => early.push(e);

@@ -1,13 +1,13 @@
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRow, wireAccount } from '../../../jekray/src/io/account.js';
-import { h } from '../../../jekray/src/ui/dom.js';
-import { needsShown } from '../../../jekray/src/ui/pro.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { track } from '../../../shared/io/usage.js';
+import { account, accountShown, accountsOn, authOutcome, showSubscribe, signInRow, wireAccount } from '../../../shared/io/account.js';
+import { h } from '../../../shared/ui/dom.js';
+import { needsShown } from '../../../shared/ui/pro.js';
 import { closeBarMenu, filmIcons, toast } from '../ui/bar.js';
 import { filmKeepNow } from './files.js';
 
 /* ==========================================================================
-   JEKfilm's part in the account. The account is JEKray's, shared as it is (jekray/src/io/account.js: one sign-in for
+   JEKfilm's part in the account. The account is common to the apps (shared/io/account.js: one sign-in for
    every app, the plans, billing, teams); here are its hooks for JEKfilm, JEKrayPro's reason for ui/pro.js (saving and
    optimising are Pro's), and the card a Pro feature or an export asks for when it is not open.
    ========================================================================== */
@@ -29,7 +29,7 @@ export function filmSignIn(kind, what) {
   dlg.showModal();
 }
 export function wireFilmAccount() {
-  Object.assign(hooks, {
+  Object.assign(appHooks, {
     appName: 'JEKray Coating designer', toast,
     exportSignIn: what => filmSignIn('export', what),
     proWhy: () => (accountsOn() ? filmProWhy() : ''),
@@ -41,10 +41,10 @@ export function wireFilmAccount() {
     accountMenuExtra: signedIn => (signedIn ? [] : [h('button', { type: 'button', role: 'menuitem', 'data-icon': 'star', onclick: () => showSubscribe() }, 'JEKrayPro: plans and prices…')]),
     accountMenuDone: closeBarMenu,
     openAccountMenu: () => { const btn = document.getElementById('btnAcct'), m = document.getElementById('acctMenu'); if (btn && m && m.hidden) btn.click(); },
-    accountChanged: () => { needsShown(); hooks.filmCloudShown(); },
+    accountChanged: () => { needsShown(); appHooks.filmCloudShown(); },
   });
   wireAccount();
-  hooks.usageTier = () => (!account ? 'anon' : filmProActive() ? 'pro' : 'free');
+  appHooks.usageTier = () => (!account ? 'anon' : filmProActive() ? 'pro' : 'free');
   if (!accountsOn()) { const a = document.getElementById('acct'); if (a) a.hidden = true; return; }
   authOutcome();
   accountShown();

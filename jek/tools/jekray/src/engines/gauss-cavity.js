@@ -1,12 +1,13 @@
 import { cohGamma } from '../core/coherence.js';
 import { C_MM } from '../core/modulators.js';
 import { cavLine, srcModes } from '../core/beams-hom.js';
-import { deg, project } from '../state/project.js';
+import { project } from '../state/project.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { beamFrame } from './phase-screen.js';
 import { arrivalField, arrivalWindow, beamOnFace } from './fibre-face.js';
 import { cavC, cavDot, cavEventKey, cavLin, cavLoops, cavSubInPlace } from './cavity.js';
+import { deg } from '../core/maths.js';
 
 /* ---------- A cavity's steady state in Gaussian beams ----------
    The tracer follows a cavity's light round as beams of their own, one a round trip, until a pass falls below the power

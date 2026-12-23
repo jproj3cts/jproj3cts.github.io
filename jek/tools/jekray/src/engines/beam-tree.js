@@ -1,7 +1,7 @@
 import { meshMark } from '../core/stl.js';
 import { accuracyKey } from '../state/accuracy.js';
 import { fanEdge } from '../core/fan-edge.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { C_MM, JONES_TYPES, MODS } from '../core/modulators.js';
 import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';

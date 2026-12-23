@@ -1,8 +1,8 @@
-import { clamp } from './constants.js';
-import { deg, num } from '../state/project.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { deg, num } from './maths.js';
 import { jonesOf } from '../engines/polarisation.js';
 import { besselJn } from './special.js';
-import { cmul } from './numeric.js';
+import { cmul } from '../../../shared/core/numeric.js';
 
 /* ---------- Modulators: light shifted in frequency ----------
    Light carries a frequency offset f (Hz) from its laser's own line. Light at different

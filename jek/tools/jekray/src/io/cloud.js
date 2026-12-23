@@ -1,4 +1,4 @@
-import { DESIGNER, EMBED, PAGE_MODE, STORE_KEY, TEST_MODE, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
+import { DESIGNER, PAGE_MODE, STORE_KEY, cloud, cloudOpening, appStoreKey, setCloud, setCloudOpening } from '../core/constants.js';
 import { modePage } from './designs.js';
 import { hooks } from '../core/hooks.js';
 import { V, extraSel, project, setFuture, setHistory } from '../state/project.js';
@@ -9,23 +9,28 @@ import { benchToSave } from '../ui/sweeps.js';
 import { onTab } from '../state/tabs.js';
 import { setExporting } from '../engines/trace.js';
 import { H, W, canvas, halfSize, render, requestRender, resize, setSelection, setThumbing, sx, sy } from '../ui/render.js';
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { markUnsaved, saveFile, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
 import { openProjectData } from './open.js';
-import { KIND_WORD, diffProject, merge3, resolve, showValue } from './merge.js';
+import { KIND_WORD, diffProject, merge3, resolve, showValue } from '../../../shared/io/merge.js';
+import { diffNodes } from '../../../shared/ui/diff.js';
 import { setExpGate } from '../ui/experimental.js';
-import { needsShown } from '../ui/pro.js';
+import { needsShown } from '../../../shared/ui/pro.js';
 import { fillRail } from '../ui/rail.js';
 import { benchIsOpening, benchOpened, benchOpening, heldLink } from '../ui/opening.js';
-import { API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
+import {
+  API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode,
+  awaitPlan, fillAccount, setAccount, showSubscribe
+} from '../../../shared/io/account.js';
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
-import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from './cloud-save.js';
+import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
 import { newRfDesign } from '../ui/rf-workspace.js';
 import { noteRecent } from './recent.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* each program's tab, by its mode (a cloud bench of another program opens there) */
 const MODE_TABS = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd' };
@@ -378,17 +383,9 @@ const openInJekfilm = (b, version) => { const w = window.open(JEKFILM_URL + '#cl
 export const copyPlaces = (notWs) => (account ? account.workspaces : []).filter(w => w.id !== notWs && w.kind !== 'institution' && w.active && ['owner', 'admin', 'editor'].includes(w.role || 'owner'));
 const placeName = w => w.kind === 'personal' ? 'My benches' : w.name;
 /* ---------- merging a save conflict ----------
-   This copy's changes and the cloud's newer version, item by item (src/io/merge.js), over the version this copy
+   This copy's changes and the cloud's newer version, item by item (shared/io/merge.js), over the version this copy
    came from. The cloud's is kept as a version first ("Before merging"), the merged bench is opened on the bench
    to look at, and its next save is a labelled version. Comparing versions and merging forks are JEKsuite's. */
-function diffNodes(d, fromName, toName) {
-  if (!d.count) return [h('p', null, 'No difference between ' + fromName + ' and ' + toName + '.')];
-  const word = i => KIND_WORD[i.kind] + ' ' + i.label;
-  const rows = d.items.map(i => h('li', null, h('span', { class: 'tag ' + i.change }, i.change), word(i),
-    i.fields ? h('span', { class: 'fields' }, i.fields.map(f => f.key + ': ' + showValue(f.from) + ' to ' + showValue(f.to)).join(' · ')) : null));
-  const sets = d.settings.map(f => h('li', null, h('span', { class: 'tag changed' }, 'setting'), f.key, h('span', { class: 'fields' }, showValue(f.from) + ' to ' + showValue(f.to))));
-  return [h('p', null, 'From ' + fromName + ' to ' + toName + ': ' + d.count + (d.count === 1 ? ' change.' : ' changes.')), h('ul', { class: 'rt-difflist' }, ...rows, ...sets)];
-}
 const versionContent = async (id, v) => JSON.parse((await api('/v1/benches/' + id + '/versions/' + v)).content);
 /* the merge dialog: a three-way merge of the target's head and a source over a common base,
    each clash chosen by hand, the gains listed, and the result opened on the bench as a new

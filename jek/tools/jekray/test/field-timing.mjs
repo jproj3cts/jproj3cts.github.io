@@ -14,7 +14,7 @@
    A sweep's step on the page is these on one of its render workers; steps before the swept part are kept. While a
    sweep plays the ideal is left out (the Strehl ratio is filled in on pause): that is the last column, playing. */
 import fs from 'node:fs';
-import { workerShim } from '../src/worker/shim.js';
+import { workerShim } from '../../shared/worker/shim.js';
 globalThis.self = globalThis; globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 globalThis.ImageData = class { constructor(a, b, c) { if (typeof a === 'number') { this.width = a; this.height = b; this.data = new Uint8ClampedArray(a * b * 4); } else { this.data = a; this.width = b; this.height = c || a.length / 4 / b; } } };
 workerShim();

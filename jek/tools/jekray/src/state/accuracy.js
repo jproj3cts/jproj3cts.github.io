@@ -1,4 +1,4 @@
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { allParts, project } from './project.js';
 
 /* The bench's accuracy: Draft, Normal, Fine or Custom, one choice for how finely its light is worked out, as the light

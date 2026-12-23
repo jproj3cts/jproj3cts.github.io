@@ -184,6 +184,9 @@ export function viewBox(v) {
   for (const L of [v && v.vis, v && v.hid]) for (const run of L || []) for (let i = 0; i + 1 < run.length; i += 2) { lo = [Math.min(lo[0], run[i]), Math.min(lo[1], run[i + 1])]; hi = [Math.max(hi[0], run[i]), Math.max(hi[1], run[i + 1])]; }
   return lo[0] === Infinity ? null : [lo[0], lo[1], hi[0], hi[1]];
 }
+/* Map the centre of the view bounds to v.at and turn y down the sheet. */
+const sheetX = (v, x) => v.at[0] + v.s * (x - v.c[0]);
+const sheetY = (v, y) => v.at[1] - v.s * (y - v.c[1]);
 export const TITLE_W = 150, TITLE_H = 36;
 export function layoutOf(D, data0) {
   const data = withDetails(D, data0);
@@ -229,7 +232,7 @@ export function layoutOf(D, data0) {
     }
     v.at = best;
   }
-  const toSheet = (v, q) => [v.at[0] + v.s * (q[0] - v.c[0]), v.at[1] - v.s * (q[1] - v.c[1])];
+  const toSheet = (v, q) => [sheetX(v, q[0]), sheetY(v, q[1])];
   return { W, H, s, m, views: vs, toSheet, data };
 }
 
@@ -377,17 +380,33 @@ export function drawSheet(pen, D, data, opts) {
   for (const v of L.views) {
     const dv = dat && dat.views && dat.views[v.id];
     if (!dv || !v.box) { pen.text(v.at[0], v.at[1], 'Nothing to show in this view yet', 3, 'c'); continue; }
-    const sx = q => v.at[0] + v.s * (q[0] - v.c[0]), sy = q => v.at[1] - v.s * (q[1] - v.c[1]);
-    const run = (r, w, dash) => { const out = new Array(r.length); for (let i = 0; i + 1 < r.length; i += 2) { out[i] = v.at[0] + v.s * (r[i] - v.c[0]); out[i + 1] = v.at[1] - v.s * (r[i + 1] - v.c[1]); } pen.poly(out, w, dash); };
+    const sheetRun = r => {
+      const out = new Array(r.length);
+      for (let i = 0; i + 1 < r.length; i += 2) {
+        out[i] = sheetX(v, r[i]);
+        out[i + 1] = sheetY(v, r[i + 1]);
+      }
+      return out;
+    };
     // the cut faces of a section, hatched
-    if (dv.cut && dv.cut.length) { const rings = dv.cut.map(r => { const o = []; for (let i = 0; i + 1 < r.length; i += 2) o.push(sx([r[i], r[i + 1]]), sy([r[i], r[i + 1]])); return o; }); for (const l of hatchLines(rings, 2.5)) pen.line(l[0], l[1], l[2], l[3], 0.13); }
+    if (dv.cut && dv.cut.length) {
+      const rings = dv.cut.map(sheetRun);
+      for (const l of hatchLines(rings, 2.5)) pen.line(l[0], l[1], l[2], l[3], 0.13);
+    }
+    const run = (r, w, dash) => pen.poly(sheetRun(r), w, dash);
     if (D.hidden) for (const r of dv.hid) run(r, 0.18, HIDDEN);
     for (const r of dv.vis) run(r, v.dir === 'iso' ? 0.3 : 0.4);
     // centre marks on round edges seen end on, and threads (ISO 6410: a thin three-quarter circle; thin lines along)
-    if (D.marks && v.dir !== 'iso') for (const k of dv.circles || []) { const C = [sx(k.c), sy(k.c)], e = k.r * v.s + 2.2; pen.line(C[0] - e, C[1], C[0] + e, C[1], 0.13, CHAIN); pen.line(C[0], C[1] - e, C[0], C[1] + e, 0.13, CHAIN); }
+    if (D.marks && v.dir !== 'iso') for (const k of dv.circles || []) { const C = L.toSheet(v, k.c), e = k.r * v.s + 2.2; pen.line(C[0] - e, C[1], C[0] + e, C[1], 0.13, CHAIN); pen.line(C[0], C[1] - e, C[0], C[1] + e, 0.13, CHAIN); }
     for (const t of dv.threads || []) {
-      if (t.kind === 'end') { const C = [sx(t.c), sy(t.c)], r = t.r * v.s, pts = []; for (let i = 0; i <= 27; i++) { const a = Math.PI / 2 + i / 27 * 1.5 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] - r * Math.sin(a)); } pen.poly(pts, 0.18); }
-      else { const ax = t.b[0] - t.a[0], ay = t.b[1] - t.a[1], L2 = Math.hypot(ax, ay) || 1, nx = -ay / L2 * t.half, ny = ax / L2 * t.half; for (const sg of [1, -1]) pen.line(sx([t.a[0] + sg * nx, t.a[1] + sg * ny]), sy([t.a[0] + sg * nx, t.a[1] + sg * ny]), sx([t.b[0] + sg * nx, t.b[1] + sg * ny]), sy([t.b[0] + sg * nx, t.b[1] + sg * ny]), 0.18, t.seen ? null : HIDDEN); }
+      if (t.kind === 'end') { const C = L.toSheet(v, t.c), r = t.r * v.s, pts = []; for (let i = 0; i <= 27; i++) { const a = Math.PI / 2 + i / 27 * 1.5 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] - r * Math.sin(a)); } pen.poly(pts, 0.18); }
+      else {
+        const ax = t.b[0] - t.a[0], ay = t.b[1] - t.a[1], L2 = Math.hypot(ax, ay) || 1, nx = -ay / L2 * t.half, ny = ax / L2 * t.half;
+        for (const sg of [1, -1]) {
+          pen.line(sheetX(v, t.a[0] + sg * nx), sheetY(v, t.a[1] + sg * ny),
+            sheetX(v, t.b[0] + sg * nx), sheetY(v, t.b[1] + sg * ny), 0.18, t.seen ? null : HIDDEN);
+        }
+      }
     }
     // a detail's own circle
     if (v.dir === 'detail') { const pts = []; for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push(v.at[0] + v.w / 2 * v.s * Math.cos(a), v.at[1] + v.h / 2 * v.s * Math.sin(a)); } pen.poly(pts, 0.25); }
@@ -397,7 +416,7 @@ export function drawSheet(pen, D, data, opts) {
       const Dc = D.views.find(x => x.id === c.id);
       if (c.dir === 'section') {
         const ext = 4 / v.s, a = Dc.axis === 'v' ? [Dc.pos, v.box[1] - ext] : [v.box[0] - ext, Dc.pos], b = Dc.axis === 'v' ? [Dc.pos, v.box[3] + ext] : [v.box[2] + ext, Dc.pos];
-        const A = [sx(a), sy(a)], B = [sx(b), sy(b)];
+        const A = L.toSheet(v, a), B = L.toSheet(v, b);
         pen.line(A[0], A[1], B[0], B[1], 0.25, CHAIN);
         // the arrows at each end, the way the section looks (its line of sight, as this view sees it)
         const look = framePoint(v.F, dneg(c.F.n)), ln = Math.hypot(look[0], look[1]) || 1, u = [look[0] / ln, -look[1] / ln];
@@ -408,7 +427,7 @@ export function drawSheet(pen, D, data, opts) {
           pen.text(E[0] + u[0] * 3 - (Dc.axis === 'v' ? 0 : 3), E[1] + u[1] * 3 + (Dc.axis === 'v' ? (E === A ? 4.5 : -2) : 1), c.label, 3.5, 'c', true);
         }
       } else if (c.dir === 'detail') {
-        const C = [sx(Dc.c), sy(Dc.c)], r = Dc.r * v.s, pts = [];
+        const C = L.toSheet(v, Dc.c), r = Dc.r * v.s, pts = [];
         for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push(C[0] + r * Math.cos(a), C[1] + r * Math.sin(a)); }
         pen.poly(pts, 0.25, [3, 1.2]);
         pen.text(C[0] + r * 0.75 + 1.5, C[1] - r * 0.75 - 1, c.label, 3.5, 'l', true);

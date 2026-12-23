@@ -1,6 +1,7 @@
-import { TEST_MODE, clamp } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fmtHz, fmtLen, fmtW } from '../core/format.js';
-import { allParts, deg, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
+import { allParts, project, selectOne, selectedId, suppressedPart, typeLabel } from '../state/project.js';
 import { allSources, getEl, holderOf, lightMode, lightOf, setLightMode } from '../state/elements.js';
 import { curBench } from '../state/tabs.js';
 import { ACC_PRESETS, accSpec, accuracy, normAccCustom, setAccuracy } from '../state/accuracy.js';
@@ -11,11 +12,8 @@ import { getCss, inkA, requestRender, selection, setSelection } from './render.j
 import { V3D } from './view3d.js';
 import { updateReadouts } from './readouts.js';
 import { BENCH_PIN, bindSync, fid, infoDialog, numInput, panel, pinTitle, renderPanel, selectField, setFid, syncPanel } from './panel.js';
-import { h } from './dom.js';
-import {
-  axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls,
-  zoomRange
-} from './plots.js';
+import { h } from '../../../shared/ui/dom.js';
+import { axisFont, drawAxes, magma, plotArea, plotCsv, plotFrame, plotZoom, updateSyncButtons, zoomControls, zoomRange } from './plots.js';
 import { popRadii, popStats, qdht } from '../engines/field.js';
 import { cavCold, cavHolds, cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { interp2, popStats2 } from '../engines/field2d.js';
@@ -24,6 +22,7 @@ import { changed, partsListMenu } from './actions.js';
 import { checkpoint, selectEl } from './tabs.js';
 import { scheduleSave } from '../io/autosave.js';
 import { cavByTrace, fieldWorker, fwRequest } from '../page/workers.js';
+import { deg } from '../core/maths.js';
 
 /* A card with nothing solved yet starts a field run of the bench in the background, in
    slices, and the panels refresh when it is done */

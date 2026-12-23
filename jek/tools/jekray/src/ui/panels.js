@@ -1,6 +1,6 @@
 import { reachRefused } from '../core/geometry.js';
 import { benchName } from '../state/tabs.js';
-import { clamp } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { makeAssemblyRow } from './assembly.js';
 import { fmtDbm, fmtFs, fmtFs2, fmtFs3, fmtHz, fmtJ, fmtLen, fmtMw, fmtNum, fmtW, fmtWl } from '../core/format.js';
 import { wavelengthColour } from '../core/colour.js';
@@ -15,12 +15,13 @@ import { hornComps, hornPattern } from '../core/horns.js';
 import { antennaHeld, antennaLater } from '../engines/antenna-field.js';
 import { FIBRE_NG } from '../core/coherence.js';
 import { PULSE_SAMPLES, applyPulse, fibreDisp, fibreGDD, fibreGamma, pulseDnu } from '../core/pulses.js';
-import { deg, nextName, normCoat, project, typeLabel } from '../state/project.js';
-import { COAT_MATERIALS, MIRROR_METALS, PROTECTED, coatPreset, mirrorR, protectedCoat, qwot, stackAmp } from '../core/coatings.js';
+import { deg } from '../core/maths.js';
+import { nextName, normCoat, project, typeLabel } from '../state/project.js';
+import { COAT_MATERIALS, MIRROR_METALS, PROTECTED, coatPreset, mirrorR, protectedCoat, qwot, stackAmp } from '../../../shared/core/coatings.js';
 import { MIRROR_SUB, mirrorCoatAmps } from '../core/mirror-coat.js';
-import { cabs2 } from '../core/numeric.js';
-import { filmSubCost } from '../core/coatdesign.js';
-import { METAL_NAMES } from '../core/metals.js';
+import { cabs2 } from '../../../shared/core/numeric.js';
+import { filmSubCost } from '../../../shared/core/coatdesign.js';
+import { METAL_NAMES } from '../../../shared/core/metals.js';
 import { hooks } from '../core/hooks.js';
 import { benchNms, getEl, lightMode, normElement } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
@@ -33,11 +34,14 @@ import { snapVal } from './pointer.js';
 import { CONNS, FIBRE_N, netPower, pkey, portName, portsOf } from '../engines/fibre.js';
 import { signalSection } from './instruments.js';
 import { refNm } from './optimise.js';
-import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, renderPanel, selectBox, selectField, setFid, syncPanel, vs, wavelengthLimit } from './panel.js';
-import { h } from './dom.js';
 import {
-  askForGlass, askForMaterial, axisFont, axisUnit, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
-  plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
+  helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, renderPanel, selectBox,
+  selectField, setFid, syncPanel, vs, wavelengthLimit
+} from './panel.js';
+import { h } from '../../../shared/ui/dom.js';
+import {
+  askForGlass, askForMaterial, axisFont, axisUnit, diffractionSection, drawAxes, glassNote, materialOptions,
+  pickMaterial, plotArea, plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
   updateSyncButtons, zoomControls, zoomRange
 } from './plots.js';
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
@@ -48,7 +52,7 @@ import { scatterPrep } from '../engines/scatter.js';
 import { alignEls, changed, duplicateSel, lockedSays, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
 import { addBench, checkpoint, selectEl } from './tabs.js';
 import { exportScreen } from '../io/layout.js';
-import { acctMark } from './pro.js';
+import { acctMark } from '../../../shared/ui/pro.js';
 import { modReadoutSection } from '../io/mods.js';
 import { fibreBendDb } from '../core/bend.js';
 

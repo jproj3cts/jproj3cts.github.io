@@ -1,13 +1,12 @@
 import { V } from '../../state/project.js';
-import { FIBRE_COLOUR } from '../../state/elements.js';
+import { FIBRE_COLOUR, benchNms } from '../../state/elements.js';
 import { frame } from '../../core/mask.js';
 import { RAY_PATTERNS } from '../../engines/trace.js';
 import { bodyFill, ctx, drawPorts, pathLocal, selInk } from '../render.js';
 import { bindSync, panel, propTable } from '../panel.js';
 import { gridRow, raysRow } from '../accuracy.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { fibreMode, naForMode } from '../../engines/fibre-face.js';
-import { benchNms } from '../../state/elements.js';
 import { setParam } from '../../state/params.js';
 import { fmtNum } from '../../core/format.js';
 import { fibreBody, portsOfOptic } from '../../engines/fibre.js';

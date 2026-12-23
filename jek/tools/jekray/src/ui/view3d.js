@@ -3,14 +3,17 @@ import { SPEC_L, SPEC_W } from '../parts/spectrometer.js';
 import { ccdHeight, ccdWidth } from '../parts/ccd.js';
 import { ffSag } from '../core/freeform.js';
 import { grinDesign } from '../core/grin.js';
-import { BEAM_Z, TEST_MODE, clamp } from '../core/constants.js';
+import { BEAM_Z } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { SWEEP_STEPS_MAX } from '../state/params.js';
 import { fmtIrr, fmtLine } from '../core/format.js';
 import { MOD_COLOURS } from '../core/modulators.js';
 import { m2Of } from '../core/pulses.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { RF_METALS, hornLam } from '../core/rf.js';
-import { deg, extraSel, project, selectOne, selectedId, typeLabel } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { extraSel, project, selectOne, selectedId, typeLabel } from '../state/project.js';
 import { GAIN_HOSTS } from '../parts/gain.js';
 import { MIRROR_SUB, coatOpaque, mirrorCoated } from '../core/mirror-coat.js';
 import { netAccent, netSize } from '../core/net-size.js';
@@ -38,17 +41,25 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour, halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs, rayTops, beamSkin,
-  requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints
-, otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM } from './render.js';
+  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
+  halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
+  rayTops, beamSkin, requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
+  otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
+} from './render.js';
 import { groupOf } from './drawings.js';
 import { mateSpread, poseCarry, poseSnap, poseTurn } from '../core/mates.js';
 import { snapMove, snapStep, snapVal } from './pointer.js';
-import { MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay, sweepJob, sweepVol } from './sweeps.js';
+import {
+  MOVES, SW, fieldHeld, playing, swAsk, swDrop, swPool, swRelease, renderedPeriod, sweepBenchEdited, sweepsGiveWay,
+  sweepJob, sweepVol
+} from './sweeps.js';
 import { qW } from '../engines/fibre-face.js';
-import { stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore, stepTouch } from '../engines/sweep-store.js';
+import {
+  stepClaim, stepDelete, stepDropLayer, stepKeep, stepMaps, stepNow, stepOnDrop, stepRunEntries, stepStore,
+  stepTouch
+} from '../engines/sweep-store.js';
 import { renderPanel, syncPanel } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { magma, scatRamp } from './plots.js';
 import { QFree, beamQ, cavEventABCD, ccInv, mfree, qThrough } from '../engines/cavity.js';
 import { popKeyOf, popRun, popSources, popState } from '../engines/beam-tree.js';
@@ -56,7 +67,7 @@ import { volData, volDisp, volDispLine, volLightBox, volMerge, volPartners, volR
 import { diffractionLater, popScreenCache } from '../engines/pd-cavity.js';
 import { phosphorCanvas, phosphorForget, phosphorRoll, phosphorTexture } from './phosphor.js';
 import { benchMenu, changed, hideCtxMenu, toast, typingIn } from './actions.js';
-import { accountGate } from './pro.js';
+import { accountGate } from '../../../shared/ui/pro.js';
 import { checkpoint, undo } from './tabs.js';
 import { qrLink } from '../io/share.js';
 import { exp, palette } from './experimental.js';

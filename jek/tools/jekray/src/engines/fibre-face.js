@@ -1,10 +1,10 @@
-import { BEAM_Z, clamp } from '../core/constants.js';
+import { BEAM_Z } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { C_NM_GHZ, responsivity, rfBeam } from '../core/rf.js';
 import { HORN_FIELDS } from '../core/horns.js';
 import { cohGamma, cohModes, lagOf, splitRoot } from '../core/coherence.js';
 import { m2Of } from '../core/pulses.js';
 import { beamAt, fanFromGauss, m2Env, srcModes } from '../core/beams-hom.js';
-import { deg } from '../state/project.js';
 import { beamOn, benchNms, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal, toLocalDir, toWorld } from '../core/mask.js';
 import { beamTurn, sameLine } from './beam-cut.js';
@@ -16,6 +16,7 @@ import { detectorFieldResult, faceFieldGen, faceFieldResult, viaCavity } from '.
 import { popScreenPrep, segFieldAt } from './diffraction.js';
 import { popJ } from './beam-tree.js';
 import { cdft } from './field2d.js';
+import { deg } from '../core/maths.js';
 
 /* ---------- Fibres and photodetectors: the field that reaches their face ----------
    A fibre takes in the overlap of the arriving field with its own mode; a photodiode takes

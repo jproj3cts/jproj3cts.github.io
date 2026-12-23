@@ -2,7 +2,7 @@
    (its housing's bore, an iris, a part's rim) are masks on its field, not also a share of its power (RB-35) */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();

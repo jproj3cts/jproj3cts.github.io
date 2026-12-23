@@ -1,5 +1,6 @@
-import { clamp } from '../core/constants.js';
-import { nextName, normCoat, normMat, num } from '../state/project.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { num } from '../core/maths.js';
+import { nextName, normCoat, normMat } from '../state/project.js';
 
 /* Beam splitter cube: A beam-splitter cube: non-polarising ("npbs", reflect %) or polarising ("pbs", reflectS/reflectP %). */
 export const CUBE = {

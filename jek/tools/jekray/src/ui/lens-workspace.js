@@ -1,21 +1,32 @@
-import { ASM_FIELDS_MAX, ASM_WAVES_MAX, ASPH_ORDERS, MERIT_AT_FIELD, MERIT_AT_FREQ, MERIT_AT_PUPIL, MERIT_OPS, SOLVE_KINDS, asmAxisAt, asmCheck, asmKind, asmMembers, normCond, normLims, normMerit, lensPathed } from '../core/assembly.js';
-import { OPTIC, TEST_MODE } from '../core/constants.js';
+import {
+  ASM_FIELDS_MAX, ASM_WAVES_MAX, ASPH_ORDERS, MERIT_AT_FIELD, MERIT_AT_FREQ, MERIT_AT_PUPIL, MERIT_OPS, SOLVE_KINDS,
+  asmAxisAt, asmCheck, asmKind, asmMembers, normCond, normLims, normMerit, lensPathed
+} from '../core/assembly.js';
+import { OPTIC } from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { hooks } from '../core/hooks.js';
 import { glassKey, glassSearch, matLabel } from '../core/glass.js';
 import { glassFacts } from './plots.js';
-import { deg, project, history } from '../state/project.js';
+import { project, history } from '../state/project.js';
 import { getEl, normElement } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
 import { lastTrace, sourceLines, traceScene } from '../engines/trace.js';
 import { rayPath } from '../engines/lens-engine.js';
 import { stackOrder } from '../core/sag.js';
 import { ghostPath, ghostsTraceable } from '../engines/lens-ghost.js';
-import { FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf, nearestGlass, optApply, optProblem, optRun, optValues, optVars, sameDesign, substIndices, withGlass } from '../engines/lens-opt.js';
-import { cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue, startAs, startOf, designFaces, facesRefused, conicMost, curvMost } from '../engines/lens-design.js';
-import { ELEMENT_KINDS, LENS_STARTS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays, designFigures, designOf, designPrescription, editable, gapMayBeNegative, getV, insertMirror, insertSinglet,
-  imageHeld, insertSurface, keyAt, posOf, primaryNm, removeSurface, setV, stackSurface, surfSag, surfaceParts, trackOf } from '../engines/lens-design.js';
+import {
+  FOUND_MAX, GLASS_MAKERS, LIMITED, atLimits, glassCandidates, isModel, keepFound, limitKey, meritReport, modelOf,
+  nearestGlass, optApply, optProblem, optRun, optValues, optVars, sameDesign, substIndices, withGlass
+} from '../engines/lens-opt.js';
+import {
+  cfgSolved, mcAdd, mcKey, mcOf, mcRemove, mcSwitch, mcValue, startAs, startOf, designFaces, facesRefused, conicMost,
+  curvMost, ELEMENT_KINDS, LENS_STARTS, MIRROR_KINDS_NEW, SURFACE_KINDS, commitDesign, condFromBench, condFromRays,
+  designFigures, designOf, designPrescription, editable, gapMayBeNegative, getV, insertMirror, insertSinglet,
+  imageHeld, insertSurface, keyAt, posOf, primaryNm, removeSurface, setV, stackSurface, surfSag, surfaceParts,
+  trackOf
+} from '../engines/lens-design.js';
 import { helpLine, stopButton, throttle } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { FF_KEYS, ffLabel } from '../core/freeform.js';
 import { DP_KEYS, DP_N, dpLabel } from '../core/diffractive.js';
 import { GR_N, grLabel } from '../core/gradient.js';
@@ -32,8 +43,9 @@ import { handedLight, opticShow, useOnBench } from '../io/designs.js';
 import { checkpoint, dropStep, redo, undo } from './tabs.js';
 import { isRfAsm, openRfDesign } from './rf-workspace.js';
 import { fmtWs } from '../core/format.js';
-import { designPro, keepSign, proMark } from './pro.js';
-import { track } from '../io/usage.js';
+import { designPro, keepSign, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
+import { deg } from '../core/maths.js';
 
 /* ==========================================================================
    The Optics designer (the lens design workspace)

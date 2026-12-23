@@ -3,13 +3,13 @@
    phase, and a stack's phase in the tracer's e^{+ikL}; a graded gap before the stop in the pupils' first order. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();
 const GL = await import('../../src/core/glass.js');
-const FP = await import('../../src/core/face-pol.js');
-const C = await import('../../src/core/coatings.js');
+const FP = await import('../../../shared/core/face-pol.js');
+const C = await import('../../../shared/core/coatings.js');
 const { loadProject } = await import('../../src/state/elements.js');
 const ST = await import('../../src/state/project.js');
 const E = await import('../../src/engines/lens-engine.js');

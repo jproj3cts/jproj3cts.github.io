@@ -1,4 +1,4 @@
-import { hooks } from '../../../jekray/src/core/hooks.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
 import { fmtEv, fmtMHz, fmtMm, fmtUs, nf, SPECIES, FREQ_UNITS, freqUnitOf } from '../core/units.js';
 import { SHAPES, AXES } from '../core/geom.js';
 import { BCS, FACES, SYMS } from '../core/grid.js';
@@ -8,11 +8,10 @@ import { SHAPE_FIELDS } from '../parts/electrodes.js';
 import { DISTS } from '../parts/ions.js';
 import { END_WORDS } from '../engines/fly.js';
 import { checkField, colourField, helpLine, numInput, param, readout, rows, section, selectField, setPanelBody, panelClosed } from './panel.js';
-import { h } from '../../../jekray/src/ui/dom.js';
-import { changed, duplicateSel, removeSel } from './actions.js';
+import { h } from '../../../shared/ui/dom.js';
+import { changed, duplicateSel, removeSel, toast } from './actions.js';
 import { SIM, flyNow, trapNow, potentialLine, potentialAtPoints, pickedLine, setPickedLine } from './sim.js';
 import { setPointTool } from './pointer.js';
-import { toast } from './actions.js';
 import { histogram, linePlot, scatter } from './plots.js';
 
 /* ==========================================================================
@@ -58,7 +57,7 @@ function electrodePanel(el) {
     volt.push(param('Amplitude (V)', el.rf, 'amp', { min: 0 }),
       h('div', { class: 'rt-f wide' }, h('label', null, 'Frequency'), h('div', { style: 'display:flex;gap:0.3rem' },
         (() => { const inp = numInput(() => el.rf.mhz / k(), v => { el.rf.mhz = Math.max(1e-9, v * k()); }, { fmt: v => nf(v, 6) }); inp.style.flex = '1'; inp.style.minWidth = '0'; return inp; })(),
-        (() => { const sel = h('select', { 'aria-label': 'Frequency unit', style: 'width:5.2rem' }, ...FREQ_UNITS.map(u => h('option', { value: u[0] }, u[2]))); sel.value = unit(); sel.addEventListener('change', () => { vs0.fUnit = sel.value; hooks.renderPanel(); }); return sel; })())),
+        (() => { const sel = h('select', { 'aria-label': 'Frequency unit', style: 'width:5.2rem' }, ...FREQ_UNITS.map(u => h('option', { value: u[0] }, u[2]))); sel.value = unit(); sel.addEventListener('change', () => { vs0.fUnit = sel.value; appHooks.renderPanel(); }); return sel; })())),
       param('Phase (°)', el.rf, 'phase'));
   }
   box.append(section('Voltage', 'el.volt', [rows(volt), helpLine('The static voltage, and an RF swing added to it.', 'The potential is solved once for the geometry, each electrode at 1 V in turn; a voltage changes nothing but a scale, so the ions fly again at once. The RF term is amp·cos(2πft + φ) on top of the voltage: an electrode of a Paul trap, a quadrupole mass filter, an RF funnel. Electrodes with the same frequency and phase are summed into one array for speed.')]));
@@ -90,7 +89,7 @@ function ionPanel(g) {
   const G = project.grid;
   const sizeWord = g.dist === 'gauss' ? 'σ mm' : g.dist === 'line' || g.dist === 'grid' ? 'half-length mm' : 'radius mm';
   const spread = h('select', null, ...Object.entries(DISTS).map(([v, t]) => h('option', { value: v }, t))); spread.value = g.dist;
-  spread.addEventListener('change', () => { checkpoint(); g.dist = spread.value; hooks.ionChanged(true); });
+  spread.addEventListener('change', () => { checkpoint(); g.dist = spread.value; appHooks.ionChanged(true); });
   const where = [...posFields(g, false),
     multi('Spread', g.dist === 'point' ? [['shape', spread]] : [['shape', spread], [sizeWord, numCell(g, 'size', { min: 0 })]], 'How the particles are spread about the start'),
     multi('Direction (°)', [['in the x–y plane', numCell(g, 'dirAz')], ...(G.sym === '3d' ? [['out of the plane', numCell(g, 'dirEl')]] : []), ['cone half-angle', numCell(g, 'cone', { min: 0, max: 180 })]], 'Where they head: the angle in the x–y plane, the angle out of it, and a cone they are spread over'),
@@ -164,7 +163,7 @@ function benchPanel() {
   const spF = [selectField('Species for the analysis', spOpts, () => (SPECIES[sp.name] ? sp.name : 'custom'), v => { sp.name = v; if (SPECIES[v]) { sp.mass = SPECIES[v].mass; sp.charge = SPECIES[v].charge; } }, { wide: true })];
   if (!SPECIES[sp.name]) spF.push(param('Mass (u)', sp, 'mass', { min: 1e-6 }), param('Charge (e)', sp, 'charge'));
   spF.push(h('p', { class: 'note' }, project.point ? 'Analysis point at ' + project.point.map(v => nf(v, 4)).join(', ') + ' mm (right-click the bench to move it).' : 'Analysis point: the array’s centre (right-click the bench to set one).'));
-  box.append(section('Trap analysis', 'bench.trap', [rows(spF), trapBlock(), h('div', { class: 'rt-actions', style: 'margin-top:0.4rem' }, h('button', { type: 'button', class: 'rt-btn', onclick: () => trapNow().then(() => hooks.renderPanel()) }, 'Analyse now'))]));
+  box.append(section('Trap analysis', 'bench.trap', [rows(spF), trapBlock(), h('div', { class: 'rt-actions', style: 'margin-top:0.4rem' }, h('button', { type: 'button', class: 'rt-btn', onclick: () => trapNow().then(() => appHooks.renderPanel()) }, 'Analyse now'))]));
   // potential plots
   box.append(potentialSection());
   // display
@@ -179,7 +178,7 @@ export function fitArray() {
   const G = project.grid, els = project.electrodes.filter(e => e.on !== false);
   if (!els.length) return;
   let lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-  for (const el of els) { const [a, b] = hooks.ionBounds(el); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], a[k]); hi[k] = Math.max(hi[k], b[k]); } }
+  for (const el of els) { const [a, b] = appHooks.ionBounds(el); for (let k = 0; k < 3; k++) { lo[k] = Math.min(lo[k], a[k]); hi[k] = Math.max(hi[k], b[k]); } }
   const m = Math.max(2 * G.h, 0.15 * Math.max(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]));
   G.x0 = +(lo[0] - m).toPrecision(6); G.x1 = +(hi[0] + m).toPrecision(6);
   if (G.sym === 'cyl') { G.y0 = 0; G.y1 = +(Math.max(Math.abs(lo[1]), Math.abs(hi[1]), Math.abs(lo[2]), Math.abs(hi[2])) + m).toPrecision(6); }
@@ -190,7 +189,7 @@ export function fitArray() {
    The potential along x, y (r) or z through the analysis point, along a line picked with two clicks on the bench, or along a flown
    particle's path against time; the last one asked for is drawn again when the panel is rebuilt. */
 let potPlot = null;                 // { kind: 'axis' | 'line' | 'path', ax, a, b, k }
-export function setPotPlot(v) { potPlot = v; hooks.renderPanel(); }
+export function setPotPlot(v) { potPlot = v; appHooks.renderPanel(); }
 function potentialSection() {
   const G = project.grid, out = h('div'), plotBox = h('div');
   // the lines run from edge to edge of the array through the analysis point, or its centre without one
@@ -260,7 +259,7 @@ export function trapBlock() {
   }
   const axesSel = h('select', { 'aria-label': 'The axes the analysis is along' }, h('option', { value: 'principal' }, 'the trap\u2019s principal axes'), h('option', { value: 'xyz' }, 'x, y and z'));
   axesSel.value = project.trapAxes || 'principal';
-  axesSel.addEventListener('change', async () => { checkpoint(); project.trapAxes = axesSel.value; hooks.ionChanged(false); await trapNow(); const b = document.getElementById('trapBody'), dlg = document.getElementById('trapDialog'); if (dlg && dlg.open && b) b.replaceChildren(trapBlock()); });
+  axesSel.addEventListener('change', async () => { checkpoint(); project.trapAxes = axesSel.value; appHooks.ionChanged(false); await trapNow(); const b = document.getElementById('trapBody'), dlg = document.getElementById('trapDialog'); if (dlg && dlg.open && b) b.replaceChildren(trapBlock()); });
   const axesRow = h('div', { class: 'ion-plotrow', style: 'margin:0 0 0.4rem' }, h('span', { class: 'ion-plotlbl' }, 'Along'), axesSel);
   const out = h('div', { class: 'ion-res' }, axesRow, h('p', { class: 'note' }, 'At ' + T.point.map(v => nf(v, 4)).join(', ') + ' mm for ' + (project.species.name || 'm = ' + nf(T.species.mass) + ' u') + ': |E| = ' + nf(T.Emag, 3) + ' V/mm' + (T.rf.length ? ', RF at ' + T.rf.map(fmtMHz).join(', ') : '') + '.'), tbl);
   if (T.penning) out.append(readout([['Cyclotron', fmtMHz(T.penning.cyclMHz)], ['Axial', T.penning.axialMHz === null ? 'not confining' : fmtMHz(T.penning.axialMHz)], ['Modified cyclotron', T.penning.plusMHz === null ? '—' : fmtMHz(T.penning.plusMHz)], ['Magnetron', T.penning.minusMHz === null ? '—' : fmtMHz(T.penning.minusMHz)], ['Penning trap', T.penning.stable ? 'stable (ωc² > 2ωz²)' : 'unstable']]));

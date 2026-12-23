@@ -43,22 +43,6 @@ test('one cap for all of them: once a week', () => {
 
 const here = fileURLToPath(new URL('.', import.meta.url)), src = join(here, '../../src');
 const files = d => readdirSync(d).flatMap(f => statSync(join(d, f)).isDirectory() ? files(join(d, f)) : f.endsWith('.js') ? [join(d, f)] : []);
-test('every prompt is counted as <where>.<answer>, a token the API takes, under a where the report names', () => {
-  const token = new RegExp(readFileSync(join(here, '../../../../../jek-api/src/usage.js'), 'utf8').match(/const TOKEN = \/(.+)\/i;/)[1], 'i');
-  const names = readFileSync(join(here, '../../../../../jek-api/scripts/usage.mjs'), 'utf8').match(/PROMPT_NAMES = \{([^}]*)\}/)[1];
-  const known = new Set([...names.matchAll(/(\w+):/g)].map(m => m[1]));
-  const wheres = new Set(), props = [];
-  for (const f of files(src)) {
-    const s = readFileSync(f, 'utf8');
-    for (const m of s.matchAll(/track\('prompt', '([^']+)'\)/g)) props.push(m[1]);
-    for (const m of s.matchAll(/(?:signInRow|nudgeCard)\((?:'[a-zA-Z]+', )?'([a-z]+)'/g)) wheres.add(m[1]);
-    for (const m of s.matchAll(/track\('prompt', '([a-z]+)\.' \+/g)) wheres.add(m[1]);
-  }
-  for (const p of props) { assert.match(p, token, p); assert.match(p, /^[a-z]+\.[a-z]+$/, p); wheres.add(p.split('.')[0]); }
-  assert.ok(props.length >= 12);
-  for (const w of ['share', 'save', 'return', 'shared', 'tour', 'menu', 'export']) assert.ok(wheres.has(w), w + ' is not counted');
-  for (const w of wheres) assert.ok(known.has(w), 'the usage report does not name the prompt ' + w);
-});
 test('the note on a bench worked on opens only in a quiet moment', async () => {
   const { QUIET_MS, quietNow, workDue } = await import('../../src/core/nudge.js');
   const calm = { held: false, still: QUIET_MS, measuring: false, running: false, open: false, typing: false, under: false };

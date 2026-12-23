@@ -4,16 +4,16 @@ import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
 import { CHALLENGES, EXERCISES, LISTED_NEWEST, checkPasses, checkWant, exerciseBench, exerciseById, isChallenge } from '../core/exercises.js';
 import { renderPanel } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { changed, fitView, toast } from './actions.js';
 import { metricRaw, optimiseMany } from './optimise.js';
-import { accountGate } from './pro.js';
+import { accountGate } from '../../../shared/ui/pro.js';
 import { EXERCISE_BENCHES } from '../core/exercise-benches.js';
 import { requestRender, sx, sy, worldBox } from './render.js';
 import { openProjectData } from '../io/open.js';
 import { checkpoint } from './tabs.js';
-import { account, accountLoaded, accountsOn, api, signInRow } from '../io/account.js';
-import { funnel, track } from '../io/usage.js';
+import { account, accountLoaded, accountsOn, api, signInRow } from '../../../shared/io/account.js';
+import { funnel, track } from '../../../shared/io/usage.js';
 
 /* ---------- Exercises and challenges ----------
    An exercise (core/exercises.js) on the bench: a bar at its top with the goal, the reading against it, hints and a

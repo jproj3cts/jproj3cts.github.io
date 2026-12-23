@@ -1,10 +1,11 @@
 import { MOD_COLOURS } from '../../core/modulators.js';
-import { V, deg } from '../../state/project.js';
+import { deg } from '../../core/maths.js';
+import { V } from '../../state/project.js';
 import { frame, toWorld } from '../../core/mask.js';
 import { ctx, pathLocal, selInk, sx, sy, PLATE_HALF, plateFill } from '../render.js';
 import { hitThin } from './hits.js';
 import { panel, param, selectField, readRow } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 import { C_NM_GHZ, gridCoef } from '../../core/rf.js';
 import { benchNms } from '../../state/elements.js';
 

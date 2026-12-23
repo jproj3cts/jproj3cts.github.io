@@ -1,5 +1,5 @@
 import { toWorld } from '../core/mask.js';
-import { dot3 } from '../core/numeric.js';
+import { dot3 } from '../../../shared/core/numeric.js';
 import { PARTS } from '../parts/registry.js';
 
 /* ---------- What is left of a Gaussian beam that parts have cut ----------

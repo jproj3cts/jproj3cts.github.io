@@ -1,4 +1,4 @@
-import { EMBED, IN_WORKER, TEST_MODE } from '../core/constants.js';
+import { EMBED, IN_WORKER, TEST_MODE } from '../../../shared/core/runtime.js';
 import { packText } from '../core/format.js';
 import { MODS } from '../core/modulators.js';
 import { project, typeLabel } from '../state/project.js';
@@ -8,7 +8,7 @@ import { setLastTraceKey } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
 import { modDefOf, modHash, modName, modPack, modReadoutResults, modStatus, normModDef } from '../engines/mods.js';
 import { helpLine, panel, param, selectField } from '../ui/panel.js';
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { toast } from '../ui/actions.js';
 import { exp } from '../ui/experimental.js';
 import { palOf } from '../ui/part-icon.js';

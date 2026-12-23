@@ -1,12 +1,12 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { accountGate, designPro, keepHere, workChanged } from '../../../jekray/src/ui/pro.js';
-import { goal, track } from '../../../jekray/src/io/usage.js';
-import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, newFilm, normFilm } from '../core/film.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { accountGate, designPro, keepHere, workChanged } from '../../../shared/ui/pro.js';
+import { goal, track } from '../../../shared/io/usage.js';
+import { FILM_FORMAT, FILM_STORE_KEY, filmCurves, filmText, newFilm, normFilm } from '../../../shared/core/film.js';
 import { film, setFilm } from '../ui/designer.js';
 import { setStatus, toast } from '../ui/bar.js';
-import { h } from '../../../jekray/src/ui/dom.js';
-import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekray/src/io/earlier.js';
+import { h } from '../../../shared/ui/dom.js';
+import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
 
 /* ==========================================================================
    Files: the coating kept in this browser as it changes (the autosave, which needs no account), a .jekfilm file
@@ -15,7 +15,7 @@ import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekra
    ========================================================================== */
 let filmSaveTimer = null;
 export const keeper = benchKeeper({
-  store: FILM_STORE_KEY, snaps: 'jek-film-snapshots', bench: () => JSON.parse(filmText(film)), link: () => (hooks.filmLink ? hooks.filmLink() : null),
+  store: FILM_STORE_KEY, snaps: 'jek-film-snapshots', bench: () => JSON.parse(filmText(film)), link: () => (appHooks.filmLink ? appHooks.filmLink() : null),
   may: () => !TEST_MODE && !EMBED && keepHere(), parts: d => (d.layers || []).length,
 });
 export function filmAutosave() {
@@ -44,7 +44,7 @@ export function replaceFilm(d, why) {
   const text = filmText(film), name = film.name;
   keeper.keep(why);
   setFilm(d);
-  hooks.filmPlaced(text, name);
+  appHooks.filmPlaced(text, name);
 }
 export function earlierVersions() {
   earlierDialog(keeper, { word: ['layer', 'layers'], thing: 'the coating', now: () => filmText(film), open: (d, when) => { if (openFilmData(d)) { filmAutosave(); toast('Opened the version from ' + when + '. Undo brings the last one back.'); } } });

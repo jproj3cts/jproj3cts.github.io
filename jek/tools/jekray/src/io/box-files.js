@@ -1,8 +1,10 @@
 import { BEAM_Z, cloud } from '../core/constants.js';
-import { hooks, installHooks } from '../core/hooks.js';
+import { hooks } from '../core/hooks.js';
+import { installHooks } from '../../../shared/core/app-hooks.js';
 import { bxFile, bxFileOk, bxMembers, bxOwner } from '../core/boxes.js';
 import { matesCopied, normMates } from '../core/mates.js';
-import { deg, dropParts, nextName, project, uid } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { dropParts, nextName, project, uid } from '../state/project.js';
 import { NET_3D, normElement } from '../state/elements.js';
 import { changed, clipOf, fitView, pasteClip, toast } from '../ui/actions.js';
 import { stopSweepsFor } from '../ui/optimise.js';
@@ -11,9 +13,9 @@ import { boxCan } from '../ui/boxes.js';
 import { restParts } from '../ui/sweeps.js';
 import { selection, setSelection } from '../ui/render.js';
 import { startNewBench } from '../ui/tours.js';
-import { account, accountLoaded, api } from './account.js';
+import { account, accountLoaded, api } from '../../../shared/io/account.js';
 import { filmFolder } from './film-coats.js';
-import { pickCloudFile } from './my-files.js';
+import { pickCloudFile } from '../../../shared/io/my-files.js';
 
 /* ==========================================================================
    Boxes kept in the cloud folders

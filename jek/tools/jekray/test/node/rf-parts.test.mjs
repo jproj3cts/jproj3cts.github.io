@@ -3,7 +3,7 @@
    thickness reflects (core/face-pol.js, the sheet as one stack). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { workerShim } from '../../src/worker/shim.js';
+import { workerShim } from '../../../shared/worker/shim.js';
 globalThis.self = globalThis;
 globalThis.location = { hostname: '', hash: '', search: '', href: '' };
 workerShim();
@@ -12,8 +12,8 @@ const TRACE = await import('../../src/engines/trace.js');
 const C = await import('../../src/core/rf.js');
 const { frame, toWorld } = await import('../../src/core/mask.js');
 const { mirrorFocus } = await import('../../src/core/assembly.js');
-const { faceAmps } = await import('../../src/core/face-pol.js');
-const { cabs2 } = await import('../../src/core/numeric.js');
+const { faceAmps } = await import('../../../shared/core/face-pol.js');
+const { cabs2 } = await import('../../../shared/core/numeric.js');
 const { absorbAt, refIndex } = await import('../../src/core/glass.js');
 const nm24 = C.C_NM_GHZ / 24;
 

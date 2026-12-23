@@ -1,7 +1,7 @@
-import { clamp } from './constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { fanFromGauss } from './beams-hom.js';
 import { hornComps } from './horns.js';
-import { num } from '../state/project.js';
+import { num } from './maths.js';
 import { benchNms } from '../state/elements.js';
 import { lastTrace } from '../engines/trace.js';
 import { netPower } from '../engines/fibre.js';

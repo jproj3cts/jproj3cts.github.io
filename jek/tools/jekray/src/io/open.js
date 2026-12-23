@@ -1,4 +1,8 @@
-import { BEAM_Z, DESIGNER, FORMAT, OPTIC_FORMAT, PAGE_FORMAT, PAGE_MODE, RFD_FORMAT, RF_FORMAT, TEST_MODE, VERSION, cloud, cloudOpening } from '../core/constants.js';
+import {
+  BEAM_Z, DESIGNER, FORMAT, OPTIC_FORMAT, PAGE_FORMAT, PAGE_MODE, RFD_FORMAT, RF_FORMAT, VERSION, cloud,
+  cloudOpening
+} from '../core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { GLASS, glassKey } from '../core/glass.js';
 import { RF_MAT } from '../core/rf.js';
 import { TYPE_LABEL } from '../parts/registry.js';
@@ -17,7 +21,7 @@ import { changed, fitView, markUnsaved, toast, unsaved, updateUndoButtons } from
 import { checkpoint, renderBenchTabs } from '../ui/tabs.js';
 import { applyUi } from './share.js';
 import { saver } from './cloud.js';
-import { placeNew } from '../core/bench-place.js';
+import { placeNew } from '../../../shared/core/bench-place.js';
 import { keepSnapshot } from './autosave.js';
 import { opticOffers, opticShow, placeDesignFile } from './designs.js';
 import { modsOffer } from './mods.js';

@@ -1,9 +1,10 @@
-import { clamp } from '../core/constants.js';
-import { nextName, num, project } from '../state/project.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { num } from '../core/maths.js';
+import { nextName, project } from '../state/project.js';
 import { FIBRE_COLOUR, getEl, normElement } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { pkey } from './fibre.js';
-import { cabs2 } from '../core/numeric.js';
+import { cabs2 } from '../../../shared/core/numeric.js';
 
 export const LAM0 = 1550;                               // nm: where the indices are given
 export const C_NM = 299792458e9;                        // light, nm/s

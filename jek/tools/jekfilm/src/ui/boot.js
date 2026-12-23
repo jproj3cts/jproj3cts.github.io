@@ -1,9 +1,9 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { installHooks } from '../../../jekray/src/core/hooks.js';
-import { needsShown } from '../../../jekray/src/ui/pro.js';
-import { usageStart, wireUsage } from '../../../jekray/src/io/usage.js';
-import { accountLoaded } from '../../../jekray/src/io/account.js';
-import { FILM_VERSION, filmSpec, filmToCoat, newFilm, normFilm } from '../core/film.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { installHooks } from '../../../shared/core/app-hooks.js';
+import { needsShown } from '../../../shared/ui/pro.js';
+import { usageStart, wireUsage } from '../../../shared/io/usage.js';
+import { accountLoaded } from '../../../shared/io/account.js';
+import { FILM_VERSION, filmSpec, filmToCoat, newFilm, normFilm } from '../../../shared/core/film.js';
 import { film, filmField, filmYieldResult, optimiseNow, tolNow, redo, render, setFilm, setFilmTab, undo } from './designer.js';
 import { filmThemeApply, toast, wireBar } from './bar.js';
 import { filmAutosave, filmCsv, filmRestore, newFilmHere, openFilmData, openFilmExample, replaceFilm, wireFiles } from '../io/files.js';
@@ -13,6 +13,7 @@ import { filmSpecPdf } from '../io/film-spec.js';
 import { wireMake } from './make.js';
 import { openFilmHash, openFilmShort, shareFilm, wireShare, filmShareHash, readFilmHash } from '../io/share.js';
 import { filmCloudChanged, filmFor, filmLink, openCloudFilm, saveCoating, saveToCloud, setFilmFor, wireCloud } from '../io/cloud.js';
+import { USAGE_CLICKS } from '../io/usage-clicks.js';
 
 /* ==========================================================================
    JEKfilm put together: the theme, the hooks the shared modules reach the page through, each module's wiring, the
@@ -32,7 +33,7 @@ installHooks({
 const kept = filmRestore();
 setFilm(kept || newFilm(), true);
 wireBar(); wireFiles(); wireCloud(); wireFilmAccount(); wireShare(); wireFilmData(); wireMake();
-for (const b of document.querySelectorAll('.film-tabs [role=tab]')) b.addEventListener('click', () => setFilmTab(b.dataset.tab)); wireUsage();
+for (const b of document.querySelectorAll('.film-tabs [role=tab]')) b.addEventListener('click', () => setFilmTab(b.dataset.tab)); wireUsage(USAGE_CLICKS);
 document.getElementById('btnUndo').addEventListener('click', undo);
 document.getElementById('btnRedo').addEventListener('click', redo);
 {

@@ -1,7 +1,9 @@
-import { BEAM_Z, clamp, mkCanvas } from '../core/constants.js';
+import { BEAM_Z, mkCanvas } from '../core/constants.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { accN } from '../state/accuracy.js';
 import { splitRoot } from '../core/coherence.js';
-import { deg, project } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { project } from '../state/project.js';
 import { allSources, beamOn, fieldDec, lightOf } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { interpL, popInside, popRadii, popStats, qdht } from './field.js';

@@ -6,7 +6,7 @@
    ========================================================================== */
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
-import { workerShim } from './src/worker/shim.js';
+import { workerShim } from '../shared/worker/shim.js';
 
 let ENGINE = null;
 // JEKray's version, as the page has it (ui/news.js, which needs a page to load: read from its text)
@@ -22,7 +22,7 @@ export async function engine() {
     import('./src/engines/fibre-face.js'), import('./src/engines/antenna-field.js'), import('./src/engines/detector.js'), import('./src/engines/cavity.js'),
     import('./src/state/params.js'), import('./src/engines/lens-design.js'), import('./src/engines/rf-design.js'), import('./src/engines/rf-sweep.js'), import('./src/core/horns.js'),
     import('./src/engines/lens-analysis.js'), import('./src/core/assembly.js'), import('./src/io/zmx-export.js'), import('./src/engines/lens-opt.js'), import('./src/engines/lens-engine.js'), import('./src/engines/spectrometer.js'), import('./src/core/geometry.js')]);
-  const [DX, DF, CCDE] = await Promise.all([import('./src/engines/data-export.js'), import('./src/core/datafiles.js'), import('./src/engines/ccd.js')]);
+  const [DX, DF, CCDE] = await Promise.all([import('./src/engines/data-export.js'), import('../shared/core/datafiles.js'), import('./src/engines/ccd.js')]);
   const ACC = await import('./src/state/accuracy.js');
   ENGINE = { ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, GEO, DX, DF, CCDE, ACC };
   return ENGINE;
@@ -145,7 +145,7 @@ export async function openBench(data) {
        occt-import-js) as the page reads one: o.as 'parts' (one object each, grouped; the default) or 'one' */
     async step(src, name, x, y, o) {
       const bytes = typeof src === 'string' ? new Uint8Array(fs.readFileSync(src)) : new Uint8Array(src), file = name || (typeof src === 'string' ? src.split(/[\\/]/).pop() : 'model.step');
-      const [occt, SC, SI] = await Promise.all([occtReader(), import('./src/core/step.js'), import('./src/io/step.js')]);
+      const [occt, SC, SI] = await Promise.all([occtReader(), import('../shared/core/step.js'), import('./src/io/step.js')]);
       const res = await SC.stepRead(bytes, file, p => occt.ReadStepFile(bytes, p));
       const els = SI.stepElements(res, file, x || 0, y || 0, (o && o.as) === 'one' ? 'one' : 'parts');
       E.ST.project.elements.push(...els); traced = false;

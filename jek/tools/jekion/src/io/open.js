@@ -1,17 +1,17 @@
-import { EMBED, TEST_MODE, cloud, cloudOpening } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { goal, track } from '../../../jekray/src/io/usage.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { goal, track } from '../../../shared/io/usage.js';
 import { ION_FORMAT, ION_STORE_KEY } from '../core/units.js';
-import { project, setFuture, setHistory, setSelectedId } from '../state/project.js';
+import { cloud, cloudOpening, project, setFuture, setHistory, setSelectedId } from '../state/project.js';
 import { checkpoint, demoProject, loadProject, serialize } from '../state/elements.js';
 import { changed, downloadFile, markUnsaved, safeFileName, setStatus, toast, updateUndoButtons } from '../ui/actions.js';
 import { fitView } from '../ui/render.js';
 import { importCad } from './step.js';
-import { accountGate, keepHere, workChanged } from '../../../jekray/src/ui/pro.js';
-import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../jekray/src/io/earlier.js';
-import { placeNew } from '../../../jekray/src/core/bench-place.js';
+import { accountGate, keepHere, workChanged } from '../../../shared/ui/pro.js';
+import { benchKeeper, earlierDialog, linkKept, wireKeeper } from '../../../shared/io/earlier.js';
+import { placeNew } from '../../../shared/core/bench-place.js';
 import { saveBench, saver, savesToCloud } from './cloud.js';
-import { downloaded, hereSays } from '../../../jekray/src/io/cloud-save.js';
+import { downloaded, hereSays } from '../../../shared/io/cloud-save.js';
 
 /* ==========================================================================
    Files: saving and opening .jekion files, the autosave in this browser, a new bench, the examples, and what to
@@ -64,7 +64,7 @@ export function openProjectData(d, name, opts = {}) {
   setSelectedId(null);
   if (opts.fresh) { setHistory([]); setFuture([]); }
   left(was);
-  hooks.ionViewMenu();
+  appHooks.ionViewMenu();
   changed(true); fitView(); markUnsaved(false);
   return true;
 }
@@ -79,7 +79,7 @@ export function newProject() {
   const P = demoProject(); P.electrodes = []; P.ions = []; P.detectors = []; P.name = 'Untitled';
   loadProject(P); setSelectedId(null);
   left(was);
-  hooks.ionViewMenu(); changed(true); fitView(); markUnsaved(false);
+  appHooks.ionViewMenu(); changed(true); fitView(); markUnsaved(false);
 }
 /* an example by name: demos/<name>.jekion */
 export async function openDemo(name, undoable) {
@@ -108,13 +108,13 @@ export function wireOpen() {
   fc.addEventListener('change', () => { for (const f of fc.files) importCad(f, null); fc.value = ''; });
   document.getElementById('btnSave').addEventListener('click', saveBench);
   document.getElementById('btnSaveFile').addEventListener('click', saveFile);
-  hooks.ionSave = saveBench;
+  appHooks.ionSave = saveBench;
   const dlg = document.getElementById('newDialog');
   document.getElementById('btnNew').addEventListener('click', () => { if (project.electrodes.length || project.ions.length) dlg.showModal(); else newProject(); });
   document.getElementById('newCancel').addEventListener('click', () => dlg.close());
   document.getElementById('newConfirm').addEventListener('click', () => { dlg.close(); newProject(); toast('A new bench. Undo brings the old one back.'); });
   document.getElementById('importClose').addEventListener('click', () => document.getElementById('importDialog').close());
-  hooks.keepNow = () => { if (!cloud) scheduleSave(); };
+  appHooks.keepNow = () => { if (!cloud) scheduleSave(); };
   wireKeeper(keeper, () => { const on = !!saveTimer; clearTimeout(saveTimer); saveTimer = null; return on; });
   document.getElementById('btnSnaps').addEventListener('click', earlierVersions);
 }

@@ -1,4 +1,4 @@
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { infoDialog } from './panel.js';
 import { benchStyleShown, selection } from './render.js';
 import { lightMenuShown } from './panel-cavity.js';

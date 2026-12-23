@@ -1,5 +1,5 @@
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
-import { allParts, deg, project } from '../state/project.js';
+import { allParts, project } from '../state/project.js';
 import { VSRC, getEl, lightMode } from '../state/elements.js';
 import { hooks } from '../core/hooks.js';
 import { TRACE_STATEFUL, holdTrace, lastTrace, lastTraceMs, traceScene, zOf } from './trace.js';
@@ -8,6 +8,7 @@ import { isNetPd, netPdReading } from './detector.js';
 import { detectorReading } from './fibre-face.js';
 import { screenStats } from './screen-stats.js';
 import { stepStore } from './sweep-store.js';
+import { deg } from '../core/maths.js';
 
 /* ---------- Why a part is dark ----------
    In words, for the line under its name and the Bench panel (ui/optimise.js, ui/readouts.js), from what is on the

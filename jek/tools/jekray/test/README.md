@@ -27,6 +27,13 @@ page). In CI the Node tests and the browser suite are two jobs side by side; the
 change to a shared file (the data model, the project, the page boot, the registry, the tests page, these runner files) or
 to a file no area claims always runs everything. A test file changed itself is run as it is.
 
+The shared numerical helpers run in the page and workers. Changes to them select the full suite.
+The `io` area runs the shared source tag tests. Site navigation checks live in the integration suite.
+From the site root, `node .github/scripts/test-isolated.mjs jekray` builds and runs the full app suite in a clean copy.
+Cross-app, site and API checks run separately with `node --test .github/scripts/integration/*.test.mjs`.
+
+To run just the shared tests, use `node --test ../shared/test/*.test.mjs`.
+
 ## The areas
 
 `test/areas.mjs` is the map: each area names source files (by exact path or prefix, relative to this folder), the Node
@@ -36,7 +43,7 @@ runs the checks whose names hold a text).
 
 | Area | Code | Node tests | Browser groups |
 |---|---|---|---|
-| build | the build, the worker entry, the page shell, the built pages | build | — |
+| build | JEKray’s build entry, the worker entry, the page shell, the built pages | build | — |
 | bench | the tracer and the parts: geometry, coatings, glasses, parts and their panels, the 2D view | engines, demos, parts, numeric, face-pol, coatdesign, zoned, grin | the optics groups from Materials to Heights, Surfaces: holes, stacks and mirror coatings |
 | field | the diffracted field, the close-up, vector focusing, coherence, the 3D field volume | demos | the field groups: propagation, screens, interference, slits, polarisation, high NA, coherence, dipole traps, the field in 3D |
 | cavity | cavities and lasers that settle | ghost-cavity, demos | the three Cavities groups, Lasers that settle |
@@ -46,8 +53,8 @@ runs the checks whose names hold a text).
 | lens-design | the Optics designer: assemblies, the sequential engine, analyses, optimiser, tolerancing, drawings | the lens-* tests, assembly, cad-export, zmx-cb | The Optics designer (two groups), Surfaces: holes, stacks and mirror coatings; Import, files and tools |
 | rf | RF parts, antennas, graded and zoned lenses, the RF designer | rf-*, antenna, grin, zoned | RF: millimetre-wave quasi-optics; RF parts on the bench; The RF designer (two groups) |
 | scripts | scripts run against the bench | — | Scripts |
-| site | the documentation pages and their data | site-pages | Projects written elsewhere, and the AI guide |
-| shared | the data model, the project, the page boot, the registry, constants, hooks, the tests page, this runner | all | all |
+| site | the documentation pages and their data | site checks run in the integration suite | Projects written elsewhere, and the AI guide |
+| shared | the shared builder, lint and parser, both stylesheets, the data model, the project, the page boot, the registry, constants, hooks, the tests page, this runner | all | all |
 
 ## Stress runs
 

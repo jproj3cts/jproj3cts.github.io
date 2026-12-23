@@ -1,11 +1,12 @@
-import { EMBED, TEST_MODE } from '../core/constants.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 import { packText } from '../core/format.js';
-import { V, normMat, num, project, typeLabel, uid } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { V, normMat, project, typeLabel, uid } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { heldWhole, normElement } from '../state/elements.js';
 import { selection } from '../ui/render.js';
 import { MOD_CODE_MAX } from '../engines/mods.js';
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { carryPart } from '../ui/rail.js';
 import { clipOf, downloadFile, pasteClip, saveFile, toast } from '../ui/actions.js';
 import { dropPoint, exp } from '../ui/experimental.js';
@@ -13,11 +14,11 @@ import { fillPicker, picker } from '../ui/picker.js';
 import { clipIcon, palOf } from '../ui/part-icon.js';
 import { startTour } from '../ui/tours.js';
 import { modConfirmText, modPrepare, modsSync } from './mods.js';
-import { track } from './usage.js';
+import { track } from '../../../shared/io/usage.js';
 import { saveBench, savesToCloud } from './cloud.js';
-import { accountGate } from '../ui/pro.js';
+import { accountGate } from '../../../shared/ui/pro.js';
 import { packDecide, packKeyFor, packTrustHelp, packTrustLabel, packVerify } from '../core/packsig.js';
-import { API_BASE, account, api } from './account.js';
+import { API_BASE, account, api } from '../../../shared/io/account.js';
 import { wireMenuAim } from '../ui/menu-aim.js';
 
 /* ==========================================================================

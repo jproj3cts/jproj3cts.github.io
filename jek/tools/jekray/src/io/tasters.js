@@ -1,8 +1,8 @@
 import { hooks } from '../core/hooks.js';
-import { h } from '../ui/dom.js';
-import { needsShown } from '../ui/pro.js';
-import { account, accountsOn, api, showSubscribe } from './account.js';
-import { track } from './usage.js';
+import { h } from '../../../shared/ui/dom.js';
+import { needsShown } from '../../../shared/ui/pro.js';
+import { account, accountsOn, api, showSubscribe } from '../../../shared/io/account.js';
+import { track } from '../../../shared/io/usage.js';
 import { tasterOf } from '../core/tasters.js';
 
 /* ---------- A free account's share links ----------

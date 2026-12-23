@@ -1,8 +1,8 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { accountGate } from '../../../jekray/src/ui/pro.js';
-import { account, accountsOn, api } from '../../../jekray/src/io/account.js';
-import { shareLinksInto, shareWords, sharesOpen } from '../../../jekray/src/io/share-links.js';
-import { track } from '../../../jekray/src/io/usage.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { accountGate } from '../../../shared/ui/pro.js';
+import { account, accountsOn, api } from '../../../shared/io/account.js';
+import { shareLinksInto, shareWords, sharesOpen } from '../../../shared/io/share-links.js';
+import { track } from '../../../shared/io/usage.js';
 import { CAD_FORMAT, fileData, normFile } from '../core/doc.js';
 import { app, fileText, toast } from '../ui/app.js';
 import { openDocData } from './files.js';

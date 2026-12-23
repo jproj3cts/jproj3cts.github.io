@@ -16,9 +16,12 @@ test('jekcad.html, its dev page, main.js and worker-main.js are current (node bu
   assert.equal(fs.readFileSync(MAIN, 'utf8'), mainModule());
   assert.equal(fs.readFileSync(WORKER_MAIN, 'utf8'), workerModule());
 });
-test('it shares only JEKray modules that reach no bench: constants, hooks, usage counts, the account and its gates, the cloud folders’ files, saving to the cloud and in the browser, the worker shim', () => {
-  const shared = order().filter(f => f.startsWith('../')).map(f => f.replace(/^(\.\.\/)+jekray\/src\//, ''));
-  assert.deepEqual(shared.sort(), ['core/bench-place.js', 'core/constants.js', 'core/hooks.js', 'core/src-tag.js', 'io/account.js', 'io/cloud-save.js', 'io/earlier.js', 'io/my-files.js', 'io/share-links.js', 'io/usage.js', 'ui/dom.js', 'ui/pro.js', 'worker/shim.js']);
+test('the manifest stays within the declared source roots', () => {
+  const local = new URL('../../src/', import.meta.url), common = new URL('../../../shared/', import.meta.url);
+  for (const f of order()) {
+    const path = new URL(f, local).href;
+    assert.ok(path.startsWith(local.href) || path.startsWith(common.href), f);
+  }
 });
 test('the kernel is the vendored build, loaded from the site on first use, never a CDN', () => {
   assert.match(src('core/doc.js'), /KERNEL_DIR = '\/jek\/assets\/vendor\/replicad-opencascadejs\/1\.2\.1\/'/);

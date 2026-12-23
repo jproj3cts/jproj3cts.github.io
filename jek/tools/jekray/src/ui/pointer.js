@@ -1,32 +1,32 @@
 import { hooks } from '../core/hooks.js';
-import { EMBED, LOCKED, ZOOM_MAX, clamp } from '../core/constants.js';
-import { V, deg, extraSel, project, selectOne, selectedId, suppressedPart, uid } from '../state/project.js';
-import { selected } from '../state/elements.js';
+import { EMBED, LOCKED } from '../../../shared/core/runtime.js';
+import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
+import { deg } from '../core/maths.js';
+import { V, extraSel, project, selectOne, selectedId, suppressedPart, uid } from '../state/project.js';
+import { selected, applyHolders, getEl, holderOf, holderPost } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { frame, toLocal } from '../core/mask.js';
 import {
-  H, W, canvas, setHoverPort, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos, moveGrip, portAt,
-  halfSize, inSolid, removeFibre, requestRender, squareCornerTake, squareMove, squareTake, squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx,
-  wy
+  H, W, canvas, setHoverPort, fibreAtPx, fibreGrip, fibreNearest, fibreSplit, baseHandlePos, handleEl, handlePos,
+  moveGrip, portAt, halfSize, inSolid, removeFibre, requestRender, squareCornerTake, squareMove, squareTake,
+  squareTidy, selFibre, selFibreId, selection, setSelFibreId, setSelection, setSquareMode, squareOn, sx, sy, wx, wy
 } from './render.js';
 import {
   DRAW_DRAGS, alignBox, alignShown, drawDblClick, drawDown, drawKey, drawMove, drawTool, drawToolsShown, drawUp,
-  finishPen, groupEls, groupOf, labelAt, partsLocked, penDraft, scaleDrawing, scaleGrips, setPenCursor,
-  setPenEnded, setXformMode, snap15, ungroupEls, xformMode
+  finishPen, groupEls, groupOf, labelAt, partsLocked, penDraft, scaleDrawing, scaleGrips, setPenCursor, setPenEnded,
+  setXformMode, snap15, ungroupEls, xformMode
 } from './drawings.js';
 import { mateSpread } from '../core/mates.js';
 import { pkey } from '../engines/fibre.js';
 import { lastTrace } from '../engines/trace.js';
-import { applyHolders, getEl, holderOf, holderPost } from '../state/elements.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
 import { hitSurface } from './parts/hits.js';
 import { PART_UI } from './parts/registry.js';
 import { renderPanel, syncPanel } from './panel.js';
-import { fitView,
-  changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
-  moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast,
-  typingIn, zoomToSelection
+import {
+  fitView, changed, duplicateSel, hideCtxMenu, measureDown, measureDraft, measureMode, measureMove, measureUp,
+  moveEls, panView, removeEl, removeEls, rotateEls, setMeasure, setMeasureDraft, toast, typingIn, zoomToSelection
 } from './actions.js';
 import { saveBench } from '../io/cloud.js';
 import { checkpoint, redo, undo } from './tabs.js';

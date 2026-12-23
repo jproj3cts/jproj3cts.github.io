@@ -1,22 +1,25 @@
 # JEKsuite
 
+From the site root, run `node .github/scripts/test-isolated.mjs jeksuite` to build and test without sibling apps. See CONTRIBUTING.md for prerequisites.
+
 The JEK hub: the apps (JEKray and JEKion) and every bench kept in the cloud, of every app, with the account, plans,
 billing and teams. Served as `jek/tools/jeksuite.html`, built from the sources here as JEKion is built.
 
 - `node build.mjs` writes `../jeksuite.html`, `../jeksuite-dev.html` and `src/main.js` (commit them); `--check` says
-  whether they are current. The modules in `order.json` are joined into one scope, with JEKray's lint: unique
+  whether they are current. The modules in `order.json` are joined into one scope, with the lint in `../shared/`: unique
   top-level names, imports from where a name is declared, nothing run at load but `ui/boot.js`.
-- Shared from JEKray, as they are: `core/constants.js`, `core/hooks.js`, `core/src-tag.js`, `ui/dom.js` (`h`),
-  `io/merge.js` (comparing and merging versions), `io/usage.js` (usage counts, the visit counted as `open` `space`)
-  and `io/account.js`, the account all the apps share (sign-in, plans, billing, the account dialog, teams, a
+- All five apps use `../shared/core/src-tag.js` to read the source of a visit.
+- JEKsuite uses `core/exp-list.js`, `ui/exp-window.js`, `io/merge.js` and `io/my-files.js` under `../shared/`.
+  The runtime, callbacks, DOM helper and reporting live under `../shared/`. The hub counts its opening
+  as `open` `space` and supplies no editor button list. It uses `../shared/io/account.js`, the account all the apps share (sign-in, plans, billing, the account dialog, teams, a
   university's licence, deleting the account), whose hooks are installed in `src/ui/boot.js`: the hub's name and
   toasts, its pop-up account menu made as it opens (`openAccountMenu` in `src/ui/home.js`, with the theme in it).
-  The page's style is JEKray's `style.css` and then `style.css` here.
+  The page loads `../shared/base.css` first. The project browser and app colours live in `style.css` here.
 - `src/ui/dom.js`: elements, icons, menus, the theme (JEKray's `jekray-theme`), and `APPS`, the apps it lists and
   opens, each in its own named tab (`jekray`, `jekion`).
   `src/ui/home.js`: the benches, from what was JEKray's My benches page (folders, history, compare, merge, fork,
   copy, move, rename, bin, My links; files beside the benches: tagged by kind, downloaded, uploaded from the bar or
-  dropped in, uploaded again over, through JEKray's shared `io/my-files.js`), New (what can be started: a JEKray or JEKion bench, or one of JEKray's designers), the
+  dropped in, uploaded again over, through `../shared/io/my-files.js`), New (what can be started: a JEKray or JEKion bench, or one of JEKray's designers), the
   apps under the sign-in panel when signed out, and each app's launch page (`#app=<id>`, `showApp`: the app's
   description and starts, its benches alone through the same `fillHome` path, the bench picked shown in `#appPreview`).
   The file system: the rail has the workspace's folders as a tree (open folders kept in `jek-home-view`), a list has

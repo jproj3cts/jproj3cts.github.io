@@ -37,6 +37,80 @@ the optimiser, scripts. Nothing you do locally reaches the live site or anyone's
 The site's own pages (the `jek/` pages and the docs) are built by Jekyll and show `{% include %}` tags when served
 this way; the README's "Previewing" section says how to build them.
 
+## Modules used by several apps
+
+All five apps list `../../shared/core/src-tag.js` in their `order.json`, relative to each app’s `src/`.
+It reads the source of a visit. Keep shared code independent of the apps. Give each consuming app an
+explicit entry in its manifest and rebuild and test every consumer, including any workers.
+
+From the repository root, run the shared tests and the same dependency check as CI with Node 22.
+
+```sh
+node --test jek/tools/shared/test/*.test.mjs
+node --test .github/scripts/app-dependencies.test.mjs
+node --test .github/scripts/build-inputs.test.mjs
+node --test .github/scripts/film-integration.test.mjs
+node --test .github/scripts/integration/*.test.mjs
+```
+
+The dev pages load `jek/tools/shared/base.css` first and the app’s own `style.css` second. The production
+build inlines both in the same order. Keep component rules in their owning app. When changing shared
+styles, check all five apps at desktop and phone widths.
+
+Each app keeps its own `build.mjs`. The common builder and lint live in `jek/tools/shared/` with Acorn and
+its licences under `vendor/`. The build input test rebuilds each app in a temporary directory using the
+source files listed in its manifest. For JEKray, JEKion and JEKcad it also loads the development worker
+entry in Node and checks that the app takes over from the startup queue after `shared/worker/shim.js` runs.
+
+### Testing a standalone app
+
+From the site root, with Node 22, Playwright 1.56.1 and its Chromium installed locally,
+run the following checks. JEKray's export tests also use Python with numpy, scipy, openpyxl and pandas.
+
+```sh
+node .github/scripts/test-isolated.mjs jekray
+node .github/scripts/test-isolated.mjs jekfilm
+node .github/scripts/test-isolated.mjs jekion
+node .github/scripts/test-isolated.mjs jekcad
+node .github/scripts/test-isolated.mjs jeksuite
+```
+
+Each command makes a fresh directory, copies the app's manifest inputs, build tools, tests,
+fixtures and browser assets, builds and checks the page, compares it byte for byte with
+the committed output in the checkout and runs the app suite. Use `--no-browser` for the
+Node phase and, for JEKray, `--no-node` for the browser phase. JEKray opens a demo directly
+on both pages, adds a mirror and checks that all four modes restore their own work.
+JEKfilm opens the designer directly and tests editing, exports and recovery from a refused cloud save with a stand-in API.
+JEKion solves a bench and adds a detector. JEKcad models parts and reopens a document.
+Both check that a failed save preserves the edit and that retry sends the same content
+against the original version. JEKsuite manages projects against its test API.
+
+Check site navigation, public links, API compatibility, coating transfers and handoffs
+in the full checkout. The CAD routing check uses the Playwright installation for JEKcad.
+
+```sh
+node --test .github/scripts/film-integration.test.mjs .github/scripts/integration/*.test.mjs
+node --test .github/scripts/cad-routing.browser.mjs
+```
+
+### Keeping changes local
+
+The editors supply button IDs and reporting labels in their own `src/io/usage-clicks.js`.
+Keep existing labels stable. The hub has no automatic click definitions. Reporting, opt-out
+and batching live in `shared/io/usage.js`. New event types also need the API allowlist and
+report labels. Each page installs its own account callbacks through `shared/core/app-hooks.js`.
+Keep mode selection, project state and editor behaviour in the app.
+
+`.github/scripts/integration/rebuilds.test.mjs` compares all five generated pages after private
+reporting edits in each app, a JEKray style edit and shared edits to coatings, STEP and the file picker.
+For the next two comparable product changes, record unrelated apps edited, changed production
+pages and required rebuilds separately from one-time migration work. A full CI run can still check unchanged apps.
+
+The dependency check rejects references to sibling source in manifests, imports and literal file paths.
+Use a local module or declare a module in `shared/`. Keep cross-app tests in `.github/scripts/`.
+[`app-dependencies.txt`](.github/scripts/app-dependencies.txt) records only reviewed computed imports.
+Remove an entry when the import goes away. The clean-directory runs also exercise paths built at runtime.
+
 ## Making a change
 
 1. Ask Claude for the change. It works on its own branch (`claude/…`), never on `main`.

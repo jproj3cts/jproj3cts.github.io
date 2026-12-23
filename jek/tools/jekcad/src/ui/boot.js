@@ -1,26 +1,46 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks, installHooks } from '../../../jekray/src/core/hooks.js';
-import { needsShown } from '../../../jekray/src/ui/pro.js';
-import { usageDrawn, usageStart, wireUsage } from '../../../jekray/src/io/usage.js';
-import { accountLoaded } from '../../../jekray/src/io/account.js';
-import { AS, addInstance, addSubAssembly, addTab, checkClash, deleteTab, mateApply, mateEdit, mateOpen, matePick, poseInstance, renameTab, switchTab, triadPoints, wireAssembly } from './assembly.js';
-import { DR, addOverall, addSheet, deleteDim, deleteSheet, drwDxf, drwPdf, editNote, fitSheet, removeView, setDrwTool, setSheet, setTol, wireDrawing } from './drawing.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks, installHooks } from '../../../shared/core/app-hooks.js';
+import { needsShown } from '../../../shared/ui/pro.js';
+import { usageDrawn, usageStart, wireUsage } from '../../../shared/io/usage.js';
+import { accountLoaded } from '../../../shared/io/account.js';
+import {
+  AS, addInstance, addSubAssembly, addTab, checkClash, deleteTab, mateApply, mateEdit, mateOpen, matePick,
+  poseInstance, renameTab, switchTab, triadPoints, wireAssembly
+} from './assembly.js';
+import {
+  DR, addOverall, addSheet, deleteDim, deleteSheet, drwDxf, drwPdf, editNote, fitSheet, removeView, setDrwTool,
+  setSheet, setTol, wireDrawing
+} from './drawing.js';
 import { STD_PLANES, normDoc } from '../core/doc.js';
-import { app, cadIcons, cadTheme, changed, checkpoint, closeMenus, emit, fileText, on, redo, regenDone, regenNow, regenPending, setCadTheme, setFile, themeNow, toast, undo, wireMenus } from './app.js';
-import { V, cubePart, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom, viewPng, wireCube, wireFly } from './view3d.js';
-import { SK, addConstraint, cancelSketch, dimsShown, drawOverlay, finishSketch, modelDimEdit, modelGeom, overlayPick, setDimsShown, setTool, sketchBar, sketchRight, sketchUndo, startSketch, toScreen, wireSketcher } from './sketcher.js';
+import {
+  app, cadIcons, cadTheme, changed, checkpoint, closeMenus, emit, fileText, on, redo, regenDone, regenNow,
+  regenPending, setCadTheme, setFile, themeNow, toast, undo, wireMenus
+} from './app.js';
+import {
+  V, cubePart, fit, flyStart, flyStop, flyTurn, turnStep, initView, pickAt, project, setMode, setSection, viewFrom,
+  viewPng, wireCube, wireFly
+} from './view3d.js';
+import {
+  SK, addConstraint, cancelSketch, dimsShown, drawOverlay, finishSketch, modelDimEdit, modelGeom, overlayPick,
+  setDimsShown, setTool, sketchBar, sketchRight, sketchUndo, startSketch, toScreen, wireSketcher
+} from './sketcher.js';
 import { closeDialog, editFeature, fieldPick, okDialog, openFeature, showVariables, wireDialog } from './dialog.js';
 import { deleteFeature, deletePart, moveFeature, renderPanel, setRollback, toggleFeatureShown, wirePanel } from './panel.js';
 import { normalToSel, pickHere, selectPick, wirePointer } from './pointer.js';
-import { exportBom, exportDxf, exportParts, exportPdf, importStep, newDocument, openDocData, openFile, restoreSaved, saveFile, wireFiles } from '../io/files.js';
+import {
+  exportBom, exportDxf, exportParts, exportPdf, importStep, newDocument, openDocData, openFile, restoreSaved,
+  saveFile, wireFiles
+} from '../io/files.js';
 import { wireCadAccount } from '../io/cad-account.js';
 import { cadOpenShare, cadOpenShort, cadReadShare, cadShare, cadShareHash, wireShare } from '../io/share.js';
 import { cloudPush, openCloudBench, openCloudList, saveBench, wireCloud } from '../io/cloud.js';
 import { kernelAsk } from '../page/kernel.js';
-import { APP_VERSION, wireNews } from './news.js';
+import { wireNews } from './news.js';
+import { APP_VERSION } from './news-data.js';
+import { USAGE_CLICKS } from '../io/usage-clicks.js';
 
 /* ==========================================================================
-   The page put together: the hooks, every module's wiring, the Part Studio restored (or a new one), the hashes the
+   The page put together: the appHooks, every module's wiring, the Part Studio restored (or a new one), the hashes the
    hub sends (#cloud=<id>, #new), and window.JEKcad for the tests and the console.
    ========================================================================== */
 installHooks({ toast, needsShown, renderPanel });
@@ -30,8 +50,8 @@ if (typeof matchMedia === 'function') matchMedia('(prefers-color-scheme: dark)')
 const saved = restoreSaved();
 setFile(saved || {});
 on('icons', el => cadIcons(el));
-hooks.cadCloseDialog = () => closeDialog();
-wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage();
+appHooks.cadCloseDialog = () => closeDialog();
+wireMenus(); wireSketcher(); wireDialog(); wirePanel(); wireAssembly(); wireDrawing(); wirePointer(); wireFiles(); wireCube(); wireFly(); wireNews(); wireCadAccount(); wireShare(); wireCloud(); wireUsage(USAGE_CLICKS);
 /* the bar's buttons and menus */
 const click = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('click', fn); };
 for (const b of document.querySelectorAll('[data-feature]')) b.addEventListener('click', () => { closeMenus(); openFeature(b.dataset.feature); });

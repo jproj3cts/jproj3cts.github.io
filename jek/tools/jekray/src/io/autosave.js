@@ -1,13 +1,14 @@
-import { EMBED, STORE_KEY, TEST_MODE, cloud, appStoreKey } from '../core/constants.js';
+import { STORE_KEY, cloud, appStoreKey } from '../core/constants.js';
 import { project } from '../state/project.js';
 import { benchToSave } from '../ui/sweeps.js';
 import { setStatus } from '../ui/actions.js';
 import { cloudChanged, cloudNote, cloudOn } from './cloud.js';
-import { keepHere, workChanged } from '../ui/pro.js';
+import { keepHere, workChanged } from '../../../shared/ui/pro.js';
 import { opticChanged } from './designs.js';
-import { benchKeeper } from './earlier.js';
-import { hereSays } from './cloud-save.js';
+import { benchKeeper } from '../../../shared/io/earlier.js';
+import { hereSays } from '../../../shared/io/cloud-save.js';
 import { benchIsOpening } from '../ui/opening.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    Autosave in this browser, and the earlier versions kept alongside it (io/earlier.js: what is kept, and when).

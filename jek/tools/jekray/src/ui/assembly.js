@@ -1,12 +1,13 @@
 import { fmtLen } from '../core/format.js';
 import { asmAxisZ, asmCheck, asmKind, asmMembers, asmOf, asmParaxial, asmPrescription, condSummary, normCond } from '../core/assembly.js';
-import { V, deg, project, typeLabel, uid } from '../state/project.js';
+import { deg } from '../core/maths.js';
+import { V, project, typeLabel, uid } from '../state/project.js';
 import { benchNms, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { paraxial } from '../engines/trace.js';
 import { lensSystem } from '../engines/lens-engine.js';
 import { helpLine, numInput, panel, textField } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { setSelection } from './render.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
@@ -14,7 +15,7 @@ import { exportCad } from '../io/cad-export.js';
 import { exportZmx } from '../io/zmx-export.js';
 import { LENS_STARTS, condMismatch, startDesign } from '../engines/lens-design.js';
 import { asmBenchLight, openLensDesign } from './lens-workspace.js';
-import { acctMark, proMark } from './pro.js';
+import { acctMark, proMark } from '../../../shared/ui/pro.js';
 import { designParts, openDesign } from '../io/designs.js';
 
 /* ---------- Assemblies on the bench ----------

@@ -1,15 +1,15 @@
-import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, designWhy, proMark } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
-import { h } from '../../../jekray/src/ui/dom.js';
-import { filmCurves, filmText } from '../core/film.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro, designWhy, proMark } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
+import { h } from '../../../shared/ui/dom.js';
+import { filmCurves, filmText } from '../../../shared/core/film.js';
 import { film, forgetUndo, render } from '../ui/designer.js';
 import { setStatus, toast } from '../ui/bar.js';
 import { filmAutosave, filmKeepNow, openFilmData, saveFilmFile, savedLink } from './files.js';
-import { placeNew, placeNow } from '../../../jekray/src/core/bench-place.js';
-import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../jekray/src/io/cloud-save.js';
+import { placeNew, placeNow } from '../../../shared/core/bench-place.js';
+import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../shared/io/cloud-save.js';
 
 /* ==========================================================================
    Coatings in the cloud: the same accounts, workspaces, folders and API as every JEK app's benches, so a coating sits
@@ -288,7 +288,7 @@ export function openSpace(at = 'app=jekfilm') {
 }
 export function wireCloud() {
   linkRestore();
-  Object.assign(hooks, { filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); },
+  Object.assign(appHooks, { filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); },
     filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); }, filmCloudShown: cloudShown });
   document.getElementById('btnCloudSave').addEventListener('click', saveToCloud);
   document.getElementById('btnSave').addEventListener('click', saveCoating);

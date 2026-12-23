@@ -1,23 +1,24 @@
-import { NEWS } from './news-data.js';
-import { EMBED, RFAPP } from '../core/constants.js';
+import { EMBED } from '../../../shared/core/runtime.js';
+import { RFAPP } from '../core/constants.js';
 import { exerciseInvite } from './challenge.js';
 import { project } from '../state/project.js';
 import { phoneSheet } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { saveFile, toast, typingIn } from './actions.js';
 import { shareBase, shareHash } from '../io/share.js';
 import { openProjectData } from '../io/open.js';
 import { exp, expOn, expWhy, setExperimental } from './experimental.js';
-import { expWindow } from './exp-window.js';
+import { expWindow } from '../../../shared/ui/exp-window.js';
 import { keeper } from '../io/autosave.js';
-import { earlierRows } from '../io/earlier.js';
-import { diffProject, showValue } from '../io/merge.js';
+import { earlierRows } from '../../../shared/io/earlier.js';
+import { diffProject, showValue } from '../../../shared/io/merge.js';
 import { benchToSave } from './sweeps.js';
 import { openDemo, startTour } from './tours.js';
-import { API_BASE } from '../io/account.js';
+import { API_BASE } from '../../../shared/io/account.js';
 import { accountOffer } from '../io/nudges.js';
-import { goal } from '../io/usage.js';
+import { goal } from '../../../shared/io/usage.js';
 import { themeDark } from './render.js';
+import { NEWS } from './news-data.js';
 
 /* ---------- Version, what's new, citing ---------- */
 export const APP_VERSION = '1.1', APP_DATE = '12 October 2026';

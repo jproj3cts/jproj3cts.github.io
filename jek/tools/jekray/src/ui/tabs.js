@@ -1,9 +1,12 @@
 import { meshMark } from '../core/stl.js';
 import { hooks } from '../core/hooks.js';
-import { LOCKED, clamp, cloud } from '../core/constants.js';
-import { placeNow } from '../core/bench-place.js';
+import { cloud } from '../core/constants.js';
+import { placeNow } from '../../../shared/core/bench-place.js';
 import { saver } from '../io/cloud.js';
-import { allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId, setFuture } from '../state/project.js';
+import {
+  allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId,
+  setFuture
+} from '../state/project.js';
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
@@ -11,13 +14,15 @@ import { requestRender } from './render.js';
 import { benchToSave, pauseAll, restParts, sweepsCarry } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { nameInput } from './tours.js';
 import { changed, markUnsaved, showCtxMenu, toast, updateUndoButtons } from './actions.js';
 import { lightMenuShown } from './panel-cavity.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';
 import { studiesFor, studiesOf } from '../engines/data-export.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { LOCKED } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    Bench tabs: switching, adding and removing benches, the tab row, and the undo history.

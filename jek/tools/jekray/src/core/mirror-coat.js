@@ -1,6 +1,6 @@
-import { faceAmps } from './face-pol.js';
+import { faceAmps } from '../../../shared/core/face-pol.js';
 import { refIndex } from './glass.js';
-import { cabs2 } from './numeric.js';
+import { cabs2 } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================
    A mirror part's coating: its reflection and what it passes, from its layers

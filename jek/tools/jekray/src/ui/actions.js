@@ -1,11 +1,11 @@
 import { bxCopyRecords, bxPasteRecords } from '../core/boxes.js';
 import { beamAt } from '../core/beams-hom.js';
-import { EMBED, LOCKED, PAGE_FORMAT, PAGE_MODE, TEST_MODE, clamp, cloud } from '../core/constants.js';
+import { PAGE_FORMAT, PAGE_MODE, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmOf, asmOfSelection, normAssemblies, remapDesign } from '../core/assembly.js';
 import { liveMates, mateSpread, matesCopied, normMates } from '../core/mates.js';
 import { designOne, makeAssembly, splitAssembly } from './assembly.js';
 import { fmtLen } from '../core/format.js';
-import { V, deg, dropParts, extraSel, future, history, nextName, num, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
+import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, setSuppressed, uid } from '../state/project.js';
 import { makeElement, normElement } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { lastTrace } from '../engines/trace.js';
@@ -19,19 +19,22 @@ import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
 import { renderPanel, showSection, syncPanel } from './panel.js';
-import { h } from './dom.js';
-import { accountGate, keepHere } from './pro.js';
+import { h } from '../../../shared/ui/dom.js';
+import { accountGate, keepHere } from '../../../shared/ui/pro.js';
 import { benchIsOpening } from './opening.js';
 import { checkpoint, redoWords, switchTab, undoWords } from './tabs.js';
 import { openProjectData, parseProjectText } from '../io/open.js';
 import { saveNudge } from '../io/nudges.js';
-import { goal } from '../io/usage.js';
+import { goal } from '../../../shared/io/usage.js';
 import { savesToCloud } from '../io/cloud.js';
-import { downloaded } from '../io/cloud-save.js';
+import { downloaded } from '../../../shared/io/cloud-save.js';
 import { hooks } from '../core/hooks.js';
 import { autosaveNow, scheduleSave } from '../io/autosave.js';
 import { benchToSave, sweepBenchEdited, sweepsHandDone } from './sweeps.js';
 import { openDesign } from '../io/designs.js';
+import { deg, num } from '../core/maths.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { EMBED, LOCKED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    Actions

@@ -1,4 +1,4 @@
-import { h } from '../../../jekray/src/ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 
 /* ==========================================================================
    JEKfilm's bar and what every module shows through it: the toast, the status line, the pop-up menus (a button with

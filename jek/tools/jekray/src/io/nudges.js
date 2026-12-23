@@ -1,11 +1,11 @@
-import { EMBED, cloud } from '../core/constants.js';
+import { cloud } from '../core/constants.js';
 import { phoneSheet } from '../ui/panel.js';
-import { h } from '../ui/dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { measureMode, saveFile, toast } from '../ui/actions.js';
 import { cloudLink, cloudMenuShown, cloudPush, newCloudBench, personalWs, proWhy } from './cloud.js';
 import { menuIcons } from './packs.js';
 import { autosaveNow, scheduleSave } from './autosave.js';
-import { goal, track } from './usage.js';
+import { goal, track } from '../../../shared/io/usage.js';
 import { WORK_EDITS, WORK_MS, nudgeCapOk, offerDue, quietNow, returnDue, workDue } from '../core/nudge.js';
 import { V, extraSel, project, selectedId } from '../state/project.js';
 import { getEl } from '../state/elements.js';
@@ -14,7 +14,10 @@ import { halfSize, sx, sy } from '../ui/render.js';
 import { V3D } from '../ui/view3d.js';
 import { hooks } from '../core/hooks.js';
 import { drag } from '../ui/pointer.js';
-import { FREE_GIVES, UNI_LINE, account, accountKnown, accountsOn, showEmailSignIn, showSubscribe, signIn, signInRow } from './account.js';
+import {
+  FREE_GIVES, UNI_LINE, account, accountKnown, accountsOn, showEmailSignIn, showSubscribe, signIn, signInRow
+} from '../../../shared/io/account.js';
+import { EMBED } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    JEKray's own sign-in prompts, on the bench; the account itself is io/account.js, shared with JEKion and JEKsuite,

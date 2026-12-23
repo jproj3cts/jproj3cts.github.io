@@ -1,4 +1,4 @@
-import { TEST_MODE } from '../../../jekray/src/core/constants.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 import { app, emit, isDark, on, toast } from './app.js';
 
 /* ==========================================================================

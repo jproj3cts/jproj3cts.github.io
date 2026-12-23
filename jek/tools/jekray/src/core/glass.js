@@ -1,6 +1,6 @@
 import { NLC } from './nlc.js';
-import { CATALOG } from './glass-catalog.js';
-import { catalogFind, catalogIndex, catalogRange, glassAlpha, transRange } from './glass-cat.js';
+import { CATALOG } from '../../../shared/core/glass-catalog.js';
+import { catalogFind, catalogIndex, catalogRange, glassAlpha, transRange } from '../../../shared/core/glass-cat.js';
 import { C_NM_GHZ, RF_MAT, rfTanD } from './rf.js';
 
 /* ==========================================================================

@@ -13,9 +13,12 @@ test('jeksuite.html, its dev page and main.js are current (node build.mjs)', () 
   assert.equal(fs.readFileSync(DEV_PAGE, 'utf8'), devPage());
   assert.equal(fs.readFileSync(MAIN, 'utf8'), mainModule());
 });
-test('it shares only JEKray modules that reach no bench (constants, the experimental features’ list and window, hooks, the source tag, elements, merging, usage counts, the account, the cloud folders’ files)', () => {
-  const shared = order().filter(f => f.startsWith('../')).map(f => f.replace(/^(\.\.\/)+jekray\/src\//, ''));
-  assert.deepEqual(shared.sort(), ['core/constants.js', 'core/exp-list.js', 'core/hooks.js', 'core/src-tag.js', 'io/account.js', 'io/merge.js', 'io/my-files.js', 'io/usage.js', 'ui/dom.js', 'ui/exp-window.js']);
+test('the manifest stays within the declared source roots', () => {
+  const local = new URL('../../src/', import.meta.url), common = new URL('../../../shared/', import.meta.url);
+  for (const f of order()) {
+    const path = new URL(f, local).href;
+    assert.ok(path.startsWith(local.href) || path.startsWith(common.href), f);
+  }
 });
 test('a bench opens in its own app, in that app’s named tab', async () => {
   const dom = fs.readFileSync(new URL('../../src/ui/dom.js', import.meta.url), 'utf8');

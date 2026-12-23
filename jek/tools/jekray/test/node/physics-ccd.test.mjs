@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const C = await import('../../src/core/ccd.js');
-const { seededRng } = await import('../../src/core/numeric.js');
+const { seededRng } = await import('../../../shared/core/numeric.js');
 
 const flat = [[300, 1], [1100, 1]];
 const S0 = { nx: 64, ny: 64, qe: [[400, 0.2], [600, 0.6], [1000, 0.1]], exposure: 1e-3, well: 20000, read: 0, dark: 0, gain: 0, bits: 12, offset: 0 };

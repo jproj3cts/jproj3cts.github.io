@@ -1,4 +1,5 @@
-import { nextName, num } from '../state/project.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 
 /* Waveplate: A waveplate (retardance in waves). */
 export const WAVEPLATE = {

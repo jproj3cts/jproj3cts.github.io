@@ -1,5 +1,6 @@
-import { clamp } from '../core/constants.js';
-import { nextName, num } from '../state/project.js';
+import { clamp } from '../../../shared/core/limits.js';
+import { num } from '../core/maths.js';
+import { nextName } from '../state/project.js';
 import { RAY_PATTERNS } from '../engines/trace.js';
 
 /* Fibre: A fibre tip: takes free-space light into a fibre by mode overlap, and sends a fibre network’s light out. */

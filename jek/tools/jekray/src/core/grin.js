@@ -1,7 +1,7 @@
-import { faceRNormal } from './face-pol.js';
-import { clamp } from './constants.js';
+import { faceRNormal } from '../../../shared/core/face-pol.js';
+import { clamp } from '../../../shared/core/limits.js';
 import { C_NM_GHZ, PRINTER, RF_MAT, mixA, mixEps, mixFill } from './rf.js';
-import { solveLinear } from './numeric.js';
+import { solveLinear } from '../../../shared/core/numeric.js';
 
 /* ---------- A graded-index RF lens, printed ----------
    A flat disc whose index falls from its centre to its edge: printed in one material, the

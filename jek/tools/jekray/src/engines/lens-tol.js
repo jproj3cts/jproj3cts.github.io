@@ -1,6 +1,6 @@
 import { surfaceParts } from './lens-design.js';
 import { cloneP, meritTerms } from './lens-opt.js';
-import { seededRng, solveLinear } from '../core/numeric.js';
+import { seededRng, solveLinear } from '../../../shared/core/numeric.js';
 
 /* ==========================================================================
    Tolerancing a lens design: how much worse it gets as it is made

@@ -1,7 +1,7 @@
-import { DESIGNER, EMBED, OPTIC, OPTIC_FORMAT, PAGE_MODE, RFAPP, RFD, RFD_FORMAT, TEST_MODE, VERSION, cloud } from '../core/constants.js';
+import { DESIGNER, OPTIC, OPTIC_FORMAT, PAGE_MODE, RFAPP, RFD, RFD_FORMAT, VERSION, cloud } from '../core/constants.js';
 import { asmCheck, asmKind, asmMembers, asmOfSelection, assemblies, normAssemblies, remapDesign } from '../core/assembly.js';
 import { closeRfDesign, isRfAsm, newRfDesign, openRfDesign, rfDesignAsm, rfDesignOpen, rfFollowHorns, rfPlaceOnBench } from '../ui/rf-workspace.js';
-import { V, deg, nextName, project, uid } from '../state/project.js';
+import { V, nextName, project, uid } from '../state/project.js';
 import { isOpticUid, normElement, opticUid } from '../state/elements.js';
 import { benchToSave } from '../ui/sweeps.js';
 import { setSelection } from '../ui/render.js';
@@ -11,8 +11,10 @@ import { checkpoint } from '../ui/tabs.js';
 import { asmMoveTo, asmPlace, draftAssembly, makeAssembly, newLensDesign } from '../ui/assembly.js';
 import { asmBenchLight, closeLensDesign, lensDesignAsm, lensDesignOpen, openLensDesign, placeOnBench } from '../ui/lens-workspace.js';
 import { benchName } from '../state/tabs.js';
-import { track } from './usage.js';
-import { account, accountsOn, api } from './account.js';
+import { track } from '../../../shared/io/usage.js';
+import { account, accountsOn, api } from '../../../shared/io/account.js';
+import { deg } from '../core/maths.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    The designers, and the benches that use their designs

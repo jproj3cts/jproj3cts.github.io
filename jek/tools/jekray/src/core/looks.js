@@ -1,4 +1,4 @@
-import { coatR, mirrorR, stackAmp } from './coatings.js';
+import { coatR, mirrorR, stackAmp } from '../../../shared/core/coatings.js';
 import { refIndex } from './glass.js';
 import { nlcConvert } from './nlc.js';
 

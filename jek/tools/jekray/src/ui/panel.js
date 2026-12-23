@@ -1,11 +1,13 @@
 import { hooks } from '../core/hooks.js';
 import { tourSweep } from './tours.js';
-import { BEAM_Z, TEST_MODE } from '../core/constants.js';
+import { BEAM_Z } from '../core/constants.js';
 import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
-import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
+import {
+  V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, suppressedPart, typeLabel, uid
+} from '../state/project.js';
 import { onTab } from '../state/tabs.js';
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
@@ -35,8 +37,8 @@ import { cavitiesOf } from '../engines/cavity.js';
 import { changed, duplicate, duplicateSel, lockedSays, removeEl, removeEls, suppressEls, toast } from './actions.js';
 import { checkpoint, checkpointWith, dropStep, selectEl, snapshot, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
-import { h } from './dom.js';
-import { SWEEP_LABELS, openSweeps } from './sweeps-window.js';
+import { h } from '../../../shared/ui/dom.js';
+import { TEST_MODE } from '../../../shared/core/runtime.js';
 
 /* ==========================================================================
    Properties panel
@@ -316,6 +318,12 @@ export function wireNumbers() {
 }
 
 export const wavelengthLimit = v => (v > 1e6 ? 'Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts' : '');
+/* the label a panel gives a setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the Sweeps dock names and
+   units its rows by it (ui/sweeps-window.js) */
+const SWEEP_LABELS = new Map();
+export const panelSweepLabel = key => SWEEP_LABELS.get(key);
+let openPanelSweep;
+export function wirePanelSweeps(open) { openPanelSweep = open; }
 /* An element parameter with its optional sweep button */
 /* A number's input and its sweep button (∿): pressed, it sweeps the number over a range (if it is not swept yet) and
    opens the Sweeps dock under the bench at that sweep's row, where the whole of a sweep is edited and played
@@ -336,7 +344,7 @@ function paramBits(label, el, path, opts, id) {
   const sweepIt = () => {
     const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
     if (!S[path]) { checkpoint(); S[path] = Object.assign(sweepDefault(path, getPath(e, path), e), tourSweep(e, path)); changed(true); }
-    openSweeps('play', key);
+    openPanelSweep(key);
   };
   const toggle = opts.noSweep ? null : h('button', {
     class: 'rt-sweep-toggle' + (sw ? ' on' : ''), type: 'button', 'aria-pressed': sw ? 'true' : 'false', title: tip, 'aria-label': tip,

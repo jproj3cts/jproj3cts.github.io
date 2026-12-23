@@ -1,4 +1,4 @@
-import { unit3 } from '../core/numeric.js';
+import { unit3 } from '../../../shared/core/numeric.js';
 import { getEl } from '../state/elements.js';
 import { lastTrace } from './trace.js';
 import { cavModes, cavSolved, findCavities } from './cavity.js';
@@ -30,7 +30,6 @@ import { PUP_MAPS, pmapDir } from './scatter-pupil-map.js';
 export const PUP_FRESNEL = 10;
 const PUP_TOL = 1e-8, PUP_RESTART = 40, PUP_ITERS = 200;
 
-const add3 = (a, b, s = 1) => [a[0] + s * b[0], a[1] + s * b[1], a[2] + s * b[2]];
 const dotp = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 /* The plan for a particle at world point Cw in a degenerate (or near-degenerate) two-mirror cavity, from the tracer's

@@ -1,11 +1,14 @@
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { selected } from '../state/elements.js';
 import { showAboveDock } from './render.js';
-import { beginEdit, bindSync, endEdit, fid, numInput, panelInto, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
-  WAVES, activityNow, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll, playAll, studyText, sweepBack,
-  sweepEdited, sweepEta, sweepFrac, sweepJob, sweepKey, sweepLimit, sweepShowsField, sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease,
-  syncPhases
+  beginEdit, bindSync, endEdit, fid, numInput, panelInto, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay,
+  withRefs, panelSweepLabel
+} from './panel.js';
+import {
+  WAVES, activityNow, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
+  playAll, studyText, sweepBack, sweepEdited, sweepEta, sweepFrac, sweepJob, sweepKey, sweepLimit, sweepShowsField,
+  sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { fmtNum } from '../core/format.js';
 import { project } from '../state/project.js';
@@ -13,7 +16,7 @@ import { benchName } from '../state/tabs.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
-import { needMark } from './pro.js';
+import { needMark } from '../../../shared/ui/pro.js';
 import { openVideo } from '../io/video.js';
 import { studyJob, sweepPace } from './optimise.js';
 import { studiesOf } from '../engines/data-export.js';
@@ -168,17 +171,16 @@ export function sweepsListChanged() {
 
 /* the label a panel gives a setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the dock names and units
    its rows by it. A part not looked at since its bench was opened has its panel made once, out of sight, for them */
-export const SWEEP_LABELS = new Map();
 const labelled = new WeakSet();
 function swLabel(el, path) {
   const key = sweepKey(el, path);
-  if (!SWEEP_LABELS.has(key) && !labelled.has(el) && !(path in PLACE_UNIT)) {
+  if (!panelSweepLabel(key) && !labelled.has(el) && !(path in PLACE_UNIT)) {
     labelled.add(el);
     const box = h('aside', { class: 'rt-panel rt-dataprobe', 'aria-hidden': 'true' });
     document.body.append(box);
     try { panelInto(box, el); } catch (err) { /* its path will do */ } finally { box.remove(); }
   }
-  return SWEEP_LABELS.get(key) || paramLabel(path);
+  return panelSweepLabel(key) || paramLabel(path);
 }
 /* a swept setting's name on the other tabs and in a video's caption: the words the page has for it, else its panel's */
 export const settingName = (el, path) => paramNamed(path) ? paramLabel(path) : swLabel(el, path).replace(/\s*\(.*\)$/, '');

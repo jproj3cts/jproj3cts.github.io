@@ -1,8 +1,8 @@
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
 import { autosaveText, keeper, scheduleSave, wireAutosave } from '../io/autosave.js';
-import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, TEST_MODE, cloud, cloudOpening } from '../core/constants.js';
-import { hooks, installHooks } from '../core/hooks.js';
+import { DESIGNER, PAGE_MODE, PAGE_QUERY, cloud, cloudOpening } from '../core/constants.js';
+import { hooks } from '../core/hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
 import { atomLines, gasDamping, sphereAlpha, trapAlpha, trapPhysics, waterViscosity } from '../core/traps.js';
 import { zeemanLines, zeemanStates } from '../core/zeeman.js';
@@ -17,22 +17,27 @@ import { grinDesign, normGrin } from '../core/grin.js';
 import { TYPE_LABEL } from '../parts/registry.js';
 import { V, project, selectOne, setFuture, setHistory, setProject, uid, history } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
-import { stackAmp } from '../core/coatings.js';
+import { stackAmp } from '../../../shared/core/coatings.js';
 import { VSRC, allSources, demoProject, getEl, loadProject, opticUid, selected, serialize, lightOf } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshHull, parseSTL } from '../core/stl.js';
 import { meshTopView } from '../core/topview.js';
 import { compileMaskExpr, maskFns } from '../core/mask.js';
-import { lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceKeyNow, traceScene, setTraceStoreTest, traceStore, traceStoreHits } from '../engines/trace.js';
 import {
-  beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs, rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
+  lastTrace, lastTraceKey, lastTraceMs, setLastTraceKey, traceCount, traceKeyNow, traceScene, setTraceStoreTest,
+  traceStore, traceStoreHits
+} from '../engines/trace.js';
+import {
+  beamPowerShare, benchStyleShown, bez, byPowerOn, fibreSegs, powerFade, powerTop, rayDensity, rayLegs,
+  rayPowerShare, rayTops, handlePos, baseHandlePos, hornShape, requestRender, resize, segPlanes, selection,
   setSelection, sx, sy, toScr, wireRender, lightLayer, drawCount, otherHalf
 } from './render.js';
 import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
 import {
-  benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing, renderedPeriod, showActivityNow,
-  activityBars, activityNow, frameBytes, framesBytes, setFrameBudget, setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
+  benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing,
+  renderedPeriod, showActivityNow, activityBars, activityNow, frameBytes, framesBytes, setFrameBudget,
+  setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
 } from './sweeps.js';
 import { sweepAudit } from './sweep-audit.js';
 import { stepInfo } from '../engines/sweep-store.js';
@@ -49,17 +54,23 @@ import { INST } from './instruments.js';
 import { ELEC_UI } from './elec.js';
 import { steerIsPlaying, wireSteer } from './steer.js';
 import { ELEC } from '../engines/elec.js';
-import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons } from './optimise.js';
-import { pinBoxes, pins, renderPanel, setPins, syncPanel, togglePin, wireNumbers, viewState, vs } from './panel.js';
+import { METRICS, metricRaw, optimise, optimiseMany, scanGen, scanSweep, sensitivity, updateSweepButtons, partHeadline } from './optimise.js';
+import { pinBoxes, pins, renderPanel, setPins, syncPanel, togglePin, wireNumbers, viewState, vs, wirePanelSweeps } from './panel.js';
 import { portPower } from './panels.js';
 import { materialOptions, partAssumptions } from './plots.js';
 import { cavityLater } from './panel-cavity.js';
-import { hankel, ihankel, popFieldSeries, popGaussian, popLeg, popPower, popRadii, popStats, popSurface, popW, qdht, setBAB_N } from '../engines/field.js';
+import {
+  hankel, ihankel, popFieldSeries, popGaussian, popLeg, popPower, popRadii, popStats, popSurface, popW, qdht,
+  setBAB_N
+} from '../engines/field.js';
 import { cavEventABCD, cavModes, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { vfPupil } from '../engines/vector-focus.js';
 import { popScreen } from '../engines/phase-screen.js';
 import { field2Vector, interp2, popGaussAxes, popGaussian2, popLeg2, popStats2, popSurface2 } from '../engines/field2d.js';
-import { popGroupCut, popGroups, popKeyOf, popPerFor, popRun, popRunCard, popSliceCache, popSources, popStepCache, segW, popState } from '../engines/beam-tree.js';
+import {
+  popGroupCut, popGroups, popKeyOf, popPerFor, popRun, popRunCard, popSliceCache, popSources, popStepCache, segW,
+  popState
+} from '../engines/beam-tree.js';
 import { fieldGpuInfo, fieldGpuStart, gpuBegin, gpuDown, gpuEnd, gpuLaunch, setGpuLinePasses } from '../engines/field-gpu.js';
 import { closeupInfoAt, fieldAlongLine, fieldAtPoint, volData, volDisp } from '../engines/volume.js';
 import { HEAVY_MS, clipNote, fieldCost, popShown } from './heavy.js';
@@ -74,7 +85,10 @@ import {
 import { addBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
 import { AI_ANGLE, AI_FIELDS, AI_WHAT, aiFieldsOf, aiGuideText, docsParams } from '../io/guide.js';
-import { b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, shortUrl, showShare, uiState, unb64u, wireShare } from '../io/share.js';
+import {
+  b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, shortUrl, showShare, uiState,
+  unb64u, wireShare
+} from '../io/share.js';
 import { openProjectData, parseProjectText, wireOpen } from '../io/open.js';
 import { parseZmx, zmxToElement, readZmxFile } from '../io/zmx-import.js';
 import { zmxAssembly, zmxPart } from '../io/zmx-export.js';
@@ -85,32 +99,35 @@ import { ghostPrescription } from '../engines/lens-ghost.js';
 import { meritReport, optProblem } from '../engines/lens-opt.js';
 import { makeAssembly, newLensDesign, splitAssembly } from './assembly.js';
 import { PALETTES, exp, expOn, followExperimental, palettesOn, setExperimental, stlElement } from './experimental.js';
-import { EXPERIMENTAL, EXP_KEY, EXP_PICKS } from '../core/exp-list.js';
+import { EXPERIMENTAL, EXP_KEY, EXP_PICKS } from '../../../shared/core/exp-list.js';
 import { stepElements, wireStep } from '../io/step.js';
-import { stepImportBytes } from '../io/step-reader.js';
+import { stepImportBytes } from '../../../shared/io/step-reader.js';
 import { wireCommands } from './commands.js';
 import { wireRecent } from '../io/recent.js';
 import { wirePicker } from './picker.js';
 import { wireRail } from './rail.js';
 import { normPack, packAssess, packFromSelection, packPut, packRemove, packTrustOf, placePackPart, wirePacks } from '../io/packs.js';
 import { packTrustLabel } from '../core/packsig.js';
-import { accountLoaded, accountsOn, proLink, wireAccount } from '../io/account.js';
+import { accountLoaded, accountsOn, proLink, wireAccount } from '../../../shared/io/account.js';
 import { returnNudge, wireNudges } from '../io/nudges.js';
 import { cloudLink, openCloudBench, openSpace, wireCloud } from '../io/cloud.js';
 import { benchOpened, benchOpening } from './opening.js';
-import { designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign, placeDesignFile, setOpticTabs, wireOptic } from '../io/designs.js';
+import {
+  designContent, modePage, opticFollow, opticHash, opticOffers, opticPageSetup, opticShow, placeDesign,
+  placeDesignFile, setOpticTabs, wireOptic
+} from '../io/designs.js';
 import { wireCart } from '../io/order.js';
 import { APP_VERSION, EXAMPLES, hideWelcome, showWelcome, wireNews } from './news.js';
 import { scriptCalls } from './script-calls.js';
 import { runScript, scriptRunning, stopScript, wireScripts } from './scripts.js';
 import { exportData, exportEverything, plotsData, wireDataExport } from '../io/data-export.js';
-import { wireFigure } from '../io/figure.js';
+import { wireFigure, renderFrame } from '../io/figure.js';
 import { wireVideo } from '../io/video.js';
 import { wireTasters } from '../io/tasters.js';
 import { gatherData } from '../engines/data-export.js';
 import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, updateEmpty, wireTours } from './tours.js';
 import { wireMenus } from './menus.js';
-import { wireSweepsWindow } from './sweeps-window.js';
+import { openSweeps, wireSweepsWindow } from './sweeps-window.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
 import { FW, TW, WORKERS_OK, fieldWorker, fwBusy, fwWaiting, fwMismatch, fwProject, fwRequest, newAppWorker } from '../page/workers.js';
 import { LIN_STATS, scatKept, scatterCached, scatterPlain, scatterPrep } from '../engines/scatter.js';
@@ -127,15 +144,16 @@ import { benchCoats, designInFilm, filmDocOn, filmFolder, filmStale, updateFilms
 import { designFigures, designPrescription } from '../engines/lens-design.js';
 import { anaSystems, footprints, huygensPsf, mtfAnalysis, psfAnalysis, relIllum, spotDiagram } from '../engines/lens-analysis.js';
 import { besselJ01, besselZerosJ0 } from '../core/special.js';
-import { goal, usageDrawn, usageStart, wireUsage } from '../io/usage.js';
-import { fromIgTag, srcTag } from '../core/src-tag.js';
+import { goal, usageDrawn, usageStart, wireUsage } from '../../../shared/io/usage.js';
+import { fromIgTag, srcTag } from '../../../shared/core/src-tag.js';
 import { phosphorRead } from './phosphor.js';
 import { fieldWasmStart } from '../engines/field-wasm.js';
-import { renderFrame } from '../io/figure.js';
-import { partHeadline } from './optimise.js';
 import { exerciseLeave, exerciseOn, exerciseOptimise, exerciseSync, exerciseTick, startExercise, wireChallenge } from './challenge.js';
 import { CHALLENGES, EXERCISES, exerciseArrival, exerciseById } from '../core/exercises.js';
 import { fieldCardLast, fieldCardMode, setFieldOn, wireFieldCard } from './field-card.js';
+import { installHooks } from '../../../shared/core/app-hooks.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { USAGE_CLICKS } from '../io/usage-clicks.js';
 
 /* Recording mode (J.kiosk, ?kiosk): the busy banner, the side panel, the notes (welcome, empty bench,
    sign-in), toasts, the minimap and the coordinates hidden, nothing selected; opts.all hides the parts rail and the
@@ -159,7 +177,8 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
+wirePanelSweeps(key => openSweeps('play', key));
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 

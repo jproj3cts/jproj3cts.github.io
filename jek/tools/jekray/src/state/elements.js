@@ -1,6 +1,7 @@
 import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
-import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, ZOOM_MAX, clamp } from '../core/constants.js';
+import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION } from '../core/constants.js';
+import { ZOOM_MAX, clamp } from '../../../shared/core/limits.js';
 import { keptAssemblies, normAssemblies } from '../core/assembly.js';
 import { keptMates, normMates } from '../core/mates.js';
 import { hooks } from '../core/hooks.js';
@@ -10,7 +11,8 @@ import { applyRf, normRf } from '../core/rf.js';
 import { applyPulse, isLaserLike, syncLine } from '../core/pulses.js';
 import { RF } from '../parts/rf.js';
 import { PARTS, PART_BY_KEY, TYPE_LABEL } from '../parts/registry.js';
-import { allFibres, allParts, normCoat, normMat, num, partitionParts, project, selectedId, setProject, uid } from './project.js';
+import { num } from '../core/maths.js';
+import { allFibres, allParts, normCoat, normMat, partitionParts, project, selectedId, setProject, uid } from './project.js';
 import { ensureBenches } from './tabs.js';
 import { ACCURACIES, accuracyNew, normAccCustom } from './accuracy.js';
 import { loadGen, setLoadGen, sourceLines, tippable, zOf } from '../engines/trace.js';

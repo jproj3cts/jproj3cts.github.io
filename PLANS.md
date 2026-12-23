@@ -15,16 +15,9 @@ How to keep it:
 
 ## In progress
 
-- **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure`, moving shared modules to `jek/tools/shared/`.
-  Restore point `pre-shared-restructure` (see CLAUDE.md). Waiting on Qiongyuan before deciding how it lands.
-
-- **The QA campaign and the user simulator** (owner, 23 Dec 2026). Branch `qa-campaign`, waiting for the owner's review;
-  it goes to main as one release, API changes included. 103 simulated visits, 313 entries in the ledger
-  `usersim/USERSIM-BUGS.md`, each reproduced before it was logged; 304 fixed. Tasks, rules and the menu checklist's
-  outcome in `usersim/SYLLABUS.md`. It contains main as of `fed990af`. Reset point: the branch `pre-qa-campaign`; never
-  push to it, merge into it or delete it. It changes most of JEKray's modules, so it and `shared-restructure` will
-  conflict: whichever lands second takes the work. Next, if the owner likes the result: real users on the same tasks, then
-  perhaps a second campaign.
+- **The `shared/` restructure** (Qiongyuan). Branch `shared-restructure`, pull request 56, moving shared modules to
+  `jek/tools/shared/`. Restore point `pre-shared-restructure` (see CLAUDE.md). `main`, the QA campaign included, was merged
+  into it on 23 Dec 2026 (owner): Qiongyuan's layout, `main`'s behaviour. Ready to merge once its checks pass.
 
 ## Decided, not started
 
@@ -44,15 +37,9 @@ How to keep it:
   - 5: saving and keeping routes.
   Each needs its own plan agreed with the owner before building.
 
-### QA campaign: the owner's decisions (23 Dec 2026)
-Asked one by one from the ledger (`USERSIM-BUGS.md`, the US numbers). All of it goes in one release with the campaign's
-fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork fix included. An item is deleted here when it is built.
-
-**The back of a screen** (US-127) stops light in benches saved before the release too: the owner chose one rule for every bench (23 Dec 2026), knowing that a screen left in the beam to catch a reflection goes dark behind until its box is unticked. The panel and the release notes say so.
-
-**To deploy with the release** (the owner, in `jek-api/`; its README says it too): `npm run migrate:remote` (0025_bench_tabs.sql) first, then `npm run deploy`. No new secret. The pages work with the old API and the new.
-
-**After the release**
+### After the QA campaign (owner, 23 Dec 2026)
+From its ledger (`USERSIM-BUGS.md`, the US numbers). Its reset point is the branch `pre-qa-campaign`: never push to it,
+merge into it or delete it. Next: real users on the same tasks, then perhaps a second campaign.
 - Broadband light traced in several colours (US-135): in the docs' Assumptions now.
 - Prisms, gratings, corner cubes and lenses at steep angles in Gaussian beams (US-198), one at a time; the docs say it now.
 - A plan for the field's own readouts (US-54, overhaul 3), for the owner to agree before it is built.

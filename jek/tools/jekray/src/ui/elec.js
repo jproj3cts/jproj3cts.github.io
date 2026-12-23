@@ -1,25 +1,30 @@
-import { clamp } from '../core/constants.js';
 import { fmtHz, fmtTime } from '../core/format.js';
-import { V, deg, nextName, project } from '../state/project.js';
+import { V, nextName, project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { benchName } from '../state/tabs.js';
 import { frame } from '../core/mask.js';
-import { bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre, selInk, sx, sy, untinted, inkFill } from './render.js';
+import {
+  bodyFill, ctx, drawNetBody, figure, getCss, keepOffLabel, portR, pathLocal, portFill, portsInUse, removeFibre,
+  selInk, sx, sy, untinted, inkFill
+} from './render.js';
 import { pkey, portName, portWorld, portsOf, portsOfOptic } from '../engines/fibre.js';
 import {
-  CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
-  customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line, partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
+  CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH,
+  boxH, circ, customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line,
+  partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
 } from '../engines/elec.js';
 import { loopOf, loopSystem } from '../engines/loop.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
 import { helpLine, bindSync, panel, param, propTable, readRow, selectField, textField } from './panel.js';
-import { h } from './dom.js';
+import { h } from '../../../shared/ui/dom.js';
 import { readoutBox, partnerSection } from './panels.js';
 import { drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 import { changed } from './actions.js';
 import { exp } from './experimental.js';
 import { checkpoint } from './tabs.js';
+import { deg } from '../core/maths.js';
+import { clamp } from '../../../shared/core/limits.js';
 
 /* ==========================================================================
    Electronics on the page: the blocks' symbols, their panels and instruments (the scope, the

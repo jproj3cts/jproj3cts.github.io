@@ -5,7 +5,7 @@ import { frame, toWorld } from '../../core/mask.js';
 import { ctx, pathLocal, selInk, sx, sy } from '../render.js';
 import { hitPlate } from './hits.js';
 import { panel, param, textField } from '../panel.js';
-import { h } from '../dom.js';
+import { h } from '../../../../shared/ui/dom.js';
 
 /* Link plane on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/link.js */
 

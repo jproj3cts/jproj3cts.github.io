@@ -19,8 +19,8 @@
 /jek/tools/jekray-licence.html              @jproj3cts
 
 # what is free, what is paid, and signing in (shared by every app)
-/jek/tools/jekray/src/ui/pro.js             @jproj3cts
-/jek/tools/jekray/src/io/account.js         @jproj3cts
+/jek/tools/shared/ui/pro.js                 @jproj3cts
+/jek/tools/shared/io/account.js             @jproj3cts
 /jek/tools/jekray/src/io/cloud.js           @jproj3cts
 
 # the key that checks signed part packs

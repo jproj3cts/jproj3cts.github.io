@@ -1,14 +1,17 @@
-import { EMBED, TEST_MODE, cloud, cloudOpening, setCloud, setCloudOpening } from '../../../jekray/src/core/constants.js';
-import { hooks } from '../../../jekray/src/core/hooks.js';
-import { designPro, designWhy, needsShown } from '../../../jekray/src/ui/pro.js';
-import { track } from '../../../jekray/src/io/usage.js';
-import { h } from '../../../jekray/src/ui/dom.js';
+import { EMBED, TEST_MODE } from '../../../shared/core/runtime.js';
+import { appHooks } from '../../../shared/core/app-hooks.js';
+import { designPro, designWhy, needsShown } from '../../../shared/ui/pro.js';
+import { track } from '../../../shared/io/usage.js';
+import { h } from '../../../shared/ui/dom.js';
 import { app, emit, fileText, setStatus, toast } from '../ui/app.js';
 import { keepWorkNow, openDocData, saveFile, savedLink, scheduleSave } from './files.js';
-import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../shared/io/account.js';
 import { cadSignIn } from './cad-account.js';
-import { placeNow } from '../../../jekray/src/core/bench-place.js';
-import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../jekray/src/io/cloud-save.js';
+import { placeNow } from '../../../shared/core/bench-place.js';
+import { askOpen, barSave, cloudSaver, hereSays, openedOld, savePlace, saveShown, versionName } from '../../../shared/io/cloud-save.js';
+
+export let cloud = null, cloudOpening = false;       // the cloud document this one is linked to, and while one is being opened
+const setCloud = v => { cloud = v; }, setCloudOpening = v => { cloudOpening = v; };
 
 /* ==========================================================================
    Cloud documents, as JEKion's benches: the same accounts, workspaces and API, so a person's JEKsuite holds every
@@ -253,9 +256,9 @@ export function cloudGates() {
   document.getElementById('btnCloudHist').disabled = !cloud;
 }
 export function wireCloud() {
-  hooks.cadBack = (at, text, name) => { if (at !== placeNow()) saver.sendLeft(cloud, text, name); saver.backTo(at); document.getElementById('docName').value = app.file.name; };
-  hooks.cadCloudChanged = cloudChanged; hooks.cadCloudLinked = () => !!cloud;
-  hooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
+  appHooks.cadBack = (at, text, name) => { if (at !== placeNow()) saver.sendLeft(cloud, text, name); saver.backTo(at); document.getElementById('docName').value = app.file.name; };
+  appHooks.cadCloudChanged = cloudChanged; appHooks.cadCloudLinked = () => !!cloud;
+  appHooks.cadAccountChanged = () => { cloudGates(); saver.leaseStart(); if (cloud && cloud.dirty) cloudPush({ quiet: true }); };
   if (!accountsOn()) { cloudGates(); return; }
   cloudRestore();
   cloudGates();

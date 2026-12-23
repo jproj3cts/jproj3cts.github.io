@@ -59,3 +59,14 @@ on the laptop and the server.
 | SP-46 | Escape on a menu also unselects the part and shuts its panel | D21N |
 | SP-47 | Searching for "laser" puts the fibre laser first | B21N C21N |
 | SP-48 | The first return from 3D leaves the flat view 8 px off | E21S |
+
+## Checked, batch 1 (23 Dec 2026, by an agent that made none of the visits)
+- **Confirmed**, to be fixed on `qa-campaign-2`: SP-20 (`renderedPeriod`, ui/sweeps.js:572, does not ask whether the field is on show), SP-22 (`tick`,
+  ui/optimise.js:838, updates the panel a frame before the bench), SP-23 (the key's words), SP-24, SP-25, SP-31 (the warning goes on the
+  map), SP-33 (ui/actions.js:502 thins by pieces, not rays), SP-34 (`drawPopOn`, ui/heavy.js:244: a waist thinner than a pixel), SP-35, SP-36
+  (engines/diffraction.js, `cut`: fine points only near the peak), SP-41, SP-44, SP-45, SP-46, SP-47, SP-48.
+- **Confirmed, wait for the owner** (they change a figure the program gives): SP-30, the Strehl ratio away from focus (engines/diffraction.js:571-607 sums a phase
+  the grid cannot follow: 0.0256 where 1.9e-5 is right); SP-32, the back focal distance off the axis (engines/trace.js:3112, one probe ray
+  where the focal length averages two).
+- **The owner's choice**: SP-21 (24 places a cycle is meant; about 30 a second would look even), SP-31 (averaging each pixel of the map), SP-42 (US-24, US-214), SP-43 (US-313).
+- **Known**: SP-40 (US-8, US-274: the owner chose when it opens).

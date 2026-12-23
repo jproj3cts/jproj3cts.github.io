@@ -680,10 +680,10 @@
   .rt-pairbox > input:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   .rt-f input[type=color] { padding: 0.15rem; height: 2.1rem; cursor: pointer; }
   /* a part's own colours: the colour, what it is set to, and Default */
-  .rt-partcol .rt-colpick { display: flex; align-items: center; gap: 0.4rem; }
+  .rt-partcol .rt-colpick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
   .rt-partcol .rt-colpick input[type=color] { flex: none; width: 2.6rem; height: 1.75rem; }
   .rt-partcol .rt-colpick input.unset { opacity: 0.35; }
-  .rt-partcol .rt-colstate { flex: 1; min-width: 0; font-family: var(--jek-mono); font-size: 0.8rem; color: var(--jek-ink-soft); }
+  .rt-partcol .rt-colstate { flex: 1 0 auto; font-family: var(--jek-mono); font-size: 0.8rem; color: var(--jek-ink-soft); }
   .rt-partcol .rt-colpick .rt-btn { flex: none; padding: 0.15rem 0.5rem; }
   .rt-f input:focus, .rt-f select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   .rt-check { display: flex; align-items: center; gap: 0.4rem; font-weight: 500; cursor: pointer; }
@@ -1059,7 +1059,7 @@
   /* File › Export figure: the kinds as tabs, the choices beside a preview of the figure */
   .rt-figtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.7rem; }
   .rt-figtabs .rt-btn.on { background: var(--jek-ink); color: var(--rt-surface); border-color: var(--jek-ink); }
-  .rt-figbody { display: grid; grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .rt-figbody { display: grid; grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
   .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
   .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
   .rt-figrow.long { grid-column: 1 / -1; }          /* a choice in more words than half the width holds */
@@ -1547,10 +1547,13 @@
   .rt-btn.rt-mbar[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
   @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) {
     #btnExamples, #btnShare { display: none; }
-    /* submenus open in place, under their item */
+  }
+  /* where the menus scroll (the same widths as the phone's rules below), a submenu beside one would be cut off inside it:
+     it opens in place, under its item */
+  @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
     .rt-sub { flex-wrap: wrap; }
     .rt-sub > .rt-menu { position: static; flex-basis: 100%; box-shadow: none; border: 0; padding-left: 1.2rem; }
-    /* where they open in place, a submenu's items carry the badge, not the submenu (no room for both) */
+    /* there its items carry the badge, not the submenu (no room for both) */
     .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { content: none; }
   }
   .rt-menu button:disabled { opacity: 0.45; cursor: default; background: none; }
@@ -2384,7 +2387,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td input[type=text]:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; text-align: left; }
   .rt-swtable td select { height: 1.5rem; padding: 0 0.2rem; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none; color: var(--jek-ink); font: 600 0.875rem var(--jek-sans); cursor: pointer; }
   .rt-swtable td select:hover, .rt-swtable td select:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
-  .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }
+  .rt-tol-vars .rt-tolpm { width: 9.75rem; margin-left: 0.25rem; }
   /* the longest waveform's name, and what stands in an empty Steps (auto), in full */
   .rt-swtable td select { min-width: 5.2rem; }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
@@ -2475,7 +2478,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             </div>
             <div class="sep"></div>
             <button type="button" role="menuitem" data-icon="parts" id="btnShowPanel" title="The panel of the selection, or of the bench, after its × closed it">Side panel</button>
-            <button type="button" role="menuitem" data-click="btnSideTab" data-icon="parts" title="The Bench panel: every part on the bench, and the count of its rays">Parts list and readout</button>
+            <button type="button" role="menuitemcheckbox" id="btnPartsList" aria-checked="false" data-click="btnSideTab" data-icon="check" title="The Bench panel: every part on the bench, and the count of its rays">Parts list and readout</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnDisplay" data-icon="beam" title="How the bench is drawn: the names, the theme, the grid holes, the parts rail and the fading of weak light">Display…</button>
           </div>
@@ -2936,7 +2939,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. Everything done in the apps themselves needs only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders in JEKsuite. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>
@@ -4631,6 +4634,161 @@ function gifLzw(index, min) {
   put(eoi);
   if (nbits) out.push(acc & 255);
   return Uint8Array.from(out);
+}
+/* ==========================================================================
+   A WebM or MP4 file written round frames already encoded (by the browser's VideoEncoder), with no library: one track
+   of video, each frame at the time it is given and shown until the next, however long it took to make. Two containers:
+     WebM   (Matroska, RFC 9559, and WebM's own rules) round VP8 or VP9: the header, what the file holds, an index of
+            its clusters (so it can be sought in), then the clusters, one from each key frame;
+     MP4    (ISO 14496-12, -14 and -15) round H.264: ftyp, moov with its sample tables, then the frames (mdat), so it
+            plays as it arrives.
+   videoFrames counts the frames in a file of either, made here or by the browser's own recorder, by reading it. Pure: no
+   page, so the tests read the files back.
+     writeWebm({ codec, w, h, frames, seconds, colour })  or  writeMp4({ w, h, frames, seconds, colour, config })
+       frames   { data: Uint8Array, key: is it a key frame, t: when it is shown (s) }, in order, the first a key frame
+       seconds  how long the whole clip lasts
+       colour   the encoder's colour space (VideoColorSpace), or null
+       config   H.264's decoder configuration record (the encoder's `description`)
+   Each returns the file as a list of Uint8Arrays, for a Blob.
+   ========================================================================== */
+
+/* the colour space's names as both containers number them (ITU-T H.273) */
+const VF_PRIMARIES = { bt709: 1, bt470bg: 5, smpte170m: 6, bt2020: 9, smpte432: 12 };
+const VF_TRANSFER = { bt709: 1, smpte170m: 6, linear: 8, 'iec61966-2-1': 13, pq: 16, hlg: 18 };
+const VF_MATRIX = { rgb: 0, bt709: 1, bt470bg: 5, smpte170m: 6, 'bt2020-ncl': 9 };
+const vfColour = c => (c ? { p: VF_PRIMARIES[c.primaries] ?? 2, t: VF_TRANSFER[c.transfer] ?? 2, m: VF_MATRIX[c.matrix] ?? 2, full: !!c.fullRange } : null);   // 2: not said
+
+/* n as so many bytes, the highest first */
+function vfInt(n, bytes) { const b = new Uint8Array(bytes); for (let i = bytes - 1; i >= 0; i--) { b[i] = n % 256; n = Math.floor(n / 256); } return b; }
+const vfText = s => Uint8Array.from(s, c => c.charCodeAt(0));
+const vfLength = parts => parts.reduce((n, p) => n + p.length, 0);
+function vfCheck(o) {
+  if (!o.frames || !o.frames.length) throw new Error('a clip needs a frame');
+  if (!o.frames[0].key) throw new Error('a clip starts with a key frame');
+}
+
+/* ---------- WebM ---------- */
+const vfId = id => vfInt(id, id > 0xffffff ? 4 : id > 0xffff ? 3 : id > 0xff ? 2 : 1);
+/* an element: its name, its length (always as 8 bytes, so where things stand is known before they are written), its parts */
+function vfEl(id, ...parts) {
+  const body = parts.flat(), size = vfInt(vfLength(body), 8);
+  size[0] = 1;
+  return [vfId(id), size, ...body];
+}
+const vfUint = (id, n) => { let k = 1; while (k < 8 && n >= 256 ** k) k++; return vfEl(id, vfInt(n, k)); };
+const vfPlace = (id, n) => vfEl(id, vfInt(n, 8));                       // a position: the same length whatever it is
+const vfFloat = (id, x) => { const b = new Uint8Array(8); new DataView(b.buffer).setFloat64(0, x); return vfEl(id, b); };
+const vfStr = (id, s) => vfEl(id, vfText(s));
+
+function writeWebm(o) {
+  vfCheck(o);
+  const ms = o.frames.map(f => Math.round(f.t * 1000)), end = Math.max(ms[ms.length - 1] + 1, Math.round(o.seconds * 1000)), c = vfColour(o.colour);
+  const info = vfEl(0x1549a966, vfUint(0x2ad7b1, 1e6), vfFloat(0x4489, end), vfStr(0x4d80, 'JEKray'), vfStr(0x5741, 'JEKray'));                 // times in ms
+  const video = [vfUint(0xb0, o.w), vfUint(0xba, o.h)];
+  if (c) video.push(vfEl(0x55b0, vfUint(0x55b1, c.m), vfUint(0x55b9, c.full ? 2 : 1), vfUint(0x55ba, c.t), vfUint(0x55bb, c.p)));
+  const tracks = vfEl(0x1654ae6b, vfEl(0xae, vfUint(0xd7, 1), vfUint(0x73c5, 1), vfUint(0x9c, 0), vfUint(0x83, 1), vfStr(0x86, o.codec === 'vp8' ? 'V_VP8' : 'V_VP9'), vfEl(0xe0, ...video)));
+  // the clusters: a new one at each key frame, and before a block's time in it (16 bits, signed) could run out
+  const clusters = [];
+  let at = 0, inIt = null;
+  const put = () => { if (inIt) clusters.push({ t: at, key: inIt.key, parts: vfEl(0x1f43b675, vfUint(0xe7, at), ...inIt.blocks) }); };
+  o.frames.forEach((f, i) => {
+    if (!inIt || f.key || ms[i] - at > 30000) { put(); at = ms[i]; inIt = { key: f.key, blocks: [] }; }
+    const last = i === o.frames.length - 1, head = Uint8Array.of(0x81, (ms[i] - at) >> 8, (ms[i] - at) & 255, f.key && !last ? 0x80 : 0);
+    // (the last frame says how long it lasts, as no other follows it)
+    inIt.blocks.push(last ? vfEl(0xa0, vfEl(0xa1, head, f.data), vfUint(0x9b, end - ms[i]), ...(f.key ? [] : [vfEl(0xfb, vfInt(2 ** 32 + ms[i - 1] - ms[i], 4))])) : vfEl(0xa3, head, f.data));
+  });
+  put();
+  const indexed = clusters.filter(k => k.key), cues = pos => vfEl(0x1c53bb6b, ...indexed.map(k => vfEl(0xbb, vfUint(0xb3, k.t), vfEl(0xb7, vfUint(0xf7, 1), vfPlace(0xf1, pos ? pos.get(k) : 0)))));
+  const seek = (a, b, d) => vfEl(0x114d9b74, ...[[0x1549a966, a], [0x1654ae6b, b], [0x1c53bb6b, d]].map(([id, p]) => vfEl(0x4dbb, vfEl(0x53ab, vfId(id)), vfPlace(0x53ac, p))));
+  const s0 = vfLength(seek(0, 0, 0)), s1 = s0 + vfLength(info), s2 = s1 + vfLength(tracks), pos = new Map();
+  let p = s2 + vfLength(cues(null));
+  for (const k of clusters) { pos.set(k, p); p += vfLength(k.parts); }
+  return [
+    ...vfEl(0x1a45dfa3, vfUint(0x4286, 1), vfUint(0x42f7, 1), vfUint(0x42f2, 4), vfUint(0x42f3, 8), vfStr(0x4282, 'webm'), vfUint(0x4287, 4), vfUint(0x4285, 2)),
+    ...vfEl(0x18538067, seek(s0, s1, s2), info, tracks, cues(pos), ...clusters.map(k => k.parts)),
+  ];
+}
+
+/* ---------- MP4 ---------- */
+const vfBox = (type, ...parts) => { const body = parts.flat(); return [vfInt(8 + vfLength(body), 4), vfText(type), ...body]; };
+const vfFull = (type, flags, ...parts) => vfBox(type, vfInt(flags, 4), ...parts);          // (version 0)
+const vf16 = (...n) => { const b = new Uint8Array(2 * n.length); n.forEach((v, i) => { b[2 * i] = v >> 8; b[2 * i + 1] = v & 255; }); return b; };
+const vf32 = (...n) => { const b = new Uint8Array(4 * n.length), d = new DataView(b.buffer); n.forEach((v, i) => d.setUint32(4 * i, v)); return b; };
+const MP4_TICKS = 90000;                                         // a second: every usual frame rate is a whole number of them
+
+function writeMp4(o) {
+  vfCheck(o);
+  if (!o.config) throw new Error('H.264 needs its decoder configuration');
+  const n = o.frames.length, T = o.frames.map(f => Math.round(f.t * MP4_TICKS)), end = Math.max(T[n - 1] + 1, Math.round(o.seconds * MP4_TICKS)), c = vfColour(o.colour);
+  const unity = vf32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+  // how long each frame is shown, in runs of the same length
+  const runs = [];
+  for (let i = 0; i < n; i++) { const d = (i + 1 < n ? T[i + 1] : end) - T[i], r = runs[runs.length - 1]; if (r && r[1] === d) r[0]++; else runs.push([1, d]); }
+  const keys = o.frames.flatMap((f, i) => (f.key ? [i + 1] : []));
+  const entry = vfBox('avc1', new Uint8Array(6), vf16(1), new Uint8Array(16), vf16(o.w, o.h), vf32(0x480000, 0x480000, 0), vf16(1), new Uint8Array(32), vf16(24, 0xffff),
+    vfBox('avcC', new Uint8Array(o.config)), ...(c ? [vfBox('colr', vfText('nclx'), vf16(c.p, c.t, c.m), Uint8Array.of(c.full ? 128 : 0))] : []));
+  const moov = first => vfBox('moov',
+    vfFull('mvhd', 0, vf32(0, 0, MP4_TICKS, end, 0x10000), vf16(0x100, 0), vf32(0, 0), unity, new Uint8Array(24), vf32(2)),
+    vfBox('trak',
+      vfFull('tkhd', 3, vf32(0, 0, 1, 0, end, 0, 0), vf16(0, 0, 0, 0), unity, vf32(o.w * 65536, o.h * 65536)),
+      vfBox('mdia',
+        vfFull('mdhd', 0, vf32(0, 0, MP4_TICKS, end), vf16(0x55c4, 0)),                    // (the language: not said)
+        vfFull('hdlr', 0, vf32(0), vfText('vide'), new Uint8Array(12), vfText('JEKray\0')),
+        vfBox('minf', vfFull('vmhd', 1, new Uint8Array(8)), vfBox('dinf', vfFull('dref', 0, vf32(1), vfFull('url ', 1))),
+          vfBox('stbl',
+            vfFull('stsd', 0, vf32(1), entry),
+            vfFull('stts', 0, vf32(runs.length, ...runs.flat())),
+            vfFull('stss', 0, vf32(keys.length, ...keys)),
+            vfFull('stsc', 0, vf32(1, 1, n, 1)),
+            vfFull('stsz', 0, vf32(0, n, ...o.frames.map(f => f.data.length))),
+            vfFull('stco', 0, vf32(1, first)))))));
+  const ftyp = vfBox('ftyp', vfText('isom'), vf32(0x200), vfText('isomiso2avc1mp41')), data = o.frames.map(f => f.data);
+  return [...ftyp, ...moov(vfLength(ftyp) + vfLength(moov(0)) + 8), vfInt(8 + vfLength(data), 4), vfText('mdat'), ...data];
+}
+
+/* ---------- how many frames a file holds, by reading it: of WebM its blocks, of MP4 its sample tables (a recorder's file
+   may come in fragments, each with its own). A file cut short counts what is there. ---------- */
+const VF_INSIDE_WEBM = new Set([0x18538067, 0x1f43b675, 0xa0]), VF_INSIDE_MP4 = new Set(['moov', 'trak', 'mdia', 'minf', 'stbl', 'moof', 'traf']);
+function videoFrames(b) {
+  let p = 0, n = 0;
+  const num = k => { let v = 0; for (let i = 0; i < k; i++) v = v * 256 + (b[p + i] || 0); return v; };
+  if (b.length > 4 && num(4) === 0x1a45dfa3) {
+    while (p < b.length) {
+      let k = 1; while (k < 5 && !(b[p] & (0x80 >> (k - 1)))) k++;
+      if (k > 4) break;
+      const id = num(k); p += k;
+      let s = 1; while (s < 9 && !(b[p] & (0x80 >> (s - 1)))) s++;
+      if (s > 8) break;
+      let size = b[p] & (0x7f >> (s - 1)); for (let i = 1; i < s; i++) size = size * 256 + (b[p + i] || 0);     // (its first bits, how long it is, taken off before it is too big for a number)
+      p += s;
+      if (id === 0xa3 || id === 0xa1) { if (size > 4 && p + size <= b.length) n++; }
+      if (!VF_INSIDE_WEBM.has(id)) p += size;                             // (one of unknown length is gone into: only these have it)
+    }
+    return n;
+  }
+  while (p + 8 <= b.length) {
+    const at = p; let size = num(4), head = 8;
+    const type = String.fromCharCode(b[p + 4], b[p + 5], b[p + 6], b[p + 7]);
+    if (size === 1) { p += 8; size = num(8); head = 16; } else if (!size) size = b.length - at;
+    if (size < head) break;
+    p = at + head;
+    if (type === 'stsz') { p += 8; n += num(4); } else if (type === 'trun') { p += 4; n += num(4); }
+    p = VF_INSIDE_MP4.has(type) ? at + head : at + size;
+  }
+  return n;
+}
+
+/* ---------- what to ask the encoder for ---------- */
+/* H.264's levels, each the most 16-pixel blocks in a frame and a second; VP9's, the most pixels in the same */
+const AVC_LEVELS = [[0x1e, 1620, 40500], [0x1f, 3600, 108000], [0x20, 5120, 216000], [0x28, 8192, 245760], [0x2a, 8704, 522240], [0x32, 22080, 589824], [0x33, 36864, 983040], [0x34, 36864, 2073600], [0x3c, 139264, 4177920], [0x3e, 139264, 16711680]];
+const VP9_LEVELS = [[10, 36864, 829440], [11, 73728, 2764800], [20, 122880, 4608000], [21, 245760, 9216000], [30, 552960, 20736000], [31, 983040, 36864000], [40, 2228224, 83558400], [41, 2228224, 160432128], [50, 8912896, 311951360], [51, 8912896, 588251136], [60, 35651584, 1176502272], [61, 35651584, 2353004544]];
+/* the codecs for a format at a size and frame rate, best first, each { codec: the encoder's name for it, kind }: at
+   the lowest level that holds it, H.264 in its baseline profile first (its frames come in the order they are shown) */
+function videoCodecs(fmt, w, h, fps) {
+  const level = (L, a) => (L.find(l => a <= l[1] && a * fps <= l[2]) || [null])[0];
+  if (fmt === 'webm') { const l = level(VP9_LEVELS, w * h); return [...(l ? [{ codec: 'vp09.00.' + l + '.08', kind: 'vp9' }] : []), { codec: 'vp8', kind: 'vp8' }]; }
+  const l = level(AVC_LEVELS, Math.ceil(w / 16) * Math.ceil(h / 16));
+  return l ? [{ codec: 'avc1.42e0' + l.toString(16), kind: 'avc' }, { codec: 'avc1.4d00' + l.toString(16), kind: 'avc' }] : [];
 }
 /* ---------- The makers' glass catalogues ----------
    Generated from the refractiveindex.info database (CC0, public domain), which carries the
@@ -19491,7 +19649,7 @@ function traceSceneAsPosed() {
   const rays = [], screens = {}, beams = [], probes = [], pulses = {};
   surfsOfTrace.set(beams, surfsBy);
   // the first source on each tab: the system it sees is measured with thin rays of its own
-  const probeSrcs = new Map();
+  const probeSrcs = new Map(), probeAt = new Map();                 // (probeAt: the last thing each probe met, for the one that never came out)
   for (const e of project.elements) if (e.type === 'source' && !probeSrcs.has(e.bench)) probeSrcs.set(e.bench, e);
   let probeLast = null;
   const maxB = project.maxBounces;
@@ -19945,6 +20103,7 @@ function traceSceneAsPosed() {
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
         if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent) };   // the last optic it met, and whether any so far bends light
+        if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
         if (aCur > 0) {                       // Beer-Lambert over the path just travelled
@@ -20795,6 +20954,12 @@ function traceSceneAsPosed() {
   const vs = tipCarry || tipSources(net);
   setVSRC(new Map(vs.map(v => [v.id, v])));
   if (vs.length) runSources(vs);
+  // a probe stopped on its way leaves the tab without its first-order figures: the part that stopped it, for the Bench panel
+  for (const [b, e] of probeSrcs) for (const hgt of [0, 1, -1]) {
+    if (probes.some(p => p.src === e.id && Math.sign(p.h) === hgt)) continue;
+    const at = [...probeAt].find(([k, p]) => p.bent && k.startsWith(e.id) && Math.sign(+k.slice(e.id.length)) === hgt);
+    if (at) { tallyOf(b).axisStop = at[1].el; break; }
+  }
   lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, absorbed,
     tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e)])), net, pulses };
   // Light the tips sent out may come back into a fibre (off a mirror into the same tip, or
@@ -21273,7 +21438,7 @@ class VecCtx {
     const al = this.textAlign, dx = al === 'center' ? -w / 2 : al === 'right' || al === 'end' ? -w : 0;
     const bl = this.textBaseline, dy = bl === 'middle' ? 0.35 * size : bl === 'top' || bl === 'hanging' ? 0.8 * size : bl === 'bottom' || bl === 'ideographic' ? -0.22 * size : 0;
     const [ox, oy] = this.pt(x + dx, y + dy), M = this.M, sc = this.unit();
-    this.ops.push(Object.assign({ k: 'text', t, x: ox, y: oy, w: w * sc, size: size * sc, rot: Math.atan2(M[1], M[0]),
+    this.ops.push(Object.assign({ k: 'text', t, x: ox, y: oy, w: w * sc, anchor: al === 'center' ? 'middle' : dx ? 'end' : null, size: size * sc, rot: Math.atan2(M[1], M[0]),
       mono: /mono|courier|consol/i.test(f), bold: /\b(bold|[6-9]00)\b/.test(f), italic: /\bitalic\b/.test(f), family: (f.match(/[\d.]+px\s+(.*)$/) || [0, 'sans-serif'])[1],
       fill: cssColour(this.fillStyle) }, this.style()));
   }
@@ -21439,7 +21604,7 @@ function besideSeveral(els) {
 function besidePanel(el) {
   // the press that picked it is still down: when it is let go (a drag moves the part itself, and then the view stays)
   if (drag) { const { x, y } = el; window.addEventListener('pointerup', () => setTimeout(() => { if (selected() === el && el.x === x && el.y === y) besidePanel(el); }, 0), { once: true }); return; }
-  // (one whose outline is its face alone, a mirror or a screen, is drawn with a body behind it: the circle round it)
+  // (one whose outline is a line alone, a link plane: the circle round it)
   const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el), x0 = sx(Math.min(b.x0, el.x - r)), x1 = sx(Math.max(b.x1, el.x + r)), by = Math.min(x1 + 12 - W, Math.max(0, x0 - 12));
   if (x1 > W && by > 0) { V().cx += by / V().scale; requestRender(); }
   // (the bench narrower, its rail takes another row: with the Sweeps dock under it, up and down too)
@@ -22335,8 +22500,9 @@ function rayLegs(r) {
   return n;
 }
 
-/* A part's outline in its own frame (mm): the body a label sits under and the view fits around.
-   Line-like parts are the line across the beam; bodies their rectangle or polygon. */
+/* A part's outline in its own frame (mm): the body a label sits under and the view fits around, a figure's edges and
+   its names keep off. Bodies are their rectangle or polygon; a part drawn as its solid from above (partBody) is as deep
+   as that drawing; only a plane with no body (a link plane) is a line across the beam. */
 function bodyOutline(el) {
   const r = halfSize(el);
   const rect = (x0, x1, b) => [[x0, -b], [x1, -b], [x1, b], [x0, b]];
@@ -22350,13 +22516,23 @@ function bodyOutline(el) {
   if (el.type === 'fcomp') return rect(-fcLen(el) / 2, fcLen(el) / 2, r);
   if (el.type === 'elec' && el.kind !== 'node') { const F = ELEC.fit(el); return rect(-F.len / 2, F.len / 2, r); }
   if (el.type === 'elec' || el.type === 'pic') return rect(-7, 7, r);
-  if (detHoused(el)) return rect(DET_HOUSING.front - DET_HOUSING.d, DET_HOUSING.front, DET_HOUSING.w / 2);   // an amplified one's housing, its real size
-  if (el.type === 'detector') { const o = []; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + Math.PI * i / 8; o.push([r * Math.cos(a), r * Math.sin(a)]); } return o; }
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
   if (el.type === 'spectrometer') return rect(-SPEC_L, 0, SPEC_W / 2);
   if (el.type === 'ccd') return rect(-1.6, 0, r + 1.5);
-  return [[0, -r], [0, r]];
+  if (el.type === 'fibre') return rect(portsOfOptic(el)[0].x, 0, Math.max(el.length / 2, 0.6));      // its ferrule, and the fibre out of its back as far as its port
+  if (el.retro) return [[0, -r], [-elementSurfaces(el)[0].retro, 0], [0, r]];       // a corner cube: the triangle its mirrors close
+  const views = partBody(el);
+  if (!views) return [[0, -r], [0, r]];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const { v } of views) for (const P of v.loops) for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
+  return x1 >= x0 ? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] : [[0, -r], [0, r]];
+}
+/* the body a part is drawn with, from above, as its views (bodyViews): a mirror's (its glass, then its face), a plate's, a
+   modulator's, a detector's; null for a part drawn some other way */
+function partBody(el) {
+  if (el.type === 'mirror') return el.film || el.retro ? null : bodyViews(el, () => { const M = mirrorSolid(el, elementSurfaces(el)[0]); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
+  return NET_3D.has(el.type) || el.type === 'stl' || el.type === 'fibre' ? null : bodyViews(el, () => partSolids(el));
 }
 /* that outline's bounding box on the bench (world mm) */
 function worldBox(el) {
@@ -22364,6 +22540,17 @@ function worldBox(el) {
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
   for (const [u, v] of bodyOutline(el)) { const [x, y] = toWorld(f, u, v); x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   return { x0, x1, y0, y1 };
+}
+/* that box on the canvas (px) with the marks drawn just outside the body, which keep their size on the canvas however far
+   out it is zoomed: a screen's ticks, a grating's rulings, the sign beside a plate that shows its axis (sign: that too) */
+function drawnBox(el, sign) {
+  const b = worldBox(el), m = el.type === 'screen' || el.type === 'grating' ? 6 : 0;
+  let x0 = sx(b.x0) - m, y0 = sy(b.y1) - m, x1 = sx(b.x1) + m, y1 = sy(b.y0) + m;
+  if (sign && (el.type === 'waveplate' || el.type === 'polariser') && !el.mod) {
+    const [wx, wy] = toWorld(frame(el), 0, el.length / 2 + 9 / V().scale), X = sx(wx), Y = sy(wy);
+    x0 = Math.min(x0, X - 8); x1 = Math.max(x1, X + 8); y0 = Math.min(y0, Y - 8); y1 = Math.max(y1, Y + 8);
+  }
+  return { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
 }
 
 function halfSize(el) {
@@ -22460,7 +22647,7 @@ function drawLabels() {
      each beside its part where it is clear of every part and every other name (under it, over it, at either side,
      then further out), and one that had to go further than beside its part joined to it by a thin line */
   const tidy = !!(figure && figure.tidy);
-  const bodies = tidy ? project.elements.filter(e => onTab(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node')).map(e => { const b = worldBox(e); const m = 0.2 * figure.labelPx; return { x: sx(b.x0) - m, y: sy(b.y1) - m, w: sx(b.x1) - sx(b.x0) + 2 * m, h: sy(b.y0) - sy(b.y1) + 2 * m }; }) : [];   // a thin part still has a body to keep off
+  const bodies = tidy ? project.elements.filter(e => onTab(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node')).map(e => { const b = drawnBox(e, true), m = 0.2 * figure.labelPx; return { x: b.x - m, y: b.y - m, w: b.w + 2 * m, h: b.h + 2 * m }; }) : [];   // a thin part still has a body to keep off
   const nameOf = el => figure && figure.numbers ? String(figure.numbers.get(el.id) ?? '') : tidy ? figName(el) : el.name;      // a figure with a key: the part's number
   const spots = new Map();
   if (tidy) {
@@ -22510,7 +22697,7 @@ function drawLabels() {
     // does a line cross a box, or another line (so a name's line is not led through a part, a name or another's line)
     const segSeg = (a, b) => { const d = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), A = [a[0], a[1]], B = [a[2], a[3]], C = [b[0], b[1]], D = [b[2], b[3]]; return d(A, B, C) * d(A, B, D) < 0 && d(C, D, A) * d(C, D, B) < 0; };
     const segBox = (l, o) => { const inb = (x, y) => x > o.x && x < o.x + o.w && y > o.y && y < o.y + o.h; if (inb(l[0], l[1]) || inb(l[2], l[3])) return true; const x0 = o.x, y0 = o.y, x1 = o.x + o.w, y1 = o.y + o.h; return [[x0, y0, x1, y0], [x1, y0, x1, y1], [x1, y1, x0, y1], [x0, y1, x0, y0]].some(e => segSeg(l, e)); };
-    const list = project.elements.filter(e => onTab(e) && !benchHidden(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node') && !(e.type === 'stl' && e.group && holderOf(e)) && !(figure.unnamed && figure.unnamed.has(e.id))).map(el => { const b = worldBox(el); return { el, w: ctx.measureText(nameOf(el)).width, bx: { x: sx(b.x0), y: sy(b.y1), w: sx(b.x1) - sx(b.x0), h: sy(b.y0) - sy(b.y1) } }; });
+    const list = project.elements.filter(e => onTab(e) && !benchHidden(e) && e.type !== 'draw' && !(e.type === 'elec' && e.kind === 'node') && !(e.type === 'stl' && e.group && holderOf(e)) && !(figure.unnamed && figure.unnamed.has(e.id))).map(el => { const b = drawnBox(el); return { el, w: ctx.measureText(nameOf(el)).width, bx: b }; });
     // every name first tried beside its own part (where it was put on the bench, if that is clear at this size), so one
     // name's detour never takes the place beside another part; then those left over, further out
     /* one setting of every name. released: names put somewhere by hand on the bench that are set as the rest are */
@@ -23662,7 +23849,7 @@ const overLight = () => linesOnly;
 function inSolid(el, lx, ly) {
   if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre' || NET_3D.has(el.type)) return false;
   if (!(el.tip || 0) && !(el.roll || 0) && !SOLID_LEVEL.has(el.type)) return false;
-  return inViews(bodyViews(el, () => partSolids(el)), lx, ly);
+  return inViews(partBody(el), lx, ly);
 }
 /* is (lx, ly) on one of a body's views from above? (its outline goes one way round it and the other way round a hole:
    on it where the two do not cancel) */
@@ -23680,7 +23867,7 @@ function drawSolid(el, sel) {
   if (level && !SOLID_LEVEL.has(el.type)) return false;
   if (level && linesOnly && !BODY_ONLY.has(el.type)) return false;   // (over the light, a level part's lines are its symbol's: its body's would cross the symbol's fills)
   const own = level && BODY_ONLY.has(el.type), under = level && BODY_GLASS.has(el.type);
-  const all = bodyViews(el, () => partSolids(el)); if (!all) return false;
+  const all = partBody(el); if (!all) return false;
   const f = frame(el), views = all.slice().sort((a, b) => a.v.top - b.v.top);
   for (const { p, v } of views) {
     const c = HOUSING[p.c] || p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));
@@ -39421,21 +39608,20 @@ function drawMirrorPosed(el, sel) {
   ctx.lineCap = 'butt';
 }
 
-const mirrorViews = (el, s) => bodyViews(el, () => { const M = mirrorSolid(el, s); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
 /* picked on its face, or anywhere on the body it is drawn with: tipped, more of it is in sight; a corner cube's, the
    triangle its mirrors close */
 function hitMirror(el, lx, ly, tol) {
   if (hitSurface(el, lx, ly, tol)) return true;
   const [s] = elementSurfaces(el);
   if (el.retro) return inPolygon([[0, -s.semi], [-s.retro, 0], [0, s.semi]], lx, ly, tol);
-  return !el.film && !!(el.tip || el.roll) && inViews(mirrorViews(el, s), lx, ly);
+  return !el.film && !!(el.tip || el.roll) && inViews(partBody(el), lx, ly);
 }
 /* A mirror as the thing it is, seen from above: its glass (or metal) body, as thick as the 3D view shows it, with its
    reflecting face marked. Level, the face is seen edge-on: the bright line along the body's front. Tipped up, the
    face itself comes into sight and is filled bright; tipped down, it is the back that shows. */
 function drawMirrorBody(el, sel, f, s, pts) {
   const tip = el.tip || 0;
-  const [{ p: B, v: tv }, { v: fv }] = mirrorViews(el, s);
+  const [{ p: B, v: tv }, { v: fv }] = partBody(el);
   const faceInk = el.reflect >= 100 ? (lightLayer ? metal() : getCss('--rt-metal')) : metal(0.35 + 0.6 * el.reflect / 100);
   const ink = lightLayer ? '0,0,0' : '255,255,255';
   paintTopView(f, tv, 1, { fill: lightLayer ? '#cdd5da' : '#5d6870', line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.4 * a).toFixed(3) + ')', tone: 0.8, sel });
@@ -41375,6 +41561,8 @@ function benchReadout() {
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
   } else if (S && S.collimated) {
     rows.push(['System focal length', 'collimated: the beam leaves parallel']);
+  } else if (C.axisStop && getEl(C.axisStop)) {
+    rows.push(['System focal length', 'none: ' + getEl(C.axisStop).name + ' stops the light along the source\u2019s axis']);
   }
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
   const dark = noSource();
@@ -41429,7 +41617,7 @@ function updateReadoutsIn(container, el) {
         rows.push(['s : p', (+fs.toPrecision(3)) + ' : ' + (+(100 - fs).toPrecision(3))]);
         if (Math.abs(s3) > 1e-4) rows.push(['Circular', (+(100 * Math.abs(s3)).toPrecision(3)) + '% ' + (s3 > 0 ? 'right-handed' : 'left-handed')]);
         if (Math.abs(s2) > 1e-4 && Math.abs(s3) < 0.999) rows.push(['Linear at 45\u00b0', (+(100 * s2).toPrecision(3)) + '%']);
-        rows.push(['Degree of polarisation', (+(100 * dop).toPrecision(4)) + '%']);
+        rows.push(['Degree of polarisation', (dop < 1e-6 ? 0 : +(100 * dop).toPrecision(4)) + '%']);
       }
       if (st.visibility !== null && st.visibility > 0.01) rows.push(['Fringe visibility', (+(100 * st.visibility).toPrecision(4)) + '%']);
       if (st.interference !== null && Math.abs(st.interference - 1) > 0.02) {
@@ -43355,6 +43543,8 @@ function renderPanel() {
     tab.classList.toggle('open', benchShown); tab.setAttribute('aria-pressed', benchShown ? 'true' : 'false');
     tab.title = benchShown ? 'Hide the Bench panel' : 'Bench settings: light, snapping and the parts list';
     tab.setAttribute('aria-label', benchShown ? 'Hide the Bench panel' : 'Bench settings');
+    const item = document.getElementById('btnPartsList');
+    if (item) item.setAttribute('aria-checked', benchShown ? 'true' : 'false');
   }
 }
 /* the tab on the bench's left edge: the Bench panel brought out or put away, the selection left as it is (on a phone,
@@ -70062,6 +70252,14 @@ function readoutsData() {
 
 /* ---------- Screen data: each screen's ray hits, and the diffracted field's map where there is one ---------- */
 const screensOf = () => project.elements.filter(el => el.type === 'screen');
+// is there anything to give for it as the light is worked out now? (its field map only asked after, not worked out)
+const screenHasData = el => ((lastTrace.screens || {})[el.id] || []).some(t => !t.chief) || !!popScreenPrep(el) || (S => !!S && !S.error)(scatterCached(el));
+/* why the bench's screens have none, in words; '' where one has, or there is no screen */
+function screensWhy() {
+  const all = screensOf(), mode = lightMode();
+  if (!all.length || all.some(screenHasData)) return '';
+  return mode === 'gauss' ? 'none in ' + LIGHT_NAMES.gauss + ': Settings \u203a ' + LIGHT_NAMES.rays + ' gives each screen\u2019s ray hits, Settings \u203a ' + LIGHT_NAMES.field + ' its field map' : 'no light reaches a screen';
+}
 function screensData() {
   traceScene();
   const items = [], ids = new Set();
@@ -70189,7 +70387,7 @@ function benchData() {
 function dataCounts() {
   return {
     readouts: readoutParts().length,
-    screens: screensOf().length,
+    screens: screensOf().filter(screenHasData).length + project.elements.filter(el => el.type === 'ccd').length,
     beams: (lastTrace.beams || []).filter(b => !b.fan).length,
     sweeps: project.elements.reduce((a, el) => a + Object.keys(el.sweeps || {}).length + (el.type === 'detector' && el.mmw && !el.mmw.part ? 1 : 0), 0) + Object.values(STUDIES).filter(Boolean).length,
     bench: project.elements.length,
@@ -70741,7 +70939,7 @@ function downloadFile(filename, blob) {
 }
 
 function safeFileName(name) {
-  return (name || 'bench').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80) || 'bench';
+  return (name || 'bench').replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim().slice(0, 80).trim() || 'bench';
 }
 /* Save's dot: an edit since the bench was opened or saved (a cloud bench is saved as it goes) */
 let unsaved = false;
@@ -71202,9 +71400,11 @@ function layoutSvg(rec, title, unit = '') {     // unit: 'pt' for a figure of a 
       out.push(a + bl + '/>');
     } else if (o.k === 'text') {
       const q = op(o.fill, o.alpha);
-      out.push('<text x="' + svgNum(o.x) + '" y="' + svgNum(o.y) + '" font-family="' + xmlEsc(o.family.replace(/"/g, "'")) + '" font-size="' + svgNum(o.size) + '"' +
+      // anchored where it was set from, its end or its middle: opened without its font, it keeps its place
+      const by = o.anchor === 'end' ? o.w : o.anchor === 'middle' ? o.w / 2 : 0, X = svgNum(o.x + by * Math.cos(o.rot)), Y = svgNum(o.y + by * Math.sin(o.rot));
+      out.push('<text x="' + X + '" y="' + Y + '"' + (by ? ' text-anchor="' + o.anchor + '"' : '') + ' font-family="' + xmlEsc(o.family.replace(/"/g, "'")) + '" font-size="' + svgNum(o.size) + '"' +
         (o.bold ? ' font-weight="600"' : '') + (o.italic ? ' font-style="italic"' : '') + ' fill="' + hex(o.fill) + '"' + (q ? ' fill-opacity="' + q.trim() + '"' : '') +
-        (Math.abs(o.rot) > 1e-6 ? ' transform="rotate(' + svgNum(o.rot / deg) + ' ' + svgNum(o.x) + ' ' + svgNum(o.y) + ')"' : '') + bl + '>' + xmlEsc(o.t) + '</text>');
+        (Math.abs(o.rot) > 1e-6 ? ' transform="rotate(' + svgNum(o.rot / deg) + ' ' + X + ' ' + Y + ')"' : '') + bl + '>' + xmlEsc(o.t) + '</text>');
     } else if (o.k === 'layer') {
       out.push('<image x="0" y="0" width="' + svgNum(rec.w) + '" height="' + svgNum(rec.h) + '" preserveAspectRatio="none" xlink:href="' + rec.layer.toDataURL('image/png') + '"' + bl + '/>');
     }
@@ -71221,7 +71421,7 @@ async function exportLayout(kind, view) {
   const in3d = view && V3D.active();
   if (in3d && kind === 'png') { V3D.png(); return; }
   const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '') + (view ? ' - view' : '');
-  const keep = Object.assign({}, V()), above = in3d ? ', the bench from above: the 3D view is saved as a PNG' : '';
+  const keep = Object.assign({}, V()), empty = project.elements.some(onTab) ? '' : '. There is nothing on the bench yet', above = (in3d ? ', the bench from above: the 3D view is saved as a PNG' : '') + empty;
   if (!view) fitView();                                         // put back as soon as it is drawn
   try {
     if (kind === 'svg') {
@@ -71238,7 +71438,7 @@ async function exportLayout(kind, view) {
       canvas.toBlob(blob => {
         if (!blob) { toast('The layout could not be exported here.', true); return; }
         downloadFile(name, blob);
-        toast('Saved ' + name);
+        toast('Saved ' + name + empty);
       }, 'image/png');
       requestRender();
     }
@@ -71416,7 +71616,7 @@ async function exportEverything(fmt) {
 }
 
 /* ---- the dialog ---- */
-const DATA_HINT = { readouts: 'every screen, detector, spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits, and its field map',
+const DATA_HINT = { readouts: 'every screen, detector, spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits and field map, each camera’s frame',
   beams: 'each Gaussian beam’s q, size, waist and divergence', sweeps: 'sweeps set, scans, tolerances and optimiser runs', bench: 'every part and its settings' };
 function wireDataExport() {
   const btn = document.getElementById('btnExportData'), dlg = document.getElementById('dataDialog');
@@ -71440,8 +71640,9 @@ function wireDataExport() {
   const counts = { plots: null };
   const say = () => {
     const ks = kindsNow();
-    go.disabled = !ks.length;
-    note.textContent = !ks.length ? 'Tick at least one kind of data.' : designWhy('export data') ? (/^Sign in/.test(designWhy('export data')) ? 'Exporting data needs JEKrayPro: sign in, top right.' : 'Exporting data needs JEKrayPro: subscribe from the account menu, or join a team with a plan.')
+    const none = !project.elements.length;                              // an empty bench: nothing can be ticked
+    go.disabled = !ks.length; all.disabled = none;
+    note.textContent = none ? 'There is nothing on the bench to export.' : !ks.length ? 'Tick at least one kind of data.' : designWhy('export data') ? (/^Sign in/.test(designWhy('export data')) ? 'Exporting data needs JEKrayPro: sign in, top right.' : 'Exporting data needs JEKrayPro: subscribe from the account menu, or join a team with a plan.')
       : NOTE;
     go.textContent = ks.length > 1 ? 'Export ' + ks.length + ' kinds' : 'Export';
   };
@@ -71457,7 +71658,7 @@ function wireDataExport() {
       lab.className = 'rt-check';
       lab.innerHTML = '<input type="checkbox" value="' + k + '"> <span class="rt-dk"><b></b><i></i></span>';
       lab.querySelector('b').textContent = label + (n === null ? ' (counting…)' : ' (' + n + ')');
-      lab.querySelector('i').textContent = ': ' + (n === null ? 'the light at each part is being worked out for them. On a fine field that can take a while, and nothing here answers until it is done' : (k === 'sweeps' && sweepsHeld()) || DATA_HINT[k]);
+      lab.querySelector('i').textContent = ': ' + (n === null ? 'the light at each part is being worked out for them. On a fine field that can take a while, and nothing here answers until it is done' : (k === 'sweeps' && sweepsHeld()) || (k === 'screens' && n === 0 && screensWhy()) || DATA_HINT[k]);
       const cb = lab.querySelector('input');
       cb.checked = kept.kinds ? kept.kinds.includes(k) : k === 'readouts';
       if (n === 0) { cb.checked = false; cb.disabled = true; lab.classList.add('off'); }
@@ -71572,7 +71773,7 @@ function figBox(rec) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
   const els = project.elements.filter(onTab), ids = new Set(els.map(e => e.id));
-  for (const e of els) { const B = worldBox(e); add(sx(B.x0), sy(B.y0)); add(sx(B.x1), sy(B.y1)); }
+  for (const e of els) { const B = drawnBox(e, true); add(B.x, B.y); add(B.x + B.w, B.y + B.h); }
   for (const F of project.fibres || []) if (ids.has(F.a[0]) && ids.has(F.b[0])) for (const n of F.path || []) add(sx(n.x), sy(n.y));
   for (const o of rec.ops) if (o.k === 'text') { add(o.x, o.y - o.size); add(o.x + o.w, o.y + 0.3 * o.size); }
   if (!isFinite(x0)) return { x: 0, y: 0, w: W, h: H };
@@ -71911,7 +72112,7 @@ async function exportFigure(preset, o) {
     const name = safeFileName(project.name) + ' - ' + (FIGURE_PRESETS.find(p => p[0] === preset) || [0, 'figure'])[1].toLowerCase() + '.' + ext;
     downloadFile(name, await figureBlob(F));
     track('export', 'figure.' + preset);
-    toast('Saved ' + name);
+    toast('Saved ' + name + (project.elements.some(onTab) ? '' : '. There is nothing on the bench yet'));
     return name;
   } catch (err) { toast('The figure could not be made: ' + err.message, true); return null; }
 }
@@ -72001,12 +72202,15 @@ function wireFigure() {
 }
 /* ==========================================================================
    Video and GIF: the 2D bench or the 3D view recorded, for a set time as it stands (and plays), or a sweep one frame a
-   step, so a sweep becomes a clip. WebM (and MP4 where the browser has it) by the browser's own MediaRecorder from a
-   canvas; a GIF by core/gif.js. File › Export › Video or GIF…, and a sweep's Record this sweep.
+   step, so a sweep becomes a clip. WebM and MP4 by the browser's VideoEncoder, each frame at its own time, in a file
+   written by core/video-file.js (where a browser has no VideoEncoder, by its MediaRecorder from a canvas); a GIF by
+   core/gif.js. File › Export › Video or GIF…, and a sweep's Record this sweep.
    A recording changes nothing: a sweep recorded steps through the very steps the play does (stepValue, the same
    arithmetic as ui/optimise.js tick, so each step's trace, field and light are the ones the sweep's store keeps), each
    frame taken once its step is drawn in full; afterwards every swept setting, the sweeps' clock, what was playing and
-   the Undo list are as they were. Stop keeps what was recorded.
+   the Undo list are as they were. Stop keeps what was recorded. The page has its turn at every frame, however long one
+   takes to draw, so the count is seen and Stop answers; and a file is saved only when the frames in it, counted by
+   reading it back, are the frames taken.
    ========================================================================== */
 
 /* the recording under way: while it steps a sweep, the play's own clock (ui/optimise.js tick) waits for it */
@@ -72016,15 +72220,35 @@ const recHolds = () => REC.stepping;
 const VID_KEY = 'jek-rt-video';
 const VIDEO_DEFAULTS = { view: '2d', mode: 'time', fmt: 'webm', width: 960, scale: 1, fps: 24, seconds: 5, from: 1, to: 0, readouts: false, label: true };
 const VIDEO_TYPES = { webm: ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'], mp4: ['video/mp4;codecs=avc1.42E01E', 'video/mp4;codecs=avc1', 'video/mp4'] };
-/* the browser's own type for a format, or null where it cannot record it */
+/* the browser's own recorder's type for a format, or null where it cannot record it */
 function videoType(fmt) {
   if (fmt === 'gif') return 'image/gif';
   if (typeof MediaRecorder === 'undefined' || !MediaRecorder.isTypeSupported) return null;
   return (VIDEO_TYPES[fmt] || []).find(t => MediaRecorder.isTypeSupported(t)) || null;
 }
+/* what the browser's encoder is asked for a clip of this size and frame rate, or null where it has none that can */
+async function encoderFor(fmt, w, h, fps) {
+  if (fmt === 'gif' || typeof VideoEncoder === 'undefined' || typeof VideoFrame === 'undefined') return null;
+  for (const { codec, kind } of videoCodecs(fmt, w, h, fps)) {
+    const config = { codec, width: w, height: h, framerate: fps, bitrate: videoBits(w, h, fps), latencyMode: 'quality', ...(kind === 'avc' ? { avc: { format: 'avc' } } : {}) };
+    try { if ((await VideoEncoder.isConfigSupported(config)).supported) return { config, kind }; } catch (err) { /* not that one */ }
+  }
+  return null;
+}
+const videoBits = (w, h, fps) => Math.round(Math.min(40e6, Math.max(1e6, w * h * fps * 0.15)));
+/* the formats this browser can make, one way or the other: asked of its encoder as the window opens */
+const canEncode = { webm: false, mp4: false };
+const canMake = fmt => !!(canEncode[fmt] || videoType(fmt));
+async function askEncoder() {
+  let more = false;
+  for (const fmt of ['webm', 'mp4']) if (!canEncode[fmt] && await encoderFor(fmt, 640, 360, 24)) { more = more || !videoType(fmt); canEncode[fmt] = true; }
+  return more;
+}
 const even = v => Math.max(2, 2 * Math.round(v / 2));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const frameDone = () => new Promise(r => requestAnimationFrame(() => r()));
+/* the page's turn: what it has to draw is drawn and what was pressed is answered (out of sight there is nothing to draw) */
+const pageTurn = () => new Promise(r => { const t = setTimeout(r, 250); requestAnimationFrame(() => setTimeout(() => { clearTimeout(t); r(); }, 0)); });
 
 /* the options, from what was chosen last and what is asked */
 function videoOpts(o) {
@@ -72124,43 +72348,79 @@ function overlay(c, F, label, rows) {
   c.restore();
 }
 
-/* ---- the encoders: a GIF written as it goes, or the browser's MediaRecorder from the frame's canvas ---- */
+/* ---- the encoders. Each takes frames (add) at the place each has in the clip, counted in 1/fps from its start: a frame
+   is shown until the next one's place, the last until `end`. frames: how many it has taken ---- */
 function gifSink(F, q) {
   const G = gifStart(F.w, F.h), cs = Math.max(2, Math.round(100 / q.fps));
+  let held = null, taken = 0;                                          // (a GIF's frame says how long it is shown, known once the next has come)
+  const put = next => { if (held) gifFrame(G, held.px, cs * Math.max(1, next - held.at)); held = null; };
   return {
     type: 'image/gif', ext: 'gif',
-    add(c) { gifFrame(G, c.getImageData(0, 0, F.w, F.h).data, cs); return Promise.resolve(); },
-    async end() { return new Blob([gifEnd(G)], { type: 'image/gif' }); },
-    get frames() { return G.frames; },
+    async add(c, at) { put(at); held = { px: c.getContext('2d').getImageData(0, 0, F.w, F.h).data, at }; taken++; },
+    async end(at) { put(at); return new Blob([gifEnd(G)], { type: 'image/gif' }); },
+    get frames() { return taken; },
   };
 }
-/* MediaRecorder runs in real time: each frame is shown for its 1/fps, and while a sweep's next step is worked out the
-   recorder is paused, so the clip keeps the frame rate however long a step takes */
+/* the browser's VideoEncoder: a frame is handed over with its time, and no more is drawn while the encoder is behind; the
+   file round what it gives back is written at the end (core/video-file.js) */
+function codecSink(F, q, c, E) {
+  const got = [], places = new Map();
+  let taken = 0, meta = null, bad = null, lastKey = -Infinity;
+  const enc = new VideoEncoder({
+    output: (chunk, m) => { if (m && m.decoderConfig) meta = m.decoderConfig; const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data); got.push({ data, key: chunk.type === 'key', t: places.get(chunk.timestamp) / q.fps }); },
+    error: e => { bad = e; },
+  });
+  enc.configure(E.config);
+  return {
+    type: 'video/' + q.fmt, ext: q.fmt,
+    async add(_, at) {
+      while (!bad && enc.encodeQueueSize > 1) await wait(2);
+      if (bad) throw bad;
+      const us = Math.round(at * 1e6 / q.fps), f = new VideoFrame(c, { timestamp: us }), key = at - lastKey >= 2 * q.fps;       // a key frame every 2 s, so the clip can be sought in
+      if (key) lastKey = at;
+      places.set(us, at);
+      try { enc.encode(f, { keyFrame: key }); } finally { f.close(); }
+      taken++;
+    },
+    async end(at) {
+      if (!taken) { enc.close(); return null; }
+      await enc.flush(); enc.close();
+      if (bad) throw bad;
+      const o = { codec: E.kind, w: F.w, h: F.h, frames: got, seconds: at / q.fps, colour: meta && meta.colorSpace, config: meta && meta.description && new Uint8Array(ArrayBuffer.isView(meta.description) ? meta.description.buffer.slice(meta.description.byteOffset, meta.description.byteOffset + meta.description.byteLength) : meta.description) };
+      return new Blob(q.fmt === 'mp4' ? writeMp4(o) : writeWebm(o), { type: 'video/' + q.fmt });
+    },
+    drop() { try { enc.close(); } catch (err) { /* closed by its own error */ } },
+    get frames() { return taken; },
+  };
+}
+/* MediaRecorder, for a browser without VideoEncoder, runs in real time: each frame is held for its time in the clip, and
+   while the next is drawn the recorder is paused. It says nothing of a frame it did not take: the file is counted after */
 function mediaSink(F, q, c, type) {
   const stream = c.captureStream(0), trk = stream.getVideoTracks()[0], chunks = [];
-  const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: Math.round(Math.min(40e6, Math.max(1e6, F.w * F.h * q.fps * 0.15))) });
+  const mr = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: videoBits(F.w, F.h, q.fps) });
   mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
-  let frames = 0, started = false;
-  const live = q.mode === 'time';
+  let taken = 0, began = null;
   return {
     type: type.split(';')[0], ext: q.fmt,
     async add() {
-      if (!started) { mr.start(); started = true; }
+      if (!began) { began = new Promise(r => { mr.onstart = r; setTimeout(r, 1000); }); mr.start(); await began; }
       else if (mr.state === 'paused') mr.resume();
       if (trk.requestFrame) trk.requestFrame();
-      frames++;
-      if (!live) { await wait(1000 / q.fps); mr.pause(); }
+      taken++;
+      await pageTurn();                                                // (the stream passes a canvas's frame on as the page is drawn)
+      await wait(1000 / q.fps);
+      if (mr.state === 'recording') mr.pause();
     },
     end() {
       return new Promise(resolve => {
-        if (!started) { resolve(null); return; }
+        if (!taken) { trk.stop(); resolve(null); return; }
         mr.onstop = () => { trk.stop(); resolve(new Blob(chunks, { type: type.split(';')[0] })); };
         if (mr.state === 'paused') mr.resume();
-        // (the last frame held for its time, then the recording ended)
-        setTimeout(() => mr.stop(), live ? 1000 / q.fps : 0);
+        if (mr.state === 'inactive') mr.onstop(); else mr.stop();
       });
     },
-    get frames() { return frames; },
+    drop() { try { trk.stop(); if (mr.state !== 'inactive') mr.stop(); } catch (err) { /* it had stopped */ } },
+    get frames() { return taken; },
   };
 }
 
@@ -72192,43 +72452,57 @@ async function recordVideo(o) {
   if (o && o.fmt === 'gif' ? !accountGate('export a GIF') : !accountGate('export a video')) return null;
   if (REC.on) { toast('A recording is already under way', true); return null; }
   const q = videoOpts(o);
-  const type = videoType(q.fmt);
-  if (!type) { toast('This browser cannot record ' + q.fmt.toUpperCase() + ': choose another format', true); return null; }
   if (q.view === '3d' && !V3D.size()) q.view = '2d';
   const list = q.mode === 'sweep' ? sweepList(q) : [];
   if (q.mode === 'sweep' && !list.length) { toast('There is no sweep on this bench to record', true); return null; }
-  videoKeep(q);
-  const F = frameSize(q), c = h('canvas', { width: String(F.w), height: String(F.h) }), c2 = c.getContext('2d', { willReadFrequently: q.fmt === 'gif' });
-  const sink = q.fmt === 'gif' ? gifSink(F, q) : mediaSink(F, q, c, type);
   REC.on = true; REC.stop = false;
-  let blob = null, stopped = false, err = null;
+  recBar('Getting ready\u2026');
+  let sink = null, blob = null, ran = null, err = null, held = 0;
   try {
-    if (q.mode === 'sweep') stopped = await recordSweep(q, list, F, c2, sink);
-    else stopped = await recordTime(q, F, c2, sink);
-    blob = await sink.end();
-  } catch (e) { err = e; } finally { REC.on = false; REC.stepping = false; REC.stop = false; recBarGone(); }
-  if (err) { toast('The recording could not be made: ' + err.message, true); return null; }
+    await pageTurn();                                                  // the window closed and the bar in sight before anything is drawn
+    const F = frameSize(q), E = await encoderFor(q.fmt, F.w, F.h, q.fps), type = videoType(q.fmt);
+    if (!E && !type) { toast('This browser cannot record ' + q.fmt.toUpperCase() + ' at ' + F.w + ' \u00d7 ' + F.h + ': choose another format or a smaller width', true); return null; }
+    videoKeep(q);
+    const c = h('canvas', { width: String(F.w), height: String(F.h) }), c2 = c.getContext('2d', { willReadFrequently: q.fmt === 'gif' });
+    sink = q.fmt === 'gif' ? gifSink(F, q) : E ? codecSink(F, q, c, E) : mediaSink(F, q, c, type);
+    ran = q.mode === 'sweep' ? await recordSweep(q, list, F, c2, sink) : await recordTime(q, F, c2, sink);
+    if (sink.frames) { recBar('Writing the file\u2026'); await pageTurn(); }
+    blob = await sink.end(ran.end);
+    // the file read back: saved only with every frame that was taken in it
+    if (blob && q.fmt !== 'gif') held = videoFrames(new Uint8Array(await blob.arrayBuffer()));
+  } catch (e) { err = e; if (sink && sink.drop) sink.drop(); } finally { REC.on = false; REC.stepping = false; REC.stop = false; recBarGone(); }
+  if (err) { toast('The recording could not be made: ' + err.message + (q.fmt === 'gif' ? '' : '. A GIF is made without the browser\u2019s encoder: try that'), true); return null; }
   if (!blob || !sink.frames) { toast('Nothing was recorded'); return null; }
+  if (q.fmt !== 'gif' && held !== sink.frames) { toast('Not saved: the browser\u2019s recorder kept ' + held + ' of the ' + sink.frames + ' frames. Choose GIF, which keeps every one', true); return null; }
   const name = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName(benchName(project.tab)) : '') + (q.mode === 'sweep' ? ' - sweep' : '') + '.' + sink.ext;
   downloadFile(name, blob);
   track('video', q.fmt + '.' + q.mode + '-' + q.view);
-  toast('Saved ' + name + ' (' + sink.frames + (sink.frames === 1 ? ' frame' : ' frames') + (stopped ? ', stopped early' : '') + ')');
+  toast('Saved ' + name + ' (' + sink.frames + (sink.frames === 1 ? ' frame' : ' frames') + (ran.stopped ? ', stopped early' : ran.slow ? ' in ' + fmtNum(q.seconds) + ' s: the bench is slower to draw than ' + q.fps + ' a second, and a smaller width is quicker' : '') + ')');
   return name;
 }
 
-/* for a set time: a frame each 1/fps of the clock on the wall, the bench as it stands then (sweeps playing play on) */
+/* for a set time: a frame each 1/fps of the clock on the wall, the bench as it stands then (sweeps playing play on). Where
+   drawing one takes longer than that, the frames due meanwhile are not taken and the last is shown through them, so what
+   moves still moves at its own speed and the clip is as long as was asked. Returns { stopped, end (where the clip ends, in
+   1/fps), slow (some were not taken) } */
 async function recordTime(q, F, c, sink) {
-  const n = Math.max(1, Math.round(q.seconds * q.fps)), t0 = performance.now(), list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e]) => e);
-  for (let i = 0; i < n; i++) {
-    if (REC.stop) return true;
-    const due = t0 + i * 1000 / q.fps, now = performance.now();
-    if (due > now) await wait(due - now);
-    recBar('Recording: frame ' + (i + 1) + ' of ' + n);
+  const n = Math.max(1, Math.round(q.seconds * q.fps)), list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e]) => e);
+  const t0 = performance.now();
+  let i = 0, end = 0, seen = t0, slow = false;
+  while (i < n && !REC.stop) {
+    recBar('Recording: ' + fmtNum(+(i / q.fps).toFixed(1)) + ' of ' + fmtNum(q.seconds) + ' s, ' + (sink.frames + 1) + (sink.frames ? ' frames' : ' frame'));
     drawView(q, c, F);
     overlay(c, F, q.label && list.length ? stepLabel(list) : '', q.readouts ? readoutRows() : []);
-    await sink.add(c);
+    await sink.add(c.canvas, i);
+    end = i + 1;
+    // the page has its turn, then the next frame is waited for, or if that is past, the one due now
+    if (performance.now() - seen > 50) { await pageTurn(); seen = performance.now(); }
+    const next = Math.max(end, Math.floor((performance.now() - t0) * q.fps / 1000));
+    slow = slow || Math.min(next, n) > end;
+    i = next;
+    await wait(Math.max(0, t0 + i * 1000 / q.fps - performance.now()));
   }
-  return false;
+  return { stopped: i < n, end: i < n ? end : n, slow };
 }
 
 /* a sweep, a frame a step: played (its field rendered first, where the bench shows it), then held while each step from
@@ -72236,18 +72510,18 @@ async function recordTime(q, F, c, sink) {
 async function recordSweep(q, list, F, c, sink) {
   const before = new Set(playing.keys()), saved = list.map(([el, path]) => getPath(el, path)), t0 = clockT;
   const hist = history.length, fut = future.slice(), uns = unsaved;
-  let stopped = false;
+  let stopped = false, taken = 0;
   try {
     recBar('Getting the sweep ready\u2026');
     if (q.sweep) { if (!isPlaying(list[0][0], list[0][1])) play(list[0][0], list[0][1]); }
     else if (!playing.size) playAll();
     // its field rendered for every step first (a render held too), as the play has it
-    while (sweepJob || sweepHolding()) { if (REC.stop) return true; await wait(50); }
+    while (sweepJob || sweepHolding()) { if (REC.stop) return { stopped: true, end: 0 }; await wait(50); }
     if (!playing.size) throw new Error('the sweep did not start');
     REC.stepping = true;
     const P = renderedPeriod(), on = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
     const sw0 = list[0][0].sweeps[list[0][1]], n = P ? fieldRendered.n : fieldFramesOf(sw0), dt = P ? P / n : 1 / (n * sw0.freq);
-    const from = Math.min(q.from, 20 * n), to = q.to > 0 ? Math.max(from, Math.min(q.to, from + 20 * n)) : from + n - 1, total = to - from + 1;
+    const { from, to, total } = stepsAsked(q, n);
     for (let s = from; s <= to; s++) {
       if (REC.stop) { stopped = true; break; }
       const i = s - 1, t = i * dt;
@@ -72263,7 +72537,8 @@ async function recordSweep(q, list, F, c, sink) {
       if (!(await stepReady(30000)) && REC.stop) { stopped = true; break; }
       drawView(q, c, F);
       overlay(c, F, q.label ? stepLabel(on, { i: ((i % n) + n) % n + 1, n }) : '', q.readouts ? readoutRows() : []);
-      await sink.add(c);
+      await sink.add(c.canvas, taken++);
+      await pageTurn();
     }
   } finally {
     REC.stepping = false;
@@ -72274,18 +72549,23 @@ async function recordSweep(q, list, F, c, sink) {
     if (history.length > hist) { setHistory(history.slice(0, hist)); setFuture(fut); markUnsaved(uns); updateUndoButtons(); }
     traceScene(); syncPanel(); requestRender();
   }
-  return stopped;
+  return { stopped, end: taken };
 }
 
 /* ---- the dialog ---- */
 let vidDlg = null, vidSweep = null;
+/* the steps asked for of a sweep of n a cycle: the first, the last and how many (up to twenty cycles) */
+function stepsAsked(q, n) {
+  const from = Math.min(q.from, 20 * n), to = q.to > 0 ? Math.max(from, Math.min(q.to, from + 20 * n)) : from + n - 1;
+  return { from, to, total: to - from + 1 };
+}
 const VID_FIELDS = [
-  ['view', 'Record', () => [['2d', 'The 2D bench'], ...(V3D.size() ? [['3d', 'The 3D view']] : [])]],
+  ['view', 'Record', () => [['2d', 'The 2D bench'], V3D.size() ? ['3d', 'The 3D view'] : ['3d', 'The 3D view (open it first)', true]]],
   ['mode', 'For', () => [['time', 'A set time'], ...(sweepList({ sweep: vidSweep }).length ? [['sweep', 'A sweep, a frame a step']] : [])]],
   ['seconds', 'Length (s)', 'num', q => q.mode === 'time'],
   ['from', 'From step', 'num', q => q.mode === 'sweep'],
   ['to', 'To step', 'num', q => q.mode === 'sweep'],
-  ['fmt', 'Format', () => [['webm', 'WebM'], ...(videoType('mp4') ? [['mp4', 'MP4']] : []), ['gif', 'GIF']]],
+  ['fmt', 'Format', () => [['webm', 'WebM'], ...(canMake('mp4') ? [['mp4', 'MP4']] : []), ['gif', 'GIF']]],
   ['width', 'Width (px)', 'num'],
   ['scale', 'Scale', () => [[1, '1\u00d7'], [2, '2\u00d7']]],
   ['fps', 'Frame rate (a second)', 'num'],
@@ -72294,29 +72574,34 @@ const VID_FIELDS = [
 ];
 function vidFill() {
   const q = videoOpts(vidSweep ? { mode: 'sweep', sweep: vidSweep } : null), box = vidDlg.querySelector('.rt-vidopts');
-  if (!videoType(q.fmt)) q.fmt = 'gif';
+  if (q.fmt !== 'gif' && !canMake(q.fmt)) q.fmt = 'gif';
   box.replaceChildren();
   for (const [key, label, kind, when] of VID_FIELDS) {
     if (when && !when(q)) continue;
     let field;
     if (kind === 'num') {
       field = h('input', { type: 'text', inputmode: 'decimal', 'data-key': key, value: key === 'to' && !q.to ? '' : String(q[key]), placeholder: key === 'to' ? String((q.from || 1) + Math.max(1, sweepStepsOf(q)) - 1) : '' });
+      field.addEventListener('input', vidNote);
       field.addEventListener('change', () => { const s = vidState(); s[key] = field.value.trim() === '' ? 0 : +field.value; videoKeep(videoOpts(s)); vidFill(); });
     } else if (kind === 'tick') {
       field = h('input', { type: 'checkbox', 'data-key': key, checked: q[key] ? '' : null });
       field.addEventListener('change', () => { const s = vidState(); s[key] = field.checked; videoKeep(videoOpts(s)); });
     } else {
       const choices = kind();
-      if (!choices.some(c => String(c[0]) === String(q[key]))) q[key] = choices[0][0];
+      if (!choices.some(c => !c[2] && String(c[0]) === String(q[key]))) q[key] = choices[0][0];
       field = h('select', { 'data-key': key, 'aria-label': label });
-      for (const [v, t] of choices) field.append(h('option', { value: String(v), selected: String(q[key]) === String(v) ? '' : null }, t));
+      for (const [v, t, off] of choices) field.append(h('option', { value: String(v), disabled: off ? '' : null, selected: String(q[key]) === String(v) ? '' : null }, t));
       field.addEventListener('change', () => { const s = vidState(); s[key] = field.value; videoKeep(videoOpts(s)); vidFill(); });
     }
     box.append(h('label', { class: 'rt-figrow' + (kind === 'tick' ? ' rt-vidtick' : '') }, h('span', null, label), field));
   }
-  const F = frameSize(videoOpts(vidState())), n = q.mode === 'sweep' ? sweepStepsOf(q) : 0;
+  vidNote();
+}
+/* the clip as the boxes ask for it: its size, its frames and how long it plays, kept to what is typed as it is */
+function vidNote() {
+  const q = videoOpts(vidState()), F = frameSize(q), n = q.mode === 'sweep' ? sweepStepsOf(q) : 0, N = n ? stepsAsked(q, n).total : 0;
   vidDlg.querySelector('.rt-vidnote').textContent = F.w + ' \u00d7 ' + F.h + ' pixels' +
-    (q.mode === 'sweep' ? '; the sweep plays on ' + n + ' steps a cycle, each recorded once it is drawn in full' + (vidSweep ? '' : ' (the sweeps playing, or every sweep)') : '; ' + Math.max(1, Math.round(q.seconds * q.fps)) + ' frames') + '.';
+    (n ? '; the sweep plays on ' + n + ' steps a cycle, each recorded once it is drawn in full' + (vidSweep ? '' : ' (the sweeps playing, or every sweep)') + ': ' + N + (N === 1 ? ' frame' : ' frames') + ', which play in ' + +(N / q.fps).toPrecision(3) + ' s' : '; ' + Math.max(1, Math.round(q.seconds * q.fps)) + ' frames') + '.';
 }
 /* the options as the dialog shows them */
 function vidState() {
@@ -72343,6 +72628,7 @@ function openVideo(sweep) {
   vidDlg.querySelector('#videoTitle').textContent = sweep ? 'Record this sweep' : 'Video or GIF';
   vidFill();
   vidDlg.showModal();
+  askEncoder().then(more => { if (more && vidDlg.open) vidFill(); });
 }
 /* the page's wiring for this module: done once, from boot.js */
 function wireVideo() {
@@ -73853,12 +74139,18 @@ function zmxBroken(S, L, n, nm, diam) {
   S.warnings.add('folds, tilts and decentres are written as coordinate breaks');
   return { text: L.join('\r\n') + '\r\n', name: S.name, warnings: S.warnings, efl: Sy.par.efl, bfl: Sy.par.bfl };
 }
+/* the wavelengths a file is written at: the bench's sources'; with no source on it, those the parts were designed for (a
+   lens file's own, kept as it was imported), before the bench's usual one */
+function exportNms(els) {
+  const own = [...new Set(els.map(e => e.design).filter(v => v > 0))];
+  return own.length && !project.elements.some(e => e.type === 'source') ? own : benchNms();
+}
 function exportZmx() {
   if (!accountGate('export an element')) return;
   // a design (an assembly's parts) is JEKrayPro's to export; a lens or a mirror of the bench's own is anyone's
   if (asmOfSelection(selection()) && !designPro('export a design')) return;
   try {
-    const out = zmxExport(selection(), benchNms());
+    const out = zmxExport(selection(), exportNms(selection()));
     const fname = safeFileName(out.name) + '.zmx';
     downloadFile(fname, new Blob([out.text], { type: 'text/plain' }));
     const w = [...out.warnings];
@@ -78676,7 +78968,7 @@ function showWelcome() {
       h('li', null, 'Drag a part to move it; drag the blue handle to turn it. Drag the empty bench with one finger to pan, pinch to zoom.'),
       h('li', null, 'Tap a part for its settings and readings: they open at the bottom, \u2191 makes them taller. Tap the empty bench to close them.'))
     : h('ul', null,
-      h('li', null, 'Add parts with Add, the first button of the parts rail across the top of the bench (or press A), or from the rail\u2019s own buttons; its switcher changes the palette: free space, fibre, circuits, RF or drawing.'),
+      h('li', null, 'Add parts with Add, the first button of the parts rail across the top of the bench (or press A), or from the rail\u2019s own buttons; its switcher changes it between Parts and Draw.'),
       h('li', null, 'Drag to move, scroll to zoom, right-drag (or middle-drag, or Space-drag) to pan.'),
       h('li', null, 'Click anything for its settings and readings; right-click for more. The arrow tab on the bench\u2019s left edge brings out the bench\u2019s own settings.'),
       h('li', null, 'Ctrl+K finds any command, part or example by name; ? lists every shortcut.')),
@@ -81073,6 +81365,8 @@ function opticsDesigner() {
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 function wireMenus() {
+  // Return in the bench's title is done with it, as leaving it is
+  document.getElementById('projName').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); });
   document.getElementById('btnDisplay').addEventListener('click', () => setTimeout(showDisplay));
   document.getElementById('btnExportPicture').addEventListener('click', () => setTimeout(showPicture));
   document.getElementById('btnAbout').addEventListener('click', () => setTimeout(showAboutJekray));

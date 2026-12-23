@@ -55,7 +55,7 @@ export const AREAS = {
   io: {
     what: 'files and links: opening, saving, sharing, lens files, CAD, merging, packs and modules, the AI guide',
     src: ['src/io/', 'src/state/slim.js', 'src/core/nudge.js', 'src/core/src-tag.js', 'src/core/exercise-benches.js', 'src/ui/challenge.js', 'src/core/exercises.js', 'src/io/tasters.js', 'src/core/tasters.js', 'src/core/packsig.js', 'headless.mjs', 'cli.mjs', 'src/engines/mods.js', 'src/state/packs.js', 'src/state/drawings.js', 'src/ui/part-icon.js', 'src/ui/tabs.js', 'src/ui/drawings.js'],
-    node: ['share-slim.test.mjs', 'headless.test.mjs', 'merge.test.mjs', 'zmx-cb.test.mjs', 'cad-export.test.mjs', 'lens-stock.test.mjs', 'nudge.test.mjs', 'landing.test.mjs', 'usage.test.mjs', 'usage-funnel.test.mjs', 'exercises.test.mjs', 'pro-gate.test.mjs', 'packsig.test.mjs', 'suppress.test.mjs'],
+    node: ['share-slim.test.mjs', 'headless.test.mjs', 'merge.test.mjs', 'zmx-cb.test.mjs', 'zmx-nms.test.mjs', 'cad-export.test.mjs', 'lens-stock.test.mjs', 'nudge.test.mjs', 'landing.test.mjs', 'usage.test.mjs', 'usage-funnel.test.mjs', 'exercises.test.mjs', 'pro-gate.test.mjs', 'packsig.test.mjs', 'suppress.test.mjs'],
     browser: ['Import, files and tools', 'Projects written elsewhere, and the AI guide', 'Share links', 'Tabs and link planes', 'Part packs', 'Modules', 'Exercises', 'Optimiser stress'],
   },
   view3d: {
@@ -68,7 +68,7 @@ export const AREAS = {
   'lens-design': {
     what: 'the Optics designer: its page and .optic files, the benches using them, assemblies, the sequential engine, analyses, optimiser, tolerancing, drawings, report',
     src: ['src/engines/lens-', 'src/core/assembly.js', 'src/io/designs.js', 'src/ui/lens-', 'src/ui/assembly.js', 'src/ui/pro.js', 'src/core/part-make.js', '../jekfilm/src/core/', '../jekfilm/src/io/film-pages.js'],
-    node: ['lens-', 'optimise-stress.test.mjs', 'assembly.test.mjs', 'cad-export.test.mjs', 'zmx-cb.test.mjs', 'pro-gate.test.mjs'],
+    node: ['lens-', 'optimise-stress.test.mjs', 'assembly.test.mjs', 'cad-export.test.mjs', 'zmx-cb.test.mjs', 'zmx-nms.test.mjs', 'pro-gate.test.mjs'],
     browser: ['Surfaces: holes, stacks and mirror coatings', 'Import, files and tools', 'The Optics designer', 'The Optics designer and its files', 'The Optics designer and the workspaces'],
   },
   rf: {
@@ -85,9 +85,9 @@ export const AREAS = {
     browser: ['Scripts', 'Data export'],
   },
   data: {
-    what: 'data export: the file writers (zip, CSV, JSON, Excel, NumPy, MATLAB), the bench’s numbers gathered, File › Export data, a script’s save(); video and GIF (the GIF encoder, the recorder)',
-    src: ['src/core/datafiles.js', 'src/engines/data-export.js', 'src/io/data-export.js', 'src/core/gif.js', 'src/io/video.js'],
-    node: ['datafiles.test.mjs', 'data-export.test.mjs', 'pro-gate.test.mjs', 'headless.test.mjs', 'gif.test.mjs'],
+    what: 'data export: the file writers (zip, CSV, JSON, Excel, NumPy, MATLAB), the bench’s numbers gathered, File › Export data, a script’s save(); video and GIF (the GIF encoder, the WebM and MP4 writers, the recorder)',
+    src: ['src/core/datafiles.js', 'src/engines/data-export.js', 'src/io/data-export.js', 'src/core/gif.js', 'src/core/video-file.js', 'src/io/video.js'],
+    node: ['datafiles.test.mjs', 'data-export.test.mjs', 'pro-gate.test.mjs', 'headless.test.mjs', 'gif.test.mjs', 'video-file.test.mjs'],
     browser: ['Data export', 'Scripts'],
   },
   scatter: {

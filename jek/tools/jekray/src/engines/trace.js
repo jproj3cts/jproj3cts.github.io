@@ -1460,7 +1460,7 @@ function traceSceneAsPosed() {
   const rays = [], screens = {}, beams = [], probes = [], pulses = {};
   surfsOfTrace.set(beams, surfsBy);
   // the first source on each tab: the system it sees is measured with thin rays of its own
-  const probeSrcs = new Map();
+  const probeSrcs = new Map(), probeAt = new Map();                 // (probeAt: the last thing each probe met, for the one that never came out)
   for (const e of project.elements) if (e.type === 'source' && !probeSrcs.has(e.bench)) probeSrcs.set(e.bench, e);
   let probeLast = null;
   const maxB = project.maxBounces;
@@ -1914,6 +1914,7 @@ function traceSceneAsPosed() {
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
         if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent) };   // the last optic it met, and whether any so far bends light
+        if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
         if (aCur > 0) {                       // Beer-Lambert over the path just travelled
@@ -2764,6 +2765,12 @@ function traceSceneAsPosed() {
   const vs = tipCarry || tipSources(net);
   setVSRC(new Map(vs.map(v => [v.id, v])));
   if (vs.length) runSources(vs);
+  // a probe stopped on its way leaves the tab without its first-order figures: the part that stopped it, for the Bench panel
+  for (const [b, e] of probeSrcs) for (const hgt of [0, 1, -1]) {
+    if (probes.some(p => p.src === e.id && Math.sign(p.h) === hgt)) continue;
+    const at = [...probeAt].find(([k, p]) => p.bent && k.startsWith(e.id) && Math.sign(+k.slice(e.id.length)) === hgt);
+    if (at) { tallyOf(b).axisStop = at[1].el; break; }
+  }
   lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedMw, blockedSrc, absorbed,
     tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e)])), net, pulses };
   // Light the tips sent out may come back into a fibre (off a mirror into the same tip, or

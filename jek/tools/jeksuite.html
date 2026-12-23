@@ -649,10 +649,10 @@
   .rt-pairbox > input:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   .rt-f input[type=color] { padding: 0.15rem; height: 2.1rem; cursor: pointer; }
   /* a part's own colours: the colour, what it is set to, and Default */
-  .rt-partcol .rt-colpick { display: flex; align-items: center; gap: 0.4rem; }
+  .rt-partcol .rt-colpick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
   .rt-partcol .rt-colpick input[type=color] { flex: none; width: 2.6rem; height: 1.75rem; }
   .rt-partcol .rt-colpick input.unset { opacity: 0.35; }
-  .rt-partcol .rt-colstate { flex: 1; min-width: 0; font-family: var(--jek-mono); font-size: 0.8rem; color: var(--jek-ink-soft); }
+  .rt-partcol .rt-colstate { flex: 1 0 auto; font-family: var(--jek-mono); font-size: 0.8rem; color: var(--jek-ink-soft); }
   .rt-partcol .rt-colpick .rt-btn { flex: none; padding: 0.15rem 0.5rem; }
   .rt-f input:focus, .rt-f select:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   .rt-check { display: flex; align-items: center; gap: 0.4rem; font-weight: 500; cursor: pointer; }
@@ -1028,7 +1028,7 @@
   /* File › Export figure: the kinds as tabs, the choices beside a preview of the figure */
   .rt-figtabs { display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.4rem 0 0.7rem; }
   .rt-figtabs .rt-btn.on { background: var(--jek-ink); color: var(--rt-surface); border-color: var(--jek-ink); }
-  .rt-figbody { display: grid; grid-template-columns: minmax(0, 23.5rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
+  .rt-figbody { display: grid; grid-template-columns: minmax(0, 25rem) minmax(0, 1fr); gap: 1rem; align-items: start; }
   .rt-figopts { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.45rem 0.6rem; min-width: 0; align-items: end; }
   .rt-figrow { display: grid; gap: 0.15rem; font-size: 0.82rem; font-weight: 600; min-width: 0; }
   .rt-figrow.long { grid-column: 1 / -1; }          /* a choice in more words than half the width holds */
@@ -1516,10 +1516,13 @@
   .rt-btn.rt-mbar[aria-pressed="true"] { color: #fff; background: var(--jek-cyan); border-color: var(--jek-cyan); }
   @media (max-width: 600px), (max-height: 520px) and (pointer: coarse) {
     #btnExamples, #btnShare { display: none; }
-    /* submenus open in place, under their item */
+  }
+  /* where the menus scroll (the same widths as the phone's rules below), a submenu beside one would be cut off inside it:
+     it opens in place, under its item */
+  @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
     .rt-sub { flex-wrap: wrap; }
     .rt-sub > .rt-menu { position: static; flex-basis: 100%; box-shadow: none; border: 0; padding-left: 1.2rem; }
-    /* where they open in place, a submenu's items carry the badge, not the submenu (no room for both) */
+    /* there its items carry the badge, not the submenu (no room for both) */
     .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { content: none; }
   }
   .rt-menu button:disabled { opacity: 0.45; cursor: default; background: none; }
@@ -2353,7 +2356,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td input[type=text]:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; text-align: left; }
   .rt-swtable td select { height: 1.5rem; padding: 0 0.2rem; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none; color: var(--jek-ink); font: 600 0.875rem var(--jek-sans); cursor: pointer; }
   .rt-swtable td select:hover, .rt-swtable td select:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
-  .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }
+  .rt-tol-vars .rt-tolpm { width: 9.75rem; margin-left: 0.25rem; }
   /* the longest waveform's name, and what stands in an empty Steps (auto), in full */
   .rt-swtable td select { min-width: 5.2rem; }
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
@@ -2659,7 +2662,7 @@ html, body { margin: 0; background: var(--jek-well); }
 
   <dialog class="rt-dialog rt-wide" id="subDialog" aria-labelledby="subTitle">
     <h2 id="subTitle">JEKrayPro</h2>
-    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders here. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. Everything done in the apps themselves needs only a free account.</p>
+    <p>Keep your benches in the cloud, from every JEK app: open them on any computer, go back to any earlier version, fork one to try an idea without touching the original, and organise them in folders here. Keep your own parts and assemblies to use on any bench, work with a team in a shared workspace, and make any number of share links. The optimisers and tolerancing, scripts and File › Export › Data need JEKrayPro too. Saving files, the other exports and the rest of the work in the apps need only a free account.</p>
     <p class="rt-founding"><b>Founding member price.</b> Subscribe while JEKray is in its open beta and you keep the price you start on for as long as your subscription carries on, whatever later prices are.</p>
     <div id="subPlans"></div>
     <p class="rt-subsmall">Prices include VAT where it applies. Payment is taken securely by Stripe; cancel any time from Billing in the account menu. By subscribing you agree to the <a href="/jek/terms.html" target="_blank">JEKrayPro Terms</a>.</p>

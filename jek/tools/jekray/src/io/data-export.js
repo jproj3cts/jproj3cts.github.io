@@ -2,7 +2,7 @@ import { project } from '../state/project.js';
 import { curBench } from '../state/tabs.js';
 import { LIGHT_NAMES, getEl, lightMode, selected } from '../state/elements.js';
 import { DATA_FORMATS, dfWrite } from '../core/datafiles.js';
-import { DATA_KINDS, dataCounts, gatherData, partsMeta, sweepsHeld } from '../engines/data-export.js';
+import { DATA_KINDS, dataCounts, gatherData, partsMeta, screensWhy, sweepsHeld } from '../engines/data-export.js';
 import { mainPanel, panelInto, pinBoxes, viewState, vs } from '../ui/panel.js';
 import { diffraction } from '../engines/pd-cavity.js';
 import { downloadFile, safeFileName, toast } from '../ui/actions.js';
@@ -133,7 +133,7 @@ export async function exportEverything(fmt) {
 }
 
 /* ---- the dialog ---- */
-const DATA_HINT = { readouts: 'every screen, detector, spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits, and its field map',
+const DATA_HINT = { readouts: 'every screen, detector, spectrometer and antenna: one table', plots: 'the curves each part’s panel plots', screens: 'each screen’s ray hits and field map, each camera’s frame',
   beams: 'each Gaussian beam’s q, size, waist and divergence', sweeps: 'sweeps set, scans, tolerances and optimiser runs', bench: 'every part and its settings' };
 export function wireDataExport() {
   const btn = document.getElementById('btnExportData'), dlg = document.getElementById('dataDialog');
@@ -157,8 +157,9 @@ export function wireDataExport() {
   const counts = { plots: null };
   const say = () => {
     const ks = kindsNow();
-    go.disabled = !ks.length;
-    note.textContent = !ks.length ? 'Tick at least one kind of data.' : designWhy('export data') ? (/^Sign in/.test(designWhy('export data')) ? 'Exporting data needs JEKrayPro: sign in, top right.' : 'Exporting data needs JEKrayPro: subscribe from the account menu, or join a team with a plan.')
+    const none = !project.elements.length;                              // an empty bench: nothing can be ticked
+    go.disabled = !ks.length; all.disabled = none;
+    note.textContent = none ? 'There is nothing on the bench to export.' : !ks.length ? 'Tick at least one kind of data.' : designWhy('export data') ? (/^Sign in/.test(designWhy('export data')) ? 'Exporting data needs JEKrayPro: sign in, top right.' : 'Exporting data needs JEKrayPro: subscribe from the account menu, or join a team with a plan.')
       : NOTE;
     go.textContent = ks.length > 1 ? 'Export ' + ks.length + ' kinds' : 'Export';
   };
@@ -174,7 +175,7 @@ export function wireDataExport() {
       lab.className = 'rt-check';
       lab.innerHTML = '<input type="checkbox" value="' + k + '"> <span class="rt-dk"><b></b><i></i></span>';
       lab.querySelector('b').textContent = label + (n === null ? ' (counting…)' : ' (' + n + ')');
-      lab.querySelector('i').textContent = ': ' + (n === null ? 'the light at each part is being worked out for them. On a fine field that can take a while, and nothing here answers until it is done' : (k === 'sweeps' && sweepsHeld()) || DATA_HINT[k]);
+      lab.querySelector('i').textContent = ': ' + (n === null ? 'the light at each part is being worked out for them. On a fine field that can take a while, and nothing here answers until it is done' : (k === 'sweeps' && sweepsHeld()) || (k === 'screens' && n === 0 && screensWhy()) || DATA_HINT[k]);
       const cb = lab.querySelector('input');
       cb.checked = kept.kinds ? kept.kinds.includes(k) : k === 'readouts';
       if (n === 0) { cb.checked = false; cb.disabled = true; lab.classList.add('off'); }

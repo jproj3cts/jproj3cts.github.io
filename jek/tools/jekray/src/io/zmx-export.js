@@ -267,12 +267,18 @@ function zmxBroken(S, L, n, nm, diam) {
   S.warnings.add('folds, tilts and decentres are written as coordinate breaks');
   return { text: L.join('\r\n') + '\r\n', name: S.name, warnings: S.warnings, efl: Sy.par.efl, bfl: Sy.par.bfl };
 }
+/* the wavelengths a file is written at: the bench's sources'; with no source on it, those the parts were designed for (a
+   lens file's own, kept as it was imported), before the bench's usual one */
+export function exportNms(els) {
+  const own = [...new Set(els.map(e => e.design).filter(v => v > 0))];
+  return own.length && !project.elements.some(e => e.type === 'source') ? own : benchNms();
+}
 export function exportZmx() {
   if (!accountGate('export an element')) return;
   // a design (an assembly's parts) is JEKrayPro's to export; a lens or a mirror of the bench's own is anyone's
   if (asmOfSelection(selection()) && !designPro('export a design')) return;
   try {
-    const out = zmxExport(selection(), benchNms());
+    const out = zmxExport(selection(), exportNms(selection()));
     const fname = safeFileName(out.name) + '.zmx';
     downloadFile(fname, new Blob([out.text], { type: 'text/plain' }));
     const w = [...out.warnings];

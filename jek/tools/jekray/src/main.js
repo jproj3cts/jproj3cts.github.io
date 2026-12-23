@@ -13,6 +13,7 @@ import './core/sag.js';
 import './core/format.js';
 import './core/datafiles.js';
 import './core/gif.js';
+import './core/video-file.js';
 import './core/glass-catalog.js';
 import './core/glass-cat.js';
 import './core/glass-thermal.js';

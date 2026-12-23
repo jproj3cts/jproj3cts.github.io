@@ -123,6 +123,8 @@ export function benchReadout() {
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
   } else if (S && S.collimated) {
     rows.push(['System focal length', 'collimated: the beam leaves parallel']);
+  } else if (C.axisStop && getEl(C.axisStop)) {
+    rows.push(['System focal length', 'none: ' + getEl(C.axisStop).name + ' stops the light along the source\u2019s axis']);
   }
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
   const dark = noSource();
@@ -177,7 +179,7 @@ function updateReadoutsIn(container, el) {
         rows.push(['s : p', (+fs.toPrecision(3)) + ' : ' + (+(100 - fs).toPrecision(3))]);
         if (Math.abs(s3) > 1e-4) rows.push(['Circular', (+(100 * Math.abs(s3)).toPrecision(3)) + '% ' + (s3 > 0 ? 'right-handed' : 'left-handed')]);
         if (Math.abs(s2) > 1e-4 && Math.abs(s3) < 0.999) rows.push(['Linear at 45\u00b0', (+(100 * s2).toPrecision(3)) + '%']);
-        rows.push(['Degree of polarisation', (+(100 * dop).toPrecision(4)) + '%']);
+        rows.push(['Degree of polarisation', (dop < 1e-6 ? 0 : +(100 * dop).toPrecision(4)) + '%']);
       }
       if (st.visibility !== null && st.visibility > 0.01) rows.push(['Fringe visibility', (+(100 * st.visibility).toPrecision(4)) + '%']);
       if (st.interference !== null && Math.abs(st.interference - 1) > 0.02) {

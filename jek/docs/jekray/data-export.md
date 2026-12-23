@@ -50,7 +50,7 @@ Each plot in each part's panel, as the **CSV** button under it gives it: one tab
 
 For each [CCD sensor](/jek/docs/jekray/free-space/ccd/), two arrays, a row of the array a row of pixels from the top down: its **frame** (counts) and its **electrons** (what each pixel held before the read).
 
-For each screen, its **hits**: one row for each ray arriving.
+For each screen, its **hits**: one row for each ray arriving. The rays are there in **Settings › Rays**, and the field map below in **Settings › Diffracted field**; in Gaussian beams a screen has neither, and the window says so.
 
 | Column | Unit | What it is |
 |---|---|---|
@@ -174,7 +174,7 @@ A script writes these same files with `save(name, data, format='csv', meta=None)
 
 **File › Export › Video or GIF…** records the 2D bench, or the 3D view when it is open, as a clip. It needs a free account, as every export does. There are two ways to record.
 
-- **A set time**: a frame every 1/frame-rate seconds for the length chosen, the bench as it stands at that moment. Sweeps that are playing go on playing, so this records them in real time, as you see them.
+- **A set time**: a frame every 1/frame-rate seconds for the length chosen, the bench as it stands at that moment. Sweeps that are playing go on playing, so this records them in real time, as you see them. Where the bench is slower to draw than the frame rate, the frames that fall due while one is being drawn are not taken: the clip keeps its length and what moves in it keeps its speed, and the message at the end says how many frames it has. For every step of a sweep, record it a frame a step.
 - **A sweep, a frame a step**: the sweep plays on its steps (its **Steps** a cycle, or the automatic count), and each step from **From step** to **To step** becomes one frame. A step is taken only once it is drawn in full (its rays, its diffracted field rendered for the step, every screen's field and a particle's scattered light). A slow bench makes a clip that is slow to record, never one with steps missing. With no range given, it records one cycle. The sweep's own **Record this sweep** button, beside **Remove sweep**, opens the same window for that sweep alone. From the File menu, it records the sweeps playing, or every sweep on the bench if none is.
 
 The options:
@@ -184,17 +184,17 @@ The options:
 | Record | The 2D bench (drawn again at the size asked, without the handles) or the 3D view |
 | For | A set time, or a sweep a frame a step |
 | Length, or From step and To step | How long, or which steps |
-| Format | WebM, made by the browser's own recorder; MP4 where the browser can make it (only then is it offered); GIF |
+| Format | WebM or MP4, encoded by the browser (MP4 is offered only where it can); GIF |
 | Width, Scale | The clip's width in pixels, at 1× or 2× (a 960 px clip at 2× is 1920 pixels wide); the height follows the view's shape |
 | Frame rate | Frames a second; each frame of a sweep is shown for 1/frame-rate seconds, however long the step took to work out |
 | The sweep's step label | A line at the foot of each frame naming each swept setting, its value and, for a sweep, the step |
 | The readouts | The readout of the part whose panel is open (or the bench's), at the top of each frame |
 
-While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording and saves the frames recorded so far.
+While it records, a bar at the foot of the page counts the frames. **Stop** ends the recording and saves the frames recorded so far, once the frame being drawn is done.
 
 Recording changes nothing on the bench. A sweep recorded steps through the very steps the play does, so each frame is the trace, field and light the sweep keeps for that step. Afterwards every swept setting, the sweep's clock and what was playing are as they were, and **Undo** has no new step.
 
-A GIF is written by JEKray itself, with no library. Each frame has its own palette: the frame's own colours when it has 256 or fewer (a bench drawing often does), or else 256 chosen from its colours by median cut, each pixel then the nearest. A GIF's frame time is kept in hundredths of a second, so 24 frames a second plays as 25. A WebM or MP4 is made by the browser's MediaRecorder from a canvas the frames are drawn on, in real time: it is paused while a sweep's next step is worked out, so the clip keeps its frame rate.
+A GIF is written by JEKray itself, with no library. Each frame has its own palette: the frame's own colours when it has 256 or fewer (a bench drawing often does), or else 256 chosen from its colours by median cut, each pixel then the nearest. A GIF's frame time is kept in hundredths of a second, so 24 frames a second plays as 25. A WebM (VP9 or VP8) or MP4 (H.264) is encoded by the browser's `VideoEncoder`, each frame handed to it with its own time, and JEKray writes the file round the frames it gives back. How long a frame took to draw makes no difference to the clip. In a browser without `VideoEncoder`, its `MediaRecorder` records the canvas instead, in real time. Either way the finished file is read back and its frames counted, and it is saved only if every frame taken is in it; if not, the message says so, and a GIF can be made in any browser.
 
 ## What is not here
 

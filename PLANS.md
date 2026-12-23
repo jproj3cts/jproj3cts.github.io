@@ -81,6 +81,8 @@ How to keep it:
     orbit alike (so not a view the warm-up missed), and it still failed once that way: the geometries' count goes down
     as well as up between runs (64, 65), so something is likely freed and made again during the orbit. Next: log each
     geometry made and freed, on CI. The log names the five longest tasks and when they began.
+    (23 Dec 2026: the warm-up now goes round until an orbit adds nothing, and the limit is 300 ms: with nothing built again,
+    CI's software-drawn orbit still had tasks of 211 to 225 ms.)
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
     (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`.
   - "A held sweep keeps the bench at its true shape when the bench changes size" (Fibre extras): once in a full run.

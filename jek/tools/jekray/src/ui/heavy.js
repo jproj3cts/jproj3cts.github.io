@@ -236,6 +236,10 @@ function drawPopOn(c, R) {
     // slices bunch up where the samples do (about a waist): one under two pixels wide is drawn
     // together with the next, as the edges of slices that thin, filtered, show as dark and bright lines
     const minW = 2 / (DPR * s);
+    // a slice thinner than a pixel, the light drawn into it faded out as its share of the pixel (a focus, zoomed out: the beam
+    // looked as if it ended before it and began again after): no thinner than these pixels, as a line is drawn. Its
+    // window is about twice the beam's radius, so light two pixels across or more is drawn as wide as it is
+    const minY = 2 / (DPR * s);
     let from = null;
     for (let k = 0; k < ts.length; k++) {
       const tA = from !== null ? from : k ? 0.5 * (ts[k - 1] + ts[k]) : ts[0] - e0;
@@ -243,8 +247,9 @@ function drawPopOn(c, R) {
       if (tB <= tA) continue;
       if (tB - tA < minW && k < last) { from = tA; continue; }
       from = null;
-      const Y = D.Ys[k], Yi = D.Yi ? D.Yi[k] : 0.5 * Y;
-      if (Math.abs(Yi - 0.5 * Y) <= 1e-9 * Y) c.drawImage(D.cv, 3 * k + 1, 0, 1, POP_ROWS, tA, -Y, tB - tA, 2 * Y);
+      const Y0 = D.Ys[k], Y1 = D.Yi ? D.Yi[k] : 0.5 * Y0, even = Math.abs(Y1 - 0.5 * Y0) <= 1e-9 * Y0;
+      const Yi = even ? 0.5 * Math.max(Y0, minY) : Math.max(Y1, minY), Y = even ? 2 * Yi : Math.max(Y0, Yi);
+      if (even) c.drawImage(D.cv, 3 * k + 1, 0, 1, POP_ROWS, tA, -Y, tB - tA, 2 * Y);
       else {
         // (rows not even across the slice: a quarter of them each side, half over the narrow middle; see popSlices)
         const q = POP_ROWS / 4;

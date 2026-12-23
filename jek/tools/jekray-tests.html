@@ -4534,6 +4534,27 @@ const TESTS = [
     },
   },
   {
+    name: 'A study\u2019s spot and power say which light they were read from: the Gaussian beams, or the rays with the bench in Rays',
+    why: 'the kind was called Rays while a bench in Gaussian beams gave it their figures, 1.129 \u00b5m where the rays give 33.88 (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      const said = {};
+      for (const mode of ['beams', 'rays']) {
+        J.load(bench('swfrom', [src({ name: 'HeNe', width: 10, rays: 15, gauss: true, w0: 1 }), bk7Lens({ sweeps: { x: sw(-5, 5) } }), screen({ name: 'Screen', x: 60 })], { light: { rays: mode === 'rays', envelope: mode === 'beams', field: false } }));
+        const run = async (tab, go, out) => { $(tab).click(); await wait(40); $(go).click(); for (let i = 0; i < 600 && ($(go).disabled || !$(out).textContent); i++) await wait(10); return $(out).textContent; };
+        $('btnTol').click(); await wait(40); d.querySelector('[data-swtab="scan"]').click(); await wait(40);
+        const names = [...$('scanFam').options].map(o => o.textContent);
+        $('scanRun').click(); for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(10);
+        said[mode] = [names[0], $('scanResult').textContent, await run('btnTol', 'tolSensRun', 'tolResult'), await run('btnTol', 'tolRun', 'tolResult'), await run('btnOptimise', 'optRun', 'optResult')];
+      }
+      $('sweepsClose').click();
+      const ok = ['beams', 'rays'].every(m => said[m][0] === 'Spot and power' && said[m].slice(1).every(t => (m === 'rays' ? /read from the rays\./i : /read from the Gaussian beams\./i).test(t)));
+      if (!ok) console.log('read from', JSON.stringify(said));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',
@@ -18475,15 +18496,15 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, light: { rays: true, envelope: false, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, width: 2, rays: 9, gauss: true, w0: 1 }, { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25, sweeps: { y: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
       $('btnScan').click(); await wait(200);
       const fam = $('scanFam'), tab = t => [...fam.options].find(b => b.textContent.startsWith(t)), off = t => tab(t).disabled, opt = k => [...$('scanMetric').options].find(o => o.value === k);
-      const rays = off('Gaussian beam') && off('Diffracted field') && !off('Rays') && tab('Diffracted field').title === 'The bench is in Rays: choose Settings \u203a Diffracted field' && /choose Settings \u203a Diffracted field/.test(tab('Diffracted field').textContent) && !opt('wfRMS').disabled;
-      const kept = !!$('scanMetric').value && tab('Rays').selected;
+      const rays = off('Gaussian beam') && off('Diffracted field') && !off('Spot and power') && tab('Diffracted field').title === 'The bench is in Rays: choose Settings \u203a Diffracted field' && /choose Settings \u203a Diffracted field/.test(tab('Diffracted field').textContent) && !opt('wfRMS').disabled;
+      const kept = !!$('scanMetric').value && tab('Spot and power').selected;
       $('btnLightEnv').click(); await wait(200);
       const gauss = !off('Gaussian beam') && off('Diffracted field') && opt('wfRMS').disabled && opt('wfPV').disabled && !opt('rms').disabled;
       $('btnLightField').click(); await wait(300);
       fam.value = 'field'; fam.dispatchEvent(new (rigWin().Event)('change')); await wait(30);
       const field = !off('Diffracted field') && !!opt('fw') && !opt('fw').disabled;
       $('btnLightRays').click(); await wait(200);
-      const back = tab('Rays').selected && !!$('scanMetric').value && !opt($('scanMetric').value).disabled;
+      const back = tab('Spot and power').selected && !!$('scanMetric').value && !opt($('scanMetric').value).disabled;
       $('sweepsClose').click(); await wait(50);
       const ok = rays && kept && gauss && field && back;
       if (!ok) console.log('measures of the light', JSON.stringify({ rays, kept, gauss, field, back }));

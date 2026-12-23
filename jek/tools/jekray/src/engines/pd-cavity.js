@@ -630,4 +630,9 @@ export function blockedPct(el) {
   }
   return sent > 0 ? 100 * ((lastTrace.blockedMw || {})[el.id] || 0) / sent : null;
 }
+/* which light that is: rays, Gaussian beams (a source that sent no rays) or both */
+export function blockedFrom(el) {
+  const rays = ((lastTrace.blockedSrc || {})[el.id] ? [...lastTrace.blockedSrc[el.id]] : []).map(id => (lastTrace.emittedBy || {})[id] > 0);
+  return [...(rays.includes(false) ? ['Gaussian beams'] : []), ...(rays.includes(true) ? ['rays'] : [])];
+}
 

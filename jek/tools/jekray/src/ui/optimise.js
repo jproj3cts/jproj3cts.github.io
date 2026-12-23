@@ -24,7 +24,7 @@ import { syncPanel } from './panel.js';
 import { scatterAheadStop } from './scatter.js';
 import { h } from './dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
-import { blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
+import { blockedFrom, blockedPct, diffraction, strehlOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
 import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
 import { randn, seededRng } from '../core/numeric.js';
@@ -122,7 +122,17 @@ export const METRICS = [
 export const GOAL_LABEL = { min: 'Smallest', max: 'Largest', match: 'Match a target' };
 /* What each metric is measured from: the ray fan, the Gaussian beam's envelope, the
    diffracted field, or first-order optics */
-export const METRIC_FAMS = [['rays', 'Rays'], ['gauss', 'Gaussian beam'], ['field', 'Diffracted field'], ['paraxial', 'First order'], ['device', 'Fibre and detector'], ['pulse', 'Pulse']];
+export const METRIC_FAMS = [['rays', 'Spot and power'], ['gauss', 'Gaussian beam'], ['field', 'Diffracted field'], ['paraxial', 'First order'], ['device', 'Fibre and detector'], ['pulse', 'Pulse']];
+/* which light a reading of the first kind is of: a sentence for a study's result, asked as the bench is set. The others'
+   names say it themselves */
+export function metricRead(readings) {
+  const from = new Set();
+  for (const [el, key] of readings) {
+    const m = metricByKey(key);
+    if (m && m.fam === 'rays') for (const w of m.on === 'stop' ? blockedFrom(el) : screenReadFrom(screenStats(el))) from.add(w);
+  }
+  return from.size ? 'read from the ' + [...from].join(' and the ') + '.' : '';
+}
 export const metricsFor = kind => METRICS.filter(m => m.on === kind);
 /* a mirror reads the light arriving at its face as a screen does, so it is measured as one */
 export const metricKind = el => el.type === 'mirror' ? 'screen' : el.type;

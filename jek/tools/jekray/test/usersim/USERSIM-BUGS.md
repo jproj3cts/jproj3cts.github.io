@@ -2000,7 +2000,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: restore the sweep's start value before deleting it (Undo would then bring both back). See also "The fixes, met by people".
 
 ## US-180: A tolerance study, scan or goal "Measured with: Rays" gives Gaussian-beam figures
-- Status: open
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
 - Kind: bug, medium
 - Area: src/ui/optimise.js:46-66 and :123 (the family "Rays" is the screen's statistics in whatever light model is on: engines/screen-stats.js gaussStats)
 - Found: visits E8E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker

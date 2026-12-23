@@ -141,7 +141,7 @@ Any element may also have "suppressed": true: it is kept in the file but taken o
 
 ### "source": Source
 
-A light source: a fan of rays and, its field starting from a Gaussian beam ("gauss": true, a new source’s) or from even illumination across the fan, a diffracted field that can be shown; the bench’s light turns the rays or the beams off.
+A light source: a fan of rays and, its field starting from a Gaussian beam or from even illumination across the fan, a diffracted field that can be shown. "gauss": true, a new source’s, starts its field from the Gaussian beam; the bench’s light turns the rays or the beams off.
 
 **angle:** the direction the light leaves in (0 = travelling +x).
 
@@ -184,7 +184,7 @@ A light source: a fan of rays and, its field starting from a Gaussian beam ("gau
 
 ### "mirror": Mirror
 
-A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if reflect < 100.
+A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if it reflects less than 100%.
 
 **angle:** the direction its reflecting face points (its normal, towards the light it reflects).
 
@@ -268,7 +268,7 @@ An aperture: iris, slit, double slit, slit comb, knife edge or beam block.
 
 ### "cube": Beam splitter cube
 
-A beam-splitter cube: non-polarising ("npbs", reflect %) or polarising ("pbs", reflectS/reflectP %).
+A beam-splitter cube: non-polarising or polarising. "npbs" takes reflect (%), "pbs" reflectS and reflectP (%).
 
 **angle:** turns its internal diagonal. At 0 the diagonal runs like "/": light travelling +x reflects to +y, travelling −x reflects to −y, and it transmits straight on. At 90 the diagonal is "\": +x reflects to −y.
 
@@ -408,7 +408,7 @@ A free-space spectrometer: the light through its entrance (a slit, or a fibre co
 
 ### "ccd": CCD sensor
 
-A CCD sensor: a grid of pixels (line: true, one row) that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.
+A CCD sensor: a grid of pixels, or one row of them, that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray. line: true is the one row.
 
 **angle:** the direction its face points: towards the light it records.
 

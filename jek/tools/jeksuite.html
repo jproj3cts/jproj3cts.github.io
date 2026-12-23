@@ -911,7 +911,8 @@
   body.rt-embed .rt-stage { position: fixed; inset: 0; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
   body.rt-locked canvas { cursor: grab !important; }
   body.rt-locked canvas.dragging { cursor: grabbing !important; }
-  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 0.6rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
+  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 2.35rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
+  body.rt-embed .rt-stage canvas.rt-minimap { bottom: 5rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
   .rt-meta { font-size: 0.8125rem; color: var(--jek-ink-soft); }
@@ -2289,7 +2290,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
-  .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; height: 1rem; margin: 0; accent-color: var(--jek-cyan); }
+  .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */
+  .rt-swtable td.rt-swslider input { display: block; width: 100%; min-width: 0; height: 0.8rem; margin: 0; accent-color: var(--jek-cyan); }
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
@@ -4153,7 +4155,7 @@ function showDeleteAccount() {
       h('li', null, 'your name, email address, sign-ins (' + (account.identities || []).map(i => PROVIDER_NAMES[i.provider]).join(' and ') + ') and every session, on every device.'),
       paying.length ? h('li', null, h('b', null, 'Your JEKrayPro subscription is cancelled now'), ', not at the end of the period, and the rest of the period is not refunded. If you subscribed in the last 14 days, email ', h('a', { href: 'mailto:support@jeksys.net' }, 'support@jeksys.net'), ' for your refund.') : null,
       mine && mine.plan && mine.plan.billing ? h('li', null, 'Stripe keeps your invoices for six years, as UK tax law requires.') : null),
-    teams.length ? h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : '')) : null,
+    ...(teams.length ? [h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
     h('p', null, 'This cannot be undone. Your benches in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud benches (.zip)'), ' first if you want a copy.'));
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();

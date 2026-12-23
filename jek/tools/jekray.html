@@ -942,7 +942,8 @@
   body.rt-embed .rt-stage { position: fixed; inset: 0; width: auto; height: auto !important; min-height: 0; margin: 0; border-radius: 0; }
   body.rt-locked canvas { cursor: grab !important; }
   body.rt-locked canvas.dragging { cursor: grabbing !important; }
-  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 0.6rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
+  .rt-embedbar { position: absolute; right: 0.6rem; bottom: 2.35rem; z-index: 6; display: flex; gap: 0.4rem; align-items: center; }
+  body.rt-embed .rt-stage canvas.rt-minimap { bottom: 5rem; }   /* above the bar, which is above the 2D and 3D tabs */
   .rt-embedbar a, .rt-embedbar button { padding: 0.3rem 0.6rem; font: inherit; font-size: 0.78rem; font-weight: 600; text-decoration: none; color: #fff; background: rgba(20, 25, 28, 0.78); border: 1px solid rgba(255,255,255,0.25); border-radius: 2px; cursor: pointer; }
   .rt-embedbar a:hover, .rt-embedbar button:hover { background: rgba(0, 146, 178, 0.9); }
   .rt-meta { font-size: 0.8125rem; color: var(--jek-ink-soft); }
@@ -2320,7 +2321,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
-  .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; height: 1rem; margin: 0; accent-color: var(--jek-cyan); }
+  .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */
+  .rt-swtable td.rt-swslider input { display: block; width: 100%; min-width: 0; height: 0.8rem; margin: 0; accent-color: var(--jek-cyan); }
   /* (kept in view at the right where long values make the table wider than the dock) */
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; position: sticky; right: -0.7rem; background: var(--jek-panel); }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
@@ -2485,7 +2487,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
           <div class="rt-menu rt-imenu" id="sweepsMenu" role="menu" hidden>
             <button type="button" role="menuitem" id="btnPlayAll" data-icon="play" disabled>Play all</button>
             <button type="button" role="menuitem" id="btnPauseAll" data-icon="pause" disabled><span class="lbl">Pause all</span></button>
-            <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set every sweep to phase 0 and restart the shared clock">Sync phases</button>
+            <button type="button" role="menuitem" id="btnSync" data-icon="sync" disabled title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
             <div class="sep"></div>
             <button type="button" role="menuitem" id="btnSweepsWin" data-icon="wave" title="Every swept setting in one list: its range, waveform and rate, its spread, and Play all">All sweeps…</button>
             <button type="button" role="menuitem" id="btnScan" data-icon="chart" title="One swept setting stepped through its range, a reading plotted against it">Scan…</button>
@@ -2657,7 +2659,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
               <div class="rt-actions" style="justify-content:flex-start;margin-top:0.5rem">
                 <button class="rt-btn" type="button" id="swPlayAll">Play all</button>
                 <button class="rt-btn" type="button" id="swPauseAll">Pause all</button>
-                <button class="rt-btn" type="button" id="swSync">Sync phases</button>
+                <button class="rt-btn" type="button" id="swSync" title="Set the phase of every sweep to 0&#176; and start the shared clock again">Zero phases</button>
               </div>
             </section>
             <section data-swpane="scan" role="tabpanel" class="rt-dock-two" hidden>
@@ -12060,7 +12062,8 @@ const STL = {
     });
   },
   guide: {
-    what: 'An STL object: a shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), opaque, every ray that meets it stopped where it lands, as a beam block; or, with a material, a clear solid (a light pipe, a moulded lens), its faces refracting as any glass\u2019s. Its triangles ("mesh") are written by JEKray when the person imports the file (a STEP file\u2019s solids are tessellated by OpenCascade, as one object or one for each part, grouped); you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open \u25be \u2192 Import an object (.stl, .step), or drop the file on the bench.',
+    what: 'An STL object: a shape brought in from a .stl or STEP (.step, .stp) file (a mount, a housing, a baffle), opaque, every ray that meets it stopped where it lands, as a beam block; or, with a material, a clear solid (a light pipe, a moulded lens), its faces refracting as any glass\u2019s.',
+    how: 'Its triangles ("mesh") are written by JEKray when the person imports the file (a STEP file\u2019s solids are tessellated by OpenCascade, as one object or one for each part, grouped); you cannot write one, so leave STL objects out of the file and tell the person to bring theirs in with Open \u25be \u2192 Import an object (.stl, .step), or drop the file on the bench.',
     angle: 'the way the object\u2019s own +x (as in its file) points; its tip and roll turn it as any part\u2019s.',
     fields: { mesh: 'its triangles, written by the tool when a .stl file is imported: leave it out.', units: 'the file\u2019s units: "mm", "cm", "m", "in", or "other" with "scale" (a STEP file\u2019s own, as it declares them).', scale: 'mm per unit of the file, with "units": "other".', colour: '"#rrggbb": how it is drawn.', material: 'optional, what it is made of, e.g. {"glass": "PMMA"} (a printed light pipe, a moulded lens): clear, rays refracting at its faces, reflecting inside and absorbed as in any glass, in 3D; left out, it is opaque.', src: 'where its shape came from in the person\u2019s cloud files, written by JEKray when one is imported from there: leave it out.', stock: 'set by JEKray on a piece of a stock holder (an optic\u2019s panel, Holder): leave it out.' },
   },
@@ -12149,7 +12152,8 @@ const SOURCE = {
     return out;
   },
   guide: {
-    what: 'A light source: a fan of rays and, its field starting from a Gaussian beam ("gauss": true, a new source\u2019s) or from even illumination across the fan, a diffracted field that can be shown; the bench\u2019s light turns the rays or the beams off.',
+    what: 'A light source: a fan of rays and, its field starting from a Gaussian beam or from even illumination across the fan, a diffracted field that can be shown.',
+    how: '"gauss": true, a new source\u2019s, starts its field from the Gaussian beam; the bench\u2019s light turns the rays or the beams off.',
     angle: 'the direction the light leaves in (0 = travelling +x).',
     fields: {
       fmBw: 'Hz: under external control, how quickly its frequency follows its fm input (one pole; 0 or left out: at once).', fmF0: 'Hz: a resonance in that response (a laser tuned by a piezo; 0 or left out: none).', fmQ: 'the Q of that resonance; 10 when left out.', modBw: 'Hz: how quickly its power follows its mod input (one pole; 0 or left out: at once).',
@@ -12234,7 +12238,7 @@ const MIRROR = {
     });
   },
   guide: {
-    what: 'A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if reflect < 100.',
+    what: 'A mirror, flat or curved (spherical, conic or aspheric), partly transmitting if it reflects less than 100%.',
     angle: 'the direction its reflecting face points (its normal, towards the light it reflects).',
     fields: { length: 'mm: the mirror’s width across the bench.', reflect: '% reflected, 0 to 100 (the rest is transmitted, unless transmit says otherwise).', transmit: '% passed through, 0 to 100 − reflect; what is neither reflected nor passed is absorbed (a black wall: reflect 10, transmit 0). Left out: all that is not reflected passes.', height: 'mm: its height out of the bench plane, where not its width: the outline is then an ellipse, length across the bench and height up (left out: a round disc as wide as length). Not for a retroreflector.', hole: 'mm across: a hole through its middle that light passes through (0 or left out: none).',
     R: 'mm radius of curvature, null for flat. Positive: concave towards the light it faces (focuses, f = R/2); negative: convex.',
@@ -12363,7 +12367,7 @@ const MASK = {
 /* Stop: An aperture: iris, slit, double slit, slit comb, knife edge or beam block. */
 const STOP = {
   type: 'stop', label: 'Stop',
-  picker: [{ key: 'stop', short: 'Stop' }],
+  picker: [{ key: 'stop', short: 'Stop (iris, slit, block)', long: 'Stop: an iris, a slit, a knife edge or a beam block' }],
   keys: ['stop'],
   make: (x, y) => ({ type: 'stop', name: nextName('Stop'), x, y, angle: 0, aperture: 5, outer: 25.4 }),
   norm(e, base) {
@@ -12410,7 +12414,8 @@ const CUBE = {
   zHalf: el => el.size / 2,
   zSquare: true,
   guide: {
-    what: 'A beam-splitter cube: non-polarising ("npbs", reflect %) or polarising ("pbs", reflectS/reflectP %).',
+    what: 'A beam-splitter cube: non-polarising or polarising.',
+    how: '"npbs" takes reflect (%), "pbs" reflectS and reflectP (%).',
     angle: 'turns its internal diagonal. At 0 the diagonal runs like "/": light travelling +x reflects to +y, travelling −x reflects to −y, and it transmits straight on. At 90 the diagonal is "\\": +x reflects to −y.',
     fields: { size: 'mm edge length.', mode: '"npbs" or "pbs".', reflect: '% reflected, for "npbs".', reflectS: '% of s reflected, for "pbs".', reflectP: '% of p reflected, for "pbs".',
     material: 'e.g. {"glass": "N-BK7"}.', coat: 'coating on its outer faces (see Coatings).' },
@@ -12728,7 +12733,8 @@ const SPECTROMETER = {
   zHalf: () => SPEC_W / 2,
   zSquare: true,
   guide: {
-    what: 'A free-space spectrometer: the light through its entrance (a slit, or a fibre core) is spread by wavelength over a detector array. Its Spectrum tab plots counts against wavelength, with the peak, its width, the resolution, the throughput and the signal-to-noise. "preset" picks a kind of instrument and sets the rest; any field given as well overrides it (and makes it "custom", except the integration time, which is how it is run, not what it is).',
+    what: 'A free-space spectrometer: the light through its entrance (a slit, or a fibre core) is spread by wavelength over a detector array. Its Spectrum tab plots counts against wavelength, with the peak, its width, the resolution, the throughput and the signal-to-noise.',
+    how: '"preset" picks a kind of instrument and sets the rest; any field given as well overrides it (and makes it "custom", except the integration time, which is how it is run, not what it is).',
     angle: 'the direction its entrance faces: towards the light arriving (180 for light travelling +x).',
     fields: { length: 'mm: its face across the bench, fixed.', preset: '"compact" (200 to 1100 nm, silicon CCD), "hires" (550 to 650 nm), "fibrevis" (350 to 1000 nm, fibre entrance), "nir" (900 to 1700 nm, InGaAs), "swir" (1000 to 2500 nm, extended InGaAs) or "custom".',
       entrance: '"slit" or "fibre".', slit: 'µm: the slit’s width, across the bench; it sets the resolution with the array.', slitH: 'mm: the slit’s height.', core: 'µm: a fibre entrance’s core diameter.',
@@ -12785,7 +12791,8 @@ const CCD = {
   },
   zSquare: true,
   guide: {
-    what: 'A CCD sensor: a grid of pixels (line: true, one row) that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.',
+    what: 'A CCD sensor: a grid of pixels, or one row of them, that turns the light on each into counts. Photons become electrons at the quantum efficiency with shot noise, dark current adds, the well clips (anti-blooming), the read adds its noise and the converter gives whole counts. Each beam is read as its diffracted field on the face; a lamp, which has no field, ray by ray.',
+    how: 'line: true is the one row.',
     angle: 'the direction its face points: towards the light it records.',
     fields: {
       line: 'true: a linear sensor, one row of nx pixels each pixH tall.', nx: 'pixels along the bench.', ny: 'pixel rows out of the bench plane (1 on a line sensor).',
@@ -14715,7 +14722,7 @@ function serialize() {
     // a design (.optic, .rfd) carries the uid the benches using it are linked by (io/designs.js)
     ...(DESIGNER ? { uid: project.uid || (project.uid = opticUid()) } : {}),
     saved: new Date().toISOString(),
-    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
+    view: project.view, snap: project.snap, ...(project.hardware === 'imperial' ? { hardware: 'imperial' } : inchHolders(allParts()) ? { hardware: 'metric' } : {}), maxBounces: project.maxBounces, minPower: project.minPower, ...(project.floorSet ? { floorSet: true } : {}), ghosts: project.ghosts, light: lightOf(),
     ...(project.accuracy && project.accuracy !== 'normal' ? { accuracy: project.accuracy } : {}), ...(project.accuracy === 'custom' ? { accCustom: normAccCustom(project.accCustom) } : {}),
     library: project.library || [],
     cavityLock: project.cavityLock || {},
@@ -14898,6 +14905,80 @@ const detR = el => Math.max(el.length / 2 + 1.5, 4);
 /* a source's body: a laser module 20 mm long, or a chip's die a millimetre deep, or none (a point of light in a device) */
 const srcBody = el => el.body === 'none' ? { L: 0.2, hw: Math.max(el.width / 2, 0.3), none: true }
   : el.body === 'chip' ? { L: 1, hw: Math.max(el.width / 2, 0.5) + 0.5, chip: true } : { L: 20, hw: Math.max(el.width / 2, 2) + 1.5 };
+/* A bench as small as it goes without losing anything, for a share link (io/share.js): what serialize() gives, less
+   what opening it would put back by itself. serialize() is the one list of what a bench is: a field added there goes
+   into a link as it stands unless it is named here, so none can be forgotten (test/node/share-slim.test.mjs). */
+/* what a link leaves out on purpose: when it was saved, and a design's uid (a link opens as a copy, not as the design
+   that benches are linked to) */
+const LINK_LEAVES = ['saved', 'uid'];
+/* what a new bench has: what a link need not say, and what File › New bench goes back to (newBenchSettings) */
+const benchDefaults = () => ({ notes: '', maxBounces: 200, minPower: 0.1, ghosts: false, library: [], cavityLock: {}, fibres: [], measures: [], snap: 1 });
+/* a new bench's own settings put on p (File › New bench): its notes and rulers gone, its accuracy, power floor,
+   interactions, weak reflections and hardware as a bench starts. The light model, the snap, the names' size and the
+   look stay, as the person has them; so do the glasses they added */
+function newBenchSettings(p) {
+  const { notes, maxBounces, minPower, ghosts, cavityLock, measures } = benchDefaults();
+  Object.assign(p, { notes, maxBounces, minPower, ghosts, cavityLock, measures, hardware: 'metric', accuracy: 'normal' });
+  delete p.floorSet; delete p.accCustom;
+}
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const plainCopy = x => JSON.parse(JSON.stringify(x));
+
+/* a part, less what its kind starts with. Its norm is asked whether what is left makes the same part again, and what it
+   would get wrong is put back: a default may follow from another setting */
+function slimPart(e, multi) {
+  const o = { type: e.type };
+  if (e.kind) o.kind = e.kind;
+  const def = normElement(Object.assign({ id: 'x', name: 'x' }, o)) || {};
+  Object.assign(o, { id: e.id, name: e.name, x: e.x, y: e.y });
+  if (e.angle) o.angle = e.angle;
+  if (multi) o.bench = e.bench;
+  for (const [k, v] of Object.entries(e)) {
+    if (k in o || k === 'bench' || v === undefined) continue;
+    if (k === 'colour' && e.colourAuto !== false) continue;          // follows the wavelength
+    if (k === 'sweeps') { if (Object.keys(v).length) o.sweeps = v; continue; }
+    if (!sameJson(def[k], v)) o[k] = v;
+  }
+  const back = normElement(plainCopy(o)) || {};
+  for (const [k, v] of Object.entries(e)) if (!(k in o) && k !== 'bench' && k !== 'sweeps' && v !== undefined && !sameJson(back[k], v)) o[k] = v;
+  return o;
+}
+/* fibres and waveguides, less what one is laid with; a wire is its ends, and its path or colour if given one */
+function slimFibres(list, els) {
+  return list.map(F => {
+    const must = { id: F.id, a: F.a, b: F.b, ...(F.wire ? {} : { len: F.len }) };
+    const def = normFibres([must], els)[0] || {}, o = Object.assign({}, must);
+    for (const [k, v] of Object.entries(F)) if (!(k in o) && v !== undefined && !sameJson(def[k], v)) o[k] = v;
+    return o;
+  });
+}
+/* d: a bench as serialize() gives it */
+function slimBench(d) {
+  const multi = d.benches.length > 1, def = benchDefaults(), out = {};
+  for (const [k, v] of Object.entries(d)) {
+    if (LINK_LEAVES.includes(k) || v === undefined || sameJson(def[k], v)) continue;
+    out[k] = v;
+  }
+  out.format = FORMAT;
+  out.view = { cx: +d.view.cx.toPrecision(8), cy: +d.view.cy.toPrecision(8), scale: +d.view.scale.toPrecision(6) };
+  if (multi) out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view })); else { delete out.benches; delete out.tab; }
+  out.elements = d.elements.map(e => slimPart(e, multi));
+  if (d.fibres.length) out.fibres = slimFibres(d.fibres, d.elements);
+  // (the light model: only what differs from the one every bench starts with)
+  const L = normLight(null, d.elements), light = Object.fromEntries(Object.entries(d.light).filter(([k, v]) => !sameJson(L[k], v)));
+  if (Object.keys(light).length) out.light = light; else delete out.light;
+  return out;
+}
+
+/* what makes one link's bench another's: the bench less only where it is looked at from (the zoom and pan, the part
+   selected, how its panels are scrolled, the 3D camera's place). A link made already is given again while this is the
+   same; what is pinned, and 2D or 3D, count */
+function linkKey(d) {
+  const { view, tab, ui, ...rest } = d, pins = (ui && ui.pins) || [];
+  if (rest.benches) rest.benches = rest.benches.map(b => ({ id: b.id, name: b.name }));
+  const views = Object.fromEntries(Object.entries((ui && ui.views) || {}).filter(([id]) => pins.includes(id)));
+  return JSON.stringify([rest, pins, views, !!(ui && ui.v3d)]);
+}
 /* ---------- Tabs: benches of their own ----------
    A project holds one or more benches, each on a tab with its own view; every element is on
    one of them. They are traced as one scene: a ray keeps to the bench it is on, and a link
@@ -15918,6 +15999,25 @@ function bodyTop(el, z) { const v = meshTopView(el); return z + (v ? v.top * (el
 function meshTopView(el) {
   const M = meshOf(el); if (!M || !M.n) return null;
   return topKept(el.id, meshMark(el.mesh) + '|' + (el.tip || 0) + '|' + (el.roll || 0), () => topView(M.T, el.tip || 0, el.roll || 0));
+}
+/* Each part's page in the docs, by what the part is: its type, or its kind in the fibre, circuit and chip palettes.
+   A page is under its palette's folder by the part's type or kind unless it has a name of its own here
+   (test/node/part-docs.test.mjs checks each against the docs). */
+const DOC_NAMES = {
+  'free-space': { fibre: 'fibre-tip', particle: 'scattering' },
+  fibre: { split: 'splitter', fmir: 'mirror', stretch: 'stretcher', tbf: 'tunable-filter', circ: 'circulator', iso: 'isolator', voa: 'attenuator', pc: 'polarisation-controller', pol: 'polariser',
+    depol: 'depolariser', fm: 'faraday-mirror', fbg: 'bragg-grating', term: 'terminator', pd: 'photodetector', thru: 'feedthrough', amp: 'amplifier' },
+  electronics: { dc: 'dc-source', sig: 'signal-generator', noise: 'noise-source', amp: 'amplifier', lpf: 'low-pass', hpf: 'high-pass', bpf: 'band-pass', att: 'attenuator', biastee: 'bias-tee', comp: 'comparator',
+    custom: 'custom-component', sum: 'summing-junction', scope: 'oscilloscope', spec: 'spectrum-analyser', lockin: 'lock-in', thru: 'feedthrough' },
+  chips: { gc: 'grating-coupler', dc: 'directional-coupler', mmi12: 'mmi-1x2', mmi22: 'mmi-2x2', ringad: 'ring-add-drop', ps: 'phase-shifter', pd: 'photodiode' },
+};
+const DOC_FOLDER = { fcomp: 'fibre', elec: 'electronics', pic: 'chips' };
+/* the page's address, or '' for what has none (a drawing, a module from a pack) */
+function partDocs(el) {
+  if (el.mod || el.type === 'draw') return '';
+  const dir = DOC_FOLDER[el.type] || 'free-space';
+  const key = DOC_FOLDER[el.type] ? el.kind : el.type === 'source' && el.lamp ? 'lamp' : el.type === 'detector' && el.qpd ? 'qpd' : el.type;
+  return '/jek/docs/jekray/' + dir + '/' + (DOC_NAMES[dir][key] || key) + '/';
 }
 /* ---------- Optics as solid bodies ----------
    A part's body as triangles in its own frame (x along its normal, y across the bench, z up), for drawing it on the
@@ -21257,7 +21357,7 @@ function drawBeams(fieldShown) {
   const byPow = byPowerOn() ? powerTop(lastTrace, project.tab) : 0;
   ctx.save();
   // a cavity's round trips land on one another: each envelope once, to the pixel
-  const done = new Set(), m2 = new Map(), idx = new Map(B.map((b, i) => [b, i]));
+  const tops = byPow ? null : rayTops(B, project.tab), done = new Set(), m2 = new Map(), idx = new Map(B.map((b, i) => [b, i]));
   /* on a figure, a beam that leaves the bench with nothing to meet is drawn a short way and stops (an eighth of the
      bench's longest side): run to the figure's edge, a spreading beam was a wedge across half the page */
   let stray = 0;
@@ -21306,8 +21406,9 @@ function drawBeams(fieldShown) {
     // the envelope carries the beam's power: its fill in proportion to the share of the source's power the beam
     // has (so power moving between the two arms of a polarising split is seen moving), its edges as the amplitude,
     // with a floor so a weak beam (a ghost, a share that went round a rim) still shows as an outline
-    // (by power: against the bench's brightest source, on the rays' scale as an amplitude, the faintest gone)
-    const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : clamp(Math.sqrt(seg.w === undefined ? 1 : seg.w), 0.15, 1);
+    // (by power: against the bench's brightest source, on the rays' scale as an amplitude, the faintest gone; else
+    // against its own source's strongest, so each half of an unpolarised source's light is as bright as a whole)
+    const faint = byPow ? Math.sqrt(powerFade(beamPowerShare(seg, lastTrace, byPow))) : unfadedBeam((seg.w === undefined ? 1 : seg.w) / (tops.get(seg.src) || 1));
     if (!(faint > 0.05)) continue;
     ctx.save(); clipSegPlanes(PL, seg.len + wMax * 6);
     ctx.beginPath();
@@ -21607,8 +21708,11 @@ function drawRaysOn(ctx, rays, shared) {
    plainly dimmer than the beam that fed them and power moving between the arms of a polarising split is seen
    moving (on a log scale a beam kept nearly its full brightness down to a tenth of the power, then went out
    within a few degrees of a waveplate), while a 4% Fresnel ghost still shows at about a third of the
-   brightness and a beam 40 dB down is a trace. w: its power as a fraction */
-function rayAlpha(w) { return 0.8 * Math.min(1, Math.max(0.06, Math.pow(Math.max(w, 1e-9), 0.4))); }
+   brightness and a beam 40 dB down is a trace; never fainter than the same share is with weak light faded (below).
+   w: its power as a fraction */
+function rayAlpha(w) { return 0.8 * Math.min(1, Math.max(0.06, Math.pow(Math.max(w, 1e-9), 0.4), powerFade(w))); }
+/* a beam's envelope with the fading off, from its share of its source: as with it on, but never gone */
+const unfadedBeam = share => Math.max(0.15, Math.sqrt(powerFade(share)));
 /* ---------- Light by its power ----------
    Light: Fade weak rays and beams (it was "Draw light by its power"; on unless a bench turns it off, project.light.byPower false): every ray and every
    beam's envelope as bright as the power it carries, against the bench's brightest source, on a log scale over
@@ -23010,6 +23114,21 @@ let symFillOff = false;
 const HOUSING = { '#2b3338': '#737e86', '#2b2622': '#737e86', '#1b1f22': '#5a646b' };
 /* is this the pass of the parts' lines over the light? (a part leaves out what is no outline: a graph beside it) */
 const overLight = () => linesOnly;
+/* is (lx, ly), in the part's own frame, on the body it is drawn with? (as drawSolid draws it) */
+function inSolid(el, lx, ly) {
+  if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre' || NET_3D.has(el.type)) return false;
+  if (!(el.tip || 0) && !(el.roll || 0) && !SOLID_LEVEL.has(el.type)) return false;
+  return inViews(bodyViews(el, () => partSolids(el)), lx, ly);
+}
+/* is (lx, ly) on one of a body's views from above? (its outline goes one way round it and the other way round a hole:
+   on it where the two do not cancel) */
+function inViews(views, lx, ly) {
+  return (views || []).some(({ v }) => {
+    let n = 0;
+    for (const P of v.loops) for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > ly) !== (P[j + 1] > ly) && lx < (P[j] - P[i]) * (ly - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) n += P[i + 1] > P[j + 1] ? 1 : -1;
+    return n !== 0;
+  });
+}
 function drawSolid(el, sel) {
   // (a fibre port keeps its symbol: its lead is part of it)
   if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre') return false;
@@ -24090,6 +24209,8 @@ function hitTest(px, py) {
     const U = PART_UI[el.type];
     if ((U ? U.hit : hitSurface)(el, lx, ly, tol)) return el;
   }
+  // failing that, the body it is drawn with: a screen's, a stop's or a holder's depth behind its face
+  for (const el of els) if (inSolid(el, ...toLocal(frame(el), x, y))) return el;
   return null;
 }
 
@@ -24147,6 +24268,14 @@ function alignDrag(el, nx, ny, skip, e) {
   if (G.length) guides = G;
   return [nx, ny];
 }
+/* while a part is dragged and the step it keeps to can be felt (5 px on the screen or more), the bench says the step and
+   what frees it; the Draw palette's own hint has that line the rest of the time */
+function dragHint(e) {
+  const n = document.getElementById('drawHint'), st = project.snap;
+  if (!e || !st || st * V().scale < 5) { drawToolsShown(); return; }
+  n.textContent = e.shiftKey ? 'Moving freely' : 'Moves in ' + st + ' mm steps' + (e.pointerType === 'touch' ? '' : ' \u00b7 hold Shift to move freely');
+  n.hidden = false;
+}
 function snapVal(v, e) {
   const st = project.snap;
   if (!st || (e && e.shiftKey)) return +v.toFixed(4);
@@ -24157,6 +24286,7 @@ function endPointer(e) {
   pointers.delete(e.pointerId);
   if (guides) { guides = null; requestRender(); }
   if (!drag) return;
+  if (drag.mode === 'move' && drag.started) dragHint(null);
   setTimeout(() => { if (!midDrag()) fwPump(); }, 0);    // what the drag held back
   if (drag.mode === 'pinch') { if (pointers.size === 0) { drag = null; scheduleSave(); } return; }
   if (DRAW_DRAGS.has(drag.mode)) { drawUp(e); return; }
@@ -24456,6 +24586,7 @@ function wirePointer() {
         if (Math.hypot(px - drag.px0, py - drag.py0) < 3) return;
         checkpoint(); drag.started = true;
       }
+      dragHint(e);
       // the grabbed element snaps; the rest keep their places against it
       const [nx, ny] = alignDrag(drag.el, snapVal(wx(px) - drag.ox, e), snapVal(wy(py) - drag.oy, e), new Set(drag.group.map(g => g.id)), e), dx = nx - drag.x0, dy = ny - drag.y0;
       drag.group.forEach((g, i) => { g.x = drag.starts[i][0] + dx; g.y = drag.starts[i][1] + dy; });
@@ -24738,7 +24869,7 @@ function setParam(el, path, v) {
 const SWEEP_STEPS_MAX = 600;           // a sweep's steps a cycle, at most: enough for 30 a second at a 20 s cycle
 /* ---------- Sweeps: each value oscillates on one shared clock ----------
    value = From + (To − From) · shape(f·T + phase/360), so phases are relative
-   to one another and "Sync phases" simply zeroes them all. */
+   to one another and "Zero phases" simply zeroes them all. */
 
 const playing = new Map();          // "id|path" → { id, path }
 let clockT = 0;                     // seconds; advances while anything plays
@@ -34910,7 +35041,7 @@ const V3D = (() => {
       }
       for (let s = 0; s < steps; s++) for (let j = 0; j < nt; j++) { const a = s * nt + j, b = s * nt + (j + 1) % nt; idx.push(a, a + nt, b + nt, a, b + nt, b); }
       const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); geo.setIndex(idx);
-      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.16 : 0.22) * (byPow ? Math.sqrt(powerFade(share)) : clamp(Math.sqrt(share), 0.15, 1)), blending: blend, side: T.DoubleSide, depthWrite: false })));
+      G.add(new T.Mesh(geo, new T.MeshBasicMaterial({ clippingPlanes: segClip3(PL), color: col(seg.colour), transparent: true, opacity: (add ? 0.16 : 0.22) * (byPow ? Math.sqrt(powerFade(share)) : unfadedBeam(share)), blending: blend, side: T.DoubleSide, depthWrite: false })));
       R.nBeams++;
       geo.computeBoundingBox(); box.union(geo.boundingBox);
     });
@@ -36367,7 +36498,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
 
   function reset() { if (fly) flyStop(); st.clear(); gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
-    init, sync, active, eligible, setOn, view, fit, reset, zoomSel, tablePoint, boardBox, fieldReady,
+    init, sync, active, eligible, setOn, view, fit, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),
@@ -38546,12 +38677,21 @@ function drawMirrorPosed(el, sel) {
   ctx.lineCap = 'butt';
 }
 
+const mirrorViews = (el, s) => bodyViews(el, () => { const M = mirrorSolid(el, s); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
+/* picked on its face, or anywhere on the body it is drawn with: tipped, more of it is in sight; a corner cube's, the
+   triangle its mirrors close */
+function hitMirror(el, lx, ly, tol) {
+  if (hitSurface(el, lx, ly, tol)) return true;
+  const [s] = elementSurfaces(el);
+  if (el.retro) return inPolygon([[0, -s.semi], [-s.retro, 0], [0, s.semi]], lx, ly, tol);
+  return !el.film && !!(el.tip || el.roll) && inViews(mirrorViews(el, s), lx, ly);
+}
 /* A mirror as the thing it is, seen from above: its glass (or metal) body, as thick as the 3D view shows it, with its
    reflecting face marked. Level, the face is seen edge-on: the bright line along the body's front. Tipped up, the
    face itself comes into sight and is filled bright; tipped down, it is the back that shows. */
 function drawMirrorBody(el, sel, f, s, pts) {
   const tip = el.tip || 0;
-  const [{ p: B, v: tv }, { v: fv }] = bodyViews(el, () => { const M = mirrorSolid(el, s); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
+  const [{ p: B, v: tv }, { v: fv }] = mirrorViews(el, s);
   const faceInk = el.reflect >= 100 ? (lightLayer ? metal() : getCss('--rt-metal')) : metal(0.35 + 0.6 * el.reflect / 100);
   const ink = lightLayer ? '0,0,0' : '255,255,255';
   paintTopView(f, tv, 1, { fill: lightLayer ? '#cdd5da' : '#5d6870', line: 'rgba(' + ink + ',0.75)', fold: a => 'rgba(' + ink + ',' + (0.4 * a).toFixed(3) + ')', tone: 0.8, sel });
@@ -38633,7 +38773,7 @@ function mirrorPanel(el) {
 /* a figure in the table: four figures, no trailing noughts */
 const fmtPt = v => String(+(+v).toPrecision(4));
 const MIRROR_UI = {
-  draw: drawMirror, hit: hitSurface, panel: mirrorPanel, rank: 2, table: true,
+  draw: drawMirror, hit: hitMirror, panel: mirrorPanel, rank: 2, table: true,
 };
 /* Lens on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/lens.js */
 
@@ -40495,6 +40635,8 @@ function benchReadout() {
     rows.push(['System focal length', 'collimated: the beam leaves parallel']);
   }
   const rays = (T.rays || []).filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : (T.beams || []).filter(b => b.bench === tab && !b.fan);
+  const dark = noSource();
+  if (dark) return [rows, 'No light: ' + dark + '. Its figures show once a source on it sends some.'];
   if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
   if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
   if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.length)]);
@@ -41046,6 +41188,9 @@ const metricByKey = key => METRICS.find(m => m.key === key);
 function partHeadline(el) {
   if (!el) return '';
   const v = k => metricRaw(el, k), t = (k, x) => metricText(k, x);
+  // nothing read, and why if the bench or the part's own turn says it (engines/dark.js)
+  const reads = { screen: ['rms', x => x !== null], detector: ['dmw', x => x > 0], ccd: ['cmw', x => x > 0], fibre: ['couple', x => x !== null] }[el.type];
+  if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   if ((el.type === 'detector' || el.type === 'ccd') && notRead(el)) return 'Not read in Rays';
   if (el.type === 'detector') { const r = detectorReading(el); if (r.pending && !(r.mw > 0)) return 'Its light is being worked out\u2026'; }
@@ -41741,6 +41886,7 @@ function grid2(...items) {
    shown is never cut short */
 function stackLongSelects(root) {
   for (const sel of root.querySelectorAll('.rt-rows > .rt-f > select, .rt-rows > .rt-f > .rt-lab ~ select')) {
+    if (sel.closest('dialog')) continue;                  // a window has the width, and keeps the layout it opened with
     const long = [...sel.options].some(o => o.textContent.length > 17);
     sel.parentElement.classList.toggle('rt-fstack', long);
   }
@@ -42462,7 +42608,12 @@ function showAboutPart() {
   const sel = selected();
   if (!sel) { infoDialog('About the selected part', [h('p', null, 'Select a part on the bench first: this tells you what it models and how to use it.')]); return; }
   const name = sel.name || typeLabel(sel);
-  infoDialog('About ' + name, mainAbout ? [mainAbout.cloneNode(true)] : [h('p', null, 'Its panel says all there is to say about it.')]);
+  // what it is, its page in the docs, then the longer explanations its own panel gave up
+  const G = sel.mod || (sel.type === 'source' && sel.lamp) || !PARTS[sel.type] ? null : PARTS[sel.type].guide, page = partDocs(sel);
+  infoDialog('About ' + name, [
+    h('p', null, G ? G.what : typeLabel(sel) + '.'),
+    ...(page ? [h('p', null, h('a', { class: 'rt-link', href: page, target: '_blank', rel: 'noopener' }, 'Its page in the docs'), ': what it models, its settings and its assumptions.')] : []),
+    ...(mainAbout ? [h('h3', null, 'About its settings'), mainAbout.cloneNode(true)] : [])]);
 }
 /* a suppressed part's panel: what it is, that it is out of the bench, and the way back. Nothing of it is read while it
    is suppressed, so none of its readouts are shown */
@@ -46625,7 +46776,7 @@ function rwSysList(asm, P) {
   item('goal', '→', 'Goal', (RW_GOAL_SHORT[R.goal.kind] || R.goal.kind) + ' · ' + rwFmt(R.goal.d, 4) + ' mm on', 'What the system is for, after its last part'),
   h('div', { class: 'rt-rfsep' }),
   // (the RF designer has no bench of its own to take them from)
-  RFD ? null : h('button', { class: 'rt-btn', type: 'button', title: 'The feed horn lighting it and a receiving horn after it, as they are on the bench', onclick: rwTake }, 'Take from the bench'));
+  ...(RFD ? [] : [h('button', { class: 'rt-btn', type: 'button', title: 'The feed horn lighting it and a receiving horn after it, as they are on the bench', onclick: rwTake }, 'Take from the bench')]));
   const linked = [R.feed.id && getEl(R.feed.id) ? 'the feed horn' : null, R.goal.kind === 'couple' && R.goal.rx.id && getEl(R.goal.rx.id) ? 'the receiver' : null].filter(Boolean);
   if (linked.length) card.append(h('p', { class: 'rt-lsub' }, 'On the bench, ' + linked.join(' and ') + ' follow' + (linked.length === 1 ? 's' : '') + ' the system.'));
   return card;
@@ -68198,6 +68349,55 @@ function pulseReportRaw(el, hits) {
     main: branches.indexOf(main) + 1, hidden: branches.length - near.length,
   };
 }
+/* ---------- Why a part is dark ----------
+   In words, for the line under its name and the Bench panel (ui/optimise.js, ui/readouts.js), from what is on the
+   bench and the last trace; '' when none of these is why. */
+/* nothing on the bench sends light: no source, or every one at 0 mW (a fibre laser, an amplifier or a chip may send some) */
+function noSource() {
+  const src = project.elements.filter(e => e.type === 'source');
+  if (VSRC.size || project.elements.some(e => e.type === 'pic' || (e.type === 'fcomp' && (e.kind === 'laser' || e.kind === 'amp')))) return '';
+  if (!src.length) return allParts().some(e => e.type === 'source') ? 'the source is suppressed' : 'there is no source on the bench';
+  return src.some(e => e.power === undefined || e.power > 0) ? '' : src.length > 1 ? 'every source is at 0 mW' : 'the source is at 0 mW';
+}
+/* how light passes a flat face it is not read on: 'back', from behind; 'edge', along it; '' neither. Each straight
+   stretch of the light within the face's half width of its centre counts, as turned round, or square on, the face would
+   have met it; one that ends on the detector's own housing is taken on to the diode inside */
+function missedSide(el) {
+  const T = lastTrace, r = el.length / 2, nx = Math.cos(el.angle * deg), ny = Math.sin(el.angle * deg), z = zOf(el), reach = detHoused(el) ? DET_HOUSING.d + 1 : 0;
+  let edge = false;
+  if (!T || !(r > 0)) return '';
+  // (from x, y at height h, along dx, dy rising uz a mm, for len mm)
+  const fromBack = (x, y, dx, dy, len, h, uz) => {
+    const t = Math.max(0, Math.min(len, (el.x - x) * dx + (el.y - y) * dy)), c = dx * nx + dy * ny;
+    if (c < -0.1 || Math.hypot(x + t * dx - el.x, y + t * dy - el.y) > r || Math.abs(h + uz * t - z) > r) return false;
+    if (c <= 0.1) { edge = true; return false; }
+    return true;
+  };
+  for (const b of T.beams || []) {
+    if (b.bench !== el.bench || b.fan || !(b.w > 1e-3)) continue;
+    const own = typeof b.endEl === 'string' && b.endEl.startsWith(el.id + ':housing');
+    if (fromBack(b.x0, b.y0, b.dx, b.dy, (Number.isFinite(b.len) ? b.len : 1e6) + (own ? reach : 0), b.z0 === undefined ? z : b.z0, b.uz || 0)) return 'back';
+  }
+  for (const R of T.rays || []) {
+    if (R.bench !== el.bench) continue;
+    const p = R.pts, n = p.length >> 1;
+    for (let i = 0; i + 1 < n; i++) {
+      const dx = p[2 * i + 2] - p[2 * i], dy = p[2 * i + 3] - p[2 * i + 1], L = Math.hypot(dx, dy);
+      if (!(L > 0)) continue;
+      const h0 = R.zs ? R.zs[i] : z, h1 = R.zs ? R.zs[i + 1] : z;
+      if (fromBack(p[2 * i], p[2 * i + 1], dx / L, dy / L, L + (i + 2 === n ? reach : 0), h0, (h1 - h0) / L)) return 'back';
+    }
+  }
+  return edge ? 'edge' : '';
+}
+/* the line for a part that reads nothing */
+function darkLine(el) {
+  const s = noSource();
+  if (s) return 'No light: ' + s;
+  if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return '';
+  const m = missedSide(el);
+  return m === 'back' ? 'The light meets its back: right-click it \u203a Turn round' : m === 'edge' ? 'The light meets it edge-on: turn it to face the light' : '';
+}
 
 
 /* The field across the screen, in bins.
@@ -69228,7 +69428,7 @@ function benchMenu(X, Y, hit, at, in3d) {
     // out of the bench and the light until unsuppressed: the parts list keeps it, struck through
     { label: n > 1 ? 'Suppress ' + n + ' parts' : 'Suppress', fn: () => suppressEls(list, true) }, '-',
     ...project.benches.filter(b => !list.every(x => x.bench === b.id)).map(b => ({ label: 'Move to ' + b.name, fn: () => moveToTab(list, b.id) })),
-    { label: 'Zoom to selection', key: 'Z', fn: in3d ? () => V3D.zoomSel() : zoomToSelection }, ...hooks.boxMenu(list)]);
+    { label: 'Zoom to selection', key: 'Z', fn: zoomToSelection }, ...hooks.boxMenu(list)]);
 }
 
 /* ---------- View navigation and the minimap ---------- */
@@ -69248,7 +69448,8 @@ function zoomTo(els) {
   Object.assign(V(), { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale: Math.min(200, Math.max(0.05, sc)) });
   scheduleSave(); requestRender();
 }
-function zoomToSelection() { const list = selection(); if (list.length) zoomTo(list); else fitView(); }
+/* (the 3D view's own camera while that is the view: the 2D one, out of sight, stays as it is) */
+function zoomToSelection() { if (V3D.active()) { V3D.zoomSel(); return; } const list = selection(); if (list.length) zoomTo(list); else fitView(); }
 /* The minimap: everything on this tab small, with the view as a rectangle; shown only when
    some of it is off screen. Click or drag on it to move the view there. */
 let miniMap = null;
@@ -69449,8 +69650,9 @@ function fitView(quiet) {                // quiet === true: framed for a moment 
     if (!ids.has(F.a[0]) || !ids.has(F.b[0])) continue;
     for (const n of F.path || []) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
   }
-  // the stage less what lies over it: the parts rail above, the bench tabs and the scale bar below
-  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, mT = 40, mB = 36;
+  // the stage less what lies over it: the parts rail above (or an exercise's card, which comes further down), the bench
+  // tabs and the scale bar below
+  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
   const pad = 1.2, vw = Math.max(80, W - mL - mR), vh = Math.max(80, H - mT - mB);
   const s = Math.min(200, Math.max(0.05, Math.min(vw / ((x1 - x0) * pad || 1), vh / ((y1 - y0) * pad || 1))));
   Object.assign(V(), { cx: (x0 + x1) / 2 - (mL - mR) / (2 * s), cy: (y0 + y1) / 2 + (mT - mB) / (2 * s), scale: s });
@@ -69963,18 +70165,21 @@ const layoutPdf = rec => pdfDoc([rec], project.name);
 /* the layout as a picture: the whole tab, framed as Fit frames it, or (view) just what is on screen now */
 async function exportLayout(kind, view) {
   if (!accountGate('export the layout')) return;
-  const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '');
-  const keep = Object.assign({}, V());
+  // what is on the screen in 3D is the 3D view, which comes as pixels alone
+  const in3d = view && V3D.active();
+  if (in3d && kind === 'png') { V3D.png(); return; }
+  const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '') + (view ? ' - view' : '');
+  const keep = Object.assign({}, V()), above = in3d ? ', the bench from above: the 3D view is saved as a PNG' : '';
   if (!view) fitView();                                         // put back as soon as it is drawn
   try {
     if (kind === 'svg') {
       const name = base + '.svg';
       downloadFile(name, new Blob([layoutSvg(recordLayout())], { type: 'image/svg+xml' }));
-      toast('Saved ' + name);
+      toast('Saved ' + name + above);
     } else if (kind === 'pdf') {
       const name = base + '.pdf';
       downloadFile(name, await layoutPdf(recordLayout()));
-      toast('Saved ' + name);
+      toast('Saved ' + name + above);
     } else {
       const name = base + '.png';
       setExporting(true); render(); setExporting(false);           // without the handles
@@ -71161,9 +71366,10 @@ function wireTasters() {
    field the tool has is described here.
    ========================================================================== */
 const AI_GUIDE_EXAMPLES = ['michelson', 'fabry-perot', 'pdh-lock', 'split-laser'];
-/* what the guide says of each part: its part's guide (parts/<type>.js) */
+/* what the guide says of each part: its part's guide (parts/<type>.js). what: what it is, which the page says too
+   (About the selected part, ui/panel.js); how: what only the writer of a file needs, said after it */
 const AI_ANGLE = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].guide.angle]));
-const AI_WHAT = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].guide.what]));
+const AI_WHAT = Object.fromEntries(PART_ORDER.map(t => [t, [PARTS[t].guide.what, PARTS[t].guide.how].filter(Boolean).join(' ')]));
 /* each field: its meaning, units and limits, as the tool reads them */
 const AI_FIELDS = Object.fromEntries(PART_ORDER.map(t => [t, PARTS[t].guide.fields]));
 const AI_SKIP = new Set(['beamView', 'beamScale', 'emitView', 'id', 'type', 'name', 'x', 'y', 'z', 'angle', 'bench', 'sweeps', 'colour', 'colourAuto', 'absorb', 'retardCustom', 'source', 'locked', 'group', 'label', 'lineColour', 'fillColour']);
@@ -71321,9 +71527,9 @@ function aiGuideText(examples) {
 const AI_GUIDE_PROSE = "# JEKray: a guide for AI assistants\n\nThis file teaches you, an AI assistant, how to write projects for **JEKray**, a free bench simulator for optics, fibre and electronics that runs in the browser (https://jeksys.net/jek/tools/jekray.html). A person has given it to you so that you can design an optical system for them, or rebuild one from a paper or thesis, as a `.jekray` file they can open. It describes file format version {{VERSION}}.\n\nRead all of it before writing a file. The parts that matter most are **Coordinates and angles** and the **Checklist**.\n\n## What JEKray is\n\n- A 2D optical bench: everything lies in one plane, the bench, seen from above. x is to the right, y is up, lengths are in millimetres and angles in degrees, anticlockwise from +x.\n- It traces rays exactly through real surfaces and glass, with polarisation (s is out of the bench plane, p is in it), optical path, Fresnel losses and coatings.\n- A source can also be a Gaussian beam. Its diffracted field is propagated through the system by physical optics, so interference, diffraction, cavities (found and solved automatically), fibre coupling and photodiode signals come out as on a real bench.\n- Fibre subsystems (fibre lasers, couplers, circulators, AOMs, EOMs, photodiodes and more) sit on the bench too, joined port to port by fibres.\n- A project can have several tabs (benches), joined by pairs of link planes or fibre feedthroughs.\n\nIt works in 3D: every free-space part is placed freely in space, by its x and y, its height \"z\" and its facing, tip and roll (below), and light is followed through all of it: up a periscope, along a raised beam, through a part rolled about it. So a periscope, a beam raised to another height or a beam sent up into a vertical microscope is built as it is. What it cannot do: put fibre, electronic or chip parts in 3D (the 3D view leaves them out), or model mechanics (no forces on particles, no thermal effects).\n\n## How to work\n\n1. **Understand the system.** List every source, optic and detector with its numbers: wavelengths, powers, focal lengths, beam sizes, distances, reflectivities, frequencies. If you are rebuilding a published setup, take the numbers from the text, the figures, the methods and the supplementary material, and write down which you had to assume.\n2. **Lay it out on paper first.** Choose the optical axis, place elements in order along it with their real spacings, and work out every angle from the rules below. Keep folds at 45 degrees where the real setup has them. Leave room between elements; two parts share an x and y only when one is above the other at a different \"z\", as in a periscope.\n3. **Write the file.** Use only the types, fields and values in the reference. Leave out any field whose default is right.\n4. **Record your assumptions.** Put in \"notes\" what the bench is, its source (a citation), each assumption and simplification, and any catalogue part numbers the person should check.\n5. **Hand it over.** Give the whole file in one fenced `json` block. Tell the person to open JEKray and either paste it with Ctrl+V on the bench, or save it as `name.jekray` and use **File › Open……**.\n6. **Fix what the tool reports.** When a file opens with changes, the tool lists them in an import report. If the person pastes that report back to you, correct every line and give the whole file again.\n\n## The file\n\nA `.jekray` file is one JSON object:\n\n```json\n{\n  \"format\": \"jekray\",\n  \"version\": 1,\n  \"name\": \"Short title of the bench\",\n  \"notes\": \"What it is, where it comes from, what was assumed.\",\n  \"elements\": [ ... ],\n  \"fibres\": [ ... ]\n}\n```\n\n| field | meaning |\n|---|---|\n| format | always \"jekray\" |\n| version | {{VERSION}} |\n| name | the project's title |\n| notes | free text shown under File › Bench notes…: purpose, citation, assumptions, parts to check |\n| elements | the elements (see the reference) |\n| fibres | optional: fibres between ports, each {\"a\": [element id, port], \"b\": [element id, port], \"len\": metres, \"loss\": dB/km, \"disp\": ps/(nm km) or leave out for standard single-mode fibre, \"gamma\": the Kerr nonlinearity in 1/(W km) or leave out (1.3 for standard fibre at 1550 nm; pulses strong enough undergo self-phase modulation), \"ftype\": \"smf\" (keeps polarisation, the default) or \"random\" (standard fibre as laid, with a \"seed\") or \"pm\" (with \"key\" degrees, \"beat\" mm and \"per\" dB) or \"mm\" (multimode), \"conn\": its ends, \"splice\" (no reflection, the default), \"pc\" or \"apc\" connectors (45 or 65 dB return loss) or \"flat\" cleaves (4%), \"path\": [{\"x\", \"y\"}, ...]} |\n| assemblies | optional: lens assemblies, lenses and round stops on one axis designed together, each {\"id\": the group its parts carry as \"group\", \"name\", \"ref\": the id of a lens whose facing sets the axis, \"rev\": true if the light runs against that lens's facing, \"cond\": {\"aperture\": {\"kind\": \"epd\" (entrance pupil diameter, mm) or \"fno\", \"v\"}, \"fields\": [{\"deg\", \"w\"}], \"waves\": [{\"nm\", \"w\"}], \"primary\": index of the primary wavelength}}; the tool adds \"design\" (its element data\u2019s solves, variables and merit function) itself, so leave that out. Leave it out unless asked for an assembly |\n| benches | optional, for several tabs: [{\"id\": \"b1\", \"name\": \"Laser table\"}, ...]; then give each element \"bench\": its tab's id |\n| maxBounces | optional: interactions per ray (default 200). Raise it for high-finesse cavities |\n| minPower | optional: rays weaker than this % of their source are dropped (default 0.1). Lower it (to 1e-4) for cavities and faint ports |\n| accuracy | optional: how finely the light is worked out, \"draft\", \"normal\" (the default) or \"fine\": half or twice the rays and samples, a field grid of 128 or 512 points and a power floor of 1% or 0.01% for the sources that leave their rays and popN at the level's own figures. \"custom\" with \"accCustom\": {\"rays\": a factor on 11, \"grid\": 128 to 1024, \"floor\": %, \"map\", \"vol\", \"pupil\", \"dip\", \"cone\", \"cav\": factors 0.25 to 4}. Leave it out unless asked |\n| view | optional: {\"cx\", \"cy\", \"scale\"}. Leave it out and the tool fits the view |\n| style | optional: the bench's look, {\"bg\": a colour \"#rrggbb\" (dark as it is; light, such as \"#ffffff\" for a figure, drawn light with dark lines), \"holes\": false to hide the grid holes}. Leave it out for the dark breadboard |\n| light | optional: the bench's light model, one of three, drawn and read by every part: {\"rays\": true, \"envelope\": false, \"field\": false} for Rays, {\"rays\": false, \"envelope\": true, \"field\": false} for Gaussian beams, {\"rays\": false, \"envelope\": false, \"field\": true} for the diffracted field (needed for a particle, a screen's Trap or Diffraction maps and a cavity's solved field); \"scale\": \"lin\", \"log\" (30 dB) or \"log60\" (60 dB) for the field, \"byPower\": false to draw every beam at full strength rather than as bright as the power it carries. Leave it out for Gaussian beams drawn by their power. Lamps and LEDs are rays in every model |\n\nGive every element a unique \"id\" (short words like \"laser\" or \"m1\" are best) and a clear \"name\". Fibres and split sources refer to elements by id; a name also works.\n\nA free-space part may also take \"z\": the height of its optical centre above the breadboard, in mm (75, the beam height, by default). Leave it out unless the setup really has parts at different heights: light passing above or below a part misses it, and a curved surface met off its centre turns the light up or down. Any free-space part but a link plane may take \"tip\": degrees it is tipped up (positive) or down out of the plane about its own across axis (a mirror as a mount's vertical knob tips it; a source sends its light up at that angle); leave it out for an upright part. It may also take \"roll\": degrees it is turned about its own axis (the way it faces, right-handed), which turns a cylindrical lens\u2019s power, a grating\u2019s grooves (rolled 90°, its orders go up and down), a waveplate\u2019s or polariser\u2019s axis (as for an isolator\u2019s polarisers: a roll r acts as \"axis\" less r, so rolling one with a rolled source keeps them aligned), a crystal\u2019s optic axis (a beam displacer rolled 90\u00b0 walks its beam up; a doubling crystal converts the light along its turned axis) or a Dove prism\u2019s image (by twice the roll); a rolled source turns its rays and its polarisation with it. A periscope is two mirrors one over the other at the same x and y. For a beam going along +x (\"angle\": 0): the lower mirror \"angle\": 180 (facing the beam that comes in) with \"tip\": 45, which sends the light straight up; the upper, at its own \"z\", \"angle\": 0 (facing the way the beam leaves) with \"tip\": -45, which sends it on along +x again at the new height. For a beam along another angle A, the lower mirror faces A + 180 and the upper A, with the same tips. A source may take \"pattern\": \"cross\", \"grid\" or \"hex\" (hexapolar rings) to spread its rays up and down the beam as well as across it (\"line\", the default, keeps them in the plane).\n\n## Coordinates and angles\n\nThis is where most mistakes happen. \"angle\" means different things for different elements:\n\n| elements | \"angle\" is |\n|---|---|\n| source | the direction the light leaves in |\n| mirror, grating | the direction the reflecting face points: its normal, towards the light |\n| screen, detector, fibre tip | the direction the face points: towards the light arriving |\n| lens | the direction of its axis; light travelling that way meets surfaces[0] first |\n| stop, waveplate, polariser, mask, filter, gain, aom, eom, link | the plane's normal: 0 (or 180) for a beam travelling along x, 90 for one along y |\n| isolator | its forward direction: light travelling along it passes |\n| cube | turns the diagonal: at 0 it runs like \"/\" |\n\nRules for folding a beam:\n\n- **Mirror:** to turn light travelling in direction a (degrees) into direction b, give the mirror angle (a + 180 + b) / 2, and add 180 if the result points away from the incoming light. For example, a beam travelling +x (a = 0) sent up to +y (b = 90) needs a mirror at 135; sent down to −y (b = 270, or −90) it needs 225 (or −135). A mirror sending light straight back along −x faces 180.\n- **Cube at angle 0** (\"/\"): light travelling +x is split into +x (transmitted) and +y (reflected); travelling −x into −x and −y; travelling +y into +y and +x. **At angle 90** (\"\\\"): +x reflects to −y.\n- **Screens and detectors** face the light: a beam travelling +x is caught by a screen at angle 180.\n- **Plane elements** (waveplates, polarisers and so on) at angle 0 sit across a beam travelling along x.\n\nSigns:\n\n- **Mirror \"R\"** is positive when concave towards the light it faces (focal length R/2) and negative when convex.\n- **Lens surfaces** follow the usual optical convention along the lens axis: R > 0 has its centre downstream. A biconvex lens is [{\"R\": 51.5}, {\"R\": −51.5}]; a plano-convex lens with its curved side first is [{\"R\": 51.5}, {\"R\": null}].\n- A source's **\"z0\"** is how far ahead of the source its waist is.\n- **Polarisation:** s is out of the bench plane and p is in it. A free-space source takes \"pol\": \"s\" or \"p\" (or \"linear\" with \"polAngle\" counted from p); a fibre laser takes \"pol\": \"s\", \"p\", \"linear\" (with \"polAngle\" counted from s), \"rcp\" or \"lcp\". When a paper's polarisation lies along the direction you have drawn in the plane, that is p.\n\n## Building blocks\n\n- **Lens from a catalogue:** a singlet is two surfaces, one gap and one material. Thorlabs LA1509 (N-BK7, f = 100 mm, Ø25.4 mm) is {\"type\": \"lens\", \"diameter\": 25.4, \"surfaces\": [{\"R\": 51.5}, {\"R\": null}], \"gaps\": [3.6], \"materials\": [{\"glass\": \"N-BK7\"}]}. Take R, the centre thickness, the glass and the diameter from the catalogue, put the part number in the name, and list parts you are unsure of in the notes. An achromatic doublet is three surfaces, two gaps and two materials.\n- **Ideal lens or microscope objective:** when the prescription is unknown, use a mask with a perfect-lens delay: {\"type\": \"mask\", \"name\": \"Objective, f 3 mm, NA 0.8\", \"length\": 2 × f × tan(asin(NA)), \"delay\": \"-(sqrt(r^2+9)-3)/lambda\"}. Here 9 is f² and 3 is f, in mm; the length is the entrance pupil's diameter. It focuses without aberration, and a screen at its focus shows the vector focal field.\n- **Gaussian laser:** {\"type\": \"source\", \"gauss\": true, \"w0\": waist radius mm, \"z0\": mm to the waist, \"wavelength\": nm, \"power\": mW, \"pol\": \"s\", \"rays\": 1, \"width\": 2 × w0}. To see the diffracted beam, give the file \"light\": {\"field\": true} (it is the bench's, for every source), and use a few rays (1 to 5) with gauss.\n- **Collimated launch from a fibre:** a fibre tip (\"fibre\") joined to a fibre network, facing a lens one focal length away.\n- **Two beams from one laser:** give the second source \"splitFrom\": the first's id. They then interfere, with \"splitPhase\" (degrees) and \"splitPath\" (mm of extra fibre) between them, and fringes wash out over the laser's \"coh\".\n- **Beam dump:** a small screen facing the beam. A closed stop masks the field, but the thin guide line of a Gaussian beam still passes it.\n- **Cavity:** two or more mirrors facing each other. The tool finds it, reports finesse, FSR, modes and stability, and solves the steady state. Set \"maxBounces\" to about 40 and \"minPower\" to 1e-4.\n- **Photodiode signals:** a \"detector\" (free space) or an fcomp \"pd\" (fibre) reads DC and beat notes. \"demodF\" in MHz mixes the output down: with an EOM at the same frequency on the light going to a cavity, the reflected light gives a Pound–Drever–Hall error signal.\n- **Short pulses:** give a source (or a fibre laser) \"tau\" in fs, with \"pshape\", \"rep\" and \"power\" as the average power. Glass, prisms, gratings, chirped mirrors (\"gdd\" on a mirror) and fibres then disperse it, and screens and detectors show the pulse that arrives: its duration, chirp (GDD, TOD) and arrival time. A grating compressor is two parallel gratings facing each other, the order chosen by \"blaze\"; a prism compressor is two equilateral prisms near minimum deviation, the second turned by 180 degrees with its faces parallel to the first's. Use few rays (1 to 3): each pulsed source also traces 33 reference rays across its spectrum.\n- **A laser from parts:** a gain element (\"g0\", \"isat\", \"centre\" on the lasing line) between two mirrors, one partly transmitting, and a weak seed source at the lasing wavelength to find the cavity. Above threshold the output leaves the partly transmitting mirror as a beam.\n- **Vapour cell spectroscopy:** a \"cell\" on the beam, the source's wavelength on the line in vacuum nm. For saturated absorption, a weak probe and a strong pump from one laser (\"splitFrom\") crossing the cell in opposite directions along the same line, the probe onto a detector. A magnetic field along the cell (\"bField\", gauss) splits the lines: for a DAVLL lock, a linearly polarised probe through a cell at about 50 to 100 G, a quarter-wave plate at 45 degrees, a polarising cube and a detector on each port; for a Faraday filter, the cell (heated, a few hundred gauss) between crossed polarisers. Polarisation spectroscopy needs no field: a circularly polarised pump (a quarter-wave plate on it) against a linearly polarised probe, the probe then through a cube at 45 degrees onto two detectors.\n- **Higher-order and vortex beams:** give a Gaussian source \"tem\": \"hg\" with \"hm\" and \"hn\", or \"tem\": \"lg\" with \"lp\" and \"ll\" (the vortex charge); \"w0\" is the waist of the Gaussian the mode is built on. For an SLM, use a mask: \"delay\" \"theta/(2*pi)\" is a spiral phase plate of charge 1, \"mod(x/0.1 + theta/(2*pi), 1)\" a fork hologram of period 0.1 mm, and \"mod(x/0.1, 1)\" a blazed grating. Raise the source's \"popN\" if the tool flags the mask's detail as finer than its grid.\n- **Optical traps (atoms, nanoparticles):** focus the trapping light. For atoms, put a small screen at the focus with \"absorb\": false and \"trap\" set to the atom (\"Rb87\", \"Cs133\" and so on). For a nanoparticle, put a \"particle\" part at the focus with \"trapMat\", \"trapR\" (nm) and \"trapMed\". Its Trap tab finds where it sits and gives the depth, trap frequencies each way and scattering, from every beam through its region (so two counter-propagating beams of one laser make a standing-wave trap). For a sphere in water, put the focus inside a block of \"Water\" so the optics are right too.\n- **Light scattered by a particle:** the same \"particle\" part; its Scattering tab gives the cross-sections, the power it scatters and the pattern. \"trapShape\" makes it a rod (\"cylinder\", \"capsule\") or a \"spheroid\" with \"trapLen\" (nm), its \"angle\" (the axis in the bench plane) and \"trapTilt\"; the diameter is twice \"trapR\". \"scatModel\" \"auto\" takes Lorenz\u2013Mie for a sphere and a dipole array for other shapes. A tight focus (NA above 0.3) is taken as its full vector field, a gentler beam as a plane wave. \"scatNA\" and \"scatDir\" set the cone whose share of the scattered light is read.\n- **Aberrations of an imaging system:** a fan source (collimated for an object at infinity, or with a \"divergence\" for a point object), the optics, and a screen at the image. The screen's Aberrations tab sweeps the source across the field (\"abAng\" degrees, or \"abH\" mm of object height) and gives Seidel's coefficients (W040, W131, W22T, W311), Zernike terms along the meridian, spot diagrams, field curvature and distortion, for the tangential section. Put a \"stop\" where the system's aperture stop is (in front of, between or behind the lenses): each field's chief ray is aimed through its centre.\n- **Frequency doubling:** a Gaussian laser focused into an \"nlc\" (a periodically poled crystal: \"material\" \"ppln\" or \"ppktp\", \"nlLen\" mm, \"temp\" °C, \"axis\" the polarisation that converts), its waist in the crystal's middle (the crystal is a block of index n, about 2.1 for PPLN, so a focus aimed at its middle in air lands further in: aim L/(2n) past its entrance face); leave \"period\" at 0 for the best period for that beam, or give it in µm (then the temperature tunes it). The second harmonic leaves as its own beam; separate it with a short-pass \"filter\". Focus so the crystal is about 2.84 confocal parameters long for the most harmonic.\n- **Self-phase modulation and solitons:** a pulsed fibre laser (\"tau\", \"rep\", \"power\") into fibre long and strong enough for a nonlinear phase (standard fibre has \"gamma\" 1.3 /(W km)); the fibre tip's beam carries the reshaped spectrum to a screen's Pulse tab. Anomalous dispersion (standard fibre at 1.55 µm) with peak power |β₂|/(γT₀²) makes a soliton.\n- **Fibre amplifier:** an fcomp \"amp\" between fibres; its spontaneous emission reaches the fibre photodiodes and sets their noise.\n- **Millimetre waves (RF):** these are the parts of JEKrf, JEKray's page opened as jekray.html?rf (a bench with them still opens in JEKray). A feed horn is a source with \"mmw\": {\"kind\": \"corrugated\" (or \"smooth\", \"diagonal\", \"gauss\"), \"ghz\": frequency, 1 to 3000, \"dbm\": power, \"a\": aperture radius mm, \"L\": slant length mm}; it sets its own wavelength, waist and power, so leave those out. A receiving horn is a detector with \"mmw\": {\"kind\", \"a\", \"L\"}, \"material\": \"custom\" and \"resp\" in A/W; it reads the power its mode takes in. Its front end, \"rx\": \"video\" (a square-law detector: \"rv\" V/W, \"nep\" pW/\u221aHz, \"vbw\" MHz, a single pole) or \"mixer\" (\"lo\" GHz, \"cl\" dB of conversion loss, \"trx\" K, \"ifbw\" MHz, a single pole, \"tant\" K looked into, and \"sideband\": \"ssb\", the default, with \"trx\" an SSB temperature and the image terminated cold, or \"dsb\", with \"trx\" a DSB temperature and the noise of both sidebands). An RF lens is a lens with \"mmw\": {}, drawn white, and takes the RF dielectrics as its glass: \"HDPE\", \"PTFE\", \"Rexolite\", \"TPX\", \"HR silicon\", \"Fused quartz (RF)\", \"Alumina\", \"Nylon\". Other parts (mirrors, polarisers as wire grids, screens as loads) are used as they are; give them \"mmw\": {} to list them under the RF tab. An optical source cannot go past 1 mm (1e6 nm).\n- **Several tabs:** give \"benches\" and each element's \"bench\". Join tabs with two \"link\" elements sharing a \"pair\" name (free space), or two fibre feedthroughs (fcomp \"thru\") sharing a \"pair\" (fibre).\n\n## Checklist\n\nBefore you answer, check each of these:\n\n- [ ] Every element's \"type\" and every field is in the reference below, spelt exactly, with values in range and the listed options for strings.\n- [ ] Every \"id\" is unique; every fibre end and \"splitFrom\" names an existing element; every fibre uses a port that exists, and no port twice.\n- [ ] Every angle follows the rules above. Trace the main beam by hand, element by element, and check where it goes after each one.\n- [ ] Mirrors face the light they reflect, and screens and detectors face the light they catch.\n- [ ] Distances and focal lengths match the source material, and lenses sit at the right distance from foci and waists.\n- [ ] No two elements share a position (x, y and height); elements are not inside each other. Parts one over the other, such as a periscope's two mirrors, differ in \"z\".\n- [ ] \"notes\" records the source, every assumption, anything simplified to fit the plane, and parts to check.\n- [ ] The output is a single valid JSON object: no comments, no trailing commas.\n\n## The import report\n\nWhen a file is opened, JEKray lists anything it could not use as written: an unknown type or field, a value out of range, an unknown glass (which falls back to n = 1.5), a fibre that could not be joined, a link plane without a partner, two elements in one place (the same x, y and height). The person can copy this report back to you. Fix every item and give the whole corrected file again.\n\n## Part packs\n\nA person may instead ask for a **part pack**: a set of ready-made parts and glasses (a catalogue, a course kit) that they install with **Tools \u203a Part packs and modules\u2026** and then add from **+ Add \u203a Packs**. A pack is one JSON object, {\"format\": \"jekpack\", \"version\": 1, \"id\": \"maker.name\" (2 to 64 lower-case letters, digits, dots, dashes or underscores), \"name\", \"author\", \"packVersion\", \"description\", \"licence\", \"glasses\": [{\"glass\": a name, \"table\": {\"wl\": [\u00b5m], \"n\": [...]}} or {\"glass\", \"nd\", \"vd\"}], \"parts\": [{\"name\", \"summary\", \"group\", \"elements\": [elements exactly as in a .jekray file, positioned about (0, 0)], \"fibres\": [...]}]}. A material naming one of the pack's glasses gets its data. Packs hold data only: never add \"code\" or \"scripts\", which make the tool refuse the pack.\n";
 
 /* ---------- Sharing a bench as a link ----------
-   The project, less everything that is its default, compressed. A share link is JEKrayPro's: the
-   compressed bench is kept with the person's account and the link is short, /s/ and ten capitals,
-   which the API makes only for someone with a plan (jek-api src/links.js); anyone opens it. Links made
+   The project, less everything that is its default, compressed. A share link needs an account: the
+   compressed bench is kept with it and the link is short, /s/ and ten capitals (a free account keeps
+   three at once, JEKrayPro any number: jek-api src/links.js); anyone opens it. Links made
    before, which carried the bench itself after #p=, and the QR codes' /R/ ones, still open. Either way
    it opens through the same door as a pasted project, so a damaged link gets the same report. A build
    without accounts (the tests) still makes the long kind. */
@@ -71366,50 +71572,9 @@ function applyUi(ui) {
     if (sc.page > 0) window.scrollTo(0, sc.page);
   });
 }
+/* the bench less what is its default (state/slim.js), and its panels as they are */
 function shareData() {
-  const d = serialize(), multi = d.benches.length > 1;
-  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-  const els = d.elements.map(e => {
-    const def = normElementBase(e.type === 'fcomp' ? { type: 'fcomp', kind: e.kind, name: 'x' } : { type: e.type, name: 'x' }) || {};
-    const o = { type: e.type };
-    if (e.kind) o.kind = e.kind;
-    Object.assign(o, { id: e.id, name: e.name, x: e.x, y: e.y });
-    if (e.angle) o.angle = e.angle;
-    if (multi) o.bench = e.bench;
-    for (const [k, v] of Object.entries(e)) {
-      if (k in o || k === 'bench' || v === undefined) continue;
-      if (k === 'colour' && e.colourAuto !== false) continue;          // follows the wavelength
-      if (k === 'sweeps') { if (Object.keys(v).length) o.sweeps = v; continue; }
-      if (!same(def[k], v)) o[k] = v;
-    }
-    return o;
-  });
-  const out = { format: FORMAT, version: VERSION, name: d.name };
-  if (d.notes) out.notes = d.notes;
-  out.view = { cx: +d.view.cx.toPrecision(8), cy: +d.view.cy.toPrecision(8), scale: +d.view.scale.toPrecision(6) };
-  if (d.snap !== 1) out.snap = d.snap;
-  if (d.maxBounces !== 200) out.maxBounces = d.maxBounces;
-  if (d.minPower !== 0.1) out.minPower = d.minPower;
-  if (d.ghosts) out.ghosts = true;
-  if (d.library.length) out.library = d.library;
-  if (Object.keys(d.cavityLock).length) out.cavityLock = d.cavityLock;
-  if (multi) { out.benches = d.benches.map(b => ({ id: b.id, name: b.name, view: b.view })); out.tab = d.tab; }
-  out.elements = els;
-  if (d.fibres.length) out.fibres = d.fibres.map(F => {
-    // a wire is its ends (ELEC hook); a waveguide keeps its settings (PIC hook)
-    if (F.wire) return Object.assign({ id: F.id, a: F.a, b: F.b, wire: true }, F.path && F.path.length ? { path: F.path } : {});
-    const o = { id: F.id, a: F.a, b: F.b, len: F.len };
-    if (F.wg) o.wg = F.wg;
-    if (F.loss !== 0.2) o.loss = F.loss;
-    if (F.path && F.path.length) o.path = F.path;
-    if (F.ta !== null && F.ta !== undefined) o.ta = F.ta;
-    if (F.tb !== null && F.tb !== undefined) o.tb = F.tb;
-    return o;
-  });
-  if (d.measures.length) out.measures = d.measures;
-  // the assemblies the parts make, with their designs (a lens design, an RF system and its conditions)
-  if (d.assemblies && d.assemblies.length) out.assemblies = d.assemblies;
-  if (d.mates && d.mates.length) out.mates = d.mates;                 // parts' faces held together
+  const out = slimBench(serialize());
   const ui = uiState();
   // only what is set: nothing selected, pinned, scrolled or in 3D leaves it out
   const U = {};
@@ -71470,15 +71635,16 @@ function shareDataCompact() {
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const b32 = bytes => { let out = '', acc = 0, bits = 0; for (const b of bytes) { acc = (acc << 8) | b; bits += 8; while (bits >= 5) { out += B32[(acc >>> (bits - 5)) & 31]; bits -= 5; } acc &= (1 << bits) - 1; } if (bits) out += B32[(acc << (5 - bits)) & 31]; return out; };
 const unb32 = t => { const out = []; let acc = 0, bits = 0; for (const ch of t.toUpperCase()) { const v = B32.indexOf(ch); if (v < 0) throw new Error('bad'); acc = (acc << 5) | v; bits += 5; if (bits >= 8) { out.push((acc >>> (bits - 8)) & 255); bits -= 8; } acc &= (1 << bits) - 1; } return new Uint8Array(out); };
-/* a short link to the bench as it is now: its id, made once for the same bench in this visit */
+/* a short link to the bench as it is now: its id, made once for the same bench in this visit (linkKey: another view of
+   it, or another part selected, gives the link there is) */
 const MADE = new Map();
-async function shortLink(data) {
-  const text = await shareHash(data);
-  if (MADE.has(text)) return MADE.get(text);
+async function shortLink(data = shareData()) {
+  const key = linkKey(data), text = await shareHash(data);
+  if (MADE.has(key)) return MADE.get(key);
   let r;
   try { r = await api('/v1/links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: project.name || 'Untitled bench', data: text }) }); }
   catch (err) { if (err.code === 'free_links_used' && hooks.tasterOut('share a link')) err.shown = true; throw err; }   // a free account's links all in use: the card says so
-  MADE.set(text, r.id);
+  MADE.set(key, r.id);
   hooks.tasterRefresh();                             // a free account's links left, as the badge shows them
   return r.id;
 }
@@ -71500,8 +71666,8 @@ async function qrLink() {
   return [shareBase() + '#p=' + await shareHash(shareDataCompact()), false];
 }
 async function shareLink() {
-  const short = accountsOn();
-  if (short && account === null) { shareSignIn(saveFile); return; }
+  const short = accountsOn(), made = MADE.size;
+  if (short && account === null) { shareSignIn(); return; }
   if (short && !designPro('share a link')) return;
   const id = short ? await shortLink() : null, hash = short ? '#s=' + id : '#p=' + await shareHash(), url = short ? shortUrl(id) : shareBase() + hash;
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl'), note = document.getElementById('shareNote');
@@ -71509,7 +71675,7 @@ async function shareLink() {
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const embed = () => { document.getElementById('shareEmbed').value = '<iframe src="' + esc(shareBase() + (document.getElementById('shareLocked').checked ? '?embed=locked' : '?embed') + hash) + '" width="800" height="500" style="border:0;max-width:100%" loading="lazy" title="' + esc('JEKray: ' + (project.name || 'bench')) + '"></iframe>'; document.getElementById('shareEmbedCopy').textContent = 'Copy embed code'; };
   document.getElementById('shareLocked').onchange = embed; embed();
-  if (short) { note.textContent = 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
+  if (short) { note.textContent = (MADE.size === made ? 'This is the link you made before, as the bench has not changed since. Anyone with it opens this bench, on the view and the part you had then' : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place') + ', and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
   else note.textContent = url.length.toLocaleString() + ' characters. ' + (url.length > SHARE_LONG
     ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekray file (Save .jekray) instead.'
     : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play; nothing is uploaded, the bench travels in the link itself.');
@@ -71525,7 +71691,7 @@ async function linksList(current) {
   box.replaceChildren(h('p', { class: 'note' }, 'Your share links\u2026'));
   let links;
   try { links = (await api('/v1/me/links')).links; } catch (err) { box.replaceChildren(h('p', { class: 'note' }, 'Your share links could not be listed: ' + err.message)); return; }
-  const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const day = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const rows = links.map(l => h('li', { class: l.id === current ? 'cur' : '' },
     h('span', { class: 'nm' }, l.name), h('span', { class: 'mono' }, '/s/' + l.id), h('span', { class: 'rt-lsub' }, day(l.created_at) + ' \u00b7 opened ' + l.opens + (l.opens === 1 ? ' time' : ' times')),
     h('button', { type: 'button', class: 'rt-link', onclick: e => { navigator.clipboard.writeText(shortUrl(l.id)).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
@@ -71537,6 +71703,7 @@ async function linksList(current) {
       linksList(current);
     } }, 'Delete')));
   box.replaceChildren(h('details', { open: links.length <= 5 ? '' : null }, h('summary', null, 'Your share links (' + links.length + ')'),
+    links.length ? h('p', { class: 'note' }, 'Each opens the bench as it was when the link was made.') : null,
     links.length ? h('ul', { class: 'rt-sharelinks' }, ...rows) : h('p', { class: 'note' }, 'None yet.')));
 }
 /* a short link opened: its bench fetched, for anyone, and opened as a long one is */
@@ -71563,11 +71730,17 @@ async function openShareHash(h) {
 function embedMode() {
   document.body.classList.add('rt-embed');
   if (LOCKED) document.body.classList.add('rt-locked');
-  const full = location.pathname + location.hash;
-  const play = h('button', { type: 'button', hidden: true, onclick: () => { if (playing.size) pauseAll(); else playAll(); } }, '\u25b6 Play');
+  const full = location.pathname + location.hash, play = playButton();
   document.getElementById('stage').append(h('div', { class: 'rt-embedbar' }, play,
     h('a', { href: full, target: '_blank', rel: 'noopener' }, 'Open in JEKray \u2197')));
-  setInterval(() => { play.hidden = !allSweeps().length; play.textContent = playing.size ? '\u275a\u275a Pause' : '\u25b6 Play'; }, 400);
+}
+/* Play and Pause for all the bench's sweeps, out of sight while it has none: in the embed's bar and a shared bench's */
+function playButton(cls = '') {
+  const b = h('button', { class: cls, type: 'button', title: 'Play or pause the sweeps on this bench', onclick: () => { if (playing.size) pauseAll(); else playAll(); show(); } });
+  const show = () => { b.hidden = !allSweeps().length; b.textContent = playing.size ? '\u275a\u275a Pause' : '\u25b6 Play'; };
+  show();
+  const t = setInterval(() => { if (b.isConnected) show(); else clearInterval(t); }, 400);
+  return b;
 }
 /* A shared bench opened over the user's own: keep it (and change it as they like), save a copy, or go
    straight back to their work. Their work is kept under Open \u25be Earlier versions either way. */
@@ -71575,7 +71748,7 @@ function sharedBar() {
   const old = document.getElementById('sharedBar');
   if (old) old.remove();
   const mark = history.length, bar = h('div', { class: 'rt-sharedbar', id: 'sharedBar', role: 'status' },
-    h('span', null, h('b', null, 'A shared bench.'), ' Change it as you like; your own work is kept.'),
+    h('span', null, h('b', null, 'A shared bench.'), ' Change it as you like; your own work is kept.'), playButton('rt-btn'),
     h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); if (history.length >= mark) { while (history.length > mark) undo(); undo(); toast('Back to your work'); } } }, 'Back to my work'),
     h('button', { class: 'rt-btn', type: 'button', onclick: () => { bar.remove(); saveSharedCopy(); } }, 'Save a copy'),
     h('button', { class: 'rt-btn primary', type: 'button', onclick: () => bar.remove() }, 'Keep this bench'));
@@ -71676,7 +71849,7 @@ async function orderLink(el) {
   d.assemblies = grp ? (d.assemblies || []).filter(a => a.id === grp) : [];
   if (!d.assemblies.length) delete d.assemblies;
   for (const e of d.elements) if (e.grin) { delete e.amp; delete e.delay; delete e.preset; }
-  delete d.notes; delete d.ui; d.name = el.name;
+  delete d.notes; delete d.ui; delete d.boxes; d.name = el.name;
   if (d.benches && d.benches.length > 1) d.benches = d.benches.filter(b => b.id === tab);
   return shareBase() + '#p=' + await shareHash(d);
 }
@@ -71785,7 +71958,8 @@ function prepImport(data, notes) {
 }
 const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function checkImport(raw, p, notes) {
-  const got = new Map(p.elements.map(e => [e.id, e]));
+  // (the suppressed parts too, and the fibres waiting for them: on the bench, kept apart)
+  const got = new Map(allParts(p).map(e => [e.id, e]));
   const fmtV = v => typeof v === 'string' ? '"' + esc(v) + '"' : esc(JSON.stringify(v));
   const glassNote = (who, m, where) => {
     if (!m || typeof m !== 'object' || m.glass === 'AIR' || m.glass === 'custom' || m.table || isFinite(m.nd)) return;
@@ -71843,7 +72017,7 @@ function checkImport(raw, p, notes) {
   });
   // fibres: the ones that could not be joined, and why
   // a wire's ends may have been put output first, so either way round counts (ELEC hook)
-  const kept = new Set(p.fibres.flatMap(F => [pkey(...F.a) + '|' + pkey(...F.b), pkey(...F.b) + '|' + pkey(...F.a)]));
+  const kept = new Set(allFibres(p).flatMap(F => [pkey(...F.a) + '|' + pkey(...F.b), pkey(...F.b) + '|' + pkey(...F.a)]));
   const isElec = e => e.type === 'elec' && ELEC.KINDS[e.kind];
   // optical parts' electrical ports (a photodiode's out, a laser's mod and fm) count too, after any fibre ones
   const nPorts = e => isElec(e) ? ELEC.ports(e).length : (e.type === 'fcomp' ? fcPortsOf(e).length : e.type === 'fibre' ? 1 : e.type === 'pic' ? PIC.ports(e).length : 0) + ELEC.extra(e).length;
@@ -73011,7 +73185,7 @@ const PART_USES = {
   prism: 'disperse refract bend deviate spectrum rainbow wavelength separate',
   waveplate: 'rotate polarisation retarder half wave quarter wave circular',
   polariser: USE_POL + ' polarizer polariser block',
-  stop: 'aperture iris block limit stop pinhole spatial filter clip',
+  stop: 'aperture iris block limit stop pinhole spatial filter clip beam dump obstacle card',
   mask: 'aperture slit double slit pattern block diffraction mask',
   screen: 'view see image spot profile camera beam profile observe pattern ccd',
   lamp: 'light bulb lighthouse all round 360 omnidirectional point lamp shine every direction torch candle circular flat 2d plane fast',
@@ -73528,7 +73702,7 @@ function fillPicker(q) {
       // by name first, then by what a part is for (“focus”, “split”, “measure power”)
       const all = palettesOn().flatMap(pal => partsOf(pal)), hits = [...all.filter(named), ...all.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
       const ph = packHits(words);
-      if (ph.length) body.append(h('h4', null, 'From packs'), h('div', { class: 'rt-pgrid' }, ...ph.map(({ pk, i }) => packTile(pk, i, e => { if (!e.shiftKey) pickerShown(false); }))), hits.length ? h('h4', null, 'Parts') : null);
+      if (ph.length) body.append(h('h4', null, 'From packs'), h('div', { class: 'rt-pgrid' }, ...ph.map(({ pk, i }) => packTile(pk, i, e => { if (!e.shiftKey) pickerShown(false); }))), ...(hits.length ? [h('h4', null, 'Parts')] : []));
       if (hits.length) body.append(h('div', { class: 'rt-pgrid' }, ...hits.map(p => partTile(p, add, true))));
       else if (!ph.length) body.append(h('p', { class: 'rt-pnone' }, 'No part matches “' + search.value.trim() + '”.'));
       return;
@@ -75290,7 +75464,7 @@ function showDeleteAccount() {
       h('li', null, 'your name, email address, sign-ins (' + (account.identities || []).map(i => PROVIDER_NAMES[i.provider]).join(' and ') + ') and every session, on every device.'),
       paying.length ? h('li', null, h('b', null, 'Your JEKrayPro subscription is cancelled now'), ', not at the end of the period, and the rest of the period is not refunded. If you subscribed in the last 14 days, email ', h('a', { href: 'mailto:support@jeksys.net' }, 'support@jeksys.net'), ' for your refund.') : null,
       mine && mine.plan && mine.plan.billing ? h('li', null, 'Stripe keeps your invoices for six years, as UK tax law requires.') : null),
-    teams.length ? h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : '')) : null,
+    ...(teams.length ? [h('p', null, 'Benches you saved in ' + teams.map(w => '\u201c' + w.name + '\u201d').join(', ') + ' stay there, marked as by a deleted user.' + (owned.length ? ' A team with other people in it needs a new owner first.' : ''))] : []),
     h('p', null, 'This cannot be undone. Your benches in this browser are kept. ', h('a', { href: API_BASE + '/v1/me/export', class: 'rt-link' }, 'Download all your cloud benches (.zip)'), ' first if you want a copy.'));
   input.value = ''; go.disabled = true; err.hidden = true;
   dlg.showModal(); input.focus();
@@ -76876,8 +77050,8 @@ function wireOptic() {
    ========================================================================== */
 /* ---------- Sign-in, offered where it helps ----------
    Signed out, at the moments an account would have helped. Each says first what a free account gives, then
-   JEKrayPro, then the university line. Share asks in a dialog, as a short link is JEKrayPro's and it cannot go on
-   without one; so does an export (ui/pro.js accountGate), as exporting needs an account. Save has already saved the
+   JEKrayPro, then the university line. Share asks in a dialog, as a short link is kept with an account and it cannot
+   go on without one; so does an export (ui/pro.js accountGate), as exporting needs an account. Save has already saved the
    file, so it only offers, in a note. A bench restored on a later visit, and a shared bench kept, offer the file and
    an account. One cap for the notes and the share dialog: once a week (core/nudge.js), which the export dialog
    counts against but is not held back by. Each is counted as 'prompt' <where>.<answer>: shown, the way in chosen, file, no. */
@@ -76891,16 +77065,15 @@ function promptDialog(id) {
   if (!dlg) { dlg = h('dialog', { class: 'rt-dialog', id, 'aria-labelledby': id + 'Title' }); document.body.append(dlg); }
   return dlg;
 }
-function shareSignIn(saveInstead) {
+function shareSignIn() {
   track('prompt', 'share.shown');
   nudgeTaken();
   const dlg = promptDialog('shareSignIn'), close = () => dlg.close();
   dlg.replaceChildren(h('h2', { id: 'shareSignInTitle' }, 'Share this bench as a link'),
     h('p', null, 'A short link opens this bench as it is now, for anyone, with your panels open and its sweeps ready to play.'),
-    freeLead('Create a free account or sign in.', 'Short links come with JEKrayPro, along with saving to the cloud as you work. Your bench stays here while you sign in.'),
+    freeLead('Create a free account or sign in.', 'It keeps three share links at a time; JEKrayPro keeps any number, and saves your benches to the cloud as you work. Your bench stays here while you sign in.'),
     uniNote(),
     h('div', { class: 'rt-actions rt-signrow' }, ...signInRow('share', close)),
-    h('p', { class: 'note' }, 'Or send it as a file: ', h('button', { class: 'rt-link', type: 'button', onclick: () => { track('prompt', 'share.file'); close(); saveInstead(); } }, 'save it as a .jekray file'), ' and attach that.'),
     h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => { track('prompt', 'share.no'); close(); } }, 'Not now')));
   dlg.showModal();
 }
@@ -78511,6 +78684,7 @@ function fillPlay() {
       wave.value = sw.wave;
       wave.addEventListener('change', () => { checkpoint(); sw.wave = wave.value; sweepEdited(el, path, 'wave'); changed(false); });
       const slider = h('input', { type: 'range', min: '0', max: '1000', step: '1', 'aria-label': label + ' within its range' });
+      const at = h('output', { class: 'rt-swat', title: label + ': where it is set now' + u });
       slider.addEventListener('input', () => {
         if (isPlaying(el, path) || rendering()) pause(el, path);
         beginEdit();
@@ -78534,7 +78708,7 @@ function fillPlay() {
         h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
         num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), tol, steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
-        num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, slider), h('td', { class: 'rt-swacts' }, rec, del));
+        num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
       // paused away from where it began: the way back
@@ -78544,6 +78718,7 @@ function fillPlay() {
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
+        at.textContent = fmtNum(+(+getPath(el, path)).toPrecision(5));
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering();
         status.textContent = r ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '')
@@ -78818,6 +78993,7 @@ function newProject() {
   checkpoint(false, true);
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
+  newBenchSettings(project);
   project.benches = [{ id: 'b1', name: 'Bench 1', view: project.view }]; project.tab = 'b1';
   ensureBenches(project); renderBenchTabs();
   project.name = 'Untitled bench';
@@ -79421,24 +79597,29 @@ function showDisplay() {
     h('p', { class: 'note' }, 'The theme and the rail are yours, kept in this browser; the grid holes, the names and the fading are kept with the bench.')]);
 }
 
+const PIC_LAST = { fmt: 'png', area: 'all' };           // what was chosen last, for the visit
 function showPicture() {
-  let fmt = 'png', area = 'all';
+  const P = PIC_LAST, in3d = V3D.active(), lines = [];
   const radio = (name, v, text, set, on) => {
     const c = h('input', { type: 'radio', name });
     c.checked = on; c.addEventListener('change', () => { if (c.checked) set(v); });
+    if (name === 'rtPicFmt' && v !== 'png') lines.push(c);
     return h('label', { class: 'rt-check', style: 'margin-top:0.3rem' }, c, text);
   };
+  // (the 3D view comes as pixels alone)
+  const pixels = () => { const only = in3d && P.area === 'view'; for (const c of lines) { c.disabled = only; if (only && c.checked) document.querySelector('input[name="rtPicFmt"]').click(); } };
   infoDialog('Picture of the bench', [
     h('h3', null, 'What'),
-    radio('rtPicArea', 'all', 'The whole bench', v => { area = v; }, true),
-    radio('rtPicArea', 'view', 'What is on the screen now', v => { area = v; }, false),
+    radio('rtPicArea', 'all', in3d ? 'The whole bench, from above' : 'The whole bench', v => { P.area = v; pixels(); }, P.area === 'all'),
+    radio('rtPicArea', 'view', in3d ? 'The 3D view as it is now, a PNG' : 'What is on the screen now', v => { P.area = v; pixels(); }, P.area === 'view'),
     h('h3', null, 'As'),
-    radio('rtPicFmt', 'png', 'PNG, a picture', v => { fmt = v; }, true),
-    radio('rtPicFmt', 'svg', 'SVG, vector lines for editing', v => { fmt = v; }, false),
-    radio('rtPicFmt', 'pdf', 'PDF, vector lines for printing', v => { fmt = v; }, false),
+    radio('rtPicFmt', 'png', 'PNG, a picture', v => { P.fmt = v; }, P.fmt === 'png'),
+    radio('rtPicFmt', 'svg', 'SVG, vector lines for editing', v => { P.fmt = v; }, P.fmt === 'svg'),
+    radio('rtPicFmt', 'pdf', 'PDF, vector lines for printing', v => { P.fmt = v; }, P.fmt === 'pdf'),
     h('p', { class: 'note' }, 'For a journal figure, a technical drawing or a slide, File \u203a Export \u203a Figure\u2026 lays the bench out for it.'),
     h('div', { class: 'rt-actions', style: 'margin-top:0.6rem' }, h('button', { type: 'button', class: 'rt-btn primary', id: 'rtPicGo',
-      onclick: () => { document.getElementById('infoDialog').close(); exportLayout(fmt, area === 'view'); } }, 'Export the picture'))]);
+      onclick: () => { document.getElementById('infoDialog').close(); exportLayout(P.fmt, P.area === 'view'); } }, 'Export the picture'))]);
+  pixels();
 }
 
 function showAboutJekray() {
@@ -79568,6 +79749,7 @@ function exRead() {
   const ok = EX.ex.checks.map((c, i) => checkPasses(c, EX.values[i]));
   if (!EX.solved && ok.every(Boolean)) exSolvedNow();
   exBarReading(ok);
+  if (!EX.fitted) { EX.fitted = true; fitView(); }        // (the bench under the card, now it has its reading and is as tall as it starts)
 }
 // when a change is made (ui/tabs.js checkpoint): counted until solved
 function exerciseStep() { if (EX && !EX.solved) EX.changes++; }
@@ -79641,6 +79823,12 @@ function exOptimise() {
   }, 30);
 }
 
+/* the bar grown by a hint: the bench fitted again if it has come over a part that may be changed */
+function exClear() {
+  const bar = document.getElementById('exBar'), foot = bar.offsetTop + bar.offsetHeight;
+  if (project.elements.some(e => EX.ids[e.id] && onTab(e) && sy(worldBox(e).y1) < foot)) fitView();
+}
+
 /* the bar at the bench's top */
 function exBar() {
   let bar = document.getElementById('exBar');
@@ -79654,7 +79842,7 @@ function exBar() {
   if (!EX.solved) {
     for (let i = 0; i < EX.hints; i++) body.push(h('p', { class: 'rt-exhint' }, h('b', null, 'Hint ' + (i + 1) + ': '), E.hints[i]));
     const acts = h('div', { class: 'rt-actions' });
-    if (EX.hints < E.hints.length) acts.append(h('button', { class: 'rt-btn', type: 'button', onclick: () => { EX.hints++; track('exercise', E.id + '.hint' + EX.hints); exBar(); } }, EX.hints ? 'Another hint' : 'Hint'));
+    if (EX.hints < E.hints.length) acts.append(h('button', { class: 'rt-btn', type: 'button', onclick: () => { EX.hints++; track('exercise', E.id + '.hint' + EX.hints); exBar(); exClear(); } }, EX.hints ? 'Another hint' : 'Hint'));
     else if (E.optimiser) acts.append(h('button', { class: 'rt-btn', type: 'button', title: 'The optimiser searches the settings you may change for the goal (it needs a free account)', onclick: exOptimise }, 'Let the optimiser find it'));
     acts.append(h('span', { class: 'rt-exmay' }, 'You can change ' + exAllowedText() + '.'));
     body.push(acts);
@@ -79722,10 +79910,10 @@ function showExercises(from) {
     h('p', null, EXERCISES.length + ' short exercises on the bench, about two minutes each, from aiming a mirror to fixing a fibre’s polarisation. Each says what to reach, checks it as you go, and has two hints.' + (done ? ' Solved: ' + done + ' of ' + EXERCISES.length + '.' : '')),
     h('ol', { class: 'rt-exlist' }, ...EXERCISES.map(x => h('li', null, h('button', { type: 'button', class: 'rt-exitem' + (S[x.id] ? ' done' : ''), onclick: () => { dlg.close(); startExercise(x.id, 'help'); } },
       h('b', null, x.title, S[x.id] ? h('span', { class: 'rt-extick', title: 'Solved in ' + S[x.id].changes + ' changes' }, ' ✓') : null), h('small', null, x.teaches))))),
-    CHALLENGES.length ? h('h3', { id: 'exChallenges' }, 'Challenges') : null,
-    CHALLENGES.length ? h('p', null, 'Puzzles, newest first: no lesson, just a goal to reach.' + (CHALLENGES.some(x => S[x.id]) ? ' Solved: ' + CHALLENGES.filter(x => S[x.id]).length + ' of ' + CHALLENGES.length + '.' : '')) : null,
-    CHALLENGES.length ? chList : null,
-    accountsOn() && !account ? h('p', { class: 'note' }, 'Signed out, the ones you solve are kept in this browser; a free account keeps them in any.') : null,
+    ...(CHALLENGES.length ? [h('h3', { id: 'exChallenges' }, 'Challenges'),
+    h('p', null, 'Puzzles, newest first: no lesson, just a goal to reach.' + (CHALLENGES.some(x => S[x.id]) ? ' Solved: ' + CHALLENGES.filter(x => S[x.id]).length + ' of ' + CHALLENGES.length + '.' : '')),
+    chList] : []),
+    ...(accountsOn() && !account ? [h('p', { class: 'note' }, 'Signed out, the ones you solve are kept in this browser; a free account keeps them in any.')] : []),
     h('div', { class: 'rt-actions' }, h('button', { class: 'rt-btn', type: 'button', onclick: () => dlg.close() }, 'Close')));
   dlg.showModal();
   if (from === 'challenge') { const c = document.getElementById('exChallenges'); if (c && c.scrollIntoView) c.scrollIntoView({ block: 'start' }); }

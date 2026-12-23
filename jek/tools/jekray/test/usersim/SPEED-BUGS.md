@@ -1,0 +1,61 @@
+# Second campaign's ledger: speed, and what a person is told while they wait
+
+As `USERSIM-BUGS.md`, whose rules hold here too, for the second campaign (`SYLLABUS-2.md`). A finding is "reported" until an agent that
+did not make the visit has made it happen again. Then: confirmed (with the cause, file and line); known (its US- number);
+not a bug, with why; or can't reproduce. A fix gives times from before and after it.
+
+Batch 1, 23 Dec 2026, the site as on main at cb0af527: B21N C21N B22E D21S D22E A21S A21N C22S C23E D21N B25S E21S, and `speed.mjs`
+on the laptop and the server.
+
+## Speed
+| | Reported | By |
+|---|---|---|
+| SP-1 | Gaussian beams, a larger bench (confirmed on forty.jekray: 2655 lit dots before a drag, 38 during it): all light vanishes while a part is dragged, and nothing says so; on a small bench it stays | B22E, C22S, C23E |
+| SP-2 | Diffracted field: while a part is dragged the glow gives way to the Gaussian outline (or to nothing, with a wide beam) without a word that it is a preview; figures and Strehl ratio of the old place stay at full brightness, looking current | A21S C21N C22S C23E |
+| SP-3 | The first 3D opening: 3 to 4 s of a still flat bench, a small still label far from the 3D button (no graphics chip; time it on one) | A21S A21N E21S |
+| SP-4 | The first click on Add: about 0.9 s of nothing | B25S |
+| SP-5 | A theme change: 0.5 s of nothing, the box still says the old one | B25S |
+| SP-6 | Closing or opening a part's panel: the whole bench is blank for a frame or two | B25S A21N |
+| SP-7 | Opening the page: one task of 0.67 s on the laptop, 2.1 s at a third of the speed; with a slowed page it was held up for 2 to 3 s | speed.mjs, page.jsonl |
+| SP-8 | Fox-Li: each change holds the page for 1.3 to 2 s; its sweep plays at 3 frames a second | speed.mjs |
+| SP-9 | PDH lock: the sweep plays at 2 frames a second with holds of 1.6 s; a drag holds it for 0.7 to 0.9 s | speed.mjs |
+| SP-10 | Fabry-Perot: dragging at 17 frames a second, the sweep at 7 | speed.mjs |
+| SP-11 | Levitated trap: the sweep at 19 frames a second on the laptop; its field is not at rest after 25 s | speed.mjs |
+| SP-12 | Whole experiment: the field takes 6 to 8 s; the sweep at 26 frames a second on the laptop | speed.mjs |
+| SP-13 | Polarisation spectroscopy: with the field, not at rest after 25 s (never, or only slow?) | speed.mjs |
+| SP-14 | RF lenses at 10 and 24 GHz: dragging at 17 to 20 frames a second | speed.mjs |
+| SP-15 | Optical integrator and differentiator: a click or a value answered in 0.25 s | speed.mjs |
+
+## Sweeps
+| | Reported | By |
+|---|---|---|
+| SP-20 | In Rays and Gaussian beams the Steps box is not followed: 96 typed, 24 played; after a field render, the field's thinned count | D22E |
+| SP-21 | At the default a sweep moves in visible jumps (24 places a cycle) in Gaussian beams, which could move evenly | D22E D21N |
+| SP-22 | While a sweep plays, the light, the readings and the parts are at times a step apart | D22E D21N |
+| SP-23 | The irradiance map is black while a sweep plays and bright on pausing: scaled to the whole sweep, unsaid | D21S |
+| SP-24 | One render, two or three progress bars that disagree, their words cut off; the count seems to run backwards between passes | D21S D22E D21N |
+| SP-25 | The "Rendering" strip pushes the play button from under the mouse | D21S D21N |
+
+## Figures and pictures
+| | Reported | By |
+|---|---|---|
+| SP-30 | Strehl ratio of a spot far from focus: 0.04226 where about 0.00006 is expected (C21N, f = 55 mm lens 35 mm before the screen); 0.0003 changing with the grid for a flat wavefront (C23E, 10 mm beam) | C21N C23E |
+| SP-31 | The irradiance map shows bold false fringes, 1.1 mm apart where they are 21.6 µm; the warning is far below | D22E |
+| SP-32 | Lens 8 mm above or below the beam: back focal distance 44.607 against 44.577 mm | B21N |
+| SP-33 | In Rays the overview map's light stops at the first lens | C21N D21S |
+| SP-34 | The diffracted glow stops short of the screen; it fades out at a focus when zoomed out | C21N B22E |
+| SP-35 | Switching from Gaussian beams to Rays: for half a second "No light crosses this tab", untrue | B22E |
+| SP-36 | Field accuracy Fine: outer fringes still drawn with points 8 µm apart, 3rd and 4th fringe read 0.62 and 0.34 (0.62 and 0.41 expected) | C22S |
+
+## In the way
+| | Reported | By |
+|---|---|---|
+| SP-40 | "Save this bench as a file?" opens by itself over the bench (known: when it opens is the owner's choice, US ledger) | B21N C21N B22E D22E C22S C23E |
+| SP-41 | A part's panel opens scrolled to where the last one was: no name or position in sight; C23E typed a position into Width | A21S C23E D21N |
+| SP-42 | The part's panel and the overview map cover the mirror, the screen or the very part chosen | D21S A21S A21N C23E B25S D21N |
+| SP-43 | The wheel over the diffraction picture zooms it, and it fills the panel, so the panel cannot be scrolled | C21N C22S |
+| SP-44 | A menu open: a click on the next menu's name shuts it (hovering had already opened it); a tooltip covers a menu's first line | B25S D21N |
+| SP-45 | Custom accuracy opens scrolled part-way down; no progress is seen while it is open | B25S C22S |
+| SP-46 | Escape on a menu also unselects the part and shuts its panel | D21N |
+| SP-47 | Searching for "laser" puts the fibre laser first | B21N C21N |
+| SP-48 | The first return from 3D leaves the flat view 8 px off | E21S |

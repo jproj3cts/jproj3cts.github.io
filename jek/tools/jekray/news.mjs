@@ -7,6 +7,7 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'The <b>back of a screen</b> stops light where “Stop the rays it records” is ticked, in benches you have already saved too. If a bench has gone dark behind a screen that stands in the beam to catch a reflection, untick the box on that screen.',
     '<b>Glass absorbs</b> by its maker’s published transmission table, in rays, Gaussian beams and the diffracted field: 1,459 glasses from Schott, Ohara, Hoya, CDGM, Sumita and Hikari. A part’s readout gives the share absorbed, and says where no figure is held. Benches with a lot of glass read slightly less light than before.',
     'An <b>opaque object</b> cuts a Gaussian beam and the diffracted field along its whole depth, and a <b>Faraday rotator</b> has a housing, with its outer diameter a setting.',
     'In Gaussian light a <b>screen</b> gives the beam’s 1/e² width. A dark part says where the light ends, a lens or mirror says when most of the beam misses it, and an aperture’s share of an evenly lit beam says how many rays it is counted from.',

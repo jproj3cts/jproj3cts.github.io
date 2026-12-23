@@ -15774,14 +15774,14 @@ const TESTS = [
   },
   {
     name: 'One face, one set of amplitudes: a coated window passes s and p with their own phase, and a coated face reflects s and p alike square on',
-    why: 'a Gaussian beam linear at 45° through an N-BK7 window turned 45°, its front a three-layer splitter stack: the bench passes 10.44% as s and 26.88% as p, p’s phase −4.44° from s’s (the stack’s own transmitted phase, in the tracer’s e^{+ikL}, as core/face-pol.js gives the lens designer too; bare, none); a six-layer mirror stack turned 5° reflects s and p with the same sign, as at normal incidence they must be (1 when all hold)',
+    why: 'a Gaussian beam linear at 45° through a window of clear glass of N-BK7’s index turned 45°, its front a three-layer splitter stack: the bench passes 10.44% as s and 26.88% as p, p’s phase −4.44° from s’s (the stack’s own transmitted phase, in the tracer’s e^{+ikL}, as core/face-pol.js gives the lens designer too; bare, none); a six-layer mirror stack turned 5° reflects s and p with the same sign, as at normal incidence they must be (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: J => {
       const shot = (layers, ang) => { J.load({ format: 'jekray', version: 1, elements: [
         { type: 'source', id: 'S', name: 'Laser', x: 0, y: 0, angle: 0, wavelength: 633, pol: 'linear', polAngle: 45, rays: 1, gauss: true, w0: 1, z0: 0, width: 2, power: 1 },
-        { type: 'lens', id: 'W', name: 'Window', x: 50, y: 0, angle: ang, diameter: 25, surfaces: [{ R: null, coat: layers ? { mode: 'stack', layers } : undefined }, { R: null }], gaps: [3], materials: [{ glass: 'N-BK7' }] },
+        { type: 'lens', id: 'W', name: 'Window', x: 50, y: 0, angle: ang, diameter: 25, surfaces: [{ R: null, coat: layers ? { mode: 'stack', layers } : undefined }, { R: null }], gaps: [3], materials: [CLEAR_BK7] },
         { type: 'screen', id: 'T', name: 'Through', x: 120, y: 0, angle: 180, length: 60 },
-        { type: 'screen', id: 'R', name: 'Back', x: 50 - 40 * Math.cos(2 * ang * Math.PI / 180), y: -40 * Math.sin(2 * ang * Math.PI / 180), angle: -2 * ang, length: 40 }] }); J.trace();
+        { type: 'screen', id: 'R', name: 'Back', x: 50 - 40 * Math.cos(2 * ang * Math.PI / 180), y: -40 * Math.sin(2 * ang * Math.PI / 180), angle: -2 * ang, length: 40, absorb: false }] }); J.trace();
         return { T: J.arrivals('Through')[0], R: J.arrivals('Back')[0] };
       };
       const fig = A => { const [sr, si, pr, pi] = A.J; return { s: sr * sr + si * si, p: pr * pr + pi * pi, ret: (Math.atan2(pi, pr) - Math.atan2(si, sr)) * 180 / Math.PI }; };
@@ -20434,7 +20434,7 @@ function splitBench(o, det) {
     src({ id: 'LA', name: 'A', x: 60, y: 0, angle: 180, width: 2, rays: 3, gauss: true, w0: 1, z0: 0, popN: 128, pol: 's', power: 1, coh: o.coh || 0 }),
     src({ id: 'LB', name: 'B', x: 0, y: 60, angle: -90, width: 2, rays: 3, gauss: true, w0: 1, z0: 0, popN: 128, pol: 's', power: o.pb ?? 1,
       splitFrom: o.free ? null : 'LA', splitPhase: o.ph || 0, splitPath: o.path || 0 }),
-    { type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50, material: { glass: 'N-BK7' }, coat: { mode: 'custom', R: 0 } },
+    { type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50, material: CLEAR_BK7, coat: { mode: 'custom', R: 0 } },
     det ? { type: 'detector', name: 'Out', x: 0, y: -50, angle: 90, length: 10, material: 'si', gain: 1e4 } : screen({ name: 'Out', x: 0, y: -50, angle: 90, length: 20 }),
   ], { minPower: 1e-6 });
 }

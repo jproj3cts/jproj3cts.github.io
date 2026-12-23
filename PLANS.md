@@ -52,6 +52,8 @@ How to keep it:
 Asked one by one from the ledger (`USERSIM-BUGS.md`, the US numbers). All of it goes in one release with the campaign's
 fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork fix included. An item is deleted here when it is built.
 
+**The back of a screen** (US-127) stops light in benches saved before the release too: the owner chose one rule for every bench (23 Dec 2026), knowing that a screen left in the beam to catch a reflection goes dark behind until its box is unticked. The panel and the release notes say so.
+
 **To deploy with the release** (the owner, in `jek-api/`; its README says it too): `npm run migrate:remote` (0025_bench_tabs.sql) first, then `npm run deploy`. No new secret. The pages work with the old API and the new.
 
 **After the release**

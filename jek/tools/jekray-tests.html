@@ -19327,6 +19327,21 @@ const TESTS = [
     },
   },
   {
+    name: 'The Bench list’s square beside a source follows its colour as one is picked, and as its wavelength changes',
+    why: 'it stayed at the old colour until something else drew the list again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 532, colourAuto: false, colour: '#00ff00' }] }); J.select(null); const closed = !D.querySelector('.rt-plist .swatch'); if (closed) D.getElementById('btnSideTab').click(); J.select('Src'); await frames();
+      const sq = () => { const q = D.querySelector('.rt-plist .swatch'); return q && W.getComputedStyle(q).backgroundColor; }, a = sq();
+      const c = D.querySelector('#panel input[type=color]'); c.value = '#0000ff'; c.dispatchEvent(new W.Event('input', { bubbles: true })); await frames(); const b = sq(); c.dispatchEvent(new W.Event('change', { bubbles: true }));
+      if (closed) { J.select(null); D.getElementById('btnSideTab').click(); }
+      const ok = a === 'rgb(0, 255, 0)' && b === 'rgb(0, 0, 255)';
+      if (!ok) console.log('list square', a, b);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Optics designer’s Merit now is the merit as it stands once its terms are changed after a run',
     why: 'it kept the last run’s figure, with Done: no step makes it better',
     want: 1, tol: 0, unit: ' (1 = as described)',

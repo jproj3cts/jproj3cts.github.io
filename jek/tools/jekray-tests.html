@@ -5444,6 +5444,27 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box is followed by the next number box on Tab, not by its \u223f; Shift+Enter in it sweeps it, and the shortcuts list says so',
+    why: 'Tab then Enter used to add a sweep nobody asked for (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('tab', [src({ name: 'L', x: -20, rays: 5 }), { type: 'mirror', name: 'M', x: 30, y: 0, length: 25.4 }]));
+      J.select('M'); await wait(50);
+      const stops = [...d.querySelectorAll('#panel input, #panel button, #panel select')].filter(n => n.tabIndex >= 0 && n.offsetWidth), next = stops[stops.indexOf(box('X')) + 1] === box('Y');
+      const x = box('X'); x.focus(); x.value = '40'; x.dispatchEvent(new W.Event('input', { bubbles: true }));
+      x.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true })); await wait(60);
+      const m = J.byName('M'), swept = m.x === 40 && !!m.sweeps.x && m.sweeps.x.min < 40 && m.sweeps.x.max > 40 && !d.getElementById('sweepsDock').hidden;
+      d.getElementById('sweepsClose').click();
+      const listed = [...d.querySelectorAll('.rt-shortcuts dt')].some(t => t.textContent === 'Shift+Enter' && /sweep/.test(t.nextElementSibling.textContent));
+      if (!(next && swept && listed)) console.log('tab', JSON.stringify({ next, swept, listed, sweeps: m.sweeps }));
+      return next && swept && listed ? 1 : 0;
+    },
+  },
+  {
     name: 'A number box not typed in leaves Ctrl+Z to the bench, one typed in keeps it for its text, and Escape leaves the box',
     why: 'Enter moves on to the next box, so Ctrl+Z straight after a change should undo that change (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -263,13 +263,25 @@ function paramBits(label, el, path, opts, id) {
   const name = label.replace(/\s*\(.*\)$/, '');
   if (!opts.noSweep) SWEEP_LABELS.set(key, label);           // (the dock names its row, and its unit, by it)
   const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
+  const sweepIt = () => {
+    const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
+    if (!S[path]) { checkpoint(); S[path] = sweepDefault(path, getPath(e, path)); changed(true); }
+    openSweeps('play', key);
+  };
   const toggle = opts.noSweep ? null : h('button', {
     class: 'rt-sweep-toggle' + (sw ? ' on' : ''), type: 'button', 'aria-pressed': sw ? 'true' : 'false', title: tip, 'aria-label': tip,
-    onclick: () => {
-      if (!sweeps[path]) { checkpoint(); sweeps[path] = sweepDefault(path, getPath(el, path)); changed(true); }
-      openSweeps('play', key);
-    },
+    // (out of the way of Tab, which goes from number to number: Shift+Enter in the box does the same)
+    tabindex: '-1', onclick: sweepIt,
   }, '\u223f');
+  if (toggle) {
+    inp.setAttribute('aria-keyshortcuts', 'Shift+Enter');
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.shiftKey) return;
+      e.preventDefault(); e.stopPropagation();
+      inp.blur();                                                // what was typed is taken first
+      if (!inp._refused) sweepIt();
+    });
+  }
   return { inp, toggle, box: null, sw };
 }
 /* a number with no name row of its own (a table's cell: the lens's faces), named for a screen reader; its sweep's ∿ and

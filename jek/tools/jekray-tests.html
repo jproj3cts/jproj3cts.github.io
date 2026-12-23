@@ -7233,6 +7233,27 @@ const TESTS = [
     },
   },
   {
+    name: 'An exercise’s card leaves its parts in the open, at the start and with both hints shown',
+    why: 'each exercise started, and its two hints asked for: the parts it says may be changed are below the card both times (the count of exercises where they are)',
+    want: 11, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), frame = () => new Promise(r => rigWin().requestAnimationFrame(() => rigWin().requestAnimationFrame(r)));
+      const clear = id => { const foot = D.getElementById('exBar').getBoundingClientRect().bottom, S = J.serialize(), cv = D.getElementById('stage').getBoundingClientRect(), H = cv.height;
+        return Object.keys(J.exerciseAnswer(id)).every(n => { const e = S.elements.find(q => q.name === n), r = (e.length || e.size || e.diameter || 0) / 2, a = e.angle * Math.PI / 180;
+          return cv.top + H / 2 - (e.y + Math.abs(Math.cos(a)) * r - S.view.cy) * S.view.scale >= foot - 1; }); };
+      let n = 0;
+      for (const id of J.exercises()) {
+        J.exerciseStart(id); await frame(); await frame();
+        const a = clear(id);
+        for (let i = 0; i < 2; i++) { const b = [...D.querySelectorAll('#exBar button')].find(x => /hint/i.test(x.textContent)); if (b) b.click(); await frame(); }
+        const b = clear(id);
+        if (a && b) n++; else console.log('under the card', id, a, b);
+      }
+      J.exerciseLeave();
+      return n;
+    },
+  },
+  {
     name: 'Help › Exercises lists the course alone: the reels’ challenges went with their benches',
     why: 'no challenges (core/exercises.js CHALLENGES is empty): Help › Exercises shows the eleven exercises and no Challenges section (1 when it does)',
     want: 1, tol: 0, unit: '',

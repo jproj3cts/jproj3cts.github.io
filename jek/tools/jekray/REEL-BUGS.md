@@ -1086,3 +1086,23 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
   ambiguous in a name-based call.
 - Reproduce: open Examples › Frequency doubling; in the console list the elements' names; call select/set by that name.
 - Reel's handling: the example was dropped for the stories (the user's choice, not because of this).
+
+## RB-76: Tipping the beam out of the bench plane splits the fibre arrival and the coupling drops to ~0 in one step
+- Status: reported (23 Dec 2026).
+- Area: fibre coupling (`engines/fibre-face.js`: `faceArrivals` / `groupsOf` / `arrival3` feeding `fibreCoupling`, behind
+  the readout's "Coupling efficiency", `J.metric(name,'couple')` and the optimiser); the out-of-plane beam q.
+- Found: 23 Dec 2026, a fibre-launch bench for the JEK400 offer stories (served build of 20 Dec, jek-insta site/).
+- What happens: a single-mode launch (633 nm laser w0 1.5 mm; two 1" mirrors; asphere EFL 11.0 mm; SM fibre core 4.3 µm,
+  NA 0.11 at best focus): `J.metric('SM fibre','couple')` 79.5 %. Turning a mirror in the plane (`angle`) falls off
+  smoothly (±0.003° 57.0 %, ±0.005° 31.5 %, ±0.01° 2.0 %). Tipping it out of the plane (`tip`) does too, until a
+  threshold, then drops in one step: M1 tip 0.006° 40.9 %, 0.0065° 36.4 %, 0.007° 0.007 %; Laser tip 0.006° 57.0 %,
+  0.0065° 0.011 %. Past the threshold `J.arrivals('SM fibre')` gives two beams: a weak one (J 0.013) with the right
+  focused q (≈0.0028 + 0.0108i mm) and a strong one (J 0.937) with q ≈ 6.63 + 0.0026i mm. It happens with a spherical
+  lens too, and with no mirrors at all (laser aimed straight at the lens: tip 0.008° 44.0 %, 0.011° 0.006 %; the same
+  turn in the plane 0.011° 26.0 %). The split starts at about 1.7e-4 rad of out-of-plane tilt at the lens.
+- Also: below the threshold, tipping moves the arriving beam's in-plane focus (laser tip 0.004 → 0.02°: 1.8 → 8.6 µm)
+  where the same turn in the plane leaves it at 1.5 → 1.3 µm; a round lens should treat both directions alike.
+- Expected: coupling symmetric in tip and turn, one arriving beam, a smooth Gaussian fall-off.
+- Reproduce: build the bench above, fibre at best focus; step `J.set('M1', { tip: d })`, `J.trace()`, read
+  `J.metric('SM fibre','couple')` and `J.arrivals('SM fibre')`.
+- Reel's handling: to be decided by the user (walk the in-plane knobs only, where the numbers are clean, or wait).

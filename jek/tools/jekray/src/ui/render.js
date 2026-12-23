@@ -101,6 +101,9 @@ function aboveDock(els, dock) {
   const mini = document.getElementById('minimap'), mr = mini && !mini.hidden ? mini.getBoundingClientRect() : null, s = stage.getBoundingClientRect();
   if (mr && by) { const l = sx(x1) + 12 - (mr.left - s.left); if (l > 0 && sy(y0) > mr.top - s.top && sx(x0) - l >= 12) v.cx += l / v.scale; }
 }
+/* a part being dragged in from its list (ui/rail.js), drawn where it would land; not on the bench till it is let go */
+let ghosts = [];
+export function showGhosts(els) { if (!els.length && !ghosts.length) return; ghosts = els; V3D.carry3(els); requestRender(); }
 let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
@@ -1442,6 +1445,7 @@ function renderAll(stale) {
   for (const el of els) if (el.type !== 'source' && el.type !== 'draw' && el.type !== 'particle' && el.type !== 'link' && el.type !== 'stl' && !NET_3D.has(el.type)) drawLines(el);
   for (const el of els) if (el.type === 'source') draw(el);
   for (const el of els) if (el.type === 'draw' && el.layer === 'over') draw(el);
+  if (!exporting) for (const el of ghosts) draw(el);
   drawAssemblies();
   drawAssumed(els);
   if (!(figure && figure.labels === false)) drawLabels();

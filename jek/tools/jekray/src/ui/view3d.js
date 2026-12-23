@@ -3724,6 +3724,19 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
   /* ...under a point on the screen (client px): for a part dropped onto the 3D view */
   function tablePoint(cx, cy) { if (!R) return null; const b = D.cv.getBoundingClientRect(); return tablePointNdc((cx - b.left) / b.width * 2 - 1, -(cy - b.top) / b.height * 2 + 1); }
   function ndc(e) { const b = D.cv.getBoundingClientRect(); return { x: (e.clientX - b.left) / b.width * 2 - 1, y: -(e.clientY - b.top) / b.height * 2 + 1, px: e.clientX - b.left, py: e.clientY - b.top }; }
+  /* the parts being dragged in from their list, where they would land (none: taken away) */
+  let ghostG = null, ghostOf = '';
+  function carry3(els) {
+    if (!R) return;
+    const show = active() ? els : [], of = show.map(e => e.id).join();
+    if (of !== ghostOf) {
+      if (ghostG) { R.scene.remove(ghostG); disposeAll(ghostG); ghostG = null; }
+      if (show.length) { ghostG = new T.Group(); for (const el of show) { let p = null; try { p = part(el); } catch (e) { p = null; } ghostG.add(p || new T.Group()); } R.scene.add(ghostG); }
+      ghostOf = of;
+    }
+    show.forEach((el, i) => { const p = ghostG.children[i]; p.position.set(el.x, el.y, z3(el)); p.rotation.set((el.roll || 0) * deg, -(el.tip || 0) * deg, el.angle * deg, 'ZYX'); });
+    need();
+  }
   /* the handle under a point (ndc): 'x', 'y' or 'lift' (the arrows), 'ring', 'tip' or 'roll' (the
      rings), the nearest to the eye where they cross */
   function handleUnder(n) {
@@ -4310,7 +4323,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
 
   function reset() { if (fly) flyStop(); st.clear(); gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
-    init, sync, active, eligible, setOn, view, fit, reset, zoomSel, tablePoint, boardBox, fieldReady,
+    init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
     // one, without the view cube, copied into c (cw × ch) before anything else is drawn on the canvas
     size: () => (R && active() ? [R.w, R.h] : null),

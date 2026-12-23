@@ -16964,6 +16964,34 @@ const TESTS = [
     },
   },
   {
+    name: 'A part dragged from its list is drawn where it would land, and the file drop\u2019s sign shows for a file alone',
+    why: 'dragging a part from Add or the rail lit the whole bench up with the words for dropping a file, and nothing showed where the part would go (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), stage = D.getElementById('stage'), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 4; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: -60, y: 0, angle: 180, length: 25 }] }); await frames();
+      const R = cv.getBoundingClientRect(), at = (x, y) => ({ clientX: R.left + R.width / 2 + x * 5, clientY: R.top + R.height / 2 - y * 5 });
+      const send = (to, type, dt, p) => to.dispatchEvent(new W.DragEvent(type, Object.assign({ bubbles: true, cancelable: true, dataTransfer: dt }, p)));
+      const shot = () => { const k = cv.width / R.width, q = at(40, -20); return cv.getContext('2d').getImageData((q.clientX - R.left - 20) * k, (q.clientY - R.top - 20) * k, 40 * k, 40 * k).data.join(); };
+      const bare = shot(), n = () => J.serialize().elements.length;
+      D.getElementById('btnAddPart').click();
+      const tile = D.querySelector('#picker [data-add="lens"]'), dt = new W.DataTransfer();
+      send(tile, 'dragstart', dt, {}); await frames();
+      send(stage, 'dragenter', dt, at(40, -20)); send(stage, 'dragover', dt, at(40, -20)); await frames();
+      const sign = stage.classList.contains('drop'), shown = shot() !== bare && n() === 1;
+      send(stage, 'dragleave', dt, {}); await frames();
+      const gone = shot() === bare;
+      send(stage, 'dragover', dt, at(40, -20)); send(stage, 'drop', dt, at(40, -20)); await frames();
+      const e = J.serialize().elements[1], landed = n() === 2 && e.type === 'lens' && e.x === 40 && e.y === -20;
+      const file = new W.DataTransfer(); file.items.add(new W.File(['x'], 'a.zmx'));
+      send(stage, 'dragenter', file, at(0, 0)); const forFile = stage.classList.contains('drop'); send(stage, 'dragleave', file, {});
+      J.select(null);
+      const ok = !sign && shown && gone && landed && forFile;
+      if (!ok) console.log('part dragged in', JSON.stringify({ sign, shown, gone, landed, forFile, e: e && [e.type, e.x, e.y] }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A tour\u2019s card holds its step\u2019s words and buttons, and nothing else',
     why: 'the offer of a free account, there on the last step alone, was put in as the word \u201cnull\u201d on every other: 1 when the first step\u2019s card has no such word',
     want: 1, tol: 0, unit: '',

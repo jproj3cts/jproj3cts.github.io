@@ -3,13 +3,12 @@ import { packText } from '../core/format.js';
 import { V, normMat, num, project, typeLabel, uid } from '../state/project.js';
 import { PACKS } from '../state/packs.js';
 import { heldWhole, normElement } from '../state/elements.js';
-import { canvas, selection, wx, wy } from '../ui/render.js';
-import { snapVal } from '../ui/pointer.js';
+import { selection } from '../ui/render.js';
 import { MOD_CODE_MAX } from '../engines/mods.js';
-import { V3D } from '../ui/view3d.js';
 import { h } from '../ui/dom.js';
+import { carryPart } from '../ui/rail.js';
 import { clipOf, downloadFile, pasteClip, saveFile, toast } from '../ui/actions.js';
-import { PART_DRAG, exp } from '../ui/experimental.js';
+import { dropPoint, exp } from '../ui/experimental.js';
 import { fillPicker, picker } from '../ui/picker.js';
 import { clipIcon, palOf } from '../ui/part-icon.js';
 import { startTour } from '../ui/tours.js';
@@ -137,7 +136,7 @@ export function placePackPart(pk, i, at) {
   const P = pk && pk.parts[i];
   if (!P) return;
   let pt = [V().cx, V().cy];
-  if (at) { const r = canvas.getBoundingClientRect(), q = V3D.active() ? V3D.tablePoint(at[0], at[1]) : [wx(at[0] - r.left), wy(at[1] - r.top)]; if (q) pt = [snapVal(q[0]), snapVal(q[1])]; }
+  if (at) pt = dropPoint(at) || pt;
   if (!pasteClip(JSON.parse(JSON.stringify(P.clip)), pt)) toast('Could not add ' + P.name, true);
 }
 const packIcon = (pk, i) => {
@@ -151,7 +150,7 @@ export function packTile(pk, i, after) {
   const b = h('button', { type: 'button', class: 'rt-ptile ' + P.palette, 'data-pack': pk.id + ':' + i, title: P.name + ' (' + P.summary + '), from ' + pk.name, draggable: 'true' },
     img, h('span', null, P.name, h('small', null, P.summary)));
   b.addEventListener('click', e => { e.stopPropagation(); placePackPart(pk, i); if (after) after(e); });
-  b.addEventListener('dragstart', e => { e.dataTransfer.setData(PART_DRAG, 'pack:' + pk.id + ':' + i); e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setDragImage(img, 24, 24); });
+  b.addEventListener('dragstart', e => carryPart(e, 'pack:' + pk.id + ':' + i, img, () => P.clip.elements.map(c => normElement(Object.assign({}, c)))));
   return b;
 }
 // the Packs tab of the picker: each pack, its parts by group

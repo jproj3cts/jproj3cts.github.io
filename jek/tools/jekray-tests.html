@@ -20240,6 +20240,25 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'Undo and Redo draw the bench without working out any part’s picture again',
+    why: 'sixteen parts of eight kinds and sizes, one lens moved, then Undo, Redo and Undo, the bench drawn after each: no part’s body is worked out again (each of the sixteen was, at every one, as Undo makes every part anew). 1 when it holds',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const drawn = () => new Promise(r => rigWin().requestAnimationFrame(() => r()));
+      const els = [src({ id: 'S', name: 'S', x: -80, y: 0 })];
+      for (const k of [0, 1]) for (const [i, e] of [bk7Lens(), { type: 'mirror', length: 20 }, { type: 'screen', length: 20 }, { type: 'waveplate', length: 12 }, { type: 'polariser', length: 12 }, { type: 'grating', length: 14 }, { type: 'detector', length: 6 }].entries())
+        els.push({ ...e, id: 'E' + k + i, name: 'E' + k + i, x: -40 + 30 * i, y: 60 + 60 * k, angle: 20 * i, ...(e.length ? { length: e.length + 2 * k } : { diameter: 20 + 5 * k }) });
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: els }); J.redraw(); await drawn();
+      J.select('E00'); benchKey('ArrowRight'); J.redraw(); await drawn();
+      const x1 = J.byName('E00').x, n0 = J.bodiesMade(), xs = [];
+      for (const go of ['undo', 'redo', 'undo']) { rigDoc().getElementById(go === 'undo' ? 'btnUndo' : 'btnRedo').click(); J.redraw(); await drawn(); xs.push(J.byName('E00').x); }
+      const made = J.bodiesMade() - n0, was = xs[0] !== x1 && xs[1] === x1 && xs[2] === xs[0];
+      const ok = n0 > 0 && made === 0 && was;
+      if (!ok) console.log('bodies made again', JSON.stringify({ n0, made, xs, x1 }));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

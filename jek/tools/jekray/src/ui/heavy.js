@@ -43,7 +43,7 @@ export function fieldCost(beams, srcs) {
   });
   beams.forEach((b, i) => {
     const S = by.get(b.src);
-    if (!S || (b.parent >= 0 && b.w < (S.twoD ? 1e-3 : 1e-4) * (S.root || 1))) return;
+    if (!S || (b.parent >= 0 && b.w < (S.twoD ? 1e-3 : 1e-4) * (S.root || 1) * (b.cutQ ?? 1))) return;
     S.n++; if (ghostAt[i]) S.ghost++;
   });
   let ms = 0, segs = 0, ghost = 0, worst = null;

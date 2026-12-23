@@ -38,6 +38,10 @@ $$
 
 So a phase lens focuses rays, and a grating's slope steers them. The Gaussian beam's pilot takes the lens the delay's curvature makes, in the plane and out of it. A jump in the delay, a binary grating's step, has no slope and bends nothing. A jump of whole waves, a blazed grating's or a kinoform's reset, is no jump at all.
 
+### What it does to a Gaussian beam
+
+A Gaussian beam keeps the share of its power the mask lets through, the mean of $$A^2$$ over the beam's irradiance on it, as an iris cuts it to the light in its hole. What lands beyond is the beam with the mask's amplitude carried along it as a shadow, up to the next part that bends or focuses it: a mask and a [stop](/jek/docs/jekray/free-space/stop/) of one shape give the same light. A Gaussian beam does not diffract from the mask's detail. The diffracted field does, and a screen the light reaches says so.
+
 ### Formulas
 
 A formula can use `+ - * / ^` (a power, which binds tighter than a leading minus), the numbers `pi` and `e`, and these functions:

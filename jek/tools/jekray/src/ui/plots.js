@@ -10,7 +10,7 @@ import { finerHint, steepHint } from './accuracy.js';
 import { getCss, inkA, niceStep } from './render.js';
 import { playing } from './sweeps.js';
 import { pctTxt, stopSweepsFor } from './optimise.js';
-import { bindSync, panel, propTable, vs } from './panel.js';
+import { bindSync, naming, panel, propTable, vs } from './panel.js';
 import { h } from './dom.js';
 import { diffractionLater } from '../engines/pd-cavity.js';
 import { changed, downloadFile, safeFileName, toast } from './actions.js';
@@ -660,7 +660,7 @@ export function askForGlass(apply) {
     glassWired = true;
     q.addEventListener('input', fill);
     document.getElementById('glassCancel').addEventListener('click', () => dlg.close());
-    const use = () => { const k = list.value; if (!k) return; dlg.close(); const fn = glassWanted; glassWanted = null; if (fn) fn(k); };
+    const use = () => { const k = list.value; if (!k) return; dlg.close(); const fn = glassWanted; glassWanted = null; if (fn) naming(() => fn(k)); };
     document.getElementById('glassUse').addEventListener('click', use);
     list.addEventListener('dblclick', use);
     q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); use(); } });

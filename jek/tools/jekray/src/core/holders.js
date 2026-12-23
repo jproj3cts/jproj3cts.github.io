@@ -449,7 +449,7 @@ export function holderPieces(el, zc, style, opts) {
 }
 /* What a stock holder was made for: the optic as it stood, but for where and which way (its holder follows those as
    any holder does). A holder whose key no longer matches its optic is made again (state/elements.js applyHolders). */
-const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
+const KEY_SKIP = new Set(['x', 'y', 'angle', 'name', 'named', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench', 'tip', 'roll', 'lineColour', 'fillColour', 'hide3d', 'coat', 'coats', 'held']);
 export function holderKey(el, zc, style, opts) {
   // (its settings in a fixed order: a part read from a file keeps them in another than one changed on the page)
   const top = {}; for (const k of Object.keys(el).sort()) if (!KEY_SKIP.has(k)) top[k] = el[k];

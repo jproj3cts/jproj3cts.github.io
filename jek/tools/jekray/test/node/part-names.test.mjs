@@ -1,0 +1,37 @@
+/* The program's own names follow the values they state; a name someone typed does not (US-26) */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { openBench } from '../../headless.mjs';
+
+const { ST } = await (await import('../../headless.mjs')).engine();
+const { namedValues, nameFollowing } = await import('../../src/engines/part-names.js');
+const after = async (el, change) => {
+  await openBench({ format: 'jekray', version: 1, elements: [{ id: 'p', ...el }] });
+  const e = ST.project.elements[0], A = namedValues(e); change(e); return nameFollowing(e.name, A, namedValues(e));
+};
+const src = (name, wavelength, power = 1) => ({ type: 'source', name, wavelength, power });
+const lens = (name, R = 51.5, glass = 'N-BK7') => ({ type: 'lens', name, diameter: 25.4, surfaces: [{ R }, { R: -R }], gaps: [3.6], materials: [{ glass }] });
+
+test('a wavelength: the nearest nanometre, and a laser at no line of its medium is a laser', async () => {
+  assert.equal(await after(src('HeNe 633 nm', 632.8), e => { e.wavelength = 594.1; }), 'HeNe 594 nm');
+  assert.equal(await after(src('HeNe 633 nm', 632.8), e => { e.wavelength = 532; }), 'Laser 532 nm');
+  assert.equal(await after(src('Laser, 780 nm (probe)', 780.24373), e => { e.wavelength = 795; }), 'Laser, 795 nm (probe)');
+  assert.equal(await after(src('1064 nm laser, 100 mW', 1064, 100), e => { e.power = 2000; }), '1064 nm laser, 2 W');
+});
+test('a focal length, a glass, a size, a form', async () => {
+  assert.equal(await after(lens('f = 50 mm biconvex'), e => { for (const q of e.surfaces) q.R *= 0.6; }), 'f = 30.5 mm biconvex');
+  assert.equal(await after(lens('f = 50 mm biconvex'), e => { for (const q of e.surfaces) q.R *= -1; }), 'f = -49.2 mm biconcave');
+  assert.equal(await after({ type: 'prism', name: 'Prism, N-SF11', material: { glass: 'N-SF11' } }, e => { e.material = { glass: 'N-BK7' }; }), 'Prism, N-BK7');
+  assert.equal(await after({ type: 'stop', name: 'Aperture stop, 12.5 mm', aperture: 12.5 }, e => { e.aperture = 5; }), 'Aperture stop, 5 mm');
+  assert.equal(await after({ type: 'cell', name: 'Rb cell, 75 mm', cellLen: 75 }, e => { e.cellLen = 50; }), 'Rb cell, 50 mm');
+});
+test('left alone: a name in words of someone\u2019s own, a figure that is not the part\u2019s, a place, a value that did not change', async () => {
+  assert.equal(await after(src('Our 633 nm laser', 633), e => { e.wavelength = 532; }), 'Our 633 nm laser');
+  assert.equal(await after(src('Laser 1', 633), e => { e.wavelength = 532; }), 'Laser 1');
+  assert.equal(await after({ type: 'screen', name: 'Screen, 500 mm', length: 30 }, e => { e.length = 40; }), 'Screen, 500 mm');
+  assert.equal(await after({ type: 'screen', name: 'Screen at 30 mm', length: 30 }, e => { e.length = 40; }), 'Screen at 30 mm');
+  assert.equal(await after({ type: 'lens', ...lens('LA1509, f 50 mm') }, e => { for (const q of e.surfaces) q.R *= 2; }), 'LA1509, f 50 mm');
+  assert.equal(await after(src('HeNe 633 nm', 632.8), e => { e.power = 7; }), 'HeNe 633 nm');
+  await openBench({ format: 'jekray', version: 1, elements: [{ type: 'source', name: 'X', named: true }] });
+  assert.equal(ST.project.elements[0].named, true);
+});

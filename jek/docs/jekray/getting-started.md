@@ -25,7 +25,7 @@ Every bench in the **Examples** gallery works. Open one, change it, and press **
 
 **Panning in 2D and 3D.** With no part selected, press the arrow keys to move the camera left, right, up or down on screen. Hold a key to keep moving. With parts selected, the arrows nudge them. Hold **Space** while pressing an arrow to pan without moving the parts.
 
-**Names and colours.** Right-click a part for **Edit name**, **Move its name** (then drag the name; **Put the name back** undoes it) and **Colours…**, which opens the part's line and fill colours in its panel.
+**Names and colours.** Right-click a part for **Edit name**, **Move its name** (then drag the name; **Put the name back** undoes it) and **Colours…**, which opens the part's line and fill colours in its panel. Some names state a value, such as “HeNe 633 nm”, “f = 50 mm biconvex” or “Prism, N-SF11” on the opening bench and the examples. Change that wavelength, focal length, glass or size in the panel and the name follows it. A name you have typed never changes, nor does one while a sweep plays, nor one that a script kept in your browser finds its part by.
 
 **Putting a part in a beam.** Drag a part from the rail, or from Add, onto a beam and it turns to the light there: a screen, a detector or a camera faces it, a lens and the other optics stand square to it, and a flat mirror stands at 45° to it. Let go within a few pixels of the beam's middle, it is centred on it. Off the light, a part comes at the angle it is made with (as for light going to the right). A part clicked in the list goes to a clear place in view.
 

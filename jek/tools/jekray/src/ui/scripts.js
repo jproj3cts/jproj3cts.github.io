@@ -339,6 +339,8 @@ function loadScripts() {
     return Array.isArray(v) ? v.filter(s => s && typeof s.name === 'string' && typeof s.code === 'string').map(s => ({ name: s.name, code: s.code, lang: s.lang === 'py' ? 'py' : 'js' })) : [];
   } catch (err) { return []; }
 }
+// does a script kept here speak of a part by this name
+export const scriptsName = name => loadScripts().some(s => s.code.includes(name));
 function saveScripts(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (err) { /* not kept: fine */ } }
 // the language a new script starts in with none on show: the last one chosen
 const lastLang = () => { try { return localStorage.getItem(LANG_KEY) === 'py' ? 'py' : 'js'; } catch (err) { return 'js'; } };

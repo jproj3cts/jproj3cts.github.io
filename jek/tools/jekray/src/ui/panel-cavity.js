@@ -287,6 +287,7 @@ export function renderOverview() {
       bindSync(s, () => { const c = col[el.type] || (el.type === 'draw' ? (el.stroke !== 'none' ? el.stroke : el.fill !== 'none' ? el.fill : '#9aa4ab') : el.colour); if (c !== was) s.style.background = was = c; });
       return s;
     };
+    const named = el => { const s = h('span', { class: 'nm' }); bindSync(s, () => { if (s.textContent !== el.name) s.textContent = el.name; }); return s; };
     // with several benches, a tab for each (the one on show first, and chosen when it changes): the parts of the one chosen
     const multi = project.benches.length > 1;
     if (listShown !== curBench().id) { listShown = curBench().id; listTab = curBench().id; }
@@ -323,7 +324,7 @@ export function renderOverview() {
             h('button', { type: 'button', class: 'rt-plname', title: el.name + ' (' + kind + ')' + (el.suppressed ? ', suppressed: right-click to unsuppress' : '') + (mates.length ? '. Grouped with ' + mates.join(', ') + ': picked and moved as one (Ctrl+Shift+G ungroups them)' : ''), // (Shift or Ctrl with the click: added to those chosen, or taken from them, as on the bench)
               onclick: ev => { const S0 = selection(); if ((ev.shiftKey || ev.ctrlKey || ev.metaKey) && S0.length && !el.suppressed && S0.every(x => x.bench === el.bench)) { setSelection(S0.some(x => x.id === el.id) ? S0.filter(x => x.id !== el.id) : S0.concat([el])); renderPanel(); requestRender(); } else { const H = holderOf(el); if (H) setSelection([el, ...H.bodies]); else selectEl(el); } } },
               swatch(el),
-              h('span', { class: 'nm' }, el.name), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
+              named(el), h('span', { class: 't' }, kind)), ...(eye ? [eye] : [])));
         }
       }
     }

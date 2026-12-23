@@ -19681,6 +19681,33 @@ const TESTS = [
       return bad.length ? 0 : 1;
     },
   },
+  {
+    name: 'A name the program gave follows its value when that is typed or picked, one typed by hand never does, nor any while a sweep plays',
+    why: '532 nm typed on the opening bench’s laser: still “HeNe 633 nm”, and f = 30 mm still “f = 50 mm biconvex” (US-26). One Undo takes back the value and the name; a script kept here that finds the part by its name keeps the name',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), out = [], names = () => J.serialize().elements.map(e => e.name).join('|');
+      const load = () => J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'HeNe 633 nm', x: -60, y: 0, angle: 0, wavelength: 632.8, sweeps: { wavelength: { min: 500, max: 600, freq: 1, phase: 0, wave: 'sine' } } }, { type: 'lens', id: 'L', name: 'f = 50 mm biconvex', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] }, { type: 'prism', id: 'P', name: 'Prism, N-SF11', x: 60, y: 60, angle: 0, material: { glass: 'N-SF11' } }] });
+      const box = t => { const l = [...D.querySelectorAll('#panel label')].find(x => x.textContent.startsWith(t)); return l && D.getElementById(l.htmlFor); };
+      const type = async (t, v) => { const i = box(t); i.focus(); i.value = v; i.dispatchEvent(new W.Event('input', { bubbles: true })); i.dispatchEvent(new W.Event('change', { bubbles: true })); i.blur(); await wait(60); };
+      const kept = W.localStorage.getItem('jek-raytracer-scripts');
+      try {
+        W.localStorage.removeItem('jek-raytracer-scripts');
+        load(); J.select('HeNe 633 nm'); await type('Wavelength', '532');
+        out.push(names().startsWith('Laser 532 nm|') && D.querySelector('#panel h2').textContent.startsWith('Laser 532 nm') && box('Name').value === 'Laser 532 nm' && (!D.querySelector('.rt-plname .nm') || D.querySelector('.rt-plname .nm').textContent === 'Laser 532 nm')); J.undo(); await wait(40);
+        out.push(names().startsWith('HeNe 633 nm|') && J.byName('HeNe 633 nm').wavelength === 632.8);
+        J.select('f = 50 mm biconvex'); await type('Focal length', '30'); out.push(names().includes('|f = 30 mm biconvex|'));
+        J.select('Prism, N-SF11'); const g = box('Material'); g.value = [...g.options].map(o => o.value).find(v => v === 'N-BK7'); g.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(40); out.push(names().endsWith('|Prism, N-BK7'));
+        // its own name typed in, the same words as the program's: kept, in the file too
+        J.select('HeNe 633 nm'); const n = box('Name'); n.value = 'Laser 633 nm'; n.dispatchEvent(new W.Event('input', { bubbles: true })); n.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(40);
+        await type('Wavelength', '594'); out.push(names().startsWith('Laser 633 nm|') && J.serialize().elements[0].named === true);
+        load(); J.sweepPlay('HeNe 633 nm', 'wavelength'); await wait(300); J.sweepPause(); out.push(names().startsWith('HeNe 633 nm|') && J.byName('HeNe 633 nm').wavelength !== 632.8);
+        load(); W.localStorage.setItem('jek-raytracer-scripts', JSON.stringify([{ name: 's', code: "set('HeNe 633 nm', 'power', 2)", lang: 'js' }])); J.select('HeNe 633 nm'); await type('Wavelength', '532'); out.push(names().startsWith('HeNe 633 nm|'));
+      } finally { J.sweepPause(); if (kept === null) W.localStorage.removeItem('jek-raytracer-scripts'); else W.localStorage.setItem('jek-raytracer-scripts', kept); }
+      if (out.some(x => !x)) console.warn('names', JSON.stringify(out), names());
+      return out.every(Boolean) ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

@@ -16,7 +16,7 @@ import {
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
-import { boxNote, limitText, mainPanel, phoneSheet, readEntry, refusalText, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
+import { boxNote, limitText, mainPanel, naming, phoneSheet, readEntry, refusalText, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -439,7 +439,7 @@ export function wireTours() {
         project.library = project.library || [];
         if (!project.library.some(m => m.glass === name)) project.library.push(mat);
         checkpoint();
-        if (materialWanted) materialWanted(normMat(mat));
+        if (materialWanted) naming(() => materialWanted(normMat(mat)));
         setMaterialWanted(null);
         dlg.close();
         paste.value = ''; nameIn.value = '';

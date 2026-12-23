@@ -92,6 +92,7 @@ export function normElementBase(e) {
     x: num(e.x, 0), y: num(e.y, 0), angle: num(e.angle, 0),
     bench: typeof e.bench === 'string' ? e.bench : null,     // the tab it is on (ensureBenches fills it in)
   };
+  if (e.named === true) base.named = true;                    // its name typed by someone: it does not follow the part's values (engines/part-names.js)
   if (e.locked === true) base.locked = true;                  // held in place: not moved by dragging or the arrow keys
   if (e.hide3d === true) base.hide3d = true;                  // not drawn on the bench, 2D or 3D (the light still meets it)
   if (e.suppressed === true) base.suppressed = true;          // out of the bench until unsuppressed: not drawn, and nothing meets it (state/project.js allParts)

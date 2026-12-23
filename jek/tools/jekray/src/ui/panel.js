@@ -5,7 +5,7 @@ import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
-import { V, dropParts, extraSel, future, history, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
+import { V, dropParts, extraSel, future, history, nextName, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
@@ -27,6 +27,9 @@ import { readoutsTraced, updateReadouts } from './readouts.js';
 import { coloursRows, fibreLinkPanel, groupPanel, rfHornPanel } from './panels.js';
 import { assumedBox } from './plots.js';
 import { renderOverview, setBenchTab } from './panel-cavity.js';
+import { namedValues, nameFollowing } from '../engines/part-names.js';
+import { exerciseOn } from './challenge.js';
+import { scriptsName } from './scripts.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { changed, duplicate, duplicateSel, lockedSays, removeEl, removeEls, suppressEls, toast } from './actions.js';
 import { checkpoint, checkpointWith, dropStep, selectEl, snapshot, switchTab } from './tabs.js';
@@ -169,6 +172,21 @@ function fitBox(inp) {
    angle, opts.near: a value shown rounded or worked back from, never said to be limited.
    opts.onTake: called as a value is about to be taken. */
 export const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
+/* The program's own names follow the values they state (engines/part-names.js): what the selected parts' names could state,
+   read before an edit made by hand, then their names brought up to it. A name typed by someone is left, and one that a
+   script kept in this browser finds its part by, and every name in an exercise, whose words give them */
+const namesWere = () => (exerciseOn() ? [] : selection().filter(el => !el.named && el.type !== 'draw' && el.name !== typeLabel(el)).map(el => ({ el, V: namedValues(el) })));
+function namesFollow(was) {
+  let any = false;
+  for (const { el, V: A } of was) {
+    const n = nameFollowing(el.name, A, namedValues(el));
+    if (n === el.name || scriptsName(el.name)) continue;
+    el.name = project.elements.some(e => e !== el && e.name === n) ? nextName(n.replace(/\s+\d+$/, '')) : n; any = true;
+  }
+  return any;
+}
+/* an edit made in a window of its own (a glass searched for), its names following */
+export function naming(fn) { const was = namesWere(); fn(); if (namesFollow(was)) changed(true); }
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
@@ -196,8 +214,8 @@ export function numInput(id, get, onValue, opts = {}) {
       const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
       let why = q.why || '';
       if (!why) {
-        const before = snapshot(), ahead = future;
-        why = tryValue(q.v);
+        const before = snapshot(), ahead = future, names = namesWere();
+        why = tryValue(q.v); if (!why) namesFollow(names);
         if (why) { if (dropStep(before)) changed(true); }
         // (a step of onValue's own is the step; none for a value that comes to what was there, one held to its limit again)
         else { if (snapshot() === before) dropStep(before, ahead); else if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }
@@ -216,7 +234,7 @@ export function numInput(id, get, onValue, opts = {}) {
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
   const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
   const typed = () => {
-    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null };
+    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null, names: namesWere() };
     const q = readEntry(inp.value, opts.blank);
     edit.why = q.why || '';
     if (!edit.why) {
@@ -233,6 +251,7 @@ export function numInput(id, get, onValue, opts = {}) {
   const done = () => {
     // (read first: the panel, drawn again in flush, writes over a box no longer typed in)
     const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
+    if (e && e.took && !e.why && namesFollow(e.names)) owed = true;
     flush(); endEdit();
     if (!e) return;
     // (refused, or come back to what was there, as one held to its limit again is: no step for it)
@@ -510,7 +529,7 @@ export function selectBox(options, get, set, opts = {}) {
   if (opts.aria) sel.setAttribute('aria-label', opts.aria);
   for (const [v, t] of options) sel.append(h('option', { value: v }, t));
   sel.value = get();
-  sel.addEventListener('change', () => { checkpoint(); set(sel.value); changed(opts.rebuild !== false); });
+  sel.addEventListener('change', () => { checkpoint(); const names = namesWere(); set(sel.value); namesFollow(names); changed(opts.rebuild !== false); });
   return sel;
 }
 
@@ -969,13 +988,15 @@ function renderPanelBody(el) {
   const asm = assumedBox(el);
   if (asm) panel.append(asm);
   if (!onSub) {
-    const nameF = textField('Name', () => el.name, v => { el.name = v; title.firstChild.textContent = v; }, { wide: true });
+    const nameF = textField('Name', () => el.name, v => { el.name = v; el.named = true; title.firstChild.textContent = v; }, { wide: true });
     if (asTable) {
       nameF.className = 'rt-pt-row rt-pt-text rt-part-name-row';
       nameF.querySelector('label').className = 'rt-pt-name';
       panel.append(h('div', { class: 'rt-pt' }, nameF));
     } else panel.append(h('div', { class: 'rt-rows' }, nameF));
   }
+  // (and a name that states a value follows it, namesFollow)
+  bindSync(title.firstChild, () => { title.firstChild.textContent = el.name; });
   // what it reads now, in one line (a detector's mW, a screen's spot, a lens's focal length), kept up to date
   const head = h('p', { class: 'rt-headline', 'aria-live': 'polite' });
   bindSync(head, () => { const t = hooks.partHeadline(el); head.textContent = t; head.hidden = !t; });

@@ -247,6 +247,16 @@ export function checkpointWith(before) {
   benchEdited(); hooks.exerciseStep();
 }
 
+/* an entry refused after part of it was on the bench (a number box, ui/panel.js): the step it opened taken off again,
+   what could be redone before it kept (ahead), and the bench put back if anything of the entry is left on it (true: it was) */
+export function dropStep(before, ahead) {
+  if (history.length && history[history.length - 1] === before) { history.pop(); if (ahead) setFuture(ahead); updateUndoButtons(); }
+  if (snapshot() === before) return false;
+  restore(before);
+  if (selectedId && !getEl(selectedId)) selectOne(null);
+  return true;
+}
+
 export function undo() {
   if (!history.length) return;
   pauseAll();

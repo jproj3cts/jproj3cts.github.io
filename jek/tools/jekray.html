@@ -598,6 +598,12 @@
   .rt-sweep-range input { text-overflow: ellipsis; }
   .rt-sweep-range input::placeholder { font-size: 0.85em; letter-spacing: -0.01em; }
   .rt-panel .rt-pt-row > input:focus { background: var(--jek-well); border-color: var(--jek-line-2); text-align: left; }
+  /* a number too long for its column: smaller, and past ten characters into the name's column (fitBox in ui/panel.js) */
+  .rt-panel .rt-pt-row.rt-long { --over: max(0rem, calc((var(--ch) - 9) * 0.4515rem)); }
+  .rt-panel .rt-pt-row.rt-long > input { font-size: 0.75rem; width: calc(100% + var(--over)); margin-left: calc(-1 * var(--over)); }
+  .rt-panel .rt-pt .rt-pt-row.rt-long .rt-pt-name { margin-right: var(--over); }
+  .rt-panel input.rt-long { font-size: max(0.5625rem, min(0.75rem, calc(7.2rem / var(--ch)))); }
+  .rt-panel .rt-facer > input.rt-long { padding-left: 0.15rem; padding-right: 1.3rem; }
   .rt-panel .rt-pt-row > input:disabled { color: var(--jek-ink-soft); font-style: italic; }
   .rt-pt-row.dflt > input { font-weight: 400; color: var(--jek-ink-soft); }
   .rt-pt-row.derived > .rt-pt-val { text-align: right; padding: 0 0.3rem; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink-soft); font-style: italic; border: 1px solid transparent; }
@@ -1320,6 +1326,10 @@
   }
   .rt-toast.show { opacity: 1; }
   .rt-toast.bad { color: var(--jek-red); font-weight: 600; }
+  /* what a number box says: one line over the box, out of the way of the pointer (boxNote in ui/panel.js) */
+  .rt-boxnote { position: fixed; z-index: 90; max-width: 18rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; line-height: 1.3; color: var(--jek-ink); background: var(--jek-panel);
+    border: 1px solid var(--jek-line-2); border-left: 3px solid var(--jek-orange); border-radius: 2px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); pointer-events: none; }
+  .rt-boxnote[hidden] { display: none; }
   /* a note with an offer in it (an update to take up): its button can be pressed */
   .rt-toast.show.act { pointer-events: auto; }
   .rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }
@@ -2336,6 +2346,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td select { height: 1.5rem; padding: 0 0.2rem; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none; color: var(--jek-ink); font: 600 0.875rem var(--jek-sans); cursor: pointer; }
   .rt-swtable td select:hover, .rt-swtable td select:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }
+  /* the longest waveform's name, and From–To standing in an empty Tolerance, in full */
+  .rt-swtable td select { min-width: 5.2rem; }
+  .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(7ch + 0.6rem + 4px); }
 </style>
 </head>
 <body>
@@ -2749,7 +2762,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   <dialog class="rt-dialog rt-wide" id="helpDialog" aria-labelledby="helpTitle">
     <h2 id="helpTitle">Shortcuts</h2>
-    <div class="rt-keycols"><h3>Selecting</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>select an element, a fibre or a tab</dd><dt>Shift- or Ctrl-click</dt><dd>add to the selection, or take out</dd><dt>Drag on empty bench</dt><dd>select a boxful (Shift adds)</dd><dt>Ctrl+A</dt><dd>everything on this tab</dd><dt>Esc</dt><dd>select nothing</dd></dl><h3>Adding</h3><dl class="rt-shortcuts"><dt>A or /</dt><dd>add a part: search, or pick from the tabs</dd><dt>Shift-click a part</dt><dd>add several, the list staying open</dd><dt>Drag a part</dt><dd>from its list onto the bench, to put it there (each button of the rail opens a list)</dd><dt>View › Display… › Parts rail</dt><dd>show or hide the parts rail</dd></dl><h3>Changing</h3><dl class="rt-shortcuts"><dt>Drag</dt><dd>move (the whole selection); the handle turns one</dd><dt>Arrow keys</dt><dd>nudge selected parts by the snap step; Shift: 10 mm</dd><dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>copy, cut, paste, between tabs too</dd><dt>R, Shift+R</dt><dd>turn 90° anticlockwise, clockwise</dd><dt>Ctrl+D</dt><dd>duplicate</dd><dt>Delete</dt><dd>remove</dd><dt>Right-click</dt><dd>rotate, turn round, lock, move to a tab and more</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd></dl><h3>Looking</h3><dl class="rt-shortcuts"><dt>Arrow keys</dt><dd>pan in 2D or 3D with no part selected. Hold Space to pan with a selection.</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>Right-drag, middle-drag, or Space and drag</dt><dd>pan (one finger on a touch screen); a right-click that does not drag opens the menu</dd><dt>Z</dt><dd>zoom to the selection</dd><dt>Minimap</dt><dd>click or drag it to move about</dd></dl><h3>3D view</h3><dl class="rt-shortcuts"><dt>Drag a part</dt><dd>move it on the table (snapped)</dd><dt>Click a part</dt><dd>its arrows, out of both sides: orange along x, green along y, blue up (snapped; up in 0.5 mm steps, Shift: 0.1 mm)</dd><dt>Click it again</dt><dd>its rings, crossing: drag a ring or its dot; blue turns it (facing), green tips it, orange rolls it about its own axis; Shift: 15° steps, Alt: a tenth as fast</dd><dt>Click it a third time</dt><dd>its arrows again</dd><dt>Right-drag</dt><dd>turn (or drag, set to Trackpad)</dd><dt>Middle-drag, Ctrl+right-drag</dt><dd>pan</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>F, Z</dt><dd>fit, zoom to the selection</dd><dt>Shift+1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd></dl><h3>Measuring</h3><dl class="rt-shortcuts"><dt>M</dt><dd>measure: drag a ruler, or pick Angle and click three points</dd><dt>On a beam</dt><dd>the ruler gives the optical path too</dd><dt>Shift</dt><dd>place a point freely, not snapped</dd><dt>Delete, Esc</dt><dd>remove the last one, stop measuring</dd></dl><h3>Plots</h3><dl class="rt-shortcuts"><dt>Scroll, drag</dt><dd>zoom and pan (Shift: across only, Alt: up only)</dd><dt>Double-click</dt><dd>back to the whole plot</dd><dt>PNG, CSV</dt><dd>save the plot, or the numbers behind it</dd></dl><h3>Files</h3><dl class="rt-shortcuts"><dt>Ctrl+S</dt><dd>save a .jekray file</dd><dt>Drop a .zmx or .jekray</dt><dd>onto the bench to open it</dd><dt>Ctrl+K</dt><dd>search every command in the menus</dd><dt>?</dt><dd>this list</dd></dl></div>
+    <div class="rt-keycols"><h3>Selecting</h3><dl class="rt-shortcuts"><dt>Click</dt><dd>select an element, a fibre or a tab</dd><dt>Shift- or Ctrl-click</dt><dd>add to the selection, or take out</dd><dt>Drag on empty bench</dt><dd>select a boxful (Shift adds)</dd><dt>Ctrl+A</dt><dd>everything on this tab</dd><dt>Esc</dt><dd>select nothing</dd></dl><h3>Adding</h3><dl class="rt-shortcuts"><dt>A or /</dt><dd>add a part: search, or pick from the tabs</dd><dt>Shift-click a part</dt><dd>add several, the list staying open</dd><dt>Drag a part</dt><dd>from its list onto the bench, to put it there (each button of the rail opens a list)</dd><dt>View › Display… › Parts rail</dt><dd>show or hide the parts rail</dd></dl><h3>Changing</h3><dl class="rt-shortcuts"><dt>Drag</dt><dd>move (the whole selection); the handle turns one</dd><dt>Arrow keys</dt><dd>nudge selected parts by the snap step; Shift: 10 mm</dd><dt>Ctrl+C, Ctrl+X, Ctrl+V</dt><dd>copy, cut, paste, between tabs too</dd><dt>R, Shift+R</dt><dd>turn 90° anticlockwise, clockwise</dd><dt>Ctrl+D</dt><dd>duplicate</dd><dt>Delete</dt><dd>remove</dd><dt>Right-click</dt><dd>rotate, turn round, lock, move to a tab and more</dd><dt>Ctrl+Z, Ctrl+Shift+Z</dt><dd>undo, redo</dd><dt>Tab, Enter</dt><dd>in a part’s number box: the next box</dd><dt>Shift+Enter</dt><dd>in a part’s number box: sweep it, or open its sweep (its ∿)</dd></dl><h3>Looking</h3><dl class="rt-shortcuts"><dt>Arrow keys</dt><dd>pan in 2D or 3D with no part selected. Hold Space to pan with a selection.</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>Right-drag, middle-drag, or Space and drag</dt><dd>pan (one finger on a touch screen); a right-click that does not drag opens the menu</dd><dt>Z</dt><dd>zoom to the selection</dd><dt>Minimap</dt><dd>click or drag it to move about</dd></dl><h3>3D view</h3><dl class="rt-shortcuts"><dt>Drag a part</dt><dd>move it on the table (snapped)</dd><dt>Click a part</dt><dd>its arrows, out of both sides: orange along x, green along y, blue up (snapped; up in 0.5 mm steps, Shift: 0.1 mm)</dd><dt>Click it again</dt><dd>its rings, crossing: drag a ring or its dot; blue turns it (facing), green tips it, orange rolls it about its own axis; Shift: 15° steps, Alt: a tenth as fast</dd><dt>Click it a third time</dt><dd>its arrows again</dd><dt>Right-drag</dt><dd>turn (or drag, set to Trackpad)</dd><dt>Middle-drag, Ctrl+right-drag</dt><dd>pan</dd><dt>Scroll</dt><dd>zoom about the pointer</dd><dt>F, Z</dt><dd>fit, zoom to the selection</dd><dt>Shift+1 to 7</dt><dd>front, back, left, right, top, bottom, isometric</dd></dl><h3>Measuring</h3><dl class="rt-shortcuts"><dt>M</dt><dd>measure: drag a ruler, or pick Angle and click three points</dd><dt>On a beam</dt><dd>the ruler gives the optical path too</dd><dt>Shift</dt><dd>place a point freely, not snapped</dd><dt>Delete, Esc</dt><dd>remove the last one, stop measuring</dd></dl><h3>Plots</h3><dl class="rt-shortcuts"><dt>Scroll, drag</dt><dd>zoom and pan (Shift: across only, Alt: up only)</dd><dt>Double-click</dt><dd>back to the whole plot</dd><dt>PNG, CSV</dt><dd>save the plot, or the numbers behind it</dd></dl><h3>Files</h3><dl class="rt-shortcuts"><dt>Ctrl+S</dt><dd>save a .jekray file</dd><dt>Drop a .zmx or .jekray</dt><dd>onto the bench to open it</dd><dt>Ctrl+K</dt><dd>search every command in the menus</dd><dt>?</dt><dd>this list</dd></dl></div>
     <p class="rt-aihint">Want an AI assistant to design a bench, or rebuild one from a paper? Give it <a href="jekray-ai-guide.md" download>the JEKray guide for AI assistants</a>, ask for a .jekray file, and paste its answer onto the bench with Ctrl+V.</p>
     <div class="rt-actions"><button class="rt-btn primary" id="helpClose">Close</button></div>
   </dialog>
@@ -15035,6 +15048,9 @@ function kapIn(s, y) {
   }
   return k;
 }
+/* The tightest radius a face of conic k can have and still reach out to semi (y0: its middle's offset along the parent
+   curve): a sphere's half its width across; a paraboloid or hyperboloid (k of -1 or less) reaches any width */
+const tightestRadius = (semi, k, y0) => (1 + (k || 0) > 0 ? (semi + Math.abs(y0 || 0)) * Math.sqrt(1 + (k || 0)) : 0);
 /* Build a traced surface description in an element's local frame */
 function makeSurf(el, z, c, k, a2, A, semi, extra) {
   const s = Object.assign({ el, z, c, k, a2, A, semi, y0: 0 }, extra);
@@ -24518,7 +24534,9 @@ function wirePointer() {
   document.addEventListener('keydown', e => {
     const t = e.target, mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
-    if (typingIn(t) || t?.isContentEditable) return;
+    // (in a number box nothing has been typed in since it was filled, Ctrl+Z is the bench's: _untyped, ui/panel.js)
+    const benchUndo = mod && e.key.toLowerCase() === 'z' && t?._untyped?.();
+    if ((typingIn(t) && !benchUndo) || t?.isContentEditable) return;
     const mv = arrowSteps[e.key];
     if (mv || e.key === ' ') {
       // The context menu can leave focus on the canvas. A drag owns its starting view.
@@ -24612,7 +24630,6 @@ function setParam(el, path, v) {
   switch (last) {
     case 'wavelength':
       if (el.mmw) return;                                 // a horn's is its frequency's
-      if (v > 1e6 && el.type === 'source') hooks.toast('Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts.');
       v = clamp(v, 100, el.type === 'source' ? 1e6 : 20000); break;
     case 'rays': v = Math.round(clamp(v, 1, 501)); break;
     case 'width': v = Math.max(0, v); break;
@@ -38014,7 +38031,7 @@ function spectrumSection(el) {
   const rows = h('div', { class: 'rt-rows' },
     selectField('From', opts(froms), () => String(V2.picFrom), v => { V2.picFrom = +v; }),
     selectField('To', opts(outs), () => String(V2.picTo), v => { V2.picTo = +v; }));
-  const numF = (label, key, lo) => { const id = 'rtf' + (setFid(fid + 1)); return h('div', { class: 'rt-f' }, h('label', { for: id }, label), numInput(id, () => V2[key], v => { if (v > lo) V2[key] = v; })); };
+  const numF = (label, key, lo) => { const id = 'rtf' + (setFid(fid + 1)); return h('div', { class: 'rt-f' }, h('label', { for: id }, label), numInput(id, () => V2[key], v => { if (!(v > lo)) return 'Must be over ' + lo; V2[key] = v; })); };
   rows.append(numF('Centre (nm)', 'picC', 0), numF('Span (nm)', 'picSpan', 0));
   const cv = h('canvas', { height: '160', style: 'width:100%;display:block;margin-top:0.4rem' });
   const box = h('div', { class: 'rt-readout' });
@@ -38266,8 +38283,8 @@ function drawSource(el, sel) {
 function edgeRows(el) {
   if (el.softAuto !== false) el.soft = fanEdgeAuto(el.width, el.popN);
   return [
-    // typing a value, 0 included, ends the automatic one: caught on the way down, before the field takes the value
-    { name: 'Edge softness', path: 'soft', unit: 'mm', row: r => r.addEventListener('input', ev => { if (ev.target.tagName === 'INPUT' && ev.target.type === 'text') el.softAuto = false; }, true) },
+    // typing a value, 0 included, ends the automatic one
+    { name: 'Edge softness', path: 'soft', unit: 'mm', opts: { onTake: () => { el.softAuto = false; } } },
     { name: 'Automatic: just enough for the field grid', tick: () => { const a = fanEdgeAuto(el.width, el.popN); if (el.softAuto !== false && el.soft !== a) el.soft = a; return el.softAuto !== false; },
       set: on => { el.softAuto = on; if (on) el.soft = fanEdgeAuto(el.width, el.popN); } }];
 }
@@ -38581,7 +38598,7 @@ function mirrorPanel(el) {
   panel.append(h('h3', null, 'Surface'), propTable(el, [
     { name: 'Width', path: 'length', unit: 'mm' },
     ...(el.retro ? [] : [{ name: 'Height', path: 'height', unit: 'mm', dflt: 0, opts: { blank: 0, placeholder: 'as wide' }, title: 'Its height out of the bench plane. Blank: as high as it is wide, a round disc. With a height its outline is an ellipse, the Width across the bench: a Newtonian’s diagonal is \u221a2 times as wide as it is high.' }]),
-    { name: 'Radius', path: 'R', unit: 'mm', dflt: null, opts: { blank: null, placeholder: 'plane' }, title: 'Its radius of curvature: positive is concave towards the reflecting face, negative convex. Blank for a plane mirror.' },
+    { name: 'Radius', path: 'R', unit: 'mm', dflt: null, opts: { blank: null, placeholder: 'plane', check: v => radiusRefused(v, el.length / 2, el.k, el.offset) }, title: 'Its radius of curvature: positive is concave towards the reflecting face, negative convex. Blank for a plane mirror.' },
     { name: 'Conic', path: 'k', dflt: 0, opts: { blank: 0 }, title: '0 a sphere, −1 a paraboloid.' },
     { name: 'Off-axis offset', path: 'offset', unit: 'mm', dflt: 0, title: 'Slides the mirror this far along its parent curve, off the curve’s axis: with a conic of −1, an off-axis parabola.' },
     { name: 'Hole through it', path: 'hole', unit: 'mm', dflt: 0, opts: { blank: 0, placeholder: 'none' } },
@@ -38719,8 +38736,14 @@ const lensNm = () => { const s0 = project.elements.find(e => e.type === 'source'
 function focalRow(el) {
   const id = 'rtf' + (setFid(fid + 1)), nm = lensNm();
   const inp = numInput(id, () => { const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
-    if (!setLensFocal(el, v, nm)) toast('That focal length cannot be reached by scaling its faces');
-  }, { commit: true, placeholder: 'none' });
+    const R0 = el.surfaces.map(q => q.R), keep = JSON.stringify(el.surfaces);
+    if (!setLensFocal(el, v, nm)) return 'That focal length cannot be reached by scaling its faces';
+    // (nor by faces scaled too tight to reach its edge: the lens as it was)
+    if (el.surfaces.some((q, j) => q.R !== R0[j] && radiusRefused(q.R, q.semi || el.diameter / 2, q.k))) {
+      JSON.parse(keep).forEach((q, j) => Object.assign(el.surfaces[j], q));
+      return 'That focal length needs faces too curved to reach the lens\u2019s edge';
+    }
+  }, { commit: true, placeholder: 'none', near: true });
   return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form; its thickness stays.' },
     h('label', { for: id }, 'Focal length (mm)'), inp);
 }
@@ -38836,7 +38859,7 @@ function lensPanel(el) {
   const coneAt = el.surfaces.findIndex(q => q.odd && q.odd[0]);
   if (coneAt >= 0) {
     const q = el.surfaces[coneAt], cid = 'rtf' + (setFid(fid + 1));
-    const cone = numInput(cid, () => +(Math.atan(q.odd[0]) / deg).toPrecision(6), v => { if (Math.abs(v) < 80 && v !== 0) q.odd[0] = Math.tan(v * deg); });
+    const cone = numInput(cid, () => +(Math.atan(q.odd[0]) / deg).toPrecision(6), v => { if (!(Math.abs(v) < 80 && v !== 0)) return 'Under 80\u00b0 either way, and not 0'; q.odd[0] = Math.tan(v * deg); });
     rows.append(h('div', { class: 'rt-f wide', title: 'The angle its cone\u2019s face makes with the flat (face ' + (coneAt + 1) + '): light leaves bent towards the axis by about (n \u2212 1) times it' },
       h('label', { for: cid }, 'Cone angle (\u00b0)'), cone));
   }
@@ -38891,7 +38914,7 @@ function lensPanel(el) {
   };
   for (let i = 0; i < N; i++) {
     const s = el.surfaces[i], c = s.coat || { mode: 'bare' };
-    const R = paramCell('Radius of face ' + (i + 1) + ' (mm)', el, `surfaces.${i}.R`, { blank: null, placeholder: 'flat', prefix: 'R' + (i + 1) });
+    const R = paramCell('Radius of face ' + (i + 1) + ' (mm)', el, `surfaces.${i}.R`, { blank: null, placeholder: 'flat', prefix: 'R' + (i + 1), check: v => radiusRefused(v, s.semi || el.diameter / 2, s.k) });
     rIn[i] = R.inp;
     const rCell = h('div', { class: 'rt-facer' + (R.sw ? ' swept' : '') }, R.inp, R.toggle || null);
     const more = [];
@@ -41726,58 +41749,181 @@ function bindSync(node, sync) { refs.push({ node, sync }); sync(); }
 /* what fn binds, kept apart from a panel being drawn: for a box outside the panels that syncPanel keeps up too (the sweeps dock's Play list) */
 function withRefs(fn) { const saved = refs; refs = []; try { fn(); return refs; } finally { refs = saved; } }
 
-/* A plain number input. `onValue` receives a number (or `blank` when emptied). */
+/* ---------- What a number box says ----------
+   One quiet line over the box, for every number box (a part's panel, the Sweeps dock): why an entry was refused, or what
+   it was limited to. It comes only when an entry is finished (Enter, or leaving the box), takes no room and no clicks,
+   and goes when typing starts again, at the next press of the pointer, or by itself. at: where the box was, if the panel
+   may have been drawn again since. */
+let boxNoteTimer = 0;
+function boxNote(inp, text, at) {
+  let n = document.getElementById('boxNote');
+  clearTimeout(boxNoteTimer);
+  if (!text) { if (n) n.hidden = true; return; }
+  if (!n) {
+    n = h('div', { id: 'boxNote', class: 'rt-boxnote', role: 'status' });
+    document.addEventListener('pointerdown', () => { n.hidden = true; }, true);
+  }
+  const host = inp.closest('dialog') || document.body, r = at || inp.getBoundingClientRect();
+  if (n.parentNode !== host) host.append(n);
+  n.textContent = text; n.hidden = false;
+  // over the box, its right edge on the box's: the box below is the next one typed in
+  const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
+  n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
+  n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
+  boxNoteTimer = setTimeout(() => { n.hidden = true; }, 7000);
+}
+/* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a
+   decimal point to some and a thousands mark to others */
+function readEntry(text, blank) {
+  const t = text.trim();
+  if (t === '') return blank !== undefined ? { v: blank } : { why: 'Left empty' };
+  const v = Number(t);
+  if (isFinite(v)) return { v };
+  return { why: /\d\s*,/.test(t) || /,\s*\d/.test(t) ? 'A comma is not read (use a point for decimals)' : '\u201c' + (t.length > 20 ? t.slice(0, 19) + '\u2026' : t) + '\u201d is not a number' };
+}
+/* what a number typed (v) was limited to, if what is kept (got) is not it; nothing for one rounded, or an angle brought
+   round the circle (turn) */
+function limitText(v, got, turn) {
+  if (typeof v !== 'number' || typeof got !== 'number' || !isFinite(got)) return '';
+  const d = Math.abs(got - v), turns = d / 360;
+  if (d <= 1e-5 * Math.max(Math.abs(v), Math.abs(got)) || (turn && Math.abs(turns - Math.round(turns)) < 1e-9)) return '';
+  for (let k = 3; k < 10; k++) if (got === +v.toFixed(k)) return '';
+  if (v > 0 && !Number.isInteger(v) && got === Math.round(v)) return 'Taken as ' + fmtNum(got);
+  return 'Limited to ' + fmtNum(got) + (got > v ? ' or more' : ' or less');
+}
+const refusalText = (why, kept) => why + (kept ? ': ' + kept + ' kept' : ': not changed');
+
+/* a number longer than its box: how long it is, for the page's styles, which make its type smaller and, in a table's row,
+   let it into the name's column, so that no digit or exponent is cut off (.rt-long) */
+function fitBox(inp) {
+  const n = inp.value.length, row = inp.closest('.rt-pt-row') || inp;
+  if (row !== inp) { inp.classList.remove('rt-long'); inp.style.removeProperty('--ch'); }
+  row.classList.toggle('rt-long', n > 8);
+  if (n > 8) row.style.setProperty('--ch', n); else row.style.removeProperty('--ch');
+}
+/* A plain number input. `onValue` receives a number (or `blank` when emptied). It may refuse one, leaving things as they
+   were: by returning why ("Must be over 0"), or false. An entry that is refused, or does not read as a number, is refused
+   whole: the value from before the edit comes back, no Undo step is left, and the box says why (boxNote).
+   One taken but limited to a range has that said too (limitText); opts.limit(v): words of its own for it, opts.turn: an
+   angle, opts.near: a value shown rounded or worked back from, never said to be limited.
+   opts.onTake: called as a value is about to be taken. */
 const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
 function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
+  let put = '';                          // the text it was last given: still there, nothing has been typed
+  const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
+  inp._untyped = () => inp.value === put;
+  // (a box still too narrow for its number: the whole of it on pointing at it)
+  inp.addEventListener('pointerenter', () => { const cut = inp.scrollWidth > inp.clientWidth; if (cut) inp.title = inp.value; else if (inp._cut) inp.removeAttribute('title'); inp._cut = cut; });
+  const tryValue = v => { if (opts.onTake) opts.onTake(); const r = onValue(v); return r === false ? 'That cannot be used here' : typeof r === 'string' ? r : ''; };
+  // the entry finished: the box shows what is kept, and says why if that is not what was typed (v: the number typed)
+  const finish = (why, v, at) => {
+    fill(); inp._refused = !!why;
+    const lim = why || opts.near ? '' : limitText(v, get(), opts.turn);
+    boxNote(inp, why ? refusalText(why, inp.value) : lim && opts.limit && opts.limit(v) || lim, at);
+  };
+  // a double click picks the whole number (the browser's own leaves out a minus sign, or all but one side of the point)
+  inp.addEventListener('dblclick', () => inp.select());
+  // Escape leaves the box (in a dialog it closes the dialog, as ever)
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape' && !inp.closest('dialog')) { e.preventDefault(); inp.blur(); } });
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
   // its first digit alone (the 1 of 12 branches) does not take effect on the way
   if (opts.commit) {
     // (opts.blank: what an emptied box means, where it means something)
-    inp.addEventListener('change', () => { const raw = inp.value.trim(), v = raw === '' ? opts.blank : Number(raw); if (raw === '' ? opts.blank !== undefined : isFinite(v)) { checkpoint(); onValue(v); changed(true); } inp.value = show(get()); });
-    bindSync(inp, () => { inp.value = show(get()); });
+    inp.addEventListener('change', () => {
+      const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
+      let why = q.why || '';
+      if (!why) {
+        const before = snapshot();
+        why = tryValue(q.v);
+        if (why) { if (dropStep(before)) changed(true); }
+        else { if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }     // (a step of onValue's own is the step)
+      }
+      finish(why, v, at);
+    });
+    inp.addEventListener('input', () => boxNote(inp, ''));
+    bindSync(inp, fill);
     return inp;
   }
   // Typing is kept apart from the bench: each keystroke takes the value at once (the part holds it), and what the bench
   // does with it (the panel's readouts, the trace, the 3D view, the workers: changed) waits until the typing pauses
   // (EDIT_SETTLE ms), or Enter or leaving the box, so a key never waits on a slow bench. One Undo step an edit, as before.
-  let settle = 0, owed = false;
+  // A keystroke that leaves what cannot be read or used (the comma of 12,5) puts the value from before the edit back.
+  let settle = 0, owed = false, edit = null;              // edit: { was, why, took, step, ahead } while one goes on
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
-  inp.addEventListener('input', () => {
-    const raw = inp.value.trim();
-    let v;
-    if (raw === '') { if (opts.blank === undefined) return; v = opts.blank; }
-    else { v = Number(raw); if (!isFinite(v)) return; }
-    beginEdit(); onValue(v);
-    owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE);
-  });
-  inp.addEventListener('change', () => { flush(); endEdit(); inp.value = show(get()); });
-  inp.addEventListener('blur', () => { flush(); endEdit(); });
-  bindSync(inp, () => { inp.value = show(get()); });
+  const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
+  const typed = () => {
+    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null };
+    const q = readEntry(inp.value, opts.blank);
+    edit.why = q.why || '';
+    if (!edit.why) {
+      const before = editing ? null : snapshot(), ahead = future;
+      edit.why = tryValue(q.v);
+      if (!edit.why) {
+        if (before !== null) { checkpointWith(before); editing = true; edit.step = before; edit.ahead = ahead; }
+        edit.took = true; owe();
+        return;
+      }
+    }
+    if (edit.took) { edit.took = false; onValue(edit.was); owe(); }
+  };
+  const done = () => {
+    // (read first: the panel, drawn again in flush, writes over a box no longer typed in)
+    const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
+    flush(); endEdit();
+    if (!e) return;
+    const redraw = !!e.why && e.step !== null && dropStep(e.step, e.ahead);
+    finish(e.why, v, at);
+    if (redraw) changed(true);
+  };
+  inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
+  inp.addEventListener('change', () => { if (!edit) typed(); done(); });
+  inp.addEventListener('blur', done);
+  bindSync(inp, fill);
   return inp;
 }
 
+/* why a face's radius typed cannot be used (its half width across, its conic, its offset), or '' */
+function radiusRefused(R, semi, k, y0) {
+  const least = tightestRadius(semi, k, y0);
+  return R && Math.abs(R) < least * (1 - 1e-9) ? 'A radius under ' + fmtNum(+least.toPrecision(5)) + ' mm does not reach the edge of this face' : '';
+}
+const wavelengthLimit = v => (v > 1e6 ? 'Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts' : '');
 /* An element parameter with its optional sweep button */
 /* A number's input and its sweep button (∿): pressed, it sweeps the number over a range (if it is not swept yet) and
    opens the Sweeps dock under the bench at that sweep's row, where the whole of a sweep is edited and played
    (ui/sweeps-window.js). Lit while the number is swept. */
+// (opts.check(v): why a number typed cannot be used, or '')
 function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); }, opts);
+  const inp = numInput(id, () => getPath(el, path), v => { const no = opts.check && opts.check(v); if (no) return no; const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
+    Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
   if (!opts.noSweep) SWEEP_LABELS.set(key, label);           // (the dock names its row, and its unit, by it)
   const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
+  const sweepIt = () => {
+    const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
+    if (!S[path]) { checkpoint(); S[path] = sweepDefault(path, getPath(e, path)); changed(true); }
+    openSweeps('play', key);
+  };
   const toggle = opts.noSweep ? null : h('button', {
     class: 'rt-sweep-toggle' + (sw ? ' on' : ''), type: 'button', 'aria-pressed': sw ? 'true' : 'false', title: tip, 'aria-label': tip,
-    onclick: () => {
-      if (!sweeps[path]) { checkpoint(); sweeps[path] = sweepDefault(path, getPath(el, path)); changed(true); }
-      openSweeps('play', key);
-    },
+    // (out of the way of Tab, which goes from number to number: Shift+Enter in the box does the same)
+    tabindex: '-1', onclick: sweepIt,
   }, '\u223f');
+  if (toggle) {
+    inp.setAttribute('aria-keyshortcuts', 'Shift+Enter');
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.shiftKey) return;
+      e.preventDefault(); e.stopPropagation();
+      inp.blur();                                                // what was typed is taken first
+      if (!inp._refused) sweepIt();
+    });
+  }
   return { inp, toggle, box: null, sw };
 }
 /* a number with no name row of its own (a table's cell: the lens's faces), named for a screen reader; its sweep's ∿ and
@@ -41847,8 +41993,9 @@ function propTable(el, rows) {
       P.inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), P.toggle || h('span'));
     if ('dflt' in r) bindSync(row, () => { const v = getPath(el, r.path); row.classList.toggle('dflt', v === r.dflt || (v === undefined || v === null || v === 0) && (r.dflt === null || r.dflt === 0)); });
     // a count that follows the bench's accuracy until it is typed in (r.auto: does it follow now; r.onEdit: it was typed)
+    fitBox(P.inp);
     if (r.auto) bindSync(row, () => { row.classList.toggle('dflt', !!r.auto()); });
-    if (r.onEdit) P.inp.addEventListener('change', () => { r.onEdit(); changed(true); });
+    if (r.onEdit) P.inp.addEventListener('change', () => { if (!P.inp._refused) { r.onEdit(); changed(true); } });
     if (r.row) r.row(row);
     T.append(row);
     if (P.box) T.append(h('div', { class: 'rt-pt-box' }, P.box));
@@ -41900,6 +42047,7 @@ function tabulate(root, el) {
     const lone = lab.childNodes.length === 1 && lab.firstChild.nodeType === 3, w = lone ? /^(.*\S)\s*\(([%\u00b0]) [^()]+\)$/.exec(lab.textContent) || /^(.*\S)\s*\(([^();\s]{1,7});\s[^()]+\)$/.exec(lab.textContent) : null;
     if (w && !f.title) f.title = lab.textContent;
     const m = w || (lone ? UNIT_IN_LABEL.exec(lab.textContent) : null);
+    if (ctl.inputMode === 'decimal') fitBox(ctl);
     if (!ctl.dataset.path && !m) { f.classList.add('rt-pt-text'); shorten(lab, lab); return; }
     if (m) { const whole = lab.textContent; lab.textContent = m[1]; lab.append(h('span', { class: 'rt-sr' }, whole.slice(m[1].length))); }
     f.append(h('span', { class: 'rt-pt-unit' }, m ? m[2] : ''));
@@ -42814,7 +42962,7 @@ function screenParams(el) {
       if (v === 'curved') el.R = vs(el).lastR || -100;
       else { if (el.R) vs(el).lastR = el.R; el.R = null; }
     }));
-  if (el.R) srows.append(param('Radius (mm)', el, 'R', { wide: true }));
+  if (el.R) srows.append(param('Radius (mm)', el, 'R', { wide: true, check: v => radiusRefused(v, el.length / 2) }));
   srows.append(param('Width (mm)', el, 'length'));
   srows.append(h('label', { class: 'rt-check wide' }, stop, 'Stop the rays it records'));
   // its diffraction pattern on its face, in the 3D view
@@ -43593,7 +43741,7 @@ function sharedFields(list) {
     const id = 'multi-' + key;
     const get = () => { const v = list.map(e => getPath(e, key)); return v.every(x => Math.abs(x - v[0]) < 1e-9) ? v[0] : null; };
     const inp = numInput(id, get, v => { for (const e of list) if (!(pose && e.locked)) setParam(e, key, v); },
-      { commit: true, fmt: v => v === null ? '' : fmtNum(v), placeholder: 'mixed' });
+      { commit: true, fmt: v => v === null ? '' : fmtNum(v), placeholder: 'mixed', turn: pose && key !== 'z', limit: key === 'wavelength' ? wavelengthLimit : null });
     rows.push(h('div', { class: 'rt-f' }, h('div', { class: 'rt-lab' }, h('label', { for: id }, label)), inp));
   }
   return rows.length ? h('div', { class: 'rt-rows' }, ...rows) : null;
@@ -43980,7 +44128,7 @@ function asmMoveTo(asm, to) {
 function asmPlaceFields(asm, M, P) {
   const f = (label, key, title) => {
     const id = 'asm-' + key;
-    const inp = numInput(id, () => { const at = asmPlace(asm); return at ? +at[key].toFixed(4) : 0; }, v => asmMoveTo(asm, { [key]: v }), { commit: true });
+    const inp = numInput(id, () => { const at = asmPlace(asm); return at ? +at[key].toFixed(4) : 0; }, v => asmMoveTo(asm, { [key]: v }), { commit: true, near: true });
     return h('div', { class: 'rt-f', title }, h('label', { for: id }, label), inp);
   };
   const out = [f('X (mm)', 'x', 'Its first vertex: where the axis meets its first surface'), f('Y (mm)', 'y', 'Its first vertex: where the axis meets its first surface'),
@@ -50648,7 +50796,7 @@ function showBenchSettings() {
   const lim = numInput(limId, () => project.maxBounces, v => { project.maxBounces = Math.round(clamp(v, 1, 100000)); });
   const floorId = 'rtf' + (setFid(fid + 1));
   // (a floor typed in is the bench's own, kept whatever its accuracy)
-  const floor = numInput(floorId, () => project.minPower, v => { if (v > 0) { project.minPower = clamp(v, 1e-6, 50); project.floorSet = true; } });
+  const floor = numInput(floorId, () => project.minPower, v => { if (!(v > 0)) return 'Must be over 0'; project.minPower = clamp(v, 1e-6, 50); project.floorSet = true; });
   // how finely the light is worked out, one choice for the bench: its parts' rays and grids, its power floor and the
   // samples the engines take (state/accuracy.js)
   nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
@@ -50718,7 +50866,7 @@ function showAccCustom() {
     return selectField(name, opts.map(f => [String(f), fx(f) + ' \u00b7 ' + what(f)]), () => String(S[k]), v => set(k, +v), { wide: true, title });
   };
   const floorId = 'rtf' + (setFid(fid + 1));
-  const floor = numInput(floorId, () => accSpec().floor, v => { if (v > 0) set('floor', clamp(v, 1e-6, 50), false); });
+  const floor = numInput(floorId, () => accSpec().floor, v => { if (!(v > 0)) return 'Must be over 0'; set('floor', clamp(v, 1e-6, 50), false); });
   const from = a => h('button', { type: 'button', class: 'rt-btn', onclick: () => { checkpoint(); setAccuracy('custom', ACC_PRESETS[a]); changed(true); lightMenuShown(); showAccCustom(); } }, 'Start from ' + ({ draft: 'Draft', normal: 'Normal', fine: 'Fine' })[a]);
   infoDialog('Custom accuracy', [
     h('p', { class: 'note', style: 'margin-top:0' }, accuracy() === 'custom' ? 'The bench is at Custom accuracy: each setting below as chosen. Normal is \u00d71 throughout.'
@@ -69735,6 +69883,16 @@ function checkpointWith(before) {
   benchEdited(); hooks.exerciseStep();
 }
 
+/* an entry refused after part of it was on the bench (a number box, ui/panel.js): the step it opened taken off again,
+   what could be redone before it kept (ahead), and the bench put back if anything of the entry is left on it (true: it was) */
+function dropStep(before, ahead) {
+  if (history.length && history[history.length - 1] === before) { history.pop(); if (ahead) setFuture(ahead); updateUndoButtons(); }
+  if (snapshot() === before) return false;
+  restore(before);
+  if (selectedId && !getEl(selectedId)) selectOne(null);
+  return true;
+}
+
 function undo() {
   if (!history.length) return;
   pauseAll();
@@ -78330,7 +78488,9 @@ function fillPlay() {
     const num = (el, path, key, label, opts = {}) => {
       const sw = el.sweeps[path], id = 'rtf' + setFid(fid + 1);
       const inp = numInput(id, () => opts.get ? opts.get(sw) : sw[key], v => {
-        if (opts.set) { if (opts.set(sw, v) === false) return; } else { if (opts.check && !opts.check(v)) return; sw[key] = v; }
+        const why = opts.set ? opts.set(sw, v) : opts.check && opts.check(v);        // (why it cannot be used, said at the box)
+        if (why) return why;
+        if (!opts.set) sw[key] = v;
         sweepEdited(el, path, key);
       }, Object.assign({ commit: true }, opts.blank !== undefined ? { blank: opts.blank } : {}));
       inp.setAttribute('aria-label', label);
@@ -78363,17 +78523,17 @@ function fillPlay() {
       const del = h('button', { class: 'rt-btn rt-swicon', type: 'button', title: 'Remove this sweep: the setting stays where it is', 'aria-label': 'Remove the sweep of ' + label,
         onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, '\u00d7');
       const steps = num(el, path, 'steps', label + ': steps a cycle', { blank: null, get: s => s.steps || null,
-        set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return false; },
+        set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return 'At least 2 steps'; },
         title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
       steps.firstChild.placeholder = 'auto';
       const tol = num(el, path, 'tol', label + ': tolerance \u00b1' + u, { blank: null, get: s => s.tol > 0 ? s.tol : null,
-        set: (s, v) => { if (v === null) delete s.tol; else if (v > 0) s.tol = v; else return false; }, placeholder: 'From\u2013To',
+        set: (s, v) => { if (v === null) delete s.tol; else if (v > 0) s.tol = v; else return 'Must be over 0'; }, placeholder: 'From\u2013To',
         title: 'How far a tolerance study (the Tolerance tab) moves it either way of where it is set. Blank: anywhere in its From\u2013To range' });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
         h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
         num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), tol, steps,
-        h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => v > 0 && v <= 50 }),
+        h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
@@ -79021,10 +79181,22 @@ function wireTours() {
     document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
-    // its Steps, kept in the browser
-    const stepsBox = document.getElementById('scanN'), scanSteps = () => Math.round(clamp(Number(stepsBox.value) || 41, 2, 1001));
-    stepsBox.addEventListener('change', () => { stepsBox.value = String(scanSteps()); sweepsPref('scanN', scanSteps()); });
-    if (sweepsPref('scanN') > 0) { stepsBox.value = String(sweepsPref('scanN')); stepsBox.value = String(scanSteps()); }
+    // its steps, 2 to 1001, kept in the browser: the box shows the count used
+    const nBox = document.getElementById('scanN');
+    let nWas = sweepsPref('scanN') > 0 ? Math.round(clamp(sweepsPref('scanN'), 2, 1001)) : 41;
+    nBox.value = String(nWas);
+    const scanSteps = () => {
+      const q = readEntry(nBox.value);
+      if (!q.why) nWas = Math.round(clamp(q.v, 2, 1001));
+      nBox.value = String(nWas);
+      const why = q.why ? refusalText(q.why, nBox.value) : limitText(q.v, nWas);
+      if (why) boxNote(nBox, why);
+      sweepsPref('scanN', nWas);
+      return nWas;
+    };
+    nBox.addEventListener('change', scanSteps);
+    nBox.addEventListener('input', () => boxNote(nBox, ''));
+    nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = () => {
       ended();
       const was = varSel.value;

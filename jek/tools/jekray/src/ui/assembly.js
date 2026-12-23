@@ -91,7 +91,7 @@ export function asmMoveTo(asm, to) {
 function asmPlaceFields(asm, M, P) {
   const f = (label, key, title) => {
     const id = 'asm-' + key;
-    const inp = numInput(id, () => { const at = asmPlace(asm); return at ? +at[key].toFixed(4) : 0; }, v => asmMoveTo(asm, { [key]: v }), { commit: true });
+    const inp = numInput(id, () => { const at = asmPlace(asm); return at ? +at[key].toFixed(4) : 0; }, v => asmMoveTo(asm, { [key]: v }), { commit: true, near: true });
     return h('div', { class: 'rt-f', title }, h('label', { for: id }, label), inp);
   };
   const out = [f('X (mm)', 'x', 'Its first vertex: where the axis meets its first surface'), f('Y (mm)', 'y', 'Its first vertex: where the axis meets its first surface'),

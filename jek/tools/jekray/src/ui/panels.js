@@ -31,7 +31,7 @@ import { snapVal } from './pointer.js';
 import { CONNS, FIBRE_N, netPower, pkey, portName, portsOf } from '../engines/fibre.js';
 import { signalSection } from './instruments.js';
 import { refNm } from './optimise.js';
-import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, renderPanel, selectBox, selectField, setFid, syncPanel, vs } from './panel.js';
+import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, radiusRefused, renderPanel, selectBox, selectField, setFid, syncPanel, vs, wavelengthLimit } from './panel.js';
 import { h } from './dom.js';
 import {
   askForGlass, askForMaterial, axisFont, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
@@ -298,7 +298,7 @@ export function screenParams(el) {
       if (v === 'curved') el.R = vs(el).lastR || -100;
       else { if (el.R) vs(el).lastR = el.R; el.R = null; }
     }));
-  if (el.R) srows.append(param('Radius (mm)', el, 'R', { wide: true }));
+  if (el.R) srows.append(param('Radius (mm)', el, 'R', { wide: true, check: v => radiusRefused(v, el.length / 2) }));
   srows.append(param('Width (mm)', el, 'length'));
   srows.append(h('label', { class: 'rt-check wide' }, stop, 'Stop the rays it records'));
   // its diffraction pattern on its face, in the 3D view
@@ -1077,7 +1077,7 @@ function sharedFields(list) {
     const id = 'multi-' + key;
     const get = () => { const v = list.map(e => getPath(e, key)); return v.every(x => Math.abs(x - v[0]) < 1e-9) ? v[0] : null; };
     const inp = numInput(id, get, v => { for (const e of list) if (!(pose && e.locked)) setParam(e, key, v); },
-      { commit: true, fmt: v => v === null ? '' : fmtNum(v), placeholder: 'mixed' });
+      { commit: true, fmt: v => v === null ? '' : fmtNum(v), placeholder: 'mixed', turn: pose && key !== 'z', limit: key === 'wavelength' ? wavelengthLimit : null });
     rows.push(h('div', { class: 'rt-f' }, h('div', { class: 'rt-lab' }, h('label', { for: id }, label)), inp));
   }
   return rows.length ? h('div', { class: 'rt-rows' }, ...rows) : null;

@@ -17,7 +17,7 @@ import {
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, sweepsPref } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
-import { mainPanel, phoneSheet, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
+import { boxNote, limitText, mainPanel, phoneSheet, readEntry, refusalText, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -616,10 +616,22 @@ export function wireTours() {
     document.getElementById('sweepsDock').addEventListener('close', ended);
     cv.after(plotSaveRow(cv, true));
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
-    // its Steps, kept in the browser
-    const stepsBox = document.getElementById('scanN'), scanSteps = () => Math.round(clamp(Number(stepsBox.value) || 41, 2, 1001));
-    stepsBox.addEventListener('change', () => { stepsBox.value = String(scanSteps()); sweepsPref('scanN', scanSteps()); });
-    if (sweepsPref('scanN') > 0) { stepsBox.value = String(sweepsPref('scanN')); stepsBox.value = String(scanSteps()); }
+    // its steps, 2 to 1001, kept in the browser: the box shows the count used
+    const nBox = document.getElementById('scanN');
+    let nWas = sweepsPref('scanN') > 0 ? Math.round(clamp(sweepsPref('scanN'), 2, 1001)) : 41;
+    nBox.value = String(nWas);
+    const scanSteps = () => {
+      const q = readEntry(nBox.value);
+      if (!q.why) nWas = Math.round(clamp(q.v, 2, 1001));
+      nBox.value = String(nWas);
+      const why = q.why ? refusalText(q.why, nBox.value) : limitText(q.v, nWas);
+      if (why) boxNote(nBox, why);
+      sweepsPref('scanN', nWas);
+      return nWas;
+    };
+    nBox.addEventListener('change', scanSteps);
+    nBox.addEventListener('input', () => boxNote(nBox, ''));
+    nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = () => {
       ended();
       const was = varSel.value;

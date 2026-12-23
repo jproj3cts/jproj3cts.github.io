@@ -5,7 +5,7 @@ import { lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { frame } from '../../core/mask.js';
 import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } from '../render.js';
-import { bindSync, fid, numInput, panel, param, paramCell, selectBox, selectField, setFid } from '../panel.js';
+import { bindSync, fid, numInput, panel, param, paramCell, radiusRefused, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
 import { paraxial } from '../../engines/trace.js';
 import { coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
@@ -15,7 +15,7 @@ import {
   askForGlass, askForMaterial, flipLens, glassNote, materialOptions, pickMaterial, removeSweeps, unknownGlass,
   unknownGlassNote
 } from '../plots.js';
-import { changed, toast } from '../actions.js';
+import { changed } from '../actions.js';
 import { FF_KEYS, ffLabel } from '../../core/freeform.js';
 import { DP_N, dpLabel, normOrder } from '../../core/diffractive.js';
 import { GR_N, grLabel } from '../../core/gradient.js';
@@ -125,8 +125,14 @@ const lensNm = () => { const s0 = project.elements.find(e => e.type === 'source'
 function focalRow(el) {
   const id = 'rtf' + (setFid(fid + 1)), nm = lensNm();
   const inp = numInput(id, () => { const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
-    if (!setLensFocal(el, v, nm)) toast('That focal length cannot be reached by scaling its faces');
-  }, { commit: true, placeholder: 'none' });
+    const R0 = el.surfaces.map(q => q.R), keep = JSON.stringify(el.surfaces);
+    if (!setLensFocal(el, v, nm)) return 'That focal length cannot be reached by scaling its faces';
+    // (nor by faces scaled too tight to reach its edge: the lens as it was)
+    if (el.surfaces.some((q, j) => q.R !== R0[j] && radiusRefused(q.R, q.semi || el.diameter / 2, q.k))) {
+      JSON.parse(keep).forEach((q, j) => Object.assign(el.surfaces[j], q));
+      return 'That focal length needs faces too curved to reach the lens\u2019s edge';
+    }
+  }, { commit: true, placeholder: 'none', near: true });
   return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form; its thickness stays.' },
     h('label', { for: id }, 'Focal length (mm)'), inp);
 }
@@ -242,7 +248,7 @@ function lensPanel(el) {
   const coneAt = el.surfaces.findIndex(q => q.odd && q.odd[0]);
   if (coneAt >= 0) {
     const q = el.surfaces[coneAt], cid = 'rtf' + (setFid(fid + 1));
-    const cone = numInput(cid, () => +(Math.atan(q.odd[0]) / deg).toPrecision(6), v => { if (Math.abs(v) < 80 && v !== 0) q.odd[0] = Math.tan(v * deg); });
+    const cone = numInput(cid, () => +(Math.atan(q.odd[0]) / deg).toPrecision(6), v => { if (!(Math.abs(v) < 80 && v !== 0)) return 'Under 80\u00b0 either way, and not 0'; q.odd[0] = Math.tan(v * deg); });
     rows.append(h('div', { class: 'rt-f wide', title: 'The angle its cone\u2019s face makes with the flat (face ' + (coneAt + 1) + '): light leaves bent towards the axis by about (n \u2212 1) times it' },
       h('label', { for: cid }, 'Cone angle (\u00b0)'), cone));
   }
@@ -297,7 +303,7 @@ function lensPanel(el) {
   };
   for (let i = 0; i < N; i++) {
     const s = el.surfaces[i], c = s.coat || { mode: 'bare' };
-    const R = paramCell('Radius of face ' + (i + 1) + ' (mm)', el, `surfaces.${i}.R`, { blank: null, placeholder: 'flat', prefix: 'R' + (i + 1) });
+    const R = paramCell('Radius of face ' + (i + 1) + ' (mm)', el, `surfaces.${i}.R`, { blank: null, placeholder: 'flat', prefix: 'R' + (i + 1), check: v => radiusRefused(v, s.semi || el.diameter / 2, s.k) });
     rIn[i] = R.inp;
     const rCell = h('div', { class: 'rt-facer' + (R.sw ? ' swept' : '') }, R.inp, R.toggle || null);
     const more = [];

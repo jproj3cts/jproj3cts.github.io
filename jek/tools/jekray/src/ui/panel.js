@@ -4,7 +4,7 @@ import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
-import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
+import { V, dropParts, extraSel, future, history, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
@@ -14,6 +14,7 @@ import { lastTrace, tippable, zOf } from '../engines/trace.js';
 import { NET_SIZE } from '../core/net-size.js';
 import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, showBesidePanel, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
+import { tightestRadius } from '../core/geometry.js';
 import { getPath, setParam } from '../state/params.js';
 import { isPlaying, jobHas, pause, play, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
 import { V3D } from './view3d.js';
@@ -26,7 +27,7 @@ import { assumedBox } from './plots.js';
 import { renderOverview, setBenchTab } from './panel-cavity.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toast } from './actions.js';
-import { checkpoint, selectEl, switchTab } from './tabs.js';
+import { checkpoint, checkpointWith, dropStep, selectEl, snapshot, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from './dom.js';
 import { SWEEP_LABELS, openSweeps } from './sweeps-window.js';
@@ -106,58 +107,181 @@ export function bindSync(node, sync) { refs.push({ node, sync }); sync(); }
 /* what fn binds, kept apart from a panel being drawn: for a box outside the panels that syncPanel keeps up too (the sweeps dock's Play list) */
 export function withRefs(fn) { const saved = refs; refs = []; try { fn(); return refs; } finally { refs = saved; } }
 
-/* A plain number input. `onValue` receives a number (or `blank` when emptied). */
+/* ---------- What a number box says ----------
+   One quiet line over the box, for every number box (a part's panel, the Sweeps dock): why an entry was refused, or what
+   it was limited to. It comes only when an entry is finished (Enter, or leaving the box), takes no room and no clicks,
+   and goes when typing starts again, at the next press of the pointer, or by itself. at: where the box was, if the panel
+   may have been drawn again since. */
+let boxNoteTimer = 0;
+export function boxNote(inp, text, at) {
+  let n = document.getElementById('boxNote');
+  clearTimeout(boxNoteTimer);
+  if (!text) { if (n) n.hidden = true; return; }
+  if (!n) {
+    n = h('div', { id: 'boxNote', class: 'rt-boxnote', role: 'status' });
+    document.addEventListener('pointerdown', () => { n.hidden = true; }, true);
+  }
+  const host = inp.closest('dialog') || document.body, r = at || inp.getBoundingClientRect();
+  if (n.parentNode !== host) host.append(n);
+  n.textContent = text; n.hidden = false;
+  // over the box, its right edge on the box's: the box below is the next one typed in
+  const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
+  n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
+  n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
+  boxNoteTimer = setTimeout(() => { n.hidden = true; }, 7000);
+}
+/* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a
+   decimal point to some and a thousands mark to others */
+export function readEntry(text, blank) {
+  const t = text.trim();
+  if (t === '') return blank !== undefined ? { v: blank } : { why: 'Left empty' };
+  const v = Number(t);
+  if (isFinite(v)) return { v };
+  return { why: /\d\s*,/.test(t) || /,\s*\d/.test(t) ? 'A comma is not read (use a point for decimals)' : '\u201c' + (t.length > 20 ? t.slice(0, 19) + '\u2026' : t) + '\u201d is not a number' };
+}
+/* what a number typed (v) was limited to, if what is kept (got) is not it; nothing for one rounded, or an angle brought
+   round the circle (turn) */
+export function limitText(v, got, turn) {
+  if (typeof v !== 'number' || typeof got !== 'number' || !isFinite(got)) return '';
+  const d = Math.abs(got - v), turns = d / 360;
+  if (d <= 1e-5 * Math.max(Math.abs(v), Math.abs(got)) || (turn && Math.abs(turns - Math.round(turns)) < 1e-9)) return '';
+  for (let k = 3; k < 10; k++) if (got === +v.toFixed(k)) return '';
+  if (v > 0 && !Number.isInteger(v) && got === Math.round(v)) return 'Taken as ' + fmtNum(got);
+  return 'Limited to ' + fmtNum(got) + (got > v ? ' or more' : ' or less');
+}
+export const refusalText = (why, kept) => why + (kept ? ': ' + kept + ' kept' : ': not changed');
+
+/* a number longer than its box: how long it is, for the page's styles, which make its type smaller and, in a table's row,
+   let it into the name's column, so that no digit or exponent is cut off (.rt-long) */
+function fitBox(inp) {
+  const n = inp.value.length, row = inp.closest('.rt-pt-row') || inp;
+  if (row !== inp) { inp.classList.remove('rt-long'); inp.style.removeProperty('--ch'); }
+  row.classList.toggle('rt-long', n > 8);
+  if (n > 8) row.style.setProperty('--ch', n); else row.style.removeProperty('--ch');
+}
+/* A plain number input. `onValue` receives a number (or `blank` when emptied). It may refuse one, leaving things as they
+   were: by returning why ("Must be over 0"), or false. An entry that is refused, or does not read as a number, is refused
+   whole: the value from before the edit comes back, no Undo step is left, and the box says why (boxNote).
+   One taken but limited to a range has that said too (limitText); opts.limit(v): words of its own for it, opts.turn: an
+   angle, opts.near: a value shown rounded or worked back from, never said to be limited.
+   opts.onTake: called as a value is about to be taken. */
 export const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
+  let put = '';                          // the text it was last given: still there, nothing has been typed
+  const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
+  inp._untyped = () => inp.value === put;
+  // (a box still too narrow for its number: the whole of it on pointing at it)
+  inp.addEventListener('pointerenter', () => { const cut = inp.scrollWidth > inp.clientWidth; if (cut) inp.title = inp.value; else if (inp._cut) inp.removeAttribute('title'); inp._cut = cut; });
+  const tryValue = v => { if (opts.onTake) opts.onTake(); const r = onValue(v); return r === false ? 'That cannot be used here' : typeof r === 'string' ? r : ''; };
+  // the entry finished: the box shows what is kept, and says why if that is not what was typed (v: the number typed)
+  const finish = (why, v, at) => {
+    fill(); inp._refused = !!why;
+    const lim = why || opts.near ? '' : limitText(v, get(), opts.turn);
+    boxNote(inp, why ? refusalText(why, inp.value) : lim && opts.limit && opts.limit(v) || lim, at);
+  };
+  // a double click picks the whole number (the browser's own leaves out a minus sign, or all but one side of the point)
+  inp.addEventListener('dblclick', () => inp.select());
+  // Escape leaves the box (in a dialog it closes the dialog, as ever)
+  inp.addEventListener('keydown', e => { if (e.key === 'Escape' && !inp.closest('dialog')) { e.preventDefault(); inp.blur(); } });
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
   // its first digit alone (the 1 of 12 branches) does not take effect on the way
   if (opts.commit) {
     // (opts.blank: what an emptied box means, where it means something)
-    inp.addEventListener('change', () => { const raw = inp.value.trim(), v = raw === '' ? opts.blank : Number(raw); if (raw === '' ? opts.blank !== undefined : isFinite(v)) { checkpoint(); onValue(v); changed(true); } inp.value = show(get()); });
-    bindSync(inp, () => { inp.value = show(get()); });
+    inp.addEventListener('change', () => {
+      const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
+      let why = q.why || '';
+      if (!why) {
+        const before = snapshot();
+        why = tryValue(q.v);
+        if (why) { if (dropStep(before)) changed(true); }
+        else { if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }     // (a step of onValue's own is the step)
+      }
+      finish(why, v, at);
+    });
+    inp.addEventListener('input', () => boxNote(inp, ''));
+    bindSync(inp, fill);
     return inp;
   }
   // Typing is kept apart from the bench: each keystroke takes the value at once (the part holds it), and what the bench
   // does with it (the panel's readouts, the trace, the 3D view, the workers: changed) waits until the typing pauses
   // (EDIT_SETTLE ms), or Enter or leaving the box, so a key never waits on a slow bench. One Undo step an edit, as before.
-  let settle = 0, owed = false;
+  // A keystroke that leaves what cannot be read or used (the comma of 12,5) puts the value from before the edit back.
+  let settle = 0, owed = false, edit = null;              // edit: { was, why, took, step, ahead } while one goes on
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
-  inp.addEventListener('input', () => {
-    const raw = inp.value.trim();
-    let v;
-    if (raw === '') { if (opts.blank === undefined) return; v = opts.blank; }
-    else { v = Number(raw); if (!isFinite(v)) return; }
-    beginEdit(); onValue(v);
-    owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE);
-  });
-  inp.addEventListener('change', () => { flush(); endEdit(); inp.value = show(get()); });
-  inp.addEventListener('blur', () => { flush(); endEdit(); });
-  bindSync(inp, () => { inp.value = show(get()); });
+  const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
+  const typed = () => {
+    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null };
+    const q = readEntry(inp.value, opts.blank);
+    edit.why = q.why || '';
+    if (!edit.why) {
+      const before = editing ? null : snapshot(), ahead = future;
+      edit.why = tryValue(q.v);
+      if (!edit.why) {
+        if (before !== null) { checkpointWith(before); editing = true; edit.step = before; edit.ahead = ahead; }
+        edit.took = true; owe();
+        return;
+      }
+    }
+    if (edit.took) { edit.took = false; onValue(edit.was); owe(); }
+  };
+  const done = () => {
+    // (read first: the panel, drawn again in flush, writes over a box no longer typed in)
+    const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
+    flush(); endEdit();
+    if (!e) return;
+    const redraw = !!e.why && e.step !== null && dropStep(e.step, e.ahead);
+    finish(e.why, v, at);
+    if (redraw) changed(true);
+  };
+  inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
+  inp.addEventListener('change', () => { if (!edit) typed(); done(); });
+  inp.addEventListener('blur', done);
+  bindSync(inp, fill);
   return inp;
 }
 
+/* why a face's radius typed cannot be used (its half width across, its conic, its offset), or '' */
+export function radiusRefused(R, semi, k, y0) {
+  const least = tightestRadius(semi, k, y0);
+  return R && Math.abs(R) < least * (1 - 1e-9) ? 'A radius under ' + fmtNum(+least.toPrecision(5)) + ' mm does not reach the edge of this face' : '';
+}
+export const wavelengthLimit = v => (v > 1e6 ? 'Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts' : '');
 /* An element parameter with its optional sweep button */
 /* A number's input and its sweep button (∿): pressed, it sweeps the number over a range (if it is not swept yet) and
    opens the Sweeps dock under the bench at that sweep's row, where the whole of a sweep is edited and played
    (ui/sweeps-window.js). Lit while the number is swept. */
+// (opts.check(v): why a number typed cannot be used, or '')
 function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); }, opts);
+  const inp = numInput(id, () => getPath(el, path), v => { const no = opts.check && opts.check(v); if (no) return no; const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
+    Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
   if (!opts.noSweep) SWEEP_LABELS.set(key, label);           // (the dock names its row, and its unit, by it)
   const tip = sw ? 'Edit the sweep of ' + name + ' (in the Sweeps panel under the bench)' : 'Sweep ' + name + ' over a range';
+  const sweepIt = () => {
+    const e = getEl(el.id) || el, S = e.sweeps || (e.sweeps = {});
+    if (!S[path]) { checkpoint(); S[path] = sweepDefault(path, getPath(e, path)); changed(true); }
+    openSweeps('play', key);
+  };
   const toggle = opts.noSweep ? null : h('button', {
     class: 'rt-sweep-toggle' + (sw ? ' on' : ''), type: 'button', 'aria-pressed': sw ? 'true' : 'false', title: tip, 'aria-label': tip,
-    onclick: () => {
-      if (!sweeps[path]) { checkpoint(); sweeps[path] = sweepDefault(path, getPath(el, path)); changed(true); }
-      openSweeps('play', key);
-    },
+    // (out of the way of Tab, which goes from number to number: Shift+Enter in the box does the same)
+    tabindex: '-1', onclick: sweepIt,
   }, '\u223f');
+  if (toggle) {
+    inp.setAttribute('aria-keyshortcuts', 'Shift+Enter');
+    inp.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || !e.shiftKey) return;
+      e.preventDefault(); e.stopPropagation();
+      inp.blur();                                                // what was typed is taken first
+      if (!inp._refused) sweepIt();
+    });
+  }
   return { inp, toggle, box: null, sw };
 }
 /* a number with no name row of its own (a table's cell: the lens's faces), named for a screen reader; its sweep's ∿ and
@@ -227,8 +351,9 @@ export function propTable(el, rows) {
       P.inp, h('span', { class: 'rt-pt-unit' }, r.unit || ''), P.toggle || h('span'));
     if ('dflt' in r) bindSync(row, () => { const v = getPath(el, r.path); row.classList.toggle('dflt', v === r.dflt || (v === undefined || v === null || v === 0) && (r.dflt === null || r.dflt === 0)); });
     // a count that follows the bench's accuracy until it is typed in (r.auto: does it follow now; r.onEdit: it was typed)
+    fitBox(P.inp);
     if (r.auto) bindSync(row, () => { row.classList.toggle('dflt', !!r.auto()); });
-    if (r.onEdit) P.inp.addEventListener('change', () => { r.onEdit(); changed(true); });
+    if (r.onEdit) P.inp.addEventListener('change', () => { if (!P.inp._refused) { r.onEdit(); changed(true); } });
     if (r.row) r.row(row);
     T.append(row);
     if (P.box) T.append(h('div', { class: 'rt-pt-box' }, P.box));
@@ -280,6 +405,7 @@ function tabulate(root, el) {
     const lone = lab.childNodes.length === 1 && lab.firstChild.nodeType === 3, w = lone ? /^(.*\S)\s*\(([%\u00b0]) [^()]+\)$/.exec(lab.textContent) || /^(.*\S)\s*\(([^();\s]{1,7});\s[^()]+\)$/.exec(lab.textContent) : null;
     if (w && !f.title) f.title = lab.textContent;
     const m = w || (lone ? UNIT_IN_LABEL.exec(lab.textContent) : null);
+    if (ctl.inputMode === 'decimal') fitBox(ctl);
     if (!ctl.dataset.path && !m) { f.classList.add('rt-pt-text'); shorten(lab, lab); return; }
     if (m) { const whole = lab.textContent; lab.textContent = m[1]; lab.append(h('span', { class: 'rt-sr' }, whole.slice(m[1].length))); }
     f.append(h('span', { class: 'rt-pt-unit' }, m ? m[2] : ''));

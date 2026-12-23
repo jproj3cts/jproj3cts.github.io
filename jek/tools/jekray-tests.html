@@ -5768,6 +5768,193 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box is followed by the next number box on Tab, not by its \u223f; Shift+Enter in it sweeps it, and the shortcuts list says so',
+    why: 'Tab then Enter used to add a sweep nobody asked for (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('tab', [src({ name: 'L', x: -20, rays: 5 }), { type: 'mirror', name: 'M', x: 30, y: 0, length: 25.4 }]));
+      J.select('M'); await wait(50);
+      const stops = [...d.querySelectorAll('#panel input, #panel button, #panel select')].filter(n => n.tabIndex >= 0 && n.offsetWidth), next = stops[stops.indexOf(box('X')) + 1] === box('Y');
+      const x = box('X'); x.focus(); x.value = '40'; x.dispatchEvent(new W.Event('input', { bubbles: true }));
+      x.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true, cancelable: true })); await wait(60);
+      const m = J.byName('M'), swept = m.x === 40 && !!m.sweeps.x && m.sweeps.x.min < 40 && m.sweeps.x.max > 40 && !d.getElementById('sweepsDock').hidden;
+      d.getElementById('sweepsClose').click();
+      const listed = [...d.querySelectorAll('.rt-shortcuts dt')].some(t => t.textContent === 'Shift+Enter' && /sweep/.test(t.nextElementSibling.textContent));
+      if (!(next && swept && listed)) console.log('tab', JSON.stringify({ next, swept, listed, sweeps: m.sweeps }));
+      return next && swept && listed ? 1 : 0;
+    },
+  },
+  {
+    name: 'A number box not typed in leaves Ctrl+Z to the bench, one typed in keeps it for its text, and Escape leaves the box',
+    why: 'Enter moves on to the next box, so Ctrl+Z straight after a change should undo that change (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('undo', [src({ name: 'L', x: -20, rays: 5, wavelength: 500 })]));
+      J.select('L'); await wait(50);
+      const key = (inp, k, ctrlKey) => { const e = new W.KeyboardEvent('keydown', { key: k, ctrlKey: !!ctrlKey, bubbles: true, cancelable: true }); inp.dispatchEvent(e); return e.defaultPrevented; };
+      put(box('Wavelength'), '-5'); const was = J.byName('L').wavelength;
+      const next = box('Power'); next.focus(); next.value = '3'; const own = !key(next, 'z', true) && J.byName('L').wavelength === 100;
+      next.value = '1'; const undone = key(next, 'z', true) && J.byName('L').wavelength === 500;
+      J.select('L'); await wait(50);
+      const x = box('X'); x.focus(); key(x, 'Escape'); const left = d.activeElement !== x && box('X') === x;
+      const ok = was === 100 && own && undone && left;
+      if (!ok) console.log('undo box', JSON.stringify({ was, own, undone, left }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A number box shows the whole of a long number, its exponent too: 100.000158, -0.000018656 and -1.2345679e-9 in a part\u2019s table',
+    why: 'a number cut to 1.98867\u2026 reads as a different one (1 when none is wider than its box)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('long', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens({ surfaces: [{ R: -123456.78 }, { R: 100.00016 }] }), { type: 'mirror', name: 'M', x: 100.00016, y: -0.000018656, length: 25.4, k: -1.2345679e-9, R: -123456.78 }]));
+      const cut = [];
+      for (const n of ['M', 'Lens']) {
+        J.select(n); await wait(80);
+        // (as wide as the panel leaves it with a scrollbar beside it, as on Windows)
+        d.getElementById('panel').style.paddingRight = '27px';
+        for (const i of d.querySelectorAll('#panel input[type=text]')) if (i.offsetWidth && i.scrollWidth > i.clientWidth) cut.push(n + ' ' + i.value + ' ' + i.scrollWidth + '/' + i.clientWidth);
+        d.getElementById('panel').style.paddingRight = '';
+      }
+      const seen = [...d.querySelectorAll('#panel input')].some(i => i.value === '-123456.78');
+      J.load(bench('wave', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'triangle' } } })]));
+      d.getElementById('btnSweepsWin').click(); await wait(80);
+      const s = d.querySelector('#swPlayList select'), t = s.cloneNode(true); t.style.cssText = 'position:fixed;width:auto;min-width:0'; s.after(t);
+      if (s.offsetWidth < t.offsetWidth) cut.push('waveform ' + s.offsetWidth + '/' + t.offsetWidth); t.remove();
+      const tol = d.querySelector('#swPlayList input[aria-label*="tolerance"]'), c = d.createElement('canvas').getContext('2d'), st = rigWin().getComputedStyle(tol);
+      c.font = st.font; const need = c.measureText(tol.placeholder).width, room = tol.clientWidth - parseFloat(st.paddingLeft) - parseFloat(st.paddingRight);
+      if (need > room + 0.5) cut.push('tolerance ' + room + '/' + need);
+      d.getElementById('sweepsClose').click();
+      if (cut.length || !seen) console.log('long', seen, JSON.stringify(cut));
+      return seen && !cut.length ? 1 : 0;
+    },
+  },
+  {
+    name: 'A number box for a radius refuses one too tight for its face to reach the edge, on a lens and a mirror; a paraboloid may have it',
+    why: 'a sphere of radius R spans 2R at most: under 12.7 mm it cannot cross a 25.4 mm lens, 12.7 mm (a ball) can; a paraboloid has no such limit; a script still sets what it likes (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('tight', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens({ diameter: 25.4 }), { type: 'mirror', name: 'M', x: 80, y: 0, length: 25.4 }]));
+      J.select('Lens'); await wait(50);
+      const face = () => d.querySelector('#panel input[aria-label^="Radius of face 1"]'), R = () => J.byName('Lens').surfaces[0].R, r0 = R();
+      const S = { tight: put(face(), '1e-9'), kept: R() === r0, under: put(face(), '-12.6'), kept2: R() === r0, focal: put(box('Focal length'), '11'), kept3: R() === r0, ball: put(face(), '12.7'), took: R() === 12.7 };
+      J.select('M'); await wait(50);
+      S.mirror = put(box('Radius'), '10'); S.kept4 = !J.byName('M').R;
+      put(box('Conic'), '-1'); S.para = put(box('Radius'), '10'); S.took2 = J.byName('M').R === 10;
+      J.setParam('Lens', 'surfaces.0.R', 5); S.script = R() === 5;
+      const no = /^A radius under 12.7 mm does not reach the edge of this face/;
+      const ok = no.test(S.tight) && no.test(S.under) && /too curved/.test(S.focal) && no.test(S.mirror) && !S.ball && !S.para && S.kept && S.kept2 && S.kept3 && S.kept4 && S.took && S.took2 && S.script;
+      if (!ok) console.log('tight', JSON.stringify(S));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A number box whose part refuses a focal length (0, then -5) says why and leaves no Undo step',
+    why: 'nothing changed, so there is nothing to undo; what could be redone still can (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('focal', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens()]));
+      J.select('Lens'); await wait(50);
+      put(box('Focal length'), '70'); J.undo(); J.select('Lens'); await wait(50);
+      const R0 = JSON.stringify(J.byName('Lens').surfaces), n0 = J.historyInfo().steps;
+      const a = put(box('Focal length'), '0'), b = put(box('Focal length'), '-5');
+      const same = JSON.stringify(J.byName('Lens').surfaces) === R0 && J.historyInfo().steps === n0;
+      J.redo(); const redone = JSON.stringify(J.byName('Lens').surfaces) !== R0;
+      const ok = same && redone && [a, b].every(t => /cannot be reached by scaling its faces: .+ kept/.test(t));
+      if (!ok) console.log('focal', JSON.stringify({ a, b, same, redone }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A number box limited to a range says so, in a part\u2019s panel, the Sweeps list and the scan\u2019s Steps, and shows the value used',
+    why: 'wavelength -5 is 100 nm, 1e9 rays 501, 2001 scan steps 1001: none is what was typed; an angle past a turn and a number rounded are no limit, and setting one from a script says nothing (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('limits', [src({ name: 'L', x: -20, rays: 5, power: 2 }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }), screen({ name: 'Sc', x: 40 })]));
+      J.select('L'); await wait(50);
+      const S = { wl: put(box('Wavelength'), '-5'), radio: put(box('Wavelength'), '2e6'), rays: put(box('Rays'), '1e9'), whole: put(box('Rays'), '6.7'), power: put(box('Power'), '-5'), angle: put(box('Angle'), '400'), fine: put(box('Power'), '3') };
+      // (as Enter does it, on to the next box: the box is left before it is read)
+      { const w = box('Wavelength'); w.focus(); w.value = '3'; w.dispatchEvent(new W.Event('input', { bubbles: true })); box('X').focus(); S.moved = said(); box('X').dispatchEvent(new W.Event('input', { bubbles: true })); }
+      J.setParam('L', 'wavelength', -5); S.script = said();
+      d.getElementById('btnSweepsWin').click(); await wait(60);
+      const sw = n => d.querySelector('#swPlayList input[aria-label*=": ' + n + '"]');
+      S.steps = put(sw('steps'), '1e9'); S.stepsShown = sw('steps').value; S.one = put(sw('steps'), '1'); S.hz = put(sw('frequency'), '-5'); S.hzShown = sw('frequency').value;
+      d.getElementById('btnScan').click(); await wait(30);
+      S.scan = put(d.getElementById('scanN'), '2001'); S.scanShown = d.getElementById('scanN').value; d.getElementById('scanN').value = '41';
+      d.getElementById('sweepsClose').click();
+      const ok = S.wl === 'Limited to 100 or more' && S.moved === S.wl && /horn from the RF parts/.test(S.radio) && S.rays === 'Limited to 501 or less' && S.whole === 'Taken as 7' && S.power === 'Limited to 0 or more' && !S.angle && !S.fine && !S.script
+        && S.steps === 'Limited to 600 or less' && S.stepsShown === '600' && S.one === 'At least 2 steps: 600 kept' && S.hz === 'Over 0 and up to 50: 0.5 kept' && S.hzShown === '0.5'
+        && S.scan === 'Limited to 1001 or less' && S.scanShown === '1001';
+      if (!ok) console.log('limits', JSON.stringify(S));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A number box double-clicked has the whole of its number picked, a minus sign too',
+    why: 'the browser\u2019s own double click picks a word: the 23 of -23, so what is typed next lands after the minus (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('dbl', [src({ name: 'L', x: -23.5, rays: 5 })]));
+      J.select('L'); await wait(50);
+      const inp = box('X'); inp.focus(); inp.setSelectionRange(1, 3);
+      inp.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
+      const all = inp.value === '-23.5' && inp.selectionStart === 0 && inp.selectionEnd === 5, why = put(inp, '--100');
+      return all && J.byName('L').x === -23.5 && /not a number: -23.5 kept/.test(why) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A number box reads the whole entry or none of it: \u201c-12,5\u201d and \u201c5+5\u201d put the old value back, say why at the box and leave no Undo step',
+    why: 'the start of an entry taken as the whole of it is a wrong number on the bench with nothing said (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('entry', [src({ name: 'L', x: -20, rays: 5 }), screen({ name: 'Sc', x: 40 })]));
+      J.select('L'); await wait(50);
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      // a key at a time, as a person types it, with a pause long enough for the bench to follow each
+      const type = async (n, t, slow) => {
+        const inp = box(n), steps = J.historyInfo().steps, seen = []; inp.focus(); inp.value = '';
+        for (const ch of t) { inp.value += ch; inp.dispatchEvent(new W.Event('input', { bubbles: true })); if (slow) await wait(180); }
+        seen.push(J.byName('L').x);                                   // what the bench holds with it all typed, before Enter
+        inp.dispatchEvent(new W.Event('change', { bubbles: true }));
+        return { x: J.byName('L').x, held: seen[0], shows: box(n).value, said: said(), steps: J.historyInfo().steps - steps };
+      };
+      const back = r => r.x === -20 && r.held === -20 && r.shows === '-20' && r.steps === 0;
+      const comma = await type('X', '-12,5'), slow = await type('X', '-12,5', true), sum = await type('X', '5+5'), word = await type('X', 'abc'), none = await type('X', '');
+      const good = await type('X', '-1.25e1');
+      const ok = [comma, slow, sum, word].every(back) && /point for decimals/.test(comma.said) && /not a number/.test(sum.said) && good.x === -12.5 && good.steps === 1 && good.said === '';
+      J.select(null); await wait(100);                       // (its panel put away: the bench at its full width for the checks after)
+      if (!ok) console.log('entry', JSON.stringify({ comma, slow, sum, word, none, good }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A menu, a middle drag and a text field keep the arrows off the bench',
     why: 'The canvas can still have focus under its context menu. No arrow should shift the view there, during a drag or while editing text.',
     want: 1, tol: 0, unit: '',

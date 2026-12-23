@@ -567,6 +567,12 @@
   .rt-sweep-range input { text-overflow: ellipsis; }
   .rt-sweep-range input::placeholder { font-size: 0.85em; letter-spacing: -0.01em; }
   .rt-panel .rt-pt-row > input:focus { background: var(--jek-well); border-color: var(--jek-line-2); text-align: left; }
+  /* a number too long for its column: smaller, and past ten characters into the name's column (fitBox in ui/panel.js) */
+  .rt-panel .rt-pt-row.rt-long { --over: max(0rem, calc((var(--ch) - 9) * 0.4515rem)); }
+  .rt-panel .rt-pt-row.rt-long > input { font-size: 0.75rem; width: calc(100% + var(--over)); margin-left: calc(-1 * var(--over)); }
+  .rt-panel .rt-pt .rt-pt-row.rt-long .rt-pt-name { margin-right: var(--over); }
+  .rt-panel input.rt-long { font-size: max(0.5625rem, min(0.75rem, calc(7.2rem / var(--ch)))); }
+  .rt-panel .rt-facer > input.rt-long { padding-left: 0.15rem; padding-right: 1.3rem; }
   .rt-panel .rt-pt-row > input:disabled { color: var(--jek-ink-soft); font-style: italic; }
   .rt-pt-row.dflt > input { font-weight: 400; color: var(--jek-ink-soft); }
   .rt-pt-row.derived > .rt-pt-val { text-align: right; padding: 0 0.3rem; font-family: var(--jek-mono); font-size: 0.875rem; color: var(--jek-ink-soft); font-style: italic; border: 1px solid transparent; }
@@ -1289,6 +1295,10 @@
   }
   .rt-toast.show { opacity: 1; }
   .rt-toast.bad { color: var(--jek-red); font-weight: 600; }
+  /* what a number box says: one line over the box, out of the way of the pointer (boxNote in ui/panel.js) */
+  .rt-boxnote { position: fixed; z-index: 90; max-width: 18rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; line-height: 1.3; color: var(--jek-ink); background: var(--jek-panel);
+    border: 1px solid var(--jek-line-2); border-left: 3px solid var(--jek-orange); border-radius: 2px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); pointer-events: none; }
+  .rt-boxnote[hidden] { display: none; }
   /* a note with an offer in it (an update to take up): its button can be pressed */
   .rt-toast.show.act { pointer-events: auto; }
   .rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }
@@ -2305,6 +2315,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td select { height: 1.5rem; padding: 0 0.2rem; background: transparent; border: 1px solid transparent; border-radius: 2px; box-shadow: none; color: var(--jek-ink); font: 600 0.875rem var(--jek-sans); cursor: pointer; }
   .rt-swtable td select:hover, .rt-swtable td select:focus { background: var(--jek-well); border-color: var(--jek-line-2); outline: none; }
   .rt-tol-vars .rt-tolpm { width: 8rem; margin-left: 0.25rem; }
+  /* the longest waveform's name, and From–To standing in an empty Tolerance, in full */
+  .rt-swtable td select { min-width: 5.2rem; }
+  .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(7ch + 0.6rem + 4px); }
 /* JEKsuite: on top of JEKray's style.css (its tokens, buttons, dialogs and the My benches page it grew from) */
 html, body { margin: 0; background: var(--jek-well); }
 .space-home { position: fixed; inset: 0; }

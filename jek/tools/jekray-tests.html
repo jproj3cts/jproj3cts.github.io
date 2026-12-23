@@ -16466,6 +16466,17 @@ const TESTS = [
       return n;
     },
   },
+  {
+    name: 'The shortcuts window opens at its top',
+    why: 'the browser scrolled it to the first thing that takes the focus, a link at its foot, so it opened at its very end: 1 when it is longer than its window and starts at the top, from the menu and by the ? key',
+    want: 1, tol: 0, unit: '',
+    run: () => {
+      const D = rigDoc(), dlg = D.getElementById('helpDialog'), top = () => dlg.open && dlg.scrollHeight > dlg.clientHeight && dlg.scrollTop === 0;
+      D.getElementById('btnHelp').click(); const a = top(); dlg.close();
+      D.body.dispatchEvent(new (rigWin().KeyboardEvent)('keydown', { key: '?', bubbles: true })); const b = top(); dlg.close();
+      return a && b ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

@@ -296,11 +296,13 @@ export function wireNews() {
 
   {
     const dlg = document.getElementById('helpDialog');
-    document.getElementById('btnHelp').addEventListener('click', () => { hideWelcome(); dlg.showModal(); });
+    // (from its top: the browser would scroll to the first thing that takes the focus, a link at its foot)
+    const show = () => { hideWelcome(); dlg.showModal(); dlg.scrollTop = 0; };
+    document.getElementById('btnHelp').addEventListener('click', () => { show(); });
     document.getElementById('helpClose').addEventListener('click', () => dlg.close());
     document.addEventListener('keydown', e => {
       if (e.key !== '?' || e.ctrlKey || e.metaKey || typingIn(e.target) || document.querySelector('dialog[open]')) return;
-      e.preventDefault(); hideWelcome(); dlg.showModal();
+      e.preventDefault(); show();
     });
   }
 

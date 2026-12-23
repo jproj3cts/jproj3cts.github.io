@@ -248,7 +248,7 @@ export async function check(pw, base, shots) {
       await p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }).catch(() => {});
       await p.evaluate(() => { window.__said = []; const ch = new BroadcastChannel('jek-film'); ch.onmessage = e => window.__said.push(e.data); });
       const s = await p.evaluate(() => ({ f: window.JEKfilm.film(), bar: document.getElementById('filmFor').textContent, hash: location.hash }));
-      ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && /Save it to the cloud/.test(s.bar) && !s.hash, JSON.stringify(s));
+      ok('#design=… from a JEKray face: the face’s glass, wavelength and stack, and a line saying which face it is for', s.f.spec.sub.glass === 'Fused silica' && s.f.spec.design === 1064 && s.f.layers.length === 1 && /For JEKray: Window, surface 1/.test(s.bar) && /save it to the cloud/.test(s.bar) && /Put it on the face/.test(s.bar) && !s.hash, JSON.stringify(s));
       await p.click('#btnFile'); await p.click('#btnCloudSave');
       await p.waitForSelector('#filmCloudNew[open]', { timeout: 3000 }).catch(() => {}); await p.waitForTimeout(400);
       const place = await p.evaluate(() => [document.getElementById('filmCloudWhere').value, document.getElementById('filmCloudFolder').value]);
@@ -263,6 +263,15 @@ export async function check(pw, base, shots) {
       await free.p.waitForSelector('#filmFor:not([hidden])', { timeout: 8000 }).catch(() => {}); await free.p.waitForTimeout(600);
       const fb = await free.p.evaluate(() => document.getElementById('filmFor').textContent);
       ok('From a JEKray face on a free account: the line gives the way through a .coat file, and says the cloud is JEKrayPro’s', /Save as \.coat/.test(fb) && /A coating from a file/.test(fb) && /With JEKrayPro/.test(fb) && !/Save it to the cloud/.test(fb), fb);
+      // Put it on the face: nobody answers, then a page that has the face takes it, on a free account
+      const put = async answer => {
+        await free.p.evaluate(ans => { window.__got = []; if (window.__ch) window.__ch.close(); const ch = window.__ch = new BroadcastChannel('jek-film'); ch.onmessage = e => { window.__got.push(e.data); if (ans !== null && e.data.coat) ch.postMessage({ put: e.data.put, ok: ans }); }; }, answer);
+        await free.p.click('#filmPut'); await free.p.waitForTimeout(answer === null ? 2900 : 400);
+        return free.p.evaluate(() => ({ got: window.__got, toast: document.getElementById('filmToast').textContent, bar: !document.getElementById('filmFor').hidden }));
+      };
+      const none = await put(null), yes = await put(true), no = await put(false);
+      ok('Put it on the face, on a free account: the coating sent to its face by the pages’ channel, and the line kept to put it on again', yes.got.length === 1 && yes.got[0].face === 'fabc123' && yes.got[0].coat.format === 'jekfilm' && yes.got[0].coat.layers.length === 1 && /On Window, surface 1 in JEKray/.test(yes.toast) && yes.bar, JSON.stringify(yes));
+      ok('With no bench open, or the face gone, it says so and gives the .coat file', /No bench with that face is open/.test(none.toast) && /Save as \.coat/.test(none.toast) && /no longer on the bench/.test(no.toast), JSON.stringify([none.toast, no.toast]));
       await free.p.close();
     }
     // a short link opened signed out: the coating, a copy linked to nothing

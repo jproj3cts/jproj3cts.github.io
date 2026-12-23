@@ -7,6 +7,11 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Sweeps</b>: a slow sweep runs at the rate you set, each row names its bench tab when there are several, a video starts at the sweep’s own rate, and Stop asks whether to keep the clip or discard it.',
+    'In the <b>Optics designer</b> a new design can start from a singlet or a cemented achromatic doublet; a .zmx export carries the design’s own entrance pupil; and a cemented lens exports to STL as a closed body for each glass.',
+    'A coating designed in <b>JEKfilm</b> for a face goes straight on to it, with a free account.',
+    'A <b>radius</b> too tight for its face to reach its edge is refused wherever it can be set, and a file that has one says so.',
+    '<b>Plots</b> have numbers on both axes, each ray’s power is in mW, and the radial profile names the Airy radius.',
     'A <b>servo-locked bench</b> says which figures are with the loop closed, a scan can close the loop at each step, and drive gains have their units.',
     'A <b>particle</b>’s trap figures are read where it sits, its diameter can be swept and its scattered power scanned.',
     'The <b>command search</b> finds the parts on the bench and everyday words; a locked part refuses a typed position and says why; and the double-slit example opens on its fringes with their spacing worked out.',

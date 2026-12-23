@@ -1955,6 +1955,10 @@
   .rt-lv:disabled { opacity: 0.35; cursor: default; }
   .rt-ls.on { background: #e8f1f8; border-color: #a9cde0; color: #0b5f7a; }
   .rt-lglass { width: 8rem; font-size: 0.85rem; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); box-sizing: border-box; }
+  /* what a new design starts from, over its element data until something in it is changed */
+  .rt-lstart { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.7rem; }
+  .rt-lstart > span { font-size: 0.85rem; color: var(--jek-ink-soft); margin-right: 0.2rem; }
+  .rt-lstart > button[aria-pressed="true"] { border-color: var(--jek-cyan); box-shadow: inset 0 0 0 1px var(--jek-cyan); }
   .rt-lbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.7rem; }
   .rt-lkey { font-size: 0.8rem; color: var(--jek-ink-soft); margin-left: 0.3rem; }
   .rt-lkey b { font-family: var(--jek-mono); }
@@ -2336,6 +2340,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.6rem + 4px); text-overflow: ellipsis; }
   .rt-swtable td.rt-swname { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
+  /* the part's bench tab, on a line of its own (only with several tabs) */
+  .rt-swtable .rt-swtab { display: block; font-size: 0.75rem; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; color: var(--jek-ink-soft); }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
   .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */
@@ -7415,12 +7421,12 @@ const kernelBusy = () => !!KW.busy || KW.queue.length > 0;
    JEKrayPro is what lives on JEK's servers (benches saved to the cloud with their history, forks, teams) and, of the
    work done in the browser, the bench's and the designers' optimisers (with the global search and glass substitution) and tolerancing,
    scripts and File › Export › Data, in every app. The rest of the designers' work is a free account's (freeWork):
-   design reports, drawings and exporting a design, JEKfilm's file and specification, making a part. Each goes
+   design reports, drawings and exporting a design, JEKfilm's file, its coating put on the face it is for, and its specification, making a part. Each goes
    through designPro(what) / proMark, which ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
    (jek-api FREE_LINKS): signed out they ask for an account; signed in the API says when they are used up (JEKray
    counts them on the badge, io/tasters.js). The tests, and a build without accounts, are not gated.
    ========================================================================== */
-const FREE_WORK = /design report|drawings|export a design|save a coating file|coating specification|make the part/;
+const FREE_WORK = /design report|drawings|export a design|save a coating file|put the coating on its face|coating specification|make the part/;
 const freeWork = what => FREE_WORK.test(String(what || ''));
 const shareWork = what => /share a link|QR code/.test(String(what || ''));
 /* why the work named is not open now, from the account's own reason (cloud.js proWhy: not signed in, or no plan): '' when it is */

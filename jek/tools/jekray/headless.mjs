@@ -17,14 +17,14 @@ export async function engine() {
   globalThis.self = globalThis;
   if (!globalThis.location) globalThis.location = { hostname: '', hash: '', search: '', href: '' };
   workerShim();
-  const [ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC] = await Promise.all([
+  const [ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, GEO] = await Promise.all([
     import('./src/state/project.js'), import('./src/state/elements.js'), import('./src/engines/trace.js'), import('./src/engines/screen-stats.js'),
     import('./src/engines/fibre-face.js'), import('./src/engines/antenna-field.js'), import('./src/engines/detector.js'), import('./src/engines/cavity.js'),
     import('./src/state/params.js'), import('./src/engines/lens-design.js'), import('./src/engines/rf-design.js'), import('./src/engines/rf-sweep.js'), import('./src/core/horns.js'),
-    import('./src/engines/lens-analysis.js'), import('./src/core/assembly.js'), import('./src/io/zmx-export.js'), import('./src/engines/lens-opt.js'), import('./src/engines/lens-engine.js'), import('./src/engines/spectrometer.js')]);
+    import('./src/engines/lens-analysis.js'), import('./src/core/assembly.js'), import('./src/io/zmx-export.js'), import('./src/engines/lens-opt.js'), import('./src/engines/lens-engine.js'), import('./src/engines/spectrometer.js'), import('./src/core/geometry.js')]);
   const [DX, DF, CCDE] = await Promise.all([import('./src/engines/data-export.js'), import('./src/core/datafiles.js'), import('./src/engines/ccd.js')]);
   const ACC = await import('./src/state/accuracy.js');
-  ENGINE = { ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, DX, DF, CCDE, ACC };
+  ENGINE = { ST, EL, TRACE, SS, FF, ANT, DET, CAV, PRM, LD, RF, RS, HORN, LA, ASM, ZMX, LO, LE, SPEC, GEO, DX, DF, CCDE, ACC };
   return ENGINE;
 }
 const round = (v, p = 6) => (typeof v === 'number' && isFinite(v) ? +v.toPrecision(p) : v);
@@ -54,7 +54,7 @@ export async function openBench(data) {
     suppress(name, on = true) { E.ST.setSuppressed([byName(name)], !!on); traced = false; return this; },
     /* a parameter by its path (as the panels and sweeps name it: "x", "surfaces.0.R", "mmw.ghz"); setting one traces again */
     get(name, path) { return E.PRM.getPath(byName(name), path); },
-    set(name, path, v) { E.PRM.setParam(byName(name), path, v); traced = false; return this; },
+    set(name, path, v) { const no = E.GEO.reachRefused(byName(name), path, v); if (no) throw new Error(name + ': ' + no); E.PRM.setParam(byName(name), path, v); traced = false; return this; },
     /* a screen's spot: count, centroid, rms, full width and the rest */
     screen(name) { ensure(); return plain(E.SS.screenStats(byName(name))); },
     /* the light a Particle part scatters: the model, cross-sections (m²), powers (W), the pattern and the far field */

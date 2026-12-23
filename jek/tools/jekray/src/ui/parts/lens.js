@@ -1,11 +1,11 @@
 import { orderRow } from '../../io/order.js';
 import { glassKey } from '../../core/glass.js';
 import { deg, project } from '../../state/project.js';
-import { lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
+import { curvedFaces, faceTight, lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { facesCross, frame, toLocal } from '../../core/mask.js';
 import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } from '../render.js';
-import { bindSync, fid, numInput, panel, param, paramCell, radiusRefused, selectBox, selectField, setFid } from '../panel.js';
+import { bindSync, fid, numInput, panel, param, paramCell, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
 import { lastTrace, paraxial } from '../../engines/trace.js';
 import { coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
@@ -125,10 +125,10 @@ const lensNm = () => { const s0 = project.elements.find(e => e.type === 'source'
 function focalRow(el) {
   const id = 'rtf' + (setFid(fid + 1)), nm = lensNm();
   const inp = numInput(id, () => { const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
-    const R0 = el.surfaces.map(q => q.R), keep = JSON.stringify(el.surfaces);
+    const was = curvedFaces(el).map(faceTight), keep = JSON.stringify(el.surfaces);
     if (!setLensFocal(el, v, nm)) return 'That focal length cannot be reached by scaling its faces';
     // (nor by faces scaled too tight to reach its edge: the lens as it was)
-    if (el.surfaces.some((q, j) => q.R !== R0[j] && radiusRefused(q.R, q.semi || el.diameter / 2, q.k))) {
+    if (curvedFaces(el).some((f, j) => faceTight(f) > Math.max(1, was[j]) * (1 + 1e-9))) {
       JSON.parse(keep).forEach((q, j) => Object.assign(el.surfaces[j], q));
       return 'That focal length needs faces too curved to reach the lens\u2019s edge';
     }
@@ -323,7 +323,7 @@ function lensPanel(el) {
   };
   for (let i = 0; i < N; i++) {
     const s = el.surfaces[i], c = s.coat || { mode: 'bare' };
-    const R = paramCell('Radius of face ' + (i + 1) + ' (mm)', el, `surfaces.${i}.R`, { blank: null, placeholder: 'flat', prefix: 'R' + (i + 1), check: v => radiusRefused(v, s.semi || el.diameter / 2, s.k) });
+    const R = paramCell('Radius of face ' + (i + 1) + ' (mm)', el, `surfaces.${i}.R`, { blank: null, placeholder: 'flat', prefix: 'R' + (i + 1) });
     rIn[i] = R.inp;
     const rCell = h('div', { class: 'rt-facer' + (R.sw ? ' swept' : '') }, R.inp, R.toggle || null);
     const more = [];

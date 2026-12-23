@@ -1,3 +1,4 @@
+import { reachHeld } from '../core/geometry.js';
 import { IN_WORKER, TEST_MODE, clamp } from '../core/constants.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
@@ -143,9 +144,10 @@ export function sweepSnap(el, path, frac) {
    angle brought round the circle are no limit: a value further out moves them on) */
 export function sweepLimit(el, path, v) {
   const c = Object.fromEntries(Object.entries(el).map(([k, q]) => [k, k === 'mesh' || !q || typeof q !== 'object' ? q : JSON.parse(JSON.stringify(q))]));
-  if (typeof v !== 'number' || !isFinite(v) || typeof getPath(c, path) !== 'number' || (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path))) return null;
+  if (typeof v !== 'number' || !isFinite(v) || (typeof getPath(c, path) !== 'number' && !/(^|\.)R$/.test(path)) || (el.type === 'fcomp' && /^(ways|ins|outs)$/.test(path))) return null;
   const held = q => { setParam(c, path, q); return getPath(c, path); }, got = held(v);
   if (typeof got !== 'number' || Math.abs(got - v) <= 1e-9 * Math.max(1, Math.abs(v))) return null;
+  if (reachHeld(el, path, v)) return got;                 // (a radius is held away from 0 on both sides of it)
   return held(v - Math.sign(got - v) * 10.37 * Math.max(1, Math.abs(got - v))) === got ? got : null;      // (no whole number of turns)
 }
 export function sweepFrac(el, path) {

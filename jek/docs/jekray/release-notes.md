@@ -12,7 +12,7 @@ description: "Every change to JEKray, version by version, the newest first."
 {% raw %}
 ## Version 1.1
 
-<p class="note">12 October 2026, 458 changes</p>
+<p class="note">12 October 2026, 463 changes</p>
 
 <h3>The few that matter most</h3>
 
@@ -30,6 +30,11 @@ description: "Every change to JEKray, version by version, the newest first."
 <h3>Every change</h3>
 
 <ul>
+<li><b>Sweeps</b>: a slow sweep runs at the rate you set, each row names its bench tab when there are several, a video starts at the sweep’s own rate, and Stop asks whether to keep the clip or discard it.</li>
+<li>In the <b>Optics designer</b> a new design can start from a singlet or a cemented achromatic doublet; a .zmx export carries the design’s own entrance pupil; and a cemented lens exports to STL as a closed body for each glass.</li>
+<li>A coating designed in <b>JEKfilm</b> for a face goes straight on to it, with a free account.</li>
+<li>A <b>radius</b> too tight for its face to reach its edge is refused wherever it can be set, and a file that has one says so.</li>
+<li><b>Plots</b> have numbers on both axes, each ray’s power is in mW, and the radial profile names the Airy radius.</li>
 <li>A <b>servo-locked bench</b> says which figures are with the loop closed, a scan can close the loop at each step, and drive gains have their units.</li>
 <li>A <b>particle</b>’s trap figures are read where it sits, its diameter can be swept and its scattered power scanned.</li>
 <li>The <b>command search</b> finds the parts on the bench and everyday words; a locked part refuses a typed position and says why; and the double-slit example opens on its fringes with their spacing worked out.</li>

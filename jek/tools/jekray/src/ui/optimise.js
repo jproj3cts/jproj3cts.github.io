@@ -751,8 +751,8 @@ export function stopSweepsFor(el, prefix) {
   for (const [k, p] of playing) if (p.id === el.id && (!prefix || p.path.startsWith(prefix))) playing.delete(k);
   updateSweepButtons();
 }
-/* How fast the sweeps' clock has run against real time over the last second or two of play, 1 when it keeps up: a step
-   that takes over a tenth of a second holds it back (tick), and the dock says so. null until it has played that long */
+/* How fast the sweeps' clock has run against real time over the last second or two of play, 1 when it keeps up: steps
+   that take longer to draw than they last hold it back (tick), and the dock says so. null until it has played that long */
 const pace = { t0: null, gone: 0, rate: null };
 export const sweepPace = () => playing.size ? pace.rate : null;
 function paceStep(t, last, gone) {
@@ -767,7 +767,10 @@ export function tick(t) {
   if (recHolds()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
   // (a long render held: nothing moves until the whole cycle is ready, the clock with it)
   if (sweepHoldTick()) { pace.t0 = null; setAnimLast(t); setAnimFrame(requestAnimationFrame(tick)); return; }
-  const dt = animLast === null ? 0 : Math.min(0.1, (t - animLast) / 1000), last = animLast, from = clockT;
+  // the time since the last frame, up to a step of the fastest sweep playing (or a tenth of a second, where its steps are
+  // shorter): a slow sweep keeps its time however few frames there are, and one whose steps take longer than they last slows
+  const step = Math.min(...[...playing.values()].map(p => { const e = getEl(p.id), s = e && e.sweeps && e.sweeps[p.path]; return s && s.freq > 0 ? 1 / (fieldFramesOf(s) * s.freq) : Infinity; }));
+  const dt = animLast === null ? 0 : Math.min(Math.max(0.1, isFinite(step) ? step : 0), (t - animLast) / 1000), last = animLast, from = clockT;
   setAnimLast(t);
   setClockT(clockT + (dt));
   // with the field rendered ahead for exactly what is playing, step between its samples
@@ -796,6 +799,7 @@ export function tick(t) {
     if (D && D.size) for (let k = 0; k < n && !D.has(tq); k++) tq = (tq - 1 + n) % n;
   } else setPlayStep(null);
   paceStep(t, last, clockT - from);
+  let moved = !!P;
   for (const [k, p] of playing) {
     const el = getEl(p.id);
     const sw = el && el.sweeps && el.sweeps[p.path];
@@ -805,14 +809,16 @@ export function tick(t) {
     // number in the cycle, as stepValue has it, so each cycle comes back to the very same values: each step's trace, 3D
     // light and particle's answer are kept and found again, and the rays match the field rendered for the step
     const n = fieldFramesOf(sw), own = P ? 0 : Math.round(clockT * n * sw.freq);
+    const was = getPath(el, p.path);
     setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, ((own % n) + n) % n, n, 1 / sw.freq));
+    if (getPath(el, p.path) !== was) moved = true;
     sweepMoved(el, p.path);
   }
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
-  traceScene();
-  syncPanel(); sweepsSync();
-  requestRender();
+  // (still on the step it was at, there is nothing to trace or draw)
+  if (moved) { traceScene(); syncPanel(); requestRender(); }
+  sweepsSync();
   setAnimFrame(requestAnimationFrame(tick));
 }
 export function updateSweepButtons() {

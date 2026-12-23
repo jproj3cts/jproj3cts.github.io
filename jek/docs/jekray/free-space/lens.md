@@ -15,7 +15,7 @@ element: { palette: Free space, type: lens }
 
 A lens of $$N$$ surfaces has $$N - 1$$ gaps (the centre thicknesses between surfaces) and $$N - 1$$ materials, one for each gap. Each surface has:
 
-- a radius $$R$$ (blank for flat; one typed must reach the edge of the face, so a sphere's is at least half the diameter);
+- a radius $$R$$ (blank for flat). It must reach the edge of its face: at least $$h\sqrt{1 + k}$$ for a clear radius $$h$$ and conic constant $$k$$, half the diameter for a sphere, and any radius for a paraboloid or hyperboloid ($$k \le -1$$). A tighter one is refused, and so is a diameter, clear radius or conic that would make a face too tight; a sweep, the optimiser and the Optics designer keep to the same limit. A file that holds such a face opens as it is, and the lens's panel says which face it is;
 - a conic constant $$k$$;
 - aspheric coefficients $$A_j$$ on $$y^4, y^6, \ldots$$;
 - odd coefficients;
@@ -118,6 +118,7 @@ When the import has to assume something (a coating from the part number, a fold 
 
 - every face's radius, conic and aspheric terms (even or odd), its glass and its semi-diameter;
 - the wavelengths of the bench's sources, the first as the primary (with no source on the bench, the wavelength each lens was designed for, where its file gave one);
+- its entrance pupil: a design's own, whatever its aperture is given as (an F-number is written as the pupil it comes to); for a lens that came from a lens file, the file's; otherwise the first face's clear diameter;
 - an object at infinity, the stop on the first face, and the image at the paraxial back focus at the primary wavelength.
 
 Several lenses and [windows](/jek/docs/jekray/free-space/prism/) on one axis are written as one system, with the air between them. The faces are written in the order the light meets them, going away from a source on the axis; with no source there, the way most of the parts face. A lens turned round is written with its faces reversed. A single mirror can be exported too.

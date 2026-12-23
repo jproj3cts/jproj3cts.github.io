@@ -4576,6 +4576,58 @@ const TESTS = [
     },
   },
   {
+    name: 'With several bench tabs a sweep\u2019s row, and the other tabs\u2019 lists, say which its part is on, follow a tab\u2019s new name, and the table still fits its dock',
+    why: 'two tabs each with a Lens swept gave two rows \u201cLens x\u201d that nothing told apart; with one tab no tab is named (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      const L = (id, bench, sweeps) => Object.assign(bk7Lens({ name: 'f = 50 mm biconvex', sweeps }), { id, bench });
+      const B = bench('swtabs', [src({ name: 'HeNe', width: 10, rays: 15 }), L('a', 'b1', { x: sw(-12.25, 20.75) }), L('b', 'b2', { x: sw(-12.25, 20.75), 'surfaces.0.R': { min: 40.125, max: 60.25, freq: 0.25, phase: 120, wave: 'triangle' } })]);
+      J.load(Object.assign({}, B, { benches: [{ id: 'b1', name: 'Bench 1', view: { cx: 0, cy: 0, scale: 4 } }, { id: 'b2', name: 'Interferometer arm', view: { cx: 0, cy: 0, scale: 4 } }], tab: 'b1' }));
+      $('btnSweepsWin').click(); await wait(40);
+      const list = $('swPlayList'), tabs = () => [...list.querySelectorAll('td.rt-swname')].map(c => (c.querySelector('.rt-swtab') || {}).textContent || ''), bad = [];
+      const named = tabs().join('|') === 'Bench 1|Interferometer arm|Interferometer arm';
+      for (const w of [708, 674, 588]) {
+        list.style.width = w + 'px'; await wait(80);
+        const box = list.getBoundingClientRect(), t = list.querySelector('.rt-swtable');
+        if (t.getBoundingClientRect().right > box.right + 0.5 || list.scrollWidth > list.clientWidth) bad.push([w, t.offsetWidth, list.clientWidth]);
+        for (const c of list.querySelectorAll('td.rt-swname')) if (c.scrollWidth > c.clientWidth) bad.push([w, c.textContent, c.scrollWidth, c.clientWidth]);
+      }
+      list.style.width = '';
+      d.querySelector('[data-swtab="scan"]').click(); await wait(40);
+      const scan = $('scanVar').options[1].textContent === 'x of f = 50 mm biconvex (Interferometer arm)';
+      $('btnTol').click(); await wait(40);
+      const tol = /^f = 50 mm biconvex \(Interferometer arm\): x/.test($('tolVars').children[1].textContent);
+      d.querySelector('[data-swtab="play"]').click();
+      const P = J.serialize(); P.benches[1].name = 'Arm B'; J.load(P); await wait(40); const again = tabs()[1] === 'Arm B';
+      J.load(bench('swonetab', [src({ name: 'HeNe' }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-1, 1) } })])); await wait(40); const alone = tabs().join() === '';
+      $('sweepsClose').click();
+      const ok = named && !bad.length && scan && tol && again && alone;
+      if (!ok) console.log('sweeps by tab', JSON.stringify({ named, bad, scan, tol, again, alone, tabs: tabs() }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'On a window of 1280 x 720 with both side panels open, Sensitivity and Monte Carlo are in view and can be pressed, at the dock\u2019s own height and at its least',
+    why: 'with several settings swept the two buttons stood under the list, 82 px below the window\u2019s foot (1 = as described)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), rig = document.getElementById('rig'), was = rig.style.cssText, wait = ms => new Promise(r => setTimeout(r, ms)), $ = id => d.getElementById(id), sw = (min, max) => ({ min, max, freq: 0.25, phase: 0, wave: 'sine' });
+      try {
+        rig.style.width = '1280px'; rig.style.height = '720px'; await wait(200);
+        J.load(bench('toltabs', [src({ name: 'HeNe', width: 10, rays: 15, sweeps: { y: sw(-1, 1) } }), bk7Lens({ name: 'Lens', sweeps: { x: sw(-1, 1), y: sw(-1, 1), angle: sw(-1, 1), 'gaps.0': sw(4, 6) } }), screen({ name: 'Screen', x: 60, sweeps: { x: sw(50, 70) } })]));
+        J.select('Lens'); $('btnTol').click(); await wait(80);
+        const look = () => ['tolSensRun', 'tolRun'].every(id => { const r = $(id).getBoundingClientRect(); return r.bottom <= W.innerHeight && [r.top + 4, r.bottom - 4].every(y => d.elementFromPoint(r.left + 6, y) === $(id)); });
+        const sides = $('panel').offsetWidth > 100 && $('sweepsDock').offsetWidth < 700, a = look(), h0 = $('sweepsDock').offsetHeight;
+        for (let i = 0; i < 20; i++) $('sweepsGrip').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowDown' }));
+        await wait(60); const low = $('sweepsDock').offsetHeight, b = look();
+        for (let i = 0; i < 40 && $('sweepsDock').offsetHeight < h0; i++) $('sweepsGrip').dispatchEvent(new W.KeyboardEvent('keydown', { key: 'ArrowUp' }));
+        if (!(sides && a && b && low < h0)) console.log('tolerance buttons', JSON.stringify({ sides, a, b, low, h0, w: $('sweepsDock').offsetWidth, vh: W.innerHeight }));
+        return sides && a && b && low < h0 ? 1 : 0;
+      } finally { $('sweepsClose').click(); rig.style.cssText = was; await wait(100); }
+    },
+  },
+  {
     name: 'The Scan tab\u2019s Setting list has the setting first, then its part, so the closed box tells two settings of one part apart; pointed at, it has them in full',
     why: 'the box cut \u201cf = 50 mm biconv\u201d for the lens\u2019s X and its thickness alike (1 = as described)',
     want: 1, tol: 0, unit: '',
@@ -6746,8 +6798,8 @@ const TESTS = [
     },
   },
   {
-    name: 'A number box for a radius refuses one too tight for its face to reach the edge, on a lens and a mirror; a paraboloid may have it',
-    why: 'a sphere of radius R spans 2R at most: under 12.7 mm it cannot cross a 25.4 mm lens, 12.7 mm (a ball) can; a paraboloid has no such limit; a script still sets what it likes (1 when all hold)',
+    name: 'A radius too tight for its face to reach the edge is refused, on a lens and a mirror, and so is a width or conic that would make one; a paraboloid may have it; a file that has one says so',
+    why: 'a sphere of radius R spans 2R at most: under 12.7 mm it cannot cross a 25.4 mm lens, 12.7 mm (a ball) can; a paraboloid has no such limit; a wider diameter, a conic or a mirror’s width typed after the radius is refused as well, a script is told so, and a file that has such a face opens with its part saying so (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -6761,9 +6813,15 @@ const TESTS = [
       J.select('M'); await wait(50);
       S.mirror = put(box('Radius'), '10'); S.kept4 = !J.byName('M').R;
       put(box('Conic'), '-1'); S.para = put(box('Radius'), '10'); S.took2 = J.byName('M').R === 10;
-      J.setParam('Lens', 'surfaces.0.R', 5); S.script = R() === 5;
+      const told = f => { try { f(); return ''; } catch (e) { return e.message; } };
+      J.select('Lens'); await wait(50);
+      S.wide = put(box('Diameter'), '30'); S.dia = J.byName('Lens').diameter === 25.4; S.narrow = put(box('Diameter'), '20'); put(box('Diameter'), '25.4');
+      S.script = /does not reach the edge/.test(told(() => J.setParam('Lens', 'surfaces.0.R', 5))) && /15 mm or more/.test(told(() => J.set('Lens', { diameter: 30 }))) && R() === 12.7;
+      J.select('M'); await wait(50); S.mwide = put(box('Width'), '900'); S.mk = put(box('Conic'), '0'); S.kept5 = J.byName('M').k === -1;
+      J.load(bench('tightfile', [src({ name: 'L', x: -20, rays: 5 }), bk7Lens({ diameter: 25.4, surfaces: [{ R: 5 }, { R: -50 }] })])); J.select('Lens'); await wait(50);
+      S.file = R() === 5 && /A face that cannot be made.*Face 1 has a radius of 5 mm, which does not reach its edge/.test((d.querySelector('#panel .rt-assumed') || {}).textContent || '') && J.assumedOn().join() === 'Lens';
       const no = /^A radius under 12.7 mm does not reach the edge of this face/;
-      const ok = no.test(S.tight) && no.test(S.under) && /too curved/.test(S.focal) && no.test(S.mirror) && !S.ball && !S.para && S.kept && S.kept2 && S.kept3 && S.kept4 && S.took && S.took2 && S.script;
+      const ok = no.test(S.tight) && no.test(S.under) && /too curved/.test(S.focal) && no.test(S.mirror) && !S.ball && !S.para && S.kept && S.kept2 && S.kept3 && S.kept4 && S.took && S.took2 && S.script && /^Wider than 25\.4 mm, a face of radius 12\.7 mm does not reach its edge/.test(S.wide) && S.dia && !S.narrow && !S.mwide && /^With a conic over -0\.9995/.test(S.mk) && S.kept5 && S.file;
       if (!ok) console.log('tight', JSON.stringify(S));
       return ok ? 1 : 0;
     },
@@ -11423,8 +11481,8 @@ const TESTS = [
     },
   },
   {
-    name: 'The video window: the frames and the seconds follow what is typed, a sweep’s clip says how long it plays, and the 3D view is offered greyed until it is open',
-    why: 'the note kept 120 frames with 1 typed as the length until the box was left; a sweep of 24 steps at 24 a second makes a 1 s clip and nothing said so; the window speaks of the 3D view and the list had none (1 when all hold)',
+    name: 'The video window: the frames and the seconds follow what is typed, a sweep’s clip starts at the sweep’s own rate and says how long it plays, and the 3D view is offered greyed until it is open',
+    why: 'the note kept 120 frames with 1 typed as the length until the box was left; a sweep of 24 steps at 0.5 Hz opens at 12 frames a second, a clip of 2 s as on the bench, and typed to 24 a clip of 1 s, which it says; opened again it is the sweep’s 12, and a set time’s 24 is its own; the window speaks of the 3D view and the list had none (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), dlg = () => D.getElementById('videoDialog'), note = () => dlg().querySelector('.rt-vidnote').textContent, f = k => dlg().querySelector('[data-key="' + k + '"]');
@@ -11434,9 +11492,12 @@ const TESTS = [
         D.getElementById('btnExportVideo').click();
         const three = [...f('view').options].find(o => o.value === '3d'), okView = !!three && three.disabled && /open it first/.test(three.textContent) && f('view').value === '2d';
         f('mode').value = 'time'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); type('fps', '24'); type('seconds', '1'); const a = note(); type('seconds', '3'); const b = note();
-        f('mode').value = 'sweep'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); type('fps', '24'); const c = note(); type('to', '12'); const d = note();
-        const ok = okView && /; 24 frames/.test(a) && /; 72 frames/.test(b) && /24 steps a cycle.*24 frames, which play in 1 s/.test(c) && /12 frames, which play in 0.5 s/.test(d);
-        if (!ok) console.warn('video note', JSON.stringify({ okView, a, b, c, d }));
+        f('mode').value = 'sweep'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); const own = f('fps').value, o = note(); type('fps', '24'); const c = note(); type('to', '12'); const d = note();
+        f('fps').dispatchEvent(new W.Event('change', { bubbles: true })); const typed = f('fps').value; dlg().close(); D.getElementById('btnExportVideo').click(); const again = f('fps').value;
+        f('mode').value = 'time'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); const timed = f('fps').value;
+        const okRate = own === '12' && /24 frames, which play in 2 s, as on the bench/.test(o) && /1 s, against 2 s on the bench/.test(c) && typed === '24' && again === '12' && timed === '24';
+        const ok = okView && okRate && /; 24 frames/.test(a) && /; 72 frames/.test(b) && /24 steps a cycle.*24 frames, which play in 1 s/.test(c) && /12 frames, which play in 0.5 s/.test(d);
+        if (!ok) console.warn('video note', JSON.stringify({ okView, okRate, own, o, typed, again, timed, a, b, c, d }));
         return ok ? 1 : 0;
       } finally { if (dlg()) dlg().close(); if (was === null) W.localStorage.removeItem('jek-rt-video'); else W.localStorage.setItem('jek-rt-video', was); }
     },
@@ -11938,7 +11999,7 @@ const TESTS = [
   },
   {
     name: 'A video of a bench that is slow to draw: the count is seen and Stop answers, and the file plays back with every frame it says it holds, each at its time',
-    why: 'each frame made 120 ms slower to draw than it is, far longer than 1/20 s. For 2 s at 20 a second: the bar shows count after count, the file lasts 2 s and holds the frames the message says. For a minute, stopped: saved within 2 s of Stop with the frames taken by then. A sweep of 6 steps at 10 a second: 6 frames, 0.6 s, and the picture at the middle of each step’s tenth of a second is not the one before (1 when all hold)',
+    why: 'each frame made 120 ms slower to draw than it is, far longer than 1/20 s. For 2 s at 20 a second: the bar shows count after count, the file lasts 2 s and holds the frames the message says. For a minute, stopped: asked about within 2 s of Stop, and saved with the frames taken by then; the question closed without an answer saves it too, and Discard alone saves nothing. A sweep of 6 steps at 1 Hz, with 10 a second kept from a set time: 6 frames at the sweep’s own 6 a second, 1 s, and the picture at the middle of each step’s sixth is not the one before (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const { videoFrames } = await import('./jekray/src/core/video-file.js');
@@ -11949,7 +12010,7 @@ const TESTS = [
       A.click = function () { if (!this.download) return was.call(this); };
       P.drawImage = function (...a) { if (this.canvas.width === 202 && !this.canvas.isConnected) { const t = performance.now(); while (performance.now() - t < 120); } return draw.apply(this, a); };
       const wait = async (f, ms = 30000) => { const t = performance.now(); while (!f() && performance.now() - t < ms) await new Promise(r => setTimeout(r, 10)); return f(); };
-      const said = () => { const t = doc.getElementById('toast'); return t ? t.textContent : ''; };
+      const said = () => { const t = doc.getElementById('toast'); return t ? t.textContent : ''; }, asked = () => { const q = doc.getElementById('recKeepDialog'); return !!q && q.open; };
       const record = async (o, during) => {
         const n = got.length;
         W.localStorage.setItem('jek-rt-video', JSON.stringify(Object.assign({ view: '2d', fmt: 'webm', width: 202, scale: 1, from: 1, to: 0, label: true, readouts: false }, o)));
@@ -11965,19 +12026,25 @@ const TESTS = [
         const a = await record({ mode: 'time', seconds: 2, fps: 20 });
         const okA = a.ok && a.frames > 2 && a.frames === a.told && Math.abs(a.lasts - 2) < 0.03 && a.seen > 3;
         let took = 0;
-        const s = await record({ mode: 'time', seconds: 60, fps: 20 }, async () => { await wait(() => /frames/.test((doc.querySelector('.rt-rectext') || {}).textContent)); const t = performance.now(); doc.getElementById('recStop').click(); await wait(() => !doc.querySelector('.rt-recbar')); took = performance.now() - t; });
+        const s = await record({ mode: 'time', seconds: 60, fps: 20 }, async () => { await wait(() => /frames/.test((doc.querySelector('.rt-rectext') || {}).textContent)); const t = performance.now(); doc.getElementById('recStop').click(); await wait(() => asked()); took = performance.now() - t; doc.getElementById('recKeep').click(); });
         const okS = s.ok && s.frames > 0 && s.frames === s.told && /stopped early/.test(s.said) && took < 2000;
+        // Stop asks: closed without an answer (as Escape does) the clip is saved, Discard alone loses it
+        const stop = async () => { await wait(() => /frames/.test((doc.querySelector('.rt-rectext') || {}).textContent)); doc.getElementById('recStop').click(); await wait(() => asked()); };
+        const e = await record({ mode: 'time', seconds: 60, fps: 20 }, async () => { await stop(); doc.getElementById('recKeepDialog').close(); });
+        const n0 = got.length;
+        doc.getElementById('btnExportVideo').click(); doc.getElementById('videoGo').click(); await stop(); const words = doc.getElementById('recKeepDialog').textContent; doc.getElementById('recDiscard').click(); await wait(() => /discarded/.test(said()));
+        const okAsk = e.ok && e.frames > 0 && /stopped early/.test(e.said) && /Save the clip so far/.test(words) && /Discard/.test(words) && got.length === n0 && !asked();
         const w = await record({ mode: 'sweep', fps: 10 }), pics = [];
         const c = document.createElement('canvas'); c.width = 202; c.height = 150; const x = c.getContext('2d', { willReadFrequently: true });
         const at = async t => { await new Promise(r => { w.v.onseeked = r; w.v.currentTime = t; }); x.drawImage(w.v, 0, 0, 202, 150); return x.getImageData(0, 0, 202, 150).data; };
         // (a busy page can be told of a seek before the player has the new picture: one the same as the last is looked at
         // again a moment later, and a frame that is truly the same stays so)
         const same = (p, q) => !!p && q.every((z, k) => z === p[k]);
-        if (w.ok) for (let i = 0; i < 6; i++) { let q = await at((i + 0.5) / 10); for (let j = 0; j < 5 && same(pics[i - 1], q); j++) { await new Promise(r => setTimeout(r, 200)); x.drawImage(w.v, 0, 0, 202, 150); q = x.getImageData(0, 0, 202, 150).data; } pics.push(q); }
+        if (w.ok) for (let i = 0; i < 6; i++) { let q = await at((i + 0.5) / 6); for (let j = 0; j < 5 && same(pics[i - 1], q); j++) { await new Promise(r => setTimeout(r, 200)); x.drawImage(w.v, 0, 0, 202, 150); q = x.getImageData(0, 0, 202, 150).data; } pics.push(q); }
         const differ = pics.slice(1).map((q, i) => { let n = 0; for (let k = 0; k < q.length; k += 4) if (Math.abs(q[k + 1] - pics[i][k + 1]) > 40) n++; return n; });
-        const okW = w.ok && w.frames === 6 && w.told === 6 && Math.abs(w.lasts - 0.6) < 0.03 && differ.length === 5 && differ.every(n => n > 5);
-        if (!(okA && okS && okW)) { const t = r => ({ ...r, v: undefined }); console.warn('slow video', JSON.stringify({ okA, a: t(a), okS, took, s: t(s), okW, w: t(w), differ })); }
-        return okA && okS && okW ? 1 : 0;
+        const okW = w.ok && w.frames === 6 && w.told === 6 && Math.abs(w.lasts - 1) < 0.03 && differ.length === 5 && differ.every(n => n > 5);
+        if (!(okA && okS && okAsk && okW)) { const t = r => ({ ...r, v: undefined }); console.warn('slow video', JSON.stringify({ okA, a: t(a), okAsk, e: t(e), words, okS, took, s: t(s), okW, w: t(w), differ })); }
+        return okA && okS && okAsk && okW ? 1 : 0;
       } finally { A.click = was; W.URL.createObjectURL = mk; P.drawImage = draw; W.localStorage.removeItem('jek-rt-video'); }
     },
   },
@@ -14357,6 +14424,27 @@ const TESTS = [
     },
   },
   {
+    name: 'A new design is a singlet, or a cemented doublet by Start from over its element data, one step of Undo; the choice goes at the first change',
+    why: 'a doublet had to be made from the singlet by inserting a surface and finding its radii, and the merit did not correct its colour (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = () => new Promise(r => setTimeout(r, 40)), pick = k => d.querySelector('#lensWs [data-start="' + k + '"]'), lens = () => J.serialize().elements.find(e => e.type === 'lens');
+      J.load({ format: 'jekray', version: 1, elements: [] }); J.newLensDesign(); await wait();
+      const first = !!pick('singlet') && pick('singlet').getAttribute('aria-pressed') === 'true' && lens().surfaces.length === 2;
+      pick('doublet').click(); await wait();
+      const two = lens().name === 'Cemented doublet' && lens().surfaces.length === 3 && pick('doublet').getAttribute('aria-pressed') === 'true' && [...d.querySelectorAll('#lensWs .rt-ltable tbody tr')].length >= 5;
+      const merit = J.serialize().assemblies[0].design.merit.ops.map(o => o.op).join() === 'CL';
+      J.undo(); const back = lens().surfaces.length === 2 && lens().name === 'Singlet'; J.redo(); await wait();
+      J.closeLensDesign(); J.openLensDesign(J.assemblies()[0].name); await wait();
+      const R = d.querySelector('#lensWs .rt-ltable input[aria-label^="Radius of surface"]'); R.value = '30'; R.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(); await wait();
+      const gone = lens().surfaces[0].R === 30 && !pick('doublet');
+      J.closeLensDesign();
+      const ok = first && two && merit && back && gone;
+      if (!ok) console.log('start from', JSON.stringify({ first, two, merit, back, gone, R: lens().surfaces[0].R }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The lens engine traces the bench’s own rays through an assembly exactly, out of the plane too',
     why: 'the triplet assembly lit by a grid of rays (in the bench plane and above and below it), on the axis and 10° off it: each ray traced by the lens engine from where the source starts it lands on the sensor where the bench’s ray lands, with the same optical path (the largest difference, mm)',
     want: 0, tol: 1e-9, unit: ' mm',
@@ -14418,7 +14506,7 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, elements: [] });
       const name = J.newLensDesign();
       try {
-        for (let k = 0; k < 2; k++) { wsPick('OBJ'); wsClick('Insert an element'); wsClick('Singlet'); }
+        for (let k = 0; k < 2; k++) { wsPick('OBJ'); wsClick('Insert an element'); wsClick('Singlet', null, 'menuitem'); }
         const R = [22.01359, -435.76044, -22.21328, 20.29192, null, 79.68360, -18.39533], T = [3.25896, 6.00755, 0.99997, 0, 4.75041, 2.95208];
         R.forEach((r, i) => { if (r !== null) wsSet('Radius of surface ' + (i + 1), r); });
         T.forEach((t, i) => wsSet('Thickness of surface ' + (i + 1), t));
@@ -14811,6 +14899,58 @@ const TESTS = [
       } finally { J.closeLensDesign(); try { rigWin().localStorage.removeItem('JEK_STOCK_LENSES'); } catch (e) { /* none */ } }
     },
   },
+  {
+    name: 'The Rays tab’s plot of each ray’s power has two numbers or more on both axes at a focus, in mW and the unit its words give; the diffraction profile’s dashed line is named the Airy radius',
+    why: 'the axis across read only 0, in µm under words that said mm, the power had no unit, and the dashed line had no name; the powers add to the screen’s power (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), P = rigWin().CanvasRenderingContext2D.prototype, was = P.fillText, wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      let seen = [];
+      const tab = t => [...D.querySelectorAll('#panel .rt-tab')].find(b => b.textContent.trim() === t).click();
+      try {
+        P.fillText = function (t, x, y) { seen.push([String(t), Math.round(y)]); return was.apply(this, arguments); };
+        for (const at of [97, 97.4, 98, 99, 120]) {
+          J.load(bench('raypower', [src({ name: 'L', x: -20, rays: 21, width: 8, power: 5 }), bk7Lens({ diameter: 25.4, surfaces: [{ R: 100 }, { R: -100 }] }), screen({ name: 'S', x: at, length: 30 })])); J.trace();
+          J.select('S'); await wait(40); tab('Rays'); await wait(40);
+          const sel = [...D.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.value === 'power')); seen = []; sel.value = 'power'; sel.dispatchEvent(new (rigWin().Event)('change')); await wait(80);
+          const cv = [...D.querySelectorAll('#panel canvas')].find(c => c._csv), title = seen.map(q => q[0]).find(t => /^[mµn]?m$/.test(t)), foot = seen.filter(q => q[0] === title)[0];
+          const across = new Set(seen.filter(q => /^-?[\d.]+$/.test(q[0]) && foot && q[1] === foot[1] - 12).map(q => q[0])), up = seen.some(q => q[0] === 'power per ray, mW');
+          const words = [...D.querySelectorAll('#panel .note')].map(n => n.textContent).find(t => /power per ray/.test(t)) || '';
+          if (across.size < 2 || !up || !words.startsWith('power per ray (mW) against position (' + title + '), ')) bad.push([at, [...across], title, up, words]);
+          const rows = cv && cv._csv && cv._csv.rows ? (typeof cv._csv.rows === 'function' ? cv._csv.rows() : cv._csv.rows) : null, sum = rows ? rows.reduce((a, r) => a + r[1], 0) : NaN;
+          if (!(Math.abs(sum - J.stats('S').mw) < 1e-9 * 5)) bad.push([at, 'sum', sum, J.stats('S').mw]);
+        }
+        J.load(bench('airy', [src({ name: 'L', x: -20, rays: 21, width: 8 }), { type: 'stop', name: 'Iris', x: -5, y: 0, angle: 0, aperture: 6, outer: 25.4 }, bk7Lens({ diameter: 25.4, surfaces: [{ R: 100 }, { R: -100 }] }), screen({ name: 'S', x: 98, length: 5 })], { light: LM.field })); J.trace();
+        J.select('S'); await wait(40); tab('Diffraction'); await wait(200);
+        seen = []; [...D.querySelectorAll('#panel .rt-view')].find(b => b.textContent.trim() === 'Profiles').click();
+        for (let i = 0; i < 60 && !seen.some(q => /^Airy radius [\d.]+ /.test(q[0])); i++) await wait(100);
+        if (!seen.some(q => /^Airy radius [\d.]+ /.test(q[0]))) bad.push(['airy', seen.map(q => q[0]).slice(-20)]);
+      } finally { P.fillText = was; }
+      if (bad.length) console.log('raypower', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'The Optics designer refuses a radius too tight for its surface to reach its edge, a clear radius past the curve, and a focal length that needs one: the design as it was, no Undo step',
+    why: 'the element data took any radius: R 5 mm on a 25.4 mm lens drew a cone, and every figure went (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = () => new Promise(r => setTimeout(r, 60)), lens = () => J.serialize().elements.find(e => e.type === 'lens');
+      const said = () => (d.getElementById('lensToast') || {}).textContent || '', type = async (sel, t) => { const i = d.querySelector('#lensWs ' + sel); i.value = t; i.dispatchEvent(new W.Event('change', { bubbles: true })); await wait(); return said(); };
+      try {
+        J.load({ format: 'jekray', version: 1, elements: [] }); J.newLensDesign(); await wait();
+        const was = JSON.stringify(lens()), all = [...d.querySelectorAll('#lensWs .rt-ltable input[aria-label]')].map(i => i.getAttribute('aria-label'));
+        const rs = all.filter(a => /^Radius/.test(a)), cs = all.filter(a => /^Clear radius/.test(a));
+        const a = await type('input[aria-label="' + rs[0] + '"]', '5'), kept = JSON.stringify(lens()) === was;
+        await type('input[aria-label="' + rs[0] + '"]', '14'); const took = lens().surfaces[0].R === 14;
+        const b = await type('input[aria-label="' + cs[0] + '"]', '20'), kept2 = lens().diameter === 25.4 && lens().surfaces[0].R === 14;
+        J.undo(); const step = JSON.stringify(lens()) === was;
+        const ok = /face 1 has a radius of 5 mm, which does not reach its edge/.test(a) && kept && took && /does not reach its edge, 20 mm/.test(b) && kept2 && step;
+        if (!ok) console.log('ws tight', JSON.stringify({ a, kept, took, b, kept2, step, all }));
+        return ok ? 1 : 0;
+      } finally { J.closeLensDesign(); }
+    },
+  },
   { group: 'JEKfilm coatings on the faces' },
   {
     name: 'A designed coating from the bench’s cloud folder: offered in a face’s Coating list, put on as a linked copy, offered again when it is saved anew, and unlinked as a plain stack',
@@ -14853,6 +14993,32 @@ const TESTS = [
         if (!all) console.log('films', { offered, put, noted, staleOk, updated, undone, plain, coat: c() });
         return all ? 1 : 0;
       } finally { W.fetch = was; F.list = []; }
+    },
+  },
+  {
+    name: 'A coating put on its face from the Coating designer’s tab: on that face as a copy, one step of Undo, answered; for a face no longer there it says no, and one that comes too late is left',
+    why: 'a free account had to save a .coat file and open it from the face’s list; the coating now comes over the pages’ channel by the face’s token (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), open = W.open, wait = ms => new Promise(r => setTimeout(r, ms)), ch = new BroadcastChannel('jek-film'), said = [];
+      let url = ''; W.open = u => { url = String(u); return null; }; ch.onmessage = e => said.push(e.data);
+      try {
+        J.load(bench('filmput', [coatedPlate({ mode: 'bare' })])); J.select('Plate');
+        const sel = [...D.querySelectorAll('select')].find(s => [...s.options].some(o => /Design a coating/.test(o.textContent)));
+        sel.value = [...sel.options].find(o => /Design a coating/.test(o.textContent)).value; sel.dispatchEvent(new W.Event('change')); await wait(50);
+        const pass = JSON.parse(decodeURIComponent(escape(atob(url.split('#design=')[1].replace(/-/g, '+').replace(/_/g, '/')))));
+        const coat = { format: 'jekfilm', version: 1, name: 'V-coat 1064', spec: { target: 'ar', design: 1064, sub: { glass: 'N-BK7' } }, layers: [{ n: 1.38, d: 192.75 }, { n: 1.7, d: 156.47 }] };
+        const send = async (put, by, face = pass.face) => { ch.postMessage({ face, put, by: Date.now() + by, coat, name: 'V-coat 1064' }); await wait(150); return said.find(m => m.put === put); };
+        const c = () => J.serialize().elements[0].surfaces.map(s => s.coat)[0];
+        const a = await send('p1', 2000), on = a && a.ok === true && c().mode === 'stack' && c().layers.length === 2 && c().label === 'V-coat 1064' && !c().src;
+        J.undo(); const back = c().mode === 'bare';
+        const late = !(await send('p2', -10)) && !(await send('p3', 2000, 'fnobody')) && c().mode === 'bare';
+        const again = (await send('p4', 2000)).ok === true && c().mode === 'stack';
+        J.load(bench('filmput2', [])); const gone = (await send('p5', 2000)).ok === false;
+        const ok = on && back && late && again && gone;
+        if (!ok) console.log('film put', JSON.stringify({ on, back, late, again, gone, said, c: J.serialize().elements.length ? c() : null }));
+        return ok ? 1 : 0;
+      } finally { W.open = open; ch.close(); }
     },
   },
   { group: 'The RF designer' },

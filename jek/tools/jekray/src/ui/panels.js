@@ -1,3 +1,4 @@
+import { reachRefused } from '../core/geometry.js';
 import { benchName } from '../state/tabs.js';
 import { clamp } from '../core/constants.js';
 import { makeAssemblyRow } from './assembly.js';
@@ -32,16 +33,16 @@ import { snapVal } from './pointer.js';
 import { CONNS, FIBRE_N, netPower, pkey, portName, portsOf } from '../engines/fibre.js';
 import { signalSection } from './instruments.js';
 import { refNm } from './optimise.js';
-import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, radiusRefused, renderPanel, selectBox, selectField, setFid, syncPanel, vs, wavelengthLimit } from './panel.js';
+import { helpLine, beginEdit, bindSync, endEdit, fid, numInput, panel, param, propTable, renderPanel, selectBox, selectField, setFid, syncPanel, vs, wavelengthLimit } from './panel.js';
 import { h } from './dom.js';
 import {
-  askForGlass, askForMaterial, axisFont, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
+  askForGlass, askForMaterial, axisFont, axisUnit, diffractionSection, drawAxes, glassNote, materialOptions, pickMaterial, plotArea,
   plotCsv, plotFrame, plotSaveRow, plotZoom, removeSweeps, unknownGlass, unknownGlassNote,
   updateSyncButtons, zoomControls, zoomRange
 } from './plots.js';
 import { aberCache, aberSource, aberrations, diffractionLater } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { screenStats, trapReport } from '../engines/screen-stats.js';
+import { lampRays, screenStats, trapReport } from '../engines/screen-stats.js';
 import { beamsSaid, particleTrapLater, scatterSection } from './scatter.js';
 import { scatterPrep } from '../engines/scatter.js';
 import { alignEls, changed, duplicateSel, lockedSays, moveToTab, removeEls, rotateEls, setLocked, zoomToSelection } from './actions.js';
@@ -310,7 +311,7 @@ export function screenParams(el) {
       if (v === 'curved') el.R = vs(el).lastR || -100;
       else { if (el.R) vs(el).lastR = el.R; el.R = null; }
     }));
-  if (el.R) srows.append(param('Radius (mm)', el, 'R', { wide: true, check: v => radiusRefused(v, el.length / 2) }));
+  if (el.R) srows.append(param('Radius (mm)', el, 'R', { wide: true }));
   srows.append(param('Width (mm)', el, 'length'));
   srows.append(h('label', { class: 'rt-check wide' }, stop, 'Stop the rays it records'));
   // its diffraction pattern on its face, in the 3D view
@@ -531,7 +532,8 @@ function drawRayPlot(cv, note, el) {
     // where each ray lands on the face, across it and up it (up is the beam height on a 2D bench)
     pts = all.map(t => [t.y, t.z || 0, t]); xl = 'across (mm)'; yl = 'up (mm)'; sx = { kind: 'len', title: 'across' }; sy = { kind: 'len', title: 'up' };
   } else if (vs(el).rayView === 'power') {
-    pts = all.map(t => [t.y, t.w, t]); yl = 'power per ray'; sy.title = 'power per ray';
+    const mw = lampRays(el), some = mw.some(t => t.w > 0);       // (in mW, what its source sends out shared among its rays)
+    pts = all.map((t, i) => [t.y, some ? mw[i].w : t.w, t]); yl = 'power per ray' + (some ? ' (mW)' : ''); sy.title = 'power per ray' + (some ? ', mW' : '');
   } else if (vs(el).rayView === 'phase') {
     pts = all.map(t => [t.y, ((t.opl / ((t.nm || st.nm) * 1e-6)) % 1 + 1) % 1, t]); yl = 'phase (waves, wrapped)'; sy.title = 'phase, waves (wrapped)';
   } else if (vs(el).rayView === 'wave') {
@@ -571,7 +573,9 @@ function drawRayPlot(cv, note, el) {
   c.restore();
   drawAxes(c, A, [xa, xb], [ya, yb], sx, sy);
   updateSyncButtons();
-  note.textContent = yl + ' against ' + xl + ', ' + pts.length + ' rays' +
+  // (the words give a length in the unit its axis is in; the CSV keeps to mm)
+  const inUnit = (t, s, a, b) => (s.kind === 'len' ? t.replace(/\(mm\)$/, '(' + axisUnit('len', a, b) + ')') : t);
+  note.textContent = inUnit(yl, sy, ya, yb) + ' against ' + inUnit(xl, sx, xa, xb) + ', ' + pts.length + ' rays' +
     (st.mixed && vs(el).rayView === 'wave' ? ', ' + (+st.nm.toPrecision(6)) + ' nm only' : '') + '.' +
     (vs(el).rayView === 'spot' ? (all.some(t => t.z) ? ' Every ray is traced exactly in 3D, up and down as across, so the spot shows the aberrations as they are.'
       : ' Every ray lands at the beam height: give a source a pattern across the beam (a cross, a grid or hexapolar rings, with the 3D view on) to spread them up and down.') : '');
@@ -1102,7 +1106,7 @@ function sharedFields(list) {
     if ((key === 'z' || key === 'tip') && list.some(e => ['fcomp', 'elec', 'pic', 'draw', 'link'].includes(e.type))) continue;   // a height in 3D: free-space parts only
     const id = 'multi-' + key;
     const get = () => { const v = list.map(e => getPath(e, key)); return v.every(x => Math.abs(x - v[0]) < 1e-9) ? v[0] : null; };
-    const inp = numInput(id, get, v => { const no = pose && lockedSays(list); if (no) return no; for (const e of list) if (!(pose && e.locked)) setParam(e, key, v); },
+    const inp = numInput(id, get, v => { const no = (pose && lockedSays(list)) || list.map(e => reachRefused(e, key, v)).find(Boolean); if (no) return no; for (const e of list) if (!(pose && e.locked)) setParam(e, key, v); },
       { commit: true, fmt: v => v === null ? '' : fmtNum(v), placeholder: 'mixed', turn: pose && key !== 'z', limit: key === 'wavelength' ? wavelengthLimit : null });
     rows.push(h('div', { class: 'rt-f' }, h('div', { class: 'rt-lab' }, h('label', { for: id }, label)), inp));
   }

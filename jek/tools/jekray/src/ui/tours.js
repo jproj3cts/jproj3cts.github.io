@@ -14,7 +14,7 @@ import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricWhy, scanBench,
   metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
 } from './optimise.js';
-import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, swUnit, sweepsPref } from './sweeps-window.js';
+import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
 import { boxNote, limitText, mainPanel, phoneSheet, readEntry, refusalText, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
@@ -496,7 +496,7 @@ export function wireTours() {
       varsBox.replaceChildren();
       for (const [el, path] of allSweeps()) {
         const cb = h('input', { type: 'checkbox', checked: !off.has(el.id + '|' + path), 'data-k': el.id + '|' + path });
-        const sw = el.sweeps[path], name = el.name + ': ' + settingName(el, path);
+        const sw = el.sweeps[path], name = sweptPart(el) + ': ' + settingName(el, path);
         const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
           value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
         pm.addEventListener('change', () => {
@@ -682,7 +682,7 @@ export function wireTours() {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
         cb.checked = known ? !!ticks.get(el.id + '|' + path) : i === 0;
         const sw = el.sweeps[path];
-        varsBox.append(h('label', null, cb, el.name + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
+        varsBox.append(h('label', null, cb, sweptPart(el) + ': ' + settingName(el, path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
       termsBox.replaceChildren();
       for (const q of was.length ? was : [null]) termsBox.append(termRow(q));
@@ -764,7 +764,7 @@ export function wireTours() {
     nBox.addEventListener('dblclick', () => nBox.select());
     SW_FILL.scan = keep => {
       const was = varSel.value;
-      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + el.name)));      // (the setting first: a closed box too narrow for both cuts the part's name)
+      varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, settingName(el, path) + ' of ' + sweptPart(el))));      // (the setting first: a closed box too narrow for both cuts the part's name)
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
       nameVar();
       fillTargets(targetSel);

@@ -1941,6 +1941,10 @@
   .rt-lv:disabled { opacity: 0.35; cursor: default; }
   .rt-ls.on { background: #e8f1f8; border-color: #a9cde0; color: #0b5f7a; }
   .rt-lglass { width: 8rem; font-size: 0.85rem; padding: 0.3rem 0.4rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--rt-surface); box-sizing: border-box; }
+  /* what a new design starts from, over its element data until something in it is changed */
+  .rt-lstart { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-bottom: 0.7rem; }
+  .rt-lstart > span { font-size: 0.85rem; color: var(--jek-ink-soft); margin-right: 0.2rem; }
+  .rt-lstart > button[aria-pressed="true"] { border-color: var(--jek-cyan); box-shadow: inset 0 0 0 1px var(--jek-cyan); }
   .rt-lbar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.7rem; }
   .rt-lkey { font-size: 0.8rem; color: var(--jek-ink-soft); margin-left: 0.3rem; }
   .rt-lkey b { font-family: var(--jek-mono); }
@@ -2322,6 +2326,8 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td:nth-child(3) input[type=text], .rt-swtable td:nth-child(4) input[type=text] { width: calc(10ch + 0.6rem + 4px); text-overflow: ellipsis; }
   .rt-swtable td.rt-swname { max-width: 14rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--jek-ink-soft); }
   .rt-swtable td.rt-swname b { font-weight: 600; color: var(--jek-ink); margin-right: 0.35rem; }
+  /* the part's bench tab, on a line of its own (only with several tabs) */
+  .rt-swtable .rt-swtab { display: block; font-size: 0.75rem; line-height: 1.1; white-space: normal; overflow-wrap: anywhere; color: var(--jek-ink-soft); }
   .rt-swtable .rt-swunit { color: var(--jek-ink-soft); font-size: 0.8125rem; }
   .rt-swtable td.rt-swslider { min-width: 4.5rem; }
   .rt-swtable .rt-swat { display: block; font-size: 0.75rem; line-height: 0.85rem; text-align: center; white-space: nowrap; color: var(--jek-ink-soft); }      /* over the slider: the row has no width to spare */

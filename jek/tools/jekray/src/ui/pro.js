@@ -5,12 +5,12 @@ import { hooks } from '../core/hooks.js';
    JEKrayPro is what lives on JEK's servers (benches saved to the cloud with their history, forks, teams) and, of the
    work done in the browser, the bench's and the designers' optimisers (with the global search and glass substitution) and tolerancing,
    scripts and File › Export › Data, in every app. The rest of the designers' work is a free account's (freeWork):
-   design reports, drawings and exporting a design, JEKfilm's file and specification, making a part. Each goes
+   design reports, drawings and exporting a design, JEKfilm's file, its coating put on the face it is for, and its specification, making a part. Each goes
    through designPro(what) / proMark, which ask for the account alone when the work is free. Share links are kept on the server but a free account has a few
    (jek-api FREE_LINKS): signed out they ask for an account; signed in the API says when they are used up (JEKray
    counts them on the badge, io/tasters.js). The tests, and a build without accounts, are not gated.
    ========================================================================== */
-const FREE_WORK = /design report|drawings|export a design|save a coating file|coating specification|make the part/;
+const FREE_WORK = /design report|drawings|export a design|save a coating file|put the coating on its face|coating specification|make the part/;
 export const freeWork = what => FREE_WORK.test(String(what || ''));
 const shareWork = what => /share a link|QR code/.test(String(what || ''));
 /* why the work named is not open now, from the account's own reason (cloud.js proWhy: not signed in, or no plan): '' when it is */

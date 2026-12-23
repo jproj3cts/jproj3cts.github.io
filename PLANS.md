@@ -70,12 +70,6 @@ fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork f
 - Add: a diverging lens and negative focal lengths (US-143), a half-wave plate (US-196), a fibre by its mode field diameter (US-132). The two "Fibre tip" and "Collimator" keep their names.
 - "Use on a bench" (US-263): where its place is taken, the nearest clear space (the owner's own answer, not a new tab).
 
-**Sweeps and video**
-- The video window starts at the sweep's rate (US-191); Sensitivity and Monte Carlo stay in view, a sweep's row names its bench tab (US-196); Stop asks whether to keep the clip or discard it. Not: scanning in a measure's own light (US-81).
-
-**Designers**
-- Start from a cemented doublet (US-261); a free way to put a coating on its face (US-265); ENPD from the design (US-182); a cemented lens's STL as a body a glass; a radius too small for its diameter refused everywhere it can be set (US-31). No upper limits on lengths or sizes (US-32).
-
 **Physics**
 - Less than 1% of a Gaussian beam on a lens or mirror: the figures stay, the part says that most of the beam misses it (US-53).
 - "Width (1/e²)", 4 × RMS, in Gaussian light in place of Full width, in Scan, Optimise and the export too (US-55).

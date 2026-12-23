@@ -8,6 +8,8 @@ import {
   syncPhases
 } from './sweeps.js';
 import { fmtNum } from '../core/format.js';
+import { project } from '../state/project.js';
+import { benchName } from '../state/tabs.js';
 import { SWEEP_STEPS_MAX, getPath, setParam } from '../state/params.js';
 import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
@@ -145,7 +147,7 @@ export const sweepsOpen = () => !swDock().hidden;
    filled again for the new list, the one in view now and the others when next shown */
 /* (the parts themselves compared, not their ids: another bench opened can have parts of the same ids) */
 let swSig = [], swSame = '';
-const swSigNow = () => allSweeps().flat();
+const swSigNow = () => [...allSweeps().flat(), ...project.benches.map(b => b.name)];     // (the tabs' names: a row says which its part is on)
 /* true if the list has changed since it was last looked at: every tab filled again; and, with another list of settings
    or another bench (Undo puts back the same settings on new parts), its last result dropped */
 function swSigCheck() {
@@ -181,6 +183,9 @@ function swLabel(el, path) {
 /* a swept setting's name on the other tabs and in a video's caption: the words the page has for it, else its panel's */
 export const settingName = (el, path) => paramNamed(path) ? paramLabel(path) : swLabel(el, path).replace(/\s*\(.*\)$/, '');
 export const swUnit = (el, path) => PLACE_UNIT[path] || (/\(([^()]+)\)\s*$/.exec(swLabel(el, path)) || [])[1] || '';
+/* the bench tab a swept part is on, said where there is more than one: parts on two tabs often have one name */
+export const sweptTab = el => project.benches.length > 1 ? benchName(el.bench) : '';
+export const sweptPart = el => el.name + (sweptTab(el) ? ' (' + sweptTab(el) + ')' : '');
 const PLACE_UNIT = { x: 'mm', y: 'mm', z: 'mm', angle: '\u00b0', tip: '\u00b0', roll: '\u00b0' };      // (known without its panel)
 
 /* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To (its spread for a
@@ -207,8 +212,8 @@ function fillPlay() {
     };
     const rows = [];
     for (const [el, path] of list) {
-      const sw = el.sweeps[path], key = sweepKey(el, path), name = swLabel(el, path).replace(/\s*\(.*\)$/, ''), unit = swUnit(el, path);
-      const label = el.name + ': ' + name, u = unit ? ' (' + unit + ')' : '';
+      const sw = el.sweeps[path], key = sweepKey(el, path), name = swLabel(el, path).replace(/\s*\(.*\)$/, ''), unit = swUnit(el, path), tab = sweptTab(el);
+      const label = sweptPart(el) + ': ' + name, u = unit ? ' (' + unit + ')' : '';
       const rendering = () => !!sweepJob && sweepJob.list.some(([e, p]) => e === el && p === path);
       const wave = h('select', { 'aria-label': label + ': waveform' }, ...Object.entries(WAVES).map(([v, t]) => h('option', { value: v }, t.replace(/ \(.*\)$/, ''))));
       wave.value = sw.wave;
@@ -234,7 +239,7 @@ function fillPlay() {
       const within = end => ({ get: s => s[end], set: (s, v) => { s[end] = sweepLimit(el, path, v) ?? v; } });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
-        h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
+        h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null, tab ? h('span', { class: 'rt-swtab' }, tab) : null),
         num(el, path, 'min', label + ': from' + u, within('min')), num(el, path, 'max', label + ': to' + u, within('max')), steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, at, slider), h('td', { class: 'rt-swacts' }, rec, del));

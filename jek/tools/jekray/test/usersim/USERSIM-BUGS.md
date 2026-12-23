@@ -377,7 +377,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C8D (fixed: "Limited to 501 or less").
 
 ## US-31: A lens face radius smaller than half the diameter is accepted
-- Status: fixed in 8fd736a1 for a radius typed on a lens's face, a mirror or a curved screen, and for a focal length typed that would need such faces. Left for the owner: a file, a script, a sweep and the optimiser can still set one, and so can a wider Diameter, Width or Clear radius, or another Conic, typed after the radius; the Optics designer's own radius boxes are not checked either
+- Status: fixed in 8fd736a1 for a radius or focal length typed in a panel, and in 390d1cd6 everywhere else, as the owner chose: a radius, diameter, width, clear radius or conic that would leave a face short of its edge is refused in the panels, the Optics and RF designers and scripts; a sweep and the optimiser are held to the limit; a file with such a face opens, and the part says which face it is. The limit is |R| ≥ h√(1 + k), and none at k ≤ −1
 - Kind: bug, medium
 - Area: state/params.js:34 (a surface's R is only nulled at 0, never checked against the clear radius)
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1968,7 +1968,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: one check for faces that cross, used by the panel and the scan. The bench still traces such a lens, with the panel's warning.
 
 ## US-175: A recording that holds the page between frames gives a 110 byte file, says "Saved", and Stop and Cancel do nothing
-- Status: fixed in 7eba1985
+- Status: fixed in 7eba1985; Stop asks to save the clip so far or discard it, as the owner chose, in c7b5dfa4 (Escape saves it)
 - Kind: bug, high
 - Area: src/io/video.js:239-244 (recordTime waits only when ahead of time) and :166 (live add() returns without yielding); :230 checks frames asked for, not the file
 - Found: visits G8S (GIF and WebM), E9S (110 byte WebM for a set time, possibly), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2039,7 +2039,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: correct the paragraph (the wording is the owner's).
 
 ## US-182: Exporting a lens to .zmx loses its design wavelength
-- Status: fixed in b504041c for the wavelength; the entrance pupil written (ENPD) is the owner’s choice
+- Status: fixed in b504041c for the wavelength and in f02df257 for the entrance pupil (ENPD), the design’s own as the owner chose
 - Kind: bug, medium (the file differs from the one imported)
 - Area: src/state/elements.js:667 (benchNms falls back to 633 with no source); src/io/zmx-export.js:270-275
 - Found: visits G10E (not noticed by the tester), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2131,7 +2131,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: write right-aligned text with text-anchor="end".
 
 ## US-191: The video window does not say how long a sweep's clip will play
-- Status: fixed in 2e2b8a56 (the note says how long the clip plays); starting at the sweep’s own rate is the owner’s choice
+- Status: fixed in 2e2b8a56 (the note says how long the clip plays) and in 6b205aaf (it starts at the sweep’s own rate, as the owner chose)
 - Kind: usability, low
 - Area: src/io/video.js (vidFill's note)
 - Found: visits E9S, G8S, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2181,7 +2181,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: 0 to 360, as the panel's own help line says.
 
 ## US-196: Other single-tester notes that do happen
-- Status: part fixed in 6fe4668b (degree of polarisation; Parts list and readout ticked in View). Open: the sweep rows’ bench tab, Sensitivity and Monte Carlo below the fold, Side panel’s state (its row only brings a closed panel back), a half-wave plate of its own in Add (a choice for the owner). The focal length is rounding, not a fault
+- Status: part fixed in 6fe4668b (degree of polarisation; Parts list and readout ticked in View). The sweep rows’ bench tab in 774ab3de; Sensitivity and Monte Carlo were in view from 3f9dfba1, now checked at 1280 × 720. Open: Side panel’s state (its row only brings a closed panel back), a half-wave plate of its own in Add (a choice for the owner). The focal length is rounding, not a fault
 - Kind: usability, low
 - Area: as named
 - Found: visits E10E, F9E, E8E, G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2844,7 +2844,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: merge the halves that agree; head each block with its direction or the last part it left.
 
 ## US-261: A cemented doublet cannot be started as one, and is called "Singlet"
-- Status: the name fixed in 25716b34; a doublet to start from is open, the owner’s choice. Proposal: offer a singlet or a cemented doublet when a design is started, the doublet with the colour term on in its merit
+- Status: fixed: the name in 25716b34, and in 9863e579 a design starts from a singlet or a cemented doublet, as the owner chose
 - Kind: usability, low
 - Area: the designer's starting design and element names (ui/lens-workspace.js, likely)
 - Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2884,7 +2884,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: select all on focus; a second click places the caret.
 
 ## US-265: "Design a coating..." tells a free account to save to the cloud, which is Pro
-- Status: the words fixed in ea34c4e3 (the line is worded by plan, with the way by a .coat file); a free “Put it on the face” button is open, the owner’s choice
+- Status: fixed: the words in ea34c4e3, and in 5c563f4a “Put it on the face” for a free account, as the owner chose
 - Kind: usability, medium
 - Area: jek/tools/jekfilm/src/io/cloud.js:31
 - Found: visits I2S, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -3312,7 +3312,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: carry the cut's shadow with the branch (through plane mirrors at least) and judge later apertures against it. Until then, say on those readouts that the figure is taken from the uncut Gaussian. The model is the owner's call.
 
 ## US-307: A sweep set ten times slower runs slower still on a slow machine, and the line under it gives a wrong reason (US-271's figure)
-- Status: open
+- Status: fixed in c6b25eca
 - Kind: bug, medium
 - Area: ui/optimise.js:727, `Math.min(0.1, (t - animLast) / 1000)`: any frame over 0.1 s slows the clock, however few steps are due
 - What happens (t9.js, CPU slowed 20 times): 0.5 Hz runs at 0.063 Hz; 0.05 Hz runs at 0.02 Hz with 4.1 frames and 0.5 steps a second, when 0.05 Hz needs only 1.2 steps a second. It says "this computer takes longer to work out and draw a step than that allows". E1N had 0.012 for 0.05.
@@ -3364,7 +3364,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a line under the Readout; the wording is the owner's.
 
 ## US-312: The "Power of each ray" plot shows one number on its axis, in another unit from its caption
-- Status: open
+- Status: fixed in c17231ea
 - Kind: bug, low
 - Area: ui/plots.js (screen's Rays tab)
 - Found: visits C1N 3, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3374,7 +3374,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: ticks at the ends at least; the axis's unit in the caption; "(mW)" on the power.
 
 ## US-313: Smaller things from one tester each
-- Status: open
+- Status: part: the dashed line’s label in c17231ea; the picture and Earlier versions with the saving work
 - Kind: usability, low
 - Area: 
 - Found: visits C6S 3, 4; H2D 4; H3S 4, 23 Dec 2026, on the build at b00f754e; reproduced by a checker

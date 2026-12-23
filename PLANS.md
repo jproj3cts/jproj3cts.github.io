@@ -105,7 +105,10 @@ fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork f
     (23 Dec 2026: the warm-up now goes round until an orbit adds nothing, and the limit is 300 ms: with nothing built again,
     CI's software-drawn orbit still had tasks of 211 to 225 ms.)
   - "Dragging a part, typing a value and playing a sweep keep the page free" (Smoothness): a drag's press did not land
-    (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`.
+    (`moved: false`), seen on `claude/accuracy` and `claude/servo-loop`, and on `qa-campaign` (run 51348986081; passed here, its longest task 53 ms).
+  - JEKcad's "A dimension typed on the model that grows the part past the view's edge" failed once in the same run, its double-click
+    letting go of the feature. Four runs here passed. Likely the view fitted again just after the label was found; the check now
+    waits for the labels to stand still.
   - "A held sweep keeps the bench at its true shape when the bench changes size" (Fibre extras): once in a full run.
 
 ## Ideas, undecided

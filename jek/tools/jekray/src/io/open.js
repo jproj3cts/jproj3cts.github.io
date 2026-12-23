@@ -2,7 +2,7 @@ import { BEAM_Z, DESIGNER, FORMAT, OPTIC_FORMAT, PAGE_FORMAT, PAGE_MODE, RFD_FOR
 import { GLASS, glassKey } from '../core/glass.js';
 import { RF_MAT } from '../core/rf.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { history, project, selectOne, setProject, typeLabel } from '../state/project.js';
+import { allFibres, allParts, history, project, selectOne, setProject, typeLabel } from '../state/project.js';
 import { loadProject } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
@@ -68,7 +68,8 @@ function prepImport(data, notes) {
 }
 export const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 function checkImport(raw, p, notes) {
-  const got = new Map(p.elements.map(e => [e.id, e]));
+  // (the suppressed parts too, and the fibres waiting for them: on the bench, kept apart)
+  const got = new Map(allParts(p).map(e => [e.id, e]));
   const fmtV = v => typeof v === 'string' ? '"' + esc(v) + '"' : esc(JSON.stringify(v));
   const glassNote = (who, m, where) => {
     if (!m || typeof m !== 'object' || m.glass === 'AIR' || m.glass === 'custom' || m.table || isFinite(m.nd)) return;
@@ -126,7 +127,7 @@ function checkImport(raw, p, notes) {
   });
   // fibres: the ones that could not be joined, and why
   // a wire's ends may have been put output first, so either way round counts (ELEC hook)
-  const kept = new Set(p.fibres.flatMap(F => [pkey(...F.a) + '|' + pkey(...F.b), pkey(...F.b) + '|' + pkey(...F.a)]));
+  const kept = new Set(allFibres(p).flatMap(F => [pkey(...F.a) + '|' + pkey(...F.b), pkey(...F.b) + '|' + pkey(...F.a)]));
   const isElec = e => e.type === 'elec' && ELEC.KINDS[e.kind];
   // optical parts' electrical ports (a photodiode's out, a laser's mod and fm) count too, after any fibre ones
   const nPorts = e => isElec(e) ? ELEC.ports(e).length : (e.type === 'fcomp' ? fcPortsOf(e).length : e.type === 'fibre' ? 1 : e.type === 'pic' ? PIC.ports(e).length : 0) + ELEC.extra(e).length;

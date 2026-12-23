@@ -6044,6 +6044,17 @@ const TESTS = [
     },
   },
   {
+    name: 'A bench with a suppressed part opens with nothing to report: the part and its fibre are there',
+    why: 'a screen suppressed, and a coupler suppressed with fibres in it, each saved and opened: no notes on what was changed (1 each)',
+    want: 2, tol: 0, unit: ' of 2',
+    run: J => {
+      const plain = JSON.stringify(Object.assign(bench('p', [src({}), screen({ x: 60 })])));
+      const net = JSON.stringify(fnet([fc('laser', 'L', { power: 1 }), fc('coupler', 'C', { x: 60 }), fc('pd', 'P', { x: 120 })], [['L', 0, 'C', 0], ['C', 2, 'P', 0]]));
+      return [[plain, 'Screen'], [net, 'C']].reduce((n, [t, nm]) => { J.load(JSON.parse(t)); J.suppress(nm); const notes = J.importText(JSON.stringify(J.serialize())), there = J.serialize().elements.some(e => e.name === nm && e.suppressed);
+        if (notes.length) console.log('suppressed, opened: ' + notes.join(' | ')); return n + (there && !notes.length ? 1 : 0); }, 0);
+    },
+  },
+  {
     name: 'A suppressed fibre component leaves its network unplugged there; unsuppressed, its fibres are back as they were',
     why: 'laser, 50:50 coupler and two photodiodes: 0.5 mW at a diode; the coupler suppressed, nothing reaches it, the fibres kept in the file; unsuppressed, 0.5 mW again (1 when all hold)',
     want: 1, tol: 0, unit: '',

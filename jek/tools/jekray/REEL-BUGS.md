@@ -1075,3 +1075,14 @@ reproduced again on purpose; "reported" means seen once during a reel run and wr
 - Reproduce: Examples › Michelson; Moving mirror 180.00 and moved λ/4 to the dark fringe (Output port reads ~0 mW);
   light: envelope on; look at the cube-to-Output-port beam in 3D.
 - Reel's handling: to be decided by the user (shown as drawn, or the envelope off for the null beat).
+
+## RB-75: The frequency-doubling example has two parts with the same name, so name-based calls reach only the first
+- Status: reported (23 Dec 2026).
+- Area: example bench `jek/tools/demos/frequency-doubling.jekray`; name lookup (`J.select`, `J.set`, `J.byName`).
+- Found: 23 Dec 2026, trying the example for the JEK400 offer stories (jek-insta vid/rbuildfd.cjs).
+- What happens: both lenses in the example are named "Lens, f ≈ 100 mm". Anything that works by name picks the first
+  one: `JEKray.select('Lens, f ≈ 100 mm')` twice, giving each a holder, only ever reaches the 1560 nm row's lens.
+- Expected: unique part names in the examples (e.g. "Lens, f ≈ 100 mm (1064 nm row)"), or a warning when a name is
+  ambiguous in a name-based call.
+- Reproduce: open Examples › Frequency doubling; in the console list the elements' names; call select/set by that name.
+- Reel's handling: the example was dropped for the stories (the user's choice, not because of this).

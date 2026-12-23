@@ -1,7 +1,7 @@
 import { EMBED, LOCKED, PAGE_QUERY } from '../core/constants.js';
 import { history, project, selectOne, selectedId } from '../state/project.js';
 import { getEl, serialize } from '../state/elements.js';
-import { slimBench } from '../state/slim.js';
+import { linkKey, slimBench } from '../state/slim.js';
 import { traceScene } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
 import { allSweeps, pauseAll, playAll, playing } from '../ui/sweeps.js';
@@ -127,15 +127,16 @@ function shareDataCompact() {
 const B32 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
 const b32 = bytes => { let out = '', acc = 0, bits = 0; for (const b of bytes) { acc = (acc << 8) | b; bits += 8; while (bits >= 5) { out += B32[(acc >>> (bits - 5)) & 31]; bits -= 5; } acc &= (1 << bits) - 1; } if (bits) out += B32[(acc << (5 - bits)) & 31]; return out; };
 const unb32 = t => { const out = []; let acc = 0, bits = 0; for (const ch of t.toUpperCase()) { const v = B32.indexOf(ch); if (v < 0) throw new Error('bad'); acc = (acc << 5) | v; bits += 5; if (bits >= 8) { out.push((acc >>> (bits - 8)) & 255); bits -= 8; } acc &= (1 << bits) - 1; } return new Uint8Array(out); };
-/* a short link to the bench as it is now: its id, made once for the same bench in this visit */
+/* a short link to the bench as it is now: its id, made once for the same bench in this visit (linkKey: another view of
+   it, or another part selected, gives the link there is) */
 const MADE = new Map();
-export async function shortLink(data) {
-  const text = await shareHash(data);
-  if (MADE.has(text)) return MADE.get(text);
+export async function shortLink(data = shareData()) {
+  const key = linkKey(data), text = await shareHash(data);
+  if (MADE.has(key)) return MADE.get(key);
   let r;
   try { r = await api('/v1/links', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: project.name || 'Untitled bench', data: text }) }); }
   catch (err) { if (err.code === 'free_links_used' && hooks.tasterOut('share a link')) err.shown = true; throw err; }   // a free account's links all in use: the card says so
-  MADE.set(text, r.id);
+  MADE.set(key, r.id);
   hooks.tasterRefresh();                             // a free account's links left, as the badge shows them
   return r.id;
 }
@@ -157,7 +158,7 @@ export async function qrLink() {
   return [shareBase() + '#p=' + await shareHash(shareDataCompact()), false];
 }
 async function shareLink() {
-  const short = accountsOn();
+  const short = accountsOn(), made = MADE.size;
   if (short && account === null) { shareSignIn(saveFile); return; }
   if (short && !designPro('share a link')) return;
   const id = short ? await shortLink() : null, hash = short ? '#s=' + id : '#p=' + await shareHash(), url = short ? shortUrl(id) : shareBase() + hash;
@@ -166,7 +167,7 @@ async function shareLink() {
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const embed = () => { document.getElementById('shareEmbed').value = '<iframe src="' + esc(shareBase() + (document.getElementById('shareLocked').checked ? '?embed=locked' : '?embed') + hash) + '" width="800" height="500" style="border:0;max-width:100%" loading="lazy" title="' + esc('JEKray: ' + (project.name || 'bench')) + '"></iframe>'; document.getElementById('shareEmbedCopy').textContent = 'Copy embed code'; };
   document.getElementById('shareLocked').onchange = embed; embed();
-  if (short) { note.textContent = 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
+  if (short) { note.textContent = (MADE.size === made ? 'This is the link you made before, as the bench has not changed since. Anyone with it opens this bench, on the view and the part you had then' : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place') + ', and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
   else note.textContent = url.length.toLocaleString() + ' characters. ' + (url.length > SHARE_LONG
     ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekray file (Save .jekray) instead.'
     : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play; nothing is uploaded, the bench travels in the link itself.');
@@ -182,7 +183,7 @@ async function linksList(current) {
   box.replaceChildren(h('p', { class: 'note' }, 'Your share links\u2026'));
   let links;
   try { links = (await api('/v1/me/links')).links; } catch (err) { box.replaceChildren(h('p', { class: 'note' }, 'Your share links could not be listed: ' + err.message)); return; }
-  const day = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  const day = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const rows = links.map(l => h('li', { class: l.id === current ? 'cur' : '' },
     h('span', { class: 'nm' }, l.name), h('span', { class: 'mono' }, '/s/' + l.id), h('span', { class: 'rt-lsub' }, day(l.created_at) + ' \u00b7 opened ' + l.opens + (l.opens === 1 ? ' time' : ' times')),
     h('button', { type: 'button', class: 'rt-link', onclick: e => { navigator.clipboard.writeText(shortUrl(l.id)).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
@@ -194,6 +195,7 @@ async function linksList(current) {
       linksList(current);
     } }, 'Delete')));
   box.replaceChildren(h('details', { open: links.length <= 5 ? '' : null }, h('summary', null, 'Your share links (' + links.length + ')'),
+    links.length ? h('p', { class: 'note' }, 'Each opens the bench as it was when the link was made.') : null,
     links.length ? h('ul', { class: 'rt-sharelinks' }, ...rows) : h('p', { class: 'note' }, 'None yet.')));
 }
 /* a short link opened: its bench fetched, for anyone, and opened as a long one is */

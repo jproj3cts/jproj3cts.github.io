@@ -58,3 +58,13 @@ export function slimBench(d) {
   if (Object.keys(light).length) out.light = light; else delete out.light;
   return out;
 }
+
+/* what makes one link's bench another's: the bench less only where it is looked at from (the zoom and pan, the part
+   selected, how its panels are scrolled, the 3D camera's place). A link made already is given again while this is the
+   same; what is pinned, and 2D or 3D, count */
+export function linkKey(d) {
+  const { view, tab, ui, ...rest } = d, pins = (ui && ui.pins) || [];
+  if (rest.benches) rest.benches = rest.benches.map(b => ({ id: b.id, name: b.name }));
+  const views = Object.fromEntries(Object.entries((ui && ui.views) || {}).filter(([id]) => pins.includes(id)));
+  return JSON.stringify([rest, pins, views, !!(ui && ui.v3d)]);
+}

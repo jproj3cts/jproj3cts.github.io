@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { engine } from '../../headless.mjs';
 
 const E = await engine(), EL = E.EL, ST = E.ST;
-const { slimBench, LINK_LEAVES } = await import('../../src/state/slim.js');
+const { slimBench, linkKey, LINK_LEAVES } = await import('../../src/state/slim.js');
 const DEMOS = new URL('../../../demos/', import.meta.url);
 // what a bench is, whatever the order of its keys (a suppressed part's flag moves), and when it was saved aside
 const sorted = x => Array.isArray(x) ? x.map(sorted) : x && typeof x === 'object' ? Object.fromEntries(Object.keys(x).sort().map(k => [k, sorted(x[k])])) : x;
@@ -53,4 +53,16 @@ test('every example comes back from a link as it was', () => {
     const { a, b } = there(JSON.parse(fs.readFileSync(new URL(f, DEMOS), 'utf8')));
     assert.deepEqual(b, a, f);
   }
+});
+test('a link made already is given again while only the view or the selection differs, not once the bench does (US-100)', () => {
+  EL.loadProject(JSON.parse(JSON.stringify(EVERY)));
+  const at = (ui, change) => { const d = JSON.parse(JSON.stringify(slimBench(EL.serialize()))); if (change) change(d); return linkKey({ ...d, ...(ui ? { ui } : {}) }); }, k = at();
+  assert.equal(at({ sel: 'm', views: { m: { fold: true } }, scroll: { main: 40 } }), k, 'another part selected');
+  assert.equal(at(null, d => { d.view.scale = 40; d.view.cx = 1; }), k, 'zoomed and moved');
+  assert.equal(at({ v3d: { cam: { p: [1, 2, 3], t: [0, 0, 0] } } }), at({ v3d: { cam: { p: [9, 2, 3], t: [0, 0, 0] } } }), 'the 3D view turned');
+  assert.notEqual(at({ v3d: { cam: null } }), k, 'in 3D');
+  assert.notEqual(at({ pins: ['m'] }), k, 'a panel pinned');
+  assert.notEqual(at(null, d => { d.elements[0].x += 1; }), k, 'a part moved');
+  assert.notEqual(at(null, d => { d.light.scale = 'lin'; }), k, 'the light');
+  assert.notEqual(at(null, d => { d.name = 'Other'; }), k, 'its name');
 });

@@ -277,3 +277,12 @@ test('a screen’s power in mW is what lands on it, in Rays as with Gaussian bea
     }
   }
 });
+
+test('the Bench panel names a glass the light meets outside its range, and the parts made of it', () => {
+  const row = (nm, more = []) => { load([{ ...SRC, wavelength: nm }, LENS, ...more, SCREEN], GAUSS); return benchRows()['Outside N-BK7\u2019s range']; };
+  assert.equal(row(632.8), undefined);
+  assert.match(row(100), /^100 nm: its formula is fitted over .*extrapolated \(L\)$/);
+  assert.match(row(100, [{ ...LENS, id: 'L2', name: 'L2', x: 20 }]), /\(L, L2\)$/, 'one row for one glass');
+  // a lens no light reaches changes no figure
+  assert.match(row(100, [{ ...LENS, id: 'L2', name: 'L2', x: 20, y: 200 }]), /\(L\)$/);
+});

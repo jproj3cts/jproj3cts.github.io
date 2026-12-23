@@ -74,6 +74,20 @@ export function rangeRows(mats, wls) {
   }
   return rows;
 }
+/* the same for every part on the open tab that light reaches, a row a glass, with the parts that are made of it: the
+   figures of the whole bench rest on those indices too */
+function benchRangeRows() {
+  const by = new Map();
+  for (const el of project.elements) {
+    if (!onTab(el)) continue;
+    const { wls, lit } = partNms(el);
+    if (lit) for (const m of el.materials || [el.material]) for (const [k, v] of rangeRows([m], wls)) {
+      const q = by.get(k + v) || { k, v, parts: new Set() };
+      q.parts.add(el.name); by.set(k + v, q);
+    }
+  }
+  return [...by.values()].map(({ k, v, parts }) => [k, v + ' (' + [...parts].slice(0, 4).join(', ') + (parts.size > 4 ? '\u2026' : '') + ')']);
+}
 /* a glass block's readout (a prism, a window, a cube, a clear imported body): its index at the light's wavelengths */
 function glassReadout(el, rows0) {
   const m = el.material;
@@ -118,6 +132,7 @@ export function benchReadout() {
   rows.push(['Dropped below the power floor', String(C.dropped || 0)]);
   const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, e.power || 0) : 0), 0);
   if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
+  rows.push(...benchRangeRows());
   return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
     : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
       (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];

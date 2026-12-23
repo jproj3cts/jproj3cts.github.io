@@ -557,3 +557,18 @@ test('no trap: the Trap tab\u2019s light and scattering are the particle\u2019s 
     say(name, T.I, S.I0, T.Psc, S.Psca);
   }
 });
+/* The closed form: a small sphere scatters as the sixth power of its diameter */
+test('a particle\u2019s diameter is a setting that can be scanned, and its scattered power a measure: d to the sixth', async () => {
+  const O = await import('../../src/ui/optimise.js'), P = await import('../../src/state/params.js');
+  for (const scatLight of [true, false]) {
+    await open([laser(), particle({ trapR: 10, scatLight, sweeps: { trapD: { min: 10, max: 40, freq: 0.5, phase: 0, wave: 'sine' } } })]);
+    const el = getEl('p');
+    assert.ok(O.measurable().includes(el));
+    assert.equal(P.getPath(el, 'trapD'), 20); assert.ok(el.sweeps.trapD, 'its sweep is kept as the file opens');
+    const p = O.scanSweep(el, 'trapD', el, 'psca', 3).map(q => q.raw);
+    near(p[1] / p[0], (25 / 10) ** 6, 2e-3); near(p[2] / p[0], 4 ** 6, 5e-3);
+    assert.equal(el.trapR, 10, 'and it is put back');
+    const S = SC.scatterNow(el, { trap: false }); near(O.metricRaw(el, 'psca'), S.Psca * 1e9, 1e-12);
+    P.setParam(el, 'trapD', 0.1); assert.equal(el.trapR, 1);
+  }
+});

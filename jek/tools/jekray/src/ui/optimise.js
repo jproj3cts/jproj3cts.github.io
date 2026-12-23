@@ -19,6 +19,7 @@ import {
   stepSince, stepValue, sweepHoldTick, sweepJob, sweepLimit, sweepMoved
 } from './sweeps.js';
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
+import { scatterStudied } from '../engines/scatter.js';
 import { loopReading } from '../engines/elec.js';
 import { loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
@@ -126,6 +127,12 @@ export const METRICS = [
     getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.u : null; } },
   { key: 'serr', fam: 'servo', on: 'servo', label: 'Error, where the loop ends (V)', fmt: plainTxt, goals: ['match', 'min', 'max'], absolute: true,
     getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.e : null; } },
+  { key: 'psca', fam: 'field', on: 'particle', label: 'Scattered power (nW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const S = scatterStudied(el); return S ? S.Psca * 1e9 : null; } },
+  { key: 'pcol', fam: 'field', on: 'particle', label: 'Scattered power collected (nW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const S = scatterStudied(el); return S ? S.collect.P * 1e9 : null; } },
+  { key: 'pcsca', fam: 'field', on: 'particle', label: 'Scattering cross-section (nm\u00b2)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const S = scatterStudied(el); return S ? S.Csca * 1e18 : null; } },
   { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mw },
   { key: 'nma', fam: 'device', on: 'netpd', label: 'Photocurrent (mA)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mA },
   { key: 'nvolt', fam: 'device', on: 'netpd', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).V },
@@ -204,7 +211,7 @@ export function partHeadline(el) {
   return '';
 }
 export const measurable = () => {                    // screens first: they are what most studies measure
-  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, netpd: 0, mirror: 1, stop: 1, servo: 1, lens: 2 }, of = e => rank[e.type === 'mirror' ? 'mirror' : metricKind(e)];
+  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, netpd: 0, mirror: 1, stop: 1, servo: 1, particle: 1, lens: 2 }, of = e => rank[e.type === 'mirror' ? 'mirror' : metricKind(e)];
   const L = project.elements.some(isServo) && loopStand(), looped = new Set(L ? L.servos : []);      // (a servo round no loop has nothing to measure)
   return project.elements.filter(e => !isServo(e) || looped.has(e)).filter(e => of(e) !== undefined).sort((a, b) => of(a) - of(b));
 };

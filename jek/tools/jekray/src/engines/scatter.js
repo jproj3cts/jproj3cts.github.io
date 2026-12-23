@@ -2,6 +2,8 @@ import { unit3 } from '../core/numeric.js';
 import { accN, accuracyKey } from '../state/accuracy.js';
 import { C_SI } from '../core/cells.js';
 import { BEAM_Z, IN_WORKER } from '../core/constants.js';
+import { hooks } from '../core/hooks.js';
+import { STUDY, studyAnswer } from '../core/study.js';
 import { EPS0, particleAz, particleIndex, particleOf } from '../core/traps.js';
 import { beamAt } from '../core/beams-hom.js';
 import { mieCoeffs, mieQ, mieTable } from '../core/mie.js';
@@ -936,6 +938,16 @@ let scatMode = null;
 export const scatModeNow = () => scatMode || (IN_WORKER ? 'off' : 'sync');
 export function setScatMode(m) { scatMode = m; }
 export function scatterCached(el) { const J = scatterPrep(el), c = J && scatFind(el.id, J.key, true); return c ? c.S : null; }
+/* the answer for a study's step: the bench's own at that step, worked out for it or waited for (core/study.js); outside
+   one, the answer kept if it is of the bench as it stands, else null. The trap is not worked out for it */
+export function scatterStudied(el) {
+  const J = scatterPrep(el);
+  if (!J) return null;
+  const has = () => { const c = scatFind(el.id, J.key, true) || scatCache.get(el.id); return c && c.key === J.key ? c.S : null; };
+  if (!has() && STUDY.step) studyAnswer('scat|' + el.id + '|' + J.key, () => { scatterNow(el, { trap: false }); return true; }, () => hooks.scatterAsk(el));
+  const S = has();
+  return S && !S.error ? S : null;
+}
 /* an answer as plain numbers and lists (a script's, a file's) */
 export const scatterPlain = S => JSON.parse(JSON.stringify(S, (k, v) => (ArrayBuffer.isView(v) ? Array.from(v) : v)));
 /* the run in one go */

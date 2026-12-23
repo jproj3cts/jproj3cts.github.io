@@ -56,6 +56,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the value can be read, or is seen to be cut. Moves of a wavelength on a part tens of mm away are what an
   interferometer's sweep is for.
 - Reproduce: at 1400x900, a mirror's ∿ beside X, type 100.0001 and 100.0002 in From and To, Tab.
+- Seen again: 23 Dec 2026, D4E: typing From = -0.0005 widens its box and moves the To box 34 px to the right (1280x720), so the click meant for To lands in From and overwrites it; five actions to redo. Two columns of a fixed width would stop it.
 
 ## US-5: The scan's plot gives no value under the pointer
 - Status: fixed in 4e867e1e. Confirmed 23 Dec 2026.
@@ -235,6 +236,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, B5E.
 - Seen again: 23 Dec 2026, met by people after the first fixes: E3E 1, dragging a group icon now opens its list, but a second drag is still needed.
 - Seen again: 23 Dec 2026, H2D 1; a second drag still needed.
+- Seen again: 23 Dec 2026, D11E, J3D: the list opens; a second drag is still needed.
 
 ## US-19: Bench's name disappears from the bar after the first change
 - Status: fixed in 321a78d9
@@ -291,6 +293,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, A3N, D3E, D6E.
 - Seen again: 23 Dec 2026, H2D 3, B7S 7; the reload warning still shows although the bench is autosaved and came back; both could not tell whether work was safe.
 - Seen again: 23 Dec 2026, D8E, D10S, D13S, D15S, D17E: all five said it made them unsure the bench would come back; it did each time.
+- Seen again: 23 Dec 2026, D4E, D11E, D14E.
 
 ## US-24: A part's panel hides the part just selected
 - Status: fixed in 4a45457e (the view moves only when the panel would cover the part)
@@ -462,6 +465,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the scan's step count in the bench or the browser. Owner's choice whether results are kept.
 - Seen again: 23 Dec 2026, D7S (Steps back to 41, plot gone)
 - Seen again: 23 Dec 2026, D3E, D6E (plot gone after reload).
+- Seen again: 23 Dec 2026, D4E, D11E: Steps and range kept, the scan’s plot not (D4E’s was a five-minute scan).
 
 ## US-40: A tolerance ± typed on the Play tab does not show on the Tolerance tab
 - Status: fixed in 08661e52
@@ -691,6 +695,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, A2N, B1N. B1N worked out that it is 16 × RMS
 - Seen again: 23 Dec 2026, B5E, D3E.
 - Seen again: 23 Dec 2026, B7S 1; "Full width 16 mm" under a 4 mm beam, on the slide the tester was making.
+- Seen again: 23 Dec 2026, I3E, J4E.
 
 ## US-56: The Bench panel gives the first source's figures on every tab, an empty one included
 - Status: fixed in fec766b2 and 622efd50
@@ -2522,6 +2527,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 1 - (1/4)^2 = 93.75% stopped; 6.25% passes, so the ray figure passes 1.23 times too much. "the rays".
 - Reproduce: Source (Even illumination), Stop 1 mm, click the Stop, Gaussian beams or field.
 - Proposed: use blockedFrom for the label. For the figure, weight each ray of an even disc by the area it stands for, or say how many rays it is counted from.
+- Seen again: 23 Dec 2026, D11E: a Gaussian source in Rays at 11 rays puts 0.562 of its power on a 3.6 mm detector, 0.681 at 101 rays; the closed form is 0.802. It happens to a Gaussian-weighted source too.
 
 ## US-231: In Gaussian beams a rotator's 5 mm aperture lets light past on the way back that went through on the way out
 - Status: open, for the owner: it needs the choice of a housing. Left as it was
@@ -2562,6 +2568,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: the fibre and chip photodiodes in all three, reading what their panels read.
 - Reproduce: any fibre laser into a fibre photodetector; sweep a setting; Sweeps > Scan.
 - Proposed: add them to measurable and readoutParts with power, current and voltage measures; an empty list should say why. (picture: c4-whole/d13-scan.png)
+- Seen again: 23 Dec 2026, D14E: an OSA, or a port’s power, still cannot be scanned.
 
 ## US-235: The Bench panel says no light crosses a tab whose light is in fibre or on a chip
 - Status: fixed in 7313759c
@@ -2672,6 +2679,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: labels on the whole axis, the title under them.
 - Reproduce: scan a rotator 0 to 90; or a screen's irradiance map in the side panel.
 - Proposed: a second row for the title.
+- Seen again: 23 Dec 2026, in a scan’s caption a zero reads “3.749e-31% (at 90)” (the picture of the fix).
 
 ## US-246: Across + on a radial profile zooms about the middle and loses the peak
 - Status: fixed in 8a123929
@@ -2722,3 +2730,243 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: kept, as the sweep's range is.
 - Reproduce: as above.
 - Proposed: keep From, To, Centre and Span with the bench, or in the browser.
+
+## US-251: In Gaussian beams a cavity's transmitted light is cut off at the power floor
+- Status: open
+- Kind: bug, high
+- Area: engines/trace.js:1467 (`minW`); the passes are summed only as far as they are traced. engines/pd-cavity.js:28 uses the solved cavity in the Diffracted field only.
+- Found: visits D4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: two 90% mirrors, 1 mW, Gaussian beams (the default), default floor 0.1%. On resonance the detector reads 0.8124 mW; the minimum reads 0.002253 mW. Right: (T/(1-R))^2 = (0.1/0.1)^2 = 1 mW and (T/(1+R))^2 = (0.1/1.9)^2 = 0.00277 mW. A sum of N = 22 round trips gives (1-0.9^22)^2 = 0.813 and 0.002251, which is what is shown: a ray of 0.1 x 0.9^k falls under 0.001 after 44 bounces. Floor 0.001%: 0.980; floor 0.00001%: 0.997. At resonance the peak reads 0.747 mW for 95% mirrors, 0.668 for 97%, 0.607 for 98% and 0.390 for 99% (all should be 1). The Scan gives the same figures. The Cavity card beside it says "Built up from what gets in 99.89x" and that the screens outside see what a real cavity sends them. Nothing says light was dropped.
+- Expected: 1 mW in every light model, or a note on the reading.
+- Reproduce: source, two mirrors facing each other (Coating by hand, 90%), photodetector behind; Sweeps > Scan the second mirror's X over +-0.0005 mm.
+- Proposed: in Gaussian light, sum the beam's round trips in closed form (the cavity engine has the round trip), or read the diode through the solved cavity as the field does. A lower floor alone does not serve a high finesse. The docs' floor paragraph speaks only of a reading of nothing.
+
+## US-252: Changing a cavity's Laser between Locked and As built leaves the detector's reading as it was
+- Status: open
+- Kind: bug, high
+- Area: engines/trace.js:650 (`traceKeyRest` leaves out `project.cavityLock`), so the trace and what is kept against it stay. ui/panel-cavity.js:85 clears `cavSolved` and `cavRunCache` only.
+- Found: visits D4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: Diffracted field, mirrors as above. Opened As built the detector reads 0.00318 mW (right: 0.00318 off resonance). Switched to Locked it still reads 0.00318. Moving the detector 0.01 mm gives 0.99943. The other way round it stays 0.99943 mW with "Circulating 0.01432, as built" beside it and a dim beam drawn. JEKray.trace() does not move it; a reload does.
+- Expected: the reading follows the choice.
+- Reproduce: Settings > Diffracted field; choose As built, then Locked, in the Cavity tab; read the detector.
+- Proposed: put `cavityLock` in the trace key.
+
+## US-253: "Locked to its strongest resonance" does nothing to a detector in Gaussian beams
+- Status: open
+- Kind: usability, medium
+- Area: engines/pd-cavity.js:26-29
+- Found: visits D4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: the default is Locked. The card says "Circulating 4.497, locked"; the detector reads 0.0038 mW, the value 1.147 GHz off resonance. The Diffracted field reads 0.99943 mW with the same setting.
+- Expected: the detector follows the lock, or says that it reads the bench as built.
+- Reproduce: as in the first entry, at Mirror 2 X = 0.
+- Proposed: goes with the first entry. If Gaussian light stays as built, grey the Laser choice there and say why.
+
+## US-254: "Circulating (x the source)" is half for an unpolarised source
+- Status: open
+- Kind: bug, medium
+- Area: ui/panel-cavity.js:138-144 (`scale` is the sum of J^2 of the first segment, 0.5 for one polarisation half; the other half is not added)
+- Found: visits D4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: the same cavity reads 8.995 with the source set to p and 4.497 unpolarised (the default). Right for both: T/(1-R)^2 = 10 going forwards, 9 after the second mirror.
+- Expected: the same figure for the same power.
+- Reproduce: open the Cavity tab; change the source's polarisation from unpolarised to p.
+- Proposed: add both halves, or scale by the source's whole power.
+
+## US-255: A broadband source through a fibre grating shows a line a third too wide, and its power moves with the grating's wavelength
+- Status: open
+- Kind: bug, high
+- Area: engines/fibre.js:429-440 (`broadSlices`, `BROAD_MAX = 801`)
+- Found: visits D14E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: LED 40 nm, grating 5 mm, dn 1.8e-4. The grating's readout: 90.11%, FWHM 0.2747 nm, 0.3785 nm between zeros; my coupled-mode sum agrees. The OSA's CSV (0.02 nm resolution): 3 dB width 0.364 nm, minima 1.165 nm apart. The port into the OSA reads 0.5132 uW at 1550, 0.4652 at 1550.03, 0.4083 at 1550.064, 0.4736 at 1549.517. Right: about 0.46 uW at all of them (LED density 2.35e-3 mW/nm x 0.283 nm of reflectance x -1.6 dB). Cause: the cap of 801 slices makes them 0.127 nm apart, each a line 0.19 nm wide, where the docs promise twelve across the filter ("an optical spectrum analyser shows the result").
+- Expected: the grating's own spectrum, and power that does not move.
+- Reproduce: fibre LED, circulator, grating, OSA on port 3; OSA 1549-1551 at 0.02 nm.
+- Proposed: slice finely only across the filters' bands and coarsely elsewhere (uneven weights). A higher cap alone would need about 4500 slices here.
+
+## US-256: The OSA's "Marker on the highest peak" shows nothing on the panel's plot
+- Status: open
+- Kind: usability, medium
+- Area: ui/instruments.js:453-475 (`osaSection` draws no marker); ui/view3d.js:1128 does
+- Found: visits D14E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: ticked, the Spectrum plot and the Readout are unchanged; no wavelength, level or width anywhere in 2D. D14E judged peak and width by eye and gave up on a figure.
+- Expected: the marker and its wavelength and dBm on the panel.
+- Reproduce: OSA with light, tick the box.
+- Proposed: draw it in `osaSection` and add a readout row. Same family as US-239.
+
+## US-257: A small fibre part cannot be dragged when the view is zoomed out
+- Status: open
+- Kind: usability, medium (about twenty actions)
+- Area: ui/render.js:2127-2134 (`portAt` takes anything within 8 px of a port), likely with the pointer handler's order (ports before bodies)
+- Found: visits D14E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: a circulator dragged by its centre moves at 1 and 0.5 px/mm and does not move at 0.2 and 0.15 px/mm (also 4 px either side): its ports cover all of it. D14E, with the bench's parts metres apart, typed X and Y instead.
+- Expected: the body moves the part, or zooming is suggested.
+- Reproduce: fibre circulator, zoom until the scale bar reads 1 m, drag it.
+- Proposed: when a part is drawn smaller than its ports' reach, give its centre to the body.
+
+## US-258: A wavelength's sweep starts hundreds of nanometres wide
+- Status: open
+- Kind: usability, medium
+- Area: ui/sweeps.js `sweepDefault` (wavelength: v+-150; `centre` falls to the general case, about half to one and a half times)
+- Found: visits D11E, D14E (J4E played the default), 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: a laser at 780.246 nm gets 630.246 to 930.246; a Bragg wavelength of 1550 gets 775 to 2325, outside the LED and the OSA span. D11E converted GHz to nm by hand. D11E also had Steps 401 on the Play tab and 41 on the Scan tab, two settings with one name.
+- Expected: a few nanometres, less for a laser on an atomic line.
+- Reproduce: the sweep button beside Wavelength, or beside Bragg wavelength.
+- Proposed: a span by what is swept (a filter: a few of its widths; a laser beside a cell: a few GHz). A frequency axis for atomic scans is the owner's choice.
+
+## US-259: After a reload a sweep is named by its field, not its label
+- Status: open
+- Kind: bug, low
+- Area: ui/sweeps-window.js:169-171 (`SWEEP_LABELS` is filled only as a panel row is built); ui/sweeps.js:51-68
+- Found: visits D14E (J4E's bench shows the lost unit), 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: "Fibre Bragg grating 1 centre" on the Play tab and "centre of Fibre Bragg grating 1" on the Scan tab, even with the panel open; no nm. "Source 1 wavelength" has no unit.
+- Expected: "Bragg wavelength (nm)", as before the reload.
+- Reproduce: sweep a grating's Bragg wavelength, reload, open Sweeps.
+- Proposed: take labels and units from the part's own field list, or keep them with the sweep.
+
+## US-260: The vapour cell's Readout has four blocks all headed "Source 1"
+- Status: open
+- Kind: usability, medium
+- Area: ui/readouts.js:348
+- Found: visits D11E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: pump and probe from one laser, each in two polarisation halves: twenty rows, the same five labels four times; 32.2% at 3.17 mW/cm2 and 21.4% at 0.363 mW/cm2 each appear twice. Which is the probe has to be worked out from the intensity.
+- Expected: blocks named by where the beam comes from, and equal halves as one.
+- Reproduce: a saturated absorption bench, click the cell, open Readout.
+- Proposed: merge the halves that agree; head each block with its direction or the last part it left.
+
+## US-261: A cemented doublet cannot be started as one, and is called "Singlet"
+- Status: open
+- Kind: usability, low
+- Area: the designer's starting design and element names (ui/lens-workspace.js, likely)
+- Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: no achromat to start from; "New design" in the bar is the design's name in a box and reads as a menu; after Insert a surface the element and its bench part stay "Singlet", with surfaces "Singlet 1/2/3". I1E also found that the default merit does not correct colour (blue and red about 150 um apart) and added the term.
+- Expected: the name follows the number of glasses; perhaps a doublet to start from.
+- Reproduce: Tools > Optics designer, insert a surface with F2 behind the singlet.
+- Proposed: rename unnamed elements by their make-up. A template is the owner's choice.
+
+## US-262: "Merit now" keeps the last run's figure after the merit is changed
+- Status: open
+- Kind: bug, low
+- Area: the Optimise panel of the lens workspace (likely ui/lens-workspace.js or the panel that keeps the run's result)
+- Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: optimised, "Merit now 0.00062436". Axial colour weight 100 changed to 1: the Merit tab reads 0.0035591; back on Optimise it still reads "Merit now 0.00062436 (0.0% lower)" and "Done: no step makes it better".
+- Expected: the current merit, or the old run cleared.
+- Reproduce: optimise, change a term's weight, return.
+- Proposed: clear the run's rows when the merit or the design changes.
+
+## US-263: "Use on a bench" puts the design on top of the parts already there
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, medium (about fifteen actions to clear)
+- Area: io/designs.js (the hand-over's placing)
+- Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: on the starter bench the field sources overlap the HeNe laser and the rays run on through the old lens, mirror and screen. The Bench panel's focal length then covers both lenses: I1E read 38.144 mm for a 100 mm design.
+- Expected: clear space, or a new tab.
+- Reproduce: from the starter bench, Tools > Optics designer, Use on a bench.
+- Proposed: a new bench tab when the current one has parts where the design would go. Owner's choice.
+
+## US-264: One click in a number places a caret, so typing adds to the old value
+- Status: open
+- Kind: usability, low
+- Area: ui/panel.js `numInput`
+- Found: visits I1E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: click on 632.8, type 486.13, Enter: "632.8486.13 is not a number: 632.8 kept". The refusal now says so (US-28, US-29).
+- Expected: the value selected on the first click.
+- Reproduce: click a source's Wavelength once and type.
+- Proposed: select all on focus; a second click places the caret.
+
+## US-265: "Design a coating..." tells a free account to save to the cloud, which is Pro
+- Status: open
+- Kind: usability, medium
+- Area: jek/tools/jekfilm/src/io/cloud.js:31
+- Found: visits I2S, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: the banner reads "Save it to the cloud (File > Save to cloud...) and it goes onto that face". The menu marks that Pro. The banner names no free route (Save as .coat, then the face's "A coating from a file (.coat)...", or "Thin-film stack"). The designer's tab has its design replaced by the face's without a word; Ctrl+Z brings it back (checked), with the banner still up. I2S gave up on the route and found "Thin-film stack" by trying the menu. From Tools > Coating designer nothing says how a coating reaches a part.
+- Expected: the banner says Pro and gives the free way.
+- Reproduce: free account, a lens face's Coating > Design a coating.
+- Proposed: word the banner by plan. A free "put it on the face" button is the owner's choice.
+
+## US-266: Closing the Scripts window leaves a script running with no sign
+- Status: open
+- Kind: usability, medium
+- Area: ui/scripts.js:459
+- Found: visits I3E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: an endless loop, Close: nothing on the bench says a script runs; reopened it shows Stop and the time still counting.
+- Expected: a mark on the bench with Stop, or Close asks.
+- Reproduce: Tools > Scripts, run `while (true) {}`, Close.
+- Proposed: a "script running, Stop" chip in the activity bar.
+
+## US-267: Small faults in Scripts
+- Status: open
+- Kind: bug, low
+- Area: ui/python.js:83-89 (`set` returns self); ui/python.js:262 with ui/scripts.js `run` ('Starting Python...' is not cleared when the script begins); ui/scripts.js:450 (`lastLang()`); ui/scripts.js:433 (`wrap: 'off'`); ui/scripts.js:41 and 63 (example comment)
+- Found: visits I3E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: a Python script ending in J.set prints "<__main__._Bench object at 0x...>". "Starting Python..." stays under the output for the whole run. New with a JavaScript script selected gives Python if Python was the last language chosen or added. The empty box's hint is one line of 167 characters, cut at the right. The example says "for mW, read a photodetector" above its own output "mw": 0.9179.
+- Expected: no object line; the status cleared; New in the language on show; the hint wrapped; the comment true.
+- Reproduce: as above.
+- Proposed: the line shows nothing for a _Bench value; clear the status at the first run; New takes `langOf()`.
+
+## US-268: A source's colour square in the Bench list stays at the old colour
+- Status: open
+- Kind: bug, low
+- Area: the Bench panel's list is not redrawn on a colour change (ui/panels.js, likely)
+- Found: visits J3D, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: colour set to #0000ff: the beam is blue, the square beside Source 1 stays rgb(101, 255, 0) until something else redraws the list.
+- Expected: blue at once.
+- Reproduce: untick Colour from its wavelength, pick a colour, look at the Bench list.
+- Proposed: redraw the list with the colour change.
+
+## US-269: Undo of an accuracy change is called "change Source 1"
+- Status: open
+- Kind: usability, low
+- Area: ui/tabs.js:196-231 (`stepWords` names the parts whose counts the accuracy moved)
+- Found: visits J3D, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: Rays, Settings > Fine: the tooltip says "Undo change Source 1"; pressing it puts accuracy back to Normal and leaves the source's settings otherwise alone.
+- Expected: "Undo accuracy".
+- Reproduce: as above with one source.
+- Proposed: compare `acc` first in `stepWords`; the same place can name the light model (US-209).
+
+## US-270: A tilted lens's "System focal length" is the in-plane one, and does not say so
+- Status: open
+- Kind: usability, low
+- Area: ui/readouts.js, the Bench panel's first-order rows (three rays in the bench plane)
+- Found: visits J3D (not noticed by the tester, who accepted the figure), 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: the lens at 21.5 deg reads 42.13 mm. By Coddington (f = 50.59, n = 1.515, factor (n cos 14.0 - cos 21.5)/(n-1) = 1.048): in the bench plane f cos^2/1.048 = 41.8 mm, out of it f/1.048 = 48.3 mm. No out-of-plane figure and no word of astigmatism (I found none in the docs).
+- Expected: both, or "in the bench plane".
+- Reproduce: a lens at 21.5 deg, read the Bench panel.
+- Proposed: a second row when the two differ.
+
+## US-271: A sweep plays slower than its Hz and nothing says so
+- Status: open
+- Kind: usability, medium
+- Area: ui/optimise.js:717 (`dt` is capped at 0.1 s a frame)
+- Found: visits J4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: J4E's 35 parts, two sweeps at 0.5 Hz. On my run (load 11 on 4 cores) troughs of the wavelength came 3.7 s apart, not 2 s. A frame that takes more than 0.1 s slows the clock in proportion. J4E estimated 10-20 s a cycle.
+- Expected: the achieved rate beside Play when it falls behind.
+- Reproduce: a large bench, play a sweep, time a cycle.
+- Proposed: show "running at x Hz" when the cap bites. Not measured: the 4 s for the Sweeps menu in 3D (no graphics card here).
+
+## US-272: A new part lands on top of the last one
+- Status: open
+- Kind: usability, low
+- Area: ui/actions.js:49-51 (view centre plus (n % 5) x 4 mm, with no look at what is there)
+- Found: visits J4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: two 25.4 mm cubes added from the rail overlap. On my run at 1280x720 they stand at (-21, 7) and (-42, 3); on J4E's at (-43, 3) and (-39, -1), where the bench began "Computing the cavity's steady state" and beam segments went from 12 to 88. No warning.
+- Expected: the nearest clear spot.
+- Reproduce: empty bench, add two beam splitters from the rail without moving either.
+- Proposed: step the new part out until its outline is clear.
+
+## US-273: "Or a set" adds to the wavelength, and Power does not say it is the total
+- Status: open
+- Kind: usability, low
+- Area: ui/parts/source.js:67
+- Found: visits J4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: Visible (3) keeps 633 and adds 450, 550, 650. The screen behind reads 0.4585 mW against 0.4589 mW for a single line, so the 1 mW is shared among four. Nothing on the panel says so.
+- Expected: "Power (all lines)", and the set named as added ones.
+- Reproduce: a source, Or a set > Visible (3).
+- Proposed: the label and a title on the row.
+
+## US-274: The account note opens over the part just added
+- Status: by design; the wording or the choice is the owner’s
+- Kind: usability, low
+- Area: io/nudges.js
+- Found: visits J4E (screen 015), 23 Dec 2026, on the build at 437da450; reproduced by a checker
+- What happens: "Save this bench as a file? Free account" sits over the middle of the bench, where new parts land, on the second part added.
+- Expected: -
+- Reproduce: signed out, new bench, add two parts.
+- Proposed: owner's choice of where it sits.

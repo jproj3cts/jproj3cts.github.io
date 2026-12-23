@@ -118,7 +118,7 @@ export function benchReadout() {
   const T = lastTrace, tab = project.tab, S = (T.systems || {})[tab], C = (T.tally || {})[tab] || {}, rows = [];
   if (S && !S.collimated && isFinite(S.efl)) {
     rows.push(['System focal length', fmtLen(S.efl)]);
-    if (S.bfd !== null) rows.push(['Back focal distance', fmtLen(S.bfd)]);
+    if (S.bfd !== null) { const L = getEl(S.last); rows.push(['Back focal distance' + (L ? ', from ' + L.name : ''), fmtLen(S.bfd)]); }
     if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
     if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
   } else if (S && S.collimated) {

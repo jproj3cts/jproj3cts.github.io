@@ -4541,6 +4541,19 @@ const TESTS = [
     wantFrom: () => TESTS_EXPECT.sysBfd,
   },
   {
+    name: 'The Bench panel names the part the back focal distance is measured from',
+    why: 'behind a fold mirror it is from the mirror, less than the lens\u2019s own BFL by the way between them, and did not say so (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const row = async () => { J.select(null); J.redraw(); await new Promise(r => setTimeout(r, 40)); return [...rigDoc().querySelectorAll('[data-readout] dt')].map(d => d.textContent).find(t => /^Back focal/.test(t)); };
+      const L = [src({ name: 'S', x: -100, width: 10, rays: 9 }), bk7Lens({ name: 'Lens' })];
+      J.load(bench('sys', L)); const lens = await row();
+      J.load(bench('sys', [...L, { type: 'mirror', name: 'Fold', x: 20, y: 0, angle: 135, diameter: 25 }])); const fold = await row();
+      if (lens !== 'Back focal distance, from Lens' || fold !== 'Back focal distance, from Fold') console.log('bfd rows', lens, fold);
+      return lens === 'Back focal distance, from Lens' && fold === 'Back focal distance, from Fold' ? 1 : 0;
+    },
+  },
+  {
     name: 'A collimated system reports as collimated',
     why: 'parallel in, parallel out',
     want: 1, tol: 0, unit: ' (1 = collimated)',

@@ -1580,7 +1580,7 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
-        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy };   // the last optic it met
+        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id };   // the last optic it met
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
         if (aCur > 0) {                       // Beer-Lambert over the path just travelled
@@ -2086,7 +2086,7 @@ function traceSceneAsPosed() {
               qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + 'g' + o.m + '.' + bounce,
               probe, probeH, tag, wk: 0, ...(anyZ ? { zh, uz: oz / lo } : {}) });
           }
-          if (probe) probeLast = { px, py, dx, dy };
+          if (probe) probeLast = { px, py, dx, dy, el: el.id };
           break;                                                     // this ray ends here; its orders carry on
         }
         if (s.kind === 'screen') {
@@ -2536,7 +2536,7 @@ function firstOrder(probes, src) {
   const efl = (ahead ? 1 : -1) * Math.abs(h / Math.tan(u));
   const D = src.width || 0;
   return {
-    efl, bfd, focus,
+    efl, bfd, focus, last: axis.last.el,       // (the part whose face the back focal distance is from)
     fnum: D > 0 ? Math.abs(efl) / D : null,
     na: D > 0 ? Math.abs(Math.sin(Math.atan(D / 2 / Math.abs(efl)))) : null,
     beam: D,

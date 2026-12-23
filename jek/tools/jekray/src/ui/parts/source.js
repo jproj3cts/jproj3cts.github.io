@@ -178,7 +178,7 @@ function polDiagram(el) {
   return box;
 }
 // (at 0 mW it is not launched at all: said beside its power)
-const darkRow = el => ({ name: 'Light', read: () => (el.power > 0 ? null : '0 mW: it sends no light') });
+const darkRow = el => ({ name: 'Light sent', read: () => (el.power > 0 ? null : 'none'), title: 'At 0 mW it sends no light, in any light model' });
 function sourcePanel(el) {
   if (el.lamp) return lampPanel(el);
   panel.append(h('h3', null, 'Light'));

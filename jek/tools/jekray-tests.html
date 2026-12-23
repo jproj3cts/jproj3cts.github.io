@@ -20202,6 +20202,36 @@ const TESTS = [
     },
   },
   {
+    name: 'A sweep of a bench slow to trace: its steps are traced by the workers, the nearest one in shown meanwhile, none traced on the page',
+    why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own: a mirror of the Fabry-Perot cavity swept over 24 steps. In its first cycle the page traced every step the workers were tracing too, half a second and more each, and stood still for it',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?ahead#demo=fabry-perot';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow;
+        for (let i = 0; i < 600 && !(W.JEKray && W.JEKray.benches && W.document.querySelector('#bench')); i++) await wait(100);
+        const J = W.JEKray; await wait(2500);
+        const d = JSON.parse(JSON.stringify(J.serialize())), M = d.elements.find(e => e.type === 'mirror');
+        d.light = { rays: false, envelope: true, field: false };
+        M.sweeps = { x: { min: M.x - 2, max: M.x + 2, freq: 0.5, phase: 0, wave: 'sine', steps: 24 } };
+        J.load(d); if (J.view3d.on()) J.view3d.set(false);
+        await J.settled(60000);
+        const slow = J.traceInfo().light > 30, at = () => J.byName(M.name).x, t0 = J.traceInfo(), places = new Set();
+        W.document.getElementById('btnPlayAll').click();
+        let most = 0;
+        for (let i = 0; i < 1200 && (i < 30 || J.layers().traced); i++) { await wait(50); places.add(at()); if (J.layers().traced) most = Math.max(most, J.layers().traced[0]); }
+        for (let i = 0; i < 60; i++) { await wait(50); places.add(at()); }
+        const t1 = J.traceInfo(), here = t1.count - t0.count; J.sweepPause();
+        const ok = !slow || (most > 0 && here <= 2 && places.size >= 8);
+        if (!ok) console.log('a sweep traced ahead: traced on the page ' + here + ', most steps in ' + most + ', places shown ' + places.size + ', a trace and its figures ' + Math.round(t0.light) + ' ms');
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'Dragging a part, typing a value and playing a sweep keep the page free: no task on it longer than 200 ms',
     why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own, with each example: michelson and fabry-perot in 2D. A part is dragged for 1.5 s by pointer events a frame apart, a number typed into its panel a key at a time, the bench’s sweeps played for 2.5 s; every task on the page’s thread over 50 ms is recorded (PerformanceObserver, longtask). The worst must stay under 200 ms: twice the 100 ms within which a reply to a hand feels immediate, for the slower computers that run the tests. Here a long task is a stall the hand feels, whatever caused it',
     want: 1, tol: 0, unit: '',

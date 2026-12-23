@@ -73,9 +73,11 @@ $$
 
 The two meet where the field engine takes in the tracer's Jones vectors, which enter conjugated.
 
-## The light while a part is dragged
+## The light while a part moves
 
 The light is never thinned or drawn coarser to keep up with a drag. A part stays under the mouse; where a bench takes longer than that to trace or its field longer to work out, the last light finished stays drawn, whole, and the next replaces it as it comes. Readings and plots that are of an earlier place are dimmed until they are of the present one.
+
+The first cycle of a sweep on a bench slow to trace goes the same way: its steps are traced in the background, and until a step is in, the nearest one before it is shown, the part and its light together.
 
 ## The 2D field on the graphics card
 

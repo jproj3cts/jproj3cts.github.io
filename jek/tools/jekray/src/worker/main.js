@@ -1,6 +1,7 @@
 import { fibreSPMLater } from '../core/pulses.js';
 import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
 import { figsFor } from '../engines/screen-stats.js';
+import { hooks } from '../core/hooks.js';
 import { lastTrace, lastTraceMs, setLastTraceKey, surfsNoted, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setParam } from '../state/params.js';
 import { modAbsorb } from '../engines/mods.js';
@@ -73,9 +74,10 @@ export function workerMain() {
       if (e.data.mods) modAbsorb(e.data.mods);                 // the mods' results the page has (their code never comes here)
       // the particles' answers the page has, for a full trace to be taken as the page's own (page/workers.js)
       const keepScat = () => { if ((kind === 'fullany' || kind === 'trace') && args && args.scat) for (const [sid, k, S] of args.scat) scatKeep(sid, k, S, true); };
-      if (proj) { loadProject(JSON.parse(proj)); keepScat(); traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
+      // (a sweep's step to be traced alone: traced once, at the step, not here first as the bench was sent)
+      if (proj) { loadProject(JSON.parse(proj)); keepScat(); if (kind !== 'steptrace') traceScene(); bench = { key: null, R: null }; sent = { bench: null, vol: '', screens: new Map() }; }
       else if (e.data.mods) { traceScene(); bench = { key: null, R: null }; }   // traced again with them
-      if ((proj || e.data.mods) && wLoad) lastTrace.cavLoad = wLoad;
+      if ((proj || e.data.mods) && wLoad && kind !== 'steptrace') lastTrace.cavLoad = wLoad;
       const before = kind === 'cavity' ? null : new Map(cavSolved);
       const transfer = [];
       let out = null;
@@ -156,6 +158,14 @@ export function workerMain() {
         // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
         if (coarse) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
         setPopCoarse(0);
+      } else if (kind === 'steptrace') {
+        // a sweep's step traced, and nothing else (ui/sweeps.js tracesAhead); held: its particles' light held, as the
+        // page has it while their scattering is still being solved
+        for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }
+        const was = hooks.scatHeld;
+        hooks.scatHeld = () => !!args.held;
+        try { traceScene(); out = stepTrace(args.figs); } finally { hooks.scatHeld = was; }
+        if (out) out.held = !!args.held;
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
         const el = getEl(args.id);

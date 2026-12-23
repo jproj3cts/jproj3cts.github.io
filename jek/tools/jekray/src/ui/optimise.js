@@ -6,7 +6,7 @@ import { elementSurfaces } from '../core/stl.js';
 import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
-import { holdTrace, paraxial, setLastTraceKey, traceKeyRestNow, traceScene } from '../engines/trace.js';
+import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
 import { isNetPd, netPdReading } from '../engines/detector.js';
@@ -15,7 +15,7 @@ import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing, renderedPeriod,
   sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
-  sweepJob, sweepLimit, sweepMoved
+  sweepJob, sweepLimit, sweepMoved, tracedStep, tracesStop
 } from './sweeps.js';
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { scatterStudied } from '../engines/scatter.js';
@@ -814,6 +814,8 @@ export function tick(t) {
     tq = (((playStep % n) + n) % n);
     const D = fieldRendered.done;
     if (D && D.size) for (let k = 0; k < n && !D.has(tq); k++) tq = (tq - 1 + n) % n;
+    // (its steps still being traced ahead: the nearest that is, or none moves yet)
+    tq = tracedStep(tq, n);
   } else setPlayStep(null);
   paceStep(t, last, clockT - from);
   let moved = !!P;
@@ -825,16 +827,18 @@ export function tick(t) {
     // FIELD_FRAMES), the same points its field is rendered at. The step by its
     // number in the cycle, as stepValue has it, so each cycle comes back to the very same values: each step's trace, 3D
     // light and particle's answer are kept and found again, and the rays match the field rendered for the step
-    const n = fieldFramesOf(sw), own = P ? 0 : Math.round(clockT * n * sw.freq);
+    const n = fieldFramesOf(sw), own = P ? 0 : tracedStep(((Math.round(clockT * n * sw.freq) % n) + n) % n, n);
+    if (own === null || tq === null) { moved = false; continue; }
     const was = getPath(el, p.path);
-    setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, ((own % n) + n) % n, n, 1 / sw.freq));
+    setParam(el, p.path, P ? stepValue(sw, tq, fieldRendered.n, P) : stepValue(sw, own, n, 1 / sw.freq));
     if (getPath(el, p.path) !== was) moved = true;
     sweepMoved(el, p.path);
   }
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
   // (still on the step it was at, there is nothing to trace or draw)
-  if (moved) { traceScene(); syncPanel(); requestRender(); }
+  // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
+  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c) tracesStop(); syncPanel(); requestRender(); }
   sweepsSync();
   setAnimFrame(requestAnimationFrame(tick));
 }

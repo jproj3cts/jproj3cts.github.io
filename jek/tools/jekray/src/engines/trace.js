@@ -844,7 +844,7 @@ export const TRACE_STATEFUL = new Set(['gain', 'cell']);
 let traceStoreTest = false;
 export function setTraceStoreTest(on) { traceStoreTest = !!on; dropTraceStore(); }
 /* whether traces may be kept on this bench at all, and whether they are now: while a sweep plays */
-const traceStoreCan = () => (!TEST_MODE || traceStoreTest) && !IN_WORKER && !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
+export const traceStoreCan = () => (!TEST_MODE || traceStoreTest) && !IN_WORKER && !MODS.packs.size && !project.elements.some(e => TRACE_STATEFUL.has(e.type));
 // (or the bench at one of the steps of the sweeps' run, paused: its slider pulled along a sweep already worked out)
 export const traceStoreOn = () => traceStoreCan() && (hooks.playing() || (!!stepStore.run && stepNow() !== null));
 /* the particles' answers a trace was made with, [id, key] each, or null when one was still to come for it */
@@ -880,11 +880,12 @@ export const traceKeepable = T => !!T && !!traceParts(T);
    back to the page's own laser, as a trace here leaves them. Taken only while traces are kept (traceStoreOn), and never
    over one the page traced itself. */
 export const traceKeyRestNow = () => traceKeyRest();
-export function keepTraceFrom(rest, T, ms, list, step) {
+export function keepTraceFrom(rest, T, ms, list, step, held) {
   // (while a sweep plays, or one's steps are being worked out ahead of it: stepStore.run)
   if (!traceStoreCan() || !(hooks.playing() || stepStore.run) || !T || typeof rest !== 'string') return false;
-  const key = loadGen + '|' + MODS.rev + '|' + rest;
-  if (traceStore.has(key)) return false;
+  // (held: traced with its particles' light held, as the page has it while their scattering is solved: heldMark)
+  const key = loadGen + '|' + MODS.rev + '|' + (held ? 'H|' : '') + rest;
+  if (traceStore.has(key)) return true;
   keepTrace(key, T, ms, sourcesFrom(list), step);
   return traceStore.has(key);
 }

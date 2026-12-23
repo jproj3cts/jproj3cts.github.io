@@ -35,7 +35,7 @@ import {
 import { hitTest, wirePointer } from './pointer.js';
 import { getPath, setParam } from '../state/params.js';
 import {
-  benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, scatLayerHeld, play, playAll, playing,
+  benchToSave, fieldFrames, fieldHeld, fieldReadouts, fieldRendered, pauseAll, TRACES, scatLayerHeld, play, playAll, playing,
   renderedPeriod, showActivityNow, activityBars, activityNow, frameBytes, framesBytes, setFrameBudget,
   setSweepHoldLimit, setSweepPreview, stepValue, sweepHolding, SW, sweepEdited, sweepJob, updateActivity
 } from './sweeps.js';
@@ -77,7 +77,7 @@ import { HEAVY_MS, clipNote, fieldCost, popShown } from './heavy.js';
 import { popScreenPrep } from '../engines/diffraction.js';
 import { aberCache, aberrations, liveScreens, popScreenCache, trapOf } from '../engines/pd-cavity.js';
 import { pulseReport } from '../engines/pulse.js';
-import { trapReport } from '../engines/screen-stats.js';
+import { lightMs, trapReport } from '../engines/screen-stats.js';
 import {
   addElement, alignEls, changed, clipOf, fitView, measureLabels, measureOpl, measureSnap, pasteClip, rotateEls,
   setStatus, toast, updateUndoButtons, wireActions
@@ -284,7 +284,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
     // a particle's scattered light held or launched in the trace on show; frames drawn so far
     layers() { const P = (lastTrace.scat && lastTrace.scat.parts) || {}, st = Object.values(P).map(R => R.state);
-      return { rendering: !!sweepJob, fieldHeld: fieldHeld(), fieldDrawn: popShown.key !== null, scatHeld: scatLayerHeld(), scat: st, drawn: drawCount, playing: playing.size }; },
+      return { rendering: !!sweepJob, fieldHeld: fieldHeld(), fieldDrawn: popShown.key !== null, scatHeld: scatLayerHeld(), scat: st, drawn: drawCount, playing: playing.size, traced: TRACES.run && [TRACES.run.in.size, TRACES.run.n] }; },
     // (tests) a sweep's traces kept while it plays, as off the tests they are (TEST_MODE keeps none unless asked)
     traceStoreTest(on) { setTraceStoreTest(on); },
     // (tests) the sweeps' one store (engines/sweep-store.js): what it holds, and every kept step against working it out again
@@ -353,7 +353,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     /* how strongly this tab's rays are drawn for their number (1 full; many rays are each drawn fainter), and the
        straight legs counted */
     rayDensity() { let legs = 0; for (const r of lastTrace.rays) if (r.bench === project.tab) legs += rayLegs(r) + 1; return { legs, density: rayDensity(legs) }; },
-    traceInfo() { return { ms: lastTraceMs, current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
+    traceInfo() { return { ms: lastTraceMs, light: lightMs(), current: lastTraceKey === traceKeyNow(), rays: lastTrace.rays.length, count: traceCount, background: TW.n, stored: traceStore.size, restored: traceStoreHits }; },
     // fibres: join two ports by element name and port number; what a fibre photodiode reads
     connect(a, pa, b, pb, len, loss) { project.fibres = project.fibres || []; project.fibres.push({ id: uid(), a: [this.byName(a).id, pa], b: [this.byName(b).id, pb], len: len ?? 1, loss: loss ?? 0 }); traceScene(); },
     elScreen(name) { const el = this.byName(name); return [sx(el.x), sy(el.y)]; },

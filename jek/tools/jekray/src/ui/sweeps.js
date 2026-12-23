@@ -2,7 +2,7 @@ import { reachHeld } from '../core/geometry.js';
 import { spmAsked } from '../core/pulses.js';
 import { V, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
-import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene } from '../engines/trace.js';
+import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene, traceStoreCan } from '../engines/trace.js';
 import { lightMs } from '../engines/screen-stats.js';
 import {
   STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete,
@@ -175,7 +175,47 @@ export function allSweeps() {
    step. */
 export const TRACE_SHARE_MS = 30;
 export function traceAhead(t, step) {
-  if (t) keepTraceFrom(t.rest, t.T, t.ms, t.V, step);
+  return !!t && keepTraceFrom(t.rest, t.T, t.ms, t.V, step, t.held);
+}
+/* A sweep's steps traced ahead of its first cycle, on a bench slow to trace: by the render workers, the traces alone and
+   before any field, coarse to fine as the field is rendered. Until each is in the play shows the nearest step before it
+   that is, the part and its light of that one step (ui/optimise.js tick), so the page traces none of them itself: it did,
+   each step as it came, while the workers traced the same ones. in: the steps in. Over (run null) once all are, or where
+   they cannot be kept, or are for another bench than the page now has: the play then traces as it goes. */
+export const TRACES = { run: null };
+export const tracesStop = () => { TRACES.run = null; };
+function tracesAhead(list, n, valueAt, live) {
+  tracesStop();
+  const pool = lightMs() > TRACE_SHARE_MS && traceStoreCan() && !closeupOnShow() && swPool();
+  if (!pool) return Promise.resolve(false);
+  const run = TRACES.run = { in: new Set(), n, held: scatLayerHeld() }, proj = fwProject(), order = sweepCoarseToFine(n), on = () => TRACES.run === run && run.held === scatLayerHeld() && live();
+  let next = 0;
+  const one = async W => {
+    while (on() && next < order.length) {
+      const i = order[next++], sets = list.map(([el, path]) => [el.id, path, valueAt(el, path, i)]);
+      const o = await swAsk(W, proj, { sets, figs: figIds(), held: run.held }, 'steptrace');
+      if (!on()) return;
+      if (!traceAhead(o, stepKeyOf(sets))) { tracesStop(); return; }
+      run.in.add(i);
+      syncPanel();
+    }
+  };
+  // (true: every step's trace is kept as the play will want it to the end, so the fields' jobs need not send them)
+  return Promise.all(pool.map(one)).then(() => on() && run.in.size === n && !run.held, () => false).then(all => { if (TRACES.run === run) tracesStop(); if (!sweepJob) swRelease(); return all; });
+}
+/* the step to show for step i of n while the steps are being traced ahead: i, or the nearest before it that is in; null
+   when none is yet (the bench stays as it is). i as it is when nothing is traced ahead for the bench as it stands */
+export function tracedStep(i, n) {
+  const R = TRACES.run;
+  if (!R || R.n !== n || R.held !== scatLayerHeld()) return i;
+  for (let k = 0; k < n; k++) { const j = (((i - k) % n) + n) % n; if (R.in.has(j)) return j; }
+  return null;
+}
+/* the steps of a cycle, coarse to fine: every 8th, then every 4th, 2nd, and the rest */
+function sweepCoarseToFine(n) {
+  const order = [], seen = new Set();
+  for (let st = 8; st >= 1; st >>= 1) for (let i = 0; i < n; i += st) if (!seen.has(i)) { seen.add(i); order.push(i); }
+  return order;
 }
 /* the run the sweeps' store keeps steps for (engines/sweep-store.js): these sweeps over n steps of the cycle */
 function sweepRun(list, n, period) {
@@ -278,9 +318,13 @@ function plainRun(list) {
 function aheadPlain() {
   const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
   const n = plainRun(list);
-  if (!n || !project.elements.some(e => e.type === 'particle')) return;
+  tracesStop();
+  if (!n) return;
+  const at = (e, p, i) => stepValue(e.sweeps[p], i, n, 1 / e.sweeps[p].freq), live = () => list.every(([e, p]) => getEl(e.id) && e.sweeps && e.sweeps[p] && playing.has(sweepKey(e, p)));
   // (it plays at once; the particles' scattered light is added when every step's is solved: scatLayerHeld)
-  const run = particlesAhead(list, n, (e, p, i) => stepValue(e.sweeps[p], i, n, 1 / e.sweeps[p].freq), () => list.every(([e, p]) => getEl(e.id) && e.sweeps && e.sweeps[p] && playing.has(sweepKey(e, p))));
+  const run = project.elements.some(e => e.type === 'particle') ? particlesAhead(list, n, at, live) : null;
+  tracesAhead(list, n, at, live);
+  if (!run) return;
   Promise.resolve(run).then(() => { requestRender(); syncPanel(); });
 }
 export function play(el, path) {
@@ -932,8 +976,9 @@ export function swAsk(W, proj, args, kind) {
     // (a step's swept values change the worker's bench from the one it was sent: until it is sent the bench again, only
     // another step, which sets them all again, may take it as it is. A 3D view's share of a paused step's field asked of a
     // worker still at the last step it rendered was answered as another bench's, and asked again, for ever)
-    if (W.sent !== proj || (W.stepped && msg.kind !== 'step')) { msg.proj = proj; W.sent = proj; W.stepped = false; }
-    if (msg.kind === 'step' && args && args.sets && args.sets.length) W.stepped = true;
+    const steps = /^step/.test(msg.kind);
+    if (W.sent !== proj || (W.stepped && !steps)) { msg.proj = proj; W.sent = proj; W.stepped = false; }
+    if (steps && args && args.sets && args.sets.length) W.stepped = true;
     W.w.postMessage(msg);
   });
 }
@@ -976,12 +1021,11 @@ let previewMs = 3000, previewOff = false;
 /* (the tests: the least full render a preview is made for, ms; off: false) */
 export function setSweepPreview(ms) { previewOff = ms === false; previewMs = ms > 0 || ms === 0 ? ms : 3000; }
 function renderOnPool(pool, list, n, cyc, job, onDone) {
-  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), trace = lightMs() > TRACE_SHARE_MS && !MODS.packs.size;
+  const live = () => sweepJob === job, proj = fwProject(), ids = fieldReadouts().map(e => e.id), traps = trapScreens(), prep = modsPrep(list), slow = lightMs() > TRACE_SHARE_MS && !MODS.packs.size;
+  let trace = slow;
   const gone = () => list.some(([el, path]) => !getEl(el.id) || !el.sweeps || !el.sweeps[path]);
   const keys = new Set(list.map(([el, path]) => sweepKey(el, path)));
-  // coarse to fine: every 8th step, then every 4th, 2nd, and the rest
-  const order = [], seen = new Set();
-  for (let st = 8; st >= 1; st >>= 1) for (let i = 0; i < n; i += st) if (!seen.has(i)) { seen.add(i); order.push(i); }
+  const order = sweepCoarseToFine(n);
   let first = Math.ceil(n / 8);
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
@@ -1077,7 +1121,9 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
   job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) jobStopped(job); swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
-  Promise.all(pool.map(runOne)).then(() => {
+  // (playing beside it on a bench slow to trace: the steps' traces first, which the play goes by, then their fields)
+  const stepsTraced = slow && job.layered ? tracesAhead(list, n, (el, path, i) => stepValue(el.sweeps[path], i, n, cyc()), () => live() && !gone()) : Promise.resolve(false);
+  stepsTraced.then(all => { if (all) trace = false; job.t0 = performance.now(); return Promise.all(pool.map(runOne)); }).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;
     // the preview is in: added to the playing sweep, and every step it holds rendered again in full, each put in its place

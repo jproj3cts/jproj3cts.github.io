@@ -712,7 +712,6 @@ export function loadProject(data) {
     ...(isOpticUid(data.uid) ? { uid: data.uid } : {}),       // a design's (.optic, .rfd): what benches using it are linked by
   };
   setProject(p);
-  studiesNew();                              // (what was found on the bench before is not this one's)
   for (const e of data.elements) {
     // a screen's particle (files before 1.1): a Particle part of its own beside the screen, which keeps the rest
     if (e && e.type === 'screen' && e.trap === 'sphere') {
@@ -743,6 +742,7 @@ export function loadProject(data) {
   if (st.holes === false) p.style.holes = false;
   hooks.benchStyleShown();      // after the page is set up, on first load
   p.boxes = bxNorm(data.boxes, p);
+  studiesNew();                 // (read whole: what was found on the bench before is not this one's)
   return p;
 }
 

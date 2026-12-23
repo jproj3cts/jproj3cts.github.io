@@ -169,3 +169,15 @@ test('light that fills its grid is said to: behind the examples’ slits and for
   for (const clean of ['vortex-beams', 'michelson', 'mach-zehnder']) assert.deepEqual(full(clean), [], clean);
   assert.ok(FILL_FULL > 0.5 && FILL_FULL < 1);
 });
+
+test('a double slit’s outer fringes on the profile are as high as sinc² has them, between the grid’s samples too (SP-36)', () => {
+  // slits a = 0.125 mm wide, b = 1 mm apart, at the focus of a lens: maxima every lambda f / b under sinc²(n a / b)
+  const demo = JSON.parse(fs.readFileSync(new URL('../../../demos/youngs-double-slit.jekray', import.meta.url)));
+  const [S, T, D] = demo.elements;
+  Object.assign(S, { x: -75, popN: 512 }); Object.assign(T, { x: -50, aperture: 0.125, sep: 1, sweeps: {} }); Object.assign(D, { x: 16.19, length: 25 });
+  const L = { type: 'lens', id: 'L', name: 'Lens', x: -35, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] };
+  const { x, I } = run({ ...demo, elements: [S, T, L, D] }).screen(D.name).cutX, top = Math.max(...I), peaks = [];
+  for (let i = 1; i < I.length - 1; i++) if (x[i] > 0.01 && I[i] > I[i - 1] && I[i] >= I[i + 1] && I[i] > 0.05 * top) peaks.push(I[i] / top);
+  assert.ok(peaks.length >= 4, 'four fringes drawn: ' + peaks);
+  for (let n = 1; n <= 4; n++) { const u = Math.PI * n * 0.125, want = (Math.sin(u) / u) ** 2; assert.ok(Math.abs(peaks[n - 1] - want) < 0.01, 'fringe ' + n + ': ' + peaks[n - 1] + ' for ' + want); }
+});

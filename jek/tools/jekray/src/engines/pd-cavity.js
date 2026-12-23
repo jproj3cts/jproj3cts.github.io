@@ -15,6 +15,7 @@ import { field2I, popStats2 } from './field2d.js';
 import { popRun, popRunGen, segW } from './beam-tree.js';
 import { diffFns, popDiffraction, popScreenPrep, popStrehlFill, popStrehlSet, popTrapOf, popTrapSet, segFieldAt } from './diffraction.js';
 import { cavLoadKey } from './scatter-cavity.js';
+import { stepStore } from './sweep-store.js';
 
 /* ---------- A photodiode behind a cavity ----------
    The tracer follows a cavity's light round only as many times as its interaction limit
@@ -175,37 +176,52 @@ export function detectorField(el, R) {
    a slow drive (a square wave's two, a sine's several: engines/elec.js), each sending its own light to a photodiode or a
    fibre tip. With one answer kept, the levels took turns to replace it, each answer asked for the other's again, and the
    worker never stopped (a modulator on a 1 Hz square wave, a reading or a tip's coupling asked for without end). Up to
-   ANSWERS_KEPT are kept, the latest shown meanwhile; one is asked for at a time. */
-const ANSWERS_KEPT = 16;
+   ANSWERS_KEPT are kept, and while a sweep plays one for each of its steps and more while they are small (a sweep of 24
+   steps on 16 answers would ask for every one of them again each cycle). One is asked for at a time.
+   Until the answer for the bench as it stands is in, the latest one is given marked old: it is another bench's, and what
+   is read from it is pending, never kept as this one's own (deviceMemo). answersLate counts the times that happened,
+   answersGen the answers come back, whatever they were. */
+const ANSWERS_KEPT = 16, ANSWERS_BYTES = 96e6;
+export let answersLate = 0, answersGen = 0;
+// (worked out on the spot in the tests and in the worker; a test of the waiting itself asks the stand-in for one)
+let answersHere = TEST_MODE;
+export function setAnswersHere(on) { answersHere = on; }
 function workerAnswer(cache, el, key, kind, now, took) {
   // (a study's step: its own answer, never the last one shown nor one kept for the page; the electronics and the network read it again)
   if (STUDY.step) {
     const r = studyAnswer(kind + '|' + el.id + '|' + key, () => { took(); return now(); },
       () => hooks.fwRequest(kind, kind + ':' + el.id, { id: el.id }).then(o => { took(); return o && o.key === key ? o.r : undefined; }));
+    if (r === undefined) answersLate++;
     return r === undefined ? null : r;
   }
   let c = cache.get(el.id);
   if (c && c.got.has(key)) return c.got.get(key);
-  if (TEST_MODE || !hooks.fieldWorker()) { const r = now(); keepAnswer(cache, el.id, key, r); return r; }
-  if (!c) cache.set(el.id, c = { got: new Map(), last: null, asked: null });
+  if (answersHere || !hooks.fieldWorker()) { const r = now(); keepAnswer(cache, el.id, key, r); return r; }
+  if (!c) cache.set(el.id, c = { got: new Map(), last: null, old: null, asked: null });
   // while the bench keeps changing, the answer being worked out is finished and shown (the last one meanwhile), then the
   // next is asked for
   if (!c.asked) {
     c.asked = key;
     hooks.fwRequest(kind, kind + ':' + el.id, { id: el.id }).then(o => {
       if (cache.get(el.id) !== c) return;
-      c.asked = null;
+      c.asked = null; answersGen++;
       if (o && o.key === key) { keepAnswer(cache, el.id, key, o.r); took(); }
       deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { cache.delete(el.id); hooks.syncPanel(); });
+    }).catch(() => { cache.delete(el.id); answersGen++; hooks.syncPanel(); });
   }
-  return c.last;
+  answersLate++;
+  if (c.last && !c.old) c.old = Object.assign(Array.isArray(c.last) ? c.last.slice() : Object.assign({}, c.last), { old: true });
+  return c.last && c.old;
 }
+/* the numbers an answer holds, in bytes: a face's legs bring their fields' samples */
+const answerBytes = r => Array.isArray(r) ? r.reduce((a, h2) => a + Object.values(h2.G || {}).reduce((b, v) => b + (ArrayBuffer.isView(v) ? v.byteLength : 0), 0), 0) : 0;
 function keepAnswer(cache, id, key, r) {
   let c = cache.get(id);
-  if (!c) cache.set(id, c = { got: new Map(), last: null, asked: null });
-  c.got.delete(key); c.got.set(key, r); c.last = r;
-  while (c.got.size > ANSWERS_KEPT) c.got.delete(c.got.keys().next().value);
+  if (!c) cache.set(id, c = { got: new Map(), last: null, old: null, asked: null });
+  c.got.delete(key); c.got.set(key, r); c.last = r; c.old = null;
+  const steps = stepStore.run ? stepStore.run.keys.size : 0;
+  let bytes = 0; for (const v of c.got.values()) bytes += answerBytes(v);
+  while (c.got.size > Math.max(ANSWERS_KEPT, steps) && (bytes > ANSWERS_BYTES || c.got.size > 4096 || !steps)) { const [k, v] = c.got.entries().next().value; bytes -= answerBytes(v); c.got.delete(k); }
 }
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
@@ -237,7 +253,7 @@ export function faceFieldLegs(el, R) {
 }
 const faceKey = (el, J) => J.key + '|face' + JSON.stringify([el.x, el.y, el.angle, el.length]) + cavLoadKey();
 /* its legs now: at once in the tests and the worker, from the worker on the page (null while they are worked out; meanwhile
-   the legs of the bench as it was, as a detector's reading is) */
+   the legs of the bench as it was, marked old, as a detector's reading is) */
 const faceFieldCache = new Map();
 export let faceFieldGen = 0;
 export function faceFieldResult(el) {

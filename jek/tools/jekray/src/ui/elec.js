@@ -309,7 +309,7 @@ function customDcEditor(el) {
         ' to declare variables, and ', h('code', null, 'if / else'), ' to choose a calculation. End declarations and assignments with a semicolon.'),
       h('dt', null, 'Example'), h('dd', null, example, 'Enter ', h('code', null, 'output'), ' at the return line.')));
   const sampleValue = () => input.value === 'V' ? '8' : input.value === 'A' ? '0.001' : '';
-  const sample = h('input', { id: id + 'sample', type: 'number', step: 'any', value: sampleValue() });
+  const sample = h('input', { id: id + 'sample', type: 'number', autocomplete: 'off', step: 'any', value: sampleValue() });
   const sampleLabel = h('label', { for: sample.id });
   const status = h('output', { class: 'rt-script-out', role: 'status', 'aria-live': 'polite' });
   const settings = () => ({ input: input.value || null, output: output.value || null, body: body.value.trim(), returnName: returnName.value.trim() });

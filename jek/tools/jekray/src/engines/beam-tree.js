@@ -587,7 +587,7 @@ export function* popRunGen(beams, srcs, opts = {}) {
     // branches that run together add as fields, so they are drawn as one
     const items = popGroups(segs);
     // (on the card: every group's cuts asked for, and read back together)
-    if (card) { for (const item of items) popSlicesAhead([item], opts.per); yield gpuCuts(); }
+    if (card) { yield* together(items.flatMap(g => (g.members.length > 1 ? g.members.filter(m => m.F0.g).map(m => cardPre(m.F0)) : []))); for (const item of items) popSlicesAhead([item], opts.per); yield gpuCuts(); }
     for (const item of items) {
       // (slices kept from a run of the same light are drawn as they are: see popSliceCache)
       const sk = sliceKey(item, opts.per), kept = sk ? sliceGet(sk) : undefined;
@@ -767,8 +767,36 @@ export function popGroupAhead(item, ts) {
   }
 }
 /* The cut through a group at distance t along its lead: every member's field, in the
-   lead's frame, with its Jones vector, added. gain is the power the sum carries. */
+   lead's frame, with its Jones vector, added. gain is the power the sum carries, and top the irradiance its slice is
+   drawn against: the brightest of the light that carries real power (REAL_SHARE of the group's). A stray reflection
+   brought to a focus among a wide beam is far brighter there than the beam, with a thousandth of its light: drawn
+   against that, the whole beam went dark at the stray's focus. It is all still in the sum, its focus drawn as bright as
+   the slice goes. */
+const REAL_SHARE = 0.05;
+/* the power a segment's field carries as it starts, stops and rims on its way counted (the tracer's own figure is of the
+   beam's axis, and a ghost wider than its lens has lost most of that); on the card, from the sums read back with its cuts */
+const segPowers = new WeakMap();
+function segPower(sg) {
+  let p = segPowers.get(sg);
+  if (p === undefined) {
+    const F = sg.F0;
+    try { p = (F.g ? F.gpre.S : sg.eng === '2d' ? popStats2(F) : popStats(F)).power * segW(sg); } catch (err) { /* no samples left to add up */ }
+    segPowers.set(sg, p = p >= 0 ? p : popWJ(sg.b));
+  }
+  return p * (sg.boost || 1);
+}
 export function popGroupCut(item, t) {
+  const cuts = new Map(), C = groupCut(item, t, cuts), max = I => I.reduce((a, v) => (v > a ? v : a), 0);
+  const all = [...cuts.keys()], wAll = all.reduce((a, m) => a + segPower(m), 0), real = all.filter(m => segPower(m) >= REAL_SHARE * wAll);
+  C.top = max(C.I);
+  if (!real.length || real.length === all.length) return C;
+  const peak = m => { const c = cuts.get(m), v = !!c.re2; let p = 0; for (let i = 0; i < c.re.length; i++) p = Math.max(p, c.re[i] ** 2 + c.im[i] ** 2 + (v ? c.re2[i] ** 2 + c.im2[i] ** 2 : 0)); return v ? p : p * popWJ(m.b); };
+  const P = Math.max(...real.map(peak));
+  // (only where a weak one is bright enough to matter: its field adds, so a ten-thousandth of the irradiance is 2% of the peak)
+  if (all.some(m => !real.includes(m) && peak(m) > 1e-4 * P)) C.top = Math.min(C.top, max(groupCut({ lead: item.lead, members: real }, t, cuts).I) || Infinity);
+  return C;
+}
+function groupCut(item, t, cuts) {
   const L = item.lead.b, exLx = -L.dy, exLy = L.dx;
   const Px = L.x0 + L.dx * t, Py = L.y0 + L.dy * t;
   const parts = [];
@@ -777,7 +805,8 @@ export function popGroupCut(item, t) {
     const b = m.b, ox = Px - b.x0, oy = Py - b.y0;
     const tm = ox * b.dx + oy * b.dy;
     if (tm < -1e-9 || tm > b.len + 1e-9) continue;
-    const c = m.leg.cutC(clamp(tm, 0, b.len));
+    const c = cuts.get(m) || m.leg.cutC(clamp(tm, 0, b.len));
+    cuts.set(m, c);
     const x0 = -b.dy * ox + b.dx * oy, cx = exLx * -b.dy + exLy * b.dx, cz = exLx * b.dx + exLy * b.dy;
     const reach = Math.abs(x0) + Math.max(2.5 * c.w, 1.3 * popCutExtent(c));
     parts.push({ c, x0, cx, cz, reach, dz: b.dx * L.dx + b.dy * L.dy, J: popJ(b), par: b.par, wJ: popWJ(b) * (m.boost || 1), kn: c.k, L: (b.gpl || 0) + (b.ng || b.n) * tm + lagOf(m.src) });
@@ -795,7 +824,7 @@ export function popGroupCut(item, t) {
   // (popSlices). Yin at half of Yg is the even spacing itself.
   const wAll = parts.reduce((a, p) => a + p.wJ, 0);
   let Yin = 0.5 * Yg;
-  for (const p of parts) if (p.wJ >= 0.05 * wAll) Yin = Math.min(Yin, p.reach);
+  for (const p of parts) if (p.wJ >= REAL_SHARE * wAll) Yin = Math.min(Yin, p.reach);
   const even = Yin === 0.5 * Yg, dys = even ? null : new Float64Array(M);
   // a laser with a line of its own: the members add as its incoherent parts (cohModes)
   const cm = cohModes(item.lead.src, parts.map(p => p.L)), vs = cm ? parts.map(() => [0, 0, 0, 0]) : null;

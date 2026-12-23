@@ -6,7 +6,7 @@ import { wavelengthColour } from '../core/colour.js';
 import { deg } from '../core/maths.js';
 import { getEl } from '../state/elements.js';
 import { maskOf } from '../core/geometry.js';
-import { cosmeticMark, lastTrace, traceIsBench, traceStoreOn, tracing, vdot3 } from './trace.js';
+import { cosmeticMark, lastTrace, traceIsBench, traceStoreOn, traceBeingMade, vdot3 } from './trace.js';
 import { popInside, popLeg, popRadii, popSurface, qdht } from './field.js';
 import { beamAxes, popScreen } from './phase-screen.js';
 import { fft, fieldComps, popLeg2, popSurface2 } from './field2d.js';
@@ -431,7 +431,7 @@ export function findCavities() {
     list.push(c);
   }
   cavCache = { trace: lastTrace, list };
-  if (lastTrace && traceStoreOn() && (tracing() || traceIsBench())) cavKept.set(lastTrace, Object.assign(cavCache, { mark: cosmeticMark() }));
+  if (lastTrace && traceStoreOn() && (traceBeingMade() || traceIsBench())) cavKept.set(lastTrace, Object.assign(cavCache, { mark: cosmeticMark() }));
   return list;
 }
 function cavAnalyse(path, s, p, beams) {

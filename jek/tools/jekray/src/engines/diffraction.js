@@ -2,17 +2,18 @@ import { fanEdge, fanEdgeIsAuto } from '../core/fan-edge.js';
 import { accN } from '../state/accuracy.js';
 import { refIndex } from '../core/glass.js';
 import { AMU, C_SI } from '../core/cells.js';
-import { EPS0, TRAP_ATOMS, airIndex, particleOf, sphereAlpha, trapAlpha } from '../core/traps.js';
+import { EPS0, TRAP_ATOMS, airIndex, particleOf, sphereAlpha, spherePush, trapAlpha } from '../core/traps.js';
 import { cohModes, lagOf, lasersIn, splitRoot } from '../core/coherence.js';
 import { allSources, beamOn, getEl, lightMode } from '../state/elements.js';
 import { frame, toLocal } from '../core/mask.js';
 import { lastTrace } from './trace.js';
 import { arrival3 } from './fibre-face.js';
 import {
-  field2LineAt, halfWidthOf, ihankel, interpL, popFieldSeries, popFine, popGuard, popInside, popIntensityAt, popInvR,
+  field2LineAt, field2LineFine, halfWidthOf, ihankel, interpL, popFieldSeries, popFine, popGuard, popInside, popIntensityAt, popInvR,
   popPower, popRadii, popResidual, popStats, popW, qdht
 } from './field.js';
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
+import { vfFar } from './pupil-sum.js';
 import { cdft, cmulPhase, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
 import { openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
@@ -305,8 +306,8 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   // the particle: its polarisability (SI, complex) and mass
   let alpha, mass, sph = null;
   if (isAtom) { const [ar, ai] = trapAlpha(el.trap, b0.nm, el.trapF); alpha = [ar * EPS0, ai * EPS0]; mass = TRAP_ATOMS[el.trap].m * AMU; }
-  // (a particle that is not a sphere is, for the trap, the sphere of its volume)
-  else { const rEq = particleOf(el).rEq; sph = sphereAlpha(el.trapMat, rEq, b0.nm, nMed); alpha = [sph.re, sph.im]; mass = el.trapRho * 4 / 3 * Math.PI * (rEq * 1e-9) ** 3; }
+  // (a particle that is not a sphere is, for the trap, the sphere of its volume; the light's pull on it is a dipole's, its push Mie's)
+  else { const rEq = particleOf(el).rEq; sph = Object.assign(sphereAlpha(el.trapMat, rEq, b0.nm, nMed), { mie: spherePush(el.trapMat, rEq, b0.nm, nMed) }); alpha = [sph.re, sph.mie.im]; mass = el.trapRho * 4 / 3 * Math.PI * (rEq * 1e-9) ** 3; }
   // the field in SI (V/m) at a point of the trap frame, per launch, as the physicists write it (conjugated)
   const byL = new Map();
   for (const q of parts) { if (!byL.has(q.coh)) byL.set(q.coh, []); byL.get(q.coh).push(q); }
@@ -318,16 +319,17 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   // stands. Through world points 80 mm from the origin the rounding (1e-14 mm) is enough, against a gentle beam's radiation
   // pressure, to push the search a few nm off the axis where there is no trap
   const selfL = q => q.b === b0 && !F0.level;
-  const fieldL = (L, x, y, z) => {
+  // (at: how a pupil's field is taken there. Its own samples do near the focus, where the search is; a place that may be far from it asks vfFar)
+  const fieldL = (L, x, y, z, at = vfAt) => {
     const W = world(x, y, z), E = [0, 0, 0, 0, 0, 0];                  // world X, Y (bench), Z (up)
     for (const q of L) {
-      if (selfL(q)) { const e = q.P ? vfAt(q.P, x, y, len + z) : trapLegAt(q.leg, x, y, len + z), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI)), F = q.F;
+      if (selfL(q)) { const e = q.P ? at(q.P, x, y, len + z) : trapLegAt(q.leg, x, y, len + z), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI)), F = q.F;
         for (let m = 0; m < 3; m++) { E[2 * m] += s * (e[0] * F.ex[m] + e[2] * F.ey[m] + e[4] * F.d[m]); E[2 * m + 1] -= s * (e[1] * F.ex[m] + e[3] * F.ey[m] + e[5] * F.d[m]); }
         continue; }
       const F = q.F, r = [W[0] - F.P0[0], W[1] - F.P0[1], W[2] - F.P0[2]];
       // where the point is in this beam's own frame: across, up, along (a level beam's are its run, the height, its x)
       const px = r[0] * F.ex[0] + r[1] * F.ex[1] + r[2] * F.ex[2], py = F.level && F0.level ? y + (P0[2] - F.P0[2]) : r[0] * F.ey[0] + r[1] * F.ey[1] + r[2] * F.ey[2], pz = r[0] * F.d[0] + r[1] * F.d[1] + r[2] * F.d[2];
-      const e = q.P ? vfAt(q.P, px, py, pz) : trapLegAt(q.leg, px, py, pz), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI));
+      const e = q.P ? at(q.P, px, py, pz) : trapLegAt(q.leg, px, py, pz), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI));
       // the beam's frame (x across, y up, z along) to the world, the field conjugated as the physicists write it
       for (let m = 0; m < 3; m++) { E[2 * m] += s * (e[0] * F.ex[m] + e[2] * F.ey[m] + e[4] * F.d[m]); E[2 * m + 1] -= s * (e[1] * F.ex[m] + e[3] * F.ey[m] + e[5] * F.d[m]); }
     }
@@ -335,6 +337,7 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   };
   const E2 = E => E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3] + E[4] * E[4] + E[5] * E[5];
   const intensity = (x, y, z) => launches.reduce((sI, L) => sI + E2(fieldL(L, x, y, z)), 0);   // |E|^2, (V/m)^2
+  const intensityFar = p => launches.reduce((sI, L) => sI + E2(fieldL(L, ...p, vfFar)), 0);
   // the same without interference, every beam on its own: the envelope a standing wave sits in
   const intensityInc = (x, y, z) => parts.reduce((sI, q) => sI + E2(fieldL([q], x, y, z)), 0);
   const hd = lam0 / nMed / 400;                                            // mm, for the phase gradient
@@ -395,7 +398,7 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   let r = [0, 0, zb];
   best = -1;
   for (let k = -16; k <= 16; k++) { const z = zb + k * lamM / 32, v = intensity(0, 0, z); if (v > best) { best = v; r = [0, 0, z]; } }
-  const out = { nMed, nBench, alpha, mass, sphere: sph, launches: launches.length, beams: parts.length, lasers: lasersIn([...byL.keys()]), skipped: skipped.length, isAtom, tilted: !F0.level, E2at: intensity(...here) };
+  const out = { nMed, nBench, alpha, mass, sphere: sph, launches: launches.length, beams: parts.length, lasers: lasersIn([...byL.keys()]), skipped: skipped.length, isAtom, tilted: !F0.level, here, E2at: intensityFar(here) };
   if (!(alpha[0] > 0)) {
     // repelled from the light: no trap at the focus, a barrier
     const I2 = intensity(...r);
@@ -441,8 +444,8 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   const kd = K ? [K[0][0], K[1][1], K[2][2]] : [NaN, NaN, NaN];
   // an equilibrium well away from the screen (a gentle beam's pull back along itself) is not the trap here
   const away = Math.abs(r[2]) > 2 * reach || Math.hypot(r[0], r[1]) > H;
-  const stable = ok && !away && kd.every(v => v > 0);
-  const E2v = intensity(...r);
+  // (nor one in light that is not there: a copy of the focus that the pupil's samples make far from it)
+  const E2v = intensity(...r), stable = ok && !away && kd.every(v => v > 0) && Math.abs(intensityFar(r) - E2v) < 0.1 * E2v;
   const fr = k => k > 0 ? Math.sqrt(k / mass) / (2 * Math.PI) : null;
   return Object.assign(out, { trap: stable, converged: ok, x: r[0], y: r[1], z: r[2], E2: E2v, U: Uat(...r), k: kd, fx: fr(kd[0]), fy: fr(kd[1]), fz: fr(kd[2]),
     zStart: S0.dz, away });
@@ -543,6 +546,37 @@ function strehlIdeal(sg, len) {
   }
   return Iideal;
 }
+/* What a sum of samples times exp(i b u) (u the square of the distance from the axis) cannot follow: the amplitudes, added up,
+   of the samples from which the light turns by more than SUM_TURN on the way to the next. The light has a curvature of its
+   own, which b may undo (at a focus it does, and nothing turns): found from how far its phase goes from sample to sample.
+   popDiffraction holds it against what the whole sum should come to: more than SUM_LOST of that and the sum is not used. */
+const SUM_TURN = 1.25 * Math.PI, SUM_LOST = 0.005;
+function ownCurve(n, at, u) {
+  let a = 0, w = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const [x, y] = at(i), [p, q] = at(i + 1), c = p * x + q * y, s = q * x - p * y, m = Math.hypot(c, s), du = u(i + 1) - u(i);
+    if (m > 0) { a += m * Math.atan2(s, c) * du; w += m * du * du; }
+  }
+  return w > 0 ? a / w : 0;
+}
+function sumLost(re, im, r, b, wt) {
+  const n = re.length, u = i => r[i] * r[i], B = Math.abs(b + ownCurve(n, i => [re[i], im[i]], u));
+  let S = 0;
+  for (let i = 0; i < n; i++) if (B * (i + 1 < n ? u(i + 1) - u(i) : u(i) - u(i - 1)) > SUM_TURN) S += Math.hypot(re[i], im[i]) * wt(i);
+  return S;
+}
+function sumLost2(F, bx, by) {
+  const N = F.N, M = N / 2, out = [];
+  // each way across, the light's own curvature on the lines through its middle, and how far out the samples keep up with it
+  for (const [b, d, o] of [[bx, F.ax.d, i => M * N + i], [by, F.ay.d, i => i * N + M]]) {
+    const c = fieldComps(F).map(([kr, ki]) => { let p = 0; for (let i = 0; i < N; i++) p += F[kr][o(i)] ** 2 + F[ki][o(i)] ** 2; return [p, F[kr], F[ki]]; }).sort((x, y) => y[0] - x[0])[0];
+    const B = Math.abs(b + ownCurve(N, i => [c[1][o(i)], c[2][o(i)]], i => ((i - M) * d) ** 2));
+    out.push(SUM_TURN / (2 * B * d * d));
+  }
+  let S = 0;
+  for (const [kr, ki] of fieldComps(F)) for (let j = 0; j < N; j++) for (let i = 0, q = j * N, far = Math.abs(j - M) > out[1]; i < N; i++, q++) if (far || Math.abs(i - M) > out[0]) S += Math.hypot(F[kr][q], F[ki][q]);
+  return S;
+}
 export function popDiffraction(el, R, opts) {
   const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
@@ -570,10 +604,13 @@ export function popDiffraction(el, R, opts) {
   const Iideal = noStrehl ? 0 : strehlIdeal(sg, len);
   const kk = 2 * Math.PI * sg.F0.n / sg.F0.lam0, lamT = sg.F0.lam0 / sg.F0.n;
   // The actual field's on-axis value by the same direct sum, against what the transforms
-  // gave: the ratio calibrates the propagated peak, so both sides share one numerics
+  // gave: the ratio calibrates the propagated peak, so both sides share one numerics. Away from a focus the sum's terms
+  // turn from one sample to the next, and where they turn by more than a half turn the sum is not the integral: where that
+  // much light is past it, the propagated peak stands as it is (sumLost)
   let calib = 1;
   {
     const A0 = sg.F0;
+    let lost = 0;
     let Er = 0, Ei = 0, Ew = 0;
     const add = (re, im, ph, wgt) => { const c = Math.cos(ph), s = Math.sin(ph); Er += (re * c - im * s) * wgt; Ei += (re * s + im * c) * wgt; };
     if (sg.eng === '2d') {
@@ -594,16 +631,18 @@ export function popDiffraction(el, R, opts) {
         Ew += Er * Er + Ei * Ei;
       }
       Er = Math.sqrt(Ew); Ei = 0;
+      lost = sumLost2(A0, bx, by) * wgt;
     } else {
       const Q = qdht(A0.re.length), r = popRadii(Q, A0.R), V = Q.S / (2 * Math.PI * A0.R);
       const b = (A0.sphere ? -kk / (2 * A0.z) : 0) - kk / (2 * len);
       for (let i = 0; i < Q.N; i++) add(A0.re[i], A0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
+      lost = sumLost(A0.re, A0.im, r, b, i => Q.inv[i]) / (Math.PI * V * V);
     }
     const direct = (Er * Er + Ei * Ei) / (lamT * len) ** 2;
     // (the round grid has no sample on the axis: its value there is the field's own sum, not a curve through the first three,
     // which on a coarse grid reads a sharp peak a percent or two low)
     const viaT = sg.eng === '2d' ? st.axis : popIntensityAt(G)(0);
-    if (viaT > 0.5 * (st.peak || 1) && direct > 0) calib = direct / viaT;
+    if (viaT > 0.5 * (st.peak || 1) && direct > 0 && lost < SUM_LOST * Math.sqrt(viaT) * lamT * len) calib = direct / viaT;
   }
 
   // The highest frequency the light can carry here, set by the tightest opening on its way (openCutoff), each way across.
@@ -789,19 +828,16 @@ export function popDiffraction(el, R, opts) {
       acc += pw[b]; ee[b] = acc / (tot || 1);
     }
     // cuts through the peak, in the bench plane and out of it
-    // taken from the field between its samples (four points a sample near the peak), not by
-    // joining the intensity samples with straight lines, which misplaces a sharp peak's half height
+    // taken from the field between its samples (four points a sample, all the way out), not by joining the intensity
+    // samples with straight lines, which misplaces a sharp peak's half height and cuts the tops off fringes a few samples wide
     cutX = { x: [], I: [] }; cutY = { x: [], I: [] };
-    const cut = (C, line, i0, d, raw) => {
-      for (let i = 0; i < N; i++) {
-        const x = (i - i0) * d;
-        if (Math.abs(x) > rMax) continue;
-        const sub = line && Math.abs(i - i0) <= 8 ? 4 : 1;
-        for (let q = 0; q < sub; q++) { const u = i + q / sub; if (u - i0 > rMax / d) break; C.x.push((u - i0) * d); C.I.push(q ? line(u) : raw(i)); }
-      }
+    const cut = (C, axis, idx, i0, d, raw) => {
+      const a = Math.max(0, Math.ceil(i0 - rMax / d)), b = Math.min(N - 1, Math.floor(i0 + rMax / d)), sub = exact ? 4 : 1;
+      const L = exact ? field2LineFine(G, axis, idx, sub, a, b) : null;
+      for (let i = a; i <= b; i++) for (let q = 0; q < sub; q++) { const u = i + q / sub; if (u - i0 > rMax / d) break; C.x.push((u - i0) * d); C.I.push(q ? L[(i - a) * sub + q] : raw(i)); }
     };
-    cut(cutX, lineX, ix, dx, i => I[iy * N + i]);
-    cut(cutY, lineY, iy, dy, j => I[j * N + ix]);
+    cut(cutX, 'x', iy, ix, dx, i => I[iy * N + i]);
+    cut(cutY, 'y', ix, iy, dy, j => I[j * N + ix]);
     if (exact) {
       const hx = halfWidthOf(lineX, ix, 1, rMax / dx), hy = halfWidthOf(lineY, iy, 1, rMax / dy);
       fwhmX = hx.hw !== null ? 2 * hx.hw * dx : 0; fwhmY = hy.hw !== null ? 2 * hy.hw * dy : 0;

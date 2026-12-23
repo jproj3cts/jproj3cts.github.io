@@ -13,7 +13,7 @@ import { fieldGpuInfo, fieldGpuStart } from '../engines/field-gpu.js';
 import { closeupImage } from '../engines/closeup.js';
 import { volData, volLightBox } from '../engines/volume.js';
 import { popDiffraction, popScreenPrep, popStrehlIdeal, popStrehlLone, popTrapOf } from '../engines/diffraction.js';
-import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep } from '../engines/scatter.js';
+import { particleTrapRaw, scatFind, scatKeep, scatterGen, scatterPrep, trapKeep, trapKept, trapKeyOf } from '../engines/scatter.js';
 import { detectorField, faceFieldJob } from '../engines/pd-cavity.js';
 import { detLevels } from '../engines/elec.js';
 import { cavLoadKey, setCavExperimental } from '../engines/scatter-cavity.js';
@@ -135,7 +135,11 @@ export function workerMain() {
         setPopCoarse(coarse);
         const tStep = Date.now();
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
-        const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
+        // (args.have: the keys of the fields the page kept for this step from a render that was stopped, whole and in full:
+        // the light still the same, there is nothing to work out)
+        const have = args.have || null, haveB = !!have && !!key && have.bench === key, haveS = have ? new Map(have.screens) : null;
+        let had = !!have && (!key || haveB);
+        const sameB = !!key && !args.force && (haveB || (sent.bench === key && sent.vol === vk));
         let R = null;
         if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
         else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
@@ -147,6 +151,8 @@ export function workerMain() {
             if (!J) return null;
             // (its trap only where its Trap tab is open, args.traps: nothing else shows it, and it is asked for on a pause)
             const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '') + ck;
+            if (have && haveS.get(id) === J.key) return { key: J.key, same: true };
+            had = false;
             if (!args.force && sent.screens.get(id) === sk) return { key: J.key, same: true };
             sent.screens.set(id, sk);
             // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
@@ -156,7 +162,8 @@ export function workerMain() {
           trace: tr };
         out.ms = Date.now() - tStep;
         // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
-        if (coarse) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
+        out.had = had;
+        if (coarse && !had) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
         setPopCoarse(0);
       } else if (kind === 'steptrace') {
         // a sweep's step traced, and nothing else (ui/sweeps.js tracesAhead); held: its particles' light held, as the
@@ -241,8 +248,11 @@ export function workerMain() {
       if (args.sets && args.sets.length) { for (const [eid, path, v] of args.sets) { const el = getEl(eid); if (el) setParam(el, path, v); } traceScene(); dirty = true; }
       const el = getEl(args.id), J = el && scatterPrep(el);
       if (!J) { self.postMessage({ id, ok: true, out: { key: null, S: null } }); return; }
+      // (a trap this worker has solved before, a step come back to: sent again as it is)
+      const tk = trapKeyOf(J.key);
+      if (kind === 'trap' && trapKept.has(tk)) { self.postMessage({ id, ok: true, out: { key: J.key, T: trapKept.get(tk) } }); return; }
       const R = popRun(lastTrace.beams, J.srcs, { keep: J.keep, bare: true });
-      if (kind === 'trap') { self.postMessage({ id, ok: true, out: { key: J.key, T: particleTrapRaw(el, R) } }); return; }
+      if (kind === 'trap') { const T = particleTrapRaw(el, R); trapKeep(tk, T); self.postMessage({ id, ok: true, out: { key: J.key, T } }); return; }
       // (an answer this worker has worked out before, a state come back to: sent again as it is)
       // (a sweep's step solved ahead on a bench slow to trace: the step traced again here with its answer, and sent with it)
       const traced = () => { if (!args.trace) return null; setLastTraceKey(null); traceScene(); return stepTrace(args.figs); };

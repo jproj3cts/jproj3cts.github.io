@@ -4,7 +4,7 @@ import { lastTrace } from '../engines/trace.js';
 import { onTab } from '../state/tabs.js';
 import { fmtLen } from '../core/format.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { W, H, benchBg, figName, benchHoles, benchLight, drawnBox, niceStep, requestRender, setFigure, sx, sy, worldBox } from '../ui/render.js';
+import { W, H, answerFirst, benchBg, figName, benchHoles, benchLight, drawnBox, niceStep, requestRender, setFigure, sx, sy, worldBox } from '../ui/render.js';
 import { V3D } from '../ui/view3d.js';
 import { layoutSvg, recordLayout } from './layout.js';
 import { VecCtx, pdfDoc } from '../../../shared/io/pdf.js';
@@ -485,7 +485,14 @@ function figFill() {
   }
   figPreview();
 }
+/* (the window, or the kind just chosen, painted first: a large bench's preview takes a second. The one before stays till then) */
+let figAsk = 0;
 function figPreview() {
+  const ask = ++figAsk;
+  figDlg.querySelector('.rt-fignote').textContent = 'Drawing the preview…';
+  answerFirst(() => { if (ask === figAsk && figDlg.open) figDraw(); });
+}
+function figDraw() {
   const st = figState(), img = figDlg.querySelector('.rt-figprev img'), note = figDlg.querySelector('.rt-fignote');
   try {
     const F = makeFigure(st.preset, st.o);

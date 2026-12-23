@@ -52,6 +52,12 @@ export function overlapping() {
   const at = new Map(project.elements.map((e, i) => [e, i]));                  // (each pair in the bench's own order)
   return (overlapWas = out.map(p => p.sort((a, b) => at.get(a) - at.get(b))));
 }
+/* the first pair standing in the same place now that did not at first (was: overlapping's pairs then), named; '' for none:
+   a study's step no bench could be set to */
+export function nowMeet(was) {
+  const p = overlapping().find(([a, b]) => !was.some(q => q[0] === a && q[1] === b));
+  return p ? p[0].name + ' and ' + p[1].name : '';
+}
 export function overlapRows() {
   const O = overlapping(); if (!O.length) return [];
   return [['Parts overlapping', O.slice(0, 3).map(([a, b]) => a.name + ' and ' + b.name).join('; ') + (O.length > 3 ? '; and ' + (O.length - 3) + ' more' : '')]];

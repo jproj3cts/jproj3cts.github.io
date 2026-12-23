@@ -1,6 +1,7 @@
 import { absorbAt, glassKey, refIndex } from './glass.js';
 import { METAL_NK, metalNK } from '../../../shared/core/metals.js';
 import { ddaVolume } from './dda.js';
+import { mieCoeffs, mieQ } from './mie.js';
 import { AMU, ATOMS, ATOM_ISO, C_SI, HPL, KB } from './cells.js';
 
 /* ---------- Dipole traps ----------
@@ -50,7 +51,8 @@ export function trapAlpha(atom, nm, F) {
      alpha0 = 4 pi eps0 nm^2 a^3 (m^2 - 1) / (m^2 + 2),  alpha = alpha0 / (1 - i k^3 alpha0 / (6 pi eps0 nm^2)),
    k = 2 pi nm / lambda. The force in a field E (V/m, the physicists' convention) is then
    F = Re(alpha sum_j E_j grad E_j*) / 2: its real part the gradient force, its imaginary
-   part the scattering force (radiation pressure, and none in a standing wave's balance). */
+   part the scattering force (radiation pressure, and none in a standing wave's balance). A trap takes
+   the imaginary part from Mie theory (spherePush), which holds for a sphere of any size. */
 export const EPS0 = 8.8541878128e-12;
 export const SPHERE_DENSITY = { Au: 19300, Ag: 10490, Al: 2700, 'Fused silica': 2200, 'Polystyrene': 1050, 'N-BK7': 2510, 'Sapphire': 3980, 'CaF2': 3180, 'Silicon': 2330, 'Germanium': 5323, 'ZnSe': 5270, 'MgF2': 3170 };
 /* A particle's material: a glass of the list, or one of the metals the thin films have (Au, Ag,
@@ -84,6 +86,14 @@ export function sphereAlpha(glass, radiusNm, nm, nMed) {
   const a0 = 4 * Math.PI * EPS0 * nMed * nMed * a ** 3 * cm;
   const g = k ** 3 * a0 / (6 * Math.PI * EPS0 * nMed * nMed);                     // alpha = a0 / (1 - i g)
   return { re: a0 / (1 + g * g), im: a0 * g / (1 + g * g), a0, np, m, cm, sigma: k ** 4 * (a0 / (EPS0 * nMed * nMed)) ** 2 / (6 * Math.PI), ka: k * a };
+}
+/* What the same sphere takes out of a plane wave, by Mie theory at any size (core/mie.js): Csca scattered, Cpr = Cext - g Csca
+   the share of the light's momentum it takes (m^2), g the mean cosine of the angle it scatters by; and im, the imaginary
+   part of the polarisability that gives a dipole that push, F = im k |E|^2 / 2. A small sphere's im is sphereAlpha's own */
+export function spherePush(glass, radiusNm, nm, nMed) {
+  const [np, kap] = particleIndex(glass, nm), a = radiusNm * 1e-9, k = 2 * Math.PI * nMed / (nm * 1e-9);
+  const Q = mieQ(mieCoeffs(k * a, np / nMed, kap / nMed)), A = Math.PI * a * a, Cpr = (Q.Qext - Q.g * Q.Qsca) * A;
+  return { Csca: Q.Qsca * A, Cpr, g: Q.g, im: EPS0 * nMed * nMed * Cpr / k };
 }
 /* Air's index at a pressure (mbar) and temperature (K): n - 1 = 2.74e-4 at 1013.25 mbar and
    15 C in the near infrared, in proportion to the density */

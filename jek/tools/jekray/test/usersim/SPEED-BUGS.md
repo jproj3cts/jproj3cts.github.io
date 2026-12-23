@@ -81,6 +81,12 @@ on the laptop and the server.
     (`partIcon`, ui/experimental.js:108; ui/rail.js:230). SP-6: `resize()` (ui/render.js:154) clears the canvas a frame before it is drawn.
 - **Known**: SP-40 (US-8, US-274: the owner chose when it opens).
 
+Fixed, each with a test that failed before: SP-41 a2f64bce, SP-20 242f1d49, SP-22 db6fb1ed, SP-24 and SP-25 992aa6e0 07076086, SP-23 e7f0601d (words), SP-31 c4649f63
+(the warning on the map), SP-33 8a3a9ec8, SP-34 dc2335d8, SP-35 7eee2299, SP-36 2b859947, SP-44 5afd60ad, SP-45 986deb8e, SP-46 c5888424, SP-47 91618010, SP-48 6f3b2201.
+
+SP-6 41b2e4ba, SP-7 57d351a1 (longest task on opening about halved; reading the page's 6.9 MB script is what is left), SP-4 4155b624, SP-5 8e21795e, SP-3 1782dac3 (the 2D bench works on
+while 3D opens; longest still 4.4 s to 0.4 s here).
+
 # Batch 2, 23 Dec 2026 (reported; not yet checked)
 D25D found no bench file: the test machine's fault (its launcher gave all browsers one home), put right in `screen.mjs`; made again.
 
@@ -97,3 +103,171 @@ D25D found no bench file: the test machine's fault (its launcher gave all browse
 | SP-58 | Pressing ∿ while on Scan jumps to Play | D23S |
 | SP-59 | Optimise says "Better" alike when it settled, ran out of traces or stopped at the end of a range; a start outside the range is kept unsaid | D24E |
 | SP-60 | Tolerance: ends that push touching lenses into each other are counted, unsaid, and rank the wrong lens first | D24E |
+
+# The laptop's visits, 23 Dec 2026 (reported; not yet checked)
+The whole experiment (`trap-experiment`, its two sweeps), on a ThinkPad T14 with built-in graphics.
+
+| | Reported | By |
+|---|---|---|
+| SP-61 | A sweep in the diffracted field: the detector reads the value from before the last change (53.68 mW at 1200 mW after the laser was halved; 26.84 mW where 10.7 is right after the splitter was changed) until the scattering pass is done, about 4 minutes, and nothing marks it as old | J22E |
+| SP-62 | That sweep holds the page for 1 to 4.8 s at a time, 23 times in one visit; a part turned by its handle moves in jerks and ends seconds after the hand | J22E J26S |
+| SP-63 | From the field to Rays or Gaussian beams while a sweep renders: the tab answers after 2 s, the render runs on and holds the page, its bars stay, and the Sweeps panel still says "The bench shows the diffracted field" | J22E J26S |
+| SP-64 | Its render: 20 to 30 s at "step 0 of 24, 0%" with the light gone; three passes, only one of them announced; time left 1 min 40 s, then 13 min 40 s, then 6 min; once from step 6 back to 0 with nothing touched | J22E J26S |
+| SP-65 | The Trap reading flashes numbers and goes back to "Working out the trap…" at each step, its bar popping up each time: never readable while playing | J22E J26S |
+| SP-66 | A dark stripe across the beam 3 mm left of Lens A in the sweep's field, not in the field at rest | J22E |
+| SP-67 | Detector at its limit: signal to noise 110.3 dB is that of the unclipped output (75.7 dB for 10 V and 1.646 mV) | J22E |
+| SP-68 | 3D: the drag arrows shrink as the pointer reaches them after Zoom to selection, so the press misses and unselects | J26S |
+| SP-69 | 3D: the first field in 3D stands still for up to 5.4 s, with a still line of words; the light is missing during the sweep's render | J26S |
+| SP-70 | Names in 3D pile up unreadably; "Names on the bench" in Display does nothing in 3D and does not say so | J26S |
+| SP-71 | Searching the examples for "experiment" finds none | J22E J26S |
+| SP-72 | A box of old values (the browser's autofill) stays over the panel after typing | J22E |
+
+# Batch 2, the rest, 23 Dec 2026 (reported; not yet checked)
+Most at a third of the speed. Seen again: SP-1 and SP-2 (B21S C24D), SP-3 (I23N I21E), SP-22 (D22S I23N), SP-24 (I21E I22D D22S), SP-25 (I23N), SP-34 (I21E I23N C24D I22D),
+SP-40 (all but F22E F25E), SP-41 (C24D F21E), SP-43 (C24D), SP-44 (I22D), SP-53 (C24D I22D), SP-63 (I21E I23N), SP-6 (F22E).
+
+| | Reported | By |
+|---|---|---|
+| SP-80 | The Cavity table stays at the old cavity after a mirror is moved or its reflectance changed, until the tab is left and come back to; some rows mix old and new ("21800 MW" from a milliwatt laser) | F22E |
+| SP-81 | Light at a particle away from the focus is thousands of times too high (17.31 kW/cm² where about 5.7 W/cm² is expected; 48.87 kW/cm² at 20 µm off a 1 µm spot); "1004 plane waves" whatever the place; no warning | F21E |
+| SP-82 | Undo and redo on forty parts: 1.4 to 3 s of a still screen, no sign; quick presses all show together | C24D I22D B23S |
+| SP-83 | Opening forty.jekray: up to 2.6 s of the old bench with no sign (at a third of the speed); an example from the gallery 1.6 s | C24D I22D F22E |
+| SP-84 | Optics designer, while it optimises: the page snaps back when scrolled; a click on a tab is lost at a redraw; the image simulation starts again for ever; no Stop on the other tabs | F25E |
+| SP-85 | The beam ends 2 mm before the lens with a hard edge in the diffracted field (lens at X = -13, mirror at 25), at rest | I21E |
+| SP-86 | Pausing a sweep while its field renders throws the finished steps away: from step 16 back to 0 | I23N |
+| SP-87 | Stop on a field render in 3D: 6 s before it answers | I22D |
+| SP-88 | The second click of a double click goes through a closing menu or panel to what is behind it (Add opened, a part unselected) | I23N |
+| SP-89 | 3D zoomed far out, then 2D: the flat view is an empty grid | I23N |
+| SP-90 | Zooming in the field: a hard-edged square of glow for about a second | I23N |
+| SP-91 | Scan: up to 6 s of nothing after pressing Scan in the field on the Fabry-Perot, then 8 min 50 s for 201 steps; steps wider than the resonance are not remarked on | F22E |
+| SP-92 | Trap and Scattering give two scattered powers for one particle (53.2 and 33.4 mW); the Trap stays at the focus when the particle is dragged off it | F21E |
+| SP-93 | Changing how light is shown counts as an edit: it wipes Redo, and Undo changes the light back | C24D |
+| SP-94 | A sweep's Position slider stands in the middle after its range is changed (633 nm at 575's place) | D22S |
+| SP-95 | Export › Figure: 2.1 s of a still screen, then a blank preview; the window shifts and the next click misses | I22D |
+| SP-96 | Bench 1 empty for over 10 s under the 3D help, after a second bench was added while 3D was opening | I22D |
+| SP-97 | Optics designer: a centre thickness thinner than the edge allows is taken with no word beside the table | F25E |
+| SP-98 | The levitated example is titled "in air" and described "in vacuum" | F21E |
+
+Checked, 23 Dec 2026 (by an agent that made none of the visits):
+- **Confirmed**, to be fixed: SP-80 (`cavityCard`, ui/panel-cavity.js:88, keeps the cavity it was made with), SP-82 (`bodyViews`, ui/render.js:2360: every part's picture is drawn
+  again after an undo), SP-83, SP-84, SP-85 (rounding in `popTimes`, engines/volume.js:491: the last slice lost for 8% of lengths), SP-86, SP-88, SP-89, SP-90, SP-91, SP-94, SP-95,
+  SP-96, SP-97, SP-98; SP-87 in part (0.8 s here, the click waits behind the frame being drawn).
+- **Confirmed, wait for the owner** (physics): SP-81 (engines/scatter.js:341: a fixed grid of plane waves, so the focus repeats every 14 µm across; right at the
+  focus, within 1% to 2 µm across and 2% to 20 µm along; 48.87 kW/cm² where 2.61 W/cm² is right at 20 µm); SP-92 (the Trap's Rayleigh formula for a 500 nm sphere: 53.2 mW where Mie gives 33.7).
+  Till then the readings say where they are not to be relied on.
+- **Known**: SP-93 (US-209, on purpose).
+
+# The laptop, J23E and J24E, 23 Dec 2026 (reported; not yet checked)
+Seen again: SP-80 (J23E, Fabry-Perot and Fox-Li), SP-81 (J24E: 4.641 kW/cm² where about 0.01 is right), SP-82, SP-44, SP-24, SP-63, SP-40, SP-6, SP-98, SP-92, SP-13.
+
+| | Reported | By |
+|---|---|---|
+| SP-100 | PDH lock: after Undo the page is held for up to 13 s, nothing shows the click was taken; every change there holds it for 4 to 6.6 s; working the lock out took 20 to 50 s with no time left | J23E |
+| SP-101 | Fox-Li: finesse 62830, linewidth 6 kHz, build-up 40000 are of the coatings alone, beside a loss of 31.39% a round trip (finesse about 17), unsaid | J23E |
+| SP-102 | PDH: "the strongest line" is given to a mode with 0.100% of the light; the one with 99.6% is second | J23E |
+| SP-103 | PDH: the servo says "Loop: Solved" with the cavity 262.6 MHz off resonance and not locked | J23E |
+| SP-104 | "Steps are skipped and the cycle keeps its time", while the steps play one after another at a tenth of the speed | J23E |
+| SP-105 | Levitated nanoparticle in Gaussian beams: the envelope opens straight from the f = 2 mm lens with no waist | J24E |
+| SP-106 | A fibre's mode field diameter reads 6.307 µm at 1550 nm (8.2 µm core, NA 0.14: about 9.2 expected); 6.307 is its value at 633 nm | J24E |
+| SP-107 | The coupling into Launch B jumps between 70.6 and 90.0% from step to step of the sweep, after the full render too | J24E |
+| SP-108 | Time left: 10 min 20 s, 11 min 50 s, 6 min 30 s, 7 min 50 s, 5 min 30 s; "about 10 s" that took 20 | J24E |
+| SP-109 | A particle zoomed in to a 5 µm scale does not move with a drag of 1.7 µm, unsaid | J24E |
+| SP-110 | The nanorod example's particle is a sphere, unsaid; its close-up's caption lies under the parts rail | J24E |
+| SP-111 | A wavelength sweep's Position reads 780.24 all the way from 780.2432 to 780.2443 nm | J24E |
+
+**The owner's decision, 23 Dec 2026**: correct all four wrong figures: SP-30 (Strehl ratio away from focus), SP-32 (back focal distance off the axis), SP-81 (light at a
+particle away from the focus) and SP-92 (the Trap's scattered power for a larger sphere), each tested against an independent calculation.
+
+Checked, SP-50 to SP-72, 23 Dec 2026 (by an agent that made none of the visits):
+- **Confirmed**, to be fixed: SP-61 (engines/pd-cavity.js:202 gives the last answer unmarked, engines/fibre-face.js:954 keeps it as that step's own for good; fibre tips too),
+  SP-50 (Undo works; the mouse on its way to it crosses View, which opens, and Fit view is under the click), SP-52 (`lensNm`, ui/parts/lens.js:130), SP-54, SP-55,
+  SP-57, SP-59, SP-60 (`sensitivityGen`, ui/optimise.js:687: never asks whether parts overlap), SP-63, SP-64 (the time left, the count of passes), SP-65,
+  SP-66 (engines/volume.js:667: 0.13% of the light, focused, sets the brightness of the whole slice; at rest too), SP-68, SP-71, SP-72 (by its cause), SP-53.
+- **Fixed**: SP-61 1a1ec0df, SP-112 aac5ea5d, SP-66 042c0908, SP-52 fa43f081, SP-60 f73a9ed0, SP-59 469f3631, SP-57 2c14a3ec, SP-50 326414e3, SP-64 7207c028, SP-65 ead690cd,
+  SP-54 e646d7e6, SP-55 d7e9bd7c, SP-68 3a26ceab, SP-53 b0bf4e77, SP-71 3b4e2056, SP-72 6767722f; forty.jekray 64c5cffc.
+- **New, SP-112**: a screen's Diffraction figures are taken over by a stray focus: w 17.8 µm where 99.87% of the light is a beam of 1.40 mm (`vfApply`, engines/vector-focus.js:238).
+- **As earlier ones**: SP-62 (SP-1, SP-2, SP-11), SP-69 (SP-3).
+- **For the owner**: SP-51 (source files whose width and waist disagree: setting the width on load moves the rays of six examples), SP-58 (what ∿ does on
+  Scan), SP-67 ("none: at its limit", or 75.7 dB), SP-70 (names in 3D).
+
+# For the owner, all in the final report (asked for on 23 Dec 2026: no questions before it unless the work is blocked)
+SP-21 smoother sweeps in Rays and Gaussian beams (about 30 steps a second); SP-31 the map's pixels averaged; SP-42 the overview map and panels over parts; SP-43 the wheel over the
+diffraction picture; SP-51 sources whose width and waist disagree in the examples; SP-58 ∿ on Scan; SP-67 signal to noise at the limit; SP-70 names in 3D. Left as they are till then.
+
+**New, SP-113, found by the suite, fixed**: a box taken off the page while it was typed or slid in left the next typed value without an Undo step (ui/panel.js `editing`).
+
+**Fixed, second lot (branch fix2-next)**: SP-85 90aa6d9b, SP-98 d646ac95, SP-80 5eda8156, SP-94 079a18e0, SP-86 861d5952, SP-87 e0d474e2, SP-63 6c3da7a7, SP-89 16d07d3d, SP-90 952c994f,
+SP-91 9cf64fe8 (the bar and the words; a scan's steps still run on the page, one after another), SP-82 b5157c04, SP-95 9f524239, SP-83 5b511469, SP-88 c5307c4d, SP-84 329d949b, SP-97 d256afc3.
+
+# The laptop's second batch, 23 Dec 2026 (J26E J27S J28D J22S, on 33327b4b, before any fix): reported, not checked
+| No. | What was seen | Visit, note |
+|---|---|---|
+| SP-114 | 3D, diffracted field: another example opened shows the last one's light and scale (over 8 s; 798 µW/mm for a bench of 3.85 kW/mm), nothing saying it is old | J28D 8, 17 |
+| SP-115 | Gaussian beams go through an opaque block that Rays ends at (block 7, between two mirrors, X 25.2 Y -24.3); an earlier block did stop them | J27S 7, 8 |
+| SP-116 | A block behind an absorbing screen takes away the system focal length ("none: block 10 stops the light along the source's axis") | J27S 4 |
+| SP-117 | 3D field at a tight focus: "brightest 6.37 MW/cm²" where the panel says 66 MW/cm²; the beam jumps in width at the lens (nanorod trap) | J26E 12 |
+| SP-118 | 3D field in the Pound-Drever-Hall cavity: 1.86 MW/cm² and 15.5 kW/mm where 1 mW x 329 on 291 µm allows about 1 kW/cm² | J28D 9 |
+| SP-119 | 2D to 3D and back while a field sweep plays: still for 3.3 s and 2.5 s, and the steps start again | J28D 12 |
+| SP-120 | First drag in 3D: as the part's panel opens, a flash of empty floor and X jumps to 274 (repeatable); a cube drawn far from the hand for a frame | J28D 4, 5, 16 |
+| SP-121 | 3D to 2D moves the 2D view by a few px, or tens after a zoom (perhaps SP-89) | J28D 2, 3 |
+| SP-122 | An example opened from 3D: 1.4 s with the old bench and nothing said; opens in 2D (perhaps SP-83) | J28D 7 |
+| SP-123 | The "Save this bench as a file?" card in 3D: the light scale is drawn over its buttons; with Sweeps open its heading is cut off | J26E 11, J28D 13, J22S 12 |
+| SP-124 | 3D turns about the point pressed, not the middle or the part zoomed to: the bench swings out of view; up and down goes against the hand | J26E 2, 5, J27S 5 |
+| SP-125 | 3D: Zoom to selection on a small part makes the move arrows bars across the whole view | J26E 4 |
+| SP-126 | The Sweeps panel says "The bench shows the diffracted field" in Rays and Gaussian beams (perhaps SP-63) | J26E 8, J22S 11 |
+| SP-127 | A field sweep's count goes back from 1 of 24 to 0; no light while it renders in 3D; the same progress in five places, two of them cut off (perhaps SP-24, SP-64) | J26E 9, 10 |
+| SP-128 | A field reading is in ordinary type while the field is worked out again (53.5 then 46.6 mW; 167 then 2.7 mW; 26.84 mW out of the beam) (perhaps SP-6) | J26E 7, J22S 4, 16 |
+| SP-129 | The colour scale changes seconds after the progress bar has gone | J26E 6 |
+| SP-130 | Sagnac loop (levitated example): Gaussian beams 205.3 mW out of both splitter ports; the field 297.6 and 1.09 mW, unsaid | J22S 14 |
+| SP-131 | The same coupling each way differs in the diffracted field, 167.4 and 131.4 mW, where reciprocity has them equal | J22S 15 |
+| SP-132 | A detector's Responsivity row at 633 nm on a 1550 nm bench; its rows break and leave a gap | J22S 10 |
+| SP-133 | "Close up: the field on each pixel…" lies under the parts rail; the preview's box covers the scattering bar | J22S 2, 8 |
+| SP-134 | "Working out the trap…" for 3 minutes with no bar or time in the panel | J22S 18 |
+| SP-135 | Closing the Sweeps panel leaves the view pushed up by about 100 px | J22S 13 |
+| SP-136 | "experiment" finds no example (perhaps SP-71) | J26E 1, J22S 1 |
+| SP-137 | The 2D/3D buttons move about 330 px when a part's panel opens | J28D 15 |
+Seen again: SP-70 (J26E 3), SP-67 (J22S 3), SP-106 (J22S 6), SP-1, SP-2 and SP-11 (J27S 3, 6; J22S 5, 17), SP-3 (J28D 1), SP-31.
+
+**The four figures corrected (branch fix2-physics)**, each against an independent calculation: SP-32 b2977386 (back focal distance 44.592 mm either side, was 44.607 and 44.577), SP-30 5c1c020d
+(Strehl 1.97e-5 away from focus, was 0.053 for the real lens), SP-92 abe24cb2 (scattered 33.7 mW, was 53.2), SP-81 924a686d (light at a particle 20 µm off the axis 2.61 W/cm², was 48.9 kW/cm²; spheres
+wider than about 10 µm too). A 15 µm sphere at the focus now takes 7 s to work out, in the worker.
+Left, for the owner: the trap's pull is still a small dipole's, so depth, frequencies and "held" are rough for a large sphere (SP-138); a scan of the diffracted field on the workers, several steps at once (SP-91).
+Left, to be looked at: degenerate cavities still read a particle's light by the old samples; above about NA 0.6 its map's corners could show a false copy (SP-139).
+
+# The laptop's batches 3 and 4, 23 Dec 2026 (J23S J24S E24S E24D, E22S E22E E21N E21S, on 33327b4b, before any fix): reported, not checked
+| No. | What was seen | Visit, note |
+|---|---|---|
+| SP-140 | Cavity tab: the list of modes gives the second at -326.7 MHz, the plot above it at about +327 | J23S 4 |
+| SP-141 | A click on Servo in the parts list, while the page worked, was lost: nothing for 4 s, the next one worked | J23S 20 |
+| SP-142 | At rest after a pause, off resonance and the modes change when another part is clicked, 98.74 to 95.66 MHz (perhaps SP-80) | J23S 7, 16 |
+| SP-143 | "Draw an estimate of its scattered field", ticked or not, changes nothing until something moves | J24S 4 |
+| SP-144 | The "Every direction" plot's title is cut at both ends; its colours have no scale | J24S 6 |
+| SP-145 | Trap: two rows called Damping that seem to contradict; the tweezers' card promises a stiffness and none is given | J24S 11 |
+| SP-146 | Y reads 2.0986519e-16 mm on the tweezers example | J24S 12 |
+| SP-147 | "38060 kW/cm² where it sits" with the bead 2 mm past the focus (perhaps SP-92) | J24S 13 |
+| SP-148 | A sweep of a bead's diameter: "Working out the trap…" all through, though every step is rendered | J24S 15 |
+| SP-149 | Scan: choices cut short, the Metric row slides away, the Set button runs off the panel, the plot 60 px high, 80000 nW | J24S 16 |
+| SP-150 | "This field will take about 10 s" took over 18; the first time nothing was said; the bar has no count | J24S 17, 18 |
+| SP-151 | Opening an example with the Sweeps panel open: parts tiny, labels piled up; or the view on the laser with the focus behind the panel | J23S 17, J24S 2 |
+| SP-152 | The spectroscopy card promises a dispersive lock signal; only one diode can be plotted | J24S 21 |
+| SP-153 | 3D: the finished diffracted field of a wide beam is nearly black on the dark table | E24S 5, E24D 5 |
+| SP-154 | 3D: "Point at the light to read it" answers only once the sweep is paused, unsaid | E24S 6 |
+| SP-155 | 3D: zoomed with the wheel, the move arrows are drawn at the old size until pointed at; a press where one is drawn misses it and deselects the part | E22S 5, 6, E22E 5 |
+| SP-156 | 3D: after a drag by the orange arrow the green one is lit till the mouse moves | E22S 2 |
+| SP-157 | 3D: a part added lands at the table's far corner, not in the middle of the view; the first one flashes the view blank and moves it (perhaps SP-120) | E22S 1, 7, E22E 1 |
+| SP-158 | 3D: a pull of 2 px on an arrow does nothing, unsaid (whole millimetres) | E22E 6 |
+| SP-159 | 3D: the turning ring's dot goes back to the ring's start on letting go | E22E 2 |
+| SP-160 | 3D: once, a turn begun after TOP, zoom, 2D and 3D swung half round within 20 px | E21S 3 |
+| SP-161 | 3D: parts float with nothing under them and look as if at the table's far edge | E21N 1, E21S 1 |
+| SP-162 | 3D: the help is three dense lines and goes at the first turn; no Fit button in sight; from below the table is not drawn and the parts are lost | E21N 2, E24D 6 |
+| SP-163 | 3D: a mirror looks like a lens (pale blue disc) | E21N 5 |
+Seen again: SP-80, SP-101, SP-103, SP-104 (twice; a cycle took 20 s for 2), SP-100 (stills of up to 8.7 s), SP-43, SP-42, SP-98, SP-94, SP-63 and SP-126, SP-3, SP-1, SP-2, SP-64 and SP-127, SP-121 (four visits),
+SP-122, SP-123 (five visits; people meet the "Save this bench as a file?" card unasked while they build), SP-124 (five visits: up and down goes against the hand), SP-91, SP-31, SP-70, Escape shutting a menu and the panel (SP-46 or SP-48).
+
+Checked, the figures and physics among SP-101 to SP-132, 23 Dec 2026 (by an agent that made none of the visits): all confirmed, SP-110 and SP-132 in part.
+- **To be fixed** (words, drawing, a figure read at the wrong wavelength): SP-102 (engines/cavity.js:948 sorts by loss, not by light), SP-103 (engines/elec.js:1980, "Solved" is of the run, not the lock),
+  SP-105 (ui/render.js ~628, 96 even steps miss a waist), SP-106 and SP-132 (`benchNms`, state/elements.js:669, knows no fibre laser and falls back to 633 nm), SP-110 and SP-133 (the close-up's caption, ui/closeup.js:55).
+- **For the owner, built on the branch `hold2-physics` and not merged** (they change what the engine works out): SP-115 (engines/trace.js:1976: the search for a solid ends at a lens's sphere carried on past its
+  rim, so light passes a block; 0.894 on a detector that should read 0), SP-118 (`volPw`, engines/volume.js:76: a cavity's build-up counted twice in 3D, 2.17 MW/cm² for about 262 W/cm² at a crest),
+  SP-131 and SP-107 (engines/beam-tree.js:317: 1% of stray light puts a whole launch on the 2D engine; 263 and 335 mW where both are about 365), SP-117 (`volData`, engines/volume.js: a focus of 1 µm on cells of 146 µm),
+  SP-116 (engines/trace.js:2952: a block behind an absorbing screen takes the focal length away), SP-130 (clipped beams round a loop never interfere in Gaussian beams), SP-101 (finesse 62 829 by the coatings, 16.7 with the mode's own loss).

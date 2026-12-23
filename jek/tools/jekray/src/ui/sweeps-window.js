@@ -6,8 +6,8 @@ import {
   withRefs, panelSweepLabel
 } from './panel.js';
 import {
-  WAVES, activityNow, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
-  playAll, studyText, sweepBack, sweepEdited, sweepEta, sweepFrac, sweepJob, sweepKey, sweepLimit, sweepShowsField,
+  WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, paramNamed, pause, pauseAll,
+  playAll, studyText, sweepBack, sweepEdited, sweepFrac, sweepJob, sweepJobSaid, sweepKey, sweepLimit, sweepShowsField,
   sweepSnap, sweepStoppedAt, sweepsByHand, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { fmtNum } from '../core/format.js';
@@ -54,11 +54,13 @@ const SW_ICONS = {
 function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
 
 /* what is being worked out, under the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
-   its Stop, or the field rendered for a sweep's steps; the tab whose study it is marked with a dot */
-function swBusyNow() {
+   its Stop, or the field rendered for a sweep's steps where its own row, which says so, is not in view (a strip above the
+   rows would push them from under the mouse as Play is pressed); the tab whose study it is marked with a dot */
+export function swBusyNow() {
   const box = document.getElementById('swBusy'), dock = swDock();
   if (!box || dock.hidden) return;
-  const j = studyJob, a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob ? activityNow() : null;
+  const j = studyJob, onRow = dock.dataset.tab === 'play' && !dock.classList.contains('rt-folded');
+  const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob && !onRow ? sweepJobSaid() : null;
   box.hidden = !a;
   for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
   if (!a) return;
@@ -206,6 +208,7 @@ function fillPlay() {
         if (why) return why;
         if (!opts.set) sw[key] = v;
         sweepEdited(el, path, key);
+        const row = inp.closest('tr'); if (row && row._sync) row._sync();       // (the setting's place in its new range)
       }, Object.assign({ commit: true }, opts.blank !== undefined ? { blank: opts.blank } : {}));
       inp.setAttribute('aria-label', label);
       if (opts.placeholder) inp.placeholder = opts.placeholder;
@@ -224,7 +227,7 @@ function fillPlay() {
       const at = h('output', { class: 'rt-swat', title: label + ': where it is set now' + u });
       slider.addEventListener('input', () => {
         if (isPlaying(el, path) || rendering()) pause(el, path);
-        beginEdit(); sweepsByHand([el], [path], true);
+        beginEdit(slider); sweepsByHand([el], [path], true);
         setParam(el, path, sweepSnap(el, path, slider.value / 1000));
         changed(false);
       });
@@ -257,17 +260,17 @@ function fillPlay() {
         at.textContent = fmtNum(+(+getPath(el, path)).toPrecision(5));
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering(), stop = sweepStoppedAt(el, path);
-        status.textContent = r ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '')
+        status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : sweepShowsField() && isPlaying(el, path) && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
             ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
             : isPlaying(el, path) && sweepPace() !== null && sweepPace() < 0.85
               ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
-            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play starts it again.' : '';
+            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play takes it up again.' : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;
         if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
         sub.hidden = !status.textContent && back.hidden;
-        const f = r ? Math.max(0, Math.min(1, (sweepJob.i + (sweepJob.part || 0) + (sweepJob.pool ? 1 : 0)) / sweepJob.n)) : 0;
+        const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
       };
       bindSync(tr, tr._sync);
@@ -288,12 +291,16 @@ function fillPlay() {
     const to = e.key === 'Enter' ? trs[i][k + 1] || (trs[i + 1] || [])[0] : (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
     if (to) { e.preventDefault(); to.focus(); to.select(); }
   });
-  // the bench shows the diffracted field: what Play does about it, said once for every sweep
-  note.textContent = sweepShowsField() ? 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.' : '';
-  note.hidden = !note.textContent;
+  // the bench shows the diffracted field: what Play does about it, said once for every sweep, for as long as it does
+  box._refs.push(...withRefs(() => bindSync(note, () => {
+    note.textContent = sweepShowsField() ? 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.' : '';
+    note.hidden = !note.textContent;
+  })));
   // the render workers warmed up while the sweeps are in view, so Play does not wait for them to start
   if (sweepShowsField() && swPool()) swRelease();
 }
+/* the rows of the sweeps being rendered brought up to what the bench says of it, as it is said (sweeps.js updateActivity) */
+export function sweepRowsSay() { if (sweepJob && sweepsOpen()) for (const tr of document.querySelectorAll('#swPlayList tr[data-k]')) if (tr._sync) tr._sync(); }
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireSweepsWindow() {
   const dock = swDock();

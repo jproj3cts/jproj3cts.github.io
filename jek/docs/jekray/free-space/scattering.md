@@ -38,6 +38,17 @@ $$
 
 with $$\mathbf r_c$$ the particle's centre and $$k = 2\pi n_m/\lambda$$ the wave number in the medium. The phase of each wave at $$\mathbf r_c$$ is part of its $$\mathbf E_o$$, so the particle may sit anywhere near the focus. The sum of the $$\mathbf E_o$$ is the vector field the Diffraction tab shows there.
 
+Near the focus 64 samples across the pupil are enough. Further off, the phase $$k(r-\rho)$$ turns by more from one sample to the next, and once it turns by a whole cycle the sum makes a copy of the focus that is not there (about 14 µm to the side of an NA 0.76 focus at 1064 nm). So the sampling follows the phase. Away from the focus the pupil is summed as finely as its phase asks. Where the phase turns over many times the parts of the pupil cancel, and they are left out through a smooth window; what the rim cuts off is added as an integral round it. A particle wider than about 8 µm at the focus gets more samples for the same reason. Each way of summing shades into the next.
+
+The irradiance at a particle in the 100 mW, NA 0.76 focus of the Scattering by a sphere example at 1064 nm, against a separate brute-force integral over the same pupil:
+
+| Place | JEKray | Integral |
+|---|---|---|
+| 4 µm to the side | 406.0 W/cm² | 405.95 W/cm² |
+| 20 µm to the side | 2.610 W/cm² | 2.607 W/cm² |
+| 50 µm to the side | 0.1882 W/cm² | 0.1890 W/cm² |
+| 3.5 mm on and 1.5 mm to the side | 0.5697 W/cm² | 0.5698 W/cm² |
+
 **A gentler beam** is one plane wave: the beam's own direction, with the field it has where the particle is. A note says so when the beam changes across the particle.
 
 ## The three models
@@ -93,7 +104,7 @@ The scattering of one particle is linear in the light on it. Once two polarisati
 
 A dipole array that is not such a combination (the particle turned, say) starts its solve from the nearest combination of the last few answers for the same lattice, and the lattice's interaction table is kept between runs. Every answer is also kept under the whole state it was worked out for (the last 64), so a state the bench comes back to (a sweep's next cycle, a value typed and typed back, Undo) is shown at once.
 
-A sweep solves the particle ahead. With the field rendered ahead, each step's scattering is worked out beside the field's frames, on the particle's own worker; a sweep playing on its own **Steps** (no field rendered) solves its steps ahead the same way. Each frame then shows the scattering of its own step. While it works, a second bar under the bench's says **Scattering … for the sweep: step 7 of 20**, with its percentage, and the Scattering tab shows the same line and bar. A run made out of date by an edit is stopped between steps of its work rather than left to finish, and the worker, with the answers it can combine, stays ready for the next.
+A sweep solves the particle ahead. With the field rendered ahead, each step's scattering is worked out beside the field's frames, on the particle's own worker; a sweep playing on its own **Steps** (no field rendered) solves its steps ahead the same way. Each frame then shows the scattering of its own step. While it works, a second bar under the bench's says **Scattering … for the sweep: step 7 of 20**, with its percentage, and the Scattering tab shows the same line and bar. A run made out of date by an edit is stopped between steps of its work rather than left to finish, and the worker, with the answers it can combine, stays ready for the next. With the **Trap** tab open, the trap is then solved for each step too: the tab says so in one line until every step is in, and shows each step's figures from then on.
 
 For a 1550 nm fibre laser of 50 mW focused on a 1 µm silica sphere, a 20-step sweep of the polarisation angle took about 100 s a cycle; it now takes 3 s for the first cycle and nothing for the next, and one edit of the angle about 0.2 s. With the sphere as a dipole array (10 across, 912 dipoles), the first cycle went from about 108 s to 4 s. A 200 nm × 1 µm rod (4000 dipoles) tilted in 10 steps went from about 10 s a step to 1 s, the next cycle again kept. The trap is found only when the Trap tab is read or the particle is put where the trap holds it, as its search was most of a sphere's time.
 
@@ -256,7 +267,7 @@ A seventh case puts the sphere inside a Fabry–Perot cavity of two 25 mm mirror
 - In a solved cavity the detectors take the loaded cavity to first order: each wave's change is projected on the empty cavity's wave and applied as a factor on it. Where a reading nearly cancels (the reflected port of a well-matched cavity at its resonance) its tiny change can be a few times off. A field worked out in a worker for a picture of the bench does not show the particle's change.
 - Two particles do not light each other: each scatters the bench's beams alone.
 - The beam that drives the particle is not made weaker by what was scattered. A detector that takes in the beam reads the loss through the interference above.
-- Forces and torques come from the Trap tab's dipole, not from these models.
+- Forces come from the Trap tab: the pull towards bright light is a small dipole's, the radiation pressure is Mie theory's for a sphere of the particle's volume. The force of the scattered field worked out here is not taken, and there is no torque.
 - The scattered light is launched as if the particle were in air or vacuum. A particle inside a block of glass or water still gets its cross-sections, but its cones are not refracted out of the block correctly.
 - Scattered light that has passed through a focus on its way (after a retro-reflector, or the image of the particle) takes the Gouy phase of each focus it passed. This is read from how the cone's spread across its rays has turned over between the particle and the face, so two line foci of the same way one after the other are taken as none.
 - Where a cone meets a beam on a detector at an angle, each ray stands for its whole tube and the fringes across it are summed with it, so steep fringes add to nothing.
@@ -270,6 +281,7 @@ A seventh case puts the sphere inside a Fabry–Perot cavity of two 25 mm mirror
 - Scattered light coupled into a fibre tip is read at the tip. It does not travel on into a fibre network.
 - A glass with no transmission table held, fused silica among them, is lossless.
 - The dipole array is good to a few per cent while $$|m|kd$$ stays below about 0.5 and at least 10 dipoles span the smallest dimension. The tab says when a lattice is coarser than that. It converges slowly for metals and other indices far from the medium's, where its error can reach tens of per cent.
+- Away from a steep focus the irradiance is good to about 1%: the light that cancels over the pupil is left out, and the rim's share is taken to its second order. This needs a pupil that is one smooth patch inside a smooth rim. For any other (a stop in the middle of the beam, a square opening) the pupil is sampled more finely instead, up to 384 samples across, and a note appears where that is not enough.
 - A focus's plane waves are those of its pupil seen from the particle. This holds while the particle and its offset from the focus are much smaller than the distance to the pupil.
 - A beam below NA 0.3 is one plane wave at the particle. That is rough when the beam's waist is not much wider than the particle.
 - With the medium set to something other than the bench's, the wavelength in the medium is the one set but the focus is still the bench's.

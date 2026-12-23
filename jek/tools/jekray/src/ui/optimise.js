@@ -1,4 +1,4 @@
-import { sweepsListChanged, sweepsSync } from './sweeps-window.js';
+import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
 import { facesCross } from '../core/mask.js';
@@ -7,25 +7,27 @@ import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { holdTrace, paraxial, setLastTraceKey, traceCount, traceKeyRestNow, traceScene } from '../engines/trace.js';
+import { partNm } from '../engines/part-light.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
 import { isNetPd, netPdReading } from '../engines/detector.js';
-import { getCss, inkA, requestRender } from './render.js';
+import { answerFirst, getCss, inkA, renderNow } from './render.js';
 import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing, renderedPeriod,
   sampleShown, setAnimFrame, setAnimLast, setClockT, setPlayStep, setStepSince, stepSince, stepValue, sweepHoldTick,
   sweepJob, sweepLimit, sweepMoved, tracedStep, tracesStop
 } from './sweeps.js';
-import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
+import { detectorReading, facePending, fibreCoupling, notRead } from '../engines/fibre-face.js';
 import { scatterStudied } from '../engines/scatter.js';
 import { loopReading } from '../engines/elec.js';
 import { loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
-import { laserAt } from '../engines/cavity.js';
+import { findCavities, laserAt } from '../engines/cavity.js';
 import { darkLine, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { syncPanel } from './panel.js';
+import { nowMeet, overlapping } from './overlaps.js';
 import { scatterAheadStop } from './scatter.js';
 import { h } from '../../../shared/ui/dom.js';
 import { drawAxes, plotArea, plotCsv } from './plots.js';
@@ -111,7 +113,7 @@ export const METRICS = [
     getEl: el => { const L = laserAt(el); return L ? 1000 * L.circ : null; } },
   { key: 'blocked', fam: 'rays', on: 'stop', label: 'Power stopped', fmt: pctTxt, goals: ['min', 'max', 'match'],
     getEl: el => blockedPct(el) },
-  { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, refNm()).efl },
+  { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, partNm(el)).efl },
   { key: 'couple', fam: 'device', on: 'fibre', label: 'Coupling efficiency', fmt: pctTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const r = fibreCoupling(el); return r ? 100 * r.eff : null; } },
   { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
@@ -153,7 +155,7 @@ export const METRICS = [
   { key: 'dpgdd', fam: 'pulse', on: 'detector', label: 'GDD of the main pulse (fs\u00b2)', fmt: v => fmtFs2(v), goals: ['match', 'min'], absolute: true, getEl: el => { const R = pulseReport(el); return R ? R.branches[R.main - 1].GDD : null; } },
   { key: 'dppk', fam: 'pulse', on: 'detector', label: 'Peak power (W)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => { const R = pulseReport(el); return R ? R.peak : null; } },
   { key: 'pgd', fam: 'pulse', on: 'screen', label: 'Group delay (fs)', fmt: v => fmtFs(v), goals: ['match', 'min'], getEl: el => { const R = pulseReport(el); return R ? R.branches[R.main - 1].GD : null; } },
-  { key: 'bfl', fam: 'paraxial', on: 'lens', label: 'BFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, refNm()).bfl },
+  { key: 'bfl', fam: 'paraxial', on: 'lens', label: 'BFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, partNm(el)).bfl },
 ];
 export const GOAL_LABEL = { min: 'Smallest', max: 'Largest', match: 'Match a target' };
 /* What each metric is measured from: the ray fan, the Gaussian beam's envelope, the
@@ -205,7 +207,8 @@ export function partHeadline(el) {
   if (reads && (noSource() || !reads[1](v(reads[0])))) { const why = darkLine(el); if (why) return why; }
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   if ((el.type === 'detector' || el.type === 'ccd') && notRead(el)) return 'Not read in Rays';
-  if (el.type === 'detector') { const r = detectorReading(el); if (r.pending && !(r.mw > 0)) return 'Its light is being worked out\u2026'; }
+  if (el.type === 'detector') { const r = detectorReading(el); if (r.pending) return 'Its light is being worked out\u2026'; }
+  if (el.type === 'fibre' && facePending(el)) return 'Its light is being worked out\u2026';
   // (held by a servo's loop: what it reads with that closed, which is what its wire carries; with the drives at rest it is
   // in the Readout, named so)
   const loop = el.type === 'detector' ? loopReading(el) : null;
@@ -367,7 +370,10 @@ export function optimise(el, path, target, key, goal, targetVal) {
    units add up sensibly, and 1 on each means "as far from the start as it was".
    One parameter: a scan over its range and a golden-section search in the best bracket.
    More: a spread of samples across the ranges (a Latin hypercube, the start included), then
-   Nelder-Mead from the best of them in the ranges scaled to 0-1, clamped to them. */
+   Nelder-Mead from the best of them in the ranges scaled to 0-1, clamped to them.
+   Says why it ended: settled (the search closed in on a point), or not, out of traces or stopped; ends, which settings
+   ended at an end of their range, where the best may lie past it (-1 its From, 1 its To, else 0); outside, which began
+   outside theirs, where it does not look. */
 export function* optimiseGen(vars, terms, opts) {
   opts = opts || {};
   // what a script can get wrong, said plainly (the dialog offers only parts with a range, and real goals)
@@ -423,6 +429,7 @@ export function* optimiseGen(vars, terms, opts) {
     return m;
   };
   const history = [], scan = [];
+  let settled = false;
   // asked to stop: every further evaluation is skipped, and the searches run out at once
   let raw1 = null;                                 // (the last evaluation's readings)
   const f = function* (u) {
@@ -452,6 +459,7 @@ export function* optimiseGen(vars, terms, opts) {
       else { a = c; c = d; fc = fd; d = a + g * (b - a); fd = yield* f([d]); }
       yield* turn();
     }
+    settled = b - a <= 1e-5;
   } else {
     // a Latin hypercube: each range cut into S strata, one sample in each, shuffled per axis
     // seeded, so the same bench and goals give the same answer each time (opts.seed for another spread)
@@ -471,7 +479,7 @@ export function* optimiseGen(vars, terms, opts) {
         const o = simp.map((u, i) => i).sort((a, b) => vals[a] - vals[b]);
         simp = o.map(i => simp[i]); vals = o.map(i => vals[i]);
         const size = Math.max(...simp.slice(1).map(u => Math.max(...u.map((v, i) => Math.abs(v - simp[0][i])))));
-        if (size < 1e-5 || Math.abs(vals[n] - vals[0]) < 1e-12 * (1 + Math.abs(vals[0])) && size < 1e-3) break;
+        if (size < 1e-5 || Math.abs(vals[n] - vals[0]) < 1e-12 * (1 + Math.abs(vals[0])) && size < 1e-3) return true;
         const cen = simp[0].map((_, i) => simp.slice(0, n).reduce((s, u) => s + u[i], 0) / n);
         const along = (t) => cl(cen.map((c, i) => c + t * (simp[n][i] - c)));
         const xr = along(-1), fr = yield* f(xr);
@@ -484,20 +492,34 @@ export function* optimiseGen(vars, terms, opts) {
         }
         yield* turn();
       }
+      return false;
     };
     yield* nm(samples[0].u, 0.08);
-    if (evals < budget) yield* nm(toU(best.x), 0.01);
+    if (evals < budget) settled = yield* nm(toU(best.x), 0.01);
   }
-  const improved = best.m < startMerit;
+  const improved = best.m < startMerit, uB = toU(best.x), uS = toU(start);
+  const ends = uB.map(u => (Math.abs(u) < 1e-4 ? -1 : Math.abs(u - 1) < 1e-4 ? 1 : 0)), outside = uS.map(u => u < -1e-9 || u > 1 + 1e-9);
   // (the bench changed by hand meanwhile: left as it is now)
   if (improved && !moved) { run.back(); if (opts.beforeApply) opts.beforeApply(); put(best.x); traceScene(); } else if (!moved) run.end();
-  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped, moved };
+  return { vars, terms, start, best: best.x, startMerit, bestMerit: best.m, improved, evals: stopped ? history.length - 1 : evals, history, scan, raw0, rawBest: improved ? best.raw : raw0, scale, stopped, moved, settled: settled && !stopped && isFinite(best.m), ends, outside };
 }
 /* the whole search at once (the tests, and a script) */
 export function optimiseMany(vars, terms, opts) {
   const g = optimiseGen(vars, terms, opts);
   let r; do r = g.next(); while (!r.done);
   return r.value;
+}
+/* why a search ended, for the line under it (r: optimiseGen's; names: its settings') */
+export function optimiseSaid(r, names) {
+  const n = r.evals + ' traces', f = v => +(+v).toPrecision(5), at = i => { const sw = r.vars[i][0].sweeps[r.vars[i][1]]; return [Math.min(sw.min, sw.max), Math.max(sw.min, sw.max)]; };
+  const out = [r.improved
+    ? r.stopped ? 'Better (' + n + ', stopped early).' : r.settled ? 'Better, and settled (' + n + ').' : 'Better, but it ran out of traces (' + r.evals + ') before it settled: run it again to go on from here.'
+    : 'Nothing beat the starting settings; they are kept (' + n + (r.stopped ? ', stopped early' : r.settled ? '' : ', all it had') + ').'];
+  names.forEach((name, i) => {
+    if (r.ends[i] && !r.stopped) out.push(name + ' ended at the ' + (r.ends[i] < 0 ? 'low' : 'high') + ' end of its range (' + f(at(i)[r.ends[i] < 0 ? 0 : 1]) + '): the best may lie past it.');
+    if (r.outside[i]) out.push(name + ' started at ' + f(r.start[i]) + ', outside its range (' + at(i).map(f).join(' to ') + '), and only the range is searched.');
+  });
+  return out.join(' ');
 }
 /* how the best merit fell, trace by trace */
 export function drawConvergence(cv, hist) {
@@ -621,7 +643,7 @@ export function scanBench(el, path, v) {
    (moved), as the steps to come would be another bench's. */
 export function* scanGen(el, path, target, key, n, ms) {
   pauseAll();
-  const { min, max } = el.sweeps[path], pts = [];
+  const { min, max } = el.sweeps[path], pts = [], ends = [];
   n = Math.round(clamp(n || 41, 2, 1001));
   // (a laser's figures are its steady state's: none of the light that reaches the mirror is added up for them)
   const steady = (metricByKey(key) || {}).fam === 'laser';
@@ -631,13 +653,28 @@ export function* scanGen(el, path, target, key, n, ms) {
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
     let under = null, left = false, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; const x = metricRaw(target, key); if (!steady) { under = x ? null : underFloor(target); left = cavityShort(target); } return x; }, () => ({ i, n, pts }));
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; if (i < 2) ends[i] = cavWaves(); const x = metricRaw(target, key); if (!steady) { under = x ? null : underFloor(target); left = cavityShort(target); } return x; }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
     pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}), ...(left ? { left } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();
-  return { pts, n, moved: false };
+  return { pts, n, moved: false, ends };
+}
+/* each cavity on the bench as traced now: how many waves its round trip is long, and its finesse */
+const cavWaves = () => findCavities().filter(c => c.finesse).map(c => ({ id: c.id, name: c.name, waves: c.Lopt / c.lam0, finesse: c.finesse }));
+/* A scan across a cavity's resonances, said where its steps cannot show them: wider apart than a resonance is, or the
+   cavity held on resonance, which has none to scan across. ends: cavWaves at the scan's first two steps; '' for nothing to say */
+export function scanPeaks(ends, n, range, unit) {
+  const out = [], step = Math.abs(range[1] - range[0]) / (n - 1), say = x => (unit === 'mm' ? fmtLen(x) : +x.toPrecision(2) + (unit ? ' ' + unit : ''));
+  for (const a of (ends && ends[0]) || []) {
+    const b = (ends[1] || []).find(q => q.id === a.id), dw = b ? Math.abs(b.waves - a.waves) * a.finesse : 0;       // (a step, in resonances' widths)
+    if (((project.cavityLock || {})[a.id] || 'lock') === 'lock') { if (dw * (n - 1) > 1) out.push(a.name + ' is kept on resonance all through this scan (its Laser setting, in the Cavity tab), so no peaks show. Set it to As built to scan across them.'); continue; }
+    if (!(dw > 1)) continue;
+    const need = Math.ceil(4 * dw * (n - 1)) + 1;
+    out.push('The steps are ' + say(step) + ' apart and a resonance of ' + a.name + ' is ' + say(step / dw) + ' wide, so peaks can fall between them: ' + (need <= 1001 ? need + ' steps would show them.' : 'scan a shorter range.'));
+  }
+  return out.join(' ');
 }
 /* the whole scan at once (a script, the tests) */
 export function scanSweep(el, path, target, key, n) { return scanGen(el, path, target, key, n).next().value.pts; }
@@ -666,7 +703,8 @@ export function runStudy(gen, what, n, done, opts = {}) {
     if (opts.slice && !job.stopped) opts.slice(r.value);
     if (r.value.wait) Promise.race([r.value.wait, job.halt]).then(step); else setTimeout(step, 0);
   };
-  setTimeout(step, 0);
+  // (said at the press, the first step only once that is painted: one step can hold the page for seconds)
+  if (TEST_MODE) setTimeout(step, 0); else { swBusyNow(); answerFirst(step); }
   return job;
 }
 
@@ -680,7 +718,8 @@ export function tolSpread(el, path, start) {
 }
 
 /* Move each parameter alone to the ends of its spread and see what the metric does.
-   Ranked worst first, with a root-sum-square of the individual swings. */
+   Ranked worst first, with a root-sum-square of the individual swings. An end that runs a part into another (clear of it
+   as the bench stands) is no spread it can have: said, and left out of both (meetLo, meetHi: the two that meet). */
 export function sensitivity(vars, target, key) { return sensitivityGen(vars, target, key).next().value; }
 /* the same, giving the page its turn (sliced), as scanGen does: it yields { i, n }, how many settings are done, and
    returns null with the bench changed meanwhile */
@@ -689,22 +728,23 @@ export function* sensitivityGen(vars, target, key, sliced) {
   const starts = vars.map(([el, path]) => getPath(el, path));
   const run = studyRun(!!sliced, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
   const rows = [], now = () => ({ i: rows.length, n: vars.length });
-  let moved = false;
+  let moved = false, met = '';
+  const was = overlapping();
   const at = function* (put) {
-    const r = moved ? null : yield* run.read(put, () => metricRaw(target, key), now);
+    const r = moved ? null : yield* run.read(put, () => ((met = nowMeet(was)) ? null : metricRaw(target, key)), now);
     if (!r || r.moved || !(yield* run.turn(now))) { moved = true; return null; }
     return r.v;
   };
   const base = yield* at(() => {});
   for (const [k, [el, path]] of vars.entries()) {
     const [a, b] = tolSpread(el, path, starts[k]);
-    const lo = yield* at(() => setParam(el, path, a));
-    const hi = yield* at(() => setParam(el, path, b));
+    const lo = yield* at(() => setParam(el, path, a)), meetLo = met;
+    const hi = yield* at(() => setParam(el, path, b)), meetHi = met;
     if (moved) return null;
     const d = v => (v === null || base === null) ? null : v - base;
     const dl = d(lo), dh = d(hi);
     const worst = Math.max(Math.abs(dl === null ? 0 : dl), Math.abs(dh === null ? 0 : dh));
-    rows.push({ el, path, lo, hi, dLo: dl, dHi: dh, worst, dead: lo === null || hi === null });
+    rows.push({ el, path, lo, hi, dLo: dl, dHi: dh, worst, meetLo, meetHi, dead: lo === null || hi === null });
   }
   run.end();
   rows.sort((a, b) => b.worst - a.worst);
@@ -716,13 +756,15 @@ export function* sensitivityGen(vars, target, key, sliced) {
 let mcRnd = seededRng(1);
 
 /* The settings moved at random within their spreads, the bench traced for each of so many trials, for the page to run
-   in slices (runStudy): returns { samples (sorted), nominal }, or null with the bench changed meanwhile. */
+   in slices (runStudy): returns { samples (sorted), nominal, met }, or null with the bench changed meanwhile. met: the
+   trials that ran a part into another, counted apart, as no bench could be built so. */
 export function* monteCarloGen(vars, target, key, trials, dist) {
   pauseAll();
   const start = vars.map(([el, path]) => getPath(el, path)), samples = [];
   mcRnd = seededRng(trials);
   const run = studyRun(true, vars.map(([el]) => el), () => vars.every(([el]) => getEl(el.id) === el) && getEl(target.id) === target);
-  let i = 0;
+  let i = 0, met = 0, meet = '';
+  const was = overlapping();
   const now = () => ({ i, n: trials }), r0 = yield* run.read(() => {}, () => metricRaw(target, key), now);
   if (r0.moved) return null;
   while (i < trials) {
@@ -730,14 +772,15 @@ export function* monteCarloGen(vars, target, key, trials, dist) {
       const [lo, hi] = tolSpread(el, path, start[k]);
       return dist === 'uniform' ? lo + mcRnd() * (hi - lo) : clamp(start[k] + randn(mcRnd) * (hi - lo) / 6, lo, hi);
     });
-    const r = yield* run.read(() => vars.forEach(([el, path], k) => setParam(el, path, at[k])), () => metricRaw(target, key), now);
+    const r = yield* run.read(() => vars.forEach(([el, path], k) => setParam(el, path, at[k])), () => ((meet = nowMeet(was)) ? null : metricRaw(target, key)), now);
     if (r.moved) return null;
-    if (r.v !== null && isFinite(r.v)) samples.push(r.v);
+    if (meet) met++;
+    else if (r.v !== null && isFinite(r.v)) samples.push(r.v);
     i++;
     if (i < trials && !(yield* run.turn(now))) return null;
   }
   run.end();
-  return { samples: samples.sort((a, b) => a - b), nominal: r0.v };
+  return { samples: samples.sort((a, b) => a - b), nominal: r0.v, met };
 }
 
 export function drawHistogram(cv, samples, key) {
@@ -837,10 +880,12 @@ export function tick(t) {
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
   // (still on the step it was at, there is nothing to trace or draw)
-  // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
-  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c) tracesStop(); syncPanel(); requestRender(); }
-  sweepsSync();
+  // (the next step's frame asked for before the drawing, which may ask for another after it: the step then comes first in
+  // that frame and its drawing stands for both)
   setAnimFrame(requestAnimationFrame(tick));
+  // (a step said to be in and traced here all the same is not this bench's: no more is made of the steps ahead)
+  if (moved) { const c = traceCount; traceScene(); if (traceCount !== c) tracesStop(); syncPanel(); renderNow(); }
+  sweepsSync();
 }
 export function updateSweepButtons() {
   const total = allSweeps().length;

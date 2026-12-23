@@ -866,7 +866,7 @@ function traceBytes(T) {
    TRACE_STORE_RAYS of them) */
 function keepTrace(key, T, ms, V = VSRC, step) {
   const parts = traceParts(T);
-  if (!parts) return;                    // (an answer still to come: this trace is not the step's)
+  if (!parts || T.net && T.net.pending) return;      // (an answer still to come, a particle's or a fibre tip's light: this trace is not the step's)
   const n = (T.rays || []).length + 1;
   stepKeep('trace', key, { T, ms, n, V, parts }, { bytes: traceBytes(T), n, step, loose: { n: TRACE_STORE_RAYS } });
 }
@@ -961,7 +961,7 @@ export function traceBehind(rest, T, ms, list, was, read) {
    be kept out is one worked out with the parts elsewhere than the trace has them (a part moved and not traced yet), so
    one is kept only while the bench is the trace's own (traceIsBench). */
 // (or the trace is being made: what the tracer itself asks for as it ends, the cavities)
-export const tracing = () => traceDepth > 0;
+export const traceBeingMade = () => traceDepth > 0;
 export const traceIsBench = () => lastTraceKey !== null && lastTraceKey === traceKeyNow();
 /* light round loops through free space and the fibres: what the tips send out, carried from
    one pass of the trace to the next, and how many passes it has had */
@@ -3143,15 +3143,18 @@ function firstOrder(probes, src) {
   if (![up, dn].every(p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((m, k) => m.of === axis.last.way[k].of))) return null;
   // measure from the last optic each ray met, not from wherever it happened to stop
   const org = p => (p.last ? [p.last.px, p.last.py] : [p.x, p.y]);
-  const [ax0, ay0] = org(axis), [ux0, uy0] = org(up);
-  // where the outer ray crosses the axis, measured from the last optic it touched
-  const den = cross(up.dx, up.dy, axis.dx, axis.dy);
+  const [ax0, ay0] = org(axis);
+  // where the outer rays cross the axis, measured from the last optic it touched: the mean of the two, as the slope is.
+  // Off a lens's middle one side crosses sooner than the other by an amount in proportion to its height, which the mean is rid of
+  const ts = [up, dn].map(p => {
+    const [px, py] = org(p), den = cross(p.dx, p.dy, axis.dx, axis.dy);
+    return Math.abs(den) > 1e-12 ? cross(px - ax0, py - ay0, p.dx, p.dy) / cross(axis.dx, axis.dy, p.dx, p.dy) : null;
+  }).filter(t => t !== null);
   let bfd = null, focus = null;
-  if (Math.abs(den) > 1e-12) {
-    const t = cross(ax0 - ux0, ay0 - uy0, axis.dx, axis.dy) / den;
-    focus = [ux0 + up.dx * t, uy0 + up.dy * t];
-    const lx = focus[0] - axis.last.px, ly = focus[1] - axis.last.py;
-    bfd = lx * axis.dx + ly * axis.dy;
+  if (ts.length) {
+    const t = ts.reduce((a, v) => a + v, 0) / ts.length;
+    focus = [ax0 + axis.dx * t, ay0 + axis.dy * t];
+    bfd = (focus[0] - axis.last.px) * axis.dx + (focus[1] - axis.last.py) * axis.dy;
   }
   // f = -h / tan u: positive where light that came in on one side of the axis leaves bent towards that side's axis, whether
   // it crosses ahead or has crossed on the way (a relay's inner focus turns the light over, and the figure with it). Each

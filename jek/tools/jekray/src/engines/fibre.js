@@ -9,7 +9,7 @@ import { deg } from '../core/maths.js';
 import { project } from '../state/project.js';
 import { getEl } from '../state/elements.js';
 import { frame, toWorld, toWorldDir } from '../core/mask.js';
-import { arrivalField, faceArrivals, fanFromFibre, mmShare, notRead, tipModeW } from './fibre-face.js';
+import { arrivalField, faceArrivals, facePending, fanFromFibre, mmShare, notRead, tipModeW } from './fibre-face.js';
 import { PIC } from './pic.js';
 import { ELEC } from './elec.js';
 import { modS } from './mods.js';
@@ -419,6 +419,8 @@ export function fibreNetCached() {
     }
     fibreNetMemo = { key, net, sat: new Map(ampSat) };
   } else if (fibreNetMemo.sat) ampSat = new Map(fibreNetMemo.sat);
+  // (a tip whose diffracted field is still being worked out: the light in the fibres is not yet this bench's)
+  if (fibreNetMemo.net) fibreNetMemo.net.pending = fels.some(e => e.type === 'fibre' && conn.has(e.id) && facePending(e));
   return fibreNetMemo.net;
 }
 /* What tells wavelengths apart in the fibres, as the bands to slice broadband light finely over: each a middle (at), how

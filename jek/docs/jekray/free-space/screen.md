@@ -13,7 +13,7 @@ element: { palette: Free space, type: screen }
 
 A screen is a line across the bench, flat or curved, facing the light it records. By default it stops the light it records, and its back stops the light that comes from behind: that is not recorded, and the panel says **Light reaches its back**. Untick **Stop the rays it records** and it samples the light without stopping it, from either side, so a screen can sit in the middle of a system or read what a cavity sends back toward its laser.
 
-A screen, detector or camera that no light reaches says why under its name: there is no source, the light meets its back or its edge, it fell below the power floor, or the part it ends at on the way (**The light ends at Stop 1**), a stop, a crossed polariser, the back of a mirror, a housing. Up to three are named, the one that takes the most first, and none where more of the light leaves the bench than ends on it. The Bench panel has the same row. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
+A screen, detector or camera that no light reaches says why under its name: there is no source, the light meets its back or its edge, it fell below the power floor, or the part it ends at on the way (**The light ends at Stop 1**), a stop, a crossed polariser, the back of a mirror, a housing. Up to three are named, the one that takes the most first, with how many others take a hundredth of the light or more (**and 2 others**), and none where more of the light leaves the bench than ends on it. The Bench panel has the same row. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
 
 ### Rays
 
@@ -108,7 +108,9 @@ $$
 \alpha = \frac{\alpha_0}{1 - i k^3 \alpha_0/(6\pi\varepsilon_0 n_m^2)}.
 $$
 
-From the brightest point, Newton's method on the force finds where it is zero. The stiffness there gives the trap frequencies each way. The tab also gives the depth (in kelvin, and in units of $$kT$$), the scattering rate and recoil heating, and for a sphere the damping by the gas around it.
+The real part of $$\alpha$$ is the pull towards bright light. The imaginary part is the push of the light, radiation pressure, and it is taken from Mie theory for the sphere's size: $$\operatorname{Im}\alpha = \varepsilon_0 n_m^2 C_{pr}/k$$, with $$C_{pr} = C_{ext} - \langle\cos\theta\rangle C_{sca}$$. The scattered power and the radiation pressure the tab gives are $$C_{sca} I$$ and $$n_m C_{pr} I/c$$ of the same calculation. The pull is a small dipole's at any size. Past $$ka$$ of about 0.5 ($$a$$ the radius) it is only a guide, and so are the depth, the frequencies and whether the particle is held; the tab says so.
+
+From the brightest point, Newton's method on the force finds where it is zero. The stiffness there gives the trap frequencies each way. The tab also gives the depth (in kelvin, and in units of $$kT$$), the scattering rate and recoil heating, and for a sphere the damping by the gas around it. **Where** gives the trap's place, and for a Particle part how far the part is from it.
 
 ### A particle from an older bench
 

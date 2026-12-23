@@ -75,7 +75,7 @@ function tolBatch(ctx) {
       if (M.trials.length >= M.target) { O.running = false; O.note = 'Done: ' + M.trials.length + ' builds.'; }
     }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
-    if (O.running) (O.live || (O.live = throttle(() => { if (TOL === O) ctx.redraw(); }, 200)))(); else ctx.redraw();
+    if (O.running) (O.live || (O.live = throttle(() => { if (TOL === O) (ctx.live || ctx.redraw)(); }, 200)))(); else ctx.redraw();
     if (O.running && !ctx.sync) setTimeout(() => tolBatch(ctx), 0);
   };
   if (ctx.sync || TEST_MODE || !hooks.fieldWorker()) take(tolRun(prob, run));

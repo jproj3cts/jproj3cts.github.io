@@ -34,3 +34,25 @@ export function wireMenuAim() {
     box = m && m.getClientRects().length && getComputedStyle(m).position === 'absolute' ? m.getBoundingClientRect() : null;
   });
 }
+/* ---------- And so does the menu bar's own ----------
+   With one of the bar's menus open, pointing at another's name opens that one. The straight way from Edit to a line at
+   the right of its menu crosses View's name, and View opened under the pointer. So a name crossed on the way down into
+   the open menu waits, until the pointer turns aside or rests on it. open() opens the menu named by btn. */
+let barAt = null;                       // the pointer where it last was on a name of the bar whose menu is open
+export function barAim(btn, menu, open) {
+  let rest = 0;
+  const theOpen = () => document.querySelector('.rt-menubar .rt-mbar[aria-expanded="true"]');
+  const go = () => { clearTimeout(rest); if (menu.hidden && theOpen()) open(); };
+  const point = e => {
+    if (e.pointerType !== 'mouse') return;
+    const on = theOpen(), m = on && on !== btn && document.getElementById(on.getAttribute('aria-controls')), p = { x: e.clientX, y: e.clientY };
+    clearTimeout(rest);
+    if (!m) { barAt = { btn, p }; return; }
+    // (the same triangle, stood on its point: the menu's near edge is its top)
+    const r = m.getBoundingClientRect(), a = barAt && barAt.btn === on ? barAt.p : null;
+    if (a && p.y > a.y && inAim({ x: p.y, y: p.x }, { x: a.y, y: a.x }, { left: r.top, right: r.bottom, top: r.left, bottom: r.right })) rest = setTimeout(go, AIM_REST);
+    else go();
+  };
+  btn.addEventListener('pointerenter', point); btn.addEventListener('pointermove', point);
+  btn.addEventListener('pointerleave', () => clearTimeout(rest));
+}

@@ -10,7 +10,7 @@ import { allFibres, allParts, history, project, selectOne, setProject, typeLabel
 import { loadProject } from '../state/elements.js';
 import { tippable } from '../engines/trace.js';
 import { stepInvalidate } from '../engines/sweep-store.js';
-import { W, setSelFibreId } from '../ui/render.js';
+import { W, answerFirst, setSelFibreId } from '../ui/render.js';
 import { benchToSave, pauseAll, playing } from '../ui/sweeps.js';
 import { FC, FC_ORDER, fcNames, fcPortsOf, pkey, portsOf } from '../engines/fibre.js';
 import { PIC } from '../engines/pic.js';
@@ -254,18 +254,22 @@ function showImportReport(notes) {
 const importReportText = notes => 'JEKray import report for "' + project.name + '": ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') + '.\n' +
   notes.map(n => '- ' + n.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')).join('\n') +
   '\nPlease correct the .jekray file so that it opens with none of these.\n';
+/* a bench being opened, said and painted before the work of it (a large one holds the page a second or more) */
+export function opening(label, then) { toast('Opening ' + label + '\u2026'); answerFirst(then); }
 export function openJekray(file) {
   const r = new FileReader();
-  r.onload = () => {
+  r.onload = () => opening(file.name, () => {
     try {
       let data;
       try { data = JSON.parse(r.result); } catch (err) { data = parseProjectText(r.result); }
+      // (no name inside it: the file's own)
+      if (data && typeof data === 'object' && !Array.isArray(data) && !String(data.name || '').trim()) data.name = file.name.replace(/\.(jekray|jekrf|optic|rfd|json)$/i, '') || undefined;
       openProjectData(data, file.name);
       noteRecent({ kind: 'file', label: file.name, json: JSON.stringify(data) });
     } catch (err) {
       toast(file.name + ' could not be opened: ' + err.message, true);
     }
-  };
+  });
   r.readAsText(file);
 }
 

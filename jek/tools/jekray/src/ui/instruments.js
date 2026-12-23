@@ -402,7 +402,7 @@ export const INST = (() => {
   /* the settings rows for a view, from a settings object kept wherever the caller keeps it */
   // a view's own number: changing it is not an edit of the bench (no undo step); blank is auto (0)
   function viewNum(id, get, set, auto) {
-    const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: auto ? 'auto' : '' });
+    const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', placeholder: auto ? 'auto' : '' });
     const show = () => { const v = get(); inp.value = auto && !v ? '' : String(+(+v || 0).toPrecision(6)); };
     show();
     inp.addEventListener('change', () => { const r = inp.value.trim(), v = r === '' ? 0 : Number(r); if (isFinite(v)) set(v); show(); });

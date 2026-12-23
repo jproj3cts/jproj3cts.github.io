@@ -392,6 +392,8 @@
   .rt-readout dt:empty + dd { grid-column: 1 / -1; justify-content: flex-start !important; text-align: left; font-family: var(--jek-sans); font-style: normal; font-size: 0.8125rem; color: var(--jek-ink-soft); }
   /* (a figure sits at the right; one in words that runs over a line reads from its left edge, as text does) */
   .rt-readout dd { margin: 0; padding-left: 0.6rem; display: flex; justify-content: flex-end; text-align: left; font-family: var(--jek-mono); font-style: italic; color: var(--jek-ink); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  /* (a figure of the bench as it was, its own still being worked out) */
+  .rt-readout dd.rt-late { opacity: 0.45; }
   .rt-readout .note { margin: 0.4rem 0 0; font-size: 0.75rem; }
 
   .rt-sweep-toggle, .rt-link {

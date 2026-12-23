@@ -41,7 +41,7 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
+  H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
@@ -113,9 +113,14 @@ export const V3D = (() => {
   const allowed = () => true;
   const active = () => allowed() && !!(tabState() && tabState().on);
   // the board the field volumes are cut to, [x0, y0, x1, y1], while the view is on; else null
-  const boardBox = () => { const vb = active() && R && R.boardBox; return vb ? [vb.min.x, vb.min.y, vb.max.x, vb.max.y] : null; };
+  const boardBox = () => { const vb = (active() || prep) && R && R.boardBox; return vb ? [vb.min.x, vb.min.y, vb.max.x, vb.max.y] : null; };
   // whether the field the 3D view shows is in (a sweep's step waits for it); null when the 3D view is not showing the field
   const fieldReady = () => { if (!active() || !R || !lightOf().field) return null; if (!lightOnTab()) return true; sync(); return !R.volBusy; };   // (no light on this tab: nothing to wait for)
+
+  /* The view being got ready for a tab (setOn): { tab, done }. The tab stays in 2D, and at work, until its first picture is
+     drawn; then it is on. The person going back to 2D or to another tab ends it (a tab left while its view was opening
+     has it opened when it is come back to: its state's `want`) */
+  let opening = null, prep = false;                       // (prep: the scene being built for it, ahead of its being on)
 
   function load() {
     if (T) return Promise.resolve();
@@ -156,8 +161,9 @@ export const V3D = (() => {
     const flyHint = h('div', { class: 'rt-flyhint', hidden: true, role: 'status' });
     const vkey = h('div', { class: 'rt-v3dkey', hidden: true, role: 'status' });
     const box = h('div', { class: 'rt-v3dbox', hidden: true, 'aria-hidden': 'true' });
-    stage.append(sw, hint, flyHint, vkey, box);
-    D = { stage, cv, sw, b2, b3, bar, hint, mouse, nm, tc, flyBtn, flyHint, vkey, box };
+    const wait = h('div', { class: 'rt-v3dopen', hidden: true, role: 'status' }, 'Opening the 3D view\u2026', h('div', { class: 'rt-pbar rt-busy rt-indet' }));
+    stage.append(sw, hint, flyHint, vkey, box, wait);
+    D = { stage, cv, sw, b2, b3, bar, hint, wait, mouse, nm, tc, flyBtn, flyHint, vkey, box };
     // the view's own tool first: a press it takes is not the view's
     for (const type of ['pointerdown', 'pointermove', 'pointerup', 'dblclick']) cv.addEventListener(type, e => {
       if (tool && !fly && R && tool[type] && tool[type](e)) { e.stopImmediatePropagation(); e.preventDefault(); }
@@ -169,15 +175,13 @@ export const V3D = (() => {
     events();
     document.addEventListener('keydown', keys, true);
     const it = document.getElementById('btnView3d');
-    if (it) it.addEventListener('click', () => setOn(!active()));
+    if (it) it.addEventListener('click', () => setOn(!(active() || opening)));
     const fv = document.getElementById('btnFit');
     if (fv) fv.addEventListener('click', () => { if (active() && R) fit(null, true); });
   }
   function hintText() {
     if (!D) return;
     if (tool && tool.hintText) { D.hint.textContent = tool.hintText(); return; }
-    const s = tabState();
-    if (s && s.on && !R) { D.hint.textContent = 'Opening the 3D view…'; return; }
     const draw = project.elements.some(e => e.bench === project.tab && e.type === 'draw') ? ' · Drawings show in 2D only' : '';
     const touch = window.matchMedia && matchMedia('(pointer: coarse)').matches;
     D.touch = touch;
@@ -192,6 +196,7 @@ export const V3D = (() => {
     if (!D) return;
     const on = active(), ok = eligible(project.tab), there = allowed();
     D.sw.hidden = !there;
+    D.wait.hidden = !opening; D.b3.classList.toggle('opening', !!opening);
     const mi = document.getElementById('btnView3d');
     if (mi) mi.hidden = !there;
     D.stage.classList.toggle('v3d', on);
@@ -218,20 +223,94 @@ export const V3D = (() => {
   }
   async function setOn(on) {
     init();
-    const id = project.tab;
-    st.set(id, Object.assign(st.get(id) || {}, { on }));
-    show();
-    if (on) {
-      D.hint.classList.remove('faded');
-      try { await load(); renderer(); }
-      catch (e) { st.get(id).on = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); return; }
-      if (R) R.key = null;
-      show(); sync();                                     // sized and built now, not at the next frame
-      D.cv.focus({ preventScroll: true });
+    const id = project.tab, s = st.get(id) || {};
+    if (on && opening && opening.tab === id) return opening.done;
+    opening = null;
+    if (!on || active()) {
+      st.set(id, Object.assign(s, { on, want: false }));
+      // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
+      const f = s.flat, v = curBench().view;
+      if (!on) s.flat = null;
+      if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
+      if (on) { D.hint.classList.remove('faded'); R.key = null; show(); sync(); D.cv.focus({ preventScroll: true }); }
+    } else {
+      st.set(id, Object.assign(s, { want: true }));
+      const O = opening = { tab: id };
+      show();
+      return O.done = openView(O, s);
     }
     show(); requestRender();
     // (a sweep playing its field: in 3D each step has a volume too, which its render made only if the view was open)
     sweepBenchEdited();
+  }
+  async function openView(O, s) {
+    const going = () => opening === O && project.tab === O.tab;
+    try { await load(); if (going()) await getReady(going, s); }
+    catch (e) { if (going()) { opening = null; s.want = false; show(); toast('The 3D view could not start in this browser (it needs WebGL)', true); } return; }
+    if (!going()) return;
+    opening = null; s.on = true; s.want = false;
+    D.hint.classList.remove('faded');
+    show(); sync(); keyShow(); draw();
+    D.cv.focus({ preventScroll: true });
+    requestRender(); sweepBenchEdited();
+  }
+  const pause = ms => new Promise(r => setTimeout(r, ms || 0));
+  /* Everything the first picture needs, made while the bench goes on in 2D: the models a few at a time; the shaders, which
+     the graphics driver compiles by itself (with no graphics card it takes seconds) and which are only used once it has;
+     and that picture, drawn on the canvas still out of sight, as a driver may leave the last of its work to it. Asked for
+     by drawing straight away, they kept the whole page still until they were done. */
+  async function getReady(going, s) {
+    renderer();
+    if (!R.scene.environment) { studioShaders(); await driverDone(going); if (!going()) return; studio(); await driverDone(going); if (!going()) return; }
+    resize(); await pause(); if (!going()) return;
+    let t0 = performance.now();
+    for (const el of project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d)) {
+      if (!hooks.boxHidden(el)) standOf(el);
+      if (performance.now() - t0 > 12) { await pause(); if (!going()) return; t0 = performance.now(); }
+    }
+    const n = R.gl.info.programs.length;
+    prep = true;
+    try { upToDate(); } finally { prep = false; }
+    untoned();
+    shadersAsked();
+    if (R.gl.info.programs.length === n) return;            // (all of its shaders there already: a second opening)
+    await driverDone(going); if (!going()) return;
+    // the picture as it will be, from the camera it will have (the 2D view, which a camera moved takes with it, left alone)
+    const v = curBench().view, was = v && [v.cx, v.cy], cam = s.cam;
+    if (cam) setCam(cam.p, cam.t); else fit('iso', false);
+    if (v) [v.cx, v.cy] = was;
+    if (cam) s.cam = cam; else delete s.cam;
+    R.camTab = null;
+    draw(true); await driverDone(going);
+  }
+  /* the first picture's shaders asked for, all of them, as it will use them: three.js makes a shader for what is cut by
+     planes only with that many planes in force (an empty scene drawn under as many puts them so), and the sun's shadow is
+     drawn with one of its own, onto its own target. One left out is not wrong, only waited for as it is drawn */
+  function shadersAsked() {
+    const { gl, scene, camera } = R, none = new T.Scene(), cut = new Map();
+    scene.traverse(o => { for (const m of [].concat(o.material || [])) if (m.clippingPlanes && m.clippingPlanes.length) { const n = m.clippingPlanes.length; if (!cut.has(n)) cut.set(n, new T.Group()); cut.get(n).add(o.clone(false)); break; } });
+    gl.compile(scene, camera); gl.compile(R.cube, R.cubeCam);
+    try {
+      for (const [n, g] of cut) { gl.clippingPlanes = Array.from({ length: n }, () => new T.Plane(new T.Vector3(0, 0, 1), 1e9)); gl.render(none, camera); gl.compile(g, camera, scene); }
+    } finally { gl.clippingPlanes = []; gl.render(none, camera); }
+    const to = new T.WebGLRenderTarget(4, 4);
+    gl.setRenderTarget(to);
+    try { for (const side of [T.BackSide, T.DoubleSide]) gl.compile(new T.Mesh(new T.BufferGeometry(), new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, side })), camera, scene); } finally { gl.setRenderTarget(null); to.dispose(); }
+  }
+  /* until the graphics driver has done what it has been given so far, without holding the page (asking a shader anything
+     sooner does): each shader said to be ready, where the driver can say so; else checked by the driver itself, which
+     finishes it first; and a fence after that passed. Then what three.js asks of each shader before its first use is
+     asked, while the driver has nothing else to do: in the midst of drawing, the answer waits for all drawn before it */
+  const checked = new WeakSet();
+  async function driverDone(going) {
+    const g = R.gl.getContext(), par = g.getExtension('KHR_parallel_shader_compile'), t0 = performance.now(), more = () => going() && !g.isContextLost() && performance.now() - t0 < 60000;
+    const fresh = R.gl.info.programs.filter(p => !checked.has(p));
+    if (!par) for (const p of fresh) g.validateProgram(p.program);
+    const f = g.fenceSync(g.SYNC_GPU_COMMANDS_COMPLETE, 0); g.flush();
+    if (f) { do await pause(15); while (more() && g.getSyncParameter(f, g.SYNC_STATUS) !== g.SIGNALED); g.deleteSync(f); }
+    if (par) while (more() && R.gl.info.programs.some(p => g.isProgram(p.program) && !g.getProgramParameter(p.program, par.COMPLETION_STATUS_KHR))) await pause(15);
+    if (more()) R.gl.capabilities.getMaxAnisotropy();       // (asked at the first picture on a surface)
+    if (more()) for (const p of fresh) { p.getUniforms(); p.getAttributes(); checked.add(p); }
   }
 
   /* ---------- the renderer, its scene, camera and view cube ---------- */
@@ -255,10 +334,6 @@ export const V3D = (() => {
     gl.autoClear = false;
     gl.localClippingEnabled = true;                      // beams cut along the surfaces they meet (see segPlanes)
     const scene = new T.Scene();
-    const pm = new T.PMREMGenerator(gl);
-    // the studio light round it all, its ceiling turned to be up (+z) as the bench's is
-    const room = new RoomEnv(); room.rotation.x = Math.PI / 2; room.updateMatrixWorld(true);
-    scene.environment = pm.fromScene(room, 0.04).texture;
     const camera = new T.PerspectiveCamera(35, 1, 1, 2e5);
     camera.up.set(0, 0, 1);
     const sun = new T.DirectionalLight(0xffffff, 1.6);
@@ -298,6 +373,16 @@ export const V3D = (() => {
     R = { gl, scene, camera, sun, hemi, sunSoft, back, groups, cube, cubeCam, box, target: new T.Vector3(), key: null, trace: null, selKey: null, camTab: null, w: 0, h: 0, anim: null, queued: false };
     return R;
   }
+  /* the studio light round it all, its ceiling turned to be up (+z) as the bench's is; and its shaders asked for ahead of
+     it, as the generator draws with them: onto a target of its own, untoned */
+  let room = null;
+  function studioShaders() {
+    const gl = R.gl, tone = gl.toneMapping, to = new T.WebGLRenderTarget(4, 4, { type: T.HalfFloatType });
+    room = room || new RoomEnv(); room.rotation.x = Math.PI / 2; room.updateMatrixWorld(true);
+    gl.toneMapping = T.NoToneMapping; gl.setRenderTarget(to);
+    try { gl.compile(room, R.camera); } finally { gl.setRenderTarget(null); gl.toneMapping = tone; to.dispose(); }
+  }
+  function studio() { R.scene.environment = new T.PMREMGenerator(R.gl).fromScene(room, 0.04).texture; }
   const CUBE_PX = 104, CUBE_M = 8;
 // css px, from the top left: clear of the parts rail across the top (its height, --rt-top, however many rows it takes)
   const cubeRect = () => ({ x: R.w - CUBE_PX - CUBE_M, y: Math.max(36, (parseFloat(D.stage.style.getPropertyValue('--rt-top')) || 0) + 10), w: CUBE_PX, h: CUBE_PX });
@@ -317,7 +402,7 @@ export const V3D = (() => {
     const w0 = R.w, h0 = R.h, mid0 = R.mid, midY0 = R.midY;
     R.mid = mid; R.midY = midY;
     R.w = w; R.h = hgt;
-    R.gl.setSize(w, hgt, false);
+    R.gl.setSize(w, hgt, false); R.cleared = true;        // (its canvas is blank until it is drawn again: see events)
     R.camera.aspect = w / hgt;
     // the canvas made taller or shorter (the Sweeps dock opened, closed or dragged under it, the window resized): the
     // field of view widened or narrowed with it, so a millimetre at the target stays as many pixels as it was (a fixed
@@ -358,9 +443,9 @@ export const V3D = (() => {
     for (const g of [R.groups.board, R.groups.light, R.groups.names, R.groups.sel]) g.traverse(off);
     R.cube.traverse(off);
   }
-  function draw() {
-    if (!R || !active()) return;
-    R.draws = (R.draws || 0) + 1;
+  function draw(ahead) {                                   // (ahead: the first picture, drawn before the view is on: getReady)
+    if (!R || !(active() || ahead)) return;
+    R.draws = (R.draws || 0) + 1; R.cleared = false;
     untoned();
     const { gl, scene, camera } = R;
     gl.setViewport(0, 0, R.w, R.h); gl.setScissorTest(false);
@@ -391,7 +476,7 @@ export const V3D = (() => {
     R.cubeCam.position.copy(dir.multiplyScalar(3)); R.cubeCam.quaternion.copy(R.camera.quaternion); R.cubeCam.updateMatrixWorld();
   }
   function need0() { if (R) need(); }
-  function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; draw(); }); }
+  function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; if (answering()) { setTimeout(need, 0); return; } draw(); }); }
   const sceneBg = () => { const c = new T.Color(benchBg()); const hsl = {}; c.getHSL(hsl); return hsl.l > 0.5 ? '#e9e3d8' : '#101417'; };   // a warm grey room round the paper bench, near-black round the dark
 
   /* ---------- keeping up with the bench ---------- */
@@ -405,16 +490,28 @@ export const V3D = (() => {
     // a tab not yet shown either way opens in 2D (3D, once chosen, stays for the visit; a share link made in 3D opens there)
     if (D && !st.has(project.tab)) st.set(project.tab, { on: false });
     const s = tabState();
+    if (opening && opening.tab !== project.tab) opening = null;
+    if (s && s.want && !s.on && !opening) setOn(true);
     show();
     if (!active() || !R) return;
+    upToDate();
+    if (R.camTab !== project.tab) { if (tool && tool.off && R.camTab !== null) tool.off(); R.camTab = project.tab; if (s.cam) setCam(s.cam.p, s.cam.t); else fit('iso', false); }
+    // (and where the selected parts are and how they are turned, so their handles follow them, through an undo too)
+    handles();
+    need();
+  }
+  /* the selected parts' outline and handles made again if what they are drawn for has changed: at each frame of the bench,
+     and once the camera has come to rest, as they are a size on the screen (left till the pointer next moved, the arrows
+     of a part just zoomed to shrank from under it as it reached them) */
+  function handles() {
+    const sk = gz.mode + '|' + gzView() + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
+    if (sk !== R.selKey) { R.selKey = sk; highlight(); }
+  }
+  /* the canvas at the bench's size, and the scene built from the bench as it is now, if either has changed */
+  function upToDate() {
     resize();
     const key = traceKeyNow() + '|' + netKey() + '|' + (lightOf().field3d || '') + '|' + picsKey() + '|' + project.tab + '|' + benchBg() + benchHoles() + names + '|' + R.w + 'x' + R.h + '|' + faceMapsKey() + '|' + project.elements.filter(e => e.hide3d).map(e => e.id).join() + '|L' + (lightOf().rays ? 'r' : '') + (lightOf().envelope ? 'e' : '') + (byPowerOn() ? 'p' : '') + (lightOf().field ? 'f|v' + VOL.rev + lightOf().scale + (fieldHeld() ? 'h' : '') : '') + '|' + scatVolKey();   // (a particle's Scale changes no trace)
     if (key !== R.key || lastTrace !== R.trace) { R.key = key; R.trace = lastTrace; build(); }
-    if (R.camTab !== project.tab) { if (tool && tool.off && R.camTab !== null) tool.off(); R.camTab = project.tab; if (s.cam) setCam(s.cam.p, s.cam.t); else fit('iso', false); }
-    // (and where the selected parts are and how they are turned, so their handles follow them, through an undo too)
-    const sk = gz.mode + '|' + gzView() + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
-    if (sk !== R.selKey) { R.selKey = sk; highlight(); }
-    need();
   }
   /* the camera turned to look at the target, from its angle down from straight up (th) and its
      heading round the vertical (ph): exact straight above or below too, where "up" alone cannot
@@ -429,11 +526,19 @@ export const V3D = (() => {
   }
   function setCam(p, t) { R.camera.position.fromArray(p); R.target.fromArray(t); aim(); }
   function keepCam() {
-    const s = tabState(); if (s) s.cam = { p: R.camera.position.toArray(), t: R.target.toArray() };
+    const s = tabState(), cam = { p: R.camera.position.toArray(), t: R.target.toArray() }, same = s && (!s.cam || [0, 1, 2].every(i => Math.abs(s.cam.p[i] - cam.p[i]) + Math.abs(s.cam.t[i] - cam.t[i]) < 1e-6));
+    if (s) s.cam = cam;
     // the tab's 2D view centred where this one looks: a part added from the menu lands in sight
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
     const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
-    if (c && v) { v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2); }
+    if (!c || !v) return;
+    // (looking where there is no part, zoomed far out or away over the bench: the 2D view stays where it was, not an empty grid)
+    const seen = (cx, cy) => { const hw = 0.5 * W / v.scale, hh = 0.5 * H / v.scale; return project.elements.some(e => e.bench === curBench().id && Math.abs(e.x - cx) < hw && Math.abs(e.y - cy) < hh); };
+    if (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy)) return;
+    // (while the camera is only where opening the view put it, the 2D view as it was is kept, to go back to: setOn)
+    if (s) s.flat = same ? s.flat || { cx: v.cx, cy: v.cy } : null;
+    v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);
+    if (s && s.flat) s.flat.put = [v.cx, v.cy];
   }
 
   /* ---------- the models ---------- */
@@ -2576,6 +2681,17 @@ export const V3D = (() => {
     lightSigs.set(Tr, v);
     return v;
   }
+  /* a part's model, kept for as long as the part keeps its shape */
+  function standOf(el) {
+    const parts = R.partCache || (R.partCache = new Map());
+    const k0 = shapeKey(el), k = k0 === null ? null : k0 + '|' + benchLight(), c = parts.get(el.id);   // a part made again in the other theme
+    if (c && k !== null && c.k === k) return c.obj;
+    if (c) { disposeObj(c.obj); parts.delete(el.id); }
+    let p = null;
+    try { p = part(el); } catch (e) { p = null; }
+    if (p) parts.set(el.id, { k, obj: p });
+    return p;
+  }
   const LIGHT_KEEP = 256;                                 // a sweep's steps' light kept built (each a few meshes and textures)
   function build() {
     const G = R.groups;
@@ -2592,14 +2708,7 @@ export const V3D = (() => {
     const els = project.elements.filter(e => e.bench === project.tab && shown3(e) && !e.hide3d), box = new T.Box3();
     for (const el of els) {
       if (hooks.boxHidden(el)) continue;                   // under its box's cover
-      const k0 = shapeKey(el), k = k0 === null ? null : k0 + '|' + benchLight(), c = parts.get(el.id);   // a part made again in the other theme
-      let p = null;
-      if (c && k !== null && c.k === k) p = c.obj;
-      else {
-        if (c) { disposeObj(c.obj); parts.delete(el.id); }
-        try { p = part(el); } catch (e) { p = null; }
-        if (p) parts.set(el.id, { k, obj: p });
-      }
+      const p = standOf(el);
       if (!p) continue;
       used.add(el.id);
       const sp = ELEC.steerPose(el);            // a steering mirror stands where its drive puts it
@@ -3365,7 +3474,7 @@ export const V3D = (() => {
      holds still for VOL_STILL_MS, it is drawn again at full size. (A picture saved is always full size; in the tests a sweep
      playing does not lower it.) */
   const VOL_STILL_MS = 220;
-  function camMoved() { R.camMoved = performance.now(); }
+  function camMoved() { R.camMoved = performance.now(); clearTimeout(R.gzRest); R.gzRest = setTimeout(() => { if (R && active()) handles(); }, 60); }
   function volScale(full) {
     if (full) return 1;
     const now = performance.now(), moving = now - (R.camMoved || -1e9) < VOL_STILL_MS, play = playing.size > 0 && !TEST_MODE;
@@ -3717,7 +3826,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
       R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
-      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); }
+      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); handles(); }
     };
     step();
   }
@@ -4164,7 +4273,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     window.addEventListener('resize', () => { if (R && active()) { resize(); requestRender(); } });
     // the bench's own size, as a panel opens or closes beside it: the picture is drawn again at once at its new shape,
     // whether or not the bench is drawn just now (a sweep held while its steps are worked out draws nothing new)
-    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (R && active()) { resize(); need(); requestRender(); } }).observe(D.stage);
+    if (typeof ResizeObserver !== 'undefined') new ResizeObserver(() => { if (R && active()) { resize(); if (R.cleared) draw(); else need(); requestRender(); } }).observe(D.stage);
   }
   /* Space and the arrows go to the shared bench shortcuts in pointer.js. */
   function keys(e) {
@@ -4342,7 +4451,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
     fly.raf = requestAnimationFrame(flyStep);
   }
 
-  function reset() { if (fly) flyStop(); st.clear(); gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
+  function reset() { if (fly) flyStop(); st.clear(); opening = null; gz = { id: null, mode: 'move' }; if (R) { R.camTab = null; R.key = null; R.selKey = null; } if (D) { D.hint.classList.remove('faded'); show(); } }
   return {
     init, sync, active, eligible, setOn, view, fit, carry3, reset, zoomSel, png, tablePoint, boardBox, fieldReady,
     // a recording's frame (io/video.js): the view's size on the page, and the view drawn now at k pixels to the page's
@@ -4384,6 +4493,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       blockers: () => blockers(project.tab).map(e => e.name),
       set: on => setOn(on),
       on: () => active(),
+      opening: () => !!opening,
       ready: () => !!R,
       switchShown: () => { init(); show(); return !!(D && !D.sw.hidden); },
       stats() {
@@ -4455,6 +4565,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; if (!G) return null;
         const v = (G.grab || G.end).clone().project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h };
       },
+      // how wide an arrow's head is on the canvas as it was last made, css px (9 by design), nothing brought up to date first
+      headWide(k) { const G = R && { x: R.moveX, y: R.moveY, lift: R.lift }[k]; if (!G) return null; const cam = R.camera, d = G.o.clone().sub(cam.position).dot(cam.getWorldDirection(new T.Vector3())); return 2 * G.hit[0].geometry.parameters.radius * R.h / (2 * Math.tan(cam.fov * deg / 2) * d); },
       // the middle of the arrow over the selected part, css px
       liftScreen() { return this.handleScreen('lift'); },
       // the screens showing their diffraction pattern on their face, by name, as drawn now

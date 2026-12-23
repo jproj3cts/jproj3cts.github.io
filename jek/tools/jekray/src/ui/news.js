@@ -75,7 +75,7 @@ export const EXAMPLES = [
     ['dipole-trap', 'Optical dipole trap, rubidium', 'A focused 1064 nm beam: trap depth, frequencies and scattering.'],
     ['optical-lattice', 'Two-dimensional optical lattice', 'Four beams make a grid of traps.'],
     ['optical-tweezers', 'Optical tweezers in water', 'A bead held by an NA 1.2 objective: stiffness and forces.'],
-    ['levitated-nanoparticle', 'Levitated nanoparticle in air', 'A 150 nm silica sphere held in vacuum by a tight focus.'],
+    ['levitated-nanoparticle', 'Levitated nanoparticle in air', 'A 150 nm silica sphere held in air at 5 mbar by a tight focus.'],
     ['scattering-sphere', 'Light scattered by a 300 nm sphere', 'A silica sphere in a tight 1550 nm focus: the light it scatters collected ahead and at 90°, and a split detector that reads its place.']]],
   ['Pulses', false, [
     ['pulse-compressor', 'Grating pulse compressor', 'A grating pair takes a chirped pulse back to its transform limit.'],
@@ -102,6 +102,29 @@ export const EXAMPLES = [
   ['From a paper', false, [
     ['levitated-trap', 'Levitated nanorod trap (Hu et al. 2023)', 'The standing-wave trap from a Nature Communications paper.']]],
 ];
+/* What else an example is looked for by, where its title and line do not say it: what it is (a whole experiment, laser to
+   reading), its other names, and what is in it. Read by the search, not shown. */
+const EXAMPLE_WORDS = {
+  michelson: 'experiment interference path difference beamsplitter', 'mach-zehnder': 'experiment interference beamsplitter mzi',
+  'fabry-perot': 'resonator etalon fsr mirrors', 'fox-li': 'resonator laser mode', 'pdh-lock': 'experiment pdh laser frequency stabilisation stabilization feedback eom modulator resonator',
+  'laser-threshold': 'experiment resonator pump slope', 'youngs-double-slit': 'experiment interference wave', 'poissons-spot': 'experiment arago fresnel shadow',
+  'plano-convex': 'spherical aberration singlet', 'lens-aberrations': 'coma astigmatism', 'tight-focus': 'objective microscope numerical aperture',
+  'maltese-cross': 'objective microscope polarization', 'off-axis-parabola': 'oap mirror', 'vortex-beams': 'oam spiral phase plate laguerre',
+  'optical-differentiator': 'fourier optics spatial filter', 'optical-integrator': 'fourier optics spatial filter',
+  'wollaston-polarimeter': 'experiment polarization waveplate balanced', 'optical-isolator': 'polarization polariser', 'grating-spectrometer': 'experiment diffraction wavelength',
+  'czerny-turner': 'experiment monochromator wavelength', 'dispersing-prism': 'experiment newton rainbow dispersion', 'dichroic-combiner': 'mirror wavelength beam combining',
+  'fibre-heterodyne': 'experiment fiber interferometer acousto-optic', 'split-laser': 'experiment fiber interferometer interference', 'fibre-michelson': 'experiment fiber sensor',
+  'fibre-amplifier': 'experiment fiber edfa ase telecom', 'saturated-absorption': 'experiment spectroscopy atoms lamb dip vapour vapor cell', 'polarisation-spectroscopy': 'experiment polarization atoms rubidium vapor',
+  'davll-lock': 'experiment dichroic atomic vapour vapor laser frequency stabilisation', 'faraday-filter': 'experiment atomic vapour vapor', 'dipole-trap': 'experiment cold atoms',
+  'optical-lattice': 'cold atoms interference', 'optical-tweezers': 'experiment trap microscope', 'levitated-nanoparticle': 'experiment optomechanics tweezers', 'scattering-sphere': 'experiment mie nanoparticle detection',
+  'pulse-compressor': 'experiment ultrafast femtosecond treacy', 'fibre-solitons': 'experiment fiber ultrafast spm kerr', 'frequency-doubling': 'experiment shg second harmonic crystal',
+  'lockin-absorption': 'experiment chopper noise lock in', 'mod-vortex': 'metasurface script', 'ring-filter': 'resonator waveguide integrated',
+  'rf-10ghz-pla-lens': '3d print antenna', 'rf-24ghz-grin-lens': 'grin antenna', 'rf-24ghz-abs-lens': '3d print antenna', 'rf-24ghz-lens-antenna': '3d print', 'rf-150ghz-telescope': 'quasi-optics',
+  'mm-wave-link': 'experiment antenna quasi-optics', 'mm-wave-mesh-filter': 'experiment quasi-optics fss', 'mm-wave-grid-diplexer': 'polariser quasi-optics', 'mm-wave-heterodyne': 'experiment receiver quasi-optics',
+  'levitated-trap': 'experiment optomechanics fibre fiber metalens tweezers',
+};
+/* does an example answer a search: each word of it in the example's group, title, line or words above */
+export const exampleHit = (group, [id, t, d], q) => { const s = (group + ' ' + t + ' ' + d + ' ' + (EXAMPLE_WORDS[id] || '')).toLowerCase(); return q.toLowerCase().split(/\s+/).every(w => s.includes(w)); };
 /* Examples whose model is still in beta, where their whole group is not: they have no check of
    their own on the validation page yet (polarisation spectroscopy, a lattice), or fail one
    (a levitated sphere's gas damping, against Gieseler et al.'s measurements) */
@@ -274,10 +297,10 @@ export function wireNews() {
     const dlg = document.getElementById('galleryDialog'), grid = document.getElementById('galleryGrid');
     const search = document.getElementById('gallerySearch');
     const fill = () => {
-      const q = search.value.trim().toLowerCase();
+      const q = search.value.trim();
       grid.replaceChildren();
       for (const [group, beta, list] of examplesShown()) {
-        const hits = list.filter(([id, t, d, x]) => (!x || exp(x)) && (!q || (group + ' ' + t + ' ' + d).toLowerCase().includes(q)));
+        const hits = list.filter(E => (!E[3] || exp(E[3])) && exampleHit(group, E, q));
         if (!hits.length) continue;
         grid.append(h('h3', null, group, beta ? h('span', { class: 'rt-beta' }, 'Beta') : null),
           h('div', { class: 'rt-gcards' }, ...hits.map(([id, t, d, x]) => h('button', { class: 'rt-card', type: 'button', 'data-demo': id },

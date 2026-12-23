@@ -1416,4 +1416,4 @@
   .rt-swtable td input[type=text]:placeholder-shown { min-width: calc(4ch + 0.6rem + 4px); }
   /* the figures of a bench whose light is still being traced: of a moment ago (page/workers.js lightBehind) */
   .rt-readout[data-readout] { transition: opacity 0.12s; }
-  .rt-behind .rt-readout[data-readout] { opacity: 0.5; }
+  .rt-behind .rt-readout[data-readout], .rt-behind .rt-diffcv, .rt-behind .rt-difffigs { opacity: 0.5; }

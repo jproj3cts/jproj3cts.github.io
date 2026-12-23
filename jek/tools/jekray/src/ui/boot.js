@@ -507,7 +507,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
         const done = r => { clearTimeout(timer); w.terminate(); resolve(r); };
         timer = setTimeout(() => done({ ok: false, err: 'no answer' }), 10000);
         w.onerror = e => { e.preventDefault(); done({ ok: false, err: e.message }); };
-        w.onmessage = e => done(e.data.ok ? { ok: true, rays: e.data.out.rays.length } : { ok: false, err: e.data.err });
+        w.onmessage = e => done(e.data.ok ? { ok: true, rays: e.data.out.T.rays.length } : { ok: false, err: e.data.err });
         w.postMessage({ id: 1, kind: 'trace', proj: JSON.stringify(serialize()), args: { key: 'probe' } });
       });
     },

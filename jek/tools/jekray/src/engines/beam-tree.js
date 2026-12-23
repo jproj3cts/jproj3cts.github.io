@@ -45,7 +45,7 @@ export function runSlim(R) {
   for (const sg of R.segs) if (sg.eng === '2d' && sg.F0 && !sg.F0.slim) { sg.F0 = fieldSlim(sg.F0); sg.leg = null; R.slim = true; }
   return R;
 }
-export const popState = { key: '', result: null, timer: null, job: null };
+export const popState = { key: '', result: null, timer: null, job: null, of: null };      // (of: what the result is of, ui/heavy.js popHeld)
 
 export const popSources = () => lightOf().field ? allSources().filter(beamOn) : [];
 /* The element a beam's surface belongs to, for the keys that say whether a field must be

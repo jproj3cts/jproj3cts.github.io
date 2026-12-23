@@ -73,6 +73,10 @@ $$
 
 The two meet where the field engine takes in the tracer's Jones vectors, which enter conjugated.
 
+## The light while a part is dragged
+
+The light is never thinned or drawn coarser to keep up with a drag. A part stays under the mouse; where a bench takes longer than that to trace or its field longer to work out, the last light finished stays drawn, whole, and the next replaces it as it comes. Readings and plots that are of an earlier place are dimmed until they are of the present one.
+
 ## The 2D field on the graphics card
 
 This is an experimental feature: switch on **Diffracted field on the graphics card** under **Settings › Experimental features** (a free account is enough). It needs a browser with WebGPU.

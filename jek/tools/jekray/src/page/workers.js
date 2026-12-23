@@ -91,8 +91,9 @@ export function fieldWorker() { return laneWorker(FW); }
 /* the bench as the worker needs it: what is saved, less the view and the time */
 export function fwProject() { const d = serialize(); delete d.mods; d.saved = ''; d.view = null; d.tab = null; d.benches = d.benches.map(b => ({ id: b.id, name: b.name })); if (lastTrace && lastTrace.cavLoad) d.cavLoad = lastTrace.cavLoad; return JSON.stringify(d); }
 /* Asks the worker for a job; resolves with its answer, or null if it was replaced or
-   abandoned, and rejects if the worker failed (the caller then does it on the page) */
-export function fwRequest(kind, slot, args) {
+   abandoned, and rejects if the worker failed (the caller then does it on the page). proj: the bench as it stood for the
+   trace on show, where that is behind the bench (TW.proj) */
+export function fwRequest(kind, slot, args, proj) {
   return new Promise((resolve, reject) => {
     // (a study's own: what the page asks for of the bench on show neither replaces it nor stops it)
     if (STUDY.step) slot = 'study|' + slot;
@@ -100,12 +101,13 @@ export function fwRequest(kind, slot, args) {
     // (the worker given up on since this was decided on: done on the page instead, not left waiting for a worker that will
     // never come, the activity bar saying it is at work for ever)
     if (!laneWorker(L)) { reject(new Error('no field worker')); return; }
-    const job = { kind, slot, args: args || {}, generation: loadGen, proj: fwProject(), trace: lastTrace, resolve, reject };
+    const job = { kind, slot, args: args || {}, generation: loadGen, proj: proj || fwProject(), trace: lastTrace, resolve, reject };
     const k = L.queue.findIndex(j => j.slot === slot);
     if (k >= 0) { L.queue[k].resolve(null); L.queue.splice(k, 1); }
     L.queue.push(job);
-    // mid-drag each step replaces the last: the worker gets the one where the drag ends
-    if (midDrag()) return;
+    // mid-drag each step replaces the last: the worker gets the one where the drag ends. The bench's own field runs on
+    // through the drag, one place after another, each finished before the next is asked for (ui/heavy.js schedulePop)
+    if (midDrag()) { lanePump(L); return; }
     if (L.busy && L.busy.slot === slot && performance.now() - L.busy.t0 > 250) fwRestart(L);
     lanePump(L);
   });
@@ -114,8 +116,9 @@ export const midDrag = () => !!(typeof drag !== 'undefined' && drag && drag.star
 function lanePump(L) {
   // A new file may reuse part IDs. Treat old requests as abandoned, including queued ones.
   while (L.queue.length && L.queue[0].generation !== loadGen) L.queue.shift().resolve(null);
-  if (L.busy || !L.queue.length || midDrag() || !laneWorker(L)) return;
-  const job = L.queue.shift();
+  const at = midDrag() ? L.queue.findIndex(j => j.slot === 'bench') : 0;
+  if (L.busy || !L.queue.length || at < 0 || !laneWorker(L)) return;
+  const job = L.queue.splice(at, 1)[0];
   L.busy = job; job.t0 = performance.now(); job.id = ++L.seq;
   const msg = { id: job.id, kind: job.kind, args: job.args, mods: modDelta(L.w) };
   if (job.proj !== L.sent) { msg.proj = job.proj; L.sent = job.proj; }
@@ -231,7 +234,7 @@ function traceWorker() {
 function twPump() {
   if (TW.busy || !TW.want || !traceWorker()) return;
   // (the bench as it is sent, for its trace to be taken up as it stood: traceBehind)
-  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0 };
+  TW.busy = { id: ++TW.n, generation: loadGen, was: TW.want.was, t0: TW.want.t0, proj: TW.want.proj };
   const args = { key: TW.want.key, figs: figIds() };
   if (TW.want.any || !TW.want.full) {
     // the particles' answers the page has and the worker has not had yet (it keeps them from one job to the next)
@@ -260,7 +263,7 @@ function takeBehind(job, out) {
   // (a part put on or taken off meanwhile, an Undo: the light is not this bench's, and its own is on the way)
   if (!out.T || !job.was || job.was.length !== project.elements.length || job.was.some(([e], i) => project.elements[i] !== e)) return;
   TW.sound = traceBehind(out.rest, out.T, out.ms, out.V, job.was, sound => { if (sound) readNow(); });
-  TW.of = job.t0;
+  TW.of = job.t0; TW.proj = TW.sound ? job.proj : null;
 }
 /* A full trace from the worker, taken as this page's own if the bench is still as it was
    when it was asked for; otherwise shown until the next one, asked for already (a part dragged in 3D) */
@@ -298,7 +301,7 @@ export function traceLater() {
   // holder's reach and its holder to it, as traceScene does, and its answer must be for the bench the page holds)
   applyHolders();
   const key = traceKeyNow();
-  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; return false; };
+  const caughtUp = () => { TW.of = performance.now(); TW.sound = true; TW.proj = null; return false; };
   if (key === lastTraceKey && lastTrace.beams) return caughtUp();
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
   const bg = (dragging || anim) && lightMs() > TRACE_ASYNC_MS && traceWorker();

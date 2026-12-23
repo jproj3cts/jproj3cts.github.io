@@ -7,8 +7,8 @@ import { H, W, ctx, getCss, glowOp, lightLayer, requestRender } from './render.j
 import { benchFrame, benchWhole, fieldFrames, fieldHeld } from './sweeps.js';
 import { popKeyOf, popSources, popState } from '../engines/beam-tree.js';
 import { CLOSEUP_MM, CLOSEUP_STEP, closeupImage } from '../engines/closeup.js';
-import { schedulePop } from './heavy.js';
-import { fieldWorker, fwMismatch, fwRequest } from '../page/workers.js';
+import { popHeld, schedulePop } from './heavy.js';
+import { fieldWorker, fwMismatch, fwRequest, midDrag } from '../page/workers.js';
 
 /* ==========================================================================
    The close-up on the page: drawn over the bench when the view is close enough, worked out in
@@ -26,12 +26,14 @@ export function drawCloseup(stale) {
   if (!srcs.length || fieldHeld()) return false;     // (a sweep's field still rendering: none shown)
   const key = popKeyOf(lastTrace.beams, srcs);
   if (key !== popState.key && fieldFrames.bench.has(key)) { popState.key = key; popState.result = benchFrame(key); popState.job = null; }
-  if (key !== popState.key || !popState.result) { if (!stale) schedulePop(); return false; }
+  // (a part dragged: the close-up last drawn stays until the part is let go and its own is worked out)
+  const held = popHeld(key) && closeState.img && closeState.view.tab === project.tab;
+  if (key !== popState.key || !popState.result) { if (!stale || midDrag()) schedulePop(); if (!held) return false; }
   const vkey = closeupKey(key);
   // a sweep rendered ahead has this frame's close-up already
-  const pre = closeState.key !== vkey && fieldFrames.closeup.get(vkey);
+  const pre = !held && closeState.key !== vkey && fieldFrames.closeup.get(vkey);
   if (pre) { Object.assign(closeState, pre, { key: vkey, asked: vkey }); clearTimeout(closeState.timer); }
-  if (!stale && closeState.key !== vkey && closeState.asked !== vkey) {
+  if (!stale && !held && closeState.key !== vkey && closeState.asked !== vkey) {
     closeState.asked = vkey;
     closeupCompute(vkey, srcs, 2 * CLOSEUP_STEP);
     clearTimeout(closeState.timer);

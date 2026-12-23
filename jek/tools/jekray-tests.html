@@ -20164,6 +20164,44 @@ const TESTS = [
     },
   },
   {
+    name: 'A part dragged in the diffracted field: the field stays drawn and follows, its graph and figures dimmed until they are of the place it is let go at',
+    why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own, with the Michelson: a mirror dragged for 3 s with a screen’s Diffraction tab pinned. The field gave way to outlines for the whole drag, and the figures of the old place stayed at full brightness beside the dimmed graph',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), wait = ms => new Promise(r => setTimeout(r, ms)), f = document.createElement('iframe');
+      f.style.cssText = 'position:absolute;left:-5000px;top:0;width:1200px;height:800px;border:0';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?heldfield#demo=michelson';
+      document.body.append(f);
+      try {
+        const W = f.contentWindow, D = () => W.document;
+        for (let i = 0; i < 600 && !(W.JEKray && W.JEKray.benches && D().querySelector('#bench')); i++) await wait(100);
+        const J = W.JEKray; await wait(2500);
+        const d = JSON.parse(JSON.stringify(J.serialize())); d.light = { rays: false, envelope: false, field: true };
+        J.load(d); J.sweepPause(); if (J.view3d.on()) J.view3d.set(false);
+        const S = d.elements.find(e => e.type === 'screen'), P = d.elements.find(e => e.type === 'mirror');
+        J.select(S.name); await J.settled(60000);
+        const but = t => [...D().querySelectorAll('button')].find(b => b.offsetParent && t(b));
+        but(b => b.textContent === 'Diffraction').click(); await J.settled(60000);
+        but(b => /^Pin:/.test(b.title)).click(); D().getElementById('btnFit').click(); await J.settled(60000);
+        const seen = () => { const c = D().querySelector('.rt-diffcv'), b = c && [...c.closest('.rt-panel, #panel, aside, body').querySelectorAll('.rt-difffigs')][0]; return [c, b].map(e => (e ? +W.getComputedStyle(e).opacity : -1)); };
+        const rest = seen(), cv = D().getElementById('bench'), b = cv.getBoundingClientRect(), v = J.setView({});
+        const x0 = b.left + b.width / 2 + (P.x - v.cx) * v.scale, y0 = b.top + b.height / 2 - (P.y - v.cy) * v.scale;
+        const ev = (type, x, y, o) => cv.dispatchEvent(new W.PointerEvent(type, Object.assign({ pointerId: 9, pointerType: 'mouse', button: 0, buttons: 1, bubbles: true, cancelable: true, clientX: x, clientY: y }, o || {})));
+        const was = J.fieldCard().key, keys = new Set(); let gone = 0, dim = [1, 1];
+        ev('pointerdown', x0, y0);
+        for (let k = 1, t0 = performance.now(); performance.now() - t0 < 3000 || (keys.size < 2 && performance.now() - t0 < 15000); k++) {
+          ev('pointermove', x0 + 30 * Math.sin(k / 9), y0 + 20 * Math.sin(k / 7)); await new Promise(r => W.requestAnimationFrame(() => r()));
+          if (k > 3) { if (!J.layers().fieldDrawn) gone++; dim = seen(); keys.add(J.fieldCard().key); }
+        }
+        keys.delete(was);
+        ev('pointerup', x0, y0, { buttons: 0 }); await wait(50); await J.settled(60000); await wait(300);
+        const end = seen(), ok = rest.every(o => o === 1) && gone === 0 && keys.size >= 2 && dim.every(o => o === 0.5) && end.every(o => o === 1);
+        if (!ok) console.log('a drag in the field: opacity at rest ' + rest + '; frames without the field ' + gone + '; fields shown in the drag ' + keys.size + '; graph and figures in the drag ' + dim + ', after ' + end);
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'Dragging a part, typing a value and playing a sweep keep the page free: no task on it longer than 200 ms',
     why: 'the page as a reader has it (its workers on, not the test rig), in a frame of its own, with each example: michelson and fabry-perot in 2D. A part is dragged for 1.5 s by pointer events a frame apart, a number typed into its panel a key at a time, the bench’s sweeps played for 2.5 s; every task on the page’s thread over 50 ms is recorded (PerformanceObserver, longtask). The worst must stay under 200 ms: twice the 100 ms within which a reply to a hand feels immediate, for the slower computers that run the tests. Here a long task is a stall the hand feels, whatever caused it',
     want: 1, tol: 0, unit: '',

@@ -8,10 +8,9 @@ import { isHigherMode, srcModes } from '../core/beams-hom.js';
 import { V, project } from '../state/project.js';
 import { fieldDec, getEl, lightOf } from '../state/elements.js';
 import { popSliceImage } from '../engines/volume.js';
-import { lastTrace } from '../engines/trace.js';
+import { lastTrace, lastTraceKey, traceKeyNow } from '../engines/trace.js';
 import { MODS } from '../core/modulators.js';
 import { DPR, H, W, clipSegPlanes, ctx, glowA, glowOp, lightLayer, requestRender, segPlanes, sx, sy } from './render.js';
-import { drag } from './pointer.js';
 import { benchFrame, fieldFrames, fieldHeld, playing, showActivityNow, sweepJob } from './sweeps.js';
 import { syncPanel } from './panel.js';
 import { h } from '../../../shared/ui/dom.js';
@@ -21,7 +20,7 @@ import {
 } from '../engines/beam-tree.js';
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
-import { fieldWorker, fwMismatch, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { TW, fieldWorker, fwMismatch, fwProject, fwRequest, fwUnpackRun, midDrag } from '../page/workers.js';
 import { faceAsked, faceFieldGen } from '../engines/pd-cavity.js';
 import { fieldCardArg, fieldCardNote } from './field-card.js';
 
@@ -97,12 +96,56 @@ function heavyShow(key, est, held) {
 }
 function heavyHide() { if (heavy.box) heavy.box.hidden = true; heavy.key = null; }
 
+/* The field last finished, still drawn while a part is dragged and until the one where it is let go is in: the light does
+   not vanish under the hand, it follows. Only on the parts it was worked out for (none put on or taken off since, no other
+   bench). popState.of: those parts, the beams its slices are along, and whether a drag has begun on it */
+export const popHeld = key => {
+  const O = popState.of;
+  if (!O || O.R !== popState.result || !O.R || playing.size) return false;
+  if (key === popState.key) { O.held = midDrag(); return false; }
+  if (midDrag()) O.held = true;
+  return O.held && O.parts.length === project.elements.length && O.parts.every((e, i) => project.elements[i] === e);
+};
+const popTaken = (R, beams, held) => { popState.of = { R, beams, held, parts: project.elements.slice() }; };
+/* The field at a place the drag has passed, worked out in the worker and shown when it is done, and then the next: one
+   under way is never let go for the next move, or none would finish. Of the bench as the trace on show has it: the bench
+   as it is, or, where the trace is behind (a bench slow to trace), as it was sent to be traced */
+function popMidDrag() {
+  if (popState.job || !popState.result) return;
+  const behind = TW.proj, srcs = popSources(), beams = lastTrace.beams;
+  if (!behind && lastTraceKey !== traceKeyNow() || !srcs.length) return;
+  const proj = behind || fwProject(), est = fieldCost(beams, srcs), job = { key: null, proj, t0: performance.now(), raw: est.raw };
+  popState.job = job;
+  const over = () => { if (popState.job === job) popState.job = null; };
+  fwRequest('bench', 'bench', { card: fieldCardArg() }, proj).then(o => {
+    if (popState.job !== job) return;
+    over();
+    // (let go where the field on show already is: this one, of a place passed, is not wanted)
+    if (!midDrag() && popState.key === popKeyOf(lastTrace.beams, popSources())) return;
+    if (o && o.R.segs.every(g => beams[g.i])) {
+      fieldSpeedLearn(performance.now() - job.t0, job.raw);
+      popState.result = fwUnpackRun(o.R, beams); popState.key = o.key;
+      popTaken(popState.result, beams, true);
+      fieldCardNote(o);
+      if (!midDrag()) syncPanel();
+    }
+    requestRender();
+  }).catch(() => { over(); requestRender(); });
+}
+
 /* Runs the field a few tens of milliseconds at a time; a change to the bench restarts it */
 export function schedulePop() {
   if (popState.timer || TEST_MODE || sweepJob || fieldHeld()) return;
+  if (midDrag() && !playing.size) {
+    if (fieldWorker()) popMidDrag();
+    return;
+  }
   if (fieldWorker()) {
     popState.timer = setTimeout(() => {
       popState.timer = null;
+      if (midDrag() && !playing.size) { requestRender(); return; }
+      // (let go where the field under way is being worked out: that one is waited for)
+      if (popState.job && popState.job.proj && popState.job.proj === fwProject()) return;
       const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
       if (key === popState.key || (popState.job && popState.job.key === key)) return;
       if (!srcs.length) { popState.result = null; popState.key = key; popState.job = null; heavyHide(); requestRender(); return; }
@@ -167,21 +210,22 @@ export function drawPop(stale) {
   if (!srcs.length) return new Set();
   // a sweep playing while its field renders: the outlines show, and the field comes for every step at once
   if (fieldHeld()) return new Set();
-  // mid-drag the field is stale at every step: the outlines show, and it is worked out on release
-  if (drag && drag.started && (drag.mode === 'move' || drag.mode === 'rotate') && !playing.size) return new Set();
   const key = popKeyOf(lastTrace.beams, srcs);
   if (key !== popState.key && fieldFrames.bench.has(key)) {
     popState.key = key; popState.result = benchFrame(key); popState.job = null;
   }
-  if (key !== popState.key) { if (!stale) schedulePop(); return new Set(); }
+  const held = popHeld(key);
+  if (key !== popState.key) { if (!stale || midDrag()) schedulePop(); if (!held) return new Set(); }
   const R = popState.result;
   if (!R) return new Set();
+  const beams = held ? popState.of.beams : lastTrace.beams;
+  if (!held && (!popState.of || popState.of.R !== R || popState.of.beams !== beams)) popTaken(R, beams, midDrag());
   const shown = new Set(srcs.map(e => e.id));
   // The field is drawn once for a view, on a layer of its own (thousands of slices). While the
   // view moves (a pan, a zoom) the layer is moved and scaled to match, and drawn afresh once
   // the view has settled, as the rays' layer is: a drag stays smooth however many slices there are.
   const frameKey = [W, H, DPR, project.tab, lightLayer, lightOf().scale].join('|'), key2 = [V().cx, V().cy, V().scale, frameKey].join('|');
-  const L = popLayer, same = L.R === R && L.T === lastTrace && L.frame === frameKey;
+  const L = popLayer, same = L.R === R && L.T === beams && L.frame === frameKey;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = glowOp();
@@ -194,7 +238,7 @@ export function drawPop(stale) {
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     clearTimeout(L.timer);
     L.timer = setTimeout(() => { L.settled = true; requestRender(); }, 200);
-    popShown.key = key;
+    popShown.key = popState.key;
     return shown;
   }
   if (!same || L.key !== key2) {
@@ -202,24 +246,24 @@ export function drawPop(stale) {
     if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
     const c = cv.getContext('2d');
     c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch);
-    drawPopOn(c, R);
-    L.R = R; L.T = lastTrace; L.frame = frameKey; L.key = key2; L.view = { cx: V().cx, cy: V().cy, scale: V().scale }; L.settled = false;
+    drawPopOn(c, R, beams);
+    L.R = R; L.T = beams; L.frame = frameKey; L.key = key2; L.view = { cx: V().cx, cy: V().cy, scale: V().scale }; L.settled = false;
   }
   ctx.drawImage(L.cv, 0, 0);
   ctx.restore();
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
-  popShown.key = key;
+  popShown.key = popState.key;
   return shown;
 }
 const popLayer = { cv: null, R: null, T: null, frame: '', key: '', view: null, settled: true, timer: null };
 /* the field's slices onto a context, at the view as it is now */
-function drawPopOn(c, R) {
+function drawPopOn(c, R, beams) {
   const s = V().scale;
   c.save();
   c.globalCompositeOperation = glowOp();
   c.imageSmoothingEnabled = true;
   // each segment cut along the surfaces it runs between (see segPlanes), its end slices drawn on past its ends to meet them
-  const TB = lastTrace.beams || [], at = new Map(TB.map((b, i) => [[b.x0, b.y0, b.dx, b.dy].join(','), i]));
+  const TB = beams || [], at = new Map(TB.map((b, i) => [[b.x0, b.y0, b.dx, b.dy].join(','), i]));
   const dec = fieldDec(lightOf().scale);
   for (const sg of R.segs) {
     const D = sg.draw, b = sg.b;

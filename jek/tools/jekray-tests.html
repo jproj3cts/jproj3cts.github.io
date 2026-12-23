@@ -4332,6 +4332,26 @@ const TESTS = [
 
   { group: 'System, absorption and screens' },
   {
+    name: 'In 2D, the names of two parts at the same place, and the lines under them, are all clear of one another',
+    why: 'a periscope\u2019s two mirrors stand at the same x and y: \u201cMirror 2\u201d was written over Mirror 1\u2019s \u201ctipped up 45\u00b0\u201d',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), P = W.CanvasRenderingContext2D.prototype, was = P.fillText, seen = [];
+      const m = (name, z, tip) => ({ type: 'mirror', id: name, name, x: 20, y: 0, z, angle: z ? 0 : 180, tip });
+      try {
+        P.fillText = function (t, x, y) { if (/^Mirror|tipped|^[\u2191\u2193]/.test(t)) { const M = this.getTransform(), w = this.measureText(t).width, fs = parseFloat(this.font); seen.push({ t, x: x - w / 2, y: y - 0.75 * fs, w, h: 0.95 * fs, on: this.canvas, M: M.e + ',' + M.f }); } return was.apply(this, arguments); };
+        J.load({ format: 'jekray', version: 1, elements: [src({ name: 'Laser' }), m('Mirror 1', 0, 45), m('Mirror 2', 125, -45), { ...m('Mirror 3', 60, -45), roll: 5 }, screen({ name: 'Screen', x: 90 })] });
+        await new Promise(r => setTimeout(r, 300));
+      } finally { P.fillText = was; }
+      // (the last time each was written)
+      const last = [...new Map(seen.map(q => [q.t + '|' + (/^Mirror/.test(q.t) ? '' : Math.round(q.y)), q])).values()], hit = [];
+      for (let i = 0; i < last.length; i++) for (let j = 0; j < i; j++) { const a = last[i], b = last[j]; if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) hit.push(b.t + ' / ' + a.t); }
+      const ok = last.length === 9 && !hit.length;
+      if (!ok) console.log('names', last.map(q => q.t + ' ' + Math.round(q.y)).join('; '), '|', hit.join('; '));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'In 3D, a parts list opened from the bar lies over the line of help',
     why: 'the help bar hid the list\u2019s heading and the tops of its tiles',
     want: 1, tol: 0, unit: ' (1 = as described)',

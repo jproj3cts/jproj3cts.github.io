@@ -1153,18 +1153,29 @@ function drawLabels() {
     ctx.font = +fs.toFixed(3) + 'px ' + sans;
     // two names in the same place: the later one steps down until clear
     const nm = nameOf(el), w = ctx.measureText(nm).width;
+    // the lines under its name [colour, words]: a part not at the beam height, by how much (see zOf); one tipped or
+    // rolled out of the plane, by how much; where a link or a feed-through leads
+    const under = [], d = el.z !== undefined ? el.z - BEAM_Z : 0;
+    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (d > 0 ? '\u2191 ' : '\u2193 ') + (+Math.abs(d).toPrecision(4)) + ' mm']);
+    if (el.tip || el.roll) under.push(['#ffb347', [el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', ')]);
+    if (el.type === 'link' || (el.type === 'fcomp' && el.kind === 'thru')) {
+      const link = el.type === 'link', P = link ? linkPartner(el) : thruPartner(el);
+      under.push([link ? P ? '#7fdcff' : 'rgba(127,220,255,0.55)' : P ? FIBRE_COLOUR : 'rgba(232,111,166,0.55)', P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner']);
+    }
+    const wide = Math.max(w, ...under.map(l => ctx.measureText(l[1]).width)), rows = 1 + under.length;
     // (on a figure, above the part too, before further down: a figure's names are large beside its parts)
     let lead = null;
     if (tidy) {
       const sp = spots.get(el.id); if (!sp) continue;
       X = sp.X; Y = sp.Y; lead = sp.lead;
     } else if (!el.label) {
-      const Ya = sy(B.y1) - 4 * u, tries = figure ? [Y, Ya, Y + 13 * u, Ya - 13 * u, Y + 26 * u, Ya - 26 * u] : [Y, Y + 13 * u, Y + 26 * u, Y + 39 * u];
-      // clear of the others, with a word's gap either side: two names side by side never read as one
-      const gap = 0.6 * fs, clear = y => { const box = { x: X - w / 2 - gap, y: y - 10 * u, w: w + 2 * gap, h: 13 * u }; return ![...labelBoxes.values(), ...taken].some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h); };
+      const Ya = sy(B.y1) - 4 * u - 13 * u * (rows - 1), tries = figure ? [Y, Ya, Y + 13 * u, Ya - 13 * u, Y + 26 * u, Ya - 26 * u] : [0, 1, 2, 3, 4, 5, 6, 7].map(k => Y + 13 * u * k);
+      // clear of the others and the lines under them, with a word's gap either side: two names side by side never read as one
+      const gap = 0.6 * fs, clear = y => { const box = { x: X - wide / 2 - gap, y: y - 10 * u, w: wide + 2 * gap, h: 13 * u * rows }; return ![...labelBoxes.values(), ...taken].some(b => box.x < b.x + b.w && b.x < box.x + box.w && box.y < b.y + b.h && b.y < box.y + box.h); };
       Y = tries.find(clear) ?? (figure ? tries[tries.length - 1] : Y + 52 * u);
     }
     labelBoxes.set(el.id, { x: X - w / 2, y: Y - 10 * u, w, h: 13 * u, ax: X, ay: Y });
+    if (under.length) taken.push({ x: X - wide / 2, y: Y + 3 * u, w: wide, h: 13 * u * under.length });
     if (textEdit && textEdit.el === el) continue;                          // being retyped in place
     if (fs < 2) continue;                                                  // too small to read at this zoom
     if (lead) { ctx.save(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1; ctx.strokeStyle = partsBw() ? BW_LINE : '#6b727a'; ctx.lineWidth = 0.6 * u;   /* (black on a black-and-white figure) */ ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(lead[0], lead[1]); ctx.lineTo(lead[2], lead[3]); ctx.stroke(); ctx.restore(); }
@@ -1175,33 +1186,7 @@ function drawLabels() {
     ctx.fillStyle = figure && figure.bg ? '#000' : el.id === selectedId || extraSel.has(el.id) ? '#ffffff' : 'rgba(255,255,255,0.5)';
     ctx.fillText(nm, X, Y);
     if (el.locked) drawLock(X + ctx.measureText(el.name).width / 2 + 8, Y - 4);
-    // a part not at the beam height: by how much, under its name (see zOf)
-    if (el.z !== undefined && Math.abs(el.z - BEAM_Z) > 1e-9) {
-      const d = el.z - BEAM_Z;
-      ctx.fillStyle = '#ffb347';
-      ctx.fillText((d > 0 ? '\u2191 ' : '\u2193 ') + (+Math.abs(d).toPrecision(4)) + ' mm', X, Y + 13 * u);
-      Y += 13 * u;
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    // a part tipped or rolled out of the plane: by how much
-    if (el.tip || el.roll) {
-      ctx.fillStyle = '#ffb347';
-      ctx.fillText([el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', '), X, Y + 13 * u);
-      Y += 13 * u;
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    if (el.type === 'fcomp' && el.kind === 'thru') {
-      const P = thruPartner(el);
-      ctx.fillStyle = P ? FIBRE_COLOUR : 'rgba(232,111,166,0.55)';
-      ctx.fillText(P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner', X, Y + 13 * u);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
-    if (el.type === 'link') {                 // where it leads
-      const P = linkPartner(el);
-      ctx.fillStyle = P ? '#7fdcff' : 'rgba(127,220,255,0.55)';
-      ctx.fillText(P ? '\u21c4 ' + (P.bench === el.bench ? P.name : benchName(P.bench)) : '\u201c' + el.pair + '\u201d has no partner', X, Y + 13 * u);
-      ctx.fillStyle = 'rgba(255,255,255,0.5)';
-    }
+    under.forEach(([colour, words], k) => { ctx.fillStyle = colour; ctx.fillText(words, X, Y + 13 * u * (k + 1)); });
   }
 }
 

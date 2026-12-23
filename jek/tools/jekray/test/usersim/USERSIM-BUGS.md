@@ -2148,3 +2148,12 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 
 - Reproduce: 
 - Proposed: one line each.
+
+## US-197: Forking a cloud bench fails with "jsonBody is not defined", and nobody is told who else is editing
+- Status: fixed on `qa-campaign` (on `main` until that is merged)
+- Kind: bug, high
+- Area: src/io/cloud.js (leaseRenew, btnCloudFork)
+- Found: visit H3S, 23 Dec 2026, on the build at e9b4fa5c; read in the source by the lead
+- What happens: `jsonBody` is called and nothing declares it. Fork says "Could not fork: jsonBody is not defined". The editing lease's renewal, each minute, fails without a word: no lease is taken, no "… is editing this bench", and a bench saved from another tab is not followed.
+- Expected: the fork is made; the lease is held and renewed.
+- Fix: the helper is there again. Every tool's build now refuses a name that nothing declares (`undefinedNames` in `jekray/build.mjs`): with the helper out, the build stops on this line; it found no other in the five tools.

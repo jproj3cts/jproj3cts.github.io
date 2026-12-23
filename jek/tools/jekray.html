@@ -76564,6 +76564,7 @@ const MODE_TABS = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd'
    and the person chooses what to keep. Offline, the bench stays in this browser's autosave
    and goes up when the connection returns: the link and whether it has unsaved changes
    are kept with the autosave, so a reload picks up where it left off. */
+const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const CLOUD_KEY = appStoreKey('jek-cloud-link'), CLOUD_EVERY = 30000, CLOUD_RETRY = 60000;
 let cloudTimer = null, cloudBusy = false, cloudAgain = false, cloudNote = '';
 function cloudKeep() {

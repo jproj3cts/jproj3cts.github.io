@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as walk from '../jekray/vendor/acorn-walk.mjs';
-import { parse, moduleRefs, loadTimeReads, stripModule } from '../jekray/build.mjs';
+import { parse, moduleRefs, loadTimeReads, stripModule, undefinedNames } from '../jekray/build.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), SRC = path.join(HERE, 'src');
 export const PAGE = path.resolve(HERE, '../jekion.html'), DEV_PAGE = path.resolve(HERE, '../jekion-dev.html');
@@ -107,6 +107,7 @@ export function lint() {
       if (h) errors.push(f + ' uses ' + n + ' from ' + h.f + ' without importing it');
     }
   }
+  errors.push(...undefinedNames(mods));
   return { errors, warnings };
 }
 

@@ -314,6 +314,8 @@
           <button type="button" class="rt-btn" id="cloudLockCopy">Work on a copy</button>
         </div>
         <canvas id="bench" tabindex="0" aria-label="Optical bench. Click an element to select it."></canvas>
+        <!-- until the bench is first drawn (the app's code comes after this markup); taken away by ui/boot.js -->
+        <p class="rt-opening rt-opening-t" id="stageLoading" role="status">Loading the bench…</p>
         <div class="rt-benchtabs" id="benchTabs" role="tablist" aria-label="Benches"></div>
         <canvas class="rt-minimap" id="minimap" hidden aria-label="Minimap: click or drag to move the view"></canvas>
         <div class="rt-measurebar" id="measureBar" hidden>

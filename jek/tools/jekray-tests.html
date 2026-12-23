@@ -16337,6 +16337,16 @@ const TESTS = [
       } finally { rig.style.cssText = keep; J.select(null); await wait(250); }
     },
   },
+  { group: 'Finding the way about' },
+  {
+    name: 'The page says it is loading until its bench is drawn, and not after',
+    why: 'the line is in the page\u2019s own markup, before the app\u2019s code, so it shows while that is still being read; the bench drawn, it is gone (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const text = await (await fetch(rigWin().location.pathname)).text(), at = text.indexOf('id="stageLoading"');
+      return at > 0 && at < text.indexOf('<script', at) && !rigDoc().getElementById('stageLoading') ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

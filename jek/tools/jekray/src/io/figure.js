@@ -4,7 +4,7 @@ import { lastTrace } from '../engines/trace.js';
 import { onTab } from '../state/tabs.js';
 import { fmtLen } from '../core/format.js';
 import { TYPE_LABEL } from '../parts/registry.js';
-import { W, H, benchBg, figName, benchHoles, benchLight, niceStep, requestRender, setFigure, sx, sy, worldBox } from '../ui/render.js';
+import { W, H, benchBg, figName, benchHoles, benchLight, drawnBox, niceStep, requestRender, setFigure, sx, sy, worldBox } from '../ui/render.js';
 import { V3D } from '../ui/view3d.js';
 import { layoutSvg, recordLayout } from './layout.js';
 import { VecCtx, pdfDoc } from './pdf.js';
@@ -100,7 +100,7 @@ function figBox(rec) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const add = (x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); };
   const els = project.elements.filter(onTab), ids = new Set(els.map(e => e.id));
-  for (const e of els) { const B = worldBox(e); add(sx(B.x0), sy(B.y0)); add(sx(B.x1), sy(B.y1)); }
+  for (const e of els) { const B = drawnBox(e, true); add(B.x, B.y); add(B.x + B.w, B.y + B.h); }
   for (const F of project.fibres || []) if (ids.has(F.a[0]) && ids.has(F.b[0])) for (const n of F.path || []) add(sx(n.x), sy(n.y));
   for (const o of rec.ops) if (o.k === 'text') { add(o.x, o.y - o.size); add(o.x + o.w, o.y + 0.3 * o.size); }
   if (!isFinite(x0)) return { x: 0, y: 0, w: W, h: H };

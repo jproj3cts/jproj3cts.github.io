@@ -10944,17 +10944,20 @@ const TESTS = [
     why: 'each of the parts whose face is its line across the beam (a mirror, a parabola, a film and a corner cube, a screen, a stop, plates, a grating, modulators, a detector, a fibre port), alone on the bench facing up and facing down as a journal figure: with no name, every line of it is on the page; with its name beside it, no point of the name’s line of words is inside the box the part is drawn in. A mirror’s was its face alone: half of one facing down was off the top of the page (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
-      const W = rigWin(), D = rigDoc(), bad = [], cx = D.createElement('canvas').getContext('2d'); cx.font = '8px Helvetica, Arial, sans-serif';
+      const rig = document.getElementById('rig'), was = rig.style.width, W = rigWin(), D = rigDoc(), bad = [], cx = D.createElement('canvas').getContext('2d'); cx.font = '8px Helvetica, Arial, sans-serif';
       const fig = o => { W.localStorage.setItem('jek-rt-figure', JSON.stringify({ preset: 'journal', journal: o })); D.getElementById('btnExportFigure').click(); const dlg = D.getElementById('figureDialog'), s = dlg.figSvg || ''; dlg.close(); return new W.DOMParser().parseFromString(s, 'image/svg+xml').documentElement; };
       // the box round what is drawn, from the corners of its paths (the white under the page left out)
       const box = r => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of r.querySelectorAll('path')) { if (/^#fff/i.test(p.getAttribute('fill') || '')) continue; const n = (p.getAttribute('d').match(/-?[\d.]+(e-?\d+)?/g) || []).map(Number); for (let i = 0; i + 1 < n.length; i += 2) { x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]); y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]); } } return [x0, x1, y0, y1]; };
       const parts = [{ type: 'mirror' }, { type: 'mirror', R: 100, k: -1, offset: 25 }, { type: 'mirror', film: { n: 1.73, t: 0.05 } }, { type: 'mirror', retro: true }, { type: 'screen' }, { type: 'stop' }, { type: 'filter' }, { type: 'waveplate' }, { type: 'polariser' }, { type: 'mask' },
         { type: 'grating' }, { type: 'faraday' }, { type: 'isolator' }, { type: 'aom' }, { type: 'eom' }, { type: 'gain' }, { type: 'detector' }, { type: 'fibre' }];
       try {
-        for (const part of parts) for (const angle of [90, 270]) {
+        // (then in a narrow window, where the marks that keep their size on the canvas, a plate's axis sign and a screen's ticks, are larger beside the part)
+        for (const wide of ['', '700px']) for (const part of parts) for (const angle of [90, 270]) {
+          if (wide && !['screen', 'waveplate', 'polariser', 'grating'].includes(part.type)) continue;
+          if (rig.style.width !== (wide || was)) { rig.style.width = wide || was; await new Promise(r => setTimeout(r, 200)); }
           const el = Object.assign({ id: 'P', name: 'The part', x: 0, y: 0, angle }, part);
           J.load({ format: 'jekray', version: 1, elements: [el] });
-          const what = part.type + (part.film ? ' film' : part.retro ? ' retro' : part.offset ? ' parabola' : '') + ' at ' + angle;
+          const what = part.type + (part.film ? ' film' : part.retro ? ' retro' : part.offset ? ' parabola' : '') + ' at ' + angle + (wide ? ', narrow' : '');
           const r = fig({ width: 174, names: 'none', scaleBar: false }), w = parseFloat(r.getAttribute('width')), hh = parseFloat(r.getAttribute('height')), b = box(r);
           if (!(b[0] >= 0 && b[1] <= w && b[2] >= 0 && b[3] <= hh && b[1] > b[0])) bad.push(what + ': drawn ' + b.map(v => +v.toFixed(1)) + ' on ' + [w, hh]);
           if (angle === 90) continue;
@@ -10964,7 +10967,7 @@ const TESTS = [
         }
         if (bad.length) console.warn('figure parts', bad.length, JSON.stringify(bad.slice(0, 40)));
         return bad.length ? 0 : 1;
-      } finally { W.localStorage.removeItem('jek-rt-figure'); }
+      } finally { rig.style.width = was; W.localStorage.removeItem('jek-rt-figure'); }
     },
   },
   {

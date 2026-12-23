@@ -16,6 +16,7 @@ const SL = await import('../../src/engines/scatter-light.js');
 const FF = await import('../../src/engines/fibre-face.js');
 const TR = await import('../../src/engines/trace.js');
 const { getEl } = await import('../../src/state/elements.js');
+const { refIndex } = await import('../../src/core/glass.js');
 
 const rel = (a, b) => Math.abs(a - b) / Math.abs(b);
 // SHOW=1 prints how close each figure came
@@ -373,9 +374,10 @@ test('a split detector reads the particle\u2019s place in the tight focus as the
    its prescription, the focus built as plane waves with the energy kept along each ray, the sphere by Mie theory */
 const { readFileSync } = await import('node:fs');
 const LENS = JSON.parse(readFileSync(new URL('../../../validation/ref/scatter-real-lens.json', import.meta.url), 'utf8'));
+// (the lens of N-BK7's index and nothing taken in its glass, as the reference has it)
 const realLens = (o = {}) => {
   const P = LENS.prescription, Tk = P.thickness_mm, semi = P.semi_aperture_mm, F0 = Tk / 2 + P.vertex_to_focus_mm, coat = o.coat || { mode: 'custom', R: 0 };
-  const lens = (id, x, flip) => ({ id, type: 'lens', name: id, x, y: 0, angle: flip ? 180 : 0, diameter: +(2 * semi + 0.2).toFixed(4), surfaces: [{ R: null, coat, semi }, { R: P.R_mm, k: P.k, coat, semi }], gaps: [Tk], materials: [{ glass: 'N-BK7' }] });
+  const lens = (id, x, flip) => ({ id, type: 'lens', name: id, x, y: 0, angle: flip ? 180 : 0, diameter: +(2 * semi + 0.2).toFixed(4), surfaces: [{ R: null, coat, semi }, { R: P.R_mm, k: P.k, coat, semi }], gaps: [Tk], materials: [{ glass: 'custom', n: refIndex({ glass: 'N-BK7' }, NM) }] });
   return [laser({ x: -30, w0: 1.7, pol: o.pol || 's' }), lens('obj', 0, false), particle(Object.assign({ x: F0, y: o.y || 0 }, o.part || {})),
     ...(o.col === false ? [] : [lens('col', 2 * F0, true), qpd({ x: 2 * F0 + 12, length: 9 })])];
 };

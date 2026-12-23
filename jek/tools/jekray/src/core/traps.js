@@ -1,4 +1,4 @@
-import { glassKey, refIndex } from './glass.js';
+import { absorbAt, glassKey, refIndex } from './glass.js';
 import { METAL_NK, metalNK } from './metals.js';
 import { ddaVolume } from './dda.js';
 import { AMU, ATOMS, ATOM_ISO, C_SI, HPL, KB } from './cells.js';
@@ -55,9 +55,10 @@ export const EPS0 = 8.8541878128e-12;
 export const SPHERE_DENSITY = { Au: 19300, Ag: 10490, Al: 2700, 'Fused silica': 2200, 'Polystyrene': 1050, 'N-BK7': 2510, 'Sapphire': 3980, 'CaF2': 3180, 'Silicon': 2330, 'Germanium': 5323, 'ZnSe': 5270, 'MgF2': 3170 };
 /* A particle's material: a glass of the list, or one of the metals the thin films have (Au, Ag,
    Al), which absorb. particleMat gives the name as kept; particleIndex its index [n, kappa] at
-   nm (n + i kappa as the light is written here, kappa 0 for the glasses). */
+   nm (n + i kappa as the light is written here; a glass's kappa from its maker's transmission table, alpha lambda / 4 pi,
+   0 where that holds none). */
 export const particleMat = name => (METAL_NK[name] ? name : glassKey(name) || 'Fused silica');
-export const particleIndex = (mat, nm) => (METAL_NK[mat] ? metalNK(mat, nm) : [refIndex({ glass: mat }, nm), 0]);
+export const particleIndex = (mat, nm) => (METAL_NK[mat] ? metalNK(mat, nm) : [refIndex({ glass: mat }, nm), absorbAt({ glass: mat }, nm) * nm * 1e-6 / (4 * Math.PI)]);
 /* A Particle part's particle: its shape, its diameter D and whole length L
    along its axis (m; a sphere's are equal), its volume and the radius of the sphere of that
    volume (nm), which is what the Trap tab's dipole stands for when it is not a sphere */

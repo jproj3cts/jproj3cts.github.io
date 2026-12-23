@@ -17,7 +17,7 @@ function open(model, elements, more) {
 const near = (got, want, rel, msg) => assert.ok(Math.abs(got - want) <= rel * Math.abs(want), msg + ': ' + got + ', ' + want + ' expected');
 const laser = o => ({ type: 'source', id: 'S', name: 'S', x: -60, y: 0, angle: 0, wavelength: 632.8, width: 4, gauss: true, w0: 2, popN: 128, popSet: true, pol: 'p', rays: 9, power: 1, ...o });
 const screen = o => ({ type: 'screen', id: 'C', name: 'C', x: 60, y: 0, angle: 180, length: 25.4, ...o });
-const plate = { type: 'prism', shape: 'window', id: 'W', name: 'W', x: 0, y: 0, angle: 0, size: 25, thickness: 5, material: { glass: 'N-BK7' } };
+const plate = { type: 'prism', shape: 'window', id: 'W', name: 'W', x: 0, y: 0, angle: 0, size: 25, thickness: 5, material: { glass: 'custom', n: 1.51509 } };
 const bench = () => Object.fromEntries(RO.benchReadout()[0]);
 
 test('a source at 0 mW sends no light, in any light model', () => {
@@ -32,7 +32,7 @@ test('a source at 0 mW sends no light, in any light model', () => {
 });
 
 test('the power floor is a share of each launch: an unpolarised laser goes where a polarised one does', () => {
-  // two faces of N-BK7, n 1.5151 at 632.8 nm, pass ((1 - R)^2) with R = ((n - 1) / (n + 1))^2: 91.8 %
+  // two faces of a clear glass of N-BK7's index, 1.5151 at 632.8 nm, pass ((1 - R)^2) with R = ((n - 1) / (n + 1))^2: 91.8 %
   const R = (0.51509 / 2.51509) ** 2, want = 100 * (1 - R) ** 2;
   for (const pol of ['p', 'none']) for (const minPower of [10, 47, 50]) {
     near(SS.screenStats(open('rays', [laser({ pol }), plate, screen()], { minPower }).el('C')).powerPct, want, 1e-4, pol + ' at a floor of ' + minPower + ' %');

@@ -1625,7 +1625,7 @@ const TESTS = [
   },
   {
     name: 'A steering mirror stands where its drive puts it, is played when its drive is slow, and unticking Steered by signals takes its inputs and wires away',
-    why: 'a mirror steered by signals has turn and tip inputs for the circuits. A steering mirror at 2° per volt wired from a 1 V DC source: the bench shows it 2° from rest (its pose, and the beam off it turned 4°), its Angle still reads 135, and its panel says "Now +2° turned". Driven at 0.5 Hz it is played: its pose changes from one moment to the next. Driven at 1 kHz it is not, and stands at the drive’s mean. Unticked, the mirror is a plain one again (no steer setting), the wire to its input is gone and the Turn box with it; a plain mirror on a bench with no electronics is offered no tick, and a retroreflector none either. 1 when all of that holds.',
+    why: 'a mirror steered by signals has turn and tip inputs for the circuits. A steering mirror at 2° per volt wired from a 1 V DC source: the bench shows it 2° from rest (its pose, and the beam off it turned 4°), its Angle still reads 135, its Turn has its unit, °/V, in the unit’s column, and its panel says "Now +2° turned". Driven at 0.5 Hz it is played: its pose changes from one moment to the next. Driven at 1 kHz it is not, and stands at the drive’s mean. Unticked, the mirror is a plain one again (no steer setting), the wire to its input is gone and the Turn box with it; a plain mirror on a bench with no electronics is offered no tick, and a retroreflector none either. 1 when all of that holds.',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -1640,7 +1640,8 @@ const TESTS = [
       // the ray's last leg, off the mirror: 4 degrees from straight up the bench (90\u00b0)
       const off = J.rays().map(r => r.angle).pop() - 90;
       const note = () => (doc.getElementById('steerNow') || {}).textContent || '';
-      const dc = !!tick() && tick().checked && labels().includes('Turn (° per V)') && wires() === 1 && Math.abs(J.steerPose('Galvo')[0] - 2) < 1e-9 && Math.abs(Math.abs(off) - 4) < 1e-6 && J.byName('Galvo').angle === 135 && /Now \+2° turned/.test(note());
+      const unit = ([...doc.querySelectorAll('#panel .rt-f')].find(f => /^Turn/.test(f.textContent)) || doc).querySelector('.rt-pt-unit');
+      const dc = !!tick() && tick().checked && labels().includes('Turn (°/V)') && !!unit && unit.textContent === '°/V' && wires() === 1 && Math.abs(J.steerPose('Galvo')[0] - 2) < 1e-9 && Math.abs(Math.abs(off) - 4) < 1e-6 && J.byName('Galvo').angle === 135 && /Now \+2° turned/.test(note());
       // slow: played
       J.load(bench(gen(0.5, 0))); J.select('Galvo');
       const seen = [];
@@ -1651,7 +1652,7 @@ const TESTS = [
       await wait(200);
       const quick = !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /not drawn/.test(note());
       tick().click();
-      const un = !!tick() && !tick().checked && !labels().includes('Turn (° per V)') && wires() === 0 && J.byName('Galvo').steer === undefined && J.steerPose('Galvo')[0] === 0;
+      const un = !!tick() && !tick().checked && !labels().includes('Turn (°/V)') && wires() === 0 && J.byName('Galvo').steer === undefined && J.steerPose('Galvo')[0] === 0;
       tick().click();
       const again = tick().checked && J.byName('Galvo').steer === true && J.byName('Galvo').steerK === 1;
       J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Plain', x: 100, y: 0, angle: 135 }] });

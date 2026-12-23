@@ -497,7 +497,7 @@ function elecOpticPanel(el) {
     if (!el.ext) return;
     if (el.modk === undefined) el.modk = 100;
     if (el.fmk === undefined) el.fmk = 1;
-    rows.append(param('Power modulation (% per V)', el, 'modk'), param('Frequency tuning (GHz per V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
+    rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (steerable) {
     // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already)
@@ -532,14 +532,14 @@ function elecOpticPanel(el) {
       changed(true);
     });
     panel.append(h('label', { class: 'rt-check' }, pz, 'On a piezo: a piezo input that moves it along its normal'));
-    if (el.piezo) rows.append(param('Piezo (nm per V)', el, 'piezoK', { wide: true }), ...actRows(el, ['piezoF0', 'piezoQ']));
+    if (el.piezo) rows.append(param('Piezo (nm/V)', el, 'piezoK', { wide: true }), ...actRows(el, ['piezoF0', 'piezoQ']));
     if (!el.steer) {
       if (!el.piezo) return;
       panel.append(rows);
       panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'Its piezo input moves the mirror along its normal by k v (toward the light it faces for v > 0), so a cavity it closes changes length. With a resonance set, the mirror follows the drive as a driven oscillator would.'));
       return;
     }
-    rows.append(param('Turn (° per V)', el, 'steerK', { wide: true }), ...actRows(el, ['steerF0', 'steerQ']));
+    rows.append(param('Turn (°/V)', el, 'steerK', { wide: true }), ...actRows(el, ['steerF0', 'steerQ']));
     const [pa, pt] = ELEC.steerPose(el), quick = ELEC.steerTones(el, false), slow = ELEC.steerTones(el, true), fmt = v => (v >= 0 ? '+' : '\u2212') + (+Math.abs(v).toPrecision(4)) + '\u00b0';
     if (pa || pt || quick || slow) rows.append(h('p', { class: 'note wide', id: 'steerNow' }, (slow ? '' : 'Now ' + fmt(pa) + ' turned, ' + fmt(pt) + ' tipped from the angle and tip set above.')
       + (slow ? ' Its drive is slow enough to watch: the bench shows it moving.' : '') + (quick ? ' A drive quicker than ' + STEER_SLOW_HZ + ' Hz is not drawn: the bench shows the mirror at its mean, and photodetectors follow the motion.' : '')));
@@ -547,7 +547,7 @@ function elecOpticPanel(el) {
   } else {
     const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi', d = { modk: 100, vsat: 1, vpi: 5 }[key];
     if (el[key] === undefined) el[key] = d;
-    rows.append(param({ modk: 'Modulation (% per V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
+    rows.append(param({ modk: 'Modulation (%/V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
     what = { modk: 'Its mod input sets the power: P = P₀ (1 + m v), never below zero.',
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',
       vpi: el.emode === 'amplitude' ? 'Its mod input adds to the bias: v = Vπ moves it 180°.' : 'Its ' + ((X.find(P => P.elec === 'in') || {}).name || 'mod') + ' input adds a phase of π v / Vπ to the light through it (seen where it interferes).' }[key];

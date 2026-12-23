@@ -37,9 +37,9 @@ Its output, by way of any electronics (a summing junction to add noise or a swee
 
 | Part | Input | Moves | By |
 |---|---|---|---|
-| Laser (External modulation on) | **fm** | its frequency | **Frequency tuning** (GHz per V) |
-| Laser (External modulation on) | **mod** | its power | **Power modulation** (% per V) |
-| Mirror (**On a piezo** ticked) | **piezo** | its position along its normal | **Piezo** (nm per V) |
+| Laser (External modulation on) | **fm** | its frequency | **Frequency tuning** (GHz/V) |
+| Laser (External modulation on) | **mod** | its power | **Power modulation** (%/V) |
+| Mirror (**On a piezo** ticked) | **piezo** | its position along its normal | **Piezo** (nm/V) |
 | Steering mirror | **turn**, **tip** | its angles | degrees a volt |
 | AOM | **rf** | its drive | |
 | EOM | **mod** | its modulation | |

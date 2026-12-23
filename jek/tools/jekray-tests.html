@@ -19015,6 +19015,24 @@ const TESTS = [
     },
   },
   {
+    name: 'A part added that is far bigger than the view is taken in: with room for the next if it is the first, moving no more than that among others',
+    why: 'a signal generator added to an empty bench at the opening zoom was wider and taller than the bench (1 when it is taken in, a second beside it leaves the view alone, and so does a lens)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), cv = D.getElementById('bench'), frames = async () => { for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const add = async key => { D.getElementById('btnAddPart').click(); const s = D.querySelector('#picker input[type="search"]'); s.value = { 'elec:sig': 'signal generator', 'elec:scope': 'oscilloscope', lens: 'lens' }[key]; s.dispatchEvent(new W.Event('input')); const t = D.querySelector('#picker [data-add="' + key + '"]'); if (!t) throw new Error('no ' + key); t.click(); await frames(); return J.serialize().elements.slice(-1)[0]; };
+      const view = () => { const S = J.serialize(), v = S.view || S.benches[0].view; return [v.cx, v.cy, v.scale]; };
+      const inside = el => J.portScreen(el.id, 0).every((v, i) => v > 0 && v < (i ? cv.clientHeight : cv.clientWidth));
+      const open = els => J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 7.4 }, elements: els });
+      open([]); await frames(); const g = await add('elec:sig'), v1 = view(), a = inside(g) && v1[2] < 2.5 && v1[2] > 0.2;
+      const o = await add('elec:scope'), v2 = view(), b = JSON.stringify(v1) === JSON.stringify(v2);
+      open([]); await frames(); await add('lens'); const c = view()[2] === 7.4;
+      open([{ type: 'lens', name: 'L', x: 20, y: 5 }]); await frames(); const h = await add('elec:sig'), v3 = view(), d = inside(h) && v3[2] < 7.4 && v3[2] > v1[2] * 1.5;
+      if (!(a && b && c && d)) console.warn('view taken', JSON.stringify([a, b, c, d, v1, v2, v3, !!o]));
+      return a && b && c && d ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

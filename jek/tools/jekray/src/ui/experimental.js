@@ -9,7 +9,7 @@ import { snapVal } from './pointer.js';
 import { V3D } from './view3d.js';
 import { renderPanel, sheetShows } from './panel.js';
 import { h } from './dom.js';
-import { addElement, changed, toast } from './actions.js';
+import { addElement, changed, toast, viewTakes } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { carryPart, layoutPalette, railRecent } from './rail.js';
 import { accountShown } from '../io/account.js';
@@ -184,6 +184,7 @@ export function addPart(key, at) {
   addElement(key); track('part', key);
   const el = selected();
   if (el && q) { Object.assign(V(), v0); [el.x, el.y] = q; sheetShows(el); changed(true); }
+  if (el) viewTakes(el);
   try { localStorage.setItem(RECENT_KEY, JSON.stringify([key, ...recentParts().filter(k => k !== key)].slice(0, 8))); } catch (err) { /* not kept: fine */ }
   railRecent();
 }

@@ -6257,10 +6257,11 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, name: 'T', elements: [] });
       J.tourStart('focus');
       const seen = [], step = () => { J.trace(); seen.push(J.tourTick().i); };
-      const s0 = J.add('source'); J.setParam(s0, 'y', 0); step();
+      const s0 = J.add('source'); step();
+      const y0 = J.getParam(s0, 'y');                  // (the tour sets its source clear of its card, lower where the card is tall)
       const l = J.add('lens'); step();
-      J.setParam(l, 'x', 100); J.setParam(l, 'y', 0); step();
-      const sc = J.add('screen'); J.setParam(sc, 'x', 130); J.setParam(sc, 'y', 0); step();
+      J.setParam(l, 'x', 100); J.setParam(l, 'y', y0); step();
+      const sc = J.add('screen'); J.setParam(sc, 'x', 130); J.setParam(sc, 'y', y0); step();
       J.select(sc); step();
       let best = [0, Infinity];
       for (let x = 140; x < 165; x += 0.25) { J.setParam(sc, 'x', x); J.trace(); const st = J.stats(sc); if (st && st.rms < best[1]) best = [x, st.rms]; }
@@ -6297,12 +6298,13 @@ const TESTS = [
       J.load({ format: 'jekray', version: 1, name: 'T', elements: [] });
       J.tourStart('michelson');
       const seen = [], step = () => { J.trace(); seen.push(J.tourTick().i); };
-      const s0 = J.add('source'); J.setParam(s0, 'y', 0); step();
-      const c = J.add('cube'); J.tourTick(); J.setParam(c, 'x', 100); J.setParam(c, 'y', 0); step();
-      const m1 = J.add('mirror'); J.setParam(m1, 'x', 150); J.setParam(m1, 'y', 0); J.setParam(m1, 'angle', 180); step();
+      const s0 = J.add('source'); step();
+      const y0 = J.getParam(s0, 'y');                  // (the tour sets its source clear of its card, lower where the card is tall)
+      const c = J.add('cube'); J.tourTick(); J.setParam(c, 'x', 100); J.setParam(c, 'y', y0); step();
+      const m1 = J.add('mirror'); J.setParam(m1, 'x', 150); J.setParam(m1, 'y', y0); J.setParam(m1, 'angle', 180); step();
       const sg = J.beamTree().find(q => Math.abs(q.dy) > 0.9).dy > 0 ? 1 : -1;
-      const m2 = J.add('mirror'); J.setParam(m2, 'x', 100); J.setParam(m2, 'y', 50 * sg); J.setParam(m2, 'angle', -90 * sg); step();
-      const sc = J.add('screen'); J.setParam(sc, 'x', 100); J.setParam(sc, 'y', -50 * sg); J.setParam(sc, 'angle', 90 * sg); step();
+      const m2 = J.add('mirror'); J.setParam(m2, 'x', 100); J.setParam(m2, 'y', y0 + 50 * sg); J.setParam(m2, 'angle', -90 * sg); step();
+      const sc = J.add('screen'); J.setParam(sc, 'x', 100); J.setParam(sc, 'y', y0 - 50 * sg); J.setParam(sc, 'angle', 90 * sg); step();
       J.tourEnd();
       return +seen.join('');
     },

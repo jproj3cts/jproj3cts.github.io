@@ -84,7 +84,7 @@ export function underFloor(el) {
   return r;
 }
 /* where a bench's light ends, for a part or a tab it does not reach: the parts that take most of it, as the trace told them (its
-   tally's ends), up to three of them; '' where some of it does end on that part (its reading may still be on its way), or where half of it or more leaves the bench without ending on any */
+   tally's ends), up to three of them by name and the rest that take a hundredth of it or more by their number; '' where some of it does end on that part (its reading may still be on its way), or where half of it or more leaves the bench without ending on any */
 export function lightEnds(bench, el) {
   const t = lastTrace && lastTrace.tally && lastTrace.tally[bench]; if (!t || !t.ends || (el && t.ends[el.id] > 1e-20)) return '';
   const name = id => (getEl(id) || (project.boxes || []).find(b => b.id === id) || {}).name;
@@ -92,6 +92,8 @@ export function lightEnds(bench, el) {
   if (!(all > t.gone)) return '';
   const at = []; let n = 0;
   for (const [id, mw] of L) { if (at.length === 3 || n >= 0.9 * all) break; at.push(name(id)); n += mw; }
+  const more = L.slice(at.length).filter(([, mw]) => mw >= 0.01 * all).length;
+  if (more) at.push(more + (more > 1 ? ' others' : ' other'));
   return 'The light ends at ' + (at.length > 1 ? at.slice(0, -1).join(', ') + ' and ' : '') + at[at.length - 1];
 }
 /* does a part that reads light on its face get none? */

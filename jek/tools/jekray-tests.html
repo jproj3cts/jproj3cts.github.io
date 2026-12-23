@@ -4028,6 +4028,37 @@ const TESTS = [
     },
   },
   {
+    name: 'A scan is its own bench\u2019s: New bench, an example opened and Undo back over them leave none of another bench\u2019s results for Export data',
+    why: 'the old bench\u2019s scan went out in a file under the new bench\u2019s name',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), said = () => d.getElementById('scanResult').textContent, names = () => J.dataItems(['sweeps']).map(i => i.name).join();
+      const load = () => { J.load(bench('swown', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({ sweeps: { x: { min: 10, max: 30, freq: 0.25, phase: 0, wave: 'sine' } }, x: 20 }), screen({ name: 'Screen', x: 80 })])); };
+      const scan = async (n, full) => { d.getElementById('btnScan').click(); await wait(30); d.getElementById('scanMetric').value = 'rms'; d.getElementById('scanN').value = n; d.getElementById('scanRun').click(); for (let i = 0; i < 400 && !(full ? /steps of/ : /^Scanning: \\d/).test(said()); i++) await wait(5); };
+      load(); await scan('5', true);
+      const kept = names() === 'sweeps,scan';
+      d.getElementById('btnNew').click(); d.getElementById('newConfirm').click(); await wait(30);
+      const fresh = names() === '';
+      J.undo(); await wait(30);
+      const back = names() === 'sweeps' && J.getParam('Lens', 'x') === 20;
+      // a scan of the bench built after New, then Undo back over New: not the old bench's
+      J.redo(); J.add('source');
+      const own = J.project().elements[0].name; J.byName(own).sweeps = { x: { min: 0, max: 1, freq: 0.25, phase: 0, wave: 'sine' } }; J.add('screen');
+      await scan('5', true);
+      const second = names() === 'sweeps,scan';
+      J.undo(); J.undo(); const still = names() === 'scan'; J.undo(); await wait(30);
+      const clean = names() === 'sweeps' && J.getParam('Lens', 'x') === 20;
+      // the bench replaced while one runs, from another tab of the dock
+      load(); await scan('1001', false); d.querySelector('[data-swtab="play"]').click();
+      load(); await wait(200);
+      const dropped = names() === 'sweeps' && d.getElementById('scanStop').hidden && !d.getElementById('scanRun').disabled;
+      d.getElementById('sweepsClose').click();
+      const ok = kept && fresh && back && second && still && clean && dropped;
+      if (!ok) console.log('own scan', { kept, fresh, back, second, still, clean, dropped, n: names(), s: said() });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The Scan plot fills its column and is drawn again at its new size when the dock is dragged taller or shorter, never stretched',
     why: 'a canvas drawn once at one size and then stretched by the page squashes its lettering',
     want: 1, tol: 0, unit: ' (1 = as described)',

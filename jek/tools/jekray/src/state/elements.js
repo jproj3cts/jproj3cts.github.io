@@ -1,3 +1,4 @@
+import { studiesNew } from '../engines/data-export.js';
 import { bxClone, bxNorm } from '../core/boxes.js';
 import { BEAM_Z, DESIGNER, PAGE_FORMAT, PAGE_FORMATS, VERSION, ZOOM_MAX, clamp } from '../core/constants.js';
 import { keptAssemblies, normAssemblies } from '../core/assembly.js';
@@ -711,6 +712,7 @@ export function loadProject(data) {
     ...(isOpticUid(data.uid) ? { uid: data.uid } : {}),       // a design's (.optic, .rfd): what benches using it are linked by
   };
   setProject(p);
+  studiesNew();                              // (what was found on the bench before is not this one's)
   for (const e of data.elements) {
     // a screen's particle (files before 1.1): a Particle part of its own beside the screen, which keeps the rest
     if (e && e.type === 'screen' && e.trap === 'sphere') {

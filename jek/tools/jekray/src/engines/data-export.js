@@ -27,6 +27,12 @@ export const DATA_KINDS = [['readouts', 'Readouts'], ['plots', 'Plots'], ['scree
 /* What the bench's studies found, kept for the export as they are run (ui/tours.js): the sensitivity table,
    the Monte Carlo's trials and the optimiser's search, each with what it measured. Plain data: names, not parts */
 export const STUDIES = { sensitivity: null, tolerance: null, optimiser: null, scan: null };
+/* the bench they are of: another project on the page (loadProject, New bench) is another number, and they go; Undo back
+   over that brings the number back with the bench (ui/tabs.js snapshot), and the studies of the one left go too */
+let studyBench = 0, studyBenches = 0;
+export const studiesOf = () => studyBench;
+export function studiesFor(n) { if (n === studyBench) return; studyBench = n; for (const k of Object.keys(STUDIES)) STUDIES[k] = null; }
+export const studiesNew = () => studiesFor(++studyBenches);
 export function keepStudy(kind, v) { STUDIES[kind] = v ? Object.assign({ when: new Date().toISOString(), bench: project.name }, v) : null; }
 
 const tabName = el => { const b = (project.benches || []).find(x => x.id === el.bench); return b ? b.name : ''; };

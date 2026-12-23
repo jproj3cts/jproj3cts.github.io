@@ -23,7 +23,7 @@ import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
 import { materialWanted, parseNK, plotSaveRow, setMaterialWanted } from './plots.js';
 import { screenStats } from '../engines/screen-stats.js';
-import { keepStudy } from '../engines/data-export.js';
+import { keepStudy, studiesNew, studiesOf } from '../engines/data-export.js';
 import { changed, fitView, saveFile, toast, updateUndoButtons } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
@@ -240,6 +240,7 @@ export function startNewBench() { if (project.elements.length) keepSnapshot('Bef
 export function newProject() {
   pauseAll();
   checkpoint();
+  studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
   project.benches = [{ id: 'b1', name: 'Bench 1', view: project.view }]; project.tab = 'b1';
   ensureBenches(project); renderBenchTabs();
@@ -447,6 +448,7 @@ export function wireTours() {
       const dist = document.getElementById('tolDist').value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       running = true;
+      const of = studiesOf();
       result.textContent = 'Running\u2026';
       monteCarlo(vars, target, key, trials, dist,
         (i, n) => { result.textContent = 'Trial ' + i + ' of ' + n + '\u2026'; },
@@ -466,7 +468,7 @@ export function wireTours() {
             '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
             ', worst ' + metricText(key, samples[n - 1]) + '.';
         },
-        () => running && !dlg.hidden);
+        () => { if (studiesOf() !== of) running = false; return running && !dlg.hidden; });       // (another bench opened: it ends, and keeps nothing)
     });
   }
 
@@ -542,12 +544,13 @@ export function wireTours() {
       if (terms.some(q => !q.target || !q.key)) { result.textContent = 'Every goal needs something to measure.'; return; }
       if (terms.some(q => q.goal === 'match' && !isFinite(q.targetVal))) { result.textContent = 'Give each Match goal a target value.'; return; }
       checkpoint();
-      const me = job = { stop: false };
-      const gen = optimiseGen(vars, terms, { stop: () => me.stop });
+      const me = job = { stop: false }, of = studiesOf();
+      const gen = optimiseGen(vars, terms, { stop: () => me.stop || studiesOf() !== of });
       runBtn.disabled = true; stopBtn.hidden = false; table.hidden = true;
       const finish = r => {
         job = null; runBtn.disabled = false; stopBtn.hidden = true;
         changed(true);
+        if (studiesOf() !== of) { result.textContent = ''; return; }            // (another bench was opened meanwhile)
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
           terms: terms.map((q, i) => ({ target: q.target.name, metric: (metricByKey(q.key) || {}).label || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
@@ -606,7 +609,7 @@ export function wireTours() {
       const start = getPath(el, path);
       if (scanJob) return;
       const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
-      const me = setScanJob({ i: 0, n, stop: false }), gen = scanGen(el, path, target, key, n, 40);
+      const me = setScanJob({ i: 0, n, stop: false, of: studiesOf() }), gen = scanGen(el, path, target, key, n, 40);
       runBtn.disabled = true; stopBtn.hidden = false;
       const finish = ({ pts, moved }) => {
         ended();
@@ -626,6 +629,7 @@ export function wireTours() {
       let had = [];
       const step = () => {
         if (scanJob !== me) return;                                            // (the dock closed, or its list another)
+        if (studiesOf() !== me.of) { ended(); result.textContent = ''; return; }       // (another bench opened)
         if (me.stop) return finish({ pts: had });
         const r = gen.next();
         if (r.done) return finish(r.value);

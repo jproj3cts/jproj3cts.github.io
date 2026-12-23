@@ -41,3 +41,13 @@ test('a steering mirror driven by a loop that is not solved is refused with it, 
   loadProject(B); TRACE.setLastTraceKey(null); TRACE.traceScene();
   assert.ok((solve().warn.get('m1') || []).some(n => /turn input is not worked out/.test(n)), JSON.stringify([...solve().warn]));
 });
+
+test('a run that ends before the loop has settled says so; one that has does not', () => {
+  // (an integrator holds the error at nothing once it has settled: at the 10 ms a servo is added with it is not there yet)
+  for (const [tsim, y, settled] of [[0.01, 25, false], [0.01, 25.0001, false], [0.05, 25, true], [0.05, 25.0001, true]]) {
+    open({ y, servo: { tsim } });
+    const L = loopOf(getEl('servo')), said = (solve().warn.get('servo') || []).some(n => /^Not settled: .*Raise \u201cLoop solved for\u201d/.test(n));
+    assert.equal(Math.abs(L.e) < 1e-3, settled, 'the error at the end, ' + L.e + ' V, at ' + tsim);
+    assert.equal(said, !settled, tsim + ' s, from ' + y + ': ' + JSON.stringify(L.notes));
+  }
+});

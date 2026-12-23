@@ -58,7 +58,7 @@ Nothing is set to where it should end. The servo starts at its offset, the bench
 - **Fast tones** (a 20 MHz PDH modulation, a lock-in's reference) are carried as tones whose amplitudes the loop moves; a mixer brings them down to the error as it does on the bench. Slower tones and noise are signals in time.
 - **Noise** from a [noise source](/jek/docs/jekray/electronics/noise-source/) (added through a [summing junction](/jek/docs/jekray/electronics/summing-junction/) to a drive, say) is played in time as a random signal of its spectrum.
 
-The time step is set from the loop's own speed (**Time step** at 0); the run lasts **Loop solved for**.
+The time step is set from the loop's own speed (**Time step** at 0); the run lasts **Loop solved for**. A run that ends while the output is still on its way says it has not settled: raise that time.
 
 ### Where a loop is not solved
 

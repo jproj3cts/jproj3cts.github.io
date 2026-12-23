@@ -514,6 +514,7 @@ function loopRun0() {
     if (atRail) nts.push('Its output ends at the end of its range');
     // (held at its rail, its loop passes nothing on where it ends: whether its sign is wrong is read where it started)
     if ((q && q.wrongSign) || (atRail && lin0 && lin0.servos[i].wrongSign)) nts.push('Round the loop its gain is negative at low frequencies: it pushes the drive away from where its error is zero (change its Sign)');
+    else if (run.moving[i]) nts.push('Not settled: its output is still moving at the end of the run (by ' + fmtV(run.moving[i].by) + ' over its last tenth), so its figures are of that moment and not of where it settles. Raise \u201cLoop solved for\u201d');
     out.servos[S.id] = Object.assign({ u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], notes: nts.concat(notes) },
       q ? { Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm, psdE: q.psdE, psdU: q.psdU } : {});
   });
@@ -768,7 +769,7 @@ function timeRun(Sys, R0, M, o) {
     return { D, key: pkey(D.el.id, D.idx), lag, amp, nz: null, lim: !D.ch && D.el.diode ? 0 : num(D.el.vmax, 0) };
   });
   const E0 = M.read(o.x0);
-  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), limits: Sv.map(() => false) };
+  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), moving: Sv.map(() => null), limits: Sv.map(() => false) };
   const X0 = M.exact(o.x0) || E0;
   dets.forEach((d, j) => { const ex = X0[j]; d.nz = ex.psd ? series(ex.psd) : null; d.lag.forEach((c, k) => c.hold(o.x0[k])); d.amp.hold(E0[j].dc); });
   // the drives' own response
@@ -800,6 +801,7 @@ function timeRun(Sys, R0, M, o) {
   // what is kept: about 4000 points of each
   const every = Math.max(1, Math.floor(N / 4000)), keepT = [], keepE = Sv.map(() => []), keepU = Sv.map(() => []), keepX = A.map(() => []);
   const tail = Math.max(1, Math.floor(N / 10)), sumX = new Float64Array(nA), sumU = new Float64Array(Sv.length), sumE = new Float64Array(Sv.length), sumE2 = new Float64Array(Sv.length);
+  const thirds = Sv.map(() => [0, 0, 0]);          // (each output summed over the run's last three tenths: is it still on its way?)
   const half = Math.floor(N / 2), uHalf = Sv.map(() => []);
   let x = o.x0.slice(), n = 0, tEnd = 0;
   const xd = A.map(() => 0);
@@ -835,6 +837,7 @@ function timeRun(Sys, R0, M, o) {
         val.set(pkey(S.id, nInOf(S)), { s: u, T: [] });
         if (n % every === 0) { keepE[i].push(e); keepU[i].push(u); }
         if (n >= N - tail) { sumU[i] += u; sumE[i] += e; sumE2[i] += e * e; }
+        if (n >= N - 3 * tail) thirds[i][2 - Math.floor((N - 1 - n) / tail)] += u;
         if (n >= half) uHalf[i].push(u);
         continue;
       }
@@ -872,8 +875,18 @@ function timeRun(Sys, R0, M, o) {
     if (Math.sqrt(gaps.reduce((a, g) => a + (g - gm) ** 2, 0) / gaps.length) > 0.1 * gm) return null;
     return { f: (cross.length - 1) / ((cross[cross.length - 1] - cross[0]) * dt), amp };
   });
+  // still on its way at the end: its mean over the last tenth on past the one before as that was past its own, by more
+  // than it strays within a tenth (noise), and what is left, at the rate the steps shrink, over a 500th of the way it came
+  const moving = thirds.map((T, i) => {
+    if (!got || osc[i] || N < 100) return null;
+    const [a, b, c] = T.map(v => v / tail), d1 = b - a, d2 = c - b, r = d2 / d1, U = uHalf[i].slice(-tail);
+    if (!(d1 * d2 > 0)) return null;
+    const sd = Math.sqrt(U.reduce((s, u) => s + (u - c) ** 2, 0) / U.length), way = Math.max(...keepU[i], c) - Math.min(...keepU[i], c);
+    const left = r < 0.98 ? Math.abs(d2) * r / (1 - r) : Infinity;
+    return Math.abs(d2) > sd && left > way / 500 ? { by: d2 } : null;
+  });
   const limits = sv.map((q, i) => Sv[i].ki !== 0 && Math.abs(q.I) >= 0.999 * Math.max(0, Sv[i].ilim));
-  return { t: keepT, n, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, limits, refused };
+  return { t: keepT, n, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, moving, limits, refused };
 }
 /* a block's step in time: (inputs, t, n) -> its outputs, each { s, T } */
 function makeRun(E, dt, fFast, series, why) {

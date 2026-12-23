@@ -1934,7 +1934,7 @@ function elecReadout(el) {
   }
   if (el.kind === 'servo') rows.push(...servoRows(el));
   for (const w of R.warn.get(el.id) || []) rows.push(['Note', w]);
-  const what = el.kind === 'servo' ? (!loopOf(el) ? '' : 'The loop solved in time from its start (its offset), then about where it ends: the error and the output are their means over the run\u2019s last tenth; the margins and the noise are from the loop gain there.')
+  const what = el.kind === 'servo' ? (!loopOf(el) || loopOf(el).refused ? '' : 'The loop solved in time from its start (its offset), then about where it ends: the error and the output are their means over the run\u2019s last tenth; the margins and the noise are from the loop gain there.')
     : el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
     : el.kind === 'comp' ? 'Its output switches between its two levels as its input crosses the threshold.'
     : el.kind === 'custom' ? (rows.length ? 'Its function applied to the signal: DC, the tones it makes of the input’s (its harmonics too), and the noise by its slope, or averaged over the noise where the noise is large.' : '')

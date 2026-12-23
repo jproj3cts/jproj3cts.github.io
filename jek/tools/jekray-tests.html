@@ -20104,6 +20104,21 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'A sweep’s Position slider stands at the setting’s place in the range just typed',
+    why: 'a 633 nm source, its wavelength swept 600 to 700 nm, From then set to 500 and To to 650 in the Sweeps panel: the slider at (633 - 500) / 150 of its length, 887 of 1000 (it stood where 633 was in the range before)',
+    want: 887, tol: 1, unit: '',
+    run: async J => {
+      const D = rigDoc();
+      J.load({ format: 'jekray', version: 1, light: LM.rays, elements: [src({ id: 'S', name: 'S', x: 0, y: 0, wavelength: 633, sweeps: { wavelength: { min: 600, max: 700, freq: 0.5, phase: 0, wave: 'triangle' } } })] });
+      D.getElementById('btnSweepsWin').click(); await new Promise(r => setTimeout(r, 300));
+      const put = (what, v) => { const i = [...D.querySelectorAll('#swPlayList input')].find(x => (x.getAttribute('aria-label') || '').includes(': ' + what)); i.value = v; i.dispatchEvent(new (rigWin().Event)('change', { bubbles: true })); };
+      put('from', '500'); put('to', '650');
+      const at = +D.querySelector('#swPlayList tr[data-k] input[type=range]').value;
+      D.getElementById('sweepsClose').click();
+      return at;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

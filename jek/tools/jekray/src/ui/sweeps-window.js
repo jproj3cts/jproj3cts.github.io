@@ -208,6 +208,7 @@ function fillPlay() {
         if (why) return why;
         if (!opts.set) sw[key] = v;
         sweepEdited(el, path, key);
+        const row = inp.closest('tr'); if (row && row._sync) row._sync();       // (the setting's place in its new range)
       }, Object.assign({ commit: true }, opts.blank !== undefined ? { blank: opts.blank } : {}));
       inp.setAttribute('aria-label', label);
       if (opts.placeholder) inp.placeholder = opts.placeholder;

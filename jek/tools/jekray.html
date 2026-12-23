@@ -1661,6 +1661,9 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   .rt-cartbtn .rt-cartcount { position: absolute; top: -2px; right: -3px; min-width: 1rem; line-height: 1rem; padding: 0 0.25rem; font-size: 0.66rem; }
   /* Search commands (Ctrl+K, ui/commands.js): a box and the menus' items that hold its words */
+  /* Custom accuracy's line of what is being worked out: at the foot of the window however far it is scrolled */
+  dialog.rt-dialog p.rt-accbusy { position: sticky; bottom: -1.25rem; margin: 0.6rem 0 0; padding: 0.35rem 0; background: var(--jek-panel); color: var(--jek-ink); }
+  dialog.rt-dialog p.rt-accbusy:empty { visibility: hidden; }
   dialog.rt-dialog.rt-cmd { width: min(38rem, calc(100vw - 2rem)); margin-top: 12vh; padding: 0; text-align: left; }
   .rt-cmdbox { padding: 0.6rem; border-bottom: 1px solid var(--jek-line); }
   .rt-cmdbox input { width: 100%; box-sizing: border-box; padding: 0.5rem 0.65rem; border: 1px solid var(--jek-line-2); border-radius: 3px; font: inherit; font-size: 0.95rem; background: var(--rt-surface); color: var(--jek-ink); }
@@ -24092,11 +24095,16 @@ const sy = y => H / 2 - (y - V().cy) * V().scale;
 const wx = px => V().cx + (px - W / 2) / V().scale;
 const wy = py => V().cy - (py - H / 2) / V().scale;
 
-let renderQueued = false;
+let renderQueued = 0;                      // the frame asked for, 0 with none
 function requestRender() {
   if (renderQueued) return;
-  renderQueued = true;
-  requestAnimationFrame(() => { renderQueued = false; render(); });
+  renderQueued = requestAnimationFrame(() => { renderQueued = 0; render(); });
+}
+/* drawn in the frame it is called from (a sweep's step: its panels, readings and bench together), and not again for a
+   drawing already asked for */
+function renderNow() {
+  if (renderQueued) { cancelAnimationFrame(renderQueued); renderQueued = 0; }
+  render();
 }
 
 /* ---------- The theme ----------
@@ -28313,7 +28321,7 @@ function stepValue(sw, i, n, P) {
    worked out from nothing at every move of the hand */
 function sweepSnap(el, path, frac) {
   const sw = el.sweeps[path], want = sweepValue(sw, frac);
-  const R = fieldRendered && fieldRendered.keys.has(sweepKey(el, path)) ? fieldRendered : null, n = R ? R.n : fieldFramesOf(sw), P = R ? R.period : 1 / sw.freq;
+  const R = fieldRendered && fieldWanted() && fieldRendered.keys.has(sweepKey(el, path)) ? fieldRendered : null, n = R ? R.n : fieldFramesOf(sw), P = R ? R.period : 1 / sw.freq;
   let best = want, d = Infinity;
   for (let i = 0; i < n; i++) { const v = stepValue(sw, i, n, P), e = Math.abs(v - want); if (e < d) { d = e; best = v; } }
   return best;
@@ -28431,6 +28439,9 @@ function startLoop() {
   fieldWantedWas = fieldWanted();      // (whether the bench shows the field as it starts: sweepBenchEdited sees it asked for later)
   if (!animFrame) { animLast = null; animFrame = requestAnimationFrame(tick); }
   scatWork.letFinish = () => playing.size > 0;
+  // (played with the field not on show, on steps that may be others than the field's: shown again, it is looked up or
+  // rendered for the steps played: sweepBenchEdited)
+  if (!sweepJob && !fieldWanted()) fieldRendered = null;
   if (!sweepJob && !renderedPeriod()) aheadPlain();
   syncPanel(); updateSweepButtons();
 }
@@ -28739,9 +28750,10 @@ function setStepSince(v) { return (stepSince = v); }
 function setPlayStep(v) { return (playStep = v); }
 /* the cycle the rendered steps cover, if they are for exactly what is playing. One sweep's steps
    are points of its cycle, so they hold at any rate: its frequency can change as it plays and
-   every step is still found. Sweeps together hold while their rates keep the same cycle. */
+   every step is still found. Sweeps together hold while their rates keep the same cycle. None with the field not on
+   show: on rays and beams each sweep plays on its own steps, whatever the field was last rendered at */
 function renderedPeriod() {
-  if (!fieldRendered || ![...playing.keys()].every(k => fieldRendered.keys.has(k))) return 0;
+  if (!fieldRendered || !fieldWanted() || ![...playing.keys()].every(k => fieldRendered.keys.has(k))) return 0;
   const sws = [...playing.values()].map(p => { const e = getEl(p.id); return e && e.sweeps && e.sweeps[p.path]; });
   if (!sws.length || sws.some(sw => !sw || !(sw.freq > 0))) return 0;
   if (sws.length === 1 && fieldRendered.keys.size === 1) return 1 / sws[0].freq;
@@ -29306,13 +29318,7 @@ function benchWhole(key) {
 function activityNow() {
   // (a preview on show: its box at the top of the bench says so and carries the bar, previewBox)
   if (sweepJob && sweepJob.preview === 'playing') return null;
-  if (sweepJob) {
-    const j = sweepJob, what = j.stage === 'the bench' ? 'the bench' : j.stage && j.stage !== 'tracing' ? j.stage : '';
-    // (held: the time left on all of it, field and particles, and that it plays once ready)
-    const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-    return { text: 'Rendering the field for the sweep: step ' + (j.i + 1) + ' of ' + j.n + (what ? ', ' + what : '') + (eta ? ' (' + eta + ')' : '') + (HOLD.on ? '; it plays once all of it is ready' : j.preview === 'first' ? '; low-resolution preview first' : j.layered ? '; added once every step is in' : ''),
-      frac: (j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n };
-  }
+  if (sweepJob) return sweepJobSaid();
   if (HOLD.on) { const A = scatAheadEta(), eta = leftText(holdLeft(null)); return { text: 'The sweep plays once its steps are worked out' + (eta ? ' (' + eta + ')' : ''), frac: A ? A.done / A.of : null }; }
   if (studyJob) return { text: studyText(studyJob), frac: studyJob.n ? studyJob.i / studyJob.n : null };
   const jobs = [];
@@ -29327,6 +29333,19 @@ function activityNow() {
   const text = jobs.join(', ');
   return { text: 'Computing ' + text, frac: null };
 }
+/* A sweep's field being rendered, in words: which pass (the low-resolution preview, which counts its own steps, then the
+   full render), how far and how long is left. The bench's bar, the preview's box and the sweep's row in the dock all say
+   this one, worked out as the bars are drawn (updateActivity), so no two of them are a step or a second apart */
+let jobSaid = null;
+function sweepJobSaid(fresh) {
+  const j = sweepJob;
+  if (!j) return (jobSaid = null);
+  if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
+  const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
+  return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Low-resolution preview' : j.preview === 'playing' ? 'Full render' : 'Rendering the field') +
+    ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
+    frac: clamp((j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n, 0, 1) });
+}
 /* a study at work said in words: what, how far, and the time left once it has run long enough to tell */
 function studyText(j) {
   const el = (performance.now() - j.t0) / 1000, left = j.i > 0 && j.i < j.n && el > 1 ? el * (j.n - j.i) / j.i : null;
@@ -29339,22 +29358,12 @@ const activity = { box: null, text: null, bar: null, since: 0, now: false, shown
 const scatBar = { box: null, text: null, bar: null, since: 0, now: false, shown: 0, cls: ' rt-act-scat' };
 /* for a job about to block the page: show the bar straight away, skipping the usual delay */
 function showActivityNow() { if (TEST_MODE) return; activity.now = true; updateActivity(); }
-/* the same said in the Bench panel's list of sweeps, under its heading (ui/panel-cavity.js puts the line there): the
-   field being worked out for a playing sweep's steps, how far it has got and how long is left */
-const sweepStatusLine = { node: null };
-function sweepStatus() {
-  const j = sweepJob; if (!j) return '';
-  const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-  return 'Diffracted field: step ' + Math.max(1, Math.min(j.n, j.i + 1)) + ' of ' + j.n + (eta ? ', ' + eta : '') + '. ' + (HOLD.on ? 'The sweep plays once every step is ready.' : j.preview === 'playing' ? 'Showing a low-resolution preview, which may be wrong, until then.' : j.layered ? 'The sweep plays on rays and beams meanwhile; the field is added once every step is in.' : 'Worked out once for each step, then played back.');
-}
-function sweepStatusShow() { const n = sweepStatusLine.node; if (!n || !n.isConnected) return; const t = sweepStatus(); if (n.textContent !== t) n.textContent = t; n.hidden = !t; }
 /* The preview's box, top middle of the bench (style.css .rt-previewbox): while a sweep plays its field's coarse first
    pass (renderOnPool), it says that what is drawn and read is a preview and can be wrong, and carries the bar of the
    full render that will take its place. */
 const previewBox = { box: null, line: null, bar: null };
-const previewNow = () => { const j = sweepJob; return j && j.preview === 'playing' ? { step: Math.max(0, j.i + 1), n: j.n, eta: sweepEta(j), frac: clamp((j.i + 1) / j.n, 0, 1) } : null; };
 function previewShow() {
-  const P = previewNow(), B = previewBox;
+  const P = sweepJob && sweepJob.preview === 'playing' ? sweepJobSaid() : null, B = previewBox;
   if (!P) { if (B.box) B.box.hidden = true; return; }
   if (!B.box) {
     B.line = h('span');
@@ -29365,13 +29374,15 @@ function previewShow() {
     document.getElementById('stage').append(B.box);
   }
   B.box.hidden = false;
-  const t = 'Full render: step ' + P.step + ' of ' + P.n + (P.eta ? ', ' + P.eta : '');
-  if (B.line.textContent !== t) B.line.textContent = t;
+  if (B.line.textContent !== P.text) B.line.textContent = P.text;
   B.bar.style.width = (100 * P.frac).toFixed(1) + '%';
 }
 function updateActivity() {
-  sweepStatusShow(); previewShow();
+  sweepJobSaid(true); sweepRowsSay(); previewShow();
   barShow(activity, activityNow());
+  // (the Custom accuracy window, open over the bench: what the bar says, as the bar comes and goes)
+  const acc = document.getElementById('accBusy'), said = activity.box && !activity.box.hidden ? activity.text.textContent.trim() : '';
+  if (acc && acc.textContent !== said) acc.textContent = said;
   const s = scatActivity(), A = s && scatAheadEta(), left = A && A.done >= 1 ? leftText(A.dt / A.done * (A.of - A.done)) : '';
   barShow(scatBar, s && left ? Object.assign({}, s, { text: s.text + ' (' + left + ')' }) : s);
   placeBars();
@@ -29428,7 +29439,7 @@ function barShow(B, a) {
   if (!B.box) {
     B.label = h('span');
     B.pct = h('span', { class: 'rt-act-pct' });
-    B.text = h('span', { class: 'rt-act-text' }, B.label, B.pct);
+    B.text = h('span', { class: 'rt-act-text' }, B.label, ' ', B.pct);
     B.bar = h('i');
     B.track = h('div', { class: 'rt-act-bar' }, B.bar);
     B.box = h('div', { class: 'rt-activity' + B.cls, role: 'status', 'aria-live': 'polite' }, B.text, B.track);
@@ -36336,6 +36347,10 @@ const V3D = (() => {
     init();
     const id = project.tab;
     st.set(id, Object.assign(st.get(id) || {}, { on }));
+    // back to 2D with the 3D camera never moved: the bench where it was (a view set some other way meanwhile stays)
+    const T0 = st.get(id), f = T0.flat, v = curBench().view;
+    if (!on) T0.flat = null;
+    if (!on && f && v && v.cx === f.put[0] && v.cy === f.put[1]) { v.cx = f.cx; v.cy = f.cy; }
     show();
     if (on) {
       D.hint.classList.remove('faded');
@@ -36545,11 +36560,16 @@ const V3D = (() => {
   }
   function setCam(p, t) { R.camera.position.fromArray(p); R.target.fromArray(t); aim(); }
   function keepCam() {
-    const s = tabState(); if (s) s.cam = { p: R.camera.position.toArray(), t: R.target.toArray() };
+    const s = tabState(), cam = { p: R.camera.position.toArray(), t: R.target.toArray() }, same = s && (!s.cam || [0, 1, 2].every(i => Math.abs(s.cam.p[i] - cam.p[i]) + Math.abs(s.cam.t[i] - cam.t[i]) < 1e-6));
+    if (s) s.cam = cam;
     // the tab's 2D view centred where this one looks: a part added from the menu lands in sight
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
     const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
-    if (c && v) { v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2); }
+    if (!c || !v) return;
+    // (while the camera is only where opening the view put it, the 2D view as it was is kept, to go back to: setOn)
+    if (s) s.flat = same ? s.flat || { cx: v.cx, cy: v.cy } : null;
+    v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);
+    if (s && s.flat) s.flat.put = [v.cx, v.cy];
   }
 
   /* ---------- the models ---------- */
@@ -44711,6 +44731,9 @@ function updateReadouts() {
 /* a readout's numbers at a steady width: each decimal to four significant figures, zeros kept */
 const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = parseFloat(m); return (x < 0 ? '-' : '') + Math.abs(x).toPrecision(4); });
 
+/* the trace on show is of the bench as it was, the one for the bench as it is still being worked out (a slow bench's, in the
+   background: page/workers.js traceLater): what it has no light of is not dark, it is not known yet */
+const tracing = () => lastTraceKey !== traceKeyNow();
 /* the Bench panel's figures: the open tab's own, from its first source and what its light did there (engines/trace.js
    tally); a bench worked out as beams counts beams, and rays only where something on it is drawn as rays */
 function benchReadout() {
@@ -44732,6 +44755,7 @@ function benchReadout() {
   if (dark) return [rows, 'No light: ' + dark + '. Its figures show once a source on it sends some.' + (project.elements.some(e => e.type === 'gain' && onTab(e)) ? ' A laser cavity is found from light sent into it: a weak seed source aimed along the cavity lets it be found.' : '')];
   // light in fibre or on a chip crosses no free space: its figures are its parts' own
   const inFibre = () => T.net && project.elements.some(e => onTab(e) && (e.type === 'fcomp' || e.type === 'pic' || e.type === 'fibre') && [...T.net.out, ...T.net.inn].some(([k, g]) => k.startsWith(pkey(e.id, '')) && netPower(g, T.net.keys) > 0));
+  if (!rays.length && !beams.length && tracing()) return [rows, 'The light is still being traced\u2026'];
   if (!S && !rays.length && !beams.length && inFibre()) return [rows, 'This tab\u2019s light is in fibre or on a chip: each part\u2019s panel gives the power at its ports.'];
   if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
   if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
@@ -44806,7 +44830,8 @@ function updateReadoutsIn(container, el) {
     const model = ['Read from', from + (mode === 'field' && from !== 'the rays' ? '; the Diffraction tab reads the field' : '')];
     let rows, lost = null;
     // (nothing arrives: nothing is read from anything)
-    if (!st) rows = [['Light', el.absorb && missedSide(el) === 'back' ? 'reaches its back, which stops it' : 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
+    if (!st && tracing()) rows = [['Light', 'being traced\u2026']];
+    else if (!st) rows = [['Light', el.absorb && missedSide(el) === 'back' ? 'reaches its back, which stops it' : 'none reaches it'], beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else if (st.empty) rows = [model, beamsIn ? [el.absorb ? 'Beams arriving' : 'Beams crossing', '0'] : rayRow(0), ...floorRow(el)];
     else {
       rows = [model, ...(el.absorb && missedSide(el) === 'back' ? [['Light on its back', 'some, stopped there']] : []), ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
@@ -46045,9 +46070,11 @@ function tick(t) {
   // traced before the panels look: a screen's field is found by the bench as traced, and a
   // trace a step behind its parts asks for a field no step has (worked out live, every step)
   // (still on the step it was at, there is nothing to trace or draw)
-  if (moved) { traceScene(); syncPanel(); requestRender(); }
-  sweepsSync();
+  // (the next step's frame asked for before the drawing, which may ask for another after it: the step then comes first in
+  // that frame and its drawing stands for both)
   setAnimFrame(requestAnimationFrame(tick));
+  if (moved) { traceScene(); syncPanel(); renderNow(); }
+  sweepsSync();
 }
 function updateSweepButtons() {
   const total = allSweeps().length;
@@ -47421,6 +47448,7 @@ function dragPinned(e, title, box, id) {
 let panelClosed = !TEST_MODE && typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
 /* a phone: the panel is a sheet over the bottom of the bench (style.css), short unless made tall */
 let sheetTall = false, sheetFor = null;
+let mainFor = '';                          // what the main panel was last drawn for (pickKey)
 const phoneSheet = () => typeof matchMedia === 'function' && matchMedia('(max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse)').matches;
 /* something just selected on a phone: if the sheet would cover it, the view moves it up into the bench left showing */
 function sheetReveal(el) {
@@ -47473,6 +47501,9 @@ function renderPanel() {
   grid.classList.toggle('rt-nopanel', !right && !benchShows);          // the bench across the whole width
   grid.style.gridTemplateColumns = phone ? '' : (benchShows ? '330px ' : '') + 'minmax(240px, 1fr)' + (right ? ' repeat(' + right + ', 330px)' : '');
   if (benchShows) { renderInto(benchBox, null); holdScroll(benchBox, benchScroll); }
+  // (another part's panel starts at its top; the same one's keeps its place)
+  const now = pickKey();
+  if (now !== mainFor) { mainFor = now; mainPanel._hold = null; mainPanel.scrollTop = 0; }
   if (mainShows) renderInto(mainPanel, sel);
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
@@ -47627,7 +47658,9 @@ function infoDialog(title, nodes) {
   const dlg = document.getElementById('infoDialog');
   document.getElementById('infoTitle').textContent = title;
   document.getElementById('infoBody').replaceChildren(...nodes);
-  if (!dlg.open) dlg.showModal();
+  // (at its top: not where the last one was left, nor down at the first of its boxes, which opening it puts the keyboard
+  // in. One drawn again while open, as a setting in it changes, stays where it is)
+  if (!dlg.open) { dlg.showModal(); dlg.scrollTop = 0; }
 }
 function showAboutPart() {
   const sel = selected();
@@ -54834,8 +54867,9 @@ function diffKey(view, el) {
   const g = bar.getContext('2d'), im = g.createImageData(240, 1);
   for (let i = 0; i < 240; i++) { const t = i / 239, q = view === 'map' ? magma(t) : view === 'phase' ? phaseRgb(-Math.PI + 2 * Math.PI * t, 1) : polRgb(2 * t - 1, 1); im.data.set([q[0], q[1], q[2], 255], i * 4); }
   g.putImageData(im, 0, 0);
-  const dB = 10 * fieldDec(el.mapScale);
-  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, the peak']] : [[0, '0'], [0.5, 'half'], [1, 'the peak']]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
+  // (while sweeps play the map's scale is the whole sweep's: holdScale)
+  const dB = 10 * fieldDec(el.mapScale), top = playing.size ? 'the sweep\u2019s peak' : 'the peak';
+  const ticks = view === 'map' ? (dB ? [[0, '\u2212' + dB + ' dB and below'], [0.5, '\u2212' + dB / 2 + ' dB'], [1, '0 dB, ' + top]] : [[0, '0'], [0.5, 'half'], [1, top]]) : view === 'phase' ? [[0, '\u2212\u03c0'], [0.5, '0'], [1, '+\u03c0']] : [[0, 'left circular'], [0.5, 'linear'], [1, 'right circular']];
   return [bar, h('div', { class: 'tk' }, ...ticks.map(([f, t]) => h('span', { style: 'left:' + (100 * f) + '%' }, t)))];
 }
 function drawDiff(cv, D, el) {
@@ -54928,6 +54962,14 @@ function drawDiff(cv, D, el) {
         c.beginPath(); c.ellipse(x, y, Math.max(0.6, a * Math.cos(chi)), Math.max(0.6, a * Math.abs(Math.sin(chi))), -psi, 0, 2 * Math.PI); c.stroke();
       }
       c.restore();
+    }
+    // (said on the map itself, not only in the notes at the foot of the panel: the fringes seen are not the light's)
+    if (D.fine) {
+      const say = ['Fringes too fine for this map:', 'the ones it shows are false'], px = 11, lh = 14;
+      c.save(); c.font = '600 ' + px + 'px ' + getCss('--jek-sans'); c.textAlign = 'left'; c.textBaseline = 'middle';
+      const tw = Math.min(side, Math.max(...say.map(t => c.measureText(t).width)) + 12);
+      c.fillStyle = 'rgba(0,0,0,0.72)'; c.fillRect(A.l, A.t, tw, 2 * lh + 6);
+      c.fillStyle = '#ffd9a8'; say.forEach((t, i) => c.fillText(t, A.l + 6, A.t + 3 + lh * (i + 0.5), side - 12)); c.restore();
     }
     drawAxes(c, A, [xa, xb], [ya, yb], sx, sy, { noGrid: true });
     updateSyncButtons();
@@ -56217,7 +56259,9 @@ function showAccCustom() {
     h('h3', null, 'What each reading samples'),
     h('div', { class: 'rt-rows' }, ...ACC_ROWS.slice(1).map(fsel)),
     h('p', { class: 'note', style: 'margin-top:0.6rem' }, 'A part\u2019s rays or grid points set by hand in its panel, and a power floor typed in Bench settings, stay as set. Higher is slower: the field grid and the 3D field most of all.'),
-    h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine'))]);
+    h('div', { class: 'rt-actions rt-actions-even', style: 'margin-top:0.6rem' }, from('draft'), from('normal'), from('fine')),
+    // (what the change set going, said here too, the bench's own bar being under this window: ui/sweeps.js updateActivity)
+    h('p', { class: 'rt-accbusy', id: 'accBusy', role: 'status' })]);
 }
 /* the bench's accuracy set, as one Undo step: the parts' counts that followed it and the power floor with it */
 function applyAccuracy(level) {
@@ -56724,6 +56768,29 @@ function field2LineAt(F, axis, idx) {
     }
     return I;
   };
+}
+/* The same line at sub points a sample, all along it from sample a to b: values at a, a + 1/sub, … A point between
+   samples weighs each sample by how far off it is alone, so one row of weights serves every point at the same
+   fraction of a sample: 3 N² products for four a sample, where the function above works out N sines a point */
+function field2LineFine(F, axis, idx, sub, a, b) {
+  const N = F.N, comps = fieldComps(F).map(([kr, ki]) => [F[kr], F[ki]]), out = new Float64Array((b - a + 1) * sub);
+  const lines = comps.map(([R, Im]) => { const p = new Float64Array(N), q = new Float64Array(N); for (let n = 0; n < N; n++) { const k = axis === 'x' ? idx * N + n : n * N + idx; p[n] = R[k]; q[n] = Im[k]; } return [p, q]; });
+  for (let q = 0; q < sub; q++) {
+    // w[N − 1 + i − n]: the weight at i + q/sub of the sample n
+    const w = new Float64Array(2 * N - 1);
+    for (let m = 1 - N; m < N; m++) { const t = m + q / sub; w[N - 1 + m] = q ? Math.sin(Math.PI * t) / (N * Math.tan(Math.PI * t / N)) : m ? 0 : 1; }
+    for (let i = a; i <= b; i++) {
+      let I = 0;
+      for (const [R, Im] of lines) {
+        if (!q) { I += R[i] * R[i] + Im[i] * Im[i]; continue; }
+        let x = 0, y = 0;
+        for (let n = 0, k = N - 1 + i; n < N; n++, k--) { const v = w[k]; x += v * R[n]; y += v * Im[n]; }
+        I += x * x + y * y;
+      }
+      out[(i - a) * sub + q] = I;
+    }
+  }
+  return out;
 }
 /* The half width at half maximum of a peaked curve f about its peak near x0, found by
    bisection on each side within [x0 - span, x0 + span]; the peak refined first. */
@@ -64325,6 +64392,10 @@ function drawPopOn(c, R) {
     // slices bunch up where the samples do (about a waist): one under two pixels wide is drawn
     // together with the next, as the edges of slices that thin, filtered, show as dark and bright lines
     const minW = 2 / (DPR * s);
+    // a slice thinner than a pixel, the light drawn into it faded out as its share of the pixel (a focus, zoomed out: the beam
+    // looked as if it ended before it and began again after): no thinner than these pixels, as a line is drawn. Its
+    // window is about twice the beam's radius, so light two pixels across or more is drawn as wide as it is
+    const minY = 2 / (DPR * s);
     let from = null;
     for (let k = 0; k < ts.length; k++) {
       const tA = from !== null ? from : k ? 0.5 * (ts[k - 1] + ts[k]) : ts[0] - e0;
@@ -64332,8 +64403,9 @@ function drawPopOn(c, R) {
       if (tB <= tA) continue;
       if (tB - tA < minW && k < last) { from = tA; continue; }
       from = null;
-      const Y = D.Ys[k], Yi = D.Yi ? D.Yi[k] : 0.5 * Y;
-      if (Math.abs(Yi - 0.5 * Y) <= 1e-9 * Y) c.drawImage(D.cv, 3 * k + 1, 0, 1, POP_ROWS, tA, -Y, tB - tA, 2 * Y);
+      const Y0 = D.Ys[k], Y1 = D.Yi ? D.Yi[k] : 0.5 * Y0, even = Math.abs(Y1 - 0.5 * Y0) <= 1e-9 * Y0;
+      const Yi = even ? 0.5 * Math.max(Y0, minY) : Math.max(Y1, minY), Y = even ? 2 * Yi : Math.max(Y0, Yi);
+      if (even) c.drawImage(D.cv, 3 * k + 1, 0, 1, POP_ROWS, tA, -Y, tB - tA, 2 * Y);
       else {
         // (rows not even across the slice: a quarter of them each side, half over the narrow middle; see popSlices)
         const q = POP_ROWS / 4;
@@ -65246,19 +65318,16 @@ function popDiffraction(el, R, opts) {
       acc += pw[b]; ee[b] = acc / (tot || 1);
     }
     // cuts through the peak, in the bench plane and out of it
-    // taken from the field between its samples (four points a sample near the peak), not by
-    // joining the intensity samples with straight lines, which misplaces a sharp peak's half height
+    // taken from the field between its samples (four points a sample, all the way out), not by joining the intensity
+    // samples with straight lines, which misplaces a sharp peak's half height and cuts the tops off fringes a few samples wide
     cutX = { x: [], I: [] }; cutY = { x: [], I: [] };
-    const cut = (C, line, i0, d, raw) => {
-      for (let i = 0; i < N; i++) {
-        const x = (i - i0) * d;
-        if (Math.abs(x) > rMax) continue;
-        const sub = line && Math.abs(i - i0) <= 8 ? 4 : 1;
-        for (let q = 0; q < sub; q++) { const u = i + q / sub; if (u - i0 > rMax / d) break; C.x.push((u - i0) * d); C.I.push(q ? line(u) : raw(i)); }
-      }
+    const cut = (C, axis, idx, i0, d, raw) => {
+      const a = Math.max(0, Math.ceil(i0 - rMax / d)), b = Math.min(N - 1, Math.floor(i0 + rMax / d)), sub = exact ? 4 : 1;
+      const L = exact ? field2LineFine(G, axis, idx, sub, a, b) : null;
+      for (let i = a; i <= b; i++) for (let q = 0; q < sub; q++) { const u = i + q / sub; if (u - i0 > rMax / d) break; C.x.push((u - i0) * d); C.I.push(q ? L[(i - a) * sub + q] : raw(i)); }
     };
-    cut(cutX, lineX, ix, dx, i => I[iy * N + i]);
-    cut(cutY, lineY, iy, dy, j => I[j * N + ix]);
+    cut(cutX, 'x', iy, ix, dx, i => I[iy * N + i]);
+    cut(cutY, 'y', ix, iy, dy, j => I[j * N + ix]);
     if (exact) {
       const hx = halfWidthOf(lineX, ix, 1, rMax / dx), hy = halfWidthOf(lineY, iy, 1, rMax / dy);
       fwhmX = hx.hw !== null ? 2 * hx.hw * dx : 0; fwhmY = hy.hw !== null ? 2 * hy.hw * dy : 0;
@@ -75576,10 +75645,15 @@ function drawMinimap() {
     const L = Math.min(b.len, 4 * (x1 - x0 + y1 - y0));
     g.moveTo(MX(b.x0), MY(b.y0)); g.lineTo(MX(b.x0 + b.dx * L), MY(b.y0 + b.dy * L));
   } g.stroke(); }
-  // and the rays, where the light is rays: at this size a couple of hundred, evenly through them, look like all of them
-  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), every = Math.max(1, Math.ceil(rays.length / 200));
-  for (let i = 0; i < rays.length; i += every) {
-    const p = rays[i].pts; g.strokeStyle = rays[i].colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
+  // and the rays, where the light is rays: at this size some of them, evenly through each source's, look like all of
+  // them. Each one drawn is drawn whole, every piece of it from the source on (a lens, a splitter starts a new piece:
+  // every so many pieces kept one place in the ray and left out the rest), and a source with few keeps them all
+  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), bySrc = new Map();
+  for (const r of rays) { let m = bySrc.get(r.src); if (!m) bySrc.set(r.src, m = new Map()); if (!m.has(r.rid)) m.set(r.rid, m.size); }
+  const thin = Math.ceil(rays.length / 200), every = new Map([...bySrc].map(([s, m]) => [s, clamp(thin, 1, Math.max(1, Math.floor(m.size / 24)))]));
+  for (const r of rays) {
+    const m = bySrc.get(r.src), n = every.get(r.src); if (m.get(r.rid) % n !== (m.size >> 1) % n) continue;      // (its middle one among them)
+    const p = r.pts; g.strokeStyle = r.colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
     for (let j = 2; j + 1 < p.length; j += 2) g.lineTo(MX(p[j]), MY(p[j + 1]));
     g.stroke();
   }
@@ -75926,7 +76000,11 @@ function wireActions() {
 
   document.addEventListener('pointerdown', e => { const m = document.getElementById('ctxMenu'); if (m && !m.hidden && !m.contains(e.target)) hideCtxMenu(); }, true);
 
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
+  // (Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection)
+  document.addEventListener('keydown', e => {
+    const m = document.getElementById('ctxMenu');
+    if (e.key === 'Escape' && m && !m.hidden) { e.preventDefault(); e.stopImmediatePropagation(); hideCtxMenu(); }
+  }, true);
 
   // leaving the page with changes not saved to a file (or the cloud): this browser keeps the bench, up to its last edit,
   // and opens it again next time. The browser's question is asked only when that cannot be done (no room for it, or
@@ -79659,6 +79737,10 @@ const PART_USES = {
   'pic:pd': USE_DETECT,
 };
 // the words a part is found by: its names, its palette and what it is for
+/* what a part is called at the bench where its own name is another: typed, it finds that part first (three letters or more,
+   as "la" may be a lamp) */
+const PART_CALLED = { source: 'laser' };
+const partCalled = (key, q) => q.length > 2 && (PART_CALLED[key] || '').startsWith(q.toLowerCase());
 const partWords = (p, palName) => (p.short + ' ' + p.long + ' ' + (palName || '') + ' ' + (PART_USES[p.key] || '')).toLowerCase();
 /* ==========================================================================
    Wiring
@@ -80078,8 +80160,10 @@ function fillPicker(q) {
     if (t) {
       // every palette's parts whose name has each word typed
       const words = t.split(/\s+/), named = p => words.every(w => (p.short + ' ' + p.long + ' ' + PALETTE_NAMES[p.pal]).toLowerCase().includes(w));
-      // by name first, then by what a part is for (“focus”, “split”, “measure power”)
-      const all = palettesOn().flatMap(pal => partsOf(pal)), hits = [...all.filter(named), ...all.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
+      // by name first (what it is called at the bench, on the palette on show, before that: “laser”), then by what a part is
+      // for (“focus”, “split”, “measure power”)
+      const all = palettesOn().flatMap(pal => partsOf(pal)), first = all.filter(p => p.pal === palette && partCalled(p.key, t)), rest = all.filter(p => !first.includes(p));
+      const hits = [...first, ...rest.filter(named), ...rest.filter(p => !named(p) && words.every(w => partWords(p, PALETTE_NAMES[p.pal]).includes(w)))];
       const ph = packHits(words);
       if (ph.length) body.append(h('h4', null, 'From packs'), h('div', { class: 'rt-pgrid' }, ...ph.map(({ pk, i }) => packTile(pk, i, e => { if (!e.shiftKey) pickerShown(false); }))), ...(hits.length ? [h('h4', null, 'Parts')] : []));
       if (hits.length) body.append(h('div', { class: 'rt-pgrid' }, ...hits.map(p => partTile(p, add, true))));
@@ -80097,7 +80181,6 @@ function fillPicker(q) {
   search.addEventListener('input', show);
   search.addEventListener('keydown', e => {
     if (e.key === 'Enter') { const b = body.querySelector('[data-add]'); if (b) add(b.dataset.add, e); }
-    if (e.key === 'Escape') { pickerShown(false); if (addBtn.isConnected) addBtn.focus(); }
     e.stopPropagation();
   });
   const tabs = h('div', { class: 'rt-ptabs', role: 'tablist' }, ...palettesOn().map(pal => {
@@ -80132,8 +80215,12 @@ function wirePicker() {
   document.addEventListener('keydown', e => {
     if (EMBED || e.ctrlKey || e.metaKey || e.altKey || typingIn(e.target) || document.querySelector('dialog[open]')) return;
     if (e.key === 'a' || e.key === 'A' || e.key === '/') { e.preventDefault(); pickerShown(true); }
-    else if (e.key === 'Escape' && !picker.hidden) pickerShown(false);
   });
+  // (Escape shuts it, and only it, wherever in it the keyboard is; the menu on one of its parts, open over it, goes first)
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || picker.hidden || document.querySelector('dialog[open], #ctxMenu:not([hidden])')) return;
+    e.preventDefault(); e.stopPropagation(); pickerShown(false); if (addBtn.isConnected) addBtn.focus();
+  }, true);
 
 }
 /* ---------- the rail ---------- */
@@ -80325,7 +80412,7 @@ function wireRail() {
   document.addEventListener('click', e => { if (!palMenu.hidden && !palMenu.contains(e.target)) palMenuShown(false); });
   palMenu.addEventListener('keydown', e => {
     const items = [...palMenu.querySelectorAll('button')], i = items.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); palMenuShown(false); const n = document.getElementById('palSwitch'); if (n) n.focus(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); palMenuShown(false); const n = document.getElementById('palSwitch'); if (n) n.focus(); }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length].focus(); }
   });
 
@@ -80949,8 +81036,11 @@ function wirePacks() {
   const shows = new Map();
   for (const [bId, mId] of [['btnFile', 'fileMenu'], ['btnEdit', 'editMenu'], ['btnView', 'viewMenu'], ['btnSettings', 'settingsMenu'], ['btnTools', 'toolsMenu'], ['btnSweeps', 'sweepsMenu'], ['btnHelpMenu', 'helpMenu'], ['btnAcct', 'acctMenu'], ['btnMore', 'moreMenu']]) {
     const btn = document.getElementById(bId), menu = document.getElementById(mId);
+    let tip = '', pointed = -Infinity;
     const show = on => {
       menu.hidden = !on; btn.setAttribute('aria-expanded', on ? 'true' : 'false');
+      // (its button's tooltip put away while it is open: it would lie over the menu's first lines)
+      if (on && btn.title) { tip = btn.title; btn.removeAttribute('title'); } else if (!on && tip) { if (!btn.title) btn.title = tip; tip = ''; }
       if (!on) return;
       // the others shut (the phone's ⋯ menu has closed already, as its item was clicked)
       for (const [b, sh] of shows) if (b !== btn && b.getAttribute('aria-expanded') === 'true') sh(false);
@@ -80961,16 +81051,25 @@ function wirePacks() {
       if (dx) menu.style.translate = dx + 'px 0';
       const f = menu.querySelector('button:not(:disabled)'); if (f) f.focus();
     };
-    btn.addEventListener('click', e => { e.stopPropagation(); show(menu.hidden); });
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      // (a click that follows the pointing that opened it is the same wish, to open it: it does not shut it again)
+      if (!menu.hidden && performance.now() - pointed < 1000) return;
+      show(menu.hidden);
+    });
     shows.set(btn, show);
     if (btn.closest('.rt-menubar')) btn.addEventListener('pointerenter', e => {
       if (e.pointerType !== 'mouse' || !menu.hidden) return;
       const open = [...document.querySelectorAll('.rt-menubar .rt-mbar[aria-expanded="true"]')];
-      if (open.length) btn.click();    // as a click opens it: the Edit menu sets its items then
+      if (open.length) { btn.click(); pointed = performance.now(); }    // as a click opens it: the Edit menu sets its items then
     });
     menu.addEventListener('click', e => { if (e.target.closest('button')) show(false); });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !menu.hidden) { show(false); btn.focus(); } });
+    // Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Escape' || menu.hidden || document.querySelector('dialog[open]')) return;
+      e.preventDefault(); e.stopImmediatePropagation(); show(false); btn.focus();
+    }, true);
   }
 
   wireMenuAim();
@@ -85127,11 +85226,13 @@ const SW_ICONS = {
 function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
 
 /* what is being worked out, under the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
-   its Stop, or the field rendered for a sweep's steps; the tab whose study it is marked with a dot */
+   its Stop, or the field rendered for a sweep's steps where its own row, which says so, is not in view (a strip above the
+   rows would push them from under the mouse as Play is pressed); the tab whose study it is marked with a dot */
 function swBusyNow() {
   const box = document.getElementById('swBusy'), dock = swDock();
   if (!box || dock.hidden) return;
-  const j = studyJob, a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob ? activityNow() : null;
+  const j = studyJob, onRow = dock.dataset.tab === 'play' && !dock.classList.contains('rt-folded');
+  const a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob && !onRow ? sweepJobSaid() : null;
   box.hidden = !a;
   for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
   if (!a) return;
@@ -85330,7 +85431,7 @@ function fillPlay() {
         at.textContent = fmtNum(+(+getPath(el, path)).toPrecision(5));
         if (document.activeElement !== slider) slider.value = String(Math.round(sweepFrac(el, path) * 1000));
         const r = rendering(), stop = sweepStoppedAt(el, path);
-        status.textContent = r ? 'Rendering the field: ' + (sweepJob.i + 1) + ' of ' + sweepJob.n + (sweepEta(sweepJob) ? ', ' + sweepEta(sweepJob) : '') + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '') + (sweepJob.layered ? '; it is added to the sweep once every step is in' : '')
+        status.textContent = r ? sweepJobSaid().text + (sweepJob.again ? '; from the first step again, as ' + sweepJob.again : '')
           : sweepShowsField() && isPlaying(el, path) && fieldRendered && fieldRendered.rate && fieldRendered.rate.achieved !== null && fieldRendered.rate.achieved < 0.85 * fieldRendered.rate.asked
             ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
             : isPlaying(el, path) && sweepPace() !== null && sweepPace() < 0.85
@@ -85340,7 +85441,7 @@ function fillPlay() {
         back.hidden = v0 === null;
         if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
         sub.hidden = !status.textContent && back.hidden;
-        const f = r ? Math.max(0, Math.min(1, (sweepJob.i + (sweepJob.part || 0) + (sweepJob.pool ? 1 : 0)) / sweepJob.n)) : 0;
+        const f = r ? sweepJobSaid().frac : 0;
         pbar.hidden = !r; pbar.classList.toggle('rt-busy', r); pfill.style.width = (100 * f).toFixed(1) + '%'; pbar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
       };
       bindSync(tr, tr._sync);
@@ -85367,6 +85468,8 @@ function fillPlay() {
   // the render workers warmed up while the sweeps are in view, so Play does not wait for them to start
   if (sweepShowsField() && swPool()) swRelease();
 }
+/* the rows of the sweeps being rendered brought up to what the bench says of it, as it is said (sweeps.js updateActivity) */
+function sweepRowsSay() { if (sweepJob && sweepsOpen()) for (const tr of document.querySelectorAll('#swPlayList tr[data-k]')) if (tr._sync) tr._sync(); }
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 function wireSweepsWindow() {
   const dock = swDock();
@@ -86793,7 +86896,12 @@ function commandFind(q, list) {
 // what is typed looked for everywhere; with nothing found, again without the words that say only which or how ("a second screen")
 const CMD_FILLER = new Set(['a', 'an', 'the', 'my', 'to', 'of', 'in', 'on', 'how', 'do', 'i', 'another', 'second', 'new', 'more', 'please']);
 function cmdSearch(q) {
-  const look = t => commandFind(t, commandList()).concat(t.trim() ? commandFind(t, benchList()) : [], t.trim() ? commandFind(t, findList()) : []);
+  // (a part by what it is called at the bench, “laser”: before all else)
+  const look = t => {
+    const found = commandFind(t, commandList()).concat(t.trim() ? commandFind(t, benchList()) : [], t.trim() ? commandFind(t, findList()) : []);
+    const called = found.filter(c => c.key0 && partCalled(c.key0, t.trim()));
+    return called.length ? called.concat(found.filter(c => !called.includes(c))) : found;
+  };
   const hits = look(q);
   if (hits.length || !q.trim()) return hits;
   const words = q.trim().split(/\s+/), kept = words.filter(w => !CMD_FILLER.has(w.toLowerCase()));

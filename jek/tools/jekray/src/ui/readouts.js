@@ -1,6 +1,6 @@
 import { clamp } from '../core/constants.js';
 import { fmtDbm, fmtFreq, fmtGHz, fmtHz, fmtLen, fmtMw, fmtWl } from '../core/format.js';
-import { absorbAt, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
+import { absorbAt, absorbFrom, absorbRange, glassKey, matLabel, outOfRange, refIndex } from '../core/glass.js';
 import { rangeWords } from '../core/glass-cat.js';
 import { beamAt } from '../core/beams-hom.js';
 import { CRYSTALS, bireMat, filterT, walkOff } from '../core/crystals.js';
@@ -73,19 +73,45 @@ export function rangeRows(mats, wls) {
     if (!out.length) continue;
     const r = outOfRange(m, out[0]);
     rows.push(['Outside ' + name + '\u2019s range', out.slice(0, 4).map(fmtWl).join(', ') + (out.length > 4 ? '\u2026' : '') +
-      (m.table ? ': its measured table runs ' + rangeWords(r) + ', so its index there is the table\u2019s end value'
+      (m.table ? ': its measured table runs ' + rangeWords(r) + ', so its index there, and its k, are the table\u2019s end values'
         : ': its formula is fitted over ' + rangeWords(r) + ', so its index there is extrapolated')]);
   }
   return rows;
 }
+/* what a part's glass takes of the light at each wavelength, by Beer and Lambert's law: along the axis of a lens (len its
+   glasses' thicknesses, one a material), or over 10 mm of a block's glass; and in words, a row a glass, where nothing is
+   held for it (past its maker's transmission table, or a glass with none) and so nothing is taken */
+export function absorbRows(mats, wls, len) {
+  const rows = [], pc = x => (x > 0 ? (+(100 * x).toPrecision(3)) + '%' : 'none measured');
+  const glass = mats.map((m, i) => [m, len ? len[i] || 0 : 10]).filter(([m]) => m && typeof m === 'object' && m.glass !== 'AIR');
+  for (const nm of wls.slice(0, 4)) {
+    const held = glass.filter(([m]) => ['set', 'measured', 'maker'].includes(absorbFrom(m, nm)));
+    if (!held.length) continue;
+    const some = glass.length > held.length && glass.some(([m]) => ['past', 'none'].includes(absorbFrom(m, nm)));
+    rows.push(['Absorbed at ' + fmtWl(nm), pc(-Math.expm1(-held.reduce((a, [m, t]) => a + absorbAt(m, nm) * t, 0))) + (len ? ' along its axis' : ' in 10 mm of it') + (some ? ', in ' + [...new Set(held.map(([m]) => matLabel(m)))].join(' and ') : '')]);
+  }
+  return [...rows, ...noAbsorbRows(mats, wls, true)];
+}
+function noAbsorbRows(mats, wls, all) {
+  const rows = [], seen = new Set();
+  for (const m of mats) {
+    const name = m && typeof m === 'object' ? matLabel(m) : '';
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    const past = wls.filter(nm => absorbFrom(m, nm) === 'past');
+    if (past.length) rows.push([name + '\u2019s absorption', past.slice(0, 4).map(fmtWl).join(', ') + (past.length > 4 ? '\u2026' : '') + ': none held (its maker\u2019s table runs ' + rangeWords(absorbRange(m)) + '), so taken as clear']);
+    else if (all && wls.some(nm => absorbFrom(m, nm) === 'none')) rows.push([name + '\u2019s absorption', (m.table ? 'no k in its table' : 'no table held') + ', so taken as clear']);
+  }
+  return rows;
+}
 /* the same for every part on the open tab that light reaches, a row a glass, with the parts that are made of it: the
-   figures of the whole bench rest on those indices too */
+   figures of the whole bench rest on those indices, and its powers on that absorption */
 function benchRangeRows() {
   const by = new Map();
   for (const el of project.elements) {
     if (!onTab(el)) continue;
     const { wls, lit } = partNms(el);
-    if (lit) for (const m of el.materials || [el.material]) for (const [k, v] of rangeRows([m], wls)) {
+    if (lit) for (const m of el.materials || [el.material]) for (const [k, v] of [...rangeRows([m], wls), ...noAbsorbRows([m], wls)]) {
       const q = by.get(k + v) || { k, v, parts: new Set() };
       q.parts.add(el.name); by.set(k + v, q);
     }
@@ -98,7 +124,7 @@ function glassReadout(el, rows0) {
   if (!m || typeof m !== 'object') return [rows0 || [], null];
   const { wls, lit } = partNms(el), rows = (rows0 || []).slice();
   if (m.glass !== 'AIR') for (const nm of wls.slice(0, 4)) rows.push(['n at ' + fmtWl(nm), refIndex(m, nm).toFixed(5)]);
-  rows.push(...rangeRows([m], wls));
+  rows.push(...rangeRows([m], wls), ...absorbRows([m], wls));
   return [rows, (lit ? '' : 'No light reaches it: these are at the bench\u2019s wavelengths. ') + matLabel(m) + (m.table ? ', from its measured table.' : '.')];
 }
 let readTrace = null;                    // the trace the readouts were last filled in from
@@ -406,7 +432,7 @@ function updateReadoutsIn(container, el) {
       const p = paraxial(el, nm);
       rows.push(['EFL at ' + fmtWl(nm), fmtLen(p.efl)], ['BFL', fmtLen(p.bfl)]);
     }
-    rows.push(...rangeRows(el.materials, wls));
+    rows.push(...rangeRows(el.materials, wls), ...(el.mmw ? [] : absorbRows(el.materials, wls, el.gaps)));
     const unlit = hit.length ? '' : ' No light reaches it: these are at the bench\u2019s wavelengths.';
     const n0 = el.materials.filter(m => m.glass !== 'AIR').map(m => (m.glass === 'custom' ? 'A glass of' : matLabel(m)) + ' n = ' + refIndex(m, wls[0]).toFixed(4)).join('; ');
     const approx = el.materials.some(m => !glassKey(m.glass) && !m.table && m.glass !== 'custom' && m.glass !== 'AIR');

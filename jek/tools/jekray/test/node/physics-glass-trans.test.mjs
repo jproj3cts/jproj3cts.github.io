@@ -11,6 +11,7 @@ const { glassAlpha, transRange } = await import('../../src/core/glass-cat.js');
 const { absorbAt, absorbFrom, absorbRange, refIndex } = await import('../../src/core/glass.js');
 const { particleIndex } = await import('../../src/core/traps.js');
 const { printedT, readTrans, THICK } = await import('../../glasses.mjs');
+const { absorbRows } = await import('../../src/ui/readouts.js');
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a} against ${b}`);
 
 test('the makers’ printed internal transmittances come back from the tables, at the thickness printed', () => {
@@ -59,6 +60,19 @@ test('the glasses script reads a table as the maker printed it, and takes no tab
   assert.equal(readTrans(yml(['0.300 -0.0000E+00', '0.400 -0.0000E+00', '0.700 -3.7457E-06'])), null);
   const [j, lost] = printedT(0.3, 2.8607e-6, 1);
   assert.deepEqual([THICK[j], lost], [25, 950]);
+});
+
+test('the panels say what a glass takes, and where nothing is held for it', () => {
+  const pct = a => Number(a.match(/^([\d.e-]+)%/)[1]) / 100;
+  // a doublet along its axis, 6 mm of N-SF11 and 2 mm of N-BK7; a block over 10 mm
+  const two = absorbRows([{ glass: 'N-SF11' }, { glass: 'N-BK7' }], [380], [6, 2]);
+  assert.equal(two.length, 1); assert.equal(two[0][0], 'Absorbed at 380 nm'); assert.match(two[0][1], /along its axis$/);
+  near(pct(two[0][1]), 1 - Math.exp(-6 * glassAlpha('N-SF11', 380) - 2 * glassAlpha('N-BK7', 380)), 1e-3, 'the doublet');
+  near(pct(absorbRows([{ glass: 'N-SF11' }], [380])[0][1]), 1 - Math.exp(-10 * glassAlpha('N-SF11', 380)), 1e-3, 'the block');
+  assert.deepEqual(absorbRows([{ glass: 'N-BK7' }], [100]).map(r => r[0]), ['N-BK7\u2019s absorption']);
+  assert.match(absorbRows([{ glass: 'N-BK7' }], [100])[0][1], /^100 nm: none held .*300\u20132500 nm.*clear$/);
+  assert.match(absorbRows([{ glass: 'CaF2' }], [633])[0][1], /^no table held/);
+  assert.deepEqual(absorbRows([{ glass: 'custom', n: 1.5 }, { glass: 'AIR' }], [633], [3, 1]), []);
 });
 
 /* ---------- On the bench ---------- */

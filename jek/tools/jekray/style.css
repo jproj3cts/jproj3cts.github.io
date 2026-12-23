@@ -1359,6 +1359,9 @@
   .rt-qsep { width: 1px; height: 1.3rem; margin: 0 0.25rem; background: var(--jek-line-2); }
   .rt-btn.rt-tbi { display: inline-grid; place-items: center; position: relative; min-width: 2.1rem; height: 2.1rem; padding: 0; color: var(--jek-ink); }
   .rt-tbi .ic, .rt-tbl .ic { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+  /* (its word beside it where the bar has room) */
+  .rt-tbword { display: none; }
+  @media (min-width: 1700px) { .rt-app .rt-toolbar #btnExamples { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0 0.5rem; } #btnExamples .rt-tbword { display: inline; } }
   .rt-btn.rt-tbl { display: inline-flex; align-items: center; gap: 0.4rem; }
   .rt-tbl .ic { width: 15px; height: 15px; }
   .rt-bar .rt-file { margin: 0 auto; }

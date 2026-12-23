@@ -2679,7 +2679,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: labels on the whole axis, the title under them.
 - Reproduce: scan a rotator 0 to 90; or a screen's irradiance map in the side panel.
 - Proposed: a second row for the title.
-- Seen again: 23 Dec 2026, in a scan’s caption a zero reads “3.749e-31% (at 90)” (the picture of the fix).
+- Seen again: 23 Dec 2026, in a scan’s caption a zero reads “3.749e-31% (at 90)” (the picture of the fix). Fixed in 50462bad: a share that is only rounding reads 0%.
 
 ## US-246: Across + on a radial profile zooms about the middle and loses the peak
 - Status: fixed in 8a123929
@@ -2732,7 +2732,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep From, To, Centre and Span with the bench, or in the browser.
 
 ## US-251: In Gaussian beams a cavity's transmitted light is cut off at the power floor
-- Status: open
+- Status: fixed in 62388329
 - Kind: bug, high
 - Area: engines/trace.js:1467 (`minW`); the passes are summed only as far as they are traced. engines/pd-cavity.js:28 uses the solved cavity in the Diffracted field only.
 - Found: visits D4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2742,7 +2742,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: in Gaussian light, sum the beam's round trips in closed form (the cavity engine has the round trip), or read the diode through the solved cavity as the field does. A lower floor alone does not serve a high finesse. The docs' floor paragraph speaks only of a reading of nothing.
 
 ## US-252: Changing a cavity's Laser between Locked and As built leaves the detector's reading as it was
-- Status: open
+- Status: fixed in 4066e3b3
 - Kind: bug, high
 - Area: engines/trace.js:650 (`traceKeyRest` leaves out `project.cavityLock`), so the trace and what is kept against it stay. ui/panel-cavity.js:85 clears `cavSolved` and `cavRunCache` only.
 - Found: visits D4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2752,7 +2752,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: put `cavityLock` in the trace key.
 
 ## US-253: "Locked to its strongest resonance" does nothing to a detector in Gaussian beams
-- Status: open
+- Status: fixed in 62388329
 - Kind: usability, medium
 - Area: engines/pd-cavity.js:26-29
 - Found: visits D4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2762,7 +2762,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: goes with the first entry. If Gaussian light stays as built, grey the Laser choice there and say why.
 
 ## US-254: "Circulating (x the source)" is half for an unpolarised source
-- Status: open
+- Status: fixed in 0c690f52
 - Kind: bug, medium
 - Area: ui/panel-cavity.js:138-144 (`scale` is the sum of J^2 of the first segment, 0.5 for one polarisation half; the other half is not added)
 - Found: visits D4E, 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -2772,7 +2772,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add both halves, or scale by the source's whole power.
 
 ## US-255: A broadband source through a fibre grating shows a line a third too wide, and its power moves with the grating's wavelength
-- Status: open
+- Status: fixed in 42c8c653
 - Kind: bug, high
 - Area: engines/fibre.js:429-440 (`broadSlices`, `BROAD_MAX = 801`)
 - Found: visits D14E, 23 Dec 2026, on the build at 437da450; reproduced by a checker

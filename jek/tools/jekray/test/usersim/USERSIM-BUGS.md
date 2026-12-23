@@ -1367,7 +1367,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: that label, and "dump, obstacle, card" as search words.
 
 ## US-122: A scan, a sensitivity study and the optimiser read a stale field for a fibre in the diffracted field
-- Status: open
+- Status: fixed in 58c1e8b8
 - Kind: bug, high (wrong number)
 - Area: engines/pd-cavity.js:220-238 (faceFieldResult gives back the last answer while the worker works out the new one; the study loops in ui/optimise.js scanGen, sensitivity and optimise never wait)
 - Found: visits D6E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1377,7 +1377,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: inside a study, work the face's field out at once, as diffraction() does for screens. The same path serves spectrometers and millimetre-wave detectors (likely; not run).
 
 ## US-123: A setting being swept is saved, and put back by Undo, at wherever the sweep happens to be
-- Status: open
+- Status: fixed in d169d0f5
 - Kind: bug, high (the person's value is lost)
 - Area: state/elements.js serialize() and ui/tabs.js checkpoint() take the live value (likely)
 - Found: visits E11D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1387,7 +1387,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: while a sweep plays, save and checkpoint the value it had when it began. Pause leaving the setting where it stopped (US-44) is a separate matter; what a file saved during play holds is for the owner.
 
 ## US-124: The focus tour says "That's the focus" at a spot 17 times the smallest
-- Status: open
+- Status: fixed in a7d2c467
 - Kind: bug, medium (misled)
 - Area: ui/tours.js:63 (done when rms < 0.05 mm)
 - Found: visits A3N, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1397,7 +1397,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: threshold about 0.006 mm (a 1 mm drag step gives 4.55 um at best here).
 
 ## US-125: The Michelson tour passes with the screen in one straight-through arm, or with no light on it
-- Status: open
+- Status: fixed in 908bcb86
 - Kind: bug, medium (misled)
 - Area: ui/tours.js:72 (done when 2 beams reach any screen at any moment)
 - Found: visits A3N (A3N's own run can be finished with drags and a typed Angle; the wrong passes are from my runs), 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1407,7 +1407,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: require the two beams to have come by different mirrors, checked when the drag ends.
 
 ## US-126: The Michelson tour's last card names a plot that is not there and a sweep too wide to show fringes
-- Status: open
+- Status: fixed in 63d598b4
 - Kind: usability, medium (misled)
 - Area: ui/tours.js:73
 - Found: visits A3N (card), 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1427,7 +1427,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: absorb from the back and say "Light reaches its back". Physics choice for the owner. Not US-113 (that is picking the part).
 
 ## US-128: A drag of a part whose setting is being swept is thrown away on release
-- Status: open
+- Status: fixed in f1c15760
 - Kind: usability, low
 - Area: ui/sweeps.js (the play overwrites the value each step) (likely)
 - Found: visits E11D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1437,7 +1437,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: pause that sweep when its part is dragged; owner's choice.
 
 ## US-129: A swept value shows as -1.7763568e-15 in the X box
-- Status: open
+- Status: fixed in c66f5eab
 - Kind: bug, low
 - Area: ui/sweeps.js stepValue (not rounded) (likely)
 - Found: visits none (seen while checking E11D), 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1447,7 +1447,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: round a step's value to the span's resolution.
 
 ## US-130: The sweep's Play turns the menu title into "Sweeps ▶ 1" and moves the toolbar
-- Status: open
+- Status: fixed in d229605d and d49b513a
 - Kind: usability, low
 - Area: the Sweeps menu button (page.html, ui/sweeps.js updateSweepButtons) (likely)
 - Found: visits E11D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1457,7 +1457,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep room for the count.
 
 ## US-131: Return in the Sweeps table does not go on from From to To
-- Status: open
+- Status: fixed in a33cfb38
 - Kind: usability, low
 - Area: ui/sweeps-window.js fillPlay (the row-to-row keys are only on .rt-pt-row, ui/panel.js:362)
 - Found: visits D6E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1477,7 +1477,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: rename the fibre-network ones; presets are the owner's choice.
 
 ## US-133: The screen's Readout says "Read from: the Gaussian beams" for a lamp
-- Status: open
+- Status: fixed in da07d7aa
 - Kind: bug, low
 - Area: ui/readouts.js:151
 - Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1487,7 +1487,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: say rays when there are rays and no beams.
 
 ## US-134: A number typed over its limit adds an undo step each time
-- Status: open
+- Status: fixed in 3a5ae9d2
 - Kind: bug, low
 - Area: ui/panel.js:58 beginEdit and numInput (likely)
 - Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1517,7 +1517,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: join equal s and p, or name them.
 
 ## US-137: A File submenu closes when the pointer goes to it diagonally
-- Status: open
+- Status: fixed in 622a4f51
 - Kind: usability, low
 - Area: style.css:1448 (.rt-sub open on hover)
 - Found: visits F2N (twice in one visit), 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1527,7 +1527,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a short closing delay.
 
 ## US-138: "An object from my files…" signed out gives a red toast and no way to sign in
-- Status: open
+- Status: fixed in d3e16d43
 - Kind: usability, low
 - Area: io/my-files.js:73
 - Found: visits F2N, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1547,7 +1547,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: drop the free-account paragraph from Pro gates, or say it does not cover the thing asked. Layout and wording for the owner.
 
 ## US-140: New bench, signed out, says to save a .jekray file first
-- Status: open
+- Status: fixed in ffa1ed3b
 - Kind: usability, low
 - Area: page.html:635
 - Found: visits F2N, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1557,7 +1557,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add "(needs a free account)" or point to Earlier versions.
 
 ## US-141: The numbered steps in the .zmx import window are centred
-- Status: open
+- Status: fixed in 033edb35
 - Kind: bug, low
 - Area: style.css:1246 and the dialog's inherited text-align (likely)
 - Found: visits F2N, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1567,7 +1567,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: text-align: left on the list.
 
 ## US-142: Figure window values are cut off at 1024x700
-- Status: open
+- Status: fixed in 3a8727cb
 - Kind: usability, low
 - Area: Figure window styles
 - Found: visits J5S, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1587,7 +1587,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a concave lens tile, or a negative value flips the shape. Owner's choice.
 
 ## US-144: Scan's "Measured with" goes back to Rays after a reload
-- Status: open
+- Status: fixed in 0979cba2
 - Kind: usability, low
 - Area: ui/tours.js:234-244 (family kept on the element's dataset only)
 - Found: visits D3E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1597,7 +1597,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep it with the sweep.
 
 ## US-145: The 3D help bar lies over the parts rail's flyout
-- Status: open
+- Status: fixed in 3b0054d1
 - Kind: usability, low
 - Area: the 3D view's help bar against the rail's flyout (z-index)
 - Found: visits B5E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1607,7 +1607,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: stacking order.
 
 ## US-146: Names of mirrors at the same x and y print over one another in 2D
-- Status: open
+- Status: fixed in 67b112f7
 - Kind: usability, low
 - Area: ui/render.js labels
 - Found: visits B5E, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker

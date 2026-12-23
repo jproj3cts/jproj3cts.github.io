@@ -34,7 +34,7 @@ import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedFrom, blockedPct, viaCavity } from '../engines/pd-cavity.js';
-import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
+import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
 import { noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
@@ -210,7 +210,7 @@ function updateReadoutsIn(container, el) {
       rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
         ...cavityRow(el), ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
-        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], ['Full width', fmtLen(st.full)],
+        ['Centroid', fmtLen(st.centroid)], ...centroidPlace(el, st.centroid), ['RMS spot', fmtLen(st.rms)], [widthName(st), fmtLen(st.full)],
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;
       if (K.S0 > 0) {

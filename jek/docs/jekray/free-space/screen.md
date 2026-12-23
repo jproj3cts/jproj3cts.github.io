@@ -23,6 +23,7 @@ Each ray that lands is recorded with where it lands, its power, its direction, i
   \sigma_y = \sqrt{\frac{\sum_k P_k\,(y_k - \bar y)^2}{\sum_k P_k}};
   $$
 
+- its **Full width**: the distance between the two outermost rays;
 - the binned intensity, rays of one launch added as fields bin by bin, which shows interference fringes;
 - the wavefront: each ray's optical path to a reference sphere centred on the centroid, as an RMS and peak-to-valley error;
 - which way the light arrives: its **beam direction** on the bench (degrees, as a part's angle: the power-weighted mean of the rays' directions) and its **arrival angle** off the screen's normal. A prism's deviation is the beam direction against the light's direction before it; the optimiser and the exercises can aim at either.
@@ -32,6 +33,14 @@ With interpolation on (the default, `binInterp`), each beam of rays is laid onto
 ### Gaussian beams
 
 With the bench's light worked out as **Gaussian beams** (**Settings › Gaussian beams**), the **Screen** tab's readout is of the beams that arrive, those of one launch added as fields. It says **Read from** the Gaussian beams, and counts **Beams arriving**, where in Rays it counts **Rays hitting**. An unpolarised source sends its light as two beams, its s and p halves, so its one spot counts as two beams. A source with no beam of its own, a lamp for instance, is still traced as rays, and they are counted beside the beams. **Power received** is in mW and as a share of what the sources emit.
+
+A beam has no outermost ray, so in place of Full width the readout gives its **Width (1/e²)** along the screen, four times the RMS radius above:
+
+$$
+D_{4\sigma} = 4\,\sigma_y,
+$$
+
+the second-moment width of ISO 11146. For a Gaussian beam it is $$2w$$, the distance between the points where the intensity has fallen to $$1/e^2$$ of its peak. For fringes, or several beams on one screen, it is still $$4\sigma_y$$ of all their light. The scan, the optimiser and File › Export › Data take the same figure under the same name. Where only rays land, a lamp's for instance, it stays the Full width.
 
 In the diffracted field that readout, and the line under the screen's name, are still the Gaussian beams' and say so. The field's own figures are on the Diffraction tab.
 

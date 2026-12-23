@@ -147,6 +147,9 @@ export function screenStats(el) {
 /* what a screen's figures (screenStats) are read from: the rays, or in the other light models the Gaussian beams; rays
    too where a source with no beam (a lamp) lands with them, or alone. (Its diffracted field is read by diffraction().) */
 export const screenReadFrom = st => (lightMode() === 'rays' || st && st.rays && !st.beams ? ['rays'] : ['Gaussian beams', ...(st && st.rays ? ['rays'] : [])]);
+/* its width's name: read from the rays, the distance between the outermost two; from beams, which have no edge, the 1/e²
+   width, four times the RMS across the screen (ISO 11146's D4σ: 2w for a Gaussian beam, and as well defined for fringes) */
+export const widthName = st => (screenReadFrom(st)[0] === 'rays' ? 'Full width' : 'Width (1/e\u00b2)');
 function screenStatsRaw(el) {
   const all = (lastTrace.screens && lastTrace.screens[el.id]) || [];
   const hits = all.filter(t => !t.chief);
@@ -314,7 +317,7 @@ function gaussStats(el, beam) {
     powerPct: (() => { const by = new Map(A.map(a => [a.src.id, sentMw(a)])); for (const t of LR) if (!by.has(t.sid)) by.set(t.sid, raysMw(t.sid)); const E = [...by.values()].reduce((x, y) => x + y, 0); return E > 0 ? 100 * g.power / E : 0; })(),
     centroid: g.centroid,
     rms: g.rms,
-    full: g.hi - g.lo,
+    full: A.length ? 4 * g.rms : g.hi - g.lo,      // (see widthName)
     nm: nmMain, oplMean: pw > 0 ? pm / pw : null,
     wfPV: null, wfRMS: null,
     roundTrip: trips.length ? trips[trips.length >> 1] : null,

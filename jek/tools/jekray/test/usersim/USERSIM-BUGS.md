@@ -1930,7 +1930,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: none.
 
 ## US-175: A recording that holds the page between frames gives a 110 byte file, says "Saved", and Stop and Cancel do nothing
-- Status: open
+- Status: fixed in 7eba1985
 - Kind: bug, high
 - Area: src/io/video.js:239-244 (recordTime waits only when ahead of time) and :166 (live add() returns without yielding); :230 checks frames asked for, not the file
 - Found: visits G8S (GIF and WebM), E9S (110 byte WebM for a set time, possibly), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -1940,7 +1940,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: give the browser a turn (await a frame, then a timeout) on every frame, whether behind or not. Check the blob before saving (see the next entry). G8S also wanted a way to discard: Stop keeps the partial clip, which the docs say ("Stop ends the recording and saves the frames recorded so far"), so that is the owner's choice.
 
 ## US-176: A sweep or timed recording is saved empty or with a few of its frames, under "Saved (24 frames)"
-- Status: open
+- Status: fixed in 7eba1985
 - Kind: bug, high
 - Area: src/io/video.js:158-190 (mediaSink: requestFrame, wait 1/fps, pause, whether or not the frame has been taken), :230-234
 - Found: visits E9S (MP4 0 B, WebM 110 B twice), G8S (MP4 of 12 steps holds 11 frames over 1.29 s where 0.5 s was due), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -1950,7 +1950,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: at the least, refuse an empty or header-only blob and count the frames in the file. Properly: encode with WebCodecs VideoEncoder and give each frame its own timestamp, so no capture or pause timing is involved (needs a WebM/MP4 muxer: owner's call on a vendored library). Waiting two animation frames before pause() was tried and still gave 14 to 21 of 24 frames with wrong durations, so that is not enough.
 
 ## US-177: Journal figure cuts off mirrors at the page's edge
-- Status: open
+- Status: fixed in a3e75fd7 and ad4dfa76
 - Kind: bug, high (the figure is unusable)
 - Area: src/ui/render.js:961-980 (bodyOutline gives a mirror, a screen and other flat parts a line, [[0,-r],[0,r]]); used by src/io/figure.js:103 (figBox) and render.js:1084 (names keeping off bodies)
 - Found: visits G7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -1960,7 +1960,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: give bodyOutline the drawn body's depth for mirrors, screens and the other flat parts.
 
 ## US-178: Figure names and dimension figures lie over the parts
-- Status: open
+- Status: fixed in a3e75fd7 and ad4dfa76 (one cause with US-177)
 - Kind: bug, low
 - Area: src/ui/render.js:961-1090
 - Found: visits G7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -1990,7 +1990,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: rename the tab to what it is (for example "Spot and power") and print the light model in the result line; or trace rays for it. Which of those is a physics choice for the owner.
 
 ## US-181: The Pro window says everything done in the apps needs only a free account
-- Status: open
+- Status: fixed in eb123c8d (the words; no gate changed)
 - Kind: bug, medium
 - Area: page.html:589
 - Found: visits G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2000,7 +2000,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: correct the paragraph (the wording is the owner's).
 
 ## US-182: Exporting a lens to .zmx loses its design wavelength
-- Status: open
+- Status: fixed in b504041c for the wavelength; the entrance pupil written (ENPD) is the owner’s choice
 - Kind: bug, medium (the file differs from the one imported)
 - Area: src/state/elements.js:667 (benchNms falls back to 633 with no source); src/io/zmx-export.js:270-275
 - Found: visits G10E (not noticed by the tester), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2010,7 +2010,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: fall back to el.design before 633. ENPD: the lens keeps no aperture of the file's, so 25.4 follows from the model; keeping it is the owner's choice.
 
 ## US-183: File submenus are cut off inside the menu between 601 and 760 px wide
-- Status: open
+- Status: fixed in 63ffcaba
 - Kind: bug, medium
 - Area: style.css:2033 (.rt-bar .rt-menu gets overflow-y: auto below 760 px; the submenus are placed beside it, and open in place only below 600 px)
 - Found: visits F10S, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2050,7 +2050,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: moveTo after a missing step.
 
 ## US-187: A lens moved into the mirror gives no warning and the focal figures vanish
-- Status: open
+- Status: fixed in 6fe4668b (the Bench panel says what stops the light); a warning for parts that overlap is the owner’s choice
 - Kind: usability, low
 - Area: Bench panel; no check for overlapping parts
 - Found: visits E12D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2060,7 +2060,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a line saying why there is no first-order figure. A collision warning is the owner's choice.
 
 ## US-188: An export from an empty bench is saved without a word, and Data asks for a tick that cannot be made
-- Status: open
+- Status: fixed in 0f99d3bd
 - Kind: usability, low
 - Area: src/io/data-export.js; picture and figure exports
 - Found: visits G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2070,7 +2070,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: say "Nothing on the bench to export" in Data.
 
 ## US-189: Screen data is counted and ticked when there is neither a ray hit nor a field map
-- Status: open
+- Status: fixed in 0f99d3bd
 - Kind: usability, low
 - Area: src/engines/data-export.js (dataCounts)
 - Found: visits none (met while checking the data formats), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2080,7 +2080,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: count 0 and say which light model gives them.
 
 ## US-190: The SVG picture's signature runs off the right edge
-- Status: open
+- Status: fixed in 78473dc3
 - Kind: bug, low
 - Area: src/io/layout.js (text written left-anchored, fonts named and not embedded)
 - Found: visits none (met while checking the formats), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2090,7 +2090,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: write right-aligned text with text-anchor="end".
 
 ## US-191: The video window does not say how long a sweep's clip will play
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 2e2b8a56 (the note says how long the clip plays); starting at the sweep’s own rate is the owner’s choice
 - Kind: usability, low
 - Area: src/io/video.js (vidFill's note)
 - Found: visits E9S, G8S, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2100,7 +2100,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add "plays in 1 s" to the note. Defaulting the frame rate to the sweep's is the owner's choice.
 
 ## US-192: Small ones in the export windows
-- Status: open
+- Status: fixed in 2e2b8a56 (the video window) and be9ba492 (the title, the file name)
 - Kind: usability, low
 - Area: src/io/video.js (vidFill), src/ui/actions.js (safeFileName), title box
 - Found: visits G9D, G8S, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2110,7 +2110,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: update on input; blur on Return; trim after cutting; a greyed "3D view (open it first)".
 
 ## US-193: Colours rows of a multi-selection print "default" under the Default button
-- Status: open
+- Status: fixed in be9ba492
 - Kind: bug, low
 - Area: src/ui/panels.js:1100-1115
 - Found: visits E10E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2120,7 +2120,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: give the state word its own width.
 
 ## US-194: The welcome window names palettes the switcher does not have
-- Status: open
+- Status: fixed in bc603fdf
 - Kind: bug, low
 - Area: src/ui/news.js:148
 - Found: visits F9E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2140,7 +2140,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: 0 to 360, as the panel's own help line says.
 
 ## US-196: Other single-tester notes that do happen
-- Status: open
+- Status: part fixed in 6fe4668b (degree of polarisation; Parts list and readout ticked in View). Open: the sweep rows’ bench tab, Sensitivity and Monte Carlo below the fold, Side panel’s state (its row only brings a closed panel back), a half-wave plate of its own in Add (a choice for the owner). The focal length is rounding, not a fault
 - Kind: usability, low
 - Area: as named
 - Found: visits E10E, F9E, E8E, G9D, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker

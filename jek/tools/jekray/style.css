@@ -1266,6 +1266,10 @@
   }
   .rt-toast.show { opacity: 1; }
   .rt-toast.bad { color: var(--jek-red); font-weight: 600; }
+  /* what a number box says: one line over the box, out of the way of the pointer (boxNote in ui/panel.js) */
+  .rt-boxnote { position: fixed; z-index: 90; max-width: 18rem; padding: 0.25rem 0.5rem; font-size: 0.8125rem; line-height: 1.3; color: var(--jek-ink); background: var(--jek-panel);
+    border: 1px solid var(--jek-line-2); border-left: 3px solid var(--jek-orange); border-radius: 2px; box-shadow: 0 2px 8px rgba(0,0,0,0.25); pointer-events: none; }
+  .rt-boxnote[hidden] { display: none; }
   /* a note with an offer in it (an update to take up): its button can be pressed */
   .rt-toast.show.act { pointer-events: auto; }
   .rt-toast .rt-toastact { margin-left: 0.3rem; font-weight: 600; }

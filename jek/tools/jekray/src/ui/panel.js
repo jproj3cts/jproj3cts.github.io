@@ -4,7 +4,7 @@ import { asmOf, asmOfSelection } from '../core/assembly.js';
 import { assemblyPanel, designOneRow } from './assembly.js';
 import { fmtHz, fmtLen, fmtNum } from '../core/format.js';
 import { syncLine } from '../core/pulses.js';
-import { V, dropParts, extraSel, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
+import { V, dropParts, extraSel, future, history, project, selectOne, selectedId, suppressedPart, typeLabel, uid } from '../state/project.js';
 import { applyHolders, getEl, heldWhole, holderOf, normElement, normElementBase, selected, NET_3D } from '../state/elements.js';
 import { KIN_TIP, adjTravel, adjTurn, holdLens, postLens, holderBodies, holderHold, holderKind, holderStyles, kinLimit } from '../core/holders.js';
 import { FREE_PARTS, PARTS } from '../parts/registry.js';
@@ -26,7 +26,7 @@ import { assumedBox } from './plots.js';
 import { renderOverview, setBenchTab } from './panel-cavity.js';
 import { cavitiesOf } from '../engines/cavity.js';
 import { changed, duplicate, duplicateSel, removeEl, removeEls, suppressEls, toast } from './actions.js';
-import { checkpoint, selectEl, switchTab } from './tabs.js';
+import { checkpoint, checkpointWith, dropStep, selectEl, snapshot, switchTab } from './tabs.js';
 import { modPanel } from '../io/mods.js';
 import { h } from './dom.js';
 import { SWEEP_LABELS, openSweeps } from './sweeps-window.js';
@@ -106,35 +106,105 @@ export function bindSync(node, sync) { refs.push({ node, sync }); sync(); }
 /* what fn binds, kept apart from a panel being drawn: for a box outside the panels that syncPanel keeps up too (the sweeps dock's Play list) */
 export function withRefs(fn) { const saved = refs; refs = []; try { fn(); return refs; } finally { refs = saved; } }
 
-/* A plain number input. `onValue` receives a number (or `blank` when emptied). */
+/* ---------- What a number box says ----------
+   One quiet line over the box, for every number box (a part's panel, the Sweeps dock): why an entry was refused, or what
+   it was limited to. It comes only when an entry is finished (Enter, or leaving the box), takes no room and no clicks,
+   and goes when typing starts again, at the next press of the pointer, or by itself. at: where the box was, if the panel
+   may have been drawn again since. */
+let boxNoteTimer = 0;
+export function boxNote(inp, text, at) {
+  let n = document.getElementById('boxNote');
+  clearTimeout(boxNoteTimer);
+  if (!text) { if (n) n.hidden = true; return; }
+  if (!n) {
+    n = h('div', { id: 'boxNote', class: 'rt-boxnote', role: 'status' });
+    document.addEventListener('pointerdown', () => { n.hidden = true; }, true);
+  }
+  const host = inp.closest('dialog') || document.body, r = at || inp.getBoundingClientRect();
+  if (n.parentNode !== host) host.append(n);
+  n.textContent = text; n.hidden = false;
+  // over the box, its right edge on the box's: the box below is the next one typed in
+  const b = n.getBoundingClientRect(), up = r.top - b.height - 4;
+  n.style.left = Math.max(8, Math.min(r.right - b.width, window.innerWidth - b.width - 8)) + 'px';
+  n.style.top = (up < 8 ? r.bottom + 4 : up) + 'px';
+  boxNoteTimer = setTimeout(() => { n.hidden = true; }, 7000);
+}
+/* what was typed in a number box, read whole or not at all: { v } or { why }. A comma is never guessed at: it is a
+   decimal point to some and a thousands mark to others */
+export function readEntry(text, blank) {
+  const t = text.trim();
+  if (t === '') return blank !== undefined ? { v: blank } : { why: 'Left empty' };
+  const v = Number(t);
+  if (isFinite(v)) return { v };
+  return { why: /\d\s*,/.test(t) || /,\s*\d/.test(t) ? 'A comma is not read (use a point for decimals)' : '\u201c' + (t.length > 20 ? t.slice(0, 19) + '\u2026' : t) + '\u201d is not a number' };
+}
+const refusalText = (why, kept) => why + (kept ? ': ' + kept + ' kept' : ': not changed');
+
+/* A plain number input. `onValue` receives a number (or `blank` when emptied). It may refuse one, leaving things as they
+   were: by returning why ("Must be over 0"), or false. An entry that is refused, or does not read as a number, is refused
+   whole: the value from before the edit comes back, no Undo step is left, and the box says why (boxNote).
+   opts.onTake: called as a value is about to be taken. */
 export const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
 export function numInput(id, get, onValue, opts = {}) {
   const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
+  const fill = () => { inp.value = show(get()); };
+  const tryValue = v => { if (opts.onTake) opts.onTake(); const r = onValue(v); return r === false ? 'That cannot be used here' : typeof r === 'string' ? r : ''; };
+  // the entry finished: the box shows what is kept, and says why if that is not what was typed
+  const finish = (why, at) => { fill(); inp._refused = !!why; boxNote(inp, why ? refusalText(why, inp.value) : '', at); };
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
   // its first digit alone (the 1 of 12 branches) does not take effect on the way
   if (opts.commit) {
     // (opts.blank: what an emptied box means, where it means something)
-    inp.addEventListener('change', () => { const raw = inp.value.trim(), v = raw === '' ? opts.blank : Number(raw); if (raw === '' ? opts.blank !== undefined : isFinite(v)) { checkpoint(); onValue(v); changed(true); } inp.value = show(get()); });
-    bindSync(inp, () => { inp.value = show(get()); });
+    inp.addEventListener('change', () => {
+      const at = inp.getBoundingClientRect(), q = readEntry(inp.value, opts.blank);
+      let why = q.why || '';
+      if (!why) {
+        const before = snapshot();
+        why = tryValue(q.v);
+        if (why) { if (dropStep(before)) changed(true); }
+        else { if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }     // (a step of onValue's own is the step)
+      }
+      finish(why, at);
+    });
+    inp.addEventListener('input', () => boxNote(inp, ''));
+    bindSync(inp, fill);
     return inp;
   }
   // Typing is kept apart from the bench: each keystroke takes the value at once (the part holds it), and what the bench
   // does with it (the panel's readouts, the trace, the 3D view, the workers: changed) waits until the typing pauses
   // (EDIT_SETTLE ms), or Enter or leaving the box, so a key never waits on a slow bench. One Undo step an edit, as before.
-  let settle = 0, owed = false;
+  // A keystroke that leaves what cannot be read or used (the comma of 12,5) puts the value from before the edit back.
+  let settle = 0, owed = false, edit = null;              // edit: { was, why, took, step, ahead } while one goes on
   const flush = () => { clearTimeout(settle); settle = 0; if (owed) { owed = false; changed(false); } };
-  inp.addEventListener('input', () => {
-    const raw = inp.value.trim();
-    let v;
-    if (raw === '') { if (opts.blank === undefined) return; v = opts.blank; }
-    else { v = Number(raw); if (!isFinite(v)) return; }
-    beginEdit(); onValue(v);
-    owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE);
-  });
-  inp.addEventListener('change', () => { flush(); endEdit(); inp.value = show(get()); });
-  inp.addEventListener('blur', () => { flush(); endEdit(); });
-  bindSync(inp, () => { inp.value = show(get()); });
+  const owe = () => { owed = true; clearTimeout(settle); settle = setTimeout(flush, EDIT_SETTLE); };
+  const typed = () => {
+    if (!edit) edit = { was: get(), why: '', took: false, step: null, ahead: null };
+    const q = readEntry(inp.value, opts.blank);
+    edit.why = q.why || '';
+    if (!edit.why) {
+      const before = editing ? null : snapshot(), ahead = future;
+      edit.why = tryValue(q.v);
+      if (!edit.why) {
+        if (before !== null) { checkpointWith(before); editing = true; edit.step = before; edit.ahead = ahead; }
+        edit.took = true; owe();
+        return;
+      }
+    }
+    if (edit.took) { edit.took = false; onValue(edit.was); owe(); }
+  };
+  const done = () => {
+    const e = edit, at = inp.getBoundingClientRect(); edit = null;
+    flush(); endEdit();
+    if (!e) return;
+    const redraw = !!e.why && e.step !== null && dropStep(e.step, e.ahead);
+    finish(e.why, at);
+    if (redraw) changed(true);
+  };
+  inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
+  inp.addEventListener('change', () => { if (!edit) typed(); done(); });
+  inp.addEventListener('blur', done);
+  bindSync(inp, fill);
   return inp;
 }
 
@@ -228,7 +298,7 @@ export function propTable(el, rows) {
     if ('dflt' in r) bindSync(row, () => { const v = getPath(el, r.path); row.classList.toggle('dflt', v === r.dflt || (v === undefined || v === null || v === 0) && (r.dflt === null || r.dflt === 0)); });
     // a count that follows the bench's accuracy until it is typed in (r.auto: does it follow now; r.onEdit: it was typed)
     if (r.auto) bindSync(row, () => { row.classList.toggle('dflt', !!r.auto()); });
-    if (r.onEdit) P.inp.addEventListener('change', () => { r.onEdit(); changed(true); });
+    if (r.onEdit) P.inp.addEventListener('change', () => { if (!P.inp._refused) { r.onEdit(); changed(true); } });
     if (r.row) r.row(row);
     T.append(row);
     if (P.box) T.append(h('div', { class: 'rt-pt-box' }, P.box));

@@ -5444,6 +5444,32 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box reads the whole entry or none of it: \u201c-12,5\u201d and \u201c5+5\u201d put the old value back, say why at the box and leave no Undo step',
+    why: 'the start of an entry taken as the whole of it is a wrong number on the bench with nothing said (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('entry', [src({ name: 'L', x: -20, rays: 5 }), screen({ name: 'Sc', x: 40 })]));
+      J.select('L'); await wait(50);
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      // a key at a time, as a person types it, with a pause long enough for the bench to follow each
+      const type = async (n, t, slow) => {
+        const inp = box(n), steps = J.historyInfo().steps, seen = []; inp.focus(); inp.value = '';
+        for (const ch of t) { inp.value += ch; inp.dispatchEvent(new W.Event('input', { bubbles: true })); if (slow) await wait(180); }
+        seen.push(J.byName('L').x);                                   // what the bench holds with it all typed, before Enter
+        inp.dispatchEvent(new W.Event('change', { bubbles: true }));
+        return { x: J.byName('L').x, held: seen[0], shows: box(n).value, said: said(), steps: J.historyInfo().steps - steps };
+      };
+      const back = r => r.x === -20 && r.held === -20 && r.shows === '-20' && r.steps === 0;
+      const comma = await type('X', '-12,5'), slow = await type('X', '-12,5', true), sum = await type('X', '5+5'), word = await type('X', 'abc'), none = await type('X', '');
+      const good = await type('X', '-1.25e1');
+      const ok = [comma, slow, sum, word].every(back) && /point for decimals/.test(comma.said) && /not a number/.test(sum.said) && good.x === -12.5 && good.steps === 1 && good.said === '';
+      if (!ok) console.log('entry', JSON.stringify({ comma, slow, sum, word, none, good }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A menu, a middle drag and a text field keep the arrows off the bench',
     why: 'The canvas can still have focus under its context menu. No arrow should shift the view there, during a drag or while editing text.',
     want: 1, tol: 0, unit: '',

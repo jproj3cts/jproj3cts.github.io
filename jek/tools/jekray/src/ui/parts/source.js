@@ -126,8 +126,8 @@ function drawSource(el, sel) {
 function edgeRows(el) {
   if (el.softAuto !== false) el.soft = fanEdgeAuto(el.width, el.popN);
   return [
-    // typing a value, 0 included, ends the automatic one: caught on the way down, before the field takes the value
-    { name: 'Edge softness', path: 'soft', unit: 'mm', row: r => r.addEventListener('input', ev => { if (ev.target.tagName === 'INPUT' && ev.target.type === 'text') el.softAuto = false; }, true) },
+    // typing a value, 0 included, ends the automatic one
+    { name: 'Edge softness', path: 'soft', unit: 'mm', opts: { onTake: () => { el.softAuto = false; } } },
     { name: 'Automatic: just enough for the field grid', tick: () => { const a = fanEdgeAuto(el.width, el.popN); if (el.softAuto !== false && el.soft !== a) el.soft = a; return el.softAuto !== false; },
       set: on => { el.softAuto = on; if (on) el.soft = fanEdgeAuto(el.width, el.popN); } }];
 }

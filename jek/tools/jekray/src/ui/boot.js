@@ -108,7 +108,7 @@ import { wireFigure } from '../io/figure.js';
 import { wireVideo } from '../io/video.js';
 import { wireTasters } from '../io/tasters.js';
 import { gatherData } from '../engines/data-export.js';
-import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, wireTours } from './tours.js';
+import { endTour, nameInput, openDemo, startNewBench, startTour, tour, TOURS, tourTick, updateEmpty, wireTours } from './tours.js';
 import { wireMenus } from './menus.js';
 import { wireSweepsWindow } from './sweeps-window.js';
 import { modAsk, modLoad, modPrepare, modReset, wireMods } from '../io/mods.js';
@@ -539,6 +539,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
       return sensitivity(vars, this.byName(targetName), key);
     },
     stackAmp,
+    emptyCard() { updateEmpty(true); return document.getElementById('emptyHint'); },                          // the card on a tab with no part in play
     system() { return (lastTrace.systems || {})[project.tab] || null; },
     // several parameters [[name, path]] against goals [{ target, key, goal, targetVal, weight }]
     optimiseMany(vars, terms, opts) { const r = optimiseMany(vars.map(([n, p]) => [this.byName(n), p]), terms.map(q => Object.assign({}, q, { target: this.byName(q.target) })), opts);

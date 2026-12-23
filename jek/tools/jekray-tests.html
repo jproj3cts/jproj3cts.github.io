@@ -6359,6 +6359,22 @@ const TESTS = [
     },
   },
   {
+    name: 'A bench whose parts are all suppressed says so, and brings them back; one with none says it is empty',
+    why: 'with every part suppressed the card said This bench is empty (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const card = () => { const c = J.emptyCard(), t = c ? c.textContent : ''; return t; };
+      J.load(bench('off', [])); const none = card();
+      J.load(bench('off', [src({ name: 'HeNe' }), screen({ name: 'Screen', x: 60 })])); const some = card();
+      J.suppress('HeNe'); const one = card(); J.suppress('Screen'); const all = card();
+      const c = J.emptyCard(); if (c) c.querySelector('button').click();
+      const back = J.serialize().elements.filter(e => e.suppressed).length, after = card();
+      const ok = /This bench is empty/.test(none) && !some && !one && /All 2 parts here are suppressed/.test(all) && !/empty/.test(all) && back === 0 && !after;
+      if (!ok) console.log('empty card', JSON.stringify({ none, some, one, all, back, after }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     light: 'rays',
     name: 'Right-click › Suppress takes a part out of the bench and the light, struck through in the list; Undo and Unsuppress bring it back',
     why: 'the Michelson: Fixed mirror right-clicked on the bench and suppressed is saved so, not drawn, its name not shown, not picked by a click, and the light no longer meets it (the trace changes); in the Bench panel’s list its name is struck through, its panel says it is suppressed; one Undo puts all back; suppressed again, its row’s right-click › Unsuppress brings it back; two parts selected suppress together, in one step (1 when all hold)',

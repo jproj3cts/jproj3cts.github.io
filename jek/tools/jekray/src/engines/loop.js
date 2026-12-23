@@ -379,7 +379,7 @@ export function loopSeeds(lkey) {
   for (const S of Sys.servos) {
     const Q = R && R.servos[S.id];
     // (a loop that could not be solved: its output is not worked out, and nor is anything it drives)
-    if (Q && Q.refused) M.set(S.id, { S: ELEC_IN.refusedSig('V', Q.refused), notes: Q.notes || [] });
+    if (Q && Q.refused) M.set(S.id, { S: ELEC_IN.refusedSig('V', Q.refused, 'the servo\u2019s loop is not solved'), notes: Q.notes || [] });
     else if (Q) { const o = flat(Q.u); if (Q.psdU) o.psd = Float64Array.from(Q.psdU); M.set(S.id, { S: o, notes: Q.notes || [] }); }
     else M.set(S.id, { S: flat(offOf(S)), notes: [R ? 'Not in a loop through the light' : 'Working out the loop\u2026'] });
   }

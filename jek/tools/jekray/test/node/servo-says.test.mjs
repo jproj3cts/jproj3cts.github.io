@@ -1,0 +1,43 @@
+/* What a servo's bench says of itself (engines/loop.js, engines/elec.js): a loop that is not solved is never called
+   clipped; a run that ends before the loop has settled says so, and one that has does not. The bench is a Michelson
+   interferometer with one mirror on a piezo, held on the side of its fringe at 1.26 V. */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { workerShim } from '../../src/worker/shim.js';
+globalThis.self = globalThis;
+globalThis.location = { hostname: '', hash: '', search: '', href: '' };
+workerShim();
+const { loadProject, getEl } = await import('../../src/state/elements.js');
+const TRACE = await import('../../src/engines/trace.js');
+const { ELEC, solve } = await import('../../src/engines/elec.js');
+const { loopOf } = await import('../../src/engines/loop.js');
+
+const mirror = (id, name, x, y, angle, o) => Object.assign({ id, type: 'mirror', name, x, y, angle, length: 25.4 }, o);
+const wires = [['pd', 0, 'servo', 0], ['dc', 0, 'servo', 1], ['servo', 2, 'm1', 0]].map(([a, i, b, j]) => ({ a: [a, i], b: [b, j], wire: true }));
+export const michelson = ({ y = 25, light = 'gauss', servo = {} } = {}) => ({ format: 'jekray', version: 1, name: 't',
+  light: { rays: light === 'rays', envelope: light === 'gauss', field: light === 'field' }, fibres: JSON.parse(JSON.stringify(wires)), elements: [
+    { id: 's', type: 'source', name: 'Source 1', x: -80, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 1, z0: 50, width: 2 },
+    { id: 'bs', type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50 },
+    mirror('m1', 'Mirror 1', 25, 0, 180, { piezo: true, piezoK: 20 }), mirror('m2', 'Mirror 2', 0, y, 270),
+    { id: 'pd', type: 'detector', name: 'Detector 1', x: 0, y: -40, angle: 90, length: 3.6, gain: 10000 },
+    { id: 'servo', type: 'elec', kind: 'servo', name: 'Servo', x: 150, y: -150, angle: 0, ...servo },
+    { id: 'dc', type: 'elec', kind: 'dc', name: 'DC', x: -150, y: -150, angle: 0, v: 1.26 }] });
+const open = o => { loadProject(michelson(o)); TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); };
+/* all a bench says of its loop: every note, and the rows of the three parts in it */
+const says = () => [...solve().warn.values()].flat().concat(ELEC.readout(getEl('servo'))[0].map(r => r.join(': ')),
+  ...['m1', 'pd'].map(id => ELEC.moreReadout(getEl(id), null)[0].map(r => r.join(': '))));
+
+test('a loop that is not solved is said to be that, not clipped', () => {
+  open({ light: 'rays' });
+  assert.ok(loopOf(getEl('servo')).refused);
+  const S = says();
+  assert.ok(!S.some(t => /clipped/i.test(t)), 'nothing on the bench is clipped: ' + S.filter(t => /clipped/i.test(t)).join(' | '));
+  assert.ok(S.some(t => /Mirror 1.*loop is not solved/.test(t)) || S.some(t => /^Note: Its piezo input.*loop is not solved/.test(t)), S.join(' | '));
+});
+
+test('a steering mirror driven by a loop that is not solved is refused with it, not left as if undriven', () => {
+  const B = michelson({ light: 'rays' });
+  Object.assign(B.elements[2], { piezo: false, steer: true, steerK: 0.001 });
+  loadProject(B); TRACE.setLastTraceKey(null); TRACE.traceScene();
+  assert.ok((solve().warn.get('m1') || []).some(n => /turn input is not worked out/.test(n)), JSON.stringify([...solve().warn]));
+});

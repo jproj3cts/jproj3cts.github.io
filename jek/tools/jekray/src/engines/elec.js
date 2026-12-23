@@ -612,8 +612,11 @@ function commonF0(T, hmax) {
   for (let k = 1; b / k >= top / hmax * (1 - 1e-9); k++) if (ok(b / k)) return b / k;
   return 0;
 }
-/* a signal that is not worked out, and why: it reads nothing, and every block it reaches is refused too */
-function refusedSig(unit, why) { const S = zero(unit || 'V'); S.refused = why; return S; }
+/* a signal that is not worked out, and why: it reads nothing, and every block it reaches is refused too. cause: what kept
+   it from being worked out where that is not a clipping (a loop not solved, a light model that does not read it), carried
+   on with it, so what it reaches says that */
+function refusedSig(unit, why, cause) { const S = zero(unit || 'V'); S.refused = why; if (cause) S.cause = cause; return S; }
+const upstreamWhy = S => S.cause ? 'not worked out (' + S.cause + ')' : 'clipped upstream and not worked out';
 /* the standard normal's distribution and density (erf by Abramowitz and Stegun 7.1.26, to 1.5e-7) */
 function stdPhi(x) {
   const z = Math.abs(x) / Math.SQRT2, t = 1 / (1 + 0.3275911 * z);
@@ -958,7 +961,7 @@ export function solve(lite) {
         const base = portsOf(E).length - elecExtra(E).length;
         elecExtra(E).forEach((P, k) => {
           // (through the actuator's own response, where it has one)
-          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, S: Fa.length ? through(S0, f => factorsH(Fa, f), S0.unit) : S0 }); }
+          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, S: Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0 }); }
         });
         // (a QPD read as its three outputs, each through time on its own)
         if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of QPD_CH) dets.push({ el: E, ch }); else dets.push({ el: E }); }
@@ -967,11 +970,11 @@ export function solve(lite) {
       // a drive that could not be worked out (clipped upstream): the light it moves is not worked out either
       const bad = drives.filter(D => D.S && D.S.refused);
       if (bad.length) {
-        for (const D of bad) note(D.el, 'Its ' + D.port + ' input is clipped upstream and not worked out: it stands at rest on the bench, and the photodiodes read nothing worked out');
+        for (const D of bad) note(D.el, 'Its ' + D.port + ' input is ' + upstreamWhy(D.S) + ': it stands at rest on the bench, and the photodiodes read nothing worked out');
         for (const D of dets) {
           const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
-          out.set(pkey(E.id, k), refusedSig('V', 'a drive clipped upstream'));
-          if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'A drive on the bench (' + bad[0].el.name + ') is clipped upstream and not worked out: neither is the light here');
+          out.set(pkey(E.id, k), refusedSig('V', bad[0].S.cause ? 'a drive not worked out' : 'a drive clipped upstream', bad[0].S.cause));
+          if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'A drive on the bench (' + bad[0].el.name + ') is ' + upstreamWhy(bad[0].S) + ': neither is the light here');
         }
         curDrives = drives.filter(D => !(D.S && D.S.refused));
         optState = 2;
@@ -982,7 +985,7 @@ export function solve(lite) {
       for (const D of dets) {
         const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
         const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(E).refused : '';
-        if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model')); continue; }
+        if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model', 'its light is not read in this light model')); continue; }
         if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out from the diffracted field, at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
@@ -1007,10 +1010,10 @@ export function solve(lite) {
     // (or one still being worked out: so is everything from it)
     const pendIn = refusedIn >= 0 && !!In[refusedIn].pending;
     if (refusedIn >= 0 && (el.kind === 'scope' || el.kind === 'spec'))
-      In.forEach((S, i) => { if (S && S.refused) note(el, 'Input ' + K.ins[i] + (S.pending ? ' is still being worked out: it is drawn when it is' : ' is clipped upstream and not worked out: it is not drawn')); });
+      In.forEach((S, i) => { if (S && S.refused) note(el, 'Input ' + K.ins[i] + (S.pending ? ' is still being worked out: it is drawn when it is' : ' is ' + upstreamWhy(S) + ': it is not drawn')); });
     if (refusedIn >= 0 && el.kind !== 'scope' && el.kind !== 'spec') {
-      note(el, 'Input ' + K.ins[refusedIn] + (pendIn ? ' is still being worked out: so is this' : ' is clipped upstream and not worked out: neither is this'));
-      const why = 'input clipped upstream', mk = () => pendIn ? pendingSig('V') : refusedSig('V', why);
+      note(el, 'Input ' + K.ins[refusedIn] + (pendIn ? ' is still being worked out: so is this' : ' is ' + upstreamWhy(In[refusedIn]) + ': neither is this'));
+      const cause = In[refusedIn].cause, why = cause ? 'input not worked out' : 'input clipped upstream', mk = () => pendIn ? pendingSig('V') : refusedSig('V', why, cause);
       K.outs.forEach((_, j) => set(j, mk()));
       (K.late || []).forEach(q => { if (q[1] === 'out') setLate(q[0], mk()); });
       if (el.kind === 'lockin' || el.kind === 'daq') lock.set(el.id, el.kind === 'lockin' ? { ok: false, refused: why } : null);
@@ -1881,6 +1884,7 @@ function makeOptic(kind, x, y) {
 }
 function describe(S) {
   if (S.pending) return [['Being worked out', 'From the diffracted field at each level of its drive, in the background']];
+  if (S.refused && S.cause) return [['Not worked out', S.cause[0].toUpperCase() + S.cause.slice(1) + ': see the notes']];
   if (S.refused) return [['Not worked out', 'Clipped past what can be followed (' + S.refused + '): see the notes']];
   const u = S.unit, rows = [];
   rows.push(['DC', elecFmtSig(S.dc, u)]);

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { NUDGE_DAYS, nudgeCapOk, returnDue } from '../../src/core/nudge.js';
+import { NUDGE_DAYS, nudgeCapOk, offerDue, returnDue } from '../../src/core/nudge.js';
 
 const DAY = 864e5, NOW = Date.UTC(2026, 9, 21, 12);
 const due = o => returnDue(Object.assign({ on: true, restored: true, again: false, signedOut: true, parts: 3, busy: false, arrived: '&', last: 0, now: NOW }, o));
@@ -23,6 +23,12 @@ test('not over a link that opens something of its own', () => {
   for (const a of ['#p=zABC&', '#s=ABCDEFGHIJ&', '#demo=michelson&', '&?demo=michelson', '#tour=focus&', '#examples&', '#pro&', '#benches&', '&?pack=https://x', '&?jekinvite=t', '&?jekauth=signed_in', '&?jekbilling=success'])
     assert.equal(due({ arrived: a }), false, a);
   for (const a of ['&', '&?src=ig-spectrometer', '#&', '&?probe=1']) assert.equal(due({ arrived: a }), true, a);
+});
+test('a free account is offered in a note only to someone known to be signed out', () => {
+  assert.equal(offerDue({ on: true, known: true, signedIn: false }), true);
+  assert.equal(offerDue({ on: true, known: false, signedIn: false }), false, 'the account still being looked up (or the API out of reach)');
+  assert.equal(offerDue({ on: true, known: true, signedIn: true }), false, 'signed in');
+  assert.equal(offerDue({ on: false, known: true, signedIn: false }), false, 'no accounts here');
 });
 test('one cap for all of them: once a week', () => {
   assert.equal(NUDGE_DAYS, 7);

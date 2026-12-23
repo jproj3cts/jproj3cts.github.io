@@ -16690,6 +16690,192 @@ const TESTS = [
       } finally { rig.style.cssText = keep; J.select(null); await wait(250); }
     },
   },
+  { group: 'Finding the way about' },
+  {
+    name: 'A part picked at the bench\u2019s right edge stays in view beside its panel, and one well inside moves nothing',
+    why: 'the panel takes the right 330 px of the bench and lay over the part it was opened for: the view moves by the least that shows the part, when the panel would cover it, and otherwise what is drawn stays where it was on the screen (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async () => { for (let i = 0; i < 6; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const at = n => { const r = D.getElementById('bench').getBoundingClientRect(), v = J.serialize().view, e = J.byName(n); return [r.left + r.width / 2 + (e.x - v.cx) * v.scale, r.right]; };
+      const pick = async x => {
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x, y: 0, angle: 180, length: 25 }] }); await frames();
+        const a = at('M'); J.select('M'); await frames(); const b = at('M'); J.select(null); await frames(); return { from: a[0], right0: a[1], to: b[0], right: b[1] };
+      };
+      const half = D.getElementById('bench').getBoundingClientRect().width / 2 / 5;
+      const edge = await pick(half - 12), mid = await pick(-20);
+      const ok = edge.right < edge.right0 - 200 && edge.from > edge.right && edge.to < edge.right - 62 && edge.to > edge.right - 90 && Math.abs(mid.to - mid.from) < 1;
+      if (!ok) console.log('beside the panel', JSON.stringify({ edge, mid }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The page says it is loading until its bench is drawn, and not after',
+    why: 'the line is in the page\u2019s own markup, before the app\u2019s code, so it shows while that is still being read; the bench drawn, it is gone (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const text = await (await fetch(rigWin().location.pathname)).text(), at = text.indexOf('id="stageLoading"');
+      return at > 0 && at < text.indexOf('<script', at) && !rigDoc().getElementById('stageLoading') ? 1 : 0;
+    },
+  },
+  {
+    name: 'A tour\u2019s card holds its step\u2019s words and buttons, and nothing else',
+    why: 'the offer of a free account, there on the last step alone, was put in as the word \u201cnull\u201d on every other: 1 when the first step\u2019s card has no such word',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.tourStart('focus');
+      try { const c = rigDoc().getElementById('coach'); return c && /Focus a laser beam/.test(c.textContent) && !/null/.test(c.textContent) ? 1 : 0; } finally { J.tourEnd(); }
+    },
+  },
+  {
+    name: 'A tour highlights the parts bar\u2019s button that holds the part it asks for, then the part in its list',
+    why: 'the tour said \u201c+ Add part\u201d and \u201cLens\u201d, which no button on the screen says, and highlighted Add: now the Sources button at the first step, and Source itself once its list is open (1 when both hold and the words name no \u201c+ Add part\u201d)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      J.tourStart('focus');
+      const D = rigDoc(), on = () => [...D.querySelectorAll('.rt-pulse')];
+      try {
+        const words = !/Add part/.test(D.getElementById('coach').textContent), a = on(), btn = a.length === 1 && /Sources/.test(a[0].title) && a[0].matches('.rt-rgroup');
+        if (!btn) return 0;
+        a[0].click(); J.tourTick();
+        const b = on(), tile = b.length === 1 && b[0].dataset.add === 'source' && b[0].getClientRects().length > 0;
+        D.body.click();
+        return words && tile ? 1 : 0;
+      } finally { J.tourEnd(); }
+    },
+  },
+  {
+    name: 'The tour\u2019s source is put where it can be seen, with its panel open beside the bench',
+    why: 'the panel that opens as the source is added takes 330 px of the bench, and the tour put the source 90 mm left of the middle of what was left, off its edge: 1 when the source, 20 mm long, is inside the bench',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.tourStart('focus'); await frames(4);
+      try {
+        const name = J.add('source'); await frames(4);
+        J.tourTick(); await frames(4);
+        const w = D.getElementById('bench').getBoundingClientRect().width, v = J.serialize().view, x = w / 2 + (J.byName(name).x - v.cx) * v.scale;
+        if (!(x - 20 * v.scale > 0 && x < w)) console.log('tour source', x, w, v.scale);
+        return D.getElementById('panel').style.display !== 'none' && x - 20 * v.scale > 0 && x < w ? 1 : 0;
+      } finally { J.tourEnd(); }
+    },
+  },
+  {
+    name: 'The periscope tour leaves its first mirror in the beam and raises only the second',
+    why: 'asking for a second mirror, the tour raised the one already there by 100 mm out of the beam and left the new one where it fell, so the steps after could not be done: 1 with the first still at 75 mm and the second at 175 mm, over it; and the 3D view\u2019s own hint does not lie over the tour\u2019s card',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const ticks = async n => { let t; for (let i = 0; i < n; i++) { await frames(3); t = J.tourTick(); } return t; };
+      J.tourStart('periscope');
+      try {
+        J.add('source'); await ticks(1);
+        await J.view3d.set(true); await ticks(1);
+        const a = J.add('mirror'); await ticks(3);
+        J.set(a, { tip: 45 }); const at = await ticks(3), z1 = J.byName(a).z === undefined ? 75 : J.byName(a).z;
+        const b = J.add('mirror'); await ticks(2);
+        const m1 = J.byName(a), m2 = J.byName(b), hint = D.querySelector('.rt-v3dhint');
+        const ok = at && at.i === 4 && z1 === 75 && m2.z === 175 && m2.x === m1.x && m2.y === m1.y && !hint.getClientRects().length;
+        if (!ok) console.log('periscope tour', JSON.stringify({ at, z1, m1: [m1.x, m1.y, m1.z], m2: [m2.x, m2.y, m2.z], hint: hint.getClientRects().length }));
+        return ok ? 1 : 0;
+      } finally { J.tourEnd(); await J.view3d.set(false); }
+    },
+  },
+  {
+    name: 'Undo after another bench is opened brings back the bench there was: its name, light, settings and view',
+    why: 'Undo put back the parts alone, under the opened bench\u2019s name, light model and view; now everything the bench had, and Redo the opened one again (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const seen = () => { const s = J.serialize(); return JSON.stringify([D.getElementById('projName').value, s.name, s.light, s.ghosts, s.snap, s.maxBounces, s.notes, s.tab, s.benches, s.elements.map(e => e.name)]); };
+      J.load({ format: 'jekray', version: 1, name: 'Mine', ghosts: true, snap: 2, maxBounces: 77, notes: 'my notes', light: { rays: true, envelope: false, field: false }, tab: 'b2',
+        benches: [{ id: 'b1', name: 'One', view: { cx: 1, cy: 2, scale: 3 } }, { id: 'b2', name: 'Two', view: { cx: -23, cy: 7, scale: 5 } }], elements: [{ type: 'lens', id: 'L', name: 'My lens', x: 0, y: 0, angle: 0, bench: 'b2' }] });
+      await wait(60);
+      const mine = seen();
+      J.openFileData({ format: 'jekray', version: 1, name: 'Theirs', light: { rays: false, envelope: false, field: true }, view: { cx: -15, cy: 2.8, scale: 6.76 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 0 }] }, 'theirs');
+      await wait(60);
+      const theirs = seen();
+      J.undo(); await wait(60); const back = seen();
+      J.redo(); await wait(60); const again = seen();
+      const ok = back === mine && again === theirs && mine !== theirs;
+      if (!ok) console.log('undo an opened bench\n' + [mine, back, theirs, again].join('\n'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A button of the parts rail dragged onto the bench opens its list, which stays open',
+    why: 'dragging the Lenses button onto the bench did nothing at all: now its list opens to pick or drag the lens from, and the click the browser sends as the button is let go over the bench does not close it (1 when both hold and no part was added)',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const W = rigWin(), D = rigDoc(), b = [...D.querySelectorAll('.rt-rgroup')].find(x => /: Lenses$/.test(x.title)), bench = D.getElementById('bench'), r = b.getBoundingClientRect(), n = J.serialize().elements.length;
+      const ev = (t, type, x, y, buttons) => t.dispatchEvent(new W.PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', button: type === 'pointermove' ? -1 : 0, buttons, clientX: x, clientY: y }));
+      const x = r.left + 10, y = r.top + 10;
+      ev(b, 'pointerdown', x, y, 1); ev(b, 'pointermove', x + 3, y + 3, 1); ev(bench, 'pointermove', x + 80, y + 250, 1); ev(bench, 'pointerup', x + 80, y + 250, 0); ev(D.getElementById('stage'), 'click', x + 80, y + 250, 0);
+      const fly = D.querySelector('.rt-flyout'), open = !fly.hidden && !!fly.querySelector('[data-add="lens"]');
+      D.body.click();
+      return open && fly.hidden && J.serialize().elements.length === n ? 1 : 0;
+    },
+  },
+  {
+    name: 'The bench\u2019s name stays in the bar at every window width',
+    why: 'signed out, a change that put the dot on Save hid the name in windows from 1100 to 1262 px wide: at each width it is shown, at least 80 px of it (56 in the narrowest), clear of what is on either side (the number of widths where it is)',
+    want: 8, tol: 0, unit: '',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, name: 'Michelson interferometer', elements: [] });
+      const rig = document.getElementById('rig'), D = rigDoc(), W = rigWin(), was = rig.style.width, ids = ['btnGetPro', 'acct', 'saveDot'], hid = ids.map(i => D.getElementById(i).hidden);
+      let n = 0;
+      try {
+        for (const i of ids) D.getElementById(i).hidden = false;
+        for (const w of [970, 1060, 1100, 1160, 1272, 1280, 1366, 1920]) {
+          rig.style.width = w + 'px';
+          for (let i = 0; i < 5; i++) await new Promise(r => W.requestAnimationFrame(r));
+          const N = D.getElementById('projName'), r = N.getBoundingClientRect(), R = D.querySelector('.rt-bar .rt-right').getBoundingClientRect(), L = D.querySelector('.rt-bar .rt-quick').getBoundingClientRect(), B = D.querySelector('.rt-bar').getBoundingClientRect();
+          const ok = W.getComputedStyle(N).visibility === 'visible' && r.width >= (w < 1000 ? 56 : 80) && r.left >= L.right - 1 && r.right <= R.left + 1 && R.right <= B.right + 1;
+          if (ok) n++; else console.log('bench name at ' + w, r.left, r.right, L.right, R.left, R.right, B.right);
+        }
+      } finally { ids.forEach((id, i) => { D.getElementById(id).hidden = hid[i]; }); rig.style.width = was; }
+      return n;
+    },
+  },
+  {
+    name: 'The shortcuts window opens at its top',
+    why: 'the browser scrolled it to the first thing that takes the focus, a link at its foot, so it opened at its very end: 1 when it is longer than its window and starts at the top, from the menu and by the ? key',
+    want: 1, tol: 0, unit: '',
+    run: () => {
+      const D = rigDoc(), dlg = D.getElementById('helpDialog'), top = () => dlg.open && dlg.scrollHeight > dlg.clientHeight && dlg.scrollTop === 0;
+      D.getElementById('btnHelp').click(); const a = top(); dlg.close();
+      D.body.dispatchEvent(new (rigWin().KeyboardEvent)('keydown', { key: '?', bubbles: true })); const b = top(); dlg.close();
+      return a && b ? 1 : 0;
+    },
+  },
+  {
+    name: 'The minimap draws each beam in its own colour',
+    why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), hue = async nm => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, view: { cx: 0, cy: 0, scale: 6 }, elements: [{ type: 'source', id: 'S', name: 'S', x: 0, y: 0, angle: 0, wavelength: nm, width: 2, gauss: true, w0: 1 }, { type: 'screen', id: 'T', name: 'T', x: 900, y: 0, angle: 180, length: 20 }] });
+        for (let i = 0; i < 6; i++) await new Promise(r => rigWin().requestAnimationFrame(r));
+        const c = D.getElementById('minimap'); if (c.hidden) return 0;
+        const d = c.getContext('2d').getImageData(Math.round(c.width * 0.5), 0, Math.round(c.width * 0.2), c.height).data;
+        let v = 0; for (let i = 0; i < d.length; i += 4) v += (d[i + 1] - d[i]) * d[i + 3];
+        return v;
+      };
+      return await hue(532) > 0 && await hue(633) < 0 ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part\u2019s Position says Z is its height, and X and Y say which way they go',
+    why: 'two people swept Z to move a lens along the beam: the row reads Z (height) while the setting\u2019s name, in the Sweeps dock and to a screen reader\u2019s label, stays Z (mm) (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc();
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0 }] }); J.select('L');
+      const row = t => [...D.querySelectorAll('#panel .rt-pt-name')].find(l => l.textContent === t), z = row('Z (mm)'), x = row('X (mm)'), y = row('Y (mm)');
+      const says = z && W.getComputedStyle(z, '::after').content.replace(/["\\\\]/g, '').includes('height'), one = z && z.getBoundingClientRect().height < 30;
+      return says && one && /right/.test(x.parentElement.title) && /up/.test(y.parentElement.title) && /height/i.test(z.parentElement.title) ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

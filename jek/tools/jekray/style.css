@@ -1,3 +1,8 @@
+  /* until Source Sans arrives, Arial at its width stands in (Latin only, as the files are), so the bar's menus do not move
+     under the pointer when it does; it is never used once the font is here */
+  @font-face { font-family: 'Source Sans stand-in'; font-weight: 400; src: local('Arial'), local('ArialMT'), local('Liberation Sans'); size-adjust: 92%; unicode-range: U+20-7E, U+A0-FF, U+2013-2026; }
+  @font-face { font-family: 'Source Sans stand-in'; font-weight: 600 700; src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'); size-adjust: 90%; unicode-range: U+20-7E, U+A0-FF, U+2013-2026; }
+  :root { --jek-sans: "Source Sans 3", "Source Sans stand-in", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
   /* Ray tracer: page-specific styles. Site tokens come from jek.css. */
   :root {
     /* the site is flat (no shadows); here menus, popovers and the bench's overlays still float */
@@ -251,6 +256,7 @@
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 6; max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
+  .rt-stage:has(.rt-coach) .rt-v3dhint { display: none; }   /* a tour's card is in the same corner, and says what to do */
   .rt-v3dhint.faded { opacity: 0; transition: opacity 0.6s ease 1.5s; }
   .rt-benchtabs {
     position: absolute; left: 0; bottom: 0; z-index: 5; max-width: calc(100% - 7rem);
@@ -390,6 +396,7 @@
   .rt-measurebar button { font: 600 0.75rem var(--jek-sans); color: var(--jek-ink-soft); background: var(--rt-chip); border: 0; border-right: 1px solid rgba(0,0,0,0.12);
     padding: 0.35rem 0.8rem; cursor: pointer; }
   .rt-measurebar button:first-child { border-radius: 2px 0 0 2px; } .rt-measurebar button:last-child { border-radius: 0 2px 2px 0; border-right: 0; }
+  .rt-measurebar span { position: absolute; left: 50%; bottom: calc(100% + 0.3rem); transform: translateX(-50%); padding: 0.25rem 0.6rem; border-radius: 2px; font: 0.75rem var(--jek-sans); white-space: nowrap; color: var(--jek-ink); background: var(--rt-chip); }
   .rt-measurebar button.on { background: var(--rt-surface); color: var(--jek-ink); box-shadow: inset 0 -2px 0 var(--jek-cyan); }
   .rt-addrow { flex: 1 1 0; flex-wrap: nowrap; min-width: 13.5rem; }   /* the palette switch and More always fit; Import wraps below on a phone */
   .rt-palette { display: flex; flex-wrap: nowrap; gap: 0.35rem; min-width: 0; overflow: hidden; }
@@ -563,6 +570,8 @@
   /* (a tick made the older way is its label, the box inside it: the words to the left, the box at the right edge) */
   .rt-panel label.rt-check.rt-pt-row { font-size: 0.875rem; font-weight: 400; color: var(--jek-ink-soft); cursor: pointer; margin: 0; gap: 0; }
   .rt-panel .rt-pt-row.rt-pt-cell > input[type="color"] { width: 2.6rem; height: 1.3rem; padding: 0; margin-right: 0.3rem; }
+  /* (a letter said in a word beside it, Z (height): shown only, the setting's name staying the letter) */
+  .rt-pt-name[data-aside]::after { content: ' (' attr(data-aside) ')'; }
   /* (a name shown short: its aside is in its tooltip) */
   .rt-panel .rt-pt .rt-pt-name[data-short], .rt-panel label.rt-check.rt-pt-row[data-short] { font-size: 0; }
   .rt-panel .rt-pt .rt-pt-name[data-short]::before, .rt-panel label.rt-check.rt-pt-row[data-short]::before { content: attr(data-short); font-size: 0.875rem; }
@@ -1191,7 +1200,7 @@
   .rt-coachhead span { font-size: 0.75rem; color: var(--jek-ink-soft); white-space: nowrap; }
   .rt-coach.rt-flash { animation: rt-flash 0.7s ease-out; }
   @keyframes rt-flash { 0% { box-shadow: 0 0 0 3px rgba(46, 160, 67, 0.9); } 100% { box-shadow: var(--jek-shadow, 0 4px 14px rgba(0,0,0,0.2)); } }
-  .rt-btn.rt-pulse { position: relative; z-index: 2; animation: rt-pulse 1.4s ease-in-out infinite; border-color: var(--jek-orange) !important; }
+  .rt-pulse { position: relative; z-index: 2; animation: rt-pulse 1.4s ease-in-out infinite; border-color: var(--jek-orange) !important; }
   @keyframes rt-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(244, 121, 62, 0.75); } 50% { box-shadow: 0 0 0 7px rgba(244, 121, 62, 0); } }
   .rt-empty[hidden] { display: none; }
   .rt-empty { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 4; max-width: min(26rem, calc(100% - 2rem)); padding: 1rem 1.1rem;
@@ -1199,7 +1208,7 @@
   .rt-empty p { margin: 0 0 0.75rem; font-size: 0.9rem; color: var(--jek-ink-soft); }
   .rt-empty b { color: var(--jek-ink); }
   .rt-empty .rt-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; justify-content: center; margin: 0; }
-  @media (prefers-reduced-motion: reduce) { .rt-btn.rt-pulse, .rt-coach.rt-flash { animation: none; } .rt-btn.rt-pulse { box-shadow: 0 0 0 3px rgba(244, 121, 62, 0.6); } }
+  @media (prefers-reduced-motion: reduce) { .rt-pulse, .rt-coach.rt-flash { animation: none; } .rt-pulse { box-shadow: 0 0 0 3px rgba(244, 121, 62, 0.6); } }
   .rt-keycols { columns: 2 22rem; column-gap: 1.6rem; }
   .rt-keycols h3 { break-after: avoid; margin: 0.2rem 0 0.35rem; font-size: 0.9rem; }
   .rt-shortcuts { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 0.8rem; margin: 0 0 0.9rem; font-size: 0.85rem; break-inside: avoid; }
@@ -1342,7 +1351,11 @@
   .rt-btn.rt-tbl { display: inline-flex; align-items: center; gap: 0.4rem; }
   .rt-tbl .ic { width: 15px; height: 15px; }
   .rt-bar .rt-file { margin: 0 auto; }
-  .rt-bar .rt-file.rt-squeezed { visibility: hidden; }
+  /* the name is always there: where the bar is short of room for it (ui/tours.js centreName), Share gives up its word, then
+     the fit and measure icons go (they are in the View menu), then group and ungroup (Edit); a name still too long ends in an ellipsis */
+  .rt-bar.rt-short #btnShare { gap: 0; font-size: 0; }
+  .rt-bar.rt-shorter .rt-quick [data-click], .rt-bar.rt-shortest #btnQGroup, .rt-bar.rt-shortest #btnQUngroup { display: none; }
+  .rt-bar.rt-shortest #projName { min-width: 3.5rem; }
   /* centred on the page when it clears both sides (ui/tours.js centreName) */
   @media (min-width: 961px) {
     .rt-bar { position: relative; }
@@ -1456,7 +1469,7 @@
     .rt-bar { flex-wrap: nowrap; }
     .rt-bar .rt-group { flex-wrap: nowrap; flex: none; }
     .rt-file { flex: 0 1 auto; min-width: 0; }
-    .rt-file .rt-name { flex: 0 1 var(--name-w, 15rem); width: var(--name-w, 15rem); min-width: 0; max-width: 26rem; }
+    .rt-file .rt-name { flex: 0 1 var(--name-w, 15rem); width: var(--name-w, 15rem); min-width: 5rem; max-width: 26rem; text-overflow: ellipsis; }
   }
   @media (max-width: 1140px) { #btnExamples, #btnShare { display: none; } }
   @media (max-width: 1040px) { .rt-quick [data-click], .rt-qsep { display: none; } }
@@ -1538,7 +1551,7 @@
   .rt-pkeeprow .rt-btn.rt-pzmx { color: var(--jek-ink); background: var(--rt-surface); border-color: var(--jek-line-2); }
   .rt-pkeeprow .rt-btn:disabled { color: var(--jek-ink-soft); background: none; border-color: var(--jek-line-2); cursor: default; }
   .rt-pfoot { margin: 0; padding: 0.45rem 0.7rem 0.55rem; border-top: 1px solid var(--jek-line); font-size: 0.75rem; color: var(--jek-ink-soft); }
-  /* the parts rail, down the bench's left edge below its tabs */
+  /* the parts rail, across the bench's top */
   .rt-rail { position: absolute; left: 0; top: 0; z-index: 4; height: 52px; max-width: calc(100% - 2rem); box-sizing: border-box; padding: 4px 5px; display: flex; flex-direction: row; align-items: center; gap: 4px;
     overflow-x: auto; overflow-y: hidden; scrollbar-width: none; background: var(--rt-over); border: 1px solid var(--rt-over-line); border-left: 0; border-top: 0; border-radius: 0 0 2px 0; }
   .rt-rail .rt-rpals { display: flex; align-items: center; }

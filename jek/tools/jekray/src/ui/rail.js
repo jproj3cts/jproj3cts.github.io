@@ -115,7 +115,7 @@ export function fillRail() {
     // every palette's groups, one after another, a line between palettes, each group its palette's colour
     i ? h('span', { class: 'rt-rsep ' + pal, 'aria-hidden': 'true' }) : null,
     ...partGroups(pal).map(g => {
-      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name }, h('img', { alt: '', src: partIcon(g.parts[0].key), width: '26', height: '26' }));
+      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, h('img', { alt: '', src: partIcon(g.parts[0].key), width: '26', height: '26' }));
       b.addEventListener('click', e => { e.stopPropagation(); if (palette !== pal) { assignPalette(pal); lastParts = pal; try { localStorage.setItem(appStoreKey('jek-raytracer-palette'), pal); } catch (err) { /* fine */ } } flyShown(b, g); });
       return b;
     })]).filter(Boolean);
@@ -144,9 +144,28 @@ export function layoutPalette() {
 }
 /* a part dragged from the picker or the rail onto the bench lands where it is dropped */
 
+/* a group's button dragged as if it were a part (with a mouse): its list opens, to drag the part from. The click that ends
+   the drag, wherever it lands, is not one of the list's or the bench's */
+function wireRailDrag() {
+  let from = null, eat = false;
+  rail.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.rt-rgroup[data-parts]');
+    from = b && e.button === 0 && e.pointerType !== 'touch' ? { b, x: e.clientX, y: e.clientY } : null;
+  });
+  document.addEventListener('pointerdown', () => { eat = false; }, true);
+  document.addEventListener('pointermove', e => {
+    if (!from || Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6) return;
+    const { b } = from; from = null;
+    if (flyFor !== b) b.click();
+    eat = true;
+  });
+  document.addEventListener('pointerup', () => { from = null; });
+  document.addEventListener('click', e => { if (eat) { eat = false; e.stopPropagation(); } }, true);
+}
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */
 export function wireRail() {
   stage.append(rail);
+  wireRailDrag();
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => railHeight()).observe(rail);
 
   stage.append(flyout);

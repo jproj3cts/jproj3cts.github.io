@@ -10,6 +10,7 @@ import { pauseAll } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from './dom.js';
+import { nameInput } from './tours.js';
 import { changed, markUnsaved, updateUndoButtons } from './actions.js';
 import { scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';
@@ -139,13 +140,19 @@ export function renderBenchTabs() {
    four housings were 200 MB, and of a machine's twenty, a gigabyte: the page ran out of memory.) */
 const MESH_POOL = new Map(), MESH_REF = '\u0001';
 const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string' || v.data.length < 512) return v; const mark = meshMark(v); MESH_POOL.set(mark, v.data); return Object.assign({}, v, { data: MESH_REF + mark }); };
-export const snapshot = () => {
+/* what else a bench has besides its parts: its name, its settings, the tab on show and each tab's view. Kept (first in the
+   step) by the step before another bench takes this one's place, so Undo brings back the bench whole; an ordinary step
+   leaves them out, and Undo of it leaves them as they are. */
+const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelPx', 'style', 'mods'];
+const wholeOf = () => ({ set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
+const isWhole = step => step.startsWith('{"whole":');
+export const snapshot = whole => {
   if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
-  return JSON.stringify({ g: studiesOf(), boxes: project.boxes || [], e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
+  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: allParts(), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
 };
 
 function restore(str) {
-  const S = JSON.parse(str), views = new Map(project.benches.map(b => [b.id, b.view]));
+  const S = JSON.parse(str), views = new Map(S.whole ? S.whole.views : project.benches.map(b => [b.id, b.view]));
   for (const e of S.e) if (e.mesh && typeof e.mesh.data === 'string' && e.mesh.data[0] === MESH_REF) { const d = MESH_POOL.get(e.mesh.data.slice(1)); if (d !== undefined) e.mesh.data = d; }
   if (S.g !== undefined) studiesFor(S.g);        // (back over New or Open: what was found on the other bench goes with it)
   project.boxes = S.boxes || [];
@@ -159,6 +166,12 @@ function restore(str) {
   // (the bench's accuracy and the power floor it sets: a step taken back with the parts' counts that followed it)
   if (S.acc) { project.accuracy = S.acc[0]; project.minPower = S.acc[1]; if (S.acc[2]) project.floorSet = true; else delete project.floorSet; if (S.acc[3]) project.accCustom = S.acc[3]; else delete project.accCustom; }
   project.benches = S.b.map(b => ({ id: b.id, name: b.name, view: views.get(b.id) || { cx: 0, cy: 0, scale: 4 } }));
+  if (S.whole) {
+    for (const k of WHOLE) if (S.whole.set[k] !== undefined) project[k] = S.whole.set[k]; else delete project[k];
+    project.tab = S.whole.tab;
+    nameInput.value = project.name;
+    hooks.benchStyleShown();
+  }
   ensureBenches(project);
   renderBenchTabs();
 }
@@ -167,7 +180,7 @@ function restore(str) {
    its parts, fibres, measures, assemblies and tabs, with this page's views of its tabs and the selection kept
    where they still apply; or, when the script loaded a bench of its own (whole), that bench as loaded */
 export function adoptBench(data, whole) {
-  checkpoint();
+  checkpoint(false, whole);
   if (whole) { loadProject(data); selectOne(null); }
   else restore(JSON.stringify({ e: data.elements, b: data.benches, f: data.fibres, m: data.measures, a: data.assemblies || [], j: normMates(data.mates, data.elements || []) }));
   if (selectedId && !getEl(selectedId)) selectOne(null);
@@ -195,6 +208,7 @@ function stepWords(beforeStr, afterStr) {
     else edited.push(id);
   }
   const who = (ids, from) => ids.length === 1 ? (from.get(ids[0]).name || 'a part') : ids.length + ' parts';
+  if (A.whole || B.whole) return 'change to another bench';
   if (added.length && !gone.length && !moved.length && !turned.length && !edited.length) return 'add ' + who(added, b);
   if (gone.length && !added.length && !moved.length && !turned.length && !edited.length) return 'delete ' + who(gone, a);
   if (added.length || gone.length) return 'changes to the parts';
@@ -212,9 +226,10 @@ function stepWords(beforeStr, afterStr) {
 export const undoWords = () => history.length ? stepWords(history[history.length - 1], snapshot()) : '';
 export const redoWords = () => future.length ? stepWords(snapshot(), future[future.length - 1]) : '';
 
-/* opening: the step before another bench is opened over this one, which is no edit of it */
-export function checkpoint(opening) {
-  history.push(snapshot());
+/* opening: the step before another bench is opened over this one, which is no edit of it; whole: another bench takes this
+   one's place, so its name, settings and views are kept too (WHOLE) */
+export function checkpoint(opening, whole = opening) {
+  history.push(snapshot(!!whole));
   if (history.length > 150) history.shift();
   setFuture([]);
   updateUndoButtons();
@@ -235,8 +250,9 @@ export function checkpointWith(before) {
 export function undo() {
   if (!history.length) return;
   pauseAll();
-  future.push(snapshot());
-  restore(history.pop());
+  const step = history.pop();
+  future.push(snapshot(isWhole(step)));
+  restore(step);
   if (selectedId && !getEl(selectedId)) selectOne(null);
   changed(true);
 }
@@ -244,8 +260,9 @@ export function undo() {
 export function redo() {
   if (!future.length) return;
   pauseAll();
-  history.push(snapshot());
-  restore(future.pop());
+  const step = future.pop();
+  history.push(snapshot(isWhole(step)));
+  restore(step);
   if (selectedId && !getEl(selectedId)) selectOne(null);
   changed(true);
 }

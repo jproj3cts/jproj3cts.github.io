@@ -219,6 +219,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   usageStart(shared || short ? 'share' : /[#?&]demo=/.test(location.hash + '&' + location.search) ? 'example' : restored ? 'restored' : 'fresh');
   // the bench drawn: the next frame after this one (the load's time, and the funnel's 'land')
   requestAnimationFrame(() => requestAnimationFrame(usageDrawn));
+  document.getElementById('stageLoading')?.remove();
   // the exercises solved, from the account once it is known (and this browser's, sent to it)
   Promise.resolve(accountLoaded).then(exerciseSync);
   renderPanel();

@@ -323,13 +323,18 @@ export function drawMinimap() {
   g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, mw, mh);
   // beams, faint; then the elements as short strokes along their faces
   const dark = themeDark();               // drawn in the theme: light strokes over the dark, dark over paper
-  g.strokeStyle = dark ? 'rgba(255,120,80,0.45)' : 'rgba(225,85,40,0.55)'; g.lineWidth = 1; g.beginPath();
+  g.lineWidth = 1; g.globalAlpha = dark ? 0.45 : 0.55;
+  const byColour = new Map();              // each colour's beams, stroked at once in it, as on the bench
   for (const b of lastTrace.beams || []) {
     if (b.bench !== project.tab || b.fan || b.pol) continue;
+    if (!byColour.has(b.colour)) byColour.set(b.colour, []);
+    byColour.get(b.colour).push(b);
+  }
+  for (const [colour, list] of byColour) { g.strokeStyle = colour; g.beginPath(); for (const b of list) {
     const L = Math.min(b.len, 4 * (x1 - x0 + y1 - y0));
     g.moveTo(MX(b.x0), MY(b.y0)); g.lineTo(MX(b.x0 + b.dx * L), MY(b.y0 + b.dy * L));
-  }
-  g.stroke();
+  } g.stroke(); }
+  g.globalAlpha = 1;
   for (const e of els) {
     const r = Math.max(halfSize(e), 1.5 / k), a = e.angle * deg, sel = e.id === selectedId || extraSel.has(e.id);
     g.strokeStyle = sel ? (dark ? '#ffffff' : '#1b2328') : e.type === 'source' ? (e.colour || '#ff6040') : dark ? 'rgba(210,225,232,0.85)' : 'rgba(70,80,88,0.8)'; g.lineWidth = sel ? 2 : 1.5;
@@ -495,7 +500,7 @@ export function fitView(quiet) {                // quiet === true: framed for a 
     if (!ids.has(F.a[0]) || !ids.has(F.b[0])) continue;
     for (const n of F.path || []) { x0 = Math.min(x0, n.x); x1 = Math.max(x1, n.x); y0 = Math.min(y0, n.y); y1 = Math.max(y1, n.y); }
   }
-  // the stage less what lies over it: the parts rail at the left, the bench tabs above, the scale bar below
+  // the stage less what lies over it: the parts rail above, the bench tabs and the scale bar below
   const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, mT = 40, mB = 36;
   const pad = 1.2, vw = Math.max(80, W - mL - mR), vh = Math.max(80, H - mT - mB);
   const s = Math.min(200, Math.max(0.05, Math.min(vw / ((x1 - x0) * pad || 1), vh / ((y1 - y0) * pad || 1))));
@@ -607,10 +612,10 @@ export function wireActions() {
     if (clip && clip.format === 'jekray-clip') { e.preventDefault(); clipMem = clip; pasteOnce(() => pasteClip(clip)); return; }
     // a whole project, as an assistant writes it: fences and all
     const text = e.clipboardData.getData('text/plain');
-    if (!clip && /"elements"\s*:/.test(text)) { try { clip = parseProjectText(text); } catch (err) { toast('That looks like a project but ' + err.message.replace(/^The/, 'the'), true); e.preventDefault(); return; } }
+    if (!clip && /"elements"\s*:/.test(text)) { try { clip = parseProjectText(text); } catch (err) { toast('That looks like a bench but ' + err.message.replace(/^The/, 'the'), true); e.preventDefault(); return; } }
     if (clip && Array.isArray(clip.elements) && clip.format !== 'jekray-clip') {
       e.preventDefault();
-      try { openProjectData(clip, 'the pasted project'); } catch (err) { toast(err.message, true); }
+      try { openProjectData(clip, 'the pasted bench'); } catch (err) { toast(err.message, true); }
     } else if (clipMem && !text) pasteOnce(() => pasteClip(clipMem));
   });
 
@@ -688,6 +693,7 @@ export function wireActions() {
     if (t === 'clear') { measureDraft = null; if ((project.measures || []).some(m => m.bench === project.tab)) { checkpoint(); project.measures = project.measures.filter(m => m.bench !== project.tab); scheduleSave(); } requestRender(); return; }
     if (t === 'done') { setMeasure(false); return; }
     measureTool = t; measureDraft = null;
+    document.getElementById('measureHint').textContent = t === 'angle' ? 'Click the corner, then a point on each arm' : 'Drag from one point to another';
     document.querySelectorAll('#measureBar [data-mtool]').forEach(x => x.classList.toggle('on', x.dataset.mtool === t));
     requestRender();
   });

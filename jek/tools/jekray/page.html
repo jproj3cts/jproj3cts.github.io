@@ -74,7 +74,7 @@
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" hidden>Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
-            <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Copy a share link</button>
+            <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Share a link…</button>
             <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
             <button type="button" role="menuitem" id="btnNotes" data-icon="quote" title="What this bench is, where it comes from, what was assumed">Bench notes…</button>
             <div class="sep"></div>
@@ -266,7 +266,7 @@
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
-          <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Copy a short link that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
+          <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Your share links, and a new one that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" data-need="account" data-what="save the bench as a file" title="Save the bench as a .jekray file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
           <button class="rt-btn rt-icon quiet rt-tbi" id="btnExamples" type="button" data-icon="gallery" aria-haspopup="dialog" title="Examples: benches to open and learn from" aria-label="Examples"><span class="rt-tbword">Examples</span></button>
           <a class="rt-btn rt-icon rt-cartbtn quiet rt-tbi" id="btnCart" href="/jek/cart.html" target="_blank" rel="noopener" data-icon="cart" title="Your quote cart, on the JEK Systems site, in a new tab" aria-label="Quote cart"><span class="rt-cartcount" id="cartCount" hidden>0</span></a>
@@ -290,7 +290,7 @@
               <div class="sep"></div>
               <button type="button" role="menuitem" data-click="btnCmd" data-icon="search">Search commands…</button>
               <button type="button" role="menuitem" data-click="btnExamples" data-icon="gallery">Examples…</button>
-              <button type="button" role="menuitem" data-click="btnShare" data-icon="link" data-need="pro" data-what="share a link">Copy a share link</button>
+              <button type="button" role="menuitem" data-click="btnShare" data-icon="link" data-need="pro" data-what="share a link">Share a link…</button>
               <div class="sep"></div>
               <a role="menuitem" href="/jek/cart.html" target="_blank" rel="noopener" data-icon="cart">Quote cart<span class="k" id="moreCart"></span></a>
               <button type="button" role="menuitem" data-click="btnAcct" data-icon="user" id="moreAcct"><span class="lbl">Sign in…</span></button>
@@ -491,6 +491,7 @@
     <div class="rt-actions">
       <button class="rt-btn" id="shareEmbedCopy">Copy embed code</button>
       <button class="rt-btn" id="shareClose">Close</button>
+      <button class="rt-btn primary" id="shareMake" hidden>Make a link</button>
       <button class="rt-btn primary" id="shareCopy">Copy link</button>
     </div>
   </dialog>

@@ -31,7 +31,8 @@
     28  looked away from soon after a save: the picture in the cloud is brought up to date
     29  Save with JEKrayPro: to the cloud, its name asked the first time; Ctrl+S the same; the file is in the File menu
     30  Save with a free account: the file, and said to be downloaded
-    31  leaving with changes: not asked when they are kept in this browser, the last one too; asked when there is no room */
+    31  leaving with changes: not asked when they are kept in this browser, the last one too; asked when there is no room
+    32  Share opens on the links there are, making none; Make a link makes one, once for the same bench; one deleted there makes room */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
 import { cloudApps } from './cloud-apps.mjs';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
@@ -452,6 +453,18 @@ await scene('31 leaving the page', async ({ p, S }) => {
   await p.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError'); }; location.reload(); });
   await p.waitForTimeout(500); await ready(p); st.full = asked.join();
   return [!st.quiet && st.x === 57 && st.full === 'beforeunload', JSON.stringify(st)];
+});
+await scene('32 Share makes a link when asked', async ({ p, S }) => {
+  S.free = true; S.links.push({ id: 'ZZZZZZZZ22', name: 'An old one', created_at: 1.7e12, opens: 4 }); await p.goto('about:blank'); await p.goto(origin + '/jek/tools/jekray.html'); await ready(p);
+  const see = () => p.evaluate(() => { const on = id => document.getElementById(id).getClientRects().length > 0; return { make: on('shareMake'), url: on('shareUrl') && document.getElementById('shareUrl').value, embed: on('shareEmbed'), rows: document.querySelectorAll('#shareLinks li').length, note: document.getElementById('shareNote').textContent }; });
+  const share = async () => { await p.click('#btnShare'); await p.waitForTimeout(400); };
+  await share(); const st = { open: await see(), n0: S.links.length };
+  await p.click('#shareClose'); await share(); st.n1 = S.links.length;
+  await p.click('#shareMake'); await p.waitForTimeout(500); st.made = await see(); st.n2 = S.links.length;
+  await p.click('#shareClose'); await share(); await p.click('#shareMake'); await p.waitForTimeout(400); st.n3 = S.links.length;
+  await p.click('[aria-label="Delete the link ' + S.links[0].id + '"]'); await p.waitForTimeout(500); st.gone = await see(); st.n4 = S.links.length;
+  return [st.open.make && !st.open.url && !st.open.embed && st.open.rows === 1 && /room for 2 more/.test(st.open.note) && st.n0 === 1 && st.n1 === 1 && st.n2 === 2 && !st.made.make && /\/s\/ABCDEFGH23$/.test(st.made.url) && st.made.embed && st.made.rows === 2
+    && st.n3 === 2 && st.n4 === 1 && st.gone.make && !st.gone.url && /deleted/.test(st.gone.note), JSON.stringify(st)];
 });
 // the other apps that save to the cloud, by the same rules
 if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);

@@ -14,7 +14,7 @@ description: "Saving and opening .jekcad files, autosave, part studios in the cl
 
 The part studio is kept in this browser as you work and comes back on the next visit. **File › Earlier versions…** lists the copies kept along the way: every few minutes, when the page was closed, and before another document took this one's place.
 
-**File › Share a link** makes a link to the part studio as it is now. Signed in, the link is short (`jeksys.net/c/` and ten letters) and the part studio is kept with your account. JEKsuite's My links lists your links, to delete. A free account keeps three short links at once. When a short link cannot be made, the part studio is written into the link itself, which makes a long link for a big part studio. Anyone with either link opens it to look, turn and measure. Making a link needs a free account, and so does changing what a link opens.
+**File › Share a link…** makes a link to the part studio as it is now. Signed in, it opens on the links you have, and **Make a link** makes one. The link is short (`jeksys.net/c/` and ten letters) and the part studio is kept with your account. JEKsuite's My links lists your links, to delete. A free account keeps three short links at once. When a short link cannot be made, the part studio is written into the link itself, which makes a long link for a big part studio. Anyone with either link opens it to look, turn and measure. Making a link needs a free account, and so does changing what a link opens.
 
 Changing a part studio (sketching, adding or editing features, typing dimensions) needs a free account. Looking at one does not.
 

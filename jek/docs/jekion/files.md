@@ -12,7 +12,7 @@ description: "The .jekion file, autosave, the examples, pictures, the cloud, and
 
 **Examples** (the gallery button, or File › Open an example) hold a working bench for each kind of instrument: an einzel lens, a quadrupole deflector, a linear time-of-flight, a reflectron, a quadrupole mass filter, a Paul trap and a Penning trap, each described in the gallery. A link `jekion.html?demo=paul-trap` opens one.
 
-**Share links.** **Share** (or File › Copy a share link) copies a short link, `jeksys.net/i/` and ten capitals, that opens the bench as it is now for anyone, signed in or not; a copy of the bench is kept with your account until you delete it, from the links listed in the Share dialog. A free account keeps three links at once; JEKrayPro any number. Without an account the link carries the bench itself after `#p=`, which is long. The same account and links serve JEKray.
+**Share links.** **Share** (or File › Share a link…) shows the links you have, and **Make a link** there makes and copies a short link, `jeksys.net/i/` and ten capitals, that opens the bench as it is now for anyone, signed in or not; a copy of the bench is kept with your account until you delete it, from the links listed in the Share dialog. A free account keeps three links at once; JEKrayPro any number. Without an account the link carries the bench itself after `#p=`, which is long. The same account and links serve JEKray.
 
 **Pictures.** File › Export the view as PNG saves the bench as drawn; the 3D view's PNG button saves it; each plot has its own PNG. **Data** is [its own page](/jek/docs/jekion/data-export/).
 

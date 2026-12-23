@@ -12,6 +12,7 @@ import { saveFile, toast } from '../ui/actions.js';
 import { undo } from '../ui/tabs.js';
 import { openProjectData } from './open.js';
 import { account, accountsOn, api } from './account.js';
+import { shareLinksInto, shareWords, sharesOpen } from './share-links.js';
 import { shareSignIn, sharedCopyPrompt } from './nudges.js';
 import { cloudOn, copyPlaces, newCloudBench, proWhy } from './cloud.js';
 import { designPro, designWhy } from '../ui/pro.js';
@@ -157,6 +158,13 @@ export async function qrLink() {
   }
   return [shareBase() + '#p=' + await shareHash(shareDataCompact()), false];
 }
+/* Share: the links there are, and the button that makes one (US-100: opening it makes none); signed out, the sign-in */
+function shareWindow() {
+  if (!sharesOpen()) return shareLink();
+  shareLive(false, shareWords('this bench'));
+  linksList(null);
+  document.getElementById('shareDialog').showModal(); document.getElementById('shareMake').focus();
+}
 async function shareLink() {
   const short = accountsOn(), made = MADE.size;
   if (short && account === null) { shareSignIn(); return; }
@@ -179,38 +187,25 @@ export function showShare(url, hash, id, before) {
   else note.textContent = url.length.toLocaleString() + ' characters. ' + (url.length > SHARE_LONG
     ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekray file (Save .jekray) instead.'
     : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play; nothing is uploaded, the bench travels in the link itself.');
-  dlg.showModal(); box.focus(); box.select();
+  if (!dlg.open) dlg.showModal();
+  box.focus(); box.select();
 }
-/* the link in the dialog deleted: its address and embed code open nothing, so neither they nor their Copy are shown */
-function shareLive(on) {
+/* a link on show: its address, its embed code and their Copy; none (not made yet, or deleted): why, and Make a link */
+function shareLive(on, why) {
   for (const id of ['shareUrl', 'shareCopy', 'shareEmbedPart', 'shareEmbedCopy']) document.getElementById(id).hidden = !on;
+  document.getElementById('shareMake').hidden = on || !accountsOn();
   if (on) return;
   document.getElementById('shareUrl').value = ''; document.getElementById('shareEmbed').value = '';
-  document.getElementById('shareNote').textContent = 'You deleted this link, and it no longer opens. Close this and choose Share again for a new one.';
+  document.getElementById('shareNote').textContent = why;
 }
-/* the person's share links, in the dialog: each with when it was made and how often opened, to copy or delete */
-async function linksList(current) {
-  const box = document.getElementById('shareLinks');
-  if (!box) return;
-  box.replaceChildren(h('p', { class: 'note' }, 'Your share links\u2026'));
-  let links;
-  try { links = (await api('/v1/me/links')).links; } catch (err) { box.replaceChildren(h('p', { class: 'note' }, 'Your share links could not be listed: ' + err.message)); return; }
-  const day = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const rows = links.map(l => h('li', { class: l.id === current ? 'cur' : '' },
-    h('span', { class: 'nm' }, l.name), h('span', { class: 'mono' }, '/s/' + l.id), h('span', { class: 'rt-lsub' }, day(l.created_at) + ' \u00b7 opened ' + l.opens + (l.opens === 1 ? ' time' : ' times')),
-    h('button', { type: 'button', class: 'rt-link', onclick: e => { navigator.clipboard.writeText(shortUrl(l.id)).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
-    h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Delete the link ' + l.id, onclick: async () => {
-      try { await api('/v1/links/' + l.id, { method: 'DELETE' }); } catch (err) { toast('Could not delete it: ' + err.message, true); return; }
-      hooks.tasterRefresh();
-      for (const [k, v] of MADE) if (v === l.id) MADE.delete(k);
-      toast('Deleted: ' + shortUrl(l.id) + ' no longer opens.');
-      if (l.id === current) shareLive(false);
-      linksList(current);
-    } }, 'Delete')));
-  box.replaceChildren(h('details', { open: links.length <= 5 ? '' : null }, h('summary', null, 'Your share links (' + links.length + ')'),
-    links.length ? h('p', { class: 'note' }, 'Each opens the bench as it was when the link was made.') : null,
-    links.length ? h('ul', { class: 'rt-sharelinks' }, ...rows) : h('p', { class: 'note' }, 'None yet.')));
-}
+/* the links there are, in the window; the one on show deleted, its address goes too */
+const linksList = current => shareLinksInto(document.getElementById('shareLinks'), { url: shortUrl, current, note: 'Each opens the bench as it was when the link was made.',
+  gone: async id => {
+    for (const [k, v] of MADE) if (v === id) MADE.delete(k);
+    await hooks.tasterRefresh();
+    if (id === current) shareLive(false, 'You deleted this link, and it no longer opens. ' + shareWords('this bench'));
+    else if (!current) shareLive(false, shareWords('this bench'));
+  } });
 /* a short link opened: its bench fetched, for anyone, and opened as a long one is */
 export async function openShortLink(id) {
   let r;
@@ -275,7 +270,9 @@ function saveSharedCopy() {
 export function wireShare() {
   {
     const dlg = document.getElementById('shareDialog');
-    document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy'; shareLink().catch(err => { if (!err.shown) toast('Could not make a link: ' + err.message, true); }); });
+    const failed = err => { if (!err.shown) toast('Could not make a link: ' + err.message, true); };
+    document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy'; Promise.resolve(shareWindow()).catch(failed); });
+    document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; shareLink().catch(failed).finally(() => { e.target.disabled = false; }); });
     document.getElementById('shareClose').addEventListener('click', () => dlg.close());
     for (const [b, t] of [['shareCopy', 'shareUrl'], ['shareEmbedCopy', 'shareEmbed']]) document.getElementById(b).addEventListener('click', e => {
       const box = document.getElementById(t); box.select();

@@ -92,7 +92,7 @@ export async function check(pw, base, shots) {
         && qs.T.head.startsWith('Angle|T mean') && qs.A.head.startsWith('Angle|A mean') && qs.T.on === 'T' && qs.R.on === 'R' && Math.abs(qs.R.mean + qs.T.mean + qs.A.mean - 100) < 0.01, JSON.stringify(qs));
       // Share at the top right, as the other apps have it, and in File; on a narrow screen only File's (as JEKray), and File keeps its examples
       const shareSeen = await p.evaluate(() => ({ bar: getComputedStyle(document.getElementById('btnShare')).display, menu: !!document.getElementById('btnShareMenu'), right: document.getElementById('btnShare').getBoundingClientRect().left > innerWidth / 2 }));
-      ok('Share: a button at the top right and File › Copy a share link…', shareSeen.bar !== 'none' && shareSeen.menu && shareSeen.right, JSON.stringify(shareSeen));
+      ok('Share: a button at the top right and File › Share a link…', shareSeen.bar !== 'none' && shareSeen.menu && shareSeen.right, JSON.stringify(shareSeen));
       ok('The field in the stack is not on the Design tab', !(await p.evaluate(() => !!document.getElementById('filmField'))));
       ok('A dichroic edge asks where it turns and which side passes', edge.turns && edge.passes, JSON.stringify(edge));
       await p.selectOption('select[aria-label="How the angles are judged"]', 'band'); await p.waitForTimeout(100);
@@ -132,7 +132,7 @@ export async function check(pw, base, shots) {
       const wide = await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1 && document.getElementById('filmBody').scrollWidth <= document.getElementById('filmBody').clientWidth + 1);
       ok('At phone width: nothing wider than the screen', wide, 'scrolls sideways');
       const narrowFile = await p.evaluate(() => ['btnFilmExamples', 'btnShareMenu'].map(id => getComputedStyle(document.getElementById(id)).display));
-      ok('At phone width File still has Open an example… and Copy a share link…', narrowFile.every(d => d !== 'none'), JSON.stringify(narrowFile));
+      ok('At phone width File still has Open an example… and Share a link…', narrowFile.every(d => d !== 'none'), JSON.stringify(narrowFile));
       if (shots) await p.screenshot({ path: shots + '/jekfilm-phone.png', fullPage: true });
       // a coating through a link (no accounts here: the coating in the link itself) and back
       const link = await p.evaluate(async () => { const before = JSON.stringify(window.JEKfilm.film()); const h = await window.JEKfilm.shareHash(); window.JEKfilm.load({ format: 'jekfilm', version: 1, name: 'Other', layers: [] }); await window.JEKfilm.openHash(h); return { kind: h[0], same: JSON.stringify(window.JEKfilm.film()) === before, len: h.length }; });
@@ -208,8 +208,11 @@ export async function check(pw, base, shots) {
       // a short link: made with JEKrayPro (/f/<id>), and opened by anyone (#s=<id>) as a copy linked to nothing
       await p.click('#btnShare');
       await p.waitForSelector('#filmShare[open]', { timeout: 3000 }).catch(() => {});
+      const opened = await p.evaluate(() => [!!document.getElementById('filmShareUrl'), !!document.getElementById('filmShareMake')]), sentYet = api.bodies.some(b => b.data);
+      ok('Opening Share makes no link', !opened[0] && opened[1] && !sentYet, JSON.stringify([opened, sentYet]));
+      await p.click('#filmShareMake'); await p.waitForSelector('#filmShareUrl', { timeout: 3000 }).catch(() => {});
       const url = await p.evaluate(() => (document.getElementById('filmShareUrl') || {}).value), posted = api.bodies.slice(-1)[0];
-      ok('Copy a share link…: a short link on /f/, holding the coating', /\/f\/ABCDEFGHJK$/.test(url || '') && posted && posted.data[0] === 'f' && posted.name === 'AR 1064', JSON.stringify([url, posted && posted.name]));
+      ok('Make a link: a short link on /f/, holding the coating', /\/f\/ABCDEFGHJK$/.test(url || '') && posted && posted.data[0] === 'f' && posted.name === 'AR 1064', JSON.stringify([url, posted && posted.name]));
       ok('JEKrayPro: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }

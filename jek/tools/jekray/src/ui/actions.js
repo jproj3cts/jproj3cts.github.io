@@ -44,12 +44,32 @@ export function changed(rebuildPanel) {
   requestRender();
 }
 
+/* a new part moved to the nearest place in view where its outline is clear of every part's there, if it would land on
+   one; left where it is when there is none (a bench zoomed in, or a part as large as the view) */
+function standClear(el) {
+  const box = e => { const b = worldBox(e); return isFinite(b.x0 + b.x1 + b.y0 + b.y1) ? b : null; }, own = box(el), gap = 1;
+  if (!own || el.type === 'draw') return;
+  const there = project.elements.filter(e => onTab(e) && e.type !== 'draw').map(box).filter(Boolean);
+  const hits = (dx, dy) => there.some(b => own.x0 + dx < b.x1 + gap && own.x1 + dx > b.x0 - gap && own.y0 + dy < b.y1 + gap && own.y1 + dy > b.y0 - gap);
+  if (!hits(0, 0)) return;
+  // (in view: clear of what stands over the bench, its toolbar and panels)
+  const { mL, mR, mT, mB } = stageClear();
+  const seen = (dx, dy) => sx(own.x0 + dx) > mL && sx(own.x1 + dx) < W - mR && sy(own.y1 + dy) > mT && sy(own.y0 + dy) < H - mB;
+  // (steps of an eighth of the part, at least the snap's, sixteen each way; the nearest first)
+  const st = Math.max(project.snap || 0, own.x1 - own.x0, own.y1 - own.y0) / 8, at = [];
+  for (let i = -16; i <= 16; i++) for (let j = -16; j <= 16; j++) at.push([i * st, j * st]);
+  for (const [dx, dy] of at.sort((a, b) => Math.hypot(...a) - Math.hypot(...b))) {
+    const x = snapVal(el.x + dx), y = snapVal(el.y + dy);
+    if (!hits(x - el.x, y - el.y) && seen(x - el.x, y - el.y)) { el.x = x; el.y = y; return; }
+  }
+}
 export function addElement(kind) {
   checkpoint();
   const n = project.elements.length;
   const off = (n % 5) * 4;
   const el = makeElement(kind, snapVal(V().cx + off), snapVal(V().cy - off));
   el.bench = project.tab;
+  standClear(el);
   project.elements.push(el);
   selectOne(el.id);
   changed(true);

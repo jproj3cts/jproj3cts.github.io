@@ -19378,6 +19378,22 @@ const TESTS = [
     },
   },
   {
+    name: 'A part added by a click lands clear of the parts there, a short way from where it would have been, as one Undo step',
+    why: 'two 25.4 mm cubes added one after the other stood on one another, and the light made a cavity of them',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 4 }, elements: [] });
+      const n = [J.add('cube'), J.add('cube'), J.add('lens'), J.add('screen'), J.add('mirror')], e = n.map(k => J.byName(k));
+      const R = e.map(q => { const h = q.type === 'cube' ? [q.size / 2, q.size / 2] : [q.type === 'lens' ? 1 : 0, (q.diameter || q.length) / 2], a = q.angle * Math.PI / 180, c = Math.abs(Math.cos(a)), s = Math.abs(Math.sin(a)); return [q.x, q.y, h[0] * c + h[1] * s, h[0] * s + h[1] * c]; });
+      let clear = true; R.forEach((a, i) => R.slice(i + 1).forEach(b => { if (Math.abs(a[0] - b[0]) < a[2] + b[2] && Math.abs(a[1] - b[1]) < a[3] + b[3]) clear = false; }));
+      const near = Math.max(...R.map(a => Math.hypot(a[0], a[1]))), first = Math.hypot(e[0].x, e[0].y);
+      J.undo(); const back = J.project().elements.length;
+      const ok = clear && first < 1e-9 && near < 75 && back === 4;
+      if (!ok) console.log('added', JSON.stringify(R), first, near, back);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A source with more wavelengths calls its Power that of all its lines',
     why: 'Or a set kept the wavelength above and shared the power with those it added, and nothing on the panel said so',
     want: 1, tol: 0, unit: ' (1 = as described)',

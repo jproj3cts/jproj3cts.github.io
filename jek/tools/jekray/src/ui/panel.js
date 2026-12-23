@@ -219,7 +219,7 @@ function rowsFollowed(was) {
   });
 }
 export function numInput(id, get, onValue, opts = {}) {
-  const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', placeholder: opts.placeholder });
+  const inp = h('input', { id, type: 'text', inputmode: 'decimal', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
   const show = opts.fmt || fmtNum;
   let put = '';                          // the text it was last given: still there, nothing has been typed
   const fill = () => { inp.value = show(get()); put = inp.value; fitBox(inp); };
@@ -420,7 +420,7 @@ export function propTable(el, rows) {
       if (r.choose) { c = selectBox(r.choose, r.get, r.set, r.opts || {}); c.id = id; }
       else if (r.tick) { c = h('input', { id, type: 'checkbox' }); bindSync(c, () => { c.checked = !!r.tick(); }); c.addEventListener('change', () => { checkpoint(); r.set(c.checked); changed(true); }); }
       else if (r.text) {
-        c = h('input', { id, type: 'text', spellcheck: 'false', placeholder: r.placeholder });
+        c = h('input', { id, type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: r.placeholder });
         c.addEventListener('input', () => { beginEdit(); r.set(c.value); changed(false); }); c.addEventListener('change', endEdit); c.addEventListener('blur', endEdit);
         bindSync(c, () => { if (document.activeElement !== c) c.value = r.text(); });
       } else c = r.cell;
@@ -542,7 +542,7 @@ export function sweepPlay(el, path, label, icon) {      // (icon: a small one, a
 }
 export function textField(label, get, set, opts = {}) {
   const id = 'rtf' + (++fid);
-  const inp = h('input', { id, type: 'text', spellcheck: 'false', placeholder: opts.placeholder });
+  const inp = h('input', { id, type: 'text', spellcheck: 'false', autocomplete: 'off', placeholder: opts.placeholder });
   inp.addEventListener('input', () => { beginEdit(); set(inp.value); changed(false); });
   inp.addEventListener('change', endEdit);
   inp.addEventListener('blur', endEdit);

@@ -18629,7 +18629,7 @@ const TESTS = [
   },
   {
     name: 'Every part’s panel is a table: no list of boxes left, its name and place rows of one, each label keeping its words',
-    why: 'a part’s settings are rows of a table (name, value, unit, sweep), not boxed inputs. Each of the 27 free-space types, 8 fibre kinds, 8 circuit kinds and 4 photonic kinds is put on a bench and selected: its panel has no old list of settings left (no .rt-rows or grid2 of fields outside a sweep’s own controls), has table rows, a Name row and X, Y and Angle rows whose labels still read "X (mm)" and so on (the unit kept in the label, out of sight), and Duplicate and Delete the same size at its foot. How many parts fail (0).',
+    why: '(and no box in it takes the browser’s list of old values, which stays over the panel after typing: open= counts those that would) a part’s settings are rows of a table (name, value, unit, sweep), not boxed inputs. Each of the 27 free-space types, 8 fibre kinds, 8 circuit kinds and 4 photonic kinds is put on a bench and selected: its panel has no old list of settings left (no .rt-rows or grid2 of fields outside a sweep’s own controls), has table rows, a Name row and X, Y and Angle rows whose labels still read "X (mm)" and so on (the unit kept in the label, out of sight), and Duplicate and Delete the same size at its foot. How many parts fail (0).',
     want: 0, tol: 0, unit: '',
     run: J => {
       const doc = rigDoc(), bad = [];
@@ -18643,9 +18643,10 @@ const TESTS = [
         const P = doc.getElementById('panel'), labels = [...P.querySelectorAll('label')].map(l => l.textContent);
         const old = [...P.querySelectorAll('.rt-rows, .rt-pgrid2')].filter(b => !b.closest('.rt-sweep, .rt-readout, table, .rt-f, .rt-lensdiag') && b.querySelector(':scope > .rt-f')).length;
         const foot = [...P.querySelectorAll('.rt-actions-even > .rt-btn')].map(b => Math.round(b.getBoundingClientRect().width));
-        const ok = old === 0 && P.querySelectorAll('.rt-pt .rt-pt-row').length >= 4 && labels.includes('Name') && labels.includes('X (mm)') && labels.includes('Y (mm)') && labels.includes('Angle (°)')
+        const open = [...P.querySelectorAll('input[type="text"], input[type="number"], textarea')].filter(x => x.getAttribute('autocomplete') !== 'off').length;
+        const ok = old === 0 && open === 0 && P.querySelectorAll('.rt-pt .rt-pt-row').length >= 4 && labels.includes('Name') && labels.includes('X (mm)') && labels.includes('Y (mm)') && labels.includes('Angle (°)')
           && foot.length >= 2 && Math.max(...foot) - Math.min(...foot) <= 1 && !!P.querySelector('.rt-pt-unit');
-        if (!ok) bad.push((it.kind ? it.type + ':' + it.kind : it.type) + ' old=' + old + ' rows=' + P.querySelectorAll('.rt-pt .rt-pt-row').length + ' foot=' + foot);
+        if (!ok) bad.push((it.kind ? it.type + ':' + it.kind : it.type) + ' old=' + old + ' open=' + open + ' rows=' + P.querySelectorAll('.rt-pt .rt-pt-row').length + ' foot=' + foot);
       }
       if (bad.length) console.log('table panels', bad.join('; '));
       return bad.length;

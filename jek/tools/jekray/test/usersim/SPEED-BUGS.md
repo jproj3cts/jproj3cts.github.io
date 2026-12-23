@@ -69,6 +69,16 @@ on the laptop and the server.
   the grid cannot follow: 0.0256 where 1.9e-5 is right); SP-32, the back focal distance off the axis (engines/trace.js:3112, one probe ray
   where the focal length averages two).
 - **The owner's choice**: SP-21 (24 places a cycle is meant; about 30 a second would look even), SP-31 (averaging each pixel of the map), SP-42 (US-24, US-214), SP-43 (US-313).
+- **Speed, all of SP-1 to SP-15 confirmed**, to be fixed on `qa-campaign-2`; no fix changes a number or thins the light:
+  - SP-1: `page/workers.js:275`: where the last full trace took over 30 ms the trace goes to a worker, which sends only rays back, and `ui/render.js:1509` then
+    draws no beams for the whole drag. It goes by the trace's time, not the count of parts.
+  - SP-2: `ui/heavy.js:171`, `page/workers.js:106` and `:115` hold the field until the part is let go; `ui/plots.js:390` dims the graph and not the figures.
+  - SP-8, 9, 10, 14, 15: one cause: the small curve beside each screen (`drawScreen` to `gaussScreen`, engines/fibre-face.js:1423), on the page's thread, and
+    worked out again each cycle since engines/trace.js:805 clears it from a kept trace. Kept with the trace: Fabry-Perot's sweep 9 to 60 frames a second.
+  - SP-11, SP-12: they settle (9 to 12 s; 7 s); a sweep's first cycle traces on the page what the workers are tracing too (`tick`, ui/optimise.js:837).
+  - SP-13: it settles in 30 s; 25 of them the vapour cell's formula (`evalPlan`, core/nlc.js:234), asked 753 000 times for 409 000 points.
+  - SP-3: the graphics driver building shaders at the first draw (ui/view3d.js:378). SP-4, SP-5, SP-7: the parts' icons, all drawn at once
+    (`partIcon`, ui/experimental.js:108; ui/rail.js:230). SP-6: `resize()` (ui/render.js:154) clears the canvas a frame before it is drawn.
 - **Known**: SP-40 (US-8, US-274: the owner chose when it opens).
 
 # Batch 2, 23 Dec 2026 (reported; not yet checked)

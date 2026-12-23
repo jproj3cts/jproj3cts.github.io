@@ -11,7 +11,7 @@ import { V3D } from './view3d.js';
 import { h } from '../../../shared/ui/dom.js';
 import { addElement, turnToLight } from './actions.js';
 import {
-  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn, partGroups, partIcon,
+  PALETTE_NAMES, PART_DRAG, addPart, assignPalette, dropPoint, exp, palette, palettesOn, iconOf, partGroups,
   partTile
 } from './experimental.js';
 import { addBtn, fillPicker, picker, pickerShown } from './picker.js';
@@ -116,7 +116,7 @@ export function fillRail() {
     // every palette's groups, one after another, a line between palettes, each group its palette's colour
     i ? h('span', { class: 'rt-rsep ' + pal, 'aria-hidden': 'true' }) : null,
     ...partGroups(pal).map(g => {
-      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, h('img', { alt: '', src: partIcon(g.parts[0].key), width: '26', height: '26' }));
+      const b = h('button', { type: 'button', class: 'rt-rgroup ' + pal, title: PALETTE_NAMES[pal] + ': ' + g.name, 'aria-label': PALETTE_NAMES[pal] + ': ' + g.name, 'data-parts': g.parts.map(p => p.key).join(' ') }, iconOf(g.parts[0].key, 26));
       b.addEventListener('click', e => { e.stopPropagation(); if (palette !== pal) { assignPalette(pal); lastParts = pal; try { localStorage.setItem(appStoreKey('jek-raytracer-palette'), pal); } catch (err) { /* fine */ } } flyShown(b, g); });
       return b;
     })]).filter(Boolean);

@@ -20080,6 +20080,32 @@ const TESTS = [
   },
   { group: 'Smoothness' },
   {
+    name: 'Opening the page: the bench is drawn first, then the bar’s symbols a few at a time, and nothing moves as they come',
+    why: 'the page opened in a frame of its own and looked at in each frame: the bench is on its canvas while symbols of the bar are still to come; they come over several frames, all of them; and the bar’s buttons stand where they stood before the first of them (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const dev = /[?&]dev=1/.test(location.search), f = document.createElement('iframe'), seen = [];
+      f.style.cssText = 'position:absolute;left:0;top:0;width:1200px;height:800px;border:0;opacity:0;pointer-events:none';
+      f.src = '/jek/tools/' + (dev ? 'jekray-dev.html' : 'jekray.html') + '?smooth';
+      document.body.append(f);
+      try {
+        for (let i = 0, end = 0; i < 3000 && end < 5; i++) {
+          await new Promise(r => requestAnimationFrame(() => setTimeout(r, 0)));
+          const D = f.contentDocument, cv = D && D.getElementById('bench'), b = D ? [...D.querySelectorAll('#rail .rt-rgroup')] : [];
+          if (!b.length || !cv.width) continue;
+          const d = cv.getContext('2d').getImageData(cv.width >> 1, 0, 1, cv.height).data; let drawn = false; for (let k = 3; k < d.length && !drawn; k += 4) drawn = d[k] > 0;
+          const got = b.filter(x => !x.querySelector('img').hasAttribute('data-wait')).length;
+          seen.push({ drawn, got, of: b.length, at: b.map(x => { const r = x.getBoundingClientRect(), q = x.querySelector('img').getBoundingClientRect(); return [r.x, r.y, r.width, q.width, q.height].map(Math.round).join(); }).join(' ') });
+          if (got === b.length) end++;
+        }
+        const last = seen[seen.length - 1], part = seen.filter(q => q.drawn && q.got < q.of);
+        const ok = !!last && last.got === last.of && new Set(part.map(q => q.got)).size >= 3 && part.every(q => q.at === last.at);
+        if (!ok) console.warn('opening', JSON.stringify(seen.map(q => [q.drawn, q.got, q.of, q.at === last.at])));
+        return ok ? 1 : 0;
+      } finally { f.remove(); }
+    },
+  },
+  {
     name: 'The bench is never blank as a part’s panel opens and closes',
     why: 'a mirror clicked, then clicked off: its panel takes the side of the bench, then gives it back. The canvas is cleared as its size changes, and the picture was drawn on it only in the next frame, so the whole bench went blank for one. Looked at in every frame after the page has taken in the new size, 2D and 3D: at least two sizes seen, drawn each time (1 when all hold)',
     want: 1, tol: 0, unit: '',

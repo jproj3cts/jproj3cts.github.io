@@ -710,6 +710,7 @@
   .rt-pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(5.3rem, 1fr)); gap: 0.35rem; }
   .rt-ptile { display: flex; flex-direction: column; align-items: center; gap: 0.25rem; padding: 0.35rem 0.25rem 0.4rem; font: 600 0.72rem var(--jek-sans); line-height: 1.2;
     color: var(--jek-ink); background: none; border: 1px solid var(--jek-line); border-radius: 2px; cursor: pointer; text-align: center; }
+  .rt-picon { background: var(--rt-bench); }   /* (a part's symbol still to be drawn: its room, in the bench's colour) */
   .rt-ptile img { display: block; width: 48px; height: 48px; border-radius: 2px; pointer-events: none; }
   .rt-ptile:hover, .rt-ptile:focus-visible { outline: none; border-color: var(--jek-orange); background: var(--jek-well); }
   .rt-ptile.fibre:hover, .rt-ptile.fibre:focus-visible { border-color: var(--jek-red); }

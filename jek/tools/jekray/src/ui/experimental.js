@@ -132,6 +132,40 @@ export function partIcon(key) {
   partIcons.set(ck, url);
   return url;
 }
+/* The symbols on the page are made a few at a time, each few after a frame has been drawn, so that neither the bench's
+   first drawing nor a click waits for them all. A symbol still to come has its room kept, in the bench's colour. */
+const ICON_MS = 8, iconWaits = new Map();                                 // the pictures waiting for their symbol, with its part
+// (a clear dot stands in it meanwhile: a picture with none is drawn with a frame round it)
+const ICON_CLEAR = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+let iconsDue = false;
+export function iconOf(key, size) {
+  const img = h('img', { alt: '', class: 'rt-picon', 'data-icon': key, width: size, height: size });
+  iconInto(img, key);
+  return img;
+}
+function iconInto(img, key) {
+  const kept = partIcons.get(key + '|' + benchBg());
+  if (kept !== undefined) { iconPut(img, kept); return; }
+  if (!img.src) img.src = ICON_CLEAR;
+  img.dataset.wait = ''; iconWaits.set(img, key); iconsSoon();
+}
+function iconPut(img, src) { iconWaits.delete(img); delete img.dataset.wait; img.src = src; }
+function iconsSoon() {
+  if (iconsDue) return;
+  iconsDue = true;
+  // (after the frame, not in it: what has just been asked for is seen first)
+  requestAnimationFrame(() => setTimeout(iconsSome, 0));
+}
+function iconsSome() {
+  iconsDue = false;
+  const t0 = performance.now();
+  for (const [img, key] of project ? iconWaits : []) {
+    if (!img.isConnected) { iconWaits.delete(img); continue; }            // (its list closed or made again since)
+    iconPut(img, partIcon(key));
+    if (performance.now() - t0 > ICON_MS) break;
+  }
+  if (iconWaits.size) iconsSoon();
+}
 const RECENT_KEY = 'jek-raytracer-recent-parts';
 export const recentParts = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter(k => palettesOn().some(p => partsOf(p).some(q => q.key === k))); } catch (err) { return []; } };
 /* add a part: in the middle of the view, or where it was dropped (screen point) */

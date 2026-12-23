@@ -1,11 +1,10 @@
 import { EMBED, STORE_KEY, cloud } from '../core/constants.js';
-import { serialize } from '../state/elements.js';
 import { phoneSheet } from '../ui/panel.js';
 import { h } from '../ui/dom.js';
 import { saveFile, toast } from '../ui/actions.js';
 import { cloudLink, cloudMenuShown, cloudPush, newCloudBench, personalWs, proWhy } from './cloud.js';
 import { menuIcons } from './packs.js';
-import { saveTimer, scheduleSave } from './autosave.js';
+import { autosaveText, saveTimer, scheduleSave } from './autosave.js';
 import { goal, track } from './usage.js';
 import { WORK_EDITS, WORK_MS, nudgeCapOk, returnDue, workDue } from '../core/nudge.js';
 import { project } from '../state/project.js';
@@ -201,7 +200,7 @@ export function wireNudges() {
   Object.assign(hooks, {
     appName: 'JEKray',
     // the bench kept in the autosave before the page leaves to sign in or pay
-    keepWork: () => { if (!EMBED) try { clearTimeout(saveTimer); localStorage.setItem(STORE_KEY, JSON.stringify(serialize())); } catch (err) { /* the last autosave stands */ } },
+    keepWork: () => { if (!EMBED) try { clearTimeout(saveTimer); localStorage.setItem(STORE_KEY, autosaveText()); } catch (err) { /* the last autosave stands */ } },
     // a cloud bench with unsaved edits goes up once a plan, or the account, is there (edits made offline, or before a reload)
     planActive: () => { if (cloud && cloud.dirty) cloudPush({ quiet: true }); },
     accountLoadedHere: () => { if (account && cloud && cloud.dirty) cloudPush({ quiet: true }); workSignedIn(); },

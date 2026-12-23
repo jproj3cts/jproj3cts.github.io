@@ -29,7 +29,7 @@ import { fbgBand } from '../core/fbg.js';
 import { ELEC } from '../engines/elec.js';
 import { pdNetMw, pdSignal } from '../engines/detector.js';
 import { PIC_UI } from './pic.js';
-import { benchBox, mainPanel, pinBoxes } from './panel.js';
+import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedPct, pctOfSources, viaCavity } from '../engines/pd-cavity.js';
@@ -82,7 +82,11 @@ function glassReadout(el, rows0) {
   rows.push(...rangeRows([m], wls));
   return [rows, (lit ? '' : 'No light reaches it: these are at the bench\u2019s wavelengths. ') + matLabel(m) + (m.table ? ', from its measured table.' : '.')];
 }
+let readTrace = null;                    // the trace the readouts were last filled in from
+export const readoutsTraced = () => { if (readTrace !== lastTrace) updateReadouts(); };
 export function updateReadouts() {
+  readTrace = lastTrace;
+  syncTraced();
   const sel = selected();
   if (mainPanel.style.display !== 'none') updateReadoutsIn(mainPanel, sel);
   if (benchBox.style.display !== 'none') updateReadoutsIn(benchBox, null);

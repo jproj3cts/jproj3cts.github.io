@@ -4038,6 +4038,36 @@ const TESTS = [
     },
   },
 
+  {
+    name: 'The line under a part\u2019s name and its tabs follow the bench with the Readout',
+    why: 'they were filled in before the trace, so they showed the bench before the last change',
+    want: 1, tol: 0, unit: ' (1 = every change shown in both, each traced once)',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      const el = [src({ id: 'S', name: 'S', x: -60, width: 10, rays: 15, pattern: 'hex', gauss: true, w0: 5 }), bk7Lens({ id: 'L', name: 'Lens' }), screen({ id: 'D', name: 'Screen', x: 51.2, length: 12, sweeps: { x: { min: 50, max: 56, freq: 1 } } })];
+      const read = () => { const P = doc.getElementById('panel'), dt = [...P.querySelectorAll('[data-readout] dt')].find(d => d.textContent === 'RMS spot'), line = P.querySelector('.rt-headline').textContent;
+        return [/^Spot (.*?) RMS/.test(line) ? RegExp.$1 : line, dt ? dt.nextElementSibling.textContent : 'No light reaches it', [...P.querySelectorAll('.rt-tab.empty')].map(b => b.textContent).join()]; };
+      // (while a sweep plays the Readout keeps its last zeros, 89.40 for 89.4: the same number)
+      const same = (what, tabs) => { const [a, b, g] = read(), v = s => s.replace(/[\d.]+/, q => parseFloat(q)); if (v(a) !== v(b) || (tabs !== undefined && g !== tabs)) bad.push(what + ': ' + a + ' | ' + b + ' | ' + g); return b; };
+      J.load(bench('line', el, { light: { rays: false, envelope: true, field: false } })); J.select('Screen'); await wait(250);
+      const dark = 'Rays,Aberrations,Diffraction,Pulse,Trap', at0 = same('selected', dark);
+      const type = async v => { const i = doc.querySelector('#panel input[data-path="x"]'), n = J.traceInfo().count; i.focus(); i.value = String(v); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); await wait(250); return J.traceInfo().count - n; };
+      const once = await type(54), at1 = same('typed', dark);
+      if (once !== 1) bad.push('traced ' + once + ' times'); if (at1 === at0) bad.push('the spot did not change');
+      doc.getElementById('btnUndo').click(); await wait(250); if (same('undone', dark) !== at0) bad.push('undo');
+      doc.getElementById('btnLightRays').click(); await wait(250); same('Rays', 'Diffraction,Pulse,Trap');
+      doc.getElementById('btnLightField').click(); await wait(400); same('Diffracted field', 'Rays,Aberrations,Pulse');
+      doc.getElementById('btnLightEnv').click(); await wait(250); same('Gaussian beams', dark);
+      // a sweep playing: looked at as each frame ends
+      await J.sweepPlay('Screen', 'x');
+      let seen = new Set();
+      for (let i = 0; i < 40; i++) { await new Promise(r => doc.defaultView.requestAnimationFrame(() => setTimeout(r, 0))); seen.add(same('playing')); }
+      J.sweepPause(); if (seen.size < 3) bad.push('the sweep did not play');
+      if (bad.length) console.warn(bad.join('\n'));
+      return bad.length ? 0 : 1;
+    },
+  },
+
   { group: 'Import, files and tools' },
   {
     name: '.zmx import reads the radius',

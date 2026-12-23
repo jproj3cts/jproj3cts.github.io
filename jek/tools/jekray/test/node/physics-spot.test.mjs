@@ -60,6 +60,21 @@ test('a wide beam through a simple lens lands with the lens\'s own aberration in
   }
 });
 
+test('a glass rod with a round end, its beam followed past where 1024 points stop: the light leaves it where rays take it', async () => {
+  // R 20 mm, 90 mm of N-BK7, w 4 mm: a focus inside with 10 mm of spherical aberration. Rays by Snell's law alone, each the
+  // Gaussian's power at its height, counted in rings on the flat end
+  const F = await import('../../src/engines/field.js'), BT = await import('../../src/engines/beam-tree.js'), w = 4, L2 = 0.6328 ** 2, M = 200000, dh = 12.6 / M;
+  const n = Math.sqrt(1 + 1.03961212 * L2 / (L2 - 0.00600069867) + 0.231792344 * L2 / (L2 - 0.0200179144) + 1.01046945 * L2 / (L2 - 103.560653)), ends = [0, 0.2, 0.7, 1.5, 3], want = [0, 0, 0, 0];
+  for (let i = 0; i < M; i++) {
+    const h = (i + 0.5) * dh, a = Math.asin(h / 20), y = Math.abs(h - (90 - 20 + Math.sqrt(400 - h * h)) * Math.tan(a - Math.asin(h / 20 / n))), k = ends.findIndex(e => y < e) - 1;
+    if (k >= 0) want[k] += 4 * h * dh / (w * w) * Math.exp(-2 * h * h / (w * w));
+  }
+  const { T } = open('field', [laser({ x: -100, w0: w, width: 2 * w, popN: 128 }), { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, gaps: [90], materials: [{ glass: 'N-BK7' }], surfaces: [{ R: 20 }, { R: null }] }]);
+  const r = BT.popRun(T.beams, BT.popSources()), I = F.popIntensityAt(r.segs[r.segs.length - 1].F0);
+  assert.deepEqual([...r.notes.steep], [], 'the grid follows it');
+  want.forEach((v, k) => { let s = 0; const m = 1500, d = (ends[k + 1] - ends[k]) / m; for (let i = 0; i < m; i++) { const q = ends[k] + (i + 0.5) * d; s += I(q) * 2 * Math.PI * q * d; } near(s, v, 0.01, 'between ' + ends[k] + ' and ' + ends[k + 1] + ' mm'); });
+});
+
 test('where no grid can follow the lens, the field says which part it left out', () => {
   const ball = { type: 'lens', id: 'L', name: 'Ball', x: 0, y: 0, angle: 0, diameter: 25.4, gaps: [90], materials: [{ glass: 'N-BK7' }], surfaces: [{ R: 20 }, { R: null }] };
   assert.deepEqual(PC.diffraction(open('field', [laser({ x: -100, w0: 6, width: 12 }), ball, screen({ x: 100 })]).el('C')).steep, ['L']);

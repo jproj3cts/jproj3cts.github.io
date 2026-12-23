@@ -2420,11 +2420,11 @@ const TESTS = [
   },
   {
     name: 'Too coarse a grid for the aberration is flagged',
-    why: 'the glass sphere again on 128 points: the wavefront turns faster than the grid can follow',
+    why: 'the glass sphere again, in a beam of w 6 mm on 128 points: the wavefront turns faster than the most points it goes to can follow',
     want: 1, tol: 0, unit: '',
     run: J => {
       J.load(bench('pop-steep', [
-        src({ name: 'Beam', x: -100, width: 8, rays: 3, gauss: true, w0: 4, z0: 0, popN: 128 }),
+        src({ name: 'Beam', x: -100, width: 12, rays: 3, gauss: true, w0: 6, z0: 0, popN: 128 }),
         { type: 'lens', name: 'Sph', x: 0, y: 0, angle: 0, diameter: 25.4, gaps: [90], materials: [{ glass: 'N-BK7' }],
           surfaces: [{ R: 20, coat: { mode: 'custom', R: 0 } }, { R: null, coat: { mode: 'custom', R: 0 } }] },
       ]));

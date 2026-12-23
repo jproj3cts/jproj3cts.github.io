@@ -192,3 +192,23 @@ test('an end, or a trial, that runs a part into another is said and counted apar
   EL.getEl('C').x = 3;
   assert.equal(O.sensitivity([[L, 'y']], Sc, 'rms').rows[0].meetHi, '');
 });
+
+test('a search says why it ended: settled, out of traces, at the end of a range, begun outside one', async () => {
+  const b = bench({ min: -8, max: 8 }); b.elements[1].sweeps.y = { min: -1, max: 1, freq: 0.25, phase: 0, wave: 'sine' };
+  const O = await import('../../src/ui/optimise.js'), { EL } = await engine();
+  const go = async (set, paths, opts) => {
+    await openBench(b); const L = EL.getEl('L'); set(L);
+    const r = O.optimiseMany(paths.map(p => [L, p]), [{ target: EL.getEl('Sc'), key: 'rms', goal: 'min' }], opts);
+    return { r, x: L.x, said: O.optimiseSaid(r, paths.map(p => 'Lens: ' + p)) };
+  };
+  // (the focus is on the screen with the lens some 10 mm from the middle: past the end of this range, inside the next)
+  const end = await go(() => {}, ['x']);
+  assert.ok(end.r.settled && Math.abs(Math.abs(end.x) - 8) < 1e-2, 'at ' + end.x);
+  assert.match(end.said, /^Better, and settled \(\d+ traces\)\. Lens: x ended at the (low|high) end of its range \(-?8\): the best may lie past it\.$/);
+  const inside = await go(L => { Object.assign(L.sweeps.x, { min: -20, max: 20 }); }, ['x']);
+  assert.match(inside.said, /^Better, and settled \(\d+ traces\)\.$/);
+  const few = await go(L => { Object.assign(L.sweeps.x, { min: -20, max: 20 }); }, ['x', 'y'], { budget: 34 });
+  assert.equal(few.r.settled, false); assert.match(few.said, /^Better, but it ran out of traces \(3\d\) before it settled: run it again to go on from here\./);
+  const out = await go(L => { Object.assign(L.sweeps.x, { min: 0, max: 1 }); L.x = -9; }, ['x']);
+  assert.match(out.said, /Lens: x started at -9, outside its range \(0 to 1\), and only the range is searched\./);
+});

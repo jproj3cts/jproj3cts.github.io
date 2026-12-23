@@ -288,7 +288,7 @@ export function sweepsData() {
     cols: [col(Sc.setting, Sc.unit || '', Sc.points.map(q => q.v)), col(Sc.metric, '', Sc.points.map(q => (q.raw === null ? NaN : q.raw)))] });
   const O = STUDIES.optimiser;
   if (O) {
-    items.push({ kind: 'table', name: 'optimiser', about: 'Sweeps › Optimise: each value varied and each goal, at the start and at the best found (' + O.evals + ' traces' + (O.stopped ? ', stopped early' : '') + '; merit ' + O.startMerit + ' to ' + O.bestMerit + ')',
+    items.push({ kind: 'table', name: 'optimiser', about: 'Sweeps › Optimise: each value varied and each goal, at the start and at the best found (' + O.evals + ' traces' + (O.stopped ? ', stopped early' : O.settled === false ? ', out of traces before it settled' : '') + '; merit ' + O.startMerit + ' to ' + O.bestMerit + ')',
       cols: [col('what', '', [...O.vars.map(v => v.part + ': ' + v.path), ...O.terms.map(q => q.target + ': ' + q.metric + ' (' + q.goal + ')')], 'str'),
         col('at the start', '', [...O.vars.map(v => v.start), ...O.terms.map(q => q.start)]), col('best', '', [...O.vars.map(v => v.best), ...O.terms.map(q => q.best)])] });
     if (O.history && O.history.length) items.push({ kind: 'table', name: 'optimiser merit', about: 'the best merit found, trace by trace', cols: [col('trace', '', O.history.map((_, i) => i), 'int'), col('best merit', '', O.history.slice())] });

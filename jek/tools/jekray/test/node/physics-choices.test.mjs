@@ -166,3 +166,27 @@ test('the share an aperture stops of an evenly lit source says how many rays it 
   }
   load([SRC, stop], 'gauss'); assert.equal(blockedRays(byId('A')), 0); assert.doesNotMatch(partHeadline(byId('A')), /counted/);
 });
+
+// US-120: "No light reaches it", whatever stood in the way
+test('a part no light reaches says where the light ends', () => {
+  const D = [{ type: 'screen', id: 'D', name: 'D', x: 80, y: 0, angle: 180, length: 20 }, { type: 'detector', id: 'E', name: 'E', x: 80, y: 0, angle: 180, length: 10, diode: true }];
+  const P = (o = {}) => ({ angle: 0, y: 0, x: 20, ...o });
+  const ways = [
+    ['Stop 1', { type: 'stop', name: 'Stop 1', shape: 'round', aperture: 0, outer: 25, ...P() }], ['Card', { type: 'screen', name: 'Card', length: 25, ...P({ angle: 180 }) }],
+    ['Card', { type: 'screen', name: 'Card', length: 25, ...P() }], ['Analyser', { type: 'polariser', name: 'Analyser', axis: 90, length: 25, ...P() }],
+    ['Mirror 1', { type: 'mirror', name: 'Mirror 1', length: 25, reflect: 100, ...P() }], ['Block', { ...solid([[20, -10], [50, -10], [50, 10], [20, 10]]), name: 'Block' }],
+    ['Rotator', { ...HOUSED, name: 'Rotator', x: 20, y: 5 }]];
+  for (const m of Object.keys(LIGHT)) for (const d of D) {
+    for (const [name, part] of ways) {
+      load([SRC, { id: 'W', ...part }, d], m);
+      assert.equal(darkLine(byId(d.id)), 'The light ends at ' + name, m + ', ' + d.type + ', ' + name);
+      assert.match(partHeadline(byId(d.id)), /^The light ends at /);
+    }
+    // off the bench, by way of a mirror: no part to name
+    load([SRC, { type: 'mirror', id: 'W', name: 'W', length: 25, reflect: 100, ...P({ angle: 135 }) }, d], m);
+    assert.equal(darkLine(byId(d.id)), '', m + ', off the bench');
+  }
+  // two of them, the one that takes more first
+  load([SRC, { type: 'cube', id: 'C', name: 'Cube', x: 20, y: 0, angle: 0, size: 12, split: true, R: 30 }, { type: 'screen', id: 'A', name: 'A', x: 40, y: 0, angle: 180, length: 20 }, { type: 'screen', id: 'B', name: 'B', x: 20, y: 30, angle: 270, length: 20 }, { type: 'screen', id: 'B2', name: 'B', x: 20, y: -30, angle: 90, length: 20 }, D[0]], 'gauss');
+  assert.equal(darkLine(byId('D')), 'The light ends at A and B');
+});

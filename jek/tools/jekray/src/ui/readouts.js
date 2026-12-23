@@ -35,7 +35,7 @@ import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
 import { blockedFrom, blockedPct, blockedRays, viaCavity } from '../engines/pd-cavity.js';
 import { screenReadFrom, screenStats, widthName } from '../engines/screen-stats.js';
-import { missedSide, noSource, underFloor } from '../engines/dark.js';
+import { lightEnds, missedSide, noSource, underFloor, unlit } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { gainNow } from '../engines/cavity.js';
 import { pctThrough } from './optimise.js';
@@ -143,6 +143,9 @@ export function benchReadout() {
   rows.push(['Stopped at the limit', String(C.limited || 0)]);
   if (C.weak) rows.push(['Weak reflections not followed', String(C.weak)]);
   rows.push(['Dropped below the power floor', String(C.dropped || 0)]);
+  // (a screen or detector that no light reaches: where it stops on the way)
+  const ends = project.elements.some(e => onTab(e) && (e.type === 'screen' || e.type === 'detector' || e.type === 'ccd' || e.type === 'fibre') && unlit(e)) && lightEnds(tab);
+  if (ends) rows.push(['The light ends at', ends.replace(/^The light ends at /, '')]);
   const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, e.power || 0) : 0), 0);
   if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
   rows.push(...benchRangeRows());

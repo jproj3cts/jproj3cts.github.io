@@ -1,6 +1,6 @@
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
 import { allParts, deg, project } from '../state/project.js';
-import { VSRC, lightMode } from '../state/elements.js';
+import { VSRC, getEl, lightMode } from '../state/elements.js';
 import { hooks } from '../core/hooks.js';
 import { TRACE_STATEFUL, holdTrace, lastTrace, lastTraceMs, traceScene, zOf } from './trace.js';
 import { ccdRead } from './ccd.js';
@@ -82,14 +82,27 @@ export function underFloor(el) {
   M.set(el.id, r);
   return r;
 }
+/* where a bench's light ends, for a part or a tab it does not reach: the parts that take most of it, as the trace told them (its
+   tally's ends), up to three of them; '' where some of it does end on that part (its reading may still be on its way), or where half of it or more leaves the bench without ending on any */
+export function lightEnds(bench, el) {
+  const t = lastTrace && lastTrace.tally && lastTrace.tally[bench]; if (!t || !t.ends || (el && t.ends[el.id] > 1e-20)) return '';
+  const name = id => (getEl(id) || (project.boxes || []).find(b => b.id === id) || {}).name;
+  const L = Object.entries(t.ends).filter(([id]) => name(id)).sort((a, b) => b[1] - a[1]), all = L.reduce((a, [, mw]) => a + mw, 0);
+  if (!(all > t.gone)) return '';
+  const at = []; let n = 0;
+  for (const [id, mw] of L) { if (at.length === 3 || n >= 0.9 * all) break; at.push(name(id)); n += mw; }
+  return 'The light ends at ' + (at.length > 1 ? at.slice(0, -1).join(', ') + ' and ' : '') + at[at.length - 1];
+}
+/* does a part that reads light on its face get none? */
+export const unlit = el => !((lastTrace.screens || {})[el.id] || []).length && !(lastTrace.beams || []).some(b => b.endEl === el.id && b.w > 1e-14);
 /* the line for a part that reads nothing */
 export function darkLine(el) {
   const s = noSource();
   if (s) return 'No light: ' + s;
-  if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return '';
+  if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return el.type === 'fibre' ? lightEnds(el.bench, el) : '';
   const m = missedSide(el);
   if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
-  return underFloor(el) ? 'Its light is below the power floor' : '';
+  return underFloor(el) ? 'Its light is below the power floor' : lightEnds(el.bench, el);
 }
 /* a lens or a mirror that less than a hundredth of a beam lands on: the trace neither splits the beam there nor cuts it, but
    sends it on through the part, or off it, whole (trace.js), its field cut to the part; '' for any other */

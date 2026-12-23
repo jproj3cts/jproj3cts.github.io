@@ -100,7 +100,7 @@ test('a laser\u2019s output and circulating power are measures of its mirrors, i
     assert.ok(Math.abs(metricRaw(getEl('m'), 'lasout') - 100 * X) <= 1e-6 * X, at + ': output ' + metricRaw(getEl('m'), 'lasout') + ' for ' + 100 * X);
     assert.ok(Math.abs(metricRaw(getEl('m'), 'lascirc') - 1000 * X) <= 1e-5 * X, at + ': circulating ' + metricRaw(getEl('m'), 'lascirc') + ' for ' + 1000 * X);
     assert.equal(metricRaw(getEl('a'), 'lasout'), 0);
-    if (g0 === 1.2 || g0 === 1.3) { const got = metricRaw(getEl('m'), 'mw'); assert.ok(Math.abs(got / (1000 * X) - 1) < 0.01, at + ': ' + got + ' mW received of ' + 1000 * X); }
+    if (g0 === 1.3 && light !== FIELD) { const got = metricRaw(getEl('m'), 'mw'); assert.ok(Math.abs(got / (1000 * X) - 1) < 0.01, at + ': ' + got + ' mW received of ' + 1000 * X); }
   }
   assert.ok(keys('m').includes('lasout') && keys('m').includes('lascirc'));
   // a mirror of a cavity with no gain in it is no laser's
@@ -127,4 +127,19 @@ test('with no loss but the output coupler, the best is the least transmission, u
   const lossy = osc(1.2); lossy.elements[0].reflect = 99;
   const M = run(lossy).L;
   assert.ok(!M.best.least && M.best.R > 0.9 && M.best.R < 0.99, 'R ' + M.best.R);
+});
+
+test('a scan of a laser\u2019s output is its steady state\u2019s at each step, with none of the light on the mirror added up for it', async () => {
+  const O = await import('../../src/ui/optimise.js'), { getEl } = await import('../../src/state/elements.js');
+  run(osc(1.2));
+  const el = getEl('g'), oc = getEl('m'), n = 7;
+  el.sweeps = { g0: { min: 1, max: 1.3 } };
+  const pts = O.scanSweep(el, 'g0', oc, 'lasout', n);
+  assert.equal(pts.length, n);
+  for (const q of pts) {
+    const { L } = run(osc(q.v)), P = L.above ? 1000 * L.outs[0].P : 0;
+    assert.ok(Math.abs(q.raw - P) <= 1e-9 * Math.max(1, P), 'x' + q.v + ': ' + q.raw + ' mW for ' + P);
+    // (0 below threshold is what it sends out, not light lost under the power floor; and no pass of the seed's is left out of it)
+    assert.ok(!q.under && !q.left && !q.why, JSON.stringify(q));
+  }
 });

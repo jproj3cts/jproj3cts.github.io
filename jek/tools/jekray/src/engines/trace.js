@@ -1997,7 +1997,7 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
-        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
+        if (probe && hit.kind !== 'screen') probeLast = { way: [...(probeLast ? probeLast.way : []), hitSeg ? hit.el : cutBy(hit)], px, py, dx, dy, el: hit.el.id, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent), skew: (probeLast && probeLast.skew) || (hitSeg ? null : skewPower(hit.el, dx, dy)) };   // the last optic it met, whether any so far bends light, and the first whose power is not the same in the bench plane and out of it
         if (probe && probeLast) probeAt.set(src.id + probeH, { el: hitSeg ? hit.el : hit.el.id, bent: probeLast.bent });
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
@@ -2551,7 +2551,7 @@ function traceSceneAsPosed() {
               qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + 'g' + o.m + '.' + bounce,
               probe, probeH, tag, wk: 0, ...(anyZ ? { zh, uz: oz / lo } : {}) });
           }
-          if (probe) probeLast = { px, py, dx, dy, el: el.id, bent: true };
+          if (probe) probeLast = { way: probeLast.way, px, py, dx, dy, el: el.id, bent: true };
           break;                                                     // this ray ends here; its orders carry on
         }
         if (s.kind === 'screen') {
@@ -3000,6 +3000,8 @@ function firstOrder(probes, src) {
   const u = (ang(up) - ang(dn)) / 2;                 // slope per unit height, averaged
   const h = up.h;
   if (Math.abs(u) < 1e-9) return { efl: Infinity, bfd: Infinity, collimated: true };
+  // (on either side of a prism's edge the three leave by different faces: they are bent apart, and no focal length says how)
+  if (![up, dn].every(p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((s, k) => s === axis.last.way[k]))) return null;
   // measure from the last optic each ray met, not from wherever it happened to stop
   const org = p => (p.last ? [p.last.px, p.last.py] : [p.x, p.y]);
   const [ax0, ay0] = org(axis), [ux0, uy0] = org(up);

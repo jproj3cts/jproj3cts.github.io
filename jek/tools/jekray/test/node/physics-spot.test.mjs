@@ -110,3 +110,11 @@ test('a system\'s focal length has the closed form\'s sign: a relay, a folded on
   assert.equal(sys(screen({ x: 30 })), null, 'a source and a screen: no system');
   assert.equal(sys({ type: 'stop', id: 'I', name: 'I', x: 30, y: 0, angle: 0, aperture: 5, outer: 25.4 }), null, 'nor behind a stop');
 });
+
+const firstOf = (S, ...els) => { const { T } = open('rays', [S, ...els]); return T.systems[E.ST.project.tab]; };
+test('light on the edge of a prism has no focal length: the flat faces it leaves by only part it', () => {
+  // (US-308: −34.64 µm, f/0.00866; ±0.1 mm of light either side of the edge)
+  const S = laser({ x: -75, width: 4, pattern: 'line', rays: 3 }), prism = y => ({ type: 'prism', id: 'P', name: 'P', shape: 'equilateral', x: 0, y, angle: 0, size: 20, material: { glass: 'N-BK7' } });
+  assert.equal(firstOf(S, prism(0)), null);
+  for (const y of [0.5, -3]) assert.equal(firstOf(S, prism(y)).collimated, true, 'on one face, at ' + y);
+});

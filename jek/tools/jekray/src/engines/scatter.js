@@ -74,7 +74,7 @@ function particlePrep(el) {
   const ids = new Set([...keep].map(i => B[i].src));
   const srcs = allSources().filter(e => ids.has(e.id));
   const kept = [...keep].sort((x, y) => x - y).map(i => B[i]);
-  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
+  const key = el.id + '|' + [el.x, el.y, el.z] + '|' + popKeyOf(kept, srcs, B) + JSON.stringify(srcs.map(e => [e.popModel, beamOn(e)])) + JSON.stringify(project.cavityLock || {})
     + '|trap' + JSON.stringify([el.trap, el.trapMat, el.trapR, el.trapRho, el.trapMed, el.trapP, el.trapT, el.trapShape, el.trapLen])
     + '|mw' + kept.map(b => b.lmw || 0);       // (the answer is in watts and kelvin, so the light's power is part of what it is for)
   return { keep, srcs, key };

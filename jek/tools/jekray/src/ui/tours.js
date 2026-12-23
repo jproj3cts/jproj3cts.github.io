@@ -13,10 +13,10 @@ import { allSweeps, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.j
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey,
-  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, scanSweep, sensitivity
+  metricKind, metricRaw, metricText, metricsFor, monteCarlo, optimiseGen, runStudy, scanSteps, sensitivitySteps, setStudy, studyJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
-import { getPath } from '../state/params.js';
+import { getPath, setParam } from '../state/params.js';
 import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
@@ -213,26 +213,29 @@ export async function openDemo(name, undoable) {
   }
 }
 
-/* Fill a "measured on" list and keep its metric and goal lists in step */
+/* Fill a "measured on" list (what was picked kept, if it is still there) and keep its metric and goal lists in step */
 function fillTargets(sel) {
+  const was = sel.value;
   sel.replaceChildren();
   for (const el of measurable()) sel.append(h('option', { value: el.id }, el.name + ' (' + typeLabel(el).toLowerCase() + ')'));
+  if ([...sel.options].some(o => o.value === was)) sel.value = was;
 }
-/* One tab per kind of measurement the chosen element offers; the metric list shows that
-   kind only. The tabs remember their choice across openings. */
-function fillMetrics(targetSel, metricSel, famBox) {
-  const el = getEl(targetSel.value);
+/* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
+   only, the metric picked kept where the kind still offers it. The kind is remembered across openings and other parts
+   measured on. Picking another kind fills the metric list again and tells it (its change event). */
+function fillMetrics(targetSel, metricSel, famSel) {
+  const el = getEl(targetSel.value), had = metricSel.value;
   metricSel.replaceChildren();
-  famBox.replaceChildren();
+  famSel.replaceChildren();
+  famSel.onchange = () => { famSel.dataset.fam = famSel.value; fillMetrics(targetSel, metricSel, famSel); metricSel.dispatchEvent(new Event('change')); };
   if (!el) return;
   const all = metricsFor(metricKind(el));
   const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
-  if (!fams.some(([f]) => f === famBox.dataset.fam)) famBox.dataset.fam = fams.length ? fams[0][0] : '';
-  for (const [f, label] of fams) {
-    famBox.append(h('button', { class: 'rt-tab' + (f === famBox.dataset.fam ? ' on' : ''), type: 'button',
-      onclick: () => { famBox.dataset.fam = f; fillMetrics(targetSel, metricSel, famBox); metricSel.dispatchEvent(new Event('change')); } }, label));
-  }
-  for (const m of all) if (m.fam === famBox.dataset.fam) metricSel.append(h('option', { value: m.key }, m.label));
+  if (!fams.some(([f]) => f === famSel.dataset.fam)) famSel.dataset.fam = fams.length ? fams[0][0] : '';
+  for (const [f, label] of fams) famSel.append(h('option', { value: f }, label));
+  famSel.value = famSel.dataset.fam;
+  for (const m of all) if (m.fam === famSel.dataset.fam) metricSel.append(h('option', { value: m.key }, m.label));
+  if ([...metricSel.options].some(o => o.value === had)) metricSel.value = had;
 }
 
 /* a new bench, from JEKsuite's New (#new): what was on the bench kept in Earlier versions, unlinked from the cloud */
@@ -384,10 +387,12 @@ export function wireTours() {
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
     // each swept setting: ticked, and its spread, ± about where it is (blank: its From–To range)
     SW_GATE.tol = () => designPro('tolerance the bench');
-    SW_FILL.tol = () => {
+    SW_FILL.tol = keep => {
+      // (the ticks kept as they were for the settings still swept; a new one ticked)
+      const off = new Set([...varsBox.querySelectorAll('input[type=checkbox]:not(:checked)')].map(cb => cb.dataset.k));
       varsBox.replaceChildren();
       for (const [el, path] of allSweeps()) {
-        const cb = h('input', { type: 'checkbox', checked: true, 'data-k': el.id + '|' + path });
+        const cb = h('input', { type: 'checkbox', checked: !off.has(el.id + '|' + path), 'data-k': el.id + '|' + path });
         const sw = el.sweeps[path], name = el.name + ': ' + paramLabel(path);
         const pm = h('input', { type: 'text', inputmode: 'decimal', class: 'rt-tolpm', 'aria-label': name + ': spread, ±', placeholder: (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)),
           value: sw.tol > 0 ? String(sw.tol) : '', title: 'The spread: ± about the setting\u2019s value. Blank: its From\u2013To range' });
@@ -401,13 +406,15 @@ export function wireTours() {
       }
       fillTargets(targetSel);
       fillMetrics(targetSel, metricSel, famBox);
+      if (keep) return;
       result.textContent = '';
       hist.style.display = 'none';
       sens.replaceChildren();
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     dlg.addEventListener('close', () => { running = false; });
-    document.getElementById('tolSensRun').addEventListener('click', () => {
+    const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
+    senBtn.addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
       if (running) return;
       const vars = pickedVars();
@@ -415,8 +422,12 @@ export function wireTours() {
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       hist.style.display = 'none';
       checkpoint();
-      const S = sensitivity(vars, target, key);
+      running = true; senBtn.disabled = mcBtn.disabled = true;
+      result.textContent = '';
+      runStudy(sensitivitySteps(vars, target, key), 'Sensitivity', vars.length, (S, stopped) => {
+      running = false; senBtn.disabled = mcBtn.disabled = false;
       changed(true);
+      if (stopped) { result.textContent = 'Stopped: the bench is as it was.'; return; }
       keepStudy('sensitivity', { target: target.name, metric: (metricByKey(key) || {}).label || key, base: S.base, rss: S.rss,
         rows: S.rows.map(r => ({ part: r.el.name, path: r.path, lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
       const head = h('tr', null, h('th', null, 'Parameter'), h('th', null, 'At the low end'),
@@ -436,8 +447,9 @@ export function wireTours() {
       result.textContent = 'Nominal ' + metricText(key, S.base) + '. Worst case if every tolerance went the wrong way at once: ' +
         metricText(key, S.rows.reduce((a, r) => a + r.worst, 0)) + ' of change; ' + metricText(key, S.rss) +
         ' added in quadrature, which is the realistic figure.';
+      }).tab = 'tol';
     });
-    document.getElementById('tolRun').addEventListener('click', () => {
+    mcBtn.addEventListener('click', () => {
       if (!designPro('tolerance the bench')) return;
       if (running) return;
       const vars = pickedVars();
@@ -446,12 +458,13 @@ export function wireTours() {
       const trials = Math.round(clamp(Number(document.getElementById('tolN').value) || 200, 10, 5000));
       const dist = document.getElementById('tolDist').value;
       if (!vars.length || !target) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
-      running = true;
-      result.textContent = 'Running\u2026';
+      running = true; senBtn.disabled = mcBtn.disabled = true;
+      result.textContent = '';
       monteCarlo(vars, target, key, trials, dist,
-        (i, n) => { result.textContent = 'Trial ' + i + ' of ' + n + '\u2026'; },
-        (samples, nominal) => {
-          running = false;
+        () => {},
+        (samples, nominal, stopped) => {
+          running = false; senBtn.disabled = mcBtn.disabled = false;
+          if (stopped) { result.textContent = 'Stopped: the bench is as it was.'; return; }
           if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
           keepStudy('tolerance', { target: target.name, metric: (metricByKey(key) || {}).label || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', samples: samples.slice() });
           const n = samples.length;
@@ -467,6 +480,7 @@ export function wireTours() {
             ', worst ' + metricText(key, samples[n - 1]) + '.';
         },
         () => running && !dlg.hidden);
+      if (studyJob) studyJob.tab = 'tol';
     });
   }
 
@@ -474,19 +488,20 @@ export function wireTours() {
     const dlg = document.getElementById('sweepsDock');
     const varsBox = document.getElementById('optVars'), termsBox = document.getElementById('optTerms');
     const result = document.getElementById('optResult'), scanCv = document.getElementById('optScan'), table = document.getElementById('optTable');
-    const runBtn = document.getElementById('optRun'), stopBtn = document.getElementById('optStop');
+    const runBtn = document.getElementById('optRun');
     scanCv.after(plotSaveRow(scanCv, true));
     let job = null;
     // one goal: what it is measured on, with what, which way, and its weight among several
     const termRow = k => {
-      const targetSel = h('select'), metricSel = h('select'), goalSel = h('select'), famBox = h('div', { class: 'rt-tabs', style: 'margin:0' });
+      const targetSel = h('select', { 'aria-label': 'Measured on' }), metricSel = h('select', { 'aria-label': 'Metric' }), goalSel = h('select', { 'aria-label': 'Looking for' });
+      const famBox = h('select', { 'aria-label': 'Measured with' });
       const tVal = h('input', { type: 'text', inputmode: 'decimal', placeholder: 'target' }), wVal = h('input', { type: 'text', inputmode: 'decimal', value: '1' });
       const tWrap = h('div', { class: 'rt-f', hidden: '' }, h('label', null, 'Target'), tVal), wWrap = h('div', { class: 'rt-f' }, h('label', null, 'Weight'), wVal);
       const del = h('button', { class: 'rt-btn', type: 'button', title: 'Remove this goal', onclick: () => { row.remove(); relabel(); } }, 'Remove');
       const row = h('div', { class: 'rt-opt-term' },
         h('div', { class: 'rt-rows' },
           h('div', { class: 'rt-f' }, h('label', null, 'Measured on'), targetSel),
-          h('div', { class: 'rt-f wide' }, h('label', null, 'Measured with'), famBox),
+          h('div', { class: 'rt-f' }, h('label', null, 'Measured with'), famBox),
           h('div', { class: 'rt-f' }, h('label', null, 'Metric'), metricSel),
           h('div', { class: 'rt-f' }, h('label', null, 'Looking for'), goalSel), tWrap, wWrap),
         h('div', { class: 'rt-opt-del' }, del));
@@ -498,10 +513,11 @@ export function wireTours() {
           tVal.value = now !== null ? String(+now.toPrecision(5)) : (m && m.absolute ? '0' : '');
         }
       };
-      const fillGoals = () => {
-        const m = metricByKey(metricSel.value);
+      const fillGoals = keepGoal => {
+        const m = metricByKey(metricSel.value), was = goalSel.value;
         goalSel.replaceChildren();
         if (m) for (const g of m.goals) goalSel.append(h('option', { value: g }, GOAL_LABEL[g]));
+        if (keepGoal && m && m.goals.includes(was)) goalSel.value = was;
         showTarget();
       };
       targetSel.addEventListener('change', () => { fillMetrics(targetSel, metricSel, famBox); tVal.value = ''; fillGoals(); });
@@ -510,6 +526,13 @@ export function wireTours() {
       fillTargets(targetSel);
       if (k > 0 && targetSel.options.length) targetSel.selectedIndex = Math.min(k, targetSel.options.length - 1);     // a new goal: the next thing to measure
       fillMetrics(targetSel, metricSel, famBox); fillGoals();
+      // its lists filled again for the bench as it is now, what was picked kept where it still can be
+      row._refresh = () => {
+        const tWas = targetSel.value, mWas = metricSel.value;
+        fillTargets(targetSel); fillMetrics(targetSel, metricSel, famBox);
+        if (targetSel.value !== tWas || metricSel.value !== mWas) tVal.value = '';
+        fillGoals(true);
+      };
       row._read = () => ({ target: getEl(targetSel.value), key: metricSel.value, goal: goalSel.value, targetVal: Number(tVal.value), weight: Number(wVal.value) });
       return row;
     };
@@ -518,20 +541,22 @@ export function wireTours() {
     document.getElementById('optAddTerm').addEventListener('click', () => { termsBox.append(termRow(termsBox.children.length)); relabel(); });
     SW_GATE.opt = () => designPro('optimise the bench');
     document.getElementById('btnOptimise').addEventListener('click', () => openSweeps('opt'));
-    SW_FILL.opt = () => {
+    SW_FILL.opt = keep => {
+      // (kept: the ticks as they were, and the goals; else the first setting ticked and one goal)
+      const on = keep && varsBox.children.length ? new Set([...varsBox.querySelectorAll('input:checked')].map(cb => cb.dataset.k)) : null;
       varsBox.replaceChildren();
       allSweeps().forEach(([el, path], i) => {
         const cb = h('input', { type: 'checkbox', 'data-k': el.id + '|' + path });
-        if (i === 0) cb.checked = true;
+        cb.checked = on ? on.has(el.id + '|' + path) : i === 0;
         const sw = el.sweeps[path];
         varsBox.append(h('label', null, cb, el.name + ': ' + paramLabel(path), h('span', { class: 'r' }, (+sw.min.toPrecision(5)) + ' to ' + (+sw.max.toPrecision(5)))));
       });
+      if (keep && termsBox.children.length) { for (const r of termsBox.children) r._refresh(); return; }
       termsBox.replaceChildren(termRow(0)); relabel();
       result.textContent = ''; table.hidden = true; scanCv.style.display = 'none';
     };
     const stop = () => { if (job) job.stop = true; };
     dlg.addEventListener('close', stop);
-    stopBtn.addEventListener('click', stop);
     const f = v => +(+v).toPrecision(6);
     runBtn.addEventListener('click', () => {
       if (!designPro('optimise the bench')) return;
@@ -544,9 +569,13 @@ export function wireTours() {
       checkpoint();
       const me = job = { stop: false };
       const gen = optimiseGen(vars, terms, { stop: () => me.stop });
-      runBtn.disabled = true; stopBtn.hidden = false; table.hidden = true;
+      runBtn.disabled = true; table.hidden = true;
+      // (the dock's bar says how far it has got, its Stop ends the search with the best found so far)
+      const study = { what: 'Optimising', tab: 'opt', i: 0, n: 0, unit: 'traces', t0: performance.now(), stop: () => { me.stop = true; } };
+      setStudy(study);
       const finish = r => {
-        job = null; runBtn.disabled = false; stopBtn.hidden = true;
+        job = null; runBtn.disabled = false;
+        if (studyJob === study) setStudy(null);
         changed(true);
         keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
@@ -568,49 +597,85 @@ export function wireTours() {
         let r;
         do r = gen.next(); while (!r.done && performance.now() < until);
         if (r.done) return finish(r.value);
-        result.textContent = 'Searching: ' + r.value.evals + ' of about ' + r.value.budget + ' traces, best merit ' + f(r.value.best) + '\u2026';
+        study.i = r.value.evals; study.n = Math.max(r.value.evals, r.value.budget);
+        result.textContent = 'Best merit so far ' + f(r.value.best) + '.';
         setTimeout(step, 0);
       };
-      result.textContent = 'Searching\u2026';
+      result.textContent = '';
       setTimeout(step, 20);
     });
   }
 
-  // Scan: one swept setting stepped through its From–To range, a reading plotted against it (kept for File › Export › Data)
+  // Scan: one swept setting stepped through its From–To range, a reading plotted against it as it goes (kept for
+  // File › Export › Data), and buttons that set it where the reading was best
   {
     const varSel = document.getElementById('scanVar'), targetSel = document.getElementById('scanTarget'), metricSel = document.getElementById('scanMetric');
     const famBox = document.getElementById('scanFam'), cv = document.getElementById('scanPlot'), result = document.getElementById('scanResult');
+    const setBox = document.getElementById('scanSet');
     cv.after(plotSaveRow(cv, true));
     targetSel.addEventListener('change', () => fillMetrics(targetSel, metricSel, famBox));
-    SW_FILL.scan = () => {
+    const clearScan = () => { result.textContent = ''; cv.style.display = 'none'; setBox.replaceChildren(); setBox.hidden = true; };
+    SW_FILL.scan = keep => {
       const was = varSel.value;
       varSel.replaceChildren(...allSweeps().map(([el, path]) => h('option', { value: el.id + '|' + path }, el.name + ': ' + paramLabel(path))));
       if ([...varSel.options].some(o => o.value === was)) varSel.value = was;
-      const tw = targetSel.value;
       fillTargets(targetSel);
-      if ([...targetSel.options].some(o => o.value === tw)) targetSel.value = tw;
       fillMetrics(targetSel, metricSel, famBox);
-      result.textContent = ''; cv.style.display = 'none';
+      if (!keep) clearScan();
     };
-    document.getElementById('scanRun').addEventListener('click', () => {
+    /* where the reading was best, as the metric's goals have it: its first goal if that is the smallest or the largest
+       (the smallest of its size for a reading that counts either way of 0, as the optimiser does); a metric first
+       matched to a target offers each of the two it also allows */
+    const bestOf = (key, good) => {
+      const m = metricByKey(key) || { goals: ['min'] }, abs = !!m.absolute;
+      const ways = m.goals[0] === 'match' ? m.goals.filter(g => g !== 'match') : [m.goals[0]];
+      return ways.map(g => ({ g, abs, q: good.reduce((a, q) => (g === 'max' ? q.raw > a.raw : (abs ? Math.abs(q.raw) < Math.abs(a.raw) : q.raw < a.raw)) ? q : a) }));
+    };
+    const runBtn = document.getElementById('scanRun');
+    runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
-      if (!el || !el.sweeps[path]) { result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
-      if (!target || !key) { result.textContent = 'Pick something to measure.'; return; }
+      if (!el || !el.sweeps[path]) { clearScan(); result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
+      if (!target || !key) { clearScan(); result.textContent = 'Pick something to measure.'; return; }
       const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
-      const start = getPath(el, path);
-      const pts = scanSweep(el, path, target, key, n);
+      if (studyJob) return;
+      const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max];
+      const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
+      runBtn.disabled = true; clearScan();
+      // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
+      const pts = [], draw = mark => { cv.style.display = 'block'; drawScan(cv, pts.slice(), key, mark, { name: 'scan', x: name, range }); };
+      // a value to as many figures as its step needs (a mirror stepped by nanometres at 50 mm)
+      const span = Math.abs(range[1] - range[0]) / (n - 1) || 1, at = v => String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
+      const offerSets = good => {
+        const best = bestOf(key, good), word = { min: 'smallest', max: 'largest' };
+        setBox.replaceChildren(...best.map(({ g, abs, q }) => h('button', { class: 'rt-btn', type: 'button',
+          title: 'Where ' + (m.label || key).toLowerCase() + ' on ' + target.name + ' was ' + (g === 'min' && abs ? 'nearest 0' : word[g]) + ' (' + metricText(key, q.raw) + '). One Undo step',
+          onclick: () => {
+            if (getEl(el.id) !== el || !el.sweeps[path]) { toast('That setting is no longer swept.', true); return; }
+            pauseAll(); checkpoint(); setParam(el, path, q.v); changed(true);
+            draw(q.v);
+            result.textContent = result.textContent.replace(/ ?The dashed line[^.]*\.$/, '') + ' The dashed line is where it is set now.';
+          } }, 'Set ' + name + ' to ' + at(q.v) + (best.length > 1 ? ' (' + word[g] + ')' : ''))));
+        setBox.hidden = false;
+      };
+      runStudy(scanSteps(el, path, target, key, n, pts), 'Scanning ' + name, n, (out, stopped) => {
+      runBtn.disabled = false;
       changed(true);
       const good = pts.filter(q => q.raw !== null);
-      const m = metricByKey(key) || {}, name = el.name + ': ' + paramLabel(path);
+      if (stopped) {
+        // (what it got through kept on the plot; the setting is back where it was)
+        if (pts.length) draw(start);
+        result.textContent = 'Stopped after ' + pts.length + ' of ' + n + ' steps: ' + name + ' is back where it was.';
+        if (good.length) offerSets(good);
+        return;
+      }
       keepStudy('scan', { part: el.name, path, setting: name, target: target.name, metric: m.label || key, start, points: pts.map(q => ({ v: q.v, raw: q.raw })) });
-      cv.style.display = 'block';
-      drawScan(cv, pts, key, start, { name: 'scan', x: name });
+      draw(start);
       if (!good.length) { result.textContent = 'Nothing read there at any step.'; return; }
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
-      // a value to as many figures as its step needs (a mirror stepped by nanometres at 50 mm)
-      const span = Math.abs(pts[pts.length - 1].v - pts[0].v) / (pts.length - 1) || 1, at = v => String(+v.toPrecision(clamp(Math.ceil(Math.log10(Math.max(Math.abs(v), span) / span)) + 2, 3, 15)));
       result.textContent = n + ' steps of ' + name + '. ' + (m.label || key) + ' on ' + target.name + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
         metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '. The dashed line is where it is set now.';
+      offerSets(good);
+      }, () => draw(start)).tab = 'scan';
     });
   }
 

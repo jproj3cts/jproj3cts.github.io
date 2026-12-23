@@ -21,6 +21,7 @@ import {
 import { changed, toast } from './actions.js';
 import { checkpoint } from './tabs.js';
 import { fieldWorker, fwMismatch, fwRequest, fwUnpackRun } from '../page/workers.js';
+import { faceAsked, faceFieldGen } from '../engines/pd-cavity.js';
 import { fieldCardArg, fieldCardNote } from './field-card.js';
 
 /* ---------- A heavy field, said before it is worked out ----------
@@ -106,14 +107,15 @@ export function schedulePop() {
       if (!srcs.length) { popState.result = null; popState.key = key; popState.job = null; heavyHide(); requestRender(); return; }
       const est = fieldCost(lastTrace.beams, srcs);
       if (est.ms > HEAVY_MS) heavyShow(key, est, false); else heavyHide();
-      const job = { key, t0: performance.now(), raw: est.raw }, beams = lastTrace.beams, rev0 = MODS.rev;
+      const job = { key, t0: performance.now(), raw: est.raw }, beams = lastTrace.beams, rev0 = MODS.rev, face0 = faceAsked() ? -1 : faceFieldGen;
       popState.job = job;
       fwRequest('bench', 'bench', { card: fieldCardArg() }).then(o => {
         if (popState.job !== job) return;
         popState.job = null;
         if (!o) { requestRender(); return; }             // abandoned: the next frame asks again if still wanted
-        // (a mod's result that came in meanwhile changed the page's trace, not the worker's: no fault of its own)
-        fwMismatch(o.key === key || MODS.rev !== rev0);
+        // (a mod's result that came in meanwhile changed the page's trace, not the worker's: no fault of its own; nor is
+        // the light at a fibre tip the page was waiting for, or took up meanwhile, which the worker had worked out itself)
+        fwMismatch(o.key === key || MODS.rev !== rev0 || face0 !== faceFieldGen);
         if (o.key !== key) { requestRender(); return; }
         fieldSpeedLearn(performance.now() - job.t0, job.raw);
         if (heavy.key === key) heavyHide();

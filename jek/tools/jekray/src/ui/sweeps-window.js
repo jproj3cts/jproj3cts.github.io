@@ -1,14 +1,15 @@
 import { h } from './dom.js';
 import { beginEdit, bindSync, endEdit, fid, numInput, phoneSheet, renderPanel, setPanelClosed, setFid, sweepPlay, withRefs } from './panel.js';
 import {
-  WAVES, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepEdited, sweepEta,
-  sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
+  WAVES, activityNow, allSweeps, fieldFramesOf, fieldRendered, isPlaying, paramLabel, pause, pauseAll, playAll, sweepEdited, sweepEta,
+  studyText, sweepFrac, sweepJob, sweepKey, sweepShowsField, sweepSnap, swPool, swRelease, syncPhases
 } from './sweeps.js';
 import { SWEEP_STEPS_MAX, setParam } from '../state/params.js';
 import { checkpoint } from './tabs.js';
 import { changed } from './actions.js';
 import { needMark } from './pro.js';
 import { openVideo } from '../io/video.js';
+import { studyJob } from './optimise.js';
 
 /* ---------- The Sweeps dock ----------
    Every swept setting (a setting given a range by the ∿ beside it in its part's panel), in one list, for each way
@@ -19,22 +20,52 @@ import { openVideo } from '../io/video.js';
    its part's panel sweeps it and opens the dock at its row (openSweeps(tab, key)). Its height (dragged by the grip on its top edge), its
    last tab and whether it is folded to its tabs are kept per browser. Scan, Optimise and Tolerance are wired in
    ui/tours.js, which holds what they measure, and fill their tab through SW_FILL when it is first shown after the
-   dock opens; closing the dock sends 'close' on it, which stops what they run. */
+   dock opens; closing the dock sends 'close' on it, which stops what they run. A tab's last result (a plot, its text, a
+   table) stays while the swept settings are the same ones, across tabs and the dock closed and opened again; another
+   list of them (a sweep added or removed, another bench) clears it. Nothing of it goes in the file. */
 
-export const SW_FILL = {};                 // tab → () => void: fills the tab afresh
+export const SW_FILL = {};                 // tab → (keep) => void: fills the tab's lists afresh; its last result kept if keep
+let swStale = new Set();                   // the tabs whose last result is for another list of swept settings
 export const SW_GATE = {};                 // tab → () => bool: may it be shown (a plan's check, which asks)
 let swFilled = new Set();
 const SW_KEY = 'jek-sweeps-dock';
 const swPrefs = () => { try { return JSON.parse(localStorage.getItem(SW_KEY) || '{}') || {}; } catch (err) { return {}; } };
 const swKeep = o => { try { localStorage.setItem(SW_KEY, JSON.stringify(Object.assign(swPrefs(), o))); } catch (err) { /* private window: not kept */ } };
 const swDock = () => document.getElementById('sweepsDock');
+/* a small line icon for a button (16 units square, drawn in the text's colour; .fill parts filled) */
+const SW_ICONS = {
+  rec: '<circle cx="8" cy="8" r="5.5"/><circle class="fill" cx="8" cy="8" r="2.6"/>',
+  del: '<path d="M4 4l8 8M12 4l-8 8"/>'
+};
+function swIcon(name) { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 16 16'); s.setAttribute('aria-hidden', 'true'); s.innerHTML = SW_ICONS[name]; return s; }
+
+/* what is being worked out, under the dock's head on every tab (folded too): a study (Scan, Optimise, Tolerance), with
+   its Stop, or the field rendered for a sweep's steps; the tab whose study it is marked with a dot */
+function swBusyNow() {
+  const box = document.getElementById('swBusy'), dock = swDock();
+  if (!box || dock.hidden) return;
+  const j = studyJob, a = j ? { text: studyText(j), frac: j.n ? j.i / j.n : null } : sweepJob ? activityNow() : null;
+  box.hidden = !a;
+  for (const t of dock.querySelectorAll('[data-swtab]')) t.classList.toggle('rt-working', !!j && t.dataset.swtab === j.tab);
+  if (!a) return;
+  box.classList.toggle('rt-stoppable', !!j || !!sweepJob);
+  document.getElementById('swBusyText').textContent = a.text;
+  const bar = box.querySelector('.rt-pbar'), f = a.frac === null || a.frac === undefined ? null : Math.max(0, Math.min(1, a.frac));
+  bar.classList.toggle('rt-busy', f === null);
+  bar.firstElementChild.style.width = f === null ? '' : (100 * f).toFixed(1) + '%';
+  if (f === null) bar.removeAttribute('aria-valuenow'); else bar.setAttribute('aria-valuenow', String(Math.round(100 * f)));
+}
 
 function swShow(tab) {
   const dock = swDock();
   for (const b of dock.querySelectorAll('[data-swtab]')) { const on = b.dataset.swtab === tab; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); }
   for (const s of dock.querySelectorAll('[data-swpane]')) s.hidden = s.dataset.swpane !== tab;
   document.getElementById('swNone').hidden = allSweeps().length > 0;
-  if (!swFilled.has(tab)) { swFilled.add(tab); if (tab === 'play') fillPlay(); else if (SW_FILL[tab]) SW_FILL[tab](); }
+  if (!swFilled.has(tab)) {
+    swFilled.add(tab);
+    if (tab === 'play') fillPlay(); else if (SW_FILL[tab]) SW_FILL[tab](!swStale.has(tab));
+    swStale.delete(tab);
+  }
   dock.dataset.tab = tab;
   swKeep({ tab });
 }
@@ -63,10 +94,11 @@ export function openSweeps(tab, focus) {
   const dock = swDock(), opening = dock.hidden;
   // (a phone: the bench's sheet, which would sit over the dock, put away)
   if (opening && phoneSheet()) { setPanelClosed(true); renderPanel(); }
-  if (opening) { swFilled = new Set(); swSig = swSigNow(); dock.hidden = false; swHeight(P.h || 300); }
+  if (opening) { swFilled = new Set(); swSigCheck(); dock.hidden = false; swHeight(P.h || 300); }
   if (dock.classList.contains('rt-folded')) swFold(false);
-  if (focus) { swFilled.delete('play'); swSig = swSigNow(); }
+  if (focus) { swFilled.delete('play'); swSigCheck(); }
   swShow(tab);
+  swBusyNow();
   if (focus) {
     const row = [...document.querySelectorAll('#swPlayList tr[data-k]')].find(r => r.dataset.k === focus);
     if (row) {
@@ -82,6 +114,8 @@ export function closeSweeps() {
   const dock = swDock();
   if (dock.hidden) return;
   dock.hidden = true;
+  // (a study at work stops with it: the bench put back as it was)
+  if (studyJob) studyJob.stop();
   dock.dispatchEvent(new Event('close'));
 }
 export const sweepsOpen = () => !swDock().hidden;
@@ -91,14 +125,19 @@ export const sweepsOpen = () => !swDock().hidden;
 /* (the parts themselves compared, not their ids: another bench opened can have parts of the same ids) */
 let swSig = [];
 const swSigNow = () => allSweeps().flat();
+/* true if the list has changed since it was last looked at: every tab filled again, and its last result dropped */
+function swSigCheck() {
+  const sig = swSigNow();
+  if (sig.length === swSig.length && sig.every((x, i) => x === swSig[i])) return false;
+  swSig = sig;
+  swFilled = new Set();
+  swStale = new Set(Object.keys(SW_FILL));
+  return true;
+}
 export function sweepsListChanged() {
   const dock = document.getElementById('sweepsDock');
   if (!dock || dock.hidden) return;
-  const sig = swSigNow();
-  if (sig.length === swSig.length && sig.every((x, i) => x === swSig[i])) return;
-  swSig = sig;
-  swFilled = new Set();
-  swShow(dock.dataset.tab || 'play');
+  if (swSigCheck()) swShow(dock.dataset.tab || 'play');
 }
 
 /* the label a panel gave a swept setting, with its unit ("Radius (mm)"), kept as its panel is drawn: the dock names
@@ -107,8 +146,8 @@ export const SWEEP_LABELS = new Map();
 const swLabel = (el, path) => SWEEP_LABELS.get(sweepKey(el, path)) || paramLabel(path);
 const swUnit = (el, path) => (/\(([^()]+)\)\s*$/.exec(SWEEP_LABELS.get(sweepKey(el, path)) || '') || [])[1] || '';
 
-/* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To, its spread for a
-   tolerance study (±), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
+/* Play: every swept setting a row of its own, the whole of its sweep: play, its From and To (its spread for a
+   tolerance study, ±, is on the Tolerance tab), its Steps a cycle, waveform, rate and phase, a slider through its range, a clip of it and
    Remove. A row's render of the field shows under it while it runs. */
 function fillPlay() {
   const box = document.getElementById('swPlayList'), note = document.getElementById('swPlayNote');
@@ -142,26 +181,23 @@ function fillPlay() {
         changed(false);
       });
       slider.addEventListener('change', endEdit);
-      const rec = h('button', { class: 'rt-btn rt-swicon', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', 'aria-label': 'Record ' + label + ' as a video', onclick: () => openVideo({ id: el.id, path }) }, '\u25cf');
+      const rec = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Record this sweep as a video or GIF, a frame a step, each step as the play shows it', 'aria-label': 'Record ' + label + ' as a video', onclick: () => openVideo({ id: el.id, path }) }, swIcon('rec'));
       needMark(rec, 'account', 'export a video');
-      const del = h('button', { class: 'rt-btn rt-swicon', type: 'button', title: 'Remove this sweep: the setting stays where it is', 'aria-label': 'Remove the sweep of ' + label,
-        onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, '\u00d7');
+      const del = h('button', { class: 'rt-btn rt-swicon rt-ico', type: 'button', title: 'Remove this sweep: the setting stays where it is', 'aria-label': 'Remove the sweep of ' + label,
+        onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, swIcon('del'));
       const steps = num(el, path, 'steps', label + ': steps a cycle', { blank: null, get: s => s.steps || null,
         set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return false; },
         title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
       steps.firstChild.placeholder = 'auto';
-      const tol = num(el, path, 'tol', label + ': tolerance \u00b1' + u, { blank: null, get: s => s.tol > 0 ? s.tol : null,
-        set: (s, v) => { if (v === null) delete s.tol; else if (v > 0) s.tol = v; else return false; }, placeholder: 'From\u2013To',
-        title: 'How far a tolerance study (the Tolerance tab) moves it either way of where it is set. Blank: anywhere in its From\u2013To range' });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
         h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
-        num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), tol, steps,
+        num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), steps,
         h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => v > 0 && v <= 50 }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);
-      const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '10' }, status, pbar));
+      const sub = h('tr', { class: 'rt-swsub', 'data-k': key + '#' }, h('td'), h('td', { colspan: '9' }, status, pbar));
       sub.hidden = true;
       // (the slider, the status and the bar follow the sweep as it plays: syncPanel)
       tr._sync = () => {
@@ -180,12 +216,12 @@ function fillPlay() {
     }
     box.replaceChildren(h('table', { class: 'rt-swtable' },
       h('tr', null, h('th', null, ''), h('th', null, 'Setting'), h('th', null, 'From'), h('th', null, 'To'),
-        h('th', { title: 'Its spread for a tolerance study, either way of where it is set' }, 'Tolerance \u00b1'), h('th', { title: 'The positions it steps through a cycle' }, 'Steps'),
+        h('th', { title: 'The positions it steps through a cycle' }, 'Steps'),
         h('th', null, 'Waveform'), h('th', null, 'Hz'), h('th', null, 'Phase (\u00b0)'), h('th', null, 'Position'), h('th', null, '')),
       ...rows));
   });
   // the bench shows the diffracted field: what Play does about it, said once for every sweep
-  note.textContent = sweepShowsField() ? 'The bench shows the diffracted field, so Play renders it at each sweep\u2019s steps, on the bench and on every screen it reaches. The sweep plays at once without it, and the field is added once every step is ready.' : '';
+  note.textContent = sweepShowsField() ? 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.' : '';
   note.hidden = !note.textContent;
   // the render workers warmed up while the sweeps are in view, so Play does not wait for them to start
   if (sweepShowsField() && swPool()) swRelease();
@@ -223,5 +259,9 @@ export function wireSweepsWindow() {
   document.getElementById('swPlayAll').addEventListener('click', playAll);
   document.getElementById('swPauseAll').addEventListener('click', pauseAll);
   document.getElementById('swSync').addEventListener('click', syncPhases);
+  // the bar of what is being worked out: read a few times a second while the dock is open; Stop ends a study, or the
+  // render of a sweep's field
+  document.getElementById('swBusyStop').addEventListener('click', () => { if (studyJob) studyJob.stop(); else if (sweepJob) sweepJob.cancel(); swBusyNow(); });
+  setInterval(swBusyNow, 200);
   if (swPrefs().folded) swFold(true);
 }

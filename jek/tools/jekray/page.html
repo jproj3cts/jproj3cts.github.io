@@ -337,32 +337,37 @@
               <button class="rt-tab" type="button" role="tab" data-swtab="opt" aria-selected="false">Optimise</button>
               <button class="rt-tab" type="button" role="tab" data-swtab="tol" aria-selected="false">Tolerance</button>
             </div>
+            <div class="rt-swhead-acts" id="swPlayActs" role="group" aria-label="Every sweep">
+              <button class="rt-dock-btn rt-ico" type="button" id="swPlayAll" title="Play every sweep" aria-label="Play every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4.5 3v10l8.5-5z"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swPauseAll" title="Pause every sweep" aria-label="Pause every sweep"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 3h3v10H4zM9 3h3v10H9z"/></svg></button>
+              <button class="rt-dock-btn rt-ico" type="button" id="swSync" title="Sync phases: every sweep back to the start of its cycle together" aria-label="Sync the sweeps' phases"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M13 6.5A5 5 0 0 0 3.6 5M3 9.5A5 5 0 0 0 12.4 11"/><path d="M3.2 2.5v2.8H6M12.8 13.5v-2.8H10"/></svg></button>
+            </div>
             <button class="rt-dock-btn" type="button" id="sweepsFold" aria-expanded="true" title="Fold the sweeps down to their tabs">&#x2304;</button>
             <button class="rt-dock-btn" type="button" id="sweepsClose" title="Close the sweeps" aria-label="Close the sweeps">&#xd7;</button>
+          </div>
+          <div class="rt-swbusy" id="swBusy" hidden role="status">
+            <span id="swBusyText"></span>
+            <div class="rt-pbar" role="progressbar" aria-label="How far it has got"><i></i></div>
+            <button class="rt-dock-btn rt-ico" type="button" id="swBusyStop" title="Stop: the bench goes back as it was" aria-label="Stop"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="fill" d="M4 4h8v8H4z"/></svg></button>
           </div>
           <div class="rt-dock-body">
             <p id="swNone" class="rt-hint" hidden>Nothing is swept yet. Press <b>∿</b> beside a setting in a part’s panel to give it a range: every tab here works on the settings swept.</p>
             <section data-swpane="play" role="tabpanel">
-              <p class="rt-hint">Each setting moves between its From and To on one shared clock, as its waveform and rate say. The ∿ beside a number in a part’s panel adds it here.</p>
+              <p class="rt-hint">Each setting moves between its From and To on one shared clock.</p>
               <p class="rt-hint" id="swPlayNote" hidden></p>
               <div id="swPlayList"></div>
-              <div class="rt-actions" style="justify-content:flex-start;margin-top:0.5rem">
-                <button class="rt-btn" type="button" id="swPlayAll">Play all</button>
-                <button class="rt-btn" type="button" id="swPauseAll">Pause all</button>
-                <button class="rt-btn" type="button" id="swSync">Sync phases</button>
-              </div>
             </section>
             <section data-swpane="scan" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Steps one setting through its From–To range, tracing the bench at each step, and plots a reading against it.</p>
+                <p class="rt-hint">Steps one setting through its range and plots a reading against it.</p>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="scanVar">Setting</label><select id="scanVar"></select></div>
                   <div class="rt-f"><label for="scanTarget">Measured on</label><select id="scanTarget"></select></div>
-                  <div class="rt-f wide"><label>Measured with</label><div class="rt-tabs" id="scanFam" style="margin:0"></div></div>
+                  <div class="rt-f"><label for="scanFam">Measured with</label><select id="scanFam"></select></div>
                   <div class="rt-f"><label for="scanMetric">Metric</label><select id="scanMetric"></select></div>
                   <div class="rt-f"><label for="scanN">Steps</label><input id="scanN" type="text" inputmode="numeric" value="41"></div>
                 </div>
-                <div class="rt-actions"><button class="rt-btn primary" type="button" id="scanRun">Scan</button></div>
+                <div class="rt-actions"><button class="rt-btn primary" type="button" id="scanRun">Scan</button><span id="scanSet" class="rt-swset" hidden></span></div>
               </div>
               <div>
                 <canvas id="scanPlot" data-fill height="160" style="width:100%;display:none"></canvas>
@@ -371,14 +376,13 @@
             </section>
             <section data-swpane="opt" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Varies the swept settings you tick, each within its From–To range, for the best result on the goals below. With several goals, each counts against its size at the start, times its weight.</p>
+                <p class="rt-hint">Searches the ticked settings, each within its From–To range, for the best result on the goals.</p>
                 <h3 class="rt-opt-h">Vary</h3>
                 <div id="optVars" class="rt-tol-vars"></div>
                 <h3 class="rt-opt-h">Goals</h3>
                 <div id="optTerms"></div>
                 <div class="rt-actions">
                   <button class="rt-btn" type="button" id="optAddTerm">Add a goal</button>
-                  <button class="rt-btn" type="button" id="optStop" hidden>Stop</button>
                   <button class="rt-btn primary" type="button" id="optRun">Run</button>
                 </div>
               </div>
@@ -390,11 +394,11 @@
             </section>
             <section data-swpane="tol" role="tabpanel" class="rt-dock-two" hidden>
               <div>
-                <p class="rt-hint">Moves the ticked settings at random within their spread and traces the bench many times, to see how much the result moves. Each setting’s spread is ± around where it is now; left blank, it is its From–To range.</p>
+                <p class="rt-hint">Moves the ticked settings within their spread, ± about where each is set, to see how far the reading moves.</p>
                 <div id="tolVars" class="rt-tol-vars"></div>
                 <div class="rt-rows">
                   <div class="rt-f"><label for="tolTarget">Measured on</label><select id="tolTarget"></select></div>
-                  <div class="rt-f wide"><label>Measured with</label><div class="rt-tabs" id="tolFam" style="margin:0"></div></div>
+                  <div class="rt-f"><label for="tolFam">Measured with</label><select id="tolFam"></select></div>
                   <div class="rt-f"><label for="tolMetric">Metric</label><select id="tolMetric"></select></div>
                   <div class="rt-f"><label for="tolDist">Distribution</label><select id="tolDist">
                     <option value="gauss">Gaussian, the spread 3 sigma</option>

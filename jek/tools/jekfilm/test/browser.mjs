@@ -148,8 +148,8 @@ export async function check(pw, base, shots) {
       ok('Signed out: Save as .jekfilm and Export the curves marked Free account; Optimise and Save to cloud marked Pro', marks.opt && marks.save && marks.csv && marks.cloud, JSON.stringify(marks));
       const d0 = await p.evaluate(() => window.JEKfilm.film().layers[0].d);
       await p.click('#filmOptimise'); await p.waitForTimeout(200);
-      const so = await p.evaluate(() => ({ open: !!document.querySelector('#filmSignIn[open]'), h: (document.querySelector('#filmSignIn h2') || {}).textContent, d: window.JEKfilm.film().layers[0].d }));
-      ok('Signed out: Optimise asks to sign in for JEKrayPro, and changes nothing', so.open && so.h === 'Sign in first' && so.d === d0, JSON.stringify(so));
+      const so = await p.evaluate(() => ({ open: !!document.querySelector('#filmSignIn[open]'), h: (document.querySelector('#filmSignIn h2') || {}).textContent, text: (document.querySelector('#filmSignIn') || {}).textContent, d: window.JEKfilm.film().layers[0].d }));
+      ok('Signed out: Optimise asks to sign in for JEKrayPro, and changes nothing', so.open && so.h === 'This needs JEKrayPro' && /free account does not include it/.test(so.text) && so.d === d0, JSON.stringify(so));
       await p.keyboard.press('Escape');
       await p.click('#btnFile'); await p.click('#btnExportCsv'); await p.waitForTimeout(200);
       ok('Signed out: Export the curves asks for a free account', await p.evaluate(() => (document.querySelector('#filmSignIn[open] h2') || {}).textContent === 'Exporting needs a free account'), 'no prompt');
@@ -168,7 +168,7 @@ export async function check(pw, base, shots) {
       await p.keyboard.press('Escape');
       await p.click('#btnFile'); await p.click('#btnCloudSave'); await p.waitForTimeout(300);
       const s = await p.evaluate(() => ({ h: (document.querySelector('#filmSignIn[open] h2') || {}).textContent, plans: !!document.querySelector('#filmSignIn[open] .rt-btn.primary') }));
-      ok('A free account: Save to cloud says JEKrayPro is needed, with the plans', s.h === 'JEKrayPro is needed' && s.plans, JSON.stringify(s));
+      ok('A free account: Save to cloud says JEKrayPro is needed, with the plans', s.h === 'This needs JEKrayPro' && s.plans, JSON.stringify(s));
       ok('A free account: no page errors', !errs.length, errs.join(' | '));
       await p.close();
     }

@@ -72,11 +72,12 @@ export function gateSignIn(kind, what) {
   track('prompt', where + '.shown');
   nudgeTaken();
   const dlg = promptDialog('gateSignIn'), close = () => dlg.close();
-  dlg.replaceChildren(h('h2', { id: 'gateSignInTitle' }, exp ? 'Experimental features need a free account' : 'Sign in first'),
+  dlg.replaceChildren(h('h2', { id: 'gateSignInTitle' }, exp ? 'Experimental features need a free account' : acct ? 'Sign in first' : 'This needs JEKrayPro'),
     h('p', null, exp ? 'Sign in to try the experimental features: a free account is enough.'
       : acct ? 'Sign in to ' + (what || 'use that') + ': a free account is enough.'
-      : (what ? 'To ' + what + ', JEKrayPro is needed' : 'That is part of JEKrayPro') + '. Choose a plan and pay: your account is made from the address you pay with. Or sign in, if you already have one through a team or your university.'),
-    freeLead('Create a free account or sign in.', 'Your bench stays here while you sign in.'),
+      : (what ? 'To ' + what + ', JEKrayPro is needed' : 'That is part of JEKrayPro') + '. A free account does not include it. Choose a plan and pay, and your account is made from the address you pay with.'),
+    exp || acct ? freeLead('Create a free account or sign in.', 'Your bench stays here while you sign in.')
+      : h('p', null, h('b', null, 'Already have JEKrayPro?'), ' Sign in: your own plan, a team’s or your university’s comes with your account. Your bench stays here meanwhile.'),
     uniNote(),
     h('div', { class: 'rt-actions rt-signrow' }, ...signInRow(where, close)),
     h('div', { class: 'rt-actions' },

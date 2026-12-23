@@ -11423,8 +11423,8 @@ const TESTS = [
     },
   },
   {
-    name: 'The video window: the frames and the seconds follow what is typed, a sweep’s clip says how long it plays, and the 3D view is offered greyed until it is open',
-    why: 'the note kept 120 frames with 1 typed as the length until the box was left; a sweep of 24 steps at 24 a second makes a 1 s clip and nothing said so; the window speaks of the 3D view and the list had none (1 when all hold)',
+    name: 'The video window: the frames and the seconds follow what is typed, a sweep’s clip starts at the sweep’s own rate and says how long it plays, and the 3D view is offered greyed until it is open',
+    why: 'the note kept 120 frames with 1 typed as the length until the box was left; a sweep of 24 steps at 0.5 Hz opens at 12 frames a second, a clip of 2 s as on the bench, and typed to 24 a clip of 1 s, which it says; opened again it is the sweep’s 12, and a set time’s 24 is its own; the window speaks of the 3D view and the list had none (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const D = rigDoc(), W = rigWin(), dlg = () => D.getElementById('videoDialog'), note = () => dlg().querySelector('.rt-vidnote').textContent, f = k => dlg().querySelector('[data-key="' + k + '"]');
@@ -11434,9 +11434,12 @@ const TESTS = [
         D.getElementById('btnExportVideo').click();
         const three = [...f('view').options].find(o => o.value === '3d'), okView = !!three && three.disabled && /open it first/.test(three.textContent) && f('view').value === '2d';
         f('mode').value = 'time'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); type('fps', '24'); type('seconds', '1'); const a = note(); type('seconds', '3'); const b = note();
-        f('mode').value = 'sweep'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); type('fps', '24'); const c = note(); type('to', '12'); const d = note();
-        const ok = okView && /; 24 frames/.test(a) && /; 72 frames/.test(b) && /24 steps a cycle.*24 frames, which play in 1 s/.test(c) && /12 frames, which play in 0.5 s/.test(d);
-        if (!ok) console.warn('video note', JSON.stringify({ okView, a, b, c, d }));
+        f('mode').value = 'sweep'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); const own = f('fps').value, o = note(); type('fps', '24'); const c = note(); type('to', '12'); const d = note();
+        f('fps').dispatchEvent(new W.Event('change', { bubbles: true })); const typed = f('fps').value; dlg().close(); D.getElementById('btnExportVideo').click(); const again = f('fps').value;
+        f('mode').value = 'time'; f('mode').dispatchEvent(new W.Event('change', { bubbles: true })); const timed = f('fps').value;
+        const okRate = own === '12' && /24 frames, which play in 2 s, as on the bench/.test(o) && /1 s, against 2 s on the bench/.test(c) && typed === '24' && again === '12' && timed === '24';
+        const ok = okView && okRate && /; 24 frames/.test(a) && /; 72 frames/.test(b) && /24 steps a cycle.*24 frames, which play in 1 s/.test(c) && /12 frames, which play in 0.5 s/.test(d);
+        if (!ok) console.warn('video note', JSON.stringify({ okView, okRate, own, o, typed, again, timed, a, b, c, d }));
         return ok ? 1 : 0;
       } finally { if (dlg()) dlg().close(); if (was === null) W.localStorage.removeItem('jek-rt-video'); else W.localStorage.setItem('jek-rt-video', was); }
     },
@@ -11938,7 +11941,7 @@ const TESTS = [
   },
   {
     name: 'A video of a bench that is slow to draw: the count is seen and Stop answers, and the file plays back with every frame it says it holds, each at its time',
-    why: 'each frame made 120 ms slower to draw than it is, far longer than 1/20 s. For 2 s at 20 a second: the bar shows count after count, the file lasts 2 s and holds the frames the message says. For a minute, stopped: saved within 2 s of Stop with the frames taken by then. A sweep of 6 steps at 10 a second: 6 frames, 0.6 s, and the picture at the middle of each step’s tenth of a second is not the one before (1 when all hold)',
+    why: 'each frame made 120 ms slower to draw than it is, far longer than 1/20 s. For 2 s at 20 a second: the bar shows count after count, the file lasts 2 s and holds the frames the message says. For a minute, stopped: saved within 2 s of Stop with the frames taken by then. A sweep of 6 steps at 1 Hz, with 10 a second kept from a set time: 6 frames at the sweep’s own 6 a second, 1 s, and the picture at the middle of each step’s sixth is not the one before (1 when all hold)',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const { videoFrames } = await import('./jekray/src/core/video-file.js');
@@ -11973,9 +11976,9 @@ const TESTS = [
         // (a busy page can be told of a seek before the player has the new picture: one the same as the last is looked at
         // again a moment later, and a frame that is truly the same stays so)
         const same = (p, q) => !!p && q.every((z, k) => z === p[k]);
-        if (w.ok) for (let i = 0; i < 6; i++) { let q = await at((i + 0.5) / 10); for (let j = 0; j < 5 && same(pics[i - 1], q); j++) { await new Promise(r => setTimeout(r, 200)); x.drawImage(w.v, 0, 0, 202, 150); q = x.getImageData(0, 0, 202, 150).data; } pics.push(q); }
+        if (w.ok) for (let i = 0; i < 6; i++) { let q = await at((i + 0.5) / 6); for (let j = 0; j < 5 && same(pics[i - 1], q); j++) { await new Promise(r => setTimeout(r, 200)); x.drawImage(w.v, 0, 0, 202, 150); q = x.getImageData(0, 0, 202, 150).data; } pics.push(q); }
         const differ = pics.slice(1).map((q, i) => { let n = 0; for (let k = 0; k < q.length; k += 4) if (Math.abs(q[k + 1] - pics[i][k + 1]) > 40) n++; return n; });
-        const okW = w.ok && w.frames === 6 && w.told === 6 && Math.abs(w.lasts - 0.6) < 0.03 && differ.length === 5 && differ.every(n => n > 5);
+        const okW = w.ok && w.frames === 6 && w.told === 6 && Math.abs(w.lasts - 1) < 0.03 && differ.length === 5 && differ.every(n => n > 5);
         if (!(okA && okS && okW)) { const t = r => ({ ...r, v: undefined }); console.warn('slow video', JSON.stringify({ okA, a: t(a), okS, took, s: t(s), okW, w: t(w), differ })); }
         return okA && okS && okW ? 1 : 0;
       } finally { A.click = was; W.URL.createObjectURL = mk; P.drawImage = draw; W.localStorage.removeItem('jek-rt-video'); }

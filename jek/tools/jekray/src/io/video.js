@@ -80,7 +80,7 @@ export function videoOpts(o) {
   q.fmt = ['webm', 'mp4', 'gif'].includes(q.fmt) ? q.fmt : 'webm';
   q.width = Math.max(64, Math.min(3840, Math.round(+q.width) || 960));
   q.scale = +q.scale === 2 ? 2 : 1;
-  q.fps = Math.max(1, Math.min(q.fmt === 'gif' ? 50 : 60, Math.round(+q.fps) || 24));
+  q.fps = Math.max(0.1, Math.min(q.fmt === 'gif' ? 50 : 60, +(+q.fps).toPrecision(4) || 24));
   q.seconds = Math.max(0.5, Math.min(120, +q.seconds || 5));
   q.from = Math.max(1, Math.round(+q.from) || 1);
   q.to = Math.max(0, Math.round(+q.to) || 0);
@@ -88,7 +88,8 @@ export function videoOpts(o) {
   return q;
 }
 function videoKeep(q) {
-  try { const { sweep, ...k } = q; localStorage.setItem(VID_KEY, JSON.stringify(k)); } catch (err) { /* this visit only */ }
+  // (a sweep's frame rate is the sweep's own, or typed for this clip alone: the one kept is a set time's)
+  try { const { sweep, ownRate, ...k } = q; if (q.mode === 'sweep') k.fps = videoOpts().fps; localStorage.setItem(VID_KEY, JSON.stringify(k)); } catch (err) { /* this visit only */ }
 }
 
 /* the sweeps a recording steps: the one asked for, else those playing, else every sweep on the bench */
@@ -103,6 +104,13 @@ export function sweepStepsOf(q) {
   if (!list.length) return 0;
   const [el, path] = list[0];
   return fieldRendered && renderedPeriod() ? fieldRendered.n : fieldFramesOf(el.sweeps[path]);
+}
+
+/* the rate that plays a sweep's clip as the bench plays the sweep: its steps a second */
+function sweepRate(q) {
+  const list = sweepList(q), P = renderedPeriod();
+  if (!list.length) return 0;
+  return fieldRendered && P ? fieldRendered.n / P : sweepStepsOf(q) * list[0][0].sweeps[list[0][1]].freq;
 }
 
 /* ---- a frame: the bench (2D, drawn again at the size asked) or the 3D view, with the step's label and the readouts ---- */
@@ -171,9 +179,9 @@ function overlay(c, F, label, rows) {
 /* ---- the encoders. Each takes frames (add) at the place each has in the clip, counted in 1/fps from its start: a frame
    is shown until the next one's place, the last until `end`. frames: how many it has taken ---- */
 function gifSink(F, q) {
-  const G = gifStart(F.w, F.h), cs = Math.max(2, Math.round(100 / q.fps));
+  const G = gifStart(F.w, F.h), cs = () => Math.max(2, Math.round(100 / q.fps));
   let held = null, taken = 0;                                          // (a GIF's frame says how long it is shown, known once the next has come)
-  const put = next => { if (held) gifFrame(G, held.px, cs * Math.max(1, next - held.at)); held = null; };
+  const put = next => { if (held) gifFrame(G, held.px, cs() * Math.max(1, next - held.at)); held = null; };
   return {
     type: 'image/gif', ext: 'gif',
     async add(c, at) { put(at); held = { px: c.getContext('2d').getImageData(0, 0, F.w, F.h).data, at }; taken++; },
@@ -267,7 +275,7 @@ async function stepReady(limitMs) {
 }
 
 /* File › Export › Video or GIF…'s Record, and a sweep's Record this sweep: the clip made and saved. Returns the file's name,
-   or null. q: videoOpts' options, and sweep { id, path } for one sweep. */
+   or null. q: videoOpts' options, sweep { id, path } for one sweep, and ownRate: the frame rate is the sweep's own. */
 export async function recordVideo(o) {
   if (o && o.fmt === 'gif' ? !accountGate('export a GIF') : !accountGate('export a video')) return null;
   if (REC.on) { toast('A recording is already under way', true); return null; }
@@ -342,6 +350,7 @@ async function recordSweep(q, list, F, c, sink) {
     const P = renderedPeriod(), on = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
     const sw0 = list[0][0].sweeps[list[0][1]], n = P ? fieldRendered.n : fieldFramesOf(sw0), dt = P ? P / n : 1 / (n * sw0.freq);
     const { from, to, total } = stepsAsked(q, n);
+    if (q.ownRate) q.fps = videoOpts({ fmt: q.fmt, fps: 1 / dt }).fps;     // (sweeps rendered together share a cycle, known only now)
     for (let s = from; s <= to; s++) {
       if (REC.stop) { stopped = true; break; }
       const i = s - 1, t = i * dt;
@@ -373,7 +382,7 @@ async function recordSweep(q, list, F, c, sink) {
 }
 
 /* ---- the dialog ---- */
-let vidDlg = null, vidSweep = null;
+let vidDlg = null, vidSweep = null, vidRate = 0;       // (vidRate: the frame rate typed for a sweep's clip, 0 for the sweep's own)
 /* the steps asked for of a sweep of n a cycle: the first, the last and how many (up to twenty cycles) */
 function stepsAsked(q, n) {
   const from = Math.min(q.from, 20 * n), to = q.to > 0 ? Math.max(from, Math.min(q.to, from + 20 * n)) : from + n - 1;
@@ -395,13 +404,14 @@ const VID_FIELDS = [
 function vidFill() {
   const q = videoOpts(vidSweep ? { mode: 'sweep', sweep: vidSweep } : null), box = vidDlg.querySelector('.rt-vidopts');
   if (q.fmt !== 'gif' && !canMake(q.fmt)) q.fmt = 'gif';
+  if (q.mode === 'sweep') q.fps = videoOpts({ fmt: q.fmt, fps: vidRate || sweepRate(q) }).fps;
   box.replaceChildren();
   for (const [key, label, kind, when] of VID_FIELDS) {
     if (when && !when(q)) continue;
     let field;
     if (kind === 'num') {
       field = h('input', { type: 'text', inputmode: 'decimal', 'data-key': key, value: key === 'to' && !q.to ? '' : String(q[key]), placeholder: key === 'to' ? String((q.from || 1) + Math.max(1, sweepStepsOf(q)) - 1) : '' });
-      field.addEventListener('input', vidNote);
+      field.addEventListener('input', () => { if (key === 'fps' && q.mode === 'sweep') vidRate = Math.max(0, +field.value || 0); vidNote(); });
       field.addEventListener('change', () => { const s = vidState(); s[key] = field.value.trim() === '' ? 0 : +field.value; videoKeep(videoOpts(s)); vidFill(); });
     } else if (kind === 'tick') {
       field = h('input', { type: 'checkbox', 'data-key': key, checked: q[key] ? '' : null });
@@ -411,7 +421,7 @@ function vidFill() {
       if (!choices.some(c => !c[2] && String(c[0]) === String(q[key]))) q[key] = choices[0][0];
       field = h('select', { 'data-key': key, 'aria-label': label });
       for (const [v, t, off] of choices) field.append(h('option', { value: String(v), disabled: off ? '' : null, selected: String(q[key]) === String(v) ? '' : null }, t));
-      field.addEventListener('change', () => { const s = vidState(); s[key] = field.value; videoKeep(videoOpts(s)); vidFill(); });
+      field.addEventListener('change', () => { const s = vidState(); s[key] = field.value; if (key === 'mode') s.fps = videoOpts().fps; videoKeep(videoOpts(s)); vidFill(); });
     }
     box.append(h('label', { class: 'rt-figrow' + (kind === 'tick' ? ' rt-vidtick' : '') }, h('span', null, label), field));
   }
@@ -419,20 +429,21 @@ function vidFill() {
 }
 /* the clip as the boxes ask for it: its size, its frames and how long it plays, kept to what is typed as it is */
 function vidNote() {
-  const q = videoOpts(vidState()), F = frameSize(q), n = q.mode === 'sweep' ? sweepStepsOf(q) : 0, N = n ? stepsAsked(q, n).total : 0;
+  const q = videoOpts(vidState()), F = frameSize(q), n = q.mode === 'sweep' ? sweepStepsOf(q) : 0, N = n ? stepsAsked(q, n).total : 0, plays = +(N / q.fps).toPrecision(3), bench = n ? +(N / sweepRate(q)).toPrecision(3) : 0;
   vidDlg.querySelector('.rt-vidnote').textContent = F.w + ' \u00d7 ' + F.h + ' pixels' +
-    (n ? '; the sweep plays on ' + n + ' steps a cycle, each recorded once it is drawn in full' + (vidSweep ? '' : ' (the sweeps playing, or every sweep)') + ': ' + N + (N === 1 ? ' frame' : ' frames') + ', which play in ' + +(N / q.fps).toPrecision(3) + ' s' : '; ' + Math.max(1, Math.round(q.seconds * q.fps)) + ' frames') + '.';
+    (n ? '; the sweep plays on ' + n + ' steps a cycle, each recorded once it is drawn in full' + (vidSweep ? '' : ' (the sweeps playing, or every sweep)') + ': ' + N + (N === 1 ? ' frame' : ' frames') + ', which play in ' + plays + ' s, ' + (plays === bench ? 'as on the bench' : 'against ' + bench + ' s on the bench') : '; ' + Math.max(1, Math.round(q.seconds * q.fps)) + ' frames') + '.';
 }
 /* the options as the dialog shows them */
 function vidState() {
   const s = Object.assign({}, videoOpts(vidSweep ? { mode: 'sweep', sweep: vidSweep } : null));
   for (const f of vidDlg.querySelectorAll('[data-key]')) s[f.dataset.key] = f.type === 'checkbox' ? f.checked : f.value;
   if (vidSweep) s.sweep = vidSweep;
+  s.ownRate = s.mode === 'sweep' && !vidRate;
   return s;
 }
 /* the dialog, for the bench, or for one sweep (Record this sweep) */
 export function openVideo(sweep) {
-  vidSweep = sweep || null;
+  vidSweep = sweep || null; vidRate = 0;
   if (!vidDlg) {
     vidDlg = h('dialog', { class: 'rt-dialog rt-video', id: 'videoDialog', 'aria-labelledby': 'videoTitle' },
       h('h2', { id: 'videoTitle' }, 'Video or GIF'),

@@ -186,7 +186,7 @@ The options:
 | Length, or From step and To step | How long, or which steps |
 | Format | WebM or MP4, encoded by the browser (MP4 is offered only where it can); GIF |
 | Width, Scale | The clip's width in pixels, at 1× or 2× (a 960 px clip at 2× is 1920 pixels wide); the height follows the view's shape |
-| Frame rate | Frames a second; each frame of a sweep is shown for 1/frame-rate seconds, however long the step took to work out |
+| Frame rate | Frames a second. For a sweep it starts at the sweep’s own steps a second (its steps a cycle × its Hz, 60 at the most, 50 for a GIF), so the clip plays as the bench does; type another to play it slower or faster, and the window says how long the clip lasts and how long the bench takes. Each frame of a sweep is shown for 1/frame-rate seconds, however long the step took to work out |
 | The sweep's step label | A line at the foot of each frame naming each swept setting, its value and, for a sweep, the step |
 | The readouts | The readout of the part whose panel is open (or the bench's), at the top of each frame |
 

@@ -4897,6 +4897,21 @@ const TESTS = [
     },
   },
   {
+    name: 'A photodetector\u2019s Signal tab prints no figure and draws no plot where the light model reads nothing, or a loop is not solved',
+    why: 'two paths of one laser recombined on it, in Rays: a flat spectrum and “DC 0 mW, 0 V”, where the Readout says it is not read',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: J => {
+      const D = rigDoc(), els = [{ id: 's', type: 'source', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 1, z0: 50, width: 2 }, { id: 'b', type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50 },
+        { id: 'm1', type: 'mirror', name: 'M1', x: 25, y: 0, angle: 180, length: 25 }, { id: 'm2', type: 'mirror', name: 'M2', x: 0, y: 25, angle: 270, length: 25 }, { id: 'p', type: 'detector', name: 'PD', x: 0, y: -40, angle: 90, length: 3.6 }];
+      const said = light => { J.load({ format: 'jekray', version: 1, light, elements: els }); J.trace(); J.select('PD'); const b = [...D.querySelectorAll('#panel button')].find(x => x.textContent === 'Signal'); if (b) b.click();
+        const cv = [...D.querySelectorAll('#panel canvas')].filter(c => c.offsetParent).length; return cv + ' ' + [...D.querySelectorAll('#panel .rt-readout')].map(x => x.textContent).join(' '); };
+      const rays = said({ rays: true, envelope: false, field: false }), beam = said({ rays: false, envelope: true, field: false });
+      const ok = /^0 DC\s*not read in Rays\s*Why/.test(rays) && !/0 mW/.test(rays) && /^1 DC\s*0\.\d+ mW/.test(beam);
+      if (!ok) console.warn('signal: ' + rays + ' || ' + beam);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A number that comes to what was there already adds no Undo step: one held to its limit again, one typed back, in a part\u2019s panel or the Sweeps table; what could be redone stays',
     why: 'a lamp\u2019s rays at their most, 501: each 9999 typed again added a step that changed nothing',
     want: 1, tol: 0, unit: ' (1 = as described)',

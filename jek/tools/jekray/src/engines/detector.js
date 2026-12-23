@@ -270,6 +270,7 @@ export function pdSignal(el) {
 export function pdSignalAll(el) {
   const S = pdSignal(el), E = ELEC.detSignal(el);
   if (!E) return S;
+  if (E.refused && !E.pending) return Object.assign({}, S, { notDone: E.cause || E.refused });      // (a drive on the bench not worked out: nor is the light)
   const fibre = el.type === 'fcomp' || el.type === 'pic', rd = fibre ? null : detectorReading(el);           // PIC hook: an on-chip photodiode reads as a fibre one
   const R = fibre ? pdResp(el) : rd.mw > 0 ? rd.mA / rd.mw : responsivity(el, benchNms()[0]), k = R * 1e-3 * (el.diode ? 1 : el.gain);   // output per mW
   const tones = E.tones.map(t => { const V = Math.hypot(t.re, t.im); return { f: t.f, V, phV: Math.atan2(t.im, t.re), amp: k > 0 ? V / k : 0, incoh: false }; })

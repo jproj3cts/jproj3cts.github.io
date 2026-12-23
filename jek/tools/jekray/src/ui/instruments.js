@@ -8,7 +8,7 @@ import { osaLines, osaPeak, osaSpan, osaTrace, pdInstSignal, pdSignalAll } from 
 import { helpLine, bindSync, fid, panel, param, setFid, vs } from './panel.js';
 import { h } from './dom.js';
 import { clockT, playing } from './sweeps.js';
-import { getEl } from '../state/elements.js';
+import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { axisFont, drawAxes, plotArea, plotCsv, plotSaveRow } from './plots.js';
 
 /* ==========================================================================
@@ -494,13 +494,18 @@ export function signalSection(el) {
     tabs.append(b);
   }
   showCtl();
-  panel.append(tabs, ctl, h('div', { style: 'margin-top:0.3rem' }, cv), plotSaveRow(cv));
+  const plot = h('div', null, tabs, ctl, h('div', { style: 'margin-top:0.3rem' }, cv), plotSaveRow(cv));
+  panel.append(plot);
   const rows = h('div', { class: 'rt-readout' });
   panel.append(rows);
   let sig = '';
   bindSync(cv, () => {
     const S = pdSignalAll(el), f = v => Math.abs(v) >= 0.01 || v === 0 ? String(+v.toPrecision(4)) : v.toExponential(3), u = S.unit === 'A' ? ' A' : ' V';
-    const r = [['DC', fmtMw(S.dc) + ', ' + f(S.Vdc) + u]];
+    // (nothing read, or not worked out: that and why, and no flat line drawn or 0 given as if it were a reading)
+    const no = S.refused || S.notDone;
+    plot.hidden = !!no;
+    const r = no ? [['DC', S.refused ? 'not read in ' + LIGHT_NAMES[lightMode()] : 'not worked out'], ['Why', no[0].toUpperCase() + no.slice(1)]] : [['DC', fmtMw(S.dc) + ', ' + f(S.Vdc) + u]];
+    if (no) { const s1 = JSON.stringify(r); if (s1 !== sig) { sig = s1; rows.replaceChildren(h('dl', null, ...r.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); } return; }
     if (S.driven) r.push(['Modulated', 'by what drives the light on the bench (the tones below)']);
     // the strongest, in order of frequency
     const top = S.tones.slice().sort((a, b) => b.V - a.V).slice(0, 8).sort((a, b) => a.f - b.f);

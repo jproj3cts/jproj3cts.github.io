@@ -74,7 +74,7 @@ import {
 import { addBench, renderBenchTabs, switchTab, undo, redo, checkpoint } from './tabs.js';
 import { layoutSvg, recordLayout } from '../io/layout.js';
 import { AI_ANGLE, AI_FIELDS, AI_WHAT, aiFieldsOf, aiGuideText, docsParams } from '../io/guide.js';
-import { b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, uiState, unb64u, wireShare } from '../io/share.js';
+import { b64u, embedMode, openShareHash, openShortLink, readShareHash, shareData, shareHash, shortUrl, showShare, uiState, unb64u, wireShare } from '../io/share.js';
 import { openProjectData, parseProjectText, wireOpen } from '../io/open.js';
 import { parseZmx, zmxToElement, readZmxFile } from '../io/zmx-import.js';
 import { zmxAssembly, zmxPart } from '../io/zmx-export.js';
@@ -660,6 +660,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     pinned: () => pins.slice(),
     panelOf: id => pinBoxes.get(id) || null,
     openShareHash,
+    showShare: id => showShare(shortUrl(id), '#s=' + id, id, false),
     aiFieldCoverage() { const miss = []; for (const t of Object.keys(TYPE_LABEL)) for (const k of aiFieldsOf(t)) if (!(AI_FIELDS[t] || {})[k]) miss.push(t + '.' + k); for (const t of Object.keys(TYPE_LABEL)) if (!AI_ANGLE[t] || !AI_WHAT[t]) miss.push(t); return miss; },
     importText(text) { const n = openProjectData(parseProjectText(text), 'test'); return n.map(x => x.replace(/<[^>]+>/g, '')); },
     measures() { return JSON.parse(JSON.stringify(project.measures || [])); },

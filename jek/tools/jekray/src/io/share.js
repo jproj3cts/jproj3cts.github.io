@@ -162,19 +162,31 @@ async function shareLink() {
   if (short && account === null) { shareSignIn(); return; }
   if (short && !designPro('share a link')) return;
   const id = short ? await shortLink() : null, hash = short ? '#s=' + id : '#p=' + await shareHash(), url = short ? shortUrl(id) : shareBase() + hash;
+  showShare(url, hash, id, short && MADE.size === made);
+  goal('share');
+  try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; }
+  catch (err) { document.getElementById('shareCopy').textContent = 'Copy'; }
+}
+/* the dialog on a link: a short one's id, and whether it was made before; without one, the bench is in the link */
+export function showShare(url, hash, id, before) {
   const dlg = document.getElementById('shareDialog'), box = document.getElementById('shareUrl'), note = document.getElementById('shareNote');
+  shareLive(true);
   box.value = url;
   const esc = t => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
   const embed = () => { document.getElementById('shareEmbed').value = '<iframe src="' + esc(shareBase() + (document.getElementById('shareLocked').checked ? '?embed=locked' : '?embed') + hash) + '" width="800" height="500" style="border:0;max-width:100%" loading="lazy" title="' + esc('JEKray: ' + (project.name || 'bench')) + '"></iframe>'; document.getElementById('shareEmbedCopy').textContent = 'Copy embed code'; };
   document.getElementById('shareLocked').onchange = embed; embed();
-  if (short) { note.textContent = (MADE.size === made ? 'This is the link you made before, as the bench has not changed since. Anyone with it opens this bench, on the view and the part you had then' : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place') + ', and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
+  if (id) { note.textContent = (before ? 'This is the link you made before, as the bench has not changed since. Anyone with it opens this bench, on the view and the part you had then' : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place') + ', and its sweeps ready to play. A copy of it is kept with your account until you delete the link below.'; linksList(id); }
   else note.textContent = url.length.toLocaleString() + ' characters. ' + (url.length > SHARE_LONG
     ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekray file (Save .jekray) instead.'
     : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play; nothing is uploaded, the bench travels in the link itself.');
   dlg.showModal(); box.focus(); box.select();
-  goal('share');
-  try { await navigator.clipboard.writeText(url); document.getElementById('shareCopy').textContent = 'Copied'; }
-  catch (err) { document.getElementById('shareCopy').textContent = 'Copy'; }
+}
+/* the link in the dialog deleted: its address and embed code open nothing, so neither they nor their Copy are shown */
+function shareLive(on) {
+  for (const id of ['shareUrl', 'shareCopy', 'shareEmbedPart', 'shareEmbedCopy']) document.getElementById(id).hidden = !on;
+  if (on) return;
+  document.getElementById('shareUrl').value = ''; document.getElementById('shareEmbed').value = '';
+  document.getElementById('shareNote').textContent = 'You deleted this link, and it no longer opens. Close this and choose Share again for a new one.';
 }
 /* the person's share links, in the dialog: each with when it was made and how often opened, to copy or delete */
 async function linksList(current) {
@@ -192,6 +204,7 @@ async function linksList(current) {
       hooks.tasterRefresh();
       for (const [k, v] of MADE) if (v === l.id) MADE.delete(k);
       toast('Deleted: ' + shortUrl(l.id) + ' no longer opens.');
+      if (l.id === current) shareLive(false);
       linksList(current);
     } }, 'Delete')));
   box.replaceChildren(h('details', { open: links.length <= 5 ? '' : null }, h('summary', null, 'Your share links (' + links.length + ')'),

@@ -6788,6 +6788,33 @@ const TESTS = [
   },
   { group: 'Share links' },
   {
+    name: 'A share link deleted in the Share window is gone from it: no address, no embed code and no Copy',
+    why: 'the list said None yet, and the dead address stayed with Copied beside it (1 when gone, and back with the next link)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), was = W.fetch, wait = ms => new Promise(r => setTimeout(r, ms)), json = o => new W.Response(JSON.stringify(o), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      let links = ['abcdefghij', 'other56789'].map(id => ({ id, name: 'Bench', created_at: 1.8e12, opens: 0 }));
+      W.fetch = async (url, o) => { const u = String(url), m = /\/v1\/links\/(\w+)$/.exec(u);
+        if (/\/v1\/me\/links$/.test(u)) return json({ links });
+        if (m && o && o.method === 'DELETE') { links = links.filter(l => l.id !== m[1]); return json({ ok: true }); }
+        return was(url, o); };
+      try {
+        J.load(bench('sh', [screen({ x: 60 })])); J.showShare('abcdefghij'); await wait(60);
+        const seen = id => { const e = D.getElementById(id); return !!(e && e.getClientRects().length); }, all = () => ['shareUrl', 'shareCopy', 'shareEmbed', 'shareEmbedCopy'].map(seen).join();
+        const del = id => D.querySelector('#shareLinks [aria-label="Delete the link ' + id + '"]').click();
+        const before = all(); del('other56789'); await wait(60);
+        const other = all(); del('abcdefghij'); await wait(60);
+        const gone = all(), says = /deleted/.test(D.getElementById('shareNote').textContent) && !D.getElementById('shareUrl').value;
+        D.getElementById('shareClose').click(); links = [{ id: 'next123456', name: 'Bench', created_at: 1.8e12, opens: 0 }]; J.showShare('next123456'); await wait(60);
+        const next = all() + D.getElementById('shareUrl').value.slice(-10);
+        D.getElementById('shareClose').click();
+        const on = 'true,true,true,true', ok = before === on && other === on && gone === 'false,false,false,false' && says && next === on + 'next123456';
+        if (!ok) console.log('share', JSON.stringify({ before, other, gone, says, next }));
+        return ok ? 1 : 0;
+      } finally { W.fetch = was; }
+    },
+  },
+  {
     name: 'A bench survives a share link unchanged',
     why: 'a Michelson, a PDH lock, a bench on two tabs joined by link planes and a fibre network, each through a link and back: the same project every time',
     want: 4, tol: 0, unit: ' of 4',

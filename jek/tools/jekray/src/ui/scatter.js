@@ -393,6 +393,7 @@ const FLAG_TEXT = {
   mieNotSphere: 'Mie is for a sphere: shown for the sphere of this particle’s volume, not its shape.',
   mieShape: 'Mie is for spheres: the dipole array is used for this shape, so its scattering follows the shape and how it is turned.',
   medium: 'The medium set here is not the bench’s where the light is: the focus is the bench’s, the wavelength in the medium the one set.',
+  unsampled: 'The light at the particle is not to be relied on: it is too far from the focus, or too wide, for the samples of a lens or an opening of this shape.',
   varies: 'The beam changes across the particle but is taken as one plane wave (it is too gently focused for the vector focus model, above NA 0.3): rough for this size.',
   skipped: 'A beam through here was left out: no field could be taken for it.',
   notrap: 'No stable trap was found, so the particle is where the beam meets the screen.',

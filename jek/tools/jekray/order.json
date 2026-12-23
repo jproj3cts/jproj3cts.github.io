@@ -208,6 +208,7 @@
   "engines/cavity.js",
   "engines/polarisation.js",
   "engines/vector-focus.js",
+  "engines/pupil-sum.js",
   "engines/phase-screen.js",
   "engines/field-wasm-bin.js",
   "engines/field-wasm.js",

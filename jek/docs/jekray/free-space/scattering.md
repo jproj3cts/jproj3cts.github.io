@@ -38,6 +38,17 @@ $$
 
 with $$\mathbf r_c$$ the particle's centre and $$k = 2\pi n_m/\lambda$$ the wave number in the medium. The phase of each wave at $$\mathbf r_c$$ is part of its $$\mathbf E_o$$, so the particle may sit anywhere near the focus. The sum of the $$\mathbf E_o$$ is the vector field the Diffraction tab shows there.
 
+Near the focus 64 samples across the pupil are enough. Further off, the phase $$k(r-\rho)$$ turns by more from one sample to the next, and once it turns by a whole cycle the sum makes a copy of the focus that is not there (about 14 µm to the side of an NA 0.76 focus at 1064 nm). So the sampling follows the phase. Away from the focus the pupil is summed as finely as its phase asks. Where the phase turns over many times the parts of the pupil cancel, and they are left out through a smooth window; what the rim cuts off is added as an integral round it. A particle wider than about 8 µm at the focus gets more samples for the same reason. Each way of summing shades into the next.
+
+The irradiance at a particle in the 100 mW, NA 0.76 focus of the Scattering by a sphere example at 1064 nm, against a separate brute-force integral over the same pupil:
+
+| Place | JEKray | Integral |
+|---|---|---|
+| 4 µm to the side | 406.0 W/cm² | 405.95 W/cm² |
+| 20 µm to the side | 2.610 W/cm² | 2.607 W/cm² |
+| 50 µm to the side | 0.1882 W/cm² | 0.1890 W/cm² |
+| 3.5 mm on and 1.5 mm to the side | 0.5697 W/cm² | 0.5698 W/cm² |
+
 **A gentler beam** is one plane wave: the beam's own direction, with the field it has where the particle is. A note says so when the beam changes across the particle.
 
 ## The three models
@@ -270,6 +281,7 @@ A seventh case puts the sphere inside a Fabry–Perot cavity of two 25 mm mirror
 - Scattered light coupled into a fibre tip is read at the tip. It does not travel on into a fibre network.
 - A glass with no transmission table held, fused silica among them, is lossless.
 - The dipole array is good to a few per cent while $$|m|kd$$ stays below about 0.5 and at least 10 dipoles span the smallest dimension. The tab says when a lattice is coarser than that. It converges slowly for metals and other indices far from the medium's, where its error can reach tens of per cent.
+- Away from a steep focus the irradiance is good to about 1%: the light that cancels over the pupil is left out, and the rim's share is taken to its second order. This needs a pupil that is one smooth patch inside a smooth rim. For any other (a stop in the middle of the beam, a square opening) the pupil is sampled more finely instead, up to 384 samples across, and a note appears where that is not enough.
 - A focus's plane waves are those of its pupil seen from the particle. This holds while the particle and its offset from the focus are much smaller than the distance to the pupil.
 - A beam below NA 0.3 is one plane wave at the particle. That is rough when the beam's waist is not much wider than the particle.
 - With the medium set to something other than the bench's, the wavelength in the medium is the one set but the focus is still the bench's.

@@ -13,6 +13,7 @@ import {
   popPower, popRadii, popResidual, popStats, popW, qdht
 } from './field.js';
 import { VF_NA, polMaps, vfApply, vfAt, vfPupil } from './vector-focus.js';
+import { vfFar } from './pupil-sum.js';
 import { cdft, cmulPhase, field2I, field2Line2, fieldComps, interp2, popStats2 } from './field2d.js';
 import { openCutoff, popJ, popKeyOf, popRun, segW } from './beam-tree.js';
 import { beamFrame, legRaw } from './phase-screen.js';
@@ -318,16 +319,17 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   // stands. Through world points 80 mm from the origin the rounding (1e-14 mm) is enough, against a gentle beam's radiation
   // pressure, to push the search a few nm off the axis where there is no trap
   const selfL = q => q.b === b0 && !F0.level;
-  const fieldL = (L, x, y, z) => {
+  // (at: how a pupil's field is taken there. Its own samples do near the focus, where the search is; a place that may be far from it asks vfFar)
+  const fieldL = (L, x, y, z, at = vfAt) => {
     const W = world(x, y, z), E = [0, 0, 0, 0, 0, 0];                  // world X, Y (bench), Z (up)
     for (const q of L) {
-      if (selfL(q)) { const e = q.P ? vfAt(q.P, x, y, len + z) : trapLegAt(q.leg, x, y, len + z), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI)), F = q.F;
+      if (selfL(q)) { const e = q.P ? at(q.P, x, y, len + z) : trapLegAt(q.leg, x, y, len + z), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI)), F = q.F;
         for (let m = 0; m < 3; m++) { E[2 * m] += s * (e[0] * F.ex[m] + e[2] * F.ey[m] + e[4] * F.d[m]); E[2 * m + 1] -= s * (e[1] * F.ex[m] + e[3] * F.ey[m] + e[5] * F.d[m]); }
         continue; }
       const F = q.F, r = [W[0] - F.P0[0], W[1] - F.P0[1], W[2] - F.P0[2]];
       // where the point is in this beam's own frame: across, up, along (a level beam's are its run, the height, its x)
       const px = r[0] * F.ex[0] + r[1] * F.ex[1] + r[2] * F.ex[2], py = F.level && F0.level ? y + (P0[2] - F.P0[2]) : r[0] * F.ey[0] + r[1] * F.ey[1] + r[2] * F.ey[2], pz = r[0] * F.d[0] + r[1] * F.d[1] + r[2] * F.d[2];
-      const e = q.P ? vfAt(q.P, px, py, pz) : trapLegAt(q.leg, px, py, pz), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI));
+      const e = q.P ? at(q.P, px, py, pz) : trapLegAt(q.leg, px, py, pz), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI));
       // the beam's frame (x across, y up, z along) to the world, the field conjugated as the physicists write it
       for (let m = 0; m < 3; m++) { E[2 * m] += s * (e[0] * F.ex[m] + e[2] * F.ey[m] + e[4] * F.d[m]); E[2 * m + 1] -= s * (e[1] * F.ex[m] + e[3] * F.ey[m] + e[5] * F.d[m]); }
     }
@@ -335,6 +337,7 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   };
   const E2 = E => E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3] + E[4] * E[4] + E[5] * E[5];
   const intensity = (x, y, z) => launches.reduce((sI, L) => sI + E2(fieldL(L, x, y, z)), 0);   // |E|^2, (V/m)^2
+  const intensityFar = p => launches.reduce((sI, L) => sI + E2(fieldL(L, ...p, vfFar)), 0);
   // the same without interference, every beam on its own: the envelope a standing wave sits in
   const intensityInc = (x, y, z) => parts.reduce((sI, q) => sI + E2(fieldL([q], x, y, z)), 0);
   const hd = lam0 / nMed / 400;                                            // mm, for the phase gradient
@@ -395,7 +398,7 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   let r = [0, 0, zb];
   best = -1;
   for (let k = -16; k <= 16; k++) { const z = zb + k * lamM / 32, v = intensity(0, 0, z); if (v > best) { best = v; r = [0, 0, z]; } }
-  const out = { nMed, nBench, alpha, mass, sphere: sph, launches: launches.length, beams: parts.length, lasers: lasersIn([...byL.keys()]), skipped: skipped.length, isAtom, tilted: !F0.level, here, E2at: intensity(...here) };
+  const out = { nMed, nBench, alpha, mass, sphere: sph, launches: launches.length, beams: parts.length, lasers: lasersIn([...byL.keys()]), skipped: skipped.length, isAtom, tilted: !F0.level, here, E2at: intensityFar(here) };
   if (!(alpha[0] > 0)) {
     // repelled from the light: no trap at the focus, a barrier
     const I2 = intensity(...r);
@@ -441,8 +444,8 @@ export function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   const kd = K ? [K[0][0], K[1][1], K[2][2]] : [NaN, NaN, NaN];
   // an equilibrium well away from the screen (a gentle beam's pull back along itself) is not the trap here
   const away = Math.abs(r[2]) > 2 * reach || Math.hypot(r[0], r[1]) > H;
-  const stable = ok && !away && kd.every(v => v > 0);
-  const E2v = intensity(...r);
+  // (nor one in light that is not there: a copy of the focus that the pupil's samples make far from it)
+  const E2v = intensity(...r), stable = ok && !away && kd.every(v => v > 0) && Math.abs(intensityFar(r) - E2v) < 0.1 * E2v;
   const fr = k => k > 0 ? Math.sqrt(k / mass) / (2 * Math.PI) : null;
   return Object.assign(out, { trap: stable, converged: ok, x: r[0], y: r[1], z: r[2], E2: E2v, U: Uat(...r), k: kd, fx: fr(kd[0]), fy: fr(kd[1]), fz: fr(kd[2]),
     zStart: S0.dz, away });

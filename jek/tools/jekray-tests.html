@@ -11492,6 +11492,8 @@ const TESTS = [
           for (const sub of menu ? menu.querySelectorAll(':scope > .rt-sub') : []) {
             sub.classList.add('rt-held'); await tick();
             const items = [...sub.querySelectorAll(':scope > .rt-menu > button')].filter(b => b.getClientRects().length);
+            // (Open recent before anything has been opened: a line that says so, and nothing to press)
+            if (!items.length && /^Nothing opened yet/.test((sub.querySelector(':scope > .rt-menu').textContent || '').trim())) { sub.classList.remove('rt-held'); continue; }
             for (const b of [items[0], items[items.length - 1]]) {
               if (!b) { bad.push(w + ' ' + sub.textContent.trim().slice(0, 12) + ': no items'); continue; }
               b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menu.scrollLeft = 0;

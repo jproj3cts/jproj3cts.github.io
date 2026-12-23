@@ -11143,6 +11143,34 @@ const TESTS = [
     },
   },
   {
+    name: 'A menu of the bar stays open while the pointer heads down into it across the next menu\u2019s name; along the bar, or at rest on that name, the next one opens',
+    why: 'the straight way from Edit to the right of its Undo line crosses View, which opened under the pointer: the click on Undo refitted the view',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), edit = D.getElementById('btnEdit'), view = D.getElementById('btnView'), em = D.getElementById('editMenu'), vm = D.getElementById('viewMenu');
+      let on = null;
+      const move = (x, y) => { const n = D.elementFromPoint(x, y) || D.body, b = n.closest('.rt-mbar'), o = { clientX: x, clientY: y, pointerType: 'mouse' };
+        if (on && on !== b) on.dispatchEvent(new W.PointerEvent('pointerleave', o)); if (b && on !== b) b.dispatchEvent(new W.PointerEvent('pointerenter', o)); on = b;
+        n.dispatchEvent(new W.PointerEvent('pointermove', { ...o, bubbles: true })); return b; };
+      const shut = () => { for (const [b, m] of [[edit, em], [view, vm]]) if (!m.hidden) b.click(); on = null; };
+      const e = edit.getBoundingClientRect(), v = view.getBoundingClientRect(), x0 = e.right - 6, y0 = e.top + e.height * 0.4, start = async () => { shut(); await wait(1050); shut(); move(x0, y0); edit.click(); await wait(20); };
+      await start();
+      const u = D.getElementById('editUndo').getBoundingClientRect(), x1 = u.right - 30, y1 = u.top + u.height / 2;
+      let crossed = false;
+      for (let k = 1; k <= 24; k++) crossed = move(x0 + (x1 - x0) * k / 24, y0 + (y1 - y0) * k / 24) === view || crossed;
+      await wait(350);
+      const held = !em.hidden && vm.hidden;
+      await start(); for (let k = 1; k <= 8; k++) move(x0 + (v.left + v.width / 2 - x0) * k / 8, y0);
+      const along = em.hidden && !vm.hidden;
+      await start(); let last = null; for (let k = 1; k <= 24 && last !== view; k++) last = move(x0 + (x1 - x0) * k / 24, y0 + (y1 - y0) * k / 24);
+      const waits = !em.hidden; await wait(350); const rests = em.hidden && !vm.hidden;
+      await wait(1050); shut();
+      const ok = crossed && held && along && waits && rests;
+      if (!ok) console.log('bar aim', { crossed, held, along, waits, rests });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Help \u203a Experimental features opens a window here with JEKray\u2019s own: no apps, a search box that narrows the list, the row picked described beside it',
     why: 'the window is JEKsuite\u2019s, listing only what is JEKray\u2019s (the apps JEKrf and JEKion are JEKsuite\u2019s to show): a row a feature, All and On for filters, \u201cdegenerate\u201d leaves the one row and describes it, and a button goes to JEKsuite for every app\u2019s',
     want: 1, tol: 0, unit: '',

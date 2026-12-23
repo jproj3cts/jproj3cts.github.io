@@ -19,7 +19,7 @@ import { saveBench, savesToCloud } from './cloud.js';
 import { accountGate } from '../../../shared/ui/pro.js';
 import { packDecide, packKeyFor, packTrustHelp, packTrustLabel, packVerify } from '../core/packsig.js';
 import { API_BASE, account, api } from '../../../shared/io/account.js';
-import { wireMenuAim } from '../ui/menu-aim.js';
+import { barAim, wireMenuAim } from '../ui/menu-aim.js';
 
 /* ==========================================================================
    Part packs: sets of parts and glasses made by others (a maker's catalogue, a course's kit),
@@ -556,11 +556,7 @@ export function wirePacks() {
       show(menu.hidden);
     });
     shows.set(btn, show);
-    if (btn.closest('.rt-menubar')) btn.addEventListener('pointerenter', e => {
-      if (e.pointerType !== 'mouse' || !menu.hidden) return;
-      const open = [...document.querySelectorAll('.rt-menubar .rt-mbar[aria-expanded="true"]')];
-      if (open.length) { btn.click(); pointed = performance.now(); }    // as a click opens it: the Edit menu sets its items then
-    });
+    if (btn.closest('.rt-menubar')) barAim(btn, menu, () => { btn.click(); pointed = performance.now(); });    // as a click opens it: the Edit menu sets its items then
     menu.addEventListener('click', e => { if (e.target.closest('button')) show(false); });
     document.addEventListener('click', e => { if (!menu.hidden && !menu.contains(e.target)) show(false); });
     // Escape shuts it, and only it: heard before the bench's own keys, which would drop the selection

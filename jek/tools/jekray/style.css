@@ -2254,6 +2254,13 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-swtable td.rt-swslider input { width: 100%; min-width: 0; height: 1rem; margin: 0; accent-color: var(--jek-cyan); }
   .rt-swtable td.rt-swacts { white-space: nowrap; width: 1%; text-align: right; }
   .rt-swtable .rt-swicon { width: 1.5rem; height: 1.5rem; padding: 0; margin-left: 0.1rem; font-size: 0.8rem; background: transparent; border-color: transparent; color: var(--jek-ink-soft); }
+  /* signed out, the record button is as wide as its badge; where the dock has no room for that the badge rests, its
+     reason in the tooltip, as the bar's do */
+  .rt-swtable .rt-swicon.rt-acctneed { width: auto; min-width: 1.5rem; }
+  #swPlayList { container-type: inline-size; }
+  @container (max-width: 52rem) {
+    .rt-swtable .rt-swicon.rt-acctneed::after { content: none; }
+  }
   .rt-swtable .rt-swicon:hover { border-color: var(--jek-line-2); color: var(--jek-ink); }
   .rt-swtable tr.rt-swfocus > td { background: var(--rt-chip); }
   .rt-swtable tr.rt-swsub > td { padding-top: 0; font-size: 0.8125rem; color: var(--jek-ink-soft); height: auto; }

@@ -3839,6 +3839,29 @@ const TESTS = [
     },
   },
   {
+    name: 'Signed out, the Free account badge of a sweep\u2019s record button stays on that button, clear of the remove button, wide or narrow',
+    why: 'the badge lay over the \u00d7: a click on it took the sweep away',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      J.load(bench('swbadge', [src({ name: 'HeNe' }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.25, phase: 0, wave: 'sine' } } }), screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnSweepsWin').click(); await wait(60);
+      const [rec, del] = d.querySelectorAll('#swPlayList .rt-swacts button'), list = d.getElementById('swPlayList');
+      rec.classList.add('rt-acctneed');                                          // as needShow marks it signed out (no accounts in the tests)
+      const at = w => {
+        list.style.width = w + 'px';
+        const r = rec.getBoundingClientRect(), x = del.getBoundingClientRect(), badge = W.getComputedStyle(rec, '::after').content;
+        return { shown: badge !== 'none', held: rec.scrollWidth <= Math.ceil(r.width) + 1, clear: r.right <= x.left + 0.5, over: x.right - list.getBoundingClientRect().right };
+      };
+      const wide = at(1100), narrow = at(709);
+      list.style.width = '';
+      d.getElementById('sweepsClose').click();
+      const ok = wide.shown && wide.held && wide.clear && narrow.held && narrow.clear && narrow.over <= 1;
+      if (!ok) console.log('sweep badge', { wide, narrow });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'Scan steps a setting through its range, plots a reading against it, puts it back, and its numbers go to File \u203a Export \u203a Data',
     why: 'a lens moved through focus: the spot is smallest where the lens images the source, and the scan finds that within a step',
     want: 1, tol: 0, unit: ' (1 = as described)',

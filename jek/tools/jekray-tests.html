@@ -18810,6 +18810,26 @@ const TESTS = [
     },
   },
   {
+    name: 'Scan and the optimiser measure on a fibre photodetector and an on-chip photodiode; a bench with nothing to measure on says so',
+    why: 'with only fibre photodetectors on the bench, Measured on, Measured with and Metric were empty with no word (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), $ = i => D.getElementById(i), wait = ms => new Promise(r => setTimeout(r, ms)), texts = i => [...$(i).options].map(o => o.textContent).join(' | ');
+      const B = picFibreBench(1560); B.elements[1].sweeps = { centre: { min: 1540, max: 1580, freq: 0.5, phase: 0, wave: 'sine' } };
+      J.load(B); await wait(100); $('btnScan').click(); await wait(100);
+      const on = texts('scanTarget'), metric = texts('scanMetric');
+      $('scanMetric').value = 'nmw'; $('scanN').value = '5'; $('scanRun').click();
+      for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(20);
+      const said = $('scanResult').textContent;
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'fcomp', kind: 'laser', name: 'L', x: 0, y: 0, sweeps: { power: { min: 1, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] }); await wait(150);
+      const none = $('scanTarget').selectedOptions[0] ? $('scanTarget').selectedOptions[0].textContent : ''; $('scanRun').click(); await wait(50); const why = $('scanResult').textContent;
+      $('sweepsClose').click(); await wait(50);
+      const ok = /^PD \(/.test(on) && /Optical power/.test(metric) && /^5 steps/.test(said) && !/read nothing/.test(said) && /none: no screen or detector/.test(none) && /add a screen/.test(why);
+      if (!ok) console.warn('measured on', JSON.stringify({ on, metric, said, none, why }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

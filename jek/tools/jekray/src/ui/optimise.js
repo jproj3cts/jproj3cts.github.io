@@ -10,6 +10,7 @@ import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { holdTrace, paraxial, setLastTraceKey, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
+import { isNetPd, netPdReading } from '../engines/detector.js';
 import { getCss, inkA, requestRender } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import {
@@ -110,6 +111,10 @@ export const METRICS = [
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => detectorReading(el).snr },
+  { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mw },
+  { key: 'nma', fam: 'device', on: 'netpd', label: 'Photocurrent (mA)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mA },
+  { key: 'nvolt', fam: 'device', on: 'netpd', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).V },
+  { key: 'nsnr', fam: 'device', on: 'netpd', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => netPdReading(el).snr },
   { key: 'pdur', fam: 'pulse', on: 'screen', label: 'Pulse duration (fs)', fmt: v => fmtFs(v), goals: ['min', 'match'], getEl: el => { const R = pulseReport(el); return R && R.dur ? R.dur : null; } },
   { key: 'pgdd', fam: 'pulse', on: 'screen', label: 'GDD of the main pulse (fs\u00b2)', fmt: v => fmtFs2(v), goals: ['match', 'min'], absolute: true, getEl: el => { const R = pulseReport(el); return R ? R.branches[R.main - 1].GDD : null; } },
   { key: 'ppk', fam: 'pulse', on: 'screen', label: 'Peak power (W)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => { const R = pulseReport(el); return R ? R.peak : null; } },
@@ -134,8 +139,9 @@ export function metricRead(readings) {
   return from.size ? 'read from the ' + [...from].join(' and the ') + '.' : '';
 }
 export const metricsFor = kind => METRICS.filter(m => m.on === kind);
-/* a mirror reads the light arriving at its face as a screen does, so it is measured as one */
-export const metricKind = el => el.type === 'mirror' ? 'screen' : el.type;
+/* a mirror reads the light arriving at its face as a screen does, so it is measured as one; a fibre photodetector and an
+   on-chip photodiode alike, by what the fibre network brings them */
+export const metricKind = el => el.type === 'mirror' ? 'screen' : isNetPd(el) ? 'netpd' : el.type;
 /* what the bench's light model does not give of a measure, whatever the bench is set to, and the model to choose for it
    ('' when it is read): the field's figures come from the diffracted field, a beam's and a fibre's from a beam, and a
    wavefront's spread from a fan of rays (engines/screen-stats.js gaussStats) */
@@ -171,8 +177,8 @@ export function partHeadline(el) {
   return '';
 }
 export const measurable = () => {                    // screens first: they are what most studies measure
-  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, mirror: 1, stop: 1, lens: 2 };
-  return project.elements.filter(e => rank[e.type] !== undefined).sort((a, b) => rank[a.type] - rank[b.type]);
+  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, netpd: 0, mirror: 1, stop: 1, lens: 2 }, of = e => rank[isNetPd(e) ? 'netpd' : e.type];
+  return project.elements.filter(e => of(e) !== undefined).sort((a, b) => of(a) - of(b));
 };
 
 export function metricRaw(el, key) {

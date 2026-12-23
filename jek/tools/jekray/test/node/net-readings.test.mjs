@@ -1,9 +1,12 @@
-/* What the panels say of light in fibre and on a chip, a chip's lines against the couplers' own band (US-236). */
+/* What the panels say of light in fibre and on a chip, and the figures the studies and the data export take from it: a
+   chip's lines against the couplers' own band (US-236), and the photodiodes that read a fibre network (US-234). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { openBench } from '../../headless.mjs';
 
+const { ST } = await (await import('../../headless.mjs')).engine();
 const { PIC } = await import('../../src/engines/pic.js');
+const { netPdReading } = await import('../../src/engines/detector.js');
 const near = (a, b, tol, msg) => assert.ok(Math.abs(a - b) <= tol, (msg || '') + ' ' + a + ' vs ' + b);
 const PJ = els => ({ format: 'jekray', version: 1, ...els });
 const gc = (id, x, o) => ({ type: 'pic', kind: 'gc', id, name: id, x, y: 0, ...o });
@@ -36,4 +39,21 @@ test('a coupler’s band alone has no line, and two rings’ lines are given no 
     fibres: [wg(['G1', 0], ['R', 0]), wg(['R', 1], ['Q', 0]), wg(['Q', 1], ['G2', 0])] }));
   const L = PIC.api.lines('G1', 1, 'G2', 1, 1535, 1565, 2401);
   assert.ok(L.dips && L.list.length > 5); assert.equal(L.fsr, null);
+});
+
+const METRICS = await import('../../src/ui/optimise.js');
+test('a fibre photodetector and an on-chip photodiode are measured and exported as their panels read them', async () => {
+  const chipPd = ringBench({}); chipPd.elements[4] = { type: 'pic', kind: 'pd', id: 'D', name: 'PD', x: 60, y: 0 }; chipPd.elements.splice(3, 1);
+  chipPd.fibres = [chipPd.fibres[0], chipPd.fibres[1], wg(['R', 1], ['D', 0])];
+  for (const B0 of [ringBench(), ringBench({}, { balanced: true }), ringBench({}, { diode: true }), chipPd]) {
+    const B = await openBench(B0); B.trace();
+    const el = ST.project.elements.find(e => e.name === 'PD'), r = netPdReading(el);
+    assert.ok(r.mw > 0.05, 'light on it');
+    if (el.type === 'pic') near(r.mA, r.mw * el.resp, 1e-12); if (!el.diode) near(r.V, r.mA * 1e-3 * el.gain, 1e-12);
+    assert.deepEqual(METRICS.measurable().map(e => e.name), ['PD']);
+    const of = k => METRICS.metricRaw(el, k);
+    assert.deepEqual([of('nmw'), of('nma'), of('nvolt')], [r.mw, r.mA, r.V]);
+    const T = B.data(['readouts']).find(i => i.name === 'readouts'), c = n => T.cols.find(q => q.name === n).values, at = what => { const i = c('reading').indexOf(what); return i < 0 ? null : c('value')[i]; };
+    assert.equal(at('Power'), r.mw); assert.equal(at('Photocurrent'), r.mA); assert.equal(at('Output'), r.V);
+  }
 });

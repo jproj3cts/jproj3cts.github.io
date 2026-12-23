@@ -304,8 +304,12 @@ function fillTargets(sel) {
   const was = sel.value;
   sel.replaceChildren();
   for (const el of measurable()) sel.append(h('option', { value: el.id }, el.name + ' (' + typeLabel(el).toLowerCase() + ')'));
+  // (an empty list says why)
+  if (!sel.options.length) sel.append(h('option', { value: '', disabled: '', selected: '' }, 'none: no screen or detector'));
+  sel.title = sel.options[0].value ? '' : NOTHING_READS;
   if ([...sel.options].some(o => o.value === was)) sel.value = was;
 }
+const NOTHING_READS = 'Nothing on the bench can be measured: add a screen, a detector, a camera or a fibre photodetector.';
 /* "Measured with": a choice of each kind of measurement the chosen element offers; the metric list shows that kind
    only, the metric picked kept where the kind still offers it. The kind is remembered across openings and other parts
    measured on. Picking another kind fills the metric list again and tells it (its change event). What the bench's light
@@ -317,7 +321,7 @@ function fillMetrics(targetSel, metricSel, famSel) {
   famSel.onchange = () => { famSel.dataset.fam = famSel.value; fillMetrics(targetSel, metricSel, famSel); metricSel.dispatchEvent(new Event('change')); };
   // the light model changed while this is shown: the lists again, and what follows the metric with them if it had to change
   famSel._again = () => { if (lightMode() === mode) return; const k = metricSel.value; fillMetrics(targetSel, metricSel, famSel); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
-  if (!el) return;
+  if (!el) { for (const s of [famSel, metricSel]) s.append(h('option', { value: '', disabled: '', selected: '' }, 'none')); return; }
   const all = metricsFor(metricKind(el));
   const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
   const option = (value, label, no) => h('option', { value, disabled: no ? '' : undefined, title: no || undefined }, label + (no ? ' (' + no.replace(/^.*: choose /, 'choose ') + ')' : ''));
@@ -826,7 +830,7 @@ export function wireTours() {
     runBtn.addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { clearScan(); result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
-      if (!target || !key) { clearScan(); result.textContent = 'Pick something to measure.'; return; }
+      if (!target || !key) { clearScan(); result.textContent = measurable().length ? 'Pick something to measure.' : NOTHING_READS; return; }
       const n = scanSteps();
       if (studyJob) return;
       const start = getPath(el, path), sw = el.sweeps[path], range = [sw.min, sw.max], read = metricRead([[target, key]]);

@@ -335,7 +335,7 @@ export function showBenchSettings() {
   const lim = numInput(limId, () => project.maxBounces, v => { project.maxBounces = Math.round(clamp(v, 1, 100000)); });
   const floorId = 'rtf' + (setFid(fid + 1));
   // (a floor typed in is the bench's own, kept whatever its accuracy)
-  const floor = numInput(floorId, () => project.minPower, v => { if (v > 0) { project.minPower = clamp(v, 1e-6, 50); project.floorSet = true; } });
+  const floor = numInput(floorId, () => project.minPower, v => { if (!(v > 0)) return 'Must be over 0'; project.minPower = clamp(v, 1e-6, 50); project.floorSet = true; });
   // how finely the light is worked out, one choice for the bench: its parts' rays and grids, its power floor and the
   // samples the engines take (state/accuracy.js)
   nodes.push(h('div', { class: 'rt-rows', style: 'margin-top:0.5rem' },
@@ -405,7 +405,7 @@ export function showAccCustom() {
     return selectField(name, opts.map(f => [String(f), fx(f) + ' \u00b7 ' + what(f)]), () => String(S[k]), v => set(k, +v), { wide: true, title });
   };
   const floorId = 'rtf' + (setFid(fid + 1));
-  const floor = numInput(floorId, () => accSpec().floor, v => { if (v > 0) set('floor', clamp(v, 1e-6, 50), false); });
+  const floor = numInput(floorId, () => accSpec().floor, v => { if (!(v > 0)) return 'Must be over 0'; set('floor', clamp(v, 1e-6, 50), false); });
   const from = a => h('button', { type: 'button', class: 'rt-btn', onclick: () => { checkpoint(); setAccuracy('custom', ACC_PRESETS[a]); changed(true); lightMenuShown(); showAccCustom(); } }, 'Start from ' + ({ draft: 'Draft', normal: 'Normal', fine: 'Fine' })[a]);
   infoDialog('Custom accuracy', [
     h('p', { class: 'note', style: 'margin-top:0' }, accuracy() === 'custom' ? 'The bench is at Custom accuracy: each setting below as chosen. Normal is \u00d71 throughout.'

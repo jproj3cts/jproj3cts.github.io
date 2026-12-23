@@ -37,7 +37,6 @@ export function setParam(el, path, v) {
   switch (last) {
     case 'wavelength':
       if (el.mmw) return;                                 // a horn's is its frequency's
-      if (v > 1e6 && el.type === 'source') hooks.toast('Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts.');
       v = clamp(v, 100, el.type === 'source' ? 1e6 : 20000); break;
     case 'rays': v = Math.round(clamp(v, 1, 501)); break;
     case 'width': v = Math.max(0, v); break;

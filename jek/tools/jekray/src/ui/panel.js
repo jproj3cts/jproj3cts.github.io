@@ -138,11 +138,23 @@ export function readEntry(text, blank) {
   if (isFinite(v)) return { v };
   return { why: /\d\s*,/.test(t) || /,\s*\d/.test(t) ? 'A comma is not read (use a point for decimals)' : '\u201c' + (t.length > 20 ? t.slice(0, 19) + '\u2026' : t) + '\u201d is not a number' };
 }
-const refusalText = (why, kept) => why + (kept ? ': ' + kept + ' kept' : ': not changed');
+/* what a number typed (v) was limited to, if what is kept (got) is not it; nothing for one rounded, or an angle brought
+   round the circle (turn) */
+export function limitText(v, got, turn) {
+  if (typeof v !== 'number' || typeof got !== 'number' || !isFinite(got)) return '';
+  const d = Math.abs(got - v), turns = d / 360;
+  if (d <= 1e-5 * Math.max(Math.abs(v), Math.abs(got)) || (turn && Math.abs(turns - Math.round(turns)) < 1e-9)) return '';
+  for (let k = 3; k < 10; k++) if (got === +v.toFixed(k)) return '';
+  if (v > 0 && !Number.isInteger(v) && got === Math.round(v)) return 'Taken as ' + fmtNum(got);
+  return 'Limited to ' + fmtNum(got) + (got > v ? ' or more' : ' or less');
+}
+export const refusalText = (why, kept) => why + (kept ? ': ' + kept + ' kept' : ': not changed');
 
 /* A plain number input. `onValue` receives a number (or `blank` when emptied). It may refuse one, leaving things as they
    were: by returning why ("Must be over 0"), or false. An entry that is refused, or does not read as a number, is refused
    whole: the value from before the edit comes back, no Undo step is left, and the box says why (boxNote).
+   One taken but limited to a range has that said too (limitText); opts.limit(v): words of its own for it, opts.turn: an
+   angle, opts.near: a value shown rounded or worked back from, never said to be limited.
    opts.onTake: called as a value is about to be taken. */
 export const EDIT_SETTLE = 140;          // ms of no typing before a number typed reaches the bench (numInput)
 export function numInput(id, get, onValue, opts = {}) {
@@ -150,8 +162,12 @@ export function numInput(id, get, onValue, opts = {}) {
   const show = opts.fmt || fmtNum;
   const fill = () => { inp.value = show(get()); };
   const tryValue = v => { if (opts.onTake) opts.onTake(); const r = onValue(v); return r === false ? 'That cannot be used here' : typeof r === 'string' ? r : ''; };
-  // the entry finished: the box shows what is kept, and says why if that is not what was typed
-  const finish = (why, at) => { fill(); inp._refused = !!why; boxNote(inp, why ? refusalText(why, inp.value) : '', at); };
+  // the entry finished: the box shows what is kept, and says why if that is not what was typed (v: the number typed)
+  const finish = (why, v, at) => {
+    fill(); inp._refused = !!why;
+    const lim = why || opts.near ? '' : limitText(v, get(), opts.turn);
+    boxNote(inp, why ? refusalText(why, inp.value) : lim && opts.limit && opts.limit(v) || lim, at);
+  };
   // a double click picks the whole number (the browser's own leaves out a minus sign, or all but one side of the point)
   inp.addEventListener('dblclick', () => inp.select());
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
@@ -159,7 +175,7 @@ export function numInput(id, get, onValue, opts = {}) {
   if (opts.commit) {
     // (opts.blank: what an emptied box means, where it means something)
     inp.addEventListener('change', () => {
-      const at = inp.getBoundingClientRect(), q = readEntry(inp.value, opts.blank);
+      const at = inp.getBoundingClientRect(), v = readEntry(inp.value).v, q = readEntry(inp.value, opts.blank);
       let why = q.why || '';
       if (!why) {
         const before = snapshot();
@@ -167,7 +183,7 @@ export function numInput(id, get, onValue, opts = {}) {
         if (why) { if (dropStep(before)) changed(true); }
         else { if (history[history.length - 1] !== before) checkpointWith(before); changed(true); }     // (a step of onValue's own is the step)
       }
-      finish(why, at);
+      finish(why, v, at);
     });
     inp.addEventListener('input', () => boxNote(inp, ''));
     bindSync(inp, fill);
@@ -196,11 +212,12 @@ export function numInput(id, get, onValue, opts = {}) {
     if (edit.took) { edit.took = false; onValue(edit.was); owe(); }
   };
   const done = () => {
-    const e = edit, at = inp.getBoundingClientRect(); edit = null;
+    // (read first: the panel, drawn again in flush, writes over a box no longer typed in)
+    const e = edit, at = inp.getBoundingClientRect(), v = readEntry(inp.value).v; edit = null;
     flush(); endEdit();
     if (!e) return;
     const redraw = !!e.why && e.step !== null && dropStep(e.step, e.ahead);
-    finish(e.why, at);
+    finish(e.why, v, at);
     if (redraw) changed(true);
   };
   inp.addEventListener('input', () => { boxNote(inp, ''); typed(); });
@@ -210,6 +227,7 @@ export function numInput(id, get, onValue, opts = {}) {
   return inp;
 }
 
+export const wavelengthLimit = v => (v > 1e6 ? 'Light runs from 100 nm to 1 mm here; beyond that is radio: use a horn from the RF parts' : '');
 /* An element parameter with its optional sweep button */
 /* A number's input and its sweep button (∿): pressed, it sweeps the number over a range (if it is not swept yet) and
    opens the Sweeps dock under the bench at that sweep's row, where the whole of a sweep is edited and played
@@ -218,7 +236,8 @@ function paramBits(label, el, path, opts, id) {
   const sweeps = el.sweeps || (el.sweeps = {});
   const sw = sweeps[path], key = sweepKey(el, path);
   // (a sweep of it playing or rendering stops: looked for first, as pausing redraws the panel)
-  const inp = numInput(id, () => getPath(el, path), v => { const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); }, opts);
+  const inp = numInput(id, () => getPath(el, path), v => { const H = opts.carry ? mateHold(el) : null; if (isPlaying(el, path) || jobHas(sweepJob, el, path)) pause(el, path); setParam(el, path, v); mateFollow(H); },
+    Object.assign({ turn: label.includes('\u00b0'), limit: path === 'wavelength' ? wavelengthLimit : null }, opts));
   inp.dataset.path = path;                      // which setting it is (an exercise lets only some be changed: ui/challenge.js)
   const name = label.replace(/\s*\(.*\)$/, '');
   if (!opts.noSweep) SWEEP_LABELS.set(key, label);           // (the dock names its row, and its unit, by it)

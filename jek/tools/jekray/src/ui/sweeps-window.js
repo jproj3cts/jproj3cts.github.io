@@ -118,7 +118,9 @@ function fillPlay() {
     const num = (el, path, key, label, opts = {}) => {
       const sw = el.sweeps[path], id = 'rtf' + setFid(fid + 1);
       const inp = numInput(id, () => opts.get ? opts.get(sw) : sw[key], v => {
-        if (opts.set) { if (opts.set(sw, v) === false) return; } else { if (opts.check && !opts.check(v)) return; sw[key] = v; }
+        const why = opts.set ? opts.set(sw, v) : opts.check && opts.check(v);        // (why it cannot be used, said at the box)
+        if (why) return why;
+        if (!opts.set) sw[key] = v;
         sweepEdited(el, path, key);
       }, Object.assign({ commit: true }, opts.blank !== undefined ? { blank: opts.blank } : {}));
       inp.setAttribute('aria-label', label);
@@ -147,17 +149,17 @@ function fillPlay() {
       const del = h('button', { class: 'rt-btn rt-swicon', type: 'button', title: 'Remove this sweep: the setting stays where it is', 'aria-label': 'Remove the sweep of ' + label,
         onclick: () => { checkpoint(); pause(el, path); delete el.sweeps[path]; changed(true); } }, '\u00d7');
       const steps = num(el, path, 'steps', label + ': steps a cycle', { blank: null, get: s => s.steps || null,
-        set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return false; },
+        set: (s, v) => { if (v === null) delete s.steps; else if (v >= 2) s.steps = Math.round(Math.min(v, SWEEP_STEPS_MAX)); else return 'At least 2 steps'; },
         title: 'The positions it steps through a cycle. Blank: ' + fieldFramesOf(Object.assign({}, sw, { steps: 0 })) + '. More for a smoother sweep, each a field to work out where the field is shown' });
       steps.firstChild.placeholder = 'auto';
       const tol = num(el, path, 'tol', label + ': tolerance \u00b1' + u, { blank: null, get: s => s.tol > 0 ? s.tol : null,
-        set: (s, v) => { if (v === null) delete s.tol; else if (v > 0) s.tol = v; else return false; }, placeholder: 'From\u2013To',
+        set: (s, v) => { if (v === null) delete s.tol; else if (v > 0) s.tol = v; else return 'Must be over 0'; }, placeholder: 'From\u2013To',
         title: 'How far a tolerance study (the Tolerance tab) moves it either way of where it is set. Blank: anywhere in its From\u2013To range' });
       const tr = h('tr', { 'data-k': key },
         h('td', null, sweepPlay(el, path, label, true)),
         h('td', { class: 'rt-swname', title: label + u }, h('b', null, el.name), name, unit ? h('span', { class: 'rt-swunit' }, ' ' + unit) : null),
         num(el, path, 'min', label + ': from' + u), num(el, path, 'max', label + ': to' + u), tol, steps,
-        h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => v > 0 && v <= 50 }),
+        h('td', null, wave), num(el, path, 'freq', label + ': frequency (Hz)', { check: v => (v > 0 && v <= 50 ? '' : 'Over 0 and up to 50') }),
         num(el, path, 'phase', label + ': phase (\u00b0)'), h('td', { class: 'rt-swslider' }, slider), h('td', { class: 'rt-swacts' }, rec, del));
       // its render of the field, or a note that the computer cannot keep up, under it
       const status = h('span'), pfill = h('i'), pbar = h('div', { class: 'rt-pbar', role: 'progressbar', 'aria-label': 'Rendering the field for ' + label }, pfill);

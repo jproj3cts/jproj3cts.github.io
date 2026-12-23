@@ -5444,6 +5444,34 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box limited to a range says so, in a part\u2019s panel, the Sweeps list and the scan\u2019s Steps, and shows the value used',
+    why: 'wavelength -5 is 100 nm, 1e9 rays 501, 2001 scan steps 1001: none is what was typed; an angle past a turn and a number rounded are no limit, and setting one from a script says nothing (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('limits', [src({ name: 'L', x: -20, rays: 5, power: 2 }), bk7Lens({ sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }), screen({ name: 'Sc', x: 40 })]));
+      J.select('L'); await wait(50);
+      const S = { wl: put(box('Wavelength'), '-5'), radio: put(box('Wavelength'), '2e6'), rays: put(box('Rays'), '1e9'), whole: put(box('Rays'), '6.7'), power: put(box('Power'), '-5'), angle: put(box('Angle'), '400'), fine: put(box('Power'), '3') };
+      // (as Enter does it, on to the next box: the box is left before it is read)
+      { const w = box('Wavelength'); w.focus(); w.value = '3'; w.dispatchEvent(new W.Event('input', { bubbles: true })); box('X').focus(); S.moved = said(); box('X').dispatchEvent(new W.Event('input', { bubbles: true })); }
+      J.setParam('L', 'wavelength', -5); S.script = said();
+      d.getElementById('btnSweepsWin').click(); await wait(60);
+      const sw = n => d.querySelector('#swPlayList input[aria-label*=": ' + n + '"]');
+      S.steps = put(sw('steps'), '1e9'); S.stepsShown = sw('steps').value; S.one = put(sw('steps'), '1'); S.hz = put(sw('frequency'), '-5'); S.hzShown = sw('frequency').value;
+      d.getElementById('btnScan').click(); await wait(30);
+      S.scan = put(d.getElementById('scanN'), '2001'); S.scanShown = d.getElementById('scanN').value; d.getElementById('scanN').value = '41';
+      d.getElementById('sweepsClose').click();
+      const ok = S.wl === 'Limited to 100 or more' && S.moved === S.wl && /horn from the RF parts/.test(S.radio) && S.rays === 'Limited to 501 or less' && S.whole === 'Taken as 7' && S.power === 'Limited to 0 or more' && !S.angle && !S.fine && !S.script
+        && S.steps === 'Limited to 600 or less' && S.stepsShown === '600' && S.one === 'At least 2 steps: 600 kept' && S.hz === 'Over 0 and up to 50: 0.5 kept' && S.hzShown === '0.5'
+        && S.scan === 'Limited to 1001 or less' && S.scanShown === '1001';
+      if (!ok) console.log('limits', JSON.stringify(S));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'A number box double-clicked has the whole of its number picked, a minus sign too',
     why: 'the browser\u2019s own double click picks a word: the 23 of -23, so what is typed next lands after the minus (1 when all hold)',
     want: 1, tol: 0, unit: '',

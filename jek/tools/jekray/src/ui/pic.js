@@ -101,7 +101,7 @@ function spectrumSection(el) {
   const rows = h('div', { class: 'rt-rows' },
     selectField('From', opts(froms), () => String(V2.picFrom), v => { V2.picFrom = +v; }),
     selectField('To', opts(outs), () => String(V2.picTo), v => { V2.picTo = +v; }));
-  const numF = (label, key, lo) => { const id = 'rtf' + (setFid(fid + 1)); return h('div', { class: 'rt-f' }, h('label', { for: id }, label), numInput(id, () => V2[key], v => { if (v > lo) V2[key] = v; })); };
+  const numF = (label, key, lo) => { const id = 'rtf' + (setFid(fid + 1)); return h('div', { class: 'rt-f' }, h('label', { for: id }, label), numInput(id, () => V2[key], v => { if (!(v > lo)) return 'Must be over ' + lo; V2[key] = v; })); };
   rows.append(numF('Centre (nm)', 'picC', 0), numF('Span (nm)', 'picSpan', 0));
   const cv = h('canvas', { height: '160', style: 'width:100%;display:block;margin-top:0.4rem' });
   const box = h('div', { class: 'rt-readout' });

@@ -17,7 +17,7 @@ import {
 } from './optimise.js';
 import { SW_FILL, SW_GATE, openSweeps } from './sweeps-window.js';
 import { getPath } from '../state/params.js';
-import { renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
+import { boxNote, limitText, readEntry, refusalText, renderPanel, setPanelClosed, showAboutPart, sideTab } from './panel.js';
 import { h } from './dom.js';
 import { designPro } from './pro.js';
 import { showNotes, showRayLook, wireBenchSettings, showUsingBench } from './panel-cavity.js';
@@ -592,11 +592,25 @@ export function wireTours() {
       fillMetrics(targetSel, metricSel, famBox);
       result.textContent = ''; cv.style.display = 'none';
     };
+    // its steps, 2 to 1001: the box shows the count used
+    const nBox = document.getElementById('scanN');
+    let nWas = 41;
+    const scanSteps = () => {
+      const q = readEntry(nBox.value);
+      if (!q.why) nWas = Math.round(clamp(q.v, 2, 1001));
+      nBox.value = String(nWas);
+      const why = q.why ? refusalText(q.why, nBox.value) : limitText(q.v, nWas);
+      if (why) boxNote(nBox, why);
+      return nWas;
+    };
+    nBox.addEventListener('change', scanSteps);
+    nBox.addEventListener('input', () => boxNote(nBox, ''));
+    nBox.addEventListener('dblclick', () => nBox.select());
     document.getElementById('scanRun').addEventListener('click', () => {
       const [id, path] = (varSel.value || '|').split('|'), el = getEl(id), target = getEl(targetSel.value), key = metricSel.value;
       if (!el || !el.sweeps[path]) { result.textContent = 'Sweep a setting first: the \u223f beside it in its part\u2019s panel.'; return; }
       if (!target || !key) { result.textContent = 'Pick something to measure.'; return; }
-      const n = Math.round(clamp(Number(document.getElementById('scanN').value) || 41, 2, 1001));
+      const n = scanSteps();
       const start = getPath(el, path);
       const pts = scanSweep(el, path, target, key, n);
       changed(true);

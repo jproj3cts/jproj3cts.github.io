@@ -20408,6 +20408,25 @@ const TESTS = [
       } finally { f.remove(); }
     },
   },
+  {
+    name: 'A menu opened by pointing at it stays open when it is then clicked, and its button’s tooltip is put away while it is open',
+    why: 'File clicked open and Edit pointed at with a mouse, which opens Edit; a click on Edit straight after leaves it open, and a click a second later shuts it. File’s tooltip is gone while its menu is open and back when it is shut (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async () => {
+      const D = rigDoc(), W = rigWin(), file = D.getElementById('btnFile'), edit = D.getElementById('btnEdit'), up = id => !D.getElementById(id).hidden;
+      D.body.click();
+      const tip = file.title; file.click();
+      const away = up('fileMenu') && !file.title;
+      edit.dispatchEvent(new W.PointerEvent('pointerenter', { pointerType: 'mouse' }));
+      const pointed = up('editMenu') && !up('fileMenu'), back = !!tip && file.title === tip;
+      edit.click(); const kept = up('editMenu');
+      await new Promise(r => setTimeout(r, 1100));
+      edit.click(); const shut = !up('editMenu');
+      D.body.click();
+      if (!(away && pointed && back && kept && shut)) console.log('menu pointed at', JSON.stringify({ away, pointed, back, kept, shut }));
+      return away && pointed && back && kept && shut ? 1 : 0;
+    },
+  },
 ];
 /* ---------- Lasers, cells and fibre benches ---------- */
 const rigJ = () => document.getElementById('rig').contentWindow.JEKray;

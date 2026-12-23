@@ -203,10 +203,6 @@ function fillPlay() {
       inp.setAttribute('aria-label', label);
       if (opts.placeholder) inp.placeholder = opts.placeholder;
       if (opts.title) inp.title = opts.title;
-      // (as wide as its value is long, in the CSS: two ends a wavelength apart, tens of mm away, are told apart)
-      const fit = () => inp.style.setProperty('--ch', inp.value.length);
-      bindSync(inp, fit);
-      inp.addEventListener('change', fit);
       return h('td', null, inp);
     };
     const rows = [];

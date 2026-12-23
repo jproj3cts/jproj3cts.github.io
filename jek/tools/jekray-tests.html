@@ -3923,7 +3923,7 @@ const TESTS = [
       const [a, b] = ins(), whole = n => n.scrollWidth <= n.clientWidth;
       const ok1 = a.value === '-100.00015' && b.value === '100.0002' && whole(a) && whole(b);
       type(0, '-2'); type(1, '2'); await wait(30);
-      const back = Math.abs(ins()[0].offsetWidth - w0) <= 1;                     // no wider than it needs again
+      const back = Math.abs(ins()[0].offsetWidth - w0) <= 1;                     // its column as it was
       // a dock too narrow for the row: its record and remove buttons stay in view
       const pane = d.querySelector('[data-swpane="play"]');
       pane.style.cssText = 'width:560px;flex:none'; type(0, '-100.00015'); type(1, '100.0002'); await wait(30);
@@ -19278,6 +19278,28 @@ const TESTS = [
       const ok = play.join('|') === 'Grating ABragg wavelength nm|Laser AWavelength nm' && scan.join('|') === 'Bragg wavelength of Grating A|wavelength of Laser A' && !left;
       if (!ok) console.log('sweep names', JSON.stringify([play, scan, left]));
       return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The Sweeps dock’s columns stay where they are as an end is typed, short or long',
+    why: 'a From of -0.0005 widened its box, and the click meant for To landed in From again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'mirror', id: 'M', name: 'M', x: 0, y: 0, angle: 180, sweeps: { x: { min: -2, max: 2, freq: 0.5, phase: 0, wave: 'sine' } } }] });
+      D.getElementById('btnSweepsWin').click(); await wait(60);
+      const box = i => D.querySelectorAll('#swPlayList tr[data-k]:not(.rt-swsub) input[type=text]')[i], at = () => [0, 1, 2, 3].map(i => Math.round(box(i).getBoundingClientRect().left)).join(), pane = D.querySelector('[data-swpane="play"]');
+      for (const w of ['', 'width:600px;flex:none']) {
+        pane.style.cssText = w; await wait(30); const was = at();
+        for (const v of ['-0.0005', '100.000123', '-123456.78901']) {
+          const n = box(0); n.focus(); n.value = v; n.dispatchEvent(new W.Event('input', { bubbles: true })); n.dispatchEvent(new W.Event('change', { bubbles: true })); n.blur(); await wait(30);
+          if (at() !== was) bad.push(v + ': ' + was + ' to ' + at());
+          if (!w && v.length <= 10 && box(0).scrollWidth > box(0).clientWidth) bad.push(v + ' is cut');
+        }
+      }
+      pane.style.cssText = ''; D.getElementById('sweepsClose').click();
+      if (bad.length) console.log('sweep columns', bad.join('; '));
+      return bad.length ? 0 : 1;
     },
   },
   { group: 'Smoothness' },

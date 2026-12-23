@@ -7,6 +7,7 @@ import { studyNow, studyStep } from '../core/study.js';
 import { project } from '../state/project.js';
 import { LIGHT_NAMES, getEl, lightMode } from '../state/elements.js';
 import { holdTrace, paraxial, setLastTraceKey, traceKeyRestNow, traceScene } from '../engines/trace.js';
+import { partNm } from '../engines/part-light.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
 import { isNetPd, netPdReading } from '../engines/detector.js';
@@ -111,7 +112,7 @@ export const METRICS = [
     getEl: el => { const L = laserAt(el); return L ? 1000 * L.circ : null; } },
   { key: 'blocked', fam: 'rays', on: 'stop', label: 'Power stopped', fmt: pctTxt, goals: ['min', 'max', 'match'],
     getEl: el => blockedPct(el) },
-  { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, refNm()).efl },
+  { key: 'efl', fam: 'paraxial', on: 'lens', label: 'EFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, partNm(el)).efl },
   { key: 'couple', fam: 'device', on: 'fibre', label: 'Coupling efficiency', fmt: pctTxt, goals: ['max', 'match', 'min'],
     getEl: el => { const r = fibreCoupling(el); return r ? 100 * r.eff : null; } },
   { key: 'fibremw', fam: 'device', on: 'fibre', label: 'Power into the fibre (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
@@ -153,7 +154,7 @@ export const METRICS = [
   { key: 'dpgdd', fam: 'pulse', on: 'detector', label: 'GDD of the main pulse (fs\u00b2)', fmt: v => fmtFs2(v), goals: ['match', 'min'], absolute: true, getEl: el => { const R = pulseReport(el); return R ? R.branches[R.main - 1].GDD : null; } },
   { key: 'dppk', fam: 'pulse', on: 'detector', label: 'Peak power (W)', fmt: plainTxt, goals: ['max', 'match'], getEl: el => { const R = pulseReport(el); return R ? R.peak : null; } },
   { key: 'pgd', fam: 'pulse', on: 'screen', label: 'Group delay (fs)', fmt: v => fmtFs(v), goals: ['match', 'min'], getEl: el => { const R = pulseReport(el); return R ? R.branches[R.main - 1].GD : null; } },
-  { key: 'bfl', fam: 'paraxial', on: 'lens', label: 'BFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, refNm()).bfl },
+  { key: 'bfl', fam: 'paraxial', on: 'lens', label: 'BFL', fmt: fmtLen, goals: ['match', 'min', 'max'], getEl: el => paraxial(el, partNm(el)).bfl },
 ];
 export const GOAL_LABEL = { min: 'Smallest', max: 'Largest', match: 'Match a target' };
 /* What each metric is measured from: the ray fan, the Gaussian beam's envelope, the

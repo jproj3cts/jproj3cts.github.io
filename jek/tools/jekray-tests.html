@@ -1581,7 +1581,7 @@ const TESTS = [
         { type: 'lens', id: 'Le', name: 'Lens', x: 0, y: 0, angle: 0, diameter: d || 25.4, surfaces, gaps, materials }] });
       lens([{ R: 51.5 }, { R: null }], [4], [{ glass: 'N-BK7' }]); J.select('Lens'); await frame(); await frame();
       const drawn = !!doc.querySelector('#panel canvas.rt-lensdiag') && doc.querySelectorAll('#panel .rt-pt').length >= 2 && [...doc.querySelectorAll('#panel .rt-facegrid .rt-facenum')].map(x => x.textContent).join() === '1,2' && !!doc.querySelector('#panel input[aria-label="Radius of face 1 (mm)"]') && !!doc.querySelector('#panel select[aria-label="Coating of face 2"]');
-      const fl = [...doc.querySelectorAll('#panel label')].find(l => l.textContent === 'Focal length (mm)'), inp = fl && doc.getElementById(fl.htmlFor);
+      const fl = [...doc.querySelectorAll('#panel label')].find(l => l.textContent === 'Focal length at 587.6 nm (mm)'), inp = fl && doc.getElementById(fl.htmlFor);
       inp.value = '50'; inp.dispatchEvent(new (rigWin().Event)('change')); await frame();
       const L = J.byName('Lens'), f = J.paraxial('Lens', 587.6).efl, focal = Math.abs(f - 50) < 1e-6 && L.surfaces[1].R === null && Math.abs(L.surfaces[0].R / 51.5 - 50 / 99.984) < 0.02;
       lens([{ R: 12 }, { R: -12 }], [1], [{ glass: 'N-BK7' }]); J.select('Lens'); await frame(); await frame();
@@ -1591,11 +1591,11 @@ const TESTS = [
       // a hybrid (diffractive) lens keeps its form: its radius and phase scaled as one; an axicon has its cone angle, and no focal length
       J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'L', x: -40, y: 0, angle: 0, wavelength: 587.6, width: 4, rays: 5 }] }); const dn = J.add('diffractive'); await frame();
       const dl = J.byName(dn), R0 = dl.surfaces[0].R, p0 = dl.surfaces[1].ph[0];
-      const fl2 = [...doc.querySelectorAll('#panel label')].find(l => l.textContent === 'Focal length (mm)'), inp2 = fl2 && doc.getElementById(fl2.htmlFor);
+      const fl2 = [...doc.querySelectorAll('#panel label')].find(l => l.textContent === 'Focal length at 587.6 nm (mm)'), inp2 = fl2 && doc.getElementById(fl2.htmlFor);
       inp2.value = '40'; inp2.dispatchEvent(new (rigWin().Event)('change')); await frame();
       const dl2 = J.byName(dn), hybrid = Math.abs(J.paraxial(dn, 587.6).efl - 40) < 1e-6 && Math.abs((dl2.surfaces[0].R / R0) * (dl2.surfaces[1].ph[0] / p0) - 1) < 1e-9;
       J.add('axicon'); await frame();
-      const labs = [...doc.querySelectorAll('#panel label')].map(l => l.textContent), axicon = labs.includes('Cone angle (°)') && !labs.includes('Focal length (mm)');
+      const labs = [...doc.querySelectorAll('#panel label')].map(l => l.textContent), axicon = labs.includes('Cone angle (°)') && !labs.some(t => t.startsWith('Focal length'));
       const ok = drawn && focal && warns && doublet && hybrid && axicon;
       if (!ok) console.log('lens panel', { drawn, focal, f, R: L.surfaces.map(q => q.R), warns, heads, hybrid, axicon });
       return ok ? 1 : 0;
@@ -6798,6 +6798,24 @@ const TESTS = [
       d.getElementById('sweepsClose').click();
       if (cut.length || !seen) console.log('long', seen, JSON.stringify(cut));
       return seen && !cut.length ? 1 : 0;
+    },
+  },
+  {
+    name: 'A lens’s focal length is that at the light that reaches it, and named so',
+    why: 'two lasers side by side, 1550 nm first in the list and 405 nm through the lens: its Focal length row says 405 nm and what its Readout’s EFL says, a length typed there is had at 405 nm, its EFL among the measures is the same, and once it is moved into the other laser’s light the row is of 1550 nm',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), frame = () => new Promise(r => W.requestAnimationFrame(() => W.requestAnimationFrame(r)));
+      J.load(bench('two lights', [src({ name: 'Red', x: -60, y: 30, wavelength: 1550, rays: 5 }), src({ name: 'Blue', x: -60, y: 0, wavelength: 405, rays: 5 }), bk7Lens({ x: 0, y: 0 })]));
+      J.select('Lens'); await frame(); await frame();
+      const row = () => { const l = [...d.querySelectorAll('#panel label')].find(q => q.textContent.startsWith('Focal length')); return { name: l.textContent, inp: d.getElementById(l.htmlFor) }; }, efl = nm => J.paraxial('Lens', nm).efl, near = (a, b) => Math.abs(a - b) < 1e-5 * Math.abs(b);
+      const a = row(), at405 = a.name === 'Focal length at 405 nm (mm)' && near(+a.inp.value, efl(405)) && !near(efl(405), efl(1550)), measure = near(J.metric('Lens', 'efl'), efl(405));
+      a.inp.value = '80'; a.inp.dispatchEvent(new W.Event('change')); await frame();
+      const typed = near(efl(405), 80);
+      { const y = d.querySelector('#panel input[data-path="y"]'); y.focus(); y.value = '30'; y.dispatchEvent(new W.Event('input', { bubbles: true })); y.dispatchEvent(new W.Event('change', { bubbles: true })); y.blur(); } for (let i = 0; i < 40 && row().name !== 'Focal length at 1550 nm (mm)'; i++) await frame();
+      const b = row(), at1550 = b.name === 'Focal length at 1550 nm (mm)' && near(+b.inp.value, efl(1550)), ok = at405 && measure && typed && at1550;
+      if (!ok) console.log('focal length of the light', { a: a.name, b: b.name, bv: b.inp.value, at405, measure, typed, at1550 });
+      return ok ? 1 : 0;
     },
   },
   {

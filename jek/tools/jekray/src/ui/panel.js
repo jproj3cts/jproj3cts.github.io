@@ -182,7 +182,7 @@ const namesWere = () => (exerciseOn() ? [] : selection().filter(el => !el.named 
 function namesFollow(was) {
   let any = false;
   for (const { el, V: A } of was) {
-    const n = nameFollowing(el.name, A, namedValues(el));
+    const n = nameFollowing(el.name, A, namedValues(el, A.at));
     if (n === el.name || scriptsName(el.name)) continue;
     el.name = project.elements.some(e => e !== el && e.name === n) ? nextName(n.replace(/\s+\d+$/, '')) : n; any = true;
   }
@@ -254,7 +254,7 @@ export function numInput(id, get, onValue, opts = {}) {
       finish(why, v, at);
     });
     inp.addEventListener('input', () => boxNote(inp, ''));
-    bindSync(inp, fill);
+    bindSync(inp, fill); inp.reread = fill;
     return inp;
   }
   // Typing is kept apart from the bench: each keystroke takes the value at once (the part holds it), and what the bench

@@ -23,7 +23,8 @@ import { project } from '../state/project.js';
 import { benchNms, getEl, lightMode, selected } from '../state/elements.js';
 import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
-import { lastTrace, lastTraceKey, paraxial, sourceLines, traceKeyNow } from '../engines/trace.js';
+import { lastTrace, lastTraceKey, paraxial, traceKeyNow } from '../engines/trace.js';
+import { partNms } from '../engines/part-light.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
 import { aberrationAt } from '../engines/aberration.js';
@@ -54,15 +55,6 @@ function qpdRows(Q, f) {
   const share = C => Q.sum.mA ? ', ' + f(C.mA / Q.sum.mA) + ' of the sum' : '';
   if (!Q.split) return [row('Sum', Q.sum), ['X and Y', 'behind a cavity, read from its solved field, whose quarters are not taken apart: none']];
   return [['X (right less left)', row('', Q.x)[1] + share(Q.x)], ['Y (top less bottom)', row('', Q.y)[1] + share(Q.y)], row('Sum', Q.sum)];
-}
-/* the wavelengths whose light reaches a part (from the last trace); none reaching it, the bench's sources', and
-   whether any reaches it */
-function partNms(el) {
-  const hit = lastTrace.touched && lastTrace.touched[el.id] ? [...lastTrace.touched[el.id]].map(v => +v.toFixed(2)).sort((a, b) => a - b) : [];
-  const wls = hit.length ? [...new Set(hit)] : [...new Set(project.elements.filter(e => e.type === 'source')
-    .flatMap(e => sourceLines(e)).map(v => +v.toFixed(2)))];
-  if (!wls.length) wls.push(587.6);
-  return { wls, lit: hit.length > 0 };
 }
 /* a row for each of a part's glasses that the light meets outside the range its maker's formula is fitted over
    (or a measured table's wavelengths): the index there is the formula carried on, or the table's end value */

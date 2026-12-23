@@ -56,7 +56,7 @@ A Gaussian beam met by the rim, a lens turned edge-on or nearly so, loses what t
 
 ### Paraxial readouts
 
-Type a **Focal length** and every face's radius, with its aspheric and diffractive terms, is scaled together until the lens has it, its form and thickness kept. A focal length of the other sign turns the faces the other way: -25 makes a biconvex lens biconcave. A diverging lens made to converge is thickened if its faces would cross.
+**Focal length** is the lens's at the light that reaches it, and its row says the wavelength (light of several lasers: that of the first of them in the bench; no light: the bench's first source's). Type one and every face's radius, with its aspheric and diffractive terms, is scaled together until the lens has it, its form and thickness kept. A focal length of the other sign turns the faces the other way: -25 makes a biconvex lens biconcave. A diverging lens made to converge is thickened if its faces would cross.
 
 The panel gives the effective and back focal lengths at the wavelengths whose light reaches the lens (a lens nothing reaches says so, and gives them at the bench's wavelengths), from a paraxial trace of a ray at unit height. At each surface,
 

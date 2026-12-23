@@ -1,6 +1,6 @@
 import { orderRow } from '../../io/order.js';
 import { glassKey } from '../../core/glass.js';
-import { project } from '../../state/project.js';
+import { fmtWl } from '../../core/format.js';
 import { curvedFaces, faceTight, lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
 import { facesCross, frame, toLocal } from '../../core/mask.js';
@@ -8,6 +8,7 @@ import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } fro
 import { bindSync, fid, numInput, panel, param, paramCell, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../../../../shared/ui/dom.js';
 import { lastTrace, paraxial } from '../../engines/trace.js';
+import { partNm } from '../../engines/part-light.js';
 import { absorbRow, coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
 import { RF_MAT } from '../../core/rf.js';
 import { clipNote } from '../heavy.js';
@@ -125,11 +126,11 @@ export function setLensFocal(el, f, nm) {
 /* whether its focal length can be set by scaling it: a curved face, or a diffractive phase (an axicon's cone and a graded
    rod's index have no focal length of this kind) */
 const lensScalable = el => !el.graded && el.surfaces.some(q => q.R !== null || (q.ph && q.ph.some(v => v)));
-// the wavelength a lens's focal length is given at: the bench's first source's
-const lensNm = () => { const s0 = project.elements.find(e => e.type === 'source'); return s0 ? s0.wavelength : 587.6; };
 function focalRow(el) {
-  const id = 'rtf' + (setFid(fid + 1)), nm = lensNm();
-  const inp = numInput(id, () => { const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
+  const id = 'rtf' + (setFid(fid + 1)), name = () => 'Focal length at ' + fmtWl(+nm.toFixed(2));
+  // (at the light that reaches it, as its Readout has it, and named so)
+  let nm = partNm(el);
+  const inp = numInput(id, () => { nm = partNm(el); const v = paraxial(el, nm).efl; return isFinite(v) ? +v.toPrecision(6) : ''; }, v => {
     const tight = curvedFaces(el).map(faceTight), keep = JSON.stringify(el.surfaces);
     const G0 = el.gaps.slice(), was = paraxial(el, nm).efl;
     if (!setLensFocal(el, v, nm)) return 'That focal length cannot be reached by scaling its faces';
@@ -141,8 +142,13 @@ function focalRow(el) {
       return 'That focal length needs faces too curved to reach the lens\u2019s edge';
     }
   }, { commit: true, placeholder: 'none', near: true });
-  return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form (a negative one turns convex faces concave); its thickness stays, unless its faces would cross once turned to converge.' },
-    h('label', { for: id }, 'Focal length (mm)'), inp);
+  const lab = h('label', { for: id }, name() + ' (mm)');
+  const row = h('div', { class: 'rt-f wide', title: 'Its effective focal length at the wavelength of the light that reaches it (none reaching it, the bench\u2019s first source\u2019s). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form (a negative one turns convex faces concave); its thickness stays, unless its faces would cross once turned to converge.' },
+    lab, inp);
+  // (moved into another laser's light: known once the bench is traced, when a box is not read again by itself)
+  let said = name();
+  bindSync(row, () => { if (partNm(el) !== nm && document.activeElement !== inp) inp.reread(); if (name() !== said) { lab.firstChild.data = lab.firstChild.data.replace(said, name()); said = name(); } });
+  return row;
 }
 /* which way the strongest light reaching a lens goes through it as traced: 1 by its first face, -1 by its last (the lens
    turned round), 0 when none reaches it. Read where the light first meets the lens, not from its own legs in the glass */

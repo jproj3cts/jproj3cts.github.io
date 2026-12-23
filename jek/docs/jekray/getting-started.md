@@ -16,7 +16,7 @@ description: Your first bench in JEKray, the parts of the window, the 3D view, s
 4. Drag the screen along the beam. Its panel on the right shows the spot it records, smallest at the lens's focus.
 
 <div class="dx-tip" markdown="1">
-Every bench in the **Examples** gallery works. Open one, change it, and press **Ctrl+Z** to undo. Your own bench comes back with Undo after an example has replaced it.
+Every bench in the **Examples** gallery works. Open one, change it, and press **Ctrl+Z** to undo. On a bench with several tabs, Undo and Redo show the tab the change is on. Your own bench comes back with Undo after an example has replaced it.
 </div>
 
 ## The window

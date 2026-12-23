@@ -149,6 +149,18 @@ export async function check(pw, base, shots) {
       await p.waitForSelector('.rt-hevs', { timeout: 5000 }).catch(() => {});
       const hist = await p.evaluate(() => document.querySelectorAll('.rt-hev').length);
       ok('A bench’s history: its versions', hist === 2, 'rows ' + hist);
+      // a version restored: the picture of what was there before is not shown for it, until an app saves a new one; and the apps are told
+      const b1 = calls.data.benches.w1 ? calls.data.benches.w1.find(x => x.id === 'b1') : Object.values(calls.data.benches).flat().find(x => x.id === 'b1');
+      b1.thumb = '/v1/benches/b1/thumb?k=old';
+      await p.evaluate(() => { window.__told = []; new BroadcastChannel('jek-cloud').onmessage = e => window.__told.push(e.data); location.hash = '#history=b1'; });
+      await p.waitForSelector('.rt-hside img', { timeout: 5000 }).catch(() => {});
+      const pic0 = await p.evaluate(() => !!document.querySelector('.rt-hside img'));
+      await p.evaluate(() => [...document.querySelectorAll('.rt-hev button')].find(x => x.textContent === 'Restore').click());
+      await p.waitForFunction(() => !document.querySelector('.rt-hside img'), null, { timeout: 5000 }).catch(() => {});
+      const pic1 = await p.evaluate(() => ({ side: !!document.querySelector('.rt-hside img'), told: window.__told, hash: location.hash }));
+      b1.thumb = '/v1/benches/b1/thumb?k=new'; await p.evaluate(() => { location.hash = '#history=b1'; }); await p.waitForSelector('.rt-hside img', { timeout: 5000 }).catch(() => {});
+      const pic2 = await p.evaluate(() => !!document.querySelector('.rt-hside img')); delete b1.thumb;
+      ok('#history=<id> opens a bench’s history (an app’s File › History of this bench…), again when asked again; a version restored shows no picture of the one before; the apps are told', pic0 && !pic1.side && pic2 && !pic1.hash && pic1.told.some(m => m.id === 'b1' && m.changed), JSON.stringify([pic0, pic1, pic2]));
       // the team's workspace
       await p.evaluate(() => [...document.querySelectorAll('#homeRail button')].find(x => x.textContent === 'Levitation lab').click());
       await p.waitForSelector('.rt-hcard[data-bench=b4]', { timeout: 5000 }).catch(() => {});

@@ -5974,6 +5974,53 @@ const TESTS = [
 
   { group: 'Tabs and link planes', light: 'field' },
   {
+    name: 'Undo and Redo go to the tab the change is on, and no panel stays open for a part of another tab',
+    why: 'a lens deleted on one tab, then the other shown: Undo brings it back and shows its tab, Redo takes it away there. A mirror moved to another tab, its panel open, then Undo: the bench goes back with it. A tab closed comes back, and is shown',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), bad = [], tab = () => J.serialize().tab, tabs = () => [...doc.querySelectorAll('#benchTabs button[role="tab"]')], said = () => doc.getElementById('toast').textContent;
+      const start = () => { J.load({ format: 'jekray', version: 1, benches: [{ id: 'b1', name: 'Focusing' }, { id: 'b2', name: 'Folding' }], tab: 'b1', elements: [
+        { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 50, bench: 'b1' }, { type: 'mirror', id: 'M', name: 'Mirror', x: 50, y: 0, angle: 45, bench: 'b2' }] }); J.showTab('Focusing'); };
+      const del = () => [...doc.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click();
+      start(); J.select('Lens'); del(); J.showTab('Folding'); J.select('Mirror');
+      J.undo(); if (tab() !== 'b1' || !J.byName('Lens') || J.selectedName() || !/Undone on Focusing/.test(said())) bad.push('undo: ' + [tab(), J.selectedName(), said()]);
+      J.showTab('Folding'); J.redo(); if (tab() !== 'b1' || J.byName('Lens')) bad.push('redo: ' + tab());
+      start(); J.select('Lens'); const sel = [...doc.querySelectorAll('#panel select')].find(s => [...s.options].some(o => o.textContent === 'Folding'));
+      sel.value = 'b2'; sel.dispatchEvent(new (doc.defaultView.Event)('change'));
+      J.showTab('Folding'); J.select('Lens'); J.undo();
+      if (tab() !== 'b1' || J.byName('Lens').bench !== 'b1') bad.push('moved: ' + [tab(), J.selectedName()]);
+      // a tab's own menu: Rename and Close
+      start(); tabs()[1].dispatchEvent(new (doc.defaultView.MouseEvent)('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 100 }));
+      const items = [...doc.querySelectorAll('#ctxMenu button')]; if (items.map(b => b.textContent).join() !== 'Rename,Close') bad.push('menu: ' + items.map(b => b.textContent));
+      else {
+        const W = doc.defaultView, conf = W.confirm; W.confirm = () => true; items[1].click(); W.confirm = conf;
+        if (tabs().length !== 1 || !/Undo brings it back/.test(said())) bad.push('closed: ' + [tabs().length, said()]);
+        J.undo(); if (tabs().length !== 2 || tab() !== 'b2') bad.push('closed, undone: ' + [tabs().length, tab()]);
+      }
+      if (bad.length) console.log('undo and tabs', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
+    name: 'A change of Light is one named step: Undo puts the light back, and the parts on the next press',
+    why: 'a lens deleted, then Settings › Rays, then Fade: Undo restores the fading, then the light model, then the lens; Edit names each; the Settings menu ticks what the bench has',
+    want: 1, tol: 0, unit: '',
+    run: J => {
+      const doc = rigDoc(), bad = [], id = i => doc.getElementById(i), lit = () => J.serialize().light, undoes = () => { id('btnUndo').dispatchEvent(new (doc.defaultView.Event)('focus')); return id('btnUndo').title; };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0 }, { type: 'lens', id: 'L', name: 'Lens', x: 0, y: 0, angle: 0, f: 50 }] });
+      id('btnLightEnv').click(); J.select('Lens'); [...doc.querySelectorAll('#panel button')].find(b => b.textContent === 'Delete').click();
+      id('btnLightRays').click(); id('btnLightFade').click();
+      if (lit().envelope || lit().byPower !== false) bad.push('set ' + JSON.stringify(lit()));
+      if (!/^Undo change the light/.test(undoes())) bad.push(undoes());
+      J.undo(); if (lit().byPower === false || lit().envelope) bad.push('fade ' + JSON.stringify(lit()));
+      J.undo(); if (!lit().envelope || id('btnLightEnv').getAttribute('aria-checked') !== 'true' || id('btnLightRays').getAttribute('aria-checked') === 'true') bad.push('model ' + JSON.stringify(lit()));
+      J.redo(); if (!lit().rays) bad.push('redo ' + JSON.stringify(lit()));
+      J.undo(); J.undo(); if (!J.byName('Lens')) bad.push('the lens');
+      if (bad.length) console.log('undo and light', JSON.stringify(bad));
+      return bad.length ? 0 : 1;
+    },
+  },
+  {
     name: 'A link plane, a fibre feedthrough and an electrical feedthrough each offer their partner made on another tab, and then the way to it',
     why: 'the three parts that pair across tabs share one panel section. For each, alone on a bench of two tabs: its panel says it has no partner and offers “Make its partner on Rack” and “on a new tab”. Pressed, a part of the same type and pair name is on that tab (the link plane with this one’s angle and length, the fibre feedthrough turned half round), selected; back on the first, its panel says what it is joined to and offers “Go to” it, which selects the partner. 1 when all three do',
     want: 1, tol: 0, unit: '',

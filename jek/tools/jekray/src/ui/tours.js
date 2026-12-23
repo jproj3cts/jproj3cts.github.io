@@ -8,7 +8,7 @@ import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, zOf } from '../engines/trace.js';
 import { W, requestRender, selection, stage, sx, sy } from './render.js';
 import { drag, snapVal } from './pointer.js';
-import { allSweeps, isPlaying, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
+import { allSweeps, benchToSave, isPlaying, paramLabel, pauseAll, playAll, syncPhases } from './sweeps.js';
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricWhy, scanBench,
@@ -34,7 +34,7 @@ import { assignPalette, expMenuShown, importStl, palette } from './experimental.
 import { importStep } from '../io/step.js';
 import { layoutPalette } from './rail.js';
 import { packInstallText } from '../io/packs.js';
-import { cloudLink } from '../io/cloud.js';
+import { saver } from '../io/cloud.js';
 import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { hideWelcome } from './news.js';
 import { track } from '../io/usage.js';
@@ -335,10 +335,11 @@ function fillMetrics(targetSel, metricSel, famSel) {
 }
 
 /* a new bench, from JEKsuite's New (#new): what was on the bench kept in Earlier versions, unlinked from the cloud */
-export function startNewBench() { if (project.elements.length) keepSnapshot('Before New', true); if (cloud) cloudLink(null); newProject(); if (DESIGNER) opticShow(); }
+export function startNewBench() { if (project.elements.length) keepSnapshot('Before New'); newProject(); if (DESIGNER) opticShow(); }
 /* which light a study's figures were read from, said after them (metricRead, kept with the study) */
 const readSaid = S => S.read ? ' R' + S.read.slice(1) : '';
 export function newProject() {
+  const text = cloud ? JSON.stringify(benchToSave()) : '', name = project.name;     // (the bench that leaves, for its own cloud copy)
   pauseAll();
   checkpoint(false, true);
   studiesNew();
@@ -349,6 +350,7 @@ export function newProject() {
   project.name = 'Untitled bench';
   document.getElementById('projName').value = project.name;
   selectOne(null);
+  saver.leave(text, name);
   changed(true);
 }
 const newDlg = document.getElementById('newDialog');
@@ -854,7 +856,7 @@ export function wireTours() {
   }
 
   document.getElementById('btnNew').addEventListener('click', () => {
-    if (project.elements.length) newDlg.showModal(); else newProject();
+    if (project.elements.length) newDlg.showModal(); else startNewBench();
   });
 
   document.getElementById('newCancel').addEventListener('click', () => newDlg.close());

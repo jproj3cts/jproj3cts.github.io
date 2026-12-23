@@ -6,13 +6,13 @@ import { accountLoaded } from '../../../jekray/src/io/account.js';
 import { FILM_VERSION, filmSpec, filmToCoat, newFilm, normFilm } from '../core/film.js';
 import { film, filmField, filmYieldResult, optimiseNow, tolNow, redo, render, setFilm, setFilmTab, undo } from './designer.js';
 import { filmThemeApply, toast, wireBar } from './bar.js';
-import { filmAutosave, filmCsv, filmRestore, newFilmHere, openFilmData, openFilmExample, saveFilmFile, wireFiles } from '../io/files.js';
+import { filmAutosave, filmCsv, filmRestore, newFilmHere, openFilmData, openFilmExample, replaceFilm, saveFilmFile, wireFiles } from '../io/files.js';
 import { wireFilmAccount } from '../io/film-account.js';
 import { filmDataSet, filmExportData, wireFilmData } from '../io/film-data.js';
 import { filmSpecPdf } from '../io/film-spec.js';
 import { wireMake } from './make.js';
 import { openFilmHash, openFilmShort, shareFilm, wireShare, filmShareHash, readFilmHash } from '../io/share.js';
-import { filmCloudChanged, filmFor, filmLink, filmPush, openCloudFilm, saveToCloud, setFilmFor, setFilmLink, wireCloud } from '../io/cloud.js';
+import { filmCloudChanged, filmFor, filmLink, filmPush, openCloudFilm, saveToCloud, setFilmFor, wireCloud } from '../io/cloud.js';
 
 /* ==========================================================================
    JEKfilm put together: the theme, the hooks the shared modules reach the page through, each module's wiring, the
@@ -27,7 +27,7 @@ if (!TEST_MODE && !EMBED && !window.name) window.name = 'jekfilm';
 installHooks({
   toast, needsShown,
   filmChanged: () => { filmAutosave(); filmCloudChanged(); },
-  filmLinked: () => false, filmUnlink() {}, filmCloudShown() {}, filmMakeCards: () => [],
+  filmLinked: () => false, filmPlaced() {}, filmBack() {}, filmCloudShown() {}, filmMakeCards: () => [],
 });
 const kept = filmRestore();
 setFilm(kept || newFilm(), true);
@@ -64,7 +64,7 @@ const filmHash = async () => {
     try { pass = JSON.parse(decodeURIComponent(escape(atob(location.hash.slice(8).replace(/-/g, '+').replace(/_/g, '/'))))); } catch (err) { /* below */ }
     window.history.replaceState(null, '', location.pathname);
     if (!pass || !pass.seed) { toast('That link to a face could not be read', true); return; }
-    setFilm(pass.seed); setFilmLink(null); filmAutosave();
+    replaceFilm(pass.seed, 'Before a face\u2019s coating'); filmAutosave();
     setFilmFor(pass.face ? { face: String(pass.face), label: String(pass.label || 'a face').slice(0, 80), ws: pass.ws || null, folder: pass.folder || null } : null);
   }
 };

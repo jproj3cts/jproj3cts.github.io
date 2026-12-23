@@ -3,15 +3,25 @@
      1  the page's own save as it closed (its answer never came): after the reload the next save goes through, unasked
      2  the cloud's copy differs only in the view: adopted, unasked
      3  saved from another tab, nothing changed here: the newer one is opened, with a notice
-     4  saved from another tab, changes here too: these are saved on top, with a notice that offers the other
+     4  saved from another tab, changes here too: asked; saved over, the other is put in the history first, and can be opened
      5  saved by someone else: asked, as before
      6  disconnected edits survive a reload and save on reconnection
      7  signed out on reconnection, the edit stays here without an upload
      8  two tabs, one on the cloud bench and one on another bench; the browser crashes: the reload never saves the other
         bench over the cloud one (the autosave and the link come from different tabs)
      9  a cloud bench slow to come: an empty bench and a loading bar meanwhile, never the bench kept here; then the bench
-    10  a cloud bench that cannot be opened: the bench that was here comes back, as it was */
+    10  a cloud bench that cannot be opened: the bench that was here comes back, as it was
+    11  saved over a newer one while a third save arrives: that one is kept too
+    12  asked and not answered: nothing is saved over the newer one, however long it waits, and after a reload too
+    13  two tabs on one bench: a save in one is shown in the other; changes in both are asked about, never written over
+    14  renamed elsewhere: the next save sends no old name, and the page shows the new one; a name typed here is sent
+    15  Undo past a cloud bench opened: the bench that comes back is never saved over it, and Redo links it again
+    16  two tabs signed out: each one's bench is in Earlier versions when the other has the autosave
+    17  closed or reloaded: the bench as it stood is in Earlier versions, and so is the one before a change after a pause
+    18  someone else holds the lease: nothing saved, the edit kept; taken over, theirs is kept first
+    19  offline: the lease cannot be renewed, the work goes on and goes up afterwards */
 import { createServer } from 'node:http'; import { readFile } from 'node:fs'; import { extname, join } from 'node:path'; import { fileURLToPath } from 'node:url';
+import { cloudApps } from './cloud-apps.mjs';
 const ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 const pw = await import('playwright').catch(async () => (await import('node:module')).createRequire(import.meta.url)('playwright'));
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.jekray': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
@@ -24,8 +34,10 @@ const b = await pw.chromium.launch(); let failed = 0;
 async function scene(name, run) {
   if (process.argv.includes('--offline') && !/^[67] /.test(name)) return;
   if (process.argv.includes('--tabs') && !/^(8|9|10) /.test(name)) return;
+  const only = process.argv.find(a => /^--only=/.test(a));
+  if (only && !only.slice(7).split(',').includes(name.split(' ')[0])) return;
   const ctx = await b.newContext({ viewport: { width: 1300, height: 850 } }), p = await ctx.newPage();
-  const S = { versions: [null, JSON.stringify(bench()), JSON.stringify(bench())], by: ME, puts: [], drop: false };   // versions[v]: its content; head: the last
+  const S = { versions: [null, JSON.stringify(bench()), JSON.stringify(bench())], by: ME, puts: [], drop: false, name: 'Bench', kept: new Set([1, 2]), labels: {}, lease: null };   // versions[v]: its content; head: the last
   const head = () => S.versions.length - 1, j = (route, body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': origin, 'access-control-allow-credentials': 'true' }, body: JSON.stringify(body) });
   // Only the local app and this stand-in API may receive requests.
   await ctx.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
@@ -37,19 +49,26 @@ async function scene(name, run) {
     if (path === '/v1/me' && S.signedOut) return j(route, { error: { code: 'unauthorized', message: 'Signed out' } }, 401);
     if (path === '/v1/me') return j(route, { user: { ...ME, email: 'jo@example.ac.uk', created_at: 1 }, identities: [], workspaces: [{ id: 'w1', kind: 'personal', name: 'Jo', role: 'owner', active: true, plan: { plan: 'individual', billing: true, status: 'active' } }] });
     let mm = path.match(/^\/v1\/benches\/b1\/versions\/(\d+)$/);
-    if (mm) return j(route, { version: +mm[1], content: S.versions[+mm[1]] });
+    if (mm) return S.kept.has(+mm[1]) ? j(route, { version: +mm[1], content: S.versions[+mm[1]] }) : j(route, { error: { code: 'not_found', message: 'That version is not kept' } }, 404);
+    if (path === '/v1/benches/b1/versions') return j(route, { bench: 'b1', versions: [...S.kept].sort((a, b) => b - a).map(v => ({ version: v, label: S.labels[v] || null, created_at: 1 })) });
     if (path === '/v1/benches/b1' && m === 'GET' && S.missing) return j(route, { error: { code: 'not_found', message: 'Not found' } }, 404);
     if (path === '/v1/benches/b1' && m === 'GET' && S.delay) await new Promise(r => setTimeout(r, S.delay));
-    if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: 'Bench', tool: 'jekray', workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
+    if (path === '/v1/benches/b1' && m === 'GET') return j(route, { id: 'b1', name: S.name, tool: 'jekray', workspace_id: 'w1', version: head(), content: S.versions[head()], updated_at: Date.now() - 4000, updated_by: S.by });
     if (path === '/v1/benches/b1' && m === 'PUT') {
       const match = +(q.headers()['if-match'] || '').replace(/"/g, ''), body = JSON.parse(q.postData());
-      S.puts.push({ match, head: head() });
+      S.puts.push({ match, head: head(), name: body.name, label: body.label });
+      if (S.lease) return j(route, { error: { code: 'locked', message: 'Sam is editing this bench.', editing: S.lease } }, 423);
+      if (S.third && body.label && !S.thirdDone) { S.thirdDone = true; S.versions.push(S.third); S.by = ME; }
       if (match !== head()) return j(route, { error: { code: 'conflict', message: 'This bench was saved somewhere else since you opened it.', version: head(), updated_at: Date.now() - 4000, updated_by: S.by } }, 409);
-      S.versions.push(body.content); S.by = ME;
+      S.versions.push(body.content); S.by = ME; if (body.name !== undefined) S.name = body.name;
+      if (body.checkpoint || body.label) { S.kept.add(head()); if (body.label) S.labels[head()] = body.label; }
       if (S.drop) { S.drop = false; return route.abort(); }                // (saved, and the answer lost: the page was closing)
-      return j(route, { id: 'b1', name: 'Bench', version: head() });
+      return j(route, { id: 'b1', name: S.name, version: head() });
     }
-    if (path.endsWith('/lease')) return j(route, { held: true });
+    if (path.endsWith('/lease')) {
+      if (m === 'POST' && S.lease && JSON.parse(q.postData() || '{}').take) S.lease = null;
+      return j(route, { held: !S.lease, editing: S.lease, version: head(), updated_at: Date.now() - 4000, updated_by: S.by });
+    }
     return j(route, {});
   });
   const errs = []; p.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
@@ -66,6 +85,13 @@ async function scene(name, run) {
   console.log((ok ? 'ok   ' : 'FAIL ') + name + (why ? '  [' + why + ']' : '')); if (!ok) failed++;
   await ctx.close();
 }
+const at = (S, v) => JSON.parse(S.versions[v]).elements.find(e => e.id === 'C')?.x;
+const ready = async q => { await q.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 }); await q.waitForTimeout(1500); await q.locator('button', { hasText: 'Got it' }).first().click({ timeout: 1500 }).catch(() => {}); };
+/* the browser gone without a word: no closing save, no pagehide */
+const crash = async (ctx, q) => { const c = await ctx.newCDPSession(q); c.send('Page.crash').catch(() => {}); await new Promise(r => setTimeout(r, 800)); };
+/* a change as a person makes it: the part picked and moved with the arrow keys, told to the autosave */
+const nudge = async (q, x) => q.evaluate(x => { const J = window.JEKray; J.checkpoint(); J.set('C', { x }); const n = document.getElementById('projName'); n.dispatchEvent(new Event('input', { bubbles: true })); }, x);
+const earlier = q => q.evaluate(() => JSON.parse(localStorage.getItem('jek-raytracer-snapshots') || '[]').map(s => ({ why: s.why, name: s.name, x: (JSON.parse(s.json).elements.find(e => e.id === 'C') || {}).x })));
 await scene('1 its own closing save, the answer lost', async ({ p, S, head, reload, say, edit, save }) => {
   await edit(90); S.drop = true; await save();                               // lands as version 3; this page never hears
   await reload();                                                            // the link still says 2
@@ -85,7 +111,12 @@ await scene('3 another tab saved, nothing changed here', async ({ p, S, head, ot
 await scene('4 another tab saved, changes here too', async ({ p, S, head, other, say, edit, save }) => {
   S.versions.push(await other(o => { o.elements[1].x = 120; }));
   await edit(70); await save(); const s = await say();
-  return [!s.dialog && head() === 4 && JSON.parse(S.versions[4]).elements[1].x === 70 && s.x === 70 && /Open that version/.test(s.toast), JSON.stringify({ s, head: head() })];
+  if (!s.dialog || head() !== 3) return [false, 'not asked ' + JSON.stringify({ s, head: head() })];
+  await p.click('#ccMine'); await p.waitForTimeout(1500); const t = await say();
+  // the other one put in the history (version 4, its content), then this one on top
+  const ok = head() === 5 && S.kept.has(4) && at(S, 4) === 120 && at(S, 5) === 70 && t.x === 70 && /version 4/.test(t.toast) && /Open that version/.test(t.toast);
+  await p.locator('#toast button').click(); await p.waitForTimeout(1200);
+  return [ok && (await say()).x === 120, JSON.stringify({ t, head: head(), labels: S.labels })];
 });
 await scene('5 someone else saved', async ({ p, S, head, other, say, edit, save }) => {
   S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
@@ -129,7 +160,6 @@ await scene('7 signed out on reconnect keeps the local edit without saving', asy
 });
 await scene('8 two tabs and a crash: the other tab\u2019s bench is never saved over the cloud one', async ({ p, ctx, S, head, edit, errs }) => {
   const STORE = 'jek-raytracer-session-v1';
-  const ready = async q => { await q.waitForFunction(() => window.JEKray && window.JEKray.load, null, { timeout: 60000 }); await q.waitForTimeout(1500); await q.locator('button', { hasText: 'Got it' }).first().click({ timeout: 1500 }).catch(() => {}); };
   // a second tab: it comes up on the cloud bench (restored), then another bench is opened in it
   const q = await ctx.newPage(); q.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
   await q.goto(origin + '/jek/tools/jekray.html'); await ready(q);
@@ -141,13 +171,13 @@ await scene('8 two tabs and a crash: the other tab\u2019s bench is never saved o
   await q.waitForFunction(k => /Other bench/.test(localStorage.getItem(k) || ''), STORE);
   // the cloud bench edited in the first tab: its link is kept again, with unsaved changes
   await edit(91); await p.fill('#projName', 'Bench edited');
-  await p.waitForFunction(k => /Bench edited/.test(localStorage.getItem(k) || '') && JSON.parse(localStorage.getItem('jek-cloud-link') || 'null')?.dirty, STORE);
+  await p.waitForFunction(k => /Bench edited/.test(localStorage.getItem(k) || '') && JSON.parse(localStorage.getItem(k)).cloudLink?.dirty, STORE);
   // then the second tab, last: the browser's one autosave is now its bench
   await q.fill('#projName', 'Other bench, edited');
   await q.waitForFunction(k => /Other bench, edited/.test(localStorage.getItem(k) || ''), STORE);
   const putsBefore = S.puts.length;
   // the crash: both tabs gone without a word (no closing save), and the page opened again
-  S.offline = true; await q.close({ runBeforeUnload: false }); await p.close({ runBeforeUnload: false }); S.offline = false;
+  S.offline = true; await crash(ctx, q); await crash(ctx, p); S.offline = false;
   const r = await ctx.newPage(); r.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
   await r.goto(origin + '/jek/tools/jekray.html'); await ready(r);
   await r.evaluate(() => { const J = window.JEKray; J.checkpoint(); J.set('C2', { x: 44 }); });
@@ -156,10 +186,13 @@ await scene('8 two tabs and a crash: the other tab\u2019s bench is never saved o
   await r.evaluate(() => document.getElementById('btnCloudSave').click()).catch(() => {});
   await r.waitForTimeout(2000);
   const st = await r.evaluate(() => ({ name: document.getElementById('projName').value, link: localStorage.getItem('jek-cloud-link'), C2: !!window.JEKray.byName('C2'), toast: (document.getElementById('toast') || {}).textContent || '' }));
+  const keptOf = await earlier(r);
   const overB1 = S.versions.slice(3).some(v => /Other bench/.test(v));
   await r.close();
-  // nothing went up over the cloud bench after the crash, the bench restored is the other one, and it is linked to nothing
-  return [!overB1 && S.puts.length === putsBefore && st.C2 && !st.link && /not linked/.test(st.toast), JSON.stringify({ overB1, head: head(), st, puts: S.puts.slice(putsBefore) })];
+  // nothing went up over the cloud bench after the crash, the bench restored is the other one, linked to nothing, and the
+  // cloud bench's edit, which the autosave could not hold as well, is in Earlier versions
+  st.kept = keptOf.some(s => s.name === 'Bench edited' && s.x === 91);
+  return [!overB1 && S.puts.length === putsBefore && st.C2 && !st.link && st.kept, JSON.stringify({ overB1, head: head(), st, puts: S.puts.slice(putsBefore) })];
 });
 // a bench of this browser's own (opened from a file, not linked), then the cloud bench asked for by the address
 async function another(p) {
@@ -189,5 +222,98 @@ await scene('10 a cloud bench that cannot be opened: the bench that was here com
   const st = await onScreen(p);
   return [st.parts === 'S3,C3' && !st.bar && st.name === 'My own bench' && !S.puts.length, JSON.stringify({ st, puts: S.puts })];
 });
+await scene('11 saved over, and a third save arrives in between', async ({ p, S, head, other, say, edit, save }) => {
+  S.versions.push(await other(o => { o.elements[1].x = 120; })); S.third = await other(o => { o.elements[1].x = 130; });
+  await edit(70); await save(); await p.click('#ccMine'); await p.waitForTimeout(2000);
+  const inHistory = [...S.kept].map(v => at(S, v));
+  return [at(S, head()) === 70 && inHistory.includes(130), JSON.stringify({ inHistory, head: head(), labels: S.labels })];
+});
+await scene('12 asked, and not answered', async ({ p, S, head, other, say, edit, save, reload }) => {
+  S.versions.push(await other(o => { o.elements[1].x = 120; }));
+  await edit(70); await save(); await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  const shut = await say();
+  await nudge(p, 71); await p.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.visibilityState; });
+  await p.waitForTimeout(800);
+  await reload(); await p.waitForTimeout(1500);
+  const s = await say();
+  return [!shut.dialog && head() === 3 && s.x === 71 && s.dialog, JSON.stringify({ shut, s, head: head(), puts: S.puts })];
+});
+await scene('13 two tabs on one bench', async ({ p, ctx, S, head, say, edit, save, errs }) => {
+  const q = await ctx.newPage(); q.on('pageerror', e => errs.push(String(e.message).slice(0, 200)));
+  await q.goto(origin + '/jek/tools/jekray.html#cloud=b1'); await ready(q);
+  const x = t => t.evaluate(() => window.JEKray.byName('C').x), asked = t => t.evaluate(() => document.getElementById('cloudConflict').open);
+  await nudge(p, 90); await save(); await q.waitForTimeout(1500);
+  const followed = await x(q);
+  // both changed; the first saves
+  await nudge(q, 55); await q.waitForTimeout(500);
+  await nudge(p, 95); await save(); await q.waitForTimeout(1500);
+  const h = head(), told = await asked(q), still = await x(q);
+  await q.evaluate(() => document.getElementById('cloudConflict').close());
+  await q.reload(); await ready(q);
+  const st = { followed, told, still, head: at(S, h), after: at(S, head()), q: await x(q) };
+  return [followed === 90 && told && still === 55 && st.head === 95 && st.after === 95, JSON.stringify(st)];
+});
+await scene('14 a name given elsewhere', async ({ p, S, head, reload, edit, save }) => {
+  S.name = 'Given in JEKsuite';
+  await edit(75); await save();
+  const shown = await p.inputValue('#projName'), kept = S.name;
+  await p.fill('#projName', 'Typed here'); await save();
+  // renamed on JEKsuite's page in this browser: shown at once. And its history, from the File menu, on JEKsuite
+  await p.evaluate(() => { const c = new BroadcastChannel('jek-cloud'); c.postMessage({ page: 'jeksuite', id: 'b1', name: 'Again there', changed: true }); c.close(); }); await p.waitForTimeout(500);
+  const again = await p.inputValue('#projName'), hist = await p.evaluate(() => { let at = ''; window.open = u => { at = u; return null; }; document.getElementById('btnCloudHist').click(); return at; });
+  return [kept === 'Given in JEKsuite' && shown === kept && S.name === 'Typed here' && again === 'Again there' && hist === '/jek/tools/jeksuite.html#history=b1', JSON.stringify({ kept, shown, now: S.name, again, hist })];
+});
+await scene('15 Undo past a cloud bench opened', async ({ p, S, head, errs }) => {
+  await another(p); await p.waitForTimeout(500);
+  await p.evaluate(() => { location.hash = '#cloud=b1'; });
+  await p.waitForFunction(() => !!window.JEKray.byName('C') && !document.getElementById('benchOpening'), null, { timeout: 15000 }); await p.waitForTimeout(800);
+  const was = head();
+  await p.evaluate(() => document.getElementById('btnUndo').click()); await p.waitForTimeout(500);
+  const back = await p.evaluate(() => ({ own: !!window.JEKray.byName('C3'), name: document.getElementById('projName').value, link: !!JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink }));
+  await p.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); }); await p.waitForTimeout(800);
+  const over = S.versions.some((v, i) => i > was && /My own bench/.test(v));
+  await p.evaluate(() => document.getElementById('btnRedo').click()); await p.waitForTimeout(900);
+  const again = await p.evaluate(() => ({ c: !!window.JEKray.byName('C'), link: (JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).cloudLink || {}).id }));
+  return [back.own && back.name === 'My own bench' && !back.link && !over && again.c && again.link === 'b1', JSON.stringify({ back, over, again })];
+});
+await scene('16 two tabs signed out', async ({ p, ctx, S, errs }) => {
+  S.signedOut = true; await p.evaluate(() => localStorage.clear()); await p.goto('about:blank');
+  await p.goto(origin + '/jek/tools/jekray.html'); await ready(p); await another(p);
+  const q = await ctx.newPage(); await q.goto(origin + '/jek/tools/jekray.html'); await ready(q);
+  const put = (name, id) => t => t.setInputFiles('#fileJekray', { name: name + '.jekray', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ format: 'jekray', version: 1, name, elements: [{ type: 'screen', id, name: id, x: 20, y: 30, angle: 180 }] })) });
+  await put('Second tab', 'Q1')(q); await q.waitForTimeout(900);
+  await p.fill('#projName', 'First tab'); await p.waitForTimeout(900);
+  const names = (await earlier(p)).map(s => s.name), auto = await p.evaluate(() => JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).name);
+  return [auto === 'First tab' && names.includes('Second tab'), JSON.stringify({ auto, list: await earlier(p) })];
+});
+await scene('17 closed, reloaded, and changed after a pause', async ({ p, S, reload }) => {
+  S.signedOut = true; await p.evaluate(() => localStorage.clear()); await p.goto('about:blank');
+  await p.goto(origin + '/jek/tools/jekray.html'); await ready(p); await another(p);
+  const put = x => p.evaluate(x => { const J = window.JEKray; J.checkpoint(); J.set('C3', { x }); document.getElementById('projName').dispatchEvent(new Event('input', { bubbles: true })); }, x);
+  const xs = () => p.evaluate(() => JSON.parse(localStorage.getItem('jek-raytracer-snapshots') || '[]').map(s => ({ why: s.why, x: (JSON.parse(s.json).elements.find(e => e.id === 'C3') || {}).x })));
+  await put(61); await p.waitForTimeout(600); await put(62); await p.waitForTimeout(600);
+  await reload(); const shut = await xs();
+  await put(63); await p.waitForTimeout(600); const list = await xs();
+  // the rows tell one from another: the second it was kept, and what is different in it, never where it was looked at from
+  const rows = await p.evaluate(() => { document.getElementById('btnSnaps').click(); const t = [...document.getElementById('snapsList').children].map(r => r.textContent); document.getElementById('snapsDialog').close(); return t; });
+  return [shut.some(s => s.x === 62) && list.some(s => s.x === 62) && rows.length === list.length && rows.every(r => /\d\d:\d\d:\d\d/.test(r) && !/view \{/.test(r)) && rows.some(r => /x 62 \(now 63\)/.test(r)), JSON.stringify({ shut, list, rows })];
+});
+await scene('18 someone else holds the lease', async ({ p, S, head, other, say, save }) => {
+  S.lease = SAM; S.versions.push(await other(o => { o.elements[1].x = 120; })); S.by = SAM;
+  await nudge(p, 70); await save(); const s = await say(), h = head();
+  const bar = await p.evaluate(() => { const b = document.getElementById('cloudLock'); return b.hidden ? '' : b.textContent; });
+  p.on('dialog', d => d.accept());
+  await p.click('#cloudLockTake'); await p.waitForTimeout(2000);
+  return [h === 3 && s.x === 70 && /Sam is editing/.test(bar) && at(S, head()) === 70 && [...S.kept].some(v => at(S, v) === 120) && /Sam/.test(Object.values(S.labels).join()), JSON.stringify({ s, h, bar, head: head(), labels: S.labels })];
+});
+await scene('19 offline', async ({ p, S, head, say, save }) => {
+  S.offline = true; await nudge(p, 66); await save();
+  const s = await say(), kept = await p.evaluate(() => JSON.parse(localStorage.getItem('jek-raytracer-session-v1')).elements.find(e => e.id === 'C').x);
+  await nudge(p, 67);
+  S.offline = false; await p.evaluate(() => window.dispatchEvent(new Event('online'))); await p.waitForTimeout(1500);
+  return [s.x === 66 && kept === 66 && !s.dialog && at(S, head()) === 67, JSON.stringify({ s, kept, head: head() })];
+});
+// the other apps that save to the cloud, by the same rules
+if (!process.argv.some(a => /^--(offline|tabs|only=)/.test(a))) failed += await cloudApps(b);
 await b.close(); srv.close();
 console.log(failed ? failed + ' failed' : 'all passed'); process.exit(failed ? 1 : 0);

@@ -13,10 +13,11 @@ import { KIND_WORD, diffProject, merge3, resolve, showValue } from './merge.js';
 import { setExpGate } from '../ui/experimental.js';
 import { needsShown } from '../ui/pro.js';
 import { fillRail } from '../ui/rail.js';
-import { benchOpened, benchOpening } from '../ui/opening.js';
+import { benchIsOpening, benchOpened, benchOpening, heldLink } from '../ui/opening.js';
 import { API_BASE, AUTH_OUTCOMES, account, accountKnown, accountLoaded, accountShown, accountsOn, api, avatarNode, awaitPlan, fillAccount, setAccount, showSubscribe } from './account.js';
 import { gateSignIn } from './nudges.js';
 import { autosaveCloudOf, autosaveNow, keepSnapshot, scheduleSave } from './autosave.js';
+import { cloudSaver } from './cloud-save.js';
 import { loadTasters } from './tasters.js';
 import { newProject } from '../ui/tours.js';
 import { newLensDesign } from '../ui/assembly.js';
@@ -26,77 +27,52 @@ import { noteRecent } from './recent.js';
 /* each program's tab, by its mode (a cloud bench of another program opens there) */
 const MODE_TABS = { ray: 'jekray', optic: 'jekoptic', rf: 'jekrf', rfd: 'jekrfd' };
 /* ---------- Cloud benches ----------
-   A bench opened from, or saved to, the cloud stays linked to it: `cloud` holds its id,
-   workspace and the version this copy is based on. Edits save themselves at most every 30
-   seconds, and at once when the tab is hidden; Save to cloud also keeps a version in its
-   history. A save based on an older version than the cloud's is refused by the API (409),
-   and the person chooses what to keep. Offline, the bench stays in this browser's autosave
-   and goes up when the connection returns: the link and whether it has unsaved changes
-   are kept with the autosave, so a reload picks up where it left off. */
+   A bench opened from, or saved to, the cloud stays linked to it (`cloud`). Edits save themselves within 30 seconds, and
+   at once when the tab is hidden; Save to cloud also keeps a version in its history. Offline, the bench stays in this
+   browser's autosave, with its link, and goes up when the connection returns. When and how it is saved, what happens when
+   the cloud has moved on, and the editing lease are io/cloud-save.js, the same for every app; here is JEKray's side. */
 const jsonBody = body => ({ headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const CLOUD_KEY = appStoreKey('jek-cloud-link'), CLOUD_EVERY = 30000, CLOUD_RETRY = 60000;
-export let cloudTimer = null, cloudBusy = false, cloudAgain = false, cloudNote = '';
+const CLOUD_KEY = appStoreKey('jek-cloud-link');
+export let cloudNote = '';
+/* the bench and its link kept together: in the autosave (io/earlier.js), and the link beside it for a page from before */
 function cloudKeep() {
   if (TEST_MODE || EMBED) return;
+  if (!benchIsOpening()) autosaveNow();
   try { if (cloud) localStorage.setItem(CLOUD_KEY, JSON.stringify(cloud)); else localStorage.removeItem(CLOUD_KEY); } catch (err) { /* not kept: fine */ }
 }
-export function cloudLink(link) {
-  if (cloud && (!link || link.id !== cloud.id)) leaseStop(cloud);
-  setCloud(link); clearTimeout(cloudTimer);
-  // the bench here and its new link kept together (io/autosave.js autosaveText): a reload restores the one with the other
-  autosaveNow();
-  cloudKeep(); cloudSay(link ? 'Saved to the cloud' : '');
+function setBenchName(name) { project.name = name; document.getElementById('projName').value = name; }
+export const saver = cloudSaver({
+  thing: 'bench', api, link: () => cloud, setLink: link => setLink(link), on: () => cloudOn(), me: () => (account && account.user ? account.user.id : null),
+  content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
+  say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
+  open: (id, still) => cloudOpen(id, undefined, still),
+  unlink: () => { cloudSay(''); toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
+  ask: (head, words, answers) => cloudConflict(head, words, answers),
+  unask: () => document.getElementById('cloudConflict').close(),
+  lease: () => lockShow(),
+  askLock: () => toast((lease.editing ? lease.editing.name : 'Someone') + ' is editing this bench: your changes stay in this browser. Take over, or work on a copy.', true),
+  saved: (link, opts) => { if (!link.dirty) markUnsaved(false); if (!opts.keepalive && !opts.same) cloudThumb(link, opts.checkpoint); },
+  kept: (link, v) => toast('Saved. The one it was saved over is version ' + v + ' in this bench\u2019s history', false, { label: 'Open that version', fn: () => cloudOpen(link.id, v).catch(err => toast(err.message, true)) }),
+  refused: (err, opts) => { if (!opts.quiet) toast('Saving to the cloud needs JEKrayPro: Subscribe from the account menu, top right. This bench is still kept in this browser.', true); },
+  signedOut: () => { setAccount(null); fillAccount(); },
+  release: link => { fetch(API_BASE + '/v1/benches/' + link.id + '/lease', { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}); },
+});
+export const lease = saver.lease;
+export const cloudPush = opts => saver.push(opts);
+export const cloudChanged = () => { if (!cloudOpening) saver.edited(); };        // (opening replaces the bench: no edit of the old link)
+/* the link set, and kept together with the bench here: a reload restores the one with the other */
+function setLink(link) {
+  setCloud(link);
+  cloudKeep(); cloudSay(link ? link.dirty ? 'Saving to the cloud shortly' : 'Saved to the cloud' : '');
   cloudGates();
-  leaseStart();
   hooks.cloudLinked(link);
 }
-/* ---------- the editing lease ----------
-   Whoever has a cloud bench open to edit holds its lease, renewed every minute while this page
-   has it; a save against someone else's lease is refused by the API. Opening a bench someone
-   else is editing shows who, and the bench here is theirs to look at: edits stay in this
-   browser until they are done (the bench follows their saves), or you take over, or you work
-   on a copy. A renewal also brings back the cloud's version, so a bench that moved on without
-   this page is noticed within the minute. */
-const LEASE_EVERY = 60000;
-export const lease = { held: false, editing: null, timer: null };
-async function leaseStart() {
-  clearTimeout(lease.timer); lease.timer = null;
-  Object.assign(lease, { held: false, editing: null });
-  lockShow();
-  if (!cloud || !cloudOn() || TEST_MODE) return;
-  await leaseRenew();
+export function cloudLink(link) {
+  if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
+  saver.relink(link ? (link.dirty ? link : saver.linked(link)) : null);
 }
-async function leaseRenew(take) {
-  const link = cloud;
-  if (!link || !cloudOn()) return;
-  let r;
-  try { r = await api('/v1/benches/' + link.id + '/lease', Object.assign({ method: 'POST' }, jsonBody(take ? { take: true } : {}))); }
-  catch (err) {
-    if (cloud !== link) return;
-    if (err.status === 404) { cloudSay(''); toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); return; }
-    if (err.status === 401) { setAccount(null); fillAccount(); return; }
-  } finally {
-    if (cloud === link) { clearTimeout(lease.timer); lease.timer = setTimeout(() => leaseRenew(), LEASE_EVERY); }
-  }
-  if (!r || cloud !== link) return;
-  const was = lease.held;
-  lease.held = r.held; lease.editing = r.editing && r.editing.id !== (account && account.user.id) ? r.editing : null;
-  lockShow();
-  // the cloud moved on (someone took over and saved, or another tab did): follow it when
-  // nothing here would be lost, else say so and let the next save ask
-  if (r.version > link.version) {
-    if (!link.dirty) { try { keepSnapshot('Before following the cloud\u2019s newer version', true); await cloudOpen(link.id); toast((r.updated_by ? r.updated_by.name : 'Someone') + ' saved a newer version of this bench: it is shown now.'); } catch (err) { /* the next renewal tries again */ } }
-    else if (was && !r.held) toast((r.updated_by ? r.updated_by.name : 'Someone') + ' took over this bench and saved it. Your changes here are not in the cloud: take it back, or work on a copy.', true);
-  }
-  if (!r.held && lease.editing) cloudSay('Not saved: ' + lease.editing.name + ' is editing');
-  else if (was !== r.held && r.held) cloudSay(link.dirty ? 'Saving to the cloud…' : 'Saved to the cloud');
-}
-function leaseStop(link) {
-  clearTimeout(lease.timer); lease.timer = null;
-  if (!link || !cloudOn() || TEST_MODE || !lease.held) return;
-  lease.held = false;
-  fetch(API_BASE + '/v1/benches/' + link.id + '/lease', { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {});
-}
+/* who else is editing it: the bench here is theirs to look at, and edits stay in this browser until they are done (it
+   follows their saves), or you take over, or you work on a copy */
 function lockShow() {
   const bar = document.getElementById('cloudLock');
   const on = !!(cloud && lease.editing && !lease.held);
@@ -145,103 +121,7 @@ export function gated(el) {
   else toast(el.dataset.why, true);
   return true;
 }
-export function cloudChanged() {
-  if (!cloud || cloudOpening) return;          // opening replaces the bench: not an edit of the old link
-  if (!cloud.dirty) { cloud.dirty = true; cloudKeep(); }
-  if (!cloudOn()) return;
-  clearTimeout(cloudTimer);
-  cloudTimer = setTimeout(() => cloudPush(), CLOUD_EVERY);
-}
 const cloudContent = () => JSON.stringify(benchToSave());
-/* Two copies of a bench are the same bench when all that differs is when each was saved and where each was being looked
-   at from (the view of each tab, the tab on show): panning is not a change to quarrel over */
-function sameBench(x, y) {
-  const strip = t => { const a = JSON.parse(typeof t === 'string' ? t : JSON.stringify(t)); delete a.saved; delete a.view; delete a.tab; if (Array.isArray(a.benches)) a.benches = a.benches.map(b => ({ id: b.id, name: b.name })); return JSON.stringify(a); };
-  try { return strip(x) === strip(y); } catch (err) { return x === y; }
-}
-/* What this browser last sent for a bench, noted before it goes: a save made as the page closes arrives, but its answer
-   (the new version's number) comes to a page no longer there. The page opened next finds the cloud a version ahead of
-   what it remembers, and knows by this note that the newer version is its own. */
-const SENT_KEY = appStoreKey('jek-cloud-sent');
-const textMark = t => { let h1 = 0x811c9dc5, h2 = 0x1b873593; for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 0x01000193); h2 = Math.imul(h2 + c, 0x5bd1e995) ^ (h2 >>> 13); } return t.length + ':' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36); };
-function sentNote(id, content) { if (TEST_MODE || EMBED) return; try { localStorage.setItem(SENT_KEY, JSON.stringify({ id, mark: textMark(content), t: Date.now() })); } catch (err) { /* not noted: asked instead */ } }
-const sentRead = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY)); } catch (err) { return null; } };
-const sentWas = (v, id, content) => !!v && v.id === id && v.mark === textMark(content);
-export async function cloudPush(opts = {}) {
-  if (!cloud || !cloudOn()) return false;
-  if (lease.editing && !lease.held && !opts.over) { cloudSay('Not saved: ' + lease.editing.name + ' is editing'); return false; }
-  if (cloudBusy) { cloudAgain = true; return false; }
-  clearTimeout(cloudTimer);
-  cloudBusy = true; cloudAgain = false;
-  const link = cloud, content = cloudContent();
-  if (!opts.keepalive) cloudSay('Saving to the cloud…');
-  const sentBefore = sentRead();          // (what was sent last, before this: a closing save's, if its answer never came)
-  sentNote(link.id, content);
-  try {
-    const out = await api('/v1/benches/' + link.id, {
-      method: 'PUT', keepalive: !!opts.keepalive && content.length < 60000,
-      headers: { 'Content-Type': 'application/json', 'If-Match': '"' + (opts.over || link.version) + '"' },
-      body: JSON.stringify({ content, name: project.name, checkpoint: !!opts.checkpoint || !!link.label, label: link.label || undefined }),
-    });
-    if (cloud !== link) return false;                       // another bench was opened meanwhile
-    link.version = out.version; link.dirty = cloudAgain; link.name = out.name; delete link.label;
-    if (!link.dirty) markUnsaved(false);
-    cloudKeep();
-    cloudSay('Saved to the cloud ' + new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }));
-    if (!opts.keepalive) cloudThumb(link, opts.checkpoint);
-    return true;
-  } catch (err) {
-    if (cloud !== link) return false;
-    if (err.code === 'conflict') {
-      // Whose is the newer version? Asked only when it is someone else's.
-      let head = null;
-      try { head = await api('/v1/benches/' + link.id); } catch (e2) { /* not reached: asked, below */ }
-      if (cloud !== link) return false;
-      const mine = cloudContent(), me = account && account.user && account.user.id, by = err.updated_by;
-      if (head) {
-        // the same bench as here (saved as the page closed, before its new version was noted; or only looked at from
-        // somewhere else on it): no clash, just a newer number
-        if (sameBench(head.content, mine)) { link.version = head.version; link.dirty = false; markUnsaved(false); cloudKeep(); cloudSay('Saved to the cloud'); return true; }
-        // this browser's own last save, whose answer never came (the page was closing): what is here now goes on top of it
-        if (sentWas(sentBefore, link.id, head.content)) { link.version = head.version; cloudKeep(); cloudBusy = false; return cloudPush({ quiet: true }); }
-        // this person's own save, from another tab or another computer: nobody to ask
-        if (!by || (me && by.id === me)) {
-          let base = null;
-          try { base = link.version ? await versionContent(link.id, link.version) : null; } catch (e3) { base = null; }
-          if (cloud !== link) return false;
-          // nothing changed here since it was opened: the newer one is simply opened
-          if (base !== null && sameBench(base, mine)) {
-            try { await cloudOpen(link.id); toast('Opened the newer version of \u201c' + link.name + '\u201d, saved from another tab or device'); return 'said'; } catch (e4) { /* asked, below */ }
-          } else {
-            // changes here too: these are kept, on top; the other is in the history, one click away
-            const theirs = head.version;
-            cloudBusy = false;
-            const ok = await cloudPush({ over: theirs, checkpoint: true, quiet: true });
-            if (ok) { toast('Saved over a version from another tab or device (it is in this bench\u2019s history)', false, { label: 'Open that version', fn: () => { keepSnapshot('Before opening the other tab\u2019s version', true); cloudOpen(link.id, theirs).catch(e5 => toast(e5.message, true)); } }); return 'said'; }
-            return false;
-          }
-        }
-      }
-      if (cloud !== link) return false;
-      cloudSay('Not saved: changed somewhere else'); cloudConflict(err.version, err.updated_by, err.updated_at);
-    }
-    else if (err.status === 423) {
-      // someone else holds its lease now
-      lease.held = false; lease.editing = err.editing || lease.editing; lockShow();
-      cloudSay('Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing');
-      if (!opts.quiet && !opts.keepalive) toast((lease.editing ? lease.editing.name : 'Someone') + ' is editing this bench: your changes stay in this browser. Take over, or work on a copy.', true);
-    }
-    else if (err.status === 402) { cloudSay('Not saved to the cloud: that needs JEKrayPro'); if (!opts.quiet) toast('Saving to the cloud needs JEKrayPro: Subscribe from the account menu, top right. This bench is still kept in this browser.', true); }
-    else if (err.status === 401) { cloudSay('Not saved: signed out'); setAccount(null); fillAccount(); }
-    else if (err.status === 404) { cloudSay(''); toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); }
-    else if (err.status) { cloudSay('Not saved to the cloud: ' + err.message); }
-    else { cloudSay('Offline: will save to the cloud when back'); clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudPush({ quiet: true }), CLOUD_RETRY); }
-    return false;
-  } finally {
-    cloudBusy = false;
-    if (cloudAgain && cloud) { cloudAgain = false; clearTimeout(cloudTimer); cloudTimer = setTimeout(() => cloudPush(), 2000); }
-  }
-}
 export const personalWs = () => account && (account.workspaces.find(w => w.kind === 'personal') || account.workspaces[0]);
 // Save to cloud: a new cloud bench, or a kept version of the linked one.
 async function cloudSave() {
@@ -285,7 +165,7 @@ export function newCloudBench(ws, folder, saveThis, then) {
     const wsId = where.value, nm = name.value.trim() || 'Untitled bench', fid = wsId === ws ? folder || null : null;
     go.disabled = true;
     try {
-      if (saveThis) { project.name = nm; document.getElementById('projName').value = nm; scheduleSave(); }
+      if (saveThis) { setBenchName(nm); scheduleSave(); }
       const content = saveThis ? cloudContent() : JSON.stringify({ format: 'jekray', version: 1, name: nm, elements: [], fibres: [] });
       const b = await api('/v1/workspaces/' + wsId + '/benches', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nm, folder_id: fid, content }) });
       dlg.close();
@@ -296,10 +176,9 @@ export function newCloudBench(ws, folder, saveThis, then) {
         toast('Saved to the cloud: “' + b.name + '” is in ' + (w.kind === 'personal' ? 'My benches' : w.name) + ', and saves there as you work');
         return;
       }
-      if (project.elements.length) keepSnapshot('Before a new cloud bench', true);
-      if (cloud) cloudLink(null);
+      if (project.elements.length) keepSnapshot('Before a new cloud bench');
       setCloudOpening(true);
-      try { newProject(); project.name = b.name; document.getElementById('projName').value = b.name; } finally { setCloudOpening(false); }
+      try { newProject(); setBenchName(b.name); } finally { setCloudOpening(false); }
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
       toast('“' + b.name + '” is made ' + (w.kind === 'personal' ? 'in My benches' : 'in ' + w.name) + ', and open on the bench: it saves there as you work');
       // straight into a workspace: a starting design on the new bench, or the coating workspace on its own
@@ -356,8 +235,10 @@ async function cloudThumb(link, force) {
   try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); }
   catch (err) { link.thumbAt = 0; }
 }
-async function cloudOpen(id, version) {
+/* still: asked once the bench has come, before it takes the place of the one here (io/cloud-save.js). True when it did */
+async function cloudOpen(id, version, still) {
   const b = await api('/v1/benches/' + id + (version ? '/versions/' + version : ''));
+  if (still && !still()) return false;
   const meta = version ? await api('/v1/benches/' + id) : b;
   if (meta.tool === 'jekion') { openInJekion(meta, version); toast('“' + meta.name + '” is a JEKion bench: opened in JEKion'); return; }
   // a coating, by its mark or by its content (one saved by an API from before JEKfilm is marked JEKray's)
@@ -375,44 +256,51 @@ async function cloudOpen(id, version) {
     toast('“' + meta.name + '” is ' + { ray: 'a JEKray bench: opened in JEKray', optic: 'a design: opened in the Optics designer', rf: 'a JEKrf bench: opened in JEKrf', rfd: 'an RF design: opened in the RF designer' }[mode]);
     return;
   }
-  setCloudOpening(true);
-  try { openProjectData(JSON.parse(b.content), '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
+  // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
+  const data = Object.assign(JSON.parse(b.content), meta.name ? { name: meta.name } : {});
+  if (!version) setCloudOpening(true);
+  try { openProjectData(data, '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
   if (version) cloudLink(null);
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
+  return true;
 }
 // a cloud bench opened by its id (File › Open recent, #cloud=<id>, or #cloud=<id>@<version> for a copy of a version)
 // (an empty bench and a loading bar meanwhile, never the bench that was here: ui/opening.js)
 export async function openCloudBench(id, version) {
+  // that very bench is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
+  const here = !version && heldLink(cloud);
+  if (here && here.id === id && here.dirty) { benchOpened(); cloudPush({ checkpoint: true, quiet: true }); return; }
   benchOpening('Opening the bench\u2026');
   try { await cloudOpen(id, version); } finally { benchOpened(); }
 }
-/* the conflict: someone saved this bench elsewhere since this copy was opened */
-function cloudConflict(theirs, by, at) {
+/* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
+   kept. Closed without an answer, the bench stays in this browser and is saved nowhere until Save to cloud asks again */
+function cloudConflict(head, words, answers) {
   const dlg = document.getElementById('cloudConflict'), link = cloud;
-  const who = by && account && by.id !== account.user.id ? 'by ' + by.name : 'from another tab or device';
-  document.getElementById('cloudConflictText').textContent = '“' + link.name + '” was saved ' + who + (at ? ' ' + whenAgo(at) : '') + ' (version ' + theirs + ') after you opened it here. Which do you want to keep?';
+  document.getElementById('cloudConflictText').textContent = words;
   const done = () => dlg.close();
-  document.getElementById('ccTheirs').onclick = async () => { done(); try { keepSnapshot('Before opening the cloud’s newer version', true); await cloudOpen(link.id); } catch (err) { toast(err.message, true); } };
+  document.getElementById('ccTheirs').onclick = () => { done(); keepSnapshot('Before opening the cloud\u2019s newer version'); answers.theirs(); };
   document.getElementById('ccCopy').onclick = async () => {
     done();
     try {
       const b = await api('/v1/workspaces/' + link.ws + '/benches', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name: project.name + ' (my copy)', content: cloudContent() }) });
-      project.name = b.name; document.getElementById('projName').value = b.name;
+      setBenchName(b.name);
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
       toast('Kept yours as “' + b.name + '”');
     } catch (err) { toast(err.message, true); }
   };
-  document.getElementById('ccMine').onclick = () => { done(); cloudPush({ over: theirs, checkpoint: true }); };
+  document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
+  dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
   // merging the two: only when the version this copy came from is still in the history
   const mergeBtn = document.getElementById('ccMerge');
   mergeBtn.hidden = true;
   if (link.version) versionContent(link.id, link.version).then(base => {
     if (!dlg.open || cloud !== link) return;
     mergeBtn.hidden = false;
-    mergeBtn.onclick = () => { done(); conflictMerge(link, base, who); };
+    mergeBtn.onclick = () => { done(); conflictMerge(link, base, head.updated_by && account && head.updated_by.id !== account.user.id ? 'by ' + head.updated_by.name : 'from another tab or device'); };
   }).catch(() => {});
   if (!dlg.open) dlg.showModal();
 }
@@ -500,7 +388,6 @@ async function mergeDialog(o) {
   go.onclick = async () => {
     go.disabled = true;
     try {
-      if (cloud && cloud.dirty && cloud.id !== target.id) await cloudPush({ quiet: true });
       // the target as it is now, kept: a version to come back to
       const kept = await api('/v1/benches/' + target.id, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'If-Match': '"' + T.version + '"' },
         body: JSON.stringify({ content: T.content, name: T.name, checkpoint: true, label: o.keptLabel }) });
@@ -523,11 +410,12 @@ function cloudGates() {
   loadTasters(!!account && !!why);                     // signed in without a plan: this month's free uses
   // the badges (Pro, Free account) on what needs them, Share link among them, shown while it is needed
   needsShown();
-  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork']) document.getElementById(id).hidden = !show;
+  for (const id of ['btnCloudList', 'btnCloudSave', 'btnCloudFork', 'btnCloudHist']) document.getElementById(id).hidden = !show;
   if (!show) return;
   gateItem(document.getElementById('btnCloudList'), account ? '' : why, 'account');
   gateItem(document.getElementById('btnCloudSave'), why);
   gateItem(document.getElementById('btnCloudFork'), why || (cloud ? '' : 'This bench is not in the cloud yet: Save to cloud first'), why ? null : 'Not in the cloud');
+  gateItem(document.getElementById('btnCloudHist'), !account ? why : cloud ? '' : 'This bench is not in the cloud yet: Save to cloud first', account ? 'Not in the cloud' : 'account');
 }
 export function cloudMenuShown() {
   const on = cloudOn();
@@ -543,7 +431,7 @@ export function wireCloud() {
   window.addEventListener('online', async () => {
     const link = cloud;
     if (!link || !link.dirty || !accountsOn()) return;
-    if (account) { cloudPush({ quiet: true }); return; }
+    if (account) { cloudPush({ quiet: true }); saver.leaseRenew(); return; }
     // A reload while offline restored the edit but could not check the session.
     // Retry only an unreachable account. A confirmed sign-out stays signed out.
     // accountLoadedHere pushes the pending edit once the session is confirmed.
@@ -555,25 +443,25 @@ export function wireCloud() {
     }
   });
 
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && cloud && cloud.dirty) cloudPush({ keepalive: true }); });
+  saver.wire();
 
   {
-    // the link kept for a reload, taken up only when the autosave restored with it is a copy of that same bench: the two
-    // are kept apart and every tab writes both, so after a crash they can come from two tabs, and the bench restored
-    // here would otherwise be saved over the other tab's cloud bench. Not the same (or an autosave from before it said
-    // which): the bench restored stays in this browser alone, and the cloud bench is opened again from My benches.
+    // the link kept for a reload: the one the autosave carries, in the same write as the bench, so the two always belong
+    // together. (An autosave from before it did: the link kept beside it, when it names the same bench; every tab wrote
+    // both, so after a crash they could come from two tabs, and the bench restored would be saved over the other's.)
     try {
-      const v = !TEST_MODE && !EMBED && JSON.parse(localStorage.getItem(CLOUD_KEY));
-      if (v && v.id) {
-        if (autosaveCloudOf(localStorage.getItem(STORE_KEY)) === v.id) setCloud(v);
-        else {
-          localStorage.removeItem(CLOUD_KEY);
-          setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My benches to carry on with it.'), 2500);
-        }
+      const raw = !TEST_MODE && !EMBED && localStorage.getItem(STORE_KEY), v = raw && JSON.parse(localStorage.getItem(CLOUD_KEY)), of = autosaveCloudOf(raw);
+      const link = raw && /^\{"cloudOf":[^{]*"keptBy"/.test(raw.slice(0, 400)) ? JSON.parse(raw).cloudLink : v && v.id && of === v.id ? v : null;
+      if (link && link.id) { delete link.newer; setCloud(link); }
+      else if (v && v.id) {
+        localStorage.removeItem(CLOUD_KEY);
+        setTimeout(() => toast('Restored your last session in this browser. It is not linked to \u201c' + (v.name || 'your cloud bench') + '\u201d in the cloud, as it may have come from another tab: open that bench again from My benches to carry on with it.'), 2500);
       }
     } catch (err) { /* none */ }
     document.getElementById('btnCloudSave').addEventListener('click', e => { if (!gated(e.currentTarget)) cloudSave(); });
     document.getElementById('btnCloudList').addEventListener('click', e => { if (!gated(e.currentTarget)) openSpace(); });
+    // its history, on JEKsuite, with the last changes made here in it
+    document.getElementById('btnCloudHist').addEventListener('click', e => { if (gated(e.currentTarget) || !cloud) return; if (cloud.dirty) cloudPush({ quiet: true }); openSpace('history=' + cloud.id); });
     // JEKsuite's mark at the bar's far left, always there (JEKsuite signs people in itself): its own tab, the same one
     // each time, brought to the front
     document.getElementById('btnSpace').addEventListener('click', e => { e.preventDefault(); const w = window.open(e.currentTarget.href, 'jeksuite'); if (w) w.focus(); });
@@ -586,7 +474,7 @@ export function wireCloud() {
       try {
         const f = await api('/v1/benches/' + link.id + '/fork', Object.assign({ method: 'POST' }, jsonBody({ name: name.trim() || undefined })));
         setCloudOpening(true);
-        try { project.name = f.name; document.getElementById('projName').value = f.name; scheduleSave(); } finally { setCloudOpening(false); }
+        try { setBenchName(f.name); scheduleSave(); } finally { setCloudOpening(false); }
         cloudLink({ id: f.id, ws: f.workspace_id, version: f.version, name: f.name, dirty: false });
         toast('Forked: you are now working on “' + f.name + '”. “' + link.name + '” is as it was.');
       } catch (err) { toast(err.status === 402 ? 'Forking needs JEKrayPro.' : 'Could not fork: ' + err.message, true); }
@@ -595,12 +483,10 @@ export function wireCloud() {
     document.getElementById('cloudLockTake').addEventListener('click', async () => {
       if (!cloud) return;
       const name = lease.editing ? lease.editing.name : 'them';
-      if (!confirm('Take over this bench from ' + name + '? They can no longer save it, and what you have here is saved over the cloud\u2019s copy (their last save stays in its history).')) return;
-      await leaseRenew(true);
-      if (lease.held) { toast('You are editing this bench now'); if (cloud.dirty) cloudPush({ checkpoint: true }); }
+      if (!confirm('Take over this bench from ' + name + '? They can no longer save it. Changes you have made here are saved over the cloud\u2019s copy, and their last save stays in its history.')) return;
+      saver.takeOver();
     });
     document.getElementById('cloudLockCopy').addEventListener('click', () => document.getElementById('btnCloudFork').click());
-    window.addEventListener('pagehide', () => { if (cloud) leaseStop(cloud); });
     document.getElementById('subClose').addEventListener('click', () => document.getElementById('subDialog').close());
   }
 

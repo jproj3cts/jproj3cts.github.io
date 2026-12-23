@@ -63,6 +63,9 @@ export async function route(page, opts = {}) {
     if (mm) { const stl = new Uint8Array(184); new DataView(stl.buffer).setUint32(80, 2, true); return r.fulfill({ status: 200, contentType: 'model/stl', headers: Object.assign({ ETag: '"2"', 'Access-Control-Expose-Headers': 'ETag' }, cors), body: Buffer.from(stl) }); }
     mm = p.match(/^\/v1\/benches\/(\w+)\/versions$/);
     if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); return j({ bench: b, versions: [{ version: b.version, created_at: b.updated_at, size_bytes: b.size_bytes }, { version: b.version - 1, created_at: b.updated_at - 6e5, size_bytes: b.size_bytes }], forks: [], forked_from: null }); }
+    // an older version put back: the head's picture stays the old one, as the API leaves it
+    mm = p.match(/^\/v1\/benches\/(\w+)\/versions\/(\d+)\/restore$/);
+    if (mm) { const b = Object.values(D.benches).flat().find(x => x.id === mm[1]); b.version++; return j(b); }
     // what the file system changes: a bench moved, renamed or binned, a folder made, renamed or moved
     mm = p.match(/^\/v1\/benches\/(\w+)$/);
     if (mm && (m === 'PATCH' || m === 'DELETE')) {
@@ -83,5 +86,6 @@ export async function route(page, opts = {}) {
   });
   // the apps the hub opens: kept, not opened
   await page.addInitScript(() => { window.__opened = []; window.open = (url, name) => { window.__opened.push([url, name]); return { focus() {} }; }; });
+  calls.data = D;
   return calls;
 }

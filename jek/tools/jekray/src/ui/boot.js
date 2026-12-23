@@ -1,7 +1,7 @@
 import { wireBoxes } from './boxes.js';
 import { boxTestKit, wireBoxFiles } from '../io/box-files.js';
-import { autosaveText, scheduleSave } from '../io/autosave.js';
-import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, STORE_KEY, TEST_MODE, cloud, cloudOpening } from '../core/constants.js';
+import { autosaveText, keeper, scheduleSave, wireAutosave } from '../io/autosave.js';
+import { DESIGNER, EMBED, PAGE_MODE, PAGE_QUERY, TEST_MODE, cloud, cloudOpening } from '../core/constants.js';
 import { hooks, installHooks } from '../core/hooks.js';
 import { glassInfo, refIndex } from '../core/glass.js';
 import { atomLines, gasDamping, sphereAlpha, trapAlpha, trapPhysics, waterViscosity } from '../core/traps.js';
@@ -159,7 +159,7 @@ installHooks({
   fieldWorker, fwRequest, fwMismatch, modAsk, scatterAsk,
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
-wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireFieldCard(); fieldWasmStart();
+wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -179,7 +179,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // ?ex=<id>: the visit starts in that exercise (ui/challenge.js)
   const exArr = TEST_MODE || EMBED ? null : exerciseArrival(location.search);
   try {
-    const raw = TEST_MODE || EMBED ? null : localStorage.getItem(STORE_KEY);
+    const raw = TEST_MODE || EMBED ? null : keeper.begin();
     if (raw) { loadProject(JSON.parse(raw)); restored = true; }
   } catch (err) { setProject(null); }
   const shared = !TEST_MODE && location.hash.match(/^#p=([zjq][A-Za-z0-9_-]+)/), short = !TEST_MODE && location.hash.match(/^#s=([A-Za-z2-7]{10})$/);
@@ -191,7 +191,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
   // a designer or JEKrf with nothing kept: no example bench, an empty one (a designer's new design: opticShow, below)
   if (PAGE_MODE !== 'ray' && !restored && !blankFirst) { project.elements = []; project.suppressed = []; project.parked = []; project.fibres = []; project.assemblies = []; project.name = DESIGNER ? 'New design' : 'Untitled bench'; }
   nameInput.value = project.name;
-  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026');
+  if (blankFirst) benchOpening(shared || short ? 'Opening the shared bench\u2026' : 'Opening the bench\u2026', true);
   renderBenchTabs();
   setStatus(restored && !blankFirst ? 'Restored your last session' : '');
   if (EMBED) embedMode();

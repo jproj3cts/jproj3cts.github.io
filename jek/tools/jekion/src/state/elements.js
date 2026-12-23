@@ -4,6 +4,7 @@ import { meshNorm, meshUnpack } from '../core/mesh.js';
 import { normElectrode } from '../parts/electrodes.js';
 import { normDetector, normIon } from '../parts/ions.js';
 import { future, history, num, project, setFuture, setProject, setSelectedId, str } from './project.js';
+import { placeSplit, placeStep } from '../../../jekray/src/core/bench-place.js';
 
 /* ==========================================================================
    The project as a whole: a saved one read in with every field checked (normProject), the one on the bench
@@ -77,19 +78,19 @@ export function demoProject() {
 }
 /* the undo history: a snapshot before a change, and back and forth */
 export function checkpoint() {
-  history.push(JSON.stringify(serialize()));
+  history.push(placeStep(JSON.stringify(serialize())));
   if (history.length > 100) history.shift();
   setFuture([]);
 }
+/* the bench of a step, and the place it is of (core/bench-place.js): what Undo brings back may be another bench */
+function stepBack(step) { const s = placeSplit(step); loadProject(JSON.parse(s.json)); return s; }
 export function undoStep() {
-  if (!history.length) return false;
-  future.push(JSON.stringify(serialize()));
-  loadProject(JSON.parse(history.pop()));
-  return true;
+  if (!history.length) return null;
+  future.push(placeStep(JSON.stringify(serialize())));
+  return stepBack(history.pop());
 }
 export function redoStep() {
-  if (!future.length) return false;
-  history.push(JSON.stringify(serialize()));
-  loadProject(JSON.parse(future.pop()));
-  return true;
+  if (!future.length) return null;
+  history.push(placeStep(JSON.stringify(serialize())));
+  return stepBack(future.pop());
 }

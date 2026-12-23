@@ -1,18 +1,21 @@
 import { meshMark } from '../core/stl.js';
 import { hooks } from '../core/hooks.js';
-import { LOCKED, clamp } from '../core/constants.js';
+import { LOCKED, clamp, cloud } from '../core/constants.js';
+import { placeNow } from '../core/bench-place.js';
+import { saver } from '../io/cloud.js';
 import { allFibres, allParts, dropParts, extraSel, future, history, partitionParts, project, selectOne, selectedId, setFuture } from '../state/project.js';
 import { getEl, loadProject, selected } from '../state/elements.js';
 import { normMates } from '../core/mates.js';
 import { benchName, curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { requestRender } from './render.js';
-import { pauseAll, restParts, sweepsCarry } from './sweeps.js';
+import { benchToSave, pauseAll, restParts, sweepsCarry } from './sweeps.js';
 import { stopSweepsFor } from './optimise.js';
 import { renderPanel } from './panel.js';
 import { h } from './dom.js';
 import { nameInput } from './tours.js';
-import { changed, markUnsaved, updateUndoButtons } from './actions.js';
-import { scheduleSave } from '../io/autosave.js';
+import { changed, markUnsaved, showCtxMenu, toast, updateUndoButtons } from './actions.js';
+import { lightMenuShown } from './panel-cavity.js';
+import { keepSnapshot, scheduleSave } from '../io/autosave.js';
 import { benchEdited } from '../io/nudges.js';
 import { studiesFor, studiesOf } from '../engines/data-export.js';
 
@@ -50,13 +53,16 @@ export function addBench() {
 function removeBench(id) {
   if (project.benches.length < 2) return;
   const els = allParts().filter(e => e.bench === id);
-  if (els.length && !confirm('Delete ' + benchName(id) + ' and the ' + els.length + ' element' + (els.length === 1 ? '' : 's') + ' on it?')) return;
+  const name = benchName(id);
+  if (els.length && !confirm('Close ' + name + ', and delete the ' + els.length + ' element' + (els.length === 1 ? '' : 's') + ' on it?')) return;
   checkpoint();
   for (const e of els) stopSweepsFor(e);
   dropParts(new Set(els.map(e => e.id)));
   project.benches = project.benches.filter(b => b.id !== id);
   if (project.tab === id) switchTab(project.benches[0].id);
+  renderBenchTabs();
   changed(true);
+  toast('Closed ' + name + '. Undo brings it back.');
 }
 
 /* Dragging a tab along the strip: it follows the pointer, the others step aside to show
@@ -103,11 +109,11 @@ export function renderBenchTabs() {
   box.replaceChildren();
   for (const b of project.benches) {
     const btn = h('button', { type: 'button', role: 'tab', class: b.id === project.tab ? 'on' : '', 'aria-selected': b.id === project.tab ? 'true' : 'false',
-      title: (b.id === project.tab ? 'Double-click to rename. ' : 'Show ' + b.name + '. ') + 'Drag to reorder.' }, b.name);
+      title: (b.id === project.tab ? 'Double-click to rename, right-click for more. ' : 'Show ' + b.name + '. ') + 'Drag to reorder.' }, b.name);
     btn.addEventListener('click', e => { if (e.target.classList.contains('x') || btn._dragged) { btn._dragged = false; return; } if (b.id !== project.tab) switchTab(b.id); });
     if (LOCKED) { box.append(btn); continue; }                        // a locked embed: tabs switch, nothing more
     btn.addEventListener('pointerdown', e => tabDragStart(e, btn, b));
-    btn.addEventListener('dblclick', () => {
+    const rename = () => {
       const inp = h('input', { type: 'text', value: b.name, 'aria-label': 'Tab name' });
       let over = false;                    // Enter, then the blur as the field goes: once only
       const done = ok => {
@@ -120,9 +126,14 @@ export function renderBenchTabs() {
       inp.addEventListener('keydown', e => { if (e.key === 'Enter') done(true); if (e.key === 'Escape') done(false); e.stopPropagation(); });
       inp.addEventListener('blur', () => done(true));
       btn.replaceWith(inp); inp.focus(); inp.select();
+    };
+    btn.addEventListener('dblclick', rename);
+    btn.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      showCtxMenu(e.clientX, e.clientY, [{ label: 'Rename', fn: rename }, { label: 'Close', off: project.benches.length < 2, fn: () => removeBench(b.id) }]);
     });
     if (b.id === project.tab && project.benches.length > 1) {
-      const x = h('span', { class: 'x', title: 'Delete this tab', 'aria-label': 'Delete ' + b.name }, '\u00d7');
+      const x = h('span', { class: 'x', title: 'Close this tab', 'aria-label': 'Close ' + b.name }, '\u00d7');
       x.addEventListener('click', () => removeBench(b.id));
       btn.append(x);
     }
@@ -144,13 +155,15 @@ const meshOut = (k, v) => { if (k !== 'mesh' || !v || typeof v.data !== 'string'
    step) by the step before another bench takes this one's place, so Undo brings back the bench whole; an ordinary step
    leaves them out, and Undo of it leaves them as they are. */
 const WHOLE = ['name', 'uid', 'snap', 'maxBounces', 'ghosts', 'light', 'library', 'cavityLock', 'notes', 'labelMm', 'labelFixed', 'labelPx', 'style', 'mods'];
-const wholeOf = () => ({ set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
+/* the bench's settings of its light and its grid, which every step keeps */
+const LIGHT_KEPT = ['light', 'ghosts', 'maxBounces', 'snap'];
+const wholeOf = () => ({ at: placeNow(), set: Object.fromEntries(WHOLE.filter(k => project[k] !== undefined).map(k => [k, project[k]])), tab: project.tab, views: project.benches.map(b => [b.id, b.view]) });
 const isWhole = step => step.startsWith('{"whole":');
 /* (a setting a sweep is moving is kept as it was before the sweep began; now: as it stands at this step, for what is
    worked out from the bench on show) */
 export const snapshot = (whole, now) => {
   if (!history.length && !future.length) MESH_POOL.clear();          // (nothing to go back to: only this bench's own are wanted)
-  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts()), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow)
+  return JSON.stringify({ ...(whole === true ? { whole: wholeOf() } : {}), g: studiesOf(), boxes: project.boxes || [], e: now ? allParts() : restParts(allParts()), b: project.benches.map(b => ({ id: b.id, name: b.name })), f: allFibres(), m: project.measures || [], a: project.assemblies || [], j: project.mates || [], acc: [project.accuracy || 'normal', project.minPower, !!project.floorSet, project.accCustom || null], ...(project.hardware === 'imperial' ? { h: 1 } : {}), l: Object.fromEntries(LIGHT_KEPT.map(k => [k, project[k]])) }, meshOut);     // (h: its holders' hardware, which their posts' lengths follow; l: the light, as Settings has it)
 };
 
 function restore(str) {
@@ -169,6 +182,7 @@ function restore(str) {
   project.hardware = S.h ? 'imperial' : 'metric';
   // (the bench's accuracy and the power floor it sets: a step taken back with the parts' counts that followed it)
   if (S.acc) { project.accuracy = S.acc[0]; project.minPower = S.acc[1]; if (S.acc[2]) project.floorSet = true; else delete project.floorSet; if (S.acc[3]) project.accCustom = S.acc[3]; else delete project.accCustom; }
+  if (S.l) { for (const k of LIGHT_KEPT) if (S.l[k] !== undefined) project[k] = S.l[k]; lightMenuShown(); }
   project.benches = S.b.map(b => ({ id: b.id, name: b.name, view: views.get(b.id) || { cx: 0, cy: 0, scale: 4 } }));
   if (S.whole) {
     for (const k of WHOLE) if (S.whole.set[k] !== undefined) project[k] = S.whole.set[k]; else delete project[k];
@@ -185,7 +199,7 @@ function restore(str) {
    where they still apply; or, when the script loaded a bench of its own (whole), that bench as loaded */
 export function adoptBench(data, whole) {
   checkpoint(false, whole);
-  if (whole) { loadProject(data); selectOne(null); }
+  if (whole) { keepSnapshot('Before a script\u2019s bench'); const text = JSON.stringify(benchToSave()), name = project.name; loadProject(data); selectOne(null); saver.leave(text, name); }
   else restore(JSON.stringify({ e: data.elements, b: data.benches, f: data.fibres, m: data.measures, a: data.assemblies || [], j: normMates(data.mates, data.elements || []) }));
   if (selectedId && !getEl(selectedId)) selectOne(null);
   for (const id of [...extraSel]) if (!getEl(id)) extraSel.delete(id);
@@ -227,6 +241,10 @@ function stepWords(beforeStr, afterStr) {
   if (JSON.stringify(A.m || []) !== JSON.stringify(B.m || [])) return 'change the measurements';
   if (JSON.stringify(A.b || []) !== JSON.stringify(B.b || [])) return 'change the tabs';
   if (JSON.stringify(A.a || []) !== JSON.stringify(B.a || [])) return 'change an assembly';
+  const l = A.l || {}, m = B.l || {};
+  if (JSON.stringify(l.light) !== JSON.stringify(m.light) || l.ghosts !== m.ghosts) return 'change the light';
+  if (JSON.stringify(A.acc) !== JSON.stringify(B.acc)) return 'change the accuracy';
+  if (JSON.stringify(l) !== JSON.stringify(m) || A.h !== B.h) return 'change the bench\u2019s settings';
   return '';
 }
 export const undoWords = () => history.length ? stepWords(history[history.length - 1], snapshot()) : '';
@@ -263,22 +281,56 @@ export function dropStep(before, ahead) {
   return true;
 }
 
+/* the tab a step's change is on, when it is not the one on show ('' when it is, or the change is on no tab): what changed is
+   where it is now or, taken away, where it was */
+function tabOfStep(beforeStr) {
+  const A = JSON.parse(beforeStr), B = JSON.parse(snapshot()), at = new Set();
+  const home = S => new Map((S.e || []).map(e => [e.id, e.bench]));
+  const from = home(A), to = home(B), ends = (f, on) => [f.a, f.b].map(x => x && on.get(x[0]));
+  for (const [k, where] of [['e', (x, on) => [on.get(x.id)]], ['f', ends], ['m', x => [x.bench]]]) {
+    const was = new Map((A[k] || []).map((x, i) => [x.id ?? i, x])), is = new Map((B[k] || []).map((x, i) => [x.id ?? i, x]));
+    for (const id of new Set([...was.keys(), ...is.keys()])) {
+      const a = was.get(id), b = is.get(id);
+      if (JSON.stringify(a) !== JSON.stringify(b)) for (const t of b ? where(b, to) : where(a, from)) if (t) at.add(t);
+    }
+  }
+  if (!at.size || at.has(project.tab)) return '';
+  return (project.benches.find(b => at.has(b.id)) || { id: '' }).id;
+}
+/* after a step: the view goes to the tab the change is on, and says so, and the panel of a part not on show closes */
+function showStep(before, word) {
+  const to = isWhole(before) ? '' : tabOfStep(before);
+  if (to) { switchTab(to); toast(word + ' on ' + benchName(to)); }
+  for (const id of [...extraSel]) { const e = getEl(id); if (!e || !onTab(e)) extraSel.delete(id); }
+  const sel = selectedId && getEl(selectedId);
+  if (selectedId && (!sel || !onTab(sel))) selectOne(null);
+}
+/* the bench as a step has it. When the step is another bench's (one opened over this, undone), it comes back with its own
+   cloud link, and the last changes to this one go up to its own copy (core/bench-place.js) */
+function goBack(step) {
+  const whole = isWhole(step) ? JSON.parse(step).whole : null, was = whole && cloud, text = was && whole.at !== placeNow() ? JSON.stringify(benchToSave()) : '', name = project.name;
+  if (text) keepSnapshot('Before Undo');
+  pauseAll();
+  restore(step);
+  if (text) saver.sendLeft(was, text, name);
+  if (whole) saver.backTo(whole.at);
+}
 export function undo() {
   if (!history.length) return;
   const step = history.pop();
-  future.push(snapshot(isWhole(step)));          // (before the sweeps stop: what they move, as it was before them)
-  pauseAll();
-  restore(step);
-  if (selectedId && !getEl(selectedId)) selectOne(null);
+  const before = snapshot(isWhole(step));        // (before the sweeps stop: what they move, as it was before them)
+  future.push(before);
+  goBack(step);
+  showStep(before, 'Undone');
   changed(true);
 }
 
 export function redo() {
   if (!future.length) return;
   const step = future.pop();
-  history.push(snapshot(isWhole(step)));
-  pauseAll();
-  restore(step);
-  if (selectedId && !getEl(selectedId)) selectOne(null);
+  const before = snapshot(isWhole(step));
+  history.push(before);
+  goBack(step);
+  showStep(before, 'Redone');
   changed(true);
 }

@@ -14,6 +14,7 @@ import { filmTolerance } from '../core/film-tol.js';
 import { filmYield, surfaceT } from '../core/film-make.js';
 import { toast } from './bar.js';
 import { stackField } from '../core/film-field.js';
+import { placeSplit, placeStep } from '../../../jekray/src/core/bench-place.js';
 
 /* ==========================================================================
    The designer: the coating being worked on (film), its undo history, and the page drawn from it. What the stack is
@@ -27,7 +28,7 @@ const FILM_UNDO_MAX = 100;
 const snap = () => JSON.stringify(film);
 /* a coating put in place of the one here: opened, new, restored (fresh: its undo history starts again) */
 export function setFilm(f, fresh) {
-  if (!fresh) { filmPast.push(snap()); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = []; }
+  if (!fresh) { filmPast.push(placeStep(snap())); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = []; }
   else { filmPast = []; filmFuture = []; }
   film = normFilm(f);
   render();
@@ -38,12 +39,20 @@ export function edit(fn, quiet) {
   fn(film);
   film = normFilm(film);
   if (snap() === before) { render(); return; }
-  filmPast.push(before); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = [];
+  filmPast.push(placeStep(before)); if (filmPast.length > FILM_UNDO_MAX) filmPast.shift(); filmFuture = [];
   render();
   if (!quiet) hooks.filmChanged();
 }
-export function undo() { if (!filmPast.length) return; filmFuture.push(snap()); film = normFilm(JSON.parse(filmPast.pop())); render(); hooks.filmChanged(); }
-export function redo() { if (!filmFuture.length) return; filmPast.push(snap()); film = normFilm(JSON.parse(filmFuture.pop())); render(); hooks.filmChanged(); }
+/* (what a step brings back may be another coating, with its own cloud link: core/bench-place.js) */
+function filmStep(from, onto) {
+  if (!from.length) return;
+  const text = snap(), name = film.name, s = placeSplit(from.pop());
+  onto.push(placeStep(text));
+  film = normFilm(JSON.parse(s.json)); render();
+  hooks.filmBack(s.at, text, name); hooks.filmChanged();
+}
+export function undo() { filmStep(filmPast, filmFuture); }
+export function redo() { filmStep(filmFuture, filmPast); }
 export const canUndo = () => filmPast.length > 0, canRedo = () => filmFuture.length > 0;
 
 /* ---------- the controls ---------- */

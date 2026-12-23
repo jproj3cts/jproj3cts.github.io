@@ -20329,6 +20329,29 @@ const TESTS = [
       } finally { f.remove(); }
     },
   },
+  {
+    name: 'An irradiance map whose fringes are too fine for it says so on the map',
+    why: 'two mirrors of a Michelson, one turned 0.776° (fringes 22 µm apart on a map of points far wider), and the same with the mirror turned 0.02° (fringes 0.8 mm apart): the first map carries the words, the second does not. They stood only in the last of the notes below. 1 when both hold',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), P = W.CanvasRenderingContext2D.prototype, was = P.fillText, out = [];
+      try {
+        for (const t of [0.776, 0.02]) {
+          J.load({ format: 'jekray', version: 1, light: LM.field, elements: [
+            { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 584.29, gauss: true, w0: 3, width: 6, rays: 7 }, { type: 'cube', id: 'B', name: 'Cube', x: 0, y: 0, angle: 0, size: 25.4 },
+            { type: 'mirror', id: 'M1', name: 'M1', x: 50, y: 0, angle: 180, length: 25.4 }, { type: 'mirror', id: 'M2', name: 'M2', x: 0, y: 50, angle: -90 + t, length: 25.4 }, { type: 'screen', id: 'D', name: 'Screen', x: 0, y: -50, angle: 90, length: 25 }] });
+          const words = new Set(); P.fillText = function (q) { words.add(String(q)); return was.apply(this, arguments); };
+          J.select('Screen', 'plots');
+          const tab = [...rigDoc().querySelectorAll('#panel .rt-views button')].find(b => /Irradiance/.test(b.textContent)); if (tab) tab.click();
+          for (let i = 0; i < 200 && !words.has('along the screen') && ![...words].some(q => /along the screen/.test(q)); i++) await new Promise(r => setTimeout(r, 25));
+          await new Promise(r => setTimeout(r, 100));
+          out.push([...words].some(q => /too fine for this map/.test(q)));
+        }
+      } finally { P.fillText = was; J.select(null); }
+      if (!(out[0] && !out[1])) console.log('false fringes said', out);
+      return out[0] && !out[1] ? 1 : 0;
+    },
+  },
 ];
 /* ---------- Lasers, cells and fibre benches ---------- */
 const rigJ = () => document.getElementById('rig').contentWindow.JEKray;

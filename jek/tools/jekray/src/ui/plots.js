@@ -585,6 +585,14 @@ function drawDiff(cv, D, el) {
       }
       c.restore();
     }
+    // (said on the map itself, not only in the notes at the foot of the panel: the fringes seen are not the light's)
+    if (D.fine) {
+      const say = ['Fringes too fine for this map:', 'the ones it shows are false'], px = 11, lh = 14;
+      c.save(); c.font = '600 ' + px + 'px ' + getCss('--jek-sans'); c.textAlign = 'left'; c.textBaseline = 'middle';
+      const tw = Math.min(side, Math.max(...say.map(t => c.measureText(t).width)) + 12);
+      c.fillStyle = 'rgba(0,0,0,0.72)'; c.fillRect(A.l, A.t, tw, 2 * lh + 6);
+      c.fillStyle = '#ffd9a8'; say.forEach((t, i) => c.fillText(t, A.l + 6, A.t + 3 + lh * (i + 0.5), side - 12)); c.restore();
+    }
     drawAxes(c, A, [xa, xb], [ya, yb], sx, sy, { noGrid: true });
     updateSyncButtons();
     return;

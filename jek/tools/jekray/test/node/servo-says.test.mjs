@@ -51,3 +51,45 @@ test('a run that ends before the loop has settled says so; one that has does not
     assert.equal(said, !settled, tsim + ' s, from ' + y + ': ' + JSON.stringify(L.notes));
   }
 });
+
+/* The page's side, with a stand-in for its worker: it takes the bench as it was when asked, and answers when it is let */
+const { hooks } = await import('../../src/core/hooks.js');
+const { loopRun } = await import('../../src/engines/loop.js');
+const { signalOf } = await import('../../src/engines/elec.js');
+async function onPage(fn) {
+  const was = { fieldWorker: hooks.fieldWorker, fwRequest: hooks.fwRequest, playing: hooks.playing }, jobs = [];
+  hooks.fieldWorker = () => true;
+  // (a job the page asks for in the place of one not done yet drops it, as the real one does)
+  hooks.fwRequest = kind => { assert.equal(kind, 'loop'); while (jobs.length) jobs.shift().done(null);
+    hooks.fieldWorker = () => null; let R; try { R = loopRun(); } finally { hooks.fieldWorker = () => true; }
+    return new Promise(done => jobs.push({ R, done })); };
+  const land = async () => { const j = jobs.shift(); j.done({ R: j.R }); await new Promise(r => setTimeout(r, 0)); };
+  try { await fn(jobs, land); } finally { Object.assign(hooks, was); }
+}
+const at = y => { getEl('m2').y = y; TRACE.setLastTraceKey(null); TRACE.traceScene(); solve(); };
+const row = name => (ELEC.readout(getEl('servo'))[0].find(r => r[0] === name) || [])[1];
+
+test('while a sweep plays the servo\u2019s readout keeps its last solved figures, and each solve is let finish', async () => {
+  await onPage(async (jobs, land) => {
+    loadProject(michelson({ servo: { tsim: 0.05 } })); TRACE.setLastTraceKey(null); at(25);
+    assert.equal(loopOf(getEl('servo')), null, 'nothing to show before the first answer');
+    await land(); at(25);
+    const u0 = loopOf(getEl('servo')).u, says0 = row('Output at the end');
+    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved');
+    hooks.playing = () => true;
+    // three frames go by while the loop is solved for the first of them
+    for (const y of [25.00002, 25.00004, 25.00006]) {
+      at(y);
+      const L = loopOf(getEl('servo'));
+      assert.ok(L && L.old && L.u === u0 && row('Output at the end') === says0, 'the last figures at ' + y);
+      assert.match(row('Loop'), /^Updating/);
+      assert.equal(signalOf(getEl('servo'), 0).dc, u0, 'its output held where the last answer left it');
+      assert.equal(jobs.length, 1);
+    }
+    await land();
+    assert.ok(loopOf(getEl('servo')).u < u0 - 0.5, 'the first frame\u2019s answer is shown, not dropped: ' + loopOf(getEl('servo')).u + ' from ' + u0);
+    // a step the sweep comes round to again is there as it is reached
+    await land(); at(25.00002);
+    assert.ok(!loopOf(getEl('servo')).old && row('Loop') === 'Solved');
+  });
+});

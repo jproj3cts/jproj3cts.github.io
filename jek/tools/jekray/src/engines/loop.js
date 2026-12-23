@@ -356,7 +356,10 @@ function extIn(S, fFast) {
 }
 
 /* ---------- the solve ---------- */
-const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null };
+// (landed: the last answer that came, { Sys, R }: what a servo's loop is shown as while the bench has moved on from it, as a
+// sweep plays, and the next is worked out)
+const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, ms: Infinity }, LOOP_KEEP = 64;
+const landed = Sys => LS.landed && LS.landed.Sys === Sys ? LS.landed.R : null;
 const canHere = () => TEST_MODE || !hooks.fieldWorker();
 /* where the loop's solve stands, for the steady solve's key */
 export function loopState(lkey) {
@@ -376,31 +379,44 @@ export function loopSeeds(lkey) {
   if (!R && STUDY.step && !LS.busy) R = studyAnswer('loop|' + lkey, () => { const o = loopRun(); keepLoop(lkey, o); return o; }, () => hooks.fwRequest('loop', 'loop', {}).then(o => { if (!o || !o.R) return undefined; keepLoop(lkey, o.R); LS.gen++; return o.R; })) || null;
   else if (!R && canHere()) { R = loopRun(); keepLoop(lkey, R); }
   if (!R && !STUDY.step) askLoop(lkey);
+  if (R && !STUDY.step) LS.landed = { Sys, R };
+  const old = R || STUDY.step ? null : landed(Sys);
   for (const S of Sys.servos) {
-    const Q = R && R.servos[S.id];
+    const Q = R && R.servos[S.id], was = old && old.servos[S.id];
+    const held = q => { const o = flat(q.u); if (q.psdU) o.psd = Float64Array.from(q.psdU); return o; };
     // (a loop that could not be solved: its output is not worked out, and nor is anything it drives)
     if (Q && Q.refused) M.set(S.id, { S: ELEC_IN.refusedSig('V', Q.refused, 'the servo\u2019s loop is not solved'), notes: Q.notes || [] });
-    else if (Q) { const o = flat(Q.u); if (Q.psdU) o.psd = Float64Array.from(Q.psdU); M.set(S.id, { S: o, notes: Q.notes || [] }); }
-    else M.set(S.id, { S: flat(offOf(S)), notes: [R ? 'Not in a loop through the light' : 'Working out the loop\u2026'] });
+    else if (Q) M.set(S.id, { S: held(Q), notes: Q.notes || [] });
+    // (still being worked out: where the last answer left it, else at its offset)
+    else M.set(S.id, { S: was && !was.refused ? held(was) : flat(offOf(S)), notes: [R ? 'Not in a loop through the light' : 'Working out the loop\u2026'] });
   }
   return M;
 }
-function keepLoop(lkey, R) { LS.cache.set(lkey, R); if (LS.cache.size > 8) LS.cache.delete(LS.cache.keys().next().value); }
+function keepLoop(lkey, R) { LS.cache.set(lkey, R); if (LS.cache.size > LOOP_KEEP) LS.cache.delete(LS.cache.keys().next().value); }
+/* A new request for the loop drops the one being solved for the bench as it was: right for an edit, but a sweep playing
+   changes the bench quicker than a loop is solved, and none would ever be finished. So while one plays, or where the last
+   took under LOOP_WAIT, the one at work is let finish, and the next asked for as its answer comes (the panel then reads
+   the loop again) */
+const LOOP_WAIT = 3000;
 function askLoop(lkey) {
-  if (LS.asked === lkey) return;
+  if (LS.asked === lkey || (LS.asked && (hooks.playing() || LS.ms < LOOP_WAIT))) return;
   LS.asked = lkey;
+  const Sys = loopSystem();
   hooks.fwRequest('loop', 'loop', {}).then(o => {
     if (LS.asked === lkey) LS.asked = null;
     if (!o || !o.R) return;
-    keepLoop(lkey, o.R); LS.gen++;
+    keepLoop(lkey, o.R); LS.gen++; LS.ms = o.R.ms;
+    // (the answer the readouts show meanwhile, though the bench may be past it: a sweep's playing leaves each behind)
+    if (loopSystem() === Sys) LS.landed = { Sys, R: o.R };
     hooks.syncPanel(); hooks.requestRender();
   }).catch(() => { if (LS.asked === lkey) LS.asked = null; });
 }
-/* the loop's answer for a servo as the bench stands, for its panel: null while it is worked out */
+/* the loop's answer for a servo as the bench stands, for its panel; while that is worked out, the last answer that came
+   (old: true), of the bench a moment before; null before there is one */
 export function loopOf(el) {
   solve();
-  const R = LS.last && LS.cache.get(LS.last);
-  return R && R.servos && R.servos[el.id] ? Object.assign({ evals: R.evals, ms: R.ms, t: R.t, acts: R.acts, f: R.f, dt: R.dt, N: R.N, loopNotes: R.notes }, R.servos[el.id]) : null;
+  const now = LS.last && LS.cache.get(LS.last), R = now || LS.last && landed(loopSystem());
+  return R && R.servos && R.servos[el.id] ? Object.assign({ ...(now ? {} : { old: true }), evals: R.evals, ms: R.ms, t: R.t, acts: R.acts, f: R.f, dt: R.dt, N: R.N, loopNotes: R.notes }, R.servos[el.id]) : null;
 }
 function lpBenchKey() {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]);

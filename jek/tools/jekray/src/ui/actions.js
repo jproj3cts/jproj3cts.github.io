@@ -516,7 +516,7 @@ export function fitView(quiet) {                // quiet === true: framed for a 
   }
   // the stage less what lies over it: the parts rail above (or an exercise's card, which comes further down), the bench
   // tabs and the scale bar below
-  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
+  const rail = document.getElementById('rail'), mL = 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, rail && !rail.hidden ? rail.offsetTop + rail.offsetHeight + 8 : 0, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
   const pad = 1.2, vw = Math.max(80, W - mL - mR), vh = Math.max(80, H - mT - mB);
   const s = Math.min(200, Math.max(0.05, Math.min(vw / ((x1 - x0) * pad || 1), vh / ((y1 - y0) * pad || 1))));
   Object.assign(V(), { cx: (x0 + x1) / 2 - (mL - mR) / (2 * s), cy: (y0 + y1) / 2 + (mT - mB) / (2 * s), scale: s });

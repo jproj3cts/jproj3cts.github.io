@@ -18695,6 +18695,27 @@ const TESTS = [
       return ok ? 1 : 0;
     },
   },
+  {
+    name: 'Fit view leaves every part below the parts rail, one row or two',
+    why: 'a mirror at the top of a tall bench stood half under it',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const rail = D.getElementById('rail'), rig = document.getElementById('rig'), was = rig.style.width, got = [];
+      try {
+        for (const w of ['', '900px']) {
+          rig.style.width = w; await frames(10);
+          J.load({ format: 'jekray', version: 1, elements: [55, 0, -55].map((y, i) => ({ type: 'mirror', id: 'M' + i, name: 'M' + i, x: 10 * i, y, angle: 180, length: 25 })) }); J.select('M1'); await frames();
+          D.getElementById('btnFit').click(); await frames();
+          const r = D.getElementById('bench').getBoundingClientRect(), foot = rail.getBoundingClientRect().bottom - r.top, v = J.serialize().view, y = J.elScreen('M0')[1] - 12.5 * v.scale, low = J.elScreen('M2')[1] + 12.5 * v.scale;
+          got.push([foot, y, low, r.height, v.scale]);
+        }
+      } finally { rig.style.width = was; await frames(10); }
+      const ok = got.every(([foot, y, low, h]) => foot > 0 && y > foot && low < h - 30);
+      if (!ok) console.log('fit under the rail', JSON.stringify(got));
+      return ok ? 1 : 0;
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

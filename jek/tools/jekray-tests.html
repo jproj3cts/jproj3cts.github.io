@@ -16339,6 +16339,24 @@ const TESTS = [
   },
   { group: 'Finding the way about' },
   {
+    name: 'A part picked at the bench\u2019s right edge stays in view beside its panel, and one well inside moves nothing',
+    why: 'the panel takes the right 330 px of the bench and lay over the part it was opened for: the view moves by the least that shows the part, when the panel would cover it, and otherwise what is drawn stays where it was on the screen (1 when both hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async () => { for (let i = 0; i < 6; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const at = n => { const r = D.getElementById('bench').getBoundingClientRect(), v = J.serialize().view, e = J.byName(n); return [r.left + r.width / 2 + (e.x - v.cx) * v.scale, r.right]; };
+      const pick = async x => {
+        J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x, y: 0, angle: 180, length: 25 }] }); await frames();
+        const a = at('M'); J.select('M'); await frames(); const b = at('M'); J.select(null); await frames(); return { from: a[0], right0: a[1], to: b[0], right: b[1] };
+      };
+      const half = D.getElementById('bench').getBoundingClientRect().width / 2 / 5;
+      const edge = await pick(half - 12), mid = await pick(-20);
+      const ok = edge.right < edge.right0 - 200 && edge.from > edge.right && edge.to < edge.right - 62 && edge.to > edge.right - 90 && Math.abs(mid.to - mid.from) < 1;
+      if (!ok) console.log('beside the panel', JSON.stringify({ edge, mid }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The page says it is loading until its bench is drawn, and not after',
     why: 'the line is in the page\u2019s own markup, before the app\u2019s code, so it shows while that is still being read; the bench drawn, it is gone (1 when both hold)',
     want: 1, tol: 0, unit: '',

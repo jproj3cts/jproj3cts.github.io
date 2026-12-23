@@ -57,6 +57,17 @@ export function setW(v) { return (W = v); }
 export function setH(v) { return (H = v); }
 export function setDPR(v) { return (DPR = v); }
 
+/* a part just selected whose panel is opening beside the bench (ui/panel.js): once the bench has narrowed, one that was
+   in view and is now under the panel is brought back by the least that shows it; else nothing moves */
+let besideId = null;
+export function showBesidePanel(id) { besideId = id; }
+function besidePanel(el) {
+  // the press that picked it is still down: when it is let go (a drag moves the part itself, and then the view stays)
+  if (drag) { const { x, y } = el; window.addEventListener('pointerup', () => setTimeout(() => { if (selected() === el && el.x === x && el.y === y) besidePanel(el); }, 0), { once: true }); return; }
+  // (one whose outline is its face alone, a mirror or a screen, is drawn with a body behind it: the circle round it)
+  const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el), x0 = sx(Math.min(b.x0, el.x - r)), x1 = sx(Math.max(b.x1, el.x + r)), by = Math.min(x1 + 12 - W, Math.max(0, x0 - 12));
+  if (x1 > W && by > 0) { V().cx += by / V().scale; requestRender(); }
+}
 let benchMid = 0, benchMidY = 0, benchMidView = null;   // where the bench's middle was on the page, and the view it showed, for resize
 export function resize() {
   const r = stage.getBoundingClientRect();
@@ -67,6 +78,8 @@ export function resize() {
   // (only a view already on the screen: one just opened, a file or a link, keeps the place it was saved with)
   const mid = r.left + r.width / 2, midY = r.top + r.height / 2;
   let v = null; try { v = V(); } catch (err) { /* no bench yet */ }
+  const el = besideId && !V3D.active() ? getEl(besideId) : null, inView = !!el && el === selected() && el.type !== 'draw' && onTab(el) && r.width < W && v === benchMidView && sx(el.x) >= 0 && sx(el.x) <= W;
+  besideId = null;
   if (W > 0 && H > 0 && r.width > 0 && r.height > 0 && v && v === benchMidView && v.scale > 0) {
     if (mid !== benchMid) v.cx += (mid - benchMid) / v.scale;
     if (midY !== benchMidY) v.cy -= (midY - benchMidY) / v.scale;
@@ -76,6 +89,7 @@ export function resize() {
   W = r.width; H = r.height;
   canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
   resizedSinceDraw = true;
+  if (inView) besidePanel(el);
   // a window narrowed until none of the bench's parts is left in it (a wide window made a phone's width): the bench is
   // fitted to what there is now, and on a phone the part chosen is brought out from under its sheet
   if (was > 0 && W > 0 && W < was && v) {

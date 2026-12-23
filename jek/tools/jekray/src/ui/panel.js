@@ -12,7 +12,7 @@ import { mateFollow, mateHold, matesOf } from '../core/mates.js';
 import { matesPanel } from './mate3d.js';
 import { tippable, zOf } from '../engines/trace.js';
 import { NET_SIZE } from '../core/net-size.js';
-import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, sy } from './render.js';
+import { H, requestRender, selFibre, selection, setSelFibreId, setSelection, showBesidePanel, sy } from './render.js';
 import { drawBarShown, ungroupEls } from './drawings.js';
 import { getPath, setParam } from '../state/params.js';
 import { isPlaying, jobHas, pause, play, sweepDefault, sweepJob, sweepKey } from './sweeps.js';
@@ -522,6 +522,7 @@ export function renderPanel() {
   const benchPinned = pins.includes(BENCH_PIN);
   const benchShows = !phone && !panelClosed && !benchPinned;
   const mainShows = picked ? !(sel && pins.includes(sel.id)) : phone && !panelClosed && !benchPinned;
+  const opens = mainShows && mainPanel.style.display === 'none';
   benchBox.style.display = benchShows ? '' : 'none';
   mainPanel.style.display = mainShows ? '' : 'none';
   // the columns first, so plots drawn below measure the width they will actually have
@@ -533,7 +534,7 @@ export function renderPanel() {
   if (mainShows) renderInto(mainPanel, sel);
   mainPanel.classList.toggle('rt-tall', sheetTall);
   // newly selected on a phone: kept clear of the sheet
-  if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); requestRender(); }
+  if (sel && sel.id !== sheetFor && mainShows) { sheetReveal(sel); if (opens && !phone) showBesidePanel(sel.id); requestRender(); }
   sheetFor = sel ? sel.id : null;
   let after = mainPanel;
   for (const id of pins) {

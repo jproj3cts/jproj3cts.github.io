@@ -106,7 +106,7 @@ if (!failed && !flag('--no-browser') && (plan.full || plan.browser.length)) {
       p.on('pageerror', e => errs.push(e.message));
       // what the tests log, to see why one failed: all of it with --console, else the last lines of a page whose checks failed
       const said = [], warned = [];     // (warned: what a check says of its own failure, kept however long ago it was)
-      p.on('console', m => { const t = '  console: ' + m.text().slice(0, 600); if (flag('--console')) console.log(t); else { said.push(t); if (said.length > 40) said.shift(); if (m.type() === 'warning' && !/GPU|GL Driver|swiftshader/i.test(t)) warned.push(t); } });
+      p.on('console', m => { const t = '  console: ' + m.text().slice(0, 1500); if (flag('--console')) console.log(t); else { said.push(t); if (said.length > 40) said.shift(); if (m.type() === 'warning' && !/GPU|GL Driver|swiftshader/i.test(t)) warned.push(t); } });
       await p.goto(page + (groups ? '?groups=' + encodeURIComponent(groups.join('|')) : ''));
       try { await p.waitForFunction(() => /passed|failed|did not/.test(document.getElementById('summary').textContent), null, { timeout: 1800000 }); } catch { console.log('the browser suite did not finish in 30 minutes'); failed = true; }
       const sum = await p.textContent('#summary');

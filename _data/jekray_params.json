@@ -1225,7 +1225,7 @@
     {
      "k": "trapR",
      "def": "150",
-     "meaning": "the particle’s radius, nm: half its diameter (for a rod or spheroid, half the diameter across its axis)."
+     "meaning": "the particle’s radius, nm: half its diameter (for a rod or spheroid, half the diameter across its axis). A sweep, and get or set by path, may take the diameter instead: trapD, nm."
     },
     {
      "k": "trapRho",

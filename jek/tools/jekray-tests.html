@@ -1625,7 +1625,7 @@ const TESTS = [
   },
   {
     name: 'A steering mirror stands where its drive puts it, is played when its drive is slow, and unticking Steered by signals takes its inputs and wires away',
-    why: 'a mirror steered by signals has turn and tip inputs for the circuits. A steering mirror at 2° per volt wired from a 1 V DC source: the bench shows it 2° from rest (its pose, and the beam off it turned 4°), its Angle still reads 135, and its panel says "Now +2° turned". Driven at 0.5 Hz it is played: its pose changes from one moment to the next. Driven at 1 kHz it is not, and stands at the drive’s mean. Unticked, the mirror is a plain one again (no steer setting), the wire to its input is gone and the Turn box with it; a plain mirror on a bench with no electronics is offered no tick, and a retroreflector none either. 1 when all of that holds.',
+    why: 'a mirror steered by signals has turn and tip inputs for the circuits. A steering mirror at 2° per volt wired from a 1 V DC source: the bench shows it 2° from rest (its pose, and the beam off it turned 4°), its Angle still reads 135, its Turn has its unit, °/V, in the unit’s column, and its panel says "Now +2° turned". Driven at 0.5 Hz it is played: its pose changes from one moment to the next. Driven at 1 kHz it is not, and stands at the drive’s mean. Unticked, the mirror is a plain one again (no steer setting), the wire to its input is gone and the Turn box with it; a plain mirror on a bench with no electronics is offered no tick, and a retroreflector none either. 1 when all of that holds.',
     want: 1, tol: 0, unit: '',
     run: async J => {
       const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms));
@@ -1640,7 +1640,8 @@ const TESTS = [
       // the ray's last leg, off the mirror: 4 degrees from straight up the bench (90\u00b0)
       const off = J.rays().map(r => r.angle).pop() - 90;
       const note = () => (doc.getElementById('steerNow') || {}).textContent || '';
-      const dc = !!tick() && tick().checked && labels().includes('Turn (° per V)') && wires() === 1 && Math.abs(J.steerPose('Galvo')[0] - 2) < 1e-9 && Math.abs(Math.abs(off) - 4) < 1e-6 && J.byName('Galvo').angle === 135 && /Now \+2° turned/.test(note());
+      const unit = ([...doc.querySelectorAll('#panel .rt-f')].find(f => /^Turn/.test(f.textContent)) || doc).querySelector('.rt-pt-unit');
+      const dc = !!tick() && tick().checked && labels().includes('Turn (°/V)') && !!unit && unit.textContent === '°/V' && wires() === 1 && Math.abs(J.steerPose('Galvo')[0] - 2) < 1e-9 && Math.abs(Math.abs(off) - 4) < 1e-6 && J.byName('Galvo').angle === 135 && /Now \+2° turned/.test(note());
       // slow: played
       J.load(bench(gen(0.5, 0))); J.select('Galvo');
       const seen = [];
@@ -1651,7 +1652,7 @@ const TESTS = [
       await wait(200);
       const quick = !J.steerPlaying() && Math.abs(J.steerPose('Galvo')[0] - 1) < 1e-9 && /not drawn/.test(note());
       tick().click();
-      const un = !!tick() && !tick().checked && !labels().includes('Turn (° per V)') && wires() === 0 && J.byName('Galvo').steer === undefined && J.steerPose('Galvo')[0] === 0;
+      const un = !!tick() && !tick().checked && !labels().includes('Turn (°/V)') && wires() === 0 && J.byName('Galvo').steer === undefined && J.steerPose('Galvo')[0] === 0;
       tick().click();
       const again = tick().checked && J.byName('Galvo').steer === true && J.byName('Galvo').steerK === 1;
       J.load({ format: 'jekray', version: 1, elements: [parts[0], { type: 'mirror', id: 'M', name: 'Plain', x: 100, y: 0, angle: 135 }] });
@@ -3176,7 +3177,7 @@ const TESTS = [
     name: 'Every optimiser metric says what it is measured with',
     why: 'rays, the Gaussian beam, the diffracted field, first-order optics, a fibre or detector, the pulse, or a laser’s own steady state, so the dialogs can sort them into tabs',
     want: 0, tol: 0, unit: ' unlabelled',
-    run: J => J.metricList().filter(m => !['rays', 'gauss', 'field', 'paraxial', 'device', 'pulse', 'laser'].includes(m.fam)).length,
+    run: J => J.metricList().filter(m => !['rays', 'gauss', 'field', 'paraxial', 'device', 'pulse', 'laser', 'servo'].includes(m.fam)).length,
   },
   {
     light: 'field',
@@ -4892,6 +4893,34 @@ const TESTS = [
       const got = [said(G, lamp), said(F, lamp), said(G, laser), said(G, lamp, laser), said({ rays: true, envelope: false, field: false }, laser)];
       const ok = got.join('|') === 'the rays|the rays|the Gaussian beams|the Gaussian beams and the rays|the rays';
       if (!ok) console.log('read from', got.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A screen no light reaches says so, and not what its figures would be read from',
+    why: 'turned away from the light it read “Read from: the Gaussian beams, Beams arriving 0”, with no Gaussian beam on the bench',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: J => {
+      const D = rigDoc(), els = [{ type: 'lamp', id: 'L', name: 'Lamp', x: 0, y: 0, angle: 180 }, { type: 'screen', id: 'D', name: 'Screen', x: 60, y: 500, angle: 180, length: 5 }];
+      const said = light => { J.load({ format: 'jekray', version: 1, light, elements: els }); J.trace(); J.select('Screen'); return D.querySelector('#panel [data-readout]').textContent; };
+      const got = [{ rays: false, envelope: true, field: false }, { rays: true, envelope: false, field: false }, { rays: false, envelope: false, field: true }].map(said);
+      const ok = got.every(t => /^Light\s*none reaches it/.test(t) && !/Read from/.test(t));
+      if (!ok) console.warn('no light: ' + got.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A photodetector\u2019s Signal tab prints no figure and draws no plot where the light model reads nothing, or a loop is not solved',
+    why: 'two paths of one laser recombined on it, in Rays: a flat spectrum and “DC 0 mW, 0 V”, where the Readout says it is not read',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: J => {
+      const D = rigDoc(), els = [{ id: 's', type: 'source', name: 'S', x: -80, y: 0, angle: 0, wavelength: 633, power: 1, gauss: true, w0: 1, z0: 50, width: 2 }, { id: 'b', type: 'cube', name: 'BS', x: 0, y: 0, angle: 0, size: 12.7, mode: 'npbs', reflect: 50 },
+        { id: 'm1', type: 'mirror', name: 'M1', x: 25, y: 0, angle: 180, length: 25 }, { id: 'm2', type: 'mirror', name: 'M2', x: 0, y: 25, angle: 270, length: 25 }, { id: 'p', type: 'detector', name: 'PD', x: 0, y: -40, angle: 90, length: 3.6 }];
+      const said = light => { J.load({ format: 'jekray', version: 1, light, elements: els }); J.trace(); J.select('PD'); const b = [...D.querySelectorAll('#panel button')].find(x => x.textContent === 'Signal'); if (b) b.click();
+        const cv = [...D.querySelectorAll('#panel canvas')].filter(c => c.offsetParent).length; return cv + ' ' + [...D.querySelectorAll('#panel .rt-readout')].map(x => x.textContent).join(' '); };
+      const rays = said({ rays: true, envelope: false, field: false }), beam = said({ rays: false, envelope: true, field: false });
+      const ok = /^0 DC\s*not read in Rays\s*Why/.test(rays) && !/0 mW/.test(rays) && /^1 DC\s*0\.\d+ mW/.test(beam);
+      if (!ok) console.warn('signal: ' + rays + ' || ' + beam);
       return ok ? 1 : 0;
     },
   },
@@ -9648,7 +9677,7 @@ const TESTS = [
         doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
         const cd = doc.getElementById('cmdDialog'), input = cd.querySelector('input');
         const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...cd.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent); };
-        const found = find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File › Open recent | Earlier versions…');
+        const found = find('dark').includes('View › Display › Theme | Dark') && find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File › Open recent | Earlier versions…');
         cd.close();
         doc.getElementById('btnExportPicture').click(); await wait(50);
         const pic = dlg.open && doc.getElementById('infoTitle').textContent === 'Picture of the bench' && !!doc.getElementById('rtPicGo');
@@ -11144,6 +11173,28 @@ const TESTS = [
       key('Escape'); const e = !open('fileMenu') && D.activeElement.id === 'btnFile';
       if (!(a && b && c && d && e)) console.log('menu keys', { a, b, c, d, e });
       return a && b && c && d && e ? 1 : 0;
+    },
+  },
+  {
+    name: 'Search commands finds the parts on the bench, everyday words for the commands, and says why a greyed one is; 2D view has its own row',
+    why: 'nothing matched 532, hide names, labels, measure distance, second screen, waves or animate; “fold mirror”, a part on the bench, offered only a mirror to add; Rotate was greyed with no reason',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), wait = async (f, n = 80) => { for (let k = 0; k < n && !f(); k++) await new Promise(r => setTimeout(r, 25)); return f(); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 's', name: 'Green', x: -50, y: 0, angle: 0, wavelength: 532 }, { type: 'mirror', id: 'm', name: 'Fold mirror', x: 50, y: 0, angle: 135, length: 25 }] });
+      D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); J.select(null);
+      D.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
+      const dlg = D.getElementById('cmdDialog'), input = dlg.querySelector('input');
+      const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...dlg.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent + (li.querySelector('.rt-cmdwhy') ? ' | ' + li.querySelector('.rt-cmdwhy').textContent : '')); };
+      const want = [['532', /^On the bench › Source \| Green$/], ['1064', /^On the bench › Source \| Green$/], ['hide names', /Display…$/], ['labels', /Display…$/], ['measure distance', /^Tools \| Measure$/], ['second screen', /^Add a part.*\| .*[Ss]creen/],
+        ['waves', /Diffracted field/], ['animate', /Play all/], ['turn', /Rotate 90/], ['rotate', /Rotate 90.* \| select a part first$/], ['2D', /^View \| 2D view \| the bench is in 2D now$/]];
+      const bad = want.filter(([q, re]) => !find(q).some(t => re.test(t))).map(([q]) => q + ': ' + find(q).slice(0, 4).join('; '));
+      const fold = find('fold mirror')[0], none = !find('zzzz').length;
+      find('fold mirror'); input.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+      const picked = await wait(() => /Fold mirror/.test(D.getElementById('panel').textContent));
+      const ok = !bad.length && /^On the bench/.test(fold) && none && picked && !dlg.open;
+      if (!ok) console.warn('found: ' + JSON.stringify([bad, fold, none, picked]));
+      return ok ? 1 : 0;
     },
   },
   {
@@ -19472,6 +19523,45 @@ const TESTS = [
       J.undo(); const back = J.project().elements.length;
       const ok = clear && first < 1e-9 && near < 75 && back === 4;
       if (!ok) console.log('added', JSON.stringify(R), first, near, back);
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part added by a click lands clear of the light, and a circuit block clear of the optics, the view widened where it has no room',
+    why: 'a screen landed across the beam and cut off the bench behind it; a polariser half in the beam; a servo over a small interferometer',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const src = { type: 'source', id: 's', name: 'Src', x: -80, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1 }, end = { type: 'mirror', id: 'e', name: 'End', x: 140, y: 0, angle: 180, length: 25 };
+      const got = [], half = q => [(q.type === 'polariser' || q.type === 'screen' ? 1 : q.size / 2), (q.size || q.length || q.diameter) / 2];
+      for (const light of [{ rays: false, envelope: true, field: false }, { rays: true, envelope: false, field: false }]) for (const kind of ['screen', 'polariser', 'cube']) {
+        J.load({ format: 'jekray', version: 1, light, view: { cx: 0, cy: 0, scale: 3 }, elements: [src, end] }); J.trace();
+        const q = J.byName(J.add(kind)), h = Math.abs(Math.cos(q.angle * Math.PI / 180)) > 0.5 ? half(q)[1] : half(q)[0];
+        got.push([kind, q.x, q.y, Math.abs(q.y) - h > (light.rays ? 0 : 1) && Math.abs(q.y) < 45 && Math.abs(q.x) < 60]);
+      }
+      // 25 mm arms, the view close on them: the block goes beside them, and is in view
+      const arms = [{ ...src, x: -40 }, { type: 'cube', id: 'b', name: 'BS', x: 0, y: 0, size: 12.7 }, { ...end, x: 25 }, { ...end, id: 'f', name: 'End 2', x: 0, y: 25, angle: 270 }, { type: 'detector', id: 'd', name: 'PD', x: 0, y: -40, angle: 90, length: 3.6 }];
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, view: { cx: -10, cy: 0, scale: 6 }, elements: arms }); J.trace();
+      const n = [J.add('elec:servo'), J.add('elec:dc')], B = n.map(k => J.byName(k)), v = J.project().view;
+      const far = B.map(q => arms.every(a => Math.hypot(q.x - a.x, q.y - a.y) > 12)), cv = rigDoc().getElementById('stage').getBoundingClientRect(), seen = B.map(q => Math.abs(q.x - v.cx) * v.scale < cv.width / 2 && Math.abs(q.y - v.cy) * v.scale < cv.height / 2);
+      const off = B.map(q => Math.abs(q.y) > 8 && !(Math.abs(q.x) < 8 && q.y < 25 && q.y > -40));        // (clear of both arms' light)
+      const ok = got.every(g => g[3]) && [far, seen, off].every(l => l.every(Boolean));
+      if (!ok) console.warn('added: ' + JSON.stringify([got, B.map(q => [q.x, q.y]), far, seen, off, v.scale]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part locked in place refuses a typed position or angle and says why, as it refuses a drag; its other settings are typed as before',
+    why: 'X typed on a locked screen moved it, and nothing said it was locked',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const D = rigDoc(), W = rigWin(), frames = async (n = 3) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'screen', id: 'D', name: 'Scr', x: 44, y: 3, angle: 180, length: 40, locked: true }] }); J.select('Scr'); await frames();
+      const type = async (path, v) => { const i = D.querySelector('#panel input[data-path="' + path + '"]'); i.focus(); i.value = v; i.dispatchEvent(new W.Event('input', { bubbles: true })); await frames(1);
+        const during = J.byName('Scr')[path]; i.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); i.dispatchEvent(new W.Event('change', { bubbles: true })); i.blur(); await frames();
+        return [during, J.byName('Scr')[path], D.body.textContent.includes('Scr is locked in place')]; };
+      const undo0 = D.getElementById('btnUndo').disabled, x = await type('x', '10'), a = await type('angle', '90'), undo1 = D.getElementById('btnUndo').disabled, len = await type('length', '30');
+      const ok = x[0] === 44 && x[1] === 44 && x[2] && a[1] === 180 && undo0 === undo1 && len[1] === 30;
+      if (!ok) console.warn('locked: ' + JSON.stringify([x, a, undo0, undo1, len]));
       return ok ? 1 : 0;
     },
   },

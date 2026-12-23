@@ -76,6 +76,9 @@ export function splitChain(src) {
   }
   return out;
 }
+/* how many lasers launches are of, by their coherence keys: an unpolarised source's s and p halves are launches of their own
+   (…:q0, …:q1) that never interfere, and of one laser */
+export const lasersIn = cohs => new Set(cohs.map(c => String(c).replace(/:q\d+/, ':q'))).size;
 export const splitRoot = src => { const c = splitChain(src); return c[c.length - 1]; };
 /* extra optical path before the launch against the laser's source, and the phase, radians */
 export function splitOffset(src) {

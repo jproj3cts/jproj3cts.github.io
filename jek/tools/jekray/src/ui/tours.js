@@ -12,7 +12,7 @@ import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricWhy, scanBench,
-  metricRaw, metricRead, metricText, metricsFor, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
+  metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen, scanValue, sensitivityGen, studyJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, swUnit, sweepsPref } from './sweeps-window.js';
 import { getPath, setParam } from '../state/params.js';
@@ -322,7 +322,7 @@ function fillMetrics(targetSel, metricSel, famSel) {
   // the light model changed while this is shown: the lists again, and what follows the metric with them if it had to change
   famSel._again = () => { if (lightMode() === mode) return; const k = metricSel.value; fillMetrics(targetSel, metricSel, famSel); if (metricSel.value !== k) metricSel.dispatchEvent(new Event('change')); };
   if (!el) { for (const s of [famSel, metricSel]) s.append(h('option', { value: '', disabled: '', selected: '' }, 'none')); return; }
-  const all = metricsFor(el);
+  const all = metricsOf(el);
   const fams = METRIC_FAMS.filter(([f]) => all.some(m => m.fam === f));
   const option = (value, label, no) => h('option', { value, disabled: no ? '' : undefined, title: no || undefined }, label + (no ? ' (' + no.replace(/^.*: choose /, 'choose ') + ')' : ''));
   const why = new Map(fams.map(([f]) => { const w = all.filter(m => m.fam === f).map(m => metricWhy(el, m)); return [f, w.every(x => x) ? w[0] : '']; }));

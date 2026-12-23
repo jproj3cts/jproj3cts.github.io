@@ -3,11 +3,11 @@ import { glassKey } from '../../core/glass.js';
 import { deg, project } from '../../state/project.js';
 import { lensStacks, lensSurfaces, sagFn } from '../../core/geometry.js';
 import { elementSurfaces } from '../../core/stl.js';
-import { facesCross, frame } from '../../core/mask.js';
+import { facesCross, frame, toLocal } from '../../core/mask.js';
 import { ctx, drawMount, getCss, lightLayer, pathLocal, selInk, surfPoints } from '../render.js';
 import { bindSync, fid, numInput, panel, param, paramCell, radiusRefused, selectBox, selectField, setFid } from '../panel.js';
 import { h } from '../dom.js';
-import { paraxial } from '../../engines/trace.js';
+import { lastTrace, paraxial } from '../../engines/trace.js';
 import { coatingRows, coatingSelect, mountSection, rfLensPatternSection } from '../panels.js';
 import { RF_MAT } from '../../core/rf.js';
 import { clipNote } from '../heavy.js';
@@ -136,7 +136,30 @@ function focalRow(el) {
   return h('div', { class: 'rt-f wide', title: 'Its effective focal length at ' + nm + ' nm (the bench\u2019s first source). Type one to have it: every face\u2019s radius (with its aspheric and diffractive terms) is scaled together, so it keeps its form; its thickness stays.' },
     h('label', { for: id }, 'Focal length (mm)'), inp);
 }
-/* the lens to scale, in its own frame (light from the left): each glass tinted, each face's outline (a coated face in
+/* which way the strongest light reaching a lens goes through it as traced: 1 by its first face, -1 by its last (the lens
+   turned round), 0 when none reaches it. Read where the light first meets the lens, not from its own legs in the glass */
+export function lightWay(el) {
+  const f = frame(el), ss = lensSurfaces(el), a = el.diameter / 2 + 1e-6, B = lastTrace.beams || [];
+  if (!ss.length) return 0;
+  const z = ss.map(s => s.z), x0 = Math.min(...z), x1 = Math.max(...z), mid = (x0 + x1) / 2;
+  let way = 0, top = 0;
+  const take = (dx, dy, P) => { const u = dx * f.c + dy * f.s; if (P > top && Math.abs(u) > 1e-9) { top = P; way = Math.sign(u); } };
+  for (const b of B) if (b.bench === el.bench && b.endEl === el.id && !(b.parent >= 0 && B[b.parent] && B[b.parent].endEl === el.id)) take(b.dx, b.dy, b.w === undefined ? 1 : b.w);
+  if (way) return way;
+  // (rays alone, a lamp's or the Rays model's: the first leg of each that crosses the lens's middle)
+  let n = 0;
+  for (const r of lastTrace.rays || []) {
+    if (r.bench !== el.bench) continue;
+    for (let i = 2; i + 1 < r.pts.length; i += 2) {
+      const p = toLocal(f, r.pts[i - 2], r.pts[i - 1]), q = toLocal(f, r.pts[i], r.pts[i + 1]);
+      if ((p[0] - mid) * (q[0] - mid) > 0 || p[0] === q[0]) continue;
+      if (Math.abs(p[1] + (q[1] - p[1]) * (mid - p[0]) / (q[0] - p[0])) > a) continue;
+      n += Math.sign(q[0] - p[0]); break;
+    }
+  }
+  return Math.sign(n);
+}
+/* the lens to scale, in its own frame: each glass tinted, each face's outline (a coated face in
    its coating's colour, a mirror in silver), its radius beside it, its thickness and diameter dimensioned, and a warning
    where faces cross. A face clicked: its radius */
 function lensDiagram(el, rIn) {
@@ -159,13 +182,15 @@ function lensDiagram(el, rIn) {
     const a = el.diameter / 2;
     let x0 = Infinity, x1 = -Infinity;
     for (const pts of P) for (const [x] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); }
-    const padL = 34, padR = 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
+    // (the light's way through it: in from the side it comes from on the bench, and no arrow where none reaches the lens)
+    const way = lightWay(el), padL = 34, padR = way < 0 ? 46 : 34, padT = 12, padB = 26, sc = Math.min((W - padL - padR) / Math.max(1e-6, x1 - x0), (Hh - padT - padB) / (2 * a));
     const cx = padL + ((W - padL - padR) - (x1 - x0) * sc) / 2 - x0 * sc, cy = padT + (Hh - padT - padB) / 2;
     const X = x => cx + x * sc, Y = y => cy - y * sc;
     const ink = getCss('--jek-ink') || '#222', soft = getCss('--jek-ink-soft') || '#777';
     // the light's way, along the axis
     g.strokeStyle = soft; g.setLineDash([3, 3]); g.lineWidth = 1; g.beginPath(); g.moveTo(6, cy); g.lineTo(W - 6, cy); g.stroke(); g.setLineDash([]);
-    g.fillStyle = soft; g.beginPath(); g.moveTo(14, cy - 4); g.lineTo(22, cy); g.lineTo(14, cy + 4); g.fill();
+    const p0 = way > 0 ? 14 : W - 30;                       // (clear of the diameter's figure at the right)
+    if (way) { g.fillStyle = soft; g.beginPath(); g.moveTo(p0, cy - 4); g.lineTo(p0 + 8 * way, cy); g.lineTo(p0, cy + 4); g.fill(); }
     // each glass between one face and the next, tinted
     for (let i = 0; i + 1 < ss.length; i++) {
       const m = el.materials[Math.min(i, el.materials.length - 1)];

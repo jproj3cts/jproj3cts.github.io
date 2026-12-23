@@ -5,7 +5,7 @@
   "view": {
     "cx": 450,
     "cy": 0,
-    "scale": 0.9
+    "scale": 0.6
   },
   "snap": 0,
   "maxBounces": 40,
@@ -80,8 +80,32 @@
       "mapScale": "lin",
       "mtfFreq": 50,
       "sweeps": {}
+    },
+    {
+      "id": "ytxspace",
+      "type": "draw",
+      "name": "Fringe spacing",
+      "x": 500,
+      "y": 110,
+      "angle": 0,
+      "shape": "text",
+      "text": "Slits 0.5 mm apart, screen 1 m away:\nbright fringes λL/d = 633 nm × 1 m / 0.5 mm = 1.266 mm apart",
+      "size": 24,
+      "align": "center",
+      "fill": "#b8863b",
+      "stroke": "none"
     }
   ],
+  "notes": "Two slits, each 0.1 mm wide and 0.5 mm apart, lit by a 633 nm laser, with a screen 1 m behind them. The bright fringes should be λL/d = 633 nm × 1 m / 0.5 mm = 1.266 mm apart, centre to centre, and the screen’s Diffraction tab, open beside the bench, draws them. The width at half maximum it gives is that of one fringe, about half the spacing (0.63 mm). The fringes fade towards λL/a = 6.33 mm either side of the middle, where light from across each slit of width a cancels, so about eleven show in between. Press Play on the Double slit’s separation: from 0.3 to 0.8 mm the spacing goes from 2.11 mm to 0.79 mm.",
+  "ui": {
+    "sel": "eb4fh4eu",
+    "pins": [],
+    "views": {
+      "eb4fh4eu": {
+        "screenTab": "plots"
+      }
+    }
+  },
   "light": {
     "rays": false,
     "envelope": false,

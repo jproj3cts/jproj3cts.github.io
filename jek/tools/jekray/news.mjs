@@ -7,6 +7,9 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    'A <b>servo-locked bench</b> says which figures are with the loop closed, a scan can close the loop at each step, and drive gains have their units.',
+    'A <b>particle</b>’s trap figures are read where it sits, its diameter can be swept and its scattered power scanned.',
+    'The <b>command search</b> finds the parts on the bench and everyday words; a locked part refuses a typed position and says why; and the double-slit example opens on its fringes with their spacing worked out.',
     '<b>Cavities in Gaussian beams</b> read their steady state, locked or as built, so a detector behind a locked cavity sees the light it passes; an unpolarised source’s circulating power is no longer halved.',
     '<b>Lasers</b>: a laser cavity’s card gives its own finesse, line width and modes, the same in every light model; Scan and Optimise measure its output and circulating power, in mW; and a gain medium with no source on the bench asks for a seed.',
     'Broadband light through a <b>fibre grating or filter</b> keeps its right width and power.',

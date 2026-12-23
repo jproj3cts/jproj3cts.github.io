@@ -14,7 +14,7 @@ Add a Particle from the parts list (Active and atomic) and put it where the ligh
 
 - **Shape**: a sphere, a rod with flat ends (a cylinder), a rod with round ends (a capsule) or a spheroid.
 - **Material**: a glass from JEKray's list, or gold, silver or aluminium. The glasses are taken as lossless. The metals use their measured complex index, so they absorb.
-- **Diameter**, and for a rod or spheroid its **Length** along its axis. A capsule's length includes its round ends. A spheroid shorter than its diameter is oblate.
+- **Diameter**, and for a rod or spheroid its **Length** along its axis. A capsule's length includes its round ends. A spheroid shorter than its diameter is oblate. Sweep the diameter with its ∿, and scan the scattered power, the power collected or the scattering cross-section against it (Sweeps › Scan, **Measured on** the particle).
 - The part's **Angle** is the direction of a rod's or spheroid's axis in the bench plane, and **Axis tilt** its tilt up out of the plane. A tilt of 90° stands the rod upright, and past 90° (to 180°) it leans back over, so a sweep of the tilt can carry it through upright.
 - **Medium**: the bench's where the light is, vacuum, air or water.
 

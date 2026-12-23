@@ -37,9 +37,9 @@ Its output, by way of any electronics (a summing junction to add noise or a swee
 
 | Part | Input | Moves | By |
 |---|---|---|---|
-| Laser (External modulation on) | **fm** | its frequency | **Frequency tuning** (GHz per V) |
-| Laser (External modulation on) | **mod** | its power | **Power modulation** (% per V) |
-| Mirror (**On a piezo** ticked) | **piezo** | its position along its normal | **Piezo** (nm per V) |
+| Laser (External modulation on) | **fm** | its frequency | **Frequency tuning** (GHz/V) |
+| Laser (External modulation on) | **mod** | its power | **Power modulation** (%/V) |
+| Mirror (**On a piezo** ticked) | **piezo** | its position along its normal | **Piezo** (nm/V) |
 | Steering mirror | **turn**, **tip** | its angles | degrees a volt |
 | AOM | **rf** | its drive | |
 | EOM | **mod** | its modulation | |
@@ -58,7 +58,7 @@ Nothing is set to where it should end. The servo starts at its offset, the bench
 - **Fast tones** (a 20 MHz PDH modulation, a lock-in's reference) are carried as tones whose amplitudes the loop moves; a mixer brings them down to the error as it does on the bench. Slower tones and noise are signals in time.
 - **Noise** from a [noise source](/jek/docs/jekray/electronics/noise-source/) (added through a [summing junction](/jek/docs/jekray/electronics/summing-junction/) to a drive, say) is played in time as a random signal of its spectrum.
 
-The time step is set from the loop's own speed (**Time step** at 0); the run lasts **Loop solved for**.
+The time step is set from the loop's own speed (**Time step** at 0); the run lasts **Loop solved for**. A run that ends while the output is still on its way says it has not settled: raise that time.
 
 ### Where a loop is not solved
 
@@ -88,7 +88,13 @@ A loop past its gain margin does not settle: its run in time swings, held by the
 
 ## The panel
 
-The readout gives the error and the output at the end (their means over the run's last tenth), where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
+The readout gives the error and the output at the end (their means over the run's last tenth), where each drive stands from rest (a laser's frequency in Hz, a piezo's travel in nm), the margins, the noise left on the error and on each drive, and how long the solve took. As a sweep plays, the loop is solved for its steps one after another; until a step's answer comes the last figures stay, marked as a moment old. **Loop in time** draws the error and the output through the run; **Loop gain** draws $$|L|$$ and its phase against frequency. Both save as PNG or CSV.
+
+## Loop closed, and the drives at rest
+
+The bench is traced and drawn with the servo's drives at rest. A photodetector the loop holds therefore has two readings, and its panel names them: **loop closed**, where the loop ends, and **drives at rest**. The line under its name is the first, and so is what its **Out port** carries.
+
+A scan, a tolerance study or the optimiser reads the light with the drives at rest, and its result says so, unless the measure is one of **Servo's loop** under **Measured with**: a photodetector's output voltage or power with the loop closed, or the servo's own output and error. Those solve the loop at every setting, which takes a second or two each on a small bench and much longer for a cavity in the diffracted field; the scan can be stopped. Scan the free mirror of a locked interferometer and the detector stays at its setpoint while the servo's output runs. With the servo's **Loop** set to Open none is closed, and these measures are not offered.
 
 In a script, `J.elec.loop('Servo')` returns all of it: the run in time (`t`, `series.e`, `series.u`, each drive's `x`), the loop gain (`f`, `Lre`, `Lim`), `fu`, `pm`, `f180`, `gm`, `osc`, and the noise spectra.
 

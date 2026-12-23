@@ -538,3 +538,47 @@ test('a housed photodetector: its housing is one row of its own, and the detecto
   near(housed, rowOf('det').share, 1e-9, 'the diode’s share, housed or bare');
   say('housed photodetector: diode share', housed, ', housing', housing[0].share);
 });
+
+/* Where the light does not hold the particle, the search for a trap ends far down the beam: the light it is in, and what it
+   scatters, are read where the particle is, not there. Closed forms: 2P/(pi w^2) on the axis of the beam, and the
+   scattering cross-section times it. */
+test('no trap: the Trap tab\u2019s light and scattering are the particle\u2019s own place\u2019s', async () => {
+  const SS = await import('../../src/engines/screen-stats.js');
+  const collimated = laser({ wavelength: 1064, power: 1, w0: 2, x: -60, z0: 0 });
+  for (const [name, o, off] of [['on the axis', {}, 0], ['moved 1 mm across by its offset', { scatDx: 1000 }, 1]]) {
+    await open([collimated, particle({ x: -25, trapR: 100, ...o })]);
+    const el = getEl('p'), S = SC.scatterNow(el), T = SS.trapReport(el, SC.particleTrapNow(el));
+    assert.equal(T.trap, false);
+    const I = 2 * 1e-3 / (Math.PI * 4e-6) * Math.exp(-2 * off * off / 4);                       // W/m^2 (w is w0: 35 mm of an 11.8 m Rayleigh range)
+    near(T.I, I, 2e-3, 'irradiance ' + name);
+    near(T.I, S.I0, 2e-3, 'against the Scattering tab, ' + name);
+    near(T.Psc, S.Psca, 2e-2, 'scattered power, ' + name);                                       // (Rayleigh here, Mie there)
+    near(T.Fscat, T.Psc / 299792458, 1e-6, 'one beam\u2019s radiation pressure, ' + name);
+    say(name, T.I, S.I0, T.Psc, S.Psca);
+  }
+});
+/* The closed form: a small sphere scatters as the sixth power of its diameter */
+test('a particle\u2019s diameter is a setting that can be scanned, and its scattered power a measure: d to the sixth', async () => {
+  const O = await import('../../src/ui/optimise.js'), P = await import('../../src/state/params.js');
+  for (const scatLight of [true, false]) {
+    await open([laser(), particle({ trapR: 10, scatLight, sweeps: { trapD: { min: 10, max: 40, freq: 0.5, phase: 0, wave: 'sine' } } })]);
+    const el = getEl('p');
+    assert.ok(O.measurable().includes(el));
+    assert.equal(P.getPath(el, 'trapD'), 20); assert.ok(el.sweeps.trapD, 'its sweep is kept as the file opens');
+    const p = O.scanSweep(el, 'trapD', el, 'psca', 3).map(q => q.raw);
+    near(p[1] / p[0], (25 / 10) ** 6, 2e-3); near(p[2] / p[0], 4 ** 6, 5e-3);
+    assert.equal(el.trapR, 10, 'and it is put back');
+    const S = SC.scatterNow(el, { trap: false }); near(O.metricRaw(el, 'psca'), S.Psca * 1e9, 1e-12);
+    P.setParam(el, 'trapD', 0.1); assert.equal(el.trapR, 1);
+  }
+});
+test('the beams at a particle are named for what they are: one unpolarised source\u2019s halves are not separate lasers', async () => {
+  const { beamsSaid } = await import('../../src/ui/scatter.js'), SS = await import('../../src/engines/screen-stats.js');
+  const back = laser({ id: 'l2', name: 'Laser 2', x: 40, angle: 180, z0: 40 });
+  for (const [els, want] of [[[laser()], /^one beam$/], [[laser({ pol: 'unpolarised' })], /^2 beams, the s and p halves of one unpolarised source/], [[laser(), back], /^2 beams, from separate lasers$/],
+    [[laser({ pol: 'unpolarised' }), back], /^3 beams, from 2 lasers, an unpolarised one/]]) {
+    await open([...els, particle({ x: 0 })]);
+    const el = getEl('p'), S = SC.scatterNow(el), T = SS.trapReport(el, SC.particleTrapNow(el));
+    assert.match(beamsSaid(S), want); assert.match(beamsSaid(T), want);
+  }
+});

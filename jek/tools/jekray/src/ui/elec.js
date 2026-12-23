@@ -10,7 +10,7 @@ import {
   CHOP_HUB, CUSTOM_DC_MAX, CUSTOM_DC_TYPES, DARK, ELEC_KINDS, elecFit, ELEC_YELLOW, INK, NODE_PORT, NODE_R, PITCH, boxH, circ,
   customDcFunction, customDcValue, elecExtra, elecNoiseRms, elecPsdAt, isDet, isLaser, SCOPE_MEAS, line, partner, portList, scopeExt, scopeSignals, signalOf, solve, specSignal, elecPortNames, ELEC, STEER_SLOW_HZ
 } from '../engines/elec.js';
-import { loopOf } from '../engines/loop.js';
+import { loopOf, loopSystem } from '../engines/loop.js';
 import { INST } from './instruments.js';
 import { playing } from './sweeps.js';
 import { helpLine, bindSync, panel, param, propTable, readRow, selectField, textField } from './panel.js';
@@ -232,31 +232,40 @@ function servoLine(cv, xs, ys, sx, sy, opt = {}) {
   drawAxes(c, A, xr, [lo, hi], sx, sy, { noGrid: false });
 }
 function servoPlots(el) {
-  const L = loopOf(el);
-  if (!L || !L.series || !L.t || L.t.length < 2) return;
-  const tv = L.t, eT = h('canvas', { style: 'width:100%;display:block;margin-top:0.25rem', 'aria-label': 'The error through the run' });
-  const uT = h('canvas', { style: 'width:100%;display:block;margin-top:0.25rem', 'aria-label': 'The output through the run' });
-  const gB = h('canvas', { style: 'width:100%;display:block;margin-top:0.25rem', 'aria-label': 'The loop gain\u2019s size against frequency' });
-  const pB = h('canvas', { style: 'width:100%;display:block;margin-top:0.25rem', 'aria-label': 'The loop gain\u2019s phase against frequency' });
-  panel.append(h('h3', null, 'Loop in time'), eT, uT, plotSaveRow(eT));
-  const sxT = { kind: 's', title: 'time' }, fV = v => ELEC.fmtSig(v, 'V');
-  bindSync(eT, () => servoLine(eT, tv, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0 }));
-  bindSync(uT, () => servoLine(uT, tv, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV }));
-  plotCsv(eT, el.name + ' loop in time', ['time_s', 'error_V', 'output_V', ...(L.acts || []).map(a => a.name + '_' + a.port + '_V')], () => tv.map((t, i) => [t, L.series.e[i], L.series.u[i], ...(L.acts || []).map(a => a.x ? a.x[i] : '')]));
-  if (L.Lre && L.Lre.length) {
-    const f = L.f, lf = f.map(Math.log10), mag = f.map((_, i) => { const m = Math.hypot(L.Lre[i], L.Lim[i]); return m > 0 ? 20 * Math.log10(m) : NaN; });
+  const Sys = loopSystem();
+  if (!Sys || !Sys.servos.includes(el)) return;
+  // (each drawn from the loop's answer as it then is: it comes after the panel is built, and another as the bench changes or
+  // a sweep plays)
+  const canvas = says => h('canvas', { style: 'width:100%;display:block;margin-top:0.25rem', 'aria-label': says });
+  const eT = canvas('The error through the run'), uT = canvas('The output through the run');
+  const gB = canvas('The loop gain\u2019s size against frequency'), pB = canvas('The loop gain\u2019s phase against frequency');
+  const time = h('div', { hidden: '' }, h('h3', null, 'Loop in time'), eT, uT, plotSaveRow(eT)), gain = h('div', { hidden: '' }, h('h3', null, 'Loop gain'), gB, pB, plotSaveRow(gB));
+  panel.append(time, gain);
+  const sxT = { kind: 's', title: 'time' }, fV = v => ELEC.fmtSig(v, 'V'), sxF = { kind: 'plain', title: 'frequency', fmt: v => fmtHz(Math.pow(10, v)) };
+  const inTime = () => { const L = loopOf(el); return L && L.series && L.t && L.t.length > 1 ? L : null; };
+  // the loop gain's size and phase over the frequencies where it has any worth drawing (i0 to i1)
+  const inFreq = () => {
+    const L = loopOf(el);
+    if (!L || !L.Lre || !L.Lre.length) return null;
+    const mag = L.f.map((_, i) => { const m = Math.hypot(L.Lre[i], L.Lim[i]); return m > 0 ? 20 * Math.log10(m) : NaN; });
     let prev = null;
-    const ph = f.map((_, i) => { let a = Math.atan2(L.Lim[i], L.Lre[i]) * 180 / Math.PI; if (prev !== null) { while (a - prev > 180) a -= 360; while (a - prev < -180) a += 360; } prev = a; return a; });
-    // where the loop has any gain worth drawing
+    const ph = L.f.map((_, i) => { let a = Math.atan2(L.Lim[i], L.Lre[i]) * 180 / Math.PI; if (prev !== null) { while (a - prev > 180) a -= 360; while (a - prev < -180) a += 360; } prev = a; return a; });
     const keep = mag.map(m => isFinite(m) && m > -80), i0 = Math.max(0, keep.indexOf(true)), i1 = keep.lastIndexOf(true);
-    if (i1 > i0) {
-      const sl = a => a.slice(i0, i1 + 1), sxF = { kind: 'plain', title: 'frequency', fmt: v => fmtHz(Math.pow(10, v)) };
-      panel.append(h('h3', null, 'Loop gain'), gB, pB, plotSaveRow(gB));
-      bindSync(gB, () => servoLine(gB, sl(lf), [sl(mag)], sxF, { kind: 'plain', title: '|L|, dB' }, { mark: 0 }));
-      bindSync(pB, () => servoLine(pB, sl(lf), [sl(ph)], sxF, { kind: 'plain', title: 'phase, \u00b0' }, { mark: -180 }));
-      plotCsv(gB, el.name + ' loop gain', ['f_Hz', 'L_re', 'L_im', 'L_dB', 'phase_deg'], () => f.map((q, i) => [q, L.Lre[i], L.Lim[i], mag[i], ph[i]]));
-    }
-  }
+    return i1 > i0 ? { L, mag, ph, cut: a => a.slice(i0, i1 + 1) } : null;
+  };
+  bindSync(time, () => {
+    const L = inTime(); time.hidden = !L; if (!L) return;
+    servoLine(eT, L.t, [L.series.e], sxT, { kind: 'plain', title: 'error', fmt: fV }, { mark: 0 });
+    servoLine(uT, L.t, [L.series.u], sxT, { kind: 'plain', title: 'output', fmt: fV });
+  });
+  bindSync(gain, () => {
+    const G = inFreq(); gain.hidden = !G; if (!G) return;
+    const lf = G.cut(G.L.f.map(Math.log10));
+    servoLine(gB, lf, [G.cut(G.mag)], sxF, { kind: 'plain', title: '|L|, dB' }, { mark: 0 });
+    servoLine(pB, lf, [G.cut(G.ph)], sxF, { kind: 'plain', title: 'phase, \u00b0' }, { mark: -180 });
+  });
+  plotCsv(eT, el.name + ' loop in time', ['time_s', 'error_V', 'output_V', ...Sys.acts.map(a => a.el.name + '_' + a.port + '_V')], () => { const L = inTime(); return L ? L.t.map((t, i) => [t, L.series.e[i], L.series.u[i], ...(L.acts || []).map(a => a.x ? a.x[i] : '')]) : []; });
+  plotCsv(gB, el.name + ' loop gain', ['f_Hz', 'L_re', 'L_im', 'L_dB', 'phase_deg'], () => { const G = inFreq(); return G ? G.L.f.map((q, i) => [q, G.L.Lre[i], G.L.Lim[i], G.mag[i], G.ph[i]]) : []; });
 }
 let customDcEditorId = 0;
 /* what has been typed in a block's editor and not applied yet, by the part: the panel is built again whenever
@@ -497,7 +506,7 @@ function elecOpticPanel(el) {
     if (!el.ext) return;
     if (el.modk === undefined) el.modk = 100;
     if (el.fmk === undefined) el.fmk = 1;
-    rows.append(param('Power modulation (% per V)', el, 'modk'), param('Frequency tuning (GHz per V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
+    rows.append(param('Power modulation (%/V)', el, 'modk'), param('Frequency tuning (GHz/V)', el, 'fmk'), ...actRows(el, ['modBw', 'fmBw', 'fmF0', 'fmQ']));
     what = 'Its mod input sets the power: P = P₀ (1 + m v), never below zero. Its fm input tunes its frequency: Δν = k v (its wavelength shortens as the frequency rises), so a cell’s line, a cavity or an etalon turns it into a change in power.';
   } else if (steerable) {
     // a mirror steered by a signal: offered on a bench with electronics (or a mirror that is one already)
@@ -532,14 +541,14 @@ function elecOpticPanel(el) {
       changed(true);
     });
     panel.append(h('label', { class: 'rt-check' }, pz, 'On a piezo: a piezo input that moves it along its normal'));
-    if (el.piezo) rows.append(param('Piezo (nm per V)', el, 'piezoK', { wide: true }), ...actRows(el, ['piezoF0', 'piezoQ']));
+    if (el.piezo) rows.append(param('Piezo (nm/V)', el, 'piezoK', { wide: true }), ...actRows(el, ['piezoF0', 'piezoQ']));
     if (!el.steer) {
       if (!el.piezo) return;
       panel.append(rows);
       panel.append(h('p', { class: 'note', style: 'margin-top:0.4rem' }, 'Its piezo input moves the mirror along its normal by k v (toward the light it faces for v > 0), so a cavity it closes changes length. With a resonance set, the mirror follows the drive as a driven oscillator would.'));
       return;
     }
-    rows.append(param('Turn (° per V)', el, 'steerK', { wide: true }), ...actRows(el, ['steerF0', 'steerQ']));
+    rows.append(param('Turn (°/V)', el, 'steerK', { wide: true }), ...actRows(el, ['steerF0', 'steerQ']));
     const [pa, pt] = ELEC.steerPose(el), quick = ELEC.steerTones(el, false), slow = ELEC.steerTones(el, true), fmt = v => (v >= 0 ? '+' : '\u2212') + (+Math.abs(v).toPrecision(4)) + '\u00b0';
     if (pa || pt || quick || slow) rows.append(h('p', { class: 'note wide', id: 'steerNow' }, (slow ? '' : 'Now ' + fmt(pa) + ' turned, ' + fmt(pt) + ' tipped from the angle and tip set above.')
       + (slow ? ' Its drive is slow enough to watch: the bench shows it moving.' : '') + (quick ? ' A drive quicker than ' + STEER_SLOW_HZ + ' Hz is not drawn: the bench shows the mirror at its mean, and photodetectors follow the motion.' : '')));
@@ -547,7 +556,7 @@ function elecOpticPanel(el) {
   } else {
     const key = isLaser(el) ? 'modk' : el.kind === 'aom' || el.type === 'aom' ? 'vsat' : 'vpi', d = { modk: 100, vsat: 1, vpi: 5 }[key];
     if (el[key] === undefined) el[key] = d;
-    rows.append(param({ modk: 'Modulation (% per V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
+    rows.append(param({ modk: 'Modulation (%/V)', vsat: 'RF in for full efficiency (V)', vpi: 'Vπ (V)' }[key], el, key, { wide: true }), ...actRows(el, key === 'vsat' ? ['rfBw'] : key === 'vpi' ? ['modBw'] : []));
     what = { modk: 'Its mod input sets the power: P = P₀ (1 + m v), never below zero.',
       vsat: 'Its rf input sets the RF level: the diffracted share is the efficiency set times sin²(π v / 2 V_full), so 0 V diffracts nothing.',
       vpi: el.emode === 'amplitude' ? 'Its mod input adds to the bias: v = Vπ moves it 180°.' : 'Its ' + ((X.find(P => P.elec === 'in') || {}).name || 'mod') + ' input adds a phase of π v / Vπ to the light through it (seen where it interferes).' }[key];

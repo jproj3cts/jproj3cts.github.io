@@ -59,3 +59,13 @@ test('every prompt is counted as <where>.<answer>, a token the API takes, under 
   for (const w of ['share', 'save', 'return', 'shared', 'tour', 'menu', 'export']) assert.ok(wheres.has(w), w + ' is not counted');
   for (const w of wheres) assert.ok(known.has(w), 'the usage report does not name the prompt ' + w);
 });
+test('the note on a bench worked on opens only in a quiet moment', async () => {
+  const { QUIET_MS, quietNow, workDue } = await import('../../src/core/nudge.js');
+  const calm = { held: false, still: QUIET_MS, measuring: false, running: false, open: false, typing: false, under: false };
+  assert.equal(quietNow(calm), true);
+  for (const k of ['held', 'measuring', 'running', 'open', 'typing', 'under']) assert.equal(quietNow({ ...calm, [k]: true }), false, k);
+  assert.equal(quietNow({ ...calm, still: QUIET_MS - 1 }), false, 'the pointer or a key a moment ago');
+  assert.equal(quietNow({ ...calm, still: undefined }), false);
+  // not dropped: looked at again
+  assert.equal(workDue({ on: true, signedOut: true, asked: false, parts: 2, edits: 3, since: 0, busy: true }), 'later');
+});

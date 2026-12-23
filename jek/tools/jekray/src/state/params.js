@@ -21,6 +21,7 @@ import { gaussFromFan } from '../engines/cavity.js';
 export function getPath(el, path) {
   // a free-space part's place out of the plane: kept only when not the default
   if (path === 'z' || path === 'tip' || path === 'roll') return path === 'z' ? zOf(el) : el[path] || 0;
+  if (path === 'trapD') return el.trapR > 0 ? 2 * el.trapR : undefined;      // a particle's diameter, kept as its radius
   let o = el;
   for (const k of path.split('.')) { if (o === null || o === undefined) return undefined; o = o[k]; }
   return o;
@@ -115,6 +116,7 @@ export function setParam(el, path, v) {
   }
   if (keys[0] === 'gaps') v = Math.max(0, v);
   if (!keys.length && (last === 'z' || last === 'tip' || last === 'roll')) { ({ z: setZ, tip: setTip, roll: setRoll })[last](el, v); return; }
+  if (path === 'trapD') { el.trapR = Math.max(1, v / 2); return; }
   o[last] = v;
   if (el.type === 'ccd') ccdSettle(el);                   // its pixels kept in range, its width its pixels' own
   if (keys[0] === 'mount') { el.mount = normMount(el.mount); return; }          // a flange's sizes, kept to what can be made

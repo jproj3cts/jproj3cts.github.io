@@ -247,7 +247,7 @@ function makeMap(Sys, others) {
       if (!Number.isFinite(P.dc)) return { refused: D.el.name + '\u2019s light is not worked out' };
       const S = ELEC_IN.detOutput(D.el, P, () => {}, D.ch);
       if (S.refused) return { refused: D.el.name + '\u2019s output is not worked out (' + S.refused + ')' };
-      out.push({ dc: S.dc, T: S.tones.map(t => ({ f: t.f, re: t.re, im: t.im })), psd: S.psd });
+      out.push({ dc: S.dc, mw: P.dc, T: S.tones.map(t => ({ f: t.f, re: t.re, im: t.im })), psd: S.psd });
     }
     return out;
   });
@@ -356,7 +356,10 @@ function extIn(S, fFast) {
 }
 
 /* ---------- the solve ---------- */
-const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null };
+// (landed: the last answer that came, { Sys, R }: what a servo's loop is shown as while the bench has moved on from it, as a
+// sweep plays, and the next is worked out)
+const LS = { busy: 0, cache: new Map(), asked: null, gen: 0, last: null, landed: null, ms: Infinity }, LOOP_KEEP = 64;
+const landed = Sys => LS.landed && LS.landed.Sys === Sys ? LS.landed.R : null;
 const canHere = () => TEST_MODE || !hooks.fieldWorker();
 /* where the loop's solve stands, for the steady solve's key */
 export function loopState(lkey) {
@@ -376,31 +379,54 @@ export function loopSeeds(lkey) {
   if (!R && STUDY.step && !LS.busy) R = studyAnswer('loop|' + lkey, () => { const o = loopRun(); keepLoop(lkey, o); return o; }, () => hooks.fwRequest('loop', 'loop', {}).then(o => { if (!o || !o.R) return undefined; keepLoop(lkey, o.R); LS.gen++; return o.R; })) || null;
   else if (!R && canHere()) { R = loopRun(); keepLoop(lkey, R); }
   if (!R && !STUDY.step) askLoop(lkey);
+  if (R && !STUDY.step) LS.landed = { Sys, R };
+  const old = R || STUDY.step ? null : landed(Sys);
   for (const S of Sys.servos) {
-    const Q = R && R.servos[S.id];
+    const Q = R && R.servos[S.id], was = old && old.servos[S.id];
+    const held = q => { const o = flat(q.u); if (q.psdU) o.psd = Float64Array.from(q.psdU); return o; };
     // (a loop that could not be solved: its output is not worked out, and nor is anything it drives)
-    if (Q && Q.refused) M.set(S.id, { S: ELEC_IN.refusedSig('V', Q.refused), notes: Q.notes || [] });
-    else if (Q) { const o = flat(Q.u); if (Q.psdU) o.psd = Float64Array.from(Q.psdU); M.set(S.id, { S: o, notes: Q.notes || [] }); }
-    else M.set(S.id, { S: flat(offOf(S)), notes: [R ? 'Not in a loop through the light' : 'Working out the loop\u2026'] });
+    if (Q && Q.refused) M.set(S.id, { S: ELEC_IN.refusedSig('V', Q.refused, 'the servo\u2019s loop is not solved'), notes: Q.notes || [] });
+    else if (Q) M.set(S.id, { S: held(Q), notes: Q.notes || [] });
+    // (still being worked out: where the last answer left it, else at its offset)
+    else M.set(S.id, { S: was && !was.refused ? held(was) : flat(offOf(S)), notes: [R ? 'Not in a loop through the light' : 'Working out the loop\u2026'] });
   }
   return M;
 }
-function keepLoop(lkey, R) { LS.cache.set(lkey, R); if (LS.cache.size > 8) LS.cache.delete(LS.cache.keys().next().value); }
+function keepLoop(lkey, R) { LS.cache.set(lkey, R); if (LS.cache.size > LOOP_KEEP) LS.cache.delete(LS.cache.keys().next().value); }
+/* A new request for the loop drops the one being solved for the bench as it was: right for an edit, but a sweep playing
+   changes the bench quicker than a loop is solved, and none would ever be finished. So while one plays, or where the last
+   took under LOOP_WAIT, the one at work is let finish, and the next asked for as its answer comes (the panel then reads
+   the loop again) */
+const LOOP_WAIT = 3000;
 function askLoop(lkey) {
-  if (LS.asked === lkey) return;
+  if (LS.asked === lkey || (LS.asked && (hooks.playing() || LS.ms < LOOP_WAIT))) return;
   LS.asked = lkey;
+  const Sys = loopSystem();
   hooks.fwRequest('loop', 'loop', {}).then(o => {
     if (LS.asked === lkey) LS.asked = null;
     if (!o || !o.R) return;
-    keepLoop(lkey, o.R); LS.gen++;
+    keepLoop(lkey, o.R); LS.gen++; LS.ms = o.R.ms;
+    // (the answer the readouts show meanwhile, though the bench may be past it: a sweep's playing leaves each behind)
+    if (loopSystem() === Sys) LS.landed = { Sys, R: o.R };
     hooks.syncPanel(); hooks.requestRender();
   }).catch(() => { if (LS.asked === lkey) LS.asked = null; });
 }
-/* the loop's answer for a servo as the bench stands, for its panel: null while it is worked out */
+/* the loop's answer for a servo as the bench stands, for its panel; while that is worked out, the last answer that came
+   (old: true), of the bench a moment before; null before there is one */
 export function loopOf(el) {
   solve();
-  const R = LS.last && LS.cache.get(LS.last);
-  return R && R.servos && R.servos[el.id] ? Object.assign({ evals: R.evals, ms: R.ms, t: R.t, acts: R.acts, f: R.f, dt: R.dt, N: R.N, loopNotes: R.notes }, R.servos[el.id]) : null;
+  const now = LS.last && LS.cache.get(LS.last), R = now || LS.last && landed(loopSystem());
+  return R && R.servos && R.servos[el.id] ? Object.assign({ ...(now ? {} : { old: true }), evals: R.evals, ms: R.ms, t: R.t, acts: R.acts, f: R.f, dt: R.dt, N: R.N, loopNotes: R.notes }, R.servos[el.id]) : null;
+}
+/* The bench's servo loops as its figures stand: null with no loop through the light, or with every servo's lock off; else
+   { servos, refused (not solved, so the drives are at rest), R: the answer for the bench as it is, or null while it is
+   worked out, old: the last one that came } */
+export function loopStand() {
+  const Sys = loopSystem();
+  if (!Sys || Sys.servos.every(S => S.lock === 'off')) return null;
+  solve();
+  const R = (LS.last && LS.cache.get(LS.last)) || null, old = R ? null : landed(Sys), Q = R || old;
+  return { servos: Sys.servos, dets: Sys.dets, R, old, refused: !!Q && Sys.servos.every(S => (Q.servos[S.id] || {}).refused) };
 }
 function lpBenchKey() {
   const els = project.elements.filter(e => e.type === 'elec' && ELEC_KINDS[e.kind]);
@@ -505,8 +531,10 @@ function loopRun0() {
   if (Map0.over) notes.push('The drive went further than ' + LOOP_EVALS + ' traces of the bench reach: the loop is solved to ' + fmtT(run.tEnd) + ', where the traces ran out');
   // where it ends: the drives' and the outputs' mean over its last tenth
   const xEnd = run.xEnd, uEnd = run.uEnd;
-  const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits);
-  const out = { key, t: run.t, f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes };
+  const lin = linear(Sys, R0, Map0, xEnd, uEnd, cavPole, false, run.limits), end = Map0.exact(xEnd);
+  const out = { key, t: run.t, f: Array.from(ELEC_IN.FG), dt, N: run.n, evals: Map0.evals, ms: 0, servos: {}, acts: [], notes,
+    // (what each photodiode in the loop reads there, for the readouts: engines/elec.js loopReading)
+    dets: Object.fromEntries(Sys.dets.map((D, j) => [D.el.id, end && !D.ch ? { V: end[j].dc, mw: end[j].mw } : null]).filter(q => q[1])) };
   Sv.forEach((S, i) => {
     const q = lin ? lin.servos[i] : null, nts = servoNotes.get(S.id);
     if (lin && lin.servos[i].limit) nts.push('Its integrator stands at its limit (' + fmtV(S.ilim) + ')');
@@ -514,6 +542,7 @@ function loopRun0() {
     if (atRail) nts.push('Its output ends at the end of its range');
     // (held at its rail, its loop passes nothing on where it ends: whether its sign is wrong is read where it started)
     if ((q && q.wrongSign) || (atRail && lin0 && lin0.servos[i].wrongSign)) nts.push('Round the loop its gain is negative at low frequencies: it pushes the drive away from where its error is zero (change its Sign)');
+    else if (run.moving[i]) nts.push('Not settled: its output is still moving at the end of the run (by ' + fmtV(run.moving[i].by) + ' over its last tenth), so its figures are of that moment and not of where it settles. Raise \u201cLoop solved for\u201d');
     out.servos[S.id] = Object.assign({ u: uEnd[i], e: run.eEnd[i], eRms: run.eRmsEnd[i], series: { e: run.e[i], u: run.u[i] }, osc: run.osc[i], notes: nts.concat(notes) },
       q ? { Lre: q.Lre, Lim: q.Lim, fu: q.fu, pm: q.pm, f180: q.f180, gm: q.gm, psdE: q.psdE, psdU: q.psdU } : {});
   });
@@ -768,7 +797,7 @@ function timeRun(Sys, R0, M, o) {
     return { D, key: pkey(D.el.id, D.idx), lag, amp, nz: null, lim: !D.ch && D.el.diode ? 0 : num(D.el.vmax, 0) };
   });
   const E0 = M.read(o.x0);
-  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), limits: Sv.map(() => false) };
+  if (!E0) return { t: [0], n: 0, tEnd: 0, xEnd: o.x0, uEnd: Sv.map(offOf), eEnd: Sv.map(() => 0), eRmsEnd: Sv.map(() => 0), e: Sv.map(() => []), u: Sv.map(() => []), x: A.map(() => []), osc: Sv.map(() => null), moving: Sv.map(() => null), limits: Sv.map(() => false) };
   const X0 = M.exact(o.x0) || E0;
   dets.forEach((d, j) => { const ex = X0[j]; d.nz = ex.psd ? series(ex.psd) : null; d.lag.forEach((c, k) => c.hold(o.x0[k])); d.amp.hold(E0[j].dc); });
   // the drives' own response
@@ -800,6 +829,7 @@ function timeRun(Sys, R0, M, o) {
   // what is kept: about 4000 points of each
   const every = Math.max(1, Math.floor(N / 4000)), keepT = [], keepE = Sv.map(() => []), keepU = Sv.map(() => []), keepX = A.map(() => []);
   const tail = Math.max(1, Math.floor(N / 10)), sumX = new Float64Array(nA), sumU = new Float64Array(Sv.length), sumE = new Float64Array(Sv.length), sumE2 = new Float64Array(Sv.length);
+  const thirds = Sv.map(() => [0, 0, 0]);          // (each output summed over the run's last three tenths: is it still on its way?)
   const half = Math.floor(N / 2), uHalf = Sv.map(() => []);
   let x = o.x0.slice(), n = 0, tEnd = 0;
   const xd = A.map(() => 0);
@@ -835,6 +865,7 @@ function timeRun(Sys, R0, M, o) {
         val.set(pkey(S.id, nInOf(S)), { s: u, T: [] });
         if (n % every === 0) { keepE[i].push(e); keepU[i].push(u); }
         if (n >= N - tail) { sumU[i] += u; sumE[i] += e; sumE2[i] += e * e; }
+        if (n >= N - 3 * tail) thirds[i][2 - Math.floor((N - 1 - n) / tail)] += u;
         if (n >= half) uHalf[i].push(u);
         continue;
       }
@@ -872,8 +903,18 @@ function timeRun(Sys, R0, M, o) {
     if (Math.sqrt(gaps.reduce((a, g) => a + (g - gm) ** 2, 0) / gaps.length) > 0.1 * gm) return null;
     return { f: (cross.length - 1) / ((cross[cross.length - 1] - cross[0]) * dt), amp };
   });
+  // still on its way at the end: its mean over the last tenth on past the one before as that was past its own, by more
+  // than it strays within a tenth (noise), and what is left, at the rate the steps shrink, over a 500th of the way it came
+  const moving = thirds.map((T, i) => {
+    if (!got || osc[i] || N < 100) return null;
+    const [a, b, c] = T.map(v => v / tail), d1 = b - a, d2 = c - b, r = d2 / d1, U = uHalf[i].slice(-tail);
+    if (!(d1 * d2 > 0)) return null;
+    const sd = Math.sqrt(U.reduce((s, u) => s + (u - c) ** 2, 0) / U.length), way = Math.max(...keepU[i], c) - Math.min(...keepU[i], c);
+    const left = r < 0.98 ? Math.abs(d2) * r / (1 - r) : Infinity;
+    return Math.abs(d2) > sd && left > way / 500 ? { by: d2 } : null;
+  });
   const limits = sv.map((q, i) => Sv[i].ki !== 0 && Math.abs(q.I) >= 0.999 * Math.max(0, Sv[i].ilim));
-  return { t: keepT, n, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, limits, refused };
+  return { t: keepT, n, tEnd, xEnd, uEnd, eEnd, eRmsEnd, e: keepE, u: keepU, x: keepX, osc, moving, limits, refused };
 }
 /* a block's step in time: (inputs, t, n) -> its outputs, each { s, T } */
 function makeRun(E, dt, fFast, series, why) {

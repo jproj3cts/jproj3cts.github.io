@@ -26,7 +26,7 @@ import { binCache } from './screen-stats.js';
 import { cdiv, cmul } from '../core/numeric.js';
 import { besselJn } from '../core/special.js';
 import { compileSignalFunction } from '../core/mask.js';
-import { loopOf, loopSeeds, loopState, loopSystem } from './loop.js';
+import { loopOf, loopSeeds, loopStand, loopState, loopSystem } from './loop.js';
 
 export const ELEC_YELLOW = '#f2c14e';
 export const DARK = '#2b2617';
@@ -612,8 +612,11 @@ function commonF0(T, hmax) {
   for (let k = 1; b / k >= top / hmax * (1 - 1e-9); k++) if (ok(b / k)) return b / k;
   return 0;
 }
-/* a signal that is not worked out, and why: it reads nothing, and every block it reaches is refused too */
-function refusedSig(unit, why) { const S = zero(unit || 'V'); S.refused = why; return S; }
+/* a signal that is not worked out, and why: it reads nothing, and every block it reaches is refused too. cause: what kept
+   it from being worked out where that is not a clipping (a loop not solved, a light model that does not read it), carried
+   on with it, so what it reaches says that */
+function refusedSig(unit, why, cause) { const S = zero(unit || 'V'); S.refused = why; if (cause) S.cause = cause; return S; }
+const upstreamWhy = S => S.cause ? 'not worked out (' + S.cause + ')' : 'clipped upstream and not worked out';
 /* the standard normal's distribution and density (erf by Abramowitz and Stegun 7.1.26, to 1.5e-7) */
 function stdPhi(x) {
   const z = Math.abs(x) / Math.SQRT2, t = 1 / (1 + 0.3275911 * z);
@@ -919,7 +922,7 @@ export function solve(lite) {
   const seeds = lite ? null : loopSeeds(lkey), key = lite ? '' : key0 + loopState(lkey);
   if (!lite && memo.key === key) return memo.R;
   const feed = new Map(wires.map(F => [pkey(...F.b), F.a]));     // an input's port, to the output wired to it
-  const out = new Map(), warn = new Map(), state = new Map(), lock = new Map();
+  const out = new Map(), warn = new Map(), state = new Map(), lock = new Map(), light = new Map();   // (light: what each photodetector takes in with the drives as they are, mW)
   const note = (el, msg) => { if (!warn.has(el.id)) warn.set(el.id, []); if (!warn.get(el.id).includes(msg)) warn.get(el.id).push(msg); };
   const byId = new Map(els.map(e => [e.id, e]));
   const input = (el, i, allowEmpty = false) => {
@@ -958,7 +961,7 @@ export function solve(lite) {
         const base = portsOf(E).length - elecExtra(E).length;
         elecExtra(E).forEach((P, k) => {
           // (through the actuator's own response, where it has one)
-          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, S: Fa.length ? through(S0, f => factorsH(Fa, f), S0.unit) : S0 }); }
+          if (P.elec === 'in' && feed.has(pkey(E.id, base + k))) { const Fa = actFactors(E, P.name), S0 = input(E, base + k); drives.push({ el: E, port: P.name, S: Fa.length && !S0.refused ? through(S0, f => factorsH(Fa, f), S0.unit) : S0 }); }
         });
         // (a QPD read as its three outputs, each through time on its own)
         if (isDet(E) && elecExtra(E).length) { if (E.qpd) for (const ch of QPD_CH) dets.push({ el: E, ch }); else dets.push({ el: E }); }
@@ -967,11 +970,11 @@ export function solve(lite) {
       // a drive that could not be worked out (clipped upstream): the light it moves is not worked out either
       const bad = drives.filter(D => D.S && D.S.refused);
       if (bad.length) {
-        for (const D of bad) note(D.el, 'Its ' + D.port + ' input is clipped upstream and not worked out: it stands at rest on the bench, and the photodiodes read nothing worked out');
+        for (const D of bad) note(D.el, 'Its ' + D.port + ' input is ' + upstreamWhy(D.S) + ': it stands at rest on the bench, and the photodiodes read nothing worked out');
         for (const D of dets) {
           const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
-          out.set(pkey(E.id, k), refusedSig('V', 'a drive clipped upstream'));
-          if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'A drive on the bench (' + bad[0].el.name + ') is clipped upstream and not worked out: neither is the light here');
+          out.set(pkey(E.id, k), refusedSig('V', bad[0].S.cause ? 'a drive not worked out' : 'a drive clipped upstream', bad[0].S.cause));
+          if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'A drive on the bench (' + bad[0].el.name + ') is ' + upstreamWhy(bad[0].S) + ': neither is the light here');
         }
         curDrives = drives.filter(D => !(D.S && D.S.refused));
         optState = 2;
@@ -982,9 +985,10 @@ export function solve(lite) {
       for (const D of dets) {
         const E = D.el, n = portsOf(E).length, k = D.ch ? n - QPD_CH.length + QPD_CH.indexOf(D.ch) : n - 1;
         const P = OS.P.get(detKey(D)), why = E.type === 'detector' ? detectorReading(E).refused : '';
-        if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model')); continue; }
+        if (why) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, why); out.set(pkey(E.id, k), refusedSig('V', 'not read in this light model', 'its light is not read in this light model')); continue; }
         if (P.pending) { if (D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is being worked out from the diffracted field, at each level of its drive: its output follows when it is'); out.set(pkey(E.id, k), pendingSig('V')); continue; }
         if (P.refused && D.ch !== 'y' && D.ch !== 'sum') note(E, 'Its light is not worked out (' + P.refused + '): neither is its output');
+        if (!P.refused && !D.ch) light.set(E.id, P.dc);
         out.set(pkey(E.id, k), P.refused ? refusedSig('V', P.refused) : detOutput(E, P, m => note(E, m), D.ch));
       }
       for (const m of OS.notes) for (const { el: E, ch } of dets) if (ch !== 'y' && ch !== 'sum' && wires.some(F => F.a[0] === E.id)) note(E, m);
@@ -1007,10 +1011,10 @@ export function solve(lite) {
     // (or one still being worked out: so is everything from it)
     const pendIn = refusedIn >= 0 && !!In[refusedIn].pending;
     if (refusedIn >= 0 && (el.kind === 'scope' || el.kind === 'spec'))
-      In.forEach((S, i) => { if (S && S.refused) note(el, 'Input ' + K.ins[i] + (S.pending ? ' is still being worked out: it is drawn when it is' : ' is clipped upstream and not worked out: it is not drawn')); });
+      In.forEach((S, i) => { if (S && S.refused) note(el, 'Input ' + K.ins[i] + (S.pending ? ' is still being worked out: it is drawn when it is' : ' is ' + upstreamWhy(S) + ': it is not drawn')); });
     if (refusedIn >= 0 && el.kind !== 'scope' && el.kind !== 'spec') {
-      note(el, 'Input ' + K.ins[refusedIn] + (pendIn ? ' is still being worked out: so is this' : ' is clipped upstream and not worked out: neither is this'));
-      const why = 'input clipped upstream', mk = () => pendIn ? pendingSig('V') : refusedSig('V', why);
+      note(el, 'Input ' + K.ins[refusedIn] + (pendIn ? ' is still being worked out: so is this' : ' is ' + upstreamWhy(In[refusedIn]) + ': neither is this'));
+      const cause = In[refusedIn].cause, why = cause ? 'input not worked out' : 'input clipped upstream', mk = () => pendIn ? pendingSig('V') : refusedSig('V', why, cause);
       K.outs.forEach((_, j) => set(j, mk()));
       (K.late || []).forEach(q => { if (q[1] === 'out') setLate(q[0], mk()); });
       if (el.kind === 'lockin' || el.kind === 'daq') lock.set(el.id, el.kind === 'lockin' ? { ok: false, refused: why } : null);
@@ -1104,7 +1108,7 @@ export function solve(lite) {
   }
   for (const el of els) visit(el);
   if (optical && optState === 0) runOptics();
-  memo = { key, R: { out, warn, lock, driven } };
+  memo = { key, R: { out, warn, lock, light, driven } };
   return memo.R;
 }
 /* what one of a part's later ports carries (a lock-in's SINE OUT) */
@@ -1125,6 +1129,20 @@ function elecDetSignal(el) {
   if (!isDet(el)) return null;
   const R = solve();
   return R.driven ? R.out.get(pkey(el.id, portsOf(el).length - 1)) || null : null;
+}
+/* What a photodetector reads with the servos' loops closed, as solved: its light (mW) and output (V) where the run ends.
+   detectorReading and every other figure of the light are of the bench traced with the drives at rest, so a detector a
+   loop holds has two readings, and each is said to be which. null where no loop is closed on the bench, or it is not
+   solved; { pending } while it is worked out, with the last answer's figures where there are any ({ old: true }) */
+export function loopReading(el) {
+  if (el.type !== 'detector' || el.qpd || el.mmw || notRead(el)) return null;
+  const L = loopStand();
+  if (!L || L.refused) return null;
+  if (!L.R) { const d = L.old && L.old.dets && L.old.dets[el.id]; return Object.assign({ pending: true }, d ? { old: true, ...d } : {}); }
+  if (L.R.dets && L.R.dets[el.id]) return Object.assign({}, L.R.dets[el.id]);
+  // (one the loop does not read, in the light its drives move)
+  const R = solve(), S = R.out.get(pkey(el.id, portsOf(el).length - 1)), mw = R.light.get(el.id);
+  return S && S.pending ? { pending: true } : !S || S.refused || mw === undefined ? null : { V: S.dc, mw };
 }
 /* what a part's input receives */
 export function inputOf(el, i) {
@@ -1881,6 +1899,7 @@ function makeOptic(kind, x, y) {
 }
 function describe(S) {
   if (S.pending) return [['Being worked out', 'From the diffracted field at each level of its drive, in the background']];
+  if (S.refused && S.cause) return [['Not worked out', S.cause[0].toUpperCase() + S.cause.slice(1) + ': see the notes']];
   if (S.refused) return [['Not worked out', 'Clipped past what can be followed (' + S.refused + '): see the notes']];
   const u = S.unit, rows = [];
   rows.push(['DC', elecFmtSig(S.dc, u)]);
@@ -1930,7 +1949,7 @@ function elecReadout(el) {
   }
   if (el.kind === 'servo') rows.push(...servoRows(el));
   for (const w of R.warn.get(el.id) || []) rows.push(['Note', w]);
-  const what = el.kind === 'servo' ? (!loopOf(el) ? '' : 'The loop solved in time from its start (its offset), then about where it ends: the error and the output are their means over the run\u2019s last tenth; the margins and the noise are from the loop gain there.')
+  const what = el.kind === 'servo' ? (!loopOf(el) || loopOf(el).refused ? '' : 'The loop solved in time from its start (its offset), then about where it ends: the error and the output are their means over the run\u2019s last tenth; the margins and the noise are from the loop gain there.')
     : el.kind === 'daq' ? 'The signal as it reads it: tones moved to their aliases below half the sample rate, the noise and quantisation folded into that band. Its output carries it on.'
     : el.kind === 'comp' ? 'Its output switches between its two levels as its input crosses the threshold.'
     : el.kind === 'custom' ? (rows.length ? 'Its function applied to the signal: DC, the tones it makes of the input’s (its harmonics too), and the noise by its slope, or averaged over the noise where the noise is large.' : '')
@@ -1948,7 +1967,8 @@ function servoRows(el) {
   const L = loopOf(el);
   if (!L) return [['Loop', loopSystem() ? 'Working out the loop\u2026' : 'Not in a loop through the light: wire its output to a drive (a laser\u2019s fm or mod, a mirror\u2019s piezo or turn) and its input back from a photodiode that sees it']];
   if (L.refused) return [['Loop', 'Not solved: see the notes']];
-  const rows = [['Error at the end', elecFmtSig(L.e, 'V')], ['Output at the end', elecFmtSig(L.u, 'V')]];
+  // (always there, so the rows below keep their place as a sweep plays)
+  const rows = [['Loop', L.old ? 'Updating: figures of a moment ago' : 'Solved'], ['Error at the end', elecFmtSig(L.e, 'V')], ['Output at the end', elecFmtSig(L.u, 'V')]];
   for (const a of L.acts || []) rows.push([a.name + ', ' + a.port, fmtQty(a.xEnd * a.k, a.unit) + ' (its ' + a.what + ' from rest)']);
   if (L.fu > 0) rows.push(['Unity gain at', fmtHz(L.fu)], ['Phase margin', L.pm === null ? '\u2013' : (+L.pm.toFixed(1)) + '\u00b0']);
   if (L.f180 > 0) rows.push(['Phase \u2212180\u00b0 at', fmtHz(L.f180)], ['Gain margin', L.gm > 0 ? (+(20 * Math.log10(L.gm)).toFixed(1)) + ' dB' : '\u2013']);

@@ -19,6 +19,9 @@ import {
   stepSince, stepValue, sweepHoldTick, sweepJob, sweepLimit, sweepMoved
 } from './sweeps.js';
 import { detectorReading, fibreCoupling, notRead } from '../engines/fibre-face.js';
+import { scatterStudied } from '../engines/scatter.js';
+import { loopReading } from '../engines/elec.js';
+import { loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
 import { laserAt } from '../engines/cavity.js';
 import { darkLine, noSource, underFloor } from '../engines/dark.js';
@@ -122,6 +125,22 @@ export const METRICS = [
   { key: 'csnr', fam: 'device', on: 'ccd', label: 'Signal to noise at the brightest pixel', fmt: plainTxt, goals: ['max', 'match'], getEl: el => notRead(el) ? null : ccdRead(el).snr },
   { key: 'dsnr', fam: 'device', on: 'detector', label: 'Signal to noise (dB)', fmt: plainTxt, goals: ['max', 'match'],
     getEl: el => detectorReading(el).snr },
+  // a servo's loop through the light, solved at each step (engines/loop.js), and what a detector reads with it closed: the
+  // figures above are with the drives at rest (metricRead says so)
+  { key: 'lvolt', fam: 'servo', on: 'detector', label: 'Output voltage, the loop closed (V)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const L = loopReading(el); return L && !L.pending && !el.diode ? L.V : null; } },
+  { key: 'lmw', fam: 'servo', on: 'detector', label: 'Optical power, the loop closed (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const L = loopReading(el); return L && !L.pending ? L.mw : null; } },
+  { key: 'sout', fam: 'servo', on: 'servo', label: 'Output, where the loop ends (V)', fmt: plainTxt, goals: ['match', 'max', 'min'],
+    getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.u : null; } },
+  { key: 'serr', fam: 'servo', on: 'servo', label: 'Error, where the loop ends (V)', fmt: plainTxt, goals: ['match', 'min', 'max'], absolute: true,
+    getEl: el => { const L = loopOf(el); return L && !L.old && !L.refused ? L.e : null; } },
+  { key: 'psca', fam: 'field', on: 'particle', label: 'Scattered power (nW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const S = scatterStudied(el); return S ? S.Psca * 1e9 : null; } },
+  { key: 'pcol', fam: 'field', on: 'particle', label: 'Scattered power collected (nW)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const S = scatterStudied(el); return S ? S.collect.P * 1e9 : null; } },
+  { key: 'pcsca', fam: 'field', on: 'particle', label: 'Scattering cross-section (nm\u00b2)', fmt: plainTxt, goals: ['max', 'match', 'min'],
+    getEl: el => { const S = scatterStudied(el); return S ? S.Csca * 1e18 : null; } },
   { key: 'nmw', fam: 'device', on: 'netpd', label: 'Optical power (mW)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mw },
   { key: 'nma', fam: 'device', on: 'netpd', label: 'Photocurrent (mA)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).mA },
   { key: 'nvolt', fam: 'device', on: 'netpd', label: 'Output voltage (V)', fmt: plainTxt, goals: ['max', 'match', 'min'], getEl: el => netPdReading(el).V },
@@ -137,28 +156,36 @@ export const METRICS = [
 ];
 export const GOAL_LABEL = { min: 'Smallest', max: 'Largest', match: 'Match a target' };
 /* What each metric is measured from: the ray fan, the Gaussian beam's envelope, the
-   diffracted field, first-order optics, or a laser's own steady state */
-export const METRIC_FAMS = [['laser', 'Laser'], ['rays', 'Spot and power'], ['gauss', 'Gaussian beam'], ['field', 'Diffracted field'], ['paraxial', 'First order'], ['device', 'Fibre and detector'], ['pulse', 'Pulse']];
+   diffracted field, first-order optics, a laser's own steady state, or a servo's loop */
+export const METRIC_FAMS = [['laser', 'Laser'], ['rays', 'Spot and power'], ['gauss', 'Gaussian beam'], ['field', 'Diffracted field'], ['paraxial', 'First order'], ['device', 'Fibre and detector'], ['pulse', 'Pulse'], ['servo', 'Servo\u2019s loop']];
 /* which light a reading of the first kind is of: a sentence for a study's result, asked as the bench is set. The others'
    names say it themselves */
 export function metricRead(readings) {
-  const from = new Set();
+  const from = new Set(), loop = new Set(), L = loopStand();
   for (const [el, key] of readings) {
     const m = metricByKey(key);
+    // (a servo's loop on the bench: the trace has its drives at rest, whatever is measured but the loop's own figures)
+    if (m && L && m.fam !== 'paraxial') loop.add(m.fam === 'servo' ? 'with the servo\u2019s loop solved at each setting, where it ends'
+      : 'with the servo\u2019s drives at rest: its loop is not closed in ' + (m.on === 'detector' && !L.refused && !el.qpd ? 'this figure (\u201cServo\u2019s loop\u201d in the list of measures closes it)' : 'this figure'));
     if (m && m.fam === 'rays') for (const w of m.on === 'stop' ? blockedFrom(el) : screenReadFrom(screenStats(el))) from.add(w);
   }
-  return from.size ? 'read from the ' + [...from].join(' and the ') + '.' : '';
+  const says = [...(from.size ? ['from the ' + [...from].join(' and the ')] : []), ...loop];
+  return says.length ? 'read ' + says.join(', ') + '.' : '';
 }
 // (has: a measure only some parts of its kind have, a laser's mirrors)
 export const metricsFor = el => METRICS.filter(m => m.on === metricKind(el) && (!m.has || m.has(el)));
+/* a part's own measures: a servo's loop's where the bench has one closed (a loop with its lock off has none) */
+export const metricsOf = el => { const L = metricsFor(el), S = L.some(m => m.fam === 'servo') && loopStand(); return S && !(el.type === 'detector' && el.qpd) ? L : L.filter(m => m.fam !== 'servo'); };
 /* a mirror reads the light arriving at its face as a screen does, so it is measured as one; a fibre photodetector and an
    on-chip photodiode alike, by what the fibre network brings them */
-export const metricKind = el => el.type === 'mirror' ? 'screen' : isNetPd(el) ? 'netpd' : el.type;
+export const metricKind = el => el.type === 'mirror' ? 'screen' : isNetPd(el) ? 'netpd' : isServo(el) ? 'servo' : el.type;
+const isServo = el => el.type === 'elec' && el.kind === 'servo';
 /* what the bench's light model does not give of a measure, whatever the bench is set to, and the model to choose for it
    ('' when it is read): the field's figures come from the diffracted field, a beam's and a fibre's from a beam, and a
    wavefront's spread from a fan of rays (engines/screen-stats.js gaussStats) */
 export function metricWhy(el, m) {
   const mode = lightMode(), choose = to => 'The bench is in ' + LIGHT_NAMES[mode] + ': choose Settings \u203a ' + LIGHT_NAMES[to];
+  if (m.fam === 'servo') { const L = loopStand(); return L && L.refused ? 'the loop is not solved: the servo\u2019s notes say why' : ''; }
   if (m.fam === 'field') return mode === 'field' ? '' : choose('field');
   if (m.fam === 'gauss' || el && (el.type === 'fibre' || el.mmw)) return mode === 'rays' ? choose('gauss') : '';
   return (m.key === 'wfRMS' || m.key === 'wfPV') && mode !== 'rays' ? choose('rays') : '';
@@ -175,7 +202,11 @@ export function partHeadline(el) {
   // (a detector or a camera that reads nothing in this light model, and why in its Readout: no figure, not a zero)
   if ((el.type === 'detector' || el.type === 'ccd') && notRead(el)) return 'Not read in Rays';
   if (el.type === 'detector') { const r = detectorReading(el); if (r.pending && !(r.mw > 0)) return 'Its light is being worked out\u2026'; }
-  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' mW on it' + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : ''); }
+  // (held by a servo's loop: what it reads with that closed, which is what its wire carries; with the drives at rest it is
+  // in the Readout, named so)
+  const loop = el.type === 'detector' ? loopReading(el) : null;
+  if (loop && (!loop.pending || loop.old)) return t('lmw', loop.mw) + ' mW on it' + (el.diode ? '' : ' \u00b7 ' + t('lvolt', loop.V) + ' V out') + ', the servo\u2019s loop closed';
+  if (el.type === 'detector') { const mw = v('dmw'), V = v('dvolt'); return mw === null ? 'No light on it' : t('dmw', mw) + ' mW on it' + (V !== null ? ' \u00b7 ' + t('dvolt', V) + ' V out' : '') + (loop ? ', the servo\u2019s drives at rest' : ''); }
   if (el.type === 'ccd') { const m = v('cmax'), w = v('cmw'); return !(w > 0) ? 'No light on its pixels' : 'Highest count ' + t('cmax', m) + ' \u00b7 ' + t('cmw', w) + ' mW on its pixels'; }
   if (el.type === 'screen') { const r = v('rms'), p = v('power'); if (r === null) return lightMode() === 'field' ? 'No Gaussian beam reaches it \u00b7 its Diffraction tab reads the field' : 'No light reaches it';
     const says = t('rms', r) + ' RMS' + (p !== null ? ' \u00b7 ' + t('power', p) + ' of the light' : '');
@@ -189,8 +220,9 @@ export function partHeadline(el) {
   return '';
 }
 export const measurable = () => {                    // screens first: they are what most studies measure
-  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, netpd: 0, mirror: 1, stop: 1, lens: 2 }, of = e => rank[isNetPd(e) ? 'netpd' : e.type];
-  return project.elements.filter(e => of(e) !== undefined).sort((a, b) => of(a) - of(b));
+  const rank = { screen: 0, detector: 0, ccd: 0, fibre: 0, netpd: 0, mirror: 1, stop: 1, servo: 1, particle: 1, lens: 2 }, of = e => rank[e.type === 'mirror' ? 'mirror' : metricKind(e)];
+  const L = project.elements.some(isServo) && loopStand(), looped = new Set(L ? L.servos : []);      // (a servo round no loop has nothing to measure)
+  return project.elements.filter(e => !isServo(e) || looped.has(e)).filter(e => of(e) !== undefined).sort((a, b) => of(a) - of(b));
 };
 
 export function metricRaw(el, key) {

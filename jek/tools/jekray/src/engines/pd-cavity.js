@@ -103,6 +103,36 @@ export function detectorField(el, R) {
   out.nm = hits[0].sg.b.nm;
   return out;
 }
+/* Answers asked of the field worker for a part, a few kept by their keys. The electronics trace the bench at each level of
+   a slow drive (a square wave's two, a sine's several: engines/elec.js), each sending its own light to a photodiode or a
+   fibre tip. With one answer kept, the levels took turns to replace it, each answer asked for the other's again, and the
+   worker never stopped (a modulator on a 1 Hz square wave, a reading or a tip's coupling asked for without end). Up to
+   ANSWERS_KEPT are kept, the latest shown meanwhile; one is asked for at a time. */
+const ANSWERS_KEPT = 16;
+function workerAnswer(cache, el, key, kind, now, took) {
+  let c = cache.get(el.id);
+  if (c && c.got.has(key)) return c.got.get(key);
+  if (TEST_MODE || !hooks.fieldWorker()) { const r = now(); keepAnswer(cache, el.id, key, r); return r; }
+  if (!c) cache.set(el.id, c = { got: new Map(), last: null, asked: null });
+  // while the bench keeps changing, the answer being worked out is finished and shown (the last one meanwhile), then the
+  // next is asked for
+  if (!c.asked) {
+    c.asked = key;
+    hooks.fwRequest(kind, kind + ':' + el.id, { id: el.id }).then(o => {
+      if (cache.get(el.id) !== c) return;
+      c.asked = null;
+      if (o && o.key === key) { keepAnswer(cache, el.id, key, o.r); took(); }
+      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
+    }).catch(() => { cache.delete(el.id); hooks.syncPanel(); });
+  }
+  return c.last;
+}
+function keepAnswer(cache, id, key, r) {
+  let c = cache.get(id);
+  if (!c) cache.set(id, c = { got: new Map(), last: null, asked: null });
+  c.got.delete(key); c.got.set(key, r); c.last = r;
+  while (c.got.size > ANSWERS_KEPT) c.got.delete(c.got.keys().next().value);
+}
 /* its reading: at once in the tests and the worker, from the worker on the page (the tracer's
    meanwhile) */
 const detFieldCache = new Map();
@@ -110,23 +140,8 @@ export let detFieldGen = 0;                   // readings come in from the worke
 export function detectorFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return { mw: 0, tones: [] };
-  const key = J.key + '|' + el.length + cavLoadKey(), c = detFieldCache.get(el.id);
-  if (c && c.key === key) return c.r;
-  const now = () => { const r = detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); detFieldCache.set(el.id, { key, r }); return r; };
-  if (TEST_MODE || !hooks.fieldWorker()) return now();
-  // one at a time, as for the screens: while the bench keeps changing, the reading being
-  // worked out is finished and shown (the last one meanwhile), then the next is asked for
-  if (!c || !c.asked) {
-    detFieldCache.set(el.id, { key: c ? c.key : null, r: c ? c.r : null, asked: key });
-    hooks.fwRequest('detector', 'detector:' + el.id, { id: el.id }).then(o => {
-      const cur = detFieldCache.get(el.id);
-      if (!cur || cur.asked !== key) return;
-      detFieldCache.set(el.id, o && o.key === key ? { key, r: o.r } : { key: cur.key, r: cur.r });
-      detFieldGen++;                       // the electronics read it again
-      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { detFieldCache.delete(el.id); hooks.syncPanel(); });
-  }
-  return c && c.r ? c.r : null;
+  const key = J.key + '|' + el.length + cavLoadKey();
+  return workerAnswer(detFieldCache, el, key, 'detector', () => detectorField(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { detFieldGen++; });   // (the electronics read it again)
 }
 
 /* ---------- The diffracted field on a fibre tip, a receiving horn or a spectrometer's entrance ----------
@@ -147,29 +162,20 @@ export function faceFieldLegs(el, R) {
   });
 }
 const faceKey = (el, J) => J.key + '|face' + JSON.stringify([el.x, el.y, el.angle, el.length]) + cavLoadKey();
-/* its legs now: at once in the tests and the worker, from the worker on the page (null while they are worked out) */
+/* its legs now: at once in the tests and the worker, from the worker on the page (null while they are worked out; meanwhile
+   the legs of the bench as it was, as a detector's reading is) */
 const faceFieldCache = new Map();
 export let faceFieldGen = 0;
 export function faceFieldResult(el) {
   const J = popScreenPrep(el);
   if (!J) return [];
-  const key = faceKey(el, J), c = faceFieldCache.get(el.id);
-  if (c && c.key === key) return c.r;
-  const now = () => { const r = faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })); faceFieldCache.set(el.id, { key, r }); return r; };
-  if (TEST_MODE || !hooks.fieldWorker()) return now();
-  if (!c || !c.asked) {
-    faceFieldCache.set(el.id, { key: c ? c.key : null, r: c ? c.r : null, asked: key });
-    hooks.fwRequest('face', 'face:' + el.id, { id: el.id }).then(o => {
-      const cur = faceFieldCache.get(el.id);
-      if (!cur || cur.asked !== key) return;
-      faceFieldCache.set(el.id, o && o.key === key ? { key, r: o.r } : { key: cur.key, r: cur.r });
-      faceFieldGen++;
-      deviceCache.delete(lastTrace); hooks.syncPanel(); hooks.requestRender();
-    }).catch(() => { faceFieldCache.delete(el.id); hooks.syncPanel(); });
-  }
-  // (the legs of the bench as it was, while those of the bench now are worked out, as a detector's reading is: none the first time)
-  return c && c.r ? c.r : null;
+  return workerAnswer(faceFieldCache, el, faceKey(el, J), 'face', () => faceFieldLegs(el, popRun(lastTrace.beams, J.srcs, { keep: J.keep })), () => { faceFieldGen++; });
 }
+/* the light at a fibre tip, a horn or a slit asked of the worker and not yet back: the page's trace has the light out of
+   the fibre network as it was without it, while the worker traces with it worked out on the spot (the light a bench
+   couples back into a fibre and sends out of another, through a circulator), so their traces differ until it comes;
+   with faceFieldGen, what tells such a difference from a fault (fwMismatch) */
+export const faceAsked = () => [...faceFieldCache.values()].some(c => c.asked);
 /* the worker's answer for a face, its key with it */
 export function faceFieldJob(el) {
   const J = popScreenPrep(el);
@@ -261,13 +267,13 @@ export function diffractionLater(el) {
     // value being typed), the one being worked out is finished and shown, and the next is
     // asked for the bench as it is then. Starting afresh at every change would never finish.
     if (!J0) {
-      const J = { key: job.key, el, worker: true };
+      const J = { key: job.key, el, worker: true, face0: faceAsked() ? -1 : faceFieldGen };
       S.jobs.set(el.id, J);
       strehlAhead(el, job.key);
       hooks.fwRequest('screen', 'screen:' + el.id, { id: el.id, noStrehl: true }).then(o => {
         if (S.jobs.get(el.id) !== J) return;
         S.jobs.delete(el.id);
-        if (o) hooks.fwMismatch(o.key === J.key);
+        if (o) hooks.fwMismatch(o.key === J.key || J.face0 !== faceFieldGen);
         if (o && o.key === J.key) popScreenCache.set(el.id, { key: J.key, D: diffFns(o.D) });
         hooks.syncPanel(); hooks.requestRender();
       }).catch(() => { if (S.jobs.get(el.id) === J) S.jobs.delete(el.id); hooks.syncPanel(); });

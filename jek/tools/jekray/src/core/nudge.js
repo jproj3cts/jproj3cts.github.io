@@ -20,6 +20,12 @@ export const offerDue = s => !!(s.on && s.known && !s.signedIn);
    this session, the bench has parts, and it has had WORK_EDITS edits or WORK_MS since the first; held back (not
    dropped) while something is being dragged or something else is up.
    s: { on, signedOut, asked, parts, edits, since, busy }; 'now', 'later' (looked at again) or '' (not this time) */
+/* A quiet moment, the only time that note may open: nothing held down (a drag, a part off the palette), nothing pressed,
+   typed or moved for QUIET_MS, no measuring, no sweep or study running, no dialog, menu or list open, no box being typed
+   in, and no part in use under where the note would stand.
+   s: { held, still (ms since the last of them), measuring, running, open, typing, under } */
+export const QUIET_MS = 2500;
+export const quietNow = s => !(s.held || !(s.still >= QUIET_MS) || s.measuring || s.running || s.open || s.typing || s.under);
 export const WORK_EDITS = 3, WORK_MS = 60e3;
 export function workDue(s) {
   if (!s.on || !s.signedOut || s.asked || !(s.edits > 0)) return '';

@@ -12,7 +12,7 @@ import { allSweeps, benchToSave, isPlaying, pauseAll, playAll, syncPhases } from
 import { V3D } from './view3d.js';
 import {
   GOAL_LABEL, METRIC_FAMS, drawConvergence, drawHistogram, drawScan, measurable, metricByKey, metricName, metricWhy,
-  scanBench, metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, runStudy, scanGen,
+  scanBench, metricRaw, metricRead, metricText, metricsOf, monteCarloGen, plotGone, optimiseGen, optimiseSaid, runStudy, scanGen,
   scanValue, sensitivityGen, studyJob
 } from './optimise.js';
 import { SW_FILL, SW_GATE, SW_SYNC, openSweeps, settingName, sweptPart, swUnit, sweepsPref } from './sweeps-window.js';
@@ -531,18 +531,18 @@ export function wireTours() {
       const table = h('table', { class: 'rt-sens' }, head);
       const top = S.rows.length ? S.rows[0].worst : 0;
       for (const r of S.rows) {
-        const d = v => v === null ? 'no reading' : (v > 0 ? '+' : '') + metricText(key, v);
+        const d = (v, meet) => meet ? 'the parts meet' : v === null ? 'no reading' : (v > 0 ? '+' : '') + metricText(key, v), end = (v, meet) => h('td', Object.assign({ class: 'n' }, meet ? { title: meet } : null), d(v, meet));
         table.append(h('tr', null,
           h('td', null, r.part + ': ' + r.name),
-          h('td', { class: 'n' }, d(r.dLo)),
-          h('td', { class: 'n' }, d(r.dHi)),
-          h('td', { class: 'n' }, metricText(key, r.worst)),
-          h('td', { style: 'width:28%' }, h('span', { class: 'bar', style: 'width:' + (top ? Math.max(2, 100 * r.worst / top) : 2) + '%' }))));
+          end(r.dLo, r.meetLo),
+          end(r.dHi, r.meetHi),
+          h('td', { class: 'n' }, r.meetLo && r.meetHi ? '' : metricText(key, r.worst)),
+          h('td', { style: 'width:28%' }, r.meetLo && r.meetHi ? '' : h('span', { class: 'bar', style: 'width:' + (top ? Math.max(2, 100 * r.worst / top) : 2) + '%' }))));
       }
       sens.replaceChildren(table);
       result.textContent = 'Nominal ' + metricText(key, S.base) + '. Worst case if every tolerance went the wrong way at once: ' +
         metricText(key, S.rows.reduce((a, r) => a + r.worst, 0)) + ' of change; ' + metricText(key, S.rss) +
-        ' added in quadrature, which is the realistic figure.' + readSaid(S);
+        ' added in quadrature, which is the realistic figure.' + (S.rows.some(r => r.meetLo || r.meetHi) ? ' An end where the parts meet cannot be built, and is left out.' : '') + readSaid(S);
     };
     const showTrials = () => {
       const { samples, nominal, key } = STUDIES.tolerance, S = STUDIES.tolerance;
@@ -556,7 +556,7 @@ export function wireTours() {
       result.textContent = n + ' trials of ' + (S.metric || metricName(key)).toLowerCase() + '. Nominal ' + metricText(key, nominal) +
         '; mean ' + metricText(key, mean) + ', sigma ' + metricText(key, sd) +
         '; median ' + metricText(key, pick(0.5)) + ', 90% within ' + metricText(key, pick(0.9)) +
-        ', worst ' + metricText(key, samples[n - 1]) + '.' + readSaid(S);
+        ', worst ' + metricText(key, samples[n - 1]) + '.' + (S.met ? ' The parts met in ' + S.met + ' more trial' + (S.met > 1 ? 's' : '') + ', which cannot be built and ' + (S.met > 1 ? 'are' : 'is') + ' left out.' : '') + readSaid(S);
     };
     document.getElementById('btnTol').addEventListener('click', () => openSweeps('tol'));
     const senBtn = document.getElementById('tolSensRun'), mcBtn = document.getElementById('tolRun');
@@ -583,7 +583,7 @@ export function wireTours() {
       const read = metricRead([[target, key]]);
       run(sensitivityGen(vars, target, key, true), 'Sensitivity', vars.length, '', S => {
         keepStudy('sensitivity', { target: target.name, metric: metricName(key, target) || key, base: S.base, rss: S.rss, key, read,
-          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, name: settingName(r.el, r.path), lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst })) });
+          rows: S.rows.map(r => ({ part: r.el.name, path: r.path, name: settingName(r.el, r.path), lo: r.lo, hi: r.hi, dLo: r.dLo, dHi: r.dHi, worst: r.worst, meetLo: r.meetLo, meetHi: r.meetHi })) });
         shown = STUDIES.sensitivity; showSens();
       });
     });
@@ -597,9 +597,9 @@ export function wireTours() {
       const dist = document.getElementById('tolDist').value;
       if (!vars.length || !target || !key) { result.textContent = 'Pick at least one parameter and something to measure.'; return; }
       const read = metricRead([[target, key]]);
-      run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal }) => {
-        if (!samples.length) { result.textContent = 'No trial produced a reading there.'; return; }
-        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice() });
+      run(monteCarloGen(vars, target, key, trials, dist), 'Tolerance study', trials, 'trials', ({ samples, nominal, met }) => {
+        if (!samples.length) { result.textContent = met ? 'No trial could be built: the parts met in ' + (met === trials ? 'every one.' : met + ' of ' + trials + ', and the rest gave no reading.') : 'No trial produced a reading there.'; return; }
+        keepStudy('tolerance', { target: target.name, metric: metricName(key, target) || key, nominal, dist: dist === 'uniform' ? 'uniform across each spread' : 'Gaussian, each spread 3 sigma', key, read, samples: samples.slice(), met });
         shown = STUDIES.tolerance; showTrials();
       });
     });
@@ -711,14 +711,14 @@ export function wireTours() {
         if (studiesOf() !== of) { result.textContent = 'Stopped, as another bench was opened.'; return; }
         if (!r) { result.textContent = 'Stopped: the bench is as it was.'; return; }
         if (r.moved) { result.textContent = 'Stopped after ' + r.evals + ' traces, as the bench was changed: its settings are as they were left. Run it again.'; return; }
-        keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
+        keepStudy('optimiser', { evals: r.evals, stopped: !!r.stopped, settled: r.settled, improved: !!r.improved, startMerit: r.startMerit, bestMerit: r.bestMerit,
           vars: vars.map(([el, path], i) => ({ part: el.name, path, start: r.start[i], best: r.improved ? r.best[i] : r.start[i] })),
           terms: terms.map((q, i) => ({ target: q.target.name, metric: metricName(q.key, q.target) || q.key, goal: q.goal === 'match' ? 'match ' + q.targetVal : q.goal, start: r.raw0[i], best: r.improved ? r.rawBest[i] : r.raw0[i] })),
           history: r.history.slice(), scan: r.scan.map(q => ({ v: q.v, raw: q.raw })) });
         scanCv.style.display = 'block';
         if (vars.length === 1 && terms.length === 1 && r.scan.length && !r.stopped) drawScan(scanCv, r.scan, terms[0].key, r.improved ? r.best[0] : r.start[0], { measure: metricName(terms[0].key, terms[0].target) });
         else drawConvergence(scanCv, r.history);
-        result.textContent = (r.improved ? 'Better' : 'Nothing beat the starting settings; they are kept') + ' (' + r.evals + ' traces' + (r.stopped ? ', stopped early' : '') + ').' + readSaid({ read });
+        result.textContent = optimiseSaid(r, vars.map(([el, path]) => el.name + ': ' + settingName(el, path))) + readSaid({ read });
         const rows = vars.map(([el, path], i) => [el.name + ': ' + settingName(el, path), f(r.start[i]) + (r.improved ? ' \u2192 ' + f(r.best[i]) : '')]);
         terms.forEach((q, i) => rows.push([q.target.name + ', ' + metricName(q.key, q.target) + (q.goal === 'match' ? ' (target ' + q.targetVal + ')' : ''),
           metricText(q.key, r.raw0[i]) + (r.improved ? ' \u2192 ' + metricText(q.key, r.rawBest[i]) : '')]));
@@ -806,7 +806,8 @@ export function wireTours() {
       const el = getEl(S.id), v = el && getPath(el, S.path), now = typeof v === 'number' ? v : null;
       const fresh = shown !== S, { points: pts, key, n, range } = S, good = pts.filter(q => q.raw !== null), cut = pts.length < n;
       shown = S; shownAt = now; shownOld = behind(S);
-      if (fresh || setBox.hidden) offerSets(S, good);
+      // (a scan stopped early has not seen the whole range, and one of another bench not this one: no best place to go to)
+      if (cut || S.moved || shownOld) { setBox.replaceChildren(); setBox.hidden = true; } else if (fresh || setBox.hidden) offerSets(S, good);
       if (pts.length) { cv.style.display = 'block'; drawScan(cv, pts, key, now, { name: 'scan', x: S.setting, unit: S.unit, range, measure: S.metric }); } else plotGone(cv);
       cv.style.opacity = shownOld ? '0.55' : '';
       const old = shownOld && !S.moved ? 'Of the bench as it was before it was changed: scan again to read it as it is. ' : '';

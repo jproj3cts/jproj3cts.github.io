@@ -87,3 +87,15 @@ test('while the rays are still being traced the Bench panel says so, not that no
   P.project.elements[0].angle = 0; P.project.elements = P.project.elements.filter(e => e.type !== 'source'); T.traceScene();
   assert.doesNotMatch(benchReadout()[1], /being traced/);
 });
+/* the light of n lasers, each on a screen of its own (powers 10, 9, 8…), and one screen in the dark */
+test('the light ends at more places than are named: how many others', async () => {
+  const says = async (n, last = 0) => {
+    const els = [{ type: 'screen', id: 'd', name: 'Dark', x: 20, y: 200, angle: 180, length: 5 }];
+    for (let i = 0; i < n; i++) els.push(S({ id: 's' + i, name: 'S' + i, y: 20 * i, power: last && i === n - 1 ? last : 10 - i }), { type: 'screen', id: 'w' + i, name: 'W' + i, x: 20, y: 20 * i, angle: 180, length: 15, absorb: true });
+    const B = await openBench({ format: 'jekray', version: 1, light: { envelope: true }, elements: els }); B.trace(); return darkLine(ST.project.elements[0]);
+  };
+  assert.equal(await says(3), 'The light ends at W0, W1 and W2');
+  assert.equal(await says(4), 'The light ends at W0, W1, W2 and 1 other');
+  assert.equal(await says(5), 'The light ends at W0, W1, W2 and 2 others');
+  assert.equal(await says(4, 0.05), 'The light ends at W0, W1 and W2');     // (a part that takes under a hundredth of it is not counted)
+});

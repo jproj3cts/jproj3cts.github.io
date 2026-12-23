@@ -13,7 +13,7 @@ element: { palette: Free space, type: screen }
 
 A screen is a line across the bench, flat or curved, facing the light it records. By default it stops the light it records, and its back stops the light that comes from behind: that is not recorded, and the panel says **Light reaches its back**. Untick **Stop the rays it records** and it samples the light without stopping it, from either side, so a screen can sit in the middle of a system or read what a cavity sends back toward its laser.
 
-A screen, detector or camera that no light reaches says why under its name: there is no source, the light meets its back or its edge, it fell below the power floor, or the part it ends at on the way (**The light ends at Stop 1**), a stop, a crossed polariser, the back of a mirror, a housing. Up to three are named, the one that takes the most first, and none where more of the light leaves the bench than ends on it. The Bench panel has the same row. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
+A screen, detector or camera that no light reaches says why under its name: there is no source, the light meets its back or its edge, it fell below the power floor, or the part it ends at on the way (**The light ends at Stop 1**), a stop, a crossed polariser, the back of a mirror, a housing. Up to three are named, the one that takes the most first, with how many others take a hundredth of the light or more (**and 2 others**), and none where more of the light leaves the bench than ends on it. The Bench panel has the same row. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
 
 ### Rays
 

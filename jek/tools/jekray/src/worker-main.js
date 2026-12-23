@@ -243,6 +243,7 @@ import './engines/pd-cavity.js';
 import './engines/pulse.js';
 import './engines/dark.js';
 import './engines/aberration.js';
+import './engines/part-light.js';
 import './engines/part-names.js';
 import './engines/screen-stats.js';
 import './engines/ccd.js';

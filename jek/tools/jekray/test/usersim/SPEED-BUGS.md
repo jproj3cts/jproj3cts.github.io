@@ -183,6 +183,8 @@ Checked, SP-50 to SP-72, 23 Dec 2026 (by an agent that made none of the visits):
   SP-50 (Undo works; the mouse on its way to it crosses View, which opens, and Fit view is under the click), SP-52 (`lensNm`, ui/parts/lens.js:130), SP-54, SP-55,
   SP-57, SP-59, SP-60 (`sensitivityGen`, ui/optimise.js:687: never asks whether parts overlap), SP-63, SP-64 (the time left, the count of passes), SP-65,
   SP-66 (engines/volume.js:667: 0.13% of the light, focused, sets the brightness of the whole slice; at rest too), SP-68, SP-71, SP-72 (by its cause), SP-53.
+- **Fixed**: SP-61 1a1ec0df, SP-112 aac5ea5d, SP-66 042c0908, SP-52 fa43f081, SP-60 f73a9ed0, SP-59 469f3631, SP-57 2c14a3ec, SP-50 326414e3, SP-64 7207c028, SP-65 ead690cd,
+  SP-54 e646d7e6, SP-55 d7e9bd7c, SP-68 3a26ceab, SP-53 b0bf4e77, SP-71 3b4e2056, SP-72 6767722f; forty.jekray 64c5cffc.
 - **New, SP-112**: a screen's Diffraction figures are taken over by a stray focus: w 17.8 µm where 99.87% of the light is a beam of 1.40 mm (`vfApply`, engines/vector-focus.js:238).
 - **As earlier ones**: SP-62 (SP-1, SP-2, SP-11), SP-69 (SP-3).
 - **For the owner**: SP-51 (source files whose width and waist disagree: setting the width on load moves the rays of six examples), SP-58 (what ∿ does on

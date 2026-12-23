@@ -497,9 +497,15 @@ export const V3D = (() => {
     upToDate();
     if (R.camTab !== project.tab) { if (tool && tool.off && R.camTab !== null) tool.off(); R.camTab = project.tab; if (s.cam) setCam(s.cam.p, s.cam.t); else fit('iso', false); }
     // (and where the selected parts are and how they are turned, so their handles follow them, through an undo too)
+    handles();
+    need();
+  }
+  /* the selected parts' outline and handles made again if what they are drawn for has changed: at each frame of the bench,
+     and once the camera has come to rest, as they are a size on the screen (left till the pointer next moved, the arrows
+     of a part just zoomed to shrank from under it as it reached them) */
+  function handles() {
     const sk = gz.mode + '|' + gzView() + '|' + selection().map(e => [e.id, e.x, e.y, zOf(e), e.angle, e.tip || 0, e.roll || 0, e.locked ? 1 : 0].join()).join('|');
     if (sk !== R.selKey) { R.selKey = sk; highlight(); }
-    need();
   }
   /* the canvas at the bench's size, and the scene built from the bench as it is now, if either has changed */
   function upToDate() {
@@ -3465,7 +3471,7 @@ export const V3D = (() => {
      holds still for VOL_STILL_MS, it is drawn again at full size. (A picture saved is always full size; in the tests a sweep
      playing does not lower it.) */
   const VOL_STILL_MS = 220;
-  function camMoved() { R.camMoved = performance.now(); }
+  function camMoved() { R.camMoved = performance.now(); clearTimeout(R.gzRest); R.gzRest = setTimeout(() => { if (R && active()) handles(); }, 60); }
   function volScale(full) {
     if (full) return 1;
     const now = performance.now(), moving = now - (R.camMoved || -1e9) < VOL_STILL_MS, play = playing.size > 0 && !TEST_MODE;
@@ -3817,7 +3823,7 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
       const u = Math.min(1, (performance.now() - t1) / dur), e = u < 0.5 ? 2 * u * u : 1 - (-2 * u + 2) ** 2 / 2;
       const tt = t0.clone().lerp(t, e), dd = d0.clone().normalize().applyQuaternion(I.clone().slerp(q, e)).multiplyScalar(l0 + (l1 - l0) * e);
       R.camera.position.copy(tt).add(dd); R.target.copy(tt); aim(); if (s0 || sy0) { R.shift = s0 * (1 - e); R.shiftY = sy0 * (1 - e); lensShift(); } if (u < 1) camMoved(); draw();
-      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); }
+      if (u < 1) requestAnimationFrame(step); else { R.anim = null; keepCam(); handles(); }
     };
     step();
   }
@@ -4556,6 +4562,8 @@ const float HP = ${PITCH.toFixed(1)}, HR = ${HOLE_R.toFixed(3)}, HD = ${HOLE_D.t
         const G = { x: R.moveX, y: R.moveY, lift: R.lift, ring: R.ring, tip: R.tip, roll: R.roll, base: R.base }[k]; if (!G) return null;
         const v = (G.grab || G.end).clone().project(R.camera); return { x: (v.x + 1) / 2 * R.w, y: (1 - v.y) / 2 * R.h };
       },
+      // how wide an arrow's head is on the canvas as it was last made, css px (9 by design), nothing brought up to date first
+      headWide(k) { const G = R && { x: R.moveX, y: R.moveY, lift: R.lift }[k]; if (!G) return null; const cam = R.camera, d = G.o.clone().sub(cam.position).dot(cam.getWorldDirection(new T.Vector3())); return 2 * G.hit[0].geometry.parameters.radius * R.h / (2 * Math.tan(cam.fov * deg / 2) * d); },
       // the middle of the arrow over the selected part, css px
       liftScreen() { return this.handleScreen('lift'); },
       // the screens showing their diffraction pattern on their face, by name, as drawn now

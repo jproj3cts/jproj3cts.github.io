@@ -98,7 +98,7 @@ function maskPanel(el) {
   const err = h('p', { class: 'note', style: 'color:var(--jek-red, #b3261e)' });
   const text = (label, key) => {
     const id = 'rtf' + (setFid(fid + 1));
-    const inp = h('input', { id, type: 'text', spellcheck: 'false', value: el[key], style: 'font-family:var(--jek-mono)' });
+    const inp = h('input', { id, type: 'text', spellcheck: 'false', autocomplete: 'off', value: el[key], style: 'font-family:var(--jek-mono)' });
     inp.addEventListener('change', () => {
       const v = inp.value.trim() || (key === 'amp' ? '1' : '0');
       try { compileMaskExpr(v); } catch (e) { err.textContent = label + ': ' + e.message + '.'; return; }

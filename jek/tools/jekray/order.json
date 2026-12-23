@@ -243,6 +243,7 @@
   "engines/pulse.js",
   "engines/dark.js",
   "engines/aberration.js",
+  "engines/part-light.js",
   "engines/part-names.js",
   "engines/screen-stats.js",
   "engines/ccd.js",

@@ -16,7 +16,7 @@
    "angle": 0,
    "wavelength": 633,
    "gauss": true,
-   "w0": 0.5,
+   "w0": 1,
    "width": 2,
    "rays": 7
   },
@@ -124,7 +124,7 @@
    "angle": 0,
    "wavelength": 633,
    "gauss": true,
-   "w0": 0.5,
+   "w0": 1,
    "width": 2,
    "rays": 7
   },
@@ -232,7 +232,7 @@
    "angle": 0,
    "wavelength": 633,
    "gauss": true,
-   "w0": 0.5,
+   "w0": 1,
    "width": 2,
    "rays": 7
   },
@@ -340,7 +340,7 @@
    "angle": 0,
    "wavelength": 633,
    "gauss": true,
-   "w0": 0.5,
+   "w0": 1,
    "width": 2,
    "rays": 7
   },
@@ -448,7 +448,7 @@
    "angle": 0,
    "wavelength": 633,
    "gauss": true,
-   "w0": 0.5,
+   "w0": 1,
    "width": 2,
    "rays": 7
   },

@@ -12,8 +12,9 @@ import { beamAmp, beamCut, cutBy, lastTrace, polFrame, raysLaunched, rollFrame, 
 import { beamFrame } from './phase-screen.js';
 import { QEig, QRot, beamQ, beamQM, cavEventABCD, ccInv, mfree, qThrough } from './cavity.js';
 import { gaussCavities } from './gauss-cavity.js';
-import { detectorFieldResult, faceFieldGen, faceFieldResult, viaCavity } from './pd-cavity.js';
-import { popScreenPrep, segFieldAt } from './diffraction.js';
+import { STUDY } from '../core/study.js';
+import { answersGen, answersLate, detectorFieldResult, faceFieldResult, viaCavity } from './pd-cavity.js';
+import { segFieldAt } from './diffraction.js';
 import { popJ } from './beam-tree.js';
 import { cdft } from './field2d.js';
 import { deg } from '../core/maths.js';
@@ -956,8 +957,13 @@ export function deviceMemo(el, fn, tag = '') {
   let M = deviceCache.get(lastTrace);
   if (!M) { M = new Map(); deviceCache.set(lastTrace, M); }
   const key = tag + el.id + JSON.stringify(el);
-  if (!M.has(key)) M.set(key, fn());
-  return M.get(key);
+  // (a reading taken while the diffracted field on a face was still being worked out is not this trace's own, and a
+  // sweep keeps its steps' traces: it stands only until an answer comes, answersGen, and is then taken again)
+  const c = M.get(key);
+  if (c && (!c.late || !STUDY.step && c.gen === answersGen)) return c.v;
+  const late = answersLate, v = fn();
+  M.set(key, { v, late: answersLate !== late, gen: answersGen });
+  return v;
 }
 /* What a fibre takes in: per launch, |<E, mode>|^2 for each polarisation */
 /* The error function (Abramowitz and Stegun 7.1.26, to 1.5e-7) */
@@ -1047,16 +1053,17 @@ function mmShareOf(el, A) {
    what clips, aberrates or diffracts the light before the face counts as it does to the light. */
 export const readsFaceField = el => !!el && (el.type === 'fibre' || el.type === 'spectrometer' || (!!el.mmw && !el.mmw.part && el.type === 'detector'));
 const FIELD_ARR = new WeakMap();
+let fieldLegsN = 0;
 export function fieldArrivals(el) {
   const legs = faceFieldResult(el);
   if (!legs) return null;
   let M = FIELD_ARR.get(legs);
-  if (!M) { M = new Map(); FIELD_ARR.set(legs, M); }
+  if (!M) { M = new Map(); M.n = ++fieldLegsN; FIELD_ARR.set(legs, M); }
   const k = JSON.stringify([el.x, el.y, el.z, el.angle, el.tip, el.roll, el.length]);
-  if (!M.has(k)) M.set(k, fieldArrivalsOf(el, legs));
+  if (!M.has(k)) M.set(k, Object.assign(fieldArrivalsOf(el, legs, M.n), legs.old ? { old: true } : {}));
   return M.get(k);
 }
-function fieldArrivalsOf(el, legs) {
+function fieldArrivalsOf(el, legs, n) {
   const f = frame(el), a0 = el.angle * deg, sYx = -Math.sin(a0), sYy = Math.cos(a0), half = Math.max(el.length || 0, 1e-3) / 2;
   return legs.map((h2, i) => {
     const b = h2.sg.b, src = getEl(h2.sg.src);
@@ -1078,12 +1085,13 @@ function fieldArrivalsOf(el, legs) {
     return { fieldAt, win: [Math.max(win[0], -half), Math.min(win[1], half), Math.max(win[2], -half), Math.min(win[3], half)],
       J: Jb.map(v => v / jn * Jn), Jn, nm: b.nm, lam0, coh: h2.sg.coh, src, b: (lastTrace.beams || [])[h2.sg.i] || b,
       gpl: (b.gpl || 0) + (b.ng || b.n || 1) * b.len, lag: h2.lag || 0, u0: h2.ly, v0: c, vs: h2.vs || 0, ldx, ldy, opl: 0,
-      // (what a network's memo compares: the field's own, leg by leg)
-      qx: 'field' + faceFieldGen + ':' + i, qy: null };
+      // (what a network's memo compares: the field's own, leg by leg; n, which answer it is)
+      qx: 'field' + n + ':' + i, qy: null };
   }).filter(Boolean);
 }
-/* is a face's field still being worked out (on the page, by the field worker)? */
-export const facePending = el => lightMode() === 'field' && readsFaceField(el) && !!popScreenPrep(el) && !fieldArrivals(el);
+/* is a face's field still being worked out (on the page, by the field worker)? What is read meanwhile, if anything, is
+   from the field as it last was */
+export const facePending = el => { if (lightMode() !== 'field' || !readsFaceField(el)) return false; const A = fieldArrivals(el); return !A || !!A.old; };
 /* A multimode fibre from the field: the light on its core whose plane waves come within its NA. The field on the core is
    taken to its angular spectrum (a 2D Fourier transform of the core's field, zero-padded round it), and the share of that
    spectrum within sin(theta) <= NA kept: the guided modes' phase space, the core by the cone, as the field fills it. */
@@ -1306,7 +1314,7 @@ export function detectorReading(el) {
     const no = notRead(el);
     if (no) return { mw: 0, mA: 0, V: 0, sat: false, noiseV: 0, noiseI: 0, pending: false, field: false, refused: no, ...(el.qpd ? { qpd: qpdReading(el, [0, 0, 0, 0], [0, 0, 0, 0], 0, 0) } : {}), snr: null };
     const F = mode === 'field' ? detectorFieldResult(el) : null;
-    if (mode === 'field' && !F) pending = true;    // being worked out
+    if (mode === 'field' && (!F || F.old)) pending = true;    // being worked out (F.old: read from the field as it last was)
     // Gaussian launches: |E|^2 over the active disc, fields added within each launch
     // (a QPD's quarters too, Q4 in mW and QI in mA: a cell of the grid its gap runs through goes to each side by how much of
     // it lies there, the rest to the gap)

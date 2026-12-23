@@ -281,6 +281,7 @@ function plainRun(list) {
 function aheadPlain() {
   const list = [...playing.values()].map(p => [getEl(p.id), p.path]).filter(([e, p]) => e && e.sweeps && e.sweeps[p]);
   const n = plainRun(list);
+  scatWork.sweep = null;
   if (!n || !project.elements.some(e => e.type === 'particle')) return;
   // (it plays at once; the particles' scattered light is added when every step's is solved: scatLayerHeld)
   const run = particlesAhead(list, n, (e, p, i) => stepValue(e.sweeps[p], i, n, 1 / e.sweeps[p].freq), () => list.every(([e, p]) => getEl(e.id) && e.sweeps && e.sweeps[p] && playing.has(sweepKey(e, p))));
@@ -595,10 +596,30 @@ export function sampleShown() {
 }
 /* how long a render has left: the time its steps have taken so far, on average, for each left */
 export function sweepEta(j) {
+  if (j.clock) return leftText(j.clock.left(j.left()));
   if (j.t0 === null) return '';
   const done = j.i + (j.part || 0) - j.i0, dt = (performance.now() - j.t0) / 1000;
   if (done < 0.5 || dt < 1.5) return '';
   return leftText(dt / done * (j.n - j.i0 - done));
+}
+/* The same for steps worked out several at once, one a worker: how long a step takes, by the workers' own last few, and so
+   how long the steps still to start and what is left of those at work will keep them all. NaN until each worker has
+   finished one: the first to come in is the quickest of them, and says nothing of the rest */
+export function poolClock(size) {
+  const at = new Map(), had = new Set(); let ms = [];
+  return {
+    // a worker takes up a step (and has finished the one before), or has no more to take up
+    step(W, now = performance.now(), more = true) {
+      if (at.has(W)) { ms.push(now - at.get(W)); had.add(W); if (ms.length > 2 * size) ms = ms.slice(-2 * size); }
+      if (more) at.set(W, now); else at.delete(W);
+    },
+    clear() { at.clear(); had.clear(); ms = []; },
+    left(todo, now = performance.now()) {
+      if (had.size < size) return NaN;
+      const m = ms.reduce((a, v) => a + v, 0) / ms.length, on = [...at.values()].map(t => Math.max(0, m - (now - t)));
+      return Math.max(todo > 0 ? m : 0, ...on, (todo * m + on.reduce((a, v) => a + v, 0)) / size) / 1000;
+    },
+  };
 }
 /* time left as said on the bars: about 25 s, about 1 min 20 s, about 1.5 h */
 export function leftText(left) {
@@ -635,7 +656,8 @@ export function sweepPredict(j) {
 /* the time left on whatever is still worked out ahead (s), for the bars */
 function holdLeft(j) {
   let L = 0;
-  if (j && j.t0 !== null && j.t0 !== undefined) { const done = j.i + (j.part || 0) - j.i0 + (j.pool ? 1 : 0), dt = (performance.now() - j.t0) / 1000; if (done >= 1) L = dt / done * (j.n - j.i0 - done); }
+  if (j && j.clock) L = j.clock.left(j.left()) || 0;
+  else if (j && j.t0 !== null && j.t0 !== undefined) { const done = j.i + (j.part || 0) - j.i0, dt = (performance.now() - j.t0) / 1000; if (done >= 1) L = dt / done * (j.n - j.i0 - done); }
   const A = scatAheadEta();
   if (A && A.done >= 1) L = Math.max(L, A.dt / A.done * (A.of - A.done));
   return L;
@@ -709,6 +731,7 @@ function commonPeriod(sws) {
 function renderSweepFrames(list, onDone) {
   const period = commonPeriod(list.map(([el, path]) => el.sweeps[path]));
   if (!period) {
+    scatWork.sweep = null;
     toast('These sweeps run at unrelated rates, so their field cannot be rendered ahead; it will be worked out live.', true);
     onDone();
     return;
@@ -991,6 +1014,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   let next = 0, started = !!job.layered;       // (layered: playing already)
   job.t0 = performance.now(); job.i0 = 0; job.i = -1; job.part = 0; job.pool = true;
   job.stage = pool.length > 1 ? pool.length + ' at once' : '';
+  job.clock = poolClock(pool.length); job.left = () => order.length - next;
   // the pass: 'coarse' (the preview's steps), 'full' (the steps again, kept aside), or 'plain' (once, as ever)
   let pass = job.layered && !previewOff && !sweepVol.box() ? 'coarse' : 'plain';
   const pre = { bench: new Set(), screens: new Set() }, aside = [], asideKeys = new Set(), full = new Set();
@@ -1002,6 +1026,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       // (a sweep removed, or its part deleted, meanwhile: nothing left to render for)
       if (gone()) { job.quiet = true; job.cancel(); return; }
       const i = order[next++];
+      job.clock.step(W);
       // the step at the rate as it is now (one changed meanwhile moves the steps with it), and the 3D view's board as
       // it is now (the view may have been opened meanwhile)
       const sets = list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]), vol = sweepVol.box();
@@ -1015,7 +1040,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       if (cz && pass === 'coarse' && !pre.asked) {
         pre.asked = true;
         const ms = (o.ms || performance.now() - t0) * (o.coarse / PREVIEW_N) ** 2 * n / pool.length;
-        if (!o.coarse || ms < previewMs) pass = 'plain'; else job.preview = 'first';
+        if (!o.coarse || ms < previewMs) { pass = 'plain'; job.clock.clear(); } else job.preview = 'first';
       }
       // (a coarse step that comes in after the preview was let be: asked for again, in full)
       if (cz && pass === 'plain' && o.coarse) { order.splice(next, 0, i); continue; }
@@ -1078,6 +1103,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       if (!job.layered) requestRender();
       syncPanel();
     }
+    job.clock.step(W, performance.now(), false);
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
   job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) jobStopped(job); swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
@@ -1087,7 +1113,7 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
     // the preview is in: added to the playing sweep, and every step it holds rendered again in full, each put in its place
     fieldRendered = Object.assign({ keys, period: cyc(), n, ref: job.ref, preview: true }, job.stride > 1 ? { done } : null);
     changed(false);
-    pass = 'full'; job.preview = 'playing'; next = 0; job.t0 = performance.now(); job.i0 = 0; job.i = -1;
+    pass = 'full'; job.preview = 'playing'; next = 0; job.clock.clear(); job.t0 = performance.now(); job.i0 = 0; job.i = -1;
     return Promise.all(pool.map(runOne));
   }).then(() => {
     if (!live()) { preDrop(); return; }
@@ -1164,7 +1190,7 @@ export function sweepJobSaid(fresh) {
   if (!j) return (jobSaid = null);
   if (jobSaid && jobSaid.job === j && !fresh && !TEST_MODE) return jobSaid;
   const eta = HOLD.on ? leftText(holdLeft(j)) : sweepEta(j);
-  return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Low-resolution preview' : j.preview === 'playing' ? 'Full render' : 'Rendering the field') +
+  return (jobSaid = { job: j, text: (j.preview === 'first' ? 'Pass 1 of 2, low-resolution preview' : j.preview === 'playing' ? 'Pass 2 of 2, full render' : 'Rendering the field') +
     ': step ' + Math.max(1, j.i + 1) + ' of ' + j.n + (eta ? ', ' + eta : '') + (HOLD.on ? '; then it plays' : ''),
     frac: clamp((j.i + (j.part || 0) + (j.pool ? 1 : 0)) / j.n, 0, 1) });
 }

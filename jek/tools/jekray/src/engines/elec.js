@@ -1121,6 +1121,7 @@ function elecDetSignalFull(el) {
   const S = elecDetSignal(el);
   if (S) return S;
   const P = zero('W'), pic = el.type === 'pic';
+  if (pdSignal(el).pending) return pendingSig(el.diode ? 'A' : 'V');
   P.dc = el.type === 'fcomp' ? pdNetMw(el) : pic ? pdSignal(el).dc : detectorReading(el).mw;
   return detOutput(el, P, () => {});
 }
@@ -1528,10 +1529,13 @@ const pendingSig = unit => Object.assign(refusedSig(unit, 'being worked out'), {
 export const isDet = el => el.type === 'detector' || ((el.type === 'fcomp' || el.type === 'pic') && el.kind === 'pd');
 /* the light on a photodiode, mW, as the bench is traced now (D: { el, ch }, a QPD's output ch: what its quarters add to) */
 const detKey = D => D.el.id + (D.ch ? '|' + D.ch : '');
+/* (readLate: the detectors read from a field that is not yet this bench's; their light is still being worked out too) */
+const readLate = new Set();
 function readDet(D) {
   const el = D.el;
   // in the diffracted field, a drive's levels from the field worker, off the page (all asked for at once; see fieldLevelMw)
   if (el.type === 'detector' && levelSets && lightMode() === 'field' && !hooks.fieldHeld() && !notRead(el)) return fieldLevelMw(el, D.ch);
+  if (el.type === 'detector' && detectorReading(el).pending || el.type !== 'detector' && lastTrace.net && lastTrace.net.pending) readLate.add(el.id);
   if (D.ch) return detectorReading(el).qpd[D.ch].mw;
   if (el.type === 'fcomp') return pdNetMw(el);
   if (el.type === 'pic') return lastTrace.net ? netPower(lastTrace.net.pd.get(el.id), lastTrace.net.keys) : 0;
@@ -1659,7 +1663,7 @@ let optMemo = { key: null, R: null };
 function opticalSignals(drives, dets) {
   const key = restKey() + '|' + JSON.stringify(drives.map(d => [d.el.id, d.port, d.S ? [d.S.dc, d.S.tones, Array.from(d.S.psd)] : 0])) + '|' + dets.map(detKey);
   if (optMemo.key === key) return optMemo.R;
-  FL.want.clear();
+  FL.want.clear(); readLate.clear();
   const analog = drives.filter(d => d.S), chops = drives.filter(d => !d.S);
   const atMean = skip => { for (const d of analog) if (d !== skip) applyDrive(d.el, d.S.dc, d.port); };
   const read = () => dets.map(readDet);
@@ -1763,9 +1767,9 @@ function opticalSignals(drives, dets) {
   }
   const R = new Map();
   // (readings of the field still being worked out: those detectors' light is too, and is asked for)
-  if (FL.want.size) {
-    const ids = new Set([...FL.want.values()].map(w => w.id));
-    askLevels();
+  if (FL.want.size || readLate.size) {
+    const ids = new Set([...FL.want.values()].map(w => w.id).concat([...readLate]));
+    if (FL.want.size) askLevels();
     dets.forEach(D => R.set(detKey(D), ids.has(D.el.id) ? pendingSig('W') : null));
   }
   dets.forEach((D, j) => {
@@ -1782,7 +1786,7 @@ function opticalSignals(drives, dets) {
     R.set(detKey(D), P);
   });
   const out = { P: R, notes: [...new Set(notes)] };
-  if (!FL.want.size) optMemo = { key, R: out };
+  if (!FL.want.size && !readLate.size) optMemo = { key, R: out };
   return out;
   return optMemo.R;
 }

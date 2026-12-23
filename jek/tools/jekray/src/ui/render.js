@@ -8,6 +8,7 @@ import { partTint } from '../core/part-colours.js';
 import { DOVE_RATIO, V, deg, extraSel, project, selectedId, setExtraSel, setSelectedId } from '../state/project.js';
 import { JACKETS } from '../core/looks.js';
 import { DET_HOUSING, detHoused } from '../core/det-housing.js';
+import { rotatorOD } from '../core/rotator-housing.js';
 import { FIBRE_COLOUR, NET_3D, getEl, heldWhole, holderPost, lightMode, lightOf, selected, srcBody, holderOf } from '../state/elements.js';
 import { benchName, linkPartner, onTab } from '../state/tabs.js';
 import { polyVerts, sagFn } from '../core/geometry.js';
@@ -1059,6 +1060,7 @@ export function halfSize(el) {
   if (el.type === 'prism') return el.shape === 'window' ? Math.hypot(el.size, el.thickness) / 2 : el.shape === 'dove' ? el.size * DOVE_RATIO / 2 : el.size * 0.72;
   if (el.type === 'crystal') { const o = crystalGeom(el).outline; return Math.max(...o.map(v => Math.hypot(v[0], v[1]))); }
   if (detHoused(el)) return DET_HOUSING.w / 2;
+  if (el.type === 'faraday') return rotatorOD(el) / 2;
   if (el.type === 'detector') return Math.max(el.length / 2 + 1.5, 4);
   if (el.type === 'spectrometer') return SPEC_L;
   if (el.type === 'fibre') return Math.max(el.length / 2, 3);

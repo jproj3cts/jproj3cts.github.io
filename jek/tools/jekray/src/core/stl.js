@@ -7,6 +7,7 @@ import { faceSurf, lensSurfaces, makeSurf, polySurfaces } from './geometry.js';
 import { maskFns, stopMargin, stopReach } from './mask.js';
 import { grinSlab } from './grin.js';
 import { grH } from './gradient.js';
+import { rotatorOD } from './rotator-housing.js';
 import { zOf } from '../engines/trace.js';
 import { ELEC } from '../engines/elec.js';
 
@@ -452,7 +453,8 @@ export function elementSurfaces(el) {
   if (el.type === 'grating' || el.type === 'aom') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'grating' })];
   if (el.type === 'eom') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'eom' })];
   if (el.type === 'fibre' || el.type === 'detector' || el.type === 'spectrometer' || el.type === 'ccd') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'screen' })];
-  if (el.type === 'faraday' || el.type === 'isolator') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'jones' })];
+  // (a rotator's crystal fills its housing's bore: the housing, a solid of its own in the trace, is what stops the light outside it)
+  if (el.type === 'faraday' || el.type === 'isolator') return [makeSurf(el, 0, 0, 0, 0, [], (el.type === 'faraday' ? rotatorOD(el) : el.length) / 2, { kind: 'jones' })];
   if (el.type === 'filter') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'filter' })];
   if (el.type === 'gain') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'gain' })];
   if (el.type === 'cell') return [makeSurf(el, 0, 0, 0, 0, [], el.length / 2, { kind: 'cell' })];

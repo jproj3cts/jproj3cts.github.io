@@ -103,3 +103,25 @@ test('a solid under a beam, and one in a cavity, are cut at their planes as one 
   assert.equal(clear.length, 1); assert.equal(cut.length, 1);
   assert.ok(/A@/.test(cut[0]) && /B@/.test(cut[0]) && cut[0].split('T@').length > 3, 'both mirrors, and the slope at its planes each way: ' + cut[0]);
 });
+
+// US-231: a rotator of 5 mm let 4.4% of a 4 mm beam past it, unturned, and the same again on the way back
+const HOUSED = { type: 'faraday', id: 'F', name: 'F', x: 60, y: 0, angle: 0, length: 5, outer: 15, rotation: 45 }, WIDE = { ...SRC, w0: 2, width: 6, rays: 25 };
+const ISO = (F, more = []) => [{ ...WIDE, x: -60 }, { type: 'cube', id: 'C', name: 'C', x: 0, y: 0, angle: 0, size: 25, split: true, R: 50 }, { type: 'polariser', id: 'P1', name: 'P1', x: 30, y: 0, angle: 0, axis: 0, length: 25 }, F,
+  { type: 'polariser', id: 'P2', name: 'P2', x: 90, y: 0, angle: 0, axis: 45, length: 25 }, { type: 'mirror', id: 'M', name: 'M', x: 120, y: 0, angle: 180, length: 25 }, ...more,
+  { type: 'detector', id: 'D', name: 'D', x: 0, y: -40, angle: 90, length: 20, diode: true }];
+test('a Faraday rotator stops the light outside its aperture, and an isolator built of one lets none back', () => {
+  const cut = Math.exp(-2 * 2.5 ** 2 / 2 ** 2), D = { ...at(120), id: 'D' };
+  // once through: what the aperture lets by, in each model; light wider than the housing goes on round it
+  for (const m of ['gauss', 'field']) near(reads([WIDE, HOUSED, D], m), 1 - cut, 0.002, m);
+  near(reads([{ ...WIDE, w0: 8 }, HOUSED, { ...D, length: 80 }], 'gauss'), 1 - Math.exp(-2 * 2.5 ** 2 / 64) + Math.exp(-2 * 7.5 ** 2 / 64), 0.004, 'round the housing');
+  // rays 6 mm across, 25 of them a quarter of a millimetre apart: the 21 within 2.5 mm
+  load([WIDE, HOUSED, D], 'rays'); assert.equal(TRACE.lastTrace.rays.filter(r => r.pts[r.pts.length - 2] > 100).length, 21);
+  // out and back through the same aperture, unturned: a pass takes its share of a whole Gaussian each time (the beam's shape
+  // after a cut is not kept past a mirror), so no less than two cuts of it, and no more than the one the light truly takes
+  const both = reads(ISO({ ...HOUSED, rotation: 0 }), 'gauss') / reads(ISO({ ...HOUSED, rotation: 0, length: 25, outer: 50 }), 'gauss');
+  assert.ok(both > (1 - cut) ** 2 - 0.002 && both < 1 - cut + 0.002, 'there and back: ' + both);
+  // and turned 90° by the two passes: none of it comes back
+  for (const m of Object.keys(LIGHT)) assert.ok(reads(ISO(HOUSED), m) < 1e-9, m + ' ' + reads(ISO(HOUSED), m));
+  // a beam from the side stops on its barrel
+  for (const m of Object.keys(LIGHT)) assert.equal(reads([{ ...SRC, x: 60, y: -50, angle: 90 }, HOUSED, { ...D, x: 60, y: 50, angle: 270 }], m), 0, m + ', from the side');
+});

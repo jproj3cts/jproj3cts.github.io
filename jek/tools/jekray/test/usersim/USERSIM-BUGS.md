@@ -2313,7 +2313,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: put light in the step, or drop the checkpoint. Owner's choice which.
 
 ## US-210: In Rays the overview map shows no light
-- Status: open
+- Status: fixed in 9e61f6e8
 - Kind: bug, low
 - Area: jek/tools/jekray/src/ui/actions.js:331 (the minimap skips fan beams)
 - Found: visits C9D 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2323,7 +2323,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: draw the rays, thinned.
 
 ## US-211: A greyed Diffraction tab stays open and empty after switching to Rays
-- Status: open
+- Status: fixed in ef335269 and b35f7904
 - Kind: bug, low
 - Area: likely the screen's readout tabs (ui/panels.js)
 - Found: visits C9D 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2333,7 +2333,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: leave a disabled tab when it is disabled.
 
 ## US-212: Switching to Rays while a sweep plays leaves the Gaussian rows with dashes
-- Status: open
+- Status: fixed in ebf793ac
 - Kind: bug, low
 - Area: likely the Bench panel's readouts not rebuilt during playback (ui/panels.js)
 - Found: visits C9D 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2353,7 +2353,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: switch to the changed tab, or name it in a toast. Owner's choice.
 
 ## US-214: Opening a part's panel pans the view, and it stays panned
-- Status: open
+- Status: fixed in 97efcd10
 - Kind: usability, low
 - Area: likely ui/panel.js opening (the stage keeps the selected part clear of the panel)
 - Found: visits B6D 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2373,7 +2373,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a small menu.
 
 ## US-216: Draw > Text near the right edge scrolls the bench sideways
-- Status: open
+- Status: fixed in d3bc04eb
 - Kind: bug, medium
 - Area: jek/tools/jekray/src/ui/drawings.js:615 (box.focus() without preventScroll)
 - Found: visits B7S 6, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2383,7 +2383,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: focus({ preventScroll: true }) and place the box clear of the panel.
 
 ## US-217: Fit view leaves the top part under the parts rail
-- Status: open
+- Status: fixed in 18f1a0fe
 - Kind: bug, low
 - Area: jek/tools/jekray/src/ui/actions.js:519 (looks for #partsRail; the rail's id is "rail", and the top margin is a fixed 40 px)
 - Found: visits B7S 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2393,7 +2393,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: measure #rail.
 
 ## US-218: An opaque object that stops a Gaussian beam reads "Stops light: none meets it"
-- Status: open
+- Status: fixed in 6cb6b3a0
 - Kind: bug, medium
 - Area: jek/tools/jekray/src/ui/readouts.js:310 (counts rays ending on it only, not the beam's shadow)
 - Found: visits B8E 2, 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2411,9 +2411,10 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Expected: 0 inside an opaque solid.
 - Reproduce: as above.
 - Proposed: cut at the first face met (or along the depth). The modelling rule makes this the owner's physics choice.
+- How it could be done (for the owner to decide; not built): the beam met by the solid along its depth, by the outline work of 7227c2d8. The planes square to the beam from the first point of the solid within the beam's reach to its last are taken as a few cuts (each corner of the mesh where its outline changes, at most eight or so); at each, the mask is the outline of the part of the solid the light has already reached, and the beam keeps the share outside it and has its field cut there. A block face on needs one cut, at its front face, and then agrees with the rays; a wedge or a ball needs several, each edge diffracting from its own depth, where now all of it does from the middle. A screen inside the solid would read 0. It costs a field step a cut where there is one now, and moves the figures of every bench with an opaque object in a beam by the diffraction over half its length.
 
 ## US-220: MTF at 50 lp/mm is the last point of the curve for a Gaussian source clipped by an aperture (C7E 1, 2, 4)
-- Status: open
+- Status: fixed in 797c5ba8 (the cut-off is the tightest opening's own, for a Gaussian beam as for a ray fan; past it the MTF is 0)
 - Kind: bug, high
 - Area: jek/tools/jekray/src/engines/diffraction.js:620, 717 (no NA for a Gaussian beam, so fmax = 1.2 / w) and :944-951 (past fmax returns the last value)
 - Found: visits C7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2423,7 +2424,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: not one of US-147 to 150, 173, 174, and still there with them. Take the cutoff from the clipping aperture, and never extrapolate with the last value.
 
 ## US-221: Strehl ratio 1.11 in the 2D field at 1024 points (C7E 5)
-- Status: open
+- Status: fixed in 797c5ba8 (0.980 on every grid, the closed form's figure; the same fault gave US-148's 1.05)
 - Kind: bug, high
 - Area: likely engines/diffraction.js (peak calibration against the ideal); cause not run down
 - Found: visits C7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2433,7 +2434,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: not US-148 (that fix is in this build) and not the others listed; test Strehl <= 1 for a clipped beam in 2D.
 
 ## US-222: "Beam radius w" of a clipped beam depends on the accuracy setting (C7E 3)
-- Status: open
+- Status: fixed in 797c5ba8 (behind a hard edge the radius is where the irradiance last falls to 1/e² of its peak: 104.8 um on every grid)
 - Kind: bug, medium
 - Area: likely engines/diffraction.js (second moment over the whole window, which grows with the grid)
 - Found: visits C7E, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2453,7 +2454,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: none needed beyond wording ("appears in Settings once turned on").
 
 ## US-224: The Cavity card of a prism with s light can say "working it out..." for ever
-- Status: open
+- Status: fixed in b9496d16 (light going round inside one bare prism is a ghost, not a cavity; a steady state that will not come says why)
 - Kind: bug, medium
 - Area: jek/tools/jekray/src/ui/panel-cavity.js:49 (a cavity the worker solved nothing for is kept as null) and :149 (the card shows that as still working)
 - Found: visits A1S 2, 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2463,7 +2464,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: say so when the answer is empty, and find why it is empty with these lines (not run down). The ring itself is a real closed path (R about 0.3 three times), not US-147's false one; whether it merits a tab, its axis 4.7 mm from the beam, is the owner's choice.
 
 ## US-225: "Or a set" still reads "F and C lines" after other wavelengths are typed
-- Status: open
+- Status: fixed in 4db24958
 - Kind: bug, low
 - Area: jek/tools/jekray/src/ui/parts/source.js:67 (the panel is not rebuilt after More wavelengths)
 - Found: visits A1S 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2473,7 +2474,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: redraw the row on change.
 
 ## US-226: A damaged object file's message goes after a few seconds and names no file
-- Status: open
+- Status: fixed in 013d8f94
 - Kind: usability, low
 - Area: STL import (io/cloud-files.js, parts/stl.js)
 - Found: visits B8E 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2483,7 +2484,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: add the name.
 
 ## US-227: An imported object's height shows only as a small "down 70 mm"
-- Status: open
+- Status: fixed in 4d09e73e
 - Kind: usability, low
 - Area: 2D label of a part off the beam height (ui/render.js)
 - Found: visits B8E 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2493,7 +2494,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a tooltip or longer label.
 
 ## US-228: Colour and name position are not in a part's right-click menu, and a name moves only in Draw
-- Status: open
+- Status: fixed in aa7eb4d5
 - Kind: usability, low
 - Area: ui/actions.js context menu
 - Found: visits B7S 2, 3, 5, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2503,7 +2504,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: two menu items.
 
 ## US-229: Airy radius, NA and cutoff of an evenly lit aperture come from the outermost traced ray, not the aperture
-- Status: open
+- Status: fixed (797c5ba8, with US-220)
 - Kind: bug, high
 - Area: jek/tools/jekray/src/engines/diffraction.js:565-569 (NA is the largest |n dly| among the screen's rays)
 - Found: visits C6S 4, 6, 10, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2513,7 +2514,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take the NA from the edge of the clipping aperture (or the lit pupil of the field), not from ray samples. Same place as US-220, which is the Gaussian source with no NA at all; its fixer should be told of this one.
 
 ## US-230: An aperture's share of an evenly lit source is a count of rays, and the Stop calls it Gaussian beams
-- Status: open
+- Status: the label fixed (69e47e38); the figure is the owner’s. Proposal: for an evenly lit disc, take the stop’s share from the overlap of its opening with the lit disc, as Gaussian beams do (weighting rays by area moves every ray figure and reads 91% here, against 92.31% now and 93.75% true)
 - Kind: bug, medium
 - Area: jek/tools/jekray/src/ui/readouts.js:348-349 (label is "the Gaussian beams" for every mode but Rays; blockedFrom in engines/pd-cavity.js:634 is not used); the figure is blockedPct over the ray fan
 - Found: visits C6S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker

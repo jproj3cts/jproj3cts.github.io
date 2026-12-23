@@ -33,7 +33,7 @@ import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
-import { blockedPct, viaCavity } from '../engines/pd-cavity.js';
+import { blockedFrom, blockedPct, viaCavity } from '../engines/pd-cavity.js';
 import { screenReadFrom, screenStats } from '../engines/screen-stats.js';
 import { noSource, underFloor } from '../engines/dark.js';
 import { pctThrough } from './optimise.js';
@@ -317,10 +317,10 @@ function updateReadoutsIn(container, el) {
     });
     parts = [rows, (all.length > 1 ? (few.length < all.length ? 'The first ' + few.length + ' of ' + all.length + ' wavelengths, for' : 'For') : 'At ' + all[0][0] + ' nm, for') + ' the light ' + (came.size ? 'arriving' : 'arriving square on') + '. Angles from the grating’s normal.'];
   } else if (el.type === 'stl') {
-    const sz = meshSize(el), M = el.mesh, hit = (lastTrace && lastTrace.blocked && lastTrace.blocked[el.id]) || 0;
+    const sz = meshSize(el), M = el.mesh, hit = blockedPct(el);
     const base = [['Size (along, across, up)', sz.map(v => fmtLen(v)).join(' \u00d7 ')], ['Triangles', M ? String(M.n) : 'none'], ['From', M && M.file ? M.file : '\u2014']];
     parts = el.material && typeof el.material === 'object' && !el.stock ? glassReadout(el, base)
-      : [[...base, ['Stops light', hit > 0 ? 'yes: the rays and beams that meet it end there' : 'none meets it']], null];
+      : [[...base, ['Stops light', hit > 1e-3 ? 'yes: ' + (+hit.toPrecision(4)) + '% of what the sources that meet it emit' : 'none meets it']], null];
   } else if (el.type === 'prism' || el.type === 'cube') {
     parts = glassReadout(el);
   } else if (el.type === 'crystal') {
@@ -356,9 +356,9 @@ function updateReadoutsIn(container, el) {
       : '×' + (+gainAt(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
-    const pct = blockedPct(el), mode = lightMode();
-    parts = [[['Read from', mode === 'rays' ? 'the rays' : 'the Gaussian beams'], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
-      'How much of the light from the sources that reach it this aperture removes.' + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
+    const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el);
+    parts = [[['Read from', 'the ' + (from.join(' and the ') || (mode === 'rays' ? 'rays' : 'Gaussian beams'))], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
+      'How much of the light from the sources that reach it this aperture removes.' + (from.includes('rays') ? ' Rays are counted one by one, each an equal share, so a small opening in a wide beam reads coarsely: more rays across the source bring it closer.' : '') + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
   } else if (el.type === 'lens') {
     const { wls, lit } = partNms(el), hit = lit ? wls : [];
     const rows = [];
@@ -388,6 +388,8 @@ function updateReadoutsIn(container, el) {
   if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
+  // (another light model, other rows: none kept from the last one's)
+  if (box._light !== lightMode()) { box._light = lightMode(); box._rows = box._w = null; }
   if (live && box._rows) {
     const have = new Set(parts[0].map(r => r[0]));
     box._rows.forEach((r, i) => { if (!have.has(r[0])) { parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); have.add(r[0]); } });

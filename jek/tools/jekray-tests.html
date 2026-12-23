@@ -4633,10 +4633,10 @@ const TESTS = [
       const cv = d.getElementById('scanPlot'), dpr = W.devicePixelRatio || 1;
       const fits = () => cv.clientWidth > 0 && Math.abs(cv.width - Math.round(cv.clientWidth * dpr)) <= 1 && Math.abs(cv.height - Math.round(Math.max(80, cv.clientHeight) * dpr)) <= 1;
       const a = fits(), h0 = cv.clientHeight;
-      dlg.style.setProperty('--dock-h', '460px'); await frame(); await frame(); await wait(30);
-      const b = fits() && cv.clientHeight > h0 + 40;
+      dlg.style.setProperty('--dock-h', '460px');
+      let b = false; for (let i = 0; i < 40 && !b; i++) { await frame(); await wait(25); b = fits() && cv.clientHeight > h0 + 40; }
       dlg.style.setProperty('--dock-h', '300px'); await frame(); await frame(); await wait(30);
-      const c = fits();
+      let c = fits(); for (let i = 0; i < 40 && !c; i++) { await frame(); await wait(25); c = fits(); }
       dlg.style.removeProperty('--dock-h');
       d.getElementById('sweepsClose').click();
       const ok = a && b && c;
@@ -4812,7 +4812,7 @@ const TESTS = [
       const W = rigWin(), P = W.CanvasRenderingContext2D.prototype, was = P.fillText, seen = [];
       const m = (name, z, tip) => ({ type: 'mirror', id: name, name, x: 20, y: 0, z, angle: z ? 0 : 180, tip });
       try {
-        P.fillText = function (t, x, y) { if (/^Mirror|tipped|^[\u2191\u2193]/.test(t)) { const M = this.getTransform(), w = this.measureText(t).width, fs = parseFloat(this.font); seen.push({ t, x: x - w / 2, y: y - 0.75 * fs, w, h: 0.95 * fs, on: this.canvas, M: M.e + ',' + M.f }); } return was.apply(this, arguments); };
+        P.fillText = function (t, x, y) { if (/^Mirror|tipped|beam height$/.test(t)) { const M = this.getTransform(), w = this.measureText(t).width, fs = parseFloat(this.font); seen.push({ t, x: x - w / 2, y: y - 0.75 * fs, w, h: 0.95 * fs, on: this.canvas, M: M.e + ',' + M.f }); } return was.apply(this, arguments); };
         J.load({ format: 'jekray', version: 1, elements: [src({ name: 'Laser' }), m('Mirror 1', 0, 45), m('Mirror 2', 125, -45), { ...m('Mirror 3', 60, -45), roll: 5 }, screen({ name: 'Screen', x: 90 })] });
         await new Promise(r => setTimeout(r, 300));
       } finally { P.fillText = was; }
@@ -19061,6 +19061,186 @@ const TESTS = [
       const row = t => [...D.querySelectorAll('#panel .rt-pt-name')].find(l => l.textContent === t), z = row('Z (mm)'), x = row('X (mm)'), y = row('Y (mm)');
       const says = z && W.getComputedStyle(z, '::after').content.replace(/["\\\\]/g, '').includes('height'), one = z && z.getBoundingClientRect().height < 30;
       return says && one && /right/.test(x.parentElement.title) && /up/.test(y.parentElement.title) && /height/i.test(z.parentElement.title) ? 1 : 0;
+    },
+  },
+  {
+    name: 'A stop says its share is read from the rays of an evenly lit source, and from the Gaussian beams of a laser',
+    why: 'an evenly lit beam on a 1 mm stop read Gaussian beams, with no Gaussian beam on the bench',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const said = async (light, o) => { J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: light === 'gauss', field: light === 'field' }, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, width: 4, pattern: 'hex', rays: 11, w0: 2, ...o }, { type: 'stop', id: 'T', name: 'Stop', x: 0, y: 0, angle: 0, aperture: 1 }] }); J.trace(); J.select('Stop'); await frames(3); return D.querySelector('#panel [data-readout]').textContent; };
+      const got = [await said('gauss', { gauss: false }), await said('field', { gauss: false }), await said('gauss', { gauss: true })];
+      const ok = got.slice(0, 2).every(t => /Read from\s*the rays\s*Power/.test(t) && /92\.31%/.test(t) && /one by one/.test(t)) && /Read from\s*the Gaussian beams\s*Power/.test(got[2]) && !/one by one/.test(got[2]);
+      if (!ok) console.log('stop reads', JSON.stringify(got));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A screen\u2019s Diffraction tab gives way to its first tab when the light is changed to Rays',
+    why: 'it stayed selected, greyed, with a hole for its map and controls for a readout it did not have',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, popN: 128 }, { type: 'screen', id: 'C', name: 'Sc', x: 40, y: 0, angle: 180 }] });
+      J.select('Sc', 'plots'); await frames();
+      const on = () => { const b = D.querySelector('#panel .rt-tabs .rt-tab.on'); return b && [b.textContent, b.classList.contains('empty'), b === b.parentElement.firstElementChild]; };
+      const was = on(); D.getElementById('btnLightRays').click(); await frames(10); await new Promise(r => setTimeout(r, 60)); const now = on();
+      // (chosen by hand in Rays, the greyed tab opens and says why)
+      [...D.querySelectorAll('#panel .rt-tabs .rt-tab')].find(b => b.textContent === was[0]).click(); await frames(); const asked = on();
+      const ok = was[0] === 'Diffraction' && !was[1] && now[2] && !now[1] && asked[0] === 'Diffraction';
+      if (!ok) console.log('tab', JSON.stringify({ was, now, asked }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Changed to Rays while a sweep plays, the Bench panel shows the rays\u2019 rows and none of the beams\u2019',
+    why: 'Beams from sources and Beam segments stayed above them, blank, until the sweep was stopped',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: [{ type: 'source', id: 'S', name: 'S', x: -50, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1 }, { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, surfaces: [{ R: 50 }, { R: -50 }], sweeps: { x: { min: 0, max: 20, freq: 0.25, phase: 0, wave: 'triangle', steps: 24 } } }, { type: 'screen', id: 'C', name: 'Sc', x: 60, y: 0, angle: 180 }] });
+      J.select(null); await frames(); const tab = D.getElementById('btnSideTab'), box = () => D.querySelector('.rt-panel:not([style*="none"]) [data-readout]'), opened = !box(); if (opened) tab.click(); await frames();
+      const rows = () => [...box().querySelectorAll('dt')].map(t => t.textContent);
+      try {
+        await J.sweepPlay('L', 'x'); await frames(10); const beams = rows().includes('Beams from sources');
+        D.getElementById('btnLightRays').click(); await frames(20); const now = rows(), ok = beams && now.includes('Rays from sources') && !now.some(t => /^Beam/.test(t));
+        if (!ok) console.log('bench rows', beams, now.join('|'));
+        return ok ? 1 : 0;
+      } finally { J.sweepPause('L', 'x'); if (opened) tab.click(); }
+    },
+  },
+  {
+    name: 'A note begun near the bench\u2019s right edge is typed inside it, and the bench stays put',
+    why: 'focusing the box scrolled the stage 93 px sideways, and the Add button with it',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: -20, y: 0, angle: 180, length: 25 }] }); J.select(null); await frames();
+      const cv = D.getElementById('bench'), st = D.getElementById('stage'), r = cv.getBoundingClientRect(), at = { clientX: r.right - 12, clientY: r.top + r.height / 2, bubbles: true, cancelable: true };
+      cv.dispatchEvent(new W.MouseEvent('contextmenu', { ...at, button: 2 })); await frames(3);
+      [...D.querySelectorAll('#ctxMenu button')].find(b => /^Add a note here/.test(b.textContent)).click(); await new Promise(q => setTimeout(q, 80)); await frames(3);
+      const box = D.querySelector('.rt-textedit'), b = box.getBoundingClientRect(), s = st.getBoundingClientRect(), ok = st.scrollLeft === 0 && b.right <= s.right + 0.5 && b.left >= s.left && D.activeElement === box;
+      if (!ok) console.log('note at the edge', st.scrollLeft, b.left, b.right, s.left, s.right, box.style.cssText);
+      box.blur(); st.scrollLeft = 0; await frames(3);
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Fit view leaves every part below the parts rail, one row or two',
+    why: 'a mirror at the top of a tall bench stood half under it',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const rail = D.getElementById('rail'), rig = document.getElementById('rig'), was = rig.style.width, got = [];
+      try {
+        for (const w of ['', '900px']) {
+          rig.style.width = w; await frames(10);
+          J.load({ format: 'jekray', version: 1, elements: [55, 0, -55].map((y, i) => ({ type: 'mirror', id: 'M' + i, name: 'M' + i, x: 10 * i, y, angle: 180, length: 25 })) }); J.select('M1'); await frames();
+          D.getElementById('btnFit').click(); await frames();
+          const r = D.getElementById('bench').getBoundingClientRect(), foot = rail.getBoundingClientRect().bottom - r.top, v = J.serialize().view, y = J.elScreen('M0')[1] - 12.5 * v.scale, low = J.elScreen('M2')[1] + 12.5 * v.scale;
+          got.push([foot, y, low, r.height, v.scale]);
+        }
+      } finally { rig.style.width = was; await frames(10); }
+      const ok = got.every(([foot, y, low, h]) => foot > 0 && y > foot && low < h - 30);
+      if (!ok) console.log('fit under the rail', JSON.stringify(got));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The overview map shows the light in Rays as in Gaussian beams',
+    why: 'it drew the beam in one and only the parts in the other',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const lit = async m => {
+        J.load({ format: 'jekray', version: 1, light: { rays: m === 'rays', envelope: m === 'gauss', field: false }, view: { cx: 0, cy: 0, scale: 8 }, elements: [{ type: 'source', id: 'S', name: 'S', x: -300, y: 0, angle: 0, wavelength: 633, colour: '#ff0000', colourAuto: false, gauss: true, w0: 1, rays: 11, width: 4 }, { type: 'screen', id: 'C', name: 'Sc', x: 300, y: 0, angle: 180 }] });
+        J.select(null); await frames(); const mc = D.getElementById('minimap'); if (mc.hidden) return -1;
+        const d = mc.getContext('2d').getImageData(0, 0, mc.width, mc.height).data, w = mc.width; let n = 0;
+        for (let x = Math.round(w * 0.3); x < w * 0.7; x++) { let hit = false; for (let y = 0; y < mc.height; y++) { const i = 4 * (y * w + x); if (d[i + 3] > 20 && d[i] > d[i + 1] + 40) hit = true; } n += hit; }
+        return n / (w * 0.4);
+      };
+      const g = await lit('gauss'), r = await lit('rays'), ok = g > 0.9 && r > 0.9;
+      if (!ok) console.log('map', g, r);
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'The bench goes back to where it was when the panel it moved aside for closes, and stays where it has been moved to by hand',
+    why: 'a part picked at the right edge left the view 41 mm along for good',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const half = D.getElementById('bench').getBoundingClientRect().width / 2 / 5, cx = () => J.serialize().view.cx;
+      const pick = async () => { J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'M', x: half - 12, y: 0, angle: 180, length: 25 }] }); await frames(); const a = cx(); J.select('M'); await frames(); return [a, cx()]; };
+      const one = await pick(); J.select(null); await frames(); const back = cx();
+      const two = await pick(), cv = D.getElementById('bench'), r = cv.getBoundingClientRect(), ev = (t, x, b) => cv.dispatchEvent(new W.PointerEvent(t, { bubbles: true, cancelable: true, pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 1, buttons: b, clientX: r.left + x, clientY: r.top + r.height * 0.8 }));
+      ev('pointerdown', 200, 4); ev('pointermove', 230, 4); ev('pointermove', 260, 4); ev('pointerup', 260, 0); await frames(); const moved = cx(); J.select(null); await frames();
+      // (closed, the wider bench keeps what is drawn where it is on the screen: its middle moves half the panel)
+      const kept = cx() - moved, ok = one[1] - one[0] > 5 && Math.abs(back - one[0]) < 1e-6 && Math.abs(two[1] - moved - 12) < 0.5 && Math.abs(moved + kept - two[0]) > 5;
+      if (!ok) console.log('view back', JSON.stringify({ one, back, two, moved, kept }));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'Or a set says Typed as other wavelengths are typed, and the set again once they are its own',
+    why: 'it went on reading F and C lines until the source was picked again',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0, angle: 0, wavelength: 587.6, lines: [486.1, 656.3] }] }); J.select('Src'); await frames(3);
+      const field = t => { const l = [...D.querySelectorAll('#panel label')].find(x => x.textContent === t); return l && D.getElementById(l.htmlFor); }, says = () => { const s = field('Or a set'); return s.options[s.selectedIndex] && s.options[s.selectedIndex].textContent; };
+      const type = async v => { const t = field('More wavelengths'); t.focus(); t.value = v; t.dispatchEvent(new W.Event('input', { bubbles: true })); await frames(3); return says(); };
+      const got = [says(), await type('450, 500, 550, 600'), await type('450, 550, 650'), await type('')], ok = got.join('|') === 'F and C lines|Typed|Visible (3)|None';
+      if (!ok) console.log('or a set', got.join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A damaged .stl file is named in the message that turns it away',
+    why: 'it said This is not an STL file, and not which',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      J.load({ format: 'jekray', version: 1, elements: [] }); const inp = D.getElementById('fileStl'), T = new W.DataTransfer(); T.items.add(new W.File([new Uint8Array(19)], 'bracket.stl')); inp.files = T.files; inp.dispatchEvent(new W.Event('change'));
+      await new Promise(r => setTimeout(r, 200)); const said = D.getElementById('toast').textContent, ok = /bracket\.stl/.test(said) && J.serialize().elements.length === 0;
+      if (!ok) console.log('damaged file', said);
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part above or below the beam height says by how much, in words, under its name',
+    why: 'it had an arrow and a length, which a tester had to guess at',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const P = W.CanvasRenderingContext2D.prototype, was = P.fillText, seen = new Set();
+      try {
+        P.fillText = function (t) { seen.add(String(t)); return was.apply(this, arguments); };
+        J.load({ format: 'jekray', version: 1, elements: [5, 75, 95.5].map((z, i) => ({ type: 'mirror', id: 'M' + i, name: 'M' + i, x: 40 * i, y: 0, z, angle: 180 })) }); await frames(10);
+      } finally { P.fillText = was; }
+      const got = [...seen].filter(t => /beam height/.test(t)).sort(), ok = got.join('|') === '20.5 mm above beam height|70 mm below beam height';
+      if (!ok) console.log('height words', [...seen].join('|'));
+      return ok ? 1 : 0;
+    },
+  },
+  {
+    name: 'A part\u2019s right-click menu opens its colours and moves its name',
+    why: 'neither was there, and a name dragged on the bench moved the part',
+    want: 1, tol: 0, unit: ' (1 = as described)',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async (n = 6) => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const P = W.CanvasRenderingContext2D.prototype, was = P.fillText; let B = null, label = null, stayed = false;
+      // (where the name is drawn, from the part)
+      try { P.fillText = function (t, x, y) { if (t === 'Mirror A') B = { x, y: y - 3 }; return was.apply(this, arguments); }; J.load({ format: 'jekray', version: 1, view: { cx: 0, cy: 0, scale: 5 }, elements: [{ type: 'mirror', id: 'M', name: 'Mirror A', x: 0, y: 0, angle: 180, length: 25 }] }); await frames(); if (B) { const [x, y] = J.elScreen('Mirror A'); B.x -= x; B.y -= y; } } finally { P.fillText = was; }
+      const cv = D.getElementById('bench'), at = (px, py) => { const r = cv.getBoundingClientRect(); return { bubbles: true, cancelable: true, clientX: r.left + px, clientY: r.top + py }; };
+      const menu = async what => { J.select('Mirror A'); await frames(3); cv.dispatchEvent(new W.MouseEvent('contextmenu', { ...at(...J.elScreen('Mirror A')), button: 2 })); await frames(3); const b = [...D.querySelectorAll('#ctxMenu button')].find(q => q.textContent.startsWith(what)); if (b) b.click(); await frames(3); return !!b; };
+      const col = await menu('Colours'), sec = [...D.querySelectorAll('#panel .rt-sech')].find(q => q.textContent.trim() === 'Colours'), open = !!sec && !sec.parentElement.classList.contains('shut') && !!sec.parentElement.querySelector('input[type=color]');
+      const mv = await menu('Move its name'), ev = (t, x, y, b) => cv.dispatchEvent(new W.PointerEvent(t, { ...at(x, y), pointerId: 1, pointerType: 'mouse', isPrimary: true, button: t === 'pointermove' ? -1 : 0, buttons: b }));
+      if (B) { const at0 = J.elScreen('Mirror A'), x = at0[0] + B.x, y = at0[1] + B.y; ev('pointerdown', x, y, 1); ev('pointermove', x + 20, y + 10, 1); ev('pointermove', x + 50, y + 25, 1); ev('pointerup', x + 50, y + 25, 0); await frames(3); const e = J.byName('Mirror A'); label = e.label; stayed = e.x === 0 && e.y === 0; }
+      const ok = col && open && mv && !!label && stayed;
+      if (!ok) console.log('menu', JSON.stringify({ col, open, mv, B, label, stayed }));
+      return ok ? 1 : 0;
     },
   },
   { group: 'Smoothness' },

@@ -12,12 +12,12 @@ import {
   H, W, canvas, ctx, fibreAtPx, figure, getCss, halfSize, hornShape, lightLayer, partsBw, removeFibre, requestRender,
   selection, setSelFibreId, setSelection, sx, sy, themeDark, worldBox, wx, wy, otherHalf
 } from './render.js';
-import { arrowAt, editText, flipEls, groupEls, groupOf, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
+import { arrowAt, editText, flipEls, groupEls, groupOf, holdName, labelAt, noteAt, partsLocked, penEnded, restack, ungroupEls } from './drawings.js';
 import { RIGHT, drag, hitTest, setDrag, snapVal } from './pointer.js';
 import { portWorld, portsOf } from '../engines/fibre.js';
 import { V3D } from './view3d.js';
 import { stopSweepsFor, updateSweepButtons } from './optimise.js';
-import { renderPanel, syncPanel } from './panel.js';
+import { renderPanel, showSection, syncPanel } from './panel.js';
 import { h } from './dom.js';
 import { accountGate } from './pro.js';
 import { checkpoint, redoWords, switchTab, undoWords } from './tabs.js';
@@ -273,7 +273,8 @@ export function benchMenu(X, Y, hit, at, in3d) {
     ...(n === 1 && !list[0].group && asmKind(list[0]) && asmKind(list[0]) !== 'stop' && asmCheck(list).ok ? [{ label: 'Design as an assembly\u2026', fn: () => designOne(list[0]) }] : []),
     ...(asmOfSelection(list) ? [{ label: 'Split the assembly into parts', fn: () => splitAssembly(asmOfSelection(list)) }] : []),
     ...(list.some(x => x.group) ? [{ label: 'Ungroup', key: 'Ctrl+Shift+G', fn: () => ungroupEls(list) }] : []),
-    ...(one && one.type !== 'draw' && !in3d ? [{ label: 'Edit name', fn: () => editText(one, 'name') }] : []),
+    ...(one && one.type !== 'draw' && !in3d ? [{ label: 'Edit name', fn: () => editText(one, 'name') }, { label: 'Move its name', fn: () => { holdName(one); toast('Drag the name to where it should go'); } }] : []),
+    ...(list.some(x => x.type !== 'draw') ? [{ label: 'Colours\u2026', fn: () => showSection('Colours') }] : []),
     ...(one && one.type === 'draw' && one.shape === 'text' ? [{ label: 'Edit text', fn: () => editText(one, 'text') }] : []),
     ...(one && one.label ? [{ label: 'Put the name back', fn: () => { checkpoint(); delete one.label; changed(true); } }] : []),
     { label: locked ? 'Unlock' : 'Lock in place', fn: () => setLocked(list, !locked) },
@@ -336,6 +337,13 @@ export function drawMinimap() {
     const L = Math.min(b.len, 4 * (x1 - x0 + y1 - y0));
     g.moveTo(MX(b.x0), MY(b.y0)); g.lineTo(MX(b.x0 + b.dx * L), MY(b.y0 + b.dy * L));
   } g.stroke(); }
+  // and the rays, where the light is rays: at this size a couple of hundred, evenly through them, look like all of them
+  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), every = Math.max(1, Math.ceil(rays.length / 200));
+  for (let i = 0; i < rays.length; i += every) {
+    const p = rays[i].pts; g.strokeStyle = rays[i].colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
+    for (let j = 2; j + 1 < p.length; j += 2) g.lineTo(MX(p[j]), MY(p[j + 1]));
+    g.stroke();
+  }
   g.globalAlpha = 1;
   for (const e of els) {
     const r = Math.max(halfSize(e), 1.5 / k), a = e.angle * deg, sel = e.id === selectedId || extraSel.has(e.id);
@@ -496,7 +504,7 @@ export function removeEl(el) {
 /* the stage less what lies over it, px: the parts rail above (or an exercise's card, which comes further down), the bench
    tabs and the scale bar below */
 function stageClear() {
-  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
+  const rail = document.getElementById('rail'), mL = 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, rail && !rail.hidden ? rail.offsetTop + rail.offsetHeight + 8 : 0, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
   return { mL, mR, mT, mB, vw: Math.max(80, W - mL - mR), vh: Math.max(80, H - mT - mB) };
 }
 /* a part just added that is far bigger than the view (an instrument at a lens's zoom): zoomed out to take it. The first

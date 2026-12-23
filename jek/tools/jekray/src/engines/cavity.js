@@ -362,7 +362,7 @@ function gaussOverlap1(q1, q2, a, t, lam0) {
   return (sr * sr + si * si) / (n1 * n2);
 }
 /* Every loop, one for each pilot tree it turns up in (an unpolarised source has two) */
-const GHOST_TYPES = new Set(['lens', 'window', 'filter', 'waveplate', 'polariser', 'crystal', 'cell']);
+const GHOST_TYPES = new Set(['lens', 'window', 'filter', 'waveplate', 'polariser', 'crystal', 'cell', 'prism', 'cube', 'stl']);
 const GHOST_KEEP = 0.5;          // a round trip keeping less of its light than this, inside one part: a ghost
 function thinLoop(beams, path, hit, p) {
   const ids = new Set();
@@ -392,7 +392,7 @@ export function cavLoops(beams) {
       }
       if (hit < 0) continue;
       const cyc = keys.slice(hit, hit + p);
-      // the faces of one lens or window, uncoated: the light inside comes back weaker each time
+      // the faces of one lens, window or prism, uncoated: the light inside comes back weaker each time
       // round, a ghost and not a resonator. Solved as a cavity its mode would stand in for the
       // beam going through (a 3 mm cavity's narrow waist after a germanium lens, say); a coated
       // solid etalon, keeping most of its light each round, is a cavity still.
@@ -594,6 +594,7 @@ function cavAnalyse(path, s, p, beams) {
    answer for every detuning at once: (1 - e^{i delta} T) x = b is solved in it by least
    squares, for as many detunings as a scan needs, from one set of round trips. */
 export const cavSolved = new Map();          // cavity id -> its latest steady state and scan
+export const cavNone = new Map();            // cavity id -> { trace, why }: a run that found nothing to solve there ('many': the light splits into more beams than a run follows; 'faint': too little gets in)
 export const cavRunCache = new WeakMap();    // trace -> solved loops, so the twin and screen runs reuse them
 const cavC = { mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], conj: a => [a[0], -a[1]], abs2: a => a[0] * a[0] + a[1] * a[1] };
 export function cavWeights(F) {

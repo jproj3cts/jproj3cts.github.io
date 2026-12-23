@@ -19674,7 +19674,7 @@ function traceSceneAsPosed() {
   const countDrop = (b, chief, aside, weak) => { dropped++; if (isLight(chief, aside)) tallyOf(b)[weak ? 'weak' : 'dropped']++; };
   const raySc = {}, srcMw = {};      // srcMw: each source's launch, mW (its strongest line), the scale light is drawn by power against
   const emittedBy = {};       // source id -> its rays' launch power, a split source's by its share of its laser
-  // stop id -> the light it stopped, in mW (a ray's own power, or the share of a Gaussian beam's its opening leaves out),
+  // stop's or opaque object's id -> the light it stopped, in mW (a ray's own power, or the share of a Gaussian beam's its opening leaves out),
   // and the sources whose light reached it, stopped or not
   const blockedMw = {}, blockedSrc = {};
   const reachedStop = (id, from) => { (blockedSrc[id] || (blockedSrc[id] = new Set())).add(from); };
@@ -20304,7 +20304,7 @@ function traceSceneAsPosed() {
             const bwW = 3 * beamAt(qr, qi, nCur, nm, m2Env(src)).w;
             if (Math.abs(hS) - m.outer / 2 > bwW || Math.abs(ly) - m.wall.len / 2 > bwW) { pts.length -= 2; last = s; continue; }
           }
-          const took = isQ && !pls && !fan && m.type === 'stop' && !m.wall && !s.shadowOf ? past => stopTook(m.id, src.id, w * (qIn - past) * lmw) : () => {}, qIn = qShare ?? 1;
+          const took = isQ && !pls && !fan && (s.shadowOf || m.type === 'stop' && !m.wall) ? past => stopTook(m.id, src.id, w * (qIn - past) * lmw) : () => {}, qIn = qShare ?? 1;
           // light that went round an element has a hole in its middle: a round stop whose opening
           // lies inside the hole lets none of it through; only what passes outside the stop's
           // outer edge goes on, and if that is next to nothing the branch ends here
@@ -20329,7 +20329,7 @@ function traceSceneAsPosed() {
             if (m.type === 'stop' && !m.wall && m.shape !== 'knife' && m.shape !== 'disc' && !(m.aperture > 0) && through < 1e-4) { took(0); pts.length -= 2; break; }
             // a box's wall with no hole where the beam lands takes it all: the beam ends there, as its rays do (and an
             // object's shadow over the whole beam)
-            if ((m.wall || s.shadowOf) && through <= SPLIT_MIN) { pts.length -= 2; break; }
+            if ((m.wall || s.shadowOf) && through <= SPLIT_MIN) { took(0); pts.length -= 2; break; }
           }
           took(qShare);
           // an object's shadow: its mask is told by its edge alone (the distance to it, maskMargin), as a cut's is
@@ -21589,7 +21589,7 @@ function setDPR(v) { return (DPR = v); }
 
 /* a part just selected, or several, whose panel is opening beside the bench (ui/panel.js): once the bench has narrowed,
    what was in view and is now under the panel is brought back by the least that shows it, smaller only where the room
-   left cannot hold several at their size (and as it was once the panel closes, if the view was left so); else nothing moves */
+   left cannot hold several at their size; the view is as it was once the panel closes, if it was left so; else nothing moves */
 let besideId = null, besideView = null;                          // besideView { v, was, now }: as dockView below
 function showBesidePanel(ids) { besideId = ids; }
 function besideSeveral(els) {
@@ -21606,9 +21606,12 @@ function besidePanel(el) {
   if (drag) { const { x, y } = el; window.addEventListener('pointerup', () => setTimeout(() => { if (selected() === el && el.x === x && el.y === y) besidePanel(el); }, 0), { once: true }); return; }
   // (one whose outline is a line alone, a link plane: the circle round it)
   const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el), x0 = sx(Math.min(b.x0, el.x - r)), x1 = sx(Math.max(b.x1, el.x + r)), by = Math.min(x1 + 12 - W, Math.max(0, x0 - 12));
-  if (x1 > W && by > 0) { V().cx += by / V().scale; requestRender(); }
+  const v = V(), was = viewAt(v);
+  if (x1 > W && by > 0) { v.cx += by / v.scale; requestRender(); }
   // (the bench narrower, its rail takes another row: with the Sweeps dock under it, up and down too)
   if (!document.getElementById('sweepsDock').hidden) aboveDock([el]);
+  // (put back as the panel closes, as for several)
+  if (v.cx !== was.cx || v.cy !== was.cy) besideView = { v, was, now: viewAt(v) };
 }
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
@@ -22786,7 +22789,7 @@ function drawLabels() {
     // the lines under its name [colour, words]: a part not at the beam height, by how much (see zOf); one tipped or
     // rolled out of the plane, by how much; where a link or a feed-through leads
     const under = [], d = el.z !== undefined ? el.z - BEAM_Z : 0;
-    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (d > 0 ? '\u2191 ' : '\u2193 ') + (+Math.abs(d).toPrecision(4)) + ' mm']);
+    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (+Math.abs(d).toPrecision(4)) + ' mm ' + (d > 0 ? 'above' : 'below') + ' beam height']);
     if (el.tip || el.roll) under.push(['#ffb347', [el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', ')]);
     if (el.type === 'link' || (el.type === 'fcomp' && el.kind === 'thru')) {
       const link = el.type === 'link', P = link ? linkPartner(el) : thruPartner(el);
@@ -24197,14 +24200,19 @@ function drawGripAt(el, px, py) {
   return null;
 }
 const nodeDrawing = () => { const el = selected(); return drawTool === 'node' && el && el.type === 'draw' && !extraSel.size && onTab(el) && !el.locked ? el : null; };
+/* a part's name to be moved (the right-click menu's Move its name): the next press on it takes the name, where otherwise
+   the part under it would be taken; a press anywhere else gives it up */
+let heldName = null;
+function holdName(el) { heldName = el.id; if (drawTool !== 'select') setDrawTool('select'); }
 /* the pointer pressed with a drawing tool: true if the tool took it */
 function drawDown(px, py, e) {
   if (drawTool === 'select') {
     // a drawing's scale handles, or a part's name (moved, or scaled by its corner)
     const el = scaleDrawing(), g = el && scaleGrips(el).find(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7);
     if (g) { setDrag({ mode: 'dscale', el, g, orig: JSON.parse(JSON.stringify(el)), started: false, px0: px, py0: py }); return true; }
-    const lab = labelAt(px, py);
-    if (lab && (lab.k === 'scale' || !hitTest(px, py))) {
+    const own = heldName; heldName = null;
+    const lab = labelAt(px, py, own);
+    if (lab && (lab.k === 'scale' || lab.el.id === own || !hitTest(px, py))) {
       // in Draw just the name is picked, not its part; elsewhere the part with it
       if (partsLocked()) { if (selectedId || extraSel.size || selFibreId) { selectOne(null); setSelFibreId(null); renderPanel(); } }
       else if (selectedId !== lab.el.id || extraSel.size) { selectOne(lab.el.id); setSelFibreId(null); renderPanel(); }
@@ -24358,6 +24366,7 @@ function shapeBox(d, e) {
 }
 /* what a tool shows as it works: the shape being dragged out, the pen's path so far, the node tool's grips */
 function drawToolOverlay() {
+  if (textEdit && !exporting) placeTextEdit();             // (the bench moved, or narrowed by a panel opening: the box with it)
   ctx.save();
   const ink = getCss('--jek-cyan');
   if (drag && drag.mode === 'drawshape' && drag.cur) {
@@ -24499,10 +24508,10 @@ function scaleMove(d, px, py, keep) {
 
 /* ---------- parts' names: where each was drawn, to pick it up, move it, scale it or retype it ---------- */
 const labelBoxes = new Map();          // id: { x, y, w, h, ax, ay } on screen, as last drawn
-function labelAt(px, py) {
+function labelAt(px, py, first) {
   const B = labelSelId && labelBoxes.get(labelSelId), E = B && getEl(labelSelId);
   if (E && onTab(E) && Math.hypot(px - (B.x + B.w), py - (B.y + B.h)) <= 7) return { el: E, k: 'scale' };
-  for (const [id, b] of labelBoxes) {
+  for (const [id, b] of [...labelBoxes].sort((p, q) => (q[0] === first) - (p[0] === first))) {
     const el = getEl(id);
     if (el && onTab(el) && px >= b.x - 2 && px <= b.x + b.w + 2 && py >= b.y - 2 && py <= b.y + b.h + 2) return { el, k: 'move' };
   }
@@ -24526,7 +24535,7 @@ function editText(el, kind, fresh) {
   });
   box.addEventListener('blur', () => { if (textEdit && textEdit.box === box) closeTextEdit(); });
   requestRender();
-  setTimeout(() => { box.focus(); if (!fresh) box.select(); }, 0);
+  setTimeout(() => { box.focus({ preventScroll: true }); if (!fresh) box.select(); }, 0);
 }
 /* whether words in this box's colour want a dark box behind them: its relative luminance over the one that reads as well on black as on white */
 function paleWords(b) {
@@ -24551,8 +24560,10 @@ function placeTextEdit() {
     b.style.font = '600 ' + fs + 'px ' + getCss('--jek-sans'); b.style.color = '';
   }
   const lines = b.value.split('\n'), longest = Math.max(4, ...lines.map(l => l.length));
-  b.style.left = Math.round(x - 4) + 'px'; b.style.top = Math.round(y - 3) + 'px';
-  b.style.width = Math.round(longest * fs * 0.62 + 24) + 'px';
+  // (moved in from the bench's right edge, where the panel begins, by as much as it runs past it)
+  const wide = Math.round(longest * fs * 0.62 + 24);
+  b.style.left = Math.round(Math.max(0, Math.min(x - 4, W - wide - 14))) + 'px'; b.style.top = Math.round(y - 3) + 'px';
+  b.style.width = wide + 'px';
   if (T.kind === 'text') b.style.height = Math.round(lines.length * fs * 1.3 + 10) + 'px';
 }
 function closeTextEdit() {
@@ -39371,13 +39382,15 @@ function drawLamp(el, sel) {
 /* a light's more wavelengths, for white light: typed, beside a list of the usual sets (each fires the same rays) */
 const WL_SETS = [['', 'None'], ['486.1,656.3', 'F and C lines'], ['450,550,650', 'Visible (3)'], ['1530,1565', 'Telecom C-band']];
 const wlRows = el => {
-  const cur = el.lines.join(','), known = WL_SETS.some(q => q[0] === cur);
+  const now = () => { const cur = el.lines.join(','); return WL_SETS.some(q => q[0] === cur) ? cur : 'custom'; };
   return [
     { name: 'More wavelengths', text: () => el.lines.join(', '), placeholder: 'nm, as 486, 656', set: v => {
       const a = v.split(/[,;\s]+/).filter(Boolean).map(Number);
       if (a.every(q => isFinite(q) && q >= 100 && q <= 20000)) el.lines = a.slice(0, 12);
     }, title: 'Wavelengths besides the first (nm), comma separated: each fires the same rays, so chromatic focal shift and lateral colour show directly' },
-    { name: 'Or a set', choose: known ? WL_SETS : [['custom', 'Typed'], ...WL_SETS], get: () => (known ? cur : 'custom'), set: v => { if (v !== 'custom') el.lines = v ? v.split(',').map(Number) : []; } }];
+    { name: 'Or a set', choose: WL_SETS, get: now, set: v => { if (v !== 'custom') el.lines = v ? v.split(',').map(Number) : []; },
+      // (kept to what is typed above it: Typed is in the list only while it is so)
+      row: r => { const s = r.querySelector('select'), typed = h('option', { value: 'custom' }, 'Typed'); bindSync(s, () => { const v = now(); if (v === 'custom') s.prepend(typed); else typed.remove(); s.value = v; }); } }];
 };
 /* which way a lamp shines: every way (a bulb with a shape and size) or round the bench plane only (a point, quick); the
    change gives it the other's own rays and size, as a new one has */
@@ -41855,10 +41868,10 @@ function updateReadoutsIn(container, el) {
     });
     parts = [rows, (all.length > 1 ? (few.length < all.length ? 'The first ' + few.length + ' of ' + all.length + ' wavelengths, for' : 'For') : 'At ' + all[0][0] + ' nm, for') + ' the light ' + (came.size ? 'arriving' : 'arriving square on') + '. Angles from the grating’s normal.'];
   } else if (el.type === 'stl') {
-    const sz = meshSize(el), M = el.mesh, hit = (lastTrace && lastTrace.blocked && lastTrace.blocked[el.id]) || 0;
+    const sz = meshSize(el), M = el.mesh, hit = blockedPct(el);
     const base = [['Size (along, across, up)', sz.map(v => fmtLen(v)).join(' \u00d7 ')], ['Triangles', M ? String(M.n) : 'none'], ['From', M && M.file ? M.file : '\u2014']];
     parts = el.material && typeof el.material === 'object' && !el.stock ? glassReadout(el, base)
-      : [[...base, ['Stops light', hit > 0 ? 'yes: the rays and beams that meet it end there' : 'none meets it']], null];
+      : [[...base, ['Stops light', hit > 1e-3 ? 'yes: ' + (+hit.toPrecision(4)) + '% of what the sources that meet it emit' : 'none meets it']], null];
   } else if (el.type === 'prism' || el.type === 'cube') {
     parts = glassReadout(el);
   } else if (el.type === 'crystal') {
@@ -41894,9 +41907,9 @@ function updateReadoutsIn(container, el) {
       : '×' + (+gainAt(el, nm).toPrecision(4)) + ' a pass']);
     parts = [rows, el.type === 'filter' ? 'Transmission at each source wavelength.' : 'Power gain at each source wavelength.'];
   } else if (el.type === 'stop') {
-    const pct = blockedPct(el), mode = lightMode();
-    parts = [[['Read from', mode === 'rays' ? 'the rays' : 'the Gaussian beams'], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
-      'How much of the light from the sources that reach it this aperture removes.' + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
+    const pct = blockedPct(el), mode = lightMode(), from = blockedFrom(el);
+    parts = [[['Read from', 'the ' + (from.join(' and the ') || (mode === 'rays' ? 'rays' : 'Gaussian beams'))], ['Power stopped', pct === null ? 'no light reaches it' : (+pct.toPrecision(4)) + '% of what its sources emit']],
+      'How much of the light from the sources that reach it this aperture removes.' + (from.includes('rays') ? ' Rays are counted one by one, each an equal share, so a small opening in a wide beam reads coarsely: more rays across the source bring it closer.' : '') + (mode === 'field' ? ' Light that has spread from an earlier edge lands differently in the diffracted field: a screen behind the stop reads what passes there.' : '')];
   } else if (el.type === 'lens') {
     const { wls, lit } = partNms(el), hit = lit ? wls : [];
     const rows = [];
@@ -41926,6 +41939,8 @@ function updateReadoutsIn(container, el) {
   if (no && !parts[0].some(r => r[1] === no)) parts = [[['Not read', no], ...parts[0]], ...parts.slice(1)];
   // and while it plays, a line that comes and goes (a reading only shown past a threshold) keeps
   // its place, blank, so the lines below it do not jump; nor does the box shrink and grow
+  // (another light model, other rows: none kept from the last one's)
+  if (box._light !== lightMode()) { box._light = lightMode(); box._rows = box._w = null; }
   if (live && box._rows) {
     const have = new Set(parts[0].map(r => r[0]));
     box._rows.forEach((r, i) => { if (!have.has(r[0])) { parts[0].splice(Math.min(i, parts[0].length), 0, [r[0], '\u2014']); have.add(r[0]); } });
@@ -42284,7 +42299,7 @@ function partHeadline(el) {
     return from[0].toUpperCase() + from.slice(1) + ', not the field: spot ' + says + '. The field\u2019s figures: Diffraction tab'; }
   if (el.type === 'lens') { const f = v('efl'), b = v('bfl'); return f === null || !isFinite(f) ? '' : 'f ' + t('efl', f) + (b !== null && isFinite(b) ? ' \u00b7 BFL ' + t('bfl', b) : ''); }
   if (el.type === 'fibre') { const c = v('couple'), mw = v('fibremw'); return c === null ? 'No light on its end' : t('couple', c) + ' into the fibre' + (mw !== null ? ' \u00b7 ' + t('fibremw', mw) + ' mW' : ''); }
-  if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + (lightMode() === 'field' ? ' \u00b7 from the Gaussian beams' : ''); }
+  if (el.type === 'stop') { const b = v('blocked'); return b === null ? 'No light reaches it' : 'Stops ' + t('blocked', b) + ' of what its sources emit' + (lightMode() === 'field' ? ' \u00b7 from the ' + blockedFrom(el).join(' and the ') : ''); }
   return '';
 }
 const measurable = () => {                    // screens first: they are what most studies measure
@@ -43733,6 +43748,14 @@ function makeSection(h3, body, key, dflt) {
   h3.addEventListener('click', e => { if (e.target === btn || !e.target.closest('a, button, input, select, label')) flip(); });
   return sec;
 }
+/* a section of the selection's panel by its heading, opened and scrolled to (a menu item for what is in it) */
+function showSection(name) {
+  const h3 = [...mainPanel.querySelectorAll('.rt-sech')].find(q => q.textContent.trim() === name);
+  if (!h3) return false;
+  if (h3.parentElement.classList.contains('shut')) h3.click();
+  h3.scrollIntoView({ block: 'start' });
+  return true;
+}
 function sectionise(box, kind) {
   const kids = [...box.children];
   const order = [], secs = [], about = [], reads = [];
@@ -44268,6 +44291,16 @@ function readoutTabs(el, stabs) {
   const tabs = h('div', { class: 'rt-tabs' });
   // every tab is always there; one with nothing to show here is greyed, and says why
   if (!stabs.some(([k]) => k === vs(el).screenTab)) vs(el).screenTab = 'params';
+  // (one that had something to show gives way to the first when the light model is changed to one that has nothing for it;
+  // opened by hand with nothing in it, it stays and says why. S: the tab last seen open, the model it was seen in, whether it had
+  // something there, and the trace that said so: until the bench is traced in the new model, what it says is the old one's)
+  const S = vs(el), gone = () => {
+    const m = lightMode(), has = !tabWhy(el)[S.screenTab];
+    if (S.tabSeen === S.screenTab && S.tabLight !== m) { if (S.tabHad && !has) return true; if (S.tabTrace === lastTrace) return false; }
+    Object.assign(S, { tabSeen: S.screenTab, tabLight: m, tabHad: has, tabTrace: lastTrace });
+    return false;
+  };
+  if (gone()) { S.screenTab = 'params'; gone(); }
   const btns = {};
   for (const [key, label] of stabs) {
     btns[key] = h('button', { class: 'rt-tab' + (vs(el).screenTab === key ? ' on' : ''), type: 'button',
@@ -44277,6 +44310,7 @@ function readoutTabs(el, stabs) {
   bindSync(tabs, () => {
     const why = tabWhy(el);
     for (const [k, w] of Object.entries(why)) if (btns[k]) { btns[k].classList.toggle('empty', !!w); btns[k].title = w; }
+    if (gone()) setTimeout(renderPanel);
   });
   panel.append(tabs);
   const tab = vs(el).screenTab;
@@ -50866,14 +50900,16 @@ function diffractionSection(el, more) {
       rows2.push(['Degree of polarisation', String(D.dop < 1e-8 ? 0 : +D.dop.toPrecision(4))]);
       rows2.push(['Stokes S1, S2, S3 / S0', f(D.stokes[1]) + ', ' + f(D.stokes[2]) + ', ' + f(D.stokes[3])]);
     }
-    rows2.push(two ? ['Beam radius w (in, out of plane)', fmtLen(D.wx) + ', ' + fmtLen(D.wy)] : ['Beam radius w', fmtLen(D.wx)]);
+    // (behind an edge the mean square radius has no limit: the rings' tail adds as much as the grid holds of it)
+    const wName = D.wEdge ? 'Radius at 1/e\u00b2 of the peak' : 'Beam radius w';
+    rows2.push(two ? [wName + ' (in, out of plane)', fmtLen(D.wx) + ', ' + fmtLen(D.wy)] : [wName, fmtLen(D.wx)]);
     if (D.airy) rows2.push(['Airy radius', fmtLen(D.airy)]);
     rows2.push(two ? ['Width at half maximum', fmtLen(D.fwhmX) + ', ' + fmtLen(D.fwhmY)] : ['Width at half maximum', D.fwhm ? fmtLen(D.fwhm) : 'n/a']);
     rows2.push(['Radius holding 80%', fmtLen(D.ee80)]);
-    const f = el.mtfFreq;
-    rows2.push(['MTF at ' + (+f.toPrecision(4)) + ' lp/mm', two ? (+D.mtfAt(f).toPrecision(3)) + ', ' + (+D.mtfAtY(f).toPrecision(3)) : String(+D.mtfAt(f).toPrecision(3))]);
-    rows2.push(['MTF drops to 0.5 at', two ? (+D.mtf50.toPrecision(4)) + ', ' + (+D.mtf50Y.toPrecision(4)) + ' lp/mm' : (+D.mtf50.toPrecision(4)) + ' lp/mm']);
-    if (D.cutoff) rows2.push(['Cut-off frequency', (+D.cutoff.toPrecision(4)) + ' lp/mm']);
+    const f = el.mtfFreq, some = (v, n, none) => (v === null || v === undefined ? none : String(+v.toPrecision(n))), both = (a, b, n, none) => (two ? some(a, n, none) + ', ' + some(b, n, none) : some(a, n, none));
+    rows2.push(['MTF at ' + (+f.toPrecision(4)) + ' lp/mm', both(D.mtfAt(f), two ? D.mtfAtY(f) : null, 3, 'beyond the curve')]);
+    rows2.push(['MTF drops to 0.5 at', D.mtf50 === null && (!two || D.mtf50Y === null) ? 'beyond the curve' : both(D.mtf50, D.mtf50Y, 4, 'beyond the curve') + ' lp/mm']);
+    if (D.cutoff || D.cutoffY) rows2.push(['Cut-off frequency', (D.cutoff === D.cutoffY || !two ? some(D.cutoff, 4, 'none') : both(D.cutoff, D.cutoffY, 4, 'none')) + ' lp/mm']);
     const notes = [];
     if (D.vector) notes.push('The focus is steep, so these figures come from the vector field there: the Rayleigh\u2013Sommerfeld integral from the light leaving the last surface, taken ray by ray through that surface (or from the field after a flat one), with the part of the field along the axis included. The paraxial step\u2019s quadratic is not the sphere the light converges on beyond NA 0.3 or so. The Strehl ratio is against the same pupil with its wavefront made perfect.');
     notes.push(two ? 'A 2D field, carrying its polarisation at every point: pairs of figures are in the bench plane, then out of it, and the MTF is from the line spread in each direction. S1 is the bench-plane polarisation against the out-of-plane, S2 the same at 45\u00b0, S3 the circular part, positive right-handed.'
@@ -51041,7 +51077,7 @@ function drawDiff(cv, D, el) {
   if (view === 'mtf') {
     series.push({ x: D.freq, y: D.mtf, name: D.symmetric ? 'MTF' : 'MTF in the plane' });
     if (!D.symmetric) series.push({ x: D.freq, y: D.mtfY, dash: true, name: 'MTF out of the plane' });
-    if (D.cutoff) {
+    if (D.NA && D.cutoff) {                    // (the limit of an evenly lit round pupil: a Gaussian's, cut or not, is its own)
       const ana = D.freq.map(v => { const x = v / D.cutoff; return x >= 1 ? 0 : (2 / Math.PI) * (Math.acos(x) - x * Math.sqrt(1 - x * x)); });
       series.push({ x: D.freq, y: ana, faint: true, name: 'diffraction limit' });
     }
@@ -51900,7 +51936,7 @@ function cavityLater() {
   // (a cavity the worker found nothing to solve in, no light in it, is kept as such: asked again at every step, it held the
   // worker at work for nothing all the time a sweep played)
   const kept = cavByTrace.get(lastTrace);
-  if (kept && findCavities().every(c => kept.has(c.id))) { let any = false; for (const [k, v] of kept) if (v) { cavSolved.set(k, v); any = true; } if (any) syncPanel(); return; }
+  if (kept && findCavities().every(c => kept.has(c.id))) { let any = false; for (const [k, v] of kept) if (v.none) { if (!cavNone.has(k) || cavNone.get(k).trace !== lastTrace) { cavNone.set(k, { trace: lastTrace, why: v.none }); any = true; } } else { cavSolved.set(k, v); any = true; } if (any) syncPanel(); return; }
   // while a sweep plays, one being solved is let finish (kept for its step) rather than replaced at every step, which
   // stopped the worker each time and never solved any
   if (hooks.playing() && cavJob && !cavJob.done && cavJob.worker) return;
@@ -51910,8 +51946,8 @@ function cavityLater() {
     // (done: and if the bench moved on meanwhile, asked again for where it is now)
     const asked = findCavities().map(c => c.id);
     fwRequest('cavity', 'cavity').then(o => {
-      // (answered, not replaced: what it found for each cavity asked about kept with the trace, nothing for one it did not solve)
-      if (o === true) { const M = cavByTrace.get(job.trace) || new Map(); for (const id of asked) if (!M.has(id)) M.set(id, null); cavByTrace.set(job.trace, M); }
+      // (answered, not replaced: what it found for each cavity asked about kept with the trace, the reason for one it did not solve)
+      if (o && o.none) { const why = new Map(o.none); if (job.trace === lastTrace) for (const [k, w] of why) cavNone.set(k, { trace: lastTrace, why: w }); const M = cavByTrace.get(job.trace) || new Map(); for (const id of asked) if (!M.has(id)) M.set(id, { none: why.get(id) || 'faint' }); cavByTrace.set(job.trace, M); }
       if (cavJob === job) { job.done = true; syncPanel(); if (job.trace !== lastTrace) cavityLater(); }
     })
       .catch(() => { if (cavJob === job) cavJob = null; cavityLater(); });
@@ -51942,6 +51978,12 @@ function cavGainRows(c) {
   if (L.best) rows.push(['Best output coupler', 'R ' + (+(100 * L.best.R).toPrecision(3)) + '% on ' + L.best.e.name + ' gives ' + fmtW(L.best.P)]);
   return rows;
 }
+/* Why a cavity has no steady state, where a run has been and found none: null while it is still to be worked out */
+const CAV_NONE = {
+  many: 'not worked out: the light here splits into more beams than the field follows, and this loop\u2019s are past them. Fewer wavelengths, or a higher minimum power, may bring it in',
+  faint: 'none: too little light gets into the loop to build one up',
+};
+const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
   const head = h('h3', null, c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : ''));
@@ -51960,7 +52002,8 @@ function cavityCard(c) {
     let S = cavSolved.get(c.id);
     if (S && S.trace !== lastTrace) S = null;
     const P = S && S.res;
-    if (!P) cavityLater();
+    const none = cavNoneOf(c.id, S);
+    if (!P && !none) cavityLater();
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
       ['Round-trip optical path', fmtLen(c.Lopt)],
@@ -52011,7 +52054,7 @@ function cavityCard(c) {
       if (all.length > 1) rows.push(['Beam modes summed (M\u00b2)', String(all.length)]);
       rows.push(['Built up from what gets in', String(+(P.at(S.delta).P / (P.beta * P.beta)).toPrecision(4)) + '\u00d7']);
       rows.push(['As built, off resonance by', fmtHz(Math.abs(off))]);
-    } else rows.push(['Steady state', 'working it out\u2026']);
+    } else rows.push(['Steady state', none ? CAV_NONE[none] : 'working it out\u2026']);
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; dl.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawCavityScan(cv, c, pseudo);
@@ -52063,7 +52106,7 @@ function drawCavityScan(cv, c, pseudo) {
   updateSyncButtons();
   const S0 = cavSolved.get(c.id), S = S0 && S0.trace === lastTrace ? S0 : null, P = S && S.res;
   g.fillStyle = getCss('--jek-ink-soft'); g.font = axisFont();
-  if (!P) { g.fillText('working out the steady state…', 4, 14); return; }
+  if (!P) { g.fillText(cavNoneOf(c.id, S) ? 'no steady state to scan' : 'working out the steady state…', 4, 14); return; }
   const Z = plotZoom(pseudo, 'scan');
   // across: the laser's detuning over one free spectral range; up: the circulating power, as
   // a share of its peak (a log scale shows the small higher-mode lines)
@@ -53402,7 +53445,7 @@ function gaussOverlap1(q1, q2, a, t, lam0) {
   return (sr * sr + si * si) / (n1 * n2);
 }
 /* Every loop, one for each pilot tree it turns up in (an unpolarised source has two) */
-const GHOST_TYPES = new Set(['lens', 'window', 'filter', 'waveplate', 'polariser', 'crystal', 'cell']);
+const GHOST_TYPES = new Set(['lens', 'window', 'filter', 'waveplate', 'polariser', 'crystal', 'cell', 'prism', 'cube', 'stl']);
 const GHOST_KEEP = 0.5;          // a round trip keeping less of its light than this, inside one part: a ghost
 function thinLoop(beams, path, hit, p) {
   const ids = new Set();
@@ -53432,7 +53475,7 @@ function cavLoops(beams) {
       }
       if (hit < 0) continue;
       const cyc = keys.slice(hit, hit + p);
-      // the faces of one lens or window, uncoated: the light inside comes back weaker each time
+      // the faces of one lens, window or prism, uncoated: the light inside comes back weaker each time
       // round, a ghost and not a resonator. Solved as a cavity its mode would stand in for the
       // beam going through (a 3 mm cavity's narrow waist after a germanium lens, say); a coated
       // solid etalon, keeping most of its light each round, is a cavity still.
@@ -53634,6 +53677,7 @@ function cavAnalyse(path, s, p, beams) {
    answer for every detuning at once: (1 - e^{i delta} T) x = b is solved in it by least
    squares, for as many detunings as a scan needs, from one set of round trips. */
 const cavSolved = new Map();          // cavity id -> its latest steady state and scan
+const cavNone = new Map();            // cavity id -> { trace, why }: a run that found nothing to solve there ('many': the light splits into more beams than a run follows; 'faint': too little gets in)
 const cavRunCache = new WeakMap();    // trace -> solved loops, so the twin and screen runs reuse them
 const cavC = { mul: (a, b) => [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]], conj: a => [a[0], -a[1]], abs2: a => a[0] * a[0] + a[1] * a[1] };
 function cavWeights(F) {
@@ -54643,7 +54687,12 @@ function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
   // second-moment radii of the vector spot, in and out of the plane
   let m0 = 0, mx = 0, my = 0, mxx = 0, myy = 0;
   for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) { const I = map[j * MN + i], x = (i + 0.5) * du, y = (j + 0.5) * du; m0 += I; mx += I * x; my += I * y; mxx += I * x * x; myy += I * y * y; }
-  const wxV = 2 * Math.sqrt(Math.max(0, mxx / m0 - (mx / m0) ** 2)), wyV = 2 * Math.sqrt(Math.max(0, myy / m0 - (my / m0) ** 2));
+  let wxV = 2 * Math.sqrt(Math.max(0, mxx / m0 - (mx / m0) ** 2)), wyV = 2 * Math.sqrt(Math.max(0, myy / m0 - (my / m0) ** 2));
+  // behind an edge, where the irradiance last falls to 1/e^2 of the peak, as the paraxial figures have it (popDiffraction)
+  if (D.wEdge) {
+    const of = C => { const n = C.I.length, h = Math.max(...C.I) * Math.exp(-2); let a = 0, b = n - 1; while (C.I[a] < h) a++; while (C.I[b] < h) b--; const at = (i, j) => (j < 0 || j >= n ? C.x[i] : C.x[i] + (C.I[i] - h) / (C.I[i] - C.I[j]) * (C.x[j] - C.x[i])); return 0.5 * (at(b, b + 1) - at(a, a - 1)); };
+    wxV = of(cutX); wyV = of(cutY);
+  }
   const nR = 256, rMax = H, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR), cnt = new Float64Array(nR);
   let sum = 0;
   for (let j = 0; j < MN; j++) for (let i = 0; i < MN; i++) {
@@ -54662,7 +54711,7 @@ function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
   const mtf = mtfOf(lsf(true)), mtfY = mtfOf(lsf(false));
   const fall = ys => {
     for (let j = 1; j < ys.length; j++) if (ys[j] <= 0.5) { const t = (0.5 - ys[j - 1]) / ((ys[j] - ys[j - 1]) || 1); return freq[j - 1] + t * (freq[j] - freq[j - 1]); }
-    return freq[freq.length - 1];
+    return null;
   };
   // the Strehl ratio: the strongest arrival's own peak against its perfect twin's
   const domH = [...pupils.keys()].reduce((a, b) => (a.st.power * segW(a.sg) >= b.st.power * segW(b.sg) ? a : b));
@@ -54687,7 +54736,7 @@ function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
     map: (() => { const m = { v: map, inc, n: MN, u0: cU - H, u1: cU + H, v0: cV - H, v1: cV + H }; pm.done(m); return m; })(),
     peak: peakI, strehl, fwhmX, fwhmY, fwhm: fwhmX && fwhmY ? Math.sqrt(fwhmX * fwhmY) : null, wx: wxV, wy: wyV,
     cutX, cutY, symmetric: false, rho, psf, ee, freq, mtf, mtfY,
-    mtf50: fall(mtf), mtf50Y: fall(mtfY),
+    mtf50: fall(mtf), mtf50Y: fall(mtfY), mtfOpen: false,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : D.stokes,
     dop: stokes[0] > 0 ? Math.hypot(stokes[1], stokes[2], stokes[3]) / stokes[0] : D.dop,
   });
@@ -57156,6 +57205,25 @@ function field2Slope(F, axis) {
 }
 /* Intensity of a 2D field at a grid index, both components */
 const field2I = (F, o) => F.re[o] ** 2 + F.im[o] ** 2 + (F.re2 ? F.re2[o] ** 2 + F.im2[o] ** 2 : 0);
+/* The light summed over each line across an axis ('x': over the rows), at twice the field's samples along it (2N, half
+   as far apart): each row's field between its samples by its spectrum, then its irradiance. The irradiance of a field
+   turns up to twice as fast as the field, so its own samples do not hold all of it; these do. */
+function field2Line2(F, axis) {
+  const N = F.N, out = new Float64Array(2 * N), a = new Float64Array(N), b = new Float64Array(N), A = new Float64Array(2 * N), B = new Float64Array(2 * N);
+  for (const [kr, ki] of fieldComps(F)) {
+    const R = F[kr], I = F[ki];
+    for (let j = 0; j < N; j++) {
+      let lit = false;
+      for (let i = 0; i < N; i++) { const o = axis === 'x' ? j * N + i : i * N + j; a[i] = R[o]; b[i] = I[o]; if (a[i] !== 0 || b[i] !== 0) lit = true; }
+      if (!lit) continue;
+      cdft(a, b, -1);
+      A.fill(0); B.fill(0); A.set(a, N / 2); B.set(b, N / 2);
+      cdft(A, B, 1);
+      for (let i = 0; i < 2 * N; i++) out[i] += A[i] * A[i] + B[i] * B[i];
+    }
+  }
+  return out;
+}
 /* A scalar field made a vector: its profile times a Jones vector [sr, si, pr, pi] from the
    tracer, conjugated into the field's e^{-ikz} convention */
 function field2Vector(F, J) {
@@ -57651,6 +57719,8 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
     return [(nr * dr + ni * di) / den, (ni * dr - nr * di) / den];
   };
   let qxo = through(qx, aAx, bx), qyo = through(qy, aAy, by);
+  // (what those did, for whoever follows an opening's edge through the surface: opensOn in beam-tree.js)
+  const abcd = { x: [aAx, -2 * bx / (k2 * aAx), n1 / (n2 * aAx)], y: [aAy, -2 * by / (k2 * aAy), n1 / (n2 * aAy)], swapped };
   const iRxi = popInvR(qx), iRyi = popInvR(qy), iRxo = popInvR(qxo), iRyo = popInvR(qyo);
   const traced = ev.surf && ev.mode !== 'P' && !paraxial;
   // a grid for what comes out: the pilot's width, or less if the aperture will cut it
@@ -58269,8 +58339,8 @@ function* popSurface2Gen(F, ev, gain, paraxial, tNext, pol) {
   if (record) fixed.cache = record;
   if (!replay && pF > 0 && pFe > MASK_EDGE_SHARE * pF) coarse = 1;
   if (card && kPend !== 1) gpuScale(out.g, N, kPend);
-  if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, decision: null };
-  return { field: out, clipped, steep, coarse, polErr, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
+  if (wasCard && !card) return { field: gpuUp(out), clipped, steep, coarse, polErr, abcd, decision: null };
+  return { field: out, clipped, steep, coarse, polErr, abcd, decision: { axd: ax.d, ayd: ay.d, asx: asX, asy: asY, clipped, refit: refitted, nx: nxD, ny: nyD, areaScale, resScale } };
 }
 
 /* ---------- The beam tree as diffracted fields ----------
@@ -58347,6 +58417,55 @@ const popClear = ev => {
   if (ev && ev.semi > 0 && Math.abs(ev.ly) >= ev.semi) return Infinity;
   return (ev && ev.semi > 0) ? Math.max(0, ev.semi - Math.abs(ev.ly)) * ev.cth : Infinity;
 };
+
+/* ---------- The openings light has come through ----------
+   The light on a screen that came through an opening is that opening's field carried on by one quadratic step, so the
+   irradiance's spectrum is the field against itself slid across by lambda B nu (B: what a unit angle at the opening
+   becomes in millimetres on the screen). Nothing overlaps once that is the opening's own width: past 2a / (lambda B)
+   the irradiance has no detail at all, whatever light filled the opening. A segment keeps every opening on its way
+   (opens): its half width each way across, and the A, B, C, D from just behind it to the segment's start, each way. */
+/* A fan's own edge as an opening: its disc where it starts, or, from a point, the disc its cone fills far out (a
+   kilometre on: only there has the cone an edge) */
+function fanOpening(b, src) {
+  if (!b.fan) return [];
+  const far = src.width > 0 ? 0 : 1e6, h = far ? far * Math.tan(Math.min(85, src.divergence / 2) * Math.PI / 180) : src.width / 2, M = () => [1, -far, 0, 1];
+  return h > 0 ? [{ launch: true, n: b.n, hx: h, hy: h, x: M(), y: M() }] : [];
+}
+function openOf(ev, half) {
+  if (!ev) return null;
+  const tilt = ev.surf && ev.surf.tilt;
+  if (ev.mask) {
+    const M = ev.mask;
+    // (a knife edge and a disc bound nothing; nor does a plate the light also goes round)
+    if (M.shape === 'knife' || M.shape === 'disc' || (M.b > 0 && 2 * half > M.b)) return null;
+    const hx = (M.slits ? M.ext : M.a) * (tilt ? 1 : ev.cth), hy = M.slits ? (M.h > 0 ? M.h : Infinity) : M.a;
+    return tilt && M.slits ? [Math.hypot(hx, hy), Math.hypot(hx, hy)] : [hx, hy];
+  }
+  if (!(ev.semi > 0) || !isFinite(ev.semi) || !ev.surf || ev.surf.maskMargin) return null;
+  return [ev.semi * (tilt ? 1 : ev.cth), ev.semi];
+}
+/* The openings behind a surface: those before it carried over the leg (len) and through the surface (its A, C, D each
+   way), and its own */
+function opensOn(opens, len, ab, own, n2) {
+  const on = (M, S) => { const a = M[0] + len * M[2], b = M[1] + len * M[3]; return [S[0] * a, S[0] * b, S[1] * a + S[2] * M[2], S[1] * b + S[2] * M[3]]; };
+  const out = opens.map(o => (ab.swapped ? { ...o, hx: o.hy, hy: o.hx, x: on(o.y, ab.x), y: on(o.x, ab.y) } : { ...o, x: on(o.x, ab.x), y: on(o.y, ab.y) }));
+  if (own) out.push({ n: n2, hx: own[0] * Math.abs(ab.x[0]), hy: own[1] * Math.abs(ab.y[0]), x: [1, 0, 0, 1], y: [1, 0, 0, 1] });
+  return out;
+}
+/* The highest spatial frequency there can be in the irradiance at the end of a segment (cycles a millimetre across the
+   beam, in the plane and out of it), from the tightest opening on the light's way, and whether that is a part's (a
+   stop, a rim) and not a ray fan's own width */
+function openCutoff(sg) {
+  const len = sg.b.len3 || sg.b.len, lam0 = sg.b.nm * 1e-6;
+  const at = (h, M, n) => { const B = Math.abs(M[1] + len * M[3]); return h < Infinity && B > 0 ? 2 * h * n / (lam0 * B) : Infinity; };
+  let x = Infinity, y = Infinity, px = false, py = false;
+  for (const o of sg.opens || []) {
+    const a = at(o.hx, o.x, o.n), b = at(o.hy, o.y, o.n);
+    if (a < x) { x = a; px = !o.launch; }
+    if (b < y) { y = b; py = !o.launch; }
+  }
+  return { x, y, px, py };
+}
 
 /* Does the beam stay round through this surface? Centred on it, square to it where it is
    curved, no anamorphic stretch, and not an off-axis segment of a larger surface. */
@@ -58667,7 +58786,7 @@ function* popRunGen(beams, srcs, opts = {}) {
     }
     const leg = legAlong(eng === '2d' ? popLeg2(F0) : popLeg(F0), b);
     const repr = job.F ? job.repr : (F0.repr || 1);
-    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1,
+    const sg = { i: job.i, b, src, eng, F0, leg, fk: job.fk || null, root: job.root, clipped: !!job.clipped, repr, boost: job.boost || 1, opens: job.opens || fanOpening(b, src), edged: !!(b.fan || job.edged),
       mode: job.mode || 0, coh: b.coh + (job.mode ? '#m' + job.mode : '') + (job.tag || '') };
     segs.push(sg); sg.key = job.key;
     busy += performance.now() - t0; yield; t0 = performance.now();
@@ -58721,7 +58840,8 @@ function* popRunGen(beams, srcs, opts = {}) {
       if (out.coarse && ev.el) notes.coarse.add(ev.el);
       if (out.polErr) notes.polErr = Math.max(notes.polErr || 0, out.polErr);
       if (eng === '2d' && polEl(c) && beams[c].w < 1e-3 * job.root * (beams[c].cutQ ?? 1) && (out.field.g ? (yield* cardPre(out.field)).S : popStats2(out.field)).power < 1e-12 * job.root) return null;
-      return ({ i: c, F: out.field, fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
+      const ab = out.abcd || { x: [ev.A, ev.C, ev.D], y: [ev.A, ev.C, ev.D] }, wEnd = Fend.ax ? Math.max(popW(Fend.ax.z, Fend.ax.zR, Fend.lam0 / Fend.n), popW(Fend.ay.z, Fend.ay.zR, Fend.lam0 / Fend.n)) : popW(Fend.z, Fend.zR, Fend.lam0 / Fend.n);
+      return ({ i: c, F: out.field, opens: opensOn(sg.opens, b.len3 || b.len, ab, openOf(cb.ev, wEnd), ev.n2), edged: sg.edged || (out.clipped && !(cb.ev && cb.ev.surf && cb.ev.surf.maskFn)), fk: outKey, root: job.root, clipped: out.clipped, repr: sg.repr, decision: out.decision, boost: job.boost, mode: job.mode, mn: job.mn, tag: job.tag });
     };
     const outs = card ? yield* together(ch.map(onward)) : [];
     if (!card) for (const c of ch) outs.push(yield* onward(c));
@@ -58759,6 +58879,8 @@ function* popRunGen(beams, srcs, opts = {}) {
     yield* runJob(job, sent);
     todo.push(...sent);
   }
+  // a loop the run never came to: why, for its card (engines/cavity.js cavNone)
+  if (!opts.paraxial && !opts.keep) for (const L of loops) if (!notes.cavities.includes(L.canon)) cavNone.set(L.canon, { trace: lastTrace, why: truncated ? 'many' : 'faint' });
   if (opts.draw) {
     // branches that run together add as fields, so they are drawn as one
     const items = popGroups(segs);
@@ -60748,44 +60870,78 @@ function screenDom(el, R) {
    irradiance the same path would give with every surface's aberration taken out. It is a field run of its own down
    the whole chain (the twin), as long as the real one where the field is 2D: so it is worked out only where the
    ratio is wanted (popDiffraction's opts.noStrehl leaves it out, popStrehlFill puts it in). 0: no focus to compare. */
+/* The most a line of samples can add up to on the axis under one curvature: |sum f exp(i b u)|^2 (u the square of the
+   distance from the axis; each component's own sum, added as powers), over b about b0. Steps of a third of a radian
+   across the light, eight radians either way or on past the best, then the best of them closed in on. Returns [b, the sum]. */
+function bestCurve(lines, u, b0) {
+  const n = u.length;
+  let p = 0, m = 0;
+  for (const [re, im] of lines) for (let i = 0; i < n; i++) { const a = re[i] * re[i] + im[i] * im[i]; p += a; m += a * u[i]; }
+  if (!(p > 0) || !(m > 0)) return [b0, 0];
+  const at = b => {
+    let S = 0;
+    for (const [re, im] of lines) {
+      let a = 0, q = 0;
+      for (let i = 0; i < n; i++) { if (re[i] === 0 && im[i] === 0) continue; const c = Math.cos(b * u[i]), s = Math.sin(b * u[i]); a += re[i] * c - im[i] * s; q += re[i] * s + im[i] * c; }
+      S += a * a + q * q;
+    }
+    return S;
+  };
+  const h = p / m / 3;
+  let b = b0, S = at(b0);
+  for (let i = 1, end = 24; i <= end; i++) for (const c of [b0 - i * h, b0 + i * h]) { const v = at(c); if (v > S) { S = v; b = c; end = Math.min(200, Math.max(end, i + 8)); } }
+  for (let d = h / 2; d > h * 1e-4; d /= 2) for (const c of [b - d, b + d]) { const v = at(c); if (v > S) { S = v; b = c; break; } }
+  return [b, S];
+}
 function strehlIdeal(sg, len) {
-  // the same path with every surface's aberration taken out, leaving the last surface and brought to a perfect
-  // focus on the screen. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
+  // the same path with every surface's aberration taken out, leaving the last surface and brought to its best
+  // focus on the screen, so no lens of any power would make the light brighter there. Its on-axis sum is coherent, so the ripples of a band-limited edge cancel as they should
   // rather than adding up.
   const chain = new Set();
   for (let i = sg.i; i >= 0; i = lastTrace.beams[i].parent) chain.add(i);
   const twin = popRun(lastTrace.beams, [sg.src], { keep: chain, paraxial: true }).segs.find(s2 => s2.i === sg.i) || sg;
   const P0 = twin.F0;
-  const kk = 2 * Math.PI * P0.n / P0.lam0;
-  let Ar = 0, Ai = 0, Aw = 0;                  // Aw: the coherent sums of other components, as power
-  const addPh = (re, im, ph, wgt) => { const c = Math.cos(ph), s = Math.sin(ph); Ar += (re * c - im * s) * wgt; Ai += (re * s + im * c) * wgt; };
+  const kk = 2 * Math.PI * P0.n / P0.lam0, toScreen = -kk / (2 * len);
+  // The references are put back and the curvature that brings the light best together on the screen put on, each way
+  // across (bestCurve). The pilot's own curvature is where the search starts, not the answer: behind an edge the pilot
+  // is refitted to the light's width there, which depends on the grid, and its curvature further on is not the light's.
+  let P2 = 0;
   if (twin.eng === '2d') {
-    // put the reference back and take the pilot's own curvature off, in each direction; each
-    // polarisation component focuses on its own, so each is summed on its own
     const N = P0.N, ref = st2 => popInside(st2.z, st2.zR) ? 0 : -kk / (2 * st2.z), cur = st2 => 0.5 * kk * popInvR([st2.z, st2.zR]);
-    const bx = ref(P0.ax) + cur(P0.ax), by = ref(P0.ay) + cur(P0.ay), wgt = P0.ax.d * P0.ay.d;
-    // (the phase is an x part and a y part: each sample's factor is the product of its two axes', quadFactors)
-    const [cx, sx] = quadFactors(N, bx, P0.ax.d), [cy, sy] = quadFactors(N, by, P0.ay.d);
-    for (const [kr, ki] of fieldComps(P0)) {
-      Ar = 0; Ai = 0;
-      const RE = P0[kr], IM = P0[ki];
-      for (let j = 0; j < N; j++) {
-        const cj = cy[j], sj = sy[j], row = j * N;
-        for (let i = 0; i < N; i++) {
-          const c = cx[i] * cj - sx[i] * sj, sn = sx[i] * cj + cx[i] * sj, re = RE[row + i], im = IM[row + i];
-          Ar += (re * c - im * sn) * wgt; Ai += (re * sn + im * c) * wgt;
+    const wgt = P0.ax.d * P0.ay.d, comps = fieldComps(P0), sq = st2 => Float64Array.from({ length: N }, (_, i) => ((i - N / 2) * st2.d) ** 2);
+    const ux = sq(P0.ax), uy = sq(P0.ay), rx = ref(P0.ax), ry = ref(P0.ay);
+    // the sum over one axis, its factor on: what is left is a line along the other, a component each
+    const collapse = (alongX, b) => {
+      const [c, sn] = quadFactors(N, b, (alongX ? P0.ax : P0.ay).d);
+      return comps.map(([kr, ki]) => {
+        const RE = P0[kr], IM = P0[ki], gr = new Float64Array(N), gi = new Float64Array(N);
+        for (let j = 0; j < N; j++) for (let i = 0, o = j * N; i < N; i++, o++) {
+          const re = RE[o], im = IM[o];
+          if (re === 0 && im === 0) continue;
+          const q = alongX ? i : j, t = alongX ? j : i;
+          gr[t] += re * c[q] - im * sn[q]; gi[t] += re * sn[q] + im * c[q];
         }
+        return [gr, gi];
+      });
+    };
+    for (const [x0, y0] of [[cur(P0.ax), cur(P0.ay)], [toScreen, toScreen]]) {
+      let bx = rx + x0, by = ry + y0, was = 0, best = 0;
+      for (let it = 0; it < 6; it++) {
+        [by, best] = bestCurve(collapse(true, bx), uy, by);
+        [bx, best] = bestCurve(collapse(false, by), ux, bx);
+        if (best <= was * (1 + 1e-6)) break;
+        was = best;
       }
-      Aw += Ar * Ar + Ai * Ai;
+      P2 = Math.max(P2, best * wgt * wgt);
     }
-    Ar = Math.sqrt(Aw); Ai = 0;
   } else {
-    const Q = qdht(P0.re.length), r = popRadii(Q, P0.R), V = Q.S / (2 * Math.PI * P0.R);
-    const b = (P0.sphere ? -kk / (2 * P0.z) : 0) + 0.5 * kk * popInvR([P0.z, P0.zR]);
-    for (let i = 0; i < Q.N; i++) addPh(P0.re[i], P0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
+    const Q = qdht(P0.re.length), r = popRadii(Q, P0.R), V = Q.S / (2 * Math.PI * P0.R), wt = i => Q.inv[i] / (Math.PI * V * V);
+    const line = [[Float64Array.from(P0.re, (v, i) => v * wt(i)), Float64Array.from(P0.im, (v, i) => v * wt(i))]], u = Float64Array.from(r, v => v * v);
+    const ref = P0.sphere ? -kk / (2 * P0.z) : 0;
+    for (const b of [0.5 * kk * popInvR([P0.z, P0.zR]), toScreen]) P2 = Math.max(P2, bestCurve(line, u, ref + b)[1]);
   }
   const lamT = P0.lam0 / P0.n;
-  let Iideal = (Ar * Ar + Ai * Ai) / (lamT * len) ** 2;
+  let Iideal = P2 / (lamT * len) ** 2;
   // A field whose parts cancel on the axis (four lobes behind crossed polarisers, a vortex)
   // has no focus to compare against: when its best on-axis sum is nothing beside its total
   // amplitude, the Strehl ratio has no meaning
@@ -60793,7 +60949,7 @@ function strehlIdeal(sg, len) {
     let absSum = 0;
     if (twin.eng === '2d') { for (const [kr, ki] of fieldComps(P0)) for (let i = 0; i < P0[kr].length; i++) absSum += Math.hypot(P0[kr][i], P0[ki][i]); absSum *= P0.ax.d * P0.ay.d; }
     else { const Q = qdht(P0.re.length), V = Q.S / (2 * Math.PI * P0.R); for (let i = 0; i < Q.N; i++) absSum += Math.hypot(P0.re[i], P0.im[i]) * Q.inv[i] / (Math.PI * V * V); }
-    if (Ar * Ar + Ai * Ai < 1e-6 * absSum * absSum) Iideal = 0;
+    if (P2 < 1e-6 * absSum * absSum) Iideal = 0;
   }
   return Iideal;
 }
@@ -60854,18 +61010,28 @@ function popDiffraction(el, R, opts) {
       for (let i = 0; i < Q.N; i++) add(A0.re[i], A0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
     }
     const direct = (Er * Er + Ei * Ei) / (lamT * len) ** 2;
-    const viaT = st.axis;
-    if (viaT > 1e-3 * (Math.max(...(sg.eng === '2d' ? [st.peak] : [st.peak])) || 1) && direct > 0) calib = direct / viaT;
+    // (the round grid has no sample on the axis: its value there is the field's own sum, not a curve through the first three,
+    // which on a coarse grid reads a sharp peak a percent or two low)
+    const viaT = sg.eng === '2d' ? st.axis : popIntensityAt(G)(0);
+    if (viaT > 0.5 * (st.peak || 1) && direct > 0) calib = direct / viaT;
   }
 
-  // a uniform pupil has a numerical aperture, from its rays; a Gaussian beam has none
-  let NA = null;
+  // The highest frequency the light can carry here, set by the tightest opening on its way (openCutoff), each way across.
+  // A uniform pupil has a numerical aperture too, from its rays; a Gaussian beam has none. (Where a stop or a rim has cut
+  // the fan, its edge falls between two rays, and the opening itself is the better measure.)
+  const opened = openCutoff(sg), edged = !!sg.edged;
+  let NA = null, byX = false, byY = false;
   if (sg.b.fan) {
     const rays = (lastTrace.screens[el.id] || []).filter(t => !t.chief && t.nm === sg.b.nm && t.id.startsWith(sg.b.src + ':'));
     if (rays.length >= 3) NA = Math.max(...rays.map(t => Math.abs(t.n * t.dly)));
     if (!(NA > 1e-9)) NA = null;
+    // (and no further out than the next of the pattern's rings of rays, 1, 6, 12, 18..., would be: the opening's figure is
+    // paraxial, and a source with no edge of its own to compare, a lamp's, says nothing of where its light ends)
+    const m = Math.max(1, Math.floor((Math.sqrt(12 * rays.length - 3) - 3) / 6)), own = c => c * sg.b.nm * 1e-6 / 2, cut = (p, c) => p && (!NA || own(c) <= NA * (m + 1) / m);
+    byX = cut(opened.px, opened.x); byY = cut(opened.py, opened.y);
+    if (byX && own(opened.x) > (NA || 0)) NA = own(opened.x);
   }
-  const lam0 = G.lam0, airy = NA ? 0.61 * lam0 / NA : null, cutoff = NA ? 2 * NA / lam0 : null;
+  const lam0 = G.lam0, airy = NA ? 0.61 * lam0 / NA : null, cuts = [NA ? 2 * NA / lam0 : opened.x, NA && !byY ? 2 * NA / lam0 : opened.y];
   const nR = 512, rho = new Float64Array(nR), psf = new Float64Array(nR), ee = new Float64Array(nR);
   let peak, pkX = 0, pkY = 0, px = 0, py = 0, fwhmX, fwhmY, cutX = null, cutY = null, freq, mtf, mtfY, wx = st.wx || st.w, wy = st.wy || st.w;
   const half = (xs, ys) => {                                 // half width at half maximum of a curve from its peak
@@ -60882,13 +61048,56 @@ function popDiffraction(el, R, opts) {
     return l === null || r === null ? (l ?? r) : 0.5 * (l + r);
   };
 
+  // half the distance between the outermost points either side at 1/e^2 of the peak, samples I (f: the light between them)
+  const outer = (I, f, k) => {
+    const n = I.length, h = I[k] * Math.exp(-2), side = dir => {
+      let i = dir > 0 ? n - 1 : 0;
+      while (i !== k && I[i] < h) i -= dir;
+      if (i + dir < 0 || i + dir >= n) return i;
+      let a = i, b = i + dir;
+      for (let q = 0; q < 30; q++) { const m = 0.5 * (a + b); if (f(m) >= h) a = m; else b = m; }
+      return 0.5 * (a + b);
+    };
+    return [side(-1), side(1)];
+  };
+  // The MTF's curves, each way, from what gives it at a frequency (tfs), as far as there is anything to see: to the
+  // cut-off, or, short of it, to where it has fallen to a five-hundredth and stays there (the light of a Gaussian beam
+  // no opening cuts has no cut-off). lim: as far as the samples can tell. A frequency past the end reads 0, unless the
+  // curve was still up when the samples gave out (mtfOpen: then there is nothing to say).
+  const nF = 128;
+  let mtfOpen = false, shown = [null, null];
+  const curves = (tfs, w, lim) => {
+    const c = tfs.length > 1 ? cuts : [cuts[0]], top = Math.min(lim, Math.max(...c));
+    let end = NA ? top : Math.min(top, 1.2 / Math.max(1e-12, w)), ys;
+    for (let it = 0; ; it++) {
+      freq = Float64Array.from({ length: nF }, (_, q) => end * q / (nF - 1));
+      ys = tfs.map((tf, a) => Float64Array.from(freq, (nu, q) => (!q ? 1 : nu > c[a] ? 0 : tf(nu))));
+      if (end >= top || it > 12 || ys.every(y => y.subarray(3 * nF / 4).every(v => v < 2e-3))) break;
+      end = Math.min(top, 2 * end);
+    }
+    mtfOpen = ys.some((y, a) => c[a] > end * (1 + 1e-9) && y[nF - 1] > 2e-3);
+    shown = c.map(v => (v <= end * (1 + 1e-9) || (mtfOpen && v < Infinity) ? v : null));
+    mtf = ys[0]; mtfY = ys[1] || ys[0];
+    if (ys.length < 2) shown[1] = shown[0];
+  };
+
   if (sg.eng !== '2d') {
     const Q = qdht(G.re.length), r = popRadii(Q, G.R), V = Q.S / (2 * Math.PI * G.R), ar = 1 / (Math.PI * V * V);
     const I = new Float64Array(Q.N);
     for (let i = 0; i < Q.N; i++) I[i] = G.re[i] ** 2 + G.im[i] ** 2;
-    const I0 = popAxis(G)[0];
+    const I0 = popIntensityAt(G)(0);
     peak = Math.max(I0, ...I);
-    const rMax = Math.min(r[Q.N - 1], airy ? 16 * airy : 4 * st.w);
+    // Behind an edge the light's mean square radius has no limit: an Airy pattern's rings fall as the cube of the radius,
+    // and each ring adds as much as the last, so it would be the grid's width that was read. There w is where the
+    // irradiance last falls to 1/e^2 of the peak: the same radius for a Gaussian.
+    if (edged) {
+      const Ir = popIntensityAt(G), k = I.indexOf(Math.max(...I)), h = peak * Math.exp(-2);
+      let i = Q.N - 1; while (i > 0 && I[i] < h) i--;
+      let a = i ? r[i] : 0, b = r[Math.min(Q.N - 1, i + 1)];
+      for (let q = 0; q < 30 && k >= 0; q++) { const m = 0.5 * (a + b); if (Ir(m) >= h) a = m; else b = m; }
+      wx = wy = 0.5 * (a + b);
+    }
+    const rMax = Math.min(r[Q.N - 1], airy ? 16 * airy : (edged ? 12 : 4) * wx);
     // (each sample stands for a ring of the plane as wide as its weight: the light within a radius is that of the rings
     // inside it and the part of the ring it falls in, by area, so the curve does not wait for each sample and jump)
     let j = 0, acc = 0, ci = 0, rr = 0;                      // rr: the square of the radius the rings counted reach to
@@ -60916,17 +61125,10 @@ function popDiffraction(el, R, opts) {
         peak = Math.max(peak, Ir(0));
       } else { fwhmX = fwhmY = 2 * (half(Array.from(rho), Array.from(psf)) || 0); pkX = rho[k0]; }        // (a ring: any of its points)
     }
-    const fmax = cutoff || 1.2 / st.w, nF = 128;
-    freq = new Float64Array(nF); mtf = new Float64Array(nF);
     let m0 = 0;
     for (let i = 0; i < Q.N; i++) m0 += I[i] * Q.inv[i];
-    for (let q = 0; q < nF; q++) {
-      const nu = fmax * q / (nF - 1);
-      let s = 0;
-      for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ0(2 * Math.PI * nu * r[i]);
-      freq[q] = nu; mtf[q] = q ? Math.abs(s / (m0 || 1)) * sg.repr : 1;
-    }
-    mtfY = mtf;
+    // (as far as the grid's samples follow the kernel's own turns: V, its band)
+    curves([nu => { let s = 0; for (let i = 0; i < Q.N; i++) s += I[i] * Q.inv[i] * besselJ0(2 * Math.PI * nu * r[i]); return Math.abs(s / (m0 || 1)) * sg.repr; }], wx, V);
   } else {
     const N = G.N, dx = G.ax.d, dy = G.ay.d, I = new Float64Array(N * N);
     let ip = 0;
@@ -60958,7 +61160,14 @@ function popDiffraction(el, R, opts) {
     px = sI > 0 ? sx / sI * dx : 0; py = sI > 0 ? sy / sI * dy : 0;
     const ix = ip % N, iy = Math.floor(ip / N);          // the profiles and cuts still run through the peak
     pkX = (ix - N / 2) * dx; pkY = (iy - N / 2) * dy;
-    const rMax = Math.min(N / 2 * Math.min(dx, dy), airy ? 16 * airy : 4 * Math.max(wx, wy));
+    const exact = !sibs.length;                    // a sum of modes has no single field to interpolate
+    const lineX = exact ? field2LineAt(G, 'x', iy) : null, lineY = exact ? field2LineAt(G, 'y', ix) : null;
+    if (edged) {                                   // (as on the round grid, along each cut through the peak)
+      const at = (line, raw) => line || (u => { const i = Math.min(N - 2, Math.floor(u)); return raw(i) + (raw(i + 1) - raw(i)) * (u - i); });
+      const X = i => I[iy * N + i], Y = j => I[j * N + ix], of = (raw, line, k, d) => { const [a, b] = outer(Float64Array.from({ length: N }, (_, i) => raw(i)), at(line, raw), k); return 0.5 * (b - a) * d; };
+      wx = of(X, lineX, ix, dx); wy = of(Y, lineY, iy, dy);
+    }
+    const rMax = Math.min(N / 2 * Math.min(dx, dy), airy ? 16 * airy : (edged ? 12 : 4) * Math.max(wx, wy));
     const sum = new Float64Array(nR), cnt = new Float64Array(nR), pw = new Float64Array(nR);
     let tot = 0;
     // (a sample further along either axis than the last ring, with a ring to spare for rounding, is in none: its
@@ -60993,8 +61202,6 @@ function popDiffraction(el, R, opts) {
     // taken from the field between its samples (four points a sample near the peak), not by
     // joining the intensity samples with straight lines, which misplaces a sharp peak's half height
     cutX = { x: [], I: [] }; cutY = { x: [], I: [] };
-    const exact = !sibs.length;                    // a sum of modes has no single field to interpolate
-    const lineX = exact ? field2LineAt(G, 'x', iy) : null, lineY = exact ? field2LineAt(G, 'y', ix) : null;
     const cut = (C, line, i0, d, raw) => {
       for (let i = 0; i < N; i++) {
         const x = (i - i0) * d;
@@ -61013,25 +61220,27 @@ function popDiffraction(el, R, opts) {
     // MTF in each direction from its line spread
     const lx = new Float64Array(N), lyy = new Float64Array(N);
     for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { lx[i] += I[j * N + i]; lyy[j] += I[j * N + i]; }
-    const fmax = cutoff || 1.2 / Math.max(1e-12, Math.min(wx, wy)), nF = 128;
-    freq = new Float64Array(nF); mtf = new Float64Array(nF); mtfY = new Float64Array(nF);
-    const tf = (L, d, nu) => {
-      if (nu > 0.5 / d) return 0;                          // past this axis's Nyquist the samples say nothing
+    // (the irradiance holds twice the detail its field does, more than its samples can say, and what they cannot say folds
+    // back on what they can: where it could, the line spread is taken on twice as many, the field's own between them,
+    // which holds all there is. A sum of modes has no one field to read, and stops at the samples' limit)
+    const twice = {}, fine = axis => twice[axis] || (twice[axis] = field2Line2(G, axis));
+    const tf = (L, d, nu, axis) => {
+      if (nu > (exact ? 1 : 0.5) / d) return 0;            // past here there is nothing in the field, or nothing to go by
+      const cut = cuts[axis === 'x' ? 0 : 1];
+      if (exact && nu > (cut < Infinity ? 1 / d - cut : 0.25 / d)) { L = fine(axis); d /= 2; }
+      const N = L.length;
       let re = 0, im = 0, s = 0;
       for (let i = 0; i < N; i++) { const x = (i - N / 2) * d, ph = -2 * Math.PI * nu * x; re += L[i] * Math.cos(ph); im += L[i] * Math.sin(ph); s += L[i]; }
       return Math.hypot(re, im) / (s || 1);
     };
-    for (let q = 0; q < nF; q++) {
-      const nu = fmax * q / (nF - 1), g = q ? sg.repr : 1;
-      freq[q] = nu; mtf[q] = tf(lx, dx, nu) * g; mtfY[q] = tf(lyy, dy, nu) * g;
-    }
+    curves([nu => tf(lx, dx, nu, 'x') * sg.repr, nu => tf(lyy, dy, nu, 'y') * sg.repr], Math.min(wx, wy), (exact ? 1 : 0.5) / Math.min(dx, dy));
   }
   const fall = ys => {
     for (let j = 1; j < ys.length; j++) if (ys[j] <= 0.5) {
       const t = (0.5 - ys[j - 1]) / ((ys[j] - ys[j - 1]) || 1);
       return freq[j - 1] + t * (freq[j] - freq[j - 1]);
     }
-    return freq[freq.length - 1];
+    return null;
   };
   const radiusAt = frac => {
     for (let i = 1; i < nR; i++) if (ee[i] >= frac) {
@@ -61184,8 +61393,8 @@ function popDiffraction(el, R, opts) {
   const powerInc = hits.reduce((s, h2) => s + h2.st.power * segW(h2.sg) * h2.lw * h2.lw / h2.sg.repr, 0);
   const power = interference === null ? powerInc : powerInc * interference;
   const Dout = {
-    symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff,
-    strehl: Iideal > 0 && !sibs.length ? peak * calib / Iideal : null, ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, fine,
+    symmetric: sg.eng !== '2d', engine: sg.eng, NA, nm: sg.b.nm, airy, cutoff: shown[0], cutoffY: shown[1], mtfOpen, wEdge: edged,
+    strehl: sibs.length ? null : strehlRatio(peak * calib, Iideal), ...(noStrehl ? { strehlLeft: true, strehlK: sibs.length ? null : peak * calib } : {}), peak: peakAll, ...(unpol ? { unpol } : {}), power, powerInc, interference, visibility, fine,
     coherent, wx, wy, arrivals: hits.length, launches: launches.size, tilt,
     laser: dom.sg.src ? { name: splitRoot(dom.sg.src).name, mW: PL } : null, lasers: new Set(hits.map(h2 => splitRoot(h2.sg.src).id)).size,
     stokes: stokes[0] > 0 ? stokes.map(v => v / stokes[0]) : null,
@@ -61204,9 +61413,6 @@ function popDiffraction(el, R, opts) {
   vfApply(el, Dout, hits, vLaunches, R, sYx, sYy);
   return diffFns(Dout);
 }
-/* A screen's MTF at any frequency, from its sampled curves: past the last sample, nothing
-   where a pupil sets a cut-off, else the last value. Kept apart from the figures, so they
-   can come back from the field worker as plain data and get these again. */
 /* A screen's Strehl ratio put into figures made without it (opts.noStrehl: a sweep's steps, rendered ahead), from the
    same run or one like it; and from the ideal alone, worked out elsewhere (a worker: popStrehlIdeal there). */
 function trapTry(el, R, dom, len) { try { return trapSolve(el, R, dom, len); } catch (err) { return { error: String(err && err.message || err) }; } }
@@ -61231,23 +61437,31 @@ function popStrehlLone(el, J) {
   if (!popRun(B, [src], { keep: chain, paraxial: true }).segs.some(s2 => s2.i === lone)) return null;
   return strehlIdeal({ i: lone, src }, b.len3 || b.len);
 }
+/* The ratio itself: at most 1 by what it means. The light's peak and the ideal are two sums over the grid, which agree
+   to a part in a thousand or so where the light is as good as perfect: that much over is 1; more would be a fault, and
+   is left to be seen. */
+const strehlRatio = (K, Iideal) => { if (!(Iideal > 0) || K === null || K === undefined) return null; const s = K / Iideal; return s > 1 && s < 1.003 ? 1 : s; };
 function popStrehlSet(D, Iideal) {
   if (!D || !D.strehlLeft) return D;
-  D.strehl = Iideal > 0 && D.strehlK !== null && D.strehlK !== undefined ? D.strehlK / Iideal : null;
+  D.strehl = strehlRatio(D.strehlK, Iideal);
   delete D.strehlLeft; delete D.strehlK;
   return D;
 }
 const popStrehlFill = (el, R, D) => (D && D.strehlLeft ? popStrehlSet(D, popStrehlIdeal(el, R)) : D);
+/* A screen's MTF at any frequency, from its sampled curves: nothing past the cut-off or past where the curve has died
+   away, and null where the grid could not follow it so far. Kept apart from the figures, so they can come back from
+   the field worker as plain data and get these again. */
 function diffFns(D) {
   if (!D) return D;
-  const at = (ys, nu) => {
+  const at = (ys, nu, cut) => {
     const freq = D.freq, fmax = freq[freq.length - 1];
     if (nu <= 0) return 1;
-    if (nu >= fmax) return D.cutoff && !D.vector ? 0 : ys[ys.length - 1];
+    if (cut && nu >= cut) return 0;
+    if (nu > fmax) return D.mtfOpen ? null : 0;
     const x = nu / fmax * (freq.length - 1), i = Math.min(freq.length - 2, Math.floor(x));
     return ys[i] + (ys[i + 1] - ys[i]) * (x - i);
   };
-  D.mtfAt = nu => at(D.mtf, nu); D.mtfAtY = nu => at(D.mtfY, nu);
+  D.mtfAt = nu => at(D.mtf, nu, D.cutoff); D.mtfAtY = nu => at(D.mtfY, nu, D.cutoffY);
   return D;
 }
 
@@ -70819,7 +71033,8 @@ function benchMenu(X, Y, hit, at, in3d) {
     ...(n === 1 && !list[0].group && asmKind(list[0]) && asmKind(list[0]) !== 'stop' && asmCheck(list).ok ? [{ label: 'Design as an assembly\u2026', fn: () => designOne(list[0]) }] : []),
     ...(asmOfSelection(list) ? [{ label: 'Split the assembly into parts', fn: () => splitAssembly(asmOfSelection(list)) }] : []),
     ...(list.some(x => x.group) ? [{ label: 'Ungroup', key: 'Ctrl+Shift+G', fn: () => ungroupEls(list) }] : []),
-    ...(one && one.type !== 'draw' && !in3d ? [{ label: 'Edit name', fn: () => editText(one, 'name') }] : []),
+    ...(one && one.type !== 'draw' && !in3d ? [{ label: 'Edit name', fn: () => editText(one, 'name') }, { label: 'Move its name', fn: () => { holdName(one); toast('Drag the name to where it should go'); } }] : []),
+    ...(list.some(x => x.type !== 'draw') ? [{ label: 'Colours\u2026', fn: () => showSection('Colours') }] : []),
     ...(one && one.type === 'draw' && one.shape === 'text' ? [{ label: 'Edit text', fn: () => editText(one, 'text') }] : []),
     ...(one && one.label ? [{ label: 'Put the name back', fn: () => { checkpoint(); delete one.label; changed(true); } }] : []),
     { label: locked ? 'Unlock' : 'Lock in place', fn: () => setLocked(list, !locked) },
@@ -70882,6 +71097,13 @@ function drawMinimap() {
     const L = Math.min(b.len, 4 * (x1 - x0 + y1 - y0));
     g.moveTo(MX(b.x0), MY(b.y0)); g.lineTo(MX(b.x0 + b.dx * L), MY(b.y0 + b.dy * L));
   } g.stroke(); }
+  // and the rays, where the light is rays: at this size a couple of hundred, evenly through them, look like all of them
+  const rays = (lastTrace.rays || []).filter(r => r.bench === project.tab && r.pts.length >= 4), every = Math.max(1, Math.ceil(rays.length / 200));
+  for (let i = 0; i < rays.length; i += every) {
+    const p = rays[i].pts; g.strokeStyle = rays[i].colour; g.beginPath(); g.moveTo(MX(p[0]), MY(p[1]));
+    for (let j = 2; j + 1 < p.length; j += 2) g.lineTo(MX(p[j]), MY(p[j + 1]));
+    g.stroke();
+  }
   g.globalAlpha = 1;
   for (const e of els) {
     const r = Math.max(halfSize(e), 1.5 / k), a = e.angle * deg, sel = e.id === selectedId || extraSel.has(e.id);
@@ -71042,7 +71264,7 @@ function removeEl(el) {
 /* the stage less what lies over it, px: the parts rail above (or an exercise's card, which comes further down), the bench
    tabs and the scale bar below */
 function stageClear() {
-  const rail = document.getElementById('partsRail'), mL = rail && !rail.hidden ? 60 : 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
+  const rail = document.getElementById('rail'), mL = 8, mR = 8, card = document.getElementById('exBar'), mT = Math.max(40, rail && !rail.hidden ? rail.offsetTop + rail.offsetHeight + 8 : 0, card ? card.offsetTop + card.offsetHeight + 8 : 0), mB = 36;
   return { mL, mR, mT, mB, vw: Math.max(80, W - mL - mR), vh: Math.max(80, H - mT - mB) };
 }
 /* a part just added that is far bigger than the view (an instrument at a lens's zoom): zoomed out to take it. The first
@@ -74965,7 +75187,7 @@ function importStl(file, at, el, src) {
   const fr = new FileReader();
   fr.onload = () => {
     let T;
-    try { T = parseSTL(fr.result); } catch (err) { toast(err.message, true); return; }
+    try { T = parseSTL(fr.result); } catch (err) { toast('Could not read \u201c' + file.name + '\u201d: ' + err.message.replace(/^This/, 'this'), true); return; }
     checkpoint();
     if (el) {
       el.mesh = meshEncode(T, file.name); meshCache.delete(el.id); meshHullCache.delete(el.id);
@@ -82765,7 +82987,8 @@ function workerMain() {
         out = { mw: detLevels(args.states) };
       } else if (kind === 'cavity') {
         popRun(lastTrace.beams, allSources(), {});
-        out = true;                                      // (done: the cavities it solved come with it, as cav; none may be)
+        // (done: the cavities it solved come with it, as cav; none may be, and why not for those)
+        out = { none: [...cavNone].filter(([, v]) => v.trace === lastTrace).map(([k, v]) => [k, v.why]) };
       } else if (kind === 'step') {
         // a sweep's step for the render pool: the swept values set as the page sets them, then its fields
         for (const [id, path, v] of args.sets) { const el = getEl(id); if (el) setParam(el, path, v); }

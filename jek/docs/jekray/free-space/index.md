@@ -256,13 +256,13 @@ A screen records the rays and the field arriving on its face. From the field it 
 - **For a round pupil**, the Hankel transform, which is the true 2D PSF;
 - **Otherwise**, the tangential line spread function.
 
-The Strehl ratio is the classic one: the peak against the peak a perfect wave from the same amplitude at the last surface would reach, $$\left(\int \vert E\vert \,\mathrm{d}A / \lambda d\right)^2$$.
+The Strehl ratio is the peak against the highest peak the same light could reach at the screen, $$\max_{b}\,\left\vert \int E_0\, e^{i b r^2} \mathrm{d}A \right\vert ^2 / (\lambda d)^2$$, with $$E_0$$ the field leaving the last surface when every surface’s aberration is taken out and $$b$$ the curvature put on it (one in the plane and one out of it for a 2D field). For a flat wave filling an opening at the last surface this is the classic $$\left(\int \vert E\vert \,\mathrm{d}A / \lambda d\right)^2$$.
 
 Fibre tips and photodiodes read the same arriving field: a fibre by its overlap with its own mode, a photodiode by $$\vert E\vert ^2$$ over its area. See their element pages.
 
 ## Cavities
 
-A cavity is found from the light's own path. Along the reference ray's branches, the events are listed (which surface, reflected or transmitted, from which side). A loop is the shortest run of them that repeats twice. Each loop gets its own axis, the ray that closes on itself, and round-trip matrices in and out of the plane, $$\begin{pmatrix} A & B \\ C & D \end{pmatrix}$$. The cavity is stable when $$\left\lvert \tfrac{A + D}{2}\right\rvert  \le 1$$. Its mode is the beam that reproduces itself, $$q = (Aq + B)/(Cq + D)$$. Its free spectral range is $$c / L_\text{rt}$$ for a round-trip optical path $$L_\text{rt}$$.
+A cavity is found from the light's own path. Along the reference ray's branches, the events are listed (which surface, reflected or transmitted, from which side). A loop is the shortest run of them that repeats twice. One inside a single lens, window or prism that keeps less than half its light each time round is a ghost, followed as such and not as a cavity. Each loop gets its own axis, the ray that closes on itself, and round-trip matrices in and out of the plane, $$\begin{pmatrix} A & B \\ C & D \end{pmatrix}$$. The cavity is stable when $$\left\lvert \tfrac{A + D}{2}\right\rvert  \le 1$$. Its mode is the beam that reproduces itself, $$q = (Aq + B)/(Cq + D)$$. Its free spectral range is $$c / L_\text{rt}$$ for a round-trip optical path $$L_\text{rt}$$.
 
 The field engine solves the steady state rather than adding round trips one by one. With $$T$$ the round trip as one linear operator on one grid, and $$b$$ the injected field, the circulating field satisfies
 

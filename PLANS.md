@@ -69,8 +69,8 @@ How to keep it:
 - **JEKray's reel bug ledger** is `REEL-BUGS.md` on the branch `claude/reel-bug-ledger`: left alone until the owner
   says to work on it (CLAUDE.md).
 - **Flaky browser checks** (passed on rerun, never reproduced locally):
-  'A rendered sweep plays with a screen open' failed once on CI (437da450, 23 Dec 2026), passed five times here, twice on one
-  core; it now logs at which stage a screen's field was worked out on the spot.
+  - 'A rendered sweep plays with a screen open' failed once on CI (437da450, 23 Dec 2026), passed five times here, twice on one
+    core; it now logs at which stage a screen's field was worked out on the spot.
   - "Orbiting the 3D view while a rod's tilt sweep plays…" (Smoothness), two ways: a long task over its 200 ms limit
     on a loaded CI runner (227 ms on main 7c67b9fa, 204 ms on the servo branch), and one GPU geometry more after the
     counted orbit than before it (`gpu: [0,0,1]`). The orbit now goes round one closed loop, the warm-up and the counted

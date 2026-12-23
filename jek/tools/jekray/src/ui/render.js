@@ -60,7 +60,7 @@ export function setDPR(v) { return (DPR = v); }
 
 /* a part just selected, or several, whose panel is opening beside the bench (ui/panel.js): once the bench has narrowed,
    what was in view and is now under the panel is brought back by the least that shows it, smaller only where the room
-   left cannot hold several at their size (and as it was once the panel closes, if the view was left so); else nothing moves */
+   left cannot hold several at their size; the view is as it was once the panel closes, if it was left so; else nothing moves */
 let besideId = null, besideView = null;                          // besideView { v, was, now }: as dockView below
 export function showBesidePanel(ids) { besideId = ids; }
 function besideSeveral(els) {
@@ -77,9 +77,12 @@ function besidePanel(el) {
   if (drag) { const { x, y } = el; window.addEventListener('pointerup', () => setTimeout(() => { if (selected() === el && el.x === x && el.y === y) besidePanel(el); }, 0), { once: true }); return; }
   // (one whose outline is a line alone, a link plane: the circle round it)
   const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el), x0 = sx(Math.min(b.x0, el.x - r)), x1 = sx(Math.max(b.x1, el.x + r)), by = Math.min(x1 + 12 - W, Math.max(0, x0 - 12));
-  if (x1 > W && by > 0) { V().cx += by / V().scale; requestRender(); }
+  const v = V(), was = viewAt(v);
+  if (x1 > W && by > 0) { v.cx += by / v.scale; requestRender(); }
   // (the bench narrower, its rail takes another row: with the Sweeps dock under it, up and down too)
   if (!document.getElementById('sweepsDock').hidden) aboveDock([el]);
+  // (put back as the panel closes, as for several)
+  if (v.cx !== was.cx || v.cy !== was.cy) besideView = { v, was, now: viewAt(v) };
 }
 /* the Sweeps dock about to open under the bench, or to grow (ui/sweeps-window.js): once the bench has given up the room,
    those of these parts that were in sight and are now under the dock are brought back by the least that shows them,
@@ -1257,7 +1260,7 @@ function drawLabels() {
     // the lines under its name [colour, words]: a part not at the beam height, by how much (see zOf); one tipped or
     // rolled out of the plane, by how much; where a link or a feed-through leads
     const under = [], d = el.z !== undefined ? el.z - BEAM_Z : 0;
-    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (d > 0 ? '\u2191 ' : '\u2193 ') + (+Math.abs(d).toPrecision(4)) + ' mm']);
+    if (Math.abs(d) > 1e-9) under.push(['#ffb347', (+Math.abs(d).toPrecision(4)) + ' mm ' + (d > 0 ? 'above' : 'below') + ' beam height']);
     if (el.tip || el.roll) under.push(['#ffb347', [el.tip ? 'tipped ' + (el.tip > 0 ? 'up ' : 'down ') + (+Math.abs(el.tip).toPrecision(4)) + '\u00b0' : '', el.roll ? 'rolled ' + (+el.roll.toPrecision(4)) + '\u00b0' : ''].filter(Boolean).join(', ')]);
     if (el.type === 'link' || (el.type === 'fcomp' && el.kind === 'thru')) {
       const link = el.type === 'link', P = link ? linkPartner(el) : thruPartner(el);

@@ -77,15 +77,17 @@ test('a curved mirror met edge-on, and a lamp’s body, take what they cover', a
 });
 test('the field behind a plate met edge-on is the Fresnel integral of the light its rim leaves', async () => {
   const lam = 633e-6, L = 200, t = 5;
-  await trace([beam, lens({}, null, t), { ...screen, length: 30, width: 30 }], { envelope: false, field: true });
+  // (512 points: on 256 the fringes near 1/e^2 are too coarse to say where the last crossing is, by 4%)
+  await trace([{ ...beam, popN: 512 }, lens({}, null, t), { ...screen, length: 30, width: 30 }], { envelope: false, field: true });
   const el = E.ST.project.elements.find(e => e.id === 'sc'), job = popScreenPrep(el);
   const q = popDiffraction(el, popRun(E.TRACE.lastTrace.beams, job.srcs, { keep: job.keep }));
   near(q.power, 1 - band(-t / 2, t / 2), 0.005, 'its power');
-  // the beam, at its waist, less the strip, carried 200 mm on: its light's second moment across, and up (where nothing is cut)
-  const N = 6000, H = 12, dx = 2 * H / N, X = [];
+  // the beam, at its waist, less the strip, carried 200 mm on: across, half the distance between the outermost points at 1/e^2
+  // of its peak (behind an edge the second moment has no limit), and up, where nothing is cut, the beam's own radius
+  const N = 6000, H = 12, dx = 2 * H / N, X = [], I = [];
   for (let i = 0; i < N; i++) { const x = -H + (i + 0.5) * dx; if (Math.abs(x) > t / 2) X.push([x, Math.exp(-x * x / (W * W))]); }
-  let s0 = 0, s2 = 0;
-  for (let u = -14; u <= 14; u += 0.02) { let a = 0, b = 0; for (const [x, A] of X) { const p = Math.PI * (u - x) ** 2 / (lam * L); a += A * Math.cos(p); b += A * Math.sin(p); } const I = a * a + b * b; s0 += I; s2 += I * u * u; }
-  near(q.wx / (2 * Math.sqrt(s2 / s0)), 1, 0.02, 'its width across');
-  near(q.wy, W, 0.02, 'its width up');
+  for (let u = 0; u <= 14; u += 0.01) { let a = 0, b = 0; for (const [x, A] of X) { const p = Math.PI * (u - x) ** 2 / (lam * L); a += A * Math.cos(p); b += A * Math.sin(p); } I.push(a * a + b * b); }
+  const top = Math.max(...I) * Math.exp(-2); let k = I.length - 1; while (I[k] < top) k--;
+  near(q.wx / (k * 0.01), 1, 0.02, 'its radius across');
+  near(q.wy, W, 0.02, 'its radius up');
 });

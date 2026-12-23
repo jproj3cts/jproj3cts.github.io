@@ -147,7 +147,7 @@ export function importStl(file, at, el, src) {
   const fr = new FileReader();
   fr.onload = () => {
     let T;
-    try { T = parseSTL(fr.result); } catch (err) { toast(err.message, true); return; }
+    try { T = parseSTL(fr.result); } catch (err) { toast('Could not read \u201c' + file.name + '\u201d: ' + err.message.replace(/^This/, 'this'), true); return; }
     checkpoint();
     if (el) {
       el.mesh = meshEncode(T, file.name); meshCache.delete(el.id); meshHullCache.delete(el.id);

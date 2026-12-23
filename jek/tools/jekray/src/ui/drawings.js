@@ -7,7 +7,7 @@ import { onTab } from '../state/tabs.js';
 import { frame, toLocal, toWorld, toWorldDir } from '../core/mask.js';
 import { exporting } from '../engines/trace.js';
 import {
-  benchLight, canvas, ctx, getCss, halfSize, pathLocal, requestRender, selFibreId, selInk, selection,
+  W, benchLight, canvas, ctx, getCss, halfSize, pathLocal, requestRender, selFibreId, selInk, selection,
   setSelFibreId, stage, sx, sy, wx, wy
 } from './render.js';
 import { drag, hitTest, inPolygon, setDrag, snapVal } from './pointer.js';
@@ -283,14 +283,19 @@ function drawGripAt(el, px, py) {
   return null;
 }
 const nodeDrawing = () => { const el = selected(); return drawTool === 'node' && el && el.type === 'draw' && !extraSel.size && onTab(el) && !el.locked ? el : null; };
+/* a part's name to be moved (the right-click menu's Move its name): the next press on it takes the name, where otherwise
+   the part under it would be taken; a press anywhere else gives it up */
+let heldName = null;
+export function holdName(el) { heldName = el.id; if (drawTool !== 'select') setDrawTool('select'); }
 /* the pointer pressed with a drawing tool: true if the tool took it */
 export function drawDown(px, py, e) {
   if (drawTool === 'select') {
     // a drawing's scale handles, or a part's name (moved, or scaled by its corner)
     const el = scaleDrawing(), g = el && scaleGrips(el).find(q => Math.hypot(px - q.at[0], py - q.at[1]) <= 7);
     if (g) { setDrag({ mode: 'dscale', el, g, orig: JSON.parse(JSON.stringify(el)), started: false, px0: px, py0: py }); return true; }
-    const lab = labelAt(px, py);
-    if (lab && (lab.k === 'scale' || !hitTest(px, py))) {
+    const own = heldName; heldName = null;
+    const lab = labelAt(px, py, own);
+    if (lab && (lab.k === 'scale' || lab.el.id === own || !hitTest(px, py))) {
       // in Draw just the name is picked, not its part; elsewhere the part with it
       if (partsLocked()) { if (selectedId || extraSel.size || selFibreId) { selectOne(null); setSelFibreId(null); renderPanel(); } }
       else if (selectedId !== lab.el.id || extraSel.size) { selectOne(lab.el.id); setSelFibreId(null); renderPanel(); }
@@ -444,6 +449,7 @@ function shapeBox(d, e) {
 }
 /* what a tool shows as it works: the shape being dragged out, the pen's path so far, the node tool's grips */
 export function drawToolOverlay() {
+  if (textEdit && !exporting) placeTextEdit();             // (the bench moved, or narrowed by a panel opening: the box with it)
   ctx.save();
   const ink = getCss('--jek-cyan');
   if (drag && drag.mode === 'drawshape' && drag.cur) {
@@ -585,10 +591,10 @@ function scaleMove(d, px, py, keep) {
 
 /* ---------- parts' names: where each was drawn, to pick it up, move it, scale it or retype it ---------- */
 export const labelBoxes = new Map();          // id: { x, y, w, h, ax, ay } on screen, as last drawn
-export function labelAt(px, py) {
+export function labelAt(px, py, first) {
   const B = labelSelId && labelBoxes.get(labelSelId), E = B && getEl(labelSelId);
   if (E && onTab(E) && Math.hypot(px - (B.x + B.w), py - (B.y + B.h)) <= 7) return { el: E, k: 'scale' };
-  for (const [id, b] of labelBoxes) {
+  for (const [id, b] of [...labelBoxes].sort((p, q) => (q[0] === first) - (p[0] === first))) {
     const el = getEl(id);
     if (el && onTab(el) && px >= b.x - 2 && px <= b.x + b.w + 2 && py >= b.y - 2 && py <= b.y + b.h + 2) return { el, k: 'move' };
   }
@@ -612,7 +618,7 @@ export function editText(el, kind, fresh) {
   });
   box.addEventListener('blur', () => { if (textEdit && textEdit.box === box) closeTextEdit(); });
   requestRender();
-  setTimeout(() => { box.focus(); if (!fresh) box.select(); }, 0);
+  setTimeout(() => { box.focus({ preventScroll: true }); if (!fresh) box.select(); }, 0);
 }
 /* whether words in this box's colour want a dark box behind them: its relative luminance over the one that reads as well on black as on white */
 function paleWords(b) {
@@ -637,8 +643,10 @@ function placeTextEdit() {
     b.style.font = '600 ' + fs + 'px ' + getCss('--jek-sans'); b.style.color = '';
   }
   const lines = b.value.split('\n'), longest = Math.max(4, ...lines.map(l => l.length));
-  b.style.left = Math.round(x - 4) + 'px'; b.style.top = Math.round(y - 3) + 'px';
-  b.style.width = Math.round(longest * fs * 0.62 + 24) + 'px';
+  // (moved in from the bench's right edge, where the panel begins, by as much as it runs past it)
+  const wide = Math.round(longest * fs * 0.62 + 24);
+  b.style.left = Math.round(Math.max(0, Math.min(x - 4, W - wide - 14))) + 'px'; b.style.top = Math.round(y - 3) + 'px';
+  b.style.width = wide + 'px';
   if (T.kind === 'text') b.style.height = Math.round(lines.length * fs * 1.3 + 10) + 'px';
 }
 function closeTextEdit() {

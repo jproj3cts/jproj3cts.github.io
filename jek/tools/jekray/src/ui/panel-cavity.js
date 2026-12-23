@@ -18,7 +18,7 @@ import {
   zoomRange
 } from './plots.js';
 import { popRadii, popStats, qdht } from '../engines/field.js';
-import { cavModes, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
+import { cavModes, cavNone, cavRunCache, cavSolved, findCavities, laserState } from '../engines/cavity.js';
 import { interp2, popStats2 } from '../engines/field2d.js';
 import { popRunGen } from '../engines/beam-tree.js';
 import { changed, partsListMenu } from './actions.js';
@@ -35,7 +35,7 @@ export function cavityLater() {
   // (a cavity the worker found nothing to solve in, no light in it, is kept as such: asked again at every step, it held the
   // worker at work for nothing all the time a sweep played)
   const kept = cavByTrace.get(lastTrace);
-  if (kept && findCavities().every(c => kept.has(c.id))) { let any = false; for (const [k, v] of kept) if (v) { cavSolved.set(k, v); any = true; } if (any) syncPanel(); return; }
+  if (kept && findCavities().every(c => kept.has(c.id))) { let any = false; for (const [k, v] of kept) if (v.none) { if (!cavNone.has(k) || cavNone.get(k).trace !== lastTrace) { cavNone.set(k, { trace: lastTrace, why: v.none }); any = true; } } else { cavSolved.set(k, v); any = true; } if (any) syncPanel(); return; }
   // while a sweep plays, one being solved is let finish (kept for its step) rather than replaced at every step, which
   // stopped the worker each time and never solved any
   if (hooks.playing() && cavJob && !cavJob.done && cavJob.worker) return;
@@ -45,8 +45,8 @@ export function cavityLater() {
     // (done: and if the bench moved on meanwhile, asked again for where it is now)
     const asked = findCavities().map(c => c.id);
     fwRequest('cavity', 'cavity').then(o => {
-      // (answered, not replaced: what it found for each cavity asked about kept with the trace, nothing for one it did not solve)
-      if (o === true) { const M = cavByTrace.get(job.trace) || new Map(); for (const id of asked) if (!M.has(id)) M.set(id, null); cavByTrace.set(job.trace, M); }
+      // (answered, not replaced: what it found for each cavity asked about kept with the trace, the reason for one it did not solve)
+      if (o && o.none) { const why = new Map(o.none); if (job.trace === lastTrace) for (const [k, w] of why) cavNone.set(k, { trace: lastTrace, why: w }); const M = cavByTrace.get(job.trace) || new Map(); for (const id of asked) if (!M.has(id)) M.set(id, { none: why.get(id) || 'faint' }); cavByTrace.set(job.trace, M); }
       if (cavJob === job) { job.done = true; syncPanel(); if (job.trace !== lastTrace) cavityLater(); }
     })
       .catch(() => { if (cavJob === job) cavJob = null; cavityLater(); });
@@ -77,6 +77,12 @@ function cavGainRows(c) {
   if (L.best) rows.push(['Best output coupler', 'R ' + (+(100 * L.best.R).toPrecision(3)) + '% on ' + L.best.e.name + ' gives ' + fmtW(L.best.P)]);
   return rows;
 }
+/* Why a cavity has no steady state, where a run has been and found none: null while it is still to be worked out */
+const CAV_NONE = {
+  many: 'not worked out: the light here splits into more beams than the field follows, and this loop\u2019s are past them. Fewer wavelengths, or a higher minimum power, may bring it in',
+  faint: 'none: too little light gets into the loop to build one up',
+};
+const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
   const head = h('h3', null, c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : ''));
@@ -95,7 +101,8 @@ function cavityCard(c) {
     let S = cavSolved.get(c.id);
     if (S && S.trace !== lastTrace) S = null;
     const P = S && S.res;
-    if (!P) cavityLater();
+    const none = cavNoneOf(c.id, S);
+    if (!P && !none) cavityLater();
     const rows = [
       ['Free spectral range', fmtHz(c.fsr)],
       ['Round-trip optical path', fmtLen(c.Lopt)],
@@ -146,7 +153,7 @@ function cavityCard(c) {
       if (all.length > 1) rows.push(['Beam modes summed (M\u00b2)', String(all.length)]);
       rows.push(['Built up from what gets in', String(+(P.at(S.delta).P / (P.beta * P.beta)).toPrecision(4)) + '\u00d7']);
       rows.push(['As built, off resonance by', fmtHz(Math.abs(off))]);
-    } else rows.push(['Steady state', 'working it out\u2026']);
+    } else rows.push(['Steady state', none ? CAV_NONE[none] : 'working it out\u2026']);
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; dl.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawCavityScan(cv, c, pseudo);
@@ -198,7 +205,7 @@ function drawCavityScan(cv, c, pseudo) {
   updateSyncButtons();
   const S0 = cavSolved.get(c.id), S = S0 && S0.trace === lastTrace ? S0 : null, P = S && S.res;
   g.fillStyle = getCss('--jek-ink-soft'); g.font = axisFont();
-  if (!P) { g.fillText('working out the steady state…', 4, 14); return; }
+  if (!P) { g.fillText(cavNoneOf(c.id, S) ? 'no steady state to scan' : 'working out the steady state…', 4, 14); return; }
   const Z = plotZoom(pseudo, 'scan');
   // across: the laser's detuning over one free spectral range; up: the circulating power, as
   // a share of its peak (a log scale shows the small higher-mode lines)

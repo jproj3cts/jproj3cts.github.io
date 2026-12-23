@@ -76,7 +76,7 @@ export const TOURS = {
     { text: 'Click <b>3D</b> at the bench\u2019s bottom right to see the bench in three dimensions (a bench opens in 2D, the view from above; 3D, beside it, stays for the visit once chosen). Right-drag to turn the view, scroll to zoom.', done: () => V3D.active() },
     { text: 'Add a <b>Mirror</b>, from the highlighted button. It lands in the beam, facing the source.', target: 'mirror', done: () => tourEls('mirror').some(tourLit), before: () => tourSet('mirror', 90, 0, { angle: 180 }) },
     { text: 'Click the mirror, then click it again: its arrows give way to three rings. Drag the <b>green</b> ring up to tip the mirror 45\u00b0 (hold Shift for 15\u00b0 steps), or type 45 in its <b>Tip</b>. The beam now goes straight up.', done: () => tourEls('mirror').some(e => Math.abs((e.tip || 0) - 45) < 0.5) },
-    { text: 'Add a second <b>Mirror</b>. It goes straight over the first, 100 mm higher, where the beam meets it (its <b>blue arrow</b> raises and lowers it, or type its <b>z</b>).', target: 'mirror', done: () => tourEls('mirror').length >= 2, before: () => tourSet('mirror', 90, 0, { angle: 0, z: BEAM_Z + 100 }) },
+    { text: 'Add a second <b>Mirror</b>. It goes straight over the first, 100 mm higher, where the beam meets it (its <b>blue arrow</b> raises and lowers it, or type its <b>z</b>).', target: 'mirror', nth: 2, done: () => tourEls('mirror').length >= 2, before: () => tourSet('mirror', 90, 0, { angle: 0, z: BEAM_Z + 100 }) },
     { text: 'Click the upper mirror twice for its rings and tip it down 45\u00b0 with the green ring, or type \u221245 in its Tip. The light leaves level again, 100 mm higher: a periscope.', done: () => tourEls('mirror').some(e => zOf(e) > BEAM_Z + 50 && Math.abs((e.tip || 0) + 45) < 0.5) },
     { text: 'Add a <b>Screen</b> to catch the raised beam. It goes in the beam\u2019s way, at its new height.', target: 'screen', done: () => tourEls('screen').some(tourLit), before: () => tourSet('screen', 170, 0, { angle: 180, z: BEAM_Z + 100 }) },
     { text: 'That\u2019s a periscope. Turn the upper mirror\u2019s facing with its <b>blue</b> ring and the beam turns too, its polarisation and image turned with it, as on a real bench. Roll a part with its <b>orange</b> ring, and click a part once more for its arrows.', final: true }] },
@@ -176,7 +176,8 @@ export function tourTick() {
   const tg = st.target && tourTarget(st.target);           // the palette may have moved it into More
   if (tg && !tg.classList.contains('rt-pulse')) { for (const e of document.querySelectorAll('.rt-pulse')) e.classList.remove('rt-pulse'); tg.classList.add('rt-pulse'); }
   // a part the step asks for, just added: put where the step can use it
-  if (st.before && !tour.placed && tourEls(st.target).length) { tour.placed = true; st.before(); }
+  // (nth: the second of its kind the tour asks for; the first stays where it is)
+  if (st.before && !tour.placed && tourEls(st.target).length >= (st.nth || 1)) { tour.placed = true; st.before(); }
   let ok = false;
   try { ok = !!st.done(); } catch (err) { ok = false; }
   if (ok && st.after) st.after();

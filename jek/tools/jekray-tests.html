@@ -16389,6 +16389,27 @@ const TESTS = [
       } finally { J.tourEnd(); }
     },
   },
+  {
+    name: 'The periscope tour leaves its first mirror in the beam and raises only the second',
+    why: 'asking for a second mirror, the tour raised the one already there by 100 mm out of the beam and left the new one where it fell, so the steps after could not be done: 1 with the first still at 75 mm and the second at 175 mm, over it; and the 3D view\u2019s own hint does not lie over the tour\u2019s card',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), frames = async n => { for (let i = 0; i < n; i++) await new Promise(r => W.requestAnimationFrame(r)); };
+      const ticks = async n => { let t; for (let i = 0; i < n; i++) { await frames(3); t = J.tourTick(); } return t; };
+      J.tourStart('periscope');
+      try {
+        J.add('source'); await ticks(1);
+        await J.view3d.set(true); await ticks(1);
+        const a = J.add('mirror'); await ticks(3);
+        J.set(a, { tip: 45 }); const at = await ticks(3), z1 = J.byName(a).z === undefined ? 75 : J.byName(a).z;
+        const b = J.add('mirror'); await ticks(2);
+        const m1 = J.byName(a), m2 = J.byName(b), hint = D.querySelector('.rt-v3dhint');
+        const ok = at && at.i === 4 && z1 === 75 && m2.z === 175 && m2.x === m1.x && m2.y === m1.y && !hint.getClientRects().length;
+        if (!ok) console.log('periscope tour', JSON.stringify({ at, z1, m1: [m1.x, m1.y, m1.z], m2: [m2.x, m2.y, m2.z], hint: hint.getClientRects().length }));
+        return ok ? 1 : 0;
+      } finally { J.tourEnd(); await J.view3d.set(false); }
+    },
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

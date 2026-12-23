@@ -256,6 +256,7 @@
   .rt-v3dkey .rd { margin-top: 3px; color: var(--rt-over-ink); font-weight: 600; min-height: 1.35em; }
   .rt-v3dhint { position: absolute; left: 0.6rem; top: calc(var(--rt-top) + 0.5rem); z-index: 6; max-width: calc(100% - 200px); font: 0.72rem/1.35 var(--jek-sans); color: var(--rt-over-ink); background: var(--rt-over); border: 1px solid var(--rt-over-line); padding: 3px 8px; border-radius: 4px; pointer-events: none; }
   .rt-v3dhint[hidden] { display: none; }
+  .rt-stage:has(.rt-coach) .rt-v3dhint { display: none; }   /* a tour's card is in the same corner, and says what to do */
   .rt-v3dhint.faded { opacity: 0; transition: opacity 0.6s ease 1.5s; }
   .rt-benchtabs {
     position: absolute; left: 0; bottom: 0; z-index: 5; max-width: calc(100% - 7rem);

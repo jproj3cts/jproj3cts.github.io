@@ -17882,7 +17882,7 @@ const TESTS = [
         J.sweepPlay('L', 'polAngle'); await settle(); await wait(2500);
         const ap = J.sweepAudit({ scat: true }), gp = J.stepInfo();
         J.sweepPause();
-        res.particle = { whole: whole(ap, ['trace', 'bench', 'scat']), steps: ap && ap.steps, scat: gp.layers.scat.run, bad: ap ? ap.bad.slice(0, 3) : null };
+        res.particle = { whole: whole(ap, ['trace', 'bench', 'scat']), steps: ap && ap.steps, scat: gp.layers.scat.run, bad: ap ? ap.bad.slice(0, 3) : null, layers: ap && ap.layers };
         if (!(res.particle.whole && gp.layers.scat.run === ap.steps)) ok = false;
         console[ok ? 'log' : 'warn']('sweep store: audit', JSON.stringify(res));
         return ok ? 1 : 0;

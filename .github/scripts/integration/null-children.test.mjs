@@ -1,20 +1,37 @@
+/* The page's own append(), replaceChildren() and their like print a null, an undefined or a false they are given as the
+   word (US-12, US-80, US-108): only h() leaves those out. No app's module may hand them one: `cond ? x : null` and
+   `cond && x` go through h(), a filter, or an if. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import * as acorn from '../../../jek/tools/shared/vendor/acorn.mjs';
+import { readFileSync, readdirSync } from 'node:fs';
+import { parse } from '../../../jek/tools/jekray/build.mjs';
 import * as walk from '../../../jek/tools/shared/vendor/acorn-walk.mjs';
 
-test('nothing the page builds is handed a null to print: append(\u2026 : null) writes the word', () => {
-  // (h() leaves a null child out; the DOM's own append, replaceChildren and the rest write "null". A part left out is spread: ...(on ? [x] : []))
-  const found = [], none = e => e.type === 'Literal' && e.value === null || e.type === 'Identifier' && e.name === 'undefined' || e.type === 'ConditionalExpression' && (none(e.consequent) || none(e.alternate)) || e.type === 'LogicalExpression' && (e.operator === '&&' || none(e.right));
-  for (const app of ['jekray', 'jekion', 'jeksuite', 'jekfilm', 'jekcad', 'shared']) {
-    const dir = new URL('../../../jek/tools/' + app + (app === 'shared' ? '/' : '/src/'), import.meta.url);
-    for (const f of fs.readdirSync(dir, { recursive: true })) {
-      if (!f.endsWith('.js') || f === 'main.js' || f === 'worker-main.js') continue;
-      walk.simple(acorn.parse(fs.readFileSync(new URL(f, dir), 'utf8'), { ecmaVersion: 'latest', sourceType: 'module', locations: true }), { CallExpression(n) {
-        if (n.callee.type === 'MemberExpression' && ['append', 'prepend', 'replaceChildren', 'before', 'after', 'replaceWith'].includes(n.callee.property.name)) for (const a of n.arguments) if (none(a)) found.push(app + '/' + f + ':' + a.loc.start.line);
-      } });
+const TAKES = new Set(['append', 'prepend', 'replaceChildren', 'before', 'after', 'replaceWith']);
+/* can this argument come out as null, undefined or false, by what is written? */
+const none = n => n.type === 'Literal' ? n.value === null || n.value === false : n.type === 'Identifier' ? n.name === 'undefined'
+  : n.type === 'ConditionalExpression' ? none(n.consequent) || none(n.alternate) : n.type === 'LogicalExpression' ? n.operator === '&&' || none(n.right)
+  : n.type === 'SpreadElement' ? n.argument.type === 'ArrayExpression' && n.argument.elements.some(e => e && none(e)) : false;
+export function nullsGiven(text) {
+  const out = [];
+  walk.simple(parse(text), { CallExpression(n) {
+    const c = n.callee;
+    if (c.type === 'MemberExpression' && !c.computed && TAKES.has(c.property.name)) for (const a of n.arguments) if (none(a)) out.push(text.slice(0, a.start).split('\n').length + ': ' + c.property.name + '(\u2026 ' + text.slice(a.start, a.end).replace(/\s+/g, ' ').slice(0, 80));
+  } });
+  return out;
+}
+test('the check sees what it is for', () => {
+  for (const bad of ['a.append(x ? y : null)', 'a.replaceChildren(h(1), x && y)', 'a.prepend(null)', 'a.append(...[x ? y : null])', 'a.append(x ? y : z ? w : undefined)']) assert.equal(nullsGiven(bad).length, 1, bad);
+  for (const ok of ['a.append(x || y)', "a.append(x ? y : '')", 'a.append(h(1, null, x ? y : null))', 'a.append(...[x && y].filter(Boolean))', 'if (x) a.append(y)']) assert.equal(nullsGiven(ok).length, 0, ok);
+});
+test('no module hands the page a null to print', () => {
+  const root = new URL('../../../jek/tools/', import.meta.url), bad = [];
+  for (const app of ['jekray', 'jekion', 'jekfilm', 'jekcad', 'jeksuite', 'shared']) {
+    const dir = app + (app === 'shared' ? '/' : '/src/'), src = new URL(dir, root);
+    for (const f of readdirSync(src, { recursive: true })) if (/\.js$/.test(f) && !/wasm-bin|news-data/.test(f)) {
+      const text = readFileSync(new URL(f.replace(/\\/g, '/'), src), 'utf8');
+      for (const b of nullsGiven(text)) bad.push(dir + f + ':' + b);
     }
   }
-  assert.deepEqual(found, []);
+  assert.deepEqual(bad, []);
 });

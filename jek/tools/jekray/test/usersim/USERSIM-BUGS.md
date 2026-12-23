@@ -645,7 +645,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C5E ("(View)" where the choice is in Settings)
 
 ## US-53: A beam goes whole through a lens too small to pass 1% of it
-- Status: open: the owner's choice, see Proposed
+- Status: said, in c6956389, as the owner chose: the figures are as they were, and the part says that most of the beam misses it
 - Kind: bug, medium
 - Area: engines/trace.js:1630 (`SPLIT_MIN` 0.01, line 125): when less than 1% lands on the lens the beam is neither split nor cut
 - Found: visits J2D, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -682,7 +682,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, C7E account.
 
 ## US-55: "Full width" in Gaussian light is the width of the calculation's window
-- Status: the count is fixed in cf72b0cf ("Beams arriving", and in the docs' Screen page). The width is open: the owner's choice, see Proposed
+- Status: fixed: the count in cf72b0cf, the width in 5cbe8244, as the owner chose (Width (1/e²), 4 × RMS, in Gaussian light)
 - Kind: bug, medium
 - Area: engines/screen-stats.js:307, `full: g.hi - g.lo` in `gaussStats`; the window is ±4w, engines/fibre-face.js:238
 - Found: visits G1S, E1N, E6S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1101,7 +1101,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: 
 
 ## US-92: Gaussian beams hardly dim after a polariser
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in a0af725f, as the owner chose: the shading follows the power more strongly. How a beam is drawn after an iris is as it was
 - Kind: usability, low
 - Area: 
 - Found: visits D7S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1405,7 +1405,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the part's own `guide.what` and its docs page, both of which exist for each part.
 
 ## US-120: The dark bench does not say why it is dark
-- Status: the first two cases are fixed in aa1a7f27. "The light ends at Stop 1" is open: the trace would have to say where the light went
+- Status: fixed: the first two cases in aa1a7f27, and in 380e7058 “The light ends at Stop 1”
 - Kind: usability, medium
 - Area: ui/optimise.js (the line under the name), ui/readouts.js (the Bench panel)
 - What happens, from J1N's screens: laser deleted, mirror turned away, power 0: "No light reaches it" each time (the first tried again: the same). The Bench panel's note still speaks of "the first source" with no source on the bench.
@@ -1476,7 +1476,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: name the Readout's "Interference" row; have the tour set the range.
 
 ## US-127: A screen records and stops light on one face only, and nothing says which
-- Status: open
+- Status: fixed in b91ab228, as the owner chose: the back stops the light where the screen stops what it records, and the panel says so. A bench that catches a reflection on a ticked screen standing in the beam goes dark there until it is unticked
 - Kind: usability, medium (held up)
 - Area: engines/trace.js:2092 (records and stops only when the light meets the front)
 - Found: visits J5S; A3N met "No light" on a turned screen, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1558,7 +1558,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: checkpoint only when the clamped value differs. Possibly the same cause as US-34.
 
 ## US-135: A broadband source is not traced as colours, and the Assumptions do not say so
-- Status: by design; the wording or the choice is the owner’s
+- Status: said in the Assumptions in 0e839a76. Tracing the colours of a broadband source is planned (PLANS.md)
 - Kind: usability, medium (a number a user may rely on)
 - Area: docs/jekray/free-space/source.md, Assumptions
 - Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -1568,7 +1568,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: owner's physics choice.
 
 ## US-136: The Pulse tab lists the two polarisation halves as two pulses
-- Status: open
+- Status: fixed in bfa233a0: one pulse, and one ray each in a count; halves a crystal has parted are named
 - Kind: usability, low
 - Area: screen's Pulse tab
 - Found: visits C8D, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -2203,7 +2203,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, H3S 6 (fixed on the current build).
 
 ## US-198: At steep angles a prism, a grating and a tilted corner cube differ between Gaussian beams and Rays
-- Status: open
+- Status: open, for after the release, by the owner's choice; the Assumptions say so in 0e839a76
 - Kind: bug, medium
 - Area: src/engines/trace.js (how each part takes a tilted beam)
 - Found: by the fixer of US-149, 23 Dec 2026, not by a visit
@@ -2419,7 +2419,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: count the shadow as meeting it.
 
 ## US-219: In Gaussian and field light an opaque block cuts at its middle plane, so a screen inside the solid reads all the power
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in b8155c50, as proposed: up to eight planes from the solid's first point in the beam to its last
 - Kind: usability, medium
 - Area: jek/tools/jekray/src/engines/trace.js:1748
 - Found: visits B8E 2, 3, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2530,7 +2530,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: take the NA from the edge of the clipping aperture (or the lit pupil of the field), not from ray samples. Same place as US-220, which is the Gaussian source with no NA at all; its fixer should be told of this one.
 
 ## US-230: An aperture's share of an evenly lit source is a count of rays, and the Stop calls it Gaussian beams
-- Status: the label fixed (69e47e38); the figure is the owner’s. Proposal: for an evenly lit disc, take the stop’s share from the overlap of its opening with the lit disc, as Gaussian beams do (weighting rays by area moves every ray figure and reads 91% here, against 92.31% now and 93.75% true)
+- Status: the label fixed in 69e47e38, and ca7bbb90 says how many rays the share is counted from, as the owner chose
 - Kind: bug, medium
 - Area: jek/tools/jekray/src/ui/readouts.js:348-349 (label is "the Gaussian beams" for every mode but Rays; blockedFrom in engines/pd-cavity.js:634 is not used); the figure is blockedPct over the ray fan
 - Found: visits C6S 2, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2541,7 +2541,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, D11E: a Gaussian source in Rays at 11 rays puts 0.562 of its power on a 3.6 mm detector, 0.681 at 101 rays; the closed form is 0.802. It happens to a Gaussian-weighted source too.
 
 ## US-231: In Gaussian beams a rotator's 5 mm aperture lets light past on the way back that went through on the way out
-- Status: open, for the owner: it needs the choice of a housing. Left as it was
+- Status: fixed in 3f62ac25: a black housing, its outer diameter a setting. Light there and back unturned reads 0.913 where 0.956 truly comes back, as a beam's cut shape is not kept past a mirror; and the Isolator, one part with an aperture of its own, still has no housing
 - Kind: bug, high
 - Area: likely engines/trace.js (the "split" child a clipped thin part makes: each pass takes a fresh share of a whole Gaussian); parts/faraday.js (5 mm, no body round it)
 - Found: visits D8E 3, 5, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker
@@ -2642,7 +2642,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: round the right-hand ticks to their step; give them a margin and a title.
 
 ## US-241: A filter's phase is that of a cosine, so -45 degrees of lag reads -135
-- Status: by design; the wording or the choice is the owner’s
+- Status: fixed in 606c48ef: a filter gives its gain and phase from its input beside the tone's own phase
 - Kind: usability, low
 - Area: ui/elec.js readout of a tone
 - Found: visits D15S 6, 23 Dec 2026, on the build at e77cd4d7; reproduced by a checker

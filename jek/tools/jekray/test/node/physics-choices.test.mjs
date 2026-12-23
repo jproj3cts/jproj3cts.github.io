@@ -17,6 +17,7 @@ const { BEAM_Z } = await import('../../src/core/constants.js');
 const { meshEncode } = await import('../../src/core/stl.js');
 const { diffraction } = await import('../../src/engines/pd-cavity.js');
 const { findCavities } = await import('../../src/engines/cavity.js');
+const { darkLine, missedSide } = await import('../../src/engines/dark.js');
 const { detectorReading } = await import('../../src/engines/fibre-face.js');
 
 const LIGHT = { rays: { rays: true, envelope: false, field: false }, gauss: { rays: false, envelope: true, field: false }, field: { rays: false, envelope: false, field: true } };
@@ -124,4 +125,18 @@ test('a Faraday rotator stops the light outside its aperture, and an isolator bu
   for (const m of Object.keys(LIGHT)) assert.ok(reads(ISO(HOUSED), m) < 1e-9, m + ' ' + reads(ISO(HOUSED), m));
   // a beam from the side stops on its barrel
   for (const m of Object.keys(LIGHT)) assert.equal(reads([{ ...SRC, x: 60, y: -50, angle: 90 }, HOUSED, { ...D, x: 60, y: 50, angle: 270 }], m), 0, m + ', from the side');
+});
+
+// US-127: a screen that stops the light it records let light from behind go straight through
+test('the back of a screen stops the light, where the screen stops what it records', () => {
+  const back = absorb => ({ type: 'screen', id: 'B', name: 'B', x: 20, y: 0, angle: 0, length: 20, absorb });
+  for (const m of Object.keys(LIGHT)) {
+    assert.equal(reads([SRC, back(true), at(60)], m), 0, m + ', ticked');
+    assert.equal(missedSide(byId('B')), 'back', m); assert.match(darkLine(byId('B')), /^Light reaches its back/, m);
+    assert.ok(!(screenStats(byId('B')) || {}).mw, m + ': none on its face');
+    near(reads([SRC, back(false), at(60)], m), 1, 1e-6, m + ', not ticked');
+    // half of the beam past its end goes on
+    const over = angle => reads([{ ...SRC, rays: 100 }, { ...back(true), y: -10.1, angle }, at(60)], m);
+    near(over(0), over(180), 1e-9, m + ', half over it, as from the front'); near(over(0), m === 'rays' ? 0.525 : above(-0.1), 0.02, m + ', half over it');
+  }
 });

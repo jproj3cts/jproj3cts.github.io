@@ -88,6 +88,6 @@ export function darkLine(el) {
   if (s) return 'No light: ' + s;
   if (el.type !== 'screen' && el.type !== 'detector' && el.type !== 'ccd') return '';
   const m = missedSide(el);
-  if (m) return m === 'back' ? 'The light meets its back: right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
+  if (m) return m === 'back' ? (el.type === 'screen' && el.absorb ? 'Light reaches its back, which stops it' : 'The light meets its back') + ': right-click it \u203a Turn round' : 'The light meets it edge-on: turn it to face the light';
   return underFloor(el) ? 'Its light is below the power floor' : '';
 }

@@ -11,7 +11,7 @@ element: { palette: Free space, type: screen }
 
 ## The model
 
-A screen is a line across the bench, flat or curved, facing the light it records. By default it stops the light it records. Untick **Stop the rays it records** and it samples the light without stopping it, so a screen can sit in the middle of a system. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
+A screen is a line across the bench, flat or curved, facing the light it records. By default it stops the light it records, and its back stops the light that comes from behind: that is not recorded, and the panel says **Light reaches its back**. Untick **Stop the rays it records** and it samples the light without stopping it, from either side, so a screen can sit in the middle of a system or read what a cavity sends back toward its laser. A curved screen's centre of curvature can be on either side. A negative radius puts it on the side the light comes from, like a retina.
 
 ### Rays
 

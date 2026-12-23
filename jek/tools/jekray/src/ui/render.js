@@ -17,10 +17,10 @@ import { frame, toLocal, toWorld } from '../core/mask.js';
 import { asmCheck, asmMembers, assemblies } from '../core/assembly.js';
 import { exporting, lastTrace, zOf } from '../engines/trace.js';
 import { bodyTop, topView } from '../core/topview.js';
-import { partSolids } from '../core/part-solids.js';
+import { mirrorSolid, partSolids } from '../core/part-solids.js';
 import { drawHalf, drawToolOverlay, labelBoxes, partsLocked, textEdit } from './drawings.js';
 import { drag, guides } from './pointer.js';
-import { SPLIT_P, fcDepth, fcFit, fcH, fcLen, netPower, pkey, portName, portWorld, portsOf, thruPartner } from '../engines/fibre.js';
+import { SPLIT_P, fcDepth, fcFit, fcH, fcLen, netPower, pkey, portName, portWorld, portsOf, portsOfOptic, thruPartner } from '../engines/fibre.js';
 import { netAccent } from '../core/net-size.js';
 import { PIC } from '../engines/pic.js';
 import { ELEC } from '../engines/elec.js';
@@ -75,7 +75,7 @@ function besideSeveral(els) {
 function besidePanel(el) {
   // the press that picked it is still down: when it is let go (a drag moves the part itself, and then the view stays)
   if (drag) { const { x, y } = el; window.addEventListener('pointerup', () => setTimeout(() => { if (selected() === el && el.x === x && el.y === y) besidePanel(el); }, 0), { once: true }); return; }
-  // (one whose outline is its face alone, a mirror or a screen, is drawn with a body behind it: the circle round it)
+  // (one whose outline is a line alone, a link plane: the circle round it)
   const b = worldBox(el), r = bodyOutline(el).length > 2 ? 0 : halfSize(el), x0 = sx(Math.min(b.x0, el.x - r)), x1 = sx(Math.max(b.x1, el.x + r)), by = Math.min(x1 + 12 - W, Math.max(0, x0 - 12));
   if (x1 > W && by > 0) { V().cx += by / V().scale; requestRender(); }
   // (the bench narrower, its rail takes another row: with the Sweeps dock under it, up and down too)
@@ -971,8 +971,9 @@ export function rayLegs(r) {
   return n;
 }
 
-/* A part's outline in its own frame (mm): the body a label sits under and the view fits around.
-   Line-like parts are the line across the beam; bodies their rectangle or polygon. */
+/* A part's outline in its own frame (mm): the body a label sits under and the view fits around, a figure's edges and
+   its names keep off. Bodies are their rectangle or polygon; a part drawn as its solid from above (partBody) is as deep
+   as that drawing; only a plane with no body (a link plane) is a line across the beam. */
 export function bodyOutline(el) {
   const r = halfSize(el);
   const rect = (x0, x1, b) => [[x0, -b], [x1, -b], [x1, b], [x0, b]];
@@ -986,13 +987,23 @@ export function bodyOutline(el) {
   if (el.type === 'fcomp') return rect(-fcLen(el) / 2, fcLen(el) / 2, r);
   if (el.type === 'elec' && el.kind !== 'node') { const F = ELEC.fit(el); return rect(-F.len / 2, F.len / 2, r); }
   if (el.type === 'elec' || el.type === 'pic') return rect(-7, 7, r);
-  if (detHoused(el)) return rect(DET_HOUSING.front - DET_HOUSING.d, DET_HOUSING.front, DET_HOUSING.w / 2);   // an amplified one's housing, its real size
-  if (el.type === 'detector') { const o = []; for (let i = 0; i <= 8; i++) { const a = -Math.PI / 2 + Math.PI * i / 8; o.push([r * Math.cos(a), r * Math.sin(a)]); } return o; }
   if (el.type === 'chopper') return rect(-2.5, 2.5, r);
   if (el.type === 'particle') return rect(-r, r, r);
   if (el.type === 'spectrometer') return rect(-SPEC_L, 0, SPEC_W / 2);
   if (el.type === 'ccd') return rect(-1.6, 0, r + 1.5);
-  return [[0, -r], [0, r]];
+  if (el.type === 'fibre') return rect(portsOfOptic(el)[0].x, 0, Math.max(el.length / 2, 0.6));      // its ferrule, and the fibre out of its back as far as its port
+  if (el.retro) return [[0, -r], [-elementSurfaces(el)[0].retro, 0], [0, r]];       // a corner cube: the triangle its mirrors close
+  const views = partBody(el);
+  if (!views) return [[0, -r], [0, r]];
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const { v } of views) for (const P of v.loops) for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
+  return x1 >= x0 ? [[x0, y0], [x1, y0], [x1, y1], [x0, y1]] : [[0, -r], [0, r]];
+}
+/* the body a part is drawn with, from above, as its views (bodyViews): a mirror's (its glass, then its face), a plate's, a
+   modulator's, a detector's; null for a part drawn some other way */
+export function partBody(el) {
+  if (el.type === 'mirror') return el.film || el.retro ? null : bodyViews(el, () => { const M = mirrorSolid(el, elementSurfaces(el)[0]); return [{ T: M.T, back: M.back }, { T: M.F }]; }, 384);
+  return NET_3D.has(el.type) || el.type === 'stl' || el.type === 'fibre' ? null : bodyViews(el, () => partSolids(el));
 }
 /* that outline's bounding box on the bench (world mm) */
 export function worldBox(el) {
@@ -2298,7 +2309,7 @@ export const overLight = () => linesOnly;
 export function inSolid(el, lx, ly) {
   if (el.type === 'mirror' || el.type === 'stl' || el.type === 'fibre' || NET_3D.has(el.type)) return false;
   if (!(el.tip || 0) && !(el.roll || 0) && !SOLID_LEVEL.has(el.type)) return false;
-  return inViews(bodyViews(el, () => partSolids(el)), lx, ly);
+  return inViews(partBody(el), lx, ly);
 }
 /* is (lx, ly) on one of a body's views from above? (its outline goes one way round it and the other way round a hole:
    on it where the two do not cancel) */
@@ -2316,7 +2327,7 @@ function drawSolid(el, sel) {
   if (level && !SOLID_LEVEL.has(el.type)) return false;
   if (level && linesOnly && !BODY_ONLY.has(el.type)) return false;   // (over the light, a level part's lines are its symbol's: its body's would cross the symbol's fills)
   const own = level && BODY_ONLY.has(el.type), under = level && BODY_GLASS.has(el.type);
-  const all = bodyViews(el, () => partSolids(el)); if (!all) return false;
+  const all = partBody(el); if (!all) return false;
   const f = frame(el), views = all.slice().sort((a, b) => a.v.top - b.v.top);
   for (const { p, v } of views) {
     const c = HOUSING[p.c] || p.c || (el.type === 'filter' ? filterColour(el) : '#8a8f96'), m = /^rgba?\(([^)]+)\)/.exec(c), rgb = m ? m[1].split(',').slice(0, 3).map(Number) : [1, 3, 5].map(k => parseInt(c.slice(k, k + 2), 16));

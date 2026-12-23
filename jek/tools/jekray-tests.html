@@ -10898,6 +10898,34 @@ const TESTS = [
     },
   },
   {
+    name: 'A figure holds every part whole, whichever way it is turned, and its name keeps off the body it is drawn with',
+    why: 'each of the parts whose face is its line across the beam (a mirror, a parabola, a film and a corner cube, a screen, a stop, plates, a grating, modulators, a detector, a fibre port), alone on the bench facing up and facing down as a journal figure: with no name, every line of it is on the page; with its name beside it, no point of the name’s line of words is inside the box the part is drawn in. A mirror’s was its face alone: half of one facing down was off the top of the page (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const W = rigWin(), D = rigDoc(), bad = [], cx = D.createElement('canvas').getContext('2d'); cx.font = '8px Helvetica, Arial, sans-serif';
+      const fig = o => { W.localStorage.setItem('jek-rt-figure', JSON.stringify({ preset: 'journal', journal: o })); D.getElementById('btnExportFigure').click(); const dlg = D.getElementById('figureDialog'), s = dlg.figSvg || ''; dlg.close(); return new W.DOMParser().parseFromString(s, 'image/svg+xml').documentElement; };
+      // the box round what is drawn, from the corners of its paths (the white under the page left out)
+      const box = r => { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const p of r.querySelectorAll('path')) { if (/^#fff/i.test(p.getAttribute('fill') || '')) continue; const n = (p.getAttribute('d').match(/-?[\d.]+(e-?\d+)?/g) || []).map(Number); for (let i = 0; i + 1 < n.length; i += 2) { x0 = Math.min(x0, n[i]); x1 = Math.max(x1, n[i]); y0 = Math.min(y0, n[i + 1]); y1 = Math.max(y1, n[i + 1]); } } return [x0, x1, y0, y1]; };
+      const parts = [{ type: 'mirror' }, { type: 'mirror', R: 100, k: -1, offset: 25 }, { type: 'mirror', film: { n: 1.73, t: 0.05 } }, { type: 'mirror', retro: true }, { type: 'screen' }, { type: 'stop' }, { type: 'filter' }, { type: 'waveplate' }, { type: 'polariser' }, { type: 'mask' },
+        { type: 'grating' }, { type: 'faraday' }, { type: 'isolator' }, { type: 'aom' }, { type: 'eom' }, { type: 'gain' }, { type: 'detector' }, { type: 'fibre' }];
+      try {
+        for (const part of parts) for (const angle of [90, 270]) {
+          const el = Object.assign({ id: 'P', name: 'The part', x: 0, y: 0, angle }, part);
+          J.load({ format: 'jekray', version: 1, elements: [el] });
+          const what = part.type + (part.film ? ' film' : part.retro ? ' retro' : part.offset ? ' parabola' : '') + ' at ' + angle;
+          const r = fig({ width: 174, names: 'none', scaleBar: false }), w = parseFloat(r.getAttribute('width')), hh = parseFloat(r.getAttribute('height')), b = box(r);
+          if (!(b[0] >= 0 && b[1] <= w && b[2] >= 0 && b[3] <= hh && b[1] > b[0])) bad.push(what + ': drawn ' + b.map(v => +v.toFixed(1)) + ' on ' + [w, hh]);
+          if (angle === 90) continue;
+          const q = fig({ width: 174, names: 'beside', scaleBar: false }), t = [...q.querySelectorAll('text')].find(e => e.textContent === 'The part'), k = box(q);
+          const x = +t.getAttribute('x'), y = +t.getAttribute('y'), tw = cx.measureText('The part').width / 2;
+          if (x + tw > k[0] && x - tw < k[1] && y > k[2] && y - 5.5 < k[3]) bad.push(what + ': its name at ' + [x, y].map(v => +v.toFixed(1)) + ' on ' + k.map(v => +v.toFixed(1)));
+        }
+        if (bad.length) console.warn('figure parts', bad.length, JSON.stringify(bad.slice(0, 40)));
+        return bad.length ? 0 : 1;
+      } finally { W.localStorage.removeItem('jek-rt-figure'); }
+    },
+  },
+  {
     name: 'A figure’s key: a mounted optic one entry, hardware unnamed unless asked for, numbered along the light, a repeated name on one line, a long name on more, the key beside a tall bench; drawn from the 3D view too',
     why: 'a laser at the bottom of a column of parts, shining up through a lens in a stock holder, a waveplate with a long name, two polarisers of one name and a camera, with a loose imported body beside them. Numbered with a key: the laser is 1 and the camera 6 (the order the light meets them, where left-to-right would start at the top), the holder’s mount, post, base and screw have no number or name, the loose body none either until Hardware is set to Named, when it is 7, after the parts; the two polarisers share a line "4, 5 Polariser"; the long name is on two or three lines that join to it; the bench being a tall column, the key stands beside it (its words right of the bench’s numbers and above the foot of the page), not under it. A ruler measured on the bench is drawn in black when the parts are black and white and in dark amber otherwise, never the screen’s yellow. With the 3D view up the same figure is made. In the dialog no setting’s box reaches into the preview, and the preview’s 2× button sets it to twice the width (1 when all hold)',
     want: 1, tol: 0, unit: '',

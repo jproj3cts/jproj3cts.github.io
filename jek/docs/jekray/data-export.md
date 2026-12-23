@@ -50,7 +50,7 @@ Each plot in each part's panel, as the **CSV** button under it gives it: one tab
 
 For each [CCD sensor](/jek/docs/jekray/free-space/ccd/), two arrays, a row of the array a row of pixels from the top down: its **frame** (counts) and its **electrons** (what each pixel held before the read).
 
-For each screen, its **hits**: one row for each ray arriving.
+For each screen, its **hits**: one row for each ray arriving. The rays are there in **Settings › Rays**, and the field map below in **Settings › Diffracted field**; in Gaussian beams a screen has neither, and the window says so.
 
 | Column | Unit | What it is |
 |---|---|---|

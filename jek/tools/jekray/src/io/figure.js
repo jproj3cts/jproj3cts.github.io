@@ -439,7 +439,7 @@ export async function exportFigure(preset, o) {
     const name = safeFileName(project.name) + ' - ' + (FIGURE_PRESETS.find(p => p[0] === preset) || [0, 'figure'])[1].toLowerCase() + '.' + ext;
     downloadFile(name, await figureBlob(F));
     track('export', 'figure.' + preset);
-    toast('Saved ' + name);
+    toast('Saved ' + name + (project.elements.some(onTab) ? '' : '. There is nothing on the bench yet'));
     return name;
   } catch (err) { toast('The figure could not be made: ' + err.message, true); return null; }
 }

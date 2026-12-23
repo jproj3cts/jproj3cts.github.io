@@ -9,6 +9,7 @@ import { ccdRead } from './ccd.js';
 import { linkBudget, rfSweep } from './rf-sweep.js';
 import { antennaNow } from './antenna-field.js';
 import { diffraction, pctOfSources, strehlOf, viaCavity } from './pd-cavity.js';
+import { popScreenPrep } from './diffraction.js';
 import { screenReadFrom, screenStats } from './screen-stats.js';
 import { scatterCached } from './scatter.js';
 
@@ -168,6 +169,14 @@ export function readoutsData() {
 
 /* ---------- Screen data: each screen's ray hits, and the diffracted field's map where there is one ---------- */
 const screensOf = () => project.elements.filter(el => el.type === 'screen');
+// is there anything to give for it as the light is worked out now? (its field map only asked after, not worked out)
+const screenHasData = el => ((lastTrace.screens || {})[el.id] || []).some(t => !t.chief) || !!popScreenPrep(el) || (S => !!S && !S.error)(scatterCached(el));
+/* why the bench's screens have none, in words; '' where one has, or there is no screen */
+export function screensWhy() {
+  const all = screensOf(), mode = lightMode();
+  if (!all.length || all.some(screenHasData)) return '';
+  return mode === 'gauss' ? 'none in ' + LIGHT_NAMES.gauss + ': Settings \u203a ' + LIGHT_NAMES.rays + ' gives each screen\u2019s ray hits, Settings \u203a ' + LIGHT_NAMES.field + ' its field map' : 'no light reaches a screen';
+}
 export function screensData() {
   traceScene();
   const items = [], ids = new Set();
@@ -295,7 +304,7 @@ export function benchData() {
 export function dataCounts() {
   return {
     readouts: readoutParts().length,
-    screens: screensOf().length,
+    screens: screensOf().filter(screenHasData).length + project.elements.filter(el => el.type === 'ccd').length,
     beams: (lastTrace.beams || []).filter(b => !b.fan).length,
     sweeps: project.elements.reduce((a, el) => a + Object.keys(el.sweeps || {}).length + (el.type === 'detector' && el.mmw && !el.mmw.part ? 1 : 0), 0) + Object.values(STUDIES).filter(Boolean).length,
     bench: project.elements.length,

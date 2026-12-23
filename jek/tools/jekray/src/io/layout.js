@@ -5,6 +5,7 @@ import { diffraction } from '../engines/pd-cavity.js';
 import { binnedField, screenStats } from '../engines/screen-stats.js';
 import { downloadFile, fitView, safeFileName, toast } from '../ui/actions.js';
 import { accountGate } from '../ui/pro.js';
+import { onTab } from '../state/tabs.js';
 import { V3D } from '../ui/view3d.js';
 import { VecCtx, pdfDoc } from './pdf.js';
 
@@ -65,7 +66,7 @@ export async function exportLayout(kind, view) {
   const in3d = view && V3D.active();
   if (in3d && kind === 'png') { V3D.png(); return; }
   const base = safeFileName(project.name) + (project.benches.length > 1 ? ' - ' + safeFileName((project.benches.find(b => b.id === project.tab) || {}).name) : '') + (view ? ' - view' : '');
-  const keep = Object.assign({}, V()), above = in3d ? ', the bench from above: the 3D view is saved as a PNG' : '';
+  const keep = Object.assign({}, V()), empty = project.elements.some(onTab) ? '' : '. There is nothing on the bench yet', above = (in3d ? ', the bench from above: the 3D view is saved as a PNG' : '') + empty;
   if (!view) fitView();                                         // put back as soon as it is drawn
   try {
     if (kind === 'svg') {
@@ -82,7 +83,7 @@ export async function exportLayout(kind, view) {
       canvas.toBlob(blob => {
         if (!blob) { toast('The layout could not be exported here.', true); return; }
         downloadFile(name, blob);
-        toast('Saved ' + name);
+        toast('Saved ' + name + empty);
       }, 'image/png');
       requestRender();
     }

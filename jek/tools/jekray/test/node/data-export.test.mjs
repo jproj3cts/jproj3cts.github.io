@@ -73,6 +73,13 @@ test('a Michelson: its two screens’ readouts, ray hits and field maps, its bea
   assert.equal(byName(items, 'bench').value.elements.length, 6);
   // the counts the dialog shows
   assert.deepEqual(DX.dataCounts(), { readouts: 2, screens: 2, beams: 0, sweeps: 1, bench: 6 });   // (the bench in Rays: no beams)
+  // (a screen counts where there is something of it to give: in Gaussian beams neither ray hits nor a map, and the window
+  // says what gives them; in the diffracted field its map, not worked out for the count)
+  assert.equal(DX.screensWhy(), '');
+  assert.equal((await inModel('gauss')).data(['screens']).length, 0);
+  assert.equal(DX.dataCounts().screens, 0); assert.match(DX.screensWhy(), /Settings › Rays .*Settings › Diffracted field/);
+  (await inModel('field')).data(['beams']);
+  assert.deepEqual([DX.dataCounts().screens, DX.screensWhy()], [2, '']);
 });
 
 test('RF: an antenna’s and a receiving horn’s readouts, its link budget, and its frequency sweep', async () => {

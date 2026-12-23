@@ -11487,6 +11487,24 @@ const TESTS = [
     },
   },
   {
+    name: 'Export data of an empty bench says that there is nothing to export, and offers nothing; a picture of one says so too',
+    why: 'every kind was greyed at 0 and the note asked for one to be ticked, with Export everything still on; a picture of an empty bench was saved without a word (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), dlg = d.getElementById('dataDialog'), A = W.HTMLAnchorElement.prototype, was = A.click, off = () => [d.getElementById('dataGo').disabled, d.getElementById('dataAll').disabled], got = [];
+      A.click = function () { if (this.download) got.push(this.download); else return was.call(this); };
+      const open = async () => { d.getElementById('btnExportData').click(); for (let k = 0; k < 400 && /counting/.test(d.getElementById('dataKinds').textContent); k++) await new Promise(r => setTimeout(r, 10)); const s = [d.getElementById('dataNote').textContent, ...off()]; dlg.close(); return s; };
+      try {
+        J.load(bench('dataempty', [])); const a = await open();
+        const n = got.length; d.getElementById('btnExportPicture').click(); await new Promise(r => setTimeout(r, 60)); d.getElementById('rtPicGo').click(); for (let k = 0; k < 200 && got.length === n; k++) await new Promise(r => setTimeout(r, 20)); const pic = d.getElementById('toast').textContent;
+        J.load(bench('datafull', [src({ name: 'Laser' }), screen({ name: 'Sc', x: 60 })])); const b = await open();
+        const ok = /nothing on the bench to export/.test(a[0]) && a[1] && a[2] && !/nothing on the bench/.test(b[0]) && !b[2] && /nothing on the bench yet/.test(pic);
+        if (!ok) console.warn('data empty', JSON.stringify({ a, b, pic, got }));
+        return ok ? 1 : 0;
+      } finally { A.click = was; if (dlg.open) dlg.close(); }
+    },
+  },
+  {
     name: 'In Export data, ticking and unticking every kind leaves the rows where they are',
     why: 'the note under them went from two lines to one, and the centred window moved by 11 px under the pointer',
     want: 1, tol: 0, unit: '',

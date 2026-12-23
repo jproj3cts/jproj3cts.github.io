@@ -20277,6 +20277,27 @@ const TESTS = [
       return ok ? 1 : 0;
     }),
   },
+  {
+    name: 'Opening a file or an example says so, painted, before the work of it',
+    why: 'the page as a reader has it: a bench file handed to File › Open and an example picked: each time the note reads Opening and the name in a frame drawn while the bench before is still there, then Opened (it said nothing until the new bench was up, seconds for a large one). 1 when both hold',
+    want: 1, tol: 0, unit: '',
+    run: () => asReader(async ({ J, D, W, wait, until }) => {
+      await J.settled(20000); const out = [];
+      const watch = async go => {
+        const was = J.serialize().elements.map(e => e.name).join(), seen = []; let on = true;
+        const f = () => { if (!on) return; seen.push([D.getElementById('toast').textContent, J.serialize().elements.map(e => e.name).join() === was]); W.requestAnimationFrame(f); }; W.requestAnimationFrame(f);
+        go(); await until(() => /^Opened /.test(D.getElementById('toast').textContent), 400); on = false;
+        return seen.some(([t, old]) => /^Opening .+…$/.test(t) && old);
+      };
+      const bench2 = { format: 'jekray', version: 1, name: 'Two parts', elements: [{ type: 'mirror', id: 'A', name: 'A', x: 0, y: 0, angle: 0, length: 20 }, { type: 'mirror', id: 'B', name: 'B', x: 40, y: 0, angle: 0, length: 20 }] };
+      out.push(await watch(() => { const i = D.getElementById('fileJekray'), dt = new W.DataTransfer(); dt.items.add(new W.File([JSON.stringify(bench2)], 'two.jekray')); i.files = dt.files; i.dispatchEvent(new W.Event('change', { bubbles: true })); }));
+      await wait(300); D.getElementById('toast').textContent = '';
+      D.getElementById('btnExamples').click(); await wait(400);
+      out.push(await watch(() => D.querySelector('dialog[open] [data-demo="michelson"]').click()));
+      if (!out.every(Boolean)) console.log('opening said', JSON.stringify(out));
+      return out.every(Boolean) ? 1 : 0;
+    }),
+  },
   { group: 'Smoothness' },
   {
     name: 'A field sweep whose frames would not fit in memory renders every so many steps, keeps within the budget, and plays',

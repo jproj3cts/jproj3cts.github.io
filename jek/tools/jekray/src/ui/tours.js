@@ -27,7 +27,7 @@ import { STUDIES, keepStudy, studiesNew, studiesOf } from '../engines/data-expor
 import { changed, fitView, suppressEls, toast, updateUndoButtons } from './actions.js';
 import { addBench, checkpoint, redo, renderBenchTabs, undo } from './tabs.js';
 import { exportLayout } from '../io/layout.js';
-import { openJekray, openProjectData } from '../io/open.js';
+import { openJekray, opening, openProjectData } from '../io/open.js';
 import { IMPORT_AS } from '../io/zmx-import.js';
 import { exportZmx, importZmx } from '../io/zmx-export.js';
 import { importObjectFromCloud, zmxFromCloud } from '../io/cloud-files.js';
@@ -293,6 +293,7 @@ export async function openDemo(name, undoable) {
       if (!res.ok) throw new Error('that example could not be fetched');
       data = await res.json();
     }
+    await new Promise(r => opening(data.name || name, r));
     openProjectData(data, data.name || name); track('example', name);
     noteRecent({ kind: 'example', id: name, label: data.name || name });
     if (!undoable) { setHistory([]); setFuture([]); updateUndoButtons(); }

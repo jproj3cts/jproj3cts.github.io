@@ -1437,6 +1437,7 @@ function traceSceneAsPosed() {
       qShare = qShare ?? 1;             // a split beam's share of what reached the split, for what its reference ray stands for
       cutQ = cutQ ?? 1;                 // what stops and masks on its way let through of it: a beam behind a slit is judged worth following against the light the slit passed
       fo = fo || 0;                     // its frequency offset from its laser, Hz
+      if (probe && !bounce) probeLast = null;        // a probe setting out: what the one before it met is not its own
       wk = wk || 0;                     // inside a walk-off crystal: how far the energy leaves the wave normal
       const rayK = k;                   // the ray's number (k is reused for other things further in)
       const vK = src.vRays ? +id.slice(id.lastIndexOf(':') + 1) : 0;       // a scattered ray's number in its source's list, which every branch of it keeps (its id)
@@ -1661,7 +1662,7 @@ function traceSceneAsPosed() {
         // direction) stops here, is not drawn, and is counted for neither
         if (src.vAim && bounce === 0 && path === '' && !(hit && (hitSeg ? hit.el : hit.el.id) === src.vAim)) { const V = src.vRays[vK]; V.off = true; V.draw = 0; break; }
         if (!hit) {
-          if (probe) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast });
+          if (probe) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
           if (isQ) beams.push(Object.assign({ x0: px, y0: py, qr, qi, n: nCur, nm, colour, src: src.id, lmw, parent: bid, ev: evt, w: w * qShare, fan: !!fan, endEl: null,
             J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl, gpl, ng: gCur, bench: bn, fo, z0: zh, ...(hole > 0 ? { hole } : {}) }, segDir(FAR / 20)));
           if (anyZ) pts.zNext = zh + uz * FAR;
@@ -1685,7 +1686,7 @@ function traceSceneAsPosed() {
         }
         px += dx * best; py += dy * best;
         if (anyZ) zh += uz * best;
-        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy };   // the last optic it met
+        if (probe && hit.kind !== 'screen') probeLast = { px, py, dx, dy, bent: BENDS.has(hit.kind) || !!(probeLast && probeLast.bent) };   // the last optic it met, and whether any so far bends light
         const L3 = best;                       // t is the length along the ray, in 3D
         opl += nCur * L3; gpl += gCur * L3;
         if (aCur > 0) {                       // Beer-Lambert over the path just travelled
@@ -2202,7 +2203,7 @@ function traceSceneAsPosed() {
               qr: chief ? qr * A * A : qr, qi: chief ? qi * A * A : qi, bid, evt: ev, fam: famAt(fam, f2), k, path: path + 'g' + o.m + '.' + bounce,
               probe, probeH, tag, wk: 0, ...(anyZ ? { zh, uz: oz / lo } : {}) });
           }
-          if (probe) probeLast = { px, py, dx, dy };
+          if (probe) probeLast = { px, py, dx, dy, bent: true };
           break;                                                     // this ray ends here; its orders carry on
         }
         if (s.kind === 'screen') {
@@ -2509,7 +2510,7 @@ function traceSceneAsPosed() {
         last = s;
       }
       if (bounce >= maxB) { limited++; if (!probe && isLight(chief, pls || fan)) tallyOf(bn).limited++; }
-      if (probe && bounce >= maxB) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast });
+      if (probe && bounce >= maxB) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast, par });
       // (of a particle's scattered light: not its probes, nor the rays that only carry a figure, nor a ray stopped short of its part; sc 1 a ray of the
       // cone's cut by the bench plane, drawn in 2D too, sc 2 the rest of the cone, in 3D)
       if (!chief && !src.vProbe && !(src.vRays && !src.vRays[vK].draw)) rays.push({ pts, zs: pts.zs && pts.zs.slice(0, pts.length >> 1), colour, w, src: src.id, bench: bn, rid: id, fam, ev: path, J: [sr, si, pr, pi], ...(src.vRays ? { sc: src.vRays[vK].draw } : {}) });
@@ -2623,33 +2624,36 @@ let cavPanelSig = '';
 let gainSatBusy = false;
 export let cellPumps = new Map();           // cell id -> the beams crossing it last trace: { dir, nu, I }
 
-/* The system a source sees, from three probe rays sent in parallel to it (each tab's first source) */
+/* The system a source sees, from three probe rays sent in parallel to it (each tab's first source). None where they met
+   nothing that bends light. */
+const BENDS = new Set(['refract', 'mirror', 'grating', 'mask']);
 function firstOrder(probes, src) {
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);
   const up = probes.find(p => p.h > 0), dn = probes.find(p => p.h < 0);
-  if (!axis || !up || !dn) return null;
+  if (!axis || !up || !dn || !axis.last || !axis.last.bent) return null;
   const cross = (ax, ay, bx, by) => ax * by - ay * bx;
   // angle each outer ray makes with the outgoing axis
   const ang = p => Math.asin(clamp(cross(axis.dx, axis.dy, p.dx, p.dy), -1, 1));
   const u = (ang(up) - ang(dn)) / 2;                 // slope per unit height, averaged
   const h = up.h;
   if (Math.abs(u) < 1e-9) return { efl: Infinity, bfd: Infinity, collimated: true };
-  if (!axis.last) return null;                      // nothing optical happened to measure
   // measure from the last optic each ray met, not from wherever it happened to stop
   const org = p => (p.last ? [p.last.px, p.last.py] : [p.x, p.y]);
   const [ax0, ay0] = org(axis), [ux0, uy0] = org(up);
   // where the outer ray crosses the axis, measured from the last optic it touched
   const den = cross(up.dx, up.dy, axis.dx, axis.dy);
-  let bfd = null, focus = null, ahead = true;
+  let bfd = null, focus = null;
   if (Math.abs(den) > 1e-12) {
     const t = cross(ax0 - ux0, ay0 - uy0, axis.dx, axis.dy) / den;
-    ahead = t > 0;                                   // a real focus in front, not a virtual one behind
     focus = [ux0 + up.dx * t, uy0 + up.dy * t];
     const lx = focus[0] - axis.last.px, ly = focus[1] - axis.last.py;
     bfd = lx * axis.dx + ly * axis.dy;
   }
-  const efl = (ahead ? 1 : -1) * Math.abs(h / Math.tan(u));
+  // f = -h / tan u: positive where light that came in on one side of the axis leaves bent towards that side's axis, whether
+  // it crosses ahead or has crossed on the way (a relay's inner focus turns the light over, and the figure with it). Each
+  // mirror swaps the axis's left for its right, and the slope's sign with it
+  const efl = (axis.par ? 1 : -1) * h / Math.tan(u);
   const D = src.width || 0;
   return {
     efl, bfd, focus,

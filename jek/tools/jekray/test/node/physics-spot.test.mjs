@@ -75,3 +75,23 @@ test('the radius that holds a share of a Gaussian beam is the closed form\'s, on
     near(within(D, 0.1 * w), 1 - Math.exp(-0.02), 0.08, what + 'a tenth of w');
   }
 });
+
+test('a system\'s focal length has the closed form\'s sign: a relay, a folded one, a diverging lens, a mirror; and none without optics', () => {
+  const S = laser({ x: 0, width: 1, w0: 1, pattern: 'line', rays: 3 }), sys = (...els) => { const { T } = open('rays', [S, ...els]); return T.systems[E.ST.project.tab]; };
+  // an ideal thin lens, as a mask's delay
+  const thin = (id, x, f, o) => ({ type: 'mask', id, name: id, x, y: 0, angle: 0, length: 25.4, amp: '1', delay: (f > 0 ? '-' : '') + '(sqrt(r^2+' + f * f + ')-' + Math.abs(f) + ')/lambda', ...o });
+  const mirror = (id, x, y, angle, o) => ({ type: 'mirror', id, name: id, x, y, angle, length: 25.4, ...o });
+  const A = thin('A', 100, 100), two = d => 100 * 200 / (300 - d), back = d => 200 * (d - 100) / (d - 300);
+  for (const d of [50, 150, 280, 350]) {
+    const F = sys(A, thin('B', 100 + d, 200));
+    near(F.efl, two(d), 1e-4, d + ' mm apart'); near(F.bfd, back(d), 1e-4, d + ' mm apart: back focal distance');
+  }
+  near(sys(thin('A', 100, -100)).efl, -100, 1e-5, 'a diverging lens');
+  near(sys(A, mirror('F', 250, 0, 135)).efl, 100, 1e-5, 'a lens, its focus, then a fold mirror');
+  near(sys(A, mirror('F', 230, 0, 135), thin('B', 230, 200, { y: 20, angle: 90 })).efl, two(150), 1e-4, 'the relay folded once');
+  near(sys(A, mirror('F', 230, 0, 135), mirror('G', 230, 10, -45), thin('B', 240, 200, { y: 10 })).efl, two(150), 1e-4, 'and twice');
+  // a mirror of radius 200 mm met at 10 degrees: R/2 cos 10 in the plane, converging and diverging
+  for (const s of [1, -1]) near(sys(mirror('M', 100, 0, 170, { R: s * 200 })).efl, s * 100 * Math.cos(Math.PI / 18), 1e-4, 'a curved mirror');
+  assert.equal(sys(screen({ x: 30 })), null, 'a source and a screen: no system');
+  assert.equal(sys({ type: 'stop', id: 'I', name: 'I', x: 30, y: 0, angle: 0, aperture: 5, outer: 25.4 }), null, 'nor behind a stop');
+});

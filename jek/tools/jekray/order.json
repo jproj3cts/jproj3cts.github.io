@@ -308,5 +308,6 @@
   "../../shared/io/film-pages.js",
   "ui/boxes.js",
   "io/box-files.js",
+  "ui/second-press.js",
   "ui/boot.js"
 ]

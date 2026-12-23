@@ -191,6 +191,19 @@ export function requestRender() {
   renderQueued = true;
   requestAnimationFrame(() => { renderQueued = false; if (!renderDue) return; renderDue = false; if (project && roomChanged()) resize(); renderDue = false; render(); });
 }
+/* A press answered before a slow drawing (SP-87): what the press changed on the page (a bar gone, a window out, a word)
+   is painted in the press's own frame, and the bench, 2D and 3D, is drawn in the frame after; a sweep playing waits it
+   out too. then: work of the press's own, done once that is painted. (The tests have it all at once.) */
+let answers = 0;
+export const answering = () => answers > 0;
+export function answerFirst(then) {
+  if (TEST_MODE) { if (then) then(); return; }
+  answers++;
+  let gone = false;
+  const go = () => { if (gone) return; gone = true; clearTimeout(late); answers--; try { if (then) then(); } finally { requestRender(); } };
+  const late = setTimeout(go, 250);                    // (a tab in the background paints nothing)
+  requestAnimationFrame(() => setTimeout(go, 0));
+}
 /* drawn in the frame it is called from (a sweep's step: its panels, readings and bench together), and not again for a
    drawing already asked for */
 export function renderNow() {
@@ -1479,7 +1492,7 @@ let resizedSinceDraw = false;
 export function setDrawHeld(f) { drawHeld = f; }
 export let drawCount = 0;
 export function render() {
-  if (!W || !H || (drawHeld() && !resizedSinceDraw)) return;
+  if (!W || !H || ((drawHeld() || (answers && !exporting)) && !resizedSinceDraw)) return;
   resizedSinceDraw = false;
   drawCount++;
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the
@@ -2377,16 +2390,38 @@ export function paintTopView(f, tv, sc, o) {
 /* A part's body seen from above, piece by piece, kept for as long as the part stays what it is (every setting but
    where it stands and what it is called): make() gives its pieces, each { T: triangles, … }. */
 const BODY_KEEP = 300, BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench']);
+/* The same views by what they are of, whichever object the part is now: Undo, Redo and a bench opened again make every
+   part anew, and each one's body was worked out again (forty parts: over a second). The latest used, to BODY_BYTES of
+   them (the numbers they hold), so a long session keeps no more than that. */
+const BODY_BYTES = 48e6, BODY_SEEN = { M: new Map(), bytes: 0 };
+/* a part's settings as one text: its own place and name left out (a hole's place in it kept), a long one by what long makes of it */
+const bodyText = (el, long) => JSON.stringify(el, function (k, v) { return this === el && BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? long(v) : v; });
+/* a long text (an imported body's triangles) by its length and two sums of it */
+const longSum = s => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; } return s.length + ':' + a + ':' + b; };
+const viewBytes = views => { let n = 0; const add = L => { for (const P of L || []) n += 8 * P.length; }; for (const { p, v } of views || []) { n += (p.T ? p.T.byteLength || 8 * p.T.length : 0) + 200; for (const k of ['loops', 'edges', 'folds', 'light', 'dark']) add(v[k]); } return n; };
+function bodySeen(key, work) {
+  const S = BODY_SEEN; let q = S.M.get(key);
+  if (q) { S.M.delete(key); S.M.set(key, q); return q.views; }
+  const views = work();
+  q = { views, bytes: viewBytes(views) + 2 * key.length };
+  S.M.set(key, q); S.bytes += q.bytes;
+  for (const [k, x] of S.M) { if (S.bytes <= BODY_BYTES || k === key) break; S.M.delete(k); S.bytes -= x.bytes; }
+  return views;
+}
+export let bodiesMade = 0;                    // (the tests: how many were worked out)
 export function bodyViews(el, make, grid = 256) {
-  const sig = JSON.stringify(el, (k, v) => BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? v.length : v);
+  const sig = bodyText(el, v => v.length);
   // (the latest BODY_KEEP of the ways it has stood: a part a sweep tips comes back to the same poses every cycle, and
   // with one kept its body was worked out again at every step)
   let M = BODY_VIEWS.get(el);
   if (!M) BODY_VIEWS.set(el, M = new Map());
   let views = M.get(sig);
   if (views !== undefined) { M.delete(sig); M.set(sig, views); return views; }
-  const pieces = make();
-  views = (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
+  views = bodySeen(grid + bodyText(el, longSum), () => {
+    bodiesMade++;
+    const pieces = make();
+    return (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
+  });
   M.set(sig, views);
   if (M.size > BODY_KEEP) M.delete(M.keys().next().value);
   return views;

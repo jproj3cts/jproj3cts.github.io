@@ -195,3 +195,35 @@ SP-21 smoother sweeps in Rays and Gaussian beams (about 30 steps a second); SP-3
 diffraction picture; SP-51 sources whose width and waist disagree in the examples; SP-58 ∿ on Scan; SP-67 signal to noise at the limit; SP-70 names in 3D. Left as they are till then.
 
 **New, SP-113, found by the suite, fixed**: a box taken off the page while it was typed or slid in left the next typed value without an Undo step (ui/panel.js `editing`).
+
+**Fixed, second lot (branch fix2-next)**: SP-85 90aa6d9b, SP-98 d646ac95, SP-80 5eda8156, SP-94 079a18e0, SP-86 861d5952, SP-87 e0d474e2, SP-63 6c3da7a7, SP-89 16d07d3d, SP-90 952c994f,
+SP-91 9cf64fe8 (the bar and the words; a scan's steps still run on the page, one after another), SP-82 b5157c04, SP-95 9f524239, SP-83 5b511469, SP-88 c5307c4d, SP-84 329d949b, SP-97 d256afc3.
+
+# The laptop's second batch, 23 Dec 2026 (J26E J27S J28D J22S, on 33327b4b, before any fix): reported, not checked
+| No. | What was seen | Visit, note |
+|---|---|---|
+| SP-114 | 3D, diffracted field: another example opened shows the last one's light and scale (over 8 s; 798 µW/mm for a bench of 3.85 kW/mm), nothing saying it is old | J28D 8, 17 |
+| SP-115 | Gaussian beams go through an opaque block that Rays ends at (block 7, between two mirrors, X 25.2 Y -24.3); an earlier block did stop them | J27S 7, 8 |
+| SP-116 | A block behind an absorbing screen takes away the system focal length ("none: block 10 stops the light along the source's axis") | J27S 4 |
+| SP-117 | 3D field at a tight focus: "brightest 6.37 MW/cm²" where the panel says 66 MW/cm²; the beam jumps in width at the lens (nanorod trap) | J26E 12 |
+| SP-118 | 3D field in the Pound-Drever-Hall cavity: 1.86 MW/cm² and 15.5 kW/mm where 1 mW x 329 on 291 µm allows about 1 kW/cm² | J28D 9 |
+| SP-119 | 2D to 3D and back while a field sweep plays: still for 3.3 s and 2.5 s, and the steps start again | J28D 12 |
+| SP-120 | First drag in 3D: as the part's panel opens, a flash of empty floor and X jumps to 274 (repeatable); a cube drawn far from the hand for a frame | J28D 4, 5, 16 |
+| SP-121 | 3D to 2D moves the 2D view by a few px, or tens after a zoom (perhaps SP-89) | J28D 2, 3 |
+| SP-122 | An example opened from 3D: 1.4 s with the old bench and nothing said; opens in 2D (perhaps SP-83) | J28D 7 |
+| SP-123 | The "Save this bench as a file?" card in 3D: the light scale is drawn over its buttons; with Sweeps open its heading is cut off | J26E 11, J28D 13, J22S 12 |
+| SP-124 | 3D turns about the point pressed, not the middle or the part zoomed to: the bench swings out of view; up and down goes against the hand | J26E 2, 5, J27S 5 |
+| SP-125 | 3D: Zoom to selection on a small part makes the move arrows bars across the whole view | J26E 4 |
+| SP-126 | The Sweeps panel says "The bench shows the diffracted field" in Rays and Gaussian beams (perhaps SP-63) | J26E 8, J22S 11 |
+| SP-127 | A field sweep's count goes back from 1 of 24 to 0; no light while it renders in 3D; the same progress in five places, two of them cut off (perhaps SP-24, SP-64) | J26E 9, 10 |
+| SP-128 | A field reading is in ordinary type while the field is worked out again (53.5 then 46.6 mW; 167 then 2.7 mW; 26.84 mW out of the beam) (perhaps SP-6) | J26E 7, J22S 4, 16 |
+| SP-129 | The colour scale changes seconds after the progress bar has gone | J26E 6 |
+| SP-130 | Sagnac loop (levitated example): Gaussian beams 205.3 mW out of both splitter ports; the field 297.6 and 1.09 mW, unsaid | J22S 14 |
+| SP-131 | The same coupling each way differs in the diffracted field, 167.4 and 131.4 mW, where reciprocity has them equal | J22S 15 |
+| SP-132 | A detector's Responsivity row at 633 nm on a 1550 nm bench; its rows break and leave a gap | J22S 10 |
+| SP-133 | "Close up: the field on each pixel…" lies under the parts rail; the preview's box covers the scattering bar | J22S 2, 8 |
+| SP-134 | "Working out the trap…" for 3 minutes with no bar or time in the panel | J22S 18 |
+| SP-135 | Closing the Sweeps panel leaves the view pushed up by about 100 px | J22S 13 |
+| SP-136 | "experiment" finds no example (perhaps SP-71) | J26E 1, J22S 1 |
+| SP-137 | The 2D/3D buttons move about 330 px when a part's panel opens | J28D 15 |
+Seen again: SP-70 (J26E 3), SP-67 (J22S 3), SP-106 (J22S 6), SP-1, SP-2 and SP-11 (J27S 3, 6; J22S 5, 17), SP-3 (J28D 1), SP-31.

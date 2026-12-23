@@ -1594,8 +1594,10 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-figside { display: grid; gap: 0.4rem; min-width: 0; }
   .rt-figzoom { display: flex; gap: 0.3rem; justify-content: flex-end; }
   .rt-figzoom .rt-btn { font-size: 0.78rem; padding: 0.15rem 0.55rem; }
-  .rt-figprev { min-height: 14rem; max-height: 26rem; overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
-  .rt-figprev img { max-width: 100%; max-height: 22rem; box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #fff; }
+  /* (one height whatever the kind, and two lines kept for the note: the window's buttons stay where they are, and in sight in a low window) */
+  .rt-figure .rt-fignote { min-height: 2.6em; }
+  .rt-figprev { height: clamp(12rem, calc(100vh - 21rem), 26rem); overflow: auto; display: grid; place-items: center; background: repeating-conic-gradient(#e9e5de 0% 25%, #f6f3ee 0% 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 0.6rem; }
+  .rt-figprev img { max-width: 100%; max-height: min(22rem, calc(100vh - 23rem)); box-shadow: 0 2px 10px rgba(0,0,0,0.18); background: #fff; }
   .rt-figprev[data-zoom="width"], .rt-figprev[data-zoom="2"] { place-items: start; }
   .rt-figprev[data-zoom="width"] img { width: 100%; max-height: none; }
   .rt-figprev[data-zoom="2"] img { width: 200%; max-width: none; max-height: none; }
@@ -1944,6 +1946,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   .rt-ltake { margin-top: 0.9rem; white-space: normal; text-align: center; border-color: var(--jek-cyan); color: var(--jek-cyan-dark, #007790); font-weight: 600; min-height: 2.5rem; }
   .rt-lnote { margin-top: 0.6rem; padding: 0.55rem 0.7rem; border-radius: 4px; background: var(--jek-well); font-size: 0.82rem; line-height: 1.45; color: var(--jek-ink-soft); }
+  .rt-lnote.bad { background: var(--rt-bad-bg); color: var(--jek-ink); }
   .rt-lnote.good { background: var(--rt-good-bg); color: var(--rt-good-ink); }
   .rt-llayout { background: #1e2227; border-color: #1e2227; padding: 0.6rem; }
   .rt-lltop { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; color: #c9cfd6; font-size: 0.8rem; margin: 0 0.2rem 0.4rem; }
@@ -1953,6 +1956,10 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   .rt-lfig span { color: var(--jek-ink-soft); font-size: 0.75rem; }
   .rt-lfig b { font-weight: 500; overflow-wrap: anywhere; }
   .rt-ltabs { display: flex; gap: 0.35rem; flex-wrap: wrap; }
+  .rt-ltabbar { display: flex; align-items: center; gap: 0.4rem 1rem; flex-wrap: wrap; }
+  .rt-ltabbar .rt-ltabs { flex: 1 1 auto; }
+  .rt-lrun { display: flex; align-items: center; gap: 0.5rem; font-size: 0.82rem; color: var(--jek-ink-soft); white-space: nowrap; }
+  .rt-lrun .rt-btn { font-size: 0.8rem; padding: 0.2rem 0.7rem; }
   .rt-ltab { font: inherit; font-size: 0.875rem; font-weight: 600; padding: 0.45rem 0.9rem; border: 1px solid var(--jek-line-2); border-radius: 2px; background: var(--jek-panel); color: var(--jek-ink-soft); cursor: pointer; }
   .rt-ltab[aria-selected="true"] { background: var(--rt-strong); border-color: var(--rt-strong); color: var(--rt-on-strong); }
   .rt-ltabs[role="tablist"] { gap: 0.15rem; border-bottom: 1px solid var(--jek-line-2); }
@@ -24110,6 +24117,19 @@ function requestRender() {
   renderQueued = true;
   requestAnimationFrame(() => { renderQueued = false; if (!renderDue) return; renderDue = false; if (project && roomChanged()) resize(); renderDue = false; render(); });
 }
+/* A press answered before a slow drawing (SP-87): what the press changed on the page (a bar gone, a window out, a word)
+   is painted in the press's own frame, and the bench, 2D and 3D, is drawn in the frame after; a sweep playing waits it
+   out too. then: work of the press's own, done once that is painted. (The tests have it all at once.) */
+let answers = 0;
+const answering = () => answers > 0;
+function answerFirst(then) {
+  if (TEST_MODE) { if (then) then(); return; }
+  answers++;
+  let gone = false;
+  const go = () => { if (gone) return; gone = true; clearTimeout(late); answers--; try { if (then) then(); } finally { requestRender(); } };
+  const late = setTimeout(go, 250);                    // (a tab in the background paints nothing)
+  requestAnimationFrame(() => setTimeout(go, 0));
+}
 /* drawn in the frame it is called from (a sweep's step: its panels, readings and bench together), and not again for a
    drawing already asked for */
 function renderNow() {
@@ -25398,7 +25418,7 @@ let resizedSinceDraw = false;
 function setDrawHeld(f) { drawHeld = f; }
 let drawCount = 0;
 function render() {
-  if (!W || !H || (drawHeld() && !resizedSinceDraw)) return;
+  if (!W || !H || ((drawHeld() || (answers && !exporting)) && !resizedSinceDraw)) return;
   resizedSinceDraw = false;
   drawCount++;
   // a view newly on the screen (a bench opened, a tab switched to) is the one a later resize keeps in place, once the
@@ -26296,16 +26316,38 @@ function paintTopView(f, tv, sc, o) {
 /* A part's body seen from above, piece by piece, kept for as long as the part stays what it is (every setting but
    where it stands and what it is called): make() gives its pieces, each { T: triangles, … }. */
 const BODY_KEEP = 300, BODY_VIEWS = new WeakMap(), BODY_SKIP = new Set(['x', 'y', 'angle', 'name', 'label', 'sweeps', 'z', 'id', 'group', 'locked', 'bench']);
+/* The same views by what they are of, whichever object the part is now: Undo, Redo and a bench opened again make every
+   part anew, and each one's body was worked out again (forty parts: over a second). The latest used, to BODY_BYTES of
+   them (the numbers they hold), so a long session keeps no more than that. */
+const BODY_BYTES = 48e6, BODY_SEEN = { M: new Map(), bytes: 0 };
+/* a part's settings as one text: its own place and name left out (a hole's place in it kept), a long one by what long makes of it */
+const bodyText = (el, long) => JSON.stringify(el, function (k, v) { return this === el && BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? long(v) : v; });
+/* a long text (an imported body's triangles) by its length and two sums of it */
+const longSum = s => { let a = 0x811c9dc5, b = 5381; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = (Math.imul(b, 33) + c) | 0; } return s.length + ':' + a + ':' + b; };
+const viewBytes = views => { let n = 0; const add = L => { for (const P of L || []) n += 8 * P.length; }; for (const { p, v } of views || []) { n += (p.T ? p.T.byteLength || 8 * p.T.length : 0) + 200; for (const k of ['loops', 'edges', 'folds', 'light', 'dark']) add(v[k]); } return n; };
+function bodySeen(key, work) {
+  const S = BODY_SEEN; let q = S.M.get(key);
+  if (q) { S.M.delete(key); S.M.set(key, q); return q.views; }
+  const views = work();
+  q = { views, bytes: viewBytes(views) + 2 * key.length };
+  S.M.set(key, q); S.bytes += q.bytes;
+  for (const [k, x] of S.M) { if (S.bytes <= BODY_BYTES || k === key) break; S.M.delete(k); S.bytes -= x.bytes; }
+  return views;
+}
+let bodiesMade = 0;                    // (the tests: how many were worked out)
 function bodyViews(el, make, grid = 256) {
-  const sig = JSON.stringify(el, (k, v) => BODY_SKIP.has(k) ? undefined : typeof v === 'string' && v.length > 200 ? v.length : v);
+  const sig = bodyText(el, v => v.length);
   // (the latest BODY_KEEP of the ways it has stood: a part a sweep tips comes back to the same poses every cycle, and
   // with one kept its body was worked out again at every step)
   let M = BODY_VIEWS.get(el);
   if (!M) BODY_VIEWS.set(el, M = new Map());
   let views = M.get(sig);
   if (views !== undefined) { M.delete(sig); M.set(sig, views); return views; }
-  const pieces = make();
-  views = (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
+  views = bodySeen(grid + bodyText(el, longSum), () => {
+    bodiesMade++;
+    const pieces = make();
+    return (pieces && pieces.map(p => ({ p, v: topView(p.T, el.tip || 0, el.roll || 0, { grid }) }))) || null;
+  });
   M.set(sig, views);
   if (M.size > BODY_KEEP) M.delete(M.keys().next().value);
   return views;
@@ -28590,6 +28632,16 @@ function sweepBenchEdited() {
   // rendered for the steps it plays on, as if it had been played with the field on. Nothing rendered it otherwise, and
   // the page worked each step out as it came, dropped each for the next, and never showed one.
   { const want = fieldWanted(), on = want && fieldWantedWas === false; fieldWantedWas = want;
+    // The field no longer wanted while it renders (Rays or Gaussian beams chosen, nothing else showing it): the render
+    // stops, its bars go and the sweep plays on without it. The steps it finished are kept for when it is asked for again
+    if (!want && sweepJob) {
+      const job = sweepJob;
+      clearTimeout(sweepEditTimer);
+      job.quiet = true; barsDown(); job.cancel(); previewShow();
+      if (!job.layered) { for (const [el, path] of job.list) if (el.sweeps && el.sweeps[path]) playing.set(sweepKey(el, path), { id: el.id, path }); startLoop(); }
+      updateActivity(); syncPanel(); updateSweepButtons();
+      return;
+    }
     if (on && playing.size && !sweepJob && !fieldRendered) { clearTimeout(sweepEditTimer); sweepEditTimer = setTimeout(() => { if (playing.size && !sweepJob && !fieldRendered && fieldWanted()) sweepStepsChanged('field'); }, 350); return; } }
   if (!sweepJob && !(fieldRendered && fieldRendered.ref)) return;
   clearTimeout(sweepEditTimer);
@@ -28636,7 +28688,7 @@ const jobHas = (job, el, path) => !!job && job.list.some(([e, p]) => e.id === el
 /* a render stopped before it was done: its sweeps say so in the Sweeps panel (which step it had got to, and that playing
    starts it again) until they are played again or their steps changed */
 const renderStopped = new Map();                         // sweep's key -> [step, of]
-function jobStopped(job) { if (job) for (const [e, p] of job.list) renderStopped.set(sweepKey(e, p), [job.i + 1, job.n, e]); }
+function jobStopped(job) { if (job) for (const [e, p] of job.list) renderStopped.set(sweepKey(e, p), [(job.kept && job.kept()) || job.i + 1, job.n, e]); }
 const sweepStoppedAt = (el, path) => { const s = renderStopped.get(sweepKey(el, path)); return s && s[2] === el ? s : null; };      // (another bench opened can have a part of the same id)
 function cancelJobFor(el, path) {
   if (!jobHas(sweepJob, el, path)) return false;
@@ -28645,7 +28697,7 @@ function cancelJobFor(el, path) {
 }
 function pause(el, path) {
   jobStopped(jobHas(sweepJob, el, path) ? sweepJob : null);
-  cancelJobFor(el, path);
+  if (cancelJobFor(el, path)) barsDown();
   playing.delete(sweepKey(el, path));
   // (what is kept for the steps stays: the slider pulled along a paused sweep finds each step as it was worked out)
   if (!playing.size) { scatterAheadStop(); holdEnd(); }
@@ -28824,6 +28876,8 @@ function poolClock(size) {
       if (at.has(W)) { ms.push(now - at.get(W)); had.add(W); if (ms.length > 2 * size) ms = ms.slice(-2 * size); }
       if (more) at.set(W, now); else at.delete(W);
     },
+    // (the step it is at was kept from before, and says nothing of how long one takes)
+    skip(W) { at.delete(W); },
     clear() { at.clear(); had.clear(); ms = []; },
     left(todo, now = performance.now()) {
       if (had.size < size) return NaN;
@@ -28893,7 +28947,7 @@ function whenReady(go) {
 /* the play loop asks each frame: held (nothing moves), after looking again at a plain sweep's particles solved ahead */
 function sweepHoldTick() {
   if (HOLD.plain && !HOLD.on) holdCheck(null);
-  return HOLD.on;
+  return HOLD.on || answering();
 }
 /* screens whose diffracted field is on show: their panel is open at the Diffraction tab */
 const openScreens = () => project.elements.filter(e => (e.type === 'screen' || e.type === 'mirror') && (vs(e).screenTab === 'plots' || vs(e).screenTab === 'trap') &&
@@ -28984,6 +29038,7 @@ function renderSweepFrames(list, onDone) {
   // the cycle as it is now: a rate changed meanwhile moves the steps with it, each the same point of its cycle
   const cyc = () => commonPeriod(list.map(([el, path]) => el.sweeps[path] || { freq: 1 / period })) || period;
   const job = { list, saved, i: 0, n, t0: null, i0: 0, ref: sweepRef(list, n, period), done: new Set(), stride: 1, rs, todo: Array.from({ length: n }, (_, k) => k), held: [] };
+  if (job.ref && stepsIn.ref === job.ref.key && stepsIn.n === n && stepsIn.M.size) job.i = stepsIn.M.size - 1;     // (steps kept from before a pause: said from the start)
   keptNow.bytes = 0;
   const timing = i => { if (job.t0 === null) { job.t0 = performance.now(); job.i0 = i; } };   // timed from the first step that needs working out
   sweepJob = job;
@@ -28992,7 +29047,7 @@ function renderSweepFrames(list, onDone) {
     sweepJob = null; particlesAheadDone();
     list.forEach(([el, path], k) => { if (getEl(el.id)) setParam(el, path, saved[k]); });
     if (ok) fieldRendered = Object.assign({ keys: new Set(list.map(([el, path]) => sweepKey(el, path))), period: cyc(), n, ref: job.ref }, job.stride > 1 ? { done: job.done } : null);
-    if (!ok && !job.quiet) jobStopped(job);
+    if (!ok && !job.quiet) { jobStopped(job); barsDown(); }
     changed(false);
     // (held: it plays once the particles' steps are done too, the whole cycle ready)
     if (ok) whenReady(() => { holdEnd(); onDone(); });
@@ -29209,6 +29264,18 @@ function modsPrep(list) {
    wide beam's power): while it plays, a box at the top of the bench says so and carries the full render's bar
    (previewShow), and the numbers read off the field are the preview's. Not where the full render is quick anyway (under PREVIEW_MS for the cycle),
    on a bench with a cavity (the worker says: none is coarsened), or with the 3D view's field volume on show. */
+/* The steps a render on the workers has finished, in full: what each kept (its bench's field, its screens'), by the
+   swept values it was worked out at. A render paused or stopped and played again sends each of these steps with the keys
+   the page still holds (stepHave): the worker traces the step, finds its light is the same and works out nothing again.
+   ref: the light the steps are for (sweepRef); n, stride: the steps rendered of the cycle. */
+let stepsIn = { ref: null, n: 0, stride: 1, M: new Map() };
+const inFull = (map, k) => { const f = map.get(k); return f && !f.preview ? f : null; };
+function stepHave(sets, ids, traps) {
+  const q = stepsIn.M.get(stepKeyOf(sets));
+  if (!q || (q.bench && !(inFull(fieldFrames.bench, q.bench) && sweepVol.has(q.bench)))) return null;
+  for (const id of ids) { if (!q.screens.has(id)) return null; const k = q.screens.get(id), f = k === null ? null : inFull(fieldFrames.screens, k); if (k !== null && (!f || (f.trapLeft && traps.includes(id)))) return null; }
+  return { bench: q.bench, screens: [...q.screens] };
+}
 const PREVIEW_N = 128;
 let previewMs = 3000, previewOff = false;
 /* (the tests: the least full render a preview is made for, ms; off: false) */
@@ -29223,12 +29290,25 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
   let first = Math.ceil(n / 8);
   const done = job.done;
   let next = 0, started = !!job.layered;       // (layered: playing already)
-  job.t0 = performance.now(); job.i0 = 0; job.i = -1; job.part = 0; job.pool = true;
+  // the steps finished before a pause, for this same light: they come first, and the count goes on from them
+  if (stepsIn.ref !== job.ref.key || stepsIn.n !== n) stepsIn = { ref: job.ref.key, n, stride: 1, M: new Map() };
+  const setsAt = i => list.map(([el, path]) => [el.id, path, stepValue(el.sweeps[path], i, n, cyc())]);
+  const had = stepsIn.M.size ? order.filter(i => i % stepsIn.stride === 0 && stepHave(setsAt(i), ids, traps)) : [], K = had.length;
+  if (K) {
+    job.stride = job.rs.k = stepsIn.stride;
+    const inIt = new Set(had), rest = order.filter(i => i % job.stride === 0 && !inIt.has(i));
+    order.length = 0; order.push(...had, ...rest);
+    first = Math.min(first, Math.ceil(n / job.stride));
+  }
+  const at = S => Math.max(K, S.size) - 1;
+  const keptIn = (step, o) => { stepsIn.M.set(step, { bench: o.bench ? o.bench.key : null, screens: new Map(ids.map((id, k) => [id, o.screens[k] ? o.screens[k].key : null])) }); stepsIn.stride = job.stride; };
+  job.t0 = performance.now(); job.i0 = K; job.i = K - 1; job.part = 0; job.pool = true;
   job.stage = pool.length > 1 ? pool.length + ' at once' : '';
   job.clock = poolClock(pool.length); job.left = () => order.length - next;
   // the pass: 'coarse' (the preview's steps), 'full' (the steps again, kept aside), or 'plain' (once, as ever)
   let pass = job.layered && !previewOff && !sweepVol.box() ? 'coarse' : 'plain';
   const pre = { bench: new Set(), screens: new Set() }, aside = [], asideKeys = new Set(), full = new Set();
+  job.kept = () => Math.max(K, pass === 'full' ? full.size : pass === 'plain' ? done.size : 0);
   // a preview's frames still kept are let go (replaced by the full ones, they are no longer marked)
   const preDrop = () => { for (const name of ['bench', 'screens']) { for (const k of pre[name]) { const v = fieldFrames[name].get(k); if (v && v.preview) stepDelete(name, k); } pre[name].clear(); } };
   const play = () => { if (started || !live()) return; started = true; fieldRendered = { keys, period: cyc(), n, done, ref: job.ref }; onDone(); };
@@ -29244,11 +29324,12 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       await prep(sets);
       if (!live()) return;
       const cz = pass === 'coarse' ? PREVIEW_N : 0, t0 = performance.now();
-      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', coarse: cz, card: fieldCardArg() });
+      let o = await swAsk(W, proj, { sets, ids, traps, vol: cz ? null : vol, trace: trace && pass !== 'full', coarse: cz, card: fieldCardArg(), have: K ? stepHave(sets, ids, traps) : null });
       if (!live()) return;
+      if (o.had) job.clock.skip(W);
       // (the first coarse step in says whether there is a preview to make: nothing of the bench was held coarse, and
       // its frames are the full ones, rendered once as ever; or the full cycle is quick, and the preview is let be)
-      if (cz && pass === 'coarse' && !pre.asked) {
+      if (cz && pass === 'coarse' && !pre.asked && !o.had) {
         pre.asked = true;
         const ms = (o.ms || performance.now() - t0) * (o.coarse / PREVIEW_N) ** 2 * n / pool.length;
         if (!o.coarse || ms < previewMs) { pass = 'plain'; job.clock.clear(); } else job.preview = 'first';
@@ -29269,10 +29350,11 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
         if (o.vol) aside.push(() => sweepVol.keep(o.vol.key, o.vol.tab, o.vol.bb, o.vol.V, step));
         for (const S of o.screens) if (S && !S.same && S.D) put.push([fieldFrames.screens, S.key, diffFns(S.D), step]);
         for (const a of put) keepFrame(...a);
-        full.add(i); job.i = full.size - 1;
+        keptIn(step, o);
+        full.add(i); job.i = at(full);
         requestRender();
         // (the first full step in: whether the full cycle fits the budget, as a plain render asks of its first)
-        if (full.size === 1) {
+        if (full.size === 1 && !K) {
           const k = renderStride(n, put.reduce((b, a) => b + frameBytes(a[2]), 0));
           if (k > job.stride) { job.stride = job.rs.k = k; const rest = order.slice(next).filter(q => q % k === 0); order.length = next; order.push(...rest); }
         }
@@ -29292,9 +29374,12 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
       else if (o.bench) { keepFrame(fieldFrames.bench, o.bench.key, pv ? { packed: o.bench.R, preview: true } : { packed: o.bench.R }, step); if (pv) pre.bench.add(o.bench.key); }
       if (o.vol) sweepVol.keep(o.vol.key, o.vol.tab, o.vol.bb, o.vol.V, step);
       for (const S of o.screens) { if (S && (S.same || whole('screens', S.key))) stepClaim('screens', S.key, step, true); else if (S && S.D) { const D = diffFns(S.D); if (pv) { D.preview = true; pre.screens.add(S.key); } keepFrame(fieldFrames.screens, S.key, D, step); } }
-      done.add(i); job.i = done.size - 1;
-      // (the first step in: whether the cycle fits the budget, and if not, only the steps that do are rendered, evenly spread)
-      if (done.size === 1) {
+      if (!pv) keptIn(step, o);
+      done.add(i); job.i = at(done);
+      // (the first step in: whether the cycle fits the budget, and if not, only the steps that do are rendered, evenly spread;
+      // a render taken up again: as it was found to)
+      if (K) { /* known */ }
+      else if (done.size === 1) {
         job.stride = job.rs.k = renderStride(n, keptNow.bytes);
         if (job.stride > 1) {
           job.held = order.slice(next).filter(k => k % job.stride !== 0);
@@ -29317,14 +29402,14 @@ function renderOnPool(pool, list, n, cyc, job, onDone) {
     job.clock.step(W, performance.now(), false);
   };
   // stopped part way: what plays on is worked out live, not held to the coarse steps rendered so far
-  job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) jobStopped(job); swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
+  job.cancel = () => { if (!live()) return; sweepJob = null; if (!job.quiet) { jobStopped(job); barsDown(); } swDrop(); holdEnd(); preDrop(); if (fieldRendered && (fieldRendered.done === done || fieldRendered.pending || fieldRendered.preview)) fieldRendered = null; changed(false); if (!job.quiet) toast('Stopped rendering the field'); };
   Promise.all(pool.map(runOne)).then(() => {
     if (!live()) { preDrop(); return null; }
     if (pass !== 'coarse') return null;
     // the preview is in: added to the playing sweep, and every step it holds rendered again in full, each put in its place
     fieldRendered = Object.assign({ keys, period: cyc(), n, ref: job.ref, preview: true }, job.stride > 1 ? { done } : null);
     changed(false);
-    pass = 'full'; job.preview = 'playing'; next = 0; job.clock.clear(); job.t0 = performance.now(); job.i0 = 0; job.i = -1;
+    pass = 'full'; job.preview = 'playing'; next = 0; job.clock.clear(); job.t0 = performance.now(); job.i0 = K; job.i = K - 1;
     return Promise.all(pool.map(runOne));
   }).then(() => {
     if (!live()) { preDrop(); return; }
@@ -29436,6 +29521,8 @@ function previewShow() {
   if (B.line.textContent !== P.text) B.line.textContent = P.text;
   B.bar.style.width = (100 * P.frac).toFixed(1) + '%';
 }
+/* a render stopped by hand: its box and bar go in the click's own frame, before the bench is drawn without it */
+function barsDown() { answerFirst(); previewShow(); if (activity.box) activity.box.hidden = true; activity.since = 0; }
 function updateActivity() {
   sweepJobSaid(true); sweepRowsSay(); previewShow();
   barShow(activity, activityNow());
@@ -36675,7 +36762,7 @@ const V3D = (() => {
     R.cubeCam.position.copy(dir.multiplyScalar(3)); R.cubeCam.quaternion.copy(R.camera.quaternion); R.cubeCam.updateMatrixWorld();
   }
   function need0() { if (R) need(); }
-  function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; draw(); }); }
+  function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; if (answering()) { setTimeout(need, 0); return; } draw(); }); }
   const sceneBg = () => { const c = new T.Color(benchBg()); const hsl = {}; c.getHSL(hsl); return hsl.l > 0.5 ? '#e9e3d8' : '#101417'; };   // a warm grey room round the paper bench, near-black round the dark
 
   /* ---------- keeping up with the bench ---------- */
@@ -36731,6 +36818,9 @@ const V3D = (() => {
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
     const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
     if (!c || !v) return;
+    // (looking where there is no part, zoomed far out or away over the bench: the 2D view stays where it was, not an empty grid)
+    const seen = (cx, cy) => { const hw = 0.5 * W / v.scale, hh = 0.5 * H / v.scale; return project.elements.some(e => e.bench === curBench().id && Math.abs(e.x - cx) < hw && Math.abs(e.y - cy) < hh); };
+    if (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy)) return;
     // (while the camera is only where opening the view put it, the 2D view as it was is kept, to go back to: setOn)
     if (s) s.flat = same ? s.flat || { cx: v.cx, cy: v.cy } : null;
     v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);
@@ -42986,6 +43076,11 @@ const MIRROR_UI = {
 };
 /* Lens on the page: drawn on the bench, picked by the pointer, edited in its panel. What it is: parts/lens.js */
 
+/* faces that cross before the rim, the glass between them thinner than nothing: said in the panel and beside the designer's table; '' for none */
+function crossSays(el) {
+  const x = facesCross(el, elementSurfaces(el));
+  return x ? 'Faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' cross before its rim (its edge would be ' + (+x[1].toPrecision(3)) + ' mm thick): make it thicker, or smaller across.' : '';
+}
 /* a stack's face across, [x, y] in the part's frame: sampled over its width, with a point either side of each member's edge */
 function stackPoints(st, n, reverse) {
   const ys = []; for (let i = 0; i <= n; i++) ys.push(st.semi * (2 * i / n - 1));
@@ -43202,9 +43297,7 @@ function lensDiagram(el, rIn) {
     const xd = W - 12; g.beginPath(); g.moveTo(xd, Y(a)); g.lineTo(xd, Y(-a)); g.stroke();
     for (const yy of [Y(a), Y(-a)]) { g.beginPath(); g.moveTo(xd - 3, yy); g.lineTo(xd + 3, yy); g.stroke(); }
     g.save(); g.translate(xd - 7, cy); g.rotate(-Math.PI / 2); g.fillText('\u00d8 ' + (+(2 * a).toPrecision(4)), 0, 0); g.restore();
-    // faces that cross before the rim: the glass between them thinner than nothing
-    const x = facesCross(el, elementSurfaces(el));
-    const cross = x ? 'Faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' cross before its rim (its edge would be ' + (+x[1].toPrecision(3)) + ' mm thick): make it thicker, or smaller across.' : '';
+    const cross = crossSays(el);
     warn.textContent = cross; warn.hidden = !cross;
   };
   bindSync(cv, () => requestAnimationFrame(draw));
@@ -46055,7 +46148,7 @@ function scanBench(el, path, v) {
    (moved), as the steps to come would be another bench's. */
 function* scanGen(el, path, target, key, n, ms) {
   pauseAll();
-  const { min, max } = el.sweeps[path], pts = [];
+  const { min, max } = el.sweeps[path], pts = [], ends = [];
   n = Math.round(clamp(n || 41, 2, 1001));
   // (a laser's figures are its steady state's: none of the light that reaches the mirror is added up for them)
   const steady = (metricByKey(key) || {}).fam === 'laser';
@@ -46065,13 +46158,28 @@ function* scanGen(el, path, target, key, n, ms) {
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
     let under = null, left = false, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; const x = metricRaw(target, key); if (!steady) { under = x ? null : underFloor(target); left = cavityShort(target); } return x; }, () => ({ i, n, pts }));
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; if (i < 2) ends[i] = cavWaves(); const x = metricRaw(target, key); if (!steady) { under = x ? null : underFloor(target); left = cavityShort(target); } return x; }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
     pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}), ...(left ? { left } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();
-  return { pts, n, moved: false };
+  return { pts, n, moved: false, ends };
+}
+/* each cavity on the bench as traced now: how many waves its round trip is long, and its finesse */
+const cavWaves = () => findCavities().filter(c => c.finesse).map(c => ({ id: c.id, name: c.name, waves: c.Lopt / c.lam0, finesse: c.finesse }));
+/* A scan across a cavity's resonances, said where its steps cannot show them: wider apart than a resonance is, or the
+   cavity held on resonance, which has none to scan across. ends: cavWaves at the scan's first two steps; '' for nothing to say */
+function scanPeaks(ends, n, range, unit) {
+  const out = [], step = Math.abs(range[1] - range[0]) / (n - 1), say = x => (unit === 'mm' ? fmtLen(x) : +x.toPrecision(2) + (unit ? ' ' + unit : ''));
+  for (const a of (ends && ends[0]) || []) {
+    const b = (ends[1] || []).find(q => q.id === a.id), dw = b ? Math.abs(b.waves - a.waves) * a.finesse : 0;       // (a step, in resonances' widths)
+    if (((project.cavityLock || {})[a.id] || 'lock') === 'lock') { if (dw * (n - 1) > 1) out.push(a.name + ' is kept on resonance all through this scan (its Laser setting, in the Cavity tab), so no peaks show. Set it to As built to scan across them.'); continue; }
+    if (!(dw > 1)) continue;
+    const need = Math.ceil(4 * dw * (n - 1)) + 1;
+    out.push('The steps are ' + say(step) + ' apart and a resonance of ' + a.name + ' is ' + say(step / dw) + ' wide, so peaks can fall between them: ' + (need <= 1001 ? need + ' steps would show them.' : 'scan a shorter range.'));
+  }
+  return out.join(' ');
 }
 /* the whole scan at once (a script, the tests) */
 function scanSweep(el, path, target, key, n) { return scanGen(el, path, target, key, n).next().value.pts; }
@@ -46100,7 +46208,8 @@ function runStudy(gen, what, n, done, opts = {}) {
     if (opts.slice && !job.stopped) opts.slice(r.value);
     if (r.value.wait) Promise.race([r.value.wait, job.halt]).then(step); else setTimeout(step, 0);
   };
-  setTimeout(step, 0);
+  // (said at the press, the first step only once that is painted: one step can hold the page for seconds)
+  if (TEST_MODE) setTimeout(step, 0); else { swBusyNow(); answerFirst(step); }
   return job;
 }
 
@@ -49724,7 +49833,7 @@ function analysesPanel(asm, P, F, st, redraw) {
   else if (view === 'psf' && huy) {
     const hk = key + '|huy|' + deg + '|' + st.wave;
     if (anaCache.has(hk)) huyView(body, A, anaCache.get(hk));
-    else huyPending(body, hk, () => huygensPlan(A, deg, st.wave), redraw);
+    else { const was = huyPending(body, hk, () => huygensPlan(A, deg, st.wave), redraw, sameWork(A, P) + deg + '|' + st.wave); if (was) huyView(body, A, was); }
   }
   else if (view === 'psf') psfView(body, A, cached(key + '|psf|' + deg + '|' + st.wave, () => psfAnalysis(A, deg, st.wave, 64, 4)), cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21)))[st.field]);
   else if (view === 'ri') riView(body, A, cached(key + '|ri', () => relIllum(A, 21, 64)));
@@ -49921,18 +50030,25 @@ function psfView(body, A, F, spot) {
 }
 /* the Huygens PSF is summed a few rows at a time, the page kept live, and drawn when done; one at a time */
 let huyJob = null;
-function huyPending(body, key, plan, redraw) {
-  const el = h('p', { class: 'rt-lsub', role: 'status' }, 'Summing the wavelets…');
+/* what: the design's parts and conditions, and the view's own choices (a field, a wavelength, a picture). While the design alone moves (an optimiser at work),
+   the job on is let finish and the last made for the same choices is given back, to stay on show: the design moves
+   faster than one is made, and none would ever be seen */
+let huyLast = null, imLast = null;
+const sameWork = (A, P) => JSON.stringify([P.parts.map(q => q.id), A.c]);
+const lastMade = (last, what) => (last && last.what === what ? last.v : null);
+const ofBefore = last => (last ? 'The design as it was a moment ago. ' : '');
+function huyPending(body, key, plan, redraw, what) {
+  const last = lastMade(huyLast, what), pre = ofBefore(last), el = h('p', { class: 'rt-lsub', role: 'status' }, pre + 'Summing the wavelets…');
   body.append(el);
-  if (huyJob && huyJob.key === key) { huyJob.el = el; return; }
+  if (huyJob && (huyJob.key === key || huyJob.what === what)) { Object.assign(huyJob, { el, pre }); return last; }
   if (huyJob) huyJob.cancelled = true;
-  const job = huyJob = { key, el, cancelled: false };
+  const job = huyJob = { key, what, el, pre, cancelled: false };
   const finish = v => {
     if (job.cancelled) return;
     anaCache.set(key, v);
     if (anaCache.size > 40) anaCache.delete(anaCache.keys().next().value);
-    huyJob = null;
-    if (job.el.isConnected) redraw();
+    huyJob = null; huyLast = v && { what, v };
+    if (job.el.isConnected) (redraw.late || redraw)();
   };
   setTimeout(() => {
     if (job.cancelled) return;
@@ -49944,11 +50060,12 @@ function huyPending(body, key, plan, redraw) {
       let done = false;
       while (!done && performance.now() - t < 30) done = huygensRows(P, 1);
       if (done) { finish(huygensFinish(P)); return; }
-      job.el.textContent = 'Summing the wavelets… ' + Math.floor(100 * P.next / P.rows) + '% (' + P.N + ' rays across, ' + P.per.length + (P.per.length > 1 ? ' wavelengths)' : ' wavelength)');
+      job.el.textContent = job.pre + 'Summing the wavelets… ' + Math.floor(100 * P.next / P.rows) + '% (' + P.N + ' rays across, ' + P.per.length + (P.per.length > 1 ? ' wavelengths)' : ' wavelength)');
       setTimeout(step, 0);
     };
     step();
   }, 0);
+  return last;
 }
 function huyView(body, A, H) {
   if (!H) { body.append(h('p', { class: 'rt-lsub' }, 'The chief ray of this field does not reach the image.')); return; }
@@ -50049,8 +50166,9 @@ function tfmView(body, A, asm, P, key, st, redraw) {
   body.append(h('div', { class: 'rt-lchips' }, numIn('Frequency, cycles/mm', st.tfNu, v => { if (v > 0) { st.tfNu = v; redraw(); } }, { min: '0' }),
     numIn('Focus over ± mm', st.tfSpan, v => { if (v > 0) { st.tfSpan = v; redraw(); } }, { min: '0' })));
   const k = key + '|tfm|' + st.tfNu + '|' + st.tfSpan;
-  if (!anaCache.has(k)) { imPending(body, k, () => throughFocusPlan(asm, P, st.tfNu, st.tfSpan, 31, 32), redraw, 'Tracing through focus'); return; }
-  const T = anaCache.get(k), xs = T.dz, series = [];
+  const T = anaCache.has(k) ? anaCache.get(k) : imPending(body, k, () => throughFocusPlan(asm, P, st.tfNu, st.tfSpan, 31, 32), redraw, sameWork(A, P) + k.slice(key.length), 'Tracing through focus');
+  if (!T) return;
+  const xs = T.dz, series = [];
   T.fields.forEach((f, i) => { series.push({ label: anFmt(f.deg, 4) + FU + ' T', colour: waveColour(i), xs, ys: f.tan }); series.push({ label: anFmt(f.deg, 4) + FU + ' S', colour: waveColour(i), dash: true, xs, ys: f.sag }); });
   linePlot(body, { label: 'Through-focus MTF', x: { kind: 'len', title: 'Image plane moved from where the design has it' }, y: { kind: 'plain', title: 'Modulation at ' + anFmt(T.nu, 4) + ' cycles/mm' }, xr: [-T.span, T.span], yr: [0, 1.02],
     series, xName: 'focus', H: 280, csv: { name: 'through-focus MTF', cols: ['focus shift (mm)'].concat(T.fields.flatMap(f => [f.deg + ' ' + FU_CSV + ' T', f.deg + ' ' + FU_CSV + ' S'])), rows: () => xs.map((d, i) => [d, ...T.fields.flatMap(f => [f.tan[i], f.sag[i]])]) } });
@@ -50223,13 +50341,13 @@ function drawPicture(parent, pic, label) {
   return cv;
 }
 let imJob = null;
-function imPending(body, key, start, redraw, label) {
+function imPending(body, key, start, redraw, what, label) {
   label = label || 'Forming the image';
-  const el = h('p', { class: 'rt-lsub', role: 'status' }, label + '…');
+  const last = lastMade(imLast, what), pre = ofBefore(last), el = h('p', { class: 'rt-lsub', role: 'status' }, pre + label + '…');
   body.append(el);
-  if (imJob && imJob.key === key) { imJob.el = el; return; }
+  if (imJob && (imJob.key === key || imJob.what === what)) { Object.assign(imJob, { el, pre }); return last; }
   if (imJob) imJob.cancelled = true;
-  const job = imJob = { key, el, cancelled: false };
+  const job = imJob = { key, what, el, pre, cancelled: false };
   setTimeout(() => {
     if (job.cancelled) return;
     const plan = start();
@@ -50239,17 +50357,18 @@ function imPending(body, key, start, redraw, label) {
       let done = false;
       while (!done && performance.now() - t < 40) done = plan.next();
       if (done) {
-        anaCache.set(key, plan.result());
+        const v = plan.result(); anaCache.set(key, v); imLast = { what, v };
         if (anaCache.size > 40) anaCache.delete(anaCache.keys().next().value);
         imJob = null;
-        if (job.el.isConnected) redraw();
+        if (job.el.isConnected) (redraw.late || redraw)();
         return;
       }
-      job.el.textContent = label + '… ' + Math.floor(100 * plan.done / plan.steps) + '%';
+      job.el.textContent = job.pre + label + '… ' + Math.floor(100 * plan.done / plan.steps) + '%';
       setTimeout(step, 0);
     };
     step();
   }, 0);
+  return last;
 }
 function imsimView(body, A, P, st, key, redraw) {
   const c = A.c, chip = (on, label, fn, attrs) => h('button', Object.assign({ type: 'button', class: 'rt-lchip', 'aria-pressed': String(on), onclick: fn }, attrs || {}), label);
@@ -50289,8 +50408,9 @@ function imsimView(body, A, P, st, key, redraw) {
   const at = [0, (Math.sign(paraxHeight(S0, fmax)) || 1) * yIn], moved = !whole && yIn < yAt - 1e-9;
   const o = whole ? { grid: 4 } : { mode: 'patch', at, pitch: st.imPitch / 1000, grid: 3 };
   const k = key + '|imsim|' + (own ? 'own' + imOwnId : 'chart') + '|' + st.imAt + '|' + (whole ? '' : st.imPitch);
-  if (!anaCache.has(k)) { imPending(body, k, () => imsimPlan(A, pic, o), redraw); return; }
-  const R = anaCache.get(k), row = h('div', { class: 'rt-lpair' }), left = h('div'), right = h('div');
+  const R = anaCache.has(k) ? anaCache.get(k) : imPending(body, k, () => imsimPlan(A, pic, o), redraw, sameWork(A, P) + k.slice(key.length));
+  if (!R) return;
+  const row = h('div', { class: 'rt-lpair' }), left = h('div'), right = h('div');
   row.append(left, right); body.append(row);
   left.append(h('h3', null, 'The picture'));
   drawPicture(left, pic, 'The picture, as the object');
@@ -50669,7 +50789,7 @@ function tolBatch(ctx) {
       if (M.trials.length >= M.target) { O.running = false; O.note = 'Done: ' + M.trials.length + ' builds.'; }
     }
     // while it runs, redrawn a few times a second (so its Stop button stays put), and at once when it ends
-    if (O.running) (O.live || (O.live = throttle(() => { if (TOL === O) ctx.redraw(); }, 200)))(); else ctx.redraw();
+    if (O.running) (O.live || (O.live = throttle(() => { if (TOL === O) (ctx.live || ctx.redraw)(); }, 200)))(); else ctx.redraw();
     if (O.running && !ctx.sync) setTimeout(() => tolBatch(ctx), 0);
   };
   if (ctx.sync || TEST_MODE || !hooks.fieldWorker()) take(tolRun(prob, run));
@@ -53371,6 +53491,7 @@ function shell() {
     e.stopPropagation();
   });
   ['keyup', 'copy', 'cut', 'paste'].forEach(t => sec.addEventListener(t, e => e.stopPropagation()));
+  wsPress(sec);
   document.body.append(sec);
   return sec;
 }
@@ -53414,6 +53535,35 @@ function renderWs() {
   rendering = true;
   try { drawWs(); } finally { rendering = false; }
 }
+/* the tab chosen, as a card */
+const tabCard = (asm, P, F) => WS.tab === 'data' ? dataCard(asm, P) : WS.tab === 'cfg' ? configsCard(asm, P) : WS.tab === 'merit' ? meritCard(asm, P) : WS.tab === 'opt' ? optCard(asm, P) : WS.tab === 'tol' ? tolCard({ asm, P, redraw: renderWs, live: liveRender, state: WS.tolState || (WS.tolState = {}), edit: tolEdit }) : WS.tab === 'draw' ? drawTab(asm) : WS.tab === 'stock' ? stockCard({ asm, P, redraw: renderWs, edit, toast }) : analysesPanel(asm, P, F, WS.ana || (WS.ana = {}), lateRedraw);
+/* Drawn again while an optimiser or a tolerance run works the design (a few times a second): the layout, the figures and
+   the tab's own card alone, put in place of what was there, so the page stays scrolled where it is (a wheel's scroll goes
+   on through it), and never between a press and its release, nor under a box being typed in: a click is never lost. */
+let wsPressed = false, wsOwed = false;
+function wsPress(sec) {
+  const up = () => { if (wsPressed) setTimeout(() => { wsPressed = false; if (wsOwed) { wsOwed = false; liveRender(); } }, 50); };     // (the click that follows the release, first)
+  sec.addEventListener('pointerdown', e => { wsPressed = !e.target.classList.contains('rt-lbody'); }, true);       // (the scroll bar's own press: it stays as it is)
+  for (const t of ['pointerup', 'pointercancel']) window.addEventListener(t, up, true);
+}
+const wsTyping = card => { const a = document.activeElement; return !!a && card.contains(a) && /^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName); };
+function drawLive() {
+  if (!WS) return;
+  if (wsPressed) { wsOwed = true; return; }
+  const sec = document.getElementById('lensWs'), asm = WS.asm, main = sec.querySelector('.rt-lmain'), cond = sec.querySelector('.rt-lcond');
+  if (!main || !cond || main.children.length !== 4 || !asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev }).ok) { renderWs(); return; }
+  const P = designPrescription(asm), F = designFigures(asm, P), [layout, figs, , card] = main.children;
+  rendering = true;
+  try {
+    main.style.minHeight = main.offsetHeight + 'px';                    // (no shorter for a moment, its charts not drawn yet: the scroll would jump)
+    layout.replaceWith(layoutCard(asm, P, F)); figs.replaceWith(figuresStrip(F));
+    const c2 = conditionsCard(asm, F); if (c2.outerHTML !== cond.outerHTML && !wsTyping(cond)) cond.replaceWith(c2);
+    if (!wsTyping(card)) card.replaceWith(tabCard(asm, P, F));
+  } finally { rendering = false; }
+  requestAnimationFrame(() => requestAnimationFrame(() => { main.style.minHeight = ''; }));
+}
+/* what an analysis asks for once its own work is done (redraw.late): drawn as a run draws it, the page left where it is */
+const lateRedraw = Object.assign(() => renderWs(), { late: () => liveRender() });
 function drawWs() {
   const sec = document.getElementById('lensWs'), asm = WS.asm;
   const C = asmCheck(asmMembers(asm), { ref: asm.ref, rev: asm.rev });
@@ -53447,7 +53597,7 @@ function drawWs() {
   // (the sign beside Save, made again beside it: ui/pro.js)
   if (OPTIC) keepSign();
   const body = h('div', { class: 'rt-lbody' });
-  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F), tabsRow(), WS.tab === 'data' ? dataCard(asm, P) : WS.tab === 'cfg' ? configsCard(asm, P) : WS.tab === 'merit' ? meritCard(asm, P) : WS.tab === 'opt' ? optCard(asm, P) : WS.tab === 'tol' ? tolCard({ asm, P, redraw: renderWs, state: WS.tolState || (WS.tolState = {}), edit: tolEdit }) : WS.tab === 'draw' ? drawTab(asm) : WS.tab === 'stock' ? stockCard({ asm, P, redraw: renderWs, edit, toast }) : analysesPanel(asm, P, F, WS.ana || (WS.ana = {}), renderWs)));
+  body.append(conditionsCard(asm, F), h('div', { class: 'rt-lmain' }, layoutCard(asm, P, F), figuresStrip(F), tabsBar(), tabCard(asm, P, F)));
   sec.append(body, said || h('div', { class: 'rt-toast', id: 'lensToast', role: 'status', 'aria-live': 'polite' }));
   body.scrollTop = scroll;
 }
@@ -53757,6 +53907,11 @@ function tabsRow() {
   const tab = (id, label) => h('button', { type: 'button', role: 'tab', class: 'rt-ltab', 'aria-selected': String(WS.tab === id), onclick: () => { WS.tab = id; track('analysis', 'optical.' + id); renderWs(); } }, label);
   return h('div', { class: 'rt-ltabs', role: 'tablist', 'aria-label': 'Design' }, tab('data', 'Element data'), tab('cfg', 'Configurations'), tab('merit', 'Merit'), tab('opt', 'Optimise the design'), tab('analyses', 'Analyses'), tab('tol', 'Tolerance the design'), tab('stock', 'Stock lenses'), tab('draw', 'Drawings'));
 }
+/* the tabs, and while the optimiser works, from any other tab than its own, that it does and a Stop */
+function tabsBar() {
+  const on = OPT && OPT.running && WS.asm.id === OPT.id && WS.tab !== 'opt';
+  return h('div', { class: 'rt-ltabbar' }, tabsRow(), on ? h('div', { class: 'rt-lrun', role: 'status' }, 'Optimising… ', stopButton('Stop', () => optStop('Stopped.'))) : '');
+}
 
 /* a button that opens a small menu above itself (a drop-up) of the kinds to choose from: [key, label, title] each */
 function dropUp(label, title, kinds, pick) {
@@ -53952,6 +54107,8 @@ function dataCard(asm, P) {
   tb.append(h('tr', { class: 'obj' }, h('td', { class: 'n' }, 'IMA'), h('td', null, 'Image'), h('td', { class: 'mono' }, 'Flat'), h('td'), h('td'), h('td'), h('td', { class: 'mono ro', title: 'Paraxial image height at the largest field' }, wsFmt(Math.abs(F.imgH), 5)), h('td'), h('td'), ...PQ.map(() => h('td'))));
   tbl.append(tb);
   card.append(h('div', { class: 'rt-ltwrap' }, tbl));
+  // a glass too thin for its edge, in the words of the lens's own panel (its faces numbered as the Surface column names them)
+  for (const part of P.parts) { const el = part.kind === 'lens' ? getEl(part.id) : null, no = el && crossSays(el); if (no) card.append(h('div', { class: 'rt-lnote bad', role: 'status' }, el.name + ': ' + no[0].toLowerCase() + no.slice(1))); }
   if (pathed) {
     // the light's path: each meeting of a surface in the order the light makes them, read only (the surfaces are edited above)
     const pt = h('table', { class: 'rt-ltable rt-lpath' });
@@ -54314,9 +54471,9 @@ function meritCard(asm, P) {
    A few cycles (or trials) at a time, in the background worker where there is one, each batch's
    result written to the design and shown before the next; Stop ends it, Undo takes it all back. */
 let OPT = null;
-function lensTolRun(mode, sync) { if (!WS) return null; tolStart(mode, { asm: WS.asm, P: designPrescription(WS.asm), redraw: renderWs, sync: sync !== false, state: WS.tolState || (WS.tolState = {}) }); return lensTolState(); }
+function lensTolRun(mode, sync) { if (!WS) return null; tolStart(mode, { asm: WS.asm, P: designPrescription(WS.asm), redraw: renderWs, live: liveRender, sync: sync !== false, state: WS.tolState || (WS.tolState = {}) }); return lensTolState(); }
 const lensOptState = () => OPT && { running: OPT.running, mode: OPT.mode, start: OPT.start, now: OPT.now, cycles: OPT.cycles, trials: OPT.trials, better: OPT.better, note: OPT.note, subs: OPT.sub ? OPT.sub.log.map(l => ({ gi: l.gi, from: l.from, to: l.to, merit: l.merit, tried: l.tried.length })) : null };
-const liveRender = throttle(() => renderWs(), 200);
+const liveRender = throttle(() => drawLive(), 200);
 function optStop(note) { if (OPT && OPT.running) { OPT.running = false; OPT.note = note || 'Stopped.'; if (WS) renderWs(); } }
 function optStart(mode, opts) {
   if (!WS) return false;
@@ -54401,7 +54558,7 @@ function substBatch(O, asm, prob) {
         S.moved = false;
       }
     }
-    renderWs();
+    if (O.running) liveRender(); else renderWs();
     if (O.running && !O.sync) setTimeout(optBatch, 0);
   };
   const run = { mode: 'dls', iters: SUBST_ITERS };
@@ -56160,7 +56317,7 @@ const cavShown = (c, S) => (lasing(c) ? cavCold(S, c.gained) : S);
 const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
-  const head = h('h3', null, c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : ''));
+  const head = h('h3');
   const lockSel = selectField('Laser', [['lock', 'Locked to its strongest resonance'], ['built', 'As built (its own frequency and lengths)']],
     () => (project.cavityLock && project.cavityLock[c.id]) || 'lock',
     v => { project.cavityLock = Object.assign({}, project.cavityLock, { [c.id]: v }); cavSolved.delete(c.id); cavRunCache.delete(lastTrace); }, { wide: true });
@@ -56173,6 +56330,10 @@ function cavityCard(c) {
     zoomControls(cv, () => plotZoom(pseudo, 'scan'), () => drawCavityScan(cv, c, pseudo), () => true), modesBox, note);
   let sig = '', modesFor = null;
   const refresh = () => {
+    // (the cavity as the trace on show has it: a mirror moved is the same loop, with a length and a mode of its own)
+    c = findCavities().find(q => q.id === c.id) || c;
+    const title = c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : '');
+    if (head.textContent !== title) head.textContent = title;
     let S = cavSolved.get(c.id);
     if (S && S.trace !== lastTrace) S = null;
     const laser = lasing(c), bare = c.gained !== 1 ? ', without the gain' : '';
@@ -56232,6 +56393,8 @@ function cavityCard(c) {
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; dl.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawCavityScan(cv, c, pseudo);
+    // (the modes of the bench as it was are not this cavity's: gone until its own are worked out)
+    if (!P && modesFor) { modesFor = null; modesBox.replaceChildren(); }
     // its own modes, from the round trip: once per solve
     if (P && modesFor !== P) {
       modesFor = P;
@@ -56325,6 +56488,9 @@ function drawCavityScan(cv, c, pseudo) {
 let benchTab = 'bench';
 // the Bench panel's list: the bench whose parts it shows, and the bench on show when it was chosen
 let listTab = null, listShown = null;
+// the cavity whose tab was up when a change to the bench undid it: its tab comes back with it
+let cavLost = '';
+const cavIds = cavs => cavs.map(c => c.id).join('\n');
 function setBenchTab(v) { return (benchTab = v); }
 /* the Bench panel's list, by kind: free-space parts, the fibre network, circuits, chips, objects brought in, drawings */
 const LIST_KINDS = [['free', 'Free space'], ['fibre', 'Fibre'], ['elec', 'Circuits'], ['pic', 'Photonic'], ['stl', 'Objects'], ['draw', 'Drawings']];
@@ -56337,12 +56503,23 @@ function renderOverview() {
   panel.append(title);
   // a bench with a cavity gets a Cavity tab, boxed in orange so it is plain there is one
   const cavs = project.elements.length ? findCavities() : [];
-  if (!cavs.length) benchTab = 'bench';
+  if (cavLost && benchTab === 'bench' && cavs.some(c => c.id === cavLost)) benchTab = 'cavity';
+  if (cavs.length) cavLost = '';
+  else benchTab = 'bench';
+  // a cavity made or undone by a change to the bench, with the panel out: the tab and the cards follow it (not while
+  // something in the panel is being typed in or dragged)
+  const ids = cavIds(cavs), at = panel; let asked = false;
+  bindSync(title, () => {
+    if (asked || cavIds(project.elements.length ? findCavities() : []) === ids) return;
+    const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.type !== 'checkbox' && at.contains(a)) return;
+    asked = true; if (benchTab === 'cavity' && cavs.length) cavLost = cavs[0].id;
+    queueMicrotask(() => { if (title.isConnected) renderPanel(); });
+  });
   if (cavs.length) {
     const tabs = h('div', { class: 'rt-tabs' });
     for (const [key, label] of [['bench', 'Bench'], ['cavity', cavs.length > 1 ? 'Cavities (' + cavs.length + ')' : 'Cavity']])
       tabs.append(h('button', { class: 'rt-tab' + (key === 'cavity' ? ' cav' : '') + (benchTab === key ? ' on' : ''), type: 'button',
-        onclick: () => { benchTab = key; renderPanel(); } }, label));
+        onclick: () => { benchTab = key; cavLost = ''; renderPanel(); } }, label));
     panel.append(tabs);
     if (benchTab === 'cavity') { for (const c of cavs) panel.append(cavityCard(c)); return; }
   }
@@ -64252,7 +64429,7 @@ function fieldAlongLine(x0, y0, x1, y1, n) {
 function popTimes(F0, len, n) {
   const ts = [];
   const nu = Math.max(2, Math.round(n / 2)), ng = Math.max(2, n - nu);
-  for (let k = 0; k <= nu; k++) ts.push(len * k / nu);
+  for (let k = 0; k <= nu; k++) ts.push(k === nu ? len : len * k / nu);      // (len * nu / nu can come a hair past len, and the end was dropped)
   const a0 = Math.atan(F0.z / F0.zR), a1 = Math.atan((F0.z + len) / F0.zR);
   for (let k = 1; k < ng; k++) ts.push(F0.zR * Math.tan(a0 + (a1 - a0) * k / ng) - F0.z);
   // the waist itself, where the width turns round
@@ -64625,9 +64802,30 @@ function drawPop() {
   ctx.globalCompositeOperation = glowOp();
   ctx.imageSmoothingEnabled = true;
   if (same && L.key !== key2 && !L.settled) {
-    const v0 = L.view, k = V().scale / v0.scale;
-    ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * (W / 2 * (1 - k) + (v0.cx - V().cx) * V().scale), DPR * (H / 2 * (1 - k) - (v0.cy - V().cy) * V().scale));
-    ctx.drawImage(L.cv, 0, 0, L.cv.width / DPR, L.cv.height / DPR);
+    // (where a layer drawn at the view v lies in the window now: its left, top and size there)
+    const place = v => { const k = V().scale / v.scale; return [W / 2 * (1 - k) + (v.cx - V().cx) * V().scale, H / 2 * (1 - k) - (v.cy - V().cy) * V().scale, k]; };
+    const put = (cv, [x, y, k]) => { ctx.setTransform(DPR * k, 0, 0, DPR * k, DPR * x, DPR * y); ctx.drawImage(cv, 0, 0, W, H); };
+    const covers = ([x, y, k]) => x < 0.5 && y < 0.5 && x + W * k > W - 0.5 && y + H * k > H - 0.5;
+    const P = place(L.view);
+    // Zoomed out or moved past what the layer holds, the light beyond its edge is from a second one, the bench from
+    // three times as far, drawn once and again only when the view leaves that: the light ended in a hard square there
+    if (!covers(P)) {
+      const w = L.wide || (L.wide = { cv: document.createElement('canvas'), view: null });
+      if (w.R !== R || w.T !== lastTrace || w.frame !== frameKey || !covers(place(w.view))) {
+        const cw = Math.round(W * DPR), ch = Math.round(H * DPR), v = V(), s0 = v.scale;
+        if (w.cv.width !== cw || w.cv.height !== ch) { w.cv.width = cw; w.cv.height = ch; }
+        const c = w.cv.getContext('2d');
+        c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cw, ch);
+        try { v.scale = s0 / 3; drawPopOn(c, R); w.view = { cx: v.cx, cy: v.cy, scale: v.scale }; } finally { v.scale = s0; }
+        w.R = R; w.T = lastTrace; w.frame = frameKey;
+      }
+      ctx.save();
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.rect(P[0], P[1], W * P[2], H * P[2]); ctx.clip('evenodd');
+      put(w.cv, place(w.view));
+      ctx.restore();
+    }
+    put(L.cv, P);
     ctx.restore();
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
     clearTimeout(L.timer);
@@ -77494,7 +77692,14 @@ function figFill() {
   }
   figPreview();
 }
+/* (the window, or the kind just chosen, painted first: a large bench's preview takes a second. The one before stays till then) */
+let figAsk = 0;
 function figPreview() {
+  const ask = ++figAsk;
+  figDlg.querySelector('.rt-fignote').textContent = 'Drawing the preview…';
+  answerFirst(() => { if (ask === figAsk && figDlg.open) figDraw(); });
+}
+function figDraw() {
   const st = figState(), img = figDlg.querySelector('.rt-figprev img'), note = figDlg.querySelector('.rt-fignote');
   try {
     const F = makeFigure(st.preset, st.o);
@@ -78883,9 +79088,11 @@ function showImportReport(notes) {
 const importReportText = notes => 'JEKray import report for "' + project.name + '": ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') + '.\n' +
   notes.map(n => '- ' + n.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&')).join('\n') +
   '\nPlease correct the .jekray file so that it opens with none of these.\n';
+/* a bench being opened, said and painted before the work of it (a large one holds the page a second or more) */
+function opening(label, then) { toast('Opening ' + label + '\u2026'); answerFirst(then); }
 function openJekray(file) {
   const r = new FileReader();
-  r.onload = () => {
+  r.onload = () => opening(file.name, () => {
     try {
       let data;
       try { data = JSON.parse(r.result); } catch (err) { data = parseProjectText(r.result); }
@@ -78896,7 +79103,7 @@ function openJekray(file) {
     } catch (err) {
       toast(file.name + ' could not be opened: ' + err.message, true);
     }
-  };
+  });
   r.readAsText(file);
 }
 
@@ -84387,7 +84594,7 @@ const EXAMPLES = [
     ['dipole-trap', 'Optical dipole trap, rubidium', 'A focused 1064 nm beam: trap depth, frequencies and scattering.'],
     ['optical-lattice', 'Two-dimensional optical lattice', 'Four beams make a grid of traps.'],
     ['optical-tweezers', 'Optical tweezers in water', 'A bead held by an NA 1.2 objective: stiffness and forces.'],
-    ['levitated-nanoparticle', 'Levitated nanoparticle in air', 'A 150 nm silica sphere held in vacuum by a tight focus.'],
+    ['levitated-nanoparticle', 'Levitated nanoparticle in air', 'A 150 nm silica sphere held in air at 5 mbar by a tight focus.'],
     ['scattering-sphere', 'Light scattered by a 300 nm sphere', 'A silica sphere in a tight 1550 nm focus: the light it scatters collected ahead and at 90°, and a split detector that reads its place.']]],
   ['Pulses', false, [
     ['pulse-compressor', 'Grating pulse compressor', 'A grating pair takes a chirped pulse back to its transform limit.'],
@@ -85791,6 +85998,7 @@ function fillPlay() {
         if (why) return why;
         if (!opts.set) sw[key] = v;
         sweepEdited(el, path, key);
+        const row = inp.closest('tr'); if (row && row._sync) row._sync();       // (the setting's place in its new range)
       }, Object.assign({ commit: true }, opts.blank !== undefined ? { blank: opts.blank } : {}));
       inp.setAttribute('aria-label', label);
       if (opts.placeholder) inp.placeholder = opts.placeholder;
@@ -85847,7 +86055,7 @@ function fillPlay() {
             ? 'Playing at about ' + Math.max(1, Math.round(fieldRendered.rate.achieved)) + ' of the ' + Math.round(fieldRendered.rate.asked) + ' steps a second it asks for: this computer draws no more, so steps are skipped and the cycle keeps its time.'
             : isPlaying(el, path) && sweepPace() !== null && sweepPace() < 0.85
               ? 'Playing at about ' + fmtNum(+(sw.freq * sweepPace()).toPrecision(2)) + ' Hz, not ' + fmtNum(sw.freq) + ': this computer takes longer to work out and draw a step than that allows.'
-            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play starts it again.' : '';
+            : stop && !isPlaying(el, path) ? 'The field\u2019s render was stopped at step ' + stop[0] + ' of ' + stop[1] + '. Play takes it up again.' : '';
         const v0 = r ? null : sweepBack(el, path);
         back.hidden = v0 === null;
         if (v0 !== null) back.textContent = 'Back to ' + fmtNum(v0) + (unit ? (unit === '\u00b0' ? '' : ' ') + unit : '') + ', where the sweep began';
@@ -85873,9 +86081,11 @@ function fillPlay() {
     const to = e.key === 'Enter' ? trs[i][k + 1] || (trs[i + 1] || [])[0] : (trs[i + (e.key === 'ArrowUp' ? -1 : 1)] || [])[k];
     if (to) { e.preventDefault(); to.focus(); to.select(); }
   });
-  // the bench shows the diffracted field: what Play does about it, said once for every sweep
-  note.textContent = sweepShowsField() ? 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.' : '';
-  note.hidden = !note.textContent;
+  // the bench shows the diffracted field: what Play does about it, said once for every sweep, for as long as it does
+  box._refs.push(...withRefs(() => bindSync(note, () => {
+    note.textContent = sweepShowsField() ? 'The bench shows the diffracted field: a sweep plays at once, and its field is added once every step is rendered.' : '';
+    note.hidden = !note.textContent;
+  })));
   // the render workers warmed up while the sweeps are in view, so Play does not wait for them to start
   if (sweepShowsField() && swPool()) swRelease();
 }
@@ -86169,6 +86379,7 @@ async function openDemo(name, undoable) {
       if (!res.ok) throw new Error('that example could not be fetched');
       data = await res.json();
     }
+    await new Promise(r => opening(data.name || name, r));
     openProjectData(data, data.name || name); track('example', name);
     noteRecent({ kind: 'example', id: name, label: data.name || name });
     if (!undoable) { setHistory([]); setFuture([]); updateUndoButtons(); }
@@ -86700,7 +86911,7 @@ function wireTours() {
       const lo = good.reduce((a, q) => q.raw < a.raw ? q : a), hi = good.reduce((a, q) => q.raw > a.raw ? q : a);
       const at = v => scanValue(v, pts);
       result.textContent = old + did + S.metric + ' on ' + S.target + ' from ' + metricText(key, lo.raw) + ' (at ' + at(lo.v) + ') to ' +
-        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + no + lowSays + leftSays +
+        metricText(key, hi.raw) + ' (at ' + at(hi.v) + ')' + (good.length < pts.length ? '; ' + (pts.length - good.length) + ' steps read nothing' : '') + '.' + readSaid(S) + (S.peaks ? ' ' + S.peaks : '') + no + lowSays + leftSays +
         (now === null ? '' : Math.min(...range) <= now && now <= Math.max(...range) ? ' The dashed line is where it is set now.' : ' It is set at ' + at(now) + ' now, off this plot.');
     };
     // the bench changed since, by anything but the setting scanned (undone, it is the scan's again)
@@ -86725,11 +86936,11 @@ function wireTours() {
       runBtn.disabled = true; clearScan();
       let had = [], drawn = 0;
       runStudy(scanGen(el, path, target, key, n, 50), 'Scanning ' + name, n, r => {
-        const { pts, moved } = r || { pts: had };                              // (stopped: what it had read)
+        const { pts, moved, ends } = r || { pts: had };                        // (stopped: what it had read)
         runBtn.disabled = false;
         changed(false);
         if (studiesOf() !== own) { clearScan(); result.textContent = 'Stopped, as another bench was opened.'; return; }
-        keepStudy('scan', { id, part: el.name, path, setting: name, unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, points: pts.map(q => ({ ...q })) });
+        keepStudy('scan', { id, part: el.name, path, setting: name, unit, of, range, target: target.name, targetId: target.id, key, read, metric: metricName(key, target) || key, start, n, moved, peaks: ends ? scanPeaks(ends, n, range, unit) : '', points: pts.map(q => ({ ...q })) });
         showScan();
         // (drawn after each slice with the points so far, over the whole range, so its shape shows early)
       }, { tab: 'scan', slice: q => { had = q.pts; if (had.length === drawn) return; drawn = had.length; cv.style.display = 'block'; drawScan(cv, had.slice(), key, start, { name: 'scan', x: name, unit, range, measure: metricName(key, target) }); } });
@@ -87407,8 +87618,10 @@ function noteRecent(item) {
 function openRecent(r) {
   if (r.kind === 'example') return openDemo(r.id, true);
   if (r.kind === 'cloud') return openCloudBench(r.id).catch(err => toast('Could not open ' + r.label + ': ' + err.message, true));
-  try { openProjectData(JSON.parse(r.json), r.label); noteRecent(r); }
-  catch (err) { toast(r.label + ' could not be opened: ' + err.message, true); }
+  opening(r.label, () => {
+    try { openProjectData(JSON.parse(r.json), r.label); noteRecent(r); }
+    catch (err) { toast(r.label + ' could not be opened: ' + err.message, true); }
+  });
 }
 const KIND = { file: 'file', example: 'example', cloud: 'cloud' };
 function fillRecent() {
@@ -88220,7 +88433,11 @@ function workerMain() {
         setPopCoarse(coarse);
         const tStep = Date.now();
         const srcs = popSources(), key = srcs.length ? popKeyOf(lastTrace.beams, srcs) : null, vk = (args.vol ? JSON.stringify(args.vol) : '') + ck;
-        const sameB = !!key && !args.force && sent.bench === key && sent.vol === vk;
+        // (args.have: the keys of the fields the page kept for this step from a render that was stopped, whole and in full:
+        // the light still the same, there is nothing to work out)
+        const have = args.have || null, haveB = !!have && !!key && have.bench === key, haveS = have ? new Map(have.screens) : null;
+        let had = !!have && (!key || haveB);
+        const sameB = !!key && !args.force && (haveB || (sent.bench === key && sent.vol === vk));
         let R = null;
         if (key && !sameB && args.card) R = (await cardFor(args, srcs, true)) ? await popRunCard(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) }) : popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
         else if (key && !sameB) R = popRun(lastTrace.beams, srcs, { draw: true, per: popPerFor(lastTrace.beams, srcs) });
@@ -88232,6 +88449,8 @@ function workerMain() {
             if (!J) return null;
             // (its trap only where its Trap tab is open, args.traps: nothing else shows it, and it is asked for on a pause)
             const trap = !!(args.traps && args.traps.includes(id)), sk = J.key + (trap ? '|trap' : '') + ck;
+            if (have && haveS.get(id) === J.key) return { key: J.key, same: true };
+            had = false;
             if (!args.force && sent.screens.get(id) === sk) return { key: J.key, same: true };
             sent.screens.set(id, sk);
             // (a sweep's step, rendered ahead: without the Strehl ratio, whose ideal is the whole field run over again;
@@ -88241,7 +88460,8 @@ function workerMain() {
           trace: tr };
         out.ms = Date.now() - tStep;
         // (what was held coarse: a step whose fields were all sent before ran nothing, and is as its last was)
-        if (coarse) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
+        out.had = had;
+        if (coarse && !had) { if (popCoarseHit()) sent.hit = popCoarseHit(); out.coarse = sent.hit || 0; }
         setPopCoarse(0);
       } else if (kind === 'antenna') {
         // an RF lens as an antenna: its far field, its tolerance or its scan, the bench traced again as they need
@@ -89109,6 +89329,35 @@ function wireBoxFiles() {
   // a bench opened with boxes from the folders: asked once the account is known, said if any has moved on
   Promise.resolve().then(() => { if (accountLoaded) accountLoaded.then(() => { for (const b of project.boxes || []) boxNewer(b); }); });
 }
+/* The second click of a double click whose first shut what it was on (a menu's item, a window's Close): it would land on
+   whatever is behind, which nobody clicked. A press at the same place, within a double click's time of a press inside a
+   menu, a window or a dock that has gone since, does nothing at all; every other double click is as it was. */
+const SHUTS = 'dialog, [role="dialog"], [role="menu"], .rt-menu, .rt-flyout, .rt-dock', PRESS_MS = 500, PRESS_PX = 6;
+const SWALLOWED = ['mousedown', 'pointerup', 'mouseup', 'click', 'dblclick', 'contextmenu'];
+const onShow = el => el.isConnected && (el.tagName !== 'DIALOG' || el.open) && el.getClientRects().length > 0;
+const shutBox = el => (el && el.closest ? el.closest(SHUTS) : null);
+/* the box itself again, only drawn anew: the press is for it */
+const sameShut = (el, was) => { const b = shutBox(el); return !!b && b.className === was.className && b.id === was.id; };
+function wireSecondPress() {
+  if (TEST_MODE) return;                       // (the tests' own events come one on the other, all at one place)
+  let last = null, eating = false;
+  const swallow = e => { e.stopImmediatePropagation(); if (e.cancelable) e.preventDefault(); };
+  window.addEventListener('pointerdown', e => {
+    const now = performance.now(), was = last;
+    eating = false;
+    if (was && now - was.t < PRESS_MS && Math.hypot(e.clientX - was.x, e.clientY - was.y) <= PRESS_PX && !onShow(was.box) && !sameShut(e.target, was.box)) {
+      eating = true; was.t = now; swallow(e); return;                          // (a third press the same)
+    }
+    const box = shutBox(e.target);
+    last = box && e.button === 0 ? { t: now, x: e.clientX, y: e.clientY, box } : null;
+  }, true);
+  for (const t of SWALLOWED) window.addEventListener(t, e => {
+    if (!eating) return;
+    if (e.detail === 0 && t === 'click') return;                           // (a click by the keyboard, or a script's)
+    swallow(e); if (t === 'dblclick') eating = false;
+  }, true);
+  window.addEventListener('keydown', () => { eating = false; last = null; }, true);
+}
 /* Recording mode (J.kiosk, ?kiosk): the busy banner, the side panel, the notes (welcome, empty bench,
    sign-in), toasts, the minimap and the coordinates hidden, nothing selected; opts.all hides the parts rail and the
    bench tabs too. The bench fills what is left. */
@@ -89132,7 +89381,7 @@ installHooks({
   cavExperimental: () => TEST_MODE || exp('cavx'),
 });
 wirePanelSweeps(key => openSweeps('play', key));
-wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
+wireSecondPress(); wireBoxes(); wireBoxFiles(); wireRender(); wireSteer(); wireScatter(); wirePointer(); wireActions(); wireShare(); wireOpen(); wirePicker(); wireRail(); wirePacks(); wireNudges(); wireAccount(); wireCloud(); wireNews(); wireScripts(); wireDataExport(); wireFigure(); wireVideo(); wireTasters(); wireTours(); wireMenus(); wireNumbers(); wireSweepsWindow(); wireCoatDesign(); wireFilmCoats(); wireOptic(); wireMods(); wireView3d(); wireMate3d(); wireCart(); wireUsage(USAGE_CLICKS, 'jekray'); wireChallenge(); wireStep(); installHooks({ partHeadline, vecLightLayer: () => lightLayer }); wireCommands(); wireRecent(); wireAutosave(); wireFieldCard(); fieldWasmStart();
 
 if (!TEST_MODE) setInterval(updateActivity, 150);
 
@@ -89234,6 +89483,7 @@ if (!TEST_MODE) window.addEventListener('storage', e => { if (e.key === EXP_KEY 
     sweepHoldLimit(s) { setSweepHoldLimit(s); },
     // (the tests) a sweep's preview pass: how it stands, and the least full render it is made for (ms; false: none)
     sweepPreview(ms) { if (ms !== undefined) setSweepPreview(ms); return { preview: !!(fieldRendered && fieldRendered.preview), pending: !!(fieldRendered && fieldRendered.pending), job: sweepJob ? sweepJob.preview || '' : null, marked: [...fieldFrames.bench.values()].filter(v => v && v.preview).length + [...fieldFrames.screens.values()].filter(v => v && v.preview).length }; },
+    bodiesMade() { return bodiesMade; },
     sweepHold() { return { holding: sweepHolding(), drawn: drawCount }; },
     // (tests) a sweep's layers: the field held (rendering beside the play) or drawn on the bench in the last frame, and
     // a particle's scattered light held or launched in the trace on show; frames drawn so far

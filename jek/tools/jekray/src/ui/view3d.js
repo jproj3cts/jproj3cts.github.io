@@ -41,7 +41,7 @@ import { BOX_INK } from './boxes.js';
 import { lastTrace, setRoll, setTip, setZ, tippable, traceKeyNow, traceStore, traceStoreOn, zOf } from '../engines/trace.js';
 import { scatDbOf, scatFieldAt, scatReach } from '../engines/scatter-field.js';
 import {
-  beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
+  H, W, answering, beamPowerShare, benchBg, benchHoles, benchLight, bez, byPowerOn, draw, fibreSegs, fibreSplit, filterColour,
   halfSize, hornShape, moveGrip, powerFade, powerTop, rayPowerShare, symbolCanvas, rayAlpha, rayDensity, rayLegs,
   rayTops, beamSkin, requestRender, resize, segPlanes, selFibre, selection, setSelFibreId, setSelection, surfPoints,
   otherHalf, scatFadeOf, SC_FIELD_FADE, scatLevel, FSYM
@@ -476,7 +476,7 @@ export const V3D = (() => {
     R.cubeCam.position.copy(dir.multiplyScalar(3)); R.cubeCam.quaternion.copy(R.camera.quaternion); R.cubeCam.updateMatrixWorld();
   }
   function need0() { if (R) need(); }
-  function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; draw(); }); }
+  function need() { if (!R || R.queued) return; R.queued = true; requestAnimationFrame(() => { R.queued = false; if (answering()) { setTimeout(need, 0); return; } draw(); }); }
   const sceneBg = () => { const c = new T.Color(benchBg()); const hsl = {}; c.getHSL(hsl); return hsl.l > 0.5 ? '#e9e3d8' : '#101417'; };   // a warm grey room round the paper bench, near-black round the dark
 
   /* ---------- keeping up with the bench ---------- */
@@ -532,6 +532,9 @@ export const V3D = (() => {
     // (the point under the target, where the picture's middle is: off the canvas's own by its shift, lensShift)
     const c = tablePointNdc(R.w ? 2 * (R.shift || 0) / R.w : 0, R.h ? -2 * (R.shiftY || 0) / R.h : 0), v = curBench().view;
     if (!c || !v) return;
+    // (looking where there is no part, zoomed far out or away over the bench: the 2D view stays where it was, not an empty grid)
+    const seen = (cx, cy) => { const hw = 0.5 * W / v.scale, hh = 0.5 * H / v.scale; return project.elements.some(e => e.bench === curBench().id && Math.abs(e.x - cx) < hw && Math.abs(e.y - cy) < hh); };
+    if (W && H && !seen(c[0], c[1]) && seen(v.cx, v.cy)) return;
     // (while the camera is only where opening the view put it, the 2D view as it was is kept, to go back to: setOn)
     if (s) s.flat = same ? s.flat || { cx: v.cx, cy: v.cy } : null;
     v.cx = +c[0].toFixed(2); v.cy = +c[1].toFixed(2);

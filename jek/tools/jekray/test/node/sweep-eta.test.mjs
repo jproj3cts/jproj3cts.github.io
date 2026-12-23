@@ -36,3 +36,11 @@ test('a render is said in that time, and one without workers as before', () => {
   assert.match(sweepEta(j), /^about [45] min( \d+ s)? left$/);         // (20 to start and 2 at work, 29 s each, two at once)
   assert.match(sweepEta({ t0: performance.now() - 20000, i0: 0, i: 2, n: 12 }), /^about 1 min 40 s left$/);
 });
+test('steps kept from before a pause, which come in at once, do not make the time left too short', () => {
+  const C = poolClock(2); let t = 0;
+  for (const W of ['a', 'b', 'a', 'b']) { C.step(W, t); t += 20; C.skip(W); }
+  C.step('a', t); C.step('b', t);
+  assert.ok(Number.isNaN(C.left(10, t + 1000)), 'said from the kept steps');
+  C.step('a', t + 30000); C.step('b', t + 30000);
+  assert.ok(Math.abs(C.left(10, t + 30000) - 180) < 1, 'ten to start and two at work, two at once, 30 s each');
+});

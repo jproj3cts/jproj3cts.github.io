@@ -76,7 +76,7 @@ export function analysesPanel(asm, P, F, st, redraw) {
   else if (view === 'psf' && huy) {
     const hk = key + '|huy|' + deg + '|' + st.wave;
     if (anaCache.has(hk)) huyView(body, A, anaCache.get(hk));
-    else huyPending(body, hk, () => huygensPlan(A, deg, st.wave), redraw);
+    else { const was = huyPending(body, hk, () => huygensPlan(A, deg, st.wave), redraw, sameWork(A, P) + deg + '|' + st.wave); if (was) huyView(body, A, was); }
   }
   else if (view === 'psf') psfView(body, A, cached(key + '|psf|' + deg + '|' + st.wave, () => psfAnalysis(A, deg, st.wave, 64, 4)), cached(key + '|spot', () => c.fields.map(f => spotDiagram(A, f.deg, 21)))[st.field]);
   else if (view === 'ri') riView(body, A, cached(key + '|ri', () => relIllum(A, 21, 64)));
@@ -273,18 +273,25 @@ function psfView(body, A, F, spot) {
 }
 /* the Huygens PSF is summed a few rows at a time, the page kept live, and drawn when done; one at a time */
 let huyJob = null;
-function huyPending(body, key, plan, redraw) {
-  const el = h('p', { class: 'rt-lsub', role: 'status' }, 'Summing the wavelets…');
+/* what: the design's parts and conditions, and the view's own choices (a field, a wavelength, a picture). While the design alone moves (an optimiser at work),
+   the job on is let finish and the last made for the same choices is given back, to stay on show: the design moves
+   faster than one is made, and none would ever be seen */
+let huyLast = null, imLast = null;
+const sameWork = (A, P) => JSON.stringify([P.parts.map(q => q.id), A.c]);
+const lastMade = (last, what) => (last && last.what === what ? last.v : null);
+const ofBefore = last => (last ? 'The design as it was a moment ago. ' : '');
+function huyPending(body, key, plan, redraw, what) {
+  const last = lastMade(huyLast, what), pre = ofBefore(last), el = h('p', { class: 'rt-lsub', role: 'status' }, pre + 'Summing the wavelets…');
   body.append(el);
-  if (huyJob && huyJob.key === key) { huyJob.el = el; return; }
+  if (huyJob && (huyJob.key === key || huyJob.what === what)) { Object.assign(huyJob, { el, pre }); return last; }
   if (huyJob) huyJob.cancelled = true;
-  const job = huyJob = { key, el, cancelled: false };
+  const job = huyJob = { key, what, el, pre, cancelled: false };
   const finish = v => {
     if (job.cancelled) return;
     anaCache.set(key, v);
     if (anaCache.size > 40) anaCache.delete(anaCache.keys().next().value);
-    huyJob = null;
-    if (job.el.isConnected) redraw();
+    huyJob = null; huyLast = v && { what, v };
+    if (job.el.isConnected) (redraw.late || redraw)();
   };
   setTimeout(() => {
     if (job.cancelled) return;
@@ -296,11 +303,12 @@ function huyPending(body, key, plan, redraw) {
       let done = false;
       while (!done && performance.now() - t < 30) done = huygensRows(P, 1);
       if (done) { finish(huygensFinish(P)); return; }
-      job.el.textContent = 'Summing the wavelets… ' + Math.floor(100 * P.next / P.rows) + '% (' + P.N + ' rays across, ' + P.per.length + (P.per.length > 1 ? ' wavelengths)' : ' wavelength)');
+      job.el.textContent = job.pre + 'Summing the wavelets… ' + Math.floor(100 * P.next / P.rows) + '% (' + P.N + ' rays across, ' + P.per.length + (P.per.length > 1 ? ' wavelengths)' : ' wavelength)');
       setTimeout(step, 0);
     };
     step();
   }, 0);
+  return last;
 }
 function huyView(body, A, H) {
   if (!H) { body.append(h('p', { class: 'rt-lsub' }, 'The chief ray of this field does not reach the image.')); return; }
@@ -401,8 +409,9 @@ function tfmView(body, A, asm, P, key, st, redraw) {
   body.append(h('div', { class: 'rt-lchips' }, numIn('Frequency, cycles/mm', st.tfNu, v => { if (v > 0) { st.tfNu = v; redraw(); } }, { min: '0' }),
     numIn('Focus over ± mm', st.tfSpan, v => { if (v > 0) { st.tfSpan = v; redraw(); } }, { min: '0' })));
   const k = key + '|tfm|' + st.tfNu + '|' + st.tfSpan;
-  if (!anaCache.has(k)) { imPending(body, k, () => throughFocusPlan(asm, P, st.tfNu, st.tfSpan, 31, 32), redraw, 'Tracing through focus'); return; }
-  const T = anaCache.get(k), xs = T.dz, series = [];
+  const T = anaCache.has(k) ? anaCache.get(k) : imPending(body, k, () => throughFocusPlan(asm, P, st.tfNu, st.tfSpan, 31, 32), redraw, sameWork(A, P) + k.slice(key.length), 'Tracing through focus');
+  if (!T) return;
+  const xs = T.dz, series = [];
   T.fields.forEach((f, i) => { series.push({ label: anFmt(f.deg, 4) + FU + ' T', colour: waveColour(i), xs, ys: f.tan }); series.push({ label: anFmt(f.deg, 4) + FU + ' S', colour: waveColour(i), dash: true, xs, ys: f.sag }); });
   linePlot(body, { label: 'Through-focus MTF', x: { kind: 'len', title: 'Image plane moved from where the design has it' }, y: { kind: 'plain', title: 'Modulation at ' + anFmt(T.nu, 4) + ' cycles/mm' }, xr: [-T.span, T.span], yr: [0, 1.02],
     series, xName: 'focus', H: 280, csv: { name: 'through-focus MTF', cols: ['focus shift (mm)'].concat(T.fields.flatMap(f => [f.deg + ' ' + FU_CSV + ' T', f.deg + ' ' + FU_CSV + ' S'])), rows: () => xs.map((d, i) => [d, ...T.fields.flatMap(f => [f.tan[i], f.sag[i]])]) } });
@@ -575,13 +584,13 @@ function drawPicture(parent, pic, label) {
   return cv;
 }
 let imJob = null;
-function imPending(body, key, start, redraw, label) {
+function imPending(body, key, start, redraw, what, label) {
   label = label || 'Forming the image';
-  const el = h('p', { class: 'rt-lsub', role: 'status' }, label + '…');
+  const last = lastMade(imLast, what), pre = ofBefore(last), el = h('p', { class: 'rt-lsub', role: 'status' }, pre + label + '…');
   body.append(el);
-  if (imJob && imJob.key === key) { imJob.el = el; return; }
+  if (imJob && (imJob.key === key || imJob.what === what)) { Object.assign(imJob, { el, pre }); return last; }
   if (imJob) imJob.cancelled = true;
-  const job = imJob = { key, el, cancelled: false };
+  const job = imJob = { key, what, el, pre, cancelled: false };
   setTimeout(() => {
     if (job.cancelled) return;
     const plan = start();
@@ -591,17 +600,18 @@ function imPending(body, key, start, redraw, label) {
       let done = false;
       while (!done && performance.now() - t < 40) done = plan.next();
       if (done) {
-        anaCache.set(key, plan.result());
+        const v = plan.result(); anaCache.set(key, v); imLast = { what, v };
         if (anaCache.size > 40) anaCache.delete(anaCache.keys().next().value);
         imJob = null;
-        if (job.el.isConnected) redraw();
+        if (job.el.isConnected) (redraw.late || redraw)();
         return;
       }
-      job.el.textContent = label + '… ' + Math.floor(100 * plan.done / plan.steps) + '%';
+      job.el.textContent = job.pre + label + '… ' + Math.floor(100 * plan.done / plan.steps) + '%';
       setTimeout(step, 0);
     };
     step();
   }, 0);
+  return last;
 }
 function imsimView(body, A, P, st, key, redraw) {
   const c = A.c, chip = (on, label, fn, attrs) => h('button', Object.assign({ type: 'button', class: 'rt-lchip', 'aria-pressed': String(on), onclick: fn }, attrs || {}), label);
@@ -641,8 +651,9 @@ function imsimView(body, A, P, st, key, redraw) {
   const at = [0, (Math.sign(paraxHeight(S0, fmax)) || 1) * yIn], moved = !whole && yIn < yAt - 1e-9;
   const o = whole ? { grid: 4 } : { mode: 'patch', at, pitch: st.imPitch / 1000, grid: 3 };
   const k = key + '|imsim|' + (own ? 'own' + imOwnId : 'chart') + '|' + st.imAt + '|' + (whole ? '' : st.imPitch);
-  if (!anaCache.has(k)) { imPending(body, k, () => imsimPlan(A, pic, o), redraw); return; }
-  const R = anaCache.get(k), row = h('div', { class: 'rt-lpair' }), left = h('div'), right = h('div');
+  const R = anaCache.has(k) ? anaCache.get(k) : imPending(body, k, () => imsimPlan(A, pic, o), redraw, sameWork(A, P) + k.slice(key.length));
+  if (!R) return;
+  const row = h('div', { class: 'rt-lpair' }), left = h('div'), right = h('div');
   row.append(left, right); body.append(row);
   left.append(h('h3', null, 'The picture'));
   drawPicture(left, pic, 'The picture, as the object');

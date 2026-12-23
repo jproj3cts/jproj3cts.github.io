@@ -1,4 +1,4 @@
-import { sweepsListChanged, sweepsSync } from './sweeps-window.js';
+import { swBusyNow, sweepsListChanged, sweepsSync } from './sweeps-window.js';
 import { fmtFs, fmtFs2, fmtLen } from '../core/format.js';
 import { hooks } from '../core/hooks.js';
 import { facesCross } from '../core/mask.js';
@@ -11,7 +11,7 @@ import { partNm } from '../engines/part-light.js';
 import { setFibreNetMemo } from '../engines/fibre.js';
 import { stepStore } from '../engines/sweep-store.js';
 import { isNetPd, netPdReading } from '../engines/detector.js';
-import { getCss, inkA, renderNow } from './render.js';
+import { answerFirst, getCss, inkA, renderNow } from './render.js';
 import { getPath, holdSettings, setParam } from '../state/params.js';
 import {
   allSweeps, animLast, clockT, fieldFramesOf, fieldRendered, pauseAll, playStep, playing, renderedPeriod,
@@ -23,7 +23,7 @@ import { scatterStudied } from '../engines/scatter.js';
 import { loopReading } from '../engines/elec.js';
 import { loopOf, loopStand } from '../engines/loop.js';
 import { ccdRead } from '../engines/ccd.js';
-import { laserAt } from '../engines/cavity.js';
+import { findCavities, laserAt } from '../engines/cavity.js';
 import { darkLine, mostMisses, noSource, underFloor } from '../engines/dark.js';
 import { cavityShort } from '../engines/gauss-cavity.js';
 import { syncPanel } from './panel.js';
@@ -643,7 +643,7 @@ export function scanBench(el, path, v) {
    (moved), as the steps to come would be another bench's. */
 export function* scanGen(el, path, target, key, n, ms) {
   pauseAll();
-  const { min, max } = el.sweeps[path], pts = [];
+  const { min, max } = el.sweeps[path], pts = [], ends = [];
   n = Math.round(clamp(n || 41, 2, 1001));
   // (a laser's figures are its steady state's: none of the light that reaches the mirror is added up for them)
   const steady = (metricByKey(key) || {}).fam === 'laser';
@@ -653,13 +653,28 @@ export function* scanGen(el, path, target, key, n, ms) {
     // (a step the part cannot be at reads nothing: read as it is held at its limit, it would be a flat line of one value)
     const lim = sweepLimit(el, path, v);
     let under = null, left = false, why = lim === null ? '' : 'it is limited to ' + plainTxt(lim) + (lim > v ? ' or more' : ' or less');
-    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; const x = metricRaw(target, key); if (!steady) { under = x ? null : underFloor(target); left = cavityShort(target); } return x; }, () => ({ i, n, pts }));
+    const r = yield* run.read(() => setParam(el, path, v), () => { if (!why) { const x = el.type === 'lens' && facesCross(el, elementSurfaces(el)); if (x) why = 'faces ' + (x[0] + 1) + ' and ' + (x[0] + 2) + ' of the lens cross'; } if (why) return null; if (i < 2) ends[i] = cavWaves(); const x = metricRaw(target, key); if (!steady) { under = x ? null : underFloor(target); left = cavityShort(target); } return x; }, () => ({ i, n, pts }));
     if (r.moved) return { pts, n, moved: true };
     pts.push({ v, raw: r.v !== null && isFinite(r.v) ? r.v : null, ...(why ? { why } : under ? { under: under.floor } : {}), ...(left ? { left } : {}) });
     if (i < n - 1 && !(yield* run.turn(() => ({ i: i + 1, n, pts })))) return { pts, n, moved: true };
   }
   run.end();
-  return { pts, n, moved: false };
+  return { pts, n, moved: false, ends };
+}
+/* each cavity on the bench as traced now: how many waves its round trip is long, and its finesse */
+const cavWaves = () => findCavities().filter(c => c.finesse).map(c => ({ id: c.id, name: c.name, waves: c.Lopt / c.lam0, finesse: c.finesse }));
+/* A scan across a cavity's resonances, said where its steps cannot show them: wider apart than a resonance is, or the
+   cavity held on resonance, which has none to scan across. ends: cavWaves at the scan's first two steps; '' for nothing to say */
+export function scanPeaks(ends, n, range, unit) {
+  const out = [], step = Math.abs(range[1] - range[0]) / (n - 1), say = x => (unit === 'mm' ? fmtLen(x) : +x.toPrecision(2) + (unit ? ' ' + unit : ''));
+  for (const a of (ends && ends[0]) || []) {
+    const b = (ends[1] || []).find(q => q.id === a.id), dw = b ? Math.abs(b.waves - a.waves) * a.finesse : 0;       // (a step, in resonances' widths)
+    if (((project.cavityLock || {})[a.id] || 'lock') === 'lock') { if (dw * (n - 1) > 1) out.push(a.name + ' is kept on resonance all through this scan (its Laser setting, in the Cavity tab), so no peaks show. Set it to As built to scan across them.'); continue; }
+    if (!(dw > 1)) continue;
+    const need = Math.ceil(4 * dw * (n - 1)) + 1;
+    out.push('The steps are ' + say(step) + ' apart and a resonance of ' + a.name + ' is ' + say(step / dw) + ' wide, so peaks can fall between them: ' + (need <= 1001 ? need + ' steps would show them.' : 'scan a shorter range.'));
+  }
+  return out.join(' ');
 }
 /* the whole scan at once (a script, the tests) */
 export function scanSweep(el, path, target, key, n) { return scanGen(el, path, target, key, n).next().value.pts; }
@@ -688,7 +703,8 @@ export function runStudy(gen, what, n, done, opts = {}) {
     if (opts.slice && !job.stopped) opts.slice(r.value);
     if (r.value.wait) Promise.race([r.value.wait, job.halt]).then(step); else setTimeout(step, 0);
   };
-  setTimeout(step, 0);
+  // (said at the press, the first step only once that is painted: one step can hold the page for seconds)
+  if (TEST_MODE) setTimeout(step, 0); else { swBusyNow(); answerFirst(step); }
   return job;
 }
 

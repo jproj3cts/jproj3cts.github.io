@@ -87,7 +87,7 @@ const cavShown = (c, S) => (lasing(c) ? cavCold(S, c.gained) : S);
 const cavNoneOf = (id, S) => { if (S && !S.res) return 'faint'; const N = S ? null : cavNone.get(id); return N && N.trace === lastTrace ? N.why : null; };
 function cavityCard(c) {
   const box = h('div', { class: 'rt-cavity' });
-  const head = h('h3', null, c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : ''));
+  const head = h('h3');
   const lockSel = selectField('Laser', [['lock', 'Locked to its strongest resonance'], ['built', 'As built (its own frequency and lengths)']],
     () => (project.cavityLock && project.cavityLock[c.id]) || 'lock',
     v => { project.cavityLock = Object.assign({}, project.cavityLock, { [c.id]: v }); cavSolved.delete(c.id); cavRunCache.delete(lastTrace); }, { wide: true });
@@ -100,6 +100,10 @@ function cavityCard(c) {
     zoomControls(cv, () => plotZoom(pseudo, 'scan'), () => drawCavityScan(cv, c, pseudo), () => true), modesBox, note);
   let sig = '', modesFor = null;
   const refresh = () => {
+    // (the cavity as the trace on show has it: a mirror moved is the same loop, with a length and a mode of its own)
+    c = findCavities().find(q => q.id === c.id) || c;
+    const title = c.name + ': ' + (c.kind === 'linear' ? 'linear, ' : 'ring, ') + c.names.join(' \u2192 ') + (c.kind === 'ring' ? ' \u2192 ' + c.names[0] : '');
+    if (head.textContent !== title) head.textContent = title;
     let S = cavSolved.get(c.id);
     if (S && S.trace !== lastTrace) S = null;
     const laser = lasing(c), bare = c.gained !== 1 ? ', without the gain' : '';
@@ -159,6 +163,8 @@ function cavityCard(c) {
     const s2 = JSON.stringify(rows);
     if (s2 !== sig) { sig = s2; dl.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
     drawCavityScan(cv, c, pseudo);
+    // (the modes of the bench as it was are not this cavity's: gone until its own are worked out)
+    if (!P && modesFor) { modesFor = null; modesBox.replaceChildren(); }
     // its own modes, from the round trip: once per solve
     if (P && modesFor !== P) {
       modesFor = P;
@@ -252,6 +258,9 @@ function drawCavityScan(cv, c, pseudo) {
 export let benchTab = 'bench';
 // the Bench panel's list: the bench whose parts it shows, and the bench on show when it was chosen
 let listTab = null, listShown = null;
+// the cavity whose tab was up when a change to the bench undid it: its tab comes back with it
+let cavLost = '';
+const cavIds = cavs => cavs.map(c => c.id).join('\n');
 export function setBenchTab(v) { return (benchTab = v); }
 /* the Bench panel's list, by kind: free-space parts, the fibre network, circuits, chips, objects brought in, drawings */
 const LIST_KINDS = [['free', 'Free space'], ['fibre', 'Fibre'], ['elec', 'Circuits'], ['pic', 'Photonic'], ['stl', 'Objects'], ['draw', 'Drawings']];
@@ -264,12 +273,23 @@ export function renderOverview() {
   panel.append(title);
   // a bench with a cavity gets a Cavity tab, boxed in orange so it is plain there is one
   const cavs = project.elements.length ? findCavities() : [];
-  if (!cavs.length) benchTab = 'bench';
+  if (cavLost && benchTab === 'bench' && cavs.some(c => c.id === cavLost)) benchTab = 'cavity';
+  if (cavs.length) cavLost = '';
+  else benchTab = 'bench';
+  // a cavity made or undone by a change to the bench, with the panel out: the tab and the cards follow it (not while
+  // something in the panel is being typed in or dragged)
+  const ids = cavIds(cavs), at = panel; let asked = false;
+  bindSync(title, () => {
+    if (asked || cavIds(project.elements.length ? findCavities() : []) === ids) return;
+    const a = document.activeElement; if (a && a.tagName === 'INPUT' && a.type !== 'checkbox' && at.contains(a)) return;
+    asked = true; if (benchTab === 'cavity' && cavs.length) cavLost = cavs[0].id;
+    queueMicrotask(() => { if (title.isConnected) renderPanel(); });
+  });
   if (cavs.length) {
     const tabs = h('div', { class: 'rt-tabs' });
     for (const [key, label] of [['bench', 'Bench'], ['cavity', cavs.length > 1 ? 'Cavities (' + cavs.length + ')' : 'Cavity']])
       tabs.append(h('button', { class: 'rt-tab' + (key === 'cavity' ? ' cav' : '') + (benchTab === key ? ' on' : ''), type: 'button',
-        onclick: () => { benchTab = key; renderPanel(); } }, label));
+        onclick: () => { benchTab = key; cavLost = ''; renderPanel(); } }, label));
     panel.append(tabs);
     if (benchTab === 'cavity') { for (const c of cavs) panel.append(cavityCard(c)); return; }
   }

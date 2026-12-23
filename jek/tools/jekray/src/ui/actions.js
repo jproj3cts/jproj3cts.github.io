@@ -279,7 +279,7 @@ export function benchMenu(X, Y, hit, at, in3d) {
     // out of the bench and the light until unsuppressed: the parts list keeps it, struck through
     { label: n > 1 ? 'Suppress ' + n + ' parts' : 'Suppress', fn: () => suppressEls(list, true) }, '-',
     ...project.benches.filter(b => !list.every(x => x.bench === b.id)).map(b => ({ label: 'Move to ' + b.name, fn: () => moveToTab(list, b.id) })),
-    { label: 'Zoom to selection', key: 'Z', fn: in3d ? () => V3D.zoomSel() : zoomToSelection }, ...hooks.boxMenu(list)]);
+    { label: 'Zoom to selection', key: 'Z', fn: zoomToSelection }, ...hooks.boxMenu(list)]);
 }
 
 /* ---------- View navigation and the minimap ---------- */
@@ -299,7 +299,8 @@ function zoomTo(els) {
   Object.assign(V(), { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, scale: Math.min(200, Math.max(0.05, sc)) });
   scheduleSave(); requestRender();
 }
-export function zoomToSelection() { const list = selection(); if (list.length) zoomTo(list); else fitView(); }
+/* (the 3D view's own camera while that is the view: the 2D one, out of sight, stays as it is) */
+export function zoomToSelection() { if (V3D.active()) { V3D.zoomSel(); return; } const list = selection(); if (list.length) zoomTo(list); else fitView(); }
 /* The minimap: everything on this tab small, with the view as a rectangle; shown only when
    some of it is off screen. Click or drag on it to move the view there. */
 let miniMap = null;

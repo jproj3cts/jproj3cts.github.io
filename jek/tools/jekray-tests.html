@@ -8341,6 +8341,24 @@ const TESTS = [
   },
   { group: 'The 3D view' },
   {
+    name: 'View › Zoom to selection in 3D moves the 3D camera, not the 2D view behind it',
+    why: 'a mirror selected and the menu item clicked in 3D: the camera is nearer the mirror (1), the 2D view where it was (1)',
+    want: 2, tol: 0, unit: ' of 2',
+    run: async J => {
+      const V = J.view3d, W = ms => new Promise(r => setTimeout(r, ms));
+      try {
+        J.load(bench('zoom', [src({}), { type: 'mirror', name: 'M', x: 80, y: 0, angle: 135, length: 12 }]));
+        await V.set(true); J.select('M'); await W(500);
+        const v0 = JSON.stringify(J.serialize().view), c0 = V.camera(), far = c => Math.hypot(c.p[0] - c.t[0], c.p[1] - c.t[1], c.p[2] - c.t[2]);
+        rigDoc().getElementById('btnZoomSel').click();
+        for (let i = 0; i < 20 && far(V.camera()) >= 0.9 * far(c0); i++) await W(200);
+        const c1 = V.camera();
+        if (far(c1) >= 0.9 * far(c0) || JSON.stringify(J.serialize().view) !== v0) console.log('zoomed', far(c0), far(c1), v0, JSON.stringify(J.serialize().view));
+        return (far(c1) < 0.9 * far(c0) ? 1 : 0) + (JSON.stringify(J.serialize().view) === v0 ? 1 : 0);
+      } finally { await V.set(false); }
+    },
+  },
+  {
     name: 'Arrow keys pan an angled 3D camera along the screen axes',
     why: 'The old target moves left and down on screen as the camera moves right and up. Opposite arrows with Space return the camera without nudging the selected mirror.',
     want: 1, tol: 0, unit: '',

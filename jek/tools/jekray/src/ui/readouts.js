@@ -304,10 +304,10 @@ function updateReadoutsIn(container, el) {
     });
     parts = [rows, (all.length > 1 ? (few.length < all.length ? 'The first ' + few.length + ' of ' + all.length + ' wavelengths, for' : 'For') : 'At ' + all[0][0] + ' nm, for') + ' the light ' + (came.size ? 'arriving' : 'arriving square on') + '. Angles from the grating’s normal.'];
   } else if (el.type === 'stl') {
-    const sz = meshSize(el), M = el.mesh, hit = (lastTrace && lastTrace.blocked && lastTrace.blocked[el.id]) || 0;
+    const sz = meshSize(el), M = el.mesh, hit = blockedPct(el);
     const base = [['Size (along, across, up)', sz.map(v => fmtLen(v)).join(' \u00d7 ')], ['Triangles', M ? String(M.n) : 'none'], ['From', M && M.file ? M.file : '\u2014']];
     parts = el.material && typeof el.material === 'object' && !el.stock ? glassReadout(el, base)
-      : [[...base, ['Stops light', hit > 0 ? 'yes: the rays and beams that meet it end there' : 'none meets it']], null];
+      : [[...base, ['Stops light', hit > 1e-3 ? 'yes: ' + (+hit.toPrecision(4)) + '% of what the sources that meet it emit' : 'none meets it']], null];
   } else if (el.type === 'prism' || el.type === 'cube') {
     parts = glassReadout(el);
   } else if (el.type === 'crystal') {

@@ -35,6 +35,19 @@ test('a solid over part of a Gaussian beam passes the share outside it, and only
   }
 });
 
+// (US-218: its readout counted the rays that ended on it, and said no light met it where a whole beam stopped)
+test('a solid\u2019s own reading is the share it stops, of a beam as of rays, and nothing where the light misses it', async () => {
+  const { engine } = await import('../../headless.mjs'), E = await engine(), { blockedPct } = await import('../../src/engines/pd-cavity.js');
+  const took = async (e, side, m, src = laser) => { const B = await bench([src, slab(e, side), det], m); B.trace(); return blockedPct(E.ST.project.elements.find(p => p.id === 'T')); };
+  const w = W0 * Math.hypot(1, 40 * 633e-6 / (Math.PI * W0 * W0));
+  for (const m of ['gauss', 'field']) {
+    near(await took(-20, 1, m), 100, 0.01, m + ': all of it');
+    near(await took(0.5, 1, m), 50 * (1 - erf(Math.SQRT2 * 0.5 / w)), 0.6, m + ': part of it');
+    near(await took(12, 1, m) || 0, 0, 1e-6, m + ': clear of it');
+  }
+  near(await took(-20, 1, 'rays', { ...laser, rays: 11, width: 2 }), 100, 1e-9, 'rays');
+});
+
 test('a solid\u2019s edge cuts the field as a knife edge does: the same light, the same fringes on a camera', async () => {
   const B1 = await bench([laser, slab(0.4, 1), cam]); B1.trace(); const A = B1.ccd('C', { frame: true });
   let best = null;

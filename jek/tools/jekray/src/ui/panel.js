@@ -152,6 +152,8 @@ export function numInput(id, get, onValue, opts = {}) {
   const tryValue = v => { if (opts.onTake) opts.onTake(); const r = onValue(v); return r === false ? 'That cannot be used here' : typeof r === 'string' ? r : ''; };
   // the entry finished: the box shows what is kept, and says why if that is not what was typed
   const finish = (why, at) => { fill(); inp._refused = !!why; boxNote(inp, why ? refusalText(why, inp.value) : '', at); };
+  // a double click picks the whole number (the browser's own leaves out a minus sign, or all but one side of the point)
+  inp.addEventListener('dblclick', () => inp.select());
   // taken only once typed (Enter, or leaving the field): for a value that rebuilds the part, so
   // its first digit alone (the 1 of 12 branches) does not take effect on the way
   if (opts.commit) {

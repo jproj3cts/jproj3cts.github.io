@@ -5444,6 +5444,23 @@ const TESTS = [
   },
   { group: 'Working with several elements' },
   {
+    name: 'A number box double-clicked has the whole of its number picked, a minus sign too',
+    why: 'the browser\u2019s own double click picks a word: the 23 of -23, so what is typed next lands after the minus (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms));
+      const box = n => d.getElementById([...d.querySelectorAll('#panel label')].find(l => l.textContent.trim().startsWith(n)).htmlFor);
+      const said = () => { const n = d.getElementById('boxNote'); return n && !n.hidden ? n.textContent : ''; };
+      const put = (inp, t) => { inp.focus(); inp.value = t; inp.dispatchEvent(new W.Event('input', { bubbles: true })); inp.dispatchEvent(new W.Event('change', { bubbles: true })); return said(); };
+      J.load(bench('dbl', [src({ name: 'L', x: -23.5, rays: 5 })]));
+      J.select('L'); await wait(50);
+      const inp = box('X'); inp.focus(); inp.setSelectionRange(1, 3);
+      inp.dispatchEvent(new W.MouseEvent('dblclick', { bubbles: true }));
+      const all = inp.value === '-23.5' && inp.selectionStart === 0 && inp.selectionEnd === 5, why = put(inp, '--100');
+      return all && J.byName('L').x === -23.5 && /not a number: -23.5 kept/.test(why) ? 1 : 0;
+    },
+  },
+  {
     name: 'A number box reads the whole entry or none of it: \u201c-12,5\u201d and \u201c5+5\u201d put the old value back, say why at the box and leave no Undo step',
     why: 'the start of an entry taken as the whole of it is a wrong number on the bench with nothing said (1 when all hold)',
     want: 1, tol: 0, unit: '',

@@ -18,6 +18,7 @@ import { lastTrace, zOf } from './trace.js';
 import { popKeyOf, popRun } from './beam-tree.js';
 import { trapBeams, trapLegAt, trapMedium, trapSolve } from './diffraction.js';
 import { beamFrame } from './phase-screen.js';
+import { pupilTake } from './pupil-sum.js';
 import { stepClaim, stepKeep, stepMaps, stepTouch } from './sweep-store.js';
 import { cavExperimental, cavUnchecked, cavitySolve, cavityModes, cavityPlan } from './scatter-cavity.js';
 import { PUP_FRESNEL, pupApplyChains, pupChains, pupGmres, pupGrid, pupLock, pupMapAt, pupReturns, pupilPlan } from './scatter-pupil.js';
@@ -141,18 +142,20 @@ export function scatterWaves(parts, C, nMed, size, zRef = BEAM_Z) {
         s * (e[0] * ex[2] + e[2] * ey[2] + e[4] * dd[2]), -s * (e[1] * ex[2] + e[3] * ey[2] + e[5] * dd[2]));
     };
     if (q.P) {
-      const { X, Y, RHO, U, W, n, k, lamM, Rf } = q.P;
+      // (its own samples near the focus; away from it, or for a particle wider than they can follow, finer ones: engines/pupil-sum.js)
+      const T = size === null ? { grids: [[q.P, 1]] } : pupilTake(q.P, px, py, pz, size, true);
       notes.pupils++;
-      for (let o = 0; o < n; o++) {
+      if (T.coarse) notes.unsampled = true;
+      // a plane wave is square to its direction (the pupil's field is square to the ray to the focus, a hair off it when the particle is off the focus)
+      const wave = (dv, e) => { const lr = e[0] * dv[0] + e[2] * dv[1] + e[4] * dv[2], li = e[1] * dv[0] + e[3] * dv[1] + e[5] * dv[2]; for (let m = 0; m < 3; m++) { e[2 * m] -= lr * dv[m]; e[2 * m + 1] -= li * dv[m]; } push(dv, e); };
+      if (T.sum) T.sum.d.forEach((dv, i) => wave(dv, T.sum.E[i].map(v => v * T.b)));
+      for (const [{ X, Y, RHO, U, W, n, k, lamM, Rf }, share] of T.grids) for (let o = 0; o < n; o++) {
         const vx = px - X[o], vy = py - Y[o], r = Math.sqrt(vx * vx + vy * vy + pz * pz), dv = [vx / r, vy / r, pz / r];
         // this sample's term of the pupil sum (vfAt), i / lam and the sphere's own path with it
-        const ph = -k * (r - RHO[o]) - k * Rf + Math.PI / 2, w = pz / (r * r) * W[o] / lamM, c = Math.cos(ph) * w, sn = Math.sin(ph) * w;
+        const ph = -k * (r - RHO[o]) - k * Rf + Math.PI / 2, w = share * pz / (r * r) * W[o] / lamM, c = Math.cos(ph) * w, sn = Math.sin(ph) * w;
         const e = [0, 0, 0, 0, 0, 0];
         for (let m = 0; m < 3; m++) { e[2 * m] = U[2 * m][o] * c - U[2 * m + 1][o] * sn; e[2 * m + 1] = U[2 * m][o] * sn + U[2 * m + 1][o] * c; }
-        // a plane wave is square to its direction (the pupil's field is square to the ray to the focus, a hair off it when the particle is off the focus)
-        const lr = e[0] * dv[0] + e[2] * dv[1] + e[4] * dv[2], li = e[1] * dv[0] + e[3] * dv[1] + e[5] * dv[2];
-        for (let m = 0; m < 3; m++) { e[2 * m] -= lr * dv[m]; e[2 * m + 1] -= li * dv[m]; }
-        push(dv, e);
+        wave(dv, e);
       }
     } else {
       const e = trapLegAt(q.leg, px, py, pz);
@@ -374,6 +377,7 @@ export function* scatterGen(el, R, opts) {
   if (pick.mieShape) flags.push('mieShape');
   if (Math.abs(nMed - nBench) > 1e-3) flags.push('medium');
   if (W.notes.varies) flags.push('varies');
+  if (W.notes.unsampled) flags.push('unsampled');
   if (TB.skipped.length) flags.push('skipped');
   if (trapMiss) flags.push('notrap');
   const out = { model, auto: pick.auto, shape: P.shape, D: P.D * 1e9, L: P.L * 1e9, rEq: P.rEq, mat: el.trapMat, np: [npr, npi], m: [mr, mi], nMed, nBench, nm, k,
@@ -447,7 +451,7 @@ export function* scatterGen(el, R, opts) {
         for (const [li, LS] of allSpec.entries()) {
           const half = 4 * Math.max(LS.w0, 0.004), h = 2 * half / NS, smp = [];
           const fieldAt = (u, v) => {
-            const Pt = [0, 1, 2].map(q => C[q] + u * PP.ex[q] + v * PP.ey[q]), W = scatterWaves([LS.q], Pt, nMed, 0, zRef).launches[0], e = W && W.n ? W.E : null;
+            const Pt = [0, 1, 2].map(q => C[q] + u * PP.ex[q] + v * PP.ey[q]), W = scatterWaves([LS.q], Pt, nMed, null, zRef).launches[0], e = W && W.n ? W.E : null;
             return e ? pr(e) : null;
           };
           const probe = [];

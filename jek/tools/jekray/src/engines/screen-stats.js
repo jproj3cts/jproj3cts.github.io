@@ -354,8 +354,11 @@ export function trapReport(el, T) {
   } else {
     const S = T.sphere;
     out.kT = -T.U / (KB * el.trapT);
-    out.Psc = S.sigma * I;                                                // W scattered
-    out.Fscat = T.nMed * S.sigma * I / C_SI;                              // N, one beam's worth
+    // by Mie theory, as the Scattering tab has them (core/traps.js spherePush): W scattered, and N, one beam's worth
+    out.Psc = S.mie.Csca * I;
+    out.Fscat = T.nMed * S.mie.Cpr * I / C_SI;
+    // how far the particle is from the trap (mm)
+    if (T.here) out.apart = Math.hypot(T.x - T.here[0], T.y - T.here[1], T.z - T.here[2]);
     out.np = S.np; out.kap = S.kap || 0; out.m = S.m; out.ka = S.ka;
     const rEq = particleOf(el).rEq;
     // damping by the medium, and each direction's quality factor

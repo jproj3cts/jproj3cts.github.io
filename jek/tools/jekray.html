@@ -10628,7 +10628,8 @@ function trapAlpha(atom, nm, F) {
      alpha0 = 4 pi eps0 nm^2 a^3 (m^2 - 1) / (m^2 + 2),  alpha = alpha0 / (1 - i k^3 alpha0 / (6 pi eps0 nm^2)),
    k = 2 pi nm / lambda. The force in a field E (V/m, the physicists' convention) is then
    F = Re(alpha sum_j E_j grad E_j*) / 2: its real part the gradient force, its imaginary
-   part the scattering force (radiation pressure, and none in a standing wave's balance). */
+   part the scattering force (radiation pressure, and none in a standing wave's balance). A trap takes
+   the imaginary part from Mie theory (spherePush), which holds for a sphere of any size. */
 const EPS0 = 8.8541878128e-12;
 const SPHERE_DENSITY = { Au: 19300, Ag: 10490, Al: 2700, 'Fused silica': 2200, 'Polystyrene': 1050, 'N-BK7': 2510, 'Sapphire': 3980, 'CaF2': 3180, 'Silicon': 2330, 'Germanium': 5323, 'ZnSe': 5270, 'MgF2': 3170 };
 /* A particle's material: a glass of the list, or one of the metals the thin films have (Au, Ag,
@@ -10662,6 +10663,14 @@ function sphereAlpha(glass, radiusNm, nm, nMed) {
   const a0 = 4 * Math.PI * EPS0 * nMed * nMed * a ** 3 * cm;
   const g = k ** 3 * a0 / (6 * Math.PI * EPS0 * nMed * nMed);                     // alpha = a0 / (1 - i g)
   return { re: a0 / (1 + g * g), im: a0 * g / (1 + g * g), a0, np, m, cm, sigma: k ** 4 * (a0 / (EPS0 * nMed * nMed)) ** 2 / (6 * Math.PI), ka: k * a };
+}
+/* What the same sphere takes out of a plane wave, by Mie theory at any size (core/mie.js): Csca scattered, Cpr = Cext - g Csca
+   the share of the light's momentum it takes (m^2), g the mean cosine of the angle it scatters by; and im, the imaginary
+   part of the polarisability that gives a dipole that push, F = im k |E|^2 / 2. A small sphere's im is sphereAlpha's own */
+function spherePush(glass, radiusNm, nm, nMed) {
+  const [np, kap] = particleIndex(glass, nm), a = radiusNm * 1e-9, k = 2 * Math.PI * nMed / (nm * 1e-9);
+  const Q = mieQ(mieCoeffs(k * a, np / nMed, kap / nMed)), A = Math.PI * a * a, Cpr = (Q.Qext - Q.g * Q.Qsca) * A;
+  return { Csca: Q.Qsca * A, Cpr, g: Q.g, im: EPS0 * nMed * nMed * Cpr / k };
 }
 /* Air's index at a pressure (mbar) and temperature (K): n - 1 = 2.74e-4 at 1013.25 mbar and
    15 C in the near infrared, in proportion to the density */
@@ -23475,15 +23484,18 @@ function firstOrder(probes, src) {
   if (![up, dn].every(p => p.last && p.last.way.length === axis.last.way.length && p.last.way.every((m, k) => m.of === axis.last.way[k].of))) return null;
   // measure from the last optic each ray met, not from wherever it happened to stop
   const org = p => (p.last ? [p.last.px, p.last.py] : [p.x, p.y]);
-  const [ax0, ay0] = org(axis), [ux0, uy0] = org(up);
-  // where the outer ray crosses the axis, measured from the last optic it touched
-  const den = cross(up.dx, up.dy, axis.dx, axis.dy);
+  const [ax0, ay0] = org(axis);
+  // where the outer rays cross the axis, measured from the last optic it touched: the mean of the two, as the slope is.
+  // Off a lens's middle one side crosses sooner than the other by an amount in proportion to its height, which the mean is rid of
+  const ts = [up, dn].map(p => {
+    const [px, py] = org(p), den = cross(p.dx, p.dy, axis.dx, axis.dy);
+    return Math.abs(den) > 1e-12 ? cross(px - ax0, py - ay0, p.dx, p.dy) / cross(axis.dx, axis.dy, p.dx, p.dy) : null;
+  }).filter(t => t !== null);
   let bfd = null, focus = null;
-  if (Math.abs(den) > 1e-12) {
-    const t = cross(ax0 - ux0, ay0 - uy0, axis.dx, axis.dy) / den;
-    focus = [ux0 + up.dx * t, uy0 + up.dy * t];
-    const lx = focus[0] - axis.last.px, ly = focus[1] - axis.last.py;
-    bfd = lx * axis.dx + ly * axis.dy;
+  if (ts.length) {
+    const t = ts.reduce((a, v) => a + v, 0) / ts.length;
+    focus = [ax0 + axis.dx * t, ay0 + axis.dy * t];
+    bfd = (focus[0] - axis.last.px) * axis.dx + (focus[1] - axis.last.py) * axis.dy;
   }
   // f = -h / tan u: positive where light that came in on one side of the axis leaves bent towards that side's axis, whether
   // it crosses ahead or has crossed on the way (a relay's inner focus turns the light over, and the figure with it). Each
@@ -48369,14 +48381,14 @@ function trapSection(el) {
     else if (T.error) rows.push(['', 'No trap: ' + (T.error === 'no focused beam' ? 'no beam through here has a field to take.' : T.error)]);
     else {
       const sph = el.trap === 'sphere';
-      rows.push(['Light', beamsSaid(T) + ', ' + (T.I >= 1e7 ? (+(T.I / 1e7).toPrecision(4)) + ' kW/cm²' : (+(T.I / 1e4).toPrecision(4)) + ' W/cm²') + (T.trap ? ' where it sits' : isPart ? ' at the particle' : ' at the screen, on the beam’s axis')]);
+      rows.push(['Light', beamsSaid(T) + ', ' + (T.I >= 1e7 ? (+(T.I / 1e7).toPrecision(4)) + ' kW/cm²' : (+(T.I / 1e4).toPrecision(4)) + ' W/cm²') + (T.trap ? ' where the trap holds it' : isPart ? ' at the particle' : ' at the screen, on the beam’s axis')]);
       if (sph && el.trapShape !== 'sphere') rows.push(['', 'The particle is ' + ({ cylinder: 'a rod', capsule: 'a rod', spheroid: 'a spheroid' })[el.trapShape] + ' (the Scattering tab has its shape): the trap is read for the sphere of the same volume, ' + fmtLen(particleOf(el).rEq * 1e-6) + ' in radius.']);
       if (sph) rows.push(['Particle', (METAL_NAMES[el.trapMat] || el.trapMat) + ', n = ' + (+T.np.toPrecision(5)) + (T.kap > 0 ? ' + ' + (+T.kap.toPrecision(4)) + 'i' : '') + ', radius ' + fmtLen(particleOf(el).rEq * 1e-6) + ' in a medium of n = ' + (+T.nMed.toPrecision(5)) + (el.trapMed === 'bench' ? ' (the bench’s, where the light is)' : '') + ', mass ' + (+(T.mass * 1e3).toPrecision(3)) + ' g']);
       if (!T.trap && T.depthK < 0) rows.push(['', 'The particle is repelled by the light (' + (sph ? 'its index is below the medium’s' : 'blue of the D lines') + '): a barrier ' + tK(-T.depthK) + ' high at the brightest point, not a trap.']);
       else if (!T.trap && T.away) rows.push(['', 'No trap near ' + (isPart ? 'the part' : 'the screen') + ': the light pulls the particle away along the beam (' + off(T.dz, T.dz >= 0 ? (isPart ? 'past the part' : 'past the screen') : 'before it') + '), as a collimated beam on its own does. A focus, or a second beam against it for a standing wave, would hold it here.']);
       else if (!T.trap) rows.push(['', 'No stable trap: ' + (sph ? 'radiation pressure outweighs the pull of the focus along the beam (a higher numerical aperture, a smaller particle, or a second beam against it would hold it)' : 'the force does not settle to zero here') + '.']);
       else {
-        rows.push(['Where', 'along the beam ' + off(T.dz, T.dz >= 0 ? (isPart ? 'past the part' : 'past the screen') : 'before it') + (Math.abs(T.dx) > 1e-7 || Math.abs(T.dy) > 1e-7 ? '; across ' + fmtLen(T.dx) + (T.tilted ? ' (level), ' + fmtLen(T.dy) + ' up from the beam (square to it)' : ' in the plane, ' + fmtLen(T.dy) + ' out of it') : '')]);
+        rows.push(['Where', 'along the beam ' + off(T.dz, T.dz >= 0 ? (isPart ? 'past the part' : 'past the screen') : 'before it') + (Math.abs(T.dx) > 1e-7 || Math.abs(T.dy) > 1e-7 ? '; across ' + fmtLen(T.dx) + (T.tilted ? ' (level), ' + fmtLen(T.dy) + ' up from the beam (square to it)' : ' in the plane, ' + fmtLen(T.dy) + ' out of it') : '') + (isPart && el.scatAt !== 'trap' && T.apart > 1e-6 ? '. The particle is ' + fmtLen(T.apart) + ' from there' : '')]);
         rows.push(['Depth', tK(T.depthK) + (sph ? ' (' + (+T.kT.toPrecision(4)) + ' kT at ' + el.trapT + ' K)' : ' (' + fmtHz(T.depthHz) + ')')]);
         // (a beam that rises: its own axes, across it level and up from it square to it)
         rows.push(['Frequencies', 'across ' + fq(T.fx) + (T.tilted ? ' level, ' + fq(T.fy) + ' up from the beam' : ' in the plane, ' + fq(T.fy) + ' out of it') + '; along the beam ' + fq(T.fz)]);
@@ -48396,7 +48408,7 @@ function trapSection(el) {
         rows.push(['Recoil heating', tK(T.heat) + '/s' + (T.trap && T.heat > 0 ? ', the depth in ' + (+(T.depthK / T.heat).toPrecision(3)) + ' s' : '')]);
         if (T.near) rows.push(['', 'Within 1 THz of a D line: hyperfine structure and saturation, left out here, matter.']);
       }
-      if (sph && T.ka > 0.6) rows.push(['', 'The sphere is ' + (+T.ka.toPrecision(2)) + ' of a wavelength/2π across (ka): past the Rayleigh regime (ka below about 0.5) these forces are only a guide; a Mie calculation is needed.']);
+      if (sph && T.ka > 0.5) rows.push(['', 'The sphere\u2019s radius is ' + (+T.ka.toPrecision(2)) + ' of a wavelength/2\u03c0 (ka). Past about 0.5 the pull of the light on it' + (T.trap ? ', and so where it sits, the depth and the frequencies here, are' : ', and so whether it is held, is') + ' a small dipole\u2019s and only a guide. The scattered power and the radiation pressure are Mie theory\u2019s, for its size.']);
       if (sph && el.trapMed !== 'bench' && Math.abs(T.nMed - T.nBench) > 1e-3) rows.push(['', 'The medium set here (n = ' + (+T.nMed.toPrecision(4)) + ') is not the bench’s where the light is (n = ' + (+T.nBench.toPrecision(4)) + '): the focus is the bench’s. For a liquid, put the trap in a block of it on the bench (Water is in the catalogue) so the focus is right too.']);
       if (T.skipped) rows.push(['', T.skipped + ' beam' + (T.skipped > 1 ? 's' : '') + ' through here left out: no field could be taken for ' + (T.skipped > 1 ? 'them.' : 'it.')]);
     }
@@ -48404,7 +48416,7 @@ function trapSection(el) {
     if (s2 !== sig) { sig = s2; box.replaceChildren(h('dl', null, ...rows.flatMap(([a, b]) => [h('dt', null, a), h('dd', null, b)]))); }
   });
   panel.append(helpLine('The force on the particle from each beam’s full field near the focus.', [(isPart ? 'The trap is looked for from where the strongest beam passes the part, and its place is given from there. ' : '') + 'Every beam through the screen’s region is taken as its full vector field near the focus (the Rayleigh–Sommerfeld integral from its pupil, so a steep focus and polarisation count); one not converging to a focus ahead (collimated, or past its focus) is taken as its propagated field instead. Beams of one laser added as fields. The particle is a dipole: the force on it is Re(α Σ Eⱼ ∇Eⱼ*)/2, its real part the pull towards bright light, its imaginary part radiation pressure. Beams may come in from any direction in the bench plane (crossed standing waves make a 2D lattice); their relative phases follow their path lengths, which in the lab drift unless locked. Nothing can come in from above or below the bench. Newton’s method finds where the force is zero, starting from the brightest point, and the stiffness there gives the trap frequencies (x across the arriving beam in the bench plane, y out of it, z along it). ' +
-    (el.trap === 'sphere' ? 'A sphere’s polarisability is Clausius–Mossotti in its medium, with the radiation reaction that makes it scatter; good for radii well below the wavelength (Rayleigh particles).' : 'An atom’s is from its D lines, counter-rotating terms and core included, for linear polarisation; hyperfine structure and the vector shift of circular light are left out; heating is photon recoil only.')], 'note', 'margin-top:0.4rem'));
+    (el.trap === 'sphere' ? 'A sphere’s pull is that of a small dipole, Clausius–Mossotti in its medium: good for radii well below the wavelength (Rayleigh particles). Its scattered power and the radiation pressure that pushes it are Mie theory’s, for a sphere of its size.' : 'An atom’s is from its D lines, counter-rotating terms and core included, for linear polarisation; hyperfine structure and the vector shift of circular light are left out; heating is photon recoil only.')], 'note', 'margin-top:0.4rem'));
 }
 const pulsedFibreLaser = () => project.elements.find(e => e.type === 'fcomp' && e.kind === 'laser' && e.tau > 0);
 /* the checkbox that makes a laser pulsed (mode-locked) or continuous. Turning it on restores
@@ -55954,6 +55966,7 @@ const FLAG_TEXT = {
   mieNotSphere: 'Mie is for a sphere: shown for the sphere of this particle’s volume, not its shape.',
   mieShape: 'Mie is for spheres: the dipole array is used for this shape, so its scattering follows the shape and how it is turned.',
   medium: 'The medium set here is not the bench’s where the light is: the focus is the bench’s, the wavelength in the medium the one set.',
+  unsampled: 'The light at the particle is not to be relied on: it is too far from the focus, or too wide, for the samples of a lens or an opening of this shape.',
   varies: 'The beam changes across the particle but is taken as one plane wave (it is too gently focused for the vector focus model, above NA 0.3): rough for this size.',
   skipped: 'A beam through here was left out: no field could be taken for it.',
   notrap: 'No stable trap was found, so the particle is where the beam meets the screen.',
@@ -58914,14 +58927,23 @@ function vfPupil(sg, R, opts) {
   const out = { k, lamM, Rf, route: traced ? 'traced' : 'field' };
   const X = [], Y = [], U = [[], [], [], [], [], []], W = [];
   const g = sg.b.par ? -1 : 1;
-  const push = (x, y, S, P, dir, w) => {
+  const x0 = [], y0 = [], dark = [];                    // where each sample is on the entrance, and the places no light gets through
+  const sample = (x, y, S, P, dir, w) => {
     // square to the light's own ray: E_z = -(E_x d_x + E_y d_y) / d_z
     const dz = dir[2] || 1, Zr = -(P[0] * dir[0] + S[0] * dir[1]) / dz, Zi = -(P[1] * dir[0] + S[1] * dir[1]) / dz;
     const rho = Math.sqrt(x * x + y * y + Rf * Rf), ph = -k * (rho - Rf), c = Math.cos(ph), sn = Math.sin(ph);
     const rot = (a, b) => [a * c - b * sn, a * sn + b * c];
     const v = [rot(P[0], P[1]), rot(S[0], S[1]), rot(Zr, Zi)];
-    X.push(x); Y.push(y); W.push(w);
-    for (let m = 0; m < 3; m++) { U[2 * m].push(v[m][0]); U[2 * m + 1].push(v[m][1]); }
+    return [x, y, w, v[0][0], v[0][1], v[1][0], v[1][1], v[2][0], v[2][1]];
+  };
+  // the grid's samples, each with its area on the entrance; at(x, y) gives one: X, Y, the exit's area for the entrance's, U
+  const grid = (hx, hy, M, dA, at) => {
+    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
+      const x = -hx + (i + 0.5) * 2 * hx / M, y = -hy + (j + 0.5) * 2 * hy / M, q = at(x, y, true);
+      if (!q) { if (q === null) dark.push([x, y]); continue; }
+      x0.push(x); y0.push(y); X.push(q[0]); Y.push(q[1]); W.push(q[2] * dA);
+      for (let m = 0; m < 6; m++) U[m].push(q[3 + m]);
+    }
   };
   if (traced) {
     const Fin = par.leg.at(par.b.len), twoIn = !!Fin.ax, n1 = Fin.n, k1 = 2 * Math.PI * n1 / lam0;
@@ -58946,8 +58968,8 @@ function vfPupil(sg, R, opts) {
     if (ev.dout3 && ev.dout3[2]) eOut = ax3(ev.dout3, g);
     const dIn3 = ev.din3 && ev.din3[2] ? eIn.d : [dI[0], dI[1], 0];
     const exo = [-dO[1], dO[0]];                        // the exit frame's across direction, unsigned
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const x = -hx + (i + 0.5) * 2 * hx / M, y = -hy + (j + 0.5) * 2 * hy / M;
+    // (null where the opening stops the light, undefined where there is none to sample: on the grid alone)
+    const at = (x, y, onGrid) => {
       // the incoming transverse field here, [s, p] in the parity basis, and its whole phase
       let s, p;
       if (twoIn) {
@@ -58956,21 +58978,22 @@ function vfPupil(sg, R, opts) {
         else { const a = s; s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[0] * J[2] - a[1] * J[3], a[0] * J[3] + a[1] * J[2]]; }
       } else {
         const q = Math.hypot(x, y);
-        if (q >= rR[rR.length - 1]) continue;
+        if (q >= rR[rR.length - 1]) return undefined;
         // the round field between its radii exactly, by its Hankel series (a straight line between the samples of a
         // 256-point grid put 8e-4 on a steep focus's peak), as the trap's legs take it
         const [er, ei] = serIn(q);
         s = [er * J[0] - ei * J[1], er * J[1] + ei * J[0]]; p = [er * J[2] - ei * J[3], er * J[3] + ei * J[2]];
         if (gi < 0) p = [-p[0], -p[1]];                  // the round field's Jones p is physical; back to the parity basis
       }
-      if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0) continue;
+      if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0 && onGrid) return undefined;
       const r = tr(x, y);
-      if (!r[4] || r[3] < 0) continue;
+      if (!r[4] || r[3] < 0) return null;
       // the ray tube: how an input cell's area maps onto the exit plane
-      const rx = tr(x + hs, y), ry = tr(x, y + hs);
-      if (!rx[4] || !ry[4]) continue;
-      const jac = Math.abs((rx[1] - r[1]) * (ry[2] - r[2]) - (rx[2] - r[2]) * (ry[1] - r[1])) / (hs * hs);
-      if (!(jac > 0)) continue;
+      // (off the grid, the differences are taken inwards of the rim and finely)
+      const h = onGrid ? hs : 1e-3 * hs, sx = !onGrid && x > 0 ? -h : h, sy = !onGrid && y > 0 ? -h : h, rx = tr(x + sx, y), ry = tr(x, y + sy);
+      if (!rx[4] || !ry[4]) return null;
+      const jac = Math.abs((rx[1] - r[1]) * (ry[2] - r[2]) - (rx[2] - r[2]) * (ry[1] - r[1])) / (h * h);
+      if (!(jac > 0)) return null;
       // phase: what the light had, and the ray's own path to the exit plane
       const ph = (twoIn ? refX * x * x + refY * y * y : refR * (x * x + y * y)) - 2 * Math.PI / lam0 * r[0];
       const c = Math.cos(ph), sn = Math.sin(ph), amp = r[5] / Math.sqrt(jac);
@@ -58988,8 +59011,11 @@ function vfPupil(sg, R, opts) {
       // which the plane meets at the ray's angle: 1 / sqrt(cos) (not after a thin mask, which
       // holds the field in its plane)
       const ob = ev.mode === 'M' ? 1 : Math.sqrt(rho0 / Rf);
-      push(r[1], r[2], [S[0] * ob, S[1] * ob], [Pv[0] * ob, Pv[1] * ob], [-r[1] / rho0, -r[2] / rho0, Rf / rho0], jac * dA);
-    }
+      return sample(r[1], r[2], [S[0] * ob, S[1] * ob], [Pv[0] * ob, Pv[1] * ob], [-r[1] / rho0, -r[2] / rho0, Rf / rho0], jac);
+    };
+    grid(hx, hy, M, dA, at);
+    out.src = { at, hx, hy, cx: stI.cx || 0, cy: stI.cy || 0, wx, wy, ex: twoIn ? (Fin.N / 2 - 1) * Fin.ax.d : Infinity, ey: twoIn ? (Fin.N / 2 - 1) * Fin.ay.d : Infinity, er: twoIn ? Infinity : 0.999 * rR[rR.length - 1] };
+    out.pitch = Math.max(2 * hx, 2 * hy) / M; out.dA = dA;
     out.M = M;
   } else {
     const st = two ? popStats2(F) : popStats(F);
@@ -58999,8 +59025,7 @@ function vfPupil(sg, R, opts) {
     const rR = two ? null : popRadii(qdht(F.re.length), F.R), ser = two ? null : popFieldSeries(F);
     const refX = two ? (popInside(F.ax.z, F.ax.zR) ? 0 : -k / (2 * F.ax.z)) : 0, refY = two ? (popInside(F.ay.z, F.ay.zR) ? 0 : -k / (2 * F.ay.z)) : 0;
     const refR = two ? 0 : (F.sphere ? -k / (2 * F.z) : 0);
-    for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) {
-      const x = -hx + (i + 0.5) * 2 * hx / M, y = -hy + (j + 0.5) * 2 * hy / M;
+    const at = (x, y, onGrid) => {
       let s, p;
       if (two) {
         const a = interp2(F, x, y);
@@ -59008,11 +59033,11 @@ function vfPupil(sg, R, opts) {
         else { s = [a[0] * J[0] - a[1] * J[1], a[0] * J[1] + a[1] * J[0]]; p = [a[0] * J[2] - a[1] * J[3], a[0] * J[3] + a[1] * J[2]]; }
       } else {
         const q = Math.hypot(x, y);
-        if (q >= rR[rR.length - 1]) continue;
+        if (q >= rR[rR.length - 1]) return undefined;
         const [er, ei] = ser(q);                       // (the round field by its series, as above)
         s = [er * J[0] - ei * J[1], er * J[1] + ei * J[0]]; p = [er * J[2] - ei * J[3], er * J[3] + ei * J[2]];
       }
-      if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0) continue;
+      if (s[0] === 0 && s[1] === 0 && p[0] === 0 && p[1] === 0 && onGrid) return undefined;
       // the field is held against the paraxial sphere, a quadratic; the light it stands for
       // converges on a true one. Taken as the quadratic, a beam spread wide at its start (a
       // small waist not far off) would carry a quartic error, a false spherical aberration of
@@ -59021,14 +59046,18 @@ function vfPupil(sg, R, opts) {
       const exact = two ? (refX && refX === refY && Math.abs(F.ax.z + Rf) < 1e-9 * Rf) : (refR && Math.abs(F.z + Rf) < 1e-9 * Rf);
       const ph = exact ? Math.sign(two ? refX : refR) * k * (rho - Rf) : two ? refX * x * x + refY * y * y : refR * (x * x + y * y), c = Math.cos(ph), sn = Math.sin(ph);
       const rot = v => [v[0] * c - v[1] * sn, v[0] * sn + v[1] * c];
-      push(x, y, rot(s), rot(p), [-x / rho, -y / rho, Rf / rho], dA);
-    }
+      return sample(x, y, rot(s), rot(p), [-x / rho, -y / rho, Rf / rho], 1);
+    };
+    grid(hx, hy, M, dA, at);
+    out.src = { at, hx, hy, cx: st.cx || 0, cy: st.cy || 0, wx, wy, ex: two ? (F.N / 2 - 1) * F.ax.d : Infinity, ey: two ? (F.N / 2 - 1) * F.ay.d : Infinity, er: two ? Infinity : 0.999 * rR[rR.length - 1] };
+    out.pitch = Math.max(2 * hx, 2 * hy) / M; out.dA = dA;
     out.M = M;
   }
   const n = X.length;
   if (!n) return null;
   const arr = a => Float64Array.from(a);
-  Object.assign(out, { X: arr(X), Y: arr(Y), W: arr(W), U: U.map(arr), n });
+  Object.assign(out, { X: arr(X), Y: arr(Y), W: arr(W), U: U.map(arr), n, x0, y0 });
+  out.src.dark = dark;
   out.RHO = new Float64Array(n);
   for (let o = 0; o < n; o++) out.RHO[o] = Math.sqrt(out.X[o] ** 2 + out.Y[o] ** 2 + Rf * Rf);
   // the numerical aperture: the cone holding all but 1% of the light
@@ -59261,6 +59290,398 @@ function vfApply(el, D, hits, launches, R, sYx, sYy, MNv) {
   D.ee50 = radiusAt2(0.5); D.ee80 = radiusAt2(0.8);
 }
 
+/* ---------- A steep focus's light away from the focus ----------
+   The vector field of a pupil (vfPupil, vfAt: the Rayleigh-Sommerfeld sum) at a point C that may be far from the focus, and
+   the plane waves it is made of there. vfPupil's own grid, 64 or 96 samples across, is enough near the focus. Away from it
+   the phase of the terms, -k (r - rho) (r to C, rho to the focus), goes round more and more from one sample to the next;
+   once it goes round once the sum comes back to full strength, a copy of the focus that is not there. So here the pupil is
+   sampled as finely as that phase asks, wherever its light can reach C:
+
+   - The light leaving the pupil is smooth (its converging sphere is off): it is taken once, on radii out to the opening's
+     rim and angles round it, by the same trace as vfPupil's, and interpolated between them.
+   - Where the phase G = |grad| turns over and over, away from the place where it stands still and from the rim, neighbouring
+     parts cancel. They are left out through a smooth window w of the phase's distance from where it stands still,
+     G^2 / 2 kappa (kappa its curvature): w is 1 up to PS_IN radians and 0 past PS_OUT, so that what is left out adds up to
+     nothing and nothing jumps as C moves. Close to the focus the window is 1 all over, and this is the plain sum.
+   - What the rim cuts off is then the integral round it, (1 - w) A' e^{i phi} (grad phi . n) / (i G^2), by Gauss's theorem
+     twice over: A' = A + i div(A grad phi / G^2), the window's slope in A with it.
+
+   Each part of the pupil is a plane wave at C, of its own direction. They are gathered onto an even grid of directions,
+   fine enough for a particle of the size given: a wave between the grid's directions is shared among the 64 about it
+   (PS_ORD each way), as exp(i k d . x) is interpolated between them to 1e-3 or so within the particle.
+
+   Near the focus, where nothing is left out, the sum is one over whole rings (Gauss and Legendre's radii, even angles), which
+   converges at once when the points are enough for the phase; and there are few enough of them to be the waves themselves. */
+const PS_IN = 20, PS_OUT = 60, PS_ORD = 8, PS_STEP = 1.6, PS_NQ = 10, PS_SPAN = 11, PS_REACH = 4.6;
+const PS_TOP = 4e6, PS_RINGS = 12000;    // points in a sum at the most, and in one over whole rings
+/* the window: 1 below PS_IN, 0 past PS_OUT, a Gaussian's integral between */
+function psWindow(tau) {
+  if (tau <= PS_IN) return 1;
+  if (tau >= PS_OUT) return 0;
+  const x = 3 * (2 * (tau - PS_IN) / (PS_OUT - PS_IN) - 1), t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const e = 0.5 * t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x);     // erfc / 2 (Abramowitz and Stegun 7.1.26)
+  return x >= 0 ? e : 1 - e;
+}
+/* the weights that interpolate at x (in steps from the first) among n even samples */
+function psLagrange(x, n, out) {
+  for (let j = 0; j < n; j++) { let l = 1; for (let m = 0; m < n; m++) if (m !== j) l *= (x - m) / (j - m); out[j] = l; }
+}
+/* the weights that share a wave at x among the PS_ORD directions about it: a sinc under Kaiser's window, which is flat up to
+   PS_STEP radians a step; together 1, so the field at the particle's middle is exact */
+const besI0 = x => { let s = 1, t = 1; for (let m = 1; m < 40; m++) { t *= (x / (2 * m)) ** 2; s += t; if (t < 1e-12 * s) break; } return s; };
+function psShare(x, out) {
+  const H = PS_ORD / 2, b = H * (Math.PI - PS_STEP);
+  let s = 0;
+  for (let j = 0; j < PS_ORD; j++) { const v = x - j, w = 1 - (v / H) ** 2; s += out[j] = w > 0 ? (Math.abs(v) < 1e-9 ? 1 : Math.sin(Math.PI * v) / (Math.PI * v)) * besI0(b * Math.sqrt(w)) : 0; }
+  for (let j = 0; j < PS_ORD; j++) out[j] /= s;
+}
+// Gauss and Legendre's n points on [0, 1], kept
+const psGauss = new Map();
+function gauss01(n) {
+  let G = psGauss.get(n);
+  if (G) return G;
+  G = { x: [], w: [] };
+  for (let i = 0; i < n; i++) {
+    let x = Math.cos(Math.PI * (i + 0.75) / (n + 0.5)), d = 1;
+    for (let it = 0; it < 20; it++) { let a = 1, b = x; for (let m = 2; m <= n; m++) [a, b] = [b, ((2 * m - 1) * x * b - (m - 1) * a) / m]; d = n * (x * b - a) / (x * x - 1); const e = b / d; x -= e; if (Math.abs(e) < 1e-15) break; }
+    G.x.push(0.5 - 0.5 * x); G.w.push(1 / ((1 - x * x) * d * d));
+  }
+  psGauss.set(n, G);
+  return G;
+}
+/* The pupil on radii t (0 to 1 of the way to the rim, PS_CH numbers each) and angles, or null where it is not one smooth patch
+   inside one smooth rim (a stop in its middle, corners, a step across it): then nothing here holds. Kept with the pupil. */
+// X, Y, the exit's area per the entrance's, U (6), and over X and Y the gradient of U's own phase and of ln |U| and the phase's
+// second derivatives (XX, XY, YY)
+const PS_CH = 16;
+function pupilPolar(P) {
+  if (P._polar !== undefined) return P._polar;
+  // (more radii for a pupil whose own phase, an aberration's, goes round more: up to about 300 radians from the middle out)
+  let G = null;
+  for (const NT of [40, 80, 160]) { G = polarOf(P, NT); if (!G || G.ok) break; }
+  Object.defineProperty(P, '_polar', { value: G && G.ok ? G : null, enumerable: false, configurable: true });
+  return P._polar;
+}
+function polarOf(P, NT) {
+  const S = P.src;
+  if (!S) return null;
+  const NF = 96, cs = [], sn = [];
+  for (let f = 0; f < NF; f++) { cs.push(Math.cos(2 * Math.PI * f / NF)); sn.push(Math.sin(2 * Math.PI * f / NF)); }
+  if (!S.at(S.cx, S.cy)) return null;
+  const lim = f => { let R = Math.min(PS_REACH / Math.hypot(cs[f] / S.wx, sn[f] / S.wy), S.er - Math.hypot(S.cx, S.cy)); if (Math.abs(cs[f]) > 1e-9) R = Math.min(R, (S.ex - Math.abs(S.cx)) / Math.abs(cs[f])); if (Math.abs(sn[f]) > 1e-9) R = Math.min(R, (S.ey - Math.abs(S.cy)) / Math.abs(sn[f])); return R; };
+  const rim = f => {
+    const R = lim(f), on = r => !!S.at(S.cx + r * cs[f], S.cy + r * sn[f]);
+    if (on(R)) return null;
+    let a = 0, b = R; for (let i = 0; i < 44; i++) { const m = 0.5 * (a + b); if (on(m)) a = m; else b = m; }
+    return a;
+  };
+  const rims = cs.map((_, f) => rim(f));
+  let RR;
+  if (rims.every(r => r !== null)) RR = rims;
+  else {
+    // no rim, or one the light hardly reaches on one side: the light within what is clear all round
+    let u = 1; rims.forEach((r, f) => { if (r !== null) u = Math.min(u, r / lim(f)); });
+    if (u * PS_REACH < 3.4) return null;
+    const R0 = PS_REACH * u * (1 - 1e-9), r0 = S.er - Math.hypot(S.cx, S.cy), ex = Math.min(R0 * S.wx, S.ex - Math.abs(S.cx), r0), ey = Math.min(R0 * S.wy, S.ey - Math.abs(S.cy), r0);
+    if (Math.min(ex / S.wx, ey / S.wy) < 3) return null;
+    RR = cs.map((c, f) => 1 / Math.hypot(c / ex, sn[f] / ey));
+  }
+  // radii: Chebyshev's, the rim one of them and the middle not
+  const T = [], B = []; for (let j = 0; j < NT; j++) T.push(0.5 + 0.5 * Math.cos(2 * Math.PI * j / (2 * NT - 1)));
+  for (let j = 0; j < NT; j++) { let b = 1; for (let m = 0; m < NT; m++) if (m !== j) b *= 4 * (T[j] - T[m]); B.push(1 / b); }
+  const V = new Float64Array(NT * NF * PS_CH);
+  let top = 0;
+  for (let j = 0; j < NT; j++) for (let f = 0; f < NF; f++) {
+    const q = S.at(S.cx + T[j] * RR[f] * cs[f], S.cy + T[j] * RR[f] * sn[f]);
+    if (!q) return null;
+    const o = (j * NF + f) * PS_CH;
+    for (let c = 0; c < 9; c++) V[o + c] = q[c];
+    let I = 0; for (let c = 3; c < 9; c++) I += q[c] * q[c];
+    top = Math.max(top, I);
+  }
+  // derivatives: along t by the radii's polynomial, round by the angles' Fourier series
+  const DT = new Float64Array(NT * NT), DF = new Float64Array(NF);
+  for (let i = 0; i < NT; i++) { let s = 0; for (let j = 0; j < NT; j++) if (j !== i) { const d = B[j] / B[i] / (T[i] - T[j]); DT[i * NT + j] = d; s -= d; } DT[i * NT + i] = s; }
+  for (let m = 1; m < NF; m++) DF[m] = 0.5 * (m % 2 ? -1 : 1) / Math.tan(Math.PI * m / NF);
+  const dOf = (j, f, c) => { let a = 0, b = 0; for (let m = 0; m < NT; m++) a += DT[j * NT + m] * V[(m * NF + f) * PS_CH + c]; for (let m = 0; m < NF; m++) if (m !== f) b += DF[(f - m + NF) % NF] * V[(j * NF + m) * PS_CH + c]; return [a, b]; };
+  const G = { NT, NF, T, B, V, RR, rimN: new Float64Array(2 * NF), top };
+  const Mx = [];
+  for (let j = 0; j < NT; j++) for (let f = 0; f < NF; f++) {
+    const o = (j * NF + f) * PS_CH, X = dOf(j, f, 0), Y = dOf(j, f, 1);
+    let I = 0, gt = 0, gf = 0, lt = 0, lf = 0;
+    for (let c = 3; c < 9; c += 2) {
+      const a = V[o + c], b = V[o + c + 1], A = dOf(j, f, c), D = dOf(j, f, c + 1);
+      I += a * a + b * b; gt += a * D[0] - b * A[0]; gf += a * D[1] - b * A[1]; lt += a * A[0] + b * D[0]; lf += a * A[1] + b * D[1];
+    }
+    I += 1e-8 * top; gt /= I; gf /= I; lt /= I; lf /= I;
+    const det = X[0] * Y[1] - X[1] * Y[0];
+    V[o + 9] = (gt * Y[1] - gf * Y[0]) / det; V[o + 10] = (gf * X[0] - gt * X[1]) / det;
+    V[o + 11] = (lt * Y[1] - lf * Y[0]) / det; V[o + 12] = (lf * X[0] - lt * X[1]) / det;
+    if (j === 0) { G.rimN[2 * f] = Math.sign(det) * Y[1]; G.rimN[2 * f + 1] = -Math.sign(det) * X[1]; }
+    if (j === 0) Mx.push(I);
+  }
+  G.rimTop = Math.sqrt(Math.max(...Mx) / top);
+  // held against the pupil's own samples: a step in the light, a hole or a corner of the opening shows here
+  const row = new Float64Array(PS_CH);
+  let bad = 0, all = 0;
+  for (let o = 0; o < P.n; o += 5) {
+    const x = P.x0[o] - S.cx, y = P.y0[o] - S.cy, ph = Math.atan2(y, x), t = Math.hypot(x, y) / polarRim(G, ph);
+    if (!(t < 1)) continue;
+    polarAt(G, t, ph, row);
+    // (each part's light, its field times the root of the area it fills)
+    const w1 = Math.sqrt(row[2]), w0 = Math.sqrt(P.W[o] / P.dA);
+    for (let c = 0; c < 6; c++) { bad += (row[3 + c] * w1 - P.U[c][o] * w0) ** 2; all += (P.U[c][o] * w0) ** 2; }
+  }
+  // (and the rim itself: every one of the samples' places inside it is lit)
+  G.ok = bad < 1e-6 * all && !S.dark.some(([x, y]) => Math.hypot(x - S.cx, y - S.cy) < 0.999 * polarRim(G, Math.atan2(y - S.cy, x - S.cx)));
+  if (G.ok) ownBend(G, dOf);
+  return G;
+}
+/* the second derivatives of the light's own phase, from its gradient's */
+function ownBend(G, dOf) {
+  const { NT, NF, V } = G;
+  for (let j = 0; j < NT; j++) for (let f = 0; f < NF; f++) {
+    const o = (j * NF + f) * PS_CH, X = dOf(j, f, 0), Y = dOf(j, f, 1), gx = dOf(j, f, 9), gy = dOf(j, f, 10), det = X[0] * Y[1] - X[1] * Y[0];
+    V[o + 13] = (gx[0] * Y[1] - gx[1] * Y[0]) / det;
+    V[o + 14] = 0.5 * ((gx[1] * X[0] - gx[0] * X[1]) + (gy[0] * Y[1] - gy[1] * Y[0])) / det;
+    V[o + 15] = (gy[1] * X[0] - gy[0] * X[1]) / det;
+  }
+}
+function polarFoot(NF, ph, w) {
+  const u = ((ph / (2 * Math.PI)) % 1 + 1) % 1 * NF, i = Math.floor(u) - 3;
+  psLagrange(u - i, 8, w);
+  return i + NF;
+}
+function polarRim(G, ph) { const w = [], i = polarFoot(G.NF, ph, w); let R = 0; for (let j = 0; j < 8; j++) R += w[j] * G.RR[(i + j) % G.NF]; return R; }
+/* the pupil at radius t for every angle kept: NF rows of PS_CH */
+function polarRing(G, t) {
+  const { NT, NF, T, B, V } = G, out = new Float64Array(NF * PS_CH), hit = T.findIndex(v => v === t);
+  if (hit >= 0) { out.set(V.subarray(hit * NF * PS_CH, (hit + 1) * NF * PS_CH)); return out; }
+  let s = 0;
+  for (let j = 0; j < NT; j++) { const l = B[j] / (t - T[j]), o = j * NF * PS_CH; s += l; for (let i = 0; i < out.length; i++) out[i] += l * V[o + i]; }
+  for (let i = 0; i < out.length; i++) out[i] /= s;
+  return out;
+}
+function ringAt(ring, NF, i, w, out) {
+  out.fill(0);
+  for (let j = 0; j < 8; j++) { const b = ((i + j) % NF) * PS_CH, l = w[j]; for (let c = 0; c < PS_CH; c++) out[c] += l * ring[b + c]; }
+}
+function polarAt(G, t, ph, out) { const w = [], i = polarFoot(G.NF, ph, w); ringAt(polarRing(G, t), G.NF, i, w, out); }
+
+/* How far the phase of the pupil's own samples goes from one to the next at C (px, py across, pz along, mm) and over a particle
+   of radius a about it, radians: [at C, over the particle]. Past half a turn the sum over them is not the field. */
+function pupilStep(P, px, py, pz, a = 0) {
+  let g = 0, r0 = Infinity, top = 0;
+  const d = P.pitch, n = P.n;
+  for (let o = 0; o < n; o += 3) top = Math.max(top, P.U[0][o] ** 2 + P.U[1][o] ** 2 + P.U[2][o] ** 2 + P.U[3][o] ** 2);
+  for (let o = 0; o < n; o += 3) {
+    if (P.U[0][o] ** 2 + P.U[1][o] ** 2 + P.U[2][o] ** 2 + P.U[3][o] ** 2 < 1e-5 * top) continue;
+    const X = P.X[o], Y = P.Y[o], ux = X - px, uy = Y - py, r = Math.sqrt(ux * ux + uy * uy + pz * pz);
+    g = Math.max(g, Math.abs(ux / r - X / P.RHO[o]), Math.abs(uy / r - Y / P.RHO[o])); r0 = Math.min(r0, r);
+  }
+  return [P.k * g * d, P.k * a * d / r0];
+}
+/* A grid of directions that holds the angles A (angleOf's), fine enough for a particle k times whose radius (and its margin) is
+   kEff; a plane wave shared among its directions; and those that got any, as waves */
+function waveGrid(A, kEff) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const [x, y] of A) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const D = Math.min(0.1, PS_STEP / Math.max(kEff, 1e-9)), m = PS_ORD + 0.05 * Math.max(x1 - x0, y1 - y0) / D, nx = Math.ceil((x1 - x0) / D + 2 * m), ny = Math.ceil((y1 - y0) / D + 2 * m);
+  return { D, x0: x0 - m * D, y0: y0 - m * D, nx, ny, E: new Float64Array(6 * nx * ny), wx: new Float64Array(PS_ORD), wy: new Float64Array(PS_ORD) };
+}
+function waveShare(lat, [x, y], e) {
+  const u = (x - lat.x0) / lat.D, v = (y - lat.y0) / lat.D, i = clamp(Math.floor(u) - PS_ORD / 2 + 1, 0, lat.nx - PS_ORD), j = clamp(Math.floor(v) - PS_ORD / 2 + 1, 0, lat.ny - PS_ORD), E = lat.E;
+  psShare(u - i, lat.wx); psShare(v - j, lat.wy);
+  for (let m = 0; m < PS_ORD; m++) for (let n = 0; n < PS_ORD; n++) { const l = lat.wy[m] * lat.wx[n], o = 6 * ((j + m) * lat.nx + i + n); for (let c = 0; c < 6; c++) E[o + c] += l * e[c]; }
+}
+function wavesOf(lat, turn) {
+  const d = [], E = [];
+  for (let j = 0; j < lat.ny; j++) for (let i = 0; i < lat.nx; i++) {
+    const e = Array.from(lat.E.subarray(6 * (j * lat.nx + i), 6 * (j * lat.nx + i) + 6));
+    if (!e.some(v => v !== 0)) continue;
+    if (turn) turn(e);
+    const x = lat.x0 + i * lat.D, y = lat.y0 + j * lat.D, th = Math.hypot(x, y), s = th > 0 ? Math.sin(th) / th : 1;
+    d.push([x * s, y * s, Math.cos(th)]); E.push(e);
+  }
+  return { n: d.length, d, E };
+}
+/* the samples Q's waves at C, gathered onto such a grid: for more of them than it has directions */
+function samplesGathered(Q, px, py, pz, a) {
+  const ka = Q.k * a, A = [], e = [0, 0, 0, 0, 0, 0];
+  for (let o = 0; o < Q.n; o++) A.push(angleOf(px - Q.X[o], py - Q.Y[o], pz));
+  const lat = waveGrid(A, ka > 0 ? ka + 4 * Math.cbrt(ka) : 0);
+  for (let o = 0; o < Q.n; o++) {
+    const w1 = { X: Q.X.subarray(o, o + 1), Y: Q.Y.subarray(o, o + 1), W: Q.W.subarray(o, o + 1), RHO: Q.RHO.subarray(o, o + 1), U: Q.U.map(u => u.subarray(o, o + 1)), n: 1, k: Q.k, lamM: Q.lamM, Rf: Q.Rf };
+    const t = vfAt(w1, px, py, pz);
+    waveShare(lat, A[o], t); for (let c = 0; c < 6; c++) e[c] += t[c];
+  }
+  return { e, count: Q.n, ...wavesOf(lat) };
+}
+/* The field at C, as vfAt gives it, and with want.waves the plane waves it is made of over a particle of radius want.a (mm)
+   there: { e, count, n, d, E }, in the beam's frame, count the points it took; null where the pupil is not one smooth patch,
+   or it would take too long. */
+function pupilSum(P, px, py, pz, want = {}) {
+  const G = pupilPolar(P);
+  if (!G || !(pz > 0)) return null;
+  const { NF } = G, { k, lamM, Rf } = P, ka = want.waves ? k * (want.a || 0) : 0, kEff = ka > 0 ? ka + 4 * Math.cbrt(ka) : 0;
+  const row = new Float64Array(PS_CH), wf = new Float64Array(8), e = [0, 0, 0, 0, 0, 0];
+  const size = Math.min(P.src.wx, P.src.wy);           // over which the light on the pupil changes
+  // the phase at a point of the pupil: [value, its gradient (2), its size less what the particle's own reach takes, its curvature]
+  const ph = [0, 0, 0, 0, 0, 0, 0];
+  const phase = q => {
+    const X = q[0], Y = q[1], ux = X - px, uy = Y - py, r2 = ux * ux + uy * uy + pz * pz, r = Math.sqrt(r2), rho = Math.sqrt(X * X + Y * Y + Rf * Rf);
+    const a = ux / r, b = uy / r, c = X / rho, d = Y / rho, gx = -k * (a - c) + q[9], gy = -k * (b - d) + q[10];
+    const h11 = q[13] - k * ((1 - a * a) / r - (1 - c * c) / rho), h12 = q[14] - k * (-a * b / r + c * d / rho), h22 = q[15] - k * ((1 - b * b) / r - (1 - d * d) / rho);
+    ph[0] = -k * (r - rho); ph[1] = gx; ph[2] = gy; ph[3] = Math.max(0, Math.sqrt(gx * gx + gy * gy) - kEff / r); ph[4] = Math.sqrt(h11 * h11 + 2 * h12 * h12 + h22 * h22); ph[5] = r;
+    // (-i A' / A's part past 1: div(A grad phi / G^2) / A, the light's own fall and the wavelets' with it)
+    const G2 = gx * gx + gy * gy;
+    ph[6] = ((q[11] - 2 * a / r) * gx + (q[12] - 2 * b / r) * gy + h11 + h22 - 2 * (gx * gx * h11 + 2 * gx * gy * h12 + gy * gy * h22) / G2) / G2;
+    return ph;
+  };
+  const tauOf = (g, h) => g * g / (2 * h + 5 * g / size);
+  // the grid of directions: an angle from the axis and round it, as the two numbers angle cos, angle sin
+  let lat = null, raw = null;
+  const lattice = () => {
+    const A = [];
+    for (let j = 0; j < G.NT; j += 3) for (let f = 0; f < NF; f += 2) { const o = (j * NF + f) * PS_CH; A.push(angleOf(px - G.V[o], py - G.V[o + 1], pz)); }
+    lat = waveGrid(A, kEff);
+  };
+  // one part of the pupil, weighed: q its light, amp its area and weight, p its phase
+  const add = (q, r, p, amp) => {
+    const w = amp * pz / (r * r) / lamM, c = Math.cos(p) * w, s = Math.sin(p) * w;
+    const a0 = q[3] * c - q[4] * s, a1 = q[3] * s + q[4] * c, a2 = q[5] * c - q[6] * s, a3 = q[5] * s + q[6] * c, a4 = q[7] * c - q[8] * s, a5 = q[7] * s + q[8] * c;
+    e[0] += a0; e[1] += a1; e[2] += a2; e[3] += a3; e[4] += a4; e[5] += a5;
+    if (raw) { const x = px - q[0], y = py - q[1]; raw.d.push([x / r, y / r, pz / r]); raw.E.push([a0, a1, a2, a3, a4, a5]); }
+    if (!lat) return;
+    waveShare(lat, angleOf(px - q[0], py - q[1], pz), [a0, a1, a2, a3, a4, a5]);
+  };
+  // ---- the pupil itself, a patch at a time, halved until the phase goes no more than PS_SPAN radians across one
+  const rings = new Map(), ring = t => { let R = rings.get(t); if (!R) { if (rings.size > 4000) rings.clear(); rings.set(t, R = polarRing(G, t)); } return R; };
+  let count = 0;
+  const { x: px10, w: pw10 } = gauss01(PS_NQ);
+  const patch = (t0, t1, f0, f1, depth) => {
+    // the phase's reach over it, from nine points
+    let gt = 0, gf = 0, tau = Infinity, big = 0;
+    const tm = 0.5 * (t0 + t1), fm = 0.5 * (f0 + f1), pts = [];
+    for (const t of [t0, tm, t1]) for (const f of [f0, fm, f1]) { const i = polarFoot(NF, f, wf); ringAt(ring(t), NF, i, wf, row); phase(row); pts.push([row[0], row[1], ph[1], ph[2], ph[3], ph[4], ph[5]]); }
+    const X = (a, b, m) => Math.abs((pts[b][0] - pts[a][0]) * pts[m][2] + (pts[b][1] - pts[a][1]) * pts[m][3]) + (Math.hypot(pts[b][0] - pts[a][0], pts[b][1] - pts[a][1])) * kEff / pts[m][6];
+    for (let a = 0; a < 3; a++) for (const m of [0, 1, 2]) { gt = Math.max(gt, X(a, 6 + a, 3 * m + a)); gf = Math.max(gf, X(3 * a, 3 * a + 2, 3 * a + m)); }
+    // the least the phase turns in it: from the middle's, less what its curvature can take off on the way to a corner
+    const half = Math.max(...pts.map(p => Math.hypot(p[0] - pts[4][0], p[1] - pts[4][1]))), h = 1.5 * Math.max(...pts.map(p => p[5]));
+    big = Math.max(0, pts[4][4] - 1.2 * h * half); tau = tauOf(big, h);
+    if (tau >= PS_OUT) return;
+    const st = gt > PS_SPAN || t1 - t0 > 0.13, sf = gf > PS_SPAN || f1 - f0 > 0.4;
+    if ((st || sf) && depth < 30) {
+      const ts = st ? [t0, tm, t1] : [t0, t1], fs = sf ? [f0, fm, f1] : [f0, f1];
+      for (let a = 0; a + 1 < ts.length; a++) for (let b = 0; b + 1 < fs.length; b++) patch(ts[a], ts[a + 1], fs[b], fs[b + 1], depth + 1);
+      return;
+    }
+    count += PS_NQ * PS_NQ;
+    if (count > PS_TOP) return;
+    for (let b = 0; b < PS_NQ; b++) {
+      const f = f0 + px10[b] * (f1 - f0), i = polarFoot(NF, f, wf), R2 = polarRim(G, f) ** 2 * pw10[b] * (f1 - f0) * (t1 - t0);
+      for (let a = 0; a < PS_NQ; a++) {
+        const t = t0 + px10[a] * (t1 - t0);
+        ringAt(ring(t), NF, i, wf, row); phase(row);
+        const w = psWindow(tauOf(ph[3], ph[4]));
+        if (w > 0) add(row, ph[5], ph[0], w * R2 * t * pw10[a] * row[2]);
+      }
+    }
+  };
+  // near the focus: how far the phase goes along a radius and round a ring, and the points that takes
+  let St = 0, Sf = 0, whole = true;
+  for (let j = 0; j < G.NT; j++) for (let f = 0; f < NF; f += 2) {
+    const o = j * NF + f, V = G.V;
+    for (let c = 0; c < PS_CH; c++) row[c] = V[o * PS_CH + c];
+    phase(row);
+    if (tauOf(ph[3], ph[4]) > PS_IN) whole = false;
+    const X = row[0], Y = row[1], q = (j * NF + (f + 1) % NF) * PS_CH, h = 2 * Math.PI / NF, xf = (V[q] - X) / h, yf = (V[q + 1] - Y) / h, g = kEff / ph[5], t = Math.max(G.T[j], 0.05);
+    St = Math.max(St, (Math.abs(ph[1] * X + ph[2] * Y) + g * Math.hypot(X, Y)) / t); Sf = Math.max(Sf, Math.abs(ph[1] * xf + ph[2] * yf) + g * Math.hypot(xf, yf));
+  }
+  const nt = Math.ceil((St / 2 + 24) / 4) * 4, nf = Math.ceil((Sf + 3 * Math.cbrt(Sf) + 20) / 8) * 8;
+  if (whole && nt <= 160 && nt * nf <= PS_RINGS) {
+    // (the waves themselves, unless the grid of directions holds fewer)
+    if (want.waves) { lattice(); if (nt * nf <= Math.max(1500, lat.nx * lat.ny)) { lat = null; raw = { d: [], E: [] }; } }
+    const Q = gauss01(nt), h = 2 * Math.PI / nf, foot = [];
+    for (let m = 0; m < nf; m++) { const w = []; foot.push([polarFoot(NF, m * h, w), w, polarRim(G, m * h) ** 2 * h]); }
+    for (let a = 0; a < nt; a++) { const R = polarRing(G, Q.x[a]); for (const [i, w, A] of foot) { ringAt(R, NF, i, w, row); phase(row); add(row, ph[5], ph[0], A * Q.w[a] * Q.x[a] * row[2]); } }
+    count = nt * nf;
+  } else { if (want.waves) lattice(); patch(0, 1, 0, 2 * Math.PI, 0); }
+  if (count > PS_TOP) return null;
+  // ---- its rim, where the window has left some of it out
+  if (!whole && G.rimTop > 1e-6) {
+    const R1 = ring(1);
+    let g = 0; for (let f = 0; f < NF; f++) { ringAt(R1, NF, f, [1, 0, 0, 0, 0, 0, 0, 0], row); phase(row); g = Math.max(g, (Math.hypot(ph[1], ph[2]) + kEff / ph[5]) * Math.hypot(G.rimN[2 * f], G.rimN[2 * f + 1])); }
+    const N = Math.max(4 * NF, Math.ceil(2.6 * g)), h = 2 * Math.PI / N;
+    if (N > PS_TOP) return null;
+    count += N;
+    for (let m = 0; m < N; m++) {
+      const i = polarFoot(NF, m * h, wf);
+      ringAt(R1, NF, i, wf, row); phase(row);
+      const w = psWindow(tauOf(ph[3], ph[4]));
+      if (w >= 1) continue;
+      let nx = 0, ny = 0; for (let j = 0; j < 8; j++) { const o = 2 * ((i + j) % NF); nx += wf[j] * G.rimN[o]; ny += wf[j] * G.rimN[o + 1]; }
+      // (the window's own slope along the phase's gradient, from either side)
+      const G2 = ph[1] * ph[1] + ph[2] * ph[2], g1 = Math.sqrt(G2), r = ph[5], p = ph[0], c = (1 - w) * h * (ph[1] * nx + ph[2] * ny) / G2;
+      let im = c * ph[6];
+      if (w > 0) {
+        const X = row[0], Y = row[1], st = 1e-4 * size, ax = ph[1] / g1 * st, ay = ph[2] / g1 * st;
+        row[0] = X + ax; row[1] = Y + ay; phase(row); const w1 = psWindow(tauOf(ph[3], ph[4]));
+        row[0] = X - ax; row[1] = Y - ay; phase(row); const w2 = psWindow(tauOf(ph[3], ph[4]));
+        row[0] = X; row[1] = Y;
+        im -= c / (1 - w) * (w1 - w2) / (2 * st * g1);
+      }
+      if (c !== 0 || im !== 0) add(row, r, p - Math.PI / 2 + Math.atan2(im, c), Math.hypot(c, im));
+    }
+  }
+  // i and the phase of the sphere's own path, e^{-ik Rf}, as vfAt
+  const c0 = Math.cos(Math.PI / 2 - k * Rf), s0 = Math.sin(Math.PI / 2 - k * Rf), turn = (A, o) => { for (let m = 0; m < 6; m += 2) { const a = A[o + m], b = A[o + m + 1]; A[o + m] = a * c0 - b * s0; A[o + m + 1] = a * s0 + b * c0; } };
+  turn(e, 0);
+  const out = { e, count };
+  if (raw) { raw.E.forEach(E => turn(E, 0)); Object.assign(out, { n: raw.d.length, d: raw.d, E: raw.E }); }
+  if (lat) Object.assign(out, wavesOf(lat, E => turn(E, 0)));
+  return out;
+}
+/* The same pupil's samples M across, for one that is not a smooth patch: kept with it, the last few */
+function pupilFine(P, M) {
+  if (!P._fine) Object.defineProperty(P, '_fine', { value: new Map(), enumerable: false });
+  let Q = P._fine.get(M);
+  if (Q) return Q;
+  const { hx, hy, at } = P.src, dA = (2 * hx / M) * (2 * hy / M), L = [];
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const q = at(-hx + (i + 0.5) * 2 * hx / M, -hy + (j + 0.5) * 2 * hy / M, true); if (q) L.push(q); }
+  const col = f => Float64Array.from(L, f);
+  Q = Object.assign({}, P, { X: col(q => q[0]), Y: col(q => q[1]), W: col(q => q[2] * dA), U: [3, 4, 5, 6, 7, 8].map(c => col(q => q[c])), RHO: col(q => Math.sqrt(q[0] * q[0] + q[1] * q[1] + P.Rf * P.Rf)), n: L.length, pitch: P.pitch * P.M / M, dA, M });
+  if (P._fine.size > 2) P._fine.clear();
+  P._fine.set(M, Q);
+  return Q;
+}
+/* How to take the light of a pupil at C, for a particle of radius a there (mm), with the plane waves it is made of or the field
+   alone: { grids: [[samples, share]…], sum, b, coarse }. Its own samples where they follow the phase, both at C and across
+   the particle; for a wider particle more of them; and pupilSum's (share b, the grids' 1 - b) where C is so far from the
+   focus that they do not. Each shades into the next over the steps in PS_NEAR and PS_BODY, so nothing jumps. Where the pupil
+   is no smooth patch it is samples throughout, and coarse says that even PS_FINE across do not follow the phase. */
+const PS_NEAR = [0.25, 0.75], PS_BODY = [3.6, 4.4], PS_FINE = 384;
+const psShade = (v, [a, b]) => { const u = clamp((v - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); };
+function pupilTake(P, px, py, pz, a, waves) {
+  const [s, w] = pupilStep(P, px, py, pz, a), b = psShade(s, PS_NEAR), more = f => { const M = Math.ceil(P.M * f / 32) * 32; return M > P.M ? pupilFine(P, Math.min(PS_FINE, M)) : P; };
+  const sum = b > 0 ? pupilSum(P, px, py, pz, { waves, a }) : null;
+  if (b > 0 && !sum) {
+    const f = Math.max(s / PS_NEAR[1], w / PS_BODY[0]), Q = more(f), coarse = f * P.M > PS_FINE;
+    return waves && Q.n > 4000 ? { grids: [], sum: samplesGathered(Q, px, py, pz, a), b: 1, coarse } : { grids: [[Q, 1]], sum: null, b: 0, coarse };
+  }
+  const v = psShade(w, PS_BODY), grids = [];
+  if (b < 1) { if (v < 1) grids.push([P, (1 - b) * (1 - v)]); if (v > 0) grids.push([more(w / PS_BODY[0]), (1 - b) * v]); }
+  return { grids, sum, b, coarse: b < 1 && w / PS_BODY[0] * P.M > PS_FINE };
+}
+/* vfAt, at any distance from the focus */
+function vfFar(P, px, py, pz) {
+  const T = pupilTake(P, px, py, pz, 0, false), e = [0, 0, 0, 0, 0, 0];
+  if (T.sum) T.sum.e.forEach((v, i) => { e[i] += T.b * v; });
+  for (const [Q, share] of T.grids) vfAt(Q, px, py, pz).forEach((v, i) => { e[i] += share * v; });
+  return e;
+}
+/* a direction (unnormalised, its z up) as its angle from z along x and along y */
+function angleOf(x, y, z) { const s = Math.hypot(x, y), t = s > 0 ? Math.atan2(s, z) / s : 1 / z; return [x * t, y * t]; }
 /* ---------- A surface as a phase screen, by tracing rays in three dimensions ----------
    Every element on the bench is a figure of revolution about its own axis, and that axis
    lies in the bench plane, so a ray leaving the plane can be traced through the real
@@ -65314,8 +65735,8 @@ function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   // the particle: its polarisability (SI, complex) and mass
   let alpha, mass, sph = null;
   if (isAtom) { const [ar, ai] = trapAlpha(el.trap, b0.nm, el.trapF); alpha = [ar * EPS0, ai * EPS0]; mass = TRAP_ATOMS[el.trap].m * AMU; }
-  // (a particle that is not a sphere is, for the trap, the sphere of its volume)
-  else { const rEq = particleOf(el).rEq; sph = sphereAlpha(el.trapMat, rEq, b0.nm, nMed); alpha = [sph.re, sph.im]; mass = el.trapRho * 4 / 3 * Math.PI * (rEq * 1e-9) ** 3; }
+  // (a particle that is not a sphere is, for the trap, the sphere of its volume; the light's pull on it is a dipole's, its push Mie's)
+  else { const rEq = particleOf(el).rEq; sph = Object.assign(sphereAlpha(el.trapMat, rEq, b0.nm, nMed), { mie: spherePush(el.trapMat, rEq, b0.nm, nMed) }); alpha = [sph.re, sph.mie.im]; mass = el.trapRho * 4 / 3 * Math.PI * (rEq * 1e-9) ** 3; }
   // the field in SI (V/m) at a point of the trap frame, per launch, as the physicists write it (conjugated)
   const byL = new Map();
   for (const q of parts) { if (!byL.has(q.coh)) byL.set(q.coh, []); byL.get(q.coh).push(q); }
@@ -65327,16 +65748,17 @@ function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   // stands. Through world points 80 mm from the origin the rounding (1e-14 mm) is enough, against a gentle beam's radiation
   // pressure, to push the search a few nm off the axis where there is no trap
   const selfL = q => q.b === b0 && !F0.level;
-  const fieldL = (L, x, y, z) => {
+  // (at: how a pupil's field is taken there. Its own samples do near the focus, where the search is; a place that may be far from it asks vfFar)
+  const fieldL = (L, x, y, z, at = vfAt) => {
     const W = world(x, y, z), E = [0, 0, 0, 0, 0, 0];                  // world X, Y (bench), Z (up)
     for (const q of L) {
-      if (selfL(q)) { const e = q.P ? vfAt(q.P, x, y, len + z) : trapLegAt(q.leg, x, y, len + z), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI)), F = q.F;
+      if (selfL(q)) { const e = q.P ? at(q.P, x, y, len + z) : trapLegAt(q.leg, x, y, len + z), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI)), F = q.F;
         for (let m = 0; m < 3; m++) { E[2 * m] += s * (e[0] * F.ex[m] + e[2] * F.ey[m] + e[4] * F.d[m]); E[2 * m + 1] -= s * (e[1] * F.ex[m] + e[3] * F.ey[m] + e[5] * F.d[m]); }
         continue; }
       const F = q.F, r = [W[0] - F.P0[0], W[1] - F.P0[1], W[2] - F.P0[2]];
       // where the point is in this beam's own frame: across, up, along (a level beam's are its run, the height, its x)
       const px = r[0] * F.ex[0] + r[1] * F.ex[1] + r[2] * F.ex[2], py = F.level && F0.level ? y + (P0[2] - F.P0[2]) : r[0] * F.ey[0] + r[1] * F.ey[1] + r[2] * F.ey[2], pz = r[0] * F.d[0] + r[1] * F.d[1] + r[2] * F.d[2];
-      const e = q.P ? vfAt(q.P, px, py, pz) : trapLegAt(q.leg, px, py, pz), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI));
+      const e = q.P ? at(q.P, px, py, pz) : trapLegAt(q.leg, px, py, pz), s = Math.sqrt(2 * q.Pw * 1e6 / (nMed * EPS0 * C_SI));
       // the beam's frame (x across, y up, z along) to the world, the field conjugated as the physicists write it
       for (let m = 0; m < 3; m++) { E[2 * m] += s * (e[0] * F.ex[m] + e[2] * F.ey[m] + e[4] * F.d[m]); E[2 * m + 1] -= s * (e[1] * F.ex[m] + e[3] * F.ey[m] + e[5] * F.d[m]); }
     }
@@ -65344,6 +65766,7 @@ function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   };
   const E2 = E => E[0] * E[0] + E[1] * E[1] + E[2] * E[2] + E[3] * E[3] + E[4] * E[4] + E[5] * E[5];
   const intensity = (x, y, z) => launches.reduce((sI, L) => sI + E2(fieldL(L, x, y, z)), 0);   // |E|^2, (V/m)^2
+  const intensityFar = p => launches.reduce((sI, L) => sI + E2(fieldL(L, ...p, vfFar)), 0);
   // the same without interference, every beam on its own: the envelope a standing wave sits in
   const intensityInc = (x, y, z) => parts.reduce((sI, q) => sI + E2(fieldL([q], x, y, z)), 0);
   const hd = lam0 / nMed / 400;                                            // mm, for the phase gradient
@@ -65404,7 +65827,7 @@ function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   let r = [0, 0, zb];
   best = -1;
   for (let k = -16; k <= 16; k++) { const z = zb + k * lamM / 32, v = intensity(0, 0, z); if (v > best) { best = v; r = [0, 0, z]; } }
-  const out = { nMed, nBench, alpha, mass, sphere: sph, launches: launches.length, beams: parts.length, lasers: lasersIn([...byL.keys()]), skipped: skipped.length, isAtom, tilted: !F0.level, E2at: intensity(...here) };
+  const out = { nMed, nBench, alpha, mass, sphere: sph, launches: launches.length, beams: parts.length, lasers: lasersIn([...byL.keys()]), skipped: skipped.length, isAtom, tilted: !F0.level, here, E2at: intensityFar(here) };
   if (!(alpha[0] > 0)) {
     // repelled from the light: no trap at the focus, a barrier
     const I2 = intensity(...r);
@@ -65450,8 +65873,8 @@ function trapSolve(el, R, dom, len, here = [0, 0, 0]) {
   const kd = K ? [K[0][0], K[1][1], K[2][2]] : [NaN, NaN, NaN];
   // an equilibrium well away from the screen (a gentle beam's pull back along itself) is not the trap here
   const away = Math.abs(r[2]) > 2 * reach || Math.hypot(r[0], r[1]) > H;
-  const stable = ok && !away && kd.every(v => v > 0);
-  const E2v = intensity(...r);
+  // (nor one in light that is not there: a copy of the focus that the pupil's samples make far from it)
+  const E2v = intensity(...r), stable = ok && !away && kd.every(v => v > 0) && Math.abs(intensityFar(r) - E2v) < 0.1 * E2v;
   const fr = k => k > 0 ? Math.sqrt(k / mass) / (2 * Math.PI) : null;
   return Object.assign(out, { trap: stable, converged: ok, x: r[0], y: r[1], z: r[2], E2: E2v, U: Uat(...r), k: kd, fx: fr(kd[0]), fy: fr(kd[1]), fz: fr(kd[2]),
     zStart: S0.dz, away });
@@ -65552,6 +65975,37 @@ function strehlIdeal(sg, len) {
   }
   return Iideal;
 }
+/* What a sum of samples times exp(i b u) (u the square of the distance from the axis) cannot follow: the amplitudes, added up,
+   of the samples from which the light turns by more than SUM_TURN on the way to the next. The light has a curvature of its
+   own, which b may undo (at a focus it does, and nothing turns): found from how far its phase goes from sample to sample.
+   popDiffraction holds it against what the whole sum should come to: more than SUM_LOST of that and the sum is not used. */
+const SUM_TURN = 1.25 * Math.PI, SUM_LOST = 0.005;
+function ownCurve(n, at, u) {
+  let a = 0, w = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const [x, y] = at(i), [p, q] = at(i + 1), c = p * x + q * y, s = q * x - p * y, m = Math.hypot(c, s), du = u(i + 1) - u(i);
+    if (m > 0) { a += m * Math.atan2(s, c) * du; w += m * du * du; }
+  }
+  return w > 0 ? a / w : 0;
+}
+function sumLost(re, im, r, b, wt) {
+  const n = re.length, u = i => r[i] * r[i], B = Math.abs(b + ownCurve(n, i => [re[i], im[i]], u));
+  let S = 0;
+  for (let i = 0; i < n; i++) if (B * (i + 1 < n ? u(i + 1) - u(i) : u(i) - u(i - 1)) > SUM_TURN) S += Math.hypot(re[i], im[i]) * wt(i);
+  return S;
+}
+function sumLost2(F, bx, by) {
+  const N = F.N, M = N / 2, out = [];
+  // each way across, the light's own curvature on the lines through its middle, and how far out the samples keep up with it
+  for (const [b, d, o] of [[bx, F.ax.d, i => M * N + i], [by, F.ay.d, i => i * N + M]]) {
+    const c = fieldComps(F).map(([kr, ki]) => { let p = 0; for (let i = 0; i < N; i++) p += F[kr][o(i)] ** 2 + F[ki][o(i)] ** 2; return [p, F[kr], F[ki]]; }).sort((x, y) => y[0] - x[0])[0];
+    const B = Math.abs(b + ownCurve(N, i => [c[1][o(i)], c[2][o(i)]], i => ((i - M) * d) ** 2));
+    out.push(SUM_TURN / (2 * B * d * d));
+  }
+  let S = 0;
+  for (const [kr, ki] of fieldComps(F)) for (let j = 0; j < N; j++) for (let i = 0, q = j * N, far = Math.abs(j - M) > out[1]; i < N; i++, q++) if (far || Math.abs(i - M) > out[0]) S += Math.hypot(F[kr][q], F[ki][q]);
+  return S;
+}
 function popDiffraction(el, R, opts) {
   const f = frame(el), a = el.angle * deg, sYx = -Math.sin(a), sYy = Math.cos(a), nX = Math.cos(a), nY = Math.sin(a);
   const arr = R.segs.filter(sg => sg.b.endEl === el.id && sg.b.dx * nX + sg.b.dy * nY < 0);
@@ -65579,10 +66033,13 @@ function popDiffraction(el, R, opts) {
   const Iideal = noStrehl ? 0 : strehlIdeal(sg, len);
   const kk = 2 * Math.PI * sg.F0.n / sg.F0.lam0, lamT = sg.F0.lam0 / sg.F0.n;
   // The actual field's on-axis value by the same direct sum, against what the transforms
-  // gave: the ratio calibrates the propagated peak, so both sides share one numerics
+  // gave: the ratio calibrates the propagated peak, so both sides share one numerics. Away from a focus the sum's terms
+  // turn from one sample to the next, and where they turn by more than a half turn the sum is not the integral: where that
+  // much light is past it, the propagated peak stands as it is (sumLost)
   let calib = 1;
   {
     const A0 = sg.F0;
+    let lost = 0;
     let Er = 0, Ei = 0, Ew = 0;
     const add = (re, im, ph, wgt) => { const c = Math.cos(ph), s = Math.sin(ph); Er += (re * c - im * s) * wgt; Ei += (re * s + im * c) * wgt; };
     if (sg.eng === '2d') {
@@ -65603,16 +66060,18 @@ function popDiffraction(el, R, opts) {
         Ew += Er * Er + Ei * Ei;
       }
       Er = Math.sqrt(Ew); Ei = 0;
+      lost = sumLost2(A0, bx, by) * wgt;
     } else {
       const Q = qdht(A0.re.length), r = popRadii(Q, A0.R), V = Q.S / (2 * Math.PI * A0.R);
       const b = (A0.sphere ? -kk / (2 * A0.z) : 0) - kk / (2 * len);
       for (let i = 0; i < Q.N; i++) add(A0.re[i], A0.im[i], b * r[i] * r[i], Q.inv[i] / (Math.PI * V * V));
+      lost = sumLost(A0.re, A0.im, r, b, i => Q.inv[i]) / (Math.PI * V * V);
     }
     const direct = (Er * Er + Ei * Ei) / (lamT * len) ** 2;
     // (the round grid has no sample on the axis: its value there is the field's own sum, not a curve through the first three,
     // which on a coarse grid reads a sharp peak a percent or two low)
     const viaT = sg.eng === '2d' ? st.axis : popIntensityAt(G)(0);
-    if (viaT > 0.5 * (st.peak || 1) && direct > 0) calib = direct / viaT;
+    if (viaT > 0.5 * (st.peak || 1) && direct > 0 && lost < SUM_LOST * Math.sqrt(viaT) * lamT * len) calib = direct / viaT;
   }
 
   // The highest frequency the light can carry here, set by the tightest opening on its way (openCutoff), each way across.
@@ -67254,18 +67713,20 @@ function scatterWaves(parts, C, nMed, size, zRef = BEAM_Z) {
         s * (e[0] * ex[2] + e[2] * ey[2] + e[4] * dd[2]), -s * (e[1] * ex[2] + e[3] * ey[2] + e[5] * dd[2]));
     };
     if (q.P) {
-      const { X, Y, RHO, U, W, n, k, lamM, Rf } = q.P;
+      // (its own samples near the focus; away from it, or for a particle wider than they can follow, finer ones: engines/pupil-sum.js)
+      const T = size === null ? { grids: [[q.P, 1]] } : pupilTake(q.P, px, py, pz, size, true);
       notes.pupils++;
-      for (let o = 0; o < n; o++) {
+      if (T.coarse) notes.unsampled = true;
+      // a plane wave is square to its direction (the pupil's field is square to the ray to the focus, a hair off it when the particle is off the focus)
+      const wave = (dv, e) => { const lr = e[0] * dv[0] + e[2] * dv[1] + e[4] * dv[2], li = e[1] * dv[0] + e[3] * dv[1] + e[5] * dv[2]; for (let m = 0; m < 3; m++) { e[2 * m] -= lr * dv[m]; e[2 * m + 1] -= li * dv[m]; } push(dv, e); };
+      if (T.sum) T.sum.d.forEach((dv, i) => wave(dv, T.sum.E[i].map(v => v * T.b)));
+      for (const [{ X, Y, RHO, U, W, n, k, lamM, Rf }, share] of T.grids) for (let o = 0; o < n; o++) {
         const vx = px - X[o], vy = py - Y[o], r = Math.sqrt(vx * vx + vy * vy + pz * pz), dv = [vx / r, vy / r, pz / r];
         // this sample's term of the pupil sum (vfAt), i / lam and the sphere's own path with it
-        const ph = -k * (r - RHO[o]) - k * Rf + Math.PI / 2, w = pz / (r * r) * W[o] / lamM, c = Math.cos(ph) * w, sn = Math.sin(ph) * w;
+        const ph = -k * (r - RHO[o]) - k * Rf + Math.PI / 2, w = share * pz / (r * r) * W[o] / lamM, c = Math.cos(ph) * w, sn = Math.sin(ph) * w;
         const e = [0, 0, 0, 0, 0, 0];
         for (let m = 0; m < 3; m++) { e[2 * m] = U[2 * m][o] * c - U[2 * m + 1][o] * sn; e[2 * m + 1] = U[2 * m][o] * sn + U[2 * m + 1][o] * c; }
-        // a plane wave is square to its direction (the pupil's field is square to the ray to the focus, a hair off it when the particle is off the focus)
-        const lr = e[0] * dv[0] + e[2] * dv[1] + e[4] * dv[2], li = e[1] * dv[0] + e[3] * dv[1] + e[5] * dv[2];
-        for (let m = 0; m < 3; m++) { e[2 * m] -= lr * dv[m]; e[2 * m + 1] -= li * dv[m]; }
-        push(dv, e);
+        wave(dv, e);
       }
     } else {
       const e = trapLegAt(q.leg, px, py, pz);
@@ -67487,6 +67948,7 @@ function* scatterGen(el, R, opts) {
   if (pick.mieShape) flags.push('mieShape');
   if (Math.abs(nMed - nBench) > 1e-3) flags.push('medium');
   if (W.notes.varies) flags.push('varies');
+  if (W.notes.unsampled) flags.push('unsampled');
   if (TB.skipped.length) flags.push('skipped');
   if (trapMiss) flags.push('notrap');
   const out = { model, auto: pick.auto, shape: P.shape, D: P.D * 1e9, L: P.L * 1e9, rEq: P.rEq, mat: el.trapMat, np: [npr, npi], m: [mr, mi], nMed, nBench, nm, k,
@@ -67560,7 +68022,7 @@ function* scatterGen(el, R, opts) {
         for (const [li, LS] of allSpec.entries()) {
           const half = 4 * Math.max(LS.w0, 0.004), h = 2 * half / NS, smp = [];
           const fieldAt = (u, v) => {
-            const Pt = [0, 1, 2].map(q => C[q] + u * PP.ex[q] + v * PP.ey[q]), W = scatterWaves([LS.q], Pt, nMed, 0, zRef).launches[0], e = W && W.n ? W.E : null;
+            const Pt = [0, 1, 2].map(q => C[q] + u * PP.ex[q] + v * PP.ey[q]), W = scatterWaves([LS.q], Pt, nMed, null, zRef).launches[0], e = W && W.n ? W.E : null;
             return e ? pr(e) : null;
           };
           const probe = [];
@@ -75220,8 +75682,11 @@ function trapReport(el, T) {
   } else {
     const S = T.sphere;
     out.kT = -T.U / (KB * el.trapT);
-    out.Psc = S.sigma * I;                                                // W scattered
-    out.Fscat = T.nMed * S.sigma * I / C_SI;                              // N, one beam's worth
+    // by Mie theory, as the Scattering tab has them (core/traps.js spherePush): W scattered, and N, one beam's worth
+    out.Psc = S.mie.Csca * I;
+    out.Fscat = T.nMed * S.mie.Cpr * I / C_SI;
+    // how far the particle is from the trap (mm)
+    if (T.here) out.apart = Math.hypot(T.x - T.here[0], T.y - T.here[1], T.z - T.here[2]);
     out.np = S.np; out.kap = S.kap || 0; out.m = S.m; out.ka = S.ka;
     const rEq = particleOf(el).rEq;
     // damping by the medium, and each direction's quality factor

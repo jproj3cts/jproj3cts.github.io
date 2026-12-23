@@ -112,6 +112,24 @@ test('a system\'s focal length has the closed form\'s sign: a relay, a folded on
 });
 
 const firstOf = (S, ...els) => { const { T } = open('rays', [S, ...els]); return T.systems[E.ST.project.tab]; };
+test('off a lens\'s middle the back focal distance is where the light round the beam\'s middle ray meets it, the same either side', () => {
+  // SP-32: 44.607 and 44.577 mm at +8 and -8 mm. The place, in the plane of the bench, is Coddington's: at each face
+  // n' cos^2 I' / t' = n cos^2 I / t + (n' cos I' - n cos I) / R along the middle ray, bent here by Snell's law alone
+  const R = 51.5, T = 3.6, L2 = 0.633 ** 2, n = Math.sqrt(1 + 1.03961212 * L2 / (L2 - 0.00600069867) + 0.231792344 * L2 / (L2 - 0.0200179144) + 1.01046945 * L2 / (L2 - 103.560653));
+  const back = h => {
+    const s1 = Math.asin(h / R), r1 = Math.asin(Math.sin(s1) / n), u = r1 - s1, x1 = R - Math.sqrt(R * R - h * h);    // u: its slope in the glass
+    const t1 = n * Math.cos(r1) ** 2 / ((n * Math.cos(r1) - Math.cos(s1)) / R);
+    // the second face, centre at T - R: along the ray from (x1, h) to it
+    const c = T - R, bx = x1 - c, b = bx * Math.cos(u) + h * Math.sin(u), D = -b + Math.sqrt(b * b - bx * bx - h * h + R * R), y2 = h + D * Math.sin(u);
+    const i2 = u - Math.asin(y2 / R), r2 = Math.asin(n * Math.sin(i2)), g = (Math.cos(r2) - n * Math.cos(i2)) / -R;
+    return Math.cos(r2) ** 2 / (n * Math.cos(i2) ** 2 / (t1 - D) + g);
+  };
+  const lens = y => ({ type: 'lens', id: 'L', name: 'L', x: 0, y, angle: 0, diameter: 25.4, surfaces: [{ R }, { R: -R }], gaps: [T], materials: [{ glass: 'N-BK7' }] });
+  for (const y of [0, 1, 3, 5, 8]) {
+    const [a, b] = [y, -y].map(v => firstOf(laser({ x: -60, wavelength: 633, width: 1, w0: 1, pattern: 'line', rays: 3 }), lens(v)).bfd);
+    near(a, back(y), 1e-7, 'at ' + y); near(b, a, 1e-9, 'at -' + y);
+  }
+});
 test('light on the edge of a prism has no focal length: the flat faces it leaves by only part it', () => {
   // (US-308: −34.64 µm, f/0.00866; ±0.1 mm of light either side of the edge)
   const S = laser({ x: -75, width: 4, pattern: 'line', rays: 3 }), prism = y => ({ type: 'prism', id: 'P', name: 'P', shape: 'equilateral', x: 0, y, angle: 0, size: 20, material: { glass: 'N-BK7' } });
@@ -135,4 +153,38 @@ test('the working f/number is of the light the tightest opening on the way lets 
   near(f(iris(-20, 1, { tip: 5 }), lens()).fnum, 200, 1e-3, 'tipped 5°');
   near(f(lens({ length: 2 })).fnum, 100, 1e-3, 'the lens\'s own rim');
   near(f({ type: 'mirror', id: 'M', name: 'M', x: -30, y: 0, angle: 135, length: 2 }, lens({ x: -30, y: 40, angle: 90 })).fnum, 200 / Math.SQRT2, 1e-3, 'a small fold mirror at 45°');
+});
+
+test('the Strehl ratio of a Gaussian beam short of its focus and past it is the closed form\'s, on any grid, round or not', () => {
+  // SP-30. A beam of radius w leaves a thin lens of focal length f; L on, it is w' wide, w'^2 = w^2 ((1 - L / f)^2 + (lam L / pi w^2)^2), and
+  // its middle is 2 / (pi w'^2) of its power bright. All of it in step would be (Int |E| dA / lam L)^2 = 2 pi w^2 / (lam L)^2. The ratio is
+  // (lam L / (pi w w'))^2. A beam with no lens (f far off) goes the same way: 5.26e-7 for w 5 mm, 90 mm on
+  const lam = 632.8e-6, want = (w, f, L) => (lam * L) ** 2 / (Math.PI ** 2 * w ** 4 * ((1 - L / f) ** 2 + (lam * L / (Math.PI * w * w)) ** 2));
+  const thin = f => ({ type: 'mask', id: 'A', name: 'A', x: 0, y: 0, angle: 0, length: 40, amp: '1', delay: '-(sqrt(r^2+' + f + '^2)-' + f + ')/lambda' });
+  near(want(2, 55, 35), 2.3491e-5, 1e-4, 'the closed form'); near(want(5, 1e9, 90), 5.2582e-7, 1e-4, 'the closed form');
+  for (const [w, f, Ls] of [[2, 55, [20, 35, 45, 50, 53, 54.8, 55, 57, 70]], [5, 1e9, [90]]]) for (const popModel of ['auto', '2d']) for (const popN of [128, 256, 512]) for (const x of Ls) {
+    if (popModel === '2d' && popN === 512 && x !== 35) continue;                  // (a second each)
+    const D = PC.diffraction(open('field', [laser({ x: -10, w0: w, width: 4 * w, popModel, popN }), thin(f), screen({ x })]).el('C'));
+    near(D.strehl, want(w, f, x), 0.005, D.engine + ' at ' + popN + ', ' + x + ' mm on from f ' + f);
+  }
+});
+test('the Strehl ratio well short of a real lens\'s focus is a ray trace and an integral\'s', () => {
+  // SP-30, the bench it was seen on: 0.0256 was read. Rays by Snell's law to the plane of the last vertex, the light between two of them kept,
+  // and the sum of i U exp(ikr) z / (lam r^2) there to the point on the axis, against every part of it in step
+  const lam = 633e-6, k = 2 * Math.PI / lam, L2 = 0.633 ** 2, R = 56.7, t = 4, w = 2, L = 35 - t / 2, N = 40000, dh = 9 / N;
+  const n = Math.sqrt(1 + 1.03961212 * L2 / (L2 - 0.00600069867) + 0.231792344 * L2 / (L2 - 0.0200179144) + 1.01046945 * L2 / (L2 - 103.560653));
+  const ray = h => {
+    const z1 = R - Math.sqrt(R * R - h * h), a = Math.asin(h / R), th = a - Math.asin(Math.sin(a) / n), dz = Math.cos(th), dy = -Math.sin(th);
+    const c = t - R, b = (z1 - c) * dz + h * dy, s = -b + Math.sqrt(b * b - (z1 - c) ** 2 - h * h + R * R), z2 = z1 + s * dz, y2 = h + s * dy;
+    const nz = (z2 - c) / R, ny = y2 / R, ci = dz * nz + dy * ny, g = Math.sqrt(1 - n * n * (1 - ci * ci)) - n * ci, ez = n * dz + g * nz, ey = n * dy + g * ny, q = (t - z2) / ez;
+    return [y2 + q * ey, z1 + n * s + q];
+  };
+  let re = 0, im = 0, all = 0;
+  for (let i = 0; i < N; i++) {
+    const h = (i + 0.5) * dh, [y, W] = ray(h), dy = ray(h + dh / 2)[0] - ray(h - dh / 2)[0], A = Math.sqrt(Math.exp(-2 * h * h / (w * w)) * h * dh / (y * dy)) * 2 * Math.PI * y * dy, r = Math.hypot(y, L);
+    re += A * L / (r * r) * Math.cos(k * (W + r)); im += A * L / (r * r) * Math.sin(k * (W + r)); all += A / L;
+  }
+  const want = (re * re + im * im) / (all * all);
+  const lens = { type: 'lens', id: 'L', name: 'L', x: 0, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R }, { R: -R }], gaps: [t], materials: [{ glass: 'N-BK7' }] };
+  for (const popN of [128, 256, 512]) near(PC.diffraction(open('field', [laser({ wavelength: 633, w0: w, width: 8, popN }), lens, screen({ x: 35 })]).el('C')).strehl, want, 0.01, 'at ' + popN);
 });

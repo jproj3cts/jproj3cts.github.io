@@ -208,6 +208,7 @@ import './engines/field.js';
 import './engines/cavity.js';
 import './engines/polarisation.js';
 import './engines/vector-focus.js';
+import './engines/pupil-sum.js';
 import './engines/phase-screen.js';
 import './engines/field-wasm-bin.js';
 import './engines/field-wasm.js';

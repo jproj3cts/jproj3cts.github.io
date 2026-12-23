@@ -227,3 +227,39 @@ SP-91 9cf64fe8 (the bar and the words; a scan's steps still run on the page, one
 | SP-136 | "experiment" finds no example (perhaps SP-71) | J26E 1, J22S 1 |
 | SP-137 | The 2D/3D buttons move about 330 px when a part's panel opens | J28D 15 |
 Seen again: SP-70 (J26E 3), SP-67 (J22S 3), SP-106 (J22S 6), SP-1, SP-2 and SP-11 (J27S 3, 6; J22S 5, 17), SP-3 (J28D 1), SP-31.
+
+**The four figures corrected (branch fix2-physics)**, each against an independent calculation: SP-32 b2977386 (back focal distance 44.592 mm either side, was 44.607 and 44.577), SP-30 5c1c020d
+(Strehl 1.97e-5 away from focus, was 0.053 for the real lens), SP-92 abe24cb2 (scattered 33.7 mW, was 53.2), SP-81 924a686d (light at a particle 20 µm off the axis 2.61 W/cm², was 48.9 kW/cm²; spheres
+wider than about 10 µm too). A 15 µm sphere at the focus now takes 7 s to work out, in the worker.
+Left, for the owner: the trap's pull is still a small dipole's, so depth, frequencies and "held" are rough for a large sphere (SP-138); a scan of the diffracted field on the workers, several steps at once (SP-91).
+Left, to be looked at: degenerate cavities still read a particle's light by the old samples; above about NA 0.6 its map's corners could show a false copy (SP-139).
+
+# The laptop's batches 3 and 4, 23 Dec 2026 (J23S J24S E24S E24D, E22S E22E E21N E21S, on 33327b4b, before any fix): reported, not checked
+| No. | What was seen | Visit, note |
+|---|---|---|
+| SP-140 | Cavity tab: the list of modes gives the second at -326.7 MHz, the plot above it at about +327 | J23S 4 |
+| SP-141 | A click on Servo in the parts list, while the page worked, was lost: nothing for 4 s, the next one worked | J23S 20 |
+| SP-142 | At rest after a pause, off resonance and the modes change when another part is clicked, 98.74 to 95.66 MHz (perhaps SP-80) | J23S 7, 16 |
+| SP-143 | "Draw an estimate of its scattered field", ticked or not, changes nothing until something moves | J24S 4 |
+| SP-144 | The "Every direction" plot's title is cut at both ends; its colours have no scale | J24S 6 |
+| SP-145 | Trap: two rows called Damping that seem to contradict; the tweezers' card promises a stiffness and none is given | J24S 11 |
+| SP-146 | Y reads 2.0986519e-16 mm on the tweezers example | J24S 12 |
+| SP-147 | "38060 kW/cm² where it sits" with the bead 2 mm past the focus (perhaps SP-92) | J24S 13 |
+| SP-148 | A sweep of a bead's diameter: "Working out the trap…" all through, though every step is rendered | J24S 15 |
+| SP-149 | Scan: choices cut short, the Metric row slides away, the Set button runs off the panel, the plot 60 px high, 80000 nW | J24S 16 |
+| SP-150 | "This field will take about 10 s" took over 18; the first time nothing was said; the bar has no count | J24S 17, 18 |
+| SP-151 | Opening an example with the Sweeps panel open: parts tiny, labels piled up; or the view on the laser with the focus behind the panel | J23S 17, J24S 2 |
+| SP-152 | The spectroscopy card promises a dispersive lock signal; only one diode can be plotted | J24S 21 |
+| SP-153 | 3D: the finished diffracted field of a wide beam is nearly black on the dark table | E24S 5, E24D 5 |
+| SP-154 | 3D: "Point at the light to read it" answers only once the sweep is paused, unsaid | E24S 6 |
+| SP-155 | 3D: zoomed with the wheel, the move arrows are drawn at the old size until pointed at; a press where one is drawn misses it and deselects the part | E22S 5, 6, E22E 5 |
+| SP-156 | 3D: after a drag by the orange arrow the green one is lit till the mouse moves | E22S 2 |
+| SP-157 | 3D: a part added lands at the table's far corner, not in the middle of the view; the first one flashes the view blank and moves it (perhaps SP-120) | E22S 1, 7, E22E 1 |
+| SP-158 | 3D: a pull of 2 px on an arrow does nothing, unsaid (whole millimetres) | E22E 6 |
+| SP-159 | 3D: the turning ring's dot goes back to the ring's start on letting go | E22E 2 |
+| SP-160 | 3D: once, a turn begun after TOP, zoom, 2D and 3D swung half round within 20 px | E21S 3 |
+| SP-161 | 3D: parts float with nothing under them and look as if at the table's far edge | E21N 1, E21S 1 |
+| SP-162 | 3D: the help is three dense lines and goes at the first turn; no Fit button in sight; from below the table is not drawn and the parts are lost | E21N 2, E24D 6 |
+| SP-163 | 3D: a mirror looks like a lens (pale blue disc) | E21N 5 |
+Seen again: SP-80, SP-101, SP-103, SP-104 (twice; a cycle took 20 s for 2), SP-100 (stills of up to 8.7 s), SP-43, SP-42, SP-98, SP-94, SP-63 and SP-126, SP-3, SP-1, SP-2, SP-64 and SP-127, SP-121 (four visits),
+SP-122, SP-123 (five visits; people meet the "Save this bench as a file?" card unasked while they build), SP-124 (five visits: up and down goes against the hand), SP-91, SP-31, SP-70, Escape shutting a menu and the panel (SP-46 or SP-48).

@@ -25,7 +25,8 @@ const run = (cmd, args, env) => new Promise((res, rej) => execFile(cmd, args, { 
 export function missingTools() {
   return [WINDOW ? 'Xwayland' : 'Xvfb', 'xdotool', 'openbox', 'ffmpeg'].filter(t => { try { execFileSync('which', [t]); return false; } catch { return true; } });
 }
-/* what an eye makes of how the screen answered: pictures of it (small, grey, without the pointer) from just before an action until
+/* (a change is a dozen of its dots or more: a text cursor blinking is fewer)
+   what an eye makes of how the screen answered: pictures of it (small, grey, without the pointer) from just before an action until
    it has been still for a while. first: seconds from the action to the first change; last: to the last; still: the longest
    the picture stood still between the two */
 const EYE = { w: 456, fps: 25 };
@@ -37,8 +38,8 @@ function watch(display, W, H) {
     rest = Buffer.concat([rest, d]);
     while (rest.length >= N) {
       const f = rest.subarray(0, N); rest = rest.subarray(N); let n = 0;
-      if (was) for (let i = 0; i < N && n < 4; i++) if (Math.abs(f[i] - was[i]) > 10) n++;
-      if (!was) on(); was = Buffer.from(f); seen.push([Date.now(), n >= 4]);
+      if (was) for (let i = 0; i < N && n < 12; i++) if (Math.abs(f[i] - was[i]) > 10) n++;
+      if (!was) on(); was = Buffer.from(f); seen.push([Date.now(), n >= 12]);
     }
   });
   p.on('exit', () => on());

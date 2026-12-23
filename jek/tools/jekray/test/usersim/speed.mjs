@@ -15,10 +15,10 @@ export const TARGET = { fps: 30, gap: 500, task: 500, answer: 200, done: 500 };
 
 /* forty parts: five lines of a laser, a lens, a splitter, mirrors and screens */
 const biconvex = (f, d) => ({ diameter: d, surfaces: [{ R: +(1.03 * f).toFixed(1) }, { R: -+(1.03 * f).toFixed(1) }], gaps: [3], materials: [{ glass: 'N-BK7' }] });
-const forty = () => ({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: Array.from({ length: 5 }, (_, k) => { const y = 120 - 60 * k, n = s => s + ' ' + (k + 1); return [
+const forty = () => ({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: false }, elements: Array.from({ length: 5 }, (_, k) => { const y = 160 - 80 * k, n = s => s + ' ' + (k + 1); return [
   { type: 'source', id: 'S' + k, name: n('Laser'), x: -180, y, angle: 0, wavelength: 633, gauss: true, w0: 0.5, width: 2, rays: 7 }, { type: 'lens', id: 'L' + k, name: n('Lens'), x: -120, y, angle: 0, ...biconvex(100, 20) },
-  { type: 'splitter', id: 'B' + k, name: n('Splitter'), x: -40, y, angle: 45, length: 20 }, { type: 'mirror', id: 'M' + k, name: n('Mirror'), x: 60, y, angle: 170, length: 20 }, { type: 'lens', id: 'K' + k, name: n('Second lens'), x: 10, y, angle: 0, ...biconvex(80, 20) },
-  { type: 'stop', id: 'I' + k, name: n('Iris'), x: -80, y, angle: 0, length: 20, aperture: 8 }, { type: 'screen', id: 'D' + k, name: n('Screen'), x: 130, y: y + 12, angle: 180, length: 20 }, { type: 'detector', id: 'P' + k, name: n('Detector'), x: -40, y: y + 25, angle: -90, length: 10 }]; }).flat() });
+  { type: 'cube', id: 'B' + k, name: n('Splitter'), x: -40, y, angle: 0, size: 20 }, { type: 'mirror', id: 'M' + k, name: n('Mirror'), x: 60, y, angle: 135, length: 25 }, { type: 'lens', id: 'K' + k, name: n('Second lens'), x: 10, y, angle: 0, ...biconvex(80, 20) },
+  { type: 'stop', id: 'I' + k, name: n('Iris'), x: -80, y, angle: 0, aperture: 8 }, { type: 'screen', id: 'D' + k, name: n('Screen'), x: 60, y: y + 35, angle: -90, length: 20 }, { type: 'detector', id: 'P' + k, name: n('Detector'), x: -40, y: y + 35, angle: -90, length: 10 }]; }).flat() });
 const field = () => ({ format: 'jekray', version: 1, light: { rays: false, envelope: false, field: true }, elements: [
   { type: 'source', id: 'S', name: 'Laser', x: -60, y: 0, angle: 0, wavelength: 633, gauss: true, w0: 1, width: 4, rays: 11 }, { type: 'lens', id: 'L', name: 'Lens', x: -20, y: 0, angle: 0, ...biconvex(50, 20) },
   { type: 'mirror', id: 'M', name: 'Mirror', x: 40, y: 0, angle: 135, length: 25 }, { type: 'screen', id: 'D', name: 'Screen', x: 40, y: 30, angle: -90, length: 20 }] });

@@ -7074,6 +7074,27 @@ const TESTS = [
     },
   },
   {
+    name: 'A plain click on one of several chosen parts chooses it alone, or its group; a drag of one still moves them all',
+    why: 'four mirrors, C and D a group, all chosen. A press and release on B leaves B alone chosen; on C, C and its group; a press on A dragged 10 mm and let go moves all four and leaves them chosen; a press with Shift takes A out as before (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const M = (name, x, o = {}) => ({ type: 'mirror', id: name, name, x, y: 0, angle: 90, length: 10, ...o }), all = ['A', 'B', 'C', 'D'];
+      const cv = rigDoc().getElementById('bench'), W = rigWin(), fresh = async () => { J.load(bench('several', [M('A', -45), M('B', -15), M('C', 15, { group: 'g1' }), M('D', 45, { group: 'g1' })])); J.selectMany(all); for (let i = 0; i < 3; i++) await new Promise(r => W.requestAnimationFrame(r)); J.setView({ cx: 0, cy: 0, scale: 5 }); J.redraw(); };
+      const press = (name, dx = 0, o = {}) => { const e = J.byName(name), r = cv.getBoundingClientRect(), x = r.left + r.width / 2 + 5 * e.x, y = r.top + r.height / 2 - 5 * e.y;
+        const at = q => ({ bubbles: true, cancelable: true, view: W, clientX: x + q, clientY: y, pointerId: 1, pointerType: 'mouse', isPrimary: true, ...o });
+        cv.dispatchEvent(new W.PointerEvent('pointerdown', { ...at(0), button: 0, buttons: 1 }));
+        if (dx) for (const q of [dx / 2, dx]) W.dispatchEvent(new W.PointerEvent('pointermove', { ...at(q), buttons: 1 })), cv.dispatchEvent(new W.PointerEvent('pointermove', { ...at(q), buttons: 1 }));
+        cv.dispatchEvent(new W.PointerEvent('pointerup', { ...at(dx), button: 0, buttons: 0 })); return J.sel().join(' '); };
+      await fresh(); const one = press('B');
+      await fresh(); const group = press('C');
+      await fresh(); const out = press('A', 0, { shiftKey: true });
+      await fresh(); const xs = () => all.map(n => J.byName(n).x), x0 = xs(), kept = press('A', 50), moved = xs().map((x, i) => x - x0[i]);
+      const got = { one, group, out, kept, moved };
+      if (!(one === 'B' && group === 'C D' && out === 'B C D' && kept.split(' ').sort().join(' ') === 'A B C D' && moved.every(d => Math.abs(d - moved[0]) < 1e-6 && d > 5))) throw new Error(JSON.stringify(got).replace(/"/g, ''));
+      return 1;
+    },
+  },
+  {
     name: 'A bench with a suppressed part opens with nothing to report: the part and its fibre are there',
     why: 'a screen suppressed, and a coupler suppressed with fibres in it, each saved and opened: no notes on what was changed (1 each)',
     want: 2, tol: 0, unit: ' of 2',

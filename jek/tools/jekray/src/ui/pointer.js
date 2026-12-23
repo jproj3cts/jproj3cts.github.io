@@ -245,6 +245,11 @@ function endPointer(e) {
   }
   else if (drag.mode === 'pan' && !drag.moved && (selectedId || selFibreId)) { selectOne(null); setSelFibreId(null); renderPanel(); }
   if (drag.mode === 'move' && !drag.started && drag.wasSel && drag.el.type === 'draw' && drawTool === 'select') setXformMode(xformMode === 'scale' ? 'rotate' : 'scale');
+  // one of several chosen, clicked and not dragged: it, or its group, alone
+  if (drag.mode === 'move' && !drag.started && e.type === 'pointerup' && extraSel.size) {
+    const r = canvas.getBoundingClientRect(), el = drag.el, own = groupOf(el).filter(m => !partsLocked() || m.type === 'draw');
+    if (Math.hypot(e.clientX - r.left - drag.px0, e.clientY - r.top - drag.py0) < 3 && !selection().every(x => own.includes(x))) setSelection([el, ...own.filter(m => m !== el)]);
+  }
   if ((drag.mode === 'move' || drag.mode === 'rotate') && drag.started) changed();
   else scheduleSave();
   drag = null;

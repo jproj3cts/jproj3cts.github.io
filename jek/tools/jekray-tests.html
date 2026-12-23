@@ -4240,7 +4240,7 @@ const TESTS = [
     why: 'parallel in, parallel out',
     want: 1, tol: 0, unit: ' (1 = collimated)',
     run: J => {
-      J.load(bench('collim', [src({ name: 'S', x: -60, width: 4, rays: 5 }), screen({ x: 60 })]));
+      J.load(bench('collim', [src({ name: 'S', x: -60, width: 4, rays: 5 }), { type: 'mirror', name: 'M', x: 0, y: 0, angle: 135, length: 25 }, screen({ x: 0, y: 60, angle: 270 })]));
       const S = J.system();
       return S && S.collimated ? 1 : 0;
     },

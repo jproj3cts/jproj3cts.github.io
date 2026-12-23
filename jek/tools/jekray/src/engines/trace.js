@@ -1149,7 +1149,9 @@ function traceSceneAsPosed() {
   diffCache.clear();
   binCache.clear();
   const rays = [], screens = {}, beams = [], probes = [], pulses = {};
-  const probeSrc = project.elements.find(e => e.type === 'source');
+  // the first source on each tab: the system it sees is measured with thin rays of its own
+  const probeSrcs = new Map();
+  for (const e of project.elements) if (e.type === 'source' && !probeSrcs.has(e.bench)) probeSrcs.set(e.bench, e);
   let probeLast = null;
   const maxB = project.maxBounces;
   const minW = project.minPower / 100;
@@ -1161,6 +1163,13 @@ function traceSceneAsPosed() {
   const ghosts = project.ghosts;
   const anyZ = anyHeights();
   let limited = 0, dropped = 0, emitted = 0, absorbed = 0, budget = TRACE_BUDGET, truncated = false;
+  // What happened to the light on each tab, for the Bench panel, by where it happened: rays sent out, light stopped at the
+  // limit of its interactions, fallen below the power floor, or reflected too weakly to be followed while weak reflections
+  // are not (weak: above the floor), and what the glass took (mW). Rays are counted in Rays, and the beams (each by its
+  // reference ray) and the rays of what has no beam in the other models; what only measures is not light
+  const tally = {}, tallyOf = b => tally[b] || (tally[b] = { emitted: 0, limited: 0, dropped: 0, weak: 0, absorbedMw: 0 }), raysOnly = lightMode() === 'rays';
+  const isLight = (chief, aside) => !aside && (!chief || !raysOnly);          // (aside: a pulse's sample, a ray fan's own reference ray)
+  const countDrop = (b, chief, aside, weak) => { dropped++; if (isLight(chief, aside)) tallyOf(b)[weak ? 'weak' : 'dropped']++; };
   const raySc = {}, srcMw = {};      // srcMw: each source's launch, mW (its strongest line), the scale light is drawn by power against
   const emittedBy = {};       // source id -> its rays' launch power, a split source's by its share of its laser
   const blockedSrc = {};      // stop id -> the sources whose rays it stopped
@@ -1240,6 +1249,7 @@ function traceSceneAsPosed() {
     // a Lamp (but a flat point): its rays as lampRaysOf lays them, each from its face, each carrying an equal share
     const LR = n && lampEmits(src) ? lampRaysOf(src) : null, nRays = LR ? LR.length : pat.length;
     emitted += nRays;
+    tallyOf(src.bench).emitted += nRays;
     emittedBy[src.id] = (emittedBy[src.id] || 0) + nRays * sAmp * sAmp;
     raySc[src.id] = lmw / Math.max(1, nRays);     // mW a ray of w 1 carries, so rays can be drawn by power across sources
     // (a housed lamp's rays carry only the share of its light the opening lets out: an amplitude)
@@ -1284,7 +1294,7 @@ function traceSceneAsPosed() {
         }
       }
     }
-    if (src === probeSrc) {
+    if (src === probeSrcs.get(src.bench)) {
       // three thin rays parallel to the axis: the middle one defines the outgoing axis,
       // the outer two give the focal length and the working aperture
       const a0 = src.angle * deg, ca0 = Math.cos(a0), sa0 = Math.sin(a0);
@@ -1536,7 +1546,7 @@ function traceSceneAsPosed() {
         // direction) stops here, is not drawn, and is counted for neither
         if (src.vAim && bounce === 0 && path === '' && !(hit && (hitSeg ? hit.el : hit.el.id) === src.vAim)) { const V = src.vRays[vK]; V.off = true; V.draw = 0; break; }
         if (!hit) {
-          if (probe) probes.push({ h: probeH, x: px, y: py, dx, dy, last: probeLast });
+          if (probe) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast });
           if (isQ) beams.push(Object.assign({ x0: px, y0: py, qr, qi, n: nCur, nm, colour, src: src.id, lmw, parent: bid, ev: evt, w: w * qShare, fan: !!fan, endEl: null,
             J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl, gpl, ng: gCur, bench: bn, fo, z0: zh, ...(hole > 0 ? { hole } : {}) }, segDir(FAR / 20)));
           if (anyZ) pts.zNext = zh + uz * FAR;
@@ -1567,7 +1577,9 @@ function traceSceneAsPosed() {
           const a = Math.exp(-0.5 * aCur * L3);
           sr *= a; si *= a; pr *= a; pi *= a;
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
-          absorbed += (1 - Math.exp(-aCur * L3)) * (ws + wp) / Math.max(1e-30, Math.exp(-aCur * L3));
+          const took = (1 - Math.exp(-aCur * L3)) * (ws + wp) / Math.max(1e-30, Math.exp(-aCur * L3));
+          absorbed += took;
+          if (!probe && isLight(chief, pls || fan)) tallyOf(bn).absorbedMw += took * (chief ? lmw : raySc[src.id] || 0);
         }
         if (chief) qr += best;         // free space just adds the distance to q
         pts.push(px, py);
@@ -1717,7 +1729,7 @@ function traceSceneAsPosed() {
           for (const [n, c] of sb) {
             const nsr = sr * c[0] - si * c[1], nsi = sr * c[1] + si * c[0], npr = pr * c[0] - pi * c[1], npi = pr * c[1] + pi * c[0];
             const f2 = fo + n * s.el.fm * 1e6;
-            if (!probe && nsr * nsr + nsi * nsi + npr * npr + npi * npi < floorOf(f2)) { dropped++; continue; }
+            if (!probe && nsr * nsr + nsi * nsi + npr * npr + npi * npi < floorOf(f2)) { countDrop(bn, chief, pls || fan); continue; }
             push({ qShare, px, py, dx, dy, sr: nsr, si: nsi, pr: npr, pi: npi, bn, fo: f2, bounce: bounce + 1, last: s, opl, nCur, aCur, gpl, gCur, id, chief, fan, pol, par,
               qr, qi, bid, evt: isQ ? passEv() : null, fam: famAt(fam, f2), k, path: path + 'e' + n + '.' + bounce, probe, probeH, tag, wk: 0 });
           }
@@ -1838,7 +1850,7 @@ function traceSceneAsPosed() {
           if (!isQ) { sr *= A; si *= A; pr *= A; pi *= A; }
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
           opl += f0[1] * lam;
-          if (w < floorOf(fo) && !chief) { dropped++; break; }
+          if (w < floorOf(fo) && !chief) { countDrop(bn, chief, pls || fan); break; }
           if (ldz || slopeV) {
             const ty = ldy + slope / nCur, tz = ldz + slopeV / nCur, r = 1 - ty * ty - tz * tz;
             if (r <= 0) break;                             // bent past grazing: it does not propagate
@@ -1860,7 +1872,7 @@ function traceSceneAsPosed() {
           const np = [cmul(M[0][0], [pr, pi]), cmul(M[0][1], [sr, si])], ns = [cmul(M[1][0], [pr, pi]), cmul(M[1][1], [sr, si])];
           pr = np[0][0] + np[1][0]; pi = np[0][1] + np[1][1]; sr = ns[0][0] + ns[1][0]; si = ns[0][1] + ns[1][1];
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
-          if (w < floorOf(fo) && !chief) { dropped++; break; }
+          if (w < floorOf(fo) && !chief) { countDrop(bn, chief, pls || fan); break; }
           pts.length -= 2;
           last = s;
           continue;
@@ -1890,7 +1902,7 @@ function traceSceneAsPosed() {
             pr = npr; pi = npi; sr = nsr; si = nsi;
           }
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
-          if (w < floorOf(fo) && !chief) { dropped++; break; }
+          if (w < floorOf(fo) && !chief) { countDrop(bn, chief, pls || fan); break; }
           pts.length -= 2;             // no kink in the drawn ray
           last = s;
           continue;
@@ -1912,7 +1924,7 @@ function traceSceneAsPosed() {
           pr -= g * er * ac; pi -= g * ei * ac; sr -= g * er * as; si -= g * ei * as;
           if (isQ) { evt = passEv(); if (c > 0) evt.jm = rollJones(ax ? [[[f, 0], [0, 0]], [[0, 0], [1, 0]]] : [[[1, 0], [0, 0]], [[0, 0], [f, 0]]], phiR); }
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
-          if (w < floorOf(fo) && !chief) { dropped++; break; }
+          if (w < floorOf(fo) && !chief) { countDrop(bn, chief, pls || fan); break; }
           pts.length -= 2;
           last = s;
           continue;
@@ -1964,7 +1976,7 @@ function traceSceneAsPosed() {
             const np = [cmul(M[0][0], [pr, pi]), cmul(M[0][1], [sr, si])], ns = [cmul(M[1][0], [pr, pi]), cmul(M[1][1], [sr, si])];
             pr = np[0][0] + np[1][0]; pi = np[0][1] + np[1][1]; sr = ns[0][0] + ns[1][0]; si = ns[0][1] + ns[1][1];
             ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
-            if (w < floorOf(fo) && !chief) { dropped++; break; }
+            if (w < floorOf(fo) && !chief) { countDrop(bn, chief, pls || fan); break; }
             pts.length -= 2;
             last = s;
             continue;
@@ -1999,7 +2011,7 @@ function traceSceneAsPosed() {
           }
           [sr, si] = [sr * cr - si * ci, sr * ci + si * cr]; [pr, pi] = [pr * cr - pi * ci, pr * ci + pi * cr];
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
-          if (w < floorOf(fo) && !chief) { dropped++; break; }
+          if (w < floorOf(fo) && !chief) { countDrop(bn, chief, pls || fan); break; }
           pts.length -= 2;
           last = s;
           continue;
@@ -2011,7 +2023,7 @@ function traceSceneAsPosed() {
           sr *= g; si *= g; pr *= g; pi *= g;
           ws = sr * sr + si * si; wp = pr * pr + pi * pi; w = ws + wp;
           if (isQ) evt = passEv();
-          if (w < floorOf(fo) && !chief) { dropped++; break; }
+          if (w < floorOf(fo) && !chief) { countDrop(bn, chief, pls || fan); break; }
           pts.length -= 2;
           last = s;
           continue;
@@ -2037,7 +2049,7 @@ function traceSceneAsPosed() {
           for (const o of use) {
             // an order too weak to matter is dropped, the beam's reference ray included, as a
             // weak reflection is: orders bouncing between a grating and a mirror multiply fast
-            if (!probe && w * o.eff < floorOf(fo + (o.df || 0))) { dropped++; continue; }
+            if (!probe && w * o.eff < floorOf(fo + (o.df || 0))) { countDrop(bn, chief, pls || fan); continue; }
             // each order leaves along the grating equation, n sin(out) = n sin(in) + m lambda G,
             // reflected back across the normal or carried on through it
             // off the plane the light keeps its rise across the grooves (conical diffraction)
@@ -2136,7 +2148,7 @@ function traceSceneAsPosed() {
                 fam, k, path: path + 'r' + bounce, tag, wk: 0,
                 // light that went round an element keeps its hole off a plane mirror
                 hole: s.kind === 'mirror' && !s.el.R ? hole : 0 });
-            } else dropped++;
+            } else countDrop(bn, chief, pls || fan, wr >= floorOf(fo));
             if (!chief && wr > 0.005 * w) {   // brightness changes: start a new drawn segment
               // (a particle's scattered ray keeps its mark on each piece, as its last piece has it: drawn as scattered light, or not at all)
               if (!(src.vRays && !src.vRays[vK].draw)) rays.push({ pts: pts.slice(), zs: pts.zs && pts.zs.slice(0, pts.length >> 1), colour, w, src: src.id, bench: bn, rid: id, fam, ev: path, J: [sr, si, pr, pi], ...(src.vRays ? { sc: src.vRays[vK].draw } : {}) });
@@ -2325,7 +2337,7 @@ function traceSceneAsPosed() {
             if (s.ph) {
               // a diffractive face: Snell's law with its phase's pull along it, and its path
               const D = dpPull(s, ...(s.tilt ? toLocal(s.ef, px, py) : [lx, ly]), hS, nm * 1e-6), o = [0, 0, 0];
-              if (!dpBend([ldx, ldy, ldz], [tnx, tny, tnz], n1, n2, D.G, o)) { dropped++; break; }
+              if (!dpBend([ldx, ldy, ldz], [tnx, tny, tnz], n1, n2, D.G, o)) { countDrop(bn, chief, pls || fan); break; }
               [ldx, ldy, ldz] = o; opl += D.path;
             } else {
               const q = eta * ci - Math.sqrt(k);
@@ -2361,7 +2373,7 @@ function traceSceneAsPosed() {
         // where the beam came into a graded glass, and its pilot there: its segment runs from here to where it leaves
         if (gr && gr.at === true) gr.at = { x: px, y: py, z: zh, qr, qi, opl };
         if (wentR) par ^= 1;
-        if (w < floorOf(fo) && !chief) { dropped++; break; }
+        if (w < floorOf(fo) && !chief) { countDrop(bn, chief, pls || fan); break; }
         if (sLoc) [sr, si, pr, pi] = fromSurfFrame([sr, si, pr, pi], sLoc, [ldx, ldy, ldz], par ? -1 : 1, fxL);
         if (ldz) { const l = Math.hypot(ldx, ldy, ldz); [dx, dy] = toWorldDir(s.f, ldx / l, ldy / l); uz = ldz / l; }
         else { const l = Math.hypot(ldx, ldy); [dx, dy] = toWorldDir(s.f, ldx / l, ldy / l); if (anyZ) uz = 0; }
@@ -2370,8 +2382,8 @@ function traceSceneAsPosed() {
         if (nlcPend && s.el && s.el.id === nlcPend.el && nCur < 1.01) { nlcPend.H.exit = { x: px, y: py, z: zh, d3: [dx, dy, uz || 0] }; nlcPend = null; }
         last = s;
       }
-      if (bounce >= maxB) limited++;
-      if (probe && bounce >= maxB) probes.push({ h: probeH, x: px, y: py, dx, dy, last: probeLast });
+      if (bounce >= maxB) { limited++; if (!probe && isLight(chief, pls || fan)) tallyOf(bn).limited++; }
+      if (probe && bounce >= maxB) probes.push({ src: src.id, h: probeH, x: px, y: py, dx, dy, last: probeLast });
       // (of a particle's scattered light: not its probes, nor the rays that only carry a figure, nor a ray stopped short of its part; sc 1 a ray of the
       // cone's cut by the bench plane, drawn in 2D too, sc 2 the rest of the cone, in 3D)
       if (!chief && !src.vProbe && !(src.vRays && !src.vRays[vK].draw)) rays.push({ pts, zs: pts.zs && pts.zs.slice(0, pts.length >> 1), colour, w, src: src.id, bench: bn, rid: id, fam, ev: path, J: [sr, si, pr, pi], ...(src.vRays ? { sc: src.vRays[vK].draw } : {}) });
@@ -2381,7 +2393,7 @@ function traceSceneAsPosed() {
   };
   runSources(project.elements);
   // The fibre network, from what reached its tips, and the light it sends back out of them
-  lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedSrc, absorbed, system: null, pulses };
+  lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedSrc, absorbed, tally, systems: {}, pulses };
   let net = fibreNetCached();
   // on a second pass, what the tips sent out last pass, which already includes the light
   // that came back into them
@@ -2389,7 +2401,7 @@ function traceSceneAsPosed() {
   setVSRC(new Map(vs.map(v => [v.id, v])));
   if (vs.length) runSources(vs);
   lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedSrc, absorbed,
-    system: firstOrder(probes, probeSrc), net, pulses };
+    tally, systems: Object.fromEntries([...probeSrcs].map(([b, e]) => [b, firstOrder(probes.filter(p => p.src === e.id), e)])), net, pulses };
   // Light the tips sent out may come back into a fibre (off a mirror into the same tip, or
   // across to another): the network again with it, so it reaches the photodiodes. If that
   // changes what the tips send out (light round a loop through free space), the bench is
@@ -2436,14 +2448,14 @@ function traceSceneAsPosed() {
     const shg = nlcSources(nlcDone);
     for (const v of shg) VSRC.set(v.id, v);
     runSources(shg);
-    lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedSrc, absorbed, system: lastTrace.system, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
+    lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedSrc, absorbed, tally, systems: lastTrace.systems, net: lastTrace.net, pulses, cells: cellHits, nlc: nlcDone };
   }
   if (hasGain) {
     const las = laserSources();
     if (las.length) {
       for (const v of las) VSRC.set(v.id, v);
       runSources(las);
-      lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedSrc, absorbed, system: lastTrace.system, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
+      lastTrace = { raySc, srcMw, rays, screens, beams, blocked, touched, limited, truncated, dropped, emitted, emittedBy, blockedSrc, absorbed, tally, systems: lastTrace.systems, net, pulses, cells: cellHits, nlc: lastTrace.nlc };
       setCavCache(null);
     }
   }
@@ -2485,7 +2497,7 @@ let cavPanelSig = '';
 let gainSatBusy = false;
 export let cellPumps = new Map();           // cell id -> the beams crossing it last trace: { dir, nu, I }
 
-/* The system as a whole, from three probe rays sent in parallel to the first source */
+/* The system a source sees, from three probe rays sent in parallel to it (each tab's first source) */
 function firstOrder(probes, src) {
   if (!src || probes.length < 3) return null;
   const axis = probes.find(p => p.h === 0);

@@ -18,6 +18,7 @@ import { mirrorFocus } from '../core/assembly.js';
 import { grinDesign, normGrin } from '../core/grin.js';
 import { deg, project } from '../state/project.js';
 import { benchNms, getEl, lightMode, selected } from '../state/elements.js';
+import { onTab } from '../state/tabs.js';
 import { meshSize } from '../core/stl.js';
 import { frame, toLocalDir } from '../core/mask.js';
 import { lastTrace, paraxial, sourceLines } from '../engines/trace.js';
@@ -32,7 +33,7 @@ import { PIC_UI } from './pic.js';
 import { benchBox, mainPanel, pinBoxes, syncTraced } from './panel.js';
 import { h } from './dom.js';
 import { cellInfo, portPower, portRows } from './panels.js';
-import { blockedPct, pctOfSources, viaCavity } from '../engines/pd-cavity.js';
+import { blockedPct, viaCavity } from '../engines/pd-cavity.js';
 import { screenStats } from '../engines/screen-stats.js';
 
 /* ==========================================================================
@@ -96,29 +97,38 @@ export function updateReadouts() {
 /* a readout's numbers at a steady width: each decimal to four significant figures, zeros kept */
 const steadyNums = t => t.replace(/-?\d+\.\d+(?:e[+-]?\d+)?/g, m => { const x = parseFloat(m); return (x < 0 ? '-' : '') + Math.abs(x).toPrecision(4); });
 
+/* the Bench panel's figures: the open tab's own, from its first source and what its light did there (engines/trace.js
+   tally); a bench worked out as beams counts beams, and rays only where something on it is drawn as rays */
+export function benchReadout() {
+  const T = lastTrace, tab = project.tab, S = (T.systems || {})[tab], C = (T.tally || {})[tab] || {}, rows = [];
+  if (S && !S.collimated && isFinite(S.efl)) {
+    rows.push(['System focal length', fmtLen(S.efl)]);
+    if (S.bfd !== null) rows.push(['Back focal distance', fmtLen(S.bfd)]);
+    if (S.fnum) rows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
+    if (S.na) rows.push(['Working NA', (+S.na.toPrecision(4))]);
+  } else if (S && S.collimated) {
+    rows.push(['System focal length', 'collimated: the beam leaves parallel']);
+  }
+  const rays = T.rays.filter(r => r.bench === tab), beams = lightMode() === 'rays' ? [] : T.beams.filter(b => b.bench === tab && !b.fan);
+  if (!S && !rays.length && !beams.length) return [rows, 'No light crosses this tab: its figures show once a source on it sends some.'];
+  if (beams.length) rows.push(['Beams from sources', String(beams.filter(b => b.parent === -1).length)], ['Beam segments', String(beams.length)]);
+  if (rays.length || !beams.length) rows.push(['Rays from sources', String(C.emitted || 0)], ['Ray segments drawn', String(rays.length)]);
+  rows.push(['Stopped at the limit', String(C.limited || 0)]);
+  if (C.weak) rows.push(['Weak reflections not followed', String(C.weak)]);
+  rows.push(['Dropped below the power floor', String(C.dropped || 0)]);
+  const sent = project.elements.reduce((a, e) => a + (e.type === 'source' && onTab(e) ? Math.max(0, e.power || 0) : 0), 0);
+  if (sent > 0 && C.absorbedMw > 1e-6 * sent) rows.push(['Absorbed in glass', (+(100 * C.absorbedMw / sent).toPrecision(3)) + '% of emitted']);
+  return [rows, T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
+    : 'First-order figures come from three thin rays sent in parallel to this tab\u2019s first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.' +
+      (beams.length ? ' An unpolarised source sends two beams, its s and p halves.' : '') + (C.weak ? ' Settings \u203a Bench settings\u2026 \u203a Follow weak reflections traces the ones not followed.' : '')];
+}
 function updateReadoutsIn(container, el) {
   const box = container.querySelector('[data-readout]');
   if (!box) return;
   const live = playing.size > 0;
   let parts;
   if (!el) {
-    const T = lastTrace;
-    const S = T.system;
-    const sysRows = [];
-    if (S && !S.collimated && isFinite(S.efl)) {
-      sysRows.push(['System focal length', fmtLen(S.efl)]);
-      if (S.bfd !== null) sysRows.push(['Back focal distance', fmtLen(S.bfd)]);
-      if (S.fnum) sysRows.push(['Working f/number', 'f/' + (+S.fnum.toPrecision(4))]);
-      if (S.na) sysRows.push(['Working NA', (+S.na.toPrecision(4))]);
-    } else if (S && S.collimated) {
-      sysRows.push(['System focal length', 'collimated: the beam leaves parallel']);
-    }
-    parts = [[...sysRows,
-      ['Rays from sources', String(T.emitted || 0)], ['Ray segments drawn', String(T.rays.length)],
-      ['Stopped at the limit', String(T.limited || 0)], ['Dropped below the power floor', String(T.dropped || 0)],
-      ...(T.absorbed > 0.0001 ? [['Absorbed in glass', (+pctOfSources(T.absorbed).toPrecision(3)) + '% of emitted']] : [])],
-      T.truncated ? 'The scene needs more work than one redraw allows, so some rays were cut short. Choose Settings \u203a Draft accuracy, or lower the ray count or the interaction limit.'
-        : 'First-order figures come from three thin rays sent in parallel to the first source, so they describe the system that source sees. Each reflection, refraction or pass through a screen counts as one interaction.'];
+    parts = benchReadout();
   } else if (el.type === 'screen') {
     const st = screenStats(el);
     let rows;

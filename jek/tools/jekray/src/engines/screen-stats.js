@@ -5,7 +5,7 @@ import { cohGamma, lagOf, splitRoot } from '../core/coherence.js';
 import { beamAt, isHigherMode, m2Env, modeM2 } from '../core/beams-hom.js';
 import { getEl, lightMode } from '../state/elements.js';
 import { gaussScreen } from './fibre-face.js';
-import { lastTrace, sourceLines } from './trace.js';
+import { lastTrace } from './trace.js';
 import { pctOfSources, statsCache } from './pd-cavity.js';
 
 
@@ -268,13 +268,9 @@ const lampBins = el => (lo, width, n) => {
 /* what a source drawn as rays sends in all, mW: every ray of every line of it, by what a ray carries (a particle's scattered
    light by the power its cone carries) */
 const raysMw = id => ((lastTrace.emittedBy || {})[id] || 0) * ((lastTrace.raySc || {})[id] || 0) || (lastTrace.srcMw || {})[id] || 0;
-/* what an arrival's source sends in all, mW: every line it has, whether or not that line gets here (b.lmw is one line's), a
-   copy split from a laser its own share of it, as its rays count (emittedBy) */
-function sentMw(a) {
-  const s = a.src, root = splitRoot(s);
-  if (s.virtual) return a.b.lmw;
-  return a.b.lmw * sourceLines(s).length * (root === s ? 1 : Math.max(0, s.power) / Math.max(1e-12, root.power));
-}
+/* what an arrival's source sends in all, mW: its power, shared among every line it has whether or not that line gets here
+   (b.lmw is one line's); a copy split from a laser has its own share as its power. A tip's or a harmonic's is one line */
+const sentMw = a => a.src.virtual ? a.b.lmw : Math.max(0, a.src.power || 0);
 function gaussStats(el, beam) {
   const LR = lampRays(el), g = gaussScreen(el, el.binWidth > 0 ? Math.min(4000, Math.max(1, Math.round(el.length / el.binWidth))) : 96, LR, lampBins(el));
   if (!g || g.empty || !(g.power > 0)) return beam ? { count: 0, power: 0, beam, empty: true, model: 'gauss' } : null;

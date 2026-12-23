@@ -220,3 +220,45 @@ test('a detector or a camera that reads nothing in Rays gives no figure, and say
     assert.match(partHeadline(byId('D')), /mW on i?t/);
   }
 });
+
+/* ---------- the Bench panel ---------- */
+const { benchReadout } = await import('../../src/ui/readouts.js');
+const benchRows = () => Object.fromEntries(benchReadout()[0]);
+test('the Bench panel’s figures are the open tab’s: its own first source’s system, none on an empty tab', () => {
+  const on = (bench, e) => ({ ...e, id: e.id + bench, name: e.name + bench, bench });
+  const L100 = { ...LENS, surfaces: [{ R: 102.5 }, { R: -102.5 }] };
+  const more = { ...GAUSS, benches: ['b1', 'b2', 'b3'].map(id => ({ id, name: id, view: { cx: 0, cy: 0, scale: 4 } })) };
+  const els = [SRC, LENS, SCREEN].map(e => on('b1', e)).concat([{ ...SRC, pol: 's' }, L100].map(e => on('b2', e)));
+  // a lens's focal length by the lensmaker's equation, its thickness in it
+  const n = refIndex({ glass: 'N-BK7' }, 632.8), f = (R, t) => 1 / ((n - 1) * (2 / R - (n - 1) * t / (n * R * R)));
+  const read = tab => { load(els, { ...more, tab }); return benchRows(); };
+  near(parseFloat(read('b1')['System focal length']), f(51.5, 3.6), 0.02, 'the first tab');
+  near(parseFloat(read('b2')['System focal length']), f(102.5, 3.6), 0.05, 'the second');
+  assert.equal(benchRows()['Beams from sources'], '1');
+  assert.deepEqual(read('b3'), {}, 'an empty tab');
+  // the trace is one for every tab: opening another asks for no new one
+  ST.project.tab = 'b1'; assert.equal(benchRows()['Beams from sources'], '2'); near(parseFloat(benchRows()['System focal length']), f(51.5, 3.6), 0.02, 'opened again');
+});
+
+test('the Bench panel counts beams in Gaussian light, and reflections not followed apart from light below the floor', () => {
+  const rows = (light, more) => { load([SRC, LENS, SCREEN], { ...light, ...more }); return benchRows(); };
+  // two beams (s and p), each through two faces to the screen; a glass face reflects 4%, far above a floor of 0.1%
+  const g = rows(GAUSS);
+  assert.deepEqual([g['Beams from sources'], g['Beam segments'], g['Weak reflections not followed'], g['Dropped below the power floor']], ['2', '6', '4', '0']);
+  assert.equal(g['Rays from sources'], undefined, 'no rays are traced: none counted');
+  const n = TRACE.rayPattern(SRC, SRC.rays).length, r = rows(RAYS);
+  assert.deepEqual([r['Rays from sources'], r['Weak reflections not followed'], r['Dropped below the power floor'], r['Beams from sources']], [String(n), String(4 * n), '0', undefined]);
+  // followed, there is none left out; and a floor of 5% drops each of them
+  assert.equal(rows(GAUSS, { ghosts: true })['Weak reflections not followed'], undefined);
+  assert.equal(rows(GAUSS, { minPower: 5 })['Dropped below the power floor'], '4');
+});
+
+test('the Bench panel’s share absorbed in glass is Beer and Lambert’s in every light model', () => {
+  const k = 1e-6, slab = { ...LENS, surfaces: [{ R: null }, { R: null }], gaps: [5], materials: [{ glass: 'Test', table: { wl: [0.4, 0.8], n: [1, 1], k: [k, k] } }] };
+  const want = 100 * (1 - Math.exp(-4 * Math.PI * k / 632.8e-6 * 5));
+  for (const [name, light] of Object.entries({ RAYS, GAUSS })) for (const pol of ['s', 'unpolarised']) {
+    load([{ ...SRC, w0: 1, width: 2, power: 3, pol, lines: [532] }, slab], light);
+    // (two lines, each its own absorption)
+    near(parseFloat(benchRows()['Absorbed in glass']), (want + 100 * (1 - Math.exp(-4 * Math.PI * k / 532e-6 * 5))) / 2, 0.01, name + ' ' + pol);
+  }
+});

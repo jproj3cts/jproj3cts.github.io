@@ -5,7 +5,7 @@ import { track } from '../../../jekray/src/io/usage.js';
 import { COAT_MATERIALS, qwot } from '../../../jekray/src/core/coatings.js';
 import { METAL_NAMES, metalCovers, metalNK } from '../../../jekray/src/core/metals.js';
 import { coatMerit, coatOptimise, stackR } from '../../../jekray/src/core/coatdesign.js';
-import { dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subClear, subIndex, subOutOfRange } from '../core/film.js';
+import { dsFix, FILM_GLASSES, FILM_PRESETS, FILM_TARGETS, filmCurves, filmPreset, filmSpec, newFilm, normFilm, subAbsorbed, subClear, subIndex, subOutOfRange, subTransRange } from '../core/film.js';
 import { CATALOG } from '../../../jekray/src/core/glass-catalog.js';
 import { catalogFind, catalogKey, catalogRange, rangeWords } from '../../../jekray/src/core/glass-cat.js';
 import { linePlotSvg } from './plot.js';
@@ -154,6 +154,11 @@ function settingsCard(spec) {
     propRow('Substrate', substrateCell(S)),
     S.sub.glass ? propRow('Substrate n at λ₀', h('span', { class: 'mono' }, subClear(S.sub, S.design) ? dsFmt(spec.ns, 5) : '—'), '')
       : propRow('Substrate n', dsNum(S.sub.n, v => { film.spec.sub = { n: Math.max(1, v) }; }, 'Substrate index'), ''));
+  if (S.sub.glass) {
+    const lost = subAbsorbed(S.sub, S.design), r = subTransRange(S.sub), row = propRow('Substrate absorbs at λ₀', h('span', { class: 'mono' }, lost === null ? 'not held' : lost > 0 ? dsFmt(100 * lost, 3) : '0'), lost === null ? '' : '% in 10 mm');
+    row.title = (lost !== null ? 'From its maker\u2019s internal transmission table.' : r ? 'Its maker\u2019s transmission table runs ' + rangeWords(r) + ': none is held at λ₀.' : 'No maker\u2019s transmission table is held for it.') + ' The coating\u2019s own figures are its face\u2019s alone, into the substrate, and do not count it.';
+    tb.append(row);
+  }
   const out = section('Design', h('table', { class: 'film-props' }, tb));
   if (S.sub.glass && !subClear(S.sub, S.design)) out.append(h('p', { class: 'film-warn' }, S.sub.glass + ' is not transparent at ' + dsFmt(S.design, 5) + ' nm: choose a design wavelength where it is, or another substrate.'));
   const oor = subOutOfRange(S.sub, Math.min(S.lo, S.design), Math.max(S.hi, S.design));

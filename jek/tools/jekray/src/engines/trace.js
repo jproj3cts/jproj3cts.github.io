@@ -296,12 +296,78 @@ function extendedSurf(s) {
   Object.defineProperty(s, '_ext', { value: e, enumerable: false });
   return e;
 }
+/* ---------- A trace's surfaces, sent from one copy of the bench to another ----------
+   A beam's event holds the surface it was at (ev.surf), and the beam the one it ended on (endSurf): a face of a part, or
+   one made from it for that beam alone (the face carried round its rim, one ring of it, its glass where another part's
+   stands against it). They hold functions and the parts themselves, so they are kept out of what is copied and do not
+   cross to the page with a trace made in a worker: what reads them (a cavity's loop, which tells a lens's two faces apart by
+   them, whether a beam stays round, a mask's or a mirror's effect on it) then read a bare event, and one plain lens was
+   found to be a cavity. So a trace is sent with where each came from (surfsNoted), and they are made again on the page from
+   its own parts, the same ones, when the trace is taken (surfsBack).
+   surfHow: each surface made for one beam, by the one it was made from, how, and with what */
+const surfHow = new WeakMap(), surfsOfTrace = new WeakMap();      // (surfsOfTrace: a trace's beams to the bench's surfaces it met, by bench)
+function surfMade(s, from, how, ...a) { surfHow.set(s, [from, how, a]); return s; }
+const SURF_MAKE = {
+  past: s => bypassSurf(s),
+  ring: (s, a, L) => ringSurf(s, stackZones(L, s)[a[0]]),
+  zone: (s, a, L) => { const z = stackZones(L, s)[a[0]]; return z.wraps ? z.wraps.get(s) : z.wrap; },
+  rim: (s, a) => rimSurf(s, a[0]),
+  mix: (s, a) => mixedFace(s, ...a, true),
+  mesh: (s, a) => meshSurf(s, a[0], true),
+  shadow: (s, a) => shadowSurf(s, ...a),
+  plate: (s, a) => plateSurf(s, ...a),
+};
+/* a trace as it is sent: with where each beam's surfaces came from (made.list, each [bench, which] or [its own source's
+   place in the list, how, with what]), and which of its fibre network's lights are parts of the bench. Null where one
+   cannot be told (a vapour cell's, whose trace is never sent) */
+export function surfsNoted(T) {
+  if (!T || !T.beams) return null;
+  const by = surfsOfTrace.get(T.beams), at = new Map(), list = [], base = new Map();
+  if (!by) return T.beams.length ? null : T;
+  for (const [bn, L] of by) L.forEach((s, i) => base.set(s, [bn, i]));
+  let ok = true;
+  const ref = s => {
+    if (s === undefined) return -2;
+    if (s === null) return -1;
+    if (at.has(s)) return at.get(s);
+    let q = base.get(s);
+    if (!q) { const h = surfHow.get(s); if (!h) { ok = false; return -2; } q = [ref(h[0]), h[1], h[2]]; }
+    list.push(q); at.set(s, list.length - 1);
+    return list.length - 1;
+  };
+  const ev = T.beams.map(b => ref(b.ev ? b.ev.surf : undefined)), end = T.beams.map(b => ref(b.endSurf));
+  const roots = T.net && T.net.keys ? T.net.keys.map(K => (K.root && project.elements.includes(K.root) ? K.root.id : null)) : null;
+  return ok ? Object.assign({}, T, { made: { list, ev, end, roots } }) : null;
+}
+/* a trace sent from elsewhere, taken for the bench as it is now, the one it was made for: its surfaces made again */
+export function surfsBack(T) {
+  const M = T && T.made;
+  if (!M) return T;
+  delete T.made;
+  const rest = ELEC.steerOn();
+  try {
+    const by = benchSurfs().surfsBy, S = [], bench = [];
+    M.list.forEach(([a, b, args], i) => {
+      if (args === undefined) { bench[i] = by.get(a) || []; S[i] = bench[i][b]; }
+      else { bench[i] = bench[a]; S[i] = SURF_MAKE[b](S[a], args, bench[a]); }
+    });
+    const put = (o, k, i) => { if (o && i >= -1) Object.defineProperty(o, k, { value: i < 0 ? null : S[i], enumerable: false, configurable: true }); };
+    T.beams.forEach((b, i) => { put(b.ev, 'surf', M.ev[i]); put(b, 'endSurf', M.end[i]); });
+    surfsOfTrace.set(T.beams, by);
+  } finally { rest(); }
+  if (M.roots) M.roots.forEach((id, i) => { const el = id && project.elements.find(e => e.id === id); if (el) T.net.keys[i].root = el; });
+  return T;
+}
 /* the event where a beam's part past an element starts: nothing but a cut to what misses it */
-function bypassEvent(s, base) {
+function bypassSurf(s) {
   const edge = s.maskMargin || ((u, v) => s.semi - Math.hypot(u, v));
   const surf = Object.create(s);
   surf.flat = true; surf.cyl = null; surf.maskFn = null; surf.odd = null;
   surf.maskMargin = (u, v) => -edge(u, v);
+  return surfMade(surf, s, 'past');
+}
+function bypassEvent(s, base) {
+  const surf = bypassSurf(s);
   const ev = Object.assign(base, { bypass: true, mask: { shape: 'disc', a: s.semi, o: 0, ext: s.semi } });
   return Object.defineProperty(ev, 'surf', { value: surf, enumerable: false, configurable: true });
 }
@@ -333,7 +399,7 @@ function stackZones(surfs, s) {
       // the ring's surface as its branch meets it: carried on over the whole face (its hole closed, its rim past the
       // reference ray), its field cut to the ring
       let wrap = null, ext = null, wraps = null;
-      const wrapOf = m => { const w = Object.create(m); w.semi = z.rout; w.hole = 0; w.ringIn = z.rin; w.maskMargin = margin; w.peers = null; return w; };
+      const wrapOf = m => { const w = Object.create(m); w.semi = z.rout; w.hole = 0; w.ringIn = z.rin; w.maskMargin = margin; w.peers = null; return surfMade(w, m, 'zone', k); };
       if (z.m) {
         const open = Object.create(z.m); open.hole = 0; open.peers = null;
         ext = extendedSurf(open);
@@ -347,6 +413,8 @@ function stackZones(surfs, s) {
   Object.defineProperty(s, '_zones', { value: out, enumerable: false });
   return out;
 }
+// a face taken over all its rings: its rim the outermost one's
+const rimSurf = (s, semi) => surfMade(Object.assign(Object.create(s), { semi, maskMargin: null }), s, 'rim', semi);
 /* a surface with its hole closed, to find where a ray through the hole crosses the face */
 function holeClosed(s) {
   if (Object.prototype.hasOwnProperty.call(s, '_closed')) return s._closed;
@@ -355,10 +423,14 @@ function holeClosed(s) {
   return e;
 }
 /* the event where a ring with no surface starts its branch: nothing but a cut to the ring */
-function ringEvent(s, z, base) {
+function ringSurf(s, z) {
   const surf = Object.create(s);
   surf.flat = true; surf.cyl = null; surf.maskFn = null; surf.odd = null; surf.ph = null; surf.coatAt = null;
   surf.semi = z.rout; surf.hole = 0; surf.ringIn = z.rin; surf.maskMargin = z.margin; surf.peers = null;
+  return surfMade(surf, s, 'ring', z.k);
+}
+function ringEvent(s, z, base) {
+  const surf = ringSurf(s, z);
   return Object.defineProperty(Object.assign(base, { semi: z.rout }), 'surf', { value: surf, enumerable: false, configurable: true });
 }
 /* The first root of f along a ray, t in [t0, t1]: bracketed at 24 samples, then Illinois. Two
@@ -662,7 +734,7 @@ export function traceScene() {
     : o && !MODS.packs.size && o.key === traceKeyBase() && traceHasPics(o.T) && o.parts.every(([id, k]) => !k || scatFind(id, k, true)) ? o : null;
   if (got) {
     statsCache.clear(); diffCache.clear(); binCache.clear();
-    lastTrace = got.T; lastTraceKey = key; lastTraceMs = got.ms; setVSRC(got.V); traceStoreHits++;
+    lastTrace = surfsBack(got.T); lastTraceKey = key; lastTraceMs = got.ms; setVSRC(got.V); traceStoreHits++;
     scatPics(lastTrace);
     afterTrace();
     return;
@@ -780,7 +852,7 @@ export function adoptTraceFrom(rest, T, ms, list) {
   }
   statsCache.clear(); diffCache.clear(); binCache.clear();
   traceCount++;
-  lastTrace = T; lastTraceKey = traceKeyNow(); lastTraceMs = ms; setVSRC(sourcesFrom(list));
+  lastTrace = surfsBack(T); lastTraceKey = traceKeyNow(); lastTraceMs = ms; setVSRC(sourcesFrom(list));
   scatPics(lastTrace);
   afterTrace();
   return true;
@@ -1021,9 +1093,12 @@ function grInto(s, m, nb, isQ, nm) {
   const dia = s.el.grin ? s.el.length : s.el.diameter, h = m.gh > 0 ? Math.min(m.gh, grH(dia) * 5) : grH(dia), G = s.grin;
   const slab = G ? Math.max(h, Math.min(dia / 6, G.T / 6)) : Math.max(h, Math.min(0.25, dia / 6));
   const gr = { s, G: m.grad, nb, h, slab, steps: 0, len: 0, done: 0, at: isQ ? true : null, aAt: null, aR2: null };
-  if (G) { const L = nm * 1e-6; gr.aR2 = r2 => G.alpha(Math.sqrt(r2), L); gr.aAt = X => { const [y, z] = grLocal(s, X); return gr.aR2(y * y + z * z); }; }
+  gr.aR2 = grLoss(s, nm);
+  if (gr.aR2) { gr.aAt = X => { const [y, z] = grLocal(s, X); return gr.aR2(y * y + z * z); }; }
   return gr;
 }
+// a graded disc's loss (power, per mm) by the square of the radius; null for a glass whose loss does not vary
+function grLoss(s, nm) { const G = s.grin, L = nm * 1e-6; return G ? r2 => G.alpha(Math.sqrt(r2), L) : null; }
 function grGrad(gr, X) {
   const s = gr.s, [y, z] = grLocal(s, X), g = grSlopeOverR(gr.G, y * y + z * z);
   const L = s.tilt ? faceToLocal(s, 0, g * y, g * z) : [0, g * y, g * z], [wx, wy] = toWorldDir(s.f, L[0], L[1]);
@@ -1190,7 +1265,8 @@ function bodyGlassAt(O, X, Y, Z, own) {
   return null;
 }
 // face s met at (X, Y, Z), its normal n (towards its local +x, in its frame): the face with the glass round it on each side
-function mixedFace(s, X, Y, Z, n) {
+// (note: for a beam, whose surface is told from where it was made, surfHow)
+function mixedFace(s, X, Y, Z, n, note) {
   const { body, near, own } = s.mix, o = own.get(s) || s, [wx, wy] = toWorldDir(s.f, n[0], n[1]), e = MIX_HAIR;
   const side = (sg, m0) => {
     let M = isAir(m0) ? null : m0, size = M ? body.size : Infinity;
@@ -1206,15 +1282,33 @@ function mixedFace(s, X, Y, Z, n) {
   if (front === s.front && back === s.back) return s;
   const w = Object.create(s);
   w.front = front; w.back = back;
-  return w;
+  return note ? surfMade(w, s, 'mix', X, Y, Z, n) : w;
 }
-/* (the steering mirrors stand where their drives put them for the length of the trace, and at rest again after) */
-function traceSceneOnce() { const rest = ELEC.steerOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
-function traceSceneAsPosed() {
-  ensureBenches(project);
-  rfNotes.clear();
+// the face of a clear imported body met there (s: the body), standing on the bench as the body does
+function meshSurf(s, info, note) {
+  const F = meshFace(s.el, info, 2 * Math.hypot(...meshSize(s.el)) + 1);
+  F.f = subFrame(s.f, F.lf); F.tilt = true; F.tip = F.ownTip; F.roll = 0; F.ef = s.f;
+  return note ? surfMade(F, s, 'mesh', { n: info.n, z0: info.z0 }) : F;
+}
+// the shadow of an opaque imported body on the upright plane through P, square to a beam along d3, reaching Ls across; null: none
+function shadowSurf(s, P, d3, Ls) {
+  const margin = meshShadow(s.el, P, d3, 0, P[2] - zOf(s.el), Ls), hD = Math.hypot(d3[0], d3[1]);
+  if (!margin) return null;
+  const ir = makeSurf(s.el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: s.el.id });
+  ir.f = { ox: P[0], oy: P[1], c: d3[0] / hD, s: d3[1] / hD }; ir.maskMargin = margin;
+  return surfMade(ir, s, 'shadow', P, d3, Ls);
+}
+// the thin plate that stands for Dz of a graded glass (the material on the side of face s named), at z in the face's frame:
+// the path its grading adds, and a disc's loss (at nm) against the beam's own ray's, aC
+function plateSurf(s, side, nm, z, Dz, aC) {
+  const G = s[side].grad, aR2 = grLoss(s, nm);
+  return surfMade(Object.assign(Object.create(s), { kind: 'mask', z, flat: true, c: 0, ph: null, coatAt: null,
+    maskFn: (u, v, lam) => [aR2 ? Math.exp(-0.5 * Dz * (aR2(u * u + v * v) - aC)) : 1, Dz * grDelta(G, u * u + v * v) / (lam || nm * 1e-6)] }), s, 'plate', side, nm, z, Dz, aC);
+}
+/* every surface light can meet on each bench as its parts now stand, their rims and housings, and where each link plane leads */
+function benchSurfs() {
   // each bench's surfaces on their own: a ray meets only those of the bench it is on
-  const surfsBy = new Map(), segsBy = new Map(), NONE = [];
+  const surfsBy = new Map(), segsBy = new Map();
   for (const b of project.benches) { surfsBy.set(b.id, []); segsBy.set(b.id, []); }
   // link planes and their partners: the first two sharing a pair name
   const linkTo = new Map(), linkSurf = new Map();
@@ -1245,11 +1339,20 @@ function traceSceneAsPosed() {
     linkTo.set(L[0].id, { el: L[1], s: linkSurf.get(L[1].id) });
     linkTo.set(L[1].id, { el: L[0], s: linkSurf.get(L[0].id) });
   }
+  return { surfsBy, segsBy, linkTo };
+}
+/* (the steering mirrors stand where their drives put them for the length of the trace, and at rest again after) */
+function traceSceneOnce() { const rest = ELEC.steerOn(); try { return traceSceneAsPosed(); } finally { rest(); } }
+function traceSceneAsPosed() {
+  ensureBenches(project);
+  rfNotes.clear();
+  const NONE = [], { surfsBy, segsBy, linkTo } = benchSurfs();
 
   statsCache.clear();
   diffCache.clear();
   binCache.clear();
   const rays = [], screens = {}, beams = [], probes = [], pulses = {};
+  surfsOfTrace.set(beams, surfsBy);
   // the first source on each tab: the system it sees is measured with thin rays of its own
   const probeSrcs = new Map();
   for (const e of project.elements) if (e.type === 'source' && !probeSrcs.has(e.bench)) probeSrcs.set(e.bench, e);
@@ -1482,11 +1585,10 @@ function traceSceneAsPosed() {
         beams.push(Object.assign({ x0: A0.x, y0: A0.y, qr: A0.qr, qi: A0.qi, n: gr.nb, nm, colour, src: src.id, lmw, parent: bid, ev: evt, w: w * qShare, fan: !!fan, endEl: gr.s.el.id,
           J: [sr, si, pr, pi], coh: fam, pol: pol || 0, par, opl: A0.opl, gpl, ng: gCur, bench: bn, fo, z0: A0.z, ...(hole > 0 ? { hole } : {}) }, sd));
         bid = beams.length - 1;
-        const Gs = gr.G, lam0 = nm * 1e-6, C = 2 * Gs[0] * Dz / gr.nb;
+        const C = 2 * gr.G[0] * Dz / gr.nb;
         // a disc's loss across the plate against the beam's own ray's, which the ray itself carries
-        const aR2 = gr.aR2, aC = aR2 ? gr.aAt([px, py, anyZ ? zh : zOf(gr.s.el)]) : 0;
-        const [lxs] = toLocal(gr.s.f, px, py), ms = Object.assign(Object.create(gr.s), { kind: 'mask', z: lxs, flat: true, c: 0, ph: null, coatAt: null,
-          maskFn: (u, v, lam) => [aR2 ? Math.exp(-0.5 * Dz * (aR2(u * u + v * v) - aC)) : 1, Dz * grDelta(Gs, u * u + v * v) / (lam || lam0)] });
+        const aC = gr.aR2 ? gr.aAt([px, py, anyZ ? zh : zOf(gr.s.el)]) : 0;
+        const [lxs] = toLocal(gr.s.f, px, py), ms = plateSurf(gr.s, gr.s.front && gr.s.front.grad === gr.G ? 'front' : 'back', nm, lxs, Dz, aC);
         evt = Object.defineProperty({ el: gr.s.el.id, kind: 'mask', semi: gr.s.semi, ly: toLocal(gr.s.f, px, py)[1], cth: 1, A: 1, C, D: 1, n1: gr.nb, n2: gr.nb, mode: 'M',
           hx: px, hy: py, dIn: [dx, dy], dOut: [dx, dy], ...(anyZ ? { din3: [dx, dy, uz || 0], dout3: [dx, dy, uz || 0], hz: zh } : {}) }, 'surf', { value: ms, enumerable: false });
         if (chief) { const dr = C * qr + 1, di = C * qi, den = dr * dr + di * di; [qr, qi] = [(qr * dr + qi * di) / den, (qi * dr - qr * di) / den]; }
@@ -1550,10 +1652,8 @@ function traceSceneAsPosed() {
             const bwS = beamAt(qr + tc, qi, nCur, nm, m2Env(src)).w;
             if (off > R + 4 * bwS) continue;
             const P = [px + dx * tc, py + dy * tc, zh + (uz || 0) * tc], Ls = 4.5 * bwS;
-            const margin = meshShadow(s.el, P, d3, 0, P[2] - zOf(s.el), Ls);
-            if (!margin) continue;
-            const ir = makeSurf(s.el, 0, 0, 0, 0, [], 1e9, { kind: 'iris', shadowOf: s.el.id });
-            ir.f = { ox: P[0], oy: P[1], c: dx / hD, s: dy / hD }; ir.maskMargin = margin;
+            const ir = shadowSurf(s, P, d3, Ls);
+            if (!ir) continue;
             best = tc; hit = ir; hitSeg = false;
             continue;
           }
@@ -1568,9 +1668,7 @@ function traceSceneAsPosed() {
                 const n = info.n, c = s.f.c, sn = s.f.s, dIn = (dx * c + dy * sn) * n[0] + (-dx * sn + dy * c) * n[1] + (uz || 0) * n[2];
                 const nG = nOf(s.el.material), inG = Math.abs(nCur - nG) < Math.abs(nCur - 1) && Math.abs(nG - 1) > 1e-6;
                 if ((dIn > 0) !== inG) { info.n = n.map(v => -v); info.z0 = -info.z0; }
-                const F = meshFace(s.el, info, 2 * Math.hypot(...meshSize(s.el)) + 1);
-                F.f = subFrame(s.f, F.lf); F.tilt = true; F.tip = F.ownTip; F.roll = 0; F.ef = s.f;
-                hit = F;
+                hit = meshSurf(s, info, isQ);
               }
             }
             continue;
@@ -1766,7 +1864,7 @@ function traceSceneAsPosed() {
           const past = fromGlass() ? 0 : rOut > hit.semi ? 1 - beamShare(Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }), px, py, zh, dx, dy, uz, bw, anyZ, shade) : 1 - fin;
           if (past * qShare > SPLIT_MIN * cutQ && fin * qShare > SPLIT_MIN * cutQ && splitsLeft > 0) {
             splitsLeft--;
-            const ringed = zones ? Object.assign(Object.create(hit), { semi: zones[zones.length - 1].rout, maskMargin: null }) : null;
+            const ringed = zones ? rimSurf(hit, zones[zones.length - 1].rout) : null;
             const whole = rOut > hit.semi ? Object.assign(Object.create(hit), { semi: rOut, maskMargin: null }) : ringed || hit;
             push(splitState(past, { skipEl: hit.el.id, path: path + 'b' + bounce, hole: Math.max(hole, rOut - Math.hypot(lyH, hH)),
               shade: shaded(shade, beamCut(whole, px, py, zh, dx, dy, uz, anyZ, true)),
@@ -1808,7 +1906,7 @@ function traceSceneAsPosed() {
         }
 
         // (a face of a body partly in another's glass, or tipped: the glass round it where it is met, mixedFace)
-        const s = hit.mix && hit.kind === 'refract' ? mixedFace(hit, px, py, anyZ ? zh : zOf(hit.el), hitNormal(hit, px, py, anyZ ? zh - zOf(hit.el) : 0)) : hit;
+        const s = hit.mix && hit.kind === 'refract' ? mixedFace(hit, px, py, anyZ ? zh : zOf(hit.el), hitNormal(hit, px, py, anyZ ? zh - zOf(hit.el) : 0), isQ) : hit;
         // the hole goes with the light that went round: a plane mirror or a stop keeps it, a surface that bends the light does not
         // (nor does a sheet the light goes straight through, a gain sheet or a filter's); the dark parts of the
         // beam's cross-section go only with light that goes straight on

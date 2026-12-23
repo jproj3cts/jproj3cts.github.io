@@ -1,6 +1,6 @@
 import { fibreSPMLater } from '../core/pulses.js';
 import { VSRC, allSources, getEl, loadProject } from '../state/elements.js';
-import { lastTrace, lastTraceMs, setLastTraceKey, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
+import { lastTrace, lastTraceMs, setLastTraceKey, surfsNoted, traceKeepable, traceKeyRestNow, traceScene } from '../engines/trace.js';
 import { setParam } from '../state/params.js';
 import { modAbsorb } from '../engines/mods.js';
 import { popLeg } from '../engines/field.js';
@@ -29,10 +29,11 @@ function volOut(R, key, vol, transfer) {
 }
 /* A sweep's step as traced here, for the page to keep for when the step plays (engines/trace.js keepTraceFrom), so that it
    is not traced again there: the bench's key as it stands after the trace, the trace, how long it took and the sources a
-   fibre tip made; copied now, before any field run on it. None while a particle's answer is still to come here (one the
+   fibre tip made; copied now, before any field run on it, with where its beams' surfaces came from (surfsNoted). None while a particle's answer is still to come here (one the
    page would not keep). */
 function stepTrace() {
-  return traceKeepable(lastTrace) ? structuredClone({ rest: traceKeyRestNow(), T: lastTrace, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
+  const T = traceKeepable(lastTrace) ? surfsNoted(lastTrace) : null;
+  return T ? structuredClone({ rest: traceKeyRestNow(), T, ms: lastTraceMs, V: [...VSRC.values()] }) : null;
 }
 /* Whether this job's fields go to the graphics card (args.card, the page's choice: 'card', or 'auto', whichever is
    likely quicker): a promise. Never for a job that wants the fields themselves (the 3D view's volume). On 'auto' a
@@ -166,10 +167,10 @@ export function workerMain() {
       } else if (kind === 'trace') {
         out = { key: args.key, rays: lastTrace.rays };
       } else if (kind === 'full') {
-        out = { key: args.key, T: lastTrace, ms: lastTraceMs };
+        out = { key: args.key, full: true, T: surfsNoted(lastTrace), ms: lastTraceMs };
       } else if (kind === 'fullany') {
         if (!proj && args.scat && args.scat.length) { keepScat(); setLastTraceKey(null); traceScene(); }
-        out = { key: args.key, any: true, rest: traceKeyRestNow(), T: lastTrace, ms: lastTraceMs, V: [...VSRC.values()] };
+        out = { key: args.key, any: true, rest: traceKeyRestNow(), T: surfsNoted(lastTrace), ms: lastTraceMs, V: [...VSRC.values()] };
       } else if (kind === 'closeup') {
         const srcs = popSources(), key = popKeyOf(lastTrace.beams, srcs);
         if (bench.key !== key) bench = { key, R: popRun(lastTrace.beams, srcs, {}) };

@@ -3,7 +3,7 @@ import { project } from '../state/project.js';
 import { VSRC, applyHolders, getEl, serialize } from '../state/elements.js';
 import {
   TW_FREE, adoptTraceFrom, afterTrace, lastTrace, lastTraceKey, lastTraceMs, setLastTrace, setLastTraceKey,
-  setLastTraceMs, setTraceCount, scatPics, traceAdoptable, traceAtHand, traceAnswers, traceCount, traceKeyNow, traceScene
+  setLastTraceMs, setTraceCount, scatPics, surfsBack, traceAdoptable, traceAtHand, traceAnswers, traceCount, traceKeyNow, traceScene
 } from '../engines/trace.js';
 import { requestRender } from '../ui/render.js';
 import { drag } from '../ui/pointer.js';
@@ -193,7 +193,7 @@ function traceWorker() {
     TW.w.onmessage = e => {
       TW.busy = false;
       if (e.data.ok && e.data.out.any) adoptAny(e.data.out, e.data.cav);
-      else if (e.data.ok && e.data.out.T) adoptTrace(e.data.out);
+      else if (e.data.ok && e.data.out.full) adoptTrace(e.data.out);
       else if (e.data.ok) { if (!TW.full) TW.rays = e.data.out.rays; TW.n++; }   // a full trace on its way supersedes it
       else { console.warn('JEKray trace worker:', e.data.err); TW.failed = true; TW.w.terminate(); TW.w = null; }
       requestRender();
@@ -219,9 +219,11 @@ function twPump() {
    when it was asked for; otherwise its rays are drawn and the next one asked for */
 function adoptTrace(out) {
   TW.n++;
+  // (one whose surfaces could not be told, surfsNoted, is not asked for again: the page traces that bench itself)
+  if (!out.T) { TW.full = null; TW.refused = out.key; return; }
   if (out.key !== traceKeyNow()) { TW.rays = out.T.rays; return; }
   statsCache.clear(); diffCache.clear(); binCache.clear();
-  setLastTrace(out.T); scatPics(out.T);
+  setLastTrace(surfsBack(out.T)); scatPics(out.T);
   setLastTraceKey(out.key); setLastTraceMs(out.ms); setTraceCount(traceCount + 1);
   TW.rays = null; TW.full = null;
   afterTrace();
@@ -251,7 +253,7 @@ export function traceLater() {
   const dragging = midDrag(), anim = typeof playing !== 'undefined' && playing.size > 0, now = performance.now();
   const bg = (dragging || anim) && lastTraceMs > TRACE_ASYNC_MS && traceWorker();
   // a slow bench let go of: the full trace too is done in the worker, and the page carries on
-  if (!dragging && !anim && fullOffload() && traceWorker()) {
+  if (!dragging && !anim && TW.refused !== key && fullOffload() && traceWorker()) {
     if (TW.full !== key) { TW.full = key; TW.want = { key, proj: fwProject(), full: true }; twPump(); showActivityNow(); }
     return true;
   }

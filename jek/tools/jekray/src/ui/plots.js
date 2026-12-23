@@ -50,13 +50,15 @@ function axisTicks(a, b, spec, target) {
   return { ticks, unit };
 }
 const axisTitle = (spec, unit) => [spec.title, unit].filter(Boolean).join(', ');
+/* what an across axis takes under the plot: a row of tick labels, and its title on a row of its own */
+const AXIS_FOOT = 30;
 /* The plotting area inside a w x hgt canvas: room on the left for the up axis's labels,
-   under it for the across axis's, and above it for the up axis's title, with the top right
+   under it for the across axis's and its title, and above it for the up axis's title, with the top right
    corner kept clear for the button that matches plots to each other */
 export function plotArea(c, w, hgt, yr, sy, opt = {}) {
   c.font = axisFont();
   // measured over the ticks drawAxes will draw (as many as the height takes)
-  const t = opt.top !== undefined ? opt.top : 26, b = 18;
+  const t = opt.top !== undefined ? opt.top : 26, b = AXIS_FOOT;
   let lw = 0;
   for (const k of axisTicks(yr[0], yr[1], sy, Math.max(4, Math.floor((hgt - t - b) / 20))).ticks) lw = Math.max(lw, c.measureText(k.text).width);
   const l = Math.ceil(lw) + 8;
@@ -84,11 +86,11 @@ export function drawAxes(c, A, xr, yr, sx, sy, opt = {}) {
   for (const t of ty.ticks) { const p = Math.round(Y(t.at)) + 0.5; if (p >= A.t - 1 && p <= bottom + 1) { c.moveTo(x0, p); c.lineTo(x0 - 4, p); } }
   c.stroke();
   c.fillStyle = ink;
-  // across: the title at the right end, tick labels wherever they fit clear of it and each other
-  const titleX = axisTitle(sx, tx.unit), tw = titleX ? c.measureText(titleX).width : 0;
+  // across: tick labels wherever they fit clear of each other, the title under them at the right end
+  const titleX = axisTitle(sx, tx.unit);
   c.textBaseline = 'alphabetic';
-  if (titleX) { c.textAlign = 'right'; c.fillText(titleX, right, yB + 14); }
-  const limit = titleX ? right - tw - 8 : c.canvas.clientWidth || right + 6;
+  if (titleX) { c.textAlign = 'right'; c.fillText(titleX, right, yB + 26); }
+  const limit = c.canvas.clientWidth || right + 6;
   let last = -Infinity; c.textAlign = 'center';
   for (const t of tx.ticks) {
     const p = X(t.at), half = c.measureText(t.text).width / 2;
@@ -498,8 +500,8 @@ function drawDiff(cv, D, el) {
     const [xa, xb] = zoomRange(Z, 'x', -L, L), [ya, yb] = zoomRange(Z, 'y', -L, L);
     const sx = { kind: 'len', title: 'along the screen' }, sy = { kind: 'len', title: 'out of the plane' };
     // its margin measured at about its own height, where the axis has as many labels as it will be drawn with
-    const A1 = plotArea(c, w, 100, [ya, yb], sy), A0 = plotArea(c, w, Math.max(40, w - A1.l - 6) + A1.t + 18, [ya, yb], sy);
-    const side = Math.max(40, w - A0.l - 6), hgt = side + A0.t + 18;
+    const A1 = plotArea(c, w, 100, [ya, yb], sy), A0 = plotArea(c, w, Math.max(40, w - A1.l - 6) + A1.t + AXIS_FOOT, [ya, yb], sy);
+    const side = Math.max(40, w - A0.l - 6), hgt = side + A0.t + AXIS_FOOT;
     size(hgt);
     const A = { l: A0.l, t: A0.t, w: side, h: side };
     cv._area = A; cv._full = { x: [-L, L], y: [-L, L] };

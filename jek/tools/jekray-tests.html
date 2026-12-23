@@ -18934,6 +18934,25 @@ const TESTS = [
     },
   },
   {
+    name: 'A plot’s across axis is numbered to its end, its title on a row under the numbers',
+    why: 'a scan of 0 to 90° had no number past 60, its title in their row (1 when 80 is there, the title lower)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const D = rigDoc(), $ = i => D.getElementById(i), P = rigWin().CanvasRenderingContext2D.prototype, was = P.fillText, seen = [], wait = ms => new Promise(r => setTimeout(r, ms));
+      try {
+        P.fillText = function (t, x, y) { seen.push([this.canvas, String(t), x, y]); return was.apply(this, arguments); };
+        J.load({ format: 'jekray', version: 1, light: LM.gauss, elements: [{ type: 'source', name: 'S', x: -60, y: 0, gauss: true, w0: 1, pol: 'p' }, { type: 'polariser', name: 'P', x: 0, y: 0, axis: 0, sweeps: { axis: { min: 0, max: 90, freq: 0.5, phase: 0, wave: 'sine' } } }, { type: 'screen', name: 'C', x: 60, y: 0, angle: 180, length: 10 }] });
+        $('btnScan').click(); await wait(100); $('scanMetric').value = 'power'; $('scanN').value = '10'; $('scanRun').click();
+        for (let i = 0; i < 400 && !/steps of/.test($('scanResult').textContent); i++) await wait(20);
+        $('sweepsClose').click();
+      } finally { P.fillText = was; }
+      const t = seen.filter(q => q[1] === 'P: axis').pop(), row = t ? seen.filter(q => q[0] === t[0] && /^\d+$/.test(q[1]) && q[3] <= t[3] && q[3] > t[3] - 20) : [], top = Math.max(...row.map(q => +q[1]));
+      const ok = t && top >= 80 && row.every(q => q[3] < t[3] - 8);
+      if (!ok) console.warn('across axis', JSON.stringify([t && t.slice(1), row.map(q => q.slice(1))]));
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The minimap draws each beam in its own colour',
     why: 'every beam was drawn red-orange whatever its wavelength: 1 when a 532 nm beam on it is more green than red, and a 633 nm one more red than green',
     want: 1, tol: 0, unit: '',

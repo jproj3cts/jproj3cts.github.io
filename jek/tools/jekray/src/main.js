@@ -248,6 +248,7 @@ import './io/figure.js';
 import './io/video.js';
 import './io/tasters.js';
 import './io/guide.js';
+import './io/share-links.js';
 import './io/share.js';
 import './io/order.js';
 import './io/open.js';

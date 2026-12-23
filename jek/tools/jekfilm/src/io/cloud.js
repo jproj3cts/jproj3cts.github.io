@@ -2,14 +2,14 @@ import { EMBED, TEST_MODE } from '../../../jekray/src/core/constants.js';
 import { hooks } from '../../../jekray/src/core/hooks.js';
 import { designPro, designWhy, proMark } from '../../../jekray/src/ui/pro.js';
 import { track } from '../../../jekray/src/io/usage.js';
-import { API_BASE, account, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
+import { API_BASE, account, accountKnown, accountLoaded, accountsOn, api, fillAccount, setAccount } from '../../../jekray/src/io/account.js';
 import { h } from '../../../jekray/src/ui/dom.js';
 import { filmCurves, filmText } from '../core/film.js';
-import { film, render } from '../ui/designer.js';
+import { film, forgetUndo, render } from '../ui/designer.js';
 import { setStatus, toast } from '../ui/bar.js';
-import { filmAutosave, filmKeepNow, openFilmData, savedLink } from './files.js';
+import { filmAutosave, filmKeepNow, openFilmData, saveFilmFile, savedLink } from './files.js';
 import { placeNew, placeNow } from '../../../jekray/src/core/bench-place.js';
-import { cloudSaver } from '../../../jekray/src/io/cloud-save.js';
+import { askOpen, barSave, cloudSaver, openedOld, saveShown, versionName } from '../../../jekray/src/io/cloud-save.js';
 
 /* ==========================================================================
    Coatings in the cloud: the same accounts, workspaces, folders and API as every JEK app's benches, so a coating sits
@@ -74,7 +74,7 @@ export const saver = cloudSaver({
   setLink: link => { filmLink = link; linkKeep(); cloudShown(); },
   content: () => filmText(film), name: () => film.name, setName: name => { film.name = name; render(); }, keep: linkKeep,
   say: filmStatus, toast,
-  open: (id, still) => filmCloudOpen(id, undefined, still),
+  open: (id, still) => filmCloudOpen(id, undefined, still), forget: () => forgetUndo(),
   unlink: () => { toast('That coating is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); setFilmLink(null); },
   ask: (head, words, answers) => filmConflict(words, answers),
   unask: () => { const d = document.getElementById('filmConflict'); if (d) d.close(); },
@@ -85,12 +85,12 @@ export const saver = cloudSaver({
     if (opts.same) return;
     if (opts.checkpoint && !opts.over) toast('Saved to the cloud, as version ' + link.version);
     filmTell(link);
-    if (!opts.keepalive) filmThumb(link, opts.checkpoint);
-  },
+    if (opts.keepalive) link.thumbOld = true; else filmThumb(link, opts.checkpoint);
+  }, picture: link => filmThumb(link, true),
   kept: (link, v) => toast('Saved. The one it was saved over is version ' + v + ' in this coating\u2019s history', false, { label: 'Open that version', fn: () => openCloudFilm(link.id, v) }),
   refused: (err, opts) => { if (!opts.quiet) designPro('save to the cloud'); },
   signedOut: () => { setAccount(null); fillAccount(); },
-  release: link => { fetch(API_BASE + '/v1/benches/' + link.id + '/lease', { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}); },
+  release: (link, tab) => { fetch(API_BASE + '/v1/benches/' + link.id + '/lease?tab=' + tab, { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}); },
 });
 export const filmLease = saver.lease;
 export const filmPush = opts => saver.push(opts);
@@ -121,6 +121,7 @@ async function keepAsCopy(link) {
     const b = await api('/v1/workspaces/' + link.ws + '/benches', Object.assign({ method: 'POST' }, filmJson({ name: nm, folder_id: link.folder || null, content: filmText(Object.assign({}, film, { name: nm })) })));
     film.name = b.name || nm; render();
     setFilmLink({ id: b.id, ws: b.workspace_id || link.ws, folder: link.folder || null, version: b.version || 1, name: b.name || nm, dirty: false });
+    filmThumb(filmLink, true);
     toast('Carrying on in “' + film.name + '”');
   } catch (err) { toast(err.status === 402 ? 'Coatings in the cloud need JEKrayPro.' : 'Could not make a copy: ' + err.message, true); }
 }
@@ -128,9 +129,10 @@ async function keepAsCopy(link) {
 export function cloudShown() {
   forShown();
   const on = accountsOn();
+  saveShown(savesToCloud(), { cloud: 'Save the coating to the cloud, and a version in its history', file: 'Save the coating as a .coat file' });
   for (const id of ['btnCloudSave', 'btnCloudHist', 'cloudSep']) { const el = document.getElementById(id); if (el) el.hidden = !on; }
   const where = document.getElementById('filmWhere');
-  if (where) where.textContent = filmLink ? 'In the cloud' + (filmLease.editing && !filmLease.held ? ', ' + filmLease.editing.name + ' is editing' : filmLink.dirty ? ', not saved yet' : '') : 'In this browser';
+  if (where) where.textContent = filmLink ? 'In the cloud' + (filmLease.editing && !filmLease.held ? ', ' + filmLease.editing.name + ' is editing' : filmLink.dirty ? ', not saved yet' : '') : /\(version \d+\)$/.test(film.name) ? 'A copy, in this browser: not in the cloud' : 'In this browser';
   const hist = document.getElementById('btnCloudHist');
   if (hist) hist.disabled = !filmLink;
   const b = document.getElementById('btnCloudSave');
@@ -148,7 +150,7 @@ function filmConflict(words, answers) {
   dlg.replaceChildren(h('h2', { id: 'filmConflictTitle' }, 'Saved somewhere else'), h('p', null, words),
     h('div', { class: 'rt-actions' }, b('Open the newer one', answers.theirs), b('Keep mine as a copy', () => keepAsCopy(link)), b('Save mine over it', answers.mine, true)));
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
-  if (!dlg.open) dlg.showModal();
+  askOpen(dlg);
 }
 /* Save to the cloud: the linked coating saved as a version; one not in the cloud yet put there, named and placed */
 export async function saveToCloud() {
@@ -201,6 +203,9 @@ export async function saveToCloud() {
   });
   dlg.showModal(); name.select();
 }
+/* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
+const savesToCloud = () => filmCloudOn() && !designWhy('save to the cloud');
+export const saveCoating = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: saveToCloud, file: saveFilmFile });
 /* a coating saved: JEKray's tabs hear of it (io/film-coats.js), to offer its benches' faces the new version, or to
    list a new coating in their folder */
 function filmTell(link) {
@@ -234,11 +239,13 @@ export function filmThumbCanvas(f) {
   return cv;
 }
 async function filmThumb(link, force) {
-  if (!link || TEST_MODE || (!force && Date.now() - (link.thumbAt || 0) < FILM_THUMB_EVERY)) return;
+  if (!link || TEST_MODE) return;
+  link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
+  if (!force && Date.now() - (link.thumbAt || 0) < FILM_THUMB_EVERY) return;
   link.thumbAt = Date.now();
   const blob = await new Promise(res => filmThumbCanvas(film).toBlob(res, 'image/webp', 0.85));
   if (!blob || filmLink !== link) return;
-  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); }
+  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); link.thumbOld = false; }
   catch (err) { link.thumbAt = 0; }
 }
 /* ---------- opening ---------- */
@@ -258,9 +265,9 @@ async function filmCloudOpen(id, version, still) {
   let d = null;
   try { d = JSON.parse(b.content); } catch (err) { toast('That coating could not be read', true); return; }
   filmOpening = !version;
-  try { if (!openFilmData(Object.assign(d, { name: meta.name }))) return; } finally { filmOpening = false; }
+  try { if (!openFilmData(Object.assign(d, { name: version ? versionName(meta.name, version) : meta.name }))) return; } finally { filmOpening = false; }
   // an old version opens as a copy: Save to the cloud makes it a coating of its own
-  if (version) { setFilmLink(null); toast('Version ' + version + ' of “' + meta.name + '” opened as a copy'); }
+  if (version) { setFilmLink(null); toast(openedOld(meta.name, version, 'coating'), false, { label: 'Open the newest', fn: () => openCloudFilm(meta.id) }); }
   else { setFilmLink({ id: meta.id, ws: meta.workspace_id, folder: meta.folder_id || null, version: meta.version, name: meta.name, dirty: false }); setStatus(''); }
   filmAutosave(); track('cloud', 'film-open');
   return true;
@@ -270,7 +277,8 @@ export async function openCloudFilm(id, version) {
   if (!accountsOn()) return;
   // that very one is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   if (!version && filmLink && filmLink.id === id && filmLink.dirty) { filmPush({ checkpoint: true, quiet: true }); return; }
-  try { await filmCloudOpen(id, version); }
+  const again = !version && !!filmLink && filmLink.id === id;
+  try { await filmCloudOpen(id, version); if (again) forgetUndo(); }
   catch (err) { toast(err.status === 401 ? 'Sign in, top right, to open that coating' : err.status === 404 ? 'That coating is not available to you' : err.message, true); }
 }
 /* JEKsuite, in its own tab, at JEKfilm's page: every coating, in its folders */
@@ -283,6 +291,7 @@ export function wireCloud() {
   Object.assign(hooks, { filmLinked: () => !!filmLink, filmLink: () => filmLink, filmPlaced: (text, name) => { if (filmOpening) placeNew(filmLink); else saver.leave(text, name); },
     filmBack: (at, text, name) => { if (at !== placeNow()) saver.sendLeft(filmLink, text, name); saver.backTo(at); }, filmCloudShown: cloudShown });
   document.getElementById('btnCloudSave').addEventListener('click', saveToCloud);
+  document.getElementById('btnSave').addEventListener('click', saveCoating);
   // its history, on JEKsuite, with the last changes made here in it
   document.getElementById('btnCloudHist').addEventListener('click', () => { if (!filmLink) return; if (filmLink.dirty) filmPush({ quiet: true }); openSpace('history=' + filmLink.id); });
   document.getElementById('btnSpace').addEventListener('click', e => { if (accountsOn()) { e.preventDefault(); openSpace(); } });

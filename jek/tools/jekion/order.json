@@ -46,6 +46,7 @@
   "ui/scripts.js",
   "ui/view3d.js",
   "../../jekray/src/io/account.js",
+  "../../jekray/src/io/share-links.js",
   "io/ion-account.js",
   "io/data-export.js",
   "io/share.js",

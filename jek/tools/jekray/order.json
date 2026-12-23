@@ -248,6 +248,7 @@
   "io/video.js",
   "io/tasters.js",
   "io/guide.js",
+  "io/share-links.js",
   "io/share.js",
   "io/order.js",
   "io/open.js",

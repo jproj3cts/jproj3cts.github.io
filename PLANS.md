@@ -52,13 +52,7 @@ How to keep it:
 Asked one by one from the ledger (`USERSIM-BUGS.md`, the US numbers). All of it goes in one release with the campaign's
 fixes, on `qa-campaign`; nothing goes live before the owner's review, the Fork fix included. An item is deleted here when it is built.
 
-**Saving and the page**
-- Save in the bar (US-206): with JEKrayPro it saves to the cloud (a name asked the first time), the download in File; everyone else gets the file.
-- "Leave site?" (US-23) only when the autosave has failed or is behind the last edit.
-- The account note (US-8, US-274): after about 10 edits or 5 minutes, at a quiet moment, in a corner.
-- Share (US-100): opens with the links there are and a "Make a link" button; none is made on opening.
-- The Pro prompt says a free account is not enough (US-139).
-- API (US-199 on), in this release, deployed by the owner: the replaced version kept by the server, a lease a tab with the bench's name, the name written on fork and rename, the picture on restore.
+**To deploy with the release** (the owner, in `jek-api/`; its README says it too): `npm run migrate:remote` (0025_bench_tabs.sql) first, then `npm run deploy`. No new secret. The pages work with the old API and the new.
 
 **Physics**
 - Less than 1% of a Gaussian beam on a lens or mirror: the figures stay, the part says that most of the beam misses it (US-53).

@@ -1332,6 +1332,7 @@
     border-radius: 2px;
     resize: vertical;
   }
+  dialog.rt-dialog:focus { outline: none; }       /* (focused itself when a question opens with no answer chosen) */
   dialog.rt-dialog textarea:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   dialog.rt-dialog p { font-size: 0.875rem; color: var(--jek-ink-soft); margin: 0 0 0.75rem; }
   dialog.rt-dialog .rt-actions { justify-content: flex-end; }
@@ -1574,6 +1575,8 @@
      it opens in place, under its item */
   @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
     .rt-sub { flex-wrap: wrap; }
+    /* (by a press on it, not by pointing: opened in place, it would move the rows under the pointer) */
+    .rt-sub:hover:not(:focus-within):not(.rt-held) > .rt-menu { display: none; }
     .rt-sub > .rt-menu { position: static; flex-basis: 100%; box-shadow: none; border: 0; padding-left: 1.2rem; }
     /* there its items carry the badge, not the submenu (no room for both) */
     .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { content: none; }
@@ -2140,6 +2143,8 @@
 /* the note after a file save, signed out, and the share dialog's sign-in row (account.js) */
 .rt-welcome.rt-nudge p { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
 .rt-welcome.rt-nudge .rt-actions { flex-wrap: wrap; }
+/* the note on a bench worked on, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
+@media (min-width: 761px) { .rt-app .rt-welcome#workNudge { width: 17.5rem; padding: 0.6rem 0.75rem; font-size: 0.8rem; } #workNudge .rt-actions { justify-content: flex-start; } #workNudge .rt-btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 /* the university line under a prompt's account offer, and the tour's last step, whose buttons wrap */
 .rt-welcome.rt-nudge p.rt-uni, dialog.rt-dialog p.rt-uni { font-size: 0.8rem; }
@@ -2466,11 +2471,12 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
             <button type="button" role="menuitem" data-icon="gallery" data-click="btnExamples">Open an example…</button>
             <button type="button" role="menuitem" id="btnCloudList" class="rt-cloud" data-icon="cloud" hidden title="Every cloud bench, of every app, on JEKsuite (in its own tab)">My benches on JEKsuite…</button>
             <div class="sep"></div>
-            <button type="button" role="menuitem" data-icon="save" data-click="btnSave" data-need="account" data-what="save the bench as a file">Save<span class="k">Ctrl+S</span></button>
+            <button type="button" role="menuitem" id="btnSaveFile" data-icon="save" data-need="account" data-what="save the bench as a file">Save as .jekray<span class="k">Ctrl+S</span></button>
             <button type="button" role="menuitem" id="btnCloudSave" class="rt-cloud" data-icon="upload" hidden>Save to cloud</button>
             <button type="button" role="menuitem" id="btnCloudFork" data-icon="fork" hidden title="Carry on in a new cloud bench, leaving this one as it is">Fork this bench…</button>
             <button type="button" role="menuitem" id="btnCloudHist" class="rt-cloud" data-icon="history" hidden title="Its versions in the cloud, on JEKsuite: open, compare or restore one (it opens in its own tab)">History of this bench…</button>
-            <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Copy a share link</button>
+            <button type="button" role="menuitem" data-icon="link" data-click="btnShare" data-need="pro" data-what="share a link">Share a link…</button>
+            <button type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
             <button type="button" role="menuitem" id="btnNotes" data-icon="quote" title="What this bench is, where it comes from, what was assumed">Bench notes…</button>
             <div class="sep"></div>
             <div class="rt-sub" role="menuitem" tabindex="0" aria-haspopup="true" data-icon="import" id="importSub">Import
@@ -2614,7 +2620,6 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         <!-- the items a window holds now (Display…, Bench settings…, About JEKray…, the Export picture), and those one
              item stands for: still found by Search commands, under their data-path, and clicked by the windows -->
         <div class="rt-menu rt-imenu" id="menuPool" role="menu" hidden>
-          <button data-path="File › Open recent" type="button" role="menuitem" id="btnSnaps" data-icon="history" title="Versions this browser kept as you worked, and before you opened something else">Earlier versions…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnNewLens" data-ws="lens" data-icon="new" title="An assembly to design: a stop and a singlet to start from, in the Optics designer">Optics designer, new…</button>
           <button data-path="Tools › Optics designer" type="button" role="menuitem" id="btnLensOfSel" data-ws="lens" data-icon="open" title="The selected lenses, mirrors and stops, on one axis, designed as one in the Optics designer">Optics designer, of the selection</button>
           <button data-path="Settings › Bench settings" type="button" role="menuitemcheckbox" id="btnSquare" aria-checked="false" data-icon="check" title="New fibres, wires and waveguides laid square, as in a schematic: click for each corner. Links already laid keep their own way; a link’s panel changes it">Lay new links square</button>
@@ -2662,7 +2667,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
         </div>
         <div class="rt-group rt-right">
           <button class="rt-btn rt-tbl rt-getpro" id="btnGetPro" type="button" hidden title="JEKrayPro: plans and prices">Get Pro</button>
-          <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Copy a short link that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
+          <button class="rt-btn rt-tbl" id="btnShare" data-icon="share" data-need="pro" data-what="share a link" title="Your share links, and a new one that opens this bench as it is now (a free account keeps three at once; JEKrayPro any number)">Share</button>
           <button class="rt-btn rt-tbl" id="btnSave" data-icon="save" data-need="account" data-what="save the bench as a file" title="Save the bench as a .jekray file (Ctrl+S)"><span class="rt-savedot" id="saveDot" title="Changed since it was opened or saved" hidden></span>Save</button>
           <button class="rt-btn rt-icon quiet rt-tbi" id="btnExamples" type="button" data-icon="gallery" aria-haspopup="dialog" title="Examples: benches to open and learn from" aria-label="Examples"><span class="rt-tbword">Examples</span></button>
           <a class="rt-btn rt-icon rt-cartbtn quiet rt-tbi" id="btnCart" href="/jek/cart.html" target="_blank" rel="noopener" data-icon="cart" title="Your quote cart, on the JEK Systems site, in a new tab" aria-label="Quote cart"><span class="rt-cartcount" id="cartCount" hidden>0</span></a>
@@ -2686,7 +2691,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
               <div class="sep"></div>
               <button type="button" role="menuitem" data-click="btnCmd" data-icon="search">Search commands…</button>
               <button type="button" role="menuitem" data-click="btnExamples" data-icon="gallery">Examples…</button>
-              <button type="button" role="menuitem" data-click="btnShare" data-icon="link" data-need="pro" data-what="share a link">Copy a share link</button>
+              <button type="button" role="menuitem" data-click="btnShare" data-icon="link" data-need="pro" data-what="share a link">Share a link…</button>
               <div class="sep"></div>
               <a role="menuitem" href="/jek/cart.html" target="_blank" rel="noopener" data-icon="cart">Quote cart<span class="k" id="moreCart"></span></a>
               <button type="button" role="menuitem" data-click="btnAcct" data-icon="user" id="moreAcct"><span class="lbl">Sign in…</span></button>
@@ -2888,6 +2893,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
     <div class="rt-actions">
       <button class="rt-btn" id="shareEmbedCopy">Copy embed code</button>
       <button class="rt-btn" id="shareClose">Close</button>
+      <button class="rt-btn primary" id="shareMake" hidden>Make a link</button>
       <button class="rt-btn primary" id="shareCopy">Copy link</button>
     </div>
   </dialog>
@@ -3000,6 +3006,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
   <dialog class="rt-dialog" id="cloudConflict" aria-labelledby="ccTitle">
     <h2 id="ccTitle">Saved somewhere else</h2>
     <p id="cloudConflictText"></p>
+    <p class="rt-subsmall" id="ccWhyNot" hidden></p>
     <div class="rt-actions rt-ccacts">
       <button class="rt-btn" id="ccTheirs">Open the newer one</button>
       <button class="rt-btn" id="ccCopy">Keep mine as a copy</button>
@@ -3036,7 +3043,7 @@ dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; mar
 
   <dialog class="rt-dialog" id="newDialog">
     <h2>Start a new bench?</h2>
-    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Open recent › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
+    <p>Everything on this bench will be cleared, on every tab. You can still undo this, and this browser keeps the bench under File › Earlier versions. To keep it as a file, <span data-need="account" data-what="save the bench as a file">save it first</span>.</p>
     <div class="rt-actions">
       <button class="rt-btn" id="newCancel">Keep working</button>
       <button class="rt-btn primary" id="newConfirm">Clear the bench</button>
@@ -12282,7 +12289,7 @@ const offerDue = s => !!(s.on && s.known && !s.signedIn);
    s: { held, still (ms since the last of them), measuring, running, open, typing, under } */
 const QUIET_MS = 2500;
 const quietNow = s => !(s.held || !(s.still >= QUIET_MS) || s.measuring || s.running || s.open || s.typing || s.under);
-const WORK_EDITS = 3, WORK_MS = 60e3;
+const WORK_EDITS = 10, WORK_MS = 5 * 60e3;
 function workDue(s) {
   if (!s.on || !s.signedOut || s.asked || !(s.edits > 0)) return '';
   if (s.edits < WORK_EDITS && s.since < WORK_MS) return 'later';
@@ -21841,6 +21848,14 @@ function resize() {
   }
   requestRender();
 }
+/* the view as it will be with the side panel and the Sweeps dock shut, as they are when a bench is opened: the one a bench
+   is kept with. (Kept as it is beside a panel, it came back moved by half the panel's width, at every reload) */
+function viewShut() {
+  const v = V(), s = stage.getBoundingClientRect(), col = document.getElementById('stageCol').getBoundingClientRect(), all = document.querySelector('.rt-grid').getBoundingClientRect();
+  if (!s.width) return viewAt(v);
+  const at = [besideView, dockView].find(x => x && x.now && x.v === v && ['cx', 'cy', 'scale'].every(k => x.now[k] === v[k])), was = at ? at.was : v;
+  return { cx: was.cx + Math.max(0, all.right - col.right) / 2 / was.scale, cy: was.cy - Math.max(0, col.bottom - s.bottom) / 2 / was.scale, scale: was.scale };
+}
 /* the tool is the whole window; the page itself does not scroll */
 
 const sx = x => W / 2 + (x - V().cx) * V().scale;
@@ -25636,7 +25651,7 @@ function wirePointer() {
 
   document.addEventListener('keydown', e => {
     const t = e.target, mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveFile(); return; }
+    if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); saveBench(); return; }
     // (in a number box nothing has been typed in since it was filled, Ctrl+Z is the bench's: _untyped, ui/panel.js)
     const benchUndo = mod && e.key.toLowerCase() === 'z' && t?._untyped?.();
     if ((typingIn(t) && !benchUndo) || t?.isContentEditable) return;
@@ -26143,7 +26158,11 @@ function restParts(els) {
 }
 /* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
    that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */
-function benchToSave() { const d = serialize(); d.elements = restParts(d.elements); return d; }
+function benchToSave() {
+  const d = serialize(), view = Object.assign({}, d.view, viewShut());
+  d.elements = restParts(d.elements); d.view = view; d.benches = d.benches.map(b => (b.id === project.tab ? Object.assign({}, b, { view }) : b));
+  return d;
+}
 /* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them */
 function sweepsCarry(was) {
   for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }
@@ -43760,8 +43779,11 @@ function h(tag, attrs, ...kids) {
 
    The rules. A save says which version it is based on, and the API refuses it (409) when the cloud has a newer one. Then:
      the newer one is the same bench, or this copy's own save   taken up as this copy's version
-     nothing has changed here                                   the newer one is opened
+     nothing has changed here                                   the newer one is taken up
      else                                                       the person is asked, once for each newer version
+   Taking the newer one up changes the bench and nothing else: it waits while a box is being typed in, something is held or
+   a dialog is open; the view, the selection and the panels stay; and it is no step of this tab's, so Undo starts again from
+   it (an Undo past it would put the old bench back, to be saved over the other's work). What was here is in Earlier versions.
    Saving over the newer one keeps it first. The API as deployed keeps a version in the history only now and then, so what
    is about to be replaced may be in no history: it is put back up as a labelled version of itself, and this copy's saved on
    top of that. Each of the two is refused if anything was saved in between, and then both start again from what is there.
@@ -43810,6 +43832,63 @@ async function saveOver({ api, id, put, body, seen, only, label, tries = 5 }) {
   }
   throw last;
 }
+/* An old version opens as a copy, in this browser alone: its name says which it is, and so does the line that says where
+   the bench is kept, until it is saved to the cloud as one of its own */
+const versionName = (name, version) => (name || 'Untitled').slice(0, 100) + ' (version ' + version + ')';
+const hereSays = name => { const m = /\(version (\d+)\)$/.exec(name || ''); return m ? 'A copy of version ' + m[1] + ', in this browser: not in the cloud' : 'Autosaved in this browser'; };
+const openedOld = (name, version, what) => 'Version ' + version + ' of \u201c' + name + '\u201d opened as a copy, which is not in the cloud. Save to cloud makes it a ' + what + ' of its own; Undo goes back';
+/* ---------- the bar's Save ----------
+   Save and Ctrl+S put the work in the cloud for someone who can keep it there (JEKrayPro, or a team with a plan), and in a
+   file for anyone else; the File menu has both, and the key beside the one it does. settled: the account being looked up,
+   waited for a moment, so that a Save pressed as the page opens goes to the right place */
+async function barSave({ settled, toCloud, cloud, file }) {
+  if (settled) await Promise.race([settled, new Promise(r => setTimeout(r, 3000))]);
+  return toCloud() ? cloud() : file();
+}
+/* the button, its dot and the menu's key saying which. words: { cloud, file }, what Save does */
+function saveShown(toCloud, words) {
+  const at = id => document.getElementById(id), b = at('btnSave'), dot = at('saveDot'), file = at('btnSaveFile'), up = at('btnCloudSave');
+  if (!b) return;
+  b.title = b.dataset.needTitle = (toCloud ? words.cloud : words.file) + ' (Ctrl+S)';
+  if (dot) dot.title = toCloud ? 'Changes that are not in the cloud yet' : 'Changed since it was opened or saved as a file';
+  for (const [item, on] of [[file, !toCloud], [up, toCloud]]) {
+    let k = item && item.querySelector('.k:not(.rt-why)');
+    if (item && on && !k) { k = document.createElement('span'); k.className = 'k'; k.textContent = 'Ctrl+S'; item.append(k); }
+    else if (k && !on) k.remove();
+  }
+}
+/* where a new one goes unless another place is chosen: the person's own when it can keep it, else a team's that can */
+const savePlace = places => (places.find(w => w.kind === 'personal' && w.active) || places.find(w => w.active) || places[0] || {}).id;
+const downloaded = name => 'Downloaded \u201c' + name + '\u201d to this computer';
+/* ---------- what the person is at ----------
+   A bench must not change under someone's hands. held: a pointer down (a part, a pan, a slider); boxed: in a box to type in,
+   on the page they are in, or with something typed in it and not yet entered; a dialog open. stirring: any of these just now */
+const hands = { down: new Set(), typed: null, key: 0 };
+const typeBox = a => (!!a && (a.tagName === 'TEXTAREA' || a.isContentEditable || (a.tagName === 'INPUT' && !/^(checkbox|radio|range|button|color|file|submit)$/.test(a.type))) ? a : null);
+function watchHands() {
+  const on = (t, f, at = window) => at.addEventListener(t, f, { capture: true, passive: true });
+  on('pointerdown', e => hands.down.add(e.pointerId));
+  for (const t of ['pointerup', 'pointercancel']) on(t, e => hands.down.delete(e.pointerId));
+  on('dragstart', () => hands.down.add('drag'));
+  for (const t of ['dragend', 'drop']) on(t, () => hands.down.clear());        // (a drag of the browser's own ends its pointer unsaid)
+  on('blur', e => { if (e.target === window) hands.down.clear(); });
+  on('keydown', () => { hands.key = Date.now(); });
+  on('input', e => { hands.typed = typeBox(e.target); });
+  on('change', () => { hands.typed = null; });
+}
+function handsFull() {
+  if (typeof document === 'undefined' || !document.querySelector) return false;
+  const box = typeBox(document.activeElement);
+  return hands.down.size > 0 || !!document.querySelector('dialog[open]') || (!!box && (document.hasFocus() || hands.typed === box));
+}
+const stirring = () => hands.down.size > 0 || Date.now() - hands.key < 3000;
+/* the question put up with none of its answers chosen: an Enter meant for something else answers nothing */
+function askOpen(dlg) { if (!dlg.open) dlg.showModal(); dlg.tabIndex = -1; dlg.focus(); }
+/* said once it can be seen: a page in the background says it when it is looked at */
+function whenSeen(fn) {
+  if (typeof document === 'undefined' || document.visibilityState !== 'hidden') { fn(); return; }
+  document.addEventListener('visibilitychange', () => fn(), { once: true });
+}
 const savedAgo = t => {
   const d = new Date(t), s = (Date.now() - t) / 1000;
   if (s < 60) return 'just now';
@@ -43819,13 +43898,17 @@ const savedAgo = t => {
 };
 
 /* The saver an app makes once. What it gives (app):
-     api, release(link)          the API, and the lease let go of as the page closes
+     api, release(link, tab)     the API, and this tab's lease let go of as the page closes
      link(), setLink(link)       the link (or null); it set, kept and shown (the lease is the saver's)
      on(), me()                  whether saving is possible now, and the person's id
      content(), name(), setName(v)   the bench as it is kept, and its name on the screen
      keep()                      the bench and its link written to this browser, together, now
      say(text), toast(text, bad, action)
      open(id, still)             the cloud's bench opened here and linked; still(), asked after it has come, may call it off
+     stay()                      (or none) before a newer version is taken up: gives what puts the view, selection and panels back
+     forget()                    nothing before the bench that is here now is left to Undo
+     picture(link)               (or none) the bench's picture sent, when the one in the cloud is behind (link.thumbOld)
+     atWork()                    (or none) something of the app's own that a bench changing under it would lose
      unlink()                    no longer that bench's (it is gone from the cloud)
      ask(head, words, answers)   the one question, when both have changed: { theirs, mine } to call
      unask()                     that question taken away: another bench is here now
@@ -43833,8 +43916,8 @@ const savedAgo = t => {
      saved(link, opts), kept(link, version), refused(err, opts) (402), signedOut()
      thing                       'bench', 'Part Studio', 'coating' */
 function cloudSaver(app) {
-  let timer = null, busy = false, again = false, edits = 0, chan = null;
-  const lease = { held: false, editing: null, timer: null };
+  let timer = null, waiting = null, idle = [], busy = false, again = false, edits = 0, chan = null;
+  const lease = { held: false, editing: null, timer: null, keeps: false };        // keeps: the API keeps what a save goes over (else saveOver does, in two steps)
   const page = Math.random().toString(36).slice(2);
   const other = 'another tab or device', lockedBy = () => 'Not saved: ' + (lease.editing ? lease.editing.name : 'someone') + ' is editing';
   const theirs = by => !!by && by.id !== app.me();
@@ -43890,6 +43973,7 @@ function cloudSaver(app) {
     if (!link || !app.on()) return false;
     if (lease.editing && !lease.held) { app.say(lockedBy()); if (opts.checkpoint && !opts.quiet) app.askLock(); return false; }
     if (link.newer && !opts.checkpoint && !opts.over) { app.say(askLater); return false; }
+    if (busy && opts.checkpoint && !opts.keepalive) { await new Promise(r => idle.push(r)); return app.link() === link ? push(opts) : false; }      // (Save pressed while one is on its way: after it)
     if (busy) { again = true; return false; }
     clearTimeout(timer); timer = null;
     busy = true; again = false;
@@ -43899,9 +43983,12 @@ function cloudSaver(app) {
     sending(link, mark);
     app.keep();
     let met = false;
+    // (asked for by hand: said where it is seen, not only in the File menu's line)
+    const failed = text => { app.say(text); if (opts.checkpoint && !opts.quiet) app.toast(text + '. It is kept in this browser meanwhile', true); };
     try {
       const body = { content, name: nameToSend(link, typed), checkpoint: !!opts.checkpoint || !!label, label: label || undefined };
-      const { out, kept } = opts.over || link.keepFirst
+      const over = opts.over || link.keepFirst, atOnce = over && lease.keeps && await put(link.version, Object.assign({ over: !!opts.over, keep: !!link.keepFirst }, body));
+      const { out, kept } = atOnce ? { out: atOnce, kept: atOnce.kept } : over
         ? await saveOver({ api: app.api, id: link.id, put, body, seen: link.keepFirst ? null : link.version, only: opts.over ? null : link.version, label: h => (theirs(h.updated_by) ? 'Saved by ' + h.updated_by.name : 'From ' + other) })
         : { out: await put(link.version, body), kept: null };
       if (body.name !== undefined) link.named = typed;
@@ -43927,11 +44014,12 @@ function cloudSaver(app) {
       else if (err.status === 402) { app.say('Not saved to the cloud: that needs JEKrayPro'); app.refused(err, opts); }
       else if (err.status === 401) { app.say('Not saved: signed out'); app.signedOut(); }
       else if (err.status === 404) app.unlink();
-      else if (err.status && err.status < 500 && err.status !== 429) app.say('Not saved to the cloud: ' + err.message);
-      else { app.say(err.status ? 'Not saved to the cloud: ' + err.message + ' It is tried again in a minute' : 'Offline: will save to the cloud when back'); later(CLOUD_TRY_AGAIN, { quiet: true }); }
+      else if (err.status && err.status < 500 && err.status !== 429) failed('Not saved to the cloud: ' + err.message);
+      else { failed(err.status ? 'Not saved to the cloud: ' + err.message + ' It is tried again in a minute' : 'Offline: will save to the cloud when back'); later(CLOUD_TRY_AGAIN, { quiet: true }); }
       if (!met) return false;
     } finally {
       busy = false;
+      for (const go of idle.splice(0)) go();
       if (again && !met && app.link()) { again = false; later(2000, {}); }
     }
     return meet(link, opts);
@@ -43942,7 +44030,7 @@ function cloudSaver(app) {
     try { head = await app.api('/v1/benches/' + link.id); }
     catch (err) { if (app.link() === link) { app.say('Not saved: changed somewhere else'); later(CLOUD_TRY_AGAIN, { quiet: true }); } return false; }
     if (app.link() !== link || busy || !(head.version > link.version)) return false;
-    const how = meetHow(link, head.content, app.content());
+    const how = (h => (h === 'ask' && opts.renewed && nothingNew(link) ? 'newer' : h))(meetHow(link, head.content, app.content()));
     if (how === 'same') {
       link.version = head.version; link.dirty = false; link.base = benchMark(app.content()); link.sent = []; delete link.newer;
       takeName(link, head.name); app.keep(); app.say('Saved to the cloud'); app.saved(link, { same: true });
@@ -43953,24 +44041,43 @@ function cloudSaver(app) {
     // both changed: asked, once for each newer version (Save to cloud asks again)
     app.say(askLater);
     if (link.newer === head.version && !opts.checkpoint) return false;
+    if (!opts.checkpoint && stirring()) { waitFor(link); return false; }
     link.newer = head.version;
     app.ask(head, '\u201c' + link.name + '\u201d was saved ' + (theirs(head.updated_by) ? 'by ' + head.updated_by.name : 'from ' + other) + (head.updated_at ? ', ' + savedAgo(head.updated_at) : '') + ', after it was opened here. There are changes here that are not in it. Which one do you want to carry on with? The other is kept: yours in Earlier versions (File menu), the cloud\u2019s in its history.', {
-      theirs: async () => { try { if (app.link() === link) await app.open(link.id, () => app.link() === link); } catch (err) { app.toast(err.message, true); } },
+      theirs: async () => { try { if (app.link() === link) await takeUp(link, () => true); } catch (err) { app.toast(err.message, true); } },
       mine: () => { if (app.link() === link) push({ over: true, checkpoint: true }); },
     });
     return false;
   }
-  /* the cloud's newer version opened here, when nothing here would be lost by it */
+  /* the cloud's newer version in the place of what is here, everything else as it was: true when it is, false when free()
+     called it off, else undefined (it went elsewhere) */
+  async function takeUp(link, free) {
+    let back = null, off = false;
+    const ok = await app.open(link.id, () => { off = app.link() !== link || !free(); if (!off && app.stay) back = app.stay(); return !off; });
+    if (off) return false;
+    if (!ok) return undefined;
+    app.forget();
+    if (back) back();
+    return true;
+  }
+  const atWork = () => handsFull() || !!(app.atWork && app.atWork());
+  /* the same, by itself, when nothing here would be lost by it; it waits until the person's hands are off the bench */
   async function follow(link, by) {
     try {
-      if (!(await app.open(link.id, () => app.link() === link && nothingNew(link)))) return false;
-      app.toast(theirs(by) ? by.name + ' saved a newer version of this ' + app.thing + ': it is shown now.' : 'Opened the newer version of \u201c' + link.name + '\u201d, saved from ' + other);
+      const ok = atWork() ? false : await takeUp(link, () => nothingNew(link) && !atWork());
+      if (ok === false && app.link() === link) { app.say('A newer version is in the cloud: it is shown once you are done here'); waitFor(link); }
+      if (!ok) return false;
+      whenSeen(() => app.toast(theirs(by) ? by.name + ' saved a newer version of this ' + app.thing + ': it is shown now.' : 'Opened the newer version of \u201c' + link.name + '\u201d, saved from ' + other));
       return true;
     } catch (err) { return false; }        // (the next renewal tries again)
   }
+  function waitFor(link) {
+    clearTimeout(waiting);
+    waiting = setTimeout(() => { waiting = null; if (app.link() !== link || !app.on()) return; if (nothingNew(link) ? atWork() : stirring()) waitFor(link); else meet(link, { renewed: true }); }, 700);
+  }
   /* ---------- the editing lease ----------
      Whoever has a cloud bench open to edit holds its lease, renewed every minute while the page has it; the API refuses a
-     save against someone else's. It is a person's, not a tab's. A renewal brings back the cloud's version, so a bench
+     save against someone else's. It is the person's, and each tab's of theirs: it goes with the last. A renewal brings back the cloud's version and name, so a bench
      that moved on without this page is noticed within the minute, and at once when it was another tab of this browser
      (the channel, below). Offline, or the API down, nothing changes: the work goes on and is saved when it can be. */
   async function leaseStart() {
@@ -43983,7 +44090,7 @@ function cloudSaver(app) {
     const link = app.link();
     if (!link || !app.on()) return;
     let r;
-    try { r = await app.api('/v1/benches/' + link.id + '/lease', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(take ? { take: true } : {}) }); }
+    try { r = await app.api('/v1/benches/' + link.id + '/lease', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(take ? { take: true, tab: page } : { tab: page }) }); }
     catch (err) {
       if (app.link() !== link) return;
       if (err.status === 404) { app.unlink(); return; }
@@ -43992,13 +44099,14 @@ function cloudSaver(app) {
       if (app.link() === link) { clearTimeout(lease.timer); lease.timer = setTimeout(() => leaseRenew(), CLOUD_LEASE_EVERY); }
     }
     if (!r || app.link() !== link) return;
-    const was = lease.held, by = r.updated_by;
-    lease.held = !!r.held; lease.editing = theirs(r.editing) ? r.editing : null;
+    const was = lease.held;
+    lease.keeps = !!r.keeps; lease.held = !!r.held; lease.editing = theirs(r.editing) ? r.editing : null;
     app.lease(was, take);
     if (!lease.held && lease.editing) app.say(lockedBy());
     else if (!was && lease.held && !link.newer) { app.say(link.dirty ? 'Saving to the cloud\u2026' : 'Saved to the cloud'); if (link.dirty && !timer && !take) later(2000, { quiet: true }); }
+    if (r.version === link.version && !busy && r.name && r.name !== link.name) { takeName(link, r.name); app.keep(); }        // (renamed on another computer)
     if (!(r.version > link.version) || busy) return;             // (busy: the newer one may be the save on its way)
-    if (nothingNew(link)) { await follow(link, by); return; }
+    if (nothingNew(link)) { if (!waiting) await meet(link, { renewed: true }); return; }
     if (take) return;                                            // (taking over: what is here goes on top, below)
     if (!lease.held && lease.editing) { if (was) app.toast(lease.editing.name + ' took over this ' + app.thing + ' and saved it. Your changes here are not in the cloud: take it back, or work on a copy.', true); return; }
     if (link.newer !== r.version) await meet(link);
@@ -44016,7 +44124,7 @@ function cloudSaver(app) {
     clearTimeout(lease.timer); lease.timer = null;
     if (!link || !app.on() || !lease.held) return;
     lease.held = false;
-    app.release(link);
+    app.release(link, page);
     tell({ id: link.id, gone: true });
   }
   /* the tabs of this browser, told of a save (or a name given in JEKsuite) at once, and when one lets the lease go */
@@ -44025,18 +44133,21 @@ function cloudSaver(app) {
     const link = app.link();
     if (!m || m.page === page || !link || m.id !== link.id) return;
     if (m.name && !(m.version > link.version)) { takeName(link, m.name); app.keep(); }
-    if (m.gone) setTimeout(() => leaseRenew(), 1500);            // (this tab is still here: the person's lease taken again)
+    if (m.gone) setTimeout(() => leaseRenew(), 1500);            // (this tab is still here: the lease taken again, which an API from before a lease a tab let go of)
     else if (m.version > link.version || m.changed) leaseRenew();
   }
   function wire() {
+    watchHands();
     if (typeof BroadcastChannel === 'function') try { chan = new BroadcastChannel('jek-cloud'); chan.onmessage = e => heard(e.data); } catch (err) { chan = null; }
-    const up = () => { const link = app.link(); if (link && link.dirty) push({ keepalive: true, quiet: true }); };
-    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') up(); });
+    const up = () => { const link = app.link(); return link && link.dirty ? push({ keepalive: true, quiet: true }) : null; };
+    // (looked away from, for JEKsuite perhaps: the last changes go up, then the picture they made old)
+    const away = async () => { const link = app.link(); await up(); if (app.picture && link && link.thumbOld && app.link() === link && app.on()) { await app.picture(link); tell({ id: link.id, picture: true }); } };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') away(); });
     window.addEventListener('pagehide', () => { up(); leaseStop(app.link()); });
     window.addEventListener('pageshow', e => { if (e.persisted) leaseStart(); });
   }
   /* a new link, or none */
-  function relink(link) { clearTimeout(timer); timer = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
+  function relink(link) { clearTimeout(timer); clearTimeout(waiting); timer = waiting = null; again = false; app.unask(); app.setLink(link); return leaseStart(); }
   return {
     lease, push, edited, linked, takeName, leaseStart, leaseRenew, leaseStop, takeOver, heard, wire,
     relink,
@@ -49258,7 +49369,7 @@ function rwShell() {
   sec.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
     if (k === 'escape') { if (RFD) return; e.preventDefault(); rwLeave(); }
-    else if (RFD && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveFile(); }
+    else if (RFD && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); rwAfterUndo(); }
     e.stopPropagation();
   });
@@ -50678,7 +50789,7 @@ function shell() {
   sec.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
     if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
-    else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveFile(); }
+    else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
     e.stopPropagation();
   });
@@ -73234,8 +73345,8 @@ function saveFile() {
   const ext = { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE];
   const name = safeFileName(project.name) + '.' + ext;
   downloadFile(name, new Blob([JSON.stringify(benchToSave(), null, 2)], { type: 'application/x-' + PAGE_FORMAT }));
-  toast('Saved ' + name);
-  markUnsaved(false);
+  toast(downloaded(name));
+  if (!savesToCloud()) markUnsaved(false);             // (with JEKrayPro the dot is the cloud's)
   goal('save');
   setTimeout(saveNudge, 1200);
 }
@@ -73321,10 +73432,12 @@ function wireActions() {
 
   document.addEventListener('keydown', e => { if (e.key === 'Escape') hideCtxMenu(); });
 
-  // leaving the page with changes not saved to a file (or the cloud): the browser asks first. This browser keeps
-  // the bench anyway (it opens again next time, and File › Open recent › Earlier versions), so the question is only a reminder
+  // leaving the page with changes not saved to a file (or the cloud): this browser keeps the bench, up to its last edit,
+  // and opens it again next time. The browser's question is asked only when that cannot be done (no room for it, or
+  // keeping is off), as the changes would be lost
   window.addEventListener('beforeunload', e => {
     if (TEST_MODE || EMBED || !unsaved || !project.elements.length || (cloud && !cloud.dirty)) return;
+    if (benchIsOpening() || (keepHere() && autosaveNow())) return;
     e.preventDefault(); e.returnValue = '';
   });
 
@@ -75227,6 +75340,36 @@ function aiGuideText(examples) {
 }
 const AI_GUIDE_PROSE = "# JEKray: a guide for AI assistants\n\nThis file teaches you, an AI assistant, how to write projects for **JEKray**, a free bench simulator for optics, fibre and electronics that runs in the browser (https://jeksys.net/jek/tools/jekray.html). A person has given it to you so that you can design an optical system for them, or rebuild one from a paper or thesis, as a `.jekray` file they can open. It describes file format version {{VERSION}}.\n\nRead all of it before writing a file. The parts that matter most are **Coordinates and angles** and the **Checklist**.\n\n## What JEKray is\n\n- A 2D optical bench: everything lies in one plane, the bench, seen from above. x is to the right, y is up, lengths are in millimetres and angles in degrees, anticlockwise from +x.\n- It traces rays exactly through real surfaces and glass, with polarisation (s is out of the bench plane, p is in it), optical path, Fresnel losses and coatings.\n- A source can also be a Gaussian beam. Its diffracted field is propagated through the system by physical optics, so interference, diffraction, cavities (found and solved automatically), fibre coupling and photodiode signals come out as on a real bench.\n- Fibre subsystems (fibre lasers, couplers, circulators, AOMs, EOMs, photodiodes and more) sit on the bench too, joined port to port by fibres.\n- A project can have several tabs (benches), joined by pairs of link planes or fibre feedthroughs.\n\nIt works in 3D: every free-space part is placed freely in space, by its x and y, its height \"z\" and its facing, tip and roll (below), and light is followed through all of it: up a periscope, along a raised beam, through a part rolled about it. So a periscope, a beam raised to another height or a beam sent up into a vertical microscope is built as it is. What it cannot do: put fibre, electronic or chip parts in 3D (the 3D view leaves them out), or model mechanics (no forces on particles, no thermal effects).\n\n## How to work\n\n1. **Understand the system.** List every source, optic and detector with its numbers: wavelengths, powers, focal lengths, beam sizes, distances, reflectivities, frequencies. If you are rebuilding a published setup, take the numbers from the text, the figures, the methods and the supplementary material, and write down which you had to assume.\n2. **Lay it out on paper first.** Choose the optical axis, place elements in order along it with their real spacings, and work out every angle from the rules below. Keep folds at 45 degrees where the real setup has them. Leave room between elements; two parts share an x and y only when one is above the other at a different \"z\", as in a periscope.\n3. **Write the file.** Use only the types, fields and values in the reference. Leave out any field whose default is right.\n4. **Record your assumptions.** Put in \"notes\" what the bench is, its source (a citation), each assumption and simplification, and any catalogue part numbers the person should check.\n5. **Hand it over.** Give the whole file in one fenced `json` block. Tell the person to open JEKray and either paste it with Ctrl+V on the bench, or save it as `name.jekray` and use **File › Open……**.\n6. **Fix what the tool reports.** When a file opens with changes, the tool lists them in an import report. If the person pastes that report back to you, correct every line and give the whole file again.\n\n## The file\n\nA `.jekray` file is one JSON object:\n\n```json\n{\n  \"format\": \"jekray\",\n  \"version\": 1,\n  \"name\": \"Short title of the bench\",\n  \"notes\": \"What it is, where it comes from, what was assumed.\",\n  \"elements\": [ ... ],\n  \"fibres\": [ ... ]\n}\n```\n\n| field | meaning |\n|---|---|\n| format | always \"jekray\" |\n| version | {{VERSION}} |\n| name | the project's title |\n| notes | free text shown under File › Bench notes…: purpose, citation, assumptions, parts to check |\n| elements | the elements (see the reference) |\n| fibres | optional: fibres between ports, each {\"a\": [element id, port], \"b\": [element id, port], \"len\": metres, \"loss\": dB/km, \"disp\": ps/(nm km) or leave out for standard single-mode fibre, \"gamma\": the Kerr nonlinearity in 1/(W km) or leave out (1.3 for standard fibre at 1550 nm; pulses strong enough undergo self-phase modulation), \"ftype\": \"smf\" (keeps polarisation, the default) or \"random\" (standard fibre as laid, with a \"seed\") or \"pm\" (with \"key\" degrees, \"beat\" mm and \"per\" dB) or \"mm\" (multimode), \"conn\": its ends, \"splice\" (no reflection, the default), \"pc\" or \"apc\" connectors (45 or 65 dB return loss) or \"flat\" cleaves (4%), \"path\": [{\"x\", \"y\"}, ...]} |\n| assemblies | optional: lens assemblies, lenses and round stops on one axis designed together, each {\"id\": the group its parts carry as \"group\", \"name\", \"ref\": the id of a lens whose facing sets the axis, \"rev\": true if the light runs against that lens's facing, \"cond\": {\"aperture\": {\"kind\": \"epd\" (entrance pupil diameter, mm) or \"fno\", \"v\"}, \"fields\": [{\"deg\", \"w\"}], \"waves\": [{\"nm\", \"w\"}], \"primary\": index of the primary wavelength}}; the tool adds \"design\" (its element data\u2019s solves, variables and merit function) itself, so leave that out. Leave it out unless asked for an assembly |\n| benches | optional, for several tabs: [{\"id\": \"b1\", \"name\": \"Laser table\"}, ...]; then give each element \"bench\": its tab's id |\n| maxBounces | optional: interactions per ray (default 200). Raise it for high-finesse cavities |\n| minPower | optional: rays weaker than this % of their source are dropped (default 0.1). Lower it (to 1e-4) for cavities and faint ports |\n| accuracy | optional: how finely the light is worked out, \"draft\", \"normal\" (the default) or \"fine\": half or twice the rays and samples, a field grid of 128 or 512 points and a power floor of 1% or 0.01% for the sources that leave their rays and popN at the level's own figures. \"custom\" with \"accCustom\": {\"rays\": a factor on 11, \"grid\": 128 to 1024, \"floor\": %, \"map\", \"vol\", \"pupil\", \"dip\", \"cone\", \"cav\": factors 0.25 to 4}. Leave it out unless asked |\n| view | optional: {\"cx\", \"cy\", \"scale\"}. Leave it out and the tool fits the view |\n| style | optional: the bench's look, {\"bg\": a colour \"#rrggbb\" (dark as it is; light, such as \"#ffffff\" for a figure, drawn light with dark lines), \"holes\": false to hide the grid holes}. Leave it out for the dark breadboard |\n| light | optional: the bench's light model, one of three, drawn and read by every part: {\"rays\": true, \"envelope\": false, \"field\": false} for Rays, {\"rays\": false, \"envelope\": true, \"field\": false} for Gaussian beams, {\"rays\": false, \"envelope\": false, \"field\": true} for the diffracted field (needed for a particle, a screen's Trap or Diffraction maps and a cavity's solved field); \"scale\": \"lin\", \"log\" (30 dB) or \"log60\" (60 dB) for the field, \"byPower\": false to draw every beam at full strength rather than as bright as the power it carries. Leave it out for Gaussian beams drawn by their power. Lamps and LEDs are rays in every model |\n\nGive every element a unique \"id\" (short words like \"laser\" or \"m1\" are best) and a clear \"name\". Fibres and split sources refer to elements by id; a name also works.\n\nA free-space part may also take \"z\": the height of its optical centre above the breadboard, in mm (75, the beam height, by default). Leave it out unless the setup really has parts at different heights: light passing above or below a part misses it, and a curved surface met off its centre turns the light up or down. Any free-space part but a link plane may take \"tip\": degrees it is tipped up (positive) or down out of the plane about its own across axis (a mirror as a mount's vertical knob tips it; a source sends its light up at that angle); leave it out for an upright part. It may also take \"roll\": degrees it is turned about its own axis (the way it faces, right-handed), which turns a cylindrical lens\u2019s power, a grating\u2019s grooves (rolled 90°, its orders go up and down), a waveplate\u2019s or polariser\u2019s axis (as for an isolator\u2019s polarisers: a roll r acts as \"axis\" less r, so rolling one with a rolled source keeps them aligned), a crystal\u2019s optic axis (a beam displacer rolled 90\u00b0 walks its beam up; a doubling crystal converts the light along its turned axis) or a Dove prism\u2019s image (by twice the roll); a rolled source turns its rays and its polarisation with it. A periscope is two mirrors one over the other at the same x and y. For a beam going along +x (\"angle\": 0): the lower mirror \"angle\": 180 (facing the beam that comes in) with \"tip\": 45, which sends the light straight up; the upper, at its own \"z\", \"angle\": 0 (facing the way the beam leaves) with \"tip\": -45, which sends it on along +x again at the new height. For a beam along another angle A, the lower mirror faces A + 180 and the upper A, with the same tips. A source may take \"pattern\": \"cross\", \"grid\" or \"hex\" (hexapolar rings) to spread its rays up and down the beam as well as across it (\"line\", the default, keeps them in the plane).\n\n## Coordinates and angles\n\nThis is where most mistakes happen. \"angle\" means different things for different elements:\n\n| elements | \"angle\" is |\n|---|---|\n| source | the direction the light leaves in |\n| mirror, grating | the direction the reflecting face points: its normal, towards the light |\n| screen, detector, fibre tip | the direction the face points: towards the light arriving |\n| lens | the direction of its axis; light travelling that way meets surfaces[0] first |\n| stop, waveplate, polariser, mask, filter, gain, aom, eom, link | the plane's normal: 0 (or 180) for a beam travelling along x, 90 for one along y |\n| isolator | its forward direction: light travelling along it passes |\n| cube | turns the diagonal: at 0 it runs like \"/\" |\n\nRules for folding a beam:\n\n- **Mirror:** to turn light travelling in direction a (degrees) into direction b, give the mirror angle (a + 180 + b) / 2, and add 180 if the result points away from the incoming light. For example, a beam travelling +x (a = 0) sent up to +y (b = 90) needs a mirror at 135; sent down to −y (b = 270, or −90) it needs 225 (or −135). A mirror sending light straight back along −x faces 180.\n- **Cube at angle 0** (\"/\"): light travelling +x is split into +x (transmitted) and +y (reflected); travelling −x into −x and −y; travelling +y into +y and +x. **At angle 90** (\"\\\"): +x reflects to −y.\n- **Screens and detectors** face the light: a beam travelling +x is caught by a screen at angle 180.\n- **Plane elements** (waveplates, polarisers and so on) at angle 0 sit across a beam travelling along x.\n\nSigns:\n\n- **Mirror \"R\"** is positive when concave towards the light it faces (focal length R/2) and negative when convex.\n- **Lens surfaces** follow the usual optical convention along the lens axis: R > 0 has its centre downstream. A biconvex lens is [{\"R\": 51.5}, {\"R\": −51.5}]; a plano-convex lens with its curved side first is [{\"R\": 51.5}, {\"R\": null}].\n- A source's **\"z0\"** is how far ahead of the source its waist is.\n- **Polarisation:** s is out of the bench plane and p is in it. A free-space source takes \"pol\": \"s\" or \"p\" (or \"linear\" with \"polAngle\" counted from p); a fibre laser takes \"pol\": \"s\", \"p\", \"linear\" (with \"polAngle\" counted from s), \"rcp\" or \"lcp\". When a paper's polarisation lies along the direction you have drawn in the plane, that is p.\n\n## Building blocks\n\n- **Lens from a catalogue:** a singlet is two surfaces, one gap and one material. Thorlabs LA1509 (N-BK7, f = 100 mm, Ø25.4 mm) is {\"type\": \"lens\", \"diameter\": 25.4, \"surfaces\": [{\"R\": 51.5}, {\"R\": null}], \"gaps\": [3.6], \"materials\": [{\"glass\": \"N-BK7\"}]}. Take R, the centre thickness, the glass and the diameter from the catalogue, put the part number in the name, and list parts you are unsure of in the notes. An achromatic doublet is three surfaces, two gaps and two materials.\n- **Ideal lens or microscope objective:** when the prescription is unknown, use a mask with a perfect-lens delay: {\"type\": \"mask\", \"name\": \"Objective, f 3 mm, NA 0.8\", \"length\": 2 × f × tan(asin(NA)), \"delay\": \"-(sqrt(r^2+9)-3)/lambda\"}. Here 9 is f² and 3 is f, in mm; the length is the entrance pupil's diameter. It focuses without aberration, and a screen at its focus shows the vector focal field.\n- **Gaussian laser:** {\"type\": \"source\", \"gauss\": true, \"w0\": waist radius mm, \"z0\": mm to the waist, \"wavelength\": nm, \"power\": mW, \"pol\": \"s\", \"rays\": 1, \"width\": 2 × w0}. To see the diffracted beam, give the file \"light\": {\"field\": true} (it is the bench's, for every source), and use a few rays (1 to 5) with gauss.\n- **Collimated launch from a fibre:** a fibre tip (\"fibre\") joined to a fibre network, facing a lens one focal length away.\n- **Two beams from one laser:** give the second source \"splitFrom\": the first's id. They then interfere, with \"splitPhase\" (degrees) and \"splitPath\" (mm of extra fibre) between them, and fringes wash out over the laser's \"coh\".\n- **Beam dump:** a small screen facing the beam. A closed stop masks the field, but the thin guide line of a Gaussian beam still passes it.\n- **Cavity:** two or more mirrors facing each other. The tool finds it, reports finesse, FSR, modes and stability, and solves the steady state. Set \"maxBounces\" to about 40 and \"minPower\" to 1e-4.\n- **Photodiode signals:** a \"detector\" (free space) or an fcomp \"pd\" (fibre) reads DC and beat notes. \"demodF\" in MHz mixes the output down: with an EOM at the same frequency on the light going to a cavity, the reflected light gives a Pound–Drever–Hall error signal.\n- **Short pulses:** give a source (or a fibre laser) \"tau\" in fs, with \"pshape\", \"rep\" and \"power\" as the average power. Glass, prisms, gratings, chirped mirrors (\"gdd\" on a mirror) and fibres then disperse it, and screens and detectors show the pulse that arrives: its duration, chirp (GDD, TOD) and arrival time. A grating compressor is two parallel gratings facing each other, the order chosen by \"blaze\"; a prism compressor is two equilateral prisms near minimum deviation, the second turned by 180 degrees with its faces parallel to the first's. Use few rays (1 to 3): each pulsed source also traces 33 reference rays across its spectrum.\n- **A laser from parts:** a gain element (\"g0\", \"isat\", \"centre\" on the lasing line) between two mirrors, one partly transmitting, and a weak seed source at the lasing wavelength to find the cavity. Above threshold the output leaves the partly transmitting mirror as a beam.\n- **Vapour cell spectroscopy:** a \"cell\" on the beam, the source's wavelength on the line in vacuum nm. For saturated absorption, a weak probe and a strong pump from one laser (\"splitFrom\") crossing the cell in opposite directions along the same line, the probe onto a detector. A magnetic field along the cell (\"bField\", gauss) splits the lines: for a DAVLL lock, a linearly polarised probe through a cell at about 50 to 100 G, a quarter-wave plate at 45 degrees, a polarising cube and a detector on each port; for a Faraday filter, the cell (heated, a few hundred gauss) between crossed polarisers. Polarisation spectroscopy needs no field: a circularly polarised pump (a quarter-wave plate on it) against a linearly polarised probe, the probe then through a cube at 45 degrees onto two detectors.\n- **Higher-order and vortex beams:** give a Gaussian source \"tem\": \"hg\" with \"hm\" and \"hn\", or \"tem\": \"lg\" with \"lp\" and \"ll\" (the vortex charge); \"w0\" is the waist of the Gaussian the mode is built on. For an SLM, use a mask: \"delay\" \"theta/(2*pi)\" is a spiral phase plate of charge 1, \"mod(x/0.1 + theta/(2*pi), 1)\" a fork hologram of period 0.1 mm, and \"mod(x/0.1, 1)\" a blazed grating. Raise the source's \"popN\" if the tool flags the mask's detail as finer than its grid.\n- **Optical traps (atoms, nanoparticles):** focus the trapping light. For atoms, put a small screen at the focus with \"absorb\": false and \"trap\" set to the atom (\"Rb87\", \"Cs133\" and so on). For a nanoparticle, put a \"particle\" part at the focus with \"trapMat\", \"trapR\" (nm) and \"trapMed\". Its Trap tab finds where it sits and gives the depth, trap frequencies each way and scattering, from every beam through its region (so two counter-propagating beams of one laser make a standing-wave trap). For a sphere in water, put the focus inside a block of \"Water\" so the optics are right too.\n- **Light scattered by a particle:** the same \"particle\" part; its Scattering tab gives the cross-sections, the power it scatters and the pattern. \"trapShape\" makes it a rod (\"cylinder\", \"capsule\") or a \"spheroid\" with \"trapLen\" (nm), its \"angle\" (the axis in the bench plane) and \"trapTilt\"; the diameter is twice \"trapR\". \"scatModel\" \"auto\" takes Lorenz\u2013Mie for a sphere and a dipole array for other shapes. A tight focus (NA above 0.3) is taken as its full vector field, a gentler beam as a plane wave. \"scatNA\" and \"scatDir\" set the cone whose share of the scattered light is read.\n- **Aberrations of an imaging system:** a fan source (collimated for an object at infinity, or with a \"divergence\" for a point object), the optics, and a screen at the image. The screen's Aberrations tab sweeps the source across the field (\"abAng\" degrees, or \"abH\" mm of object height) and gives Seidel's coefficients (W040, W131, W22T, W311), Zernike terms along the meridian, spot diagrams, field curvature and distortion, for the tangential section. Put a \"stop\" where the system's aperture stop is (in front of, between or behind the lenses): each field's chief ray is aimed through its centre.\n- **Frequency doubling:** a Gaussian laser focused into an \"nlc\" (a periodically poled crystal: \"material\" \"ppln\" or \"ppktp\", \"nlLen\" mm, \"temp\" °C, \"axis\" the polarisation that converts), its waist in the crystal's middle (the crystal is a block of index n, about 2.1 for PPLN, so a focus aimed at its middle in air lands further in: aim L/(2n) past its entrance face); leave \"period\" at 0 for the best period for that beam, or give it in µm (then the temperature tunes it). The second harmonic leaves as its own beam; separate it with a short-pass \"filter\". Focus so the crystal is about 2.84 confocal parameters long for the most harmonic.\n- **Self-phase modulation and solitons:** a pulsed fibre laser (\"tau\", \"rep\", \"power\") into fibre long and strong enough for a nonlinear phase (standard fibre has \"gamma\" 1.3 /(W km)); the fibre tip's beam carries the reshaped spectrum to a screen's Pulse tab. Anomalous dispersion (standard fibre at 1.55 µm) with peak power |β₂|/(γT₀²) makes a soliton.\n- **Fibre amplifier:** an fcomp \"amp\" between fibres; its spontaneous emission reaches the fibre photodiodes and sets their noise.\n- **Millimetre waves (RF):** these are the parts of JEKrf, JEKray's page opened as jekray.html?rf (a bench with them still opens in JEKray). A feed horn is a source with \"mmw\": {\"kind\": \"corrugated\" (or \"smooth\", \"diagonal\", \"gauss\"), \"ghz\": frequency, 1 to 3000, \"dbm\": power, \"a\": aperture radius mm, \"L\": slant length mm}; it sets its own wavelength, waist and power, so leave those out. A receiving horn is a detector with \"mmw\": {\"kind\", \"a\", \"L\"}, \"material\": \"custom\" and \"resp\" in A/W; it reads the power its mode takes in. Its front end, \"rx\": \"video\" (a square-law detector: \"rv\" V/W, \"nep\" pW/\u221aHz, \"vbw\" MHz, a single pole) or \"mixer\" (\"lo\" GHz, \"cl\" dB of conversion loss, \"trx\" K, \"ifbw\" MHz, a single pole, \"tant\" K looked into, and \"sideband\": \"ssb\", the default, with \"trx\" an SSB temperature and the image terminated cold, or \"dsb\", with \"trx\" a DSB temperature and the noise of both sidebands). An RF lens is a lens with \"mmw\": {}, drawn white, and takes the RF dielectrics as its glass: \"HDPE\", \"PTFE\", \"Rexolite\", \"TPX\", \"HR silicon\", \"Fused quartz (RF)\", \"Alumina\", \"Nylon\". Other parts (mirrors, polarisers as wire grids, screens as loads) are used as they are; give them \"mmw\": {} to list them under the RF tab. An optical source cannot go past 1 mm (1e6 nm).\n- **Several tabs:** give \"benches\" and each element's \"bench\". Join tabs with two \"link\" elements sharing a \"pair\" name (free space), or two fibre feedthroughs (fcomp \"thru\") sharing a \"pair\" (fibre).\n\n## Checklist\n\nBefore you answer, check each of these:\n\n- [ ] Every element's \"type\" and every field is in the reference below, spelt exactly, with values in range and the listed options for strings.\n- [ ] Every \"id\" is unique; every fibre end and \"splitFrom\" names an existing element; every fibre uses a port that exists, and no port twice.\n- [ ] Every angle follows the rules above. Trace the main beam by hand, element by element, and check where it goes after each one.\n- [ ] Mirrors face the light they reflect, and screens and detectors face the light they catch.\n- [ ] Distances and focal lengths match the source material, and lenses sit at the right distance from foci and waists.\n- [ ] No two elements share a position (x, y and height); elements are not inside each other. Parts one over the other, such as a periscope's two mirrors, differ in \"z\".\n- [ ] \"notes\" records the source, every assumption, anything simplified to fit the plane, and parts to check.\n- [ ] The output is a single valid JSON object: no comments, no trailing commas.\n\n## The import report\n\nWhen a file is opened, JEKray lists anything it could not use as written: an unknown type or field, a value out of range, an unknown glass (which falls back to n = 1.5), a fibre that could not be joined, a link plane without a partner, two elements in one place (the same x, y and height). The person can copy this report back to you. Fix every item and give the whole corrected file again.\n\n## Part packs\n\nA person may instead ask for a **part pack**: a set of ready-made parts and glasses (a catalogue, a course kit) that they install with **Tools \u203a Part packs and modules\u2026** and then add from **+ Add \u203a Packs**. A pack is one JSON object, {\"format\": \"jekpack\", \"version\": 1, \"id\": \"maker.name\" (2 to 64 lower-case letters, digits, dots, dashes or underscores), \"name\", \"author\", \"packVersion\", \"description\", \"licence\", \"glasses\": [{\"glass\": a name, \"table\": {\"wl\": [\u00b5m], \"n\": [...]}} or {\"glass\", \"nd\", \"vd\"}], \"parts\": [{\"name\", \"summary\", \"group\", \"elements\": [elements exactly as in a .jekray file, positioned about (0, 0)], \"fibres\": [...]}]}. A material naming one of the pack's glasses gets its data. Packs hold data only: never add \"code\" or \"scripts\", which make the tool refuse the pack.\n";
 
+/* ---------- The Share window of every app ----------
+   With an account it opens on the links the person has (the server keeps one list for every app) and a button,
+   Make a link; a link is made by that button alone. Without accounts there is nothing to list: the work is in the link. */
+const sharesOpen = () => accountsOn() && account !== null;
+/* what Make a link does, and for a free account how many it has room for */
+function shareWords(what) {
+  const left = hooks.tasterLeft('share a link');
+  return 'Make a link gives a short address that opens ' + what + ' as it is now, for anyone. A copy is kept with your account until you delete the link.'
+    + (left === null || left === undefined ? '' : left > 0 ? ' Your free account has room for ' + left + ' more.' : ' Your free account’s links are all in use: delete one below to make another.');
+}
+/* the links there are, into box, each with when it was made and how often opened, to copy or delete. url(id) its
+   address; current the one on show; gone(id) once one is deleted; note a line above them */
+async function shareLinksInto(box, { url, current, gone, note }) {
+  box.replaceChildren(h('p', { class: 'note' }, 'Your share links…'));
+  let links;
+  try { links = (await api('/v1/me/links')).links; } catch (err) { box.replaceChildren(h('p', { class: 'note' }, 'Your share links could not be listed: ' + err.message)); return; }
+  const day = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const rows = links.map(l => h('li', { class: l.id === current ? 'cur' : '' },
+    h('span', { class: 'nm' }, l.name), h('span', { class: 'mono' }, new URL(url(l.id)).pathname), h('span', { class: 'rt-lsub' }, day(l.created_at) + ' · opened ' + l.opens + (l.opens === 1 ? ' time' : ' times')),
+    h('button', { type: 'button', class: 'rt-link', onclick: e => { navigator.clipboard.writeText(url(l.id)).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
+    h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Delete the link ' + l.id, onclick: async () => {
+      try { await api('/v1/links/' + l.id, { method: 'DELETE' }); } catch (err) { hooks.toast('Could not delete it: ' + err.message, true); return; }
+      hooks.toast('Deleted: ' + url(l.id) + ' no longer opens.');
+      await gone(l.id);
+      shareLinksInto(box, { url, current, gone, note });
+    } }, 'Delete')));
+  box.replaceChildren(h('details', { open: links.length <= 5 ? '' : null }, h('summary', null, 'Your share links (' + links.length + ')'),
+    links.length && note ? h('p', { class: 'note' }, note) : null,
+    links.length ? h('ul', { class: 'rt-sharelinks' }, ...rows) : h('p', { class: 'note' }, 'None yet.')));
+}
 /* ---------- Sharing a bench as a link ----------
    The project, less everything that is its default, compressed. A share link needs an account: the
    compressed bench is kept with it and the link is short, /s/ and ten capitals (a free account keeps
@@ -75366,6 +75509,13 @@ async function qrLink() {
   }
   return [shareBase() + '#p=' + await shareHash(shareDataCompact()), false];
 }
+/* Share: the links there are, and the button that makes one (US-100: opening it makes none); signed out, the sign-in */
+function shareWindow() {
+  if (!sharesOpen()) return shareLink();
+  shareLive(false, shareWords('this bench'));
+  linksList(null);
+  document.getElementById('shareDialog').showModal(); document.getElementById('shareMake').focus();
+}
 async function shareLink() {
   const short = accountsOn(), made = MADE.size;
   if (short && account === null) { shareSignIn(); return; }
@@ -75388,38 +75538,25 @@ function showShare(url, hash, id, before) {
   else note.textContent = url.length.toLocaleString() + ' characters. ' + (url.length > SHARE_LONG
     ? 'That is long: some chat and email apps cut links this size. If it arrives cut short, send the .jekray file (Save .jekray) instead.'
     : 'Anyone with the link opens this bench as it is now, with the same panels open and pinned, on the same tabs and scrolled to the same place, and its sweeps ready to play; nothing is uploaded, the bench travels in the link itself.');
-  dlg.showModal(); box.focus(); box.select();
+  if (!dlg.open) dlg.showModal();
+  box.focus(); box.select();
 }
-/* the link in the dialog deleted: its address and embed code open nothing, so neither they nor their Copy are shown */
-function shareLive(on) {
+/* a link on show: its address, its embed code and their Copy; none (not made yet, or deleted): why, and Make a link */
+function shareLive(on, why) {
   for (const id of ['shareUrl', 'shareCopy', 'shareEmbedPart', 'shareEmbedCopy']) document.getElementById(id).hidden = !on;
+  document.getElementById('shareMake').hidden = on || !accountsOn();
   if (on) return;
   document.getElementById('shareUrl').value = ''; document.getElementById('shareEmbed').value = '';
-  document.getElementById('shareNote').textContent = 'You deleted this link, and it no longer opens. Close this and choose Share again for a new one.';
+  document.getElementById('shareNote').textContent = why;
 }
-/* the person's share links, in the dialog: each with when it was made and how often opened, to copy or delete */
-async function linksList(current) {
-  const box = document.getElementById('shareLinks');
-  if (!box) return;
-  box.replaceChildren(h('p', { class: 'note' }, 'Your share links\u2026'));
-  let links;
-  try { links = (await api('/v1/me/links')).links; } catch (err) { box.replaceChildren(h('p', { class: 'note' }, 'Your share links could not be listed: ' + err.message)); return; }
-  const day = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const rows = links.map(l => h('li', { class: l.id === current ? 'cur' : '' },
-    h('span', { class: 'nm' }, l.name), h('span', { class: 'mono' }, '/s/' + l.id), h('span', { class: 'rt-lsub' }, day(l.created_at) + ' \u00b7 opened ' + l.opens + (l.opens === 1 ? ' time' : ' times')),
-    h('button', { type: 'button', class: 'rt-link', onclick: e => { navigator.clipboard.writeText(shortUrl(l.id)).then(() => { e.target.textContent = 'Copied'; }, () => {}); } }, 'Copy'),
-    h('button', { type: 'button', class: 'rt-link', 'aria-label': 'Delete the link ' + l.id, onclick: async () => {
-      try { await api('/v1/links/' + l.id, { method: 'DELETE' }); } catch (err) { toast('Could not delete it: ' + err.message, true); return; }
-      hooks.tasterRefresh();
-      for (const [k, v] of MADE) if (v === l.id) MADE.delete(k);
-      toast('Deleted: ' + shortUrl(l.id) + ' no longer opens.');
-      if (l.id === current) shareLive(false);
-      linksList(current);
-    } }, 'Delete')));
-  box.replaceChildren(h('details', { open: links.length <= 5 ? '' : null }, h('summary', null, 'Your share links (' + links.length + ')'),
-    links.length ? h('p', { class: 'note' }, 'Each opens the bench as it was when the link was made.') : null,
-    links.length ? h('ul', { class: 'rt-sharelinks' }, ...rows) : h('p', { class: 'note' }, 'None yet.')));
-}
+/* the links there are, in the window; the one on show deleted, its address goes too */
+const linksList = current => shareLinksInto(document.getElementById('shareLinks'), { url: shortUrl, current, note: 'Each opens the bench as it was when the link was made.',
+  gone: async id => {
+    for (const [k, v] of MADE) if (v === id) MADE.delete(k);
+    await hooks.tasterRefresh();
+    if (id === current) shareLive(false, 'You deleted this link, and it no longer opens. ' + shareWords('this bench'));
+    else if (!current) shareLive(false, shareWords('this bench'));
+  } });
 /* a short link opened: its bench fetched, for anyone, and opened as a long one is */
 async function openShortLink(id) {
   let r;
@@ -75484,7 +75621,9 @@ function saveSharedCopy() {
 function wireShare() {
   {
     const dlg = document.getElementById('shareDialog');
-    document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy'; shareLink().catch(err => { if (!err.shown) toast('Could not make a link: ' + err.message, true); }); });
+    const failed = err => { if (!err.shown) toast('Could not make a link: ' + err.message, true); };
+    document.getElementById('btnShare').addEventListener('click', () => { document.getElementById('shareCopy').textContent = 'Copy'; Promise.resolve(shareWindow()).catch(failed); });
+    document.getElementById('shareMake').addEventListener('click', e => { e.target.disabled = true; shareLink().catch(failed).finally(() => { e.target.disabled = false; }); });
     document.getElementById('shareClose').addEventListener('click', () => dlg.close());
     for (const [b, t] of [['shareCopy', 'shareUrl'], ['shareEmbedCopy', 'shareEmbed']]) document.getElementById(b).addEventListener('click', e => {
       const box = document.getElementById(t); box.select();
@@ -75834,7 +75973,7 @@ function openProjectData(data, label) {
   changed(true);
   // a phone (the window narrow, not just the bench between two panels): a view kept from a desk does not fit
   if (!raw.view || Math.min(W, typeof innerWidth === 'number' ? innerWidth : W) < 600 && (typeof innerWidth !== 'number' || innerWidth < 760)) fitView();
-  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Open recent \u203a Earlier versions' : ''));
+  toast('Opened ' + label + (notes.length ? ', with ' + notes.length + ' change' + (notes.length === 1 ? '' : 's') : '') + (dropped ? '. The bench you had, not saved, is kept in File \u203a Earlier versions' : ''));
   if (notes.length && !TEST_MODE) showImportReport(notes);
   if (project.mods.length) setTimeout(modsOffer, notes.length ? 600 : 0);   // its mods: offered, never run unasked
   // a link (or an example) may say which panels to show and how
@@ -78385,7 +78524,8 @@ function wirePacks() {
   // the experimental features' box opens from the Settings menu, which closes as it does
   document.getElementById('btnExp').addEventListener('click', () => { document.getElementById('settingsMenu').hidden = true; document.getElementById('btnSettings').setAttribute('aria-expanded', 'false'); });
 
-  document.getElementById('btnSave').addEventListener('click', saveFile);
+  document.getElementById('btnSave').addEventListener('click', () => { track(savesToCloud() ? 'cloud' : 'save', savesToCloud() ? 'save' : 'file'); saveBench(); });
+  document.getElementById('btnSaveFile').addEventListener('click', saveFile);
 
 }
 /* ---------- Comparing and merging benches ----------
@@ -79588,7 +79728,7 @@ function usageBrowser() {
 // buttons counted wherever they are pressed: [event, token]
 const USAGE_CLICKS = {
   btnView3d: ['view', '3d'], btnMeasure: ['view', 'measure'], btnPlayAll: ['sweep', 'all'], btnOptimise: ['optimise', 'bench'], btnTol: ['tolerance', 'bench'],
-  btnShare: ['share', 'link'], btnSave: ['save', 'file'], btnSnaps: ['save', 'versions'], btnOpen: ['import', 'jekray'], btnImport: ['import', 'zmx'], btnImportStl: ['import', 'stl'],
+  btnShare: ['share', 'link'], btnSaveFile: ['save', 'file'], btnSnaps: ['save', 'versions'], btnOpen: ['import', 'jekray'], btnImport: ['import', 'zmx'], btnImportStl: ['import', 'stl'],
   btnExportZmx: ['export', 'zmx'], btnExportVideo: ['video', 'dialog'], btnHelp: ['help', 'shortcuts'], btnNews: ['news', ''], btnCite: ['help', 'cite'], btnBug: ['help', 'bug'], btnExamples: ['help', 'examples'],
   btnPacks: ['mod', 'packs'], btnScripts: ['mod', 'scripts'], btnCloudList: ['cloud', 'list'], btnCloudSave: ['cloud', 'save'], btnCloudFork: ['cloud', 'fork'], btnCloudHist: ['cloud', 'history'], btnSpace: ['cloud', 'home'],
   btnCart: ['quote', 'cart'], btnAddPart: ['search', 'picker'],
@@ -79730,16 +79870,17 @@ const saver = cloudSaver({
   content: () => JSON.stringify(benchToSave()), name: () => project.name, setName: setBenchName, keep: () => cloudKeep(),
   say: text => cloudSay(text), toast: (text, bad, action) => toast(text, bad, action),
   open: (id, still) => cloudOpen(id, undefined, still),
+  stay: () => stayAsSeen(), forget: () => undoFromHere(), atWork: () => !!hooks.sweepJob(),
   unlink: () => { cloudSay(''); toast('That bench is no longer in the cloud (it may be in the bin). This copy is kept in this browser.', true); cloudLink(null); },
   ask: (head, words, answers) => cloudConflict(head, words, answers),
   unask: () => document.getElementById('cloudConflict').close(),
   lease: () => lockShow(),
   askLock: () => toast((lease.editing ? lease.editing.name : 'Someone') + ' is editing this bench: your changes stay in this browser. Take over, or work on a copy.', true),
-  saved: (link, opts) => { if (!link.dirty) markUnsaved(false); if (!opts.keepalive && !opts.same) cloudThumb(link, opts.checkpoint); },
+  saved: (link, opts) => { if (!link.dirty) markUnsaved(false); if (opts.keepalive) link.thumbOld = true; else if (!opts.same) cloudThumb(link, opts.checkpoint); }, picture: link => cloudThumb(link, true),
   kept: (link, v) => toast('Saved. The one it was saved over is version ' + v + ' in this bench\u2019s history', false, { label: 'Open that version', fn: () => cloudOpen(link.id, v).catch(err => toast(err.message, true)) }),
   refused: (err, opts) => { if (!opts.quiet) toast('Saving to the cloud needs JEKrayPro: Subscribe from the account menu, top right. This bench is still kept in this browser.', true); },
   signedOut: () => { setAccount(null); fillAccount(); },
-  release: link => { fetch(API_BASE + '/v1/benches/' + link.id + '/lease', { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}); },
+  release: (link, tab) => { fetch(API_BASE + '/v1/benches/' + link.id + '/lease?tab=' + tab, { method: 'DELETE', credentials: 'include', keepalive: true }).catch(() => {}); },
 });
 const lease = saver.lease;
 const cloudPush = opts => saver.push(opts);
@@ -79754,6 +79895,7 @@ function setLink(link) {
 function cloudLink(link) {
   if (cloud && (!link || link.id !== cloud.id)) saver.leaseStop(cloud);
   saver.relink(link ? (link.dirty ? link : saver.linked(link)) : null);
+  if (link && !link.dirty) markUnsaved(false);          // (as it is in the cloud: the first save, a copy, a fork)
 }
 /* who else is editing it: the bench here is theirs to look at, and edits stay in this browser until they are done (it
    follows their saves), or you take over, or you work on a copy */
@@ -79768,7 +79910,7 @@ function lockShow() {
 }
 function cloudSay(text) {
   cloudNote = text;
-  setStatus(cloud ? text : 'Autosaved in this browser');
+  setStatus(cloud ? text : hereSays(project.name));
 }
 const cloudOn = () => accountsOn() && !!account;
 /* why saving to the cloud, forking and keeping parts are not possible now: not signed in, or no plan anywhere the
@@ -79812,8 +79954,11 @@ async function cloudSave() {
   if (!cloudOn()) return;
   if (cloud) { if ((await cloudPush({ checkpoint: true })) === true) toast('Saved to the cloud, and kept in its history'); return; }   // ('said': saved, and what happened already said)
   // not in the cloud yet: asked where it goes (My benches or a team) and its name
-  newCloudBench(cloudPlace.ws || personalWs().id, cloudPlace.folder, true);
+  newCloudBench(cloudPlace.ws || savePlace(newPlaces()), cloudPlace.folder, true);
 }
+/* the bar's Save and Ctrl+S: to the cloud with JEKrayPro, else a file (io/cloud-save.js barSave) */
+const savesToCloud = () => cloudOn() && !proWhy();
+const saveBench = () => barSave({ settled: accountsOn() && !accountKnown ? accountLoaded : null, toCloud: savesToCloud, cloud: cloudSave, file: saveFile });
 /* A bench put in the cloud, in My benches or in a team the person can edit in (and in the folder shown,
    when made from My benches' page there), then linked and saving there: what is on the bench (Save to
    cloud), or a new, empty one (New bench on My benches' page; the bench being worked on is kept in
@@ -79912,11 +80057,13 @@ function benchThumb() {
   });
 }
 async function cloudThumb(link, force) {
-  if (!link || TEST_MODE || (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY)) return;
+  if (!link || TEST_MODE) return;
+  link.thumbOld = true;                    // (until this one is there: sent as the page is looked away from, io/cloud-save.js)
+  if (!force && Date.now() - (link.thumbAt || 0) < THUMB_EVERY) return;
   link.thumbAt = Date.now();
   const blob = await benchThumb();
   if (!blob || cloud !== link) return;
-  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); }
+  try { await api('/v1/benches/' + link.id + '/thumb', { method: 'PUT', headers: { 'Content-Type': blob.type }, body: blob }); link.thumbOld = false; }
   catch (err) { link.thumbAt = 0; }
 }
 /* still: asked once the bench has come, before it takes the place of the one here (io/cloud-save.js). True when it did */
@@ -79941,23 +80088,42 @@ async function cloudOpen(id, version, still) {
     return;
   }
   // (its name is the cloud's, whatever the content was called when it was saved: renamed or forked in JEKsuite since)
-  const data = Object.assign(JSON.parse(b.content), meta.name ? { name: meta.name } : {});
+  const data = Object.assign(JSON.parse(b.content), meta.name ? { name: version ? versionName(meta.name, version) : meta.name } : {});
   if (!version) setCloudOpening(true);
   try { openProjectData(data, '“' + (meta.name || 'bench') + '”' + (version ? ', version ' + version : '') + ' from the cloud'); }
   finally { setCloudOpening(false); }
   // an old version opens as a copy: Save to cloud makes it a new bench
-  if (version) cloudLink(null);
+  if (version) { cloudLink(null); toast(openedOld(meta.name || 'bench', version, 'bench'), false, { label: 'Open the newest', fn: () => openCloudBench(meta.id).catch(err => toast(err.message, true)) }); }
   else { cloudLink({ id: meta.id, ws: meta.workspace_id, version: meta.version, name: meta.name, dirty: false }); noteRecent({ kind: 'cloud', id: meta.id, label: meta.name || 'Cloud bench' }); }
   return true;
 }
+/* The newer version of the bench that is here, taken up under someone's eyes: the tab on show, each tab's view, the 3D view,
+   what is selected, the panels and where they are scrolled, as they are now, put back on it */
+function stayAsSeen() {
+  const ui = uiState(), several = [...extraSel], tab = project.tab, views = project.benches.map(b => [b.id, Object.assign({}, b.view)]);
+  return () => { setCloudOpening(true); try { put(); } finally { setCloudOpening(false); } };        // (looking is no edit)
+  function put() {
+    if (project.tab !== tab && project.benches.some(b => b.id === tab)) switchTab(tab);
+    for (const [id, v] of views) { const b = project.benches.find(x => x.id === id); if (b) Object.assign(b.view, v); }
+    Object.assign(V(), (views.find(([id]) => id === project.tab) || [0, V()])[1]);
+    applyUi(ui);
+    const list = [ui.sel, ...several].map(getEl).filter(Boolean);
+    if (several.length && list.length) setSelection(list);
+    resize();                                     // (its view is the one on the screen from here on: a panel closed keeps it in its place)
+  }
+}
+/* nothing to undo behind the bench as it is now */
+function undoFromHere() { setHistory([]); setFuture([]); updateUndoButtons(); }
 // a cloud bench opened by its id (File › Open recent, #cloud=<id>, or #cloud=<id>@<version> for a copy of a version)
 // (an empty bench and a loading bar meanwhile, never the bench that was here: ui/opening.js)
 async function openCloudBench(id, version) {
+  const again = !version && !!heldLink(cloud) && heldLink(cloud).id === id;
   // that very bench is here, with changes not in the cloud yet: they go up (or the person is asked), and it stays
   const here = !version && heldLink(cloud);
   if (here && here.id === id && here.dirty) { benchOpened(); cloudPush({ checkpoint: true, quiet: true }); return; }
   benchOpening('Opening the bench\u2026');
   try { await cloudOpen(id, version); } finally { benchOpened(); }
+  if (again && cloud && cloud.id === id) undoFromHere();           // (the same bench as it is now: Undo does not go back behind it)
 }
 /* the conflict: saved elsewhere since this copy was opened, and changed here too. One question; whichever is not chosen is
    kept. Closed without an answer, the bench stays in this browser and is saved nowhere until Save to cloud asks again */
@@ -79973,20 +80139,26 @@ function cloudConflict(head, words, answers) {
         body: JSON.stringify({ name: project.name + ' (my copy)', content: cloudContent() }) });
       setBenchName(b.name);
       cloudLink({ id: b.id, ws: b.workspace_id, version: b.version, name: b.name, dirty: false });
+      cloudThumb(cloud, true);
       toast('Kept yours as “' + b.name + '”');
     } catch (err) { toast(err.message, true); }
   };
   document.getElementById('ccMine').onclick = () => { done(); answers.mine(); };
   dlg.oncancel = () => toast('Your changes stay in this browser, and are not saved to the cloud until you choose: Save to cloud asks again.', true);
   // merging the two: only when the version this copy came from is still in the history
-  const mergeBtn = document.getElementById('ccMerge');
-  mergeBtn.hidden = true;
+  const mergeBtn = document.getElementById('ccMerge'), why = document.getElementById('ccWhyNot');
+  mergeBtn.hidden = why.hidden = true;
   if (link.version) versionContent(link.id, link.version).then(base => {
     if (!dlg.open || cloud !== link) return;
     mergeBtn.hidden = false;
     mergeBtn.onclick = () => { done(); conflictMerge(link, base, head.updated_by && account && head.updated_by.id !== account.user.id ? 'by ' + head.updated_by.name : 'from another tab or device'); };
-  }).catch(() => {});
-  if (!dlg.open) dlg.showModal();
+  }).catch(err => {
+    if (cloud !== link) return;
+    why.hidden = false;
+    why.textContent = err.status === 404 ? 'They cannot be merged: version ' + link.version + ', which this copy came from, is no longer in the history, so what each has changed cannot be told apart.'
+      : 'Merging the two is not possible just now: the version this copy came from could not be read (' + err.message + ').';
+  });
+  askOpen(dlg);
 }
 /* the save conflict resolved as a merge: the cloud's newer version is the target, this copy the
    source, and the version this copy came from is the common base */
@@ -80090,7 +80262,8 @@ async function mergeDialog(o) {
 }
 /* the File menu's cloud items: there with accounts, greyed when not possible (JEKsuite's mark at the bar's left is always there) */
 function cloudGates() {
-  const show = accountsOn(), why = proWhy();
+  const show = accountsOn(), why = proWhy(), it = DESIGNER ? 'design' : 'bench';
+  saveShown(savesToCloud(), { cloud: 'Save the ' + it + ' to the cloud, and a version in its history', file: 'Save the ' + it + ' as a .' + { ray: 'jekray', optic: 'optic', rf: 'jekrf', rfd: 'rfd' }[PAGE_MODE] + ' file' });
   loadTasters(!!account && !!why);                     // signed in without a plan: this month's free uses
   // the badges (Pro, Free account) on what needs them, Share link among them, shown while it is needed
   needsShown();
@@ -80160,6 +80333,7 @@ function wireCloud() {
         setCloudOpening(true);
         try { setBenchName(f.name); scheduleSave(); } finally { setCloudOpening(false); }
         cloudLink({ id: f.id, ws: f.workspace_id, version: f.version, name: f.name, dirty: false });
+        cloudThumb(cloud, true);
         toast('Forked: you are now working on “' + f.name + '”. “' + link.name + '” is as it was.');
       } catch (err) { toast(err.status === 402 ? 'Forking needs JEKrayPro.' : 'Could not fork: ' + err.message, true); }
     });
@@ -80809,8 +80983,7 @@ function opticPageSetup() {
     const wm = document.querySelector('.rt-title .jek-wm'); if (wm) wm.innerHTML = 'JEK<b>rf</b>';
     const ab = document.querySelector('.rt-title a'); if (ab) { ab.href = '/jek/docs/jekray/rf/'; ab.title = 'About JEKrf: its pages in the docs'; }
     say('#btnOpen', 'Open a .jekrf file…', 'A JEKrf bench, a JEKray bench to carry on here as a JEKrf one, or an RF design (.rfd)');
-    say('#fileMenu [data-click="btnSave"]', 'Save as .jekrf');
-    const save = document.getElementById('btnSave'); if (save) save.title = 'Save the bench as a .jekrf file (Ctrl+S)';
+    say('#btnSaveFile', 'Save as .jekrf');
     const file = document.getElementById('fileJekray'); if (file) file.accept = '.jekrf,.jekray,.rfd,application/json';
     const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'Everything on this bench will be cleared, on every tab. Save it as a .jekrf file first if you want to keep it. You can still undo this.';
     // the optical designers and JEKfilm are JEKray's; share links (short ones open in JEKray for now) are to come
@@ -80821,11 +80994,10 @@ function opticPageSetup() {
   document.title = K.name + ' | ' + K.app;
   say('#btnNew', K.key === 'rfd' ? 'New RF design' : 'New design');
   say('#btnOpen', 'Open a ' + K.ext + ' file…');
-  say('#fileMenu [data-click="btnSave"]', 'Save as ' + K.ext);
+  say('#btnSaveFile', 'Save as ' + K.ext);
   say('#btnCloudList', 'My designs on JEKsuite…', 'Every design and bench in the cloud, on JEKsuite (in its own tab)');
   say('#btnCloudHist', 'History of this design…');
   say('#btnCloudFork', 'Fork this design…', 'Carry on in a new cloud design, leaving this one as it is');
-  const save = document.getElementById('btnSave'); if (save) save.title = 'Save the design as a ' + K.ext + ' file (Ctrl+S)';
   const file = document.getElementById('fileJekray'); if (file) file.accept = K.ext + ',application/json';
   const nd = document.querySelector('#newDialog p'); if (nd) nd.textContent = 'The current design will be cleared. Save it as a ' + K.ext + ' file first if you want to keep it. You can still undo this.';
   const nh = document.querySelector('#newDialog h2'); if (nh) nh.textContent = 'Start a new design?';
@@ -80905,11 +81077,12 @@ function gateSignIn(kind, what) {
   track('prompt', where + '.shown');
   nudgeTaken();
   const dlg = promptDialog('gateSignIn'), close = () => dlg.close();
-  dlg.replaceChildren(h('h2', { id: 'gateSignInTitle' }, exp ? 'Experimental features need a free account' : 'Sign in first'),
+  dlg.replaceChildren(h('h2', { id: 'gateSignInTitle' }, exp ? 'Experimental features need a free account' : acct ? 'Sign in first' : 'This needs JEKrayPro'),
     h('p', null, exp ? 'Sign in to try the experimental features: a free account is enough.'
       : acct ? 'Sign in to ' + (what || 'use that') + ': a free account is enough.'
-      : (what ? 'To ' + what + ', JEKrayPro is needed' : 'That is part of JEKrayPro') + '. Choose a plan and pay: your account is made from the address you pay with. Or sign in, if you already have one through a team or your university.'),
-    freeLead('Create a free account or sign in.', 'Your bench stays here while you sign in.'),
+      : (what ? 'To ' + what + ', JEKrayPro is needed' : 'That is part of JEKrayPro') + '. A free account does not include it. Choose a plan and pay, and your account is made from the address you pay with.'),
+    exp || acct ? freeLead('Create a free account or sign in.', 'Your bench stays here while you sign in.')
+      : h('p', null, h('b', null, 'Already have JEKrayPro?'), ' Sign in: your own plan, a team’s or your university’s comes with your account. Your bench stays here meanwhile.'),
     uniNote(),
     h('div', { class: 'rt-actions rt-signrow' }, ...signInRow(where, close)),
     h('div', { class: 'rt-actions' },
@@ -80972,7 +81145,7 @@ function offerShown() {
     h('div', { class: 'rt-actions' }, ...signInRow(where, () => {})));
 }
 /* ---------- A bench worked on, signed out ----------
-   Once a signed-out visitor has made a bench their own (a few edits, or a minute since the first), one note offers
+   Once a signed-out visitor has made a bench their own (ten edits, or five minutes since the first), one note offers
    a free account for what it gives (exports, part packs, the experimental features), once a session and only
    in a quiet moment (core/nudge.js quietNow), and the bench is kept across the sign-in. Back signed in, it goes to the cloud when their plan saves
    there (Save to cloud's dialog, named already); on the free plan it stays here, and they are told what is theirs. Counted as 'prompt' work.<answer>, and against where the visit came from: the first edit
@@ -81121,7 +81294,7 @@ function autosaveCloudOf(text) {
 /* written now, as it stands with the link it has now */
 function autosaveNow(handed) {
   clearTimeout(saveTimer); saveTimer = null;
-  try { keeper.write(handed); } catch (err) { /* the next autosave tries again */ }
+  try { keeper.write(handed); return true; } catch (err) { return false; }        // (the next autosave tries again)
 }
 let saveTimer = null;
 function scheduleSave() {
@@ -81135,9 +81308,9 @@ function scheduleSave() {
     if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
     try {
       keeper.write();
-      setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() ? 'Saving to the cloud shortly' : cloudNote || 'Linked to the cloud') : 'Autosaved in this browser');
+      setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() ? 'Saving to the cloud shortly' : cloudNote || 'Linked to the cloud') : hereSays(project.name));
     } catch (err) {
-      setStatus('This browser has no room to keep your work. Use Save to keep it as a file.');
+      setStatus('This browser has no room to keep your work. Use File \u203a Save as .jekray to keep it as a file.');
     }
   }, 350);
 }
@@ -81150,7 +81323,7 @@ function wireAutosave() {
 }
 // Generated by build.mjs from news.mjs: what the page shows under Help › What’s new. Do not edit: add an entry in news.mjs.
 const NEWS = [
-  ["1.1","12 October 2026",["Choose <b>Rays, Gaussian beams or Diffracted field</b> from a switch on the bench, beside 2D and 3D.","A <b>part dropped on a beam</b> turns to face it, parts move in finer steps as you zoom in, and Use on a bench puts a design in clear space beside what is there.","<b>Names</b> such as “HeNe 633 nm” follow the value when you change it, and part names can be hidden from View › Display.","Point at a <b>beam</b> to read its radius and waist, and the Bench panel says when parts overlap.","One click in a <b>number</b> selects all of it, rows that changed with your edit light up briefly, F fits the 2D view, and View has one Panels item.","<b>Add</b> has a diverging lens and a half-wave plate, a lens takes a negative focal length, and a fibre’s mode field diameter can be typed: its NA follows.","<b>Sweeps</b>: a slow sweep runs at the rate you set, each row names its bench tab when there are several, a video starts at the sweep’s own rate, and Stop asks whether to keep the clip or discard it.","In the <b>Optics designer</b> a new design can start from a singlet or a cemented achromatic doublet; a .zmx export carries the design’s own entrance pupil; and a cemented lens exports to STL as a closed body for each glass.","A coating designed in <b>JEKfilm</b> for a face goes straight on to it, with a free account.","A <b>radius</b> too tight for its face to reach its edge is refused wherever it can be set, and a file that has one says so.","<b>Plots</b> have numbers on both axes, each ray’s power is in mW, and the radial profile names the Airy radius.","A <b>servo-locked bench</b> says which figures are with the loop closed, a scan can close the loop at each step, and drive gains have their units.","A <b>particle</b>’s trap figures are read where it sits, its diameter can be swept and its scattered power scanned.","The <b>command search</b> finds the parts on the bench and everyday words; a locked part refuses a typed position and says why; and the double-slit example opens on its fringes with their spacing worked out.","<b>Cavities in Gaussian beams</b> read their steady state, locked or as built, so a detector behind a locked cavity sees the light it passes; an unpolarised source’s circulating power is no longer halved.","<b>Lasers</b>: a laser cavity’s card gives its own finesse, line width and modes, the same in every light model; Scan and Optimise measure its output and circulating power, in mW; and a gain medium with no source on the bench asks for a seed.","Broadband light through a <b>fibre grating or filter</b> keeps its right width and power.","A <b>sweep</b> of a wavelength starts close to its value, or across the filter’s, grating’s or vapour line it is on; the Sweeps table’s columns stay still as you type; and a sweep that cannot keep up with its Hz says the rate it manages.","A <b>script</b> left running when its window is closed shows on the bench, with Open and Stop.","A <b>new part</b> added by a click lands clear of the ones already there, and a small fibre part can be dragged when the view is zoomed out."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],469],
+  ["1.1","12 October 2026",["<b>Save</b> and Ctrl+S put your bench in the cloud with JEKrayPro; the file is in File › Save as .jekray. Leaving the page asks only if your work could not be kept in this browser.","A <b>newer cloud version</b> saved elsewhere waits until you pause and keeps your view and panel, Undo no longer goes back past it, and an old version opens as a copy that says so.","<b>Share</b> shows your links first, and makes one when you press Make a link; Earlier versions is directly in the File menu.","A bench saved with a <b>panel open</b> no longer comes back shifted to the side.","Choose <b>Rays, Gaussian beams or Diffracted field</b> from a switch on the bench, beside 2D and 3D.","A <b>part dropped on a beam</b> turns to face it, parts move in finer steps as you zoom in, and Use on a bench puts a design in clear space beside what is there.","<b>Names</b> such as “HeNe 633 nm” follow the value when you change it, and part names can be hidden from View › Display.","Point at a <b>beam</b> to read its radius and waist, and the Bench panel says when parts overlap.","One click in a <b>number</b> selects all of it, rows that changed with your edit light up briefly, F fits the 2D view, and View has one Panels item.","<b>Add</b> has a diverging lens and a half-wave plate, a lens takes a negative focal length, and a fibre’s mode field diameter can be typed: its NA follows.","<b>Sweeps</b>: a slow sweep runs at the rate you set, each row names its bench tab when there are several, a video starts at the sweep’s own rate, and Stop asks whether to keep the clip or discard it.","In the <b>Optics designer</b> a new design can start from a singlet or a cemented achromatic doublet; a .zmx export carries the design’s own entrance pupil; and a cemented lens exports to STL as a closed body for each glass.","A coating designed in <b>JEKfilm</b> for a face goes straight on to it, with a free account.","A <b>radius</b> too tight for its face to reach its edge is refused wherever it can be set, and a file that has one says so.","<b>Plots</b> have numbers on both axes, each ray’s power is in mW, and the radial profile names the Airy radius.","A <b>servo-locked bench</b> says which figures are with the loop closed, a scan can close the loop at each step, and drive gains have their units.","A <b>particle</b>’s trap figures are read where it sits, its diameter can be swept and its scattered power scanned.","The <b>command search</b> finds the parts on the bench and everyday words; a locked part refuses a typed position and says why; and the double-slit example opens on its fringes with their spacing worked out.","<b>Cavities in Gaussian beams</b> read their steady state, locked or as built, so a detector behind a locked cavity sees the light it passes; an unpolarised source’s circulating power is no longer halved.","<b>Lasers</b>: a laser cavity’s card gives its own finesse, line width and modes, the same in every light model; Scan and Optimise measure its output and circulating power, in mW; and a gain medium with no source on the bench asks for a seed."],["<b>Export data</b>: the bench’s readouts, plots, screens’ rays and fields, beams, sweeps and parts as CSV or JSON (a free account), or Excel, NumPy and MATLAB files (JEKrayPro); <code>save()</code> in Scripts.","<b>Exports with a free account</b>: pictures, plots, data, .zmx and CAD files; a .jekray file needs none. <b>Free account</b> and <b>Pro</b> badges mark what needs what.","A <b>3D view</b> of every bench, a switch away: every free-space part placed, tipped and rolled in all six degrees of freedom, with rays, Gaussian beams and the diffracted field followed exactly through it, misaligned cavities included.","<b>STL objects</b> from CAD on the bench (mounts, housings, baffles), saved with it and kept in My parts.","<b>Electronics</b> as a standard part of the tool, with <b>feedthroughs</b> carrying signals between tabs, and photonic chips wired to them.","<b>JEKrayPro</b> in open beta: benches in the cloud with their history, My benches and My parts, and the designers’ design work (the optimiser, tolerancing, reports, drawings and export); and the <b>documentation</b>, with the equations behind every model.","<b>Draw</b> on the bench for figures, and export just the view you have framed.","Smoother all round: sweeps that render the field play every step, parts drag smoothly in 3D, and long sums run in the background."],473],
   ["1.0","28 September 2026",["The free edition. An <b>examples gallery</b> with a picture of each bench, and a search.","<b>Guided tours</b>: focus a laser beam, and build a Michelson interferometer, step by step on a tab of their own.","<b>Earlier versions</b> (Open ▾): this browser keeps copies of your project as you work, and before you open something else.","<b>Embed</b> a live bench in a web page or course notes, from the Share link dialog.","A shared link opens with a bar to keep the bench, or go straight back to your own work.","A <b>Cite</b> button, and a licence page.","Short pulses, nonlinear optics, vapour cells and optical traps are no longer beta: each is now checked on the validation page. Polarisation spectroscopy, optical lattices and the gas damping of levitated particles stay in beta until they are checked too.","An <b>Experimental features</b> switch (under the toolbar): new features arrive there, off until you turn them on, before they reach beta.","<b>Photonic circuits</b> (experimental): grating couplers, directional couplers, MMIs, rings, phase shifters and on-chip photodiodes, joined by waveguides on a green palette, with a spectrum view; TE near 1550 nm, checked on the validation page against closed forms and SAX.","A <b>validation page</b> that runs JEKray against published results and independent codes in your browser. Vapour cells now use Alcock et al.’s vapour pressures, which put about 2.5% fewer atoms in a rubidium cell at 50 °C than before."],null,10],
   ["Before 1.0","23–27 September 2026",["Beams split where they cross an element’s edge: the part that misses carries on.","Aberration analysis across the field: Seidel and Zernike terms, spot diagrams, field curvature and distortion, with the chief ray aimed through the stop.","Nonlinear optics (beta): frequency doubling in PPLN and PPKTP, self-phase modulation and solitons in fibre.","Atoms and traps (beta): rubidium, caesium and potassium vapour cells, saturated absorption, Zeeman shifts (DAVLL, Faraday filters, polarisation spectroscopy), dipole traps, lattices, tweezers and levitated particles.","Short pulses (beta): spectral phase through glass, prisms, gratings, chirped mirrors and fibre; compressors and stretchers.","Lasers that settle at their output power; fibre subsystems with PM and multimode fibre and amplifiers.","Higher-order modes (Hermite–Gauss, Laguerre–Gauss, vortices) and SLM masks.","An optimiser over several parameters and goals, and tolerancing.","Tabs of benches joined by link planes; share links; an AI assistant guide; background tracing for big benches."],null,9]
 ];
@@ -82864,8 +83037,8 @@ function tourShow() {
     ? [tour.name === 'focus' ? h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('michelson') }, 'Michelson tour')
         : tour.name === 'michelson' ? h('button', { class: 'rt-btn', type: 'button', onclick: () => startTour('periscope') }, 'Periscope tour, in 3D') : null,
        h('button', { class: 'rt-btn', type: 'button', onclick: () => { endTour(); openGallery(); } }, 'Examples'),
-       // the bench made, kept as a file; signed out, the save note may follow (once a week at most)
-       h('button', { class: 'rt-btn', type: 'button', onclick: () => { if (out) track('prompt', 'tour.file'); endTour(); saveFile(); } }, 'Save this bench'),
+       // the bench made, kept (in the cloud with JEKrayPro, else as a file); signed out, the save note may follow (once a week at most)
+       h('button', { class: 'rt-btn', type: 'button', onclick: () => { if (out) track('prompt', 'tour.file'); endTour(); saveBench(); } }, 'Save this bench'),
        h('button', { class: 'rt-btn primary', type: 'button', onclick: endTour }, 'Done')]
     : [h('button', { class: 'rt-btn', type: 'button', onclick: endTour }, 'End tour'),
        i > 0 ? h('button', { class: 'rt-btn', type: 'button', onclick: () => { tour.i--; tourShow(); } }, 'Back') : null,
@@ -84210,9 +84383,7 @@ function fillRecent() {
   menu.replaceChildren(...(list.length ? list.map(r => h('button', { type: 'button', role: 'menuitem', title: r.label, onclick: () => openRecent(r) },
     h('span', { class: 'rt-recentname' }, r.label), h('span', { class: 'k' }, KIND[r.kind] || ''))) : [h('span', { class: 'rt-menunote' }, out ? 'Signed out, the files you open are not kept here: a free account keeps them.' : 'Nothing opened yet: a file, an example or a cloud bench you open is kept here.')]),
     ...(out && list.length ? [h('span', { class: 'rt-menunote' }, 'A free account keeps the files you open here too.')] : []),
-    ...(list.length && !out ? [h('div', { class: 'sep' }), h('button', { type: 'button', role: 'menuitem', onclick: () => { try { localStorage.removeItem(OPENED_KEY); } catch (err) { /* none */ } fillRecent(); } }, 'Clear this list')] : []),
-    // this bench's own earlier versions, as this browser kept them (File › Open recent › Earlier versions… it was)
-    h('div', { class: 'sep' }), h('button', { type: 'button', role: 'menuitem', 'data-click': 'btnSnaps' }, 'Earlier versions\u2026'));
+    ...(list.length && !out ? [h('div', { class: 'sep' }), h('button', { type: 'button', role: 'menuitem', onclick: () => { try { localStorage.removeItem(OPENED_KEY); } catch (err) { /* none */ } fillRecent(); } }, 'Clear this list')] : []));
 }
 
 /* the page's wiring for this module: done once, from boot.js, after every module is loaded */

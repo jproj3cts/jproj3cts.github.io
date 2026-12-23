@@ -23,6 +23,7 @@ import './../../jekray/src/io/cloud-save.js';
 import './../../jekray/src/io/earlier.js';
 import './../../jekray/src/ui/pro.js';
 import './../../jekray/src/io/account.js';
+import './../../jekray/src/io/share-links.js';
 import './ui/bar.js';
 import './ui/plot.js';
 import './ui/designer.js';

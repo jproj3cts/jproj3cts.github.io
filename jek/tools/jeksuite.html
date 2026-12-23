@@ -1301,6 +1301,7 @@
     border-radius: 2px;
     resize: vertical;
   }
+  dialog.rt-dialog:focus { outline: none; }       /* (focused itself when a question opens with no answer chosen) */
   dialog.rt-dialog textarea:focus { outline: none; border-color: var(--jek-cyan); box-shadow: var(--jek-focus); }
   dialog.rt-dialog p { font-size: 0.875rem; color: var(--jek-ink-soft); margin: 0 0 0.75rem; }
   dialog.rt-dialog .rt-actions { justify-content: flex-end; }
@@ -1543,6 +1544,8 @@
      it opens in place, under its item */
   @media (max-width: 760px), (max-width: 960px) and (pointer: coarse), (max-height: 520px) and (pointer: coarse) {
     .rt-sub { flex-wrap: wrap; }
+    /* (by a press on it, not by pointing: opened in place, it would move the rows under the pointer) */
+    .rt-sub:hover:not(:focus-within):not(.rt-held) > .rt-menu { display: none; }
     .rt-sub > .rt-menu { position: static; flex-basis: 100%; box-shadow: none; border: 0; padding-left: 1.2rem; }
     /* there its items carry the badge, not the submenu (no room for both) */
     .rt-imenu > .rt-sub.rt-acctneed::before, .rt-imenu > .rt-sub.rt-proneed::before { content: none; }
@@ -2109,6 +2112,8 @@
 /* the note after a file save, signed out, and the share dialog's sign-in row (account.js) */
 .rt-welcome.rt-nudge p { margin: 0 0 0.6rem; color: var(--jek-ink-soft); }
 .rt-welcome.rt-nudge .rt-actions { flex-wrap: wrap; }
+/* the note on a bench worked on, small in the bench's corner: beside two open panels, the parts in the middle stay in sight */
+@media (min-width: 761px) { .rt-app .rt-welcome#workNudge { width: 17.5rem; padding: 0.6rem 0.75rem; font-size: 0.8rem; } #workNudge .rt-actions { justify-content: flex-start; } #workNudge .rt-btn { padding: 0.25rem 0.5rem; font-size: 0.8rem; } }
 dialog.rt-dialog .rt-signrow { justify-content: flex-start; flex-wrap: wrap; margin: 0.6rem 0; }
 /* the university line under a prompt's account offer, and the tour's last step, whose buttons wrap */
 .rt-welcome.rt-nudge p.rt-uni, dialog.rt-dialog p.rt-uni { font-size: 0.8rem; }
@@ -3174,7 +3179,7 @@ function usageBrowser() {
 // buttons counted wherever they are pressed: [event, token]
 const USAGE_CLICKS = {
   btnView3d: ['view', '3d'], btnMeasure: ['view', 'measure'], btnPlayAll: ['sweep', 'all'], btnOptimise: ['optimise', 'bench'], btnTol: ['tolerance', 'bench'],
-  btnShare: ['share', 'link'], btnSave: ['save', 'file'], btnSnaps: ['save', 'versions'], btnOpen: ['import', 'jekray'], btnImport: ['import', 'zmx'], btnImportStl: ['import', 'stl'],
+  btnShare: ['share', 'link'], btnSaveFile: ['save', 'file'], btnSnaps: ['save', 'versions'], btnOpen: ['import', 'jekray'], btnImport: ['import', 'zmx'], btnImportStl: ['import', 'stl'],
   btnExportZmx: ['export', 'zmx'], btnExportVideo: ['video', 'dialog'], btnHelp: ['help', 'shortcuts'], btnNews: ['news', ''], btnCite: ['help', 'cite'], btnBug: ['help', 'bug'], btnExamples: ['help', 'examples'],
   btnPacks: ['mod', 'packs'], btnScripts: ['mod', 'scripts'], btnCloudList: ['cloud', 'list'], btnCloudSave: ['cloud', 'save'], btnCloudFork: ['cloud', 'fork'], btnCloudHist: ['cloud', 'history'], btnSpace: ['cloud', 'home'],
   btnCart: ['quote', 'cart'], btnAddPart: ['search', 'picker'],
@@ -5622,6 +5627,8 @@ function wireHome() {
   window.addEventListener('resize', closeMenu);
   // back in the hub from an app: what changed there shows
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && account) fillHome(); });
+  // (its picture comes a moment after the page it is open in is left: io/cloud-save.js)
+  if (typeof BroadcastChannel === 'function') try { new BroadcastChannel('jek-cloud').onmessage = e => { if (e.data && e.data.picture && account && document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) fillHome(); }; } catch (err) { /* as it is next looked at */ }
 }
 
 /* ---------- the account, in the hub ----------

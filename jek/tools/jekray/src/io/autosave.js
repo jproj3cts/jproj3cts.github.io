@@ -6,6 +6,7 @@ import { cloudChanged, cloudNote, cloudOn } from './cloud.js';
 import { keepHere, workChanged } from '../ui/pro.js';
 import { opticChanged } from './designs.js';
 import { benchKeeper } from './earlier.js';
+import { hereSays } from './cloud-save.js';
 import { benchIsOpening } from '../ui/opening.js';
 
 /* ==========================================================================
@@ -28,7 +29,7 @@ export function autosaveCloudOf(text) {
 /* written now, as it stands with the link it has now */
 export function autosaveNow(handed) {
   clearTimeout(saveTimer); saveTimer = null;
-  try { keeper.write(handed); } catch (err) { /* the next autosave tries again */ }
+  try { keeper.write(handed); return true; } catch (err) { return false; }        // (the next autosave tries again)
 }
 export let saveTimer = null;
 export function scheduleSave() {
@@ -42,9 +43,9 @@ export function scheduleSave() {
     if (!keepHere()) { workChanged(); setStatus('Not saved: a free account keeps your work'); return; }
     try {
       keeper.write();
-      setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() ? 'Saving to the cloud shortly' : cloudNote || 'Linked to the cloud') : 'Autosaved in this browser');
+      setStatus(cloud ? (cloud.dirty && !cloud.newer && cloudOn() ? 'Saving to the cloud shortly' : cloudNote || 'Linked to the cloud') : hereSays(project.name));
     } catch (err) {
-      setStatus('This browser has no room to keep your work. Use Save to keep it as a file.');
+      setStatus('This browser has no room to keep your work. Use File \u203a Save as .jekray to keep it as a file.');
     }
   }, 350);
 }

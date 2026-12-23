@@ -82,6 +82,7 @@ export async function deleteAccount(req, env, user) {
     ]),
     del('DELETE FROM members WHERE user_id = ?', user.id),
     del('DELETE FROM bench_leases WHERE user_id = ?', user.id),
+    del('DELETE FROM bench_tabs WHERE user_id = ?', user.id),
     del('DELETE FROM invitations WHERE invited_by = ?', user.id),
     del('DELETE FROM identities WHERE user_id = ?', user.id),
     del('DELETE FROM licences WHERE user_id = ?', user.id),

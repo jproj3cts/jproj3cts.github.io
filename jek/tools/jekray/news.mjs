@@ -7,6 +7,10 @@
 export const NEWS_RECENT = 20;
 export const NEWS_ALL = [
   ['1.1', '12 October 2026', [
+    '<b>Save</b> and Ctrl+S put your bench in the cloud with JEKrayPro; the file is in File › Save as .jekray. Leaving the page asks only if your work could not be kept in this browser.',
+    'A <b>newer cloud version</b> saved elsewhere waits until you pause and keeps your view and panel, Undo no longer goes back past it, and an old version opens as a copy that says so.',
+    '<b>Share</b> shows your links first, and makes one when you press Make a link; Earlier versions is directly in the File menu.',
+    'A bench saved with a <b>panel open</b> no longer comes back shifted to the side.',
     'Choose <b>Rays, Gaussian beams or Diffracted field</b> from a switch on the bench, beside 2D and 3D.',
     'A <b>part dropped on a beam</b> turns to face it, parts move in finer steps as you zoom in, and Use on a bench puts a design in clear space beside what is there.',
     '<b>Names</b> such as “HeNe 633 nm” follow the value when you change it, and part names can be hidden from View › Display.',

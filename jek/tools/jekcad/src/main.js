@@ -33,6 +33,7 @@ import './ui/news.js';
 import './io/files.js';
 import './io/share.js';
 import './../../jekray/src/io/account.js';
+import './../../jekray/src/io/share-links.js';
 import './../../jekray/src/io/my-files.js';
 import './io/cad-account.js';
 import './io/cloud.js';

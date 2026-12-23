@@ -92,7 +92,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, E2S
 
 ## US-8: Sign-up note about exporting images appears when no export was asked for
-- Status: fixed in c8a6bcfe (the title only)
+- Status: fixed in e62dbf3d (the title in c8a6bcfe): after ten edits or five minutes, at a quiet moment, small in the bench's lower left corner
 - Kind: usability, low
 - Area: src/io/nudges.js:139-160 (benchEdited, workNudge, title at line 160); src/core/nudge.js (workDue)
 - Found: visits C3E, A1N, A5S, C1S, J2D, E1N, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -281,7 +281,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, F8N
 
 ## US-23: "Leave site?" on closing although the bench is autosaved
-- Status: left as it is, by the lead’s decision, 23 Dec 2026: by design; the wording or the choice is the owner’s
+- Status: fixed in 807030a9: asked only when the last edit could not be kept in this browser
 - Kind: usability, low
 - Area: src/ui/actions.js:644-649
 - Found: visits D1S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1202,7 +1202,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: put the dock's state and tab in `ui`, or a Play button in `sharedBar`.
 
 ## US-100: Opening Share makes and stores a new link each time anything at all differs, a selection or zoom included
-- Status: fixed in 0e5de641: the link is used again when only the view or the selection differs, and the rows have their time. When a link is made is the owner's choice, see Proposed
+- Status: fixed in f8e8a143: the window opens on the links there are, and Make a link makes one (0e5de641: the same bench gives the same link)
 - Kind: bug, medium (a free account has three links)
 - Area: io/share.js:169-181 (`shortLink` is keyed by the whole data, `ui` and `view` included); 199-203 (made on opening the box)
 - Found: visits H4S, 23 Dec 2026 at 8402c8fa; reproduced by a checker
@@ -1600,7 +1600,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Seen again: 23 Dec 2026, F10S; testers' build predates the fix.
 
 ## US-139: The "Sign in first" window for Pro also offers a free account in bold
-- Status: open
+- Status: fixed in d7a73c00, in every app: “This needs JEKrayPro … A free account does not include it”
 - Kind: usability, medium (misled)
 - Area: ui/pro.js / io/nudges.js gate window (likely)
 - Found: visits F2N, J5S, 23 Dec 2026, on the build at fc7c3c34; reproduced by a checker
@@ -2213,7 +2213,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: each has a cause of its own; one at a time, as US-149 was.
 
 ## US-199: Two tabs of one browser on a cloud bench: the stale tab saves over the other, and the overwritten work is nowhere
-- Status: fixed in aa3669fe, in JEKray, JEKion, JEKfilm and JEKcad (`io/cloud-save.js`)
+- Status: fixed in aa3669fe, in JEKray, JEKion, JEKfilm and JEKcad (`io/cloud-save.js`); kept by the API in one step from 7653c52a and 5efe3584, once it is deployed (migration 0025)
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:170-210 (cloudPush conflict path, sentRead/sentWas); jek-api/src/benches.js:353-400 (save)
 - Found: visits H6D 3, 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2225,7 +2225,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed for the API, in the long run: keep the replaced head itself when a save says it goes over another version, so two calls (and the moment between them) become one.
 
 ## US-200: A clash between two browsers: "it is in this bench's history" is false, and "Open that version" says "No such version."
-- Status: fixed in aa3669fe, with the API as it is: the page puts the version there before it saves over it
+- Status: fixed in aa3669fe, by the page; by the API in the save itself from 7653c52a, once it is deployed (migration 0025)
 - Kind: bug, high
 - Area: jek-api/src/benches.js:397 (a version is cut only for the new content, on checkpoint, label or every 10 minutes); jek/tools/jekray/src/io/cloud.js:200-210
 - Found: visits none directly (the lead's reading of H6D 3, 4; confirmed), 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2236,7 +2236,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed for the API: as US-199.
 
 ## US-201: The editing lease warns and follows only a tab with nothing unsaved
-- Status: fixed in aa3669fe: asked at the lease’s renewal, within the minute, and at once for another tab of the same browser
+- Status: fixed in aa3669fe: asked at the lease’s renewal, within the minute, and at once for another tab of the same browser; a lease a tab, with the bench’s name, from 7653c52a and 5efe3584, once the API is deployed (migration 0025)
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:53-97 (the lease is per user, not per tab)
 - Found: visits H6D 3, 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2247,7 +2247,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed for the API: a lease for each tab, so two tabs of one person can be told apart; the bench’s name in the lease’s reply, so a rename made in another browser shows before the next save.
 
 ## US-202: A bench forked or renamed in JEKsuite opens under the old name, and the next autosave renames it back
-- Status: fixed in aa3669fe, in every app; the name inside the content still differs until the next save
+- Status: fixed in aa3669fe, in every app; the name written into the content by the API from 7653c52a, once it is deployed
 - Kind: bug, high
 - Area: jek/tools/jekray/src/io/cloud.js:359 (cloudOpen takes the name from the content) and :184 (cloudPush sends project.name); jek-api/src/benches.js:404 (patch) and :544 (fork) leave content.name alone
 - Found: visits H3S 7, 8, 9, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2288,7 +2288,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: a small picture or a line of what differs.
 
 ## US-206: The Save button downloads a file although the person is signed in
-- Status: open
+- Status: fixed in 25a325a1, in every app: with JEKrayPro Save goes to the cloud; otherwise it downloads the file and says so
 - Kind: usability, medium
 - Area: jek/tools/jekray/src/ui/actions.js:571 (saveFile)
 - Found: visits H3S 1, H6D 1, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2308,7 +2308,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: "History of this bench" in File; name the gap in the list.
 
 ## US-208: Restoring a cloud version keeps the old thumbnail
-- Status: fixed on JEKsuite in da4d10c2, in the browser that did the restore or the merge; elsewhere the old picture shows until the next save
+- Status: fixed on JEKsuite in da4d10c2; by the API from 7653c52a, once it is deployed: a restore drops the picture, and the next save sends one
 - Kind: bug, low
 - Area: jek-api/src/benches.js:507 (restore's UPDATE leaves thumb_key)
 - Found: visits H3S 4, 23 Dec 2026, on the build at e9b4fa5c; reproduced by a checker
@@ -2975,7 +2975,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: the label and a title on the row.
 
 ## US-274: The account note opens over the part just added
-- Status: fixed in f8445a8c: it waits for a quiet moment, and not over a selected part. Its wording, weekly limit and place in the account flow are as they were, the owner’s
+- Status: fixed in f8445a8c and e62dbf3d: a quiet moment, not over a selected part, after ten edits or five minutes, small in the corner
 - Kind: usability, low
 - Area: io/nudges.js
 - Found: visits J4E (screen 015), 23 Dec 2026, on the build at 437da450; reproduced by a checker
@@ -3216,7 +3216,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: use S.refused for the DC row and leave the plot out.
 
 ## US-298: Undo in a tab that took up a newer cloud version puts the old bench back and saves it over the other tab's change, unasked
-- Status: open
+- Status: fixed in c3e7b891 (Undo stops at the take-up)
 - Kind: bug, medium (the replaced version is kept, so nothing is lost for good)
 - Area: jek/tools/jekray/src/io/open.js:219 (following adds an Undo step), ui/tabs.js:230 ("change to another bench"), ui/tabs.js goBack, io/cloud-save.js backTo (sets keepFirst) and push
 - What happens (t1.js): tab B moves the lens to -10 and saves (version 2). Tab A follows: "Opened the newer version of ...". Step by step: (1) A's Edit menu reads "Undo change to another bench", though it is the same bench. (2) One Ctrl+Z puts the lens back to 0. No message, and no dot on Save; File says "Saving to the cloud shortly"; the cloud still holds -10. (3) About 30 s later A saves without asking: it first puts version 2 back up as version 3, labelled "From another tab or device" (lens -10), then saves its own as version 4 (lens 0). (4) Tab B follows: "Opened the newer version", lens 0.
@@ -3227,7 +3227,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: do not give a follow an Undo step (the earlier bench is already kept in Earlier versions), or ask when Undo reaches it. If the step stays, name it "Undo the newer version from another tab" and toast that the replaced one is in the history. The owner may want to decide which; the code does this on purpose (keepFirst).
 
 ## US-299: A newer version taken up while a box is selected closes the panel, and what is then typed goes nowhere; typed mid-way, Enter discards it
-- Status: open
+- Status: fixed in c3e7b891
 - Kind: bug, medium
 - Area: io/cloud-save.js follow (nothingNew looks only at the bench) and leaseRenew; io/open.js:228 selectOne(null); io/cloud.js cloudConflict (Open the newer one has the focus)
 - What happens (t3.js, t2.js): (a) A's lens X box picked (triple click), B saves: A follows, the panel closes; "-8" Enter typed afterwards changes nothing (lens stays 0). (b) The box applies as one types, so after "-8" A counts as changed; B's save then raises "Saved somewhere else" in the middle of typing, and the Enter meant for the box presses the focused "Open the newer one": the typed -8 is dropped (kept only in Earlier versions, "Before opening the cloud's newer version").
@@ -3238,7 +3238,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: in follow, hold while an input has focus, and re-select afterwards; open the dialog with no button focused.
 
 ## US-300: A bench saved with a panel open comes back shifted by half the panel's width, and the shift adds up
-- Status: open
+- Status: fixed in 64a20288
 - Kind: bug, medium (parts end up off the window)
 - Area: the view's cx is stored as it stands with the narrowed bench (ui/render.js besidePanel and the resize; ui/sweeps.js benchToSave), and loadProject restores it on the full width
 - What happens (t25.js, no cloud and one tab): 1280 wide, opening bench. Click the laser, type a value, reload: the laser moves from x 547 to 712 px. Again: 877, then 1042; by the third the screen is at x 1601, off the window. cx goes -20.8, -45.9, -71, -96.1. The same stored view travels to another tab on a follow (H6D's "about 165 px") and is restored with an earlier version (H2D's screen off the right edge).
@@ -3249,7 +3249,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: store the view as it would be with the panel shut (or store the left edge and the width). Also, on a follow, keep this tab's own views and tab rather than the sender's.
 
 ## US-301: "Open that version" after "Save mine over it" leaves a bench of the same name that no longer saves to the cloud
-- Status: open
+- Status: fixed in 359d1e20
 - Kind: usability, medium
 - Area: io/cloud.js cloudOpen (`if (version) cloudLink(null)`)
 - What happens (t4.js): after Save mine over it, "Open that version": title still "Two tab test", the link is gone, the only word is a 2.5 s toast 'Opened "Two tab test", version 5 from the cloud'. Later edits stay in the browser; Fork and History are greyed "Not in the cloud"; Save to cloud offers the same name, so a second bench of that name.
@@ -3260,7 +3260,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: name it "Two tab test (version 5)", and keep a line saying it is not in the cloud. Ctrl+Z does get the linked bench back.
 
 ## US-302: The Save button keeps its blue dot after "Keep mine as a copy" (and after a first Save to cloud), and the copy has no picture
-- Status: open
+- Status: fixed in 359d1e20
 - Kind: bug, low
 - Area: io/cloud.js ccCopy and newCloudBench: neither calls markUnsaved(false); ccCopy does not call cloudThumb
 - Found: visits H6D 9, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3270,7 +3270,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: markUnsaved(false) and cloudThumb(cloud, true) on those paths (Fork looks the same by code).
 
 ## US-303: "Merge the two..." is in one clash dialog and missing from the next, with no word why
-- Status: open
+- Status: fixed in 359d1e20
 - Kind: usability, low
 - Area: io/cloud.js cloudConflict (the button shows only if the version this copy came from is in the history)
 - Found: visits H6D 7, 23 Dec 2026, on the build at b00f754e; reproduced by a checker
@@ -3280,7 +3280,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: keep the base's text with the link (or have the API keep it), or say "Merge is not possible: the version you started from was not kept".
 
 ## US-304: In a narrow window, File's rows move 94 px when the pointer passes "Open recent"
-- Status: open
+- Status: fixed in 89421dbc
 - Kind: usability, low
 - Area: jek/tools/jekray/style.css, the in-place submenu rule up to 760 px (from the US-183 fix, 63ffcaba)
 - What happens (t23.js, 680 px wide): pointing at Open recent unfolds it inside the menu; Save to cloud moves from y 215 to 309. H6D clicked Earlier versions meaning Save to cloud.
@@ -3374,7 +3374,7 @@ US-1 to US-7 were found on 23 Dec 2026: michelson, student, 1400x900, at 2a80ea0
 - Proposed: ticks at the ends at least; the axis's unit in the caption; "(mW)" on the power.
 
 ## US-313: Smaller things from one tester each
-- Status: part: the dashed line’s label in c17231ea; the picture and Earlier versions with the saving work
+- Status: fixed in c17231ea (the dashed line) and 359d1e20 (the picture, Earlier versions). The wheel over the map still zooms it
 - Kind: usability, low
 - Area: 
 - Found: visits C6S 3, 4; H2D 4; H3S 4, 23 Dec 2026, on the build at b00f754e; reproduced by a checker

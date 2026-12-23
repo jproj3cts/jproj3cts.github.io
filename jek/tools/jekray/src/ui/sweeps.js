@@ -5,7 +5,7 @@ import { V, project, selectedId } from '../state/project.js';
 import { fieldDec, getEl, lightOf, serialize } from '../state/elements.js';
 import { keepTraceFrom, lastTrace, lastTraceMs, setLastTraceKey, traceScene } from '../engines/trace.js';
 import { STEP_BUDGET, setStepBudget, stepBytes, stepClaim, stepInvalidate, stepKeep, stepKeyOf, stepMaps, stepDelete, stepRunBegin, stepStore, stepSwap } from '../engines/sweep-store.js';
-import { H, W, requestRender, setDrawHeld } from './render.js';
+import { H, W, requestRender, setDrawHeld, viewShut } from './render.js';
 import { getPath, setParam } from '../state/params.js';
 import { MODS } from '../core/modulators.js';
 import { ATOMS, ATOM_ISO, C_SI } from '../core/cells.js';
@@ -232,7 +232,11 @@ export function restParts(els) {
 }
 /* the bench as it is saved: a file, this browser's autosave and earlier versions, a share link, the cloud, the benches
    that use a design. (What is worked out from the bench as it stands, in a worker or a script, is given serialize()) */
-export function benchToSave() { const d = serialize(); d.elements = restParts(d.elements); return d; }
+export function benchToSave() {
+  const d = serialize(), view = Object.assign({}, d.view, viewShut());
+  d.elements = restParts(d.elements); d.view = view; d.benches = d.benches.map(b => (b.id === project.tab ? Object.assign({}, b, { view }) : b));
+  return d;
+}
 /* the parts put back by Undo's way or a script's (new objects, the same ids): where each sweep began goes with them */
 export function sweepsCarry(was) {
   for (const o of was) { const r = began.get(o), el = r && getEl(o.id); if (el && el !== o) began.set(el, r); }

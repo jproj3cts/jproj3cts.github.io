@@ -46,6 +46,7 @@ import './ui/news.js';
 import './ui/scripts.js';
 import './ui/view3d.js';
 import './../../jekray/src/io/account.js';
+import './../../jekray/src/io/share-links.js';
 import './io/ion-account.js';
 import './io/data-export.js';
 import './io/share.js';

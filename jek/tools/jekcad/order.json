@@ -33,6 +33,7 @@
   "io/files.js",
   "io/share.js",
   "../../jekray/src/io/account.js",
+  "../../jekray/src/io/share-links.js",
   "../../jekray/src/io/my-files.js",
   "io/cad-account.js",
   "io/cloud.js",

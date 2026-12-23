@@ -26,7 +26,8 @@ import { makeCard } from './lens-make.js';
 import { stockCard } from './lens-stock.js';
 import { saveReport } from './lens-report.js';
 import { setSelection } from './render.js';
-import { changed, saveFile, toast } from './actions.js';
+import { changed, toast } from './actions.js';
+import { saveBench } from '../io/cloud.js';
 import { handedLight, opticShow, useOnBench } from '../io/designs.js';
 import { checkpoint, dropStep, redo, undo } from './tabs.js';
 import { isRfAsm, openRfDesign } from './rf-workspace.js';
@@ -111,7 +112,7 @@ function shell() {
   sec.addEventListener('keydown', e => {
     const k = e.key.toLowerCase(), typing = /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName);
     if (k === 'escape') { if (closePop()) { e.stopPropagation(); return; } if (OPTIC) return; e.preventDefault(); leave(); }
-    else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveFile(); }
+    else if (OPTIC && (e.ctrlKey || e.metaKey) && k === 's') { e.preventDefault(); saveBench(); }
     else if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) { e.preventDefault(); if (k === 'y' || e.shiftKey) redo(); else undo(); afterUndo(); }
     e.stopPropagation();
   });

@@ -165,6 +165,14 @@ export function resize() {
   }
   requestRender();
 }
+/* the view as it will be with the side panel and the Sweeps dock shut, as they are when a bench is opened: the one a bench
+   is kept with. (Kept as it is beside a panel, it came back moved by half the panel's width, at every reload) */
+export function viewShut() {
+  const v = V(), s = stage.getBoundingClientRect(), col = document.getElementById('stageCol').getBoundingClientRect(), all = document.querySelector('.rt-grid').getBoundingClientRect();
+  if (!s.width) return viewAt(v);
+  const at = [besideView, dockView].find(x => x && x.now && x.v === v && ['cx', 'cy', 'scale'].every(k => x.now[k] === v[k])), was = at ? at.was : v;
+  return { cx: was.cx + Math.max(0, all.right - col.right) / 2 / was.scale, cy: was.cy - Math.max(0, col.bottom - s.bottom) / 2 / was.scale, scale: was.scale };
+}
 /* the tool is the whole window; the page itself does not scroll */
 
 export const sx = x => W / 2 + (x - V().cx) * V().scale;

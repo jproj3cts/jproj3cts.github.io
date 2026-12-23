@@ -9735,7 +9735,7 @@ const TESTS = [
         doc.body.dispatchEvent(new W.KeyboardEvent('keydown', { key: 'k', ctrlKey: true, bubbles: true }));
         const cd = doc.getElementById('cmdDialog'), input = cd.querySelector('input');
         const find = q => { input.value = q; input.dispatchEvent(new W.Event('input')); return [...cd.querySelectorAll('li[role="option"]')].map(li => li.querySelector('.rt-cmdpath').textContent + ' | ' + li.querySelector('.rt-cmdname').textContent); };
-        const found = find('dark').includes('View › Display › Theme | Dark') && find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File › Open recent | Earlier versions…');
+        const found = find('dark').includes('View › Display › Theme | Dark') && find('grid holes').includes('View › Display | Grid holes on the bench') && find('earlier versions').includes('File | Earlier versions…');
         cd.close();
         doc.getElementById('btnExportPicture').click(); await wait(50);
         const pic = dlg.open && doc.getElementById('infoTitle').textContent === 'Picture of the bench' && !!doc.getElementById('rtPicGo');
@@ -11026,7 +11026,7 @@ const TESTS = [
   },  { group: 'The bar: menus and command search' },
   {
     name: 'A submenu stays open while the pointer heads for it across the rows between, or past the menu\u2019s foot; turned back, or at rest on the way, it lets go; so does every submenu',
-    why: 'the straight way from Open recent to Earlier versions\u2026 crosses the next row, and the submenu shut',
+    why: 'the straight way from Open recent to the foot of its list crosses the next row, and the submenu shut',
     want: 1, tol: 0, unit: ' (1 = as described)',
     run: async J => {
       const D = rigDoc(), W = rigWin(), wait = ms => new Promise(r => setTimeout(r, ms)), bad = [];
@@ -11553,6 +11553,8 @@ const TESTS = [
           for (const sub of menu ? menu.querySelectorAll(':scope > .rt-sub') : []) {
             sub.classList.add('rt-held'); await tick();
             const items = [...sub.querySelectorAll(':scope > .rt-menu > button')].filter(b => b.getClientRects().length);
+            // (Open recent before anything has been opened: a line that says so, and nothing to press)
+            if (!items.length && /^Nothing opened yet/.test((sub.querySelector(':scope > .rt-menu').textContent || '').trim())) { sub.classList.remove('rt-held'); continue; }
             for (const b of [items[0], items[items.length - 1]]) {
               if (!b) { bad.push(w + ' ' + sub.textContent.trim().slice(0, 12) + ': no items'); continue; }
               b.scrollIntoView({ block: 'nearest', inline: 'nearest' }); menu.scrollLeft = 0;

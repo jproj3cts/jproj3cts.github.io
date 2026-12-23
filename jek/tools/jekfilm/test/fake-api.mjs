@@ -23,6 +23,7 @@ export async function route(page, opts = {}) {
     if (p === `/v1/workspaces/${WS}/folders`) return j({ folders: [{ id: 'f1', name: 'Nd:YAG laser', parent_id: null }, { id: 'f2', name: 'Cavity', parent_id: 'f1' }] });
     if (p === `/v1/workspaces/${WS}/benches` && m === 'POST') { const b = JSON.parse(req.postData()); bodies.push(b); if (opts.pro) benches.cnew = { id: 'cnew', name: b.name, tool: 'jekfilm', workspace_id: WS, folder_id: b.folder_id, version: 1, content: b.content, editing: null };
       return opts.pro ? j({ id: 'cnew', name: b.name, workspace_id: WS, folder_id: b.folder_id, version: 1, tool: 'jekfilm' }) : j({ error: { message: 'Needs JEKrayPro' } }, 402); }
+    if (p === '/v1/me/links') return j({ links: Object.keys(links).map(id => ({ id, name: 'Coating', created_at: 1.8e12, opens: 0 })) });
     if (p === '/v1/links' && m === 'POST') { const b = JSON.parse(req.postData()); bodies.push(b); links.ABCDEFGHJK = b.data; return opts.pro ? j({ id: 'ABCDEFGHJK' }) : j({ error: { message: 'Needs JEKrayPro' } }, 402); }
     let mm = p.match(/^\/v1\/links\/(\w+)$/);
     if (mm) return links[mm[1]] ? j({ id: mm[1], data: links[mm[1]] }) : j({ error: { message: 'No such link.' } }, 404);

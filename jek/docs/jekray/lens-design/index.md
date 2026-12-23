@@ -11,7 +11,7 @@ description: The Optics designer, JEKray's lens designer. Lenses, mirrors and st
 
 ## The Optics designer and its files
 
-The Optics designer opens in a tab of its own, at [jekray.html?optic](/jek/tools/jekray.html?optic), or from **Optics designer** under JEKray in [JEKsuite](/jek/docs/jekray/jeksuite/). Each design is a file of its own, a **.optic**: **Save** in its bar downloads it, **File › Save to cloud** keeps it in JEKsuite beside your benches, and **File › Open a .optic file…** opens one. It keeps its work in your browser apart from JEKray's bench, so a design and a bench can both be open at once.
+The Optics designer opens in a tab of its own, at [jekray.html?optic](/jek/tools/jekray.html?optic), or from **Optics designer** under JEKray in [JEKsuite](/jek/docs/jekray/jeksuite/). Each design is a file of its own, a **.optic**: **Save** in its bar keeps it in JEKsuite beside your benches with JEKrayPro and downloads it with a free account, **File › Save as .optic** always downloads it, and **File › Open a .optic file…** opens one. It keeps its work in your browser apart from JEKray's bench, so a design and a bench can both be open at once.
 
 A design is used on a bench as a copy of its parts, an assembly linked to the design:
 

@@ -23,6 +23,7 @@
   "../../jekray/src/io/earlier.js",
   "../../jekray/src/ui/pro.js",
   "../../jekray/src/io/account.js",
+  "../../jekray/src/io/share-links.js",
   "ui/bar.js",
   "ui/plot.js",
   "ui/designer.js",

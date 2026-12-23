@@ -177,7 +177,7 @@ function syncFrom(cv) {
     const fit = (lo, hi, a, b, ax) => {
       if (!(hi > lo) || !(b > a)) return;
       Zo['k' + ax] = clamp((hi - lo) / (b - a), 1 / ZOOM_MAXK, ZOOM_MAXK);
-      Zo['c' + ax] = ((a + b) / 2 - lo) / (hi - lo);
+      Zo['c' + ax] = ((a + b) / 2 - lo) / (hi - lo); Zo.own = true;
     };
     const Px = Zo.freeze ? Zo.freeze.x : P.x, Py = Zo.freeze ? Zo.freeze.y : P.y;
     fit(Px[0], Px[1], xa, xb, 'x'); fit(Py[0], Py[1], ya, yb, 'y');
@@ -223,10 +223,25 @@ export function zoomRange(Z, axis, lo, hi) {
 const zoomed = Z => Z.kx !== 1 || Z.ky !== 1;
 /* Zoom one axis by f, keeping the point at fraction p of the view where it is */
 function zoomAxis(Z, axis, f, p) {
-  const k0 = Z['k' + axis], k1 = clamp(k0 * f, Math.min(1, k0), ZOOM_MAXK);
+  const k0 = Z['k' + axis], k1 = clamp(k0 * f, Math.min(1, k0), Math.max(ZOOM_MAXK, 20 * (Z.light || 0)));
   const at = Z['c' + axis] - 0.5 / k0 + p / k0;        // that point, as a fraction of the full range
   Z['k' + axis] = k1;
   Z['c' + axis] = at - p / k1 + 0.5 / k1;
+  Z.own = true;
+}
+/* A map of a face opens framed on the light, when that is a small part of the face (under a quarter of it across): on the
+   rectangle the field was worked out over. It keeps to the light until the view is changed by hand (Z.own); Reset goes
+   back to it, Whole face shows all of the face. While sweeps play the frame only grows, to hold the light wherever they
+   take it, so a spot that moves is seen to move. */
+const wholeFace = Z => { Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5, own: true }); };
+function frameLight(Z, L, M) {
+  if (Z.own || Z.freeze) return;
+  let r = [M.u0, M.u1, M.v0, M.v1];
+  if (!r.every(isFinite)) return;
+  if (playing.size && Z.at) r = [Math.min(r[0], Z.at[0]), Math.max(r[1], Z.at[1]), Math.min(r[2], Z.at[2]), Math.max(r[3], Z.at[3])];
+  Z.at = r;
+  const k = 2 * L / Math.max(r[1] - r[0], r[3] - r[2]), small = k > 4;
+  Object.assign(Z, small ? { kx: k, ky: k, cx: ((r[0] + r[1]) / 2 + L) / (2 * L), cy: ((r[2] + r[3]) / 2 + L) / (2 * L), light: k } : { kx: 1, ky: 1, cx: 0.5, cy: 0.5, light: 0 });
 }
 /* Wheel, drag and double click on a plot canvas, plus the buttons under it. getZ gives the
    zoom state of whatever the canvas is showing now; the drawing code leaves the plot's
@@ -259,7 +274,7 @@ function plotSaveBtns(cv, more) {
   return acctMark(h('span', { class: 'rt-save' }, b('PNG', 'png', 'Save this plot as a picture'), b('CSV', 'csv', 'Save the numbers behind this plot'), more || null), 'save plots');
 }
 export function plotSaveRow(cv, hidden) { const r = h('div', { class: 'rt-zoom rt-saverow' }, plotSaveBtns(cv)); r.hidden = !!hidden; cv._saveRow = r; return r; }
-export function zoomControls(cv, getZ, redraw, yFromBase, more) {
+export function zoomControls(cv, getZ, redraw, yFromBase, more, beside) {       // (beside: a button that goes next to Reset)
   // curves that rise from zero stretch up and down from their baseline, wherever the cursor is
   const yAt = p => yFromBase && yFromBase() ? 0 : p;
   const area = () => cv._area || { l: 0, t: 0, w: cv.clientWidth || 1, h: cv.clientHeight || 1 };
@@ -285,11 +300,13 @@ export function zoomControls(cv, getZ, redraw, yFromBase, more) {
     const Z = getZ(), A = area();
     Z.cx = drag.cx - (e.clientX - drag.x) / (A.w * Z.kx);
     Z.cy = drag.cy + (e.clientY - drag.y) / (A.h * Z.ky);
+    Z.own = true;
     redraw();
   });
   const end = () => { drag = null; cv.style.cursor = 'crosshair'; };
   cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end);
-  cv.addEventListener('dblclick', () => { const Z = getZ(); if (!Z) return; Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5 }); redraw(); });
+  const reset = Z => { Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5 }); delete Z.own; delete Z.at; };
+  cv.addEventListener('dblclick', () => { const Z = getZ(); if (!Z) return; reset(Z); redraw(); });
   const btn = (text, title, fn) => h('button', { class: 'rt-zb', type: 'button', title, onclick: () => { const Z = getZ(); if (Z) { fn(Z); redraw(); } } }, text);
   return h('div', { class: 'rt-zoom', title: 'Scroll on the plot to zoom about the cursor (Shift: across only, Alt: up and down only), drag to pan, double-click to reset' },
     h('span', null, 'Across'),
@@ -298,7 +315,7 @@ export function zoomControls(cv, getZ, redraw, yFromBase, more) {
     h('span', null, 'Up'),
     btn('\u2212', 'Zoom out up and down', Z => zoomAxis(Z, 'y', 1 / 1.5, yAt(0.5))),
     btn('+', 'Zoom in up and down', Z => zoomAxis(Z, 'y', 1.5, yAt(0.5))),
-    btn('Reset', 'Show the whole plot', Z => Object.assign(Z, { kx: 1, ky: 1, cx: 0.5, cy: 0.5 })),
+    btn('Reset', beside ? 'Show the plot as it opened' : 'Show the whole plot', reset), beside || null,
     plotSaveBtns(cv, more));
 }
 
@@ -345,9 +362,11 @@ export function diffractionSection(el, more) {
   const SHORT = { Polarisation: 'Polar.', 'Enclosed energy': 'Energy' };
   for (const [key, text] of views) tabs.append(h('button', { class: 'rt-link rt-view', type: 'button', title: SHORT[text] ? text : undefined, 'data-short': SHORT[text], onclick: () => { vs(el).diffView = key; refresh(); } }, text));
   const keyBox = h('div', { class: 'rt-diffkey' }), curveKey = h('p', { class: 'note', 'data-curves': '' });
+  const face = h('button', { class: 'rt-zb', type: 'button', title: 'Show all of the face, the light where it lands on it', onclick: () => { wholeFace(getZ()); redraw(); } }, 'Whole face');
   const refresh = () => {
     const pv = vs(el).diffView === 'phase' || vs(el).diffView === 'pol';
     keyBox.style.display = pv ? '' : 'none';
+    face.hidden = !['map', 'phase', 'pol'].includes(vs(el).diffView);
     const { D, busy } = diffractionLater(el);
     views.forEach(([key], i) => {
       tabs.children[i].style.fontWeight = vs(el).diffView === key ? '700' : '600';
@@ -420,7 +439,7 @@ export function diffractionSection(el, more) {
   };
   const getZ = () => plotZoom(el, vs(el).diffView), redraw = () => drawDiff(cv, diffractionLater(el).D, el);
   panel.append(tabs, scaleRow, plotFrame(cv, () => 'diff-' + vs(el).diffView, getZ, redraw), keyBox, curveKey,
-    zoomControls(cv, getZ, redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more), box);
+    zoomControls(cv, getZ, redraw, () => !['map', 'phase', 'pol'].includes(vs(el).diffView), more, face), box);
   bindSync(cv, refresh);
 }
 
@@ -472,8 +491,9 @@ function drawDiff(cv, D, el) {
   if (square) {
     // the screen's own face: along it (in the bench plane) across, out of the plane up, both from its
     // centre, as wide as the screen is; the map of the light lies on it where the light lands, the rest
-    // of the face dark (zoom in on the map for its detail)
+    // of the face dark. A small spot is framed (frameLight)
     const L = Math.max(el.length / 2, 1e-6), u0 = D.map.u0, u1 = D.map.u1, v0 = D.map.v0, v1 = D.map.v1;
+    frameLight(Z, L, D.map);
     const [xa, xb] = zoomRange(Z, 'x', -L, L), [ya, yb] = zoomRange(Z, 'y', -L, L);
     const sx = { kind: 'len', title: 'along the screen' }, sy = { kind: 'len', title: 'out of the plane' };
     // its margin measured at about its own height, where the axis has as many labels as it will be drawn with

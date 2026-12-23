@@ -46,7 +46,7 @@ Light from separate lasers counts for each one's power: the map and figures are 
 
 Near a steep focus the vector focal field is used (**Vector focus**: auto, on or off), so a screen at the focus of a high-NA objective shows the field along the axis too (see [Free-space optics: steep foci](/jek/docs/jekray/free-space/#steep-foci)).
 
-The map is placed where the light lands on the face, above or below its centre too, and on a screen tipped or rolled out of the plane it is the pattern on the face itself, stretched up it where the light meets it at a slope.
+The map is placed where the light lands on the face, above or below its centre too, and on a screen tipped or rolled out of the plane it is the pattern on the face itself, stretched up it where the light meets it at a slope. When the light covers less than a quarter of the face across, the map opens framed on the light, and keeps to it until the view is changed. **Whole face** shows all of the face, and **Reset** goes back to the light.
 
 **Phase** shows the phase of the field across the screen, from −π to π as hue, its brightness the field's amplitude. It is taken along the polarisation of the brightest point, whose phase is zero there. A beam meeting the screen at an angle shows tilt fringes, a diverging or converging one rings of its curvature, and a vortex turns once round its dark core for each unit of its charge. With several lasers, only the strongest one's light has a phase.
 

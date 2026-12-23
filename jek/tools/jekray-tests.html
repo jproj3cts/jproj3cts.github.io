@@ -17196,6 +17196,28 @@ const TESTS = [
     },
   },
   {
+    name: 'A screen\u2019s map opens on the light when that is a small part of the face, with the whole face a press away',
+    why: 'a focus of tens of micrometres on a 25 mm face was one pixel of the map, or none. It opens on the rectangle the field was worked out over; Whole face shows all 25 mm, Reset the light again; a beam that fills a good part of the face opens on the whole of it (1 when all hold)',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const doc = rigDoc(), wait = ms => new Promise(r => setTimeout(r, ms)), P = () => doc.querySelector('#panel');
+      const btn = t => [...P().querySelectorAll('.rt-zoom button')].find(b => b.textContent === t);
+      // how much of the map's window is lit: its pixels brighter than a fifth of white
+      const lit = () => { const cv = P().querySelector('canvas'), A = cv._area, d = cv.width / (cv.clientWidth || 280), im = cv.getContext('2d').getImageData(A.l * d, A.t * d, A.w * d, A.h * d).data; let n = 0; for (let i = 0; i < im.length; i += 4) if (im[i] > 60) n++; return n / (im.length / 4); };
+      const open = async (w0, f) => {
+        J.load({ format: 'jekray', version: 1, light: { rays: false, envelope: true, field: true }, elements: [{ type: 'source', id: 'S', name: 'S', x: -40, y: 0, wavelength: 633, gauss: true, w0 }, ...(f ? [bk7Lens({ id: 'L', x: 0 })] : []), { type: 'screen', id: 'C', name: 'Cam', x: 50, y: 0, angle: 180, length: 25 }] }); J.select('Cam', 'plots');
+        for (let i = 0; i < 100; i++) { await wait(100); const v = [...P().querySelectorAll('.rt-view')].find(b => b.textContent === 'Irradiance'); if (v && !v.classList.contains('on')) v.click(); const cv = P().querySelector('canvas'); if (cv && cv._csv && !cv.style.opacity.startsWith('0')) break; }
+      };
+      await open(1, 50);
+      const a = lit(); btn('Whole face').click(); await wait(80); const b = lit(); btn('Reset').click(); await wait(80); const c = lit();
+      await open(5, 0); const wide = lit(); btn('Whole face').click(); await wait(80); const wide2 = lit();
+      const ok = a > 0.02 && b < 0.002 && c === a && wide === wide2 && wide > 0.05;
+      if (!ok) console.log('map framed', JSON.stringify({ a, b, c, wide, wide2 }));
+      J.select(null);
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The bench\u2019s name stays in the bar at every window width',
     why: 'signed out, a change that put the dot on Save hid the name in windows from 1100 to 1262 px wide: at each width it is shown, at least 80 px of it (56 in the narrowest), clear of what is on either side (the number of widths where it is)',
     want: 8, tol: 0, unit: '',

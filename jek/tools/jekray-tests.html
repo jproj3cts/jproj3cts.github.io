@@ -4364,6 +4364,22 @@ const TESTS = [
 
   { group: 'Import, files and tools' },
   {
+    name: 'New bench starts with a new bench’s settings and no notes; the light model and the snap stay; Undo brings all of it back',
+    why: 'a bench with notes, a ruler, 2 interactions, a 5% floor set by hand, weak reflections followed, Fine, imperial, in Rays with a 25 mm snap: cleared, only the last two are left of it (1); undone, it is the bench it was (1)',
+    want: 2, tol: 0, unit: ' of 2',
+    run: async J => {
+      const D = rigDoc(), W = ms => new Promise(r => setTimeout(r, ms));
+      J.load(Object.assign(bench('Old', [src({}), screen({ x: 50 })]), { notes: 'mine', maxBounces: 2, minPower: 5, floorSet: true, ghosts: true, accuracy: 'fine', hardware: 'imperial', snap: 25, light: { rays: true, envelope: false, field: false },
+        measures: [{ type: 'ruler', bench: 'b1', pts: [{ x: 0, y: 0 }, { x: 10, y: 0 }] }] }));
+      const now = () => { const d = J.serialize(); return JSON.stringify([d.notes, d.maxBounces, d.minPower, !!d.floorSet, d.ghosts, d.accuracy || 'normal', d.hardware || 'metric', d.measures.length, d.snap, d.light.rays]); }, was = now();
+      D.getElementById('btnNew').click(); D.getElementById('newConfirm').click(); await W(30);
+      const fresh = now(), ok = fresh === JSON.stringify(['', 200, 0.1, false, false, 'normal', 'metric', 0, 25, true]);
+      J.undo(); await W(30);
+      if (!ok || now() !== was) console.log('new bench', fresh, was, now());
+      return (ok ? 1 : 0) + (now() === was ? 1 : 0);
+    },
+  },
+  {
     name: '.zmx import reads the radius',
     why: 'CURV 5.0E-2 is R = 20 mm',
     want: 20, tol: 1e-9, unit: ' mm',

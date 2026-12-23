@@ -5,6 +5,7 @@ import { newOpticDesign, newRfdDesign, openDesign, opticShow } from '../io/desig
 import { asmOfSelection } from '../core/assembly.js';
 import { V, normMat, project, selectOne, setFuture, setHistory, typeLabel } from '../state/project.js';
 import { getEl, lightMode, selected } from '../state/elements.js';
+import { newBenchSettings } from '../state/slim.js';
 import { curBench, ensureBenches, onTab } from '../state/tabs.js';
 import { lastTrace, setZ, zOf } from '../engines/trace.js';
 import { W, requestRender, selection, stage } from './render.js';
@@ -253,6 +254,7 @@ export function newProject() {
   checkpoint(false, true);
   studiesNew();
   project.elements = []; project.fibres = []; project.suppressed = []; project.parked = []; project.boxes = [];
+  newBenchSettings(project);
   project.benches = [{ id: 'b1', name: 'Bench 1', view: project.view }]; project.tab = 'b1';
   ensureBenches(project); renderBenchTabs();
   project.name = 'Untitled bench';

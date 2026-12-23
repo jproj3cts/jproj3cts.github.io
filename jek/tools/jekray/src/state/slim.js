@@ -7,9 +7,16 @@ import { normElement, normFibres, normLight } from './elements.js';
 /* what a link leaves out on purpose: when it was saved, and a design's uid (a link opens as a copy, not as the design
    that benches are linked to) */
 export const LINK_LEAVES = ['saved', 'uid'];
-/* the bench's own settings on a new bench: what a link need not say, and what File › New bench goes back to
-   (hardware is not said by serialize() while metric) */
+/* what a new bench has: what a link need not say, and what File › New bench goes back to (newBenchSettings) */
 export const benchDefaults = () => ({ notes: '', maxBounces: 200, minPower: 0.1, ghosts: false, library: [], cavityLock: {}, fibres: [], measures: [], snap: 1 });
+/* a new bench's own settings put on p (File › New bench): its notes and rulers gone, its accuracy, power floor,
+   interactions, weak reflections and hardware as a bench starts. The light model, the snap, the names' size and the
+   look stay, as the person has them; so do the glasses they added */
+export function newBenchSettings(p) {
+  const { notes, maxBounces, minPower, ghosts, cavityLock, measures } = benchDefaults();
+  Object.assign(p, { notes, maxBounces, minPower, ghosts, cavityLock, measures, hardware: 'metric', accuracy: 'normal' });
+  delete p.floorSet; delete p.accCustom;
+}
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const plainCopy = x => JSON.parse(JSON.stringify(x));
 

@@ -177,3 +177,15 @@ test('a script suppresses with J.set or J.suppress, in the script worker as on t
   assert.equal(ST.project.suppressed.length, 0, 'one Undo brings both back');
   assert.equal(JSON.stringify(EL.serialize().elements), before, 'as they were');
 });
+
+test('Undo of a change of accuracy says so, not the sources whose rays it moved', async () => {
+  const TABS = await import('../../src/ui/tabs.js');
+  EL.loadProject({ format: 'jekray', version: 1, elements: [{ type: 'source', id: 'S', name: 'Src', x: 0, y: 0 }] });
+  const src = ST.project.elements[0];
+  TABS.checkpoint(); ST.project.accuracy = 'fine'; src.rays = (src.rays || 11) + 10;
+  assert.equal(TABS.undoWords(), 'change the accuracy');
+  TABS.undo(); assert.equal(ST.project.accuracy || 'normal', 'normal');
+  TABS.checkpoint(); ST.project.minPower = 0.5; ST.project.floorSet = true;
+  assert.equal(TABS.undoWords(), 'change the power floor');
+  TABS.undo();
+});

@@ -214,6 +214,9 @@ function stepWords(beforeStr, afterStr) {
   }
   const who = (ids, from) => ids.length === 1 ? (from.get(ids[0]).name || 'a part') : ids.length + ' parts';
   if (A.whole || B.whole) return 'change to another bench';
+  // (Settings › accuracy moves the sources' own counts of rays with it: the step is the accuracy's)
+  if (A.acc && B.acc && JSON.stringify(A.acc) !== JSON.stringify(B.acc) && !added.length && !gone.length && !moved.length && !turned.length)
+    return JSON.stringify([A.acc[0], A.acc[3]]) === JSON.stringify([B.acc[0], B.acc[3]]) && !edited.length ? 'change the power floor' : 'change the accuracy';
   if (added.length && !gone.length && !moved.length && !turned.length && !edited.length) return 'add ' + who(added, b);
   if (gone.length && !added.length && !moved.length && !turned.length && !edited.length) return 'delete ' + who(gone, a);
   if (added.length || gone.length) return 'changes to the parts';

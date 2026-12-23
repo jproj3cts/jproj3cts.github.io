@@ -24,7 +24,7 @@ import { frame, toLocalDir } from '../core/mask.js';
 import { lastTrace, paraxial, sourceLines } from '../engines/trace.js';
 import { portsInUse, rayLegs } from './render.js';
 import { playing } from './sweeps.js';
-import { detectorReading, faceArrivals, facePending, fibreCoupling, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
+import { beamWasCut, detectorReading, faceArrivals, facePending, fibreCoupling, fibreMode, notRead, rfCoupling } from '../engines/fibre-face.js';
 import { ampASE, ampGain, netPower, pkey } from '../engines/fibre.js';
 import { fbgBand } from '../core/fbg.js';
 import { ELEC } from '../engines/elec.js';
@@ -154,6 +154,7 @@ function updateReadoutsIn(container, el) {
     else {
       rows = [model, ...(st.beams ? [[el.absorb ? 'Beams arriving' : 'Beams crossing', String(st.beams)]] : []), ...(!beamsIn || st.rays ? [rayRow(beamsIn ? st.rays : st.count)] : []),
         [el.absorb ? 'Power received' : 'Power, all crossings', fmtMw(st.mw) + ', ' + (+st.powerPct.toPrecision(4)) + '% of what its sources emit'],
+        ...(st.beams && beamWasCut(el) ? [['Beam', 'cut on its way; its spread from the cut is in the diffracted field']] : []),
         ['Centroid', fmtLen(st.centroid)], ['RMS spot', fmtLen(st.rms)], ['Full width', fmtLen(st.full)],
         ['Mean optical path', fmtLen(st.oplMean)]];
       const K = st.stokes;

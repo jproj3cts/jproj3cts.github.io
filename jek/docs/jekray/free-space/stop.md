@@ -44,7 +44,7 @@ The field after it then diffracts as it propagates, so a slit's far field is the
 
 Where an edge falls inside a grid sample, the sample takes the mean transmission over its footprint rather than the value at its centre. A hard edge is then anti-aliased, and the grid does not ring.
 
-A Gaussian beam's reference ray is not stopped by a blade: the beam's power is cut as the field is, and a beam that lands half on the stop is split there, the part that passes carrying on (see [Free-space optics: branches](/jek/docs/jekray/free-space/#branches)).
+A Gaussian beam's reference ray is not stopped by a blade: the beam's power is cut as the field is, and a beam that lands half on the stop is split there, the part that passes carrying on (see [Free-space optics: branches](/jek/docs/jekray/free-space/#branches)). It does not spread from the cut: it goes on at the size it had, so a focus behind a small iris reads as small as without one. A screen it reaches says so, and the diffracted field has the spread.
 
 ## Settings
 

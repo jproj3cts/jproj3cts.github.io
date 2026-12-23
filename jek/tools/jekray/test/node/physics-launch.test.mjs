@@ -61,3 +61,12 @@ test('the Bench panel counts straight legs, and at the limit only the light that
   assert.equal(bench()['Ray segments drawn'], '9', 'only as far as the mirror');
   assert.equal(bench()['Stopped at the limit'], '9', 'the nine rays, not the probes');
 });
+
+test('a screen knows whether a Gaussian beam was cut on its way to it', () => {
+  const lens = { type: 'lens', id: 'L', name: 'L', x: 20, y: 0, angle: 0, diameter: 25.4, surfaces: [{ R: 51.5 }, { R: -51.5 }], gaps: [3.6], materials: [{ glass: 'N-BK7' }] };
+  const iris = aperture => ({ type: 'stop', id: 'I', name: 'I', x: 0, y: 0, angle: 0, shape: 'round', aperture, outer: 25.4 }), mask = amp => ({ type: 'mask', id: 'M', name: 'M', x: 0, y: 0, angle: 0, length: 25.4, amp, delay: '0' });
+  // w 2 mm: a hole of 1 mm passes 1 - exp(-1/8) = 12 %, one of 12 mm all but 1e-8
+  for (const [part, cut] of [[iris(1), true], [iris(12), false], [mask('(r<0.5)'), true], [mask('0.5'), false], [plate, false]]) {
+    for (const rest of [[], [lens]]) assert.equal(FF.beamWasCut(open('gauss', [laser(), part, ...rest, screen()]).el('C')), cut, JSON.stringify(part.amp || part.aperture || part.type));
+  }
+});

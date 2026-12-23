@@ -162,6 +162,22 @@ function beamArrivals(el, B, i, b, out) {
     else modes.forEach(({ w, c }, k) => out.push(withModes(Object.assign({}, A, { J: b.J.map(v => v * Math.sqrt(w)), coh: b.coh + '#m' + k }), c)));
   }
 }
+/* the share of a beam that got past the part between two of its segments, where that part cuts it: a rim, a stop, an
+   edge or a mask of any shape (graded) */
+function cutShare(seg, prev) {
+  const ev = seg.ev, s = ev && ev.surf, fn = ev && ev.kind === 'mask' && s ? s.maskFn : null, graded = !!fn && !(fn.amp && fn.constA != null);      // (one amplitude all over is no shape)
+  return { graded, sh: ev && ev.cut !== undefined ? ev.cut : ev && (ev.kind === 'iris' || ev.bypass || graded) && prev.w > 0 ? seg.w / prev.w : 1 };
+}
+/* was a Gaussian beam that reaches a part cut by a hundredth or more anywhere on its way? It is carried on without the
+   spread the cut gives it, which is in the diffracted field alone */
+export function beamWasCut(el) {
+  const B = lastTrace.beams || [];
+  return B.some(b => {
+    if (b.endEl !== el.id || b.fan) return false;
+    for (let s = b; s.parent >= 0; s = B[s.parent]) if (cutShare(s, B[s.parent]).sh < 0.99) return true;
+    return false;
+  });
+}
 /* the cuts a beam took on its way to a face (see beamArrivals): back along it while it goes straight on (through flat
    faces met square, windows, a cube, stops, past a part's edge), each part whose rim took a share of it (ev.cut, told by
    the tracer), each stop that did (an iris, a housing's bore: its share is what the beam lost there) and each edge it went
@@ -180,8 +196,7 @@ function beamCuts(el, B, chain, b, lam0) {
   let flips = waist(b) ? 1 : 0;
   for (let c = chain.length - 1; c > 0; c--) {
     const seg = c === chain.length - 1 ? b : B[chain[c]], prev = B[chain[c - 1]], ev = seg.ev, s = ev && ev.surf;
-    const fn = ev && ev.kind === 'mask' && s ? s.maskFn : null, graded = !!fn && !(fn.amp && fn.constA != null);      // (one amplitude all over is no shape)
-    const sh = ev && ev.cut !== undefined ? ev.cut : ev && (ev.kind === 'iris' || ev.bypass || graded) && prev.w > 0 ? seg.w / prev.w : 1;
+    const { sh, graded } = cutShare(seg, prev);
     if (Math.abs(sh - 1) > 1e-9 && (sh < 1 || graded)) {
       if (!s || !s.f || !(sh > 0)) break;
       const at = [seg.x0, seg.y0, seg.z0 !== undefined ? seg.z0 : zOf(s.el)], d = dir(prev);

@@ -10390,6 +10390,22 @@ const TESTS = [
     },
   },
   {
+    name: 'In Export data, ticking and unticking every kind leaves the rows where they are',
+    why: 'the note under them went from two lines to one, and the centred window moved by 11 px under the pointer',
+    want: 1, tol: 0, unit: '',
+    run: async J => {
+      const d = rigDoc(), W = rigWin(), dlg = d.getElementById('dataDialog');
+      J.load(bench('datastill', [src({ name: 'HeNe', width: 10, rays: 15 }), bk7Lens({}), screen({ name: 'Screen', x: 60 })]));
+      d.getElementById('btnExportData').click(); await new Promise(r => setTimeout(r, 30));
+      const list = d.getElementById('dataKinds'), tick = on => { list.querySelector('#dataKind-readouts').checked = on; for (const cb of list.querySelectorAll('input')) if (cb.value !== 'readouts') cb.checked = false; list.dispatchEvent(new W.Event('change', { bubbles: true })); return list.getBoundingClientRect().top; };
+      const a = tick(true), b = tick(false), said = d.getElementById('dataNote').textContent, c = tick(true);
+      dlg.close();
+      const ok = a === b && b === c && /Tick at least one/.test(said);
+      if (!ok) console.log('data rows', { a, b, c, said });
+      return ok ? 1 : 0;
+    },
+  },
+  {
     name: 'The plots’ numbers come from the panels: each part’s plots, drawn out of sight, as the CSV under each plot gives them',
     why: 'a screen whose panel is not open: its plots are drawn in a panel made out of sight and read, then the panel goes; its Plots tab’s irradiance map and its Rays tab’s plot, the columns as their CSV names them; asked again with nothing changed, the same answer comes back at once; the panel on the page is as it was (1 when all hold)',
     want: 1, tol: 0, unit: '',
